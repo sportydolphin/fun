@@ -692,3 +692,34 @@ describe('kinds of game and stretches', () => {
     expect(finderAskReadings('most strikeouts in extra inning games', CLUBS, ['hitting', 'pitching'], {})[0]).toMatchObject({ per: 'season', extra: true })
   })
 })
+
+// The Nov 28, 2026 audit: LOB%, IR, IR-S% and WAR's parts, which the tables showed and no word reached.
+describe('the strand, inherited-runner and WAR-part columns, by name', () => {
+  it('reads each as its column', () => {
+    const cases: [string, string, string][] = [
+      ['lob%', 'pitching', 'lobPct'], ['strand rate', 'pitching', 'lobPct'], ['left on base percentage', 'pitching', 'lobPct'],
+      ['inherited runners', 'overall', 'ir'], ['ir-s%', 'overall', 'irsPct'], ['inherited runners scored', 'overall', 'irsPct'],
+      ['batting runs', 'overall', 'bat'], ['wraa', 'overall', 'bat'], ['pitching runs', 'overall', 'pit'],
+      ['positional adjustment', 'overall', 'pos'], ['range runs', 'overall', 'rng'], ['error runs', 'overall', 'err'],
+      ['double play runs', 'overall', 'dp'], ['outfield arm', 'overall', 'ofArm'], ['catcher arm', 'overall', 'cArm'],
+      ['catcher blocking', 'overall', 'cBlk'], ['wgdp', 'overall', 'gdp'], ['league adjustment', 'overall', 'lgAdj'],
+      ['replacement runs', 'overall', 'rep'],
+      ['best outfield arms', 'overall', 'ofArm'], ['best throwing catchers', 'overall', 'cArm'], ['best blocking catcher', 'overall', 'cBlk'],
+    ]
+    for (const [q, side, field] of cases) expect(parseLeaderText(q), q).toMatchObject([{ side, field }])
+    expect(typedStat('day-bedard ir-s%')).toEqual({ overall: 'irsPct' })
+    expect(nameWords('sato lob%')).toBe('sato')
+  })
+  it('keeps the good end of IR-S% the low one, and leaves "range" to dates and "most double plays" to the batter', () => {
+    expect(parseLeaderText('lowest ir-s%')).toMatchObject([{ field: 'irsPct', dir: 'asc' }])
+    expect(parseLeaderText('most double plays')).toMatchObject([{ side: 'hitting', field: 'gdp' }])
+    expect(parseLeaderText('hr in range aug to sep')).toEqual([])
+  })
+  it("answers the league's figure only where the Overall side has one that is not zero by construction", () => {
+    expect(parseLeagueText('league ir-s%')).toMatchObject({ alias: { overall: 'irsPct' }, kind: 'league' })
+    expect(parseLeagueText('league gmli')).toMatchObject({ alias: { overall: 'gmli' } })
+    expect(parseLeagueText('league lob%')).toMatchObject({ alias: { pitching: 'lobPct' } })
+    expect(parseLeagueText('league war')).toBeNull()
+    expect(parseLeagueText('league batting runs')).toBeNull()
+  })
+})

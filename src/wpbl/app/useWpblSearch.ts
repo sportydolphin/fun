@@ -432,14 +432,15 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const m = await import('../searchAnswers')
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return []
-    const columns: Partial<Record<'hitting' | 'pitching', string>> = {}
-    for (const side of ['hitting', 'pitching'] as const) {
+    const columns: Partial<Record<'hitting' | 'pitching' | 'overall', string>> = {}
+    for (const side of ['hitting', 'pitching', 'overall'] as const) {
       const field = ask.alias?.[side]
       const col = field ? boardColumn('wpbl', side, field) : null
       if (col) columns[side] = col
     }
     if (ask.alias && !Object.keys(columns).length) return []
-    const lean = ask.alias?.lean === 'pitching' || (!ask.alias?.hitting && ask.alias?.pitching) ? 'pitching' : ask.alias ? 'hitting' : null
+    const lean = ask.alias?.lean === 'pitching' || (!ask.alias?.hitting && ask.alias?.pitching) ? 'pitching'
+      : ask.alias?.overall && !ask.alias.hitting && !ask.alias.pitching ? 'overall' : ask.alias ? 'hitting' : null
     const board = await loadBoard(season, m.boardNeeds(columns), !!ask.post)
     return m.wpblLeagueAnswers({ columns, lean, perGame: ask.kind === 'perGame', post: !!ask.post }, board).map(r => ({ ...r, open: () => {} }))
   }, [games, loadBoard])

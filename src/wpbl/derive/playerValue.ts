@@ -5,6 +5,7 @@ import { baserunningEvents, baserunningLeaders, runnerIds } from './baserunning'
 import { catcherArmLeaders, catcherIndex } from './catching'
 import { defenseIndex, fieldingLedger } from './fielding'
 import { warSeason, type WarSeason } from './war'
+import { inheritedRunners } from './inherited'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
 /**
@@ -58,6 +59,10 @@ export interface WpblValueTotals {
   liSum: number
   reliefApps: number
   gmliSum: number
+  /** Inherited runners, and how many of them scored on this pitcher's watch (derive/inherited.ts).
+   *  Optional because stored rows written before version 6 do not carry them. */
+  ir?: number
+  irs?: number
 }
 
 export interface PlayerValueSeason<P> { player: P; totals: WpblValueTotals }
@@ -65,11 +70,28 @@ export interface PlayerValueSeason<P> { player: P; totals: WpblValueTotals }
 const empty = (): WpblValueTotals => ({
   pa: 0, outs: 0, bat: 0, bsr: 0, gdp: 0, rng: 0, err: 0, dp: 0, ofArm: 0, cArm: 0, cBlk: 0, fld: 0,
   pos: 0, lgAdj: 0, rep: 0, pit: 0, batWar: 0, pitWar: 0, war: 0, wpa: 0, armAtt: 0, armCs: 0,
-  liPa: 0, liSum: 0, reliefApps: 0, gmliSum: 0,
+  liPa: 0, liSum: 0, reliefApps: 0, gmliSum: 0, ir: 0, irs: 0,
 })
 
 /** The zero row, for a league line the Overall side has no rates to put in. */
 export const EMPTY_VALUE_TOTALS: WpblValueTotals = Object.freeze(empty())
+
+/**
+ * The league's line on the Overall side: its playing time, the sums behind its rates (pLI, gmLI,
+ * IR-S%), and zero for every run figure, since each of those is measured against the average and
+ * so sums to it. Before Nov 2026 the league row was all zeros, so the three rate columns had a dash
+ * where a reader looks for the baseline. pLI comes out at 1.00, which is what makes it worth
+ * printing: it says what the scale is.
+ */
+export function leagueValueTotals(rows: Iterable<WpblValueTotals>): WpblValueTotals {
+  const lg = empty()
+  for (const t of rows) {
+    lg.pa += t.pa; lg.outs += t.outs
+    lg.liPa += t.liPa; lg.liSum += t.liSum; lg.reliefApps += t.reliefApps; lg.gmliSum += t.gmliSum
+    lg.ir! += t.ir ?? 0; lg.irs! += t.irs ?? 0
+  }
+  return lg
+}
 
 export interface PlayerValueResult {
   seasons: PlayerValueSeason<WpblPlayer>[]
@@ -133,6 +155,9 @@ export function playerValueSeasons(
       r.liPa += l.pa; r.liSum += l.pli * l.pa
       if (l.gmli != null) { r.reliefApps += l.reliefApps; r.gmliSum += l.gmli * l.reliefApps }
     }
+  }
+  for (const [id, l] of inheritedRunners(plays, games)) {
+    const r = row(id); if (r) { r.ir = l.ir; r.irs = l.is }
   }
   for (const a of arm) {
     const r = row(a.playerId); if (r) { r.armAtt += a.attempts; r.armCs += a.cs }

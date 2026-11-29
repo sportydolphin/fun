@@ -74,7 +74,7 @@ const PIT_NAMES: Record<string, string> = {
   hr: 'Home runs allowed', hbp: 'Batters hit by a pitch', wp: 'Wild pitches', bk: 'Balks',
   kbb: 'Strikeouts per walk', kPct: 'Strikeouts per batter faced', bbPct: 'Walks per batter faced',
   kbbPct: 'Strikeout rate minus walk rate', babip: 'Average allowed on balls in play',
-  fip: 'Fielding independent pitching', strikePct: 'Share of pitches thrown for strikes',
+  lobPct: 'Runners stranded', fip: 'Fielding independent pitching', strikePct: 'Share of pitches thrown for strikes',
   bf: 'Batters faced', p: 'Pitches thrown', gs: 'Games started', g: 'Games',
 }
 const FLD_NAMES: Record<string, string> = {
@@ -91,7 +91,8 @@ const OVR_NAMES: Record<string, string> = {
   pos: 'Positional adjustment: harder positions earn runs, easier ones give them', pit: 'Pitching runs against an average pitcher, from FIP with infield flies counted as strikeouts',
   wpa: 'Wins added: each play priced by the score, which WAR ignores, so it records who swung close games',
   pli: 'Average leverage index of every plate appearance batted or faced: 1.00 is average stakes',
-  gmli: 'Leverage index when entering in relief, averaged over relief appearances', rng: 'Range: outs made on balls hit to the zone, against the average',
+  gmli: 'Leverage index when entering in relief, averaged over relief appearances',
+  ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored', rng: 'Range: outs made on balls hit to the zone, against the average',
   err: 'Errors, against the average at the position', dp: 'Double plays turned, against the average at the position',
   ofArm: 'Outfield arm: extra bases runners did not take', cArm: 'Catcher\u2019s arm: base stealers thrown out',
   cBlk: 'Catcher blocking: wild pitches and passed balls kept in front', gdp: 'Double plays hit into, against the average',

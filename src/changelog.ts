@@ -24,6 +24,34 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.267.0',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'Search: every stat column by name',
+        full:  'Search answers LOB% ("strand rate"), inherited runners and IR-S%, and every part of WAR: batting runs (wRAA), pitching runs, range, error and double play runs, outfield arm, catcher arm and blocking, the positional and league adjustments and replacement runs. "Best throwing catchers", "best outfield arms" and "best blocking catcher" rank those parts. "League IR-S%", "league gmLI" and "league LOB%" give the league figure, and "What is IR-S%" opens its definition, now listed on the glossary page.',
+      },
+      {
+        short: 'Ties on IR-S% go to more inherited runners',
+        full:  'Seven relievers stranded every runner they inherited in 2026. On the Players board, the Leaders cards and search, the one who inherited the most is listed first.',
+      },
+      {
+        short: 'WPBL: league averages for leverage and inherited runners',
+        full:  "The League avg row on the Overall side shows pLI (1.00), gmLI and IR-S%. Player pages show the league's pLI and gmLI, and a pitcher's Advanced table adds LOB% and, for a reliever who inherited runners, IR-S%, each with the league figure under it.",
+      },
+    ],
+  },
+  {
+    version: '1.266.0',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'WPBL Stats: LOB%, IR and IR-S%',
+        full:  'Pitching Advanced has LOB%, the share of runners a pitcher put on who did not score. Overall has IR and IR-S%: runners on base when a reliever came in, and the share of them who scored while that reliever was still pitching. All three are in the glossary.',
+      },
+    ],
+  },
+  {
     version: '1.265.2',
     date:    '2026-11-27',
     changes: [
