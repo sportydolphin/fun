@@ -7,11 +7,9 @@ import {
 } from '../../scripts/post-wpbl-discord-highlights.mjs'
 import { probeIsShort } from '../../scripts/sync-wpbl-youtube.mjs'
 
-// The league publishes two kinds of highlight to one YouTube channel, and this job posts both
-// into one Discord channel. The failure that matters is not a wrong caption: it is the flood.
-// Shorts were added to a job that had already been posting reels for a fortnight, so anything
-// that makes an established stream look new, or a new stream look established, empties a
-// four-day window into the channel in one go.
+// The league publishes game reels and Shorts to one YouTube channel. This job posts the reels;
+// the Shorts reach Discord through the league's Instagram instead. The failure that matters is
+// not a wrong caption: it is the flood, or the same clip twice.
 
 type V = {
   video_id: string; title: string; published_at: string
@@ -41,10 +39,10 @@ describe('streamOf', () => {
     expect(streamOf(reel())).toBe('reel')
   })
 
-  it('reads a Short from its shape, since no title reveals it', () => {
-    // "FIRST WPBL WALK-OFF" and a three-hour full-game replay both land in `other`, so there is
-    // no keyword that separates them. is_short is the probe's answer, not a guess about words.
-    expect(streamOf(video())).toBe('short')
+  it('leaves Shorts to Instagram', () => {
+    // The league posts each Short to Instagram within a minute, and the Instagram watcher posts
+    // that. Both would double every clip in the channel.
+    expect(streamOf(video())).toBeNull()
   })
 
   it('claims neither for an ordinary upload', () => {
@@ -59,13 +57,13 @@ describe('streamOf', () => {
     expect(streamOf(video({ is_short: null }))).toBeNull()
   })
 
-  it('gives a tie to the reel, so one video is never posted twice', () => {
+  it('posts a game recap uploaded as a Short as a reel', () => {
     expect(streamOf(reel({ is_short: true }))).toBe('reel')
   })
 
   it('names its streams the way the posts table stores them', () => {
     // The keys are written to wpbl_discord_highlight_posts.stream. Renaming one re-seeds it.
-    expect(Object.keys(STREAMS).sort()).toEqual(['reel', 'short'])
+    expect(Object.keys(STREAMS).sort()).toEqual(['reel'])
   })
 })
 
@@ -78,33 +76,17 @@ describe('buildMessage', () => {
     expect(out.match(/https?:\/\//g)).toHaveLength(1)
   })
 
-  it('gives a Short the league\'s own title and nothing else', () => {
-    // There is no matchup in "Denae Benites GRAND SLAM" to parse, and a date taken from the
-    // upload time would be a guess printed as a fact.
-    const out = buildMessage(video(), null, teams).content as string
-    expect(out).toContain('Denae Benites GRAND SLAM')
-    expect(out).not.toContain('@')
-    expect(out.match(/https?:\/\//g)).toHaveLength(1)
-  })
-
-  it('sends a Short to the /shorts/ URL, which is what makes Discord render it portrait', () => {
-    const out = buildMessage(video(), null, teams).content as string
-    expect(out).toContain('https://www.youtube.com/shorts/abc123XYZ_1')
-  })
-
   it('sends a reel to the /watch URL', () => {
     const out = buildMessage(reel(), null, teams).content as string
     expect(out).toContain('https://www.youtube.com/watch?v=abc123XYZ_1')
   })
 
-  it('never pings the channel, in either stream', () => {
-    for (const v of [video(), reel()]) {
-      expect(buildMessage(v, null, teams).allowed_mentions).toEqual({ parse: [] })
-    }
+  it('never pings the channel', () => {
+    expect(buildMessage(reel(), null, teams).allowed_mentions).toEqual({ parse: [] })
   })
 
   it('keeps the score out, so the message does not spoil the video', () => {
-    const out = buildMessage(video({ title: 'FIRST WPBL WALK-OFF' }), null, teams).content as string
+    const out = buildMessage(reel(), null, teams).content as string
     expect(out).not.toMatch(/\b\d+\s*[-–]\s*\d+\b/)
   })
 

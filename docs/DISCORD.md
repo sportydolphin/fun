@@ -7,7 +7,8 @@ token, no gateway, nothing to keep running:
 |---|---|---|---|
 | **Watch-party board** | wherever you point its webhook | [`scripts/update-wpbl-discord-board.mjs`](../scripts/update-wpbl-discord-board.mjs) | One message, edited forever. Always shows the next few games with live countdowns. |
 | **Box scores** | a different channel | [`supabase/functions/wpbl-ingest/announce-final.ts`](../supabase/functions/wpbl-ingest/announce-final.ts) and [`scripts/post-wpbl-discord-recaps.ts`](../scripts/post-wpbl-discord-recaps.ts) | One message per finished game, edited in place if the stats are corrected later. |
-| **Highlights** | the highlights channel | [`scripts/post-wpbl-discord-highlights.mjs`](../scripts/post-wpbl-discord-highlights.mjs) | One message per league game highlight reel **and per YouTube Short**, posted once and never touched again. |
+| **Highlights** | the highlights channel | [`scripts/post-wpbl-discord-highlights.mjs`](../scripts/post-wpbl-discord-highlights.mjs) | One message per league game highlight reel, posted once and never touched again. |
+| **Instagram posts** | the highlights channel | [`scripts/watch-wpbl-instagram.mjs`](../scripts/watch-wpbl-instagram.mjs) | One message per new photo, carousel or reel from the league's account and the four clubs', merch aside, posted once. |
 | **Shop feed** | a shop channel | [`scripts/watch-wpbl-restock.mjs`](../scripts/watch-wpbl-restock.mjs) | New merch and restocks across the whole Shopify store, plus new memorabilia lots on The Realest, batched into one message per run. Never pings. |
 | **Shortlist and drop alerts** | a private channel | the same script | A loud `@everyone` when something on the `wpbl_restock_watch` shortlist comes back, **and when new merch appears at all**, since a drop cannot be shortlisted, because a shortlist needs a handle that already exists. |
 | **Mention watch** | a private channel | [`scripts/watch-wpbl-mentions.mjs`](../scripts/watch-wpbl-mentions.mjs) | One digest per run of the public posts where somebody is asking where to follow a WPBL game. Threads to go and answer, not content for the server. |
@@ -120,7 +121,13 @@ season of finished games stays silent. The scheduled job's first run against an 
 `wpbl_discord_recap_posts` posts only the most recently completed game and records the rest
 as handled. Switching this on puts one game in the channel, not a season.
 
-### The highlights: reels and Shorts
+### The highlights: YouTube reels and Instagram
+
+**Shorts are no longer posted from YouTube (Nov 28, 2026).** The league uploads each Short to
+Instagram within a minute (13 of its 15 Instagram videos from Oct 3 to Nov 28, 2026 were the same
+clip), and the Instagram posts below now go to this channel, so posting both doubled every clip.
+The `short` stream was removed from `STREAMS`; the history below is kept because the `is_short`
+probe still feeds the site, and its rows stay in `wpbl_discord_highlight_posts`.
 
 The league uploads a highlights reel per game to YouTube. `wpbl-youtube-sync` already
 mirrors that channel into `wpbl_videos` twice an hour, classifying each upload and
@@ -191,6 +198,20 @@ which streams the job has met. Add a third and it seeds itself the same way.
 That question is asked of the whole posts table, never of the few-day window. After a quiet
 week the window holds no Shorts at all, and a window-based answer would call an established
 stream new again and drop everything but its newest item without posting it.
+
+#### Instagram posts
+
+The Instagram watcher already reads the league's account and the four clubs' every 15 minutes
+and stores every post in `wpbl_instagram_posts`, so it also posts each new one to the highlights
+channel (`isPostable`, `postMessage`): photos, carousels and reels. No extra API calls.
+
+**Merch is skipped** (`MERCH`: "back in stock", "available now", jerseys), since the shop feed
+announces drops from the store itself. The message is the account's name as a link to the post
+(`📸 [Boston Hunters](…)`) and nothing else: the server's embed bot reads the link and draws the
+handle, the caption and the player, so a caption in the message printed it twice. Discord's own
+Instagram unfurl does not play. `discord_posted_at` stamps every post once, posted or skipped, and a post older than
+four days is stamped without posting. The migrations stamped everything held when this shipped,
+so there was no backfill.
 
 ### The birthdays
 

@@ -58,6 +58,8 @@ jobs:
           DISCORD_RESIGN_WEBHOOK_URL: ${{ secrets.DISCORD_RESIGN_WEBHOOK_URL }}
           DISCORD_ALERTS_WEBHOOK_URL: ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
           DISCORD_RESIGN_MENTION: ${{ secrets.DISCORD_RESIGN_MENTION }}
+          # Every new post goes to the highlights channel, beside the YouTube game reels.
+          DISCORD_HIGHLIGHTS_WEBHOOK_URL: ${{ secrets.DISCORD_HIGHLIGHTS_WEBHOOK_URL }}
           # The readers' re-signing push (user_preferences.notify_wpbl_resigns).
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

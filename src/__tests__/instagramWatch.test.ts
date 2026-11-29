@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   classifyCaption, playerIndex, fold, toRows, resignMessage, tokenWarning, ACCOUNTS, plannedMoves, etDate,
   needsReview, rosterSurnames, reviewMessage, tradeMessage, repeatsTrade, tradePushes, newTrades,
+  isPostable, postMessage,
 } from '../../scripts/watch-wpbl-instagram.mjs'
 import { ROSTERS_2026 } from '../wpbl/offseason2027'
 
@@ -348,5 +349,38 @@ describe('newTrades', () => {
     const rows = [{ id: 1, trade_id: 'a' }, { id: 2, trade_id: 'a' }, { id: 3, trade_id: 'b' }]
     expect(newTrades(rows, []).map(r => r.id)).toEqual([1, 2, 3])
     expect(newTrades(rows, ['b']).map(r => r.id)).toEqual([1, 2])
+  })
+})
+
+// Real captions from Nov 2026. Every post from the five accounts reaches the highlights channel,
+// except merch, which the shop feed announces from the store.
+describe('the highlights channel', () => {
+  const post = (over: Record<string, unknown>) => ({
+    media_id: '1', account: 'wpbl_hunters', team_id: 'BOS', media_type: 'VIDEO',
+    permalink: 'https://www.instagram.com/reel/abc/', posted_at: '2026-11-27T19:32:40Z',
+    caption: 'This energy. ⚡️ Ready for more in 2027. 🦅', ...over,
+  })
+
+  it('takes reels, photos and carousels from the clubs and the league', () => {
+    expect(isPostable(post({}))).toBe(true)
+    expect(isPostable(post({ media_type: 'IMAGE' }))).toBe(true)
+    expect(isPostable(post({ media_type: 'CAROUSEL_ALBUM', account: 'wpbl_official', team_id: null }))).toBe(true)
+  })
+
+  it('skips merch', () => {
+    expect(isPostable(post({ caption: 'So fresh. 😮‍💨 Home & away jerseys are back in stock. Available now in adult & youth sizes.' }))).toBe(false)
+    expect(isPostable(post({ caption: 'Official on-field jerseys are BACK!! Adult & youth sizes available now.' }))).toBe(false)
+  })
+
+  // The embed bot draws the handle and the caption from the link, so the message carries neither.
+  it('posts only the account linked to the post, and pings nobody', () => {
+    const msg = postMessage(post({ caption: '“GAME 5 ✋BABY!”\n🎥: win cam @everyone', team_id: 'SF' }))
+    expect(msg.content).toBe('📸 [San Francisco Firebells](https://www.instagram.com/reel/abc/)')
+    expect(msg.allowed_mentions).toEqual({ parse: [] })
+  })
+
+  it('names the league account WPBL', () => {
+    expect(postMessage(post({ account: 'wpbl_official', team_id: null })).content)
+      .toBe('📸 [WPBL](https://www.instagram.com/reel/abc/)')
   })
 })

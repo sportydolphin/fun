@@ -3,11 +3,11 @@
  * post-wpbl-discord-highlights.mjs: posts each new WPBL highlight into the fan server's
  * highlights channel, once, as it appears on the league's YouTube channel.
  *
- * TWO STREAMS, ONE CHANNEL. The league publishes game highlight REELS ("WPBL Highlights: Boston
- * Hunters @ San Francisco Firebells") and SHORTS, which are single-play vertical clips with
- * titles like "FIRST WPBL WALK-OFF" and "Denae Benites GRAND SLAM". Both are highlights and
- * both belong in the channel. They are separate streams here only because each is seeded
- * independently: see below.
+ * REELS ONLY. The league publishes game highlight REELS ("WPBL Highlights: Boston Hunters @ San
+ * Francisco Firebells") and SHORTS. Shorts were posted here too until Nov 28, 2026, when the
+ * channel moved to the league's and clubs' Instagram (scripts/watch-wpbl-instagram.mjs): the
+ * league uploads each Short to Instagram within a minute (13 of its 15 videos, Oct 3 to Nov 28),
+ * so posting both doubled every clip. The game reels are on YouTube alone, so they stay.
  *
  * It does not talk to YouTube. scripts/sync-wpbl-youtube.mjs already mirrors the channel's
  * uploads into `wpbl_videos` (classifying each one and resolving highlight titles to the
@@ -148,22 +148,16 @@ export const STREAMS = {
   // What the sync made of the TITLE. The league's reels announce themselves: "WPBL Highlights:
   // Boston Hunters @ San Francisco Firebells | August 28, 2026".
   reel: { label: 'highlight reel', matches: (v) => v.kind === 'highlight' },
-  // The SHAPE of the upload, which no title reveals. `is_short` comes from sync-wpbl-youtube's
-  // probe of youtube.com/shorts/<id>; null there means undetermined, and `=== true` is what
-  // keeps an undetermined video out of the channel rather than guessing it in.
-  short: { label: 'Short', matches: (v) => v.is_short === true },
+  // 'short' was the second stream until Nov 28, 2026; its rows stay in the table under that
+  // name. Instagram carries the same clips now (see the header).
 }
 
 /**
- * Which stream a video belongs to, or null for neither.
- *
- * REEL WINS A TIE, and the tie is real: the league could publish a game recap as a Short, and
- * two streams claiming one video would post it twice. Reel wins because its message is the
- * richer one, carrying the matchup and the date that the Short message has no way to know.
+ * Which stream a video belongs to, or null for none. A game recap uploaded as a Short is still
+ * a reel: `kind` comes from the title, whatever the shape.
  */
 export function streamOf(video) {
   if (STREAMS.reel.matches(video)) return 'reel'
-  if (STREAMS.short.matches(video)) return 'short'
   return null
 }
 
@@ -211,31 +205,13 @@ export function buildMessage(video, game, teams) {
   return {
     // A highlight should never ping a channel.
     allowed_mentions: { parse: [] },
-    content: streamOf(video) === 'short'
-      ? shortContent(video)
-      : reelContent(video, game, teams),
+    content: reelContent(video, game, teams),
   }
 }
 
 function reelContent(video, game, teams) {
   // Bare URL, last, on its own line: this is the one Discord expands into the player.
   return `🎬 **Highlights: ${headline(video, game, teams)}**\nhttps://www.youtube.com/watch?v=${video.video_id}`
-}
-
-/**
- * A Short says what it is in its own title, so the message gets out of the way.
- *
- * There is no matchup line and no date. The sync does not parse a Short's title (there is no
- * "<away> @ <home> | <date>" in "FIRST WPBL WALK-OFF"), and inventing one from the upload time
- * would be a guess printed as a fact. The title IS the headline the league wrote.
- *
- * The /shorts/ URL rather than /watch, though both unfurl to the same video: YouTube's oEmbed
- * reports the /shorts/ form as portrait and the /watch form as landscape, so this is what makes
- * Discord render the player in the shape the clip was filmed in rather than in a letterboxed
- * 16:9 box. Swap the two if the tall player turns out to eat too much of the channel.
- */
-function shortContent(video) {
-  return `🎥 **${video.title}**\nhttps://www.youtube.com/shorts/${video.video_id}`
 }
 
 // ─── Data ───────────────────────────────────────────────────────────────────
@@ -303,14 +279,12 @@ async function main() {
   let query = supabase
     .from('wpbl_videos')
     .select('video_id, title, published_at, kind, is_short, game_id, away_hint, home_hint, game_date_hint')
-    // Either stream. `is_short.is.true` and not `is_short.not.is.false`: an undetermined probe
-    // leaves the column null, and null must stay out of the channel rather than being guessed in.
-    .or('kind.eq.highlight,is_short.is.true')
+    .eq('kind', 'highlight')
     // The league's channel only. wpbl_videos also mirrors WPBL from Day 1, a fan channel we
     // embed on the site with permission, and that permission says nothing about reposting
     // their uploads into the fan server. Their classifier never emits 'highlight' and they are
-    // never probed for Shorts, so today neither half of the `or` could match one of their rows,
-    // but that is two coincidences standing in for a rule.
+    // never probed for Shorts, so today the kind filter could not match one of their rows, but that
+    // is a coincidence standing in for a rule.
     .eq('channel_id', LEAGUE_CHANNEL_ID)
     .order('published_at', { ascending: true })
   if (!SEED) query = query.gte('published_at', cutoff)

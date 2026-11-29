@@ -39,6 +39,10 @@
  * person to record from /admin. Once recorded, the run pushes it to readers: the browser cannot
  * send a push, so every traded row with no `pushed_at` is sent here and stamped.
  *
+ * EVERY POST GOES TO THE HIGHLIGHTS CHANNEL. Every new photo, carousel and reel from all five
+ * accounts, merch aside, is posted once to DISCORD_HIGHLIGHTS_WEBHOOK_URL and stamped in
+ * discord_posted_at, as the account's name linked to the post; the server's embed bot draws the rest.
+ *
  * Usage:
  *   npm run instagram-watch                 # read, record, announce what is due
  *   npm run instagram-watch -- --dry-run    # read and classify; writes nothing, posts nothing
@@ -50,6 +54,7 @@
  *   DISCORD_RESIGN_WEBHOOK_URL  where re-signings go. Falls back to DISCORD_ALERTS_WEBHOOK_URL
  *                               so the job is useful before its own channel exists.
  *   DISCORD_RESIGN_MENTION      optional user or role mention, e.g. "<@123…>".
+ *   DISCORD_HIGHLIGHTS_WEBHOOK_URL  where every post goes. Unset: no reels, nothing else changes.
  *   VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT  for the readers' re-signing push.
  *                               Without them the move is still recorded and announced; only
  *                               the push is skipped, and the run says so.
@@ -90,6 +95,9 @@ const TOKEN = (process.env.META_ACCESS_TOKEN ?? '').trim()
 const IG_USER_ID = (process.env.META_IG_USER_ID ?? '').trim()
 const WEBHOOK = (process.env.DISCORD_RESIGN_WEBHOOK_URL || process.env.DISCORD_ALERTS_WEBHOOK_URL || '').trim()
 const MENTION = (process.env.DISCORD_RESIGN_MENTION ?? '').trim()
+// The highlights channel, beside the YouTube game reels. Unset: no posts there, and the rest of
+// the run is unaffected.
+const HIGHLIGHTS_WEBHOOK = (process.env.DISCORD_HIGHLIGHTS_WEBHOOK_URL ?? '').trim()
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
 const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
@@ -463,6 +471,36 @@ export function tradePushes(rows, nameOf) {
   })
 }
 
+// ─── The highlights channel ─────────────────────────────────────────────────
+
+// A post older than this is marked handled without posting: after a token lapse or a stopped
+// workflow, a week-old post arriving in the channel reads as news. The highlights poster's window.
+const POST_WINDOW_DAYS = 4
+
+// Jersey drops and restocks. The shop channel already announces those from the store itself.
+const MERCH = /\b(back in stock|in stock|available now|restock\w*|shop|merch|jerseys?|order (now|yours|today))\b/
+
+/**
+ * Whether a post goes to the highlights channel: anything from the five accounts but merch. The
+ * league's YouTube Shorts are no longer posted (post-wpbl-discord-highlights.mjs) because the
+ * league puts each one here within a minute. Pure.
+ */
+export function isPostable(row) {
+  return !MERCH.test(String(row.caption ?? '').replace(/[‘’]/g, "'").toLowerCase())
+}
+
+/**
+ * The account's name linked to the post, and nothing else. The server's embed bot reads the link
+ * and draws the handle, the caption and the player, so a caption here printed it twice.
+ */
+export function postMessage(row) {
+  const team = row.team_id ? TEAM_NAMES[row.team_id] ?? row.account : 'WPBL'
+  return {
+    content: `📸 [${team}](${row.permalink})`,
+    allowed_mentions: { parse: [] },
+  }
+}
+
 export function tokenWarning(daysLeft) {
   const when = daysLeft <= 0 ? 'has lapsed' : `lapses in ${Math.ceil(daysLeft)} day${Math.ceil(daysLeft) === 1 ? '' : 's'}`
   return `⚠️ Instagram watcher: the Meta token's data access ${when}. Generate a new token in the Graph API Explorer (wpbl watcher app), extend it in the Access Token Debugger, and replace META_ACCESS_TOKEN in GitHub secrets.`
@@ -513,6 +551,16 @@ async function post(content, mention = '') {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`Discord ${res.status}: ${await res.text().catch(() => '')}`)
+}
+
+async function postToHighlights(payload) {
+  const res = await fetch(HIGHLIGHTS_WEBHOOK, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`Discord highlights ${res.status}: ${await res.text().catch(() => '')}`)
 }
 
 /**
@@ -794,6 +842,38 @@ async function main() {
   }
   if (flagged) console.log(`Flagged ${flagged} for review.`)
 
+  // Every post to the highlights channel, once each (discord_posted_at). From the table, not the
+  // rows in view, so a webhook outage retries next run. Oldest first, so the channel reads in order.
+  let shared = 0
+  if (HIGHLIGHTS_WEBHOOK || DRY_RUN) {
+    let queue = rows
+    if (!DRY_RUN) {
+      const { data, error } = await supabase.from('wpbl_instagram_posts')
+        .select('media_id, account, team_id, permalink, caption, media_type, posted_at')
+        .is('discord_posted_at', null)
+        .order('posted_at', { ascending: true })
+      if (error) throw new Error(`Reading unposted posts: ${error.message}`)
+      queue = data
+    }
+    const postCutoff = new Date(Date.now() - POST_WINDOW_DAYS * 86_400_000).toISOString()
+    for (const row of queue) {
+      if (isPostable(row) && row.posted_at >= postCutoff) {
+        if (DRY_RUN) console.log(`\n─── would post to highlights ───\n${postMessage(row).content}\n────────────────────────────────\n`)
+        else await postToHighlights(postMessage(row))
+        shared++
+      }
+      if (!DRY_RUN) {
+        // Merch and stale posts are stamped too, so they are judged once rather than every run.
+        const { error } = await supabase.from('wpbl_instagram_posts')
+          .update({ discord_posted_at: new Date().toISOString() }).eq('media_id', row.media_id)
+        if (error) throw new Error(`Marking ${row.media_id} posted: ${error.message}`)
+      }
+    }
+    if (shared) console.log(`Posted ${shared} to the highlights channel.`)
+  } else {
+    console.log('No DISCORD_HIGHLIGHTS_WEBHOOK_URL, so nothing to the highlights channel.')
+  }
+
   let token_warned = false
   try {
     const days = await tokenDaysLeft()
@@ -815,7 +895,7 @@ async function main() {
     error: errors.length ? errors.join(' | ').slice(0, 500) : null,
   })
   if (DRY_RUN) console.log('\nDry run: nothing written, nothing sent.')
-  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${flagged} flagged` }
+  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${flagged} flagged, ${shared} to highlights` }
 }
 
 if (IS_ENTRYPOINT) {
