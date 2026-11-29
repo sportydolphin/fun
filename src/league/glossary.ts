@@ -55,6 +55,10 @@ export const termPlain = (terms: GlossaryTerms, k: string): string | null => ter
 export const glossaryTermKey = (k: string): string =>
   `term-${k.replace(/\+/g, '-plus').replace(/-$/, '-minus').replace(/%/g, '-pct').replace(/\//g, '-per-').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 
+/** The scroll request's name for a rule, and so the anchor the glossary draws above it. Not the
+ *  rule's own id, which is already its anchor for a plain `#qualifying` link and stays one. */
+export const ruleScrollKey = (id: string): string => `rule-${id}`
+
 // "what is OPS+", "what does FIP stand for", "wRC+ meaning": a question about what a stat IS.
 const ASKED_BEFORE = /^(?:what(?:'s| is| are| does)?|whats|define|definition of|meaning of|explain)\s+(?:an?\s+|the\s+)?/
 const ASKED_AFTER = /\s+(?:mean|means|meaning|stand for|stands for|definition|defined|abbreviation)$/

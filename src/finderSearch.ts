@@ -19,13 +19,14 @@ import { MLB_GLOSSARY_PAGE, mlbClubById, mlbTeamPath, mlbUrlFor } from './mlb/ro
 import { WPBL_FINDER_CLUBS, WPBL_FINDER_OPTS, WPBL_FINDER_SIDES, wpblFinderHref } from './wpbl/finderLink'
 import { WPBL_TEAMS } from './wpbl/constants'
 import { WPBL_GLOSSARY_PAGE, wpblSeriesPath, wpblTeamPath } from './wpbl/routes'
-import { askedTerms, glossaryTermKey } from './league/glossary'
+import { askedTerms, glossaryTermKey, ruleScrollKey } from './league/glossary'
 import { asksForMost, inningRecord, paRankFinder, recordFinder, scopedRankFinder } from './league/finderAsk'
 import { parsePaRecord, type PaRecordQuestion } from './league/paRecords'
 import { parsePlayerQuestion, type RosterPlayer } from './league/playerQuestion'
 import { positionFilterDef } from './league/positionFilter'
-import { MLB_STAT_TERMS } from './mlb/statGlossary'
-import { STAT_TERMS } from './wpbl/glossary'
+import { MLB_RULES, MLB_STAT_TERMS } from './mlb/statGlossary'
+import { STAT_TERMS, WPBL_RULES } from './wpbl/glossary'
+import type { GlossaryRule } from './league/glossary'
 import type { LeaderAsk, LeaderPeek, PlayerQuestionRow } from './mlb/state/SearchBridgeContext'
 
 export type FinderSection = 'wpbl' | 'mlb'
@@ -799,4 +800,34 @@ export function definitionSuggestions(section: FinderSection, text: string): { r
       subtitle: terms[k].plain ?? 'Rules & glossary', href: page, scrollTo: glossaryTermKey(k),
     })),
   }
+}
+
+// ─── The glossary's rules ─────────────────────────────────────────────────────
+//
+// THE RULES WERE UNSEARCHABLE. Each glossary page opens on the questions a reader asks about the
+// league ("Why is a .500 hitter missing from the leaderboard?"), and the box answered none of them:
+// "qualified" offered only the examples (Nov 29, 2026). Each rule is found by the words a reader
+// would use for it. A word that is also a stat ("wins", "saves", "playoffs") counts only inside a
+// question about the rule, or "saves" would answer with the save rule instead of the saves leaders.
+
+/** The words for each rule, by its id, in both sections: an id a section lacks reads nothing. */
+const RULE_WORDS: Record<string, RegExp> = {
+  'qualifying': /(?<![a-z])(?:qualif(?:y|ies|ied|ying|ier|iers|ication)|rate\s+titles?|min(?:imum)?\s+(?:plate\s+appearances|pa|innings|ip)|(?:pa|ip|plate\s+appearances|innings)\s+(?:minimum|needed|required|to\s+qualify))(?![a-z])/,
+  'winning-pitcher': /(?<![a-z])(?:winning\s+pitcher|who\s+gets\s+(?:the\s+)?(?:win|loss)|(?:get|earn|qualify\s+for)\s+(?:a|the)\s+win|win\s+rule|pitcher\s+wins?\s+rule|decisions?\s+rule)(?![a-z])/,
+  'save': /(?<![a-z])(?:save\s+(?:rule|situation|criteria)|what\s+(?:counts\s+as|is)\s+a\s+save|how\s+(?:do\s+you\s+get|does\s+a\s+pitcher\s+get)\s+a\s+save)(?![a-z])/,
+  'game-length': /(?<![a-z])(?:how\s+(?:many|long)\s+(?:innings|is\s+a\s+game|are\s+games)|game\s+length|length\s+of\s+a\s+game)(?![a-z])|^\s*(?:seven|7)[\s-]+innings?(?:\s+games?)?\s*$/,
+  'era-basis': /(?<![a-z])(?:era\s+(?:per|over|on)\s+(?:7|9|seven|nine)|era\s+(?:basis|scale)|why\s+(?:is\s+)?era\s+(?:7|seven))(?![a-z])/,
+  'extra-innings': /(?<![a-z])(?:extra[\s-]innings?\s+rules?|what\s+happens\s+in\s+extra|(?:ghost|automatic|placed|zombie|manfred)\s+runner|runner\s+(?:on|at)\s+second\s+in\s+extras?)(?![a-z])/,
+  'postseason': /(?<![a-z])(?:(?:playoffs?|postseason)\s+(?:format|rules|structure|work)|how\s+(?:do|does)\s+(?:the\s+)?(?:playoffs?|postseason)\s+work|how\s+many\s+teams\s+make\s+(?:the\s+)?(?:playoffs|postseason))(?![a-z])/,
+}
+
+/** The section's rules the text asks about, as rows that open the glossary at the rule. */
+export function ruleSuggestions(section: FinderSection, text: string): DefinitionSuggestion[] {
+  const t = ` ${text.toLowerCase().replace(/[?!.,]/g, ' ').replace(/\s+/g, ' ')} `
+  if (t.trim().length < 4) return []
+  const rules: readonly GlossaryRule[] = section === 'mlb' ? MLB_RULES : WPBL_RULES
+  const page = section === 'mlb' ? MLB_GLOSSARY_PAGE : WPBL_GLOSSARY_PAGE
+  return rules.filter(r => RULE_WORDS[r.id]?.test(t)).map(r => ({
+    key: `rule-${r.id}`, title: r.question, subtitle: 'Rules & glossary', href: page, scrollTo: ruleScrollKey(r.id),
+  }))
 }
