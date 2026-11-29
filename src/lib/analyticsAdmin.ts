@@ -76,6 +76,8 @@ export interface PalettePick   {
   section: string; kind: string; events: number; browsers: number; avg_rank: number | null; top: number; typed: number
   /** Picks of a row only the typo fallback found. Absent until 20261014194835 runs. */
   forgiving?: number
+  /** Picks of a row that answered a question finished from what was typed. Absent until 20261129140000 runs. */
+  completed?: number
 }
 export interface PaletteFinder { section: string; side: string; events: number; browsers: number; clubs: number; ignored: number }
 /** Text the box offered nothing for. Absent until 20261014183000_add_palette_missed_queries.sql runs. */
@@ -859,6 +861,8 @@ export interface SearchLogRow {
   shown: number | null
   top: boolean
   forgiving: boolean
+  /** Answered a question finished from what was typed ("inh" read as "inherited runners"). */
+  completed?: boolean
   /** A short hash of the browser id, enough to follow one reader down the list. */
   browser: string
   me: boolean
@@ -870,6 +874,8 @@ export interface SearchLog {
   totals: {
     opened: number; opened_browsers: number; searches: number; browsers: number
     picked: number; closed: number; nothing: number; top_row: number; forgiving: number
+    /** Absent until 20261129140000 runs. */
+    completed?: number
     avg_rank: number | null; avg_typed: number | null
   }
   daily: Array<{ day: string; picked: number; closed: number; nothing: number }>

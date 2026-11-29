@@ -2,7 +2,7 @@
 // showed its examples until the phrase was whole, while a name answered from its third letter.
 
 import { describe, expect, it } from 'vitest'
-import { completeQuestion } from '../finderParse'
+import { completeQuestion, typedPastStat } from '../finderParse'
 
 describe('completeQuestion', () => {
   it("finishes a stat from its first letters, one finish per stat, the box score's most asked first", () => {
@@ -47,5 +47,35 @@ describe('completeQuestion', () => {
   it('never ends a finish on a preposition, which only starts a split', () => {
     for (const typed of ['stolen', 'ste', 'hits', 'home runs'])
       for (const q of completeQuestion(typed)) expect(q, typed).not.toMatch(/ (?:off|of|by|vs|against|to|for|with)$/)
+  })
+
+  // Nov 29, 2026: "basero" offered nothing on its way to baserunning.
+  it('forgives one wrong letter once nothing matches as typed, on five letters or more', () => {
+    expect(completeQuestion('basero')).toContain('baserunning')
+    expect(completeQuestion('inherjted')[0]).toBe('inherited runners')
+    expect(completeQuestion('slg pxt')).toEqual(['slg pct'])
+    expect(completeQuestion('stolen bsse')[0]).toBe('stolen bases')
+  })
+
+  it('never forgives a slip in a short word, a first letter or a whole short word', () => {
+    // Four letters, a first letter, two slips, and names.
+    for (const typed of ['bsse', 'xaserun', 'bwserunx', 'kelsie', 'whitmore'])
+      expect(completeQuestion(typed), typed).toEqual([])
+    // Exact finishes win: a slip is never offered beside them.
+    expect(completeQuestion('baserun')).toEqual(['baserunners', 'baserunning'])
+  })
+})
+
+// Nov 29, 2026: "walk-of" read as walks and "steals of" as steals, since every reader matched the
+// shorter stat inside the longer phrase being typed.
+describe('typedPastStat', () => {
+  it('says when the text runs past a whole stat into a longer phrase', () => {
+    for (const typed of ['walk-of', 'steals of', 'steals of ', 'runs batted', 'whitmore walk-of'])
+      expect(typedPastStat(typed), typed).toBe(true)
+  })
+
+  it('leaves a stat typed whole, a stat being started and a slip alone', () => {
+    for (const typed of ['steals', 'steals ', 'inh', 'most strikeouts', 'basero', 'walk-offs', ''])
+      expect(typedPastStat(typed), typed).toBe(false)
   })
 })

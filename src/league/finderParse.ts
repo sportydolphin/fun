@@ -2304,44 +2304,97 @@ function vocab(): { phrase: string; key: string }[] {
   return out
 }
 
+/** One wrong letter, never a word's first: "basero" starts "baserunning". Only on a tail of five letters
+ *  or more, where one slip still leaves the word plain, and never a space for a letter, which would
+ *  join or split words rather than fix one. A tail as long as the phrase is a whole stat misspelled
+ *  ("slg pxt"), which takes six letters, the bar `fixStatTypos` sets: at five, "hamer" is a name. */
+function oneSlipPrefix(phrase: string, tail: string): boolean {
+  const letters = tail.replace(/ /g, '').length
+  if (letters < 5 || phrase.length < tail.length || (phrase.length === tail.length && letters < 6)) return false
+  let slips = 0
+  for (let i = 0; i < tail.length; i++) {
+    const a = tail[i], b = phrase[i]
+    if (a === b) continue
+    // Never a word's first letter, nor in a word of two letters: "hr in range au" is no misspelled
+    // "range runs", and a short word has too little left to say what it was meant to be.
+    const word = tail.slice(tail.lastIndexOf(' ', i) + 1).split(' ')[0]
+    if (i === 0 || tail[i - 1] === ' ' || a === ' ' || b === ' ' || word.length < 3 || ++slips > 1) return false
+  }
+  return slips === 1
+}
+
+/** The finishes for `text` and the typed tail they finish, or null: the work behind
+ *  `completeQuestion` and `typedPastStat`. */
+function finishTail(text: string, limit: number): { phrases: string[]; tail: string } | null {
+  const lower = text.toLowerCase().replace(/\s+/g, ' ').replace(/^ /, '')
+  const trailing = lower.endsWith(' ')
+  const words = lower.trim().split(' ').filter(Boolean)
+  if (!words.length) return null
+  const list = vocab()
+  // EXACT FIRST, THEN ONE SLIP. A slip is a guess, so it is tried only once no tail of any length
+  // starts a phrase as typed, and only against the stats: a question word ("in a game") is short
+  // and common enough that a slip toward it is more often a different word. The tail is the stat
+  // part of the text, so a name before it is never what gets corrected.
+  for (const slip of [false, true]) {
+    for (let k = Math.min(4, words.length); k >= 1; k--) {
+      const head = words.slice(0, -k).join(' ')
+      const tail = words.slice(-k).join(' ') + (trailing ? ' ' : '')
+      const last = trailing ? '' : words[words.length - 1]
+      // A tail of whole words with nothing after it is the reader between words: only a phrase that
+      // goes on from there ("inherited " to "inherited runners") finishes it.
+      // One word: three letters alone, two after other words, and two alone for an abbreviation (checked
+      // per phrase below). A word typed whole with a space after it needs three letters too.
+      const word = words[words.length - 1]
+      if (k === 1 && (word.length < 2 || (trailing && word.length < 3))) continue
+      const byKey = new Map<string, string>()
+      for (const { phrase, key } of list) {
+        if (phrase === tail.trim()) continue
+        if (slip ? key.startsWith('q:') || !oneSlipPrefix(phrase, tail) : !phrase.startsWith(tail)) continue
+        // Two letters alone only for an abbreviation: one word of five letters or fewer.
+        if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
+        if (!byKey.has(key)) byKey.set(key, phrase)
+      }
+      if (!byKey.size) continue
+      // A stat before the question words ("what is in" is a stat being asked about, not "in a game"),
+      // then the order declared. Not the shortest finish: that put "holds" before "home runs".
+      const phrases = [...byKey.entries()]
+        .map(([key, p], i) => ({ p, i, word: key.startsWith('q:') ? 1 : 0 }))
+        .sort((a, b) => a.word - b.word || a.i - b.i)
+        .slice(0, limit)
+        .map(x => x.p)
+      return { phrases: phrases.map(p => (head ? `${head} ${p}` : p)), tail: slip ? '' : tail }
+    }
+  }
+  return null
+}
+
 /**
  * The typed text with its last words finished as each phrase they start, most asked first, at most
  * `limit`, one per stat: "inher" is ["inherited runners", "inherited runners scored"]. Empty when
  * nothing starts with them, or when they already are a whole phrase and nothing longer is wanted
- * (the readers answer the text as it is).
+ * (the readers answer the text as it is). One wrong letter is forgiven once nothing matches as
+ * typed, on five letters or more: "basero" is "baserunning".
  */
 export function completeQuestion(text: string, limit = 3): string[] {
-  const lower = text.toLowerCase().replace(/\s+/g, ' ').replace(/^ /, '')
-  const trailing = lower.endsWith(' ')
-  const words = lower.trim().split(' ').filter(Boolean)
-  if (!words.length) return []
-  const list = vocab()
-  for (let k = Math.min(4, words.length); k >= 1; k--) {
-    const head = words.slice(0, -k).join(' ')
-    const tail = words.slice(-k).join(' ') + (trailing ? ' ' : '')
-    const last = trailing ? '' : words[words.length - 1]
-    // A tail of whole words with nothing after it is the reader between words: only a phrase that
-    // goes on from there ("inherited " to "inherited runners") finishes it.
-    // One word: three letters alone, two after other words, and two alone for an abbreviation (checked
-    // per phrase below). A word typed whole with a space after it needs three letters too.
-    const word = words[words.length - 1]
-    if (k === 1 && (word.length < 2 || (trailing && word.length < 3))) continue
-    const byKey = new Map<string, string>()
-    for (const { phrase, key } of list) {
-      if (phrase === tail.trim() || !phrase.startsWith(tail)) continue
-      // Two letters alone only for an abbreviation: one word of five letters or fewer.
-      if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
-      if (!byKey.has(key)) byKey.set(key, phrase)
-    }
-    if (!byKey.size) continue
-    // A stat before the question words ("what is in" is a stat being asked about, not "in a game"),
-    // then the order declared. Not the shortest finish: that put "holds" before "home runs".
-    const phrases = [...byKey.entries()]
-      .map(([key, p], i) => ({ p, i, word: key.startsWith('q:') ? 1 : 0 }))
-      .sort((a, b) => a.word - b.word || a.i - b.i)
-      .slice(0, limit)
-      .map(x => x.p)
-    return phrases.map(p => (head ? `${head} ${p}` : p))
-  }
-  return []
+  return finishTail(text, limit)?.phrases ?? []
+}
+
+// A STAT TYPED PAST. "walk-of" is "walk-offs" on the way, and every reader saw "walk" first and
+// answered walks, since a hyphen ends a stat as a space does; "steals of" is "steals of home" and
+// read as steals (Nov 29, 2026). The readers match whole phrases anywhere in the text, so they cannot
+// tell a stat that ends the question from one the reader is still typing through.
+
+/**
+ * Whether the text ends partway into a longer phrase that begins with a whole stat: "walk-of",
+ * "steals of", "runs batted". Then the rows for the shorter stat answer a question nobody is
+ * asking, and the box goes by the finish instead. Not between words ("steals " still asks steals),
+ * and not when the tail is one word that only starts a stat ("inh"), where nothing was misread.
+ */
+export function typedPastStat(text: string): boolean {
+  const tail = finishTail(text, 1)?.tail.trim()
+  if (!tail) return false
+  const cut = Math.max(tail.lastIndexOf(' '), tail.lastIndexOf('-'))
+  if (cut <= 0 || cut === tail.length - 1) return false
+  const before = tail.slice(0, cut)
+  return before in STAT_ALIASES || before in RANK_ALIASES
 }

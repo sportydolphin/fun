@@ -280,8 +280,9 @@ them are load-bearing:
   `forgiving: true` (absent otherwise), counted per kind as `picks[].forgiving`; a question taken
   from Recent is `kind: 'recent'`, like a player taken from there. From Nov 28, 2026 a pick of a
   row that answered a question finished from what was typed (`completeQuestion`, "inher" read as
-  "inherited runners") carries `completed: true`, absent otherwise. No RPC counts it yet; read it
-  from `events.props` until the Search tab does.
+  "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
+  (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
+  `admin_search_log` in `totals.completed` and on each log row.
 - **Two events store typed text, and both only on a miss.** `wpbl_searched` keeps `q` when the
   query matched nothing (no player, club, Find reading, ranking or pair), and since Oct 14, 2026
   `command_palette_dismissed` keeps it, in both sections, when the box was closed having offered
