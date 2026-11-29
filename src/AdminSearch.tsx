@@ -165,6 +165,7 @@ function LogRow({ r, onBrowser }: { r: SearchLogRow; onBrowser: (b: string) => v
     r.typed ? `${r.typed} chars` : r.result === 'picked' ? 'No typing' : null,
     r.result === 'picked' && r.rank != null ? `Row ${r.rank + 1}` : null,
     r.forgiving ? 'Typo fix' : null,
+    r.completed ? 'Finished phrase' : null,
   ].filter(Boolean).join(' · ')
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.7, '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' } }}>
@@ -259,6 +260,8 @@ export default function AdminSearch() {
           ['Avg row', t.avg_rank == null ? '—' : `#${(t.avg_rank + 1).toFixed(1)}`],
           ['Avg typed', t.avg_typed == null ? '—' : `${t.avg_typed} chars`],
           ['Typo fixes', String(t.forgiving)],
+          // Taken before the phrase was whole: the box finished the stat ("inh" Tab "inherited runners").
+          ['Finished phrases', String(t.completed ?? 0)],
           ['Opened, nothing typed', String(Math.max(0, t.opened - t.searches))],
         ].map(([k, v]) => (
           <Typography key={k} sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>

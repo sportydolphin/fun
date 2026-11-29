@@ -1507,6 +1507,12 @@ export default function AdminPage() {
                       saved by typo matching {picks.reduce((n, p) => n + (p.forgiving ?? 0), 0)} of {picks.filter(p => p.kind === 'result').reduce((n, p) => n + p.events, 0)} player and club picks
                     </Typography>
                   )}
+                  {/* Rows taken before the phrase was whole, from a question the box finished (completeQuestion). */}
+                  {picks.some(p => p.completed) && (
+                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
+                      taken from a finished phrase {picks.reduce((n, p) => n + (p.completed ?? 0), 0)} of {sec.picked} picks
+                    </Typography>
+                  )}
                   {finder.length > 0 && (
                     <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
                       stat questions {finder.map(f => `${f.side} ${f.events}${f.clubs ? `, ${f.clubs} with a club` : ''}${f.ignored ? `, ${f.ignored} dropped a word` : ''}`).join(' · ')}

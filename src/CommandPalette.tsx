@@ -7,7 +7,7 @@ import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recor
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
-import { completeQuestion, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, parseFirstText } from './league/firsts'
 import { linkTo, navigate } from './nav'
@@ -480,6 +480,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last))
     return naming ? [] : completeQuestion(text)
   }, [text, results])
+  // "walk-of" on the way to "walk-offs": every reader sees "walk" and answers walks, so the typed
+  // text's own rows are a misreading and the finish answers in their place (typedPastStat).
+  const pastStat = useMemo(() => completions.length > 0 && typedPastStat(text), [completions, text])
   const firstAsk = useMemo(() => (resolveFirsts ? parseFirstText(text, sectionClubs(section)) : null), [text, resolveFirsts, section])
   const [firsts, setFirsts] = useState<{ text: string; rows: PlayAnswer[] } | null>(null)
   useEffect(() => {
@@ -565,7 +568,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // last key, and kept by row and question, so the same row asked the same thing answers at once.
   const statAsk = useMemo<PlayerStatAsk | null>(() => {
     // "whitmore av" asks Whitmore's AVG on the way to typing it.
-    const alias = typedStat(text) ?? (completions.length ? typedStat(completions[0]) : null)
+    const alias = (pastStat ? null : typedStat(text)) ?? (completions.length ? typedStat(completions[0]) : null)
     if (!alias) return null
     const columns: PlayerStatAsk['columns'] = {}
     for (const side of ['hitting', 'pitching', 'overall'] as const) {
@@ -576,7 +579,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // "Whitmore playoff hr": the postseason's line, on WPBL, the one section whose boards keep it.
     const post = section === 'wpbl' && typedPostseason(text)
     return { columns, lean: alias.lean ?? null, season: typedSeason(text), ...(post ? { post } : {}) }
-  }, [text, section, completions])
+  }, [text, section, completions, pastStat])
   // The question goes in the key, since one row is asked "avg" and then "hr" as the reader types.
   const statKey = statAsk ? JSON.stringify(statAsk) : null
   const answerKeys = useMemo(() => (statKey
@@ -596,6 +599,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // (names, games, plays) keep the typed text.
   const finishing = useMemo(() => {
     if (!completions.length) return false
+    if (pastStat) return true
     // A page named in full ("fielding", "standings") is the answer, as the groups below treat it.
     const q = text.trim().toLowerCase()
     if (sectionPages(section).some(p => p.label.toLowerCase() === q || PAGE_WORDS[p.label]?.includes(q))) return false
@@ -608,7 +612,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       // reading ("catcher a" read as games at catcher) are guesses at the letters, kept beside the
       // finishes (LOB%, catcher arm) rather than standing in for them.
       && !termAsked(definitionSuggestions(section, text))
-  }, [completions, section, text, seasonCount, resolvePaRecord, firstAsk])
+  }, [completions, pastStat, section, text, seasonCount, resolvePaRecord, firstAsk])
   /** Each reader's rows: the typed text's, or while finishing, those of every finished question
    *  that has any, a few at most, each marked with the finish it answers. */
   const readRows = useCallback(<T extends { key: string }>(read: (t: string) => T[], most = 3): (T & { completes?: string })[] => {
@@ -622,9 +626,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   /** A reader whose typed rows are a guess (a bare term, a Find reading): those rows when there are
    *  any, else the finishes', so a finish never hides what the letters themselves matched. */
   const typedOrFinished = useCallback(<T extends { key: string }>(read: (t: string) => T[], most = 3): (T & { completes?: string })[] => {
-    const own = read(text)
+    const own = pastStat ? [] : read(text)
     return own.length || !finishing ? own : readRows(read, most)
-  }, [finishing, text, readRows])
+  }, [finishing, pastStat, text, readRows])
   // Their peeks are asked like any other ranking's.
   const leaderRows = useMemo(() => readRows(t => leaderSuggestions(section, t, { seasonCount })), [readRows, section, seasonCount])
   const leaderAsks = useMemo(() => new Map(leaderRows.map(r => [r.key, r.ask])), [leaderRows])
@@ -813,7 +817,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A definition is asked of the first finish that is a term, so "what is in" asks one term, unless
     // the letters themselves are one ("lob" is LOB, shown beside the finish LOB%).
     const ownTerm = { ...definitionSuggestions(section, text), c: undefined as string | undefined }
-    const defined = !finishing || ownTerm.rows.length ? ownTerm
+    const defined = !finishing || (ownTerm.rows.length && !pastStat) ? ownTerm
       : completions.map(c => ({ ...definitionSuggestions(section, c), c: c as string | undefined })).find(d => d.rows.length) ?? ownTerm
     const definitions: Item[] = defined.rows.map(s => ({
       key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo, completes: defined.c,
@@ -912,7 +916,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, paRecords, paAsk, playerQs, more, finishing, completions, readRows, typedOrFinished])
+  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1070,6 +1074,22 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     }
   }
 
+  // THE FINISH, SHOWN IN THE BOX. "inh" reads "inh" + "erited runners" in gray, the phrase Tab writes,
+  // so a reader learns how a question is put without opening a row. Only a row a finished question
+  // answers, and only when that phrase goes on from the letters as typed: a name's row ("whit" Tab is
+  // "Kelsie Whitmore") rewrites the text rather than extending it, and gray text that disagreed with
+  // what Tab does would teach the wrong thing. Not while the rows are held from an earlier key.
+  const tabTo = answered && !holding ? flat[current]?.completes : undefined
+  const ghost = tabTo && tabTo.length > text.length && tabTo.toLowerCase().startsWith(text.toLowerCase())
+    ? tabTo.slice(text.length) : ''
+  // The overlay sits where the input draws its text, which is only true until that text scrolls
+  // sideways in a narrow box; past that the gray would land on top of the letters.
+  const [overflows, setOverflows] = useState(false)
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    setOverflows(!!el && el.scrollWidth > el.clientWidth)
+  }, [text])
+
   const empty = typedText && !answered && !searching && !holding
   let index = -1
 
@@ -1108,6 +1128,18 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
         <Search sx={{ fontSize: ICON_SIZE.md, color: 'text.secondary', flexShrink: 0 }} />
+        <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+        {ghost && !overflows && (
+          // The typed letters again, invisible, so the gray starts exactly where they end in any font.
+          // Hidden from assistive tech: the combobox already names the lit row, which says the same.
+          <Box aria-hidden data-testid="cmdk-ghost" sx={{
+            position: 'absolute', inset: 0, py: 0.5, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
+            fontSize: TYPE_SCALE.title, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
+          }}>
+            <Box component="span" sx={{ color: 'transparent' }}>{text}</Box>
+            <Box component="span" sx={{ color: 'text.secondary' }}>{ghost}</Box>
+          </Box>
+        )}
         <Box
           component="input"
           ref={inputRef}
@@ -1127,8 +1159,10 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
             flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 0.5,
             fontSize: TYPE_SCALE.title, fontFamily: 'inherit', color: 'text.primary',
             '&::placeholder': { color: 'text.secondary' },
+            position: 'relative', lineHeight: 'normal',
           }}
         />
+        </Box>
         {/* A phone has no Escape key, and the backdrop is a thin strip under a keyboard. */}
         <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ color: 'text.secondary', flexShrink: 0 }}>
           <Close sx={{ fontSize: ICON_SIZE.md }} />

@@ -107,3 +107,32 @@ describe('a question finished as it is typed, beside names', () => {
     expect(screen.queryByRole('option', { name: /WHIP/ })).not.toBeInTheDocument()
   })
 })
+
+// The finish Tab writes, shown in gray after the letters (Nov 29, 2026).
+describe('the finished phrase in the box', () => {
+  afterEach(() => cleanup())
+
+  it('shows the rest of the phrase after what was typed, and Tab writes it', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'inh')
+    expect(screen.getByTestId('cmdk-ghost').lastChild).toHaveTextContent('erited runners')
+    await user.keyboard('{Tab}')
+    expect(screen.getByRole('combobox')).toHaveValue('inherited runners ')
+  })
+
+  it('shows nothing when the lit row is a name, which Tab rewrites rather than extends', async () => {
+    const user = userEvent.setup()
+    box({ results: [row('player-1', 'Stephanie Example')] })
+    await user.type(screen.getByRole('combobox'), 'ste')
+    expect(screen.queryByTestId('cmdk-ghost')).not.toBeInTheDocument()
+  })
+
+  it('reads a stat typed past as the longer phrase, not the stat inside it', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'walk-of')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/Walk-offs/)
+    expect(screen.queryByRole('option', { name: /Most walks/ })).not.toBeInTheDocument()
+  })
+})

@@ -24,6 +24,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.270.0',
+    date:    '2026-11-29',
+    changes: [
+      {
+        short: 'Search: the finished phrase shows in the box',
+        full:  'While a stat is half typed, the rest of the phrase shows in gray after the letters ("inh" then "erited runners"), and Tab writes it.',
+      },
+      {
+        short: 'Search: one wrong letter in a stat',
+        full:  'A stat with one wrong letter is still finished once the word has five letters: "basero" is baserunning, "slg pxt" is SLG. Names are left alone.',
+      },
+      {
+        short: 'Search: a stat typed past is no longer read on its own',
+        full:  '"walk-of" shows walk-offs instead of walks, and "steals of" shows steals of home instead of stolen bases.',
+      },
+    ],
+  },
+  {
     version: '1.269.0',
     date:    '2026-11-28',
     changes: [
