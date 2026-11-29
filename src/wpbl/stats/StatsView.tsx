@@ -11,7 +11,7 @@ import {
   fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons,
 } from '../api'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
-import { playerValueSeasons, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
+import { playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
 import { runEnvironmentCurrent } from '../derive/runEnvironment'
 import { storedSeasonClubs, viewPlayerSeasons } from '../derive/playerSeasons'
 import { wobaWeights, fipWeights } from '../derive/linearWeights'
@@ -919,11 +919,11 @@ export default function WpblStatsView({
           cs: scope === 'regular' && armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
         },
       }
-      // Every Overall figure is against the average, so the league's line is zero across and
-      // has no rate to print; the zero row keeps the type honest.
-      : side === 'overall' ? EMPTY_VALUE_TOTALS
+      // Every Overall run figure is against the average, so the league's is zero; only the rates
+      // (pLI, gmLI, IR-S%) print, from every player's sums (`leagueValueTotals`).
+      : side === 'overall' ? (valueSeasons ? leagueValueTotals(valueSeasons.map(s => s.totals)) : EMPTY_VALUE_TOTALS)
       : league.pitching,
-    [side, league, fielding, lines.batting, armCs, games, scope])
+    [side, league, fielding, lines.batting, armCs, games, scope, valueSeasons])
   // RATES ONLY. A league total of home runs is not an average of anything a row here holds,
   // and a per-player mean would be dragged down by every pitcher's empty batting line, so the
   // counting cells are left empty rather than holding a number that means something else.

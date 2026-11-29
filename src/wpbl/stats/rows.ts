@@ -1,5 +1,5 @@
 import type { WpblValueTotals, PlayerValueSeason } from '../derive/playerValue'
-import { compareRows } from '../leaderOrder'
+import { compareRows, overallSample } from '../leaderOrder'
 import { wpblFullName } from '../constants'
 import { buildPositionIndex, displayPositionFromIndex } from '../positions'
 import {
@@ -182,7 +182,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   // rather than games: a 1.000 off forty chances outranks one off four.
   const sample = (r: Row) => side === 'pitching' ? (r.totals as WpblPitchingTotals).outs
     : side === 'fielding' ? (r.totals as WpblFieldingTotals).tc
-    : side === 'overall' ? (r.totals as WpblValueTotals).pa + (r.totals as WpblValueTotals).outs
+    : side === 'overall' ? overallSample(r.totals as WpblValueTotals, activeCol.key)
     : plateAppearances(r.totals as WpblBattingTotals)
   // Then the name, so a tie reads the same whichever source built the rows (leaderOrder.ts).
   return built.sort((a, b) => compareRows(val(a), val(b), sortAsc, sample(a), sample(b), a.label, b.label))

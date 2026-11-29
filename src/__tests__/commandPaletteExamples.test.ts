@@ -7,13 +7,13 @@ import { describe, expect, it } from 'vitest'
 import { PALETTE_EXAMPLES } from '../CommandPalette'
 import { clubPageSuggestions, definitionSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, playerQuestionRows, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, sectionClubs, teamRankSuggestions } from '../finderSearch'
 import { mightBeFinderQuestion } from '../finderGate'
-import { parseCompareText, parseGameQuery, typedPart, typedStat } from '../league/finderParse'
+import { parseCompareText, parseGameQuery, parseLeagueText, typedPart, typedStat } from '../league/finderParse'
 import type { NavSection } from '../sectionNav'
 import { parseFirstText } from '../league/firsts'
 import { paRecordQuestion } from '../finderSearch'
 
 type Shows = 'name' | 'stat' | 'part' | 'leader' | 'team' | 'game' | 'series' | 'compare' | 'find' | 'first' | 'pa_record' | 'club' | 'term' | 'page'
-  | 'player' | 'matchup' | 'position' | 'scoped' | 'record'
+  | 'player' | 'matchup' | 'position' | 'scoped' | 'record' | 'league'
 
 // The names a player question reads in the examples. The live box reads every player; this is the floor.
 const ROSTER = [
@@ -44,10 +44,11 @@ const answers: Record<Shows, (s: NavSection, q: string) => boolean> = {
   position: (s, q) => positionRankSuggestions(s, q).length > 0,
   scoped: (s, q) => scopedRankSuggestions(s, q).length > 0,
   record: (s, q) => recordSuggestions(s, q).length > 0,
+  league: (_s, q) => !!parseLeagueText(q),
 }
 
 const SHOWS: Record<NavSection, Shows[]> = {
-  wpbl: ['name', 'stat', 'player', 'player', 'matchup', 'compare', 'leader', 'position', 'scoped', 'scoped', 'scoped', 'scoped', 'team',
+  wpbl: ['name', 'stat', 'player', 'player', 'matchup', 'compare', 'leader', 'position', 'scoped', 'scoped', 'scoped', 'scoped', 'team', 'league',
     'record', 'find', 'pa_record', 'first', 'find', 'find', 'game', 'series', 'find', 'club', 'term', 'page', 'name'],
   mlb: ['name', 'stat', 'part', 'compare', 'leader', 'position', 'game', 'scoped', 'team', 'record', 'find', 'game', 'club', 'term', 'page', 'name'],
 }

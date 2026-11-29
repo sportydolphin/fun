@@ -4,7 +4,7 @@ import { PlayerPortrait } from './ui'
 import { useWpblPlayerLink } from './LinkContext'
 import { LeaderCard, LeaderCardSkeleton, LEADER_GRID_SX, LEADERS_SHOWN, PORTRAIT_PX, printedRanks } from '../ui/leaders'
 import { plateAppearances, type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals } from './stats'
-import { compareRows } from './leaderOrder'
+import { compareRows, overallSample } from './leaderOrder'
 import { useEraBasis } from './EraBasisContext'
 import type { WpblPlayer } from './types'
 import type { WpblValueTotals } from './derive/playerValue'
@@ -99,6 +99,9 @@ export function leadersFor<T extends LeaderTotals>(
     : side === 'fielding' ? (t as WpblFieldingTotals).tc
     : side === 'overall' ? (t as WpblValueTotals).pa + (t as WpblValueTotals).outs
     : plateAppearances(t as WpblBattingTotals)
+  // The tiebreak is the sample, except on Overall, where IR and IR-S% break on inherited runners
+  // (`overallSample`, which the table and search read too). The qualifier keeps playing time.
+  const tie = (t: T) => (side === 'overall' ? overallSample(t as WpblValueTotals, col.key) : sample(t))
   const qualifies = (t: T) => !qual.active || (side === 'pitching' ? sample(t) >= qual.minOuts
     : side === 'fielding' ? (t as WpblFieldingTotals).g >= qual.minG : sample(t) >= qual.minPa)
   const pool = seasons
@@ -108,7 +111,7 @@ export function leadersFor<T extends LeaderTotals>(
     // A counting stat nobody has any of is not a lead. Zero saves at the top of Saves in April
     // would print five names under a number that ranks nobody.
     .filter(x => col.rate || x.v > 0)
-    .sort((a, b) => compareRows(a.v, b.v, !!col.lowerBetter, sample(a.s.totals), sample(b.s.totals), a.s.player.name, b.s.player.name))
+    .sort((a, b) => compareRows(a.v, b.v, !!col.lowerBetter, tie(a.s.totals), tie(b.s.totals), a.s.player.name, b.s.player.name))
     .slice(0, LEADERS_SHOWN)
   const texts = pool.map(x => (col.display ? col.display(x.s.totals) : String(col.value(x.s.totals))))
   const ranks = printedRanks(texts)
