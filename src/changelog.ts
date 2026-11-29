@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.272.0',
+    date:    '2026-11-29',
+    changes: [
+      {
+        short: 'WPBL search: fouls over the season',
+        full:  'Search answers fouls from every pitch of the season: "fouls" names who has fouled off the most, "fouls allowed" the pitcher who has given up the most, and "Whitmore fouls" a player’s total and place. "Most fouls" also still shows the most in one plate appearance.',
+      },
+      {
+        short: 'WPBL search: a country by name',
+        full:  'A country typed alone lists the league’s players from there: "canada", "japan", "Team USA", "australia players".',
+      },
+    ],
+  },
+  {
     version: '1.271.0',
     date:    '2026-11-29',
     changes: [

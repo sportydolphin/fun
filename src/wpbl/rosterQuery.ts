@@ -44,6 +44,13 @@ const DEMONYMS: Readonly<Record<string, string>> = {
   korean: 'south korea', venezuelan: 'venezuela', french: 'france', british: 'united kingdom', dutch: 'netherlands',
   cuban: 'cuba', 'puerto rican': 'puerto rico', taiwanese: 'taiwan', dominican: 'dominican republic', colombian: 'colombia',
 }
+// A COUNTRY TYPED ALONE IS ITS PLAYERS. "canada" found only an MLB player called Canada, though 18 of
+// the league's players are Canadian (Nov 29, 2026). Every country the demonyms name, and the everyday
+// names of the ones whose hometowns spell them otherwise. "us" is left out: it is a word before it is
+// a country. Nor any country that is also a first name ("Jordan", "Chad"), which none of these is.
+const COUNTRY_WORDS: ReadonlySet<string> = new Set([
+  ...Object.values(DEMONYMS), 'curacao', 'america', 'united states', 'uk', 'england', 'britain', 'great britain', 'korea',
+])
 const ORDINAL_ROUND: Readonly<Record<string, number>> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -112,11 +119,14 @@ function birthQuery(t: string, today: string): RosterQuery | null {
   }
 }
 
-/** "players from Canada", "from California", "born in Japan", "Australians", "Canadian players". */
+/** "players from Canada", "from California", "born in Japan", "Australians", "Canadian players",
+ *  "Canada", "Team Japan". */
 function placeQuery(t: string): RosterQuery | null {
   const from = t.match(/^(?:players? )?(?:from|born in) (?:the )?([a-z][a-z .'-]+)$/)
   const demonym = t.match(/^([a-z ]+?)s?(?: players?)?$/)
-  const place = from ? from[1].trim() : demonym && DEMONYMS[demonym[1]] ? DEMONYMS[demonym[1]] : null
+  const bare = t.match(/^(?:team )?([a-z][a-z .'-]+?)(?: players?)?$/)
+  const place = from ? from[1].trim() : demonym && DEMONYMS[demonym[1]] ? DEMONYMS[demonym[1]]
+    : bare && COUNTRY_WORDS.has(bare[1]) ? bare[1] : null
   if (!place || MONTHS.some(m => m === place || m.slice(0, 3) === place)) return null
   return { keep: p => fromPlace(p.hometown, place), order: 'name', note: 'hometown' }
 }

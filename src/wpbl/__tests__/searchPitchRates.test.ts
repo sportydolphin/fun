@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePitchRateText, pitchRateRows } from '../searchPitchRates'
+import { parsePitchCountText, parsePitchRateText, pitchCountRows, pitchRateRows } from '../searchPitchRates'
 import type { PitchBoard, PitchProfile } from '../derive/pitches'
 import type { WpblPlayer } from '../types'
 
@@ -41,5 +41,35 @@ describe('pitchRateRows', () => {
   it("gives a player's rate and place", () => {
     expect(pitchRateRows(parsePitchRateText('whitmore whiff rate')!, board, mins, 2026, [a, b, c])[0])
       .toMatchObject({ title: 'Kelsie Whitmore whiff rate', detail: '20.0% · 2026 · 2nd of 2 pitchers · league 15.0%' })
+  })
+})
+
+// Nov 29, 2026: fouls had only the plate-appearance record; "fouls" alone offered nothing.
+describe('fouls over the season', () => {
+  const player = (id: string, name: string) => ({ id, name } as WpblPlayer)
+  const a = player('a', 'Kelsie Whitmore'), b = player('b', 'Ayami Sato')
+  const prof = (p: WpblPlayer, foul: number, pa: number) => ({ player: p, name: p.name, teamId: null, pa, counts: { foul } } as unknown as PitchProfile)
+  const board = { gameCount: 1, pitches: 300, pa: 80, league: {}, pitchers: [prof(b, 70, 90)], batters: [prof(a, 40, 50), prof(b, 55, 60)] } as unknown as PitchBoard
+
+  it('reads fouls bare, with a side, a year and a name', () => {
+    expect(parsePitchCountText('fouls')).toMatchObject({ side: 'hitting', who: null, season: null })
+    expect(parsePitchCountText('most foul balls 2026')).toMatchObject({ side: 'hitting', season: 2026 })
+    expect(parsePitchCountText('fouls allowed')).toMatchObject({ side: 'pitching' })
+    expect(parsePitchCountText('Whitmore fouls')).toMatchObject({ who: 'whitmore' })
+  })
+
+  it("leaves a plate appearance's and a game's fouls to their own records", () => {
+    for (const t of ['most fouls in a pa', 'most fouls in an at bat', 'most fouls in a game', 'fewest fouls', 'whiff rate'])
+      expect(parsePitchCountText(t), t).toBeNull()
+  })
+
+  it("names the season's most and a player's place", () => {
+    expect(pitchCountRows(parsePitchCountText('fouls')!, board, 2026, [a, b])).toEqual([expect.objectContaining({
+      title: 'Most fouls', detail: 'Ayami Sato leads with 55 · 2026',
+    })])
+    expect(pitchCountRows(parsePitchCountText('fouls allowed')!, board, 2026, [a, b])[0].title).toBe('Most fouls allowed')
+    expect(pitchCountRows(parsePitchCountText('whitmore fouls')!, board, 2026, [a, b])).toEqual([expect.objectContaining({
+      title: 'Kelsie Whitmore fouls', detail: '40 · 2026 · 2nd of 2 hitters · 50 PA',
+    })])
   })
 })
