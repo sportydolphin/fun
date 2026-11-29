@@ -44,6 +44,16 @@ describe('roster questions', () => {
     expect(parseRosterQuery('from', TODAY)).toBeNull()
   })
 
+  // Nov 29, 2026: "canada" found only an MLB player called Canada.
+  it('read a country typed alone as its players, and never a name or a city', () => {
+    const from = (t: string) => [lefty, righty, switcher].filter(p => parseRosterQuery(t, TODAY)!.keep(p, false))
+    expect(from('canada')).toEqual([lefty])
+    expect(from('Team USA')).toEqual([righty])
+    expect(from('america')).toEqual([righty])
+    expect(from('australia players')).toEqual([switcher])
+    for (const t of ['jordan', 'us', 'california', 'perth', 'cana']) expect(parseRosterQuery(t, TODAY), t).toBeNull()
+  })
+
   it('read birthdays on a settled date only, soonest first', () => {
     const q = parseRosterQuery('birthdays this week', TODAY)!
     expect([lefty, righty, switcher].filter(p => q.keep(p, false))).toEqual([righty])
