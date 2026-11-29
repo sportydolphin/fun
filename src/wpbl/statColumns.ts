@@ -67,6 +67,12 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   { key: 'g',   label: 'G',   value: t => t.g },
 ]
 
+function lobPct(t: WpblPitchingTotals): number | null {
+  const on = t.h + t.bb + t.hbp
+  const denom = on - 1.4 * t.hr
+  return denom > 0 ? Math.min(1, Math.max(0, (on - t.r) / denom)) : null
+}
+
 export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'era',  label: 'ERA',  value: t => t.era,  display: t => fmtTwo(t.era),  rate: true, lowerBetter: true },
   { key: 'whip', label: 'WHIP', value: t => t.whip, display: t => fmtTwo(t.whip), rate: true, lowerBetter: true },
@@ -94,6 +100,10 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'strikePct', label: 'STR%', value: t => t.strikePct,
     display: t => (t.strikePct == null ? '—' : `${Math.round(t.strikePct * 100)}%`), rate: true },
   { key: 'babip', label: 'BABIP', value: t => t.babip, display: t => fmtRate(t.babip), rate: true, lowerBetter: true },
+  // Strand rate, FanGraphs' estimate from the line alone: of the runners a pitcher put on, the share
+  // who did not score, with home runs taken out since they strand nobody. The other half of the gap
+  // between ERA and FIP, beside BABIP, which is the first. Runs, not earned runs, as FanGraphs.
+  { key: 'lobPct', label: 'LOB%', value: lobPct, display: t => fmtPct(lobPct(t)), rate: true },
   { key: 'bf',   label: 'BF',   value: t => t.bf },
   { key: 'p',    label: 'P',    value: t => t.pitches },
   { key: 'gs',   label: 'GS',   value: t => t.gs },
@@ -227,6 +237,7 @@ const runs = (v: number | null) => fmtRunValue(v)
 const warText = (v: number | null) => (v == null ? '—' : (Math.round(v * 100) / 100 || 0).toFixed(2).replace('-', '\u2212'))
 const batting = (t: WpblValueTotals, v: number) => (t.pa ? v : null)
 const pitching = (t: WpblValueTotals, v: number) => (t.outs ? v : null)
+const irsPct = (t: WpblValueTotals) => (t.ir ? (t.irs ?? 0) / t.ir : null)
 const catching = (t: WpblValueTotals, v: number) => (t.armAtt || t.cBlk ? v : null)
 export const OVR_COLS: Col<WpblValueTotals>[] = [
   { key: 'war',    label: 'WAR',    value: t => t.war,    display: t => warText(t.war) },
@@ -244,6 +255,10 @@ export const OVR_COLS: Col<WpblValueTotals>[] = [
   // through, at a low one a player who piled it up anyway. Stored rows older than these fields
   // read as a dash rather than a zero.
   { key: 'pli',    label: 'pLI',    value: t => (t.liPa ? t.liSum / t.liPa : null), display: t => fmtLeverage(t.liPa ? t.liSum / t.liPa : null), rate: true },
+  // Inherited runners, and the share of them who scored while this pitcher was still in
+  // (derive/inherited.ts). Beside gmLI: one says how big the spots were, this what came of them.
+  { key: 'ir',     label: 'IR',     value: t => (t.outs ? t.ir ?? null : null), display: t => (t.outs && t.ir != null ? String(t.ir) : '—') },
+  { key: 'irsPct', label: 'IR-S%',  value: irsPct, display: t => fmtPct(irsPct(t)), rate: true, lowerBetter: true },
   { key: 'gmli',   label: 'gmLI',   value: t => (t.reliefApps ? t.gmliSum / t.reliefApps : null), display: t => fmtLeverage(t.reliefApps ? t.gmliSum / t.reliefApps : null), rate: true },
   // The glove, part by part, for the Advanced view.
   { key: 'rng',    label: 'Rng',    value: t => t.rng,    display: t => runs(t.rng) },
