@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.267.1',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'Experimental: gray portrait backgrounds',
+        full:  'With experimental features on, WPBL player photos sit on a light gray background instead of the club color, on every page and on award share cards. Players without a photo keep their initials on the club color.',
+      },
+    ],
+  },
+  {
     version: '1.267.0',
     date:    '2026-11-28',
     changes: [
