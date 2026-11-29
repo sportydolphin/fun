@@ -1,37 +1,44 @@
-// Home's way into the 2027 rosters: each club's kept count out of the 10 it may keep, and its
-// newest addition. Kept, not re-signed: a player traded for counts toward the 10 (Boston, Nov 21, 2026). Until this card the rosters page was reachable only from the More menu and the
-// footer, while the window it tracks lasts twelve days.
+// Home's way into the 2027 rosters: each club's count toward the 20 it will carry, what that count is
+// made of, and the next date the league has published. Until this card the rosters page was
+// reachable only from the More menu and the footer.
 //
-// ONE ROW PER CLUB, ALWAYS TWO LINES, so the card is the same height loaded or not and whatever the
-// moves say: the skeleton is this card with no moves (`RostersCardView` with `moves` null).
+// The count is out of 20, not out of the 10 a club could keep: with the re-signing window closed
+// (Nov 20, 2026) a "7/10" read as a target Boston had missed, and the draft and free agency both add
+// to the same 20. There is no cap on the figure: New York's 10 kept and 11 picks come to 21.
+//
+// ONE ROW PER CLUB, ALWAYS TWO LINES, AND ONE MILESTONE LINE, so the card is the same height loaded or
+// not and whatever the moves say: the skeleton is this card with no moves (`RostersCardView` with
+// `moves` null). The milestone needs no data, so the skeleton draws the real words.
 //
 // It changes with the offseason (ROADMAP-PRIORITIES has the phases): the draft, free agency and
-// Opening Day each add a line here once the league publishes them, never before.
+// Opening Day each change a line here once the league publishes them, never before.
 import { Box, Skeleton, Typography } from '@mui/material'
-import type { WpblPlayer, WpblRosterMove, WpblTeam } from '../types'
+import type { WpblRosterMove, WpblTeam } from '../types'
 import { SectionCard, TeamBadge, TYPE_SCALE, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from '../ui'
 import { wpblFullName } from '../constants'
 import { WPBL_ROSTERS_PAGE } from '../routes'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
-import { NameLine } from '../../ui/NameText'
 import { track, EVENTS } from '../../lib/analytics'
 import { useWpblRosterMoves } from '../useRosterMoves'
-import { rosterBoards, MAX_RESIGNED, ROSTER_SEASON, CLUB_NAMES_2026 } from '../offseason2027'
+import {
+  rosterBoards, openPicks, rosterCount, rosterMakeup, nextMilestone, ROSTER_SIZE, ROSTER_SEASON, CLUB_NAMES_2026,
+} from '../offseason2027'
 
 const BADGE = 28
 
 const trackLink = (target: string) => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'rosters', target })
 
-export function RostersCard({ teams, players }: { teams: Map<string, WpblTeam>; players: WpblPlayer[] }) {
+export function RostersCard({ teams }: { teams: Map<string, WpblTeam> }) {
   const moves = useWpblRosterMoves()
-  return <RostersCardView teams={teams} players={players} moves={moves} />
+  return <RostersCardView teams={teams} moves={moves} now={Date.now()} />
 }
 
-export function RostersCardView({ teams, players, moves }: {
-  teams: Map<string, WpblTeam>; players: WpblPlayer[]; moves: readonly WpblRosterMove[] | null
+export function RostersCardView({ teams, moves, now }: {
+  teams: Map<string, WpblTeam>; moves: readonly WpblRosterMove[] | null; now: number
 }) {
   const boards = rosterBoards(moves ?? [])
-  const byId = new Map(players.map(p => [p.id, p]))
+  const milestone = nextMilestone(now)
+  const meta = { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 } as const
   return (
     <SectionCard title={`${ROSTER_SEASON} Rosters`} action={
       <Box {...linkTo(WPBL_ROSTERS_PAGE, () => trackLink('all'))} sx={{
@@ -41,14 +48,13 @@ export function RostersCardView({ teams, players, moves }: {
         All rosters ›
       </Box>
     }>
-      {/* The wide gap between columns keeps a club's count with its own row: at 1.5 the "7/10" sat
+      {/* The wide gap between columns keeps a club's count with its own row: at 1.5 the count sat
           nearer the next club's badge than its own name, and read as that club's. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 } }}>
         {boards.map(board => {
           const team = teams.get(board.teamId)
           const name = team ? wpblFullName(team) : CLUB_NAMES_2026[board.teamId] ?? board.teamId
-          const newest = board.newest
-          const newestName = newest ? (byId.get(newest.key)?.name ?? newest.name) : null
+          const count = moves == null ? 0 : rosterCount(board)
           return (
             <Box key={board.teamId} {...linkTo(WPBL_ROSTERS_PAGE, () => trackLink(board.teamId))} sx={{
               ...UNSTYLED_LINK, display: 'flex', alignItems: 'center', gap: 1, minWidth: 0,
@@ -61,19 +67,25 @@ export function RostersCardView({ teams, players, moves }: {
                 <Typography noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.3 }}>{name}</Typography>
                 {moves == null
                   ? <Skeleton variant="text" width="50%" sx={{ fontSize: TYPE_SCALE.meta, lineHeight: 1.3 }} />
-                  : newestName
-                    ? <NameLine names={[newestName]} sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 }}
-                        render={n => `Newest: ${n(newestName)}`} />
-                    : <Typography noWrap sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 }}>None yet</Typography>}
+                  : <Typography noWrap sx={meta}>{rosterMakeup(board, openPicks(moves, board.teamId).length)}</Typography>}
               </Box>
-              <Typography aria-label={`${moves == null ? 0 : board.kept.length} of ${MAX_RESIGNED} kept`} sx={{
+              <Typography aria-label={`${count} of ${ROSTER_SIZE} players`} sx={{
                 flexShrink: 0, fontSize: TYPE_SCALE.body, fontWeight: 800, fontVariantNumeric: 'tabular-nums', lineHeight: 1.3,
               }}>
-                {moves == null ? 0 : board.kept.length}/{MAX_RESIGNED}
+                {count}/{ROSTER_SIZE}
               </Typography>
             </Box>
           )
         })}
+      </Box>
+      <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+        <Box component="a" href={milestone.href} target="_blank" rel="noopener noreferrer"
+          onClick={() => trackLink('milestone')} sx={{
+            ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.3,
+            color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
+          }}>
+          {milestone.label} ›
+        </Box>
       </Box>
     </SectionCard>
   )

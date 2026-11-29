@@ -526,7 +526,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
           {/* The 2027 rosters lead while they are being built: the one thing in the offseason that
               changes week to week, and the only way from Home to /wpbl/rosters. */}
           <Box sx={{ mt: 1.5 }}>
-            <RostersCard teams={teamMap} players={players} />
+            <RostersCard teams={teamMap} />
           </Box>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
             <PlayerSpotlightCard players={players} teams={teamMap} games={games} onOpenPlayer={onOpenPlayer} />

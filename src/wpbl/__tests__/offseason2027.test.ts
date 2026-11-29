@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ROSTERS_2026, DRAFT_ORDER_2027, RESIGN_WINDOW, rosterBoards, rosterStatus, resignPhase, club2026,
   positionMix, moveLabel, transactions, pickLabel, tradedPicks, isPickRow, openPicks, heldPlayers, unplacedStatus,
-  RESIGN_ANNOUNCEMENTS_UNTIL,
+  RESIGN_ANNOUNCEMENTS_UNTIL, rosterCount, rosterMakeup, nextMilestone,
 } from '../offseason2027'
 import { rosterFact } from '../useRosterMoves'
 import { moveChoices } from '../rosterMoveChoices'
@@ -300,5 +300,36 @@ describe('the draft, signings and releases', () => {
     expect(names('drafted', 'NY')).toEqual(['Ana New'])
     expect(names('signed', 'LA')).toEqual(['Zoe Typed', 'Ana New', 'Diana Ibarra'])
     expect(names('released', 'SF')).toEqual(['Kelsie Whitmore'])
+  })
+})
+
+describe("Home's roster line", () => {
+  it('counts kept, drafted and signed toward 20, and leaves a released player off', () => {
+    const moves = [
+      move({ player_id: ROSTERS_2026.BOS[0], team_id: 'BOS' }),
+      move({ player_id: ROSTERS_2026.BOS[1], team_id: 'BOS' }),
+      move({ kind: 'released', player_id: ROSTERS_2026.BOS[1], team_id: 'BOS', announced_on: '2027-03-20' }),
+      move({ kind: 'drafted', player_id: null, player_name: 'A. Newcomer', team_id: 'BOS', draft_round: 1, draft_pick: 1, announced_on: '2027-03-01' }),
+      move({ kind: 'signed', player_id: null, player_name: 'B. Newcomer', team_id: 'BOS', announced_on: '2027-03-10' }),
+    ]
+    const bos = rosterBoards(moves).find(b => b.teamId === 'BOS')!
+    expect(rosterCount(bos)).toBe(3)
+    expect(rosterMakeup(bos, openPicks(moves, 'BOS').length)).toBe('1 kept · 1 drafted · 1 signed · 9 picks')
+  })
+
+  it('reads "7 kept · 10 picks" after the window, and names one pick in the singular', () => {
+    const moves = ROSTERS_2026.BOS.slice(0, 7).map(id => move({ player_id: id, team_id: 'BOS' }))
+    const bos = rosterBoards(moves).find(b => b.teamId === 'BOS')!
+    expect(rosterMakeup(bos, openPicks(moves, 'BOS').length)).toBe('7 kept · 10 picks')
+    expect(rosterMakeup(bos, 1)).toBe('7 kept · 1 pick')
+    expect(rosterMakeup(bos, 0)).toBe('7 kept')
+  })
+
+  it('names the next published date, each until 11:59 p.m. ET on its day', () => {
+    expect(nextMilestone(Date.parse('2026-11-28T17:00:00Z')).label).toBe('Draft applications close Dec 15')
+    expect(nextMilestone(Date.parse('2026-12-16T04:59:00Z')).label).toBe('Draft applications close Dec 15')
+    expect(nextMilestone(Date.parse('2026-12-16T05:00:00Z')).label).toBe('Draft eligibility by Jan 22')
+    expect(nextMilestone(Date.parse('2027-01-23T05:00:00Z')).label).toBe('Combine: late Feb to early Mar')
+    expect(nextMilestone(Date.parse('2027-06-01T00:00:00Z')).label).toBe('Combine: late Feb to early Mar')
   })
 })

@@ -206,8 +206,10 @@ of 2027. Reports say the four clubs move to their home cities and two expansion 
 that is confirmed. Detail in *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 
 **Home's 2027 Rosters card** ([`home/RostersCard.tsx`](src/wpbl/home/RostersCard.tsx), shipped Nov 9,
-2026 for the re-signing window) grows one phase at a time, each only once the league publishes it:
-the draft and combine dates; the draft itself (picks by round, each club's count toward 20); free
+2026 for the re-signing window) grows one phase at a time, each only once the league publishes it.
+Since Nov 28 it counts toward 20 (kept, drafted, signed, plus picks held) and names the next date in
+`MILESTONES_2027`; add the combine and draft days there when the league names them. Still to come:
+the draft itself (picks by round, each club's count toward 20); free
 agency (the same count); then the schedule, when the card becomes Opening Day and
 `offseasonByCalendar` starts turning Home back. The move kinds and the dates so far are in "The
 2027 offseason calendar" at the top.
