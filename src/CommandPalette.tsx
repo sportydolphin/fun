@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, IconButton, List, ListItemButton, Typography } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
 import { setSearchQuery, type AnswerGroup, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow } from './mlb/state/SearchBridgeContext'
@@ -7,7 +7,7 @@ import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recor
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
-import { nameWords, parseCompareText, parseGameQuery, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, parseFirstText } from './league/firsts'
 import { linkTo, navigate } from './nav'
@@ -92,7 +92,13 @@ interface Item {
   /** The question's own link, kept in Recent, when the row opens the one night or play it found
    *  instead (a Find answer's target). */
   questionHref?: string
+  /** The finished question a row answers when it came from completing what was typed
+   *  (`completeQuestion`): Tab writes it into the box, so the reader learns the phrase. */
+  completes?: string
 }
+
+/** A term asked about in words ("what is lob") that the glossary has: an answer, not a guess. */
+const termAsked = (d: { asked: boolean; rows: unknown[] }) => d.asked && d.rows.length > 0
 
 /** How many recents show before anything is typed, players, clubs and questions together: few,
  *  so the example questions below them stay in view on a phone. */
@@ -461,6 +467,19 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // "SF vs NY sep 9", "Dodgers last night": the section's schedule answers, on the same terms as
   // the compare row above (kept with its text, a beat after the last key).
   // A first is answered or it is no row: its link is the play, which only the answer knows.
+  // THE QUESTION BEING TYPED, FINISHED: "inher" is "inherited runners" (completeQuestion). The readers
+  // below ask about the typed text first and fall back to these, so a stat answers from its first
+  // letters as a name does. Pure and cheap, so it runs on every key.
+  // A NAME BEING TYPED IS NOT A QUESTION. "kelsie wh" is Kelsie Whitmore on the way, not her WHIP: when
+  // the last word starts a word of a player the section found, after other words, nothing is
+  // finished. A lone word keeps its finishes, which go after the players (`nameFirst` below).
+  const completions = useMemo(() => {
+    const words = text.toLowerCase().trim().split(/\s+/)
+    const last = words[words.length - 1] ?? ''
+    const naming = words.length > 1 && !/\s$/.test(text) && results.some(r => r.key.startsWith('player-')
+      && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last))
+    return naming ? [] : completeQuestion(text)
+  }, [text, results])
   const firstAsk = useMemo(() => (resolveFirsts ? parseFirstText(text, sectionClubs(section)) : null), [text, resolveFirsts, section])
   const [firsts, setFirsts] = useState<{ text: string; rows: PlayAnswer[] } | null>(null)
   useEffect(() => {
@@ -478,12 +497,15 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   const [more, setMore] = useState<{ text: string; groups: AnswerGroup[] } | null>(null)
   useEffect(() => {
     if (!resolveMore || text.trim().length < 3) return
+    // "league lo" asks the league's LOB% on the way to typing it: the one finished question this
+    // asynchronous reader is given, since the league's figure is all it answers that the rows do not.
+    const asked = parseLeagueText(text) ? text : completions.find(c => parseLeagueText(c)) ?? text
     let live = true
     const t = setTimeout(() => {
-      resolveMore(text).then(groups => { if (live) setMore({ text, groups }) }).catch(() => {})
+      resolveMore(asked).then(groups => { if (live) setMore({ text, groups }) }).catch(() => {})
     }, settle)
     return () => { live = false; clearTimeout(t) }
-  }, [text, resolveMore, settle])
+  }, [text, resolveMore, settle, completions])
 
   // A plate-appearance record, answered with its plays the same way.
   const paAsk = useMemo(() => (resolvePaRecord ? paRecordQuestion(section, text) : null), [text, section, resolvePaRecord])
@@ -542,7 +564,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // question needs no click. Asked of the section for the first few player rows, a beat after the
   // last key, and kept by row and question, so the same row asked the same thing answers at once.
   const statAsk = useMemo<PlayerStatAsk | null>(() => {
-    const alias = typedStat(text)
+    // "whitmore av" asks Whitmore's AVG on the way to typing it.
+    const alias = typedStat(text) ?? (completions.length ? typedStat(completions[0]) : null)
     if (!alias) return null
     const columns: PlayerStatAsk['columns'] = {}
     for (const side of ['hitting', 'pitching', 'overall'] as const) {
@@ -553,7 +576,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // "Whitmore playoff hr": the postseason's line, on WPBL, the one section whose boards keep it.
     const post = section === 'wpbl' && typedPostseason(text)
     return { columns, lean: alias.lean ?? null, season: typedSeason(text), ...(post ? { post } : {}) }
-  }, [text, section])
+  }, [text, section, completions])
   // The question goes in the key, since one row is asked "avg" and then "hr" as the reader types.
   const statKey = statAsk ? JSON.stringify(statAsk) : null
   const answerKeys = useMemo(() => (statKey
@@ -567,7 +590,43 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
 
   // "Most home runs": the ranking row says who leads and with what, from the board it links to. The
   // row's key is its board's link, which names the whole ranking, so the peek is kept by it.
-  const leaderRows = useMemo(() => leaderSuggestions(section, text, { seasonCount }), [section, text, seasonCount])
+  // THE TEXT THE QUESTION ROWS READ: what was typed, unless no reader has a row for it, when it is
+  // the finished questions. Never both, so "most strikeouts" keeps its own rows and a finish only
+  // fills a silence. The readers here are the ones that answer at once; the section's own lookups
+  // (names, games, plays) keep the typed text.
+  const finishing = useMemo(() => {
+    if (!completions.length) return false
+    // A page named in full ("fielding", "standings") is the answer, as the groups below treat it.
+    const q = text.trim().toLowerCase()
+    if (sectionPages(section).some(p => p.label.toLowerCase() === q || PAGE_WORDS[p.label]?.includes(q))) return false
+    const pa = !!resolvePaRecord && !!paRecordQuestion(section, text)
+    return !pa && !firstAsk && !matchupSuggestions(section, text).length && !clubPageSuggestions(section, text).length
+      && !leaderSuggestions(section, text, { seasonCount }).length
+      && !positionRankSuggestions(section, text).length && !scopedRankSuggestions(section, text).length
+      && !teamRankSuggestions(section, text).length && !recordSuggestions(section, text).length
+      // A term asked about ("what is lob") is an answer. A term matched bare ("lob" is LOB) and a Find
+      // reading ("catcher a" read as games at catcher) are guesses at the letters, kept beside the
+      // finishes (LOB%, catcher arm) rather than standing in for them.
+      && !termAsked(definitionSuggestions(section, text))
+  }, [completions, section, text, seasonCount, resolvePaRecord, firstAsk])
+  /** Each reader's rows: the typed text's, or while finishing, those of every finished question
+   *  that has any, a few at most, each marked with the finish it answers. */
+  const readRows = useCallback(<T extends { key: string }>(read: (t: string) => T[], most = 3): (T & { completes?: string })[] => {
+    if (!finishing) return read(text)
+    const seen = new Set<string>()
+    return completions
+      .flatMap(c => read(c).map(r => ({ ...r, completes: c })))
+      .filter(r => !seen.has(r.key) && !!seen.add(r.key))
+      .slice(0, most)
+  }, [finishing, completions, text])
+  /** A reader whose typed rows are a guess (a bare term, a Find reading): those rows when there are
+   *  any, else the finishes', so a finish never hides what the letters themselves matched. */
+  const typedOrFinished = useCallback(<T extends { key: string }>(read: (t: string) => T[], most = 3): (T & { completes?: string })[] => {
+    const own = read(text)
+    return own.length || !finishing ? own : readRows(read, most)
+  }, [finishing, text, readRows])
+  // Their peeks are asked like any other ranking's.
+  const leaderRows = useMemo(() => readRows(t => leaderSuggestions(section, t, { seasonCount })), [readRows, section, seasonCount])
   const leaderAsks = useMemo(() => new Map(leaderRows.map(r => [r.key, r.ask])), [leaderRows])
   const leaderAsksRef = useRef(leaderAsks)
   leaderAsksRef.current = leaderAsks
@@ -614,7 +673,16 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // "whitmore hr" searches names for "whitmore": the stat and any year are for the rows above,
     // and no player is called "whitmore hr". The year goes along on its own, so "Ohtani 2023"
     // opens Ohtani on 2023, and so does a part of the card: "Ohtani splits" opens him at the splits.
-    setSearchQuery(nameWords(v) ?? v, typedSeason(v), typedPart(v))
+    // THE NAMES IN A QUESTION BEING TYPED. "whitmore av" searches "whitmore", from the finished
+    // "whitmore avg". And a half-typed word is no name: "most hits in a ga" found Gabrielle Haas
+    // from "ga" until the finish "most hits in a game" said the whole text is a question.
+    const typed = nameWords(v)
+    const finished = completeQuestion(v, 1)[0]
+    // A lone word is searched as typed: "ste" is Stephanie as much as steals.
+    const names = !finished || !/\s/.test(v.trim()) ? typed ?? v
+      : typed && nameWords(finished) === typed ? typed
+      : nameWords(finished) ?? finished
+    setSearchQuery(names, typedSeason(v), typedPart(v))
   }
 
   const rawGroups = useMemo<Group[]>(() => {
@@ -676,14 +744,14 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => { if (s.scrollTo) requestSectionScroll(s.scrollTo) },
     }))
-    const positionRanks: Item[] = positionRankSuggestions(section, text).map(s => ({
-      key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href,
+    const positionRanks: Item[] = readRows(t => positionRankSuggestions(section, t)).map(s => ({
+      key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href, completes: s.completes,
       icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
     const leaders: Item[] = paAsk ? [] : [...positionRanks, ...leaderRows.map(s => {
       const p = peek[s.key] ?? undefined
       return {
-        key: s.key, kind: 'leader', title: s.title, href: s.href,
+        key: s.key, kind: 'leader', title: s.title, href: s.href, completes: s.completes,
         // The answer on its line, then which table it opens and which year. The year the leader was
         // read for wins over the guess made before it.
         answer: p ? peekText(p) : undefined, pending: !!resolveLeader && !(s.key in peek),
@@ -694,12 +762,12 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       } as Item
     })]
     // "hr vs boston": who has the most against them, on Find, beside the club's own total below.
-    const scopedRanks: Item[] = (paAsk ? [] : scopedRankSuggestions(section, text)).map(s => ({
-      key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href,
+    const scopedRanks: Item[] = (paAsk ? [] : readRows(t => scopedRankSuggestions(section, t))).map(s => ({
+      key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href, completes: s.completes,
       icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
-    const teamRanks: Item[] = (paAsk ? [] : teamRankSuggestions(section, text)).map(s => ({
-      key: s.key, kind: 'team_rank', title: s.title, subtitle: s.subtitle, href: s.href,
+    const teamRanks: Item[] = (paAsk ? [] : readRows(t => teamRankSuggestions(section, t))).map(s => ({
+      key: s.key, kind: 'team_rank', title: s.title, subtitle: s.subtitle, href: s.href, completes: s.completes,
       icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
     const other: Item[] = elsewhere && elsewhere.text === text && !ownPlayers ? [{
@@ -715,8 +783,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     }))
     // Once it is a plate-appearance record, the single-game records, rankings and Find readings that
     // share its words ("most strikeouts", "most pitches") answer a question nobody asked.
-    const records: Item[] = [...paRows, ...(paAsk ? [] : recordSuggestions(section, text)).map(s => ({
-      key: s.key, kind: 'record' as const, title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo,
+    const records: Item[] = [...paRows, ...(paAsk ? [] : readRows(t => recordSuggestions(section, t))).map(s => ({
+      key: s.key, kind: 'record' as const, title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo, completes: s.completes,
       icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => { if (s.scrollTo) requestSectionScroll(s.scrollTo) },
     }))]
@@ -742,9 +810,13 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const acts: Item[] = q.length < 2 ? [] : actions
       .filter(a => [a.title.toLowerCase(), ...a.words].some(w => w.startsWith(q) || (q.length >= 4 && q.includes(w))))
       .map(a => ({ key: `action-${a.key}`, kind: 'action', title: a.title, subtitle: a.hint, icon: <Tune sx={{ fontSize: ICON_SIZE.md }} />, onOpen: a.run }))
-    const defined = definitionSuggestions(section, text)
+    // A definition is asked of the first finish that is a term, so "what is in" asks one term, unless
+    // the letters themselves are one ("lob" is LOB, shown beside the finish LOB%).
+    const ownTerm = { ...definitionSuggestions(section, text), c: undefined as string | undefined }
+    const defined = !finishing || ownTerm.rows.length ? ownTerm
+      : completions.map(c => ({ ...definitionSuggestions(section, c), c: c as string | undefined })).find(d => d.rows.length) ?? ownTerm
     const definitions: Item[] = defined.rows.map(s => ({
-      key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo,
+      key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo, completes: defined.c,
       icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => requestSectionScroll(s.scrollTo),
     }))
@@ -752,9 +824,11 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A club's first opens its play; beside it, the board of every one of them, the first at its top.
     const firstFind = firstAsk ? firstFindText(firstAsk) : null
     const findReadings = firstFind ? finderSuggestions(section, firstFind.text).filter(s => s.parsed.side === firstFind.side).slice(0, 1)
-      : !leaders.length && !firstAsk && !paAsk && mightBeFinderQuestion(text) ? finderSuggestions(section, text) : []
+      : !leaders.length && !firstAsk && !paAsk
+        ? typedOrFinished(t => (mightBeFinderQuestion(t) ? finderSuggestions(section, t) : []), 2) : []
     const finder: Item[] = findReadings.map(s => ({
       key: s.key, kind: 'finder', title: s.title, subtitle: `Find · ${s.subtitle}`, href: s.href,
+      completes: (s as { completes?: string }).completes,
       icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => {
         track(EVENTS.SEARCH_FINDER_PICKED, {
@@ -803,6 +877,16 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A term asked about in words ("what is OPS") is the answer; typed bare ("ops") it is more
     // likely the board, so it waits behind the rankings and the Find readings.
     const glossary = { label: 'Glossary', items: definitions }
+    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & clubs', items: results.slice(0, 8).map(r => {
+      const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
+      const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
+      return { ...rowItem('result')(r), answer: (k != null && answerByKey[k]) || undefined, pending: asked && !(k in answerByKey) }
+    }) }
+    // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
+    // as a finish, so while finishing, the players the letters match go first and the finished
+    // questions follow. One word only: after more words the text is a question, and a name its letters
+    // found is the guess. Only a player row counts: a club or page the letters match keeps its place.
+    const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-'))
     const found = [
       { label: 'Live now', items: liveGames },
       ...(pagesFirst ? [pagesGroup] : []),
@@ -814,16 +898,13 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       { label: 'Compare', items: compared },
       { label: firstGroup, items: firstRows },
       ...moreGroups,
+      ...(nameFirst ? [playersGroup] : []),
       { label: 'Records', items: records },
       { label: 'Team stats', items: teamRanks },
       { label: 'Rankings', items: [...scopedRanks, ...leaders] },
       { label: 'Find', items: findRows },
       ...(defined.asked ? [] : [glossary]),
-      { label: section === 'mlb' ? 'Players & teams' : 'Players & clubs', items: results.slice(0, 8).map(r => {
-        const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
-        const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
-        return { ...rowItem('result')(r), answer: (k != null && answerByKey[k]) || undefined, pending: asked && !(k in answerByKey) }
-      }) },
+      ...(nameFirst ? [] : [playersGroup]),
       { label: section === 'mlb' ? 'In the WPBL' : 'In MLB', items: [...other, ...otherPages] },
       ...(pagesFirst ? [] : [pagesGroup]),
       { label: 'Actions', items: acts },
@@ -831,7 +912,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, paRecords, paAsk, playerQs, more])
+  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, paRecords, paAsk, playerQs, more, finishing, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -951,6 +1032,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       // Found only by the forgiving pass: a search the typo would otherwise have lost. Absent, not
       // false, on every other pick, so the event stays as it was for those.
       ...(item.forgiving ? { forgiving: true } : {}),
+      // Answered a question finished from what was typed (completeQuestion), so /admin can say how
+      // often a reader takes a row before typing the whole phrase. Absent otherwise, like `forgiving`.
+      ...(item.completes ? { completed: true } : {}),
     })
     if (item.kind === 'example') { item.onOpen(); return }
     // Into Recent: a question by its link, a player or club by when it was opened.
@@ -980,7 +1064,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // never Shift+Tab, so the key still leaves the box when there is nothing to complete.
     else if (e.key === 'Tab' && !e.shiftKey && text.trim() && answered && flat[current] && flat[current].title.toLowerCase() !== text.trim().toLowerCase()) {
       e.preventDefault()
-      change(`${flat[current].title} `)
+      // A row a finished question answers writes the question, "inher" Tab is "inherited runners";
+      // the row's own title would be its heading ("Most inherited runners"), a different question.
+      change(`${flat[current].completes ?? flat[current].title} `)
     }
   }
 

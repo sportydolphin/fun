@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.269.0',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'Search: stats answer as you type',
+        full:  'Search finishes a stat from its first letters, the way it already found names: "inh" shows the inherited runners leaders, "batting av" the batting average leaders, "sato lo" Ayami Sato’s LOB%, "what is in" the definitions, "most hits in a ga" the single-game record, in both leagues. Tab writes the whole phrase into the box. A player whose name matches the letters stays first.',
+      },
+    ],
+  },
+  {
     version: '1.268.0',
     date:    '2026-11-28',
     changes: [

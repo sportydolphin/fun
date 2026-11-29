@@ -2253,3 +2253,95 @@ export function pickGames<G>(games: readonly G[], when: GameWhen | null, today: 
 
 /** Today in the reader's own zone, as the schedules spell a day. */
 export const todayIso = (now: Date = new Date()): string => isoDay(now)
+
+// ─── Completing a question as it is typed ─────────────────────────────────────────────────────────
+//
+// EVERY READER ABOVE WANTS A WHOLE PHRASE. "inherited runners" answered and "inherited run" offered
+// nothing, so the box showed its examples until the last letter (Nov 28, 2026: inh, stra, slug,
+// stolen, basero, batting av and what is in all missed). Names were matched from the third letter;
+// stats were not. `completeQuestion` closes that: it finishes the phrase being typed, and the box asks
+// its ordinary readers about each finished text, so every kind of question gets it at once.
+//
+// IT ONLY FINISHES THE LAST WORDS. The words before them stay as typed ("sato lo" is "sato lob%",
+// "most inherited r" is "most inherited runners"), and the finished part must start at a word, so a
+// name is never rewritten. The longest tail that starts a phrase wins, since it carries the most of
+// what was typed.
+//
+// THREE LETTERS ALONE, TWO AFTER OTHER WORDS. Two letters alone would turn every initial into a stat;
+// after a name or a lead word they are the start of the question. A bare abbreviation ("wr" for
+// wRC+) completes from two, since that is how it is typed. Never a phrase of one or two letters:
+// "h" and "r" are only ever read whole.
+
+/** Words the questions are made of beyond the stats: where a record is set, and the kinds of
+ *  player the ranking reader knows by name (`PLAYER_KINDS`). Each finishes to itself. */
+const QUESTION_WORDS = [
+  'in a game', 'in an inning', 'in a season', 'in the playoffs', 'playoffs', 'postseason', 'career', 'all time',
+  'at home', 'on the road', 'walk-offs', 'walk-off home runs', 'grand slams', 'leaders', 'league',
+  'best baserunner', 'best fielder', 'best hitter', 'best pitcher', 'best throwing catchers',
+  'best blocking catcher', 'best outfield arms', 'most valuable player',
+]
+
+/** Every phrase a question can end on, in the order declared, with what it stands for: phrases
+ *  that stand for one stat share a key, so a stat is offered once, under its first-declared name. */
+let VOCAB: { phrase: string; key: string }[] | null = null
+function vocab(): { phrase: string; key: string }[] {
+  if (VOCAB) return VOCAB
+  const out: { phrase: string; key: string }[] = []
+  const seen = new Set<string>()
+  const push = (phrase: string, key: string) => {
+    // The rewritten spellings ("kpernine") are normalize's, never typed, and a phrase that ends on a
+    // preposition ("stolen bases off") is the start of a split, which reads as a finish nobody wants.
+    if (phrase.length < 3 || /pernine/.test(phrase) || / (?:off|of|by|vs|against|to|for|with)$/.test(phrase) || seen.has(phrase)) return
+    seen.add(phrase)
+    out.push({ phrase, key })
+  }
+  // The box score's stats first, in the order declared, which is roughly how often each is asked
+  // ("ho" is home runs before holds); the season figures after them.
+  for (const [p, a] of Object.entries(STAT_ALIASES)) push(p, JSON.stringify(a))
+  for (const [p, a] of Object.entries(RANK_ALIASES)) push(p, JSON.stringify(a))
+  for (const p of QUESTION_WORDS) push(p, `q:${p}`)
+  VOCAB = out
+  return out
+}
+
+/**
+ * The typed text with its last words finished as each phrase they start, most asked first, at most
+ * `limit`, one per stat: "inher" is ["inherited runners", "inherited runners scored"]. Empty when
+ * nothing starts with them, or when they already are a whole phrase and nothing longer is wanted
+ * (the readers answer the text as it is).
+ */
+export function completeQuestion(text: string, limit = 3): string[] {
+  const lower = text.toLowerCase().replace(/\s+/g, ' ').replace(/^ /, '')
+  const trailing = lower.endsWith(' ')
+  const words = lower.trim().split(' ').filter(Boolean)
+  if (!words.length) return []
+  const list = vocab()
+  for (let k = Math.min(4, words.length); k >= 1; k--) {
+    const head = words.slice(0, -k).join(' ')
+    const tail = words.slice(-k).join(' ') + (trailing ? ' ' : '')
+    const last = trailing ? '' : words[words.length - 1]
+    // A tail of whole words with nothing after it is the reader between words: only a phrase that
+    // goes on from there ("inherited " to "inherited runners") finishes it.
+    // One word: three letters alone, two after other words, and two alone for an abbreviation (checked
+    // per phrase below). A word typed whole with a space after it needs three letters too.
+    const word = words[words.length - 1]
+    if (k === 1 && (word.length < 2 || (trailing && word.length < 3))) continue
+    const byKey = new Map<string, string>()
+    for (const { phrase, key } of list) {
+      if (phrase === tail.trim() || !phrase.startsWith(tail)) continue
+      // Two letters alone only for an abbreviation: one word of five letters or fewer.
+      if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
+      if (!byKey.has(key)) byKey.set(key, phrase)
+    }
+    if (!byKey.size) continue
+    // A stat before the question words ("what is in" is a stat being asked about, not "in a game"),
+    // then the order declared. Not the shortest finish: that put "holds" before "home runs".
+    const phrases = [...byKey.entries()]
+      .map(([key, p], i) => ({ p, i, word: key.startsWith('q:') ? 1 : 0 }))
+      .sort((a, b) => a.word - b.word || a.i - b.i)
+      .slice(0, limit)
+      .map(x => x.p)
+    return phrases.map(p => (head ? `${head} ${p}` : p))
+  }
+  return []
+}

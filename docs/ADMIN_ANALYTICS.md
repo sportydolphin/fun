@@ -278,7 +278,10 @@ them are load-bearing:
   fills it with a sample question and keeps it open, so it is excluded) or one `dismissed`.
   From the same day a pick of a player or club row that only the typo fallback found carries
   `forgiving: true` (absent otherwise), counted per kind as `picks[].forgiving`; a question taken
-  from Recent is `kind: 'recent'`, like a player taken from there.
+  from Recent is `kind: 'recent'`, like a player taken from there. From Nov 28, 2026 a pick of a
+  row that answered a question finished from what was typed (`completeQuestion`, "inher" read as
+  "inherited runners") carries `completed: true`, absent otherwise. No RPC counts it yet; read it
+  from `events.props` until the Search tab does.
 - **Two events store typed text, and both only on a miss.** `wpbl_searched` keeps `q` when the
   query matched nothing (no player, club, Find reading, ranking or pair), and since Oct 14, 2026
   `command_palette_dismissed` keeps it, in both sections, when the box was closed having offered
