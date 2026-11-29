@@ -9,8 +9,9 @@
 // Perez and Caitlin Eynon, listed by the league as Gabbie, Val and Caitlyn). It never changes: it is
 // the 2026 roster as it stood when the window opened.
 //
-// No date beyond the window's is here, because no exact day is published for the draft, the combine or
-// free agency: the league has given windows only (the calendar in ROADMAP-PRIORITIES).
+// The only exact dates here are the ones the league has published: the window's and the draft
+// application deadline. The combine, the draft and free agency have windows only (the calendar in
+// ROADMAP-PRIORITIES), and `MILESTONES_2027` says them as windows.
 
 import type { WpblRosterMove } from './types'
 
@@ -45,6 +46,26 @@ export const ROSTER_EXPLAINER_URL =
 
 /** The 2027 draft order, every round (a linear draft): Boston, New York, San Francisco, Los Angeles. */
 export const DRAFT_ORDER_2027 = ['BOS', 'NY', 'SF', 'LA'] as const
+
+export const DRAFT_APPLICATION_URL = 'https://www.womensprobaseballleague.com/2027-player-draft-application/'
+
+/** A step on the road to the 2027 rosters, shown on Home until `until` (ms) passes. */
+export interface OffseasonMilestone { label: string; until: number; href: string }
+
+/**
+ * The next step the league has published, in order. Each ends at 11:59 p.m. ET on its day (EST,
+ * UTC-5). The last has no end because nothing after it has a date yet; when the league names the
+ * draft's day, it goes here and the combine gets its own end.
+ */
+export const MILESTONES_2027: readonly OffseasonMilestone[] = [
+  { label: 'Draft applications close Dec 15', until: Date.parse('2026-12-16T04:59:59Z'), href: DRAFT_APPLICATION_URL },
+  { label: 'Draft eligibility by Jan 22', until: Date.parse('2027-01-23T04:59:59Z'), href: DRAFT_APPLICATION_URL },
+  { label: 'Combine: late Feb to early Mar', until: Infinity, href: DRAFT_APPLICATION_URL },
+]
+
+/** The milestone Home shows at `now`. */
+export const nextMilestone = (now: number): OffseasonMilestone =>
+  MILESTONES_2027.find(m => now <= m.until) ?? MILESTONES_2027[MILESTONES_2027.length - 1]
 
 /** The four clubs as the explainer names them: the card titles from the first paint, before the
  *  clubs read lands, so a title never changes under the reader. */
@@ -287,6 +308,20 @@ export function rosterBoards(moves: readonly WpblRosterMove[]): ClubBoard[] {
       unsigned: roster.filter(id => !placed.has(id)),
     }
   })
+}
+
+/** A club's 2027 roster so far: kept (re-signed or traded for), drafted and signed. Released players
+ *  are off it. */
+export const rosterCount = (b: ClubBoard): number => b.kept.length + b.drafted.length + b.signed.length
+
+/** What a club's count is made of, and the picks it still holds: "7 kept · 10 picks". A part at
+ *  zero is left out once there is anything else to say, except kept, which every club has. */
+export function rosterMakeup(b: ClubBoard, picks: number): string {
+  const parts = [`${b.kept.length} kept`]
+  if (b.drafted.length) parts.push(`${b.drafted.length} drafted`)
+  if (b.signed.length) parts.push(`${b.signed.length} signed`)
+  if (picks) parts.push(`${picks} ${picks === 1 ? 'pick' : 'picks'}`)
+  return parts.join(' · ')
 }
 
 export type UnplacedStatus = 'unsigned' | 'not-announced' | 'draft-eligible'

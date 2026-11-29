@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.268.0',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'WPBL Home: 2027 rosters count toward 20',
+        full:  "With re-signing over, the 2027 Rosters card counts each club's roster toward its 20 players: kept, drafted and signed, with the draft picks each club holds. Below the clubs is the league's next date, starting with the Dec 15 deadline for draft applications.",
+      },
+    ],
+  },
+  {
     version: '1.267.1',
     date:    '2026-11-28',
     changes: [

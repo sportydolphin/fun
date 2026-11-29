@@ -222,7 +222,7 @@ function OffseasonHomeSkeleton() {
       </Box>
 
       <Box sx={{ mt: 1.5 }}>
-        <RostersCardView teams={EMPTY_TEAMS} players={[]} moves={null} />
+        <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} />
       </Box>
 
       {/* The player cards draw their own empty state (no players yet), so the placeholder is the
