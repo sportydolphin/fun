@@ -76,6 +76,23 @@ const empty = (): WpblValueTotals => ({
 /** The zero row, for a league line the Overall side has no rates to put in. */
 export const EMPTY_VALUE_TOTALS: WpblValueTotals = Object.freeze(empty())
 
+/**
+ * The league's line on the Overall side: its playing time, the sums behind its rates (pLI, gmLI,
+ * IR-S%), and zero for every run figure, since each of those is measured against the average and
+ * so sums to it. Before Nov 2026 the league row was all zeros, so the three rate columns had a dash
+ * where a reader looks for the baseline. pLI comes out at 1.00, which is what makes it worth
+ * printing: it says what the scale is.
+ */
+export function leagueValueTotals(rows: Iterable<WpblValueTotals>): WpblValueTotals {
+  const lg = empty()
+  for (const t of rows) {
+    lg.pa += t.pa; lg.outs += t.outs
+    lg.liPa += t.liPa; lg.liSum += t.liSum; lg.reliefApps += t.reliefApps; lg.gmliSum += t.gmliSum
+    lg.ir! += t.ir ?? 0; lg.irs! += t.irs ?? 0
+  }
+  return lg
+}
+
 export interface PlayerValueResult {
   seasons: PlayerValueSeason<WpblPlayer>[]
   /** The constants the season was measured with, null before there is a season to measure. */

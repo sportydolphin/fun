@@ -48,3 +48,13 @@ describe('inheritedRunners', () => {
     expect(inheritedRunners(plays, [game('g1'), game('g2', 'postSeason')]).get('rp')).toEqual({ ir: 1, is: 1 })
   })
 })
+
+describe('leagueValueTotals', () => {
+  it('sums the rates behind pLI, gmLI and IR-S%, and leaves every run figure at zero', async () => {
+    const { leagueValueTotals, EMPTY_VALUE_TOTALS } = await import('../derive/playerValue')
+    const a = { ...EMPTY_VALUE_TOTALS, war: 1.2, liPa: 10, liSum: 12, reliefApps: 2, gmliSum: 3, ir: 4, irs: 1 }
+    const b = { ...EMPTY_VALUE_TOTALS, war: -0.4, liPa: 30, liSum: 28, ir: 2, irs: 2 }
+    const lg = leagueValueTotals([a, b])
+    expect(lg).toMatchObject({ war: 0, pa: 0, liPa: 40, liSum: 40, reliefApps: 2, gmliSum: 3, ir: 6, irs: 3 })
+  })
+})

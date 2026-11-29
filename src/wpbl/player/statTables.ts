@@ -1,4 +1,5 @@
 import { OVR_COLS, hittingColumns, pitchingColumns, type Col, type WpblLeagueLine } from '../statColumns'
+import { leagueValueTotals } from '../derive/playerValue'
 import { plateAppearances, fmtRate, type EraBasis, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from '../stats'
 import { fmtRunValue } from '../../league/runExpectancy'
 import { fmtLeverage } from '../derive/leverage'
@@ -98,11 +99,29 @@ export function wpblRoleTables(role: Role, i: WpblTablesInput): RoleTables {
     }
   }
   const count = (label: string, value: number | string): StatCol => ranked(label, { label, value })
+  // The league's pLI and gmLI from every player's sums on the board, the same figures the Stats
+  // table's league row prints. Regular season only, as the board's value is.
+  const lgValue = regular && i.board?.value ? leagueValueTotals(i.board.value.values()) : null
+  const lgLi = (label: string) => {
+    if (!lgValue) return null
+    const v = label === 'gmLI'
+      ? (lgValue.reliefApps ? lgValue.gmliSum / lgValue.reliefApps : null)
+      : (lgValue.liPa ? lgValue.liSum / lgValue.liPa : null)
+    return v == null ? null : fmtLeverage(v)
+  }
   // Unranked: a high leverage index is a fact about the spots a player was put in, not a skill,
   // so a "1st of 74" beside it would read as praise.
   const liCell = (label: string, li: number | null | undefined): StatCol => {
     const pending = i.valueOn && !i.value
-    return { label, term: label, value: pending ? '0.00' : i.valueOn ? fmtLeverage(li) : '—', pending }
+    return { label, term: label, value: pending ? '0.00' : i.valueOn ? fmtLeverage(li) : '—', pending, league: lgLi(label) }
+  }
+  // Inherited runners scored, for a pitcher who inherited any: the column the Stats table's Overall
+  // side carries, over the pitcher and the league. Regular season only, like WAR beside it: the
+  // board's value is the regular season's, so a playoff row must not print it.
+  const irsCell = (): StatCol[] => {
+    if (!regular || !own?.ir) return []
+    const c = OVR_COLS.find(x => x.key === 'irsPct')!
+    return [{ label: c.label, term: c.label, value: c.display!(own), league: lgValue?.ir ? c.display!(lgValue) : null }]
   }
 
   if (role === 'pitching') {
@@ -126,10 +145,11 @@ export function wpblRoleTables(role: Role, i: WpblTablesInput): RoleTables {
       advanced: [
         p('eraPlus', leaguePending, '000'), p('fip', weightsPending),
         p('kPct', false, '00.0%'), p('bbPct', false, '00.0%'), p('kbbPct', false, '00.0%'), p('kbb'),
-        p('babip', false, '.000'), sideWar,
+        p('babip', false, '.000'), p('lobPct', false, '00.0%'), sideWar,
         valueCell('WPA', 'WPA', i.value?.wpaPitching, 2, '+0.00'),
         liCell('pLI', i.value?.leveragePitching?.pli),
         ...(i.value?.leveragePitching?.gmli != null ? [liCell('gmLI', i.value.leveragePitching.gmli)] : []),
+        ...irsCell(),
       ],
     }
   }

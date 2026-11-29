@@ -22,12 +22,12 @@ import { aggregateBatting, aggregatePitching, plateAppearances, wpblQualifiers, 
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, standingsFinals, type SeasonScope } from './season'
 import { fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
-import { compareRows } from './leaderOrder'
+import { compareRows, overallSample } from './leaderOrder'
 import type { WobaWeights } from './derive/linearWeights'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
 import { buildRunExpectancy, playRunValues } from './derive/runExpectancy'
 import { fipWeights, wobaWeights } from './derive/linearWeights'
-import { playerValueSeasons, type WpblValueTotals } from './derive/playerValue'
+import { leagueValueTotals, playerValueSeasons, type WpblValueTotals } from './derive/playerValue'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from './types'
 import type { RankSide } from '../league/finderParse'
 import type { LeaderAsk, LeaderPeek, PlayerStatAsk } from '../mlb/state/SearchBridgeContext'
@@ -205,7 +205,7 @@ function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: Rank
     })
   // No qualifier on Overall: every figure there is a total against an average player.
   const rows = side === 'overall'
-    ? rowsOf(board.value ?? new Map<string, WpblValueTotals>(), t => t.pa + t.outs, () => true)
+    ? rowsOf(board.value ?? new Map<string, WpblValueTotals>(), t => overallSample(t, col.key), () => true)
     : side === 'hitting'
     ? rowsOf(board.batting, t => plateAppearances(t), t => plateAppearances(t) >= qual.minPa)
     : rowsOf(board.pitching, t => t.outs, t => t.outs >= qual.minOuts)
@@ -273,23 +273,29 @@ export interface WpblLeagueAnswer { key: string; title: string; detail: string; 
  * game is the count over club games; a rate has no per-game form and offers nothing. With no stat it
  * is the league's line on each side. `columns` is the board column per side, or none for the line.
  */
-export function wpblLeagueAnswers(ask: { columns: Partial<Record<'hitting' | 'pitching', string>>; lean: 'hitting' | 'pitching' | null; perGame: boolean; post?: boolean },
+export function wpblLeagueAnswers(ask: { columns: Partial<Record<LeagueSide, string>>; lean: LeagueSide | null; perGame: boolean; post?: boolean },
   board: WpblBoard): WpblLeagueAnswer[] {
   const span = board.span
   const year = span.split(' ')[0]
-  const hrefFor = (side: 'hitting' | 'pitching', sort?: string) => {
-    const params = new URLSearchParams({ board: 'teams', side, ...(sort ? { sort } : {}) })
+  // The Overall side has no Teams board, so its league figure opens the Players board, where the
+  // same number heads the column.
+  const hrefFor = (side: LeagueSide, sort?: string) => {
+    const params = new URLSearchParams({ board: side === 'overall' ? 'players' : 'teams', side, ...(sort ? { sort } : {}) })
     if (year !== 'career') params.set('season', year)
     if (ask.post) params.set('games', 'post')
     return `/wpbl/stats?${params}`
   }
-  const totals = { hitting: board.league.batting as Totals, pitching: board.league.pitching as Totals }
-  const sides = (Object.keys(ask.columns) as ('hitting' | 'pitching')[])
+  const totals: Record<LeagueSide, Totals | null> = {
+    hitting: board.league.batting as Totals, pitching: board.league.pitching as Totals,
+    // Regular season only, like every Overall figure; null when the board did not read the plays.
+    overall: board.value && !ask.post ? leagueValueTotals(board.value.values()) as Totals : null,
+  }
+  const sides = (Object.keys(ask.columns) as LeagueSide[])
   if (!sides.length) {
     // The line itself: the slash line and the run environment.
     const pick = (side: 'hitting' | 'pitching', keys: string[]) => keys.flatMap(k => {
       const col = column(board, side, k)
-      const v = col ? cell(col, totals[side]) : '—'
+      const v = col ? cell(col, totals[side]!) : '—'
       return v === '—' ? [] : [`${v} ${col!.label}`]
     })
     const bat = pick('hitting', ['avg', 'obp', 'slg', 'ops'])
@@ -301,17 +307,21 @@ export function wpblLeagueAnswers(ask: { columns: Partial<Record<'hitting' | 'pi
   }
   const side = sides.length > 1 ? (ask.lean ?? 'hitting') : sides[0]
   const col = column(board, side, ask.columns[side]!)
-  if (!col) return []
+  const lg = totals[side]
+  if (!col || !lg) return []
   if (ask.perGame) {
-    const v = col.value(totals[side])
+    if (side === 'overall') return []
+    const v = col.value(lg)
     if (RATE_COLUMNS.has(col.key) || v == null || !board.teamGames) return []
     return [{ key: `league-pg-${side}-${col.key}-${span}`, title: `${col.label} per team game`, detail: `${(v / board.teamGames).toFixed(2)} · ${span}`, href: hrefFor(side, col.key) }]
   }
-  const shown = cell(col, totals[side])
+  const shown = cell(col, lg)
   if (shown === '—') return []
   return [{ key: `league-${side}-${col.key}-${span}`, title: `League ${col.label}`, detail: `${shown} · ${span}`, href: hrefFor(side, col.key) }]
 }
 
 // Figures that are already a rate, so a per-game form of them means nothing.
-const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct'])
+const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct', 'lobPct'])
+
+type LeagueSide = 'hitting' | 'pitching' | 'overall'
 

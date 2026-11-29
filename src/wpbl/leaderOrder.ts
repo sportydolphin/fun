@@ -7,6 +7,7 @@
 // player on top of the table and of the search answer that promises to match it. Compared by code
 // unit rather than `localeCompare`, whose answer can differ between the browser and the job.
 
+import type { WpblValueTotals } from './derive/playerValue'
 const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 export function compareRows(
@@ -18,4 +19,11 @@ export function compareRows(
   if (bv == null) return -1
   if (av !== bv) return asc ? av - bv : bv - av
   return bSample - aSample || byName(aName, bName)
+}
+
+/** The sample an Overall tie breaks toward: inherited runners for the two columns counted in them,
+ *  since seven relievers sat at 0.0% IR-S% in 2026 and a 0 for 4 is a better 0.0% than a 0 for 1;
+ *  playing time for everything else. The table and search both read it. */
+export function overallSample(t: WpblValueTotals, key: string): number {
+  return key === 'irsPct' || key === 'ir' ? t.ir ?? 0 : t.pa + t.outs
 }

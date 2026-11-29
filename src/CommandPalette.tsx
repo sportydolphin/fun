@@ -252,6 +252,7 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard) },
     { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard) },
     { q: 'SF team ERA', what: 'Club rankings', icon: ic(Groups) },
+    { q: 'League OBP', what: 'League average', icon: ic(Leaderboard) },
     { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents) },
     { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents) },
     { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents) },

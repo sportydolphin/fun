@@ -210,6 +210,25 @@ addRank({ overall: 'bsr' }, 'bsr', 'baserunning', 'base running', 'baserunning r
 addRank({ overall: 'fld' }, 'fld', 'fielding runs', 'defensive runs', 'defensive value', 'glove runs')
 addRank({ overall: 'batWar' }, 'pos war', 'position war', 'position player war', 'batting war', 'offensive war')
 addRank({ overall: 'pitWar' }, 'pit war', 'pitching war', 'pitcher war')
+// The columns added since (LOB%, IR, IR-S%, Nov 2026) and WAR's parts, which the Overall table
+// shows and no word reached (the Nov 28, 2026 audit of every column against this list). No bare
+// "ir", "is", "rep" or "lg", which are words, initials or the start of a name, and no bare "range",
+// which a question about dates uses.
+addRank({ pitching: 'lobPct' }, 'lob%', 'lob pct', 'lob percentage', 'strand rate', 'strand percentage', 'left on base percentage', 'left on base pct')
+addRank({ overall: 'ir' }, 'inherited runners', 'inherited runner', 'ir total')
+addRank({ overall: 'irsPct' }, 'ir-s%', 'irs%', 'ir s%', 'is%', 'inherited runners scored', 'inherited runner scored', 'inherited runners scoring', 'inherited runs scored', 'inherited runners scored percentage', 'inherited score rate')
+addRank({ overall: 'bat' }, 'batting runs', 'bat runs', 'wraa', 'runs above average batting')
+addRank({ overall: 'pit' }, 'pitching runs', 'pit runs')
+addRank({ overall: 'pos' }, 'positional adjustment', 'position adjustment', 'pos adj', 'positional runs')
+addRank({ overall: 'rng' }, 'range runs', 'rng', 'zone rating')
+addRank({ overall: 'err' }, 'error runs', 'err runs')
+addRank({ overall: 'dp' }, 'double play runs', 'dp runs', 'turning double plays')
+addRank({ overall: 'ofArm' }, 'outfield arm', 'outfield arms', 'of arm', 'outfield arm runs')
+addRank({ overall: 'cArm' }, 'catcher arm', 'catcher arms', 'catchers arm', 'c arm', 'catcher arm runs', 'catcher throwing')
+addRank({ overall: 'cBlk' }, 'catcher blocking', 'blocking', 'c blk', 'blocking runs', 'catcher blocking runs')
+addRank({ overall: 'gdp' }, 'wgdp', 'double play avoidance', 'gdp runs')
+addRank({ overall: 'lgAdj' }, 'league adjustment')
+addRank({ overall: 'rep' }, 'replacement runs', 'replacement level runs')
 
 /** How a season figure is named and which end is the good one, where the finder does not know it. */
 const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: RankSide[] }> = {
@@ -225,6 +244,14 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   ibb: { label: 'intentional walks', rate: false }, pli: { label: 'leverage (pLI)', rate: true }, gmli: { label: 'gmLI', rate: true },
   bsr: { label: 'baserunning runs', rate: false }, fld: { label: 'fielding runs', rate: false },
   batWar: { label: 'position player WAR', rate: false }, pitWar: { label: 'pitching WAR', rate: false },
+  lobPct: { label: 'LOB%', rate: true }, ir: { label: 'inherited runners', rate: false },
+  irsPct: { label: 'IR-S%', rate: true, lowerBetter: ['overall'] },
+  bat: { label: 'batting runs', rate: false }, pit: { label: 'pitching runs', rate: false },
+  pos: { label: 'positional adjustment', rate: false }, rng: { label: 'range runs', rate: false },
+  err: { label: 'error runs', rate: false }, dp: { label: 'double play runs', rate: false },
+  ofArm: { label: 'outfield arm runs', rate: false }, cArm: { label: 'catcher arm runs', rate: false },
+  cBlk: { label: 'catcher blocking runs', rate: false }, gdp: { label: 'double play runs (batting)', rate: false },
+  lgAdj: { label: 'league adjustment', rate: false }, rep: { label: 'replacement runs', rate: false },
 }
 
 /** Whether a ranked column's good end is the low one, for the box-score stats and these alike. */
@@ -1478,6 +1505,11 @@ const PLAYER_KINDS: { re: RegExp; side: RankSide; field: string }[] = [
   { re: /^(?:the\s+)?(?:best|top)\s+(?:fielders?|defenders?|defensive\s+players?|gloves?)$/, side: 'overall', field: 'fld' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:hitters?|batters?|bats?)$/, side: 'hitting', field: 'wrcPlus' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:pitchers?|arms?)$/, side: 'overall', field: 'pitWar' },
+  // The glove's parts, each its column (Nov 28, 2026). "Best arm" stays the pitcher's, above.
+  { re: /^(?:the\s+)?(?:best|top|strongest)\s+(?:outfield(?:er)?s?\s+arms?|arms?\s+in\s+the\s+outfield)$/, side: 'overall', field: 'ofArm' },
+  { re: /^(?:the\s+)?(?:best|top)\s+(?:throwing\s+catchers?|catchers?\s+arms?|catchers?\s+throwing)$/, side: 'overall', field: 'cArm' },
+  { re: /^(?:the\s+)?(?:best|top)\s+(?:blocking\s+catchers?|catchers?\s+blocking)$/, side: 'overall', field: 'cBlk' },
+  { re: /^(?:the\s+)?(?:best|top|most)\s+(?:range|fielders?\s+by\s+range)$/, side: 'overall', field: 'rng' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:players?|position\s+players?)$|^(?:the\s+)?most\s+valuable(?:\s+players?)?$|^mvp(?:\s+race)?$/, side: 'overall', field: 'war' },
 ]
 
@@ -1661,6 +1693,8 @@ const LEAGUE_FILLER = /(?<![a-z])(?:the|a|an|of|in|on|by|for|what|whats|what's|i
  * board's), a number or a name. Before Nov 20, 2026 "league batting average" and "total home runs 2026"
  * opened the batting-average and home-run leaders, a right answer to a question nobody asked.
  */
+const LEAGUE_OVERALL = new Set(['pli', 'gmli', 'ir', 'irsPct'])
+
 export function parseLeagueText(text: string): LeagueStatAsk | null {
   let rest = ` ${fixStatTypos(normalize(text))} `
   const perGame = PER_GAME.test(rest)
@@ -1684,7 +1718,9 @@ export function parseLeagueText(text: string): LeagueStatAsk | null {
   const alias = aliases[0] ?? null
   // A line with no stat is the league's averages; it needs the word "league" or "averages".
   if (!alias && (perGame || !/(?<![a-z])(?:league|averages?)(?![a-z])/.test(text.toLowerCase()))) return null
-  if (alias?.overall && !alias.hitting && !alias.pitching) return null
+  // The Overall side's figures are runs against the average, which the league sums to zero, so only
+  // the ones that are not answer "league ...": the leverage rates and inherited runners (Nov 2026).
+  if (alias?.overall && !alias.hitting && !alias.pitching && !LEAGUE_OVERALL.has(alias.overall)) return null
   return { alias, kind: perGame ? 'perGame' : 'league', season: year.season, ...(post ? { post } : {}) }
 }
 
