@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.266.0',
+    date:    '2026-11-28',
+    changes: [
+      {
+        short: 'WPBL Stats: LOB%, IR and IR-S%',
+        full:  'Pitching Advanced has LOB%, the share of runners a pitcher put on who did not score. Overall has IR and IR-S%: runners on base when a reliever came in, and the share of them who scored while that reliever was still pitching. All three are in the glossary.',
+      },
+    ],
+  },
+  {
     version: '1.265.2',
     date:    '2026-11-27',
     changes: [

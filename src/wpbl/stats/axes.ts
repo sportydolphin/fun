@@ -78,7 +78,7 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
   // position, pitching), then WAR last, the one-number answer, with wins added after it as the
   // second opinion. Advanced takes the glove apart and shows the two adjustments every row carries.
   overall: {
-    standard: ['pa', 'ip', 'bat', 'bsr', 'fld', 'pos', 'pit', 'batWar', 'pitWar', 'war', 'wpa', 'pli', 'gmli'],
+    standard: ['pa', 'ip', 'bat', 'bsr', 'fld', 'pos', 'pit', 'batWar', 'pitWar', 'war', 'wpa', 'pli', 'gmli', 'ir', 'irsPct'],
     advanced: ['pa', 'ip', 'rng', 'err', 'dp', 'ofArm', 'cArm', 'cBlk', 'fld', 'gdp', 'lgAdj', 'rep', 'war'],
   },
   hitting: {
@@ -91,7 +91,7 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
       'bk', 'wp', 'bf', 'p', 'whip', 'k9'],
     advanced: ['ip', 'bf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whip',
-      'babip', 'eraPlus', 'era', 'fip'],
+      'babip', 'lobPct', 'eraPlus', 'era', 'fip'],
   },
   // One view: eleven columns fit any desktop, and there is nothing advanced to compute from a line
   // with no position and no innings on it. The empty list is what hides the view switch.
