@@ -57,3 +57,53 @@ describe('the live row pieces', () => {
     expect(soleClub('Firebells roster', clubs)).toBeNull()
   })
 })
+
+// A stat answers from its first letters (completeQuestion), as a name always has (Nov 28, 2026).
+describe('a question finished as it is typed', () => {
+  afterEach(() => cleanup())
+
+  it('ranks the finished stat before the phrase is whole, and Tab writes the phrase', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'inher')
+    const ranking = screen.getByRole('option', { name: /Most inherited runners/ })
+    expect(ranking).toHaveAttribute('href', expect.stringContaining('sort=ir'))
+    expect(screen.queryByText('Suggestions')).not.toBeInTheDocument()
+    await user.keyboard('{Tab}')
+    expect(screen.getByRole('combobox')).toHaveValue('inherited runners ')
+  })
+
+  it('puts a player the letters match before a finished question', async () => {
+    const user = userEvent.setup()
+    box({ results: [row('player-1', 'Stephanie Example')] })
+    await user.type(screen.getByRole('combobox'), 'ste')
+    const options = screen.getAllByRole('option')
+    expect(options[0]).toHaveTextContent('Stephanie Example')
+    expect(options.some(o => /stolen bases/i.test(o.textContent ?? ''))).toBe(true)
+  })
+
+  it('keeps the typed text when it already answers', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'most strikeouts')
+    expect(screen.queryByRole('option', { name: /looking/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('a question finished as it is typed, beside names', () => {
+  afterEach(() => cleanup())
+
+  it('defines a term from its first letters when asked what it is', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'what is inher')
+    expect(screen.getByRole('option', { name: /IR: Inherited runners/ })).toBeInTheDocument()
+  })
+
+  it('finishes nothing while a matched name is being typed after other words', async () => {
+    const user = userEvent.setup()
+    box({ results: [row('player-1', 'Kelsie Whitmore')] })
+    await user.type(screen.getByRole('combobox'), 'kelsie wh')
+    expect(screen.queryByRole('option', { name: /WHIP/ })).not.toBeInTheDocument()
+  })
+})
