@@ -8,7 +8,7 @@ import { Box, Typography } from '@mui/material'
 import { CARD_BORDER, SectionCard, TYPE_SCALE } from './card'
 import { PillGroup } from './PillGroup'
 import { typePx } from './scale'
-import { glossaryTermKey, type GlossaryRule, type GlossaryEntry, type GlossaryGroup } from '../league/glossary'
+import { glossaryTermKey, ruleScrollKey, type GlossaryRule, type GlossaryEntry, type GlossaryGroup } from '../league/glossary'
 import { pendingSectionScroll, sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
 
 export type { GlossaryRule, GlossaryEntry, GlossaryGroup } from '../league/glossary'
@@ -29,6 +29,9 @@ export function GlossaryRules({ title, rules, badge }: {
             // A real <dt>/<dd>, because this page IS a definition list and the FAQPage markup in
             // seo.ts claims as much. An id per rule so a link can point at one.
             <Box key={r.id} id={r.id} sx={{ scrollMarginTop: '5rem' }}>
+              {/* Where the search box's rule rows land (ruleScrollKey): the scroll request names a
+                  section anchor, and the rule's own id stays free for links already made to it. */}
+              <Box component="span" id={sectionAnchorId(ruleScrollKey(r.id))} sx={{ display: 'block', scrollMarginTop: '5rem' }} />
               <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
                 {/* Body size, not the card title's: at the title's size each question outranked the
                     section heading above it, and the page read as five headings with no section. */}

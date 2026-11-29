@@ -3,7 +3,7 @@ import { Box, Dialog, IconButton, List, ListItemButton, Typography } from '@mui/
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
 import { setSearchQuery, type AnswerGroup, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
-import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
+import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
@@ -483,7 +483,12 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // "walk-of" on the way to "walk-offs": every reader sees "walk" and answers walks, so the typed
   // text's own rows are a misreading and the finish answers in their place (typedPastStat).
   const pastStat = useMemo(() => completions.length > 0 && typedPastStat(text), [completions, text])
-  const firstAsk = useMemo(() => (resolveFirsts ? parseFirstText(text, sectionClubs(section)) : null), [text, resolveFirsts, section])
+  const typedFirst = useMemo(() => (resolveFirsts ? parseFirstText(text, sectionClubs(section)) : null), [text, resolveFirsts, section])
+  // "first h" is "first home run" on the way (Nov 29, 2026: "first" and "first h" offered only the
+  // examples). The finish is asked only when the letters are no first of their own, like the readers below.
+  const firstFinish = useMemo(() => (resolveFirsts && !typedFirst
+    ? completions.find(c => parseFirstText(c, sectionClubs(section))) ?? null : null), [resolveFirsts, typedFirst, completions, section])
+  const firstAsk = useMemo(() => typedFirst ?? (firstFinish ? parseFirstText(firstFinish, sectionClubs(section)) : null), [typedFirst, firstFinish, section])
   const [firsts, setFirsts] = useState<{ text: string; rows: PlayAnswer[] } | null>(null)
   useEffect(() => {
     if (!firstAsk || !resolveFirsts) return
@@ -604,7 +609,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const q = text.trim().toLowerCase()
     if (sectionPages(section).some(p => p.label.toLowerCase() === q || PAGE_WORDS[p.label]?.includes(q))) return false
     const pa = !!resolvePaRecord && !!paRecordQuestion(section, text)
-    return !pa && !firstAsk && !matchupSuggestions(section, text).length && !clubPageSuggestions(section, text).length
+    return !pa && !typedFirst && !matchupSuggestions(section, text).length && !clubPageSuggestions(section, text).length
       && !leaderSuggestions(section, text, { seasonCount }).length
       && !positionRankSuggestions(section, text).length && !scopedRankSuggestions(section, text).length
       && !teamRankSuggestions(section, text).length && !recordSuggestions(section, text).length
@@ -612,7 +617,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       // reading ("catcher a" read as games at catcher) are guesses at the letters, kept beside the
       // finishes (LOB%, catcher arm) rather than standing in for them.
       && !termAsked(definitionSuggestions(section, text))
-  }, [completions, pastStat, section, text, seasonCount, resolvePaRecord, firstAsk])
+      // A rule asked about ("qualified") is an answer in its own words.
+      && !ruleSuggestions(section, text).length
+  }, [completions, pastStat, section, text, seasonCount, resolvePaRecord, typedFirst])
   /** Each reader's rows: the typed text's, or while finishing, those of every finished question
    *  that has any, a few at most, each marked with the finish it answers. */
   const readRows = useCallback(<T extends { key: string }>(read: (t: string) => T[], most = 3): (T & { completes?: string })[] => {
@@ -795,8 +802,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A first, a last and a milestone are the same row; the group says which was asked. One still to
     // come opens Find rather than a play, and says so.
     const firstGroup = firstAsk?.which === 'last' ? 'Latest' : typeof firstAsk?.which === 'number' ? 'Milestones' : 'Firsts'
-    const firstRows: Item[] = (firsts && firsts.text === text ? firsts.rows : []).map(f => isClip(f) ? clipItem(f, 'first') : ({
-      key: f.key, kind: 'first', title: f.title, answer: f.detail,
+    const firstRows: Item[] = (firsts && firsts.text === text ? firsts.rows : []).map(f => isClip(f) ? { ...clipItem(f, 'first'), completes: firstFinish ?? undefined } : ({
+      key: f.key, kind: 'first', title: f.title, answer: f.detail, completes: firstFinish ?? undefined,
       subtitle: `${firstGroup} · ${f.href.includes('board=find') ? 'Find' : 'Play-by-play'}`, href: f.href,
       icon: <Flag sx={{ fontSize: ICON_SIZE.md }} />, onOpen: f.open,
     }))
@@ -821,6 +828,13 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       : completions.map(c => ({ ...definitionSuggestions(section, c), c: c as string | undefined })).find(d => d.rows.length) ?? ownTerm
     const definitions: Item[] = defined.rows.map(s => ({
       key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo, completes: defined.c,
+      icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />,
+      onOpen: () => requestSectionScroll(s.scrollTo),
+    }))
+    // The glossary's rules, asked in the words a reader uses for them ("qualified", "how many
+    // innings"). A question about the league, answered by the page, so they go first.
+    const rules: Item[] = ruleSuggestions(section, text).map(s => ({
+      key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo,
       icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => requestSectionScroll(s.scrollTo),
     }))
@@ -894,6 +908,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const found = [
       { label: 'Live now', items: liveGames },
       ...(pagesFirst ? [pagesGroup] : []),
+      { label: 'Rules', items: rules },
       ...(defined.asked ? [glossary] : []),
       { label: 'Games', items: games },
       { label: 'Matchups', items: matchups },
@@ -916,7 +931,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
+  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an

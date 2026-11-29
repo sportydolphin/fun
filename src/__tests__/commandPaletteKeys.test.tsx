@@ -136,3 +136,34 @@ describe('the finished phrase in the box', () => {
     expect(screen.queryByRole('option', { name: /Most walks/ })).not.toBeInTheDocument()
   })
 })
+
+// Nov 29, 2026: "most" showed the WAR leaders, and "first h" and "qualified" only the examples.
+describe('lead words, firsts and rules', () => {
+  afterEach(() => cleanup())
+
+  it('does not read "most" alone as most valuable player', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'most')
+    expect(screen.queryByRole('option', { name: /WAR/ })).not.toBeInTheDocument()
+  })
+
+  it('asks the firsts reader about the finish of "first h"', async () => {
+    const user = userEvent.setup()
+    const resolveFirsts = vi.fn(async () => [{ key: 'f1', title: 'First home run', detail: 'A. Example · May 30, 2026', href: '/wpbl/games/x#play-3', open: () => {} }])
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolveFirsts={resolveFirsts} />)
+    await user.type(screen.getByRole('combobox'), 'first h')
+    expect(await screen.findByRole('option', { name: /First home run/ })).toBeInTheDocument()
+    expect(resolveFirsts).toHaveBeenCalledWith(expect.objectContaining({ kinds: ['hr'] }))
+    await user.keyboard('{Tab}')
+    expect(screen.getByRole('combobox')).toHaveValue('first home run ')
+  })
+
+  it('answers a rule in the words a reader uses for it', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'qualified')
+    const rule = screen.getByRole('option', { name: /missing from the leaderboard/ })
+    expect(rule).toHaveAttribute('href', '/wpbl/glossary')
+  })
+})

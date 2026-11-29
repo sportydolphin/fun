@@ -66,6 +66,20 @@ describe('completeQuestion', () => {
   })
 })
 
+// Nov 29, 2026: "most" put the WAR leaders under every ranking being typed, and "first" offered nothing.
+describe('lead words and firsts', () => {
+  it('leaves "most" for the stat after it, until a letter past it is typed', () => {
+    for (const typed of ['mos', 'most', 'most ']) expect(completeQuestion(typed), typed).toEqual([])
+    expect(completeQuestion('most v')).toEqual(['most valuable player'])
+    expect(completeQuestion('most ho')[0]).toBe('most home runs')
+  })
+
+  it('finishes a first as the plays the league keeps firsts of', () => {
+    expect(completeQuestion('first h')).toEqual(['first home run', 'first hit'])
+    expect(completeQuestion('first')[0]).toBe('first home run')
+  })
+})
+
 // Nov 29, 2026: "walk-of" read as walks and "steals of" as steals, since every reader matched the
 // shorter stat inside the longer phrase being typed.
 describe('typedPastStat', () => {

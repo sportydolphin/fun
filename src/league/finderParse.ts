@@ -2279,7 +2279,17 @@ const QUESTION_WORDS = [
   'at home', 'on the road', 'walk-offs', 'walk-off home runs', 'grand slams', 'leaders', 'league',
   'best baserunner', 'best fielder', 'best hitter', 'best pitcher', 'best throwing catchers',
   'best blocking catcher', 'best outfield arms', 'most valuable player',
+  // The firsts the league's list keeps (`listed` in src/league/firsts.ts), each a question its own
+  // reader answers with the play. "first" alone offered only the examples (Nov 29, 2026).
+  'first home run', 'first hit', 'first grand slam', 'first double', 'first triple', 'first walk',
+  'first strikeout', 'first walk-off', 'first stolen base', 'first double play',
 ]
+
+// A LEAD WORD IS NOT A QUESTION YET. "most" is followed by a stat nine times in ten, so finishing it to
+// "most valuable player" put the WAR leaders under every "most" being typed (Nov 29, 2026: "most",
+// "most f", "most 2" all showed Most WAR). A question word that starts with one finishes only once a
+// letter past it is typed ("most v"), and not while the word itself is ("mos").
+const LEAD_ONLY = ['most']
 
 /** Every phrase a question can end on, in the order declared, with what it stands for: phrases
  *  that stand for one stat share a key, so a stat is offered once, under its first-declared name. */
@@ -2350,6 +2360,7 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
       for (const { phrase, key } of list) {
         if (phrase === tail.trim()) continue
         if (slip ? key.startsWith('q:') || !oneSlipPrefix(phrase, tail) : !phrase.startsWith(tail)) continue
+        if (key.startsWith('q:') && LEAD_ONLY.some(w => w.startsWith(tail.trim()))) continue
         // Two letters alone only for an abbreviation: one word of five letters or fewer.
         if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
         if (!byKey.has(key)) byKey.set(key, phrase)

@@ -24,6 +24,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.271.0',
+    date:    '2026-11-29',
+    changes: [
+      {
+        short: 'Search: the glossary’s rules answer by name',
+        full:  'Search answers the rules on each glossary page in the words a reader uses: "qualified" or "min PA" opens why a hitter is missing from the leaderboard, "how many innings" the game length, "winning pitcher", "playoff format", and on MLB "what counts as a save" and "ghost runner".',
+      },
+      {
+        short: 'Search: firsts from their first letters',
+        full:  '"first h" shows the first home run and the first hit before the word is typed out, and Tab writes the phrase.',
+      },
+      {
+        short: 'Search: "most" no longer shows the WAR leaders',
+        full:  'Typing "most" put Most WAR in the list until the stat after it was typed. It now waits for the stat.',
+      },
+    ],
+  },
+  {
     version: '1.270.0',
     date:    '2026-11-29',
     changes: [
