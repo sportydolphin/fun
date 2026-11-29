@@ -53,6 +53,12 @@ export const WPBL_TEAMS: Record<string, WpblTeamMeta> = {
   SF:  { id: 'SF',  city: 'San Francisco', name: 'Firebells', abbr: 'SF',  color: '#2d1747', secondary: '#9b6fe0', logo: sfLogo,     sort_order: 4 },
 }
 
+/** The ground behind a portrait cut-out, the same for every club so the faces read as one set,
+ *  as MLB's own studio headshots do. The initials fallback keeps the club color: white
+ *  initials on this gray would be unreadable. Behind the experimental-features switch while
+ *  the owner decides between it and the club color. */
+export const PORTRAIT_GROUND = '#e4e6ea'
+
 // Team color lookup, mirroring the MLB app's TEAM_BG convention. Falls back to a
 // neutral gray for any id not in the map.
 export function wpblColor(teamId: string | null | undefined): string {

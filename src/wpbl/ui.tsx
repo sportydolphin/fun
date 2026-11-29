@@ -9,10 +9,11 @@ import { printedRanks } from '../ui/leaders'
 import React, { useEffect, useLayoutEffect, useMemo, useCallback, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import type { Theme, SxProps } from '@mui/material'
-import { wpblAccentFg, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill } from './constants'
+import { PORTRAIT_GROUND, wpblAccentFg, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill } from './constants'
 import { wpblPortraitSet, type WpblPortraitSet } from './portraits'
 import type { WpblTeam, WpblPlayer } from './types'
 import { scrollBehavior } from '../lib/motion'
+import { useExperiments } from '../ExperimentsContext'
 import { useWpblPlayerLink } from './LinkContext'
 import { TAPPABLE, tappableIf, pressable, FOCUS_RING, hoverOnly } from '../ui/interaction'
 import { typePx } from '../ui/scale'
@@ -364,13 +365,14 @@ export function PlayerPortrait({ name, teamId, size = 40, square, src: given, ri
   // through the transparent edge around the sharp one.
   const placeholder = priority && art?.srcSet ? art.src : null
   const hasArt = !!art
+  const grayGround = useExperiments()
   useEffect(() => { if (!hasArt) onReady?.() }, [hasArt, onReady])
   return (
     <Box sx={{
       // Same as TeamBadge: art scales with the chrome, not with the reader's text size.
       width: `calc(${size}px * var(--app-chrome, 1))`, height: `calc(${size}px * var(--app-chrome, 1))`,
       borderRadius: square ? `calc(${Math.round(size * 0.18)}px * var(--app-chrome, 1))` : '50%', flexShrink: 0,
-      bgcolor: wpblColor(teamId),
+      bgcolor: art && grayGround ? PORTRAIT_GROUND : wpblColor(teamId),
       ...(placeholder ? { backgroundImage: `url(${placeholder})`, backgroundSize: 'cover' } : {}),
       border: '2px solid', borderColor: edge(ring ?? wpblSecondary(teamId)),
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',

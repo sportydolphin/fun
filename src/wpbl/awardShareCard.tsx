@@ -13,7 +13,8 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { Box } from '@mui/material'
 import { EmojiEvents } from '@mui/icons-material'
-import { wpblColor, wpblSecondary } from './constants'
+import { useExperiments } from '../ExperimentsContext'
+import { PORTRAIT_GROUND, wpblColor, wpblSecondary } from './constants'
 
 /** Everything a share card needs, pre-resolved so the card itself is presentational and the
  *  capture is deterministic (fixed px, no dependence on the reader's text or chrome scale). */
@@ -79,6 +80,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
   hideBrand?: boolean
 }) {
   const { category, name, detail, stats, pct, portraitSrc, teamId, initials } = data
+  const grayGround = useExperiments()
   // The club's colors: primary behind the photo, secondary as the portrait ring (the one place
   // the second color appears now that the background is a plain dark ground).
   const primary = wpblColor(teamId)
@@ -138,7 +140,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
         }}>
           <Box sx={{
             width: centered ? 148 : 132, height: centered ? 148 : 132, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box',
-            border: `3px solid ${secondary}`, backgroundColor: primary, overflow: 'hidden',
+            border: `3px solid ${secondary}`, backgroundColor: portraitSrc && grayGround ? PORTRAIT_GROUND : primary, overflow: 'hidden',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
             {portraitSrc
@@ -210,6 +212,7 @@ export const ROW_H = 208
 
 export function WinnerShareRow({ data }: { data: ShareCardData }) {
   const { category, name, detail, stats, pct, portraitSrc, teamId, initials } = data
+  const grayGround = useExperiments()
   const primary = wpblColor(teamId)
   const secondary = wpblSecondary(teamId)
   return (
@@ -221,7 +224,7 @@ export function WinnerShareRow({ data }: { data: ShareCardData }) {
       {/* The face is a plain <img> in a circular, club-colored, ringed frame. See PORTRAIT FRAMING. */}
       <Box sx={{
         width: 148, height: 148, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box',
-        border: `4px solid ${secondary}`, backgroundColor: primary, overflow: 'hidden',
+        border: `4px solid ${secondary}`, backgroundColor: portraitSrc && grayGround ? PORTRAIT_GROUND : primary, overflow: 'hidden',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
         {portraitSrc
