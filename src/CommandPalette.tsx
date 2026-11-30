@@ -1175,7 +1175,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       onClose={onClose}
       maxWidth={false}
       aria-label="Search the site"
-      sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' } }}
+      // ABOVE EVERY SHEET: a player's or a game's sheet opens it from its own header (Nov 30, 2026),
+      // and the shells sit at 1500 to 1700 (ModalShell), over MUI's 1300 for a dialog.
+      sx={{ zIndex: 1900, '& .MuiDialog-container': { alignItems: 'flex-start' } }}
       // Quicker than MUI's 225/195: the box answers a tap, and a long fade reads as lag.
       transitionDuration={{ enter: 180, exit: 120 }}
       slotProps={{

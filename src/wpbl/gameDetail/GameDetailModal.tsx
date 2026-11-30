@@ -698,6 +698,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
 
   return (
     <ModalShell
+      searchable
       // A final game says WHEN it was: the modal is opened from Home, from Schedule and from a
       // shared link, and "Final" on its own is the one thing on the header that could belong
       // to any night of the season. A live game does not, because a live game is now.

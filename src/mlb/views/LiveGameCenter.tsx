@@ -1073,6 +1073,7 @@ function GameCenterView({ game, onClose, onPlayerClick, onTeamClick, initialTab,
   // width, so a desktop reader scrolled one long column with most of the window empty beside it.
   return (
     <ModalShell
+      searchable
       onClose={close}
       maxWidth={{ xs: chromePx(560), lg: chromePx(840) }}
       sheet

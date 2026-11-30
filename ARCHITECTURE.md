@@ -148,9 +148,11 @@ flowchart LR
   sections and the toolbar, one `DESKTOP_SCALE` in App.tsx, `chromePx()` / `typePx()` in
   `src/ui/scale.ts` (see the traps in src/CLAUDE.md and item 0 in ROADMAP-WPBL.md).
 - **Search:** one box, [`src/CommandPalette.tsx`](src/CommandPalette.tsx), opened from the
-  toolbar field, its icon, "/" and Ctrl+K in both sections, and from the address: `?search=` on any
-  app path opens it with those words, which is what the browser's own search for the site sends
-  ([`public/opensearch.xml`](public/opensearch.xml), linked from index.html). Empty, it leads with the page it was
+  toolbar field, its icon, "/" and Ctrl+K in both sections, from a player or game sheet's own
+  button, which covers the toolbar on a phone (`searchable` on ModalShell, `src/lib/searchOpen.ts`),
+  and from the address: `?search=` on any app path opens it with those words, which is what the
+  browser's own search for the site sends ([`public/opensearch.xml`](public/opensearch.xml), linked
+  from index.html). Empty, it leads with the page it was
   opened on, a player, club or WPBL game (`resolveContext` on the bridge, built by
   [`src/wpbl/searchContext.ts`](src/wpbl/searchContext.ts) and
   [`src/mlb/searchContext.ts`](src/mlb/searchContext.ts) from data already in hand, once per open),

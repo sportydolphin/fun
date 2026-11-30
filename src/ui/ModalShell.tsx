@@ -1,5 +1,5 @@
 import React, { createContext, startTransition, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Close } from '@mui/icons-material'
+import { Close, Search } from '@mui/icons-material'
 import { HeaderBack, HEADER_EYEBROW_SX, HEADER_ICON_SX, headerChipSx } from './headerBar'
 import { createPortal } from 'react-dom'
 import { raisedTheme } from '../ThemeContext'
@@ -7,6 +7,7 @@ import { Box, Typography, useMediaQuery } from '@mui/material'
 import { ThemeProvider, createTheme, useTheme, type Theme } from '@mui/material/styles'
 import { useSwipeNav } from '../AccessibilityContext'
 import { pressable } from './interaction'
+import { requestSearchOpen, useSearchOpenable } from '../lib/searchOpen'
 import { chromePx } from './scale'
 import { useHidePageScrollbar, useScrollLock } from './scrollLock'
 
@@ -467,6 +468,10 @@ type ModalShellProps = {
   maxWidth?: number | string | Record<string, number | string>
   zIndex?: number
   actions?: React.ReactNode   // rendered just left of the close button
+  /** A search button in the header, for a sheet that covers the toolbar on a phone (a player, a
+   *  game): its own way to the search box, which is otherwise out of reach (lib/searchOpen.ts).
+   *  Not in the desktop side panel, where the toolbar's own button is in view. */
+  searchable?: boolean
   footer?: React.ReactNode    // sticky bottom bar
   fillHeight?: boolean        // pin the card to full height (content controls its own scroll)
   /** Come up from the bottom edge on a phone instead of sitting in the middle of the screen,
@@ -612,14 +617,16 @@ function useEscapeToClose(onClose: () => void, escapeId: object) {
 }
 
 /** The eyebrow bar both shells share: the uppercase label, the caller's actions, and Close. */
-function ShellHeader({ eyebrow, actions, onClose, labelId, onBack, backLabel }: {
+function ShellHeader({ eyebrow, actions, onClose, labelId, onBack, backLabel, searchable }: {
   eyebrow: React.ReactNode
   actions?: React.ReactNode
   onClose: () => void
   labelId?: string
   onBack?: () => void
   backLabel?: string
+  searchable?: boolean
 }) {
+  const canSearch = useSearchOpenable() && !!searchable
   return (
     <Box sx={{
       px: 2, py: 1.25, borderBottom: '1px solid', borderColor: 'divider',
@@ -634,6 +641,12 @@ function ShellHeader({ eyebrow, actions, onClose, labelId, onBack, backLabel }: 
         {eyebrow}
       </Typography>
       {actions}
+      {canSearch && (
+        <Box {...pressable(requestSearchOpen)} aria-label="Search" aria-haspopup="dialog"
+          sx={{ ...headerChipSx, width: chromePx(28), px: 0, justifyContent: 'center' }}>
+          <Search aria-hidden sx={HEADER_ICON_SX} />
+        </Box>
+      )}
       <Box {...pressable(onClose)} aria-label="Close"
         sx={{ ...headerChipSx, width: chromePx(28), px: 0, justifyContent: 'center', mr: -0.5 }}>
         <Close aria-hidden sx={HEADER_ICON_SX} />
@@ -871,7 +884,7 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
   ), document.body)
 }
 
-function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1500, actions, footer, fillHeight, sheet, sheetFill, dialogFill, children }: ModalShellProps) {
+function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1500, actions, searchable, footer, fillHeight, sheet, sheetFill, dialogFill, children }: ModalShellProps) {
   const id = useRef({}).current
   useEscapeToClose(onClose, id)
 
@@ -1109,7 +1122,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
           }} />
         )}
         {/* Sticky eyebrow header */}
-        <ShellHeader eyebrow={eyebrow} actions={actions} onClose={onClose} labelId={labelId} />
+        <ShellHeader eyebrow={eyebrow} actions={actions} onClose={onClose} labelId={labelId} searchable={searchable} />
         </Box>
 
         {/* Scrollable body.
