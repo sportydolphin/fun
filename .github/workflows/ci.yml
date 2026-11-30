@@ -230,7 +230,7 @@ jobs:
         run: npm run sweep -- --replay --behavior
 
       # On a PRODUCTION build: the dev server's React is many times slower and would measure React,
-      # not the search box. At 1x, since this runner is about a desktop at 4x (layout-sweep.mjs, 6).
+      # not the search box. At 1x: the runner is already about half a fast desktop's speed.
       - name: Start a production build
         if: ${{ env.SWEEP == 'true' && matrix.shard == 'search-speed' }}
         run: |
