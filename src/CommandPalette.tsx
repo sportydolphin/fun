@@ -103,6 +103,8 @@ interface Item {
   /** The question's own link, kept in Recent, when the row opens the one night or play it found
    *  instead (a Find answer's target). */
   questionHref?: string
+  /** The one play the row opens (a first, a record), for its preview card. */
+  play?: { gameId: string; sequence: number }
   /** An answer to an earlier spelling of the text, held on screen until this text's own lands
    *  (`useHeldLookup`). Enter waits for it rather than opening the older question. */
   stale?: boolean
@@ -162,6 +164,11 @@ const NEVER_MOVE_MS = 400
 /** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
 const PREVIEW_DELAY_MS = 40
 const PREVIEW_AHEAD = 4
+/** Marks a ranking row's preview key, which is its board link, apart from a row key. */
+const BOARD_PREVIEW = 'board'
+const FIND_PREVIEW = 'find'
+const PLAY_PREVIEW = 'play'
+const LINK_PREVIEW = 'link'
 /** Joins the parts of a cache key; no row key or question can contain it. */
 const KEY_SEP = '\u0001'
 
@@ -488,7 +495,7 @@ const GROUP_LABEL_SX = {
   fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
 } as const
 
-export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, seasonCount = null, actions = [], takeTypeahead }: {
+export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
   open: boolean
   onClose: () => void
   section: NavSection
@@ -518,6 +525,10 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   /** "7 times · last Sep 2" for a row that opens Find, from the search bridge (WPBL only). */
   resolveFindAnswer?: SearchBridgeState['resolveFindAnswer']
   resolvePreview?: SearchBridgeState['resolvePreview']
+  resolveBoardPreview?: SearchBridgeState['resolveBoardPreview']
+  resolveFindPreview?: SearchBridgeState['resolveFindPreview']
+  resolvePlayPreview?: SearchBridgeState['resolvePlayPreview']
+  resolveLinkPreview?: SearchBridgeState['resolveLinkPreview']
   /** How many seasons the section has on record, from the search bridge. */
   seasonCount?: number | null
   /** The site's own actions (theme, settings, feedback), from the shell. */
@@ -891,7 +902,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const paRows: Item[] = (paRecords?.value ?? []).map(r => isClip(r) ? { ...clipItem(r, 'record'), stale: paRecords!.stale } : ({ stale: paRecords!.stale,
       key: r.key, kind: 'record', title: r.title,
       ...(r.detail.startsWith('Find · ') ? { subtitle: r.detail } : { answer: r.detail, subtitle: 'Record · Play-by-play' }),
-      href: r.href, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: r.open,
+      href: r.href, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: r.open, play: r.play,
     }))
     // Once it is a plate-appearance record, the single-game records, rankings and Find readings that
     // share its words ("most strikeouts", "most pitches") answer a question nobody asked.
@@ -906,12 +917,12 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const firstRows: Item[] = (firsts?.value ?? []).map(f => isClip(f) ? { ...clipItem(f, 'first'), completes: firstFinish ?? undefined, stale: firsts!.stale } : ({ stale: firsts!.stale,
       key: f.key, kind: 'first', title: f.title, answer: f.detail, completes: firstFinish ?? undefined,
       subtitle: `${firstGroup} · ${f.href.includes('board=find') ? 'Find' : 'Play-by-play'}`, href: f.href,
-      icon: <Flag sx={{ fontSize: ICON_SIZE.md }} />, onOpen: f.open,
+      icon: <Flag sx={{ fontSize: ICON_SIZE.md }} />, onOpen: f.open, play: f.play,
     }))
     const moreGroups = (more?.value ?? []).map(g => ({
       label: g.label,
       items: g.rows.map((r): Item => ({
-        key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open, stale: more!.stale,
+        key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open, stale: more!.stale, play: r.play,
         subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? 'Player' : 'Streak',
         icon: g.icon === 'video' ? <PlayCircleOutlined sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'game' ? <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />
@@ -1153,14 +1164,45 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
 
   // THE PREVIEW CARD, on a desktop wide enough for it beside the list. Always there at that width, so
   // the box keeps one size as the reader types: a row with no card shows what it says of itself.
-  // Read for the lit row and the first few player and club rows, so arrowing down them is instant.
+  // Read for the lit row and the first few rows that have a card, so arrowing down them is instant.
+  // A player or club row's card is asked by its row key; a ranking row's by its board link, which
+  // names the whole ranking (season and slice included), with BOARD_PREVIEW in front.
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
-  const previewing = wide && !!resolvePreview
+  const previewing = wide && !!(resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview)
   const litItem = flat[current] ?? null
+  const previewKeyOf = useCallback((i: Item | null): string | null => {
+    if (!i) return null
+    if (i.rowKey) return resolvePreview ? i.rowKey : null
+    if (i.play) return resolvePlayPreview ? `${PLAY_PREVIEW}${i.play.gameId}${KEY_SEP}${i.play.sequence}` : null
+    if (resolveBoardPreview && leaderAsks.has(i.key)) return `${BOARD_PREVIEW}${i.key}`
+    // A Find row by its question's link: one that opens the night or play it found keeps the
+    // question in `questionHref`.
+    const find = i.questionHref ?? (findAnswerable(i) ? i.href : undefined)
+    if (find) return resolveFindPreview ? `${FIND_PREVIEW}${find}` : null
+    // A club ranking or a position ranking: the board its link opens, with the row's title for
+    // the club a question named.
+    if ((i.kind === 'team_rank' || i.key.startsWith('pos-rank-')) && i.href && resolveLinkPreview) return `${LINK_PREVIEW}${i.href}${KEY_SEP}${i.title}`
+    return null
+  }, [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, leaderAsks])
   const previewKeys = useMemo(() => (previewing
-    ? [...new Set([litItem?.rowKey, ...flat.filter(i => i.rowKey).slice(0, PREVIEW_AHEAD).map(i => i.rowKey)].filter((k): k is string => !!k))]
-    : []), [previewing, flat, litItem])
-  const previews = useKeyedAnswers(previewKeys, resolvePreview ?? null, PREVIEW_DELAY_MS, resolvePreview)
+    ? [...new Set([litItem, ...flat.slice(0, PREVIEW_AHEAD * 2)].map(previewKeyOf).filter((k): k is string => !!k))].slice(0, PREVIEW_AHEAD + 1)
+    : []), [previewing, flat, litItem, previewKeyOf])
+  const askPreview = useMemo(() => (resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview ? (k: string) => {
+    if (k.startsWith(LINK_PREVIEW)) {
+      const [href, title] = k.slice(LINK_PREVIEW.length).split(KEY_SEP)
+      return resolveLinkPreview ? resolveLinkPreview(href, title) : Promise.resolve(null)
+    }
+    if (k.startsWith(PLAY_PREVIEW)) {
+      const [gameId, sequence] = k.slice(PLAY_PREVIEW.length).split(KEY_SEP)
+      return resolvePlayPreview ? resolvePlayPreview(gameId, Number(sequence)) : Promise.resolve(null)
+    }
+    if (k.startsWith(FIND_PREVIEW)) return resolveFindPreview ? resolveFindPreview(k.slice(FIND_PREVIEW.length)) : Promise.resolve(null)
+    if (!k.startsWith(BOARD_PREVIEW)) return resolvePreview ? resolvePreview(k) : Promise.resolve(null)
+    const ask = leaderAsksRef.current.get(k.slice(BOARD_PREVIEW.length))
+    return ask && resolveBoardPreview ? resolveBoardPreview(ask) : Promise.resolve(null)
+  } : null), [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview])
+  const previews = useKeyedAnswers(previewKeys, askPreview, PREVIEW_DELAY_MS, askPreview)
+  const litPreviewKey = previewKeyOf(litItem)
 
   // Keep the lit row in view as the arrows move it. Optional, since jsdom has no scrollIntoView.
   useEffect(() => {
@@ -1421,8 +1463,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
         <Box sx={{ width: chromePx(320), flexShrink: 0, borderLeft: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
           <SearchPreviewPane
             row={answered || !typedText ? litItem : null}
-            preview={litItem?.rowKey ? previews[litItem.rowKey] ?? null : null}
-            loading={!!litItem?.rowKey && !(litItem.rowKey in previews)}
+            preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
+            loading={!!litPreviewKey && !(litPreviewKey in previews)}
+            shape={litPreviewKey?.startsWith(PLAY_PREVIEW) ? 'play' : litPreviewKey && !litPreviewKey.startsWith('player-') && !litPreviewKey.startsWith('team-') ? 'table' : 'line'}
           />
         </Box>
       )}

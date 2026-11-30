@@ -102,7 +102,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, resolvePreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -478,6 +478,30 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       ],
     }
   }, [players, teams, games, teamById, positionIndex, loadBoard])
+  // A ranking row's card: the top five of the board it opens, off the same board as its leader peek.
+  const resolveBoardPreview = useCallback(async (ask: LeaderAsk): Promise<SearchPreview | null> => {
+    const m = await import('../searchAnswers')
+    const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
+    if (season === undefined) return null
+    const top = m.wpblLeaderTop(ask, players, await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), !!ask.post))
+    if (!top) return null
+    const byId = new Map(players.map(p => [p.id, p]))
+    return {
+      lines: [], facts: [],
+      table: {
+        column: top.column,
+        rows: top.rows.map(r => {
+          const p = byId.get(r.id)
+          const tid = p?.team_id ?? null
+          return {
+            place: r.place, title: r.name, value: r.value,
+            subtitle: tid ? teamById.get(tid)?.abbr : undefined,
+            avatar: { imageUrl: wpblPortraitSet(r.name)?.src, fallbackText: r.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(tid), ring: wpblSecondary(tid), fit: 'cover', circle: true },
+          }
+        }),
+      },
+    }
+  }, [players, games, teamById, loadBoard])
   const resolveLeader = useCallback(async (ask: LeaderAsk) => {
     const m = await import('../searchAnswers')
     const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
@@ -693,9 +717,42 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const { wpblFindAnswerWithTarget } = await import('../findAnswer')
     return wpblFindAnswerWithTarget(href, { schedule: games, players, teams, eraInnings: eraBasis })
   }, [games, players, teams, eraBasis])
+  // A club ranking's or a position ranking's card, read off the board link the row opens.
+  const resolveLinkPreview = useCallback(async (href: string, title: string) => {
+    const [cards, m] = await Promise.all([import('../searchBoardCards'), import('../searchAnswers')])
+    const ask = cards.boardLinkAsk(href)
+    if (!ask) return null
+    const season = m.askedSeason(ask.season, games)
+    if (season == null) return null
+    const board = await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), false)
+    if (ask.board === 'teams') {
+      // The club the question named leads the row's title ("San Francisco Firebells team ERA").
+      const named = teams.find(t => title.startsWith(wpblFullName(t)))?.id ?? null
+      return cards.wpblTeamCard(ask, board, { teams, games, season }, t => ({
+        imageUrl: wpblLogo(t.id) ?? undefined, fallbackText: t.abbr, bg: wpblColor(t.id), ring: wpblSecondary(t.id), fit: wpblLogoFill(t.id) ? 'cover' : 'contain', circle: true,
+      }), named)
+    }
+    return cards.wpblPositionCard(ask, board, players, positionIndex, teams, p => ({
+      imageUrl: wpblPortraitSet(p.name)?.src, fallbackText: p.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
+      bg: wpblColor(p.team_id), ring: wpblSecondary(p.team_id), fit: 'cover', circle: true,
+    }))
+  }, [games, teams, players, positionIndex, loadBoard])
+  // A first's or a record's card: the play, its moment and its clip.
+  const resolvePlayPreview = useCallback(async (gameId: string, sequence: number) => {
+    const { wpblPlayPreview } = await import('../searchMoreAnswers')
+    return wpblPlayPreview(gameId, sequence, { games, teams })
+  }, [games, teams])
+  // A Find row's card: the count and the latest matches, off the same link as the row's count.
+  const resolveFindPreview = useCallback(async (href: string) => {
+    const { wpblFindPreview } = await import('../findAnswer')
+    return wpblFindPreview(href, { schedule: games, players, teams, eraInnings: eraBasis }, (playerId, name, teamId) => playerId
+      ? { imageUrl: wpblPortraitSet(name)?.src, fallbackText: name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: 'cover', circle: true }
+      : teamId ? { imageUrl: wpblLogo(teamId) ?? undefined, fallbackText: teamById.get(teamId)?.abbr ?? teamId, bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: wpblLogoFill(teamId) ? 'cover' : 'contain', circle: true }
+      : undefined)
+  }, [games, players, teams, eraBasis, teamById])
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview })
-  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, searchActive])
+    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
+  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
 
   // The header search is on screen on every page in the section and was entirely unmeasured.
   // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of

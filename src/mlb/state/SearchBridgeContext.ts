@@ -148,15 +148,23 @@ export interface SearchResultRow {
 /** The card beside the list on a desktop for the lit player or club row: who it is and the season
  *  in figures, so arrowing through the names answers the quick look without opening a page. */
 export interface SearchPreview {
-  title: string
+  /** Absent on a ranking's card, which keeps the row's own title and subtitle. */
+  title?: string
   /** "#3 · CF · San Francisco Firebells", or a club's record and place. */
   kicker?: string
-  avatar: SearchResultAvatar
+  avatar?: SearchResultAvatar
   /** The club's color, for the band behind the picture. */
   color?: string
   /** The figures in groups, each headed like a stat table ("2026 hitting"). */
   lines: { label: string; stats: { label: string; value: string }[] }[]
   facts: { label: string; value: string }[]
+  /** A ranking's card: the top of its board, as the table ranks it. */
+  /** A play's card: the play-by-play line, as the game's log prints it. */
+  quote?: string
+  /** A play's card: the picture of the clip pinned to the play. */
+  image?: { src: string; label: string }
+  /** A question's card: rows under three heads, the lead ("#", "Date"), the name and the figure. */
+  table?: { lead?: string; name?: string; column: string; rows: { place: string; title: string; subtitle?: string; value: string; avatar?: SearchResultAvatar; mark?: boolean }[] }
 }
 
 export interface SearchBridgeState {
@@ -225,6 +233,15 @@ export interface SearchBridgeState {
   /** The desktop preview card for a player or club row, by the row's key. Null where the section has
    *  none, and the answer is null for a row it cannot describe. */
   resolvePreview: ((rowKey: string) => Promise<SearchPreview | null>) | null
+  /** The preview card for a ranking row: the top of the board it opens. */
+  resolveBoardPreview: ((ask: LeaderAsk) => Promise<SearchPreview | null>) | null
+  /** The preview card for a Find row, by its link: the count and the latest matches. */
+  resolveFindPreview: ((href: string) => Promise<SearchPreview | null>) | null
+  /** The preview card for a row that opens one play (a first, a record): the play and its moment. */
+  resolvePlayPreview: ((gameId: string, sequence: number) => Promise<SearchPreview | null>) | null
+  /** The preview card for a row that opens a Players or Teams board by link (a club ranking, a
+   *  position ranking); `title` is the row's, for the club a question named. */
+  resolveLinkPreview: ((href: string, title: string) => Promise<SearchPreview | null>) | null
 }
 
 const DEFAULT: SearchBridgeState = {
@@ -258,6 +275,10 @@ const DEFAULT: SearchBridgeState = {
   resolveFindAnswer: null,
   resolveContext: null,
   resolvePreview: null,
+  resolveBoardPreview: null,
+  resolveFindPreview: null,
+  resolvePlayPreview: null,
+  resolveLinkPreview: null,
 }
 
 let _state: SearchBridgeState = { ...DEFAULT }

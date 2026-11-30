@@ -8,14 +8,14 @@
 // count by construction: the same lines, cut to the same season, through the same engine and
 // qualifying bar. A second reading of the typed words could drift from what the link opens.
 
-import { decodeFinderByClub, decodeFinderCuts, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
+import { decodeFinderByClub, decodeFinderCuts, finderColumns, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
 import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, playTotals, teamInningLines } from '../league/inningLines'
 import type { SeasonScope } from '../league/season'
 import { fetchWpblAllFielding, fetchWpblAllLines } from './api'
 import { fetchWpblPlayLog, type WpblLogPlay } from './api/plays'
 import { boxLineOf, boxScoreOf, requestBoxScore, requestPlay } from './entryUrl'
 import { wpblGamePath } from './routes'
-import type { FindAnswer } from '../mlb/state/SearchBridgeContext'
+import type { FindAnswer, SearchPreview, SearchResultAvatar } from '../mlb/state/SearchBridgeContext'
 import { WPBL_LEAGUE } from './league'
 import { wpblFielderSource } from './fielders'
 import { currentSeason, seasonCut, seasonGames, seasonsOnRecord } from './season'
@@ -80,6 +80,105 @@ type FindContext = { schedule: WpblGame[]; players: WpblPlayer[]; teams: WpblTea
  * score on the line's club, or the play-by-play at the play for an inning or a plate appearance.
  */
 export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): Promise<FindAnswer | null> {
+  const read = await readFind(href, ctx)
+  if (!read) return null
+  const { result, side, query } = read
+  const row = finderAnswerRow(result, query)
+  const game = row?.game ?? null
+  let target: FindAnswer['target'] = null
+  if (row && game) {
+    const path = wpblGamePath(game, ctx.teams, ctx.schedule)
+    const at = row.inning?.sequence
+    if (at != null) {
+      target = { href: `${path}#play-${at}`, play: true, open: () => requestPlay(game.id, at) }
+    } else {
+      const line = boxLineOf(row.player, side)
+      const box = boxScoreOf(game, row.teamId, line)
+      target = { href: `${path}${box.query}`, play: false, open: () => requestBoxScore(game.id, box.side, line) }
+    }
+  }
+  return { text: finderAnswerText(result, side, query), target }
+}
+
+/**
+ * The search box's preview card for a Find row: how often, then the latest five matches with the
+ * club faced and the line, and who did it most. A season question ("most hr vs lefties") is a ranking
+ * rather than a list of nights, so its rows are the board's top five in the board's order. Read off the
+ * same link and through the same engine as the row's count (`readFind`), so the two cannot disagree.
+ * Null for a question that never happened: the row's "Never" is the whole answer.
+ */
+export async function wpblFindPreview(href: string, ctx: FindContext,
+  avatarOf?: (playerId: string | null, name: string, teamId: string | null) => SearchResultAvatar | undefined): Promise<SearchPreview | null> {
+  const read = await readFind(href, ctx)
+  if (!read || !read.result.total) return null
+  const { result, side, query, every } = read
+  const abbr = (id: string | null) => (id ? ctx.teams.find(t => t.id === id)?.abbr ?? id : '')
+  const col = finderColumns(side, query).find(c => c.key === result.headlineField)
+  const nights = result.rows.filter(r => r.game)
+  const dated = nights.length === result.rows.length && nights.length > 0
+  const shown = dated
+    ? [...nights].sort((a, b) => b.game!.game_date.localeCompare(a.game!.game_date) || (b.inning?.sequence ?? 0) - (a.inning?.sequence ?? 0)).slice(0, 5)
+    : result.rows.slice(0, 5)
+  const day = (iso: string) => {
+    const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(every ? { year: '2-digit' } : {}), timeZone: 'UTC' })
+  }
+  const where = (r: (typeof shown)[number]) => {
+    const g = r.game
+    if (!g) return r.season != null ? String(r.season) : undefined
+    const home = r.teamId === g.home_team_id
+    const opp = abbr(home ? g.away_team_id : g.home_team_id)
+    return [opp && `${home ? 'vs' : 'at'} ${opp}`, r.inning ? shortInning(r.detail) : r.detail || null].filter(Boolean).join(' · ')
+  }
+  // Who did it most, once there is more than one name to rank: a player's own question is all theirs.
+  // A season's place, "T-2" when another row prints the same figure, as the ranking card marks it.
+  const shownValues = result.rows.map(r => r.headlineDisplay)
+  const place = (i: number) => {
+    const first = shownValues.indexOf(shownValues[i])
+    return `${shownValues.filter(v => v === shownValues[i]).length > 1 ? 'T-' : ''}${first + 1}`
+  }
+  const most = result.tally.length > 1 ? result.tally.slice(0, 3).filter(t => t.games > 1) : []
+  const clubs = result.rows.every(r => !r.player)
+  // EVERY MATCH TIES ON THE STAT ASKED ("grand slams", each one a home run), so the board orders by
+  // the next stat that tells them apart (`flat`), pitches here. On a card with no heads to sort by,
+  // a column of pitch counts under "P" read as the answer; the detail line says it instead.
+  const figure = !result.flat
+  return {
+    lines: [],
+    facts: [
+      { label: dated ? 'Times' : clubs ? 'Clubs' : 'Players', value: String(result.total) },
+      ...(result.span ? [{ label: 'Last', value: day(result.span.last.game_date) }, { label: 'First', value: day(result.span.first.game_date) }] : []),
+      ...(most.length ? [{ label: 'Most', value: most.map(t => `${t.name} ${t.games}`).join(' · ') }] : []),
+    ],
+    table: {
+      lead: dated ? 'Date' : '#', name: clubs ? 'Club' : 'Player', column: figure ? col?.unit ?? col?.label ?? '' : '',
+      rows: shown.map((r, i) => ({
+        place: dated ? day(r.game!.game_date) : place(i),
+        title: r.name, subtitle: where(r), value: figure ? r.headlineDisplay : '',
+        avatar: avatarOf?.(r.player?.id ?? null, r.name, r.teamId),
+      })),
+    },
+  }
+}
+
+/**
+ * "Bottom 4th · 7 R, 5 H" from an inning's or a plate appearance's full detail ("Bottom 4th: 7 R, 5 H,
+ * 2 BB, 5 with two out, from 2 down, took the lead"): the half and the first two figures. The whole
+ * line wrapped to three lines under each name on the card's narrow column and made it scroll.
+ */
+export function shortInning(detail: string): string | null {
+  if (!detail) return null
+  const at = detail.indexOf(': ')
+  if (at < 0) return detail
+  const half = detail.slice(0, at).split(',')[0].trim()
+  const figures = detail.slice(at + 2).split(',').map(x => x.trim()).filter(Boolean).slice(0, 2).join(', ')
+  return [half, figures].filter(Boolean).join(' · ')
+}
+
+interface FindRead { ask: FindAsk; side: FinderBoardSide; query: FinderQuery; every: boolean; result: ReturnType<typeof runFinder> }
+
+/** The board's own answer to `href`: its lines, cut to its season, through its engine. */
+async function readFind(href: string, ctx: FindContext): Promise<FindRead | null> {
   const ask = findAskFromHref(href, ctx.teams)
   if (!ask) return null
   const { side, query } = ask
@@ -118,19 +217,5 @@ export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): 
     playTotals: log && (query.per === 'game' || query.per === 'season') ? playTotals(WPBL_LEAGUE, log, games) : undefined,
     clubName: id => ctx.teams.find(t => t.id === id)?.name ?? id,
   })
-  const row = finderAnswerRow(result, query)
-  const game = row?.game ?? null
-  let target: FindAnswer['target'] = null
-  if (row && game) {
-    const path = wpblGamePath(game, ctx.teams, ctx.schedule)
-    const at = row.inning?.sequence
-    if (at != null) {
-      target = { href: `${path}#play-${at}`, play: true, open: () => requestPlay(game.id, at) }
-    } else {
-      const line = boxLineOf(row.player, side)
-      const box = boxScoreOf(game, row.teamId, line)
-      target = { href: `${path}${box.query}`, play: false, open: () => requestBoxScore(game.id, box.side, line) }
-    }
-  }
-  return { text: finderAnswerText(result, side, query), target }
+  return { ask, side, query, every, result }
 }

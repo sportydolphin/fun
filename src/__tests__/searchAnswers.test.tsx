@@ -24,7 +24,7 @@ import CommandPalette from '../CommandPalette'
 import { nameWords, typedStat } from '../league/finderParse'
 import { leaderSuggestions, peekText } from '../finderSearch'
 import { getRecentQuestions } from '../lib/recentQuestions'
-import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeagueAnswers, wpblPlayerAnswer, wpblPlayerLine, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
+import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeaderTop, wpblLeagueAnswers, wpblPlayerAnswer, wpblPlayerLine, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
 import { mlbLeaderPeek, mlbPlayerAnswer } from '../mlb/searchAnswers'
 import { fetchAllTimeLeaderboardData, fetchLeaderboardData } from '../mlb/api'
 import { fetchParkFactors, fetchSeasonSabermetrics } from '../mlb/apiSeasonStats'
@@ -163,6 +163,23 @@ describe('WPBL: the answer in the player row', () => {
   it('prints ERA on the reader\'s basis, and answers nothing for a stat the player has no line for', () => {
     expect(wpblPlayerAnswer(players[1], ask({ pitching: 'era' }), board(2026))).toBe('2.33 ERA · 2026')
     expect(wpblPlayerAnswer(players[0], ask({ pitching: 'era' }), board(2026))).toBeNull()
+  })
+})
+
+// Nov 30, 2026: a ranking row's preview card is the top of its board.
+describe('WPBL: the top of the board on a ranking card', () => {
+  it('ranks and qualifies as the table does, and marks a shared place', () => {
+    expect(wpblLeaderTop({ side: 'hitting', sort: 'hr', dir: null, season: null, career: false }, players, board(2026))).toEqual({
+      column: 'HR',
+      rows: [
+        { id: 'p2', place: 'T-1', name: 'Diana Ibarra', value: '2' },
+        { id: 'p1', place: 'T-1', name: 'Kelsie Whitmore', value: '2' },
+      ],
+    })
+  })
+
+  it('has nothing for a column the board lacks', () => {
+    expect(wpblLeaderTop({ side: 'hitting', sort: 'nope', dir: null, season: null, career: false }, players, board(2026))).toBeNull()
   })
 })
 

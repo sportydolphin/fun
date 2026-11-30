@@ -7,7 +7,9 @@ import { plateAppearanceLines, type PlateAppearanceLine } from '../league/inning
 import { WPBL_LEAGUE } from './league'
 import { WPBL_FINDER_CLUBS } from './finderLink'
 import { plateAppearances } from './stats'
-import { countsInStandings, currentSeason, inSeason, seasonGames, standingsFinals } from './season'
+import { countsInStandings, currentSeason, inSeason, seasonGames, seasonOf, standingsFinals } from './season'
+import { runsOnPlay } from './derive/playByPlay'
+import { countsThrough, PITCH_EFFECT } from './derive/countValue'
 import { regularSeasonLines } from '../league/season'
 import { foldName } from '../lib/fuzzyName'
 import { videoKindName } from './videoChannels'
@@ -17,7 +19,7 @@ import {
   playerRuns, type ClubRun, type StandingsAsk,
 } from './searchMore'
 import { pythagenpat } from './derive/seriesOdds'
-import type { AnswerGroup, PlayAnswer } from '../mlb/state/SearchBridgeContext'
+import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/SearchBridgeContext'
 import type { RunValuePlay } from '../league/types'
 import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo } from './types'
 
@@ -225,6 +227,65 @@ async function videoRows(ask: NonNullable<ReturnType<typeof parseVideoAsk>>, ctx
 export async function wpblPlayClips(): Promise<Map<string, WpblVideo>> {
   const [videos, tags] = await Promise.all([fetchWpblVideos(), fetchWpblVideoTags()])
   return clipsByPlay(videos, tags)
+}
+
+/** A play's line without the feed's count and pitch letters: "homered to center (2-2 KBFB)." is
+ *  "homered to center." Every such group, since a line can carry one per runner's play. */
+export function stripPitchCodes(narrative: string): string {
+  return narrative.replace(/\s*\(\d-\d(?:\s+[A-Za-z]+)?\)/g, '').trim()
+}
+
+const ORDINAL = (n: number) => {
+  const ten = n % 100
+  return `${n}${ten >= 11 && ten <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`
+}
+
+/**
+ * The search box's card for a row that opens one play (a first, a record, a milestone): the play-by-play
+ * line, the game and the moment (inning, outs, runners, the score once the play was over), batter
+ * against pitcher, and the clip's picture when a clip is pinned to the play. Off the season's play
+ * log, the one a first and Find read, so it is usually in memory already. Runs through `runsOnPlay`:
+ * the feed's runs_scored leaves the batter out of a home run (src/wpbl/CLAUDE.md).
+ */
+export async function wpblPlayPreview(gameId: string, sequence: number, ctx: { games: WpblGame[]; teams: WpblTeam[] }): Promise<SearchPreview | null> {
+  const game = ctx.games.find(g => g.id === gameId)
+  const year = game ? seasonOf(game) : null
+  if (!game || year == null) return null
+  const [log, clips] = await Promise.all([fetchWpblPlayLog(year), wpblPlayClips().catch(() => new Map<string, WpblVideo>())])
+  const plays = log.filter(p => p.game_id === gameId).sort((a, b) => a.sequence - b.sequence)
+  const play = plays.find(p => p.sequence === sequence)
+  if (!play) return null
+  const abbr = (id: string) => ctx.teams.find(t => t.id === id)?.abbr ?? id
+  let away = 0, home = 0
+  for (const p of plays) {
+    if (p.sequence > sequence) break
+    if (p.half === 'top') away += runsOnPlay(p); else home += runsOnPlay(p)
+  }
+  const on = [play.first_base && '1st', play.second_base && '2nd', play.third_base && '3rd'].filter(Boolean)
+  const date = new Date(`${game.game_date.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  const clip = clips.get(`${gameId}|${sequence}`)
+  // The count and the pitches, off `pitch_sequence` as the count boards read it (`countsThrough`),
+  // and taken out of the line: "(3-2 KFBBFFFFBFK)" is the feed's shorthand, which few readers can
+  // decode, in the middle of the one sentence on the card (Nov 30, 2026).
+  const seq = play.pitch_sequence ?? ''
+  const pitches = [...seq].filter(ch => PITCH_EFFECT[ch]).length
+  const counts = countsThrough(seq)
+  const final = counts[counts.length - 1]
+  const quote = stripPitchCodes(play.narrative)
+  return {
+    lines: [],
+    quote: quote || undefined,
+    ...(clip ? { image: { src: `https://i.ytimg.com/vi/${clip.video_id}/hqdefault.jpg`, label: clip.title } } : {}),
+    facts: [
+      { label: 'Game', value: `${abbr(game.away_team_id)} at ${abbr(game.home_team_id)} · ${date}` },
+      { label: 'Inning', value: `${play.half === 'top' ? 'Top' : 'Bottom'} ${ORDINAL(play.inning)}, ${play.outs} out` },
+      { label: 'On base', value: on.length === 3 ? 'Loaded' : on.length ? on.join(', ') : 'Empty' },
+      ...(pitches && final ? [{ label: 'Count', value: `${final.balls}-${final.strikes}, ${pitches} pitch${pitches === 1 ? '' : 'es'}` }] : []),
+      { label: 'Score', value: `${abbr(game.away_team_id)} ${away}, ${abbr(game.home_team_id)} ${home}` },
+      ...(play.batter_name ? [{ label: 'Batter', value: play.batter_name }] : []),
+      ...(play.pitcher_name ? [{ label: 'Pitcher', value: play.pitcher_name }] : []),
+    ],
+  }
 }
 
 /** The clip row under a play row, when the play has one. */

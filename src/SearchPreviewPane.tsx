@@ -3,10 +3,10 @@
 // what's next" item 13, Nov 30, 2026). Readers mostly search for a name, 86 of 116 picks to Nov 29.
 
 import { Box, Typography } from '@mui/material'
-import type { ReactNode } from 'react'
 import type { SearchPreview, SearchResultAvatar } from './mlb/state/SearchBridgeContext'
 import { SearchAvatar } from './ui/SearchAvatar'
-import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
+import { NameColumn, NameText } from './ui/NameText'
+import { ACCENT_EDGE, TYPE_SCALE } from './ui/card'
 import { chromePx, typePx } from './ui/scale'
 
 const LABEL_SX = {
@@ -19,26 +19,49 @@ export interface PreviewRow {
   subtitle?: string
   answer?: string
   avatar?: SearchResultAvatar
-  icon?: ReactNode
 }
 
 /** Eight empty tiles, the loaded card drawn empty (src/CLAUDE.md), so the figures land in place. */
 const EMPTY_LINE = { label: ' ', stats: Array.from({ length: 8 }, () => ({ label: ' ', value: ' ' })) }
 
-export function SearchPreviewPane({ row, preview, loading }: { row: PreviewRow | null; preview: SearchPreview | null; loading: boolean }) {
+/** Three empty lines, a play-by-play line's usual height, while a play is read. */
+const EMPTY_QUOTE = ' \n \n '
+
+/** Five empty rows for a ranking's card while its board is read. */
+const EMPTY_TABLE: NonNullable<SearchPreview['table']> = {
+  column: ' ', rows: Array.from({ length: 5 }, () => ({ place: ' ', title: ' ', value: ' ' })),
+}
+
+export function SearchPreviewPane({ row, preview, loading, shape = 'line' }: {
+  row: PreviewRow | null; preview: SearchPreview | null; loading: boolean
+  /** The card the lit row will have, drawn empty while it loads: a player's figures, a question's
+   *  table, or a play's own words. */
+  shape?: 'line' | 'table' | 'play'
+}) {
   if (!row) return <Box aria-hidden sx={{ flex: 1 }} />
-  const lines = preview?.lines.length ? preview.lines : loading ? [EMPTY_LINE] : []
+  const table = preview?.table ?? (loading && shape === 'table' ? EMPTY_TABLE : null)
+  const lines = preview?.lines.length ? preview.lines : loading && shape === 'line' ? [EMPTY_LINE] : []
+  const quote = preview?.quote ?? (loading && shape === 'play' ? EMPTY_QUOTE : undefined)
   const avatar = preview?.avatar ?? row.avatar
+  const facts = !!preview?.facts.length && (
+    <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.5 }}>
+      {preview.facts.map(f => [
+        <Box component="dt" key={`${f.label}-t`} sx={{ ...LABEL_SX, alignSelf: 'center' }}>{f.label}</Box>,
+        <Box component="dd" key={`${f.label}-d`} sx={{ m: 0, fontSize: TYPE_SCALE.meta }}>{f.value}</Box>,
+      ])}
+    </Box>
+  )
   return (
     <Box data-testid="search-preview" aria-live="off" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }}>
-      {/* The club's color as a band behind the picture, the one place on the card it shows. */}
-      <Box sx={{ height: chromePx(44), flexShrink: 0, bgcolor: preview?.color ?? avatar?.bg ?? 'action.hover' }} />
-      <Box sx={{ px: 2.5, mt: `calc(-1 * ${chromePx(36)})`, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2 }}>
-        <Box sx={{ borderRadius: '50%', boxShadow: theme => `0 0 0 4px ${theme.palette.background.paper}`, alignSelf: 'flex-start' }}>
-          {avatar
-            ? <SearchAvatar avatar={avatar} size={72} />
-            : <Box sx={{ width: 72, height: 72, borderRadius: 2, bgcolor: 'action.hover', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center', '& svg': { fontSize: ICON_SIZE.xl } }}>{row.icon}</Box>}
-        </Box>
+      {/* The club's color as a band behind the picture, the one place on the card it shows. A
+          question's card has no picture, so no band: its title leads, as the table's heading would. */}
+      {avatar && <Box sx={{ height: chromePx(44), flexShrink: 0, bgcolor: preview?.color ?? avatar.bg ?? 'action.hover' }} />}
+      <Box sx={{ px: 2.5, mt: avatar ? `calc(-1 * ${chromePx(36)})` : 2, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2 }}>
+        {avatar && (
+          <Box sx={{ borderRadius: '50%', boxShadow: theme => `0 0 0 4px ${theme.palette.background.paper}`, alignSelf: 'flex-start' }}>
+            <SearchAvatar avatar={avatar} size={72} />
+          </Box>
+        )}
         <Box>
           <Typography sx={{ fontSize: TYPE_SCALE.display, fontWeight: 700, lineHeight: 1.2 }}>{preview?.title ?? row.title}</Typography>
           {(preview?.kicker ?? row.subtitle) && (
@@ -61,15 +84,63 @@ export function SearchPreviewPane({ row, preview, loading }: { row: PreviewRow |
             </Box>
           </Box>
         ))}
-        {!!preview?.facts.length && (
-          <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.5 }}>
-            {preview.facts.map(f => [
-              <Box component="dt" key={`${f.label}-t`} sx={{ ...LABEL_SX, alignSelf: 'center' }}>{f.label}</Box>,
-              <Box component="dd" key={`${f.label}-d`} sx={{ m: 0, fontSize: TYPE_SCALE.meta }}>{f.value}</Box>,
-            ])}
+        {/* A play's own words, as the game's play-by-play prints them, and its clip's picture. */}
+        {preview?.image && (
+          <Box sx={{ position: 'relative', borderRadius: 2, overflow: 'hidden', aspectRatio: '16 / 9', bgcolor: 'action.hover' }}>
+            <Box component="img" src={preview.image.src} alt={preview.image.label} loading="lazy" decoding="async" sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
           </Box>
         )}
+        {quote && (
+          <Typography sx={{ fontSize: TYPE_SCALE.body, lineHeight: 1.45, borderLeft: '3px solid', borderColor: ACCENT_EDGE, pl: 1.25, whiteSpace: 'pre-line' }}>{quote}</Typography>
+        )}
+        {/* A question's facts are its answer (how often, when last), so they lead its table; a
+            player's are the footnotes under the figures. */}
+        {(table || preview?.quote) && facts}
+        {table && <RankingTable table={table} />}
+        {!table && !preview?.quote && facts}
       </Box>
     </Box>
   )
 }
+
+/** A question's table: a ranking's top five or a Find question's latest matches. Without a figure
+ *  column when the figure says nothing (every match ties on it). */
+function RankingTable({ table }: { table: NonNullable<SearchPreview['table']> }) {
+  return (
+    <NameColumn names={table.rows.map(r => r.title)}>
+      <Box component="table" sx={{ borderCollapse: 'collapse', width: '100%', '& td, & th': { p: 0, py: 0.5 }, '& td:first-of-type, & th:first-of-type': { pr: 1.5, whiteSpace: 'nowrap' } }}>
+        <thead>
+          <tr>
+            <Box component="th" scope="col" sx={{ ...LABEL_SX, textAlign: 'left' }}>{table.lead ?? '#'}</Box>
+            <Box component="th" scope="col" sx={{ ...LABEL_SX, textAlign: 'left' }}>{table.name ?? 'Player'}</Box>
+            {table.column && <Box component="th" scope="col" sx={{ ...LABEL_SX, textAlign: 'right' }}>{table.column}</Box>}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r, i) => (
+            <tr key={`${r.title}-${i}`}>
+              <Box component="td" sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{r.place}</Box>
+              {/* All the spare width, and no more: a long name steps down rather than pushing the figure out. */}
+              <Box component="td" sx={{ width: '100%', maxWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                  {r.avatar && <SearchAvatar avatar={r.avatar} size={28} />}
+                  <Box sx={{ minWidth: 0 }}>
+                    {/* A person's name steps down to "F. Last" (CLAUDE.md); a club's wraps instead. */}
+                    {table.name === 'Club'
+                      ? <Typography sx={{ ...nameSx(r.mark) }}>{r.title}</Typography>
+                      : <NameText name={r.title} sx={nameSx(r.mark)} />}
+                    {r.subtitle && <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', lineHeight: 1.2 }}>{r.subtitle}</Typography>}
+                  </Box>
+                </Box>
+              </Box>
+              {table.column && <Box component="td" sx={{ textAlign: 'right', fontSize: TYPE_SCALE.title, fontWeight: 700, fontVariantNumeric: 'tabular-nums', pl: 1 }}>{r.value}</Box>}
+            </tr>
+          ))}
+        </tbody>
+      </Box>
+    </NameColumn>
+  )
+}
+
+/** A table row's name: the club a question named is marked in the accent. */
+const nameSx = (mark?: boolean) => ({ fontSize: TYPE_SCALE.body, fontWeight: mark ? 800 : 600, lineHeight: 1.25, color: mark ? ACCENT_EDGE : undefined })

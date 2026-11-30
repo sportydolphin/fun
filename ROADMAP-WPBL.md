@@ -1233,6 +1233,8 @@ worth doing:
     Then (v1.275.0) the empty box leads with the page it was opened on: a player, club or game.
     Then (v1.280.0) the lit player or club has a card beside the list on a desktop
     (`SearchPreviewPane`, `resolvePreview`): the season in figures, a club's place and last game. WPBL only.
+    Then (v1.281.0) every question row has one too: a ranking's top five, a club ranking's four clubs, a
+    position ranking, a Find question's latest matches, and a first's or a record's play. WPBL only.
 14. ✅ **Measure the forgiving pass** (Oct 14). A pick of a row only the typo fallback found carries
     `forgiving: true`, and the Search box card says how many player and club picks it saved
     (migration `20261014194835`, not applied yet).
