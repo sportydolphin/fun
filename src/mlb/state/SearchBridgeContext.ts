@@ -25,6 +25,33 @@ export interface TeamBridgeItem {
   league?: { name?: string }
 }
 
+/**
+ * The page the box was opened on, as a group of next steps at the top of the empty box: on a player,
+ * "Compare with…" and the parts of the card; on a club, its next game and its page's parts; on a
+ * game, the two clubs. Each section builds it from what it already holds, never from a read, so the
+ * group is there the moment the box opens and nothing under it moves when it lands.
+ */
+export interface PaletteContext {
+  /** The page's own name, "Kelsie Whitmore", "Boston Hunters". */
+  label: string
+  rows: PaletteContextRow[]
+}
+
+export interface PaletteContextRow {
+  key: string
+  title: string
+  subtitle?: string
+  /** Which of the palette's icons; the palette owns them, so no section ships an icon component. */
+  icon?: 'compare' | 'part' | 'game' | 'series' | 'club'
+  avatar?: SearchResultAvatar
+  /** A page to open. */
+  href?: string
+  /** Text to put in the box instead of leaving it: "Whitmore vs ". */
+  fill?: string
+  /** A part of the page in view to scroll to (`requestSectionScroll`). */
+  scrollTo?: string
+}
+
 /** A row the section works out for the palette from typed text: a pair's compare page, a game. */
 export interface CompareRow {
   title: string; subtitle: string; href: string
@@ -169,6 +196,9 @@ export interface SearchBridgeState {
    *  the board's own count. Null for a link that is not Find's, and null where the section does not
    *  answer (MLB, for now). */
   resolveFindAnswer: ((href: string) => Promise<FindAnswer | null>) | null
+  /** The page at this address as a group for the empty box, or null for a page with none. Asked
+   *  once, as the box opens: the address cannot change while it is open. */
+  resolveContext: ((pathname: string) => PaletteContext | null) | null
   /** "Hunters highlights", "longest game", "Hunters streak": groups of rows the section reads off the
    *  text with its own data (src/wpbl/searchMore.ts). Null where the section has none (MLB). */
   resolveMore: ((text: string) => Promise<AnswerGroup[]>) | null
@@ -203,6 +233,7 @@ const DEFAULT: SearchBridgeState = {
   resolvePaRecord: null,
   resolvePlayerQuestion: null,
   resolveFindAnswer: null,
+  resolveContext: null,
 }
 
 let _state: SearchBridgeState = { ...DEFAULT }

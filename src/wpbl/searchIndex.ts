@@ -29,9 +29,12 @@ export interface WpblSearchIndex {
   /** The players other readers searched for most (`fetchWpblMostSearched`), so a returning
    *  reader's empty box has them before the read lands. */
   popular: string[]
+  /** Who has pitched this season, for the page group's pitch mix (searchContext.ts), so a
+   *  returning reader's first open has it before the season read lands. */
+  pitched: string[]
 }
 
-export const EMPTY_SEARCH_INDEX: WpblSearchIndex = { players: [], teams: [], positions: [], leaders: [], popular: [] }
+export const EMPTY_SEARCH_INDEX: WpblSearchIndex = { players: [], teams: [], positions: [], leaders: [], popular: [], pitched: [] }
 
 /** The copy from the last visit, or the empty index when there is none (or it is unreadable). */
 export function readSearchIndex(): WpblSearchIndex {
@@ -41,11 +44,12 @@ export function readSearchIndex(): WpblSearchIndex {
     const v = JSON.parse(raw) as Partial<WpblSearchIndex>
     // A copy half written by a build that crashed, or edited by hand, must not reach the rows.
     if (!Array.isArray(v.players) || !Array.isArray(v.teams) || !Array.isArray(v.positions)) return EMPTY_SEARCH_INDEX
-    // `leaders` and `popular` came after the first copies were written, so a copy without them is still good.
+    // `leaders`, `popular` and `pitched` came after the first copies were written, so a copy without them is still good.
     return {
       players: v.players, teams: v.teams, positions: v.positions,
       leaders: Array.isArray(v.leaders) ? v.leaders : [],
       popular: Array.isArray(v.popular) ? v.popular : [],
+      pitched: Array.isArray(v.pitched) ? v.pitched : [],
     }
   } catch {
     return EMPTY_SEARCH_INDEX

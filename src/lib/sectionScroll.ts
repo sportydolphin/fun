@@ -11,7 +11,7 @@
 // for an element with the id to exist. Without the limit a request whose page never drew that part
 // (a club with no roster loaded yet) would fire on some unrelated visit much later.
 
-import { useEffect } from 'react'
+import { useEffect, useReducer } from 'react'
 import { scrollBehavior } from './motion'
 
 const WAIT_MS = 8000
@@ -20,8 +20,13 @@ let pending: { id: string; at: number } | null = null
 /** The element id a page gives the part, so the two halves cannot drift apart. */
 export const sectionAnchorId = (part: string): string => `section-${part}`
 
+/** Wakes a page already on screen: a request made from the search box over it (Nov 30, 2026) comes
+ *  with no render of the page, and the request alone would wait for the next one. */
+const REQUEST_EVENT = 'sd:section-scroll'
+
 export function requestSectionScroll(part: string): void {
   pending = { id: sectionAnchorId(part), at: Date.now() }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(REQUEST_EVENT))
 }
 
 /** The element id a fresh request is waiting for, or null. For a page that has to change what it
@@ -36,6 +41,12 @@ export function pendingSectionScroll(): string | null {
  * whose part can be folded shut and must open before it is scrolled to.
  */
 export function useSectionScroll(onArrive?: (id: string) => void): void {
+  // A render is all the wake is for: the effect below runs on every one.
+  const [, wake] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    window.addEventListener(REQUEST_EVENT, wake)
+    return () => window.removeEventListener(REQUEST_EVENT, wake)
+  }, [])
   useEffect(() => {
     if (!pending) return
     if (Date.now() - pending.at > WAIT_MS) { pending = null; return }

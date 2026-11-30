@@ -770,6 +770,16 @@ function AppInner() {
   // merges in the questions this device asked and shows only the first few of the lot, so the
   // stat-search examples below them stay in view (PALETTE_RECENTS in CommandPalette.tsx). MLB's
   // "Your team" / "Trending" groups were dropped for the same reason.
+  // The page the box is opened on, as its first group (wpbl/searchContext.ts, mlb/searchContext.ts).
+  // Read as it opens: the address cannot change under an open box, since a pick closes it.
+  // ONCE PER OPEN: the section's data can land while the box is open (who has pitched arrives on the
+  // first focus), and a group rebuilt then would grow at the top of the box and push every row down.
+  const resolveContext = bridge.resolveContext
+  const paletteContext = useMemo(
+    () => (paletteOpen && resolveContext ? resolveContext(window.location.pathname) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt on open only, as above
+    [paletteOpen],
+  )
   const paletteIdle = useMemo<PaletteIdleGroup[]>(() => {
     if (!paletteOpen) return []
     if (bridge.source === 'wpbl') {
@@ -1774,7 +1784,7 @@ function AppInner() {
       {paletteMounted && (
         <Suspense fallback={null}>
           <CommandPalette open={paletteOpen} onClose={closePalette} section={searchSection}
-            results={paletteResults} idle={paletteIdle} searching={bridge.searching}
+            results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
             resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames}
             resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} seasonCount={bridge.seasonCount}
             actions={paletteActions} takeTypeahead={takeTypeahead} />

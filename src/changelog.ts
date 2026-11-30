@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.275.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Search: the page you are on comes first',
+        full:  'Opened on a player, club or game page, the search box leads with that page: Compare with…, the game log and the rest of a player’s card, a club’s next game, roster and schedule, or a game’s two clubs and their season series.',
+      },
+    ],
+  },
+  {
     version: '1.274.0',
     date:    '2026-11-30',
     changes: [

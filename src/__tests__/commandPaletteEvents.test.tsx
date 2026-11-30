@@ -18,22 +18,22 @@ vi.mock('../lib/analytics', async importOriginal => {
 })
 
 import CommandPalette, { type PaletteIdleGroup } from '../CommandPalette'
-import { useSearchBridge, type SearchBridgeState, type SearchResultRow } from '../mlb/state/SearchBridgeContext'
+import { useSearchBridge, type PaletteContext, type SearchBridgeState, type SearchResultRow } from '../mlb/state/SearchBridgeContext'
 import { pendingSectionScroll } from '../lib/sectionScroll'
 
 const row = (key: string, title: string, onSelect = vi.fn()): SearchResultRow =>
   ({ key, title, subtitle: 'sub', avatar: { fallbackText: title[0] }, onSelect })
 
-function Host({ idle = [], results = [], resolveCompare, resolveGames }: {
+function Host({ idle = [], results = [], resolveCompare, resolveGames, context = null }: {
   idle?: PaletteIdleGroup[]; results?: SearchResultRow[]; resolveCompare?: SearchBridgeState['resolveCompare']
-  resolveGames?: SearchBridgeState['resolveGames']
+  resolveGames?: SearchBridgeState['resolveGames']; context?: PaletteContext | null
 }) {
   const [open, setOpen] = useState(true)
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>reopen</button>
       <CommandPalette open={open} onClose={() => setOpen(false)} section="wpbl"
-        results={results} idle={idle} searching={false} resolveCompare={resolveCompare} resolveGames={resolveGames} />
+        results={results} idle={idle} context={context} searching={false} resolveCompare={resolveCompare} resolveGames={resolveGames} />
     </>
   )
 }
@@ -87,6 +87,48 @@ describe('the search box', () => {
     await user.click(shown[shown.length - 1])
     expect(input()).toHaveValue('?')
     expect(within(screen.getByRole('group', { name: 'What the search understands' })).getAllByRole('option').length).toBeGreaterThan(20)
+  })
+
+  // Nov 30, 2026: the page the box was opened on leads the empty box.
+  const page: PaletteContext = {
+    label: 'Kelsie Whitmore',
+    rows: [
+      { key: 'compare', title: 'Compare with…', icon: 'compare', fill: 'Whitmore vs ' },
+      { key: 'part-log', title: 'Game log', icon: 'part', scrollTo: 'player-log' },
+    ],
+  }
+
+  it('leads with the page in view, above Recent, and a part of it is a context pick that scrolls', async () => {
+    const user = userEvent.setup()
+    render(<Host context={page} idle={[{ label: 'Recent', kind: 'recent', rows: [row('p2', 'Diana Ibarra')] }]} />)
+    const options = screen.getAllByRole('option')
+    expect(options.slice(0, 3).map(o => o.textContent)).toEqual(['Compare with…', 'Game log', expect.stringContaining('Diana Ibarra')])
+    expect(screen.getByText('Kelsie Whitmore')).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: /Game log/ }))
+    expect(named('command_palette_picked')).toEqual([expect.objectContaining({ kind: 'context', rank: 1, title: 'Game log' })])
+    expect(pendingSectionScroll()).toBe('section-player-log')
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
+  })
+
+  // Nov 30, 2026: a highlight kept from the last open walked down to its old row, under the page
+  // group, so Enter on a club's page opened a Recent question.
+  it('lights the top row on every open, whatever was lit the last time', async () => {
+    const user = userEvent.setup()
+    render(<Host context={page} idle={[{ label: 'Recent', kind: 'recent', rows: [row('p2', 'Diana Ibarra')] }]} />)
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('combobox')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'reopen' }))
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('starts a comparison from "Compare with…" and keeps the box open for the second name', async () => {
+    const user = userEvent.setup()
+    render(<Host context={page} />)
+    await user.click(screen.getByRole('option', { name: /Compare with/ }))
+    expect(input()).toHaveValue('Whitmore vs ')
+    expect(named('command_palette_picked')).toEqual([expect.objectContaining({ kind: 'example', title: 'Compare with…' })])
   })
 
   it('clears the recents through the group, and reports that it did', async () => {
