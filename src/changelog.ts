@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.277.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Search the site from the address bar',
+        full:  'Chrome, Edge and Firefox can add sportydolphin.fun as a search engine, and a search there opens the site’s search box with the words in it. A link ending in ?search=whitmore does the same.',
+      },
+    ],
+  },
+  {
     version: '1.275.1',
     date:    '2026-11-30',
     changes: [

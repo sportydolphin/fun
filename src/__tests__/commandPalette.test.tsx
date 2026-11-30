@@ -88,6 +88,16 @@ describe('opening the search box', () => {
     expect(track.mock.calls.filter(c => c[0] === 'command_palette_dismissed')).toHaveLength(1)
   })
 
+  // Nov 30, 2026: the browser's own search for the site (public/opensearch.xml) lands on
+  // `/?search=…`, which opens the box with the words in it and leaves the address as the page.
+  it('opens with the words of a search in the address, and takes them off it', async () => {
+    window.history.replaceState({}, '', '/?search=whitmore%20avg')
+    render(<Mounted />)
+    expect(await screen.findByRole('combobox', PALETTE_INPUT, PALETTE_WAIT)).toHaveValue('whitmore avg')
+    expect(opens()).toEqual([{ section: 'wpbl', via: 'url' }])
+    expect(window.location.pathname + window.location.search).toBe('/wpbl')
+  })
+
   it('opens on "/", and says so', async () => {
     const user = userEvent.setup()
     await ready()

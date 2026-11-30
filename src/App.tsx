@@ -369,7 +369,8 @@ function AppInner() {
   // Settings). MLB is the only other place to go, and the MLB | WPBL toggle is how you get there.
   const [path, setPath] = useState<Route | string>(() => {
     const p = readPath()
-    if (p === '/') { const dest = defaultSectionPath(); window.history.replaceState({}, '', dest); return dest }
+    // The query rides along: the address bar's search lands on the root as `/?search=…`.
+    if (p === '/') { const dest = defaultSectionPath(); window.history.replaceState({}, '', `${dest}${window.location.search}`); return dest }
     return p as Route
   })
   const pathRef = useRef(path)
@@ -667,7 +668,7 @@ function AppInner() {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [paletteOpen])
-  const openPalette = useCallback((via: 'field' | 'icon' | 'slash' | 'shortcut') => {
+  const openPalette = useCallback((via: 'field' | 'icon' | 'slash' | 'shortcut' | 'url') => {
     if (paletteOpen) return
     typeahead.current = { text: '', keeping: true }
     // The sections load their search data on the first focus of the search (onFirstSearchFocus),
@@ -680,6 +681,21 @@ function AppInner() {
     track(EVENTS.COMMAND_PALETTE_OPENED, { section: searchSection, via })
     setPaletteOpen(true)
   }, [paletteOpen, searchSection, navSection])
+  // A SEARCH IN THE ADDRESS: `?search=whitmore`, which the browser's own search for the site sends
+  // (public/opensearch.xml) and anyone can link. Read once, taken off the address so a reload or a
+  // shared link is the page and not the search again, and handed to the box as if typed. Not `q`,
+  // which is the Find board's question.
+  const searchInUrl = useRef(new URLSearchParams(window.location.search).get('search')?.trim().slice(0, 100) || null)
+  useEffect(() => {
+    const term = searchInUrl.current
+    if (!term || !searchShown) return
+    searchInUrl.current = null
+    const u = new URL(window.location.href)
+    u.searchParams.delete('search')
+    window.history.replaceState(window.history.state, '', `${u.pathname}${u.search}${u.hash}`)
+    openPalette('url')
+    typeahead.current.text = term
+  }, [searchShown, openPalette])
   // "/" as on GitHub and YouTube, never while typing somewhere and never under a modal. Ctrl+K
   // fires from inside a field too, since a modifier chord cannot be typing, and closes the palette
   // again; it is the browser's own "search the web" key, so it is taken only where a section
