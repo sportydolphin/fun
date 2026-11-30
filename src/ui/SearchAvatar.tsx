@@ -1,22 +1,35 @@
-import { Box, Typography } from '@mui/material'
+import { useTheme, type Theme } from '@mui/material'
 import { TYPE_SCALE } from './card'
 import type { SearchResultAvatar } from '../mlb/state/SearchBridgeContext'
 
 /** A search row's portrait or logo, drawn from primitive data only, so the always-loaded toolbar
- *  and the Ctrl+K palette never import a section's lazy chunk to draw one. */
+ *  and the Ctrl+K palette never import a section's lazy chunk to draw one.
+ *
+ *  Inline styles, not sx: the search box draws one per row and redraws every row on each keystroke,
+ *  and three sx objects a row went through MUI's style pipeline every time (Nov 30, 2026). */
 export function SearchAvatar({ avatar: a, size = 36 }: { avatar: SearchResultAvatar; size?: number }) {
+  const theme = useTheme()
   const contain = a.fit === 'contain'
+  const inner = contain ? '74%' : '100%'
   return (
-    <Box sx={{
-      width: size, height: size, flexShrink: 0,
-      borderRadius: a.circle ? '50%' : 1.5,
-      bgcolor: a.bg ?? 'grey.700',
+    <div style={{
+      width: size, height: size, flexShrink: 0, boxSizing: 'border-box',
+      borderRadius: a.circle ? '50%' : Number(theme.shape.borderRadius) * 1.5,
+      background: a.bg ? paletteColor(theme, a.bg) : theme.palette.grey[700],
       border: a.ring ? `2px solid ${a.ring}` : undefined,
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
     }}>
       {a.imageUrl
-        ? <Box component="img" src={a.imageUrl} alt="" loading="lazy" sx={{ width: contain ? '74%' : '100%', height: contain ? '74%' : '100%', objectFit: a.fit ?? 'cover' }} />
-        : <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, color: '#fff' }}>{a.fallbackText}</Typography>}
-    </Box>
+        ? <img src={a.imageUrl} alt="" loading="lazy" style={{ width: inner, height: inner, objectFit: a.fit ?? 'cover' }} />
+        : <span style={{ fontSize: TYPE_SCALE.body, fontWeight: 800, color: '#fff', fontFamily: theme.typography.fontFamily, lineHeight: theme.typography.body1.lineHeight }}>{a.fallbackText}</span>}
+    </div>
   )
+}
+
+/** A color as sx reads one: a palette path such as MLB's headshot ground, or a CSS color. */
+function paletteColor(theme: Theme, color: string): string {
+  const m = /^([a-z]+)\.(\w+)$/.exec(color)
+  const group = m ? (theme.palette as unknown as Record<string, Record<string, unknown> | undefined>)[m[1]] : undefined
+  const hit = m && group ? group[m[2]] : undefined
+  return typeof hit === 'string' ? hit : color
 }

@@ -25,21 +25,30 @@ function allowance(len: number): number {
 /** Optimal string alignment distance: insertions, deletions, substitutions and one swap of
  *  neighbors, which is the commonest slip ("Ohatni"). Gives up past `max`. */
 export function editDistance(a: string, b: string, max: number): number {
+  if (a === b) return 0
   if (Math.abs(a.length - b.length) > max) return max + 1
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
-  for (let j = 1; j <= b.length; j++) d[0][j] = j
+  // Three rows, reused, rather than a fresh grid per call: search runs this against every surname
+  // and stat word on each keystroke, and the grid's arrays were most of its cost (Nov 30, 2026).
+  const n = b.length
+  if (ROW.length <= n) { ROW = new Array<number>(n + 1); PREV = new Array<number>(n + 1); PREV2 = new Array<number>(n + 1) }
+  let prev2 = PREV2, prev = PREV, row = ROW
+  for (let j = 0; j <= n; j++) prev[j] = j
   for (let i = 1; i <= a.length; i++) {
-    let rowMin = Infinity
-    for (let j = 1; j <= b.length; j++) {
+    row[0] = i
+    let rowMin = i
+    for (let j = 1; j <= n; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1)
-      rowMin = Math.min(rowMin, d[i][j])
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1)
+      row[j] = v
+      if (v < rowMin) rowMin = v
     }
     if (rowMin > max) return max + 1
+    const t = prev2; prev2 = prev; prev = row; row = t
   }
-  return d[a.length][b.length]
+  return prev[n] > max ? max + 1 : prev[n]
 }
+let ROW: number[] = [], PREV: number[] = [], PREV2: number[] = []
 
 /** How well one typed word fits one word of a name: 3 for its start, 2 for a slip of the whole word,
  *  1 for a slip of its start (a name still being typed, with a slip in it), 0 for no fit. */

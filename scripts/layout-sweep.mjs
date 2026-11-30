@@ -65,6 +65,15 @@
  *    change here. Its reads are in the fixture like any page's, and every --record runs this pass
  *    too (on the boards among its routes), so re-recording keeps them.
  *
+ * 6. SEARCH SPEED (--search-speed), in place of the checks above. Types real questions into the
+ *    search box, a key at a time, and fails over SEARCH_BUDGET: the main-thread work each key costs,
+ *    how long a key takes to reach the screen (the browser's Event Timing, input to next paint) and
+ *    the longest task in between.
+ *    Every reader added to the box adds to every keystroke, and nothing else measures it: on Nov 30,
+ *    2026 a key cost 185 to 527ms of work at 4x CPU, through the shell re-rendering around the box
+ *    and the page animating under it, and nobody had noticed. Run it on a PRODUCTION build (vite build,
+ *    then vite preview): the dev build's React is many times slower and measures React, not the box.
+ *
  * Usage:
  *   npm run dev                                   # in another terminal
  *   npm run sweep                                 # overflow, every page, every size
@@ -81,6 +90,8 @@
  *   npm run sweep -- --replay --shift --shots out  # save both frames of every case that shifts
  *   npm run sweep -- --replay --shift --shard 2/8  # the second of eight slices, as CI runs it
  *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout behavior`)
+ *   npm run sweep -- --replay --search-speed --cpu 4 --base http://localhost:4173   # vite preview; CI runs it at 1x
+ *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
  *
  * Exits 1 when anything is reported. CI runs it on every pull request (the `layout` job).
  */
@@ -218,6 +229,23 @@ const BEHAVIOR_BOARDS = [
   { route: '/mlb/team-stats', steps: ['Pitching', 'Playoffs'] },
 ]
 const BEHAVIOR = flag('behavior')
+const SEARCH_SPEED = flag('search-speed')
+// What readers type: names first, since they are most of the picks (ROADMAP-WPBL, "Search: what's
+// next" item 13), one with a slip in it (the forgiving pass), then the question shapes that run the
+// most readers: a ranking, a record, a player's question, a situation, a first.
+const SEARCH_PHRASES = [
+  'whitmore', 'sato', 'kelsie whitmor', 'hunters', 'whitmore avg',
+  'most hr in a game', 'whitmore 2 hit games', 'hr with risp', 'first grand slam', 'most strikeouts in an inning',
+]
+// Per key. WORK is what fails: Chrome's own total of main-thread time (script, style, layout, paint)
+// while a phrase is typed and its answers land, over the keys typed. It is the steady measure: the
+// time a key takes to paint (P90, WORST) is rounded to 8ms frames and moves by a frame or two between
+// runs. Measured Nov 30, 2026 at 4x CPU on a production build, which is about CI's runner at 1x
+// (`--cpu` above): 42 to 90ms of work a key, paint 32 to 72ms, the longest task 146ms ("hr with
+// risp", whose Find answer waits for the typing to stop). Production before that pull request did 185
+// to 527ms of work a key and fails every phrase. WORST at 200ms is what Chrome calls a poor interaction.
+const SEARCH_BUDGET = { work: 120, worst: 200, longTask: 250 }
+const SEARCH_KEY_DELAY_MS = 70
 // --seasons: the WPBL with a second season, from the dev fake 2027 (src/wpbl/dev/devSecondSeason.ts:
 // every 2026 regular-season game moved a year on, the first 40% of them played). The league has one
 // season until spring 2027, so every season menu, "All seasons" and each board's two-year shape
@@ -1007,6 +1035,113 @@ function reportBehavior(results) {
   return problems
 }
 
+/** The --search-speed pass at one width: the box opened on WPBL Home, then every phrase typed into
+ *  it. A phone opens it from the toolbar's icon with a tap, as a reader does. */
+async function runSearchSpeed(browser, width) {
+  const phone = width < 768
+  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
+  await wireContext(ctx, '/wpbl')
+  // The browser's own measure of each key, input to the next paint, grouped by interaction (a key's
+  // keydown, input and keyup are one), and every long task.
+  await ctx.addInitScript(() => {
+    window.__keys = []
+    window.__long = []
+    new PerformanceObserver(l => l.getEntries().forEach(e => e.interactionId && window.__keys.push({ id: e.interactionId, d: e.duration })))
+      .observe({ type: 'event', durationThreshold: 16 })
+    new PerformanceObserver(l => l.getEntries().forEach(e => window.__long.push(e.duration))).observe({ type: 'longtask' })
+  })
+  const page = await ctx.newPage()
+  const rows = []
+  try {
+    await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 1500)
+    await waitForContent(page)
+    // After the shell's preload of the box (App.tsx, a few seconds after load), which is when most
+    // readers open it: an open before that also waits on the download.
+    // Its file landing is not enough (the modules it imports come after), and the shell warms the
+    // other section a few seconds later still; an open in the middle of either measured those.
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /CommandPalette/.test(e.name)), null, { timeout: 15_000 }).catch(() => {})
+    await page.waitForTimeout(6000)
+    await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+    // THE OPEN, from the tap to the field on screen, at the CPU given. Until Nov 30, 2026 React held
+    // the box back about 300ms after the tap on every first open (App.tsx, `loadedPalette`).
+    const openCdp = await ctx.newCDPSession(page)
+    if (CPU > 1) await openCdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+    await page.evaluate(() => {
+      window.__openAt = performance.now()
+      const mo = new MutationObserver(() => {
+        if (document.querySelector('[role="dialog"] input')) { window.__opened = performance.now() - window.__openAt; mo.disconnect() }
+      })
+      mo.observe(document.body, { childList: true, subtree: true })
+    })
+    if (phone) await page.locator('button[aria-label="Search"]').first().tap()
+    else await page.keyboard.press('/')
+    const box = page.locator('[role="dialog"] input').first()
+    await box.waitFor({ timeout: 15_000 })
+    rows.push({ phrase: '(open the box)', width, open: await page.evaluate(() => window.__opened) })
+    if (CPU > 1) await openCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    // One untimed phrase first: the first keys load the box's lazy readers and the roster.
+    await box.pressSequentially(SEARCH_PHRASES[0], { delay: SEARCH_KEY_DELAY_MS })
+    await page.waitForTimeout(1500)
+    await box.fill('')
+    const cdp = await ctx.newCDPSession(page)
+    await cdp.send('Performance.enable')
+    if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+    // Chrome's running total of main-thread work, in seconds: everything the page did, scripts,
+    // style and layout, whether or not a key was waiting on it.
+    const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value
+    for (const phrase of SEARCH_PHRASES) {
+      await page.waitForTimeout(500)
+      await page.evaluate(() => { window.__keys = []; window.__long = [] })
+      const from = await busy()
+      await box.pressSequentially(phrase, { delay: SEARCH_KEY_DELAY_MS })
+      // The answers that wait for the typing to settle land in this, and their tasks count.
+      await page.waitForTimeout(1500)
+      const work = ((await busy()) - from) * 1000 / phrase.length
+      const { keys, long } = await page.evaluate(() => ({ keys: window.__keys, long: window.__long }))
+      const perKey = {}
+      for (const k of keys) perKey[k.id] = Math.max(perKey[k.id] ?? 0, k.d)
+      // A key under the 16ms floor reports nothing, so the keys the observer missed were fast ones.
+      const times = [...Object.values(perKey), ...Array(Math.max(0, phrase.length - Object.keys(perKey).length)).fill(0)]
+        .sort((a, b) => a - b)
+      rows.push({ phrase, width, work, p90: times[Math.min(times.length - 1, Math.floor(times.length * 0.9))], worst: times[times.length - 1] ?? 0,
+        longTask: Math.round(Math.max(0, ...long)), answered: await page.locator('[role="option"]').count() })
+      await box.fill('')
+    }
+  } catch (err) {
+    rows.push({ phrase: 'ERROR', error: String(err?.message ?? err).split('\n')[0] })
+  } finally {
+    await ctx.close()
+  }
+  return rows
+}
+
+/** The --search-speed report. Returns the number of findings. */
+function reportSearchSpeed(rows) {
+  const b = SEARCH_BUDGET
+  console.log(`\nSearch speed at ${CPU}x CPU, per key (budget: work ${b.work}ms, worst paint ${b.worst}ms, longest task ${b.longTask}ms)`)
+  let problems = 0
+  let width = null
+  for (const r of rows) {
+    if (r.error) { console.log(`  ERROR ${r.error}`); problems++; continue }
+    if (r.width !== width) { width = r.width; console.log(`\n  ${width < 768 ? 'Phone' : 'Desktop'}, ${width}px`) }
+    // OPEN: "/" or the tap to the field on screen, after the preload. Shown, not judged: on live data
+    // it is steady (146 to 154ms on a desktop, 265 to 364ms on a phone at 4x, Nov 30, 2026), but on
+    // the replay CI runs it moved from 184 to 367ms and from 502 to 1,925ms between runs of one build.
+    // Before that day it was 600 to 650ms on a phone, most of it React holding a lazy box (App.tsx).
+    if (r.open != null) {
+      console.log(`  ${'    '}  ${r.phrase.padEnd(30)} ${String(Math.round(r.open)).padStart(4)}ms to the field (shown, not judged)`)
+      continue
+    }
+    const over = [r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask > b.longTask && 'long task'].filter(Boolean)
+    // A phrase with no rows measured an empty box, which is fast and proves nothing.
+    if (!r.answered) over.push('no rows')
+    problems += over.length
+    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${String(Math.round(r.work)).padStart(4)}ms  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${String(r.longTask).padStart(4)}ms  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}`)
+  }
+  return problems
+}
+
 async function main() {
   try {
     const res = await fetch(BASE)
@@ -1025,6 +1160,15 @@ async function main() {
 
   const browser = await chromium.launch(process.env.SWEEP_CHROME
     ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
+
+  if (SEARCH_SPEED) {
+    const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]
+    await browser.close()
+    if (RECORD) saveFixture()
+    const problems = reportSearchSpeed(rows) + reportMisses()
+    console.log(problems ? `\n${problems} finding(s).` : '\nClean: every key within the budget.')
+    process.exit(problems ? 1 : 0)
+  }
 
   // WARM THE DEV SERVER FIRST. Vite compiles each module on its first request and, when it meets a
   // dependency it has not pre-bundled, re-optimizes and RELOADS every open page. On a cold server

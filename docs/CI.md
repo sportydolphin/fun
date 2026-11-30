@@ -17,7 +17,8 @@ squash-merged, and Cloudflare deploys whatever lands. The ruleset requires two c
 `layout 1/8` to `layout 8/8` are the layout sweep split by route, run in parallel, `layout
 experiments` sweeps the flag-gated routes beside them in about a minute, and `layout behavior`
 checks that board filters survive a reload and Back ([below](#filters-survive-a-reload-and-back)),
-also in about a minute. `layout seasons-1` to `seasons-8` sweep the pages a second season changes
+also in about a minute. `layout search-speed` types questions into the search box and fails over its
+speed budget ([below](#search-speed)). `layout seasons-1` to `seasons-8` sweep the pages a second season changes
 ([below](#a-second-season)). Four slices took about 9
 minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits; eight slices, and the
 loading-shift check at the default text size only, brought that down without shortening a wait.
@@ -272,6 +273,7 @@ Flags worth knowing:
 | `--shots dir` | save the before and after frame of every case that shifts |
 | `--behavior` | the filter check below, in place of the layout checks |
 | `--seasons` | the WPBL with a second season (below), on its own list of routes |
+| `--search-speed` | the search box's speed budget (below), in place of the layout checks |
 
 The sweep needs a dev server built the way CI builds it. With a real `.env` the app talks to the
 real project; for a replay, start one with the placeholder settings:
@@ -298,6 +300,30 @@ fixture; a page that starts reading something new for 2027 records with
 ```bash
 npm run sweep -- --seasons --record --merge --text default
 ```
+
+## Search speed
+
+`npm run sweep -- --replay --search-speed --base <a vite preview>` (the `layout search-speed`
+slice) opens WPBL Home at 1440px and again as a phone at 375px, opens the search box ("/" on a
+desktop, a tap on the icon on a phone), types `SEARCH_PHRASES` into it a key at a time, and fails a
+phrase over `SEARCH_BUDGET`: the main-thread work per key (Chrome's `TaskDuration`, script, style,
+layout and paint), the slowest key's input-to-paint time, and the longest task. Work is the measure
+that fails first, because it holds steady between runs where paint times move by a frame. The time
+from "/" or the tap to the field is printed but not judged: on the replay it moves too much between
+runs to fail on.
+
+It runs on a production build, never the dev server, whose React is many times slower. CI's runner at
+1x is about a desktop at `--cpu 4`, so reproduce a CI number locally with:
+
+```bash
+npx vite build && npx vite preview --port 4173
+npm run sweep -- --replay --search-speed --cpu 4 --base http://localhost:4173
+```
+
+A phrase with no rows fails too: an empty box is fast and proves nothing. A new reader the box runs
+on every key shows here first; profile it before raising the budget (the Nov 30, 2026 numbers are
+in `layout-sweep.mjs`). New reads the box makes record with
+`npm run sweep:record -- --merge --search-speed --base http://localhost:4173`.
 
 ## Filters survive a reload and Back
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, lazy, Suspense } from 'react'
+import React, { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, lazy, memo, Suspense } from 'react'
 import { ACCENT_EDGE } from './ui/card'
 import { loadWpbl, wpblAppFactory } from './sectionLoad'
 import { createPortal } from 'react-dom'
@@ -7,7 +7,7 @@ import {
   AccountCircle, Search, DarkModeOutlined, LightModeOutlined, SettingsOutlined, LogoutOutlined, LoginOutlined,
   PersonAddAltOutlined, InsightsOutlined,
 } from '@mui/icons-material'
-import { useSearchBridge, noteSearchFocus } from './mlb/state/SearchBridgeContext'
+import { useSearchBridge, useSearchBridgeRegistered, useSearchBridgeSource, noteSearchFocus } from './mlb/state/SearchBridgeContext'
 import type { PlayerBridgeItem, SearchResultRow, SearchResultAvatar } from './mlb/state/SearchBridgeContext'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { answerSearchOpen } from './lib/searchOpen'
@@ -165,9 +165,16 @@ const ChangelogDialogs = lazy(() => import('./ChangelogDialogs'))
 // The search box's chunk, asked for the moment a pointer or the focus reaches the field or its icon
 // (a touch lands a pointerdown before its click), so the box is usually in hand by the click. "/" and
 // Ctrl+K have no such warning; the shell's typeahead buffer below covers them.
-const loadPalette = () => import('./CommandPalette')
+//
+// NOT React.lazy. Through lazy, the first open suspended on the box even with its chunk fetched
+// seconds before, and React held it back about 300ms (its throttle on revealing suspended content),
+// and an open before the prefetch landed waited for the download and then the same 300ms: on a phone
+// the box came up 600 to 770ms after the tap (Nov 30, 2026). PaletteHost draws the box the moment the
+// module is in hand, which is at once after the prefetch.
+type PaletteComponent = typeof import('./CommandPalette')['default']
+let loadedPalette: PaletteComponent | null = null
+const loadPalette = () => import('./CommandPalette').then(m => { loadedPalette = m.default; return m })
 const prefetchPalette = () => { loadPalette().catch(() => {}) }
-const CommandPalette = lazy(loadPalette)
 
 // Latch a dialog's "has ever been open" flag.
 //
@@ -194,6 +201,144 @@ type Route = '/' | '/mlb' | '/wpbl' | '/wpbl/api' | '/privacy' | '/terms' | '/de
 /** A section kept mounted across a switch to the other one (see keptMlb in App). Hidden with
  *  `display: none`, which also hides its fixed bottom bar; `contents` while shown, so the wrapper
  *  adds no box and the section lays out exactly as it did as a direct child. */
+/**
+ * The search box and everything it reads from the bridge. Its own component because the bridge
+ * changes on every keystroke: read in the shell, each key re-rendered the toolbar and the rest of
+ * the shell around the box, which a profile of typing on a throttled phone put above the search's
+ * own work (Nov 30, 2026). Here only the box does.
+ */
+const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions, takeTypeahead }: {
+  open: boolean
+  onClose: () => void
+  section: 'wpbl' | 'mlb'
+  actions: PaletteAction[]
+  takeTypeahead: React.ComponentProps<PaletteComponent>['takeTypeahead']
+}) {
+  const [CommandPalette, setPalette] = useState<PaletteComponent | null>(() => loadedPalette)
+  // Asked again on each open if a download failed (offline), rather than never.
+  useEffect(() => {
+    if (CommandPalette || !open) return
+    let live = true
+    loadPalette().then(m => { if (live) setPalette(() => m.default) }).catch(() => {})
+    return () => { live = false }
+  }, [CommandPalette, open])
+  const bridge = useSearchBridge()
+  /**
+   * Whether the typed query is enough to search on.
+   *
+   * Two characters everywhere, with one exception: on the WPBL section a single digit is a
+   * complete search, because it is a jersey number and no player's name contains one. MLB keeps
+   * the two-character floor: its query is a network call, and one character there is a request
+   * for the whole league.
+   */
+  const querySearchable = useMemo(() => {
+    const q = bridge.query.trim()
+    return q.length >= 2 || (bridge.source === 'wpbl' && jerseyQuery(q) != null)
+  }, [bridge.query, bridge.source])
+
+  // The section's own rows for the palette, in the one self-describing shape. WPBL publishes that
+  // shape already; MLB's StatsAPI rows are drawn here.
+  const paletteResults = useMemo<SearchResultRow[]>(() => {
+    if (!open || !querySearchable) return []
+    // "Ohtani splits": a player row says where it will open, and asks for the scroll as it opens.
+    // Here rather than in each section because both build their rows from the same query, and the
+    // part is the palette's reading of it. Only a part the section's card draws.
+    const parts = bridge.source === 'wpbl' ? WPBL_PLAYER_PARTS : MLB_PLAYER_PARTS
+    const part = bridge.queryPart && parts.has(bridge.queryPart) ? bridge.queryPart : null
+    const atPart = (row: SearchResultRow): SearchResultRow => !part ? row : {
+      ...row,
+      subtitle: ROLE_PARTS.has(part) ? row.subtitle : [row.subtitle, `opens at ${PLAYER_PART_LABEL[part]}`].filter(Boolean).join(' · '),
+      onSelect: () => { requestSectionScroll(playerPartKey(part)); row.onSelect() },
+      // A new tab opens at the part too, through the fragment (requestPartFromAddress).
+      href: row.href && `${row.href}#${part}`,
+    }
+    // Which rows the forgiving pass found, so the pick can say so (/admin's Search box card).
+    const forgiven = (row: SearchResultRow, isPlayer: boolean): SearchResultRow =>
+      (isPlayer ? bridge.resultsForgiving.players : bridge.resultsForgiving.teams) ? { ...row, forgiving: true } : row
+    if (bridge.source === 'wpbl') {
+      return bridge.resultRows.map(r => (r.key.startsWith('player-') ? forgiven(atPart(r), true) : forgiven(r, false)))
+    }
+    return [
+      ...bridge.playerResults.slice(0, 6).map(p => {
+        const pos = p.primaryPosition?.abbreviation ?? p.primaryPosition?.name ?? ''
+        const teamAbbr = p.currentTeam?.id != null ? TEAM_ABBR[p.currentTeam.id as number] : undefined
+        return forgiven(atPart({
+          key: `player-${p.id}`, title: p.fullName,
+          subtitle: (p.active === false ? [pos, retiredSpan(p)] : [pos, teamAbbr]).filter(Boolean).join(' | '),
+          avatar: { imageUrl: HEADSHOT(p.id), bg: 'grey.200', fit: 'cover' as const },
+          href: mlbPlayerPath(p),
+          onSelect: () => bridge.handleSelectPlayer?.(p, bridge.querySeason),
+        }), true)
+      }),
+      ...bridge.teamResults.slice(0, 3).map(t => {
+        const divShort = t.division?.name?.replace(/American League |National League /, '') ?? ''
+        const leagueShort = t.league?.name?.includes('American') ? 'AL' : t.league?.name?.includes('National') ? 'NL' : ''
+        return forgiven({
+          key: `team-${t.id}`, title: t.name, subtitle: [leagueShort, divShort].filter(Boolean).join(' · ') || 'Team',
+          avatar: mlbTeamAvatar(t.id),
+          onSelect: () => bridge.handleSelectTeam?.(t),
+        }, false)
+      }),
+    ]
+  }, [open, querySearchable, bridge])
+
+  // What the palette shows before anything is typed: the section's recents, whole. The palette
+  // merges in the questions this device asked and shows only the first few of the lot, so the
+  // stat-search examples below them stay in view (PALETTE_RECENTS in CommandPalette.tsx). MLB's
+  // "Your team" / "Trending" groups were dropped for the same reason.
+  // The page the box is opened on, as its first group (wpbl/searchContext.ts, mlb/searchContext.ts).
+  // Read as it opens: the address cannot change under an open box, since a pick closes it.
+  // ONCE PER OPEN: the section's data can land while the box is open (who has pitched arrives on the
+  // first focus), and a group rebuilt then would grow at the top of the box and push every row down.
+  const resolveContext = bridge.resolveContext
+  const paletteContext = useMemo(
+    () => (open && resolveContext ? resolveContext(window.location.pathname) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt on open only, as above
+    [open],
+  )
+  const paletteIdle = useMemo<PaletteIdleGroup[]>(() => {
+    if (!open) return []
+    if (bridge.source === 'wpbl') {
+      // READERS SEARCH FOR PLAYERS. Over the 45 days to Nov 29, 2026, 86 of 116 picks by readers other
+      // than the owner were a player or club found by name, and the example rows got 4. So the box
+      // leads with players: Recent, then the players other readers searched for most, less any
+      // already in Recent, and the examples below them are cut to the headline few. The WAR leaders
+      // stand in only when there is no Most searched list and no Recent, as they did before it.
+      const recent: PaletteIdleGroup[] = bridge.recentRows.length
+        ? [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined }]
+        : []
+      // Against every recent, not the few the palette shows: CommandPalette is a lazy chunk, and
+      // reading its cap here would pull it into the entry.
+      const shown = new Set(bridge.recentRows.map(r => r.key))
+      const popular = bridge.popularRows.filter(r => !shown.has(r.key))
+      if (popular.length) return [...recent, { label: 'Most searched', kind: 'suggestion', rows: popular }]
+      if (recent.length) return recent
+      return bridge.suggestedRows.length ? [{ label: 'WAR leaders', kind: 'suggestion', rows: bridge.suggestedRows }] : []
+    }
+    const recents = bridge.recentSearches
+    if (!recents.length) return []
+    return [{
+      label: 'Recent', kind: 'recent', onClear: bridge.clearRecentSearches ?? undefined,
+      rows: recents.map(r => ({
+        // The same key as the result row it was picked from, so the palette's pick times line up.
+        key: `${r.type}-${r.id}`, title: r.name,
+        subtitle: r.type === 'player' ? [r.position, r.teamId ? TEAM_ABBR[r.teamId] : null].filter(Boolean).join(' · ') : 'Team',
+        avatar: r.type === 'player' ? { imageUrl: HEADSHOT(r.id), bg: 'grey.200', fit: 'cover' as const } : mlbTeamAvatar(r.id),
+        onSelect: () => bridge.handleSelectRecent?.(r),
+      })),
+    }]
+  }, [open, bridge])
+
+  if (!CommandPalette) return null
+  return (
+    <CommandPalette open={open} onClose={onClose} section={section}
+      results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
+      resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames}
+      resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} warmQuestions={bridge.warmQuestions} resolvePreview={bridge.resolvePreview} resolveBoardPreview={bridge.resolveBoardPreview} resolveFindPreview={bridge.resolveFindPreview} resolvePlayPreview={bridge.resolvePlayPreview} resolveLinkPreview={bridge.resolveLinkPreview} seasonCount={bridge.seasonCount}
+      actions={actions} takeTypeahead={takeTypeahead} />
+  )
+})
+
 function KeptSection({ active, search, children }: { active: boolean; search: boolean; children: React.ReactNode }) {
   return (
     <SectionActiveContext.Provider value={active}>
@@ -583,7 +728,9 @@ function AppInner() {
   }, [isDesktop])
 
   // ── Toolbar search bridge ─────────────────────────────────────────────────
-  const bridge = useSearchBridge()
+  // Not the whole bridge: it changes on every keystroke, and this is the whole shell (PaletteHost).
+  const bridgeRegistered = useSearchBridgeRegistered()
+  const bridgeSource = useSearchBridgeSource()
   // The search box (and on a phone, the icon that opens it) is drawn from the ROUTE, not from the
   // section registering with the bridge. Registration happens when the section's lazy chunk mounts,
   // about half a second into a cold load, and gating on it made the box appear late and shove every
@@ -596,7 +743,7 @@ function AppInner() {
   // Batter vs pitcher, Compare, the glossaries) lost the box and Ctrl+K: exactly the pages a
   // reader is most likely to want to leave by searching. The section answers from behind them
   // (SectionSearchContext, keptWpbl above).
-  const searchShown = bridge.isRegistered || navSection !== null
+  const searchShown = bridgeRegistered || navSection !== null
   // STABLE, because MlbStats is memoized on it. This shell re-renders on every toolbar change (it
   // reads the search bridge), and with an inline footer here the whole MLB section re-rendered
   // with it: opening a team page from Home went round MlbStats and this shell three times, about
@@ -648,7 +795,7 @@ function AppInner() {
   const closePalette = useCallback(() => setPaletteOpen(false), [])
   // Which section's search this is. The bridge says once a section has registered; the route says
   // before that.
-  const searchSection: 'wpbl' | 'mlb' = bridge.source ?? (isMlbSection(path) ? 'mlb' : 'wpbl')
+  const searchSection: 'wpbl' | 'mlb' = bridgeSource ?? (isMlbSection(path) ? 'mlb' : 'wpbl')
   // `via` is how it was opened, which the palette cannot know for itself and is the first question
   // about it: does anyone find the shortcut, or is it all the field.
   // KEYS TYPED BEFORE THE BOX IS THERE. The first open waits on the palette's chunk, and a reader who
@@ -734,111 +881,6 @@ function AppInner() {
     [])
   const finePointer = useMediaQuery('(hover: hover) and (pointer: fine)')
 
-  /**
-   * Whether the typed query is enough to search on.
-   *
-   * Two characters everywhere, with one exception: on the WPBL section a single digit is a
-   * complete search, because it is a jersey number and no player's name contains one. MLB keeps
-   * the two-character floor: its query is a network call, and one character there is a request
-   * for the whole league.
-   */
-  const querySearchable = useMemo(() => {
-    const q = bridge.query.trim()
-    return q.length >= 2 || (bridge.source === 'wpbl' && jerseyQuery(q) != null)
-  }, [bridge.query, bridge.source])
-
-  // The section's own rows for the palette, in the one self-describing shape. WPBL publishes that
-  // shape already; MLB's StatsAPI rows are drawn here.
-  const paletteResults = useMemo<SearchResultRow[]>(() => {
-    if (!paletteOpen || !querySearchable) return []
-    // "Ohtani splits": a player row says where it will open, and asks for the scroll as it opens.
-    // Here rather than in each section because both build their rows from the same query, and the
-    // part is the palette's reading of it. Only a part the section's card draws.
-    const parts = bridge.source === 'wpbl' ? WPBL_PLAYER_PARTS : MLB_PLAYER_PARTS
-    const part = bridge.queryPart && parts.has(bridge.queryPart) ? bridge.queryPart : null
-    const atPart = (row: SearchResultRow): SearchResultRow => !part ? row : {
-      ...row,
-      subtitle: ROLE_PARTS.has(part) ? row.subtitle : [row.subtitle, `opens at ${PLAYER_PART_LABEL[part]}`].filter(Boolean).join(' · '),
-      onSelect: () => { requestSectionScroll(playerPartKey(part)); row.onSelect() },
-      // A new tab opens at the part too, through the fragment (requestPartFromAddress).
-      href: row.href && `${row.href}#${part}`,
-    }
-    // Which rows the forgiving pass found, so the pick can say so (/admin's Search box card).
-    const forgiven = (row: SearchResultRow, isPlayer: boolean): SearchResultRow =>
-      (isPlayer ? bridge.resultsForgiving.players : bridge.resultsForgiving.teams) ? { ...row, forgiving: true } : row
-    if (bridge.source === 'wpbl') {
-      return bridge.resultRows.map(r => (r.key.startsWith('player-') ? forgiven(atPart(r), true) : forgiven(r, false)))
-    }
-    return [
-      ...bridge.playerResults.slice(0, 6).map(p => {
-        const pos = p.primaryPosition?.abbreviation ?? p.primaryPosition?.name ?? ''
-        const teamAbbr = p.currentTeam?.id != null ? TEAM_ABBR[p.currentTeam.id as number] : undefined
-        return forgiven(atPart({
-          key: `player-${p.id}`, title: p.fullName,
-          subtitle: (p.active === false ? [pos, retiredSpan(p)] : [pos, teamAbbr]).filter(Boolean).join(' | '),
-          avatar: { imageUrl: HEADSHOT(p.id), bg: 'grey.200', fit: 'cover' as const },
-          href: mlbPlayerPath(p),
-          onSelect: () => bridge.handleSelectPlayer?.(p, bridge.querySeason),
-        }), true)
-      }),
-      ...bridge.teamResults.slice(0, 3).map(t => {
-        const divShort = t.division?.name?.replace(/American League |National League /, '') ?? ''
-        const leagueShort = t.league?.name?.includes('American') ? 'AL' : t.league?.name?.includes('National') ? 'NL' : ''
-        return forgiven({
-          key: `team-${t.id}`, title: t.name, subtitle: [leagueShort, divShort].filter(Boolean).join(' · ') || 'Team',
-          avatar: mlbTeamAvatar(t.id),
-          onSelect: () => bridge.handleSelectTeam?.(t),
-        }, false)
-      }),
-    ]
-  }, [paletteOpen, querySearchable, bridge])
-
-  // What the palette shows before anything is typed: the section's recents, whole. The palette
-  // merges in the questions this device asked and shows only the first few of the lot, so the
-  // stat-search examples below them stay in view (PALETTE_RECENTS in CommandPalette.tsx). MLB's
-  // "Your team" / "Trending" groups were dropped for the same reason.
-  // The page the box is opened on, as its first group (wpbl/searchContext.ts, mlb/searchContext.ts).
-  // Read as it opens: the address cannot change under an open box, since a pick closes it.
-  // ONCE PER OPEN: the section's data can land while the box is open (who has pitched arrives on the
-  // first focus), and a group rebuilt then would grow at the top of the box and push every row down.
-  const resolveContext = bridge.resolveContext
-  const paletteContext = useMemo(
-    () => (paletteOpen && resolveContext ? resolveContext(window.location.pathname) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuilt on open only, as above
-    [paletteOpen],
-  )
-  const paletteIdle = useMemo<PaletteIdleGroup[]>(() => {
-    if (!paletteOpen) return []
-    if (bridge.source === 'wpbl') {
-      // READERS SEARCH FOR PLAYERS. Over the 45 days to Nov 29, 2026, 86 of 116 picks by readers other
-      // than the owner were a player or club found by name, and the example rows got 4. So the box
-      // leads with players: Recent, then the players other readers searched for most, less any
-      // already in Recent, and the examples below them are cut to the headline few. The WAR leaders
-      // stand in only when there is no Most searched list and no Recent, as they did before it.
-      const recent: PaletteIdleGroup[] = bridge.recentRows.length
-        ? [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined }]
-        : []
-      // Against every recent, not the few the palette shows: CommandPalette is a lazy chunk, and
-      // reading its cap here would pull it into the entry.
-      const shown = new Set(bridge.recentRows.map(r => r.key))
-      const popular = bridge.popularRows.filter(r => !shown.has(r.key))
-      if (popular.length) return [...recent, { label: 'Most searched', kind: 'suggestion', rows: popular }]
-      if (recent.length) return recent
-      return bridge.suggestedRows.length ? [{ label: 'WAR leaders', kind: 'suggestion', rows: bridge.suggestedRows }] : []
-    }
-    const recents = bridge.recentSearches
-    if (!recents.length) return []
-    return [{
-      label: 'Recent', kind: 'recent', onClear: bridge.clearRecentSearches ?? undefined,
-      rows: recents.map(r => ({
-        // The same key as the result row it was picked from, so the palette's pick times line up.
-        key: `${r.type}-${r.id}`, title: r.name,
-        subtitle: r.type === 'player' ? [r.position, r.teamId ? TEAM_ABBR[r.teamId] : null].filter(Boolean).join(' · ') : 'Team',
-        avatar: r.type === 'player' ? { imageUrl: HEADSHOT(r.id), bg: 'grey.200', fit: 'cover' as const } : mlbTeamAvatar(r.id),
-        onSelect: () => bridge.handleSelectRecent?.(r),
-      })),
-    }]
-  }, [paletteOpen, bridge])
 
   // What the site does, as rows the search can offer ("dark mode", "send feedback"). Each is a control
   // already in the toolbar, the account menu or the footer; the search is one more way to reach it,
@@ -1810,10 +1852,7 @@ function AppInner() {
 
       {paletteMounted && (
         <Suspense fallback={null}>
-          <CommandPalette open={paletteOpen} onClose={closePalette} section={searchSection}
-            results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
-            resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames}
-            resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} resolvePreview={bridge.resolvePreview} resolveBoardPreview={bridge.resolveBoardPreview} resolveFindPreview={bridge.resolveFindPreview} resolvePlayPreview={bridge.resolvePlayPreview} resolveLinkPreview={bridge.resolveLinkPreview} seasonCount={bridge.seasonCount}
+          <PaletteHost open={paletteOpen} onClose={closePalette} section={searchSection}
             actions={paletteActions} takeTypeahead={takeTypeahead} />
         </Suspense>
       )}

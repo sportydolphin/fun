@@ -818,6 +818,23 @@ function spokenVerbs(rest: string): string {
  *  forms a box score is talked about in taken apart: "3-hit game" is "3 hit game", "multi-homer" is
  *  "2 homer", "sub-3" is "sub 3". */
 function normalize(text: string): string {
+  // THE SAME TEXT, MANY TIMES A KEYSTROKE. Some 30 readers each normalize what was typed, and the
+  // search box runs them all on every key, so this chain of regexes ran dozens of times per letter:
+  // a quarter of a second of a profiled phrase at a phone's speed (Nov 30, 2026). Pure, so kept.
+  const hit = NORMALIZED.get(text)
+  if (hit !== undefined) return hit
+  if (NORMALIZED.size >= MEMO_CAP) NORMALIZED.clear()
+  const out = normalizeText(text)
+  NORMALIZED.set(text, out)
+  return out
+}
+
+/** Enough for every reader's text of the last few keystrokes; cleared whole rather than aged, which
+ *  costs one keystroke's recompute and keeps the map from growing over a long session. */
+const MEMO_CAP = 256
+const NORMALIZED = new Map<string, string>()
+
+function normalizeText(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -867,22 +884,36 @@ const STAT_VOCAB: string[] = (() => {
   }
   return [...words]
 })()
+const STAT_WORDS = new Set(STAT_VOCAB)
 
 // Words one slip from a stat word that are words of their own: "extras" is extra innings, not a
 // misspelled "extra" (base hits).
 const NOT_TYPOS = new Set(['extras'])
 
 function fixStatTypos(text: string, keep: ReadonlySet<string> = new Set()): string {
-  return text.replace(/[a-z]{6,}/g, w => {
-    if (keep.has(w) || STAT_VOCAB.includes(w) || FILLER.has(w) || NOT_TYPOS.has(w)) return w
+  return text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
+}
+
+/** The stat word `w` is a slip of, or `w`. Kept per word: every reader passes the question through
+ *  here, and each pass measured every long word against the whole vocabulary, so a name typed into
+ *  the box ("whitmore") was compared with every stat word dozens of times per keystroke. */
+const STAT_WORD_FOR = new Map<string, string>()
+function statWordFor(w: string): string {
+  const hit = STAT_WORD_FOR.get(w)
+  if (hit !== undefined) return hit
+  let out = w
+  if (!STAT_WORDS.has(w) && !FILLER.has(w) && !NOT_TYPOS.has(w)) {
     const max = w.length >= 9 ? 2 : 1
     let best: string | null = null, bestD = max + 1, tie = false
     for (const v of STAT_VOCAB) {
       const d = editDistance(w, v, max)
       if (d < bestD) { best = v; bestD = d; tie = false } else if (d === bestD) tie = true
     }
-    return best && bestD <= max && !tie ? best : w
-  })
+    if (best && bestD <= max && !tie) out = best
+  }
+  if (STAT_WORD_FOR.size >= MEMO_CAP) STAT_WORD_FOR.clear()
+  STAT_WORD_FOR.set(w, out)
+  return out
 }
 
 const RATE_FIELDS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'fpct'])
