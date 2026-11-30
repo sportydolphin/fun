@@ -747,8 +747,15 @@ function probeLoading(selector) {
  * and passed. That hid "HUNTERS" spilling its fill for as long as the readout lost the race, and
  * a sweep that quietly checks less is the failure this file exists to remove. So a page still
  * loading after the wait is a finding, not a pass.
+ *
+ * THE WAIT IS FOR A STUCK PAGE, NOT A SLOW ONE. It was 10s until Nov 30, 2026, when MLB and WPBL
+ * player pages at phone widths failed it at random on CI and on main alike. Profiled, they were
+ * not stuck: under CI's CPU, React's development build (the sweep runs on Vite's dev server) took
+ * 14 to 18s to draw them, where the production build drew the same pages, at the same 4x CPU
+ * slowdown, 0.4 to 2.7s after load. A page that never finishes still fails; one the dev build is
+ * slow to draw now waits for it, and the probes below still only ever run on a loaded page.
  */
-async function waitForContent(page, ms = 10_000) {
+async function waitForContent(page, ms = 30_000) {
   const until = Date.now() + ms
   for (;;) {
     const left = await page.evaluate(probeLoading, LOADING_SELECTOR)
@@ -841,7 +848,7 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
     result.pageOverflow = o.pageOverflow
     result.issues = o.issues
     result.issues.push(...await page.evaluate(probeOneRow, text === 'large' ? 1.25 : 1))
-    if (stillLoading.length) result.issues.push({ kind: 'loading', px: 0, text: [...new Set(stillLoading)].join(', '), where: 'still loading after 10s' })
+    if (stillLoading.length) result.issues.push({ kind: 'loading', px: 0, text: [...new Set(stillLoading)].join(', '), where: 'still loading after 30s' })
     // Both themes, on the same load: the theme follows the device until a reader picks one, so
     // flipping the emulated scheme re-renders the page in the other one without a second visit.
     // ON THE DEFAULT TEXT SIZE ONLY. A color, a contrast ratio or a control's name is the same at

@@ -54,6 +54,7 @@ import {
 import type { LeaderboardEntry, Player, PlayerContract } from '../types'
 import { leagueLine } from '../lib/statsBoard'
 import { fetchSeasonPlayerStats, fetchSeasonSabermetrics, fetchSeasonSwings } from '../apiSeasonStats'
+import { fetchSeasonPhase } from '../seasonPhase'
 import { cardLeagueFigures } from '../lib/advanced'
 import type { PlayerSeason } from '../state/useMlbState'
 import { combineStatLines } from '../lib/gameScope'
@@ -309,6 +310,24 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   const mdUp = useMediaQuery(useTheme().breakpoints.up('md'))
   const wide = mdUp && !panel
   const phoneScreen = useMediaQuery('(max-width:600px)')
+  // THE SEASON'S READS START WITH THE CAREER, NOT AFTER IT. Which season the card opens on comes from
+  // the career (a retired player opens on the last year played), so the season line, the game log
+  // and the league row used to wait for it, and the trend chart's season calendar waited on all of
+  // those, three waves in a row. Under CI's CPU a card took 18s to clear its last skeleton and failed
+  // the layout sweep at random (Nov 30, 2026); a slow phone waits the same way. So the likely season
+  // (the one asked for, or this one for a player still active) is asked for at once, into the same
+  // caches the blocks below read, and the career only confirms it.
+  useEffect(() => {
+    if (seasonProp === 'career') return
+    const s = typeof seasonProp === 'number' ? seasonProp : player?.active === false ? null : CURRENT_SEASON
+    void fetchSeasonPhase(CURRENT_SEASON).catch(() => {})
+    if (s == null) return
+    void Promise.all([
+      fetchSeasonBundle(playerId, s), fetchSeasonLog(playerId, s), fetchPostseasonLines(playerId, s),
+      fetchSeasonPlayerStats('hitting', s), fetchSeasonPlayerStats('pitching', s),
+      fetchSeasonSabermetrics(s), fetchSeasonSwings('hitting', s),
+    ]).catch(() => {})
+  }, [playerId, seasonProp]) // eslint-disable-line react-hooks/exhaustive-deps -- `player` only says whether to guess
   const bio = useLoaded<MlbBio | null>(`${playerId}`, () => fetchMlbBio(playerId))
   const career = useLoaded<Career>(`${playerId}`, () => fetchCareer(playerId))
   const awards = useLoaded<AwardTally[]>(`${playerId}`, () => fetchAwards(playerId)) ?? []

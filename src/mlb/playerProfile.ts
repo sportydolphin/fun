@@ -27,12 +27,21 @@ const getJson = (url: string): Promise<any> => fetch(url).then(r => r.json())
 
 /** A completed season never changes, so its reads are kept for the session. The current one is
  *  always read fresh. Failures are evicted so a blip does not stick. */
+/** How long the season under way keeps one answer: enough for the card's early start and its own
+ *  read of the same thing to share a request, short of keeping a live season's numbers stale. */
+const LIVE_SEASON_MS = 60_000
+// By store, since the stores share their keys ("596019-2026" is a season line and a game log).
+const liveAt = new WeakMap<Map<string, unknown>, Map<string, number>>()
+
 function cached<T>(store: Map<string, Promise<T>>, key: string, season: number, run: () => Promise<T>): Promise<T> {
-  if (season >= CURRENT_SEASON) return run()
+  const live = season >= CURRENT_SEASON
   const hit = store.get(key)
-  if (hit) return hit
+  const at = liveAt.get(store) ?? new Map<string, number>()
+  liveAt.set(store, at)
+  if (hit && (!live || Date.now() - (at.get(key) ?? 0) < LIVE_SEASON_MS)) return hit
   const p = run()
   store.set(key, p)
+  if (live) at.set(key, Date.now())
   p.catch(() => store.delete(key))
   return p
 }

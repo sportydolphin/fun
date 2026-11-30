@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.275.1',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'MLB player pages load sooner',
+        full:  'An MLB player’s season, game log and league row start loading with the career instead of after it, and stat tables on a phone settle in one step.',
+      },
+    ],
+  },
+  {
     version: '1.275.0',
     date:    '2026-11-30',
     changes: [
