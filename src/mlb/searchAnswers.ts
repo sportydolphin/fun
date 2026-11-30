@@ -17,6 +17,7 @@
 import { CURRENT_SEASON, HITTING_STAT_DEFS, PITCHING_STAT_DEFS } from './constants'
 import { fetchAllTimeLeaderboardData, fetchLeaderboardData } from './api'
 import { fetchParkFactors, fetchSeasonSabermetrics } from './apiSeasonStats'
+import { fetchSeasonBundle } from './playerProfile'
 import { HITTING_ADVANCED_DEFS, PARK_ADJUSTED_KEYS, PITCHING_ADVANCED_DEFS, SABERMETRIC_KEYS, advancedFor, withAdvanced } from './lib/advanced'
 import { filterQualified } from './lib/utils'
 import { rankValue, sortBoard } from './lib/statsBoard'
@@ -74,6 +75,29 @@ function fetchPlayerLine(id: number, group: Group, span: number | 'career'): Pro
   return p
 }
 
+/** StatsAPI's fielding field for each of the search's fielding keys (finderParse's aliases). */
+const MLB_FIELDING_FIELD: Record<string, { key: string; label: string }> = {
+  e: { key: 'errors', label: 'E' }, po: { key: 'putOuts', label: 'PO' }, a: { key: 'assists', label: 'A' },
+  tc: { key: 'chances', label: 'TC' }, dp: { key: 'doublePlays', label: 'DP' }, pb: { key: 'passedBall', label: 'PB' },
+  sba: { key: 'stolenBases', label: 'SBA' },
+}
+
+/**
+ * "Betts fielding" (`field` is `line`) or "Betts errors" (`e`): summed over every position played,
+ * since the search names a player and not a position, with FPCT taken from the sums rather than
+ * averaged across positions. The card prints a line per position; this is their total. Exported for
+ * the test.
+ */
+export function mlbFieldingLine(stats: readonly Record<string, unknown>[], field: string, span: number): string | null {
+  const sum = (k: string) => stats.reduce((n, s) => n + (Number(s[k]) || 0), 0)
+  const po = sum('putOuts'), a = sum('assists'), e = sum('errors')
+  if (!stats.length || po + a + e === 0) return null
+  const fpct = `${((po + a) / (po + a + e)).toFixed(3).replace(/^0/, '')} FPCT`
+  const one = (k: string) => (k === 'fpct' ? fpct : MLB_FIELDING_FIELD[k] ? `${sum(MLB_FIELDING_FIELD[k].key)} ${MLB_FIELDING_FIELD[k].label}` : null)
+  const parts = (field === 'line' ? ['fpct', 'e', 'po', 'a'] : [field]).map(one).filter((s): s is string => s != null)
+  return parts.length ? [...parts, String(span)].join(' · ') : null
+}
+
 /**
  * "55 HR · 2026" for one player, or null when there is no such number. A word that names a stat on
  * both sides ("strikeouts") is read on the side the player plays, and on the word's lean for a
@@ -81,6 +105,14 @@ function fetchPlayerLine(id: number, group: Group, span: number | 'career'): Pro
  * has no line of theirs.
  */
 export async function mlbPlayerAnswer(player: PlayerBridgeItem, ask: PlayerStatAsk): Promise<string | null> {
+  if (ask.fielding) {
+    const span = ask.season ?? (player.active === false ? 'career' : CURRENT_SEASON)
+    // A season only: the card has no career fielding to open at, so a career figure would point at
+    // a table that is not there.
+    if (span === 'career') return null
+    const { fielding } = await fetchSeasonBundle(player.id, span)
+    return mlbFieldingLine(fielding.map(f => f.stat), ask.fielding, span)
+  }
   const sides = (['hitting', 'pitching'] as const).filter(s => ask.columns[s])
   const pos = player.primaryPosition
   const twoWay = pos?.abbreviation === 'TWP' || pos?.code === 'Y'

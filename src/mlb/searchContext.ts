@@ -35,6 +35,9 @@ export function mlbPageContext(pathname: string, player: Player | null): Palette
         part('splits', 'Splits'),
         part('log', 'Game log'),
         ...(pitches ? [part('pitches', 'Pitch mix')] : []),
+        // Under All stats, which a search for it now opens (StatSummary), so it can be offered.
+        part('advanced', 'Advanced stats'),
+        part('fielding', 'Fielding'),
         ...(club ? [clubRow(club.id, club.name)] : []),
       ],
     }

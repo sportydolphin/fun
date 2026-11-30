@@ -112,6 +112,9 @@ export interface PlayerStatAsk {
   columns: Partial<Record<RankSide, string>>; lean: FinderSide | null; season: number | 'career' | null; post?: boolean
   /** No stat typed, only a name: the row's season line instead (WPBL's `wpblPlayerLine`). */
   line?: true
+  /** A stat only the field records ("Bryant errors"): its field (`e`, `fpct`), or `line` for the
+   *  fielding line itself ("Bryant fielding"). The boards rank no fielding, so it has no column. */
+  fielding?: string
 }
 
 // A self-describing toolbar search result. Produced by whichever section owns search
@@ -134,6 +137,9 @@ export interface SearchResultRow {
   subtitle?: string
   avatar: SearchResultAvatar
   onSelect: () => void
+  /** The row's own address, for a new tab or a copied link. A plain pick still runs `onSelect`,
+   *  which opens it in place with whatever the section keeps beside it (the year typed, Recent). */
+  href?: string
   /** Found only by the forgiving pass (lib/fuzzyName.ts): a slip the exact search missed. Carried
    *  onto the pick, so /admin can say how often that pass is the one that answered. */
   forgiving?: boolean

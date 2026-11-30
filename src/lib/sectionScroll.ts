@@ -11,11 +11,12 @@
 // for an element with the id to exist. Without the limit a request whose page never drew that part
 // (a club with no roster loaded yet) would fire on some unrelated visit much later.
 
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 import { scrollBehavior } from './motion'
 
 const WAIT_MS = 8000
-let pending: { id: string; at: number } | null = null
+let pending: { id: string; at: number; wait: number } | null = null
+const live = (p: typeof pending): p is NonNullable<typeof pending> => !!p && Date.now() - p.at <= p.wait
 
 /** The element id a page gives the part, so the two halves cannot drift apart. */
 export const sectionAnchorId = (part: string): string => `section-${part}`
@@ -24,15 +25,45 @@ export const sectionAnchorId = (part: string): string => `section-${part}`
  *  with no render of the page, and the request alone would wait for the next one. */
 const REQUEST_EVENT = 'sd:section-scroll'
 
-export function requestSectionScroll(part: string): void {
-  pending = { id: sectionAnchorId(part), at: Date.now() }
+/** `wait` is longer for a request made as the app starts (a link to a part), which waits for the
+ *  whole cold load rather than for one page's data. */
+export function requestSectionScroll(part: string, wait = WAIT_MS): void {
+  pending = { id: sectionAnchorId(part), at: Date.now(), wait }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(REQUEST_EVENT))
 }
 
 /** The element id a fresh request is waiting for, or null. For a page that has to change what it
  *  draws before the element can exist (the glossary's term list shows one group at a time). */
 export function pendingSectionScroll(): string | null {
-  return pending && Date.now() - pending.at <= WAIT_MS ? pending.id : null
+  return live(pending) ? pending.id : null
+}
+
+/**
+ * The request for one of `ids` that a page holding them folded shut has seen, as a token, or null.
+ *
+ * WHY A FOLDED PART NEEDS THIS. `useSectionScroll` waits for the element to exist, and a part drawn
+ * only behind a control (a player's Fielding, under All stats) never does: "Bryant fielding" opened
+ * the card at the top and the request ran out eight seconds later, for every reader who had not
+ * opened All stats themselves. The holder reads this while it renders, draws the part open, and the
+ * scroll then finds it.
+ *
+ * HELD AFTER THE SCROLL. The request is used up the moment the part is scrolled to, and a part that
+ * folded shut again on the next render would pull the page out from under the reader. So the token
+ * stays until `key` (whose card it is) changes. It carries the request's own time as well, so the
+ * holder can tell a new request from one the reader has since folded away.
+ */
+export function useRequestedSection(ids: readonly string[], key: string): string | null {
+  const [, wake] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    window.addEventListener(REQUEST_EVENT, wake)
+    return () => window.removeEventListener(REQUEST_EVENT, wake)
+  }, [])
+  const [held, setHeld] = useState<{ key: string; token: string } | null>(null)
+  const asked = live(pending) && ids.includes(pending.id) ? `${key}@${pending.at}` : null
+  useEffect(() => {
+    if (asked && held?.token !== asked) setHeld({ key, token: asked })
+  }, [asked, held, key])
+  return asked ?? (held?.key === key ? held.token : null)
 }
 
 /**
@@ -49,7 +80,7 @@ export function useSectionScroll(onArrive?: (id: string) => void): void {
   }, [])
   useEffect(() => {
     if (!pending) return
-    if (Date.now() - pending.at > WAIT_MS) { pending = null; return }
+    if (!live(pending)) { pending = null; return }
     const el = document.getElementById(pending.id)
     if (!el) return
     const { id } = pending

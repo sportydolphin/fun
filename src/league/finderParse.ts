@@ -922,7 +922,10 @@ const PLAYER_PART_WORDS: { re: RegExp; part: PlayerPart }[] = [
   { re: /(?<![a-z])(splits?|vs lefties|vs righties|vs lhp|vs rhp|home and away|home away|home road)(?![a-z])/g, part: 'splits' },
   { re: /(?<![a-z])(pitch mix|pitch profile|plate discipline|arsenal|repertoire)(?![a-z])/g, part: 'pitches' },
   { re: /(?<![a-z])(advanced stats|advanced|sabermetrics|statcast)(?![a-z])/g, part: 'advanced' },
-  { re: /(?<![a-z])(fielding|defen[cs]e)(?![a-z])/g, part: 'fielding' },
+  // Not the first word of a stat's name. The box completes "Bryant fielding" to "bryant fielding
+  // percentage", and taking "fielding" out of that left "percentage" to be read as a name: the
+  // search looked for a player called "bryant percentage" and found nobody (Nov 30, 2026).
+  { re: /(?<![a-z])(fielding(?!\s+(?:percentage|pct|average|avg|runs?|independent))|defen[cs]e)(?![a-z])/g, part: 'fielding' },
   { re: /(?<![a-z])(contract|salary)(?![a-z])/g, part: 'contract' },
   { re: /(?<![a-z])(spray charts?|spray|hit locations?|hit chart)(?![a-z])/g, part: 'spray' },
   { re: /(?<![a-z])(matchups?|vs pitchers|vs batters)(?![a-z])/g, part: 'matchups' },
@@ -1643,10 +1646,20 @@ export function parseCompareText(text: string): { a: string; b: string; season: 
 }
 
 /** The part of the card a player row should open at ("Ohtani splits"), or null. Only beside a
- *  name: a part word alone is not a player to open. */
+ *  name: a part word alone is not a player to open. A stat only the field records ("Bryant
+ *  errors", "Bryant fielding percentage") is the fielding part too: the number the reader asked
+ *  for is in that table, and the top of the card does not show it. */
 export function typedPart(text: string): PlayerPart | null {
   const { part } = takePart(` ${normalize(text)} `)
-  return part && nameWords(text) ? part : null
+  if (!nameWords(text)) return null
+  if (part) return part
+  const alias = typedStat(text)
+  if (!alias || alias.overall) return null
+  // One side only: a word both record ("strikeouts", "hr") is read on the side the player plays,
+  // which only the section knows, so it opens at the top, where the player's first role is.
+  const sides = (['hitting', 'pitching', 'fielding'] as const).filter(s => alias[s])
+  if (sides.length !== 1) return null
+  return sides[0] === 'hitting' ? 'batting' : sides[0]
 }
 
 /**

@@ -11,12 +11,12 @@ import { useSearchBridge, noteSearchFocus } from './mlb/state/SearchBridgeContex
 import type { PlayerBridgeItem, SearchResultRow, SearchResultAvatar } from './mlb/state/SearchBridgeContext'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { answerSearchOpen } from './lib/searchOpen'
-import { MLB_PLAYER_PARTS, PLAYER_PART_LABEL, WPBL_PLAYER_PARTS, playerPartKey } from './lib/playerParts'
+import { MLB_PLAYER_PARTS, PLAYER_PART_LABEL, ROLE_PARTS, WPBL_PLAYER_PARTS, playerPartKey, requestPartFromAddress } from './lib/playerParts'
 import type { PaletteAction, PaletteIdleGroup } from './CommandPalette'
 import { HEADSHOT, TEAM_BG, TEAM_ABBR, ACCENT } from './mlb/constants'
 import { useTheme } from './ThemeContext'
 import { isInsideDeviceFrame } from './mlb/dev/devDevice'
-import { isMlbPath, isMlbSection, isMlbGlossaryPage, isMlbComparePage, isMlbPostseasonPage, MLB_PATH_EVENT } from './mlb/routes'
+import { mlbPlayerPath, isMlbPath, isMlbSection, isMlbGlossaryPage, isMlbComparePage, isMlbPostseasonPage, MLB_PATH_EVENT } from './mlb/routes'
 import { preloadMlbViewFor } from './mlb/views/lazyViews'
 import { saveDataOn } from './lib/saveData'
 import { AuthProvider, useAuth } from './AuthContext'
@@ -107,6 +107,10 @@ function preloadSection(path: string) {
 // page, not one of the section's tabs, so it has no business waking WpblApp's state machine.
 const WpblPlayersIndex = lazy(() => import('./wpbl/PlayersIndex'))
 const WpblLeaguePage = lazy(() => import('./wpbl/LeaguePage'))
+
+// "/wpbl/players/denver-bryant#fielding": read from the address the app was OPENED at, before either
+// section rewrites it without the fragment. See requestPartFromAddress.
+if (typeof window !== 'undefined') requestPartFromAddress(window.location.pathname, window.location.hash)
 const WpblGlossaryPage = lazy(() => import('./wpbl/GlossaryPage'))
 const MlbGlossaryPage = lazy(() => import('./mlb/GlossaryPage'))
 const MlbPostseasonPage = lazy(() => import('./mlb/PostseasonPage'))
@@ -754,8 +758,10 @@ function AppInner() {
     const part = bridge.queryPart && parts.has(bridge.queryPart) ? bridge.queryPart : null
     const atPart = (row: SearchResultRow): SearchResultRow => !part ? row : {
       ...row,
-      subtitle: [row.subtitle, `opens at ${PLAYER_PART_LABEL[part]}`].filter(Boolean).join(' · '),
+      subtitle: ROLE_PARTS.has(part) ? row.subtitle : [row.subtitle, `opens at ${PLAYER_PART_LABEL[part]}`].filter(Boolean).join(' · '),
       onSelect: () => { requestSectionScroll(playerPartKey(part)); row.onSelect() },
+      // A new tab opens at the part too, through the fragment (requestPartFromAddress).
+      href: row.href && `${row.href}#${part}`,
     }
     // Which rows the forgiving pass found, so the pick can say so (/admin's Search box card).
     const forgiven = (row: SearchResultRow, isPlayer: boolean): SearchResultRow =>
@@ -771,6 +777,7 @@ function AppInner() {
           key: `player-${p.id}`, title: p.fullName,
           subtitle: (p.active === false ? [pos, retiredSpan(p)] : [pos, teamAbbr]).filter(Boolean).join(' | '),
           avatar: { imageUrl: HEADSHOT(p.id), bg: 'grey.200', fit: 'cover' as const },
+          href: mlbPlayerPath(p),
           onSelect: () => bridge.handleSelectPlayer?.(p, bridge.querySeason),
         }), true)
       }),

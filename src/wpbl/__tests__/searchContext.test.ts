@@ -23,13 +23,13 @@ describe('the search box on a WPBL page', () => {
   it("offers a player's comparison, the card's parts for the role, and the club", () => {
     const ctx = wpblPageContext(wpblPlayerPath(players[0], players), input())
     expect(ctx?.label).toBe('Kelsie Whitmore')
-    expect(ctx?.rows.map(r => r.title)).toEqual(['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'San Francisco Firebells'])
+    expect(ctx?.rows.map(r => r.title)).toEqual(['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'Advanced stats', 'Fielding', 'San Francisco Firebells'])
     expect(ctx?.rows[0].fill).toBe('Whitmore vs ')
     expect(ctx?.rows[1].scrollTo).toBe('player-log')
-    expect(titles(wpblPlayerPath(players[1], players))).toEqual(['Compare with…', 'Game log', 'Hit locations', 'Boston Hunters'])
+    expect(titles(wpblPlayerPath(players[1], players))).toEqual(['Compare with…', 'Game log', 'Hit locations', 'Advanced stats', 'Fielding', 'Boston Hunters'])
     // A two-way player gets both sides' parts.
     expect(titles(wpblPlayerPath(players[0], players), { positionOf: () => 'TWP' })).toEqual(
-      ['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'Hit locations', 'San Francisco Firebells'])
+      ['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'Hit locations', 'Advanced stats', 'Fielding', 'San Francisco Firebells'])
   })
 
   it("offers a club's next game, else its last, and the parts of its page", () => {

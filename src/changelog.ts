@@ -24,6 +24,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.279.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Search a player’s fielding',
+        full:  'Searching a name with “fielding” or a fielding stat (“Bryant fielding”, “Bryant errors”) shows the fielding line in the result and opens the player at the Fielding table, even with All stats folded. “Advanced” does the same on both sections.',
+      },
+      {
+        short: 'A stat search opens at its section',
+        full:  'A pitching stat (“Whitmore era”) opens a two-way player at Pitching, and a hitting stat at Batting, on the phone’s pages too.',
+      },
+      {
+        short: 'Links to part of a player page',
+        full:  'A player link ending in #fielding, #log, #pitching or another section opens the page at that section, and keeps it in the address. A player in the search results opens in a new tab with a middle click or Ctrl+click, at the section searched for.',
+      },
+      {
+        short: 'Fielding and Advanced in a player’s search',
+        full:  'Search opened from a player’s page lists Fielding and Advanced stats with the game log and the rest.',
+      },
+    ],
+  },
+  {
     version: '1.278.0',
     date:    '2026-11-30',
     changes: [

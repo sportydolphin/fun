@@ -336,6 +336,27 @@ describe('typedPart', () => {
     expect(nameWords('ohtani splits 2023')).toBe('ohtani')
   })
 
+  // The box completes "Bryant fielding" to "bryant fielding percentage" and searches the names left
+  // in that. With "fielding" taken as the part, "percentage" was left as a name and nobody matched.
+  it('leaves a stat that starts with "fielding" to the stat, so its completion names the same player', () => {
+    expect(typedPart('Bryant fielding')).toBe('fielding')
+    expect(nameWords('Bryant fielding')).toBe('bryant')
+    expect(nameWords('bryant fielding percentage')).toBe('bryant')
+    expect(nameWords('bryant fielding pct')).toBe('bryant')
+    expect(typedPart('Bryant defense')).toBe('fielding')
+  })
+
+  // The number asked for is in the Fielding table, which the top of the card does not show.
+  it('opens a stat only the field records at the fielding table', () => {
+    expect(typedPart('bryant fielding percentage')).toBe('fielding')
+    expect(typedPart('Bryant errors')).toBe('fielding')
+    expect(typedPart('Bryant assists')).toBe('fielding')
+    expect(typedPart('Bryant avg')).toBe('batting')
+    // A double play is a hitter's GDP before it is a fielder's.
+    expect(typedPart('Bryant double plays')).toBeNull()
+    expect(typedPart('errors')).toBeNull()
+  })
+
   it('wants a name: a part word alone, or a Find question with games in it, is no player to open', () => {
     expect(typedPart('splits')).toBeNull()
     expect(typedPart('3 hit games')).toBeNull()

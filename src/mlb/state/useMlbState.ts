@@ -34,6 +34,7 @@ import { decodeFinderCuts, decodeFinderPer, decodeFinderQuery, encodeFinderQuery
 import type { GameScope } from '../lib/gameScope'
 import type { TeamCardInnerProps } from '../components/cards'
 import { HITTING_ADVANCED_DEFS, PITCHING_ADVANCED_DEFS } from '../lib/advanced'
+import { partFragmentFor } from '../../lib/playerParts'
 
 // The view names and the address of each live in ../routes.ts, which the shell and the edge read too.
 export type { MlbView } from '../routes'
@@ -766,7 +767,9 @@ export function useMlbState() {
     // on top: the snapshot describes the page under the sheet, which is what Back restores. The
     // marker is kept HERE rather than by each caller because a cold landing on /mlb/games/<pk> seats
     // the sheet's entry before the first-render stamp below runs, and that stamp used to drop it.
-    window.history.replaceState(keepSheetMarker(state), '', sheetEntryUrl() ?? mlbUrlFor(snap, CURRENT_SEASON))
+    // A link to part of a player (`#fielding`) keeps its fragment on that player's URL, as on WPBL.
+    const url = sheetEntryUrl() ?? mlbUrlFor(snap, CURRENT_SEASON)
+    window.history.replaceState(keepSheetMarker(state), '', `${url}${partFragmentFor(url)}`)
     // EVERY time, not only when this call moved the path. A tap pushes its destination's address
     // before the view changes (pushEntry), so by the time this runs the path is already right and
     // only the shell is behind; skip the event then and the tab keeps the previous page's title.

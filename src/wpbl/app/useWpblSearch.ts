@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  fetchWpblAllLines, fetchWpblPlayerSeasons,
+  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblPlayerSeasons,
 } from '../api'
 import { wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
@@ -23,7 +23,7 @@ import { fetchWpblMostSearched } from '../mostSearched'
 import type { WpblTeam, WpblPlayer, WpblGame } from '../types'
 import { track, EVENTS } from '../../lib/analytics'
 import {
-  wpblGamePath, wpblComparePath,
+  wpblGamePath, wpblComparePath, wpblPlayerPath,
 } from '../routes'
 import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season'
 import { LEAGUE_ROW } from '../derive/playerSeasons'
@@ -228,6 +228,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         bg: wpblColor(p.team_id), ring: wpblSecondary(p.team_id),
         fit: 'cover', circle: true,
       },
+      href: wpblPlayerPath(p, players),
       onSelect: () => {
         track(EVENTS.WPBL_SEARCH_PICKED, { type: 'player', id: p.id, source })
         // Read before the query is cleared, which clears the year with it. A recent is never
@@ -237,7 +238,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         recordRecent({ type: 'player', id: p.id, name: p.name }); setSearchQuery(''); openPlayerRef.current(p, 'search')
       },
     }
-  }, [teamById, positionIndex, recordRecent, setOpeningSeason])
+  }, [teamById, positionIndex, recordRecent, setOpeningSeason, players])
 
   const buildTeamRow = useCallback((t: WpblTeam, source: 'result' | 'recent'): SearchResultRow => ({
     key: `team-${t.id}`,
@@ -440,6 +441,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const m = await import('../searchAnswers')
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return null
+    if (ask.fielding) return m.wpblFieldingAnswer(player, ask.fielding, await fetchWpblAllFielding(), games, season, !!ask.post)
     if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
   }, [players, games, loadBoard])

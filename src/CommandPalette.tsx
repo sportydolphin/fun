@@ -11,7 +11,7 @@ import { matchRanges } from './lib/fuzzyName'
 import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, parseFirstText } from './league/firsts'
-import { linkTo, navigate } from './nav'
+import { isModified, linkTo, navigate } from './nav'
 import { track, EVENTS } from './lib/analytics'
 import { chromePx, typePx } from './ui/scale'
 import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
@@ -73,6 +73,8 @@ interface Item {
   title: string
   subtitle?: string
   href?: string
+  /** An address for a new tab only: a plain pick runs `onOpen` and nothing navigates to it. */
+  tabHref?: string
   avatar?: SearchResultRow['avatar']
   icon?: React.ReactNode
   /** Everything a pick does other than the navigation itself, which a link does on its own. */
@@ -383,8 +385,20 @@ export function soleClub(text: string, clubs: readonly { id: string; names: stri
 const peekSpan = (p: LeaderPeek | undefined): string | null =>
   !p || p.season === undefined ? null : p.season === null ? 'All time' : String(p.season)
 
+/** A row that opens in place on a plain click but is a real link for a new tab: a player row,
+ *  whose section opens the player itself, with the year typed and Recent, rather than by address. */
+const tabLink = (href: string, open: () => void) => ({
+  component: 'a' as const,
+  href,
+  onClick: (e: React.MouseEvent) => {
+    if (isModified(e)) return
+    e.preventDefault()
+    open()
+  },
+})
+
 const rowItem = (kind: 'result' | 'recent' | 'suggestion') => (r: SearchResultRow): Item => ({
-  key: `${kind}-${r.key}`, kind, title: r.title, subtitle: r.subtitle, avatar: r.avatar, onOpen: r.onSelect,
+  key: `${kind}-${r.key}`, kind, title: r.title, subtitle: r.subtitle, avatar: r.avatar, onOpen: r.onSelect, tabHref: r.href,
   forgiving: r.forgiving, rowKey: r.key,
 })
 
@@ -610,6 +624,16 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   const statAsk = useMemo<PlayerStatAsk | null>(() => {
     // "whitmore av" asks Whitmore's AVG on the way to typing it.
     const alias = (pastStat ? null : typedStat(text)) ?? (completions.length ? typedStat(completions[0]) : null)
+    // "Bryant fielding", "Bryant errors": the fielding line, or the one figure, off the player's
+    // fielding lines, since no board ranks fielding. On MLB a call per answered row, as its stat
+    // answers already are.
+    const post = section === 'wpbl' && typedPostseason(text)
+    const fieldingAsk = (fielding: string): PlayerStatAsk => ({ columns: {}, lean: null, season: typedSeason(text), fielding, ...(post ? { post } : {}) })
+    // The stat as typed, never a finish: "Bryant fielding" finishes to "fielding percentage", and
+    // the reader who typed only the part asked for the line.
+    const asTyped = typedStat(text)
+    const field = asTyped?.fielding && !asTyped.hitting && !asTyped.pitching && !asTyped.overall ? asTyped.fielding : 'line'
+    if (typedPart(text) === 'fielding') return fieldingAsk(field)
     // A NAME ALONE ASKS FOR THE SEASON LINE (Nov 30, 2026). Nearly every search is a name (86 of 116
     // picks to Nov 29), and the row said only the number, position and club, so a quick look took a
     // click. WPBL only: its line is read off the boards search already loads, where MLB would make a
@@ -622,7 +646,6 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     }
     if (!Object.keys(columns).length) return null
     // "Whitmore playoff hr": the postseason's line, on WPBL, the one section whose boards keep it.
-    const post = section === 'wpbl' && typedPostseason(text)
     return { columns, lean: alias.lean ?? null, season: typedSeason(text), ...(post ? { post } : {}) }
   }, [text, section, completions, pastStat])
   // The question goes in the key, since one row is asked "avg" and then "hr" as the reader types.
@@ -1276,7 +1299,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
                 const selected = i === current
                 const link = item.href && item.kind !== 'example'
                   ? linkTo(item.href, plain => { if (plain) pick(item) })
-                  : null
+                  : item.tabHref ? tabLink(item.tabHref, () => pick(item)) : null
                 return (
                   <ListItemButton
                     key={item.key}

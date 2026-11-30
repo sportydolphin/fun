@@ -8,6 +8,7 @@ import { wpblPathFor, wpblViewFromPath, normalizeWpblView,
   type WpblView,
 } from '../routes'
 import { playFragmentFor } from '../entryUrl'
+import { partFragmentFor } from '../../lib/playerParts'
 import { seasonFromSearch, type WpblSeasonPick } from '../SeasonContext'
 
 // A navigable WPBL location, persisted in history.state.wpbl so browser Back unwinds the
@@ -150,7 +151,7 @@ export function wpblUrlFor(s: WpblSnap, { players, games, teams, pickedSeason }:
       ? wpblPlayerPath(s.player, players)
       : `${wpblPathFor(s.view)}`
     const str = q.toString()
-    if (players.length) return str ? `${path}?${str}` : path
+    if (players.length) return `${str ? `${path}?${str}` : path}${partFragmentFor(path)}`
     q.set('player', s.player.id)
     return `${path}?${q.toString()}`
   }

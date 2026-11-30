@@ -9,7 +9,7 @@ describe('the search box on an MLB page', () => {
   it("offers a player's comparison and card parts once the player is in hand", () => {
     const ctx = mlbPageContext('/mlb/players/shohei-ohtani-660271', ohtani)
     expect(ctx?.label).toBe('Shohei Ohtani')
-    expect(ctx?.rows.map(r => r.title)).toEqual(['Compare with…', 'Splits', 'Game log', 'Pitch mix', 'Los Angeles Dodgers'])
+    expect(ctx?.rows.map(r => r.title)).toEqual(['Compare with…', 'Splits', 'Game log', 'Pitch mix', 'Advanced stats', 'Fielding', 'Los Angeles Dodgers'])
     expect(ctx?.rows[0].fill).toBe('Ohtani vs ')
     expect(mlbPageContext('/mlb/players/mookie-betts-605141', betts)?.rows.map(r => r.title)).not.toContain('Pitch mix')
   })

@@ -79,6 +79,10 @@ export function wpblPageContext(pathname: string, i: WpblContextInput): PaletteC
         part('log', 'Game log'),
         ...(pitches ? [part('pitches', 'Pitch mix'), part('matchups', 'Matchups')] : []),
         ...(hits ? [part('spray', 'Hit locations')] : []),
+        // Both under All stats, which a search for either now opens (StatSummary), so they can be
+        // offered. Every player fields, pitchers included.
+        part('advanced', 'Advanced stats'),
+        part('fielding', 'Fielding'),
         ...(team ? [{ key: `club-${team.id}`, title: wpblFullName(team), avatar: clubAvatar(team.id), href: wpblTeamPath(team, i.teams) }] : []),
       ],
     }

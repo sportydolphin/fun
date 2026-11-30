@@ -19,7 +19,7 @@ import React, { lazy, startTransition, Suspense, useEffect, useMemo, useRef, use
 import { Box, Typography, CircularProgress, Skeleton, useMediaQuery, useTheme } from '@mui/material'
 import { CompareArrows, EmojiEvents, Star, StarBorder } from '@mui/icons-material'
 import {
-  CARD_TYPE as TYPE, StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, CameoBlock, StatLogTable,
+  CARD_TYPE as TYPE, StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, SectionHead, BATTING_BEST, PITCHING_BEST, BLOCK_GAP,
   StatTip, type StatCol, type StatRank, type StatCardEnv,
 } from '../../ui/playerCard'
@@ -58,7 +58,8 @@ import { fetchSeasonPhase } from '../seasonPhase'
 import { cardLeagueFigures } from '../lib/advanced'
 import type { PlayerSeason } from '../state/useMlbState'
 import { combineStatLines } from '../lib/gameScope'
-import { useSectionScroll } from '../../lib/sectionScroll'
+import { useRequestedSection, useSectionScroll } from '../../lib/sectionScroll'
+import { playerPartAnchor } from '../../lib/playerParts'
 import { TYPE_SCALE, ICON_SIZE } from '../../ui/card'
 import { ipToOuts, outsToIp } from '../../league/innings'
 import { shortDate } from '../../lib/format'
@@ -373,6 +374,14 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   const plan = planRoles(positionCode, lines.hitting, lines.pitching)
   const [roleTab, setRoleTab] = useState<Role | null>(null)
   useEffect(() => { setRoleTab(null) }, [playerId])
+  // "Ohtani era" on a phone: the pitching section is the other pane of the pager, so the search
+  // turns to it, for each request and again once the lines say which roles there are.
+  const battingAsked = useRequestedSection([playerPartAnchor('batting')], String(playerId))
+  const pitchingAsked = useRequestedSection([playerPartAnchor('pitching')], String(playerId))
+  useEffect(() => {
+    if (battingAsked) setRoleTab('hitting')
+    else if (pitchingAsked) setRoleTab('pitching')
+  }, [battingAsked, pitchingAsked, playerId])
   const activeRole: Role = roleTab && plan.roles.includes(roleTab) ? roleTab : plan.roles[0]
 
   // Ranks against the regular season's pool and its qualifying bar, so they stand down in any other
@@ -721,7 +730,7 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
     const adv = advancedCols(r)
     const disc = disciplineCols(r)
     return (
-      <StatSummary accent={ACCENT_TEXT} placeholder={placeholder}
+      <StatSummary cardKey={String(playerId)} accent={ACCENT_TEXT} placeholder={placeholder}
         // The skeleton draws before the career names a season, which `leagueOn` waits for.
         league={placeholder ? !careerView : leagueOn}
         // Held only until the ranks land: see the same line in WPBL's PlayerDetail.
@@ -811,8 +820,8 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   const roleBlock = (r: Role, first: boolean) => (
     <Box key={r}>
       {wide
-        ? <RoleHeading title={r === 'pitching' ? 'Pitching' : 'Batting'} caption={sampleMeta(r)} first={first} />
-        : lineCaption(r, true)}
+        ? <RoleHeading title={r === 'pitching' ? 'Pitching' : 'Batting'} caption={sampleMeta(r)} first={first} part={first ? undefined : r === 'pitching' ? 'pitching' : 'batting'} />
+        : <><PartAnchor part={r === 'pitching' ? 'pitching' : 'batting'} />{lineCaption(r, true)}</>}
       {statSummary(r)}
       {cameo(r)}
       {/* On the career, the year-by-year IS the log: it is what the line above adds up.
@@ -958,6 +967,8 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
             </Box>
           )}
           {/* The season, once, over every role: its picker and scope re-slice all of them. */}
+          {/* The first role's section starts over the season picker, as on WPBL's card. */}
+          {wide && <PartAnchor part={plan.roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
           {wide && lineCaption(null, true)}
           {wide || plan.roles.length < 2 ? shownRoles.map((r, i) => roleBlock(r, i === 0)) : (
             // The two roles page under a finger, as on WPBL's card. Bled to the card's edges with the
