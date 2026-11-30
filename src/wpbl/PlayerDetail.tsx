@@ -12,7 +12,7 @@ import { DetailPageBar } from './DetailPageBar'
 import { PLAYER_PAGE_W } from './layoutWidths'
 import { SectionHead, useRankInk } from './cardParts'
 import {
-  StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, CameoBlock, StatLogTable, BLOCK_GAP,
+  StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable, BLOCK_GAP,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, type BandFact, BATTING_BEST, PITCHING_BEST, LOG_PREVIEW, CARD_SECTION_SX, type StatCardEnv,
 } from '../ui/playerCard'
 import SwipeableViews from './SwipeableViews'
@@ -33,7 +33,8 @@ import { useTheme as useMuiTheme } from '@mui/material/styles'
 import { linkTo } from '../nav'
 import { track, EVENTS } from '../lib/analytics'
 import type { WpblTeam, WpblPlayer, WpblGame } from './types'
-import { useSectionScroll } from '../lib/sectionScroll'
+import { useRequestedSection, useSectionScroll } from '../lib/sectionScroll'
+import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
 import { leagueLine, OVR_COLS } from './statColumns'
 import { wpblRoleTables, wpblDisciplineCols, wpblFieldingCols, seasonLead, row as statRow, type RankFor } from './player/statTables'
 import {
@@ -299,6 +300,18 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const [pickedRole, setRole] = useState<Role | null>(null)
   const role: Role = pickedRole ?? (pitcherFirst ? 'pitching' : 'batting')
   useEffect(() => { setRole(null) }, [pitcherFirst])
+  // A PART IN THE OTHER PANE, ON A PHONE: "Sato fielding" or "Sato avg" for a two-way player who
+  // leads with pitching. The fielding line and the hit locations are drawn in the Batting pane only,
+  // and a pane is not mounted until it is shown, so the scroll waited for a heading that was never
+  // drawn. Turned for each request, and again when the lines land and the card learns the player is
+  // two-way (which resets the role above, so this is declared after it); a swipe back stays put.
+  const battingAsked = useRequestedSection(['fielding', 'spray', 'batting'].map(p => playerPartAnchor(p as PlayerPart)), player.id)
+  const pitchingAsked = useRequestedSection([playerPartAnchor('pitching')], player.id)
+  useEffect(() => {
+    if (!twoWay) return
+    if (battingAsked) setRole('batting')
+    else if (pitchingAsked) setRole('pitching')
+  }, [battingAsked, pitchingAsked, twoWay, pitcherFirst])
   const selectRole = (v: string, via: 'pill' | 'swipe') => {
     const next = v as Role
     if (next === role) return
@@ -495,7 +508,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // backup short of the qualifying bar) carried an empty line under every season row. Once they
     // land, StatTable keeps the line wherever a column is ranked and drops it where none is.
     return (
-      <StatSummary accent={color} league reserveRanks={scope === 'regular' && !career && ranks == null} placeholder={placeholder}
+      <StatSummary cardKey={player.id} accent={color} league reserveRanks={scope === 'regular' && !career && ranks == null} placeholder={placeholder}
         summary={statRow(lead, t.summary)} standard={statRow(lead, t.standard)} advanced={statRow(lead, t.advanced)}
         discipline={discipline ? statRow(lead, discipline) : null}
         fielding={fieldsHere ? statRow(lead, wpblFieldingCols(placeholder ? null : ft)) : null}
@@ -782,7 +795,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     const pane = paneFor(r)
     return (
       <Box key={r}>
-        <RoleHeading title={roleName(r)} caption={roleMeta(r)} first={first} />
+        <RoleHeading title={roleName(r)} caption={roleMeta(r)} first={first} part={first ? undefined : r === 'pitching' ? 'pitching' : 'batting'} />
         {pane.line(undefined, false)}
         {/* THE CAMEO AND THE QUALIFYING METER: without them a desktop reader of a below-the-bar
             player meets four unranked rates and no word about why, and a two-way cameo loses the
@@ -898,6 +911,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // full pane padding plus the optical space a large numeral carries above its digits would put
       // the widest gap on the card between the control and the numbers it controls.
       <Box key={r} sx={{ px: 2, pt: showTabs ? 1 : 2, pb: 2 }}>
+        {/* "Sato era": the pane is the role's section on a phone, and the pager names it. */}
+        {!loading && <PartAnchor part={r === 'pitching' ? 'pitching' : 'batting'} />}
         {/* The band bleeds to the pane's edges (it was full-width when pinned). The scope toggle
             is on the season caption below it (see lineCaption). */}
         {!bandPinned && (
@@ -1056,6 +1071,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                holding one of them. See desktopRoleBlock for what each role is made of and why
                the tabs come off up here. */
             <Box sx={{ minHeight: 0, overflowY: 'auto', px: 2, pt: 2, pb: 2 }}>
+              {/* The first role's section starts at the top, over the season picker that re-slices it,
+                  so "Whitmore avg" on a hitter's card does not scroll the picker away. */}
+              {/* Not on the loading card, whose one role is a guess from the listed position: a
+                  two-way "CF/P" drew Pitching here, and a link to her pitching stopped at the top. */}
+              {!deskSkeleton && <PartAnchor part={roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
               {desktopCaption}
               {roles.map((r, i) => desktopRoleBlock(r, i === 0))}
               {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo. */}

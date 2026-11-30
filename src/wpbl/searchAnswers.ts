@@ -18,7 +18,7 @@
 // Loaded by WpblApp on the first answer asked for, so none of this is in the section's first chunk.
 
 import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
-import { aggregateBatting, aggregatePitching, plateAppearances, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblPitchingTotals } from './stats'
+import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, standingsFinals, type SeasonScope } from './season'
 import { fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
@@ -28,7 +28,7 @@ import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvi
 import { buildRunExpectancy, playRunValues } from './derive/runExpectancy'
 import { fipWeights, wobaWeights } from './derive/linearWeights'
 import { leagueValueTotals, playerValueSeasons, type WpblValueTotals } from './derive/playerValue'
-import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from './types'
+import type { WpblBattingLine, WpblFieldingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from './types'
 import type { RankSide } from '../league/finderParse'
 import type { LeaderAsk, LeaderPeek, PlayerStatAsk } from '../mlb/state/SearchBridgeContext'
 
@@ -280,6 +280,34 @@ export function wpblPlayerLine(player: WpblPlayer, board: WpblBoard): string | n
     return value === '—' ? [] : [`${value} ${col!.label}`]
   }))
   return parts.length ? [...parts, board.span].join(' · ') : null
+}
+
+/** The fielding line's figures, in the card's Fielding table order, and a field's label there. */
+const FIELDING_LINE: (keyof WpblFieldingTotals)[] = ['fpct', 'e', 'po', 'a']
+const FIELDING_LABEL: Partial<Record<keyof WpblFieldingTotals, string>> = {
+  fpct: 'FPCT', e: 'E', po: 'PO', a: 'A', tc: 'TC', dp: 'DP', pb: 'PB', sba: 'SBA', g: 'G',
+}
+
+/**
+ * "Bryant fielding" (`field` is `line`) and "Bryant errors" (`e`): the player's fielding over the
+ * span, the figures the card's Fielding table prints. Summed here from the lines rather than read off
+ * a board, because no board ranks fielding: a fielding average over every position at once compares
+ * a catcher with a left fielder. So there is no place on it either. Null for a player with no chances.
+ */
+export function wpblFieldingAnswer(player: WpblPlayer, field: string, lines: readonly WpblFieldingLine[], schedule: WpblGame[],
+  season: number | null, post = false): string | null {
+  const mine = lines.filter(l => l.player_id === player.id)
+  const t = sumFielding(season == null ? mine : inSeason(mine, schedule, season), schedule, post ? 'postseason' : 'regular')
+  if (!t.tc && !t.pb && !t.sba) return null
+  const span = `${season == null ? 'career' : String(season)}${post ? ' playoffs' : ''}`
+  const shown = (k: keyof WpblFieldingTotals) => {
+    const v = t[k]
+    if (k === 'fpct') return typeof v === 'number' ? `${fmtRate(v)} FPCT` : null
+    return typeof v === 'number' && FIELDING_LABEL[k] ? `${v} ${FIELDING_LABEL[k]}` : null
+  }
+  const keys = field === 'line' ? FIELDING_LINE : [field as keyof WpblFieldingTotals]
+  const parts = keys.map(shown).filter((s): s is string => s != null)
+  return parts.length ? [...parts, span].join(' · ') : null
 }
 
 /** Who tops the stats table the row links to, ranked as that table ranks. */

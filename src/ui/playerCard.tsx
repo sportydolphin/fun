@@ -20,6 +20,7 @@ import { TAPPABLE, hoverOnly } from './interaction'
 import { chromePx, typePx } from './scale'
 import { ICON_SIZE, TYPE_SCALE } from './card'
 import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
+import { useRequestedSection } from '../lib/sectionScroll'
 import { UNSTYLED_LINK, type linkTo } from '../nav'
 import { ordinal } from '../lib/format'
 
@@ -103,6 +104,12 @@ export const SECTION_CAPTION_SX = {
 /** Where a part the search scrolls to stops: clear of the pinned toolbar on a page, and a little
  *  air above the heading in a sheet, where the variable is 0. */
 const PART_SCROLL_SX = { scrollMarginTop: 'calc(var(--app-header-h, 0px) + 0.75rem)' }
+
+/** Where a part with no heading of its own starts: a role's pane on a phone, which the pager names
+ *  instead. No height, so it moves nothing. */
+export function PartAnchor({ part }: { part: PlayerPart }) {
+  return <Box id={playerPartAnchor(part)} aria-hidden sx={PART_SCROLL_SX} />
+}
 
 export function SectionHead({ title, caption, sx, part }: {
   title: React.ReactNode
@@ -494,7 +501,7 @@ const useAllStatsOpen = () => useSyncExternalStore(subscribeAllStats, readAllSta
  * section of their own further down (MLB's Advanced), and plate discipline, which on WPBL was a row
  * of large tiles in the pitch profile, in a type of its own.
  */
-export function StatSummary({ summary, standard, advanced, discipline, fielding, fieldingCaption, league, reserveRanks, placeholder, accent }: {
+export function StatSummary({ summary, standard, advanced, discipline, fielding, fieldingCaption, league, reserveRanks, placeholder, accent, cardKey }: {
   summary: StatRow
   standard?: StatRow | null
   advanced?: StatRow | null
@@ -511,8 +518,19 @@ export function StatSummary({ summary, standard, advanced, discipline, fielding,
   reserveRanks?: boolean
   placeholder?: boolean
   accent: string
+  /** Whose card this is (the player's id). A search for a part kept under All stats ("Bryant
+   *  fielding") opens them for this card only, and a card swapped to the next player closes again. */
+  cardKey: string
 }) {
-  const open = useAllStatsOpen()
+  // OPENED BY THE SEARCH, NOT BY THE READER. A part asked for by name is drawn open whatever the
+  // reader's own setting, without changing that setting: they did not ask for every card to open
+  // that way, only this one. Folding it shut afterwards is theirs, until the next request.
+  const asked = useRequestedSection([
+    ...(advanced ? [playerPartAnchor('advanced')] : []),
+    ...(fielding ? [playerPartAnchor('fielding')] : []),
+  ], cardKey)
+  const [folded, setFolded] = useState<string | null>(null)
+  const open = useAllStatsOpen() || (asked != null && folded !== asked)
   const more = !!standard || !!advanced || !!discipline || !!fielding
   // OPEN, THE SUMMARY STEPS ASIDE when the tables under it hold every one of its columns. Drawn
   // over them it printed ten figures twice in three tables (G, PA, HR and the slash line again in
@@ -532,7 +550,7 @@ export function StatSummary({ summary, standard, advanced, discipline, fielding,
         </>
       )}
       {more && (
-        <ShowMoreButton expanded={open} onClick={() => setAllStats(!open)} accent={accent}>
+        <ShowMoreButton expanded={open} onClick={() => { if (open && asked) setFolded(asked); setAllStats(!open) }} accent={accent}>
           {open ? 'Fewer stats' : 'All stats'}
         </ShowMoreButton>
       )}
