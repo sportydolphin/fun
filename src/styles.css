@@ -200,6 +200,17 @@ h1 { margin: 0 0 8px 0; }
 
 
 
+/* NOTHING ON THE PAGE ANIMATES UNDER A DIALOG. MUI marks the app aria-hidden while a dialog, sheet or
+   menu is open over it, and the page is covered or blurred then. A skeleton's pulse behind the search
+   box's blurred backdrop made the blur repaint every frame: on Home, with a list's placeholder rows
+   pulsing, typing did twice the main-thread work per key (Nov 30, 2026). Paused, not removed, so each
+   animation resumes where it was when the dialog closes, and nothing waiting on `animationend` loses it. */
+#app[aria-hidden="true"] *,
+#app[aria-hidden="true"] *::before,
+#app[aria-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+
 /* ─── Reduced motion ──────────────────────────────────────────────────────────
    Honor the reader's OS-level "reduce motion" preference across the whole site.
    This is a baseline, not a setting: someone who has asked their operating system for

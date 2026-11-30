@@ -790,6 +790,19 @@ export interface DefinitionSuggestion {
  * text was put as a question, which puts these rows first; a bare term goes after the rankings.
  */
 export function definitionSuggestions(section: FinderSection, text: string): { rows: DefinitionSuggestion[]; asked: boolean } {
+  // Kept per text: the search box asks this twice a render, and each ask tests the text against
+  // every glossary term (Nov 30, 2026). Read-only to callers, who spread it.
+  const key = `${section}${text}`
+  const hit = DEFINED.get(key)
+  if (hit) return hit
+  if (DEFINED.size >= 128) DEFINED.clear()
+  const out = defineFrom(section, text)
+  DEFINED.set(key, out)
+  return out
+}
+const DEFINED = new Map<string, { rows: DefinitionSuggestion[]; asked: boolean }>()
+
+function defineFrom(section: FinderSection, text: string): { rows: DefinitionSuggestion[]; asked: boolean } {
   const terms = section === 'mlb' ? MLB_STAT_TERMS : STAT_TERMS
   const page = section === 'mlb' ? MLB_GLOSSARY_PAGE : WPBL_GLOSSARY_PAGE
   const { keys, asked } = askedTerms(text, terms)

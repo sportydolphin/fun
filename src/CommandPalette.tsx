@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Box, Dialog, IconButton, List, ListItemButton, Typography, useMediaQuery } from '@mui/material'
+import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
@@ -475,7 +475,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   let from = 0
   for (const [s, e] of ranges) {
     if (s > from) out.push(text.slice(from, s))
-    out.push(<Box key={s} component="mark" sx={{ bgcolor: 'transparent', color: 'inherit', fontWeight: 700 }}>{text.slice(s, e)}</Box>)
+    out.push(<mark key={s}>{text.slice(s, e)}</mark>)
     from = e
   }
   if (from < text.length) out.push(text.slice(from))
@@ -491,11 +491,129 @@ const CONTEXT_ICON: Record<NonNullable<PaletteContextRow['icon']>, React.ReactNo
   club: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
 }
 
-const GROUP_LABEL_SX = {
-  fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
+// THE BOX'S LOOK, WRITTEN ONCE. As sx on each element, MUI turned every style object into CSS again
+// on every render of the box, and a key renders it about four times (the letter, the rows a moment
+// later, the answers as they land): on a phone, more of a key's time than the search itself
+// (Nov 30, 2026). The objects below are the sx they replaced, unchanged, made CSS once per theme by
+// `unstable_sx`. A doubled class outranks MUI's own rule on its components (the dialog, its backdrop
+// and paper) whichever stylesheet lands first.
+const PALETTE_SX = {
+  '.cmdk-root.cmdk-root': { zIndex: 1900 },
+  // ABOVE EVERY SHEET: a player's or a game's sheet opens it from its own header (Nov 30, 2026),
+  // and the shells sit at 1500 to 1700 (ModalShell), over MUI's 1300 for a dialog.
+  '.cmdk-root .MuiDialog-container': { alignItems: 'flex-start' },
+  // A DEEPER SCRIM, softened. MUI's half-black barely changes a page that is already near black,
+  // so in the dark theme the results table behind read as part of the box (Nov 10, 2026 audit).
+  // The blur only under a mouse: on a phone it redrew the whole page through a filter on every
+  // frame of the fade, which is where the open stuttered, and 2px under 62% black barely shows.
+  '.cmdk-backdrop.cmdk-backdrop': { bgcolor: 'rgba(0, 0, 0, 0.62)', '@media (hover: hover) and (pointer: fine)': { backdropFilter: 'blur(2px)' } },
+  '.cmdk-paper.cmdk-paper': {
+    // Near the top on a phone, so the rows sit above the on-screen keyboard rather than under it.
+    m: 2, mt: { xs: 1.5, sm: '10vh' },
+    // ONE HEIGHT, WHATEVER THE ROWS. Sized to its rows, the box grew and shrank as each answer
+    // landed, and its footer moved by up to 596px while a page loaded under it (Nov 30, 2026
+    // sweep, `?search=` routes). A fixed height keeps the input, the footer and the preview card
+    // still; the list scrolls inside it.
+    height: { xs: 'min(75vh, calc(100dvh - 24px))', sm: `min(${chromePx(560)}, 75vh)` },
+    borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column',
+    width: `min(${chromePx(600)}, calc(100vw - 32px))`,
+  },
+  '.cmdk-paper.cmdk-paper.cmdk-wide': { width: `min(${chromePx(920)}, calc(100vw - 32px))` },
+  '.cmdk-head': { display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' },
+  '.cmdk-field': { position: 'relative', flex: 1, minWidth: 0, display: 'flex' },
+  '.cmdk-ghost': {
+    position: 'absolute', inset: 0, py: 0.5, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
+    fontSize: INPUT_TYPE, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
+  },
+  '.cmdk-ghost-typed': { color: 'transparent' },
+  '.cmdk-ghost-rest': { color: 'text.secondary' },
+  '.cmdk-input': {
+    flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 0.5, m: 0,
+    fontSize: INPUT_TYPE, fontFamily: 'inherit', color: 'text.primary',
+    '&::placeholder': { color: 'text.secondary' },
+    position: 'relative', lineHeight: 'normal',
+  },
+  '.cmdk-body': { display: 'flex', flex: 1, minHeight: 0 },
+  '.cmdk-scroll': { overflowY: 'auto', flex: 1, minWidth: 0 },
+  '.cmdk-empty': { m: 0, px: 2, pt: 2, pb: 0.5, fontSize: TYPE_SCALE.body, color: 'text.secondary', textAlign: 'center' },
+  '.cmdk-side': { width: chromePx(320), flexShrink: 0, borderLeft: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', minHeight: 0 },
+  '.cmdk-group-head': { px: 2, pt: 1.25, pb: 0.5, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' },
+  '.cmdk-group-label': {
+    fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
+  },
+  '.cmdk-clear': { cursor: 'pointer', '&:hover': { color: 'error.main' } },
+  '.cmdk-grid': { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } },
+  '.cmdk-contents': { display: 'contents' },
 } as const
 
-export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
+/** Every result row's look, as MUI's dense ListItemButton drew it, with the row's own spacing. */
+const ROW_CSS = (t: Theme) => ({
+  '.cmdk-list': { listStyle: 'none', m: 0, p: 0, pb: 1, position: 'relative' },
+  '.cmdk-row': {
+    display: 'flex', alignItems: 'center', justifyContent: 'flex-start', position: 'relative', boxSizing: 'border-box',
+    gap: t.spacing(1.25), py: 0.75, px: 2, minWidth: 0, textAlign: 'left', textDecoration: 'none', color: 'inherit',
+    cursor: 'pointer', userSelect: 'none', WebkitTapHighlightColor: 'transparent', outline: 0,
+    transition: t.transitions.create('background-color', { duration: t.transitions.duration.shortest }),
+    '&:hover': { bgcolor: 'action.hover', '@media (hover: none)': { bgcolor: 'transparent' } },
+    '&.Mui-selected': {
+      bgcolor: alpha(t.palette.primary.main, t.palette.action.selectedOpacity),
+      '&:hover': {
+        bgcolor: alpha(t.palette.primary.main, t.palette.action.selectedOpacity + t.palette.action.hoverOpacity),
+        '@media (hover: none)': { bgcolor: alpha(t.palette.primary.main, t.palette.action.selectedOpacity) },
+      },
+    },
+  },
+  '.cmdk-icon': {
+    width: 32, height: 32, flexShrink: 0, borderRadius: 1.5, bgcolor: 'action.hover', color: 'text.secondary',
+    display: 'flex', alignItems: 'center', justifyContent: 'center',
+  },
+  '.cmdk-text': { minWidth: 0 },
+  // The theme's face and line height, which Typography gave the label and the empty line: the page
+  // around them has neither, and MLB's line height differs from WPBL's. (Not the field, which
+  // inherits its face as the Box it replaced did.)
+  '.cmdk-group-label, .cmdk-empty': { fontFamily: t.typography.fontFamily, lineHeight: t.typography.body1.lineHeight },
+  '.cmdk-text > p': { m: 0, fontFamily: t.typography.fontFamily, letterSpacing: t.typography.body1.letterSpacing },
+  '.cmdk-title': { fontWeight: 600, fontSize: TYPE_SCALE.body, lineHeight: 1.25 },
+  '.cmdk-title-light': { fontWeight: 500 },
+  '.cmdk-title mark': { bgcolor: 'transparent', color: 'inherit', fontWeight: 700 },
+  '.cmdk-answer': { fontSize: TYPE_SCALE.meta, lineHeight: 1.3, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: ACCENT_EDGE },
+  '.cmdk-answer.cmdk-quiet': { fontWeight: 400, color: 'text.secondary' },
+  '.cmdk-sub': { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 },
+})
+
+/** The stylesheet above, once per mount of the box; a theme change still redraws it (context). */
+const PaletteStyles = React.memo(function PaletteStyles() {
+  return <GlobalStyles styles={(t: Theme) => t.unstable_sx({ ...PALETTE_SX, ...ROW_CSS(t) })} />
+})
+
+// The paper's opening: A SHORT DROP INTO PLACE above a phone. Not on a phone: the keyboard rises in
+// the same moment and moves the viewport, so a box also sliding there reads as two motions fighting;
+// the fade alone is calmer. Opening only; the close is the quick fade. As an sx on the paper, since a
+// keyframes rule needs emotion's scoping; one object per width, so it is the same one every render.
+const PAPER_IN = (theme: Theme) => ({
+  '@keyframes cmdkIn': {
+    from: { transform: 'translateY(-6px) scale(0.985)' },
+    to: { transform: 'none' },
+  },
+  [`${theme.breakpoints.up('sm')} and (prefers-reduced-motion: no-preference)`]: {
+    animation: 'cmdkIn 180ms cubic-bezier(0.2, 0, 0, 1)',
+  },
+})
+const PALETTE_SLOTS = {
+  narrow: { backdrop: { className: 'cmdk-backdrop' }, paper: { className: 'cmdk-paper', sx: PAPER_IN } },
+  wide: { backdrop: { className: 'cmdk-backdrop' }, paper: { className: 'cmdk-paper cmdk-wide', sx: PAPER_IN } },
+} as const
+
+const SEARCH_ICON = <Search sx={{ fontSize: ICON_SIZE.md, color: 'text.secondary', flexShrink: 0 }} />
+const PALETTE_FOOTER = (
+  <Box sx={{ px: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider', display: { xs: 'none', sm: 'block' } }}>
+    <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>
+      ↑ ↓ to move · Enter to open · Tab to complete · ? for everything it understands
+    </Typography>
+  </Box>
+)
+
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
   open: boolean
   onClose: () => void
   section: NavSection
@@ -524,6 +642,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   resolvePlayerQuestion?: SearchBridgeState['resolvePlayerQuestion']
   /** "7 times · last Sep 2" for a row that opens Find, from the search bridge (WPBL only). */
   resolveFindAnswer?: SearchBridgeState['resolveFindAnswer']
+  warmQuestions?: SearchBridgeState['warmQuestions']
   resolvePreview?: SearchBridgeState['resolvePreview']
   resolveBoardPreview?: SearchBridgeState['resolveBoardPreview']
   resolveFindPreview?: SearchBridgeState['resolveFindPreview']
@@ -537,7 +656,20 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
    *  shell's typeahead buffer). Ends the keeping; the same text comes back until the box closes. */
   takeTypeahead?: () => string
 }) {
-  const [text, setText] = useState('')
+  // THE LETTERS DRAW FIRST, THE ROWS AFTER. `typing` is the field, drawn on the key; `text` is the
+  // same a moment later, in a render React drops when the next key lands, and every reader below
+  // reads that. Before, each key ran every question reader before the letter could appear: on a
+  // phone the box's own work was most of a key's time (Nov 30, 2026). The section's rows wait with
+  // them, so the list never pairs one key's names with another's questions; `behind` holds Enter
+  // and Tab until the rows have caught up with the field.
+  const [typing, setText] = useState('')
+  const text = useDeferredValue(typing)
+  const results = useDeferredValue(resultsNow)
+  const behind = text !== typing
+  // The first text that reads as a question starts the section building what answers read, while
+  // the reader is still typing. A name never does: most searches are names, and this reads the log.
+  const looksAsked = !!warmQuestions && mightBeFinderQuestion(text)
+  useEffect(() => { if (looksAsked) warmQuestions?.() }, [looksAsked, warmQuestions])
   // The questions and pick times, read fresh on every open: another tab may have asked one.
   const [recentQs, setRecentQs] = useState<RecentQuestion[]>([])
   const [rowPicks, setRowPicks] = useState<Record<string, number>>({})
@@ -1257,10 +1389,10 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     if (at == null) return
     const item = flat[current]
     if (performance.now() - at > ENTER_WAIT_MS) { enterWhenFresh.current = null; return }
-    if (!item || item.stale || !answered) return
+    if (!item || item.stale || !answered || behind) return
     enterWhenFresh.current = null
     activateRef.current(item)
-  }, [flat, current, answered])
+  }, [flat, current, answered, behind])
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); choose((current + 1) % Math.max(1, flat.length)) }
@@ -1269,13 +1401,13 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // would lose what they typed.
     else if (e.key === 'Enter' && flat[current] && (answered || !typedText)) {
       e.preventDefault()
-      if (flat[current].stale) enterWhenFresh.current = performance.now()
+      if (flat[current].stale || behind) enterWhenFresh.current = performance.now()
       else activate(flat[current])
     }
     // TAB COMPLETES: the lit row's name goes into the box, so "whit" Tab is "Kelsie Whitmore" and the
     // reader can go on to type " avg" or " game log" after it. Only while something is typed, and
     // never Shift+Tab, so the key still leaves the box when there is nothing to complete.
-    else if (e.key === 'Tab' && !e.shiftKey && text.trim() && answered && flat[current] && flat[current].title.toLowerCase() !== text.trim().toLowerCase()) {
+    else if (e.key === 'Tab' && !e.shiftKey && !behind && text.trim() && answered && flat[current] && flat[current].title.toLowerCase() !== text.trim().toLowerCase()) {
       e.preventDefault()
       // A row a finished question answers writes the question, "inher" Tab is "inherited runners";
       // the row's own title would be its heading ("Most inherited runners"), a different question.
@@ -1288,19 +1420,27 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // answers, and only when that phrase goes on from the letters as typed: a name's row ("whit" Tab is
   // "Kelsie Whitmore") rewrites the text rather than extending it, and gray text that disagreed with
   // what Tab does would teach the wrong thing. Not while the rows are held from an earlier key.
-  const tabTo = answered && !holding ? flat[current]?.completes : undefined
-  const ghost = tabTo && tabTo.length > text.length && tabTo.toLowerCase().startsWith(text.toLowerCase())
-    ? tabTo.slice(text.length) : ''
+  const tabTo = answered && !holding && !behind ? flat[current]?.completes : undefined
+  const ghost = tabTo && tabTo.length > typing.length && tabTo.toLowerCase().startsWith(typing.toLowerCase())
+    ? tabTo.slice(typing.length) : ''
   // The overlay sits where the input draws its text, which is only true until that text scrolls
   // sideways in a narrow box; past that the gray would land on top of the letters.
   const [overflows, setOverflows] = useState(false)
   useLayoutEffect(() => {
     const el = inputRef.current
     setOverflows(!!el && el.scrollWidth > el.clientWidth)
-  }, [text])
+  }, [typing])
 
   const empty = typedText && !answered && !searching && !holding
   let index = -1
+  // The same element from render to render, so React leaves it be.
+  const closeButton = useMemo(() => (
+    // A phone has no Escape key, and the backdrop is a thin strip under a keyboard. A thumb's size
+    // on a phone: MUI's small button is 28px there.
+    <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ color: 'text.secondary', flexShrink: 0, p: { xs: 1.25, sm: 0.625 } }}>
+      <Close sx={{ fontSize: ICON_SIZE.md }} />
+    </IconButton>
+  ), [onClose])
 
   return (
     <Dialog
@@ -1308,59 +1448,31 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       onClose={onClose}
       maxWidth={false}
       aria-label="Search the site"
-      // ABOVE EVERY SHEET: a player's or a game's sheet opens it from its own header (Nov 30, 2026),
-      // and the shells sit at 1500 to 1700 (ModalShell), over MUI's 1300 for a dialog.
-      sx={{ zIndex: 1900, '& .MuiDialog-container': { alignItems: 'flex-start' } }}
+      // The frame's look is PaletteStyles below, written once rather than on each of the box's
+      // renders (every key renders it about four times).
+      className="cmdk-root"
       // Quicker than MUI's 225/195: the box answers a tap, and a long fade reads as lag.
       transitionDuration={{ enter: 180, exit: 120 }}
-      slotProps={{
-        // A DEEPER SCRIM, softened. MUI's half-black barely changes a page that is already near black,
-        // so in the dark theme the results table behind read as part of the box (Nov 10, 2026 audit).
-        // The blur only under a mouse: on a phone it redrew the whole page through a filter on every
-        // frame of the fade, which is where the open stuttered, and 2px under 62% black barely shows.
-        backdrop: { sx: { bgcolor: 'rgba(0, 0, 0, 0.62)', '@media (hover: hover) and (pointer: fine)': { backdropFilter: 'blur(2px)' } } },
-        paper: { sx: theme => ({
-        // A SHORT DROP INTO PLACE above a phone. Not on a phone: the keyboard rises in the same moment
-        // and moves the viewport, so a box also sliding there reads as two motions fighting; the fade
-        // alone is calmer. Opening only; the close is the quick fade.
-        '@keyframes cmdkIn': {
-          from: { transform: 'translateY(-6px) scale(0.985)' },
-          to: { transform: 'none' },
-        },
-        [`${theme.breakpoints.up('sm')} and (prefers-reduced-motion: no-preference)`]: {
-          animation: 'cmdkIn 180ms cubic-bezier(0.2, 0, 0, 1)',
-        },
-        width: `min(${chromePx(previewing ? 920 : 600)}, calc(100vw - 32px))`,
-        // Near the top on a phone, so the rows sit above the on-screen keyboard rather than under it.
-        m: 2, mt: { xs: 1.5, sm: '10vh' },
-        // ONE HEIGHT, WHATEVER THE ROWS. Sized to its rows, the box grew and shrank as each answer
-        // landed, and its footer moved by up to 596px while a page loaded under it (Nov 30, 2026
-        // sweep, `?search=` routes). A fixed height keeps the input, the footer and the preview card
-        // still; the list scrolls inside it.
-        height: { xs: 'min(75vh, calc(100dvh - 24px))', sm: `min(${chromePx(560)}, 75vh)` },
-        borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column',
-      }) } }}
+      slotProps={PALETTE_SLOTS[previewing ? 'wide' : 'narrow']}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Search sx={{ fontSize: ICON_SIZE.md, color: 'text.secondary', flexShrink: 0 }} />
-        <Box sx={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex' }}>
+      <PaletteStyles />
+      <div className="cmdk-head">
+        {SEARCH_ICON}
+        <div className="cmdk-field">
         {ghost && !overflows && (
           // The typed letters again, invisible, so the gray starts exactly where they end in any font.
           // Hidden from assistive tech: the combobox already names the lit row, which says the same.
-          <Box aria-hidden data-testid="cmdk-ghost" sx={{
-            position: 'absolute', inset: 0, py: 0.5, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
-            fontSize: INPUT_TYPE, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
-          }}>
-            <Box component="span" sx={{ color: 'transparent' }}>{text}</Box>
-            <Box component="span" sx={{ color: 'text.secondary' }}>{ghost}</Box>
-          </Box>
+          <div aria-hidden data-testid="cmdk-ghost" className="cmdk-ghost">
+            <span className="cmdk-ghost-typed">{typing}</span>
+            <span className="cmdk-ghost-rest">{ghost}</span>
+          </div>
         )}
-        <Box
-          component="input"
+        <input
+          className="cmdk-input"
           ref={inputRef}
           autoFocus
-          value={text}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => change(e.target.value)}
+          value={typing}
+          onChange={e => change(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Players, clubs, games, stats"
           role="combobox"
@@ -1370,45 +1482,33 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
           aria-activedescendant={flat.length ? `cmdk-opt-${current}` : undefined}
           aria-autocomplete="list"
           enterKeyHint="go"
-          sx={{
-            flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 0.5,
-            fontSize: INPUT_TYPE, fontFamily: 'inherit', color: 'text.primary',
-            '&::placeholder': { color: 'text.secondary' },
-            position: 'relative', lineHeight: 'normal',
-          }}
         />
-        </Box>
-        {/* A phone has no Escape key, and the backdrop is a thin strip under a keyboard. */}
-        {/* A thumb's size on a phone: MUI's small button is 28px there. */}
-        <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ color: 'text.secondary', flexShrink: 0, p: { xs: 1.25, sm: 0.625 } }}>
-          <Close sx={{ fontSize: ICON_SIZE.md }} />
-        </IconButton>
-      </Box>
-      <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
-      <Box sx={{ overflowY: 'auto', flex: 1, minWidth: 0 }}>
+        </div>
+        {closeButton}
+      </div>
+      <div className="cmdk-body">
+      <div className="cmdk-scroll">
         {empty && (
-          <Typography sx={{ px: 2, pt: 2, pb: 0.5, fontSize: TYPE_SCALE.body, color: 'text.secondary', textAlign: 'center' }}>
+          <p className="cmdk-empty">
             Nothing matches. A stat question needs a number and a stat, like “2 home runs”.
-          </Typography>
+          </p>
         )}
-        <List ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" dense disablePadding sx={{ pb: 1 }}>
+        <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className="cmdk-list">
           {shown.map(g => (
             <React.Fragment key={g.label}>
-              <Box component="li" role="presentation" sx={{ px: 2, pt: 1.25, pb: 0.5, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <Typography component="span" sx={GROUP_LABEL_SX}>{g.label}</Typography>
+              <li role="presentation" className="cmdk-group-head">
+                <span className="cmdk-group-label">{g.label}</span>
                 {g.onClear && (
-                  <Box component="span" {...pressable(() => {
+                  <span className="cmdk-group-label cmdk-clear" {...pressable(() => {
                     track(EVENTS.COMMAND_PALETTE_RECENTS_CLEARED, { section })
                     g.onClear!()
                     inputRef.current?.focus()
-                  })} sx={{ ...GROUP_LABEL_SX, cursor: 'pointer', '&:hover': { color: 'error.main' } }}>
+                  })}>
                     Clear
-                  </Box>
+                  </span>
                 )}
-              </Box>
-              <Box role={g.grid ? 'group' : undefined} aria-label={g.grid ? g.label : undefined} sx={g.grid ? {
-                display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-              } : { display: 'contents' }}>
+              </li>
+              <div role={g.grid ? 'group' : undefined} aria-label={g.grid ? g.label : undefined} className={g.grid ? 'cmdk-grid' : 'cmdk-contents'}>
               {g.items.map(item => {
                 index += 1
                 const i = index
@@ -1416,65 +1516,61 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
                 const link = item.href && item.kind !== 'example'
                   ? linkTo(item.href, plain => { if (plain) pick(item) })
                   : item.tabHref ? tabLink(item.tabHref, () => pick(item)) : null
+                // PLAIN ELEMENTS, STYLED BY THE LIST (ROW_SX). Each row was a ListItemButton holding
+                // four sx objects, and since every key changes the bold letters on every row, all of
+                // them re-ran MUI's style pipeline on every keystroke: the most time a profile of
+                // typing found after the parsers (Nov 30, 2026). The look is the ListItemButton's.
+                const Row = link ? 'a' : 'div'
                 return (
-                  <ListItemButton
+                  <Row
                     key={item.key}
                     id={`cmdk-opt-${i}`}
                     role="option"
                     aria-selected={selected}
-                    selected={selected}
+                    className={selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
-                    {...(link ?? { onClick: () => pick(item) })}
-                    sx={{ gap: 1.25, py: 0.75, px: 2, textDecoration: 'none', color: 'inherit' }}
+                    {...(link ? { href: link.href, onClick: link.onClick } : { onClick: () => pick(item) })}
                   >
                     {item.avatar
                       ? <SearchAvatar avatar={item.avatar} size={32} />
-                      : <Box sx={{ width: 32, height: 32, flexShrink: 0, borderRadius: 1.5, bgcolor: 'action.hover', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{item.icon}</Box>}
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: item.highlight ? 500 : 600, fontSize: TYPE_SCALE.body, lineHeight: 1.25 }}>
+                      : <div className="cmdk-icon">{item.icon}</div>}
+                    <div className="cmdk-text">
+                      <p className={item.highlight ? 'cmdk-title cmdk-title-light' : 'cmdk-title'}>
                         {item.highlight ? <Highlighted text={item.title} query={item.highlight} /> : item.title}
-                      </Typography>
+                      </p>
                       {/* THE ANSWER ON A LINE OF ITS OWN, in the accent: it is what the row is for, and in
                           the middle of the gray subtitle it read as one more label. In full ink it still
                           matched the name above it and read as a second title (Nov 10, 2026 audit).
                           "Never" stays in the secondary ink, the quieter answer. Held open while it is
                           being asked. */}
                       {(item.answer || item.pending) && (
-                        <Typography sx={{
-                          fontSize: TYPE_SCALE.meta, lineHeight: 1.3,
-                          fontWeight: item.answer === 'Never' || item.quiet ? 400 : 700, fontVariantNumeric: 'tabular-nums',
-                          color: item.answer === 'Never' || item.quiet ? 'text.secondary' : ACCENT_EDGE,
-                        }}>
-                          {item.answer ?? '\u00a0'}
-                        </Typography>
+                        <p className={item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}>
+                          {item.answer ?? ' '}
+                        </p>
                       )}
-                      {item.subtitle && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 }}>{item.subtitle}</Typography>}
-                    </Box>
-                  </ListItemButton>
+                      {item.subtitle && <p className="cmdk-sub">{item.subtitle}</p>}
+                    </div>
+                  </Row>
                 )
               })}
-              </Box>
+              </div>
             </React.Fragment>
           ))}
-        </List>
-      </Box>
+        </ul>
+      </div>
       {previewing && (
-        <Box sx={{ width: chromePx(320), flexShrink: 0, borderLeft: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div className="cmdk-side">
           <SearchPreviewPane
             row={answered || !typedText ? litItem : null}
             preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
             loading={!!litPreviewKey && !(litPreviewKey in previews)}
             shape={litPreviewKey?.startsWith(PLAY_PREVIEW) ? 'play' : litPreviewKey && !litPreviewKey.startsWith('player-') && !litPreviewKey.startsWith('team-') ? 'table' : 'line'}
           />
-        </Box>
+        </div>
       )}
-      </Box>
-      <Box sx={{ px: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider', display: { xs: 'none', sm: 'block' } }}>
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>
-          ↑ ↓ to move · Enter to open · Tab to complete · ? for everything it understands
-        </Typography>
-      </Box>
+      </div>
+      {PALETTE_FOOTER}
     </Dialog>
   )
 }

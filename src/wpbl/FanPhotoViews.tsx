@@ -377,7 +377,7 @@ function useRailAutoScroll(
     const c = scrollRef.current
     const area = areaRef.current
     if (!active || !c || !area) return
-    let hovered = false, focused = false, touching = false, onScreen = true
+    let hovered = false, focused = false, touching = false, onScreen = true, covered = false
     let touchStartLeft = 0
     let pos = 0, last = 0, frame = 0
     // What we last wrote to scrollLeft. Anything else that moves it (the arrows, a trackpad) is
@@ -412,7 +412,7 @@ function useRailAutoScroll(
       written = whole
     }
     const sync = () => {
-      const run = onScreen && !hovered && !focused && !touching && !heldRef.current
+      const run = onScreen && !covered && !hovered && !focused && !touching && !heldRef.current
       if (run && !frame) { last = 0; written = NaN; frame = requestAnimationFrame(tick) }
       else if (!run && frame) {
         cancelAnimationFrame(frame); frame = 0
@@ -445,6 +445,16 @@ function useRailAutoScroll(
     const io = typeof IntersectionObserver === 'undefined' ? null
       : new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; sync() })
     io?.observe(c)
+    // NOT UNDER A DIALOG. The search box, a sheet or a menu covers the page and marks the app
+    // aria-hidden, and an IntersectionObserver still calls a covered rail on screen. Drifting there,
+    // each frame wrote the scroll, read it back and re-rendered the arrows: on Home, the most work in
+    // a profile of typing into the search box, more than the search itself (Nov 30, 2026).
+    const shell = c.closest('body > *')
+    covered = shell?.getAttribute('aria-hidden') === 'true'
+    const mo = shell && typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(() => { covered = shell.getAttribute('aria-hidden') === 'true'; sync() })
+      : null
+    if (shell) mo?.observe(shell, { attributes: true, attributeFilter: ['aria-hidden'] })
     sync()
 
     return () => {
@@ -452,6 +462,7 @@ function useRailAutoScroll(
       c.style.removeProperty(DRIFT_VAR)
       syncRef.current = null
       io?.disconnect()
+      mo?.disconnect()
       area.removeEventListener('pointerenter', onEnter)
       area.removeEventListener('pointerleave', onLeave)
       area.removeEventListener('focusin', onFocusIn)

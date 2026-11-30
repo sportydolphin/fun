@@ -1143,6 +1143,51 @@ layouts, NN/g on modal and nonmodal dialogs and on tabs, Notion's side peek and 
 
 ---
 
+## Search: ready for the 2027 season (Nov 30, 2026) 🎯⚙️
+
+The box already answers records, firsts, situations, matchups and spans, with a preview card beside
+the list. Readers mostly look up players (86 of 116 picks, "Search: what's next" item 13), so the work
+left is less about new phrasings than about the box staying instant, knowing a game is on, and being
+checked against the boards it opens. In the order worth doing:
+
+1. ✅ **A speed budget** (Nov 30, v1.282.0). `npm run sweep -- --search-speed`, CI's `layout
+   search-speed` slice, types ten questions into the box on a production build and fails over a
+   budget of main-thread work per key (docs/CI.md, "Search speed"). Building it found the box slow:
+   185 to 527ms of work a key at 4x CPU, now 42 to 90ms. The shell re-rendered around the box on
+   every key (`PaletteHost` in App.tsx), every row ran four `sx` objects (now classes on the list),
+   each reader re-normalized the text and re-checked every long word against every stat word (kept
+   per text and per word), and Home kept animating under the blurred backdrop (the photo rail, and
+   every CSS animation under an open dialog, now paused).
+   Then, the same day, on a phone layout at 4x: the box came up 600 to 650ms after the tap, nearly all
+   of it React holding a lazy component back (App.tsx draws it from the preloaded module now: 265 to
+   364ms); the rows draw a moment after the letter, in a render the next key interrupts
+   (`useDeferredValue`), so a key reaches the screen in 16 to 24ms; the box's frame styles are one
+   stylesheet written once; the readers' module imports are kept rather than re-resolved per key; the
+   first situation question's play-log build (192ms) runs while it is still being typed
+   (`warmQuestions`). The sweep types on a phone as well as a desktop. Tried and dropped: a CSS fade
+   in place of MUI's (the focus the iPhone keyboard needs forces the same layout) and drawing the
+   empty box's rows a render late (no change to the tap).
+2. **The preview card on a phone.** Desktop only today (`SearchPreviewPane`), and a phone is where
+   most of a season's reading happens.
+3. **A player in a game today.** A player row says "At bat · Bottom 6, 1-2" or "Pitching · 74 pitches"
+   while their game is live, as a club row does already ("Live games first", item 5 above).
+4. **"Today", "tonight", "live", "scores" alone** open today's games, and name opening day in the
+   offseason (also "the gaps a 268-phrasing probe found", item 6).
+5. **New names before any stats.** A draftee or new signing is found by name the day they are on a
+   2027 roster, with no line yet. Checked in a test against the draft list once it is public.
+6. **The answer row checked against its board, nightly.** The corpus pins which row leads; nothing
+   checks that the figure in the row is the figure on the board it opens over the live data.
+7. **A weekly misses digest** on `/admin`'s Search card, the unanswered phrasings grouped, read every
+   week from April when stat questions start. It picks the next readers, not guesses made in winter.
+8. **Small open items:** plays named in words ("inside the park home run"), a club's per-game figures
+   ("Hunters runs per game"), a player's own firsts ("Whitmore first hr").
+9. **MLB parity** (names in a question, preview cards, league line), only if `/admin` shows MLB
+   search in use.
+
+Already done: a search as a link, `?search=` (Nov 30, `public/opensearch.xml`, read once by
+`src/App.tsx`). Left alone on purpose: more phrasings ahead of real misses, chat-style answers and
+voice. Each adds weight to every keystroke for questions nobody has asked yet.
+
 ## Search: what's next (Oct 14, 2026) 🎯⚙️
 
 Site-wide, both sections. The box (`src/CommandPalette.tsx`, see ARCHITECTURE's "Search") now reads

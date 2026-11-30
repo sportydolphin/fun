@@ -76,6 +76,34 @@ export async function wpblFindAnswer(href: string, ctx: FindContext): Promise<st
 type FindContext = { schedule: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]; eraInnings: number }
 
 /**
+ * The current season's plate-appearance lines, built in an idle moment ahead of the first question
+ * that reads them. Built on demand, they were one task of about 110ms at phone speed, landing the
+ * moment the reader stopped typing "hr with risp" (Nov 30, 2026). The same calls readFind makes, on
+ * the same arrays, so `plateAppearanceLines` hands readFind this copy rather than building its own.
+ * Once a session; a failed read tries again on the next question.
+ */
+let warming: WpblGame[] | null = null
+export function warmWpblFindAnswers(schedule: WpblGame[]): void {
+  if (warming === schedule) return
+  const season = currentSeason(schedule)
+  if (season == null) return
+  warming = schedule
+  fetchWpblPlayLog(season)
+    .then(plays => whenIdle(() => {
+      if (warming !== schedule) return
+      plateAppearanceLines(WPBL_LEAGUE, seasonCut(plays, schedule, season), seasonGames(schedule, season))
+    }))
+    .catch(() => { if (warming === schedule) warming = null })
+}
+
+/** `requestIdleCallback` where there is one (not Safari), a short timeout otherwise. */
+function whenIdle(run: () => void): void {
+  const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  if (ric) ric(run, { timeout: 2000 })
+  else setTimeout(run, 200)
+}
+
+/**
  * The answer, and the night or play it names when it names one (`finderAnswerRow`): that game's box
  * score on the line's club, or the play-by-play at the play for an inning or a plate appearance.
  */

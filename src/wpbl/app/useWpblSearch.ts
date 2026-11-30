@@ -32,6 +32,37 @@ import { wpblPageContext } from '../searchContext'
 
 /** The empty result list, one array for good: the bridge compares by identity, and a fresh `[]`
  *  per publish would wake every subscriber to say nothing changed. */
+
+// EVERY LOOKUP'S MODULES, ASKED ONCE. The readers below ran `import()` for their modules on every
+// question, and a built `import()` is Vite's preload helper, which resolves the URL of every file the
+// chunk needs and searches the page for each one's link, every time, even with the module long
+// loaded: about a fifth of a key's script time on a phone (Nov 30, 2026). Each loader keeps its first
+// promise, and drops a failed one so the next ask tries again.
+function loader<T>(load: () => Promise<T>): () => Promise<T> {
+  let p: Promise<T> | null = null
+  return () => (p ??= load().catch(err => { p = null; throw err }))
+}
+const loadFinderSearch = loader(() => import('../../finderSearch'))
+const loadWorldCupSearchRows = loader(() => import('../../intl/worldCupSearchRows'))
+const loadFinder = loader(() => import('../../league/finder'))
+const loadFinderParse = loader(() => import('../../league/finderParse'))
+const loadFirsts = loader(() => import('../../league/firsts'))
+const loadInningLines = loader(() => import('../../league/inningLines'))
+const loadPaRecords = loader(() => import('../../league/paRecords'))
+const loadSeason = loader(() => import('../../league/season'))
+const loadPlays = loader(() => import('../api/plays'))
+const loadFindAnswer = loader(() => import('../findAnswer'))
+const loadFinderLink = loader(() => import('../finderLink'))
+const loadLeague = loader(() => import('../league'))
+const loadSearchAnalytics = loader(() => import('../searchAnalytics'))
+const loadSearchAnswers = loader(() => import('../searchAnswers'))
+const loadSearchBigPlays = loader(() => import('../searchBigPlays'))
+const loadSearchBoardCards = loader(() => import('../searchBoardCards'))
+const loadSearchLineup = loader(() => import('../searchLineup'))
+const loadSearchMoreAnswers = loader(() => import('../searchMoreAnswers'))
+const loadSearchPitchRates = loader(() => import('../searchPitchRates'))
+const loadSearchRoster = loader(() => import('../searchRoster'))
+
 const NO_ROWS: SearchResultRow[] = []
 
 /** "May 30, 2026": the day a first happened, read as a calendar date, not a moment. */
@@ -102,7 +133,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, warmQuestions: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -329,7 +360,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   useEffect(() => {
     if (!import.meta.env.DEV || !searchActive) return
     let live = true
-    void import('../../intl/worldCupSearchRows')
+    void loadWorldCupSearchRows()
       .then(m => m.worldCupRows(bridge.query, typeof bridge.querySeason === 'number' ? bridge.querySeason : null))
       .then(rows => { if (live) setWorldCupRows(rows.length ? rows : NO_ROWS) })
     return () => { live = false }
@@ -383,7 +414,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // of the JavaScript every reader downloaded before Home could draw, for a search nobody had typed.
   // A GameQuery only exists once the palette's lazy parse has run, so this is already loaded.
   const resolveGames = useCallback(async (q: GameQuery) => {
-    const { pickGames, todayIso } = await import('../../league/finderParse')
+    const { pickGames, todayIso } = await loadFinderParse()
     const [first, second] = q.clubs
     const plays = (g: WpblGame, ids: string[]) => ids.includes(g.home_team_id) || ids.includes(g.away_team_id)
     const pool = games.filter(g => plays(g, first) && (!second || plays(g, second)))
@@ -428,7 +459,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       let board = boards.get(key)
       if (!board) {
         const scope = post ? 'postseason' as const : 'regular' as const
-        board = import('../searchAnswers').then(m => m.loadWpblBoard({ season, schedule: games, players, teams, fmtEra, eraBasis, scope }, need))
+        board = loadSearchAnswers().then(m => m.loadWpblBoard({ season, schedule: games, players, teams, fmtEra, eraBasis, scope }, need))
         boards.set(key, board)
         board.catch(() => { if (boards.get(key) === board) boards.delete(key) })
       }
@@ -438,7 +469,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const resolvePlayerStat = useCallback(async (rowKey: string, ask: PlayerStatAsk) => {
     const player = players.find(p => `player-${p.id}` === rowKey)
     if (!player) return null
-    const m = await import('../searchAnswers')
+    const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return null
     if (ask.fielding) return m.wpblFieldingAnswer(player, ask.fielding, await fetchWpblAllFielding(), games, season, !!ask.post)
@@ -448,7 +479,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // The desktop preview card for the lit player or club row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
   const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
-    const m = await import('../searchAnswers')
+    const m = await loadSearchAnswers()
     const abbr = (id: string) => teamById.get(id)?.abbr ?? id
     if (rowKey.startsWith('team-')) {
       const team = teamById.get(rowKey.slice('team-'.length))
@@ -480,7 +511,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   }, [players, teams, games, teamById, positionIndex, loadBoard])
   // A ranking row's card: the top five of the board it opens, off the same board as its leader peek.
   const resolveBoardPreview = useCallback(async (ask: LeaderAsk): Promise<SearchPreview | null> => {
-    const m = await import('../searchAnswers')
+    const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
     if (season === undefined) return null
     const top = m.wpblLeaderTop(ask, players, await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), !!ask.post))
@@ -503,7 +534,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     }
   }, [players, games, teamById, loadBoard])
   const resolveLeader = useCallback(async (ask: LeaderAsk) => {
-    const m = await import('../searchAnswers')
+    const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
     if (season === undefined) return null
     const peek = m.wpblLeaderPeek(ask, players, await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), !!ask.post))
@@ -512,10 +543,10 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // "league batting average", "total home runs", "runs per game" (parseLeagueText): the league's own
   // line off the same board the leader rows read, so a league ERA is on the reader's basis.
   const leagueAnswers = useCallback(async (text: string): Promise<PlayAnswer[]> => {
-    const [{ parseLeagueText }, { boardColumn }] = await Promise.all([import('../../league/finderParse'), import('../../finderSearch')])
+    const [{ parseLeagueText }, { boardColumn }] = await Promise.all([loadFinderParse(), loadFinderSearch()])
     const ask = parseLeagueText(text)
     if (!ask) return []
-    const m = await import('../searchAnswers')
+    const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return []
     const columns: Partial<Record<'hitting' | 'pitching' | 'overall', string>> = {}
@@ -534,7 +565,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // inside it would be one link in another. A clip read that fails costs the clips, not the answer.
   const withClips = useCallback(async (rows: PlayAnswer[]): Promise<PlayAnswer[]> => {
     if (!rows.some(r => r.play)) return rows
-    const { wpblPlayClips, clipRow } = await import('../searchMoreAnswers')
+    const { wpblPlayClips, clipRow } = await loadSearchMoreAnswers()
     const clips = await wpblPlayClips().catch(() => new Map<string, never>())
     return rows.flatMap(r => {
       const clip = r.play ? clipRow(clips.get(`${r.play.gameId}|${r.play.sequence}`), r.key) : null
@@ -562,8 +593,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       if (!owners.length) return []
     }
     const [{ fetchWpblPlayLog }, { plateAppearanceLines }, firsts, { WPBL_LEAGUE }, { parseFinderText }, link, { scopedGames }] = await Promise.all([
-      import('../api/plays'), import('../../league/inningLines'), import('../../league/firsts'), import('../league'),
-      import('../../league/finderParse'), import('../finderLink'), import('../../league/season'),
+      loadPlays(), loadInningLines(), loadFirsts(), loadLeague(),
+      loadFinderParse(), loadFinderLink(), loadSeason(),
     ])
     const { occurrences, occurrenceTitle, firstKind } = firsts
     // Each season's lines built once, whichever owners and kinds ask for it.
@@ -642,8 +673,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const season = ask.season === 'all' ? null : ask.season ?? currentSeason(games)
     if (season != null && !seasons.includes(season)) return []
     const [{ fetchWpblPlayLog }, { plateAppearanceLines }, { runFinder }, { measureText }, { WPBL_LEAGUE }, { wpblFinderHref }] = await Promise.all([
-      import('../api/plays'), import('../../league/inningLines'), import('../../league/finder'), import('../../league/paRecords'),
-      import('../league'), import('../finderLink'),
+      loadPlays(), loadInningLines(), loadFinder(), loadPaRecords(),
+      loadLeague(), loadFinderLink(),
     ])
     const pool = season == null ? games : seasonGames(games, season)
     const lines = plateAppearanceLines(WPBL_LEAGUE, await fetchWpblPlayLog(season), pool)
@@ -692,7 +723,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const resolveMore = useCallback(async (text: string): Promise<AnswerGroup[]> => {
     const ctx = { games, players, teams }
     const [{ wpblMoreAnswers }, { wpblPitchRateAnswers }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, league] = await Promise.all([
-      import('../searchMoreAnswers'), import('../searchPitchRates'), import('../searchLineup'), import('../searchBigPlays'), import('../searchRoster'), leagueAnswers(text)])
+      loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), leagueAnswers(text)])
     const [more, pitch, lineup, big, rosters] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
       wpblLineupAnswers(text, ctx).catch(() => []), wpblBigPlayAnswers(text, ctx).then(withClips).catch(() => []),
       wpblRosterAnswers(text, ctx).catch(() => [])])
@@ -709,17 +740,20 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // the roster with who has hit and who has pitched, from every season's lines, which decides who is
   // the batter in a matchup and which side a player's question is asked on.
   const resolvePlayerQuestion = useCallback(async (text: string): Promise<PlayerQuestionRow[]> => {
-    const [{ playerQuestionRows }, { wpblFinderRoster }, lines] = await Promise.all([import('../../finderSearch'), import('../finderLink'), fetchWpblAllLines()])
+    const [{ playerQuestionRows }, { wpblFinderRoster }, lines] = await Promise.all([loadFinderSearch(), loadFinderLink(), fetchWpblAllLines()])
     return playerQuestionRows('wpbl', text, wpblFinderRoster(players, lines.batting, lines.pitching), id => teamById.get(id)?.name ?? id)
   }, [players, teamById])
   // "7 times · last Sep 2" on every row that opens Find (src/wpbl/findAnswer.ts), read off the link.
   const resolveFindAnswer = useCallback(async (href: string) => {
-    const { wpblFindAnswerWithTarget } = await import('../findAnswer')
+    const { wpblFindAnswerWithTarget } = await loadFindAnswer()
     return wpblFindAnswerWithTarget(href, { schedule: games, players, teams, eraInnings: eraBasis })
   }, [games, players, teams, eraBasis])
+  const warmQuestions = useCallback(() => {
+    void loadFindAnswer().then(m => m.warmWpblFindAnswers(games))
+  }, [games])
   // A club ranking's or a position ranking's card, read off the board link the row opens.
   const resolveLinkPreview = useCallback(async (href: string, title: string) => {
-    const [cards, m] = await Promise.all([import('../searchBoardCards'), import('../searchAnswers')])
+    const [cards, m] = await Promise.all([loadSearchBoardCards(), loadSearchAnswers()])
     const ask = cards.boardLinkAsk(href)
     if (!ask) return null
     const season = m.askedSeason(ask.season, games)
@@ -739,20 +773,20 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   }, [games, teams, players, positionIndex, loadBoard])
   // A first's or a record's card: the play, its moment and its clip.
   const resolvePlayPreview = useCallback(async (gameId: string, sequence: number) => {
-    const { wpblPlayPreview } = await import('../searchMoreAnswers')
+    const { wpblPlayPreview } = await loadSearchMoreAnswers()
     return wpblPlayPreview(gameId, sequence, { games, teams })
   }, [games, teams])
   // A Find row's card: the count and the latest matches, off the same link as the row's count.
   const resolveFindPreview = useCallback(async (href: string) => {
-    const { wpblFindPreview } = await import('../findAnswer')
+    const { wpblFindPreview } = await loadFindAnswer()
     return wpblFindPreview(href, { schedule: games, players, teams, eraInnings: eraBasis }, (playerId, name, teamId) => playerId
       ? { imageUrl: wpblPortraitSet(name)?.src, fallbackText: name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: 'cover', circle: true }
       : teamId ? { imageUrl: wpblLogo(teamId) ?? undefined, fallbackText: teamById.get(teamId)?.abbr ?? teamId, bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: wpblLogoFill(teamId) ? 'cover' : 'contain', circle: true }
       : undefined)
   }, [games, players, teams, eraBasis, teamById])
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
-  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
+    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
+  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
 
   // The header search is on screen on every page in the section and was entirely unmeasured.
   // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of
@@ -771,7 +805,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       loggedQueries.current.add(q)
       // The miss rule, and why a stat question is not one, are in searchAnalytics.ts. Loaded here,
       // not imported: it reads the query with the whole finder parser (see resolveGames).
-      void import('../searchAnalytics').then(m => track(EVENTS.WPBL_SEARCHED, m.wpblSearchedProps(q, pl.length, tm.length)), () => {})
+      void loadSearchAnalytics().then(m => track(EVENTS.WPBL_SEARCHED, m.wpblSearchedProps(q, pl.length, tm.length)), () => {})
     }, 700)
     return () => clearTimeout(id)
   }, [matches, searchActive])

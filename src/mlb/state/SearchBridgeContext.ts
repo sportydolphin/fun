@@ -224,6 +224,10 @@ export interface SearchBridgeState {
    *  the board's own count. Null for a link that is not Find's, and null where the section does not
    *  answer (MLB, for now). */
   resolveFindAnswer: ((href: string) => Promise<FindAnswer | null>) | null
+  /** Told once a box's text first reads as a question, so the section can build what its answers
+   *  read (the play log's plate appearances) while the reader is still typing, rather than in one
+   *  long task the moment they stop. Null where nothing needs warming. */
+  warmQuestions: (() => void) | null
   /** The page at this address as a group for the empty box, or null for a page with none. Asked
    *  once, as the box opens: the address cannot change while it is open. */
   resolveContext: ((pathname: string) => PaletteContext | null) | null
@@ -273,6 +277,7 @@ const DEFAULT: SearchBridgeState = {
   resolvePaRecord: null,
   resolvePlayerQuestion: null,
   resolveFindAnswer: null,
+  warmQuestions: null,
   resolveContext: null,
   resolvePreview: null,
   resolveBoardPreview: null,
@@ -337,6 +342,18 @@ export function onFirstSearchFocus(cb: () => void): () => void {
 }
 
 const _querySnapshot = () => _state.query
+const _registeredSnapshot = () => _state.isRegistered
+const _sourceSnapshot = () => _state.source
+
+/** Only whether a section answers, and which: what the app shell needs. The shell used to read the
+ *  whole bridge, which changes on every keystroke, so every key re-rendered the toolbar and the rest
+ *  of the shell; the search box reads the whole bridge itself (Nov 30, 2026). */
+export function useSearchBridgeRegistered(): boolean {
+  return useSyncExternalStore(_subscribe, _registeredSnapshot)
+}
+export function useSearchBridgeSource(): SearchBridgeState['source'] {
+  return useSyncExternalStore(_subscribe, _sourceSnapshot)
+}
 
 /** Only the typed query: a component that publishes the rest of the bridge should read just this,
  *  or every one of its own publishes re-renders it. */

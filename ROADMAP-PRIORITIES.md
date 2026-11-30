@@ -133,6 +133,10 @@ Stats controls.
 ## Winter: December to March, all of it before the 2027 season
 
 8. **Spring readiness**, the one block that cannot slip past March:
+   - search ready for the season: a speed budget, the preview card on a phone, a player live in a
+     game, today's games by a word, new names found before they have stats, answer rows checked
+     against their boards nightly, a weekly misses digest. *ROADMAP-WPBL, "Search: ready for the
+     2027 season".*
    - ~~the feed rehearsal~~ ✅ built Nov 6 as `npm run rehearse`: the whole feed through the ingest's
      own transforms, diffed with `archive/` and no database writes. 2026 matches row for row; TrackMan's
      `/activity` now wants an API key. Run it again when the feed wakes;

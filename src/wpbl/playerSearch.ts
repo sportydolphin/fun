@@ -17,6 +17,18 @@
 
 /** Fold to a comparable form: no accents, no punctuation, single-spaced, lowercase. */
 export function normalizeName(name: string): string {
+  // Kept per name: the search box folds the whole roster on every keystroke, and the roster's
+  // names never change while a page is open (Nov 30, 2026).
+  const hit = FOLDED.get(name)
+  if (hit !== undefined) return hit
+  if (FOLDED.size >= 2048) FOLDED.clear()
+  const out = foldText(name)
+  FOLDED.set(name, out)
+  return out
+}
+const FOLDED = new Map<string, string>()
+
+function foldText(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')   // combining diacritical marks

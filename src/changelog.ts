@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.282.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Faster search typing',
+        full:  'Typing in the search box does about a quarter of the work it did per key, and each letter shows the moment it is typed, with the results following right behind. The page behind the box also stops moving while the box is open: the photo rail and loading shimmers pause and pick up where they were when it closes.',
+      },
+      {
+        short: 'Search opens faster on phones',
+        full:  'The search box comes up in about half the time after a tap, and the first question about a situation, like “hr with risp”, no longer stalls when you stop typing.',
+      },
+    ],
+  },
+  {
     version: '1.281.1',
     date:    '2026-11-30',
     changes: [
