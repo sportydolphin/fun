@@ -145,6 +145,20 @@ export interface SearchResultRow {
   forgiving?: boolean
 }
 
+/** The card beside the list on a desktop for the lit player or club row: who it is and the season
+ *  in figures, so arrowing through the names answers the quick look without opening a page. */
+export interface SearchPreview {
+  title: string
+  /** "#3 · CF · San Francisco Firebells", or a club's record and place. */
+  kicker?: string
+  avatar: SearchResultAvatar
+  /** The club's color, for the band behind the picture. */
+  color?: string
+  /** The figures in groups, each headed like a stat table ("2026 hitting"). */
+  lines: { label: string; stats: { label: string; value: string }[] }[]
+  facts: { label: string; value: string }[]
+}
+
 export interface SearchBridgeState {
   query: string
   /** A year typed beside the name ("Ohtani 2023"), so a player picked from the results opens on
@@ -208,6 +222,9 @@ export interface SearchBridgeState {
   /** "Hunters highlights", "longest game", "Hunters streak": groups of rows the section reads off the
    *  text with its own data (src/wpbl/searchMore.ts). Null where the section has none (MLB). */
   resolveMore: ((text: string) => Promise<AnswerGroup[]>) | null
+  /** The desktop preview card for a player or club row, by the row's key. Null where the section has
+   *  none, and the answer is null for a row it cannot describe. */
+  resolvePreview: ((rowKey: string) => Promise<SearchPreview | null>) | null
 }
 
 const DEFAULT: SearchBridgeState = {
@@ -240,6 +257,7 @@ const DEFAULT: SearchBridgeState = {
   resolvePlayerQuestion: null,
   resolveFindAnswer: null,
   resolveContext: null,
+  resolvePreview: null,
 }
 
 let _state: SearchBridgeState = { ...DEFAULT }

@@ -24,6 +24,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.280.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'A card beside the search results',
+        full:  'On a computer, the highlighted player or club in the search box has a card beside the list: the season in figures, bats and throws, hometown and draft pick for a player, and the record, place, last game and next game for a club.',
+      },
+      {
+        short: 'Search results hold still as you type',
+        full:  'Comparisons, a player’s questions, firsts and records stay in place while the next letter is read instead of disappearing and coming back. Enter on one of them opens the answer to what is in the box. A row that turns out to have never happened stays where it is once you have seen it.',
+      },
+      {
+        short: 'Search on a phone',
+        full:  'The search box keeps one height while answers arrive, no longer zooms the page on an iPhone, and has a larger close button.',
+      },
+      {
+        short: 'A pitcher’s home runs',
+        full:  'Searching a pitcher with a stat both sides keep, like “Sato hr”, answers with the pitching figure (home runs allowed) rather than a handful of plate appearances.',
+      },
+    ],
+  },
+  {
     version: '1.279.0',
     date:    '2026-11-30',
     changes: [

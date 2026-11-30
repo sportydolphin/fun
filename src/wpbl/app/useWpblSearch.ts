@@ -5,10 +5,10 @@ import {
 import { wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
 import { useEraBasis } from '../EraBasisContext'
-import { wpblPortraitSet } from '../portraits'
+import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
 import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus } from '../../mlb/state/SearchBridgeContext'
-import type { AnswerGroup, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
+import type { AnswerGroup, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
 import type { FirstQuestion } from '../../league/firsts'
 import type { PaRecordQuestion } from '../../league/paRecords'
 import { requestPlay } from '../entryUrl'
@@ -102,7 +102,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, resolvePreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -445,6 +445,39 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
   }, [players, games, loadBoard])
+  // The desktop preview card for the lit player or club row (CommandPalette's side pane). A player's
+  // card reads the same board as the row's season line, so the two never disagree.
+  const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
+    const m = await import('../searchAnswers')
+    const abbr = (id: string) => teamById.get(id)?.abbr ?? id
+    if (rowKey.startsWith('team-')) {
+      const team = teamById.get(rowKey.slice('team-'.length))
+      const card = team ? m.wpblClubPreview(team, teams, games, abbr) : null
+      return team && card ? {
+        title: wpblFullName(team), ...card, color: wpblColor(team.id),
+        avatar: { imageUrl: wpblLogo(team.id) ?? undefined, fallbackText: team.abbr, bg: wpblColor(team.id), ring: wpblSecondary(team.id), fit: wpblLogoFill(team.id) ? 'cover' : 'contain', circle: true },
+      } : null
+    }
+    const player = players.find(p => `player-${p.id}` === rowKey)
+    if (!player) return null
+    const team = player.team_id ? teamById.get(player.team_id) : undefined
+    const season = m.askedSeason(null, games)
+    const lines = season === undefined ? [] : m.wpblPreviewLines(player, await loadBoard(season, m.boardNeeds({}), false))
+    const hand = [player.bats, player.throws].map(h => h?.trim().charAt(0).toUpperCase() || null)
+    return {
+      title: player.name,
+      kicker: [jerseyOf(player) ? `#${jerseyOf(player)}` : null, displayPositionFromIndex(player, positionIndex).label, team ? wpblFullName(team) : null].filter(Boolean).join(' · '),
+      color: wpblColor(player.team_id),
+      // The 512, not the row's thumb: the card draws it at 96px, twice that on a sharp screen.
+      avatar: { imageUrl: wpblPortrait(player.name) ?? undefined, fallbackText: player.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(player.team_id), ring: wpblSecondary(player.team_id), fit: 'cover', circle: true },
+      lines,
+      facts: [
+        ...(hand[0] || hand[1] ? [{ label: 'B/T', value: `${hand[0] ?? '—'}/${hand[1] ?? '—'}` }] : []),
+        ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
+        ...(player.draft_round ? [{ label: 'Draft', value: `Round ${player.draft_round}${player.draft_pick ? `, pick ${player.draft_pick}` : ''}` }] : []),
+      ],
+    }
+  }, [players, teams, games, teamById, positionIndex, loadBoard])
   const resolveLeader = useCallback(async (ask: LeaderAsk) => {
     const m = await import('../searchAnswers')
     const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
@@ -661,8 +694,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     return wpblFindAnswerWithTarget(href, { schedule: games, players, teams, eraInnings: eraBasis })
   }, [games, players, teams, eraBasis])
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore })
-  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, searchActive])
+    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview })
+  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, searchActive])
 
   // The header search is on screen on every page in the section and was entirely unmeasured.
   // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of

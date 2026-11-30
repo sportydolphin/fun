@@ -193,6 +193,10 @@ const DEFAULT_ROUTES = [
   // reliever with a batting cameo. The sitemap sample above is the first player listed, who has no
   // stats, so until Nov 21, 2026 the sweep only ever saw the "No stats" card.
   '/wpbl/players/kelsie-whitmore', '/wpbl/players/meggie-meidlinger',
+  // The search box, opened by `?search=` with words in it: a name (its preview card at 1440), a
+  // player's question, and MLB's network-answered rows. Nothing swept the box until Nov 30, 2026,
+  // when its footer was found moving up to 596px as answers landed (it is a fixed height now).
+  '/wpbl?search=whitmore', '/wpbl?search=whitmore%202%20hit%20games', '/mlb?search=ohtani',
 ]
 // THE BOARDS --behavior checks, and the filters it changes on each: a string clicks the pressable
 // control with exactly that text, `{ select, value }` picks an option in the select of that label.

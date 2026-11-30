@@ -151,6 +151,15 @@ describe('WPBL: the answer in the player row', () => {
     expect(wpblPlayerAnswer(players[0], so, board(2026))).toBe('0 SO · 2026')
   })
 
+  // "sato hr" read a pitcher's two plate appearances as "0 HR" (Nov 30, 2026).
+  it('reads a pitcher with a few plate appearances on the pitching side, whatever the word leans to', () => {
+    const hr = ask({ hitting: 'hr', pitching: 'hr' }, null, 'hitting')
+    const pitcher = { ...lines, pitching: [pit('p2', 'g1', { outs: 9, er: 1, so: 5, hr: 1, bf: 30 } as Partial<WpblPitchingLine>)] }
+    const b = buildWpblBoard({ season: 2026, schedule: games, players, teams, lines: pitcher, env: null, plays: null, fmtEra, eraBasis: 7 })
+    expect(wpblPlayerAnswer(players[1], hr, b)).toBe('1 HR · 2026')
+    expect(wpblPlayerAnswer(players[0], hr, b)).toBe('2 HR · 2026')
+  })
+
   it('prints ERA on the reader\'s basis, and answers nothing for a stat the player has no line for', () => {
     expect(wpblPlayerAnswer(players[1], ask({ pitching: 'era' }), board(2026))).toBe('2.33 ERA · 2026')
     expect(wpblPlayerAnswer(players[0], ask({ pitching: 'era' }), board(2026))).toBeNull()

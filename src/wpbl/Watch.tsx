@@ -195,7 +195,9 @@ export function ClipCaption({ title, lines = 2 }: { title: string; lines?: numbe
       background: 'linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.78))', pointerEvents: 'none',
     }}>
       <Typography sx={{
-        color: '#fff', fontSize: TYPE_SCALE.micro, fontWeight: 700, lineHeight: 1.25,
+        // Breaks anywhere: a run with no space in it ("😂🧀") is wider than a 112px tile at Large
+        // text, and the caption's hidden overflow cut 4px off it (Nov 30, 2026 sweep).
+        color: '#fff', fontSize: TYPE_SCALE.micro, fontWeight: 700, lineHeight: 1.25, overflowWrap: 'anywhere',
         display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden',
         textShadow: '0 1px 2px rgba(0,0,0,0.6)',
       }}>{title}</Typography>
