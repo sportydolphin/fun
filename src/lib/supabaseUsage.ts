@@ -103,3 +103,27 @@ export function estimate(plan: string, addons: Addon[], disk: DiskInfo | null): 
   const total = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100
   return { total, lines }
 }
+
+/** Hours since an ISO time, or null when there is none. */
+export function hoursSince(iso: string | null, now = Date.now()): number | null {
+  if (!iso) return null
+  const t = Date.parse(iso)
+  return Number.isNaN(t) ? null : Math.max(0, (now - t) / 3600_000)
+}
+
+export function formatAgo(hours: number | null): string {
+  if (hours == null) return '—'
+  if (hours < 1) return `${Math.round(hours * 60)}m ago`
+  if (hours < 48) return `${Math.round(hours)}h ago`
+  return `${Math.round(hours / 24)}d ago`
+}
+
+/** Daily backups land once a day, so a gap past 30 hours is one missed, and past 48 two. */
+export function backupTone(hours: number | null): 'ok' | 'warn' | 'bad' | 'idle' {
+  if (hours == null) return 'bad'
+  return hours <= 30 ? 'ok' : hours <= 48 ? 'warn' : 'bad'
+}
+
+export function lintTone(level: string): 'warn' | 'bad' | 'idle' {
+  return level === 'ERROR' ? 'bad' : level === 'WARN' ? 'warn' : 'idle'
+}

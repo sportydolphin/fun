@@ -5,9 +5,10 @@ import { supabase } from './lib/supabase'
 import { TYPE_SCALE } from './ui/card'
 import { StatRow, Section, StatusPill, QuickLink } from './AdminPanel'
 import {
-  dashboardLinks, estimate, formatBytes, formatCount, formatShare, formatUsd, PLAN_LABELS, PLAN_TERMS, shareTone,
+  backupTone, dashboardLinks, estimate, formatAgo, formatBytes, formatCount, formatShare, formatUsd, hoursSince, lintTone,
+  PLAN_LABELS, PLAN_TERMS, shareTone,
 } from './lib/supabaseUsage'
-import type { Part, UsageReport } from '../supabase/functions/admin-usage/normalize'
+import type { Lint, Part, UsageReport } from '../supabase/functions/admin-usage/normalize'
 
 // The Supabase plan, bill and usage, from the `admin-usage` edge function, which holds the
 // Management API token the browser must never see. Each part arrives on its own, so one failed
@@ -18,7 +19,7 @@ type Load = { state: 'loading' } | { state: 'error'; error: string } | { state: 
 
 const value = (s: string) => <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800 }}>{s}</Typography>
 
-const PARTS = ['project', 'plan', 'addons', 'disk', 'database', 'requests', 'quota'] as const
+const PARTS = ['project', 'plan', 'addons', 'disk', 'database', 'requests', 'quota', 'errors', 'functions', 'advisors', 'backups'] as const
 
 /**
  * The site and the function deploy separately (Pages on merge, the function by hand), so the page
@@ -46,6 +47,18 @@ function Meter({ label, used, of, format, extra }: { label: string; used: number
       sub={[of ? `${format(used)} of ${format(of)}` : format(used), extra].filter(Boolean).join(' · ')}
       value={<StatusPill tone={shareTone(share)} label={formatShare(share)} />} />
   )
+}
+
+const indent = (text: string) => (
+  <Box component="span" sx={{ pl: 1.5, fontWeight: 500, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '32ch' }} title={text}>{text}</Box>
+)
+
+/** One advisor kind; the title links to Supabase's own write-up of the fix. */
+function LintRow({ lint, kind }: { lint: Lint; kind: string }) {
+  const label = lint.remediation
+    ? <Box component="a" href={lint.remediation} target="_blank" rel="noopener noreferrer" sx={{ color: 'inherit' }}>{lint.title}</Box>
+    : lint.title
+  return <StatRow label={label} sub={`${kind} · ${formatCount(lint.count)}`} value={<StatusPill tone={lintTone(lint.level)} label={lint.level === 'WARN' ? 'Warning' : lint.level === 'ERROR' ? 'Error' : 'Info'} />} />
 }
 
 export function SupabaseUsage() {
@@ -154,6 +167,64 @@ export function SupabaseUsage() {
                 sub={`REST ${formatCount(r.requests.data.rest)} · Auth ${formatCount(r.requests.data.auth)} · Storage ${formatCount(r.requests.data.storage)} · Realtime ${formatCount(r.requests.data.realtime)}`}
                 value={value(formatCount(r.requests.data.rest + r.requests.data.auth + r.requests.data.storage + r.requests.data.realtime))} />
             ) : <Unavailable label="API requests, 7 days" part={r.requests} />}
+          </Box>
+        </Section>
+      )}
+
+      {r && (
+        <Section title="Supabase health, 24 hours">
+          <Box sx={{ px: 1.5 }}>
+            {r.errors.ok ? (<>
+              <StatRow label="API errors"
+                sub={`${formatCount(r.errors.data.api4xx)} 4xx of ${formatCount(r.errors.data.requests)} requests`}
+                value={<StatusPill tone={r.errors.data.api5xx > 0 ? 'warn' : 'ok'} label={`${formatCount(r.errors.data.api5xx)} 5xx`} />} />
+              <StatRow label="Database errors" sub={r.errors.data.dbErrors === 0 ? undefined : 'Most frequent'}
+                value={<StatusPill tone={r.errors.data.dbErrors > 0 ? 'warn' : 'ok'} label={formatCount(r.errors.data.dbErrors)} />} />
+              {r.errors.data.topDbErrors.map(e => (
+                <StatRow key={e.message} label={indent(e.message)}
+                  value={<Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{formatCount(e.count)}</Typography>} />
+              ))}
+            </>) : <Unavailable label="Errors" part={r.errors} />}
+
+            {r.backups.ok ? (() => {
+              const h = hoursSince(r.backups.data.latest)
+              return (
+                <StatRow label="Last backup"
+                  sub={`${formatCount(r.backups.data.count)} kept${r.backups.data.pitr ? ' · PITR' : ''}`}
+                  value={<StatusPill tone={backupTone(h)} label={formatAgo(h)} />} />
+              )
+            })() : <Unavailable label="Last backup" part={r.backups} />}
+          </Box>
+        </Section>
+      )}
+
+      {r && (
+        <Section title="Edge functions, 24 hours">
+          <Box sx={{ px: 1.5 }}>
+            {r.functions.ok ? (r.functions.data.length === 0
+              ? <StatRow label="Calls" value={value('0')} />
+              : r.functions.data.map(f => (
+                <StatRow key={f.name} label={f.name}
+                  sub={`${formatCount(f.calls)} calls${f.avgMs != null ? ` · ${Math.round(f.avgMs)} ms avg` : ''}`}
+                  value={<StatusPill tone={f.errors > 0 ? 'warn' : 'ok'} label={`${formatCount(f.errors)} 5xx`} />} />
+              ))) : <Unavailable label="Calls" part={r.functions} />}
+          </Box>
+        </Section>
+      )}
+
+      {r && (
+        <Section title="Supabase advisors">
+          <Box sx={{ px: 1.5 }}>
+            {r.advisors.ok ? (() => {
+              const { security, performance } = r.advisors.data
+              const flagged = [...security.map(l => ({ l, kind: 'Security' })), ...performance.map(l => ({ l, kind: 'Performance' }))]
+                .filter(x => x.l.level !== 'INFO')
+              const info = [...security, ...performance].filter(l => l.level === 'INFO').reduce((n, l) => n + l.count, 0)
+              return (<>
+                {flagged.map(({ l, kind }) => <LintRow key={`${kind}:${l.title}`} lint={l} kind={kind} />)}
+                <StatRow label="Info notices" value={value(formatCount(info))} />
+              </>)
+            })() : <Unavailable label="Advisors" part={r.advisors} />}
           </Box>
         </Section>
       )}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import * as N from '../../supabase/functions/admin-usage/normalize'
-import { dashboardLinks, estimate, formatBytes, formatShare, shareTone } from '../lib/supabaseUsage'
+import { backupTone, dashboardLinks, estimate, formatAgo, formatBytes, formatShare, shareTone } from '../lib/supabaseUsage'
 
 // The normalizers are the guard on the Management API's answers: a changed shape must come back as
 // one part's error, not a throw that blanks the whole card, and never as a wrong number. The
@@ -46,6 +46,40 @@ describe('admin-usage normalizers', () => {
   })
 })
 
+describe('admin-usage health normalizers', () => {
+  it('reads the error counts, and keeps them when the top messages fail', () => {
+    const summary = { result: [{ requests: 15291, api_5xx: 1, api_4xx: '2', db_errors: 13 }] }
+    expect(N.errors(summary, { result: [{ msg: 'boom', n: 12 }] })).toEqual({ ok: true, data: { requests: 15291, api5xx: 1, api4xx: 2, dbErrors: 13, topDbErrors: [{ message: 'boom', count: 12 }] } })
+    expect(N.errors(summary, null)).toMatchObject({ ok: true, data: { topDbErrors: [] } })
+    expect(N.errors({ error: { message: 'Forbidden' } }, null)).toEqual({ ok: false, error: 'Forbidden' })
+  })
+
+  it('names a function by its last path segment', () => {
+    const f = N.functions({ result: [{ path: '/functions/v1/admin-usage', calls: 3, errors: 1, avg_ms: 10.5 }, { path: '/wpbl-ingest', calls: '2' }] })
+    expect(f).toEqual({ ok: true, data: [{ name: 'admin-usage', calls: 3, errors: 1, avgMs: 10.5 }, { name: 'wpbl-ingest', calls: 2, errors: 0, avgMs: null }] })
+  })
+
+  it('groups advisor findings by kind, worst first', () => {
+    const lint = (title: string, level: string) => ({ title, level, remediation: 'https://x' })
+    const a = N.advisors({ lints: [lint('Info thing', 'INFO'), lint('Warn thing', 'WARN'), lint('Info thing', 'INFO')] }, { lints: [] })
+    expect(a).toEqual({ ok: true, data: { security: [
+      { title: 'Warn thing', level: 'WARN', count: 1, remediation: 'https://x' },
+      { title: 'Info thing', level: 'INFO', count: 2, remediation: 'https://x' },
+    ], performance: [] } })
+    expect(N.advisors(null, 'x').ok).toBe(false)
+  })
+
+  it('takes the newest completed backup', () => {
+    const b = N.backups({ pitr_enabled: false, backups: [
+      { status: 'COMPLETED', inserted_at: '2026-11-14T03:00:00Z' },
+      { status: 'COMPLETED', inserted_at: '2026-11-15T03:00:00Z' },
+      { status: 'FAILED', inserted_at: '2026-11-16T03:00:00Z' },
+    ] })
+    expect(b).toEqual({ ok: true, data: { latest: '2026-11-15T03:00:00Z', count: 2, pitr: false } })
+    expect(N.backups({}).ok).toBe(false)
+  })
+})
+
 describe('Supabase usage formatting', () => {
   it('formats bytes in decimal units, as Supabase bills them', () => {
     expect(formatBytes(160_000_000)).toBe('160 MB')
@@ -73,6 +107,11 @@ describe('Supabase usage formatting', () => {
   it('colors a meter by its share of the allowance', () => {
     expect([shareTone(0.5), shareTone(0.8), shareTone(1.2), shareTone(null)]).toEqual(['ok', 'warn', 'bad', 'idle'])
     expect([formatShare(0.004), formatShare(0.24), formatShare(null)]).toEqual(['<1%', '24%', '—'])
+  })
+
+  it('flags a backup a day late, and reads ages plainly', () => {
+    expect([backupTone(6), backupTone(40), backupTone(60), backupTone(null)]).toEqual(['ok', 'warn', 'bad', 'bad'])
+    expect([formatAgo(0.5), formatAgo(6), formatAgo(72), formatAgo(null)]).toEqual(['30m ago', '6h ago', '3d ago', '—'])
   })
 
   it('links the dashboard with the slug, or its placeholder', () => {

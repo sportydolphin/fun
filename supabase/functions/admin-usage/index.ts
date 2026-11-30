@@ -80,7 +80,12 @@ Deno.serve(async (req) => {
   const org = (path: string) => (slug ? call(token, `${path.replace('{slug}', encodeURIComponent(slug))}`) : Promise.resolve(noSlug))
 
   const sql = (query: string) => call(token, `${p}/database/query/read-only`, { method: 'POST', body: JSON.stringify({ query }) })
-  const [orgGot, addonsGot, diskGot, utilGot, dbGot, quotaGot, reqGot] = await Promise.all([
+  const end = new Date()
+  const start = new Date(end.getTime() - 24 * 3600_000)
+  const logs = (query: string) => call(token, `${p}/analytics/endpoints/logs?${new URLSearchParams({
+    sql: query, iso_timestamp_start: start.toISOString(), iso_timestamp_end: end.toISOString(),
+  })}`)
+  const [orgGot, addonsGot, diskGot, utilGot, dbGot, quotaGot, reqGot, errGot, topErrGot, fnGot, secGot, perfGot, backupsGot] = await Promise.all([
     org('/v1/organizations/{slug}'),
     call(token, `${p}/billing/addons`),
     call(token, `${p}/config/disk`),
@@ -88,6 +93,12 @@ Deno.serve(async (req) => {
     sql(N.DATABASE_SQL),
     sql(N.QUOTA_SQL),
     call(token, `${p}/analytics/endpoints/usage.api-counts?interval=7day`),
+    logs(N.ERRORS_LOG_SQL),
+    logs(N.DB_ERRORS_LOG_SQL),
+    logs(N.FUNCTIONS_LOG_SQL),
+    call(token, `${p}/advisors/security`),
+    call(token, `${p}/advisors/performance`),
+    call(token, `${p}/database/backups`),
   ])
   // A scoped token without this one permission gets a bare 403 here, and the plan drives the
   // estimate and every quota, so the card says what to grant rather than "Forbidden".
@@ -103,6 +114,10 @@ Deno.serve(async (req) => {
     database: part([dbGot], N.database),
     requests: part([reqGot], N.requests),
     quota: part([quotaGot], N.quota),
+    errors: part([errGot], body => N.errors(body, topErrGot.ok ? topErrGot.body : null)),
+    functions: part([fnGot], N.functions),
+    advisors: part([secGot, perfGot], N.advisors),
+    backups: part([backupsGot], N.backups),
   }
   return json(report)
 })
