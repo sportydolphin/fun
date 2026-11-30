@@ -70,7 +70,23 @@ export function useFitColumns(scrollerRef: RefObject<HTMLElement | null>, header
   useLayoutEffect(() => {
     const el = scrollerRef.current
     if (!el || showAll) return
-    if (el.scrollWidth > el.clientWidth && drop < droppable.length) setDrop(drop + 1)
+    const over = el.scrollWidth - el.clientWidth
+    if (over <= 0 || drop >= droppable.length) return
+    // MEASURED ONCE, NOT A COLUMN A RENDER. Dropping one column per pass took a phone-width card
+    // through a render for every column it gave up, and every table starts over each time its data
+    // lands (the line, then the league row, then the ranks): under CI's CPU, MLB and WPBL player
+    // cards ran past the layout sweep's 10s and failed it at random (Nov 30, 2026). So the columns
+    // still to go are read off their header cells and dropped together. A column with no header
+    // cell of its own name falls back to one at a time, and this effect checks again either way.
+    const widths = new Map([...el.querySelectorAll('thead th')].map(th => [th.textContent?.trim() ?? '', th.getBoundingClientRect().width]))
+    let next = drop, freed = 0
+    while (next < droppable.length && freed < over) {
+      const w = widths.get(droppable[next])
+      if (w == null) { if (next === drop) next++; break }
+      freed += w
+      next++
+    }
+    setDrop(next)
   }, [scrollerRef, drop, droppable, showAll, sig, grown])
 
   const gone = droppable.slice(0, drop)
