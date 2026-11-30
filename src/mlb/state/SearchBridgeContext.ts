@@ -134,6 +134,8 @@ export interface SearchBridgeState {
   recentRows: SearchResultRow[]
   // WPBL's players to suggest in an empty box when there are no recents to show (the WAR leaders).
   suggestedRows: SearchResultRow[]
+  // WPBL's players other readers searched for most (wpbl/mostSearched.ts), shown under Recent.
+  popularRows: SearchResultRow[]
   recentSearches: RecentSearchItem[]
   handleSelectRecent: ((item: RecentSearchItem) => void) | null
   clearRecentSearches: (() => void) | null
@@ -184,6 +186,7 @@ const DEFAULT: SearchBridgeState = {
   resultRows: [],
   recentRows: [],
   suggestedRows: [],
+  popularRows: [],
   recentSearches: [],
   handleSelectRecent: null,
   clearRecentSearches: null,

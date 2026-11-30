@@ -1223,8 +1223,11 @@ worth doing:
     a player or a club, and an older client drops anything else as it writes the list back.
 12. ✅ **Keyboard** (Oct 14, v1.162.0). Tab completes the lit row's name into the box, ready for
     " avg" after it; "?" lists everything the box understands.
-13. **Examples from use.** Pick the idle examples from what readers ask, once the "Offered nothing
-    for" list on /admin (live from v1.158.0) and the picks by kind have a few weeks in them.
+13. ✅ **Examples from use** (Nov 30, v1.273.0). Readers search for players: over the 45 days to
+    Nov 29, readers other than the owner made 116 picks. 86 were a player or club found by name,
+    3 were stat questions and 4 were example rows, and the 4 misses were typos. So the empty box
+    leads with "Most searched" under Recent (`wpbl_most_searched`), and the 27 examples are cut to
+    8 plus "?" for all. Look again in spring, when the season brings stat questions to read.
 14. ✅ **Measure the forgiving pass** (Oct 14). A pick of a row only the typo fallback found carries
     `forgiving: true`, and the Search box card says how many player and club picks it saved
     (migration `20261014194835`, not applied yet).

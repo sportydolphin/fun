@@ -41,8 +41,9 @@ import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
 // LAZY, and mounted only once it has been opened: nothing here is on the first paint, and the
 // shell is the entry chunk.
 
-// 'suggestion' was MLB's "Your team" / "Trending" idle rows, since removed; it stays here because
-// older `command_palette_picked` events carry it.
+// 'suggestion' is a player the empty box offers that the reader did not open before: WPBL's "Most
+// searched" and "WAR leaders" (from Nov 30, 2026; they were 'recent' until then, which counted them
+// as the reader's own). Before Oct 2026 it was MLB's "Your team" / "Trending" rows.
 export type PickKind = 'club_page' | 'game' | 'matchup' | 'compare' | 'finder' | 'leader' | 'team_rank' | 'record' | 'first' | 'definition' | 'result' | 'other_section' | 'recent' | 'suggestion' | 'page' | 'action' | 'example'
 
 /** Something the site DOES rather than a page it has: dark mode, settings, feedback. The shell owns
@@ -56,11 +57,11 @@ export interface PaletteAction {
   run: () => void
 }
 
-/** A group the palette shows before anything is typed: the recents. Built by
+/** A group the palette shows before anything is typed: the recents, or players to suggest. Built by
  *  the shell from the search bridge, since only it holds both sections' shapes. */
 export interface PaletteIdleGroup {
   label: string
-  kind: 'recent'
+  kind: 'recent' | 'suggestion'
   rows: SearchResultRow[]
   onClear?: () => void
 }
@@ -225,8 +226,9 @@ const MORE_PAGES: Record<NavSection, PageEntry[]> = {
   mlb: MLB_MORE.map(p => ({ label: p.label, hint: p.hint, href: p.href })),
 }
 
-/** One thing the box can do, shown before anything is typed: what to type, and what it gets. */
-interface Example { q: string; what: string; icon: React.ReactNode }
+/** One thing the box can do, shown before anything is typed: what to type, and what it gets.
+ *  `lead` marks the few the empty box shows; "?" and a miss show them all. */
+interface Example { q: string; what: string; icon: React.ReactNode; lead?: true }
 
 const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 
@@ -246,12 +248,12 @@ const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 const EXAMPLES: Record<NavSection, Example[]> = {
   wpbl: [
     { q: 'Whitmore', what: 'Player', icon: ic(Person) },
-    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person) },
+    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true },
     { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person) },
     { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person) },
     { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows) },
-    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows) },
-    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard) },
+    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true },
+    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true },
     { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard) },
     { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
     { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard) },
@@ -259,35 +261,35 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard) },
     { q: 'SF team ERA', what: 'Club rankings', icon: ic(Groups) },
     { q: 'League OBP', what: 'League average', icon: ic(Leaderboard) },
-    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents) },
+    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
     { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents) },
     { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents) },
     { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag) },
-    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch) },
-    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch) },
-    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball) },
+    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true },
+    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true },
+    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
     { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows) },
     { q: 'Queens last 10', what: 'Club record', icon: ic(Groups) },
     { q: 'SF roster', what: 'Club page', icon: ic(Groups) },
-    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook) },
+    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true },
     { q: 'Standings', what: 'Page', icon: ic(Article) },
     { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore) },
   ],
   mlb: [
     { q: 'Ohtani', what: 'Player', icon: ic(Person) },
-    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person) },
+    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person), lead: true },
     { q: 'Ohtani splits', what: 'Player page', icon: ic(Person) },
-    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows) },
-    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard) },
-    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard) },
+    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows), lead: true },
+    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard), lead: true },
+    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true },
     { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows) },
     { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
     { q: 'Dodgers team ERA', what: 'Club rankings', icon: ic(Groups) },
-    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents) },
+    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
     { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch) },
-    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball) },
-    { q: 'Dodgers roster', what: 'Club page', icon: ic(Groups) },
-    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook) },
+    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
+    { q: 'Dodgers roster', what: 'Club page', icon: ic(Groups), lead: true },
+    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true },
     { q: 'Playoff odds', what: 'Page', icon: ic(Article) },
     { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore) },
   ],
@@ -374,7 +376,7 @@ export function soleClub(text: string, clubs: readonly { id: string; names: stri
 const peekSpan = (p: LeaderPeek | undefined): string | null =>
   !p || p.season === undefined ? null : p.season === null ? 'All time' : String(p.season)
 
-const rowItem = (kind: 'result' | 'recent') => (r: SearchResultRow): Item => ({
+const rowItem = (kind: 'result' | 'recent' | 'suggestion') => (r: SearchResultRow): Item => ({
   key: `${kind}-${r.key}`, kind, title: r.title, subtitle: r.subtitle, avatar: r.avatar, onOpen: r.onSelect,
   forgiving: r.forgiving, rowKey: r.key,
 })
@@ -728,7 +730,13 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       return [
         { label: 'Recent', items: recent, onClear: clearRecent },
         ...idle.filter(g => g !== sectionRecent).map(g => ({ label: g.label, items: g.rows.map(rowItem(g.kind)), onClear: g.onClear })),
-        { label: 'Suggestions', grid: true, items: suggestionItems },
+        // The headline few, then "?" for the rest. Twenty-seven rows under the players pushed the
+        // players a reader came for into a long manual nobody read (4 picks in 145 opens to Nov 29).
+        { label: 'Suggestions', grid: true, items: [
+          ...suggestionItems.filter((_, i) => EXAMPLES[section][i].lead),
+          { key: 'ex-?', kind: 'example' as const, title: '?', subtitle: 'All examples', icon: ic(Search),
+            onOpen: () => { change('?'); inputRef.current?.focus() } },
+        ] },
       ].filter(g => g.items.length)
     }
 

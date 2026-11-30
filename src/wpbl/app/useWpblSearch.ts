@@ -19,6 +19,7 @@ import type { GameQuery } from '../../league/finderParse'
 import { useAuth } from '../../AuthContext'
 import { jerseyQuery, jerseyOf, rankHeaderMatches } from '../playerSearch'
 import { readSearchIndex, saveSearchIndex } from '../searchIndex'
+import { fetchWpblMostSearched } from '../mostSearched'
 import type { WpblTeam, WpblPlayer, WpblGame } from '../types'
 import { track, EVENTS } from '../../lib/analytics'
 import {
@@ -100,7 +101,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -128,8 +129,17 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // The season's WAR leaders, from the same stored rows, for the empty box. Kept from the last
   // visit when the stored season is not current, since the lines fallback carries no WAR.
   const [leaders, setLeaders] = useState<string[]>(cached.leaders)
+  const [popular, setPopular] = useState<string[]>(cached.popular)
   const [searchUsed, setSearchUsed] = useState(false)
   useEffect(() => onFirstSearchFocus(() => setSearchUsed(true)), [])
+  // Asked on the first focus, beside the positions: a visitor who never searches never asks. A
+  // failed read keeps last visit's list rather than emptying the group.
+  useEffect(() => {
+    if (!searchUsed) return
+    let cancelled = false
+    void fetchWpblMostSearched().then(ids => { if (!cancelled && ids.length) setPopular(ids) })
+    return () => { cancelled = true }
+  }, [searchUsed])
   useEffect(() => {
     if (!searchUsed) return
     let cancelled = false
@@ -166,8 +176,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
 
   // Only the live answer is kept: writing the cached copy back would only restamp it.
   useEffect(() => {
-    saveSearchIndex({ players: livePlayers, teams: liveTeams, positions: [...positionIndex], leaders })
-  }, [livePlayers, liveTeams, positionIndex, leaders])
+    saveSearchIndex({ players: livePlayers, teams: liveTeams, positions: [...positionIndex], leaders, popular })
+  }, [livePlayers, liveTeams, positionIndex, leaders, popular])
 
   // Recent searches: the players and teams opened from the header search, newest first, so
   // the empty-query dropdown has something to show (opening a player page is the retention
@@ -676,19 +686,22 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   useEffect(() => {
     if (!searchActive) return
     const byId = new Map(players.map(p => [p.id, p]))
-    updateSearchBridge({ suggestedRows: leaders.flatMap(id => { const p = byId.get(id); return p ? [buildPlayerRow(p, 'suggested')] : [] }) })
-  }, [leaders, players, buildPlayerRow, searchActive])
+    // 'suggested', never 'result': a pick from these rows is not a search, so it does not feed the
+    // count that put the player here, which would otherwise keep the first three in place for good.
+    const rows = (ids: string[]) => ids.flatMap(id => { const p = byId.get(id); return p ? [buildPlayerRow(p, 'suggested')] : [] })
+    updateSearchBridge({ suggestedRows: rows(leaders), popularRows: rows(popular) })
+  }, [leaders, popular, players, buildPlayerRow, searchActive])
 
   // The empty box's faces, fetched while the page is idle so they are there when it opens. Six
   // thumbnails at most, about 40KB.
   useEffect(() => {
     if (!searchActive) return
     const byId = new Map(players.map(p => [p.id, p]))
-    const ids = [...recentSearches.filter(r => r.type === 'player').map(r => r.id), ...leaders].slice(0, 6)
+    const ids = [...recentSearches.filter(r => r.type === 'player').map(r => r.id), ...popular, ...leaders].slice(0, 9)
     const urls = ids.map(id => { const p = byId.get(id); return p ? wpblPortraitSet(p.name)?.src : undefined })
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500))
     const cancel = window.cancelIdleCallback ?? window.clearTimeout
     const handle = idle(() => preloadPortraits(urls))
     return () => cancel(handle)
-  }, [recentSearches, leaders, players, searchActive])
+  }, [recentSearches, popular, leaders, players, searchActive])
 }

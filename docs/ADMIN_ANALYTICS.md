@@ -283,6 +283,12 @@ them are load-bearing:
   "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
   (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
   `admin_search_log` in `totals.completed` and on each log row.
+- **`wpbl_search_picked` with `source: 'result'` is public in aggregate since Nov 30, 2026.**
+  `wpbl_most_searched` (anon-callable, security definer) counts the browsers that picked each
+  player from search results over 30 days, for the empty box's "Most searched". It returns a
+  player id and a count only, needs two browsers per player and leaves out every browser ever
+  signed in as the owner. Its rows and the WAR leaders pick as `kind: 'suggestion'` and
+  `source: 'suggested'` (they were `recent` before), so a pick from the list never feeds its own count.
 - **Two events store typed text, and both only on a miss.** `wpbl_searched` keeps `q` when the
   query matched nothing (no player, club, Find reading, ranking or pair), and since Oct 14, 2026
   `command_palette_dismissed` keeps it, in both sections, when the box was closed having offered
