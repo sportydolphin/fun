@@ -194,7 +194,8 @@ type Ranked = { id: string; name: string; totals: Totals; sample: number; v: num
 /** Every player the stats table would list for this sort, in its order: the qualified pool when the
  *  bar is in force, nulls dropped, ties to the bigger sample. The one ranking the leader peek and a
  *  player's rank both read, so "leads with 11" and "1st" cannot disagree. */
-function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: RankSide, col: Col<Totals>, dir: 'asc' | 'desc' | null): Ranked[] {
+function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: RankSide, col: Col<Totals>, dir: 'asc' | 'desc' | null,
+  keep?: (player: WpblPlayer, totals: Totals) => boolean): Ranked[] {
   const { qual } = board
   type Row = Omit<Ranked, 'v'> & { qualified: boolean }
   const byId = new Map(players.map(p => [p.id, p]))
@@ -209,8 +210,10 @@ function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: Rank
     : side === 'hitting'
     ? rowsOf(board.batting, t => plateAppearances(t), t => plateAppearances(t) >= qual.minPa)
     : rowsOf(board.pitching, t => t.outs, t => t.outs >= qual.minOuts)
-  // The table's qualified chip starts lit whenever the bar is in force, and filters every sort.
-  const pool = qual.active ? rows.filter(r => r.qualified) : rows
+  // The table's qualified chip starts lit whenever the bar is in force, and filters every sort. A
+  // position filter (`keep`) narrows the same pool, as the board's `pos=` does before its chip.
+  const kept = keep ? rows.filter(r => keep(byId.get(r.id)!, r.totals)) : rows
+  const pool = qual.active ? kept.filter(r => r.qualified) : kept
   const asc = dir ? dir === 'asc' : !!col.lowerBetter
   return pool
     .map(r => ({ ...r, v: col.value(r.totals) }))
@@ -330,6 +333,26 @@ export function wpblLeaderPeek(ask: LeaderAsk, players: WpblPlayer[], board: Wpb
   if (value === '—') return null
   const others = ranked.slice(1).filter(r => cell(col, r.totals) === value).length
   return { name: top.name, others, value }
+}
+
+/**
+ * The top of the board a ranking row opens, for the search box's preview card: the first `n` rows,
+ * ranked and qualified as the table is, each with its place ("T-2" when another row prints the same
+ * figure). Through the same `rankedRows` as the leader peek, so the card and the row agree.
+ */
+export function wpblLeaderTop(ask: LeaderAsk, players: WpblPlayer[], board: WpblBoard, n = 5,
+  keep?: (player: WpblPlayer, totals: Totals) => boolean): { column: string; rows: { id: string; place: string; name: string; value: string }[] } | null {
+  const col = column(board, ask.side, ask.sort)
+  if (!col) return null
+  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null, keep)
+  const values = ranked.map(r => cell(col, r.totals))
+  const rows = ranked.slice(0, n).flatMap((r, i) => {
+    if (values[i] === '—') return []
+    const first = values.indexOf(values[i])
+    const tied = values.filter(v => v === values[i]).length > 1
+    return [{ id: r.id, place: `${tied ? 'T-' : ''}${first + 1}`, name: r.name, value: values[i] }]
+  })
+  return rows.length ? { column: col.label, rows } : null
 }
 
 /** One league figure: what the row says, and the board it opens. */
@@ -467,7 +490,8 @@ export function wpblClubPreview(team: WpblTeam, teams: WpblTeam[], games: WpblGa
         { label: 'GB', value: row.gamesBack ? row.gamesBack.toFixed(1) : '—' },
         { label: 'RS', value: String(row.runsFor) },
         { label: 'RA', value: String(row.runsAgainst) },
-        { label: 'DIFF', value: diff > 0 ? `+${diff}` : String(diff) },
+        // A true minus, as the Teams board draws its signed figures.
+        { label: 'DIFF', value: diff > 0 ? `+${diff}` : diff < 0 ? `−${-diff}` : '0' },
         { label: 'STRK', value: row.streak ? `${row.streak.type}${row.streak.count}` : '—' },
       ],
     }],

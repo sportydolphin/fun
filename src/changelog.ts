@@ -24,6 +24,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.281.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Cards for every search result',
+        full:  'On a computer, the card beside the search results now covers questions too: a ranking shows the top five, a club ranking all four clubs with the one asked about marked, and a position ranking the top five at that position.',
+      },
+      {
+        short: 'The latest matches for a Find question',
+        full:  'A search like “2 hit games” or “5 run innings” shows how often it happened, when first and last, who did it most, and the five latest games or innings with the club faced.',
+      },
+      {
+        short: 'The play for a first or a record',
+        full:  'A first, a milestone or a record shows the play itself: the play-by-play line, the game, inning, outs, runners, the count and pitches, the score after the play, batter and pitcher, and the clip’s picture when there is one.',
+      },
+    ],
+  },
+  {
     version: '1.280.0',
     date:    '2026-11-30',
     changes: [

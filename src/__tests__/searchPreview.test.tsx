@@ -40,6 +40,23 @@ describe('the preview card', () => {
     expect(await within(screen.getByTestId('search-preview')).findByText('Ayami Sato')).toBeInTheDocument()
   })
 
+  it('shows the top of the board for a ranking row', async () => {
+    setWide(true)
+    const user = userEvent.setup()
+    const resolveLeader: SearchBridgeState['resolveLeader'] = async () => ({ name: 'Denae Benites', others: 0, value: '11' })
+    const resolveBoardPreview = vi.fn<NonNullable<SearchBridgeState['resolveBoardPreview']>>(async () => ({
+      lines: [], facts: [],
+      table: { column: 'HR', rows: [{ place: '1', title: 'Denae Benites', subtitle: 'NY', value: '11' }, { place: '2', title: 'Jamie Mackay', subtitle: 'LA', value: '5' }] },
+    }))
+    render(<CommandPalette open onClose={() => {}} section="wpbl" idle={[]} searching={false} results={[]}
+      resolveLeader={resolveLeader} resolveBoardPreview={resolveBoardPreview} />)
+    await user.type(screen.getByRole('combobox'), 'most hr')
+    const pane = await screen.findByTestId('search-preview')
+    expect(await within(pane).findByText('Jamie Mackay')).toBeInTheDocument()
+    expect(within(pane).getByRole('columnheader', { name: 'HR' })).toBeInTheDocument()
+    expect(resolveBoardPreview.mock.calls[0][0]).toMatchObject({ side: 'hitting', sort: 'hr' })
+  })
+
   it('is not drawn on a phone', async () => {
     setWide(false)
     const user = userEvent.setup()
