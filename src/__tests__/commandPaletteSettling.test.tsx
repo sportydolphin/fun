@@ -47,6 +47,28 @@ describe('while the answers arrive', () => {
     expect(screen.queryByRole('option', { name: n => /^Standings/.test(n) && !/^Standings\s*Page$/.test(n) })).not.toBeInTheDocument()
   })
 
+  // The first Find row answered Never after `wait`: quick, it moves under the rows that happened;
+  // late (Nov 30, 2026: 800ms on a matchup), the reader has seen it, so it stays where it is.
+  const neverFirst = (wait: number) => vi.fn(async (href: string) => {
+    const first = !/pitching|allowed/i.test(decodeURIComponent(href))
+    if (first) await sleep(wait)
+    return { text: first ? 'Never' : '4 times · last Sep 3', target: null }
+  })
+
+  it('moves a row that never happened under the others when its answer comes quickly', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolveFindAnswer={neverFirst(0)} />)
+    await user.type(screen.getByRole('combobox'), '2 hits')
+    await waitFor(() => expect(screen.getAllByRole('option')[1]).toHaveTextContent('Never'))
+  })
+
+  it('leaves a row in place when its Never lands after it has been seen', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolveFindAnswer={neverFirst(700)} />)
+    await user.type(screen.getByRole('combobox'), '2 hits')
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Never'), { timeout: 2000 })
+  })
+
   it('asks for a Find row’s count once, and keeps it as the text moves on', async () => {
     const user = userEvent.setup()
     const resolveFindAnswer = vi.fn(async () => ({ text: '6 times · last Sep 3', target: null }))
@@ -61,6 +83,45 @@ describe('while the answers arrive', () => {
     expect(screen.getAllByRole('option')[0]).toHaveTextContent('6 times')
     await act(() => sleep(200))
     expect(resolveFindAnswer.mock.calls.length).toBe(asked)
+  })
+
+  // Until Nov 30, 2026 every key took the Compare row away and the answer put it back a beat later.
+  it('holds a lookup’s row while the next spelling of the same question is read, and drops it on new text', async () => {
+    const user = userEvent.setup()
+    const resolveCompare: SearchBridgeState['resolveCompare'] = async (a, b) => {
+      await sleep(150)
+      return { title: `Kelsie Whitmore vs ${b}`, subtitle: 'Seasons side by side', href: `/wpbl/compare/${b}` }
+    }
+    // A player row answers every spelling, so the box is never a miss, whose own hold would hide this.
+    const whitmore = { key: 'player-1', title: 'Kelsie Whitmore', subtitle: 'CF · SF', avatar: { fallbackText: 'K' }, onSelect: () => {} }
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[whitmore]} idle={[]} searching={false} resolveCompare={resolveCompare} />)
+    const box = screen.getByRole('combobox')
+    await user.type(box, 'whitmore vs ibarr')
+    await screen.findByRole('option', { name: /vs ibarr\b/ })
+    await user.type(box, 'a')
+    // The answer to "ibarr" stays up until "ibarra" has its own.
+    expect(screen.getByRole('option', { name: /vs ibarr\b/ })).toBeInTheDocument()
+    await screen.findByRole('option', { name: /vs ibarra\b/ })
+    await user.clear(box)
+    await user.type(box, 'standings')
+    expect(screen.queryByRole('option', { name: /Compare/ })).not.toBeInTheDocument()
+  })
+
+  it('spends an Enter on a held row once the row has its own answer', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const resolveCompare: SearchBridgeState['resolveCompare'] = async (a, b) => {
+      await sleep(150)
+      return { title: `Kelsie Whitmore vs ${b}`, subtitle: 'Seasons side by side', href: `/wpbl/compare/${b}` }
+    }
+    render(<CommandPalette open onClose={onClose} section="wpbl" results={[]} idle={[]} searching={false} resolveCompare={resolveCompare} />)
+    const box = screen.getByRole('combobox')
+    await user.type(box, 'whitmore vs ibarr')
+    await screen.findByRole('option', { name: /vs ibarr\b/ })
+    await user.type(box, 'a{Enter}')
+    expect(onClose).not.toHaveBeenCalled()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(window.location.pathname).toBe('/wpbl/compare/ibarra')
   })
 
   it('opens on what was typed before it was there, and goes on from it', async () => {

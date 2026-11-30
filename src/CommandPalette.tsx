@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Box, Dialog, IconButton, List, ListItemButton, Typography } from '@mui/material'
+import { Box, Dialog, IconButton, List, ListItemButton, Typography, useMediaQuery } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
-import { setSearchQuery, type AnswerGroup, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
+import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
 import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
@@ -17,6 +17,7 @@ import { chromePx, typePx } from './ui/scale'
 import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
 import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
+import { SearchPreviewPane } from './SearchPreviewPane'
 import { WPBL_NAV, WPBL_AWARDS_PATH, wpblPathFor } from './wpbl/routes'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE } from './mlb/routes'
@@ -102,6 +103,9 @@ interface Item {
   /** The question's own link, kept in Recent, when the row opens the one night or play it found
    *  instead (a Find answer's target). */
   questionHref?: string
+  /** An answer to an earlier spelling of the text, held on screen until this text's own lands
+   *  (`useHeldLookup`). Enter waits for it rather than opening the older question. */
+  stale?: boolean
   /** The finished question a row answers when it came from completing what was typed
    *  (`completeQuestion`): Tab writes it into the box, so the reader learns the phrase. */
   completes?: string
@@ -147,6 +151,17 @@ const LIT_HOLD_MS = 300
 /** How long typed text must sit unchanged before a miss shows the examples. On the way to "most
  *  walks", "most w" matches nothing, and the fifteen example rows flashed in for that one key. */
 const MISS_SETTLE_MS = 450
+/** The box's type. 1rem on a phone, never under 16px at the default text size: iOS Safari zooms the
+ *  whole page into an input set smaller than that when it takes focus, which every search did at
+ *  0.95rem (Nov 30, 2026). The ghost finish uses the same, or it would not line up with the letters. */
+const INPUT_TYPE = { xs: '1rem', sm: TYPE_SCALE.title } as const
+/** How long an Enter on a held row waits for the row's own answer before it is dropped. */
+const ENTER_WAIT_MS = 1500
+/** How soon after a Find row first shows its Never may still move it down: past this, it has been seen. */
+const NEVER_MOVE_MS = 400
+/** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
+const PREVIEW_DELAY_MS = 40
+const PREVIEW_AHEAD = 4
 /** Joins the parts of a cache key; no row key or question can contain it. */
 const KEY_SEP = '\u0001'
 
@@ -185,6 +200,41 @@ function useKeyedAnswers<T>(keys: readonly string[], ask: ((key: string) => Prom
     if (store.done.has(k)) out[k] = store.done.get(k) ?? null
   }
   return out
+}
+
+/** One text is the other typed on or backed off: the same question on its way, not a new one. */
+function sameQuestionOnItsWay(a: string, b: string): boolean {
+  const n = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+  const x = n(a), y = n(b)
+  return !!x && !!y && (x.startsWith(y) || y.startsWith(x))
+}
+
+/**
+ * A lookup asked of the section a beat after the last key (a compare, a first, a player's question),
+ * with its last answer held on screen while the next is worked out. `key` names the question, null
+ * when the text asks none; an answer for the same key is current whatever text it was read for.
+ * WHY THE HOLD: until Nov 30, 2026 each answer was kept with its text and dropped on the next key, so
+ * every keystroke took the Compare and named-player rows away and put them back 100 to 250ms later,
+ * and between the two "whitmore 2 hit games" showed the Find rows that leave the name out. An answer
+ * to an earlier spelling of the same question (`sameQuestionOnItsWay`) now stays, marked `stale`,
+ * until its successor lands; text that starts over drops it at once.
+ */
+function useHeldLookup<T>(text: string, key: string | null, ask: () => Promise<T | null>, delay: number, scope: unknown): { value: T; stale: boolean } | null {
+  const [got, setGot] = useState<{ text: string; key: string; value: T | null; scope: unknown } | null>(null)
+  const askRef = useRef(ask)
+  askRef.current = ask
+  useEffect(() => {
+    if (key == null) return
+    let live = true
+    const t = setTimeout(() => {
+      // A failure is no answer, so a held row never outlives a question that could not be read.
+      askRef.current().catch(() => null).then(value => { if (live) setGot({ text, key, value, scope }) })
+    }, delay)
+    return () => { live = false; clearTimeout(t) }
+  }, [text, key, delay, scope])
+  if (key == null || !got || got.scope !== scope || got.value == null) return null
+  if (got.key === key) return { value: got.value, stale: false }
+  return sameQuestionOnItsWay(got.text, text) ? { value: got.value, stale: true } : null
 }
 
 interface Group { label: string; items: Item[]; onClear?: () => void; /** Two columns from `sm` up. */ grid?: boolean }
@@ -438,7 +488,7 @@ const GROUP_LABEL_SX = {
   fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
 } as const
 
-export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, seasonCount = null, actions = [], takeTypeahead }: {
+export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, resolvePreview, seasonCount = null, actions = [], takeTypeahead }: {
   open: boolean
   onClose: () => void
   section: NavSection
@@ -467,6 +517,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   resolvePlayerQuestion?: SearchBridgeState['resolvePlayerQuestion']
   /** "7 times · last Sep 2" for a row that opens Find, from the search bridge (WPBL only). */
   resolveFindAnswer?: SearchBridgeState['resolveFindAnswer']
+  resolvePreview?: SearchBridgeState['resolvePreview']
   /** How many seasons the section has on record, from the search bridge. */
   seasonCount?: number | null
   /** The site's own actions (theme, settings, feedback), from the shell. */
@@ -511,11 +562,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     }
   }, [open, section, takeTypeahead])
 
-  // "A vs B", once the section has found both players. Kept with the text it answers, so a reply
-  // that lands after the reader has typed on is never shown against the newer text.
-  const [compare, setCompare] = useState<{ text: string; row: CompareRow } | null>(null)
-  // "SF vs NY sep 9", "Dodgers last night": the section's schedule answers, on the same terms as
-  // the compare row above (kept with its text, a beat after the last key).
+  // The section's lookups below ("A vs B", "SF vs NY sep 9", a first, a player's question) are each
+  // a `useHeldLookup`: asked a beat after the last key, the last answer held while the next is read.
   // A first is answered or it is no row: its link is the play, which only the answer knows.
   // THE QUESTION BEING TYPED, FINISHED: "inher" is "inherited runners" (completeQuestion). The readers
   // below ask about the typed text first and fall back to these, so a stat answers from its first
@@ -539,84 +587,60 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   const firstFinish = useMemo(() => (resolveFirsts && !typedFirst
     ? completions.find(c => parseFirstText(c, sectionClubs(section))) ?? null : null), [resolveFirsts, typedFirst, completions, section])
   const firstAsk = useMemo(() => typedFirst ?? (firstFinish ? parseFirstText(firstFinish, sectionClubs(section)) : null), [typedFirst, firstFinish, section])
-  const [firsts, setFirsts] = useState<{ text: string; rows: PlayAnswer[] } | null>(null)
-  useEffect(() => {
-    if (!firstAsk || !resolveFirsts) return
-    let live = true
-    // A beat after the last key like every other lookup: each ask walks a season's play log, and
-    // "first home run" read as a first at every letter from "first h" on.
-    const t = setTimeout(() => {
-      resolveFirsts(firstAsk).then(rows => { if (live) setFirsts({ text, rows }) }).catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, firstAsk, resolveFirsts, settle])
+  // A beat after the last key like every other lookup: each ask walks a season's play log, and
+  // "first home run" read as a first at every letter from "first h" on.
+  const firsts = useHeldLookup(text, firstAsk && resolveFirsts ? JSON.stringify(firstAsk) : null,
+    () => (firstAsk && resolveFirsts ? resolveFirsts(firstAsk) : Promise.resolve(null)), settle, resolveFirsts)
   // Video, game records and streaks: the section reads the words, so every settled text is asked, and
   // text that is none of them comes back empty without a read.
-  const [more, setMore] = useState<{ text: string; groups: AnswerGroup[] } | null>(null)
-  useEffect(() => {
-    if (!resolveMore || text.trim().length < 3) return
-    // "league lo" asks the league's LOB% on the way to typing it: the one finished question this
-    // asynchronous reader is given, since the league's figure is all it answers that the rows do not.
-    const asked = parseLeagueText(text) ? text : completions.find(c => parseLeagueText(c)) ?? text
-    let live = true
-    const t = setTimeout(() => {
-      resolveMore(asked).then(groups => { if (live) setMore({ text, groups }) }).catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, resolveMore, settle, completions])
+  // "league lo" asks the league's LOB% on the way to typing it: the one finished question this
+  // asynchronous reader is given, since the league's figure is all it answers that the rows do not.
+  const moreAsked = !resolveMore || text.trim().length < 3 ? null
+    : parseLeagueText(text) ? text : completions.find(c => parseLeagueText(c)) ?? text
+  const more = useHeldLookup(text, moreAsked,
+    () => (moreAsked != null && resolveMore ? resolveMore(moreAsked) : Promise.resolve(null)), settle, resolveMore)
 
   // A plate-appearance record, answered with its plays the same way.
   const paAsk = useMemo(() => (resolvePaRecord ? paRecordQuestion(section, text) : null), [text, section, resolvePaRecord])
-  const [paRecords, setPaRecords] = useState<{ text: string; rows: PlayAnswer[] } | null>(null)
-  useEffect(() => {
-    if (!paAsk || !resolvePaRecord) return
-    let live = true
-    const t = setTimeout(() => {
-      resolvePaRecord(paAsk).then(rows => { if (live) setPaRecords({ text, rows }) }).catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, paAsk, resolvePaRecord, settle])
+  const paRecords = useHeldLookup(text, paAsk && resolvePaRecord ? JSON.stringify(paAsk) : null,
+    () => (paAsk && resolvePaRecord ? resolvePaRecord(paAsk) : Promise.resolve(null)), settle, resolvePaRecord)
 
-  const [gameRows, setGameRows] = useState<{ text: string; rows: CompareRow[] } | null>(null)
-  useEffect(() => {
-    const q = resolveGames ? parseGameQuery(text, sectionClubs(section)) : null
-    if (!q || !resolveGames) return
-    let live = true
-    const t = setTimeout(() => {
-      resolveGames(q).then(rows => { if (live) setGameRows({ text, rows }) }).catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, section, resolveGames, settle])
+  const gameAsk = useMemo(() => (resolveGames ? parseGameQuery(text, sectionClubs(section)) : null), [text, section, resolveGames])
+  const gameRows = useHeldLookup(text, gameAsk ? JSON.stringify(gameAsk) : null,
+    () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames)
 
-  // A Find question naming players, read against the section's roster a beat after the last key, and
-  // kept with the text it answers like the compare row.
-  const [playerQs, setPlayerQs] = useState<{ text: string; rows: PlayerQuestionRow[] } | null>(null)
-  useEffect(() => {
-    if (!resolvePlayerQuestion || text.trim().split(/\s+/).length < 2) return
-    let live = true
-    const t = setTimeout(() => {
-      resolvePlayerQuestion(text).then(rows => { if (live) setPlayerQs({ text, rows }) }).catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, resolvePlayerQuestion, settle])
+  // A Find question naming players, read against the section's roster a beat after the last key. The
+  // section reads the names out of the words, so the whole text is the question.
+  // A half-typed last word ("whitmore 2 hi") reads nothing, so the finished questions are asked next,
+  // as the Find rows they replace already are (`typedOrFinished`), and then the words before it: the
+  // finisher has no phrase for "whitmore 2 hit g", which the Find parser reads as "2 hits" by
+  // leaving the "g" out. Without both, the named rows gave way at every other letter to the ones that
+  // leave the name out.
+  const playerAsked = resolvePlayerQuestion && text.trim().split(/\s+/).length >= 2 ? text : null
+  const playerQs = useHeldLookup(text, playerAsked, async () => {
+    if (playerAsked == null || !resolvePlayerQuestion) return null
+    const own = pastStat ? [] : await resolvePlayerQuestion(playerAsked)
+    if (own.length) return own
+    const before = /\s$/.test(playerAsked) ? null : playerAsked.replace(/\s*\S+$/, '')
+    const fallbacks = [...completions.slice(0, 2), ...(before && /\s/.test(before.trim()) ? [before] : [])]
+    for (const c of fallbacks) {
+      const rows = await resolvePlayerQuestion(c)
+      if (rows.length) return rows
+    }
+    return own
+  }, settle, resolvePlayerQuestion)
 
-  useEffect(() => {
-    // Two clubs read as a game question are not two players to compare: no lookup for them. Nor is a
-    // player and a club ("Sato vs hunters"), which the player rows above answer: matched as a second
-    // name, the club's word found whoever's name was nearest it.
+  // Two clubs read as a game question are not two players to compare: no lookup for them. Nor is a
+  // player and a club ("Sato vs hunters"), which the player rows above answer: matched as a second
+  // name, the club's word found whoever's name was nearest it.
+  const comparePair = useMemo(() => {
     const clubs = sectionClubs(section)
     const pair = resolveCompare && !parseGameQuery(text, clubs) ? parseCompareText(text) : null
-    if (pair && (soleClub(pair.a, clubs) || soleClub(pair.b, clubs))) return
-    if (!pair || !resolveCompare) return
-    let live = true
-    // A beat after the last key, since MLB's answer is two network calls per try.
-    const t = setTimeout(() => {
-      resolveCompare(pair.a, pair.b, pair.season)
-        .then(row => { if (live && row) setCompare({ text, row }) })
-        .catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, section, resolveCompare, settle])
+    return pair && !soleClub(pair.a, clubs) && !soleClub(pair.b, clubs) ? pair : null
+  }, [text, section, resolveCompare])
+  // A beat after the last key, since MLB's answer is two network calls per try.
+  const compare = useHeldLookup(text, comparePair ? JSON.stringify(comparePair) : null,
+    () => (comparePair && resolveCompare ? resolveCompare(comparePair.a, comparePair.b, comparePair.season) : Promise.resolve(null)), settle, resolveCompare)
 
   // "Whitmore avg": the player rows answer it in their subtitles, ".312 AVG · 2026", so a quick
   // question needs no click. Asked of the section for the first few player rows, a beat after the
@@ -714,19 +738,14 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // A club playing RIGHT NOW: "Dodgers" offers their live game above everything else, with the score
   // and the inning. Asked of the section's own game lookup for today, only when the text is a club and
   // nothing more (a day or a second club is already a game question, answered by the rows above).
-  const [liveRows, setLiveRows] = useState<{ text: string; rows: CompareRow[] } | null>(null)
-  useEffect(() => {
+  const liveClub = useMemo(() => {
     const clubs = sectionClubs(section)
-    const ids = resolveGames && !parseGameQuery(text, clubs) ? soleClub(text, clubs) : null
-    if (!ids || !resolveGames) return
-    let live = true
-    const t = setTimeout(() => {
-      resolveGames({ clubs: [ids], when: { date: todayIso() } })
-        .then(rows => { if (live) setLiveRows({ text, rows: rows.filter(r => r.live) }) })
-        .catch(() => {})
-    }, settle)
-    return () => { live = false; clearTimeout(t) }
-  }, [text, section, resolveGames, settle])
+    return resolveGames && !parseGameQuery(text, clubs) ? soleClub(text, clubs) : null
+  }, [text, section, resolveGames])
+  const liveRows = useHeldLookup(text, liveClub ? JSON.stringify(liveClub) : null,
+    () => (liveClub && resolveGames
+      ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } }).then(rows => rows.filter(r => r.live))
+      : Promise.resolve(null)), settle, resolveGames)
 
   // "Ohtani" on WPBL, "Whitmore" on MLB: one row into the other section, asked only once this one
   // has finished and found no player, and only for text that is a plain name (no stat, year or
@@ -744,7 +763,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   }, [text, section, ownPlayers, searching])
 
   const change = (v: string) => {
-    setText(v); setActive(0); lit.current = null
+    setText(v); setActive(0); lit.current = null; enterWhenFresh.current = null
     // "whitmore hr" searches names for "whitmore": the stat and any year are for the rows above,
     // and no player is called "whitmore hr". The year goes along on its own, so "Ohtani 2023"
     // opens Ohtani on 2023, and so does a part of the card: "Ohtani splits" opens him at the splits.
@@ -812,23 +831,25 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       ].filter(g => g.items.length)
     }
 
-    const gameItem = (r: CompareRow): Item => ({
+    const gameItem = (stale: boolean) => (r: CompareRow): Item => ({
       key: `game-${r.href}`, kind: 'game' as const, title: r.title, subtitle: r.subtitle, href: r.href,
-      icon: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
+      icon: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale,
     })
-    const asked = gameRows && gameRows.text === text ? gameRows.rows : []
+    const asked = gameRows?.value ?? []
     // Live games lead, whichever lookup found them: a reader typing a club mid-game wants the game.
-    const liveGames: Item[] = [...asked.filter(r => r.live), ...(liveRows && liveRows.text === text ? liveRows.rows : [])]
-      .filter((r, i, all) => all.findIndex(o => o.href === r.href) === i).map(gameItem)
-    const games: Item[] = asked.filter(r => !r.live).map(gameItem)
+    const liveGames: Item[] = [
+      ...asked.filter(r => r.live).map(gameItem(!!gameRows?.stale)),
+      ...(liveRows?.value ?? []).map(gameItem(!!liveRows?.stale)),
+    ].filter((r, i, all) => all.findIndex(o => o.href === r.href) === i)
+    const games: Item[] = asked.filter(r => !r.live).map(gameItem(!!gameRows?.stale))
     const matchups: Item[] = matchupSuggestions(section, text).map(m => ({
       key: m.key, kind: 'matchup', title: m.title, subtitle: 'Season series · every meeting', href: m.href,
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
-    const compared: Item[] = compare && compare.text === text ? [{
-      key: `compare-${compare.row.href}`, kind: 'compare', title: compare.row.title,
-      subtitle: `Compare · ${compare.row.subtitle}`, href: compare.row.href,
-      icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
+    const compared: Item[] = compare ? [{
+      key: `compare-${compare.value.href}`, kind: 'compare', title: compare.value.title,
+      subtitle: `Compare · ${compare.value.subtitle}`, href: compare.value.href,
+      icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: compare.stale,
     }] : []
     const clubPages: Item[] = clubPageSuggestions(section, text).map(s => ({
       key: s.key, kind: 'club_page', title: s.title, subtitle: 'Club page', href: s.href,
@@ -867,7 +888,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       icon: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }] : []
     // A plate-appearance record opens its play; the "N tied" row after the plays opens Find.
-    const paRows: Item[] = (paRecords && paRecords.text === text ? paRecords.rows : []).map(r => isClip(r) ? clipItem(r, 'record') : ({
+    const paRows: Item[] = (paRecords?.value ?? []).map(r => isClip(r) ? { ...clipItem(r, 'record'), stale: paRecords!.stale } : ({ stale: paRecords!.stale,
       key: r.key, kind: 'record', title: r.title,
       ...(r.detail.startsWith('Find · ') ? { subtitle: r.detail } : { answer: r.detail, subtitle: 'Record · Play-by-play' }),
       href: r.href, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: r.open,
@@ -882,15 +903,15 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A first, a last and a milestone are the same row; the group says which was asked. One still to
     // come opens Find rather than a play, and says so.
     const firstGroup = firstAsk?.which === 'last' ? 'Latest' : typeof firstAsk?.which === 'number' ? 'Milestones' : 'Firsts'
-    const firstRows: Item[] = (firsts && firsts.text === text ? firsts.rows : []).map(f => isClip(f) ? { ...clipItem(f, 'first'), completes: firstFinish ?? undefined } : ({
+    const firstRows: Item[] = (firsts?.value ?? []).map(f => isClip(f) ? { ...clipItem(f, 'first'), completes: firstFinish ?? undefined, stale: firsts!.stale } : ({ stale: firsts!.stale,
       key: f.key, kind: 'first', title: f.title, answer: f.detail, completes: firstFinish ?? undefined,
       subtitle: `${firstGroup} · ${f.href.includes('board=find') ? 'Find' : 'Play-by-play'}`, href: f.href,
       icon: <Flag sx={{ fontSize: ICON_SIZE.md }} />, onOpen: f.open,
     }))
-    const moreGroups = (more && more.text === text ? more.groups : []).map(g => ({
+    const moreGroups = (more?.value ?? []).map(g => ({
       label: g.label,
       items: g.rows.map((r): Item => ({
-        key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open,
+        key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open, stale: more!.stale,
         subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? 'Player' : 'Streak',
         icon: g.icon === 'video' ? <PlayCircleOutlined sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'game' ? <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />
@@ -939,10 +960,10 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // NAMED PLAYERS: a batter against a pitcher leads the compare row for the same two names, and a
     // player's own question leads the Find readings, whose versions without the name ("not used:
     // whitmore") then answer a question nobody asked.
-    const named = playerQs && playerQs.text === text ? playerQs.rows : []
+    const named = playerQs?.value ?? []
     const playerItem = (r: PlayerQuestionRow): Item => ({
       key: r.key, kind: 'finder', title: r.title, subtitle: `Find · ${r.subtitle}`, href: r.href,
-      icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
+      icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: playerQs!.stale,
     })
     const matchupRows = named.filter(r => r.matchup).map(playerItem)
     const findRows = [...named.filter(r => !r.matchup).map(playerItem), ...(named.length ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
@@ -1023,8 +1044,23 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   const findHrefs = useMemo(() => [...new Set(rawGroups.flatMap(g => g.items)
     .filter(findAnswerable).map(i => i.href!))].slice(0, ANSWERED_FIND_ROWS), [rawGroups])
   const byHref = useKeyedAnswers(findHrefs, resolveFindAnswer ?? null, settle, resolveFindAnswer)
+  // A NEVER THAT LANDS LATE STAYS WHERE IT IS. A slow count ("Ibarra vs Whitmore", a matchup read off
+  // the play log) came back Never 800ms after the last key and moved the row under the Compare row
+  // the reader was already looking at (Nov 30, 2026 measurement). Demoted only when the answer lands
+  // within NEVER_MOVE_MS of the row first showing; after that the row keeps its place and reads Never
+  // in the quieter ink. Kept by link for the open, as the answers are.
+  const pendingSince = useRef(new Map<string, number>())
+  const stayPut = useRef(new Set<string>())
+  useLayoutEffect(() => { if (open) { pendingSince.current.clear(); stayPut.current.clear() } }, [open])
   const groups = useMemo<Group[]>(() => {
     const asked = new Set(findHrefs)
+    const now = performance.now()
+    for (const href of findHrefs) {
+      if (!(href in byHref)) { if (!pendingSince.current.has(href)) pendingSince.current.set(href, now); continue }
+      const since = pendingSince.current.get(href)
+      if (byHref[href]?.text === 'Never' && since != null && now - since > NEVER_MOVE_MS) stayPut.current.add(href)
+    }
+    const demoted = (i: Item) => i.answer === 'Never' && !stayPut.current.has(i.questionHref ?? i.href ?? '')
     const decorated = rawGroups.map(g => ({
       ...g,
       items: g.items.map(i => {
@@ -1045,11 +1081,11 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       })
         // A question that never happened is still an answer, but not the one to lead with: "Ayami
         // Sato vs Hunters · Never · Batting lines" sat above the pitching lines that had happened.
-        .sort((a, b) => Number(a.answer === 'Never') - Number(b.answer === 'Never')),
+        .sort((a, b) => Number(demoted(a)) - Number(demoted(b))),
     }))
     // A whole group that never happened goes after the groups that did, ahead of the names and pages:
     // "Whitmore vs Ibarra" led with a batter-vs-pitcher row reading Never, over the comparison.
-    const never = (g: Group) => g.items.length > 0 && g.items.every(i => i.answer === 'Never')
+    const never = (g: Group) => g.items.length > 0 && g.items.every(demoted)
     const firstPlain = decorated.findIndex(g => g.items.some(i => i.kind === 'result' || i.kind === 'page' || i.kind === 'other_section' || i.kind === 'action'))
     const cut = firstPlain < 0 ? decorated.length : firstPlain
     const questions = decorated.slice(0, cut)
@@ -1115,6 +1151,17 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     ? { typed: typedText.length, shown: 0, q: typedText.slice(0, 40) }
     : { typed: typedText.length, shown: flat.length }
 
+  // THE PREVIEW CARD, on a desktop wide enough for it beside the list. Always there at that width, so
+  // the box keeps one size as the reader types: a row with no card shows what it says of itself.
+  // Read for the lit row and the first few player and club rows, so arrowing down them is instant.
+  const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
+  const previewing = wide && !!resolvePreview
+  const litItem = flat[current] ?? null
+  const previewKeys = useMemo(() => (previewing
+    ? [...new Set([litItem?.rowKey, ...flat.filter(i => i.rowKey).slice(0, PREVIEW_AHEAD).map(i => i.rowKey)].filter((k): k is string => !!k))]
+    : []), [previewing, flat, litItem])
+  const previews = useKeyedAnswers(previewKeys, resolvePreview ?? null, PREVIEW_DELAY_MS, resolvePreview)
+
   // Keep the lit row in view as the arrows move it. Optional, since jsdom has no scrollIntoView.
   useEffect(() => {
     listRef.current?.querySelector(`#cmdk-opt-${current}`)?.scrollIntoView?.({ block: 'nearest' })
@@ -1156,12 +1203,33 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     if (item.href && item.kind !== 'example') navigate(item.href)
   }
 
+  // ENTER ON A HELD ROW WAITS FOR ITS OWN ANSWER. A row held from an earlier spelling ("whitmore vs
+  // iba" still showing the answer to "whitmore vs ib") is the older question; Enter a beat after the
+  // last key would open it. So the press is kept and spent on the lit row once nothing lit is held,
+  // which is whatever the settled list leads with. Given up after ENTER_WAIT_MS, or on the next key.
+  const enterWhenFresh = useRef<number | null>(null)
+  const activateRef = useRef(activate)
+  activateRef.current = activate
+  useEffect(() => {
+    const at = enterWhenFresh.current
+    if (at == null) return
+    const item = flat[current]
+    if (performance.now() - at > ENTER_WAIT_MS) { enterWhenFresh.current = null; return }
+    if (!item || item.stale || !answered) return
+    enterWhenFresh.current = null
+    activateRef.current(item)
+  }, [flat, current, answered])
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); choose((current + 1) % Math.max(1, flat.length)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); choose((current - 1 + flat.length) % Math.max(1, flat.length)) }
     // Enter on a miss does nothing: the lit row is an example, and swapping the reader's text for it
     // would lose what they typed.
-    else if (e.key === 'Enter' && flat[current] && (answered || !typedText)) { e.preventDefault(); activate(flat[current]) }
+    else if (e.key === 'Enter' && flat[current] && (answered || !typedText)) {
+      e.preventDefault()
+      if (flat[current].stale) enterWhenFresh.current = performance.now()
+      else activate(flat[current])
+    }
     // TAB COMPLETES: the lit row's name goes into the box, so "whit" Tab is "Kelsie Whitmore" and the
     // reader can go on to type " avg" or " game log" after it. Only while something is typed, and
     // never Shift+Tab, so the key still leaves the box when there is nothing to complete.
@@ -1220,10 +1288,14 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
         [`${theme.breakpoints.up('sm')} and (prefers-reduced-motion: no-preference)`]: {
           animation: 'cmdkIn 180ms cubic-bezier(0.2, 0, 0, 1)',
         },
-        width: `min(${chromePx(600)}, calc(100vw - 32px))`,
+        width: `min(${chromePx(previewing ? 920 : 600)}, calc(100vw - 32px))`,
         // Near the top on a phone, so the rows sit above the on-screen keyboard rather than under it.
         m: 2, mt: { xs: 1.5, sm: '10vh' },
-        maxHeight: { xs: 'min(75vh, calc(100dvh - 24px))', sm: '75vh' },
+        // ONE HEIGHT, WHATEVER THE ROWS. Sized to its rows, the box grew and shrank as each answer
+        // landed, and its footer moved by up to 596px while a page loaded under it (Nov 30, 2026
+        // sweep, `?search=` routes). A fixed height keeps the input, the footer and the preview card
+        // still; the list scrolls inside it.
+        height: { xs: 'min(75vh, calc(100dvh - 24px))', sm: `min(${chromePx(560)}, 75vh)` },
         borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column',
       }) } }}
     >
@@ -1235,7 +1307,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
           // Hidden from assistive tech: the combobox already names the lit row, which says the same.
           <Box aria-hidden data-testid="cmdk-ghost" sx={{
             position: 'absolute', inset: 0, py: 0.5, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
-            fontSize: TYPE_SCALE.title, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
+            fontSize: INPUT_TYPE, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
           }}>
             <Box component="span" sx={{ color: 'transparent' }}>{text}</Box>
             <Box component="span" sx={{ color: 'text.secondary' }}>{ghost}</Box>
@@ -1248,7 +1320,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
           value={text}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => change(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="A player, a club, a game, a stat or a question"
+          placeholder="Players, clubs, games, stats"
           role="combobox"
           aria-label="Search players, clubs, pages or a stat question"
           aria-expanded
@@ -1258,18 +1330,20 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
           enterKeyHint="go"
           sx={{
             flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 0.5,
-            fontSize: TYPE_SCALE.title, fontFamily: 'inherit', color: 'text.primary',
+            fontSize: INPUT_TYPE, fontFamily: 'inherit', color: 'text.primary',
             '&::placeholder': { color: 'text.secondary' },
             position: 'relative', lineHeight: 'normal',
           }}
         />
         </Box>
         {/* A phone has no Escape key, and the backdrop is a thin strip under a keyboard. */}
-        <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ color: 'text.secondary', flexShrink: 0 }}>
+        {/* A thumb's size on a phone: MUI's small button is 28px there. */}
+        <IconButton size="small" aria-label="Close search" onClick={onClose} sx={{ color: 'text.secondary', flexShrink: 0, p: { xs: 1.25, sm: 0.625 } }}>
           <Close sx={{ fontSize: ICON_SIZE.md }} />
         </IconButton>
       </Box>
-      <Box sx={{ overflowY: 'auto', flex: 1 }}>
+      <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      <Box sx={{ overflowY: 'auto', flex: 1, minWidth: 0 }}>
         {empty && (
           <Typography sx={{ px: 2, pt: 2, pb: 0.5, fontSize: TYPE_SCALE.body, color: 'text.secondary', textAlign: 'center' }}>
             Nothing matches. A stat question needs a number and a stat, like “2 home runs”.
@@ -1342,6 +1416,16 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
             </React.Fragment>
           ))}
         </List>
+      </Box>
+      {previewing && (
+        <Box sx={{ width: chromePx(320), flexShrink: 0, borderLeft: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <SearchPreviewPane
+            row={answered || !typedText ? litItem : null}
+            preview={litItem?.rowKey ? previews[litItem.rowKey] ?? null : null}
+            loading={!!litItem?.rowKey && !(litItem.rowKey in previews)}
+          />
+        </Box>
+      )}
       </Box>
       <Box sx={{ px: 2, py: 0.75, borderTop: '1px solid', borderColor: 'divider', display: { xs: 'none', sm: 'block' } }}>
         <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>

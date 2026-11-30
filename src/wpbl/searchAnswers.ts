@@ -20,7 +20,7 @@
 import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
 import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, standingsFinals, type SeasonScope } from './season'
-import { fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
+import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
 import { compareRows, overallSample } from './leaderOrder'
 import type { WobaWeights } from './derive/linearWeights'
@@ -240,8 +240,14 @@ function placeText(ranked: Ranked[], col: Col<Totals>, id: string): string | nul
  */
 export function wpblPlayerAnswer(player: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard, players: readonly WpblPlayer[] = []): string | null {
   const own = { hitting: board.batting.get(player.id), pitching: board.pitching.get(player.id), overall: board.value?.get(player.id) }
+  // A side the player barely plays is not theirs: "sato hr" read Ayami Sato's two plate appearances
+  // as "0 HR" (Nov 30, 2026), when a pitcher's home runs are the ones allowed. The word's lean only
+  // decides for a two-way player with a real sample on both sides, the bar the season line uses.
+  const sample = { hitting: own.hitting ? plateAppearances(own.hitting) : 0, pitching: battersFaced(own.pitching) }
+  const plays = (s: 'hitting' | 'pitching') => sample[s] >= LINE_MIN_SAMPLE || sample[s] >= sample[s === 'hitting' ? 'pitching' : 'hitting']
   const sides = (['hitting', 'pitching', 'overall'] as const).filter(s => ask.columns[s] && own[s])
-  const side = sides.length > 1 ? (sides.includes('overall') ? 'overall' : ask.lean ?? 'hitting') : sides[0]
+  const played = sides.filter(s => s === 'overall' || plays(s))
+  const side = played.length > 1 ? (played.includes('overall') ? 'overall' : ask.lean ?? 'hitting') : played[0] ?? sides[0]
   if (!side) return null
   const col = column(board, side, ask.columns[side]!)
   if (!col) return null
@@ -250,6 +256,9 @@ export function wpblPlayerAnswer(player: WpblPlayer, ask: PlayerStatAsk, board: 
   const place = players.length ? placeText(rankedRows(board, players, side, col, null), col, player.id) : null
   return [`${value} ${col.label}`, board.span, place].filter(Boolean).join(' · ')
 }
+
+/** Batters faced, or the outs and the batters who reached where a line does not carry it. */
+const battersFaced = (t: WpblPitchingTotals | undefined) => (t ? t.bf || t.outs + t.h + t.bb : 0)
 
 /** The stats a player row shows when only a name was typed, by side, from the board's own columns. */
 const LINE_COLUMNS = { hitting: ['avg', 'hr', 'rbi'], pitching: ['era', 'so', 'ip'] } as const
@@ -384,3 +393,84 @@ const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', '
 
 type LeagueSide = 'hitting' | 'pitching' | 'overall'
 
+
+/** The preview card's figures by side: a season's headline eight, two rows of four on the card. */
+const PREVIEW_COLUMNS = {
+  hitting: ['g', 'avg', 'obp', 'slg', 'hr', 'rbi', 'sb', 'ops'],
+  pitching: ['g', 'w', 'l', 'era', 'ip', 'so', 'bb', 'whip'],
+} as const
+
+/**
+ * The desktop preview card's figures for a player: the bigger side's eight, and a two-way player's
+ * other side as well once it has a real sample (LINE_MIN_SAMPLE), as the row's season line does.
+ * Through the board's columns, so a figure reads exactly as the stats table prints it. Empty for a
+ * player with no line in the span.
+ */
+export function wpblPreviewLines(player: WpblPlayer, board: WpblBoard): { label: string; stats: { label: string; value: string }[] }[] {
+  const bat = board.batting.get(player.id)
+  const pit = board.pitching.get(player.id)
+  const sides = ([['hitting', bat ? plateAppearances(bat) : 0, bat], ['pitching', pit?.bf ?? 0, pit]] as const)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .filter(([, n], i) => i === 0 || n >= LINE_MIN_SAMPLE)
+  return sides.map(([side, , t]) => ({
+    label: `${board.span} ${side}`,
+    stats: PREVIEW_COLUMNS[side].flatMap(key => {
+      const col = column(board, side, key)
+      return col && t ? [{ label: col.label, value: cell(col, t) }] : []
+    }),
+  }))
+}
+
+const ordinal = (n: number) => {
+  const ten = n % 100
+  return `${n}${ten >= 11 && ten <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'}`
+}
+const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+/**
+ * The desktop preview card for a club: its place and record in the current season, the standings'
+ * own figures, and its last result (a playoff game included) and next game. The table is the
+ * regular-season finals only (`computeStandings` reads `standingsFinals`), cut to the season first,
+ * since `games` is every season's schedule. Null before the club has a season.
+ */
+export function wpblClubPreview(team: WpblTeam, teams: WpblTeam[], games: WpblGame[], abbr: (id: string) => string) {
+  const season = currentSeason(games)
+  if (season == null) return null
+  const year = gamesInSeason(games, season)
+  const table = computeStandings(teams, year)
+  const at = table.findIndex(r => r.team.id === team.id)
+  const row = table[at]
+  if (!row) return null
+  const mine = year.filter(g => g.home_team_id === team.id || g.away_team_id === team.id)
+  const last = mine.filter(g => g.status === 'final').sort((a, b) => b.game_date.localeCompare(a.game_date))[0]
+  const next = mine.filter(g => g.status === 'scheduled').sort((a, b) => a.game_date.localeCompare(b.game_date))[0]
+  const result = (g: WpblGame) => {
+    const home = g.home_team_id === team.id
+    const us = (home ? g.home_score : g.away_score) ?? 0
+    const them = (home ? g.away_score : g.home_score) ?? 0
+    return `${us > them ? 'W' : 'L'} ${us}–${them} ${home ? 'vs' : 'at'} ${abbr(home ? g.away_team_id : g.home_team_id)}`
+  }
+  const facts = [
+    ...(last ? [{ label: 'Last', value: `${shortDate(last.game_date)} · ${result(last)}` }] : []),
+    ...(next ? [{ label: 'Next', value: `${shortDate(next.game_date)} · ${next.home_team_id === team.id ? 'vs' : 'at'} ${abbr(next.home_team_id === team.id ? next.away_team_id : next.home_team_id)}` }] : []),
+  ]
+  const diff = row.runsFor - row.runsAgainst
+  return {
+    kicker: `${row.wins}–${row.losses} · ${ordinal(at + 1)}${row.gamesBack ? ` · ${row.gamesBack.toFixed(1)} GB` : ''}`,
+    lines: [{
+      label: `${season} standings`,
+      stats: [
+        { label: 'W', value: String(row.wins) },
+        { label: 'L', value: String(row.losses) },
+        { label: 'PCT', value: fmtRate(row.pct) },
+        { label: 'GB', value: row.gamesBack ? row.gamesBack.toFixed(1) : '—' },
+        { label: 'RS', value: String(row.runsFor) },
+        { label: 'RA', value: String(row.runsAgainst) },
+        { label: 'DIFF', value: diff > 0 ? `+${diff}` : String(diff) },
+        { label: 'STRK', value: row.streak ? `${row.streak.type}${row.streak.count}` : '—' },
+      ],
+    }],
+    facts,
+  }
+}
