@@ -13,7 +13,10 @@ export const MOST_SEARCHED = 3
  */
 let asked: Promise<string[]> | null = null
 export function fetchWpblMostSearched(): Promise<string[]> {
-  asked ??= Promise.resolve(supabase.rpc('wpbl_most_searched', { days_back: 30, lim: MOST_SEARCHED }))
+  // Called inside the promise, so a client that throws as it is called (a test's stand-in without
+  // `rpc`) is a failed read like any other rather than an error that takes the search down with it.
+  asked ??= Promise.resolve()
+    .then(() => supabase.rpc('wpbl_most_searched', { days_back: 30, lim: MOST_SEARCHED }))
     .then(({ data, error }) => {
       if (error) throw error
       return ((data ?? []) as { player_id: string }[]).map(r => r.player_id)

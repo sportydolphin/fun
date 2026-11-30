@@ -28,6 +28,7 @@ import {
 import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season'
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
+import { wpblPageContext } from '../searchContext'
 
 /** The empty result list, one array for good: the bridge compares by identity, and a fresh `[]`
  *  per publish would wake every subscriber to say nothing changed. */
@@ -101,7 +102,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, resolveContext: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -129,6 +130,10 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // The season's WAR leaders, from the same stored rows, for the empty box. Kept from the last
   // visit when the stored season is not current, since the lines fallback carries no WAR.
   const [leaders, setLeaders] = useState<string[]>(cached.leaders)
+  // Who has pitched this season, from the same stored rows. The roster's position does not say:
+  // a two-way player is listed at the other position ("CF"), and the page group offers the pitch
+  // mix only to someone who pitches (searchContext.ts).
+  const [pitched, setPitched] = useState<ReadonlySet<string>>(() => new Set(cached.pitched))
   const [popular, setPopular] = useState<string[]>(cached.popular)
   const [searchUsed, setSearchUsed] = useState(false)
   useEffect(() => onFirstSearchFocus(() => setSearchUsed(true)), [])
@@ -158,6 +163,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
             : buildPositionIndex(inSeason((await fetchWpblAllLines()).batting, games, year), games)
         if (cancelled) return
         setPositionIndex(index)
+        if (stored) setPitched(new Set(stored.rows.filter(r => r.scope === 'regular' && (r.pitching?.outs ?? 0) > 0).map(r => r.player_id)))
         if (stored?.current) {
           setLeaders(stored.rows
             .filter(r => r.scope === 'regular' && r.player_id !== LEAGUE_ROW && r.value)
@@ -176,8 +182,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
 
   // Only the live answer is kept: writing the cached copy back would only restamp it.
   useEffect(() => {
-    saveSearchIndex({ players: livePlayers, teams: liveTeams, positions: [...positionIndex], leaders, popular })
-  }, [livePlayers, liveTeams, positionIndex, leaders, popular])
+    saveSearchIndex({ players: livePlayers, teams: liveTeams, positions: [...positionIndex], leaders, popular, pitched: [...pitched] })
+  }, [livePlayers, liveTeams, positionIndex, leaders, popular, pitched])
 
   // Recent searches: the players and teams opened from the header search, newest first, so
   // the empty-query dropdown has something to show (opening a player page is the retention
@@ -393,6 +399,16 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   useEffect(() => {
     if (searchActive) updateSearchBridge({ resolveGames })
   }, [resolveGames, searchActive])
+  // The page in view, as the empty box's first group (searchContext.ts).
+  const resolveContext = useCallback((pathname: string) => wpblPageContext(pathname, {
+    // The reader's own day, not UTC's: at 9pm in California UTC is already tomorrow, and tonight's
+    // game would read as past.
+    players, teams, games, today: new Date().toLocaleDateString('en-CA'),
+    positionOf: p => [displayPositionFromIndex(p, positionIndex).label, pitched.has(p.id) ? 'P' : null].filter(Boolean).join(' ') || null,
+  }), [players, teams, games, positionIndex, pitched])
+  useEffect(() => {
+    if (searchActive) updateSearchBridge({ resolveContext })
+  }, [resolveContext, searchActive])
   // For "most hr all time", which the one-season stats table answers only while there is one.
   const seasonCount = useMemo(() => seasonsOnRecord(games).length, [games])
   useEffect(() => {

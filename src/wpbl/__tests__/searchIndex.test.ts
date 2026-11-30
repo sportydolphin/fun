@@ -11,6 +11,7 @@ const index: WpblSearchIndex = {
   positions: [['p1', { position: 'ss', games: 9, fielded: 10 }]],
   leaders: ['p1'],
   popular: ['p1'],
+  pitched: ['p1'],
 }
 
 describe('search index', () => {
@@ -32,7 +33,7 @@ describe('search index', () => {
 
   it('keeps a copy written before the leaders were', () => {
     localStorage.setItem('sd:wpblSearchIndex:v1', JSON.stringify({ players: [player], teams: [team], positions: [] }))
-    expect(readSearchIndex()).toEqual({ players: [player], teams: [team], positions: [], leaders: [], popular: [] })
+    expect(readSearchIndex()).toEqual({ players: [player], teams: [team], positions: [], leaders: [], popular: [], pitched: [] })
   })
 
   it('reads nothing from a copy it cannot trust', () => {

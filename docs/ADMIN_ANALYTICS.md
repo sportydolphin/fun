@@ -283,6 +283,9 @@ them are load-bearing:
   "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
   (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
   `admin_search_log` in `totals.completed` and on each log row.
+- **`kind: 'context'` is a row of the page group** (Nov 30, 2026): the empty box's first group, the
+  page it was opened on (a player's game log, a club's roster). Its "Compare with…" row fills the box
+  and keeps it open, so it is counted as `example`, with that title, like every pick that does not leave.
 - **`wpbl_search_picked` with `source: 'result'` is public in aggregate since Nov 30, 2026.**
   `wpbl_most_searched` (anon-callable, security definer) counts the browsers that picked each
   player from search results over 30 days, for the empty box's "Most searched". It returns a

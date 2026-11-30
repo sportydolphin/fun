@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, IconButton, List, ListItemButton, Typography } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
-import { setSearchQuery, type AnswerGroup, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow } from './mlb/state/SearchBridgeContext'
+import { setSearchQuery, type AnswerGroup, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
 import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
@@ -45,7 +45,7 @@ import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
 // 'suggestion' is a player the empty box offers that the reader did not open before: WPBL's "Most
 // searched" and "WAR leaders" (from Nov 30, 2026; they were 'recent' until then, which counted them
 // as the reader's own). Before Oct 2026 it was MLB's "Your team" / "Trending" rows.
-export type PickKind = 'club_page' | 'game' | 'matchup' | 'compare' | 'finder' | 'leader' | 'team_rank' | 'record' | 'first' | 'definition' | 'result' | 'other_section' | 'recent' | 'suggestion' | 'page' | 'action' | 'example'
+export type PickKind = 'club_page' | 'game' | 'matchup' | 'compare' | 'finder' | 'leader' | 'team_rank' | 'record' | 'first' | 'definition' | 'result' | 'other_section' | 'recent' | 'suggestion' | 'page' | 'action' | 'example' | 'context'
 
 /** Something the site DOES rather than a page it has: dark mode, settings, feedback. The shell owns
  *  each one (its dialogs and the theme live there), so it hands them in. */
@@ -411,11 +411,20 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   return <>{out}</>
 }
 
+/** A page row's icon, by the name the section gave it (PaletteContextRow.icon). */
+const CONTEXT_ICON: Record<NonNullable<PaletteContextRow['icon']>, React.ReactNode> = {
+  compare: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />,
+  part: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />,
+  game: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />,
+  series: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />,
+  club: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
+}
+
 const GROUP_LABEL_SX = {
   fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
 } as const
 
-export default function CommandPalette({ open, onClose, section, results, idle, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, seasonCount = null, actions = [], takeTypeahead }: {
+export default function CommandPalette({ open, onClose, section, results, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, resolveMore, seasonCount = null, actions = [], takeTypeahead }: {
   open: boolean
   onClose: () => void
   section: NavSection
@@ -423,6 +432,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   results: SearchResultRow[]
   /** What to show before anything is typed, ahead of the pages. */
   idle: PaletteIdleGroup[]
+  /** The page the box was opened on, as the first group of the empty box (PaletteContext). */
+  context?: PaletteContext | null
   searching: boolean
   /** The section's "A vs B" lookup, from the search bridge. */
   resolveCompare?: SearchBridgeState['resolveCompare']
@@ -755,7 +766,17 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
       const clearRecent = sectionRecent?.onClear || recentQs.length
         ? () => { sectionRecent?.onClear?.(); clearRecentQuestions(section); setRecentQs([]); setRowPicks({}) }
         : undefined
+      // What was typed into the box by a "Compare with…" row is a question still being asked, so the
+      // row keeps the box open and is counted as an example is (ADMIN_ANALYTICS: an example pick
+      // is not an outcome). Every other page row leaves, as a 'context' pick.
+      const pageItems: Item[] = (context?.rows ?? []).map((r: PaletteContextRow) => r.fill != null
+        ? { key: `ctx-${r.key}`, kind: 'example' as const, title: r.title, subtitle: r.subtitle, icon: CONTEXT_ICON[r.icon ?? 'part'],
+            onOpen: () => { change(r.fill!); inputRef.current?.focus() } }
+        : { key: `ctx-${r.key}`, kind: 'context' as const, title: r.title, subtitle: r.subtitle, href: r.href, avatar: r.avatar,
+            icon: r.avatar ? undefined : CONTEXT_ICON[r.icon ?? 'part'],
+            onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })
       return [
+        ...(context ? [{ label: context.label, items: pageItems }] : []),
         { label: 'Recent', items: recent, onClear: clearRecent },
         ...idle.filter(g => g !== sectionRecent).map(g => ({ label: g.label, items: g.rows.map(rowItem(g.kind)), onClear: g.onClear })),
         // The headline few, then "?" for the rest. Twenty-seven rows under the players pushed the
@@ -967,7 +988,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
+  }, [text, results, idle, context, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1044,6 +1065,10 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   // never chose follow a row down when its answer came back Never: the row that leads now is the one
   // the box means, and the demoted row is no longer what Enter should open.
   const lit = useRef<{ key: string; at: number; chosen: boolean } | null>(null)
+  // Each open starts at the top row. Kept from the last open, the lit key walked the highlight down
+  // to wherever that row now sits: under the page group (Nov 30, 2026), that was Recent's first row,
+  // so Enter on a club's page opened a glossary question. Before the effect below, so it sees none.
+  useLayoutEffect(() => { if (open) lit.current = null }, [open])
   const litKey = flat[current]?.key
   useLayoutEffect(() => {
     const was = lit.current

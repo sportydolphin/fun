@@ -36,6 +36,7 @@ const ALLOWED: Record<string, string> = {
   'gameStart.ts': "each league's 'game is starting' source over the one builder in shared/notifications.js",
   'compare.ts': "each league's comparison rules: WPBL's from our own lines and plays, MLB's from StatsAPI with WAR and the head-to-head",
   'searchAnswers.ts': "each league's stat answers in the search box, read through its own stats table; the parsing is src/league/finderParse.ts",
+  'searchContext.ts': "each league's page group for the search box, read off its own routes and data; the shape is PaletteContext on the bridge",
   'ogCard.ts': "the words on each league's link preview, from its own data; both run in a Pages function",
   'liveField.ts': "each league's feed read into the one timeline model in src/league/liveField.ts: StatsAPI's runner movements, WPBL's base snapshots and narrative",
 }

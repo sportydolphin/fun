@@ -148,7 +148,11 @@ flowchart LR
   sections and the toolbar, one `DESKTOP_SCALE` in App.tsx, `chromePx()` / `typePx()` in
   `src/ui/scale.ts` (see the traps in src/CLAUDE.md and item 0 in ROADMAP-WPBL.md).
 - **Search:** one box, [`src/CommandPalette.tsx`](src/CommandPalette.tsx), opened from the
-  toolbar field, its icon, "/" and Ctrl+K in both sections. Empty, it shows Recent, then on WPBL
+  toolbar field, its icon, "/" and Ctrl+K in both sections. Empty, it leads with the page it was
+  opened on, a player, club or WPBL game (`resolveContext` on the bridge, built by
+  [`src/wpbl/searchContext.ts`](src/wpbl/searchContext.ts) and
+  [`src/mlb/searchContext.ts`](src/mlb/searchContext.ts) from data already in hand, once per open),
+  then Recent, then on WPBL
   "Most searched" (the players other readers picked from search results over 30 days, from the
   anon-callable `wpbl_most_searched`: aggregates only, owner's browsers left out, two browsers at
   least per player; [`src/wpbl/mostSearched.ts`](src/wpbl/mostSearched.ts)), then the headline

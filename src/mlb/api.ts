@@ -104,12 +104,18 @@ export async function fetchClubGames(teamId: number, opponentId: number | null, 
 // cache by id. On failure the entry is evicted so a transient blip doesn't poison it.
 const playerDetailsCache = new Map<number, Promise<Player | null>>()
 
+/** The answers that have landed, for a reader that cannot wait: the search box's page group, drawn
+ *  the moment the box opens (searchContext.ts). */
+const playerDetailsLanded = new Map<number, Player>()
+export const peekPlayerDetails = (id: number): Player | null => playerDetailsLanded.get(id) ?? null
+
 export function fetchPlayerDetails(id: number): Promise<Player | null> {
   const cached = playerDetailsCache.get(id)
   if (cached) return cached
   const p = fetch(`https://statsapi.mlb.com/api/v1/people/${id}?hydrate=currentTeam`)
     .then(r => r.json())
     .then((d: any) => d.people?.[0] ?? null)
+    .then((player: Player | null) => { if (player) playerDetailsLanded.set(id, player); return player })
   playerDetailsCache.set(id, p)
   p.catch(() => playerDetailsCache.delete(id))
   return p

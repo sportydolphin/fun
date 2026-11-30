@@ -1,9 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Player, Team } from './types'
 import { CURRENT_SEASON, TEAM_ABBR } from './constants'
-import { fetchClubGames, fetchPlayerDetails, searchPlayers, searchPlayersForgiving } from './api'
+import { fetchClubGames, fetchPlayerDetails, peekPlayerDetails, searchPlayers, searchPlayersForgiving } from './api'
+import { mlbPageContext } from './searchContext'
 import { mlbLeaderPeek, mlbPlayerAnswer } from './searchAnswers'
-import { mlbComparePath, mlbGamePath, withMlbCompareSeason } from './routes'
+import { mlbComparePath, mlbGamePath, mlbPlayerIdFromPath, withMlbCompareSeason } from './routes'
 import { matchesClubNickname } from './clubNicknames'
 import { loadMlbPlayerIndex, mlbPlayerIndexReady, searchMlbPlayerIndex } from './playerIndex'
 import { onFirstSearchFocus, setSearchQuery, updateSearchBridge, useSearchBridgeQuery } from './state/SearchBridgeContext'
@@ -130,6 +131,12 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   useEffect(() => {
     if (!searchActive) return
     updateSearchBridge({
+      // The page in view as the empty box's first group (searchContext.ts): a player only once the
+      // card's own read of the player has landed, so the group never arrives after the box opens.
+      resolveContext: pathname => {
+        const id = mlbPlayerIdFromPath(pathname)
+        return mlbPageContext(pathname, id == null ? null : peekPlayerDetails(id))
+      },
       // "Kershaw vs Ohtani" in the palette: StatsAPI's own name search for each half, its first
       // answer (active players come first), the same lookup the header search makes for one name.
       resolveCompare: async (a, b, season) => {
@@ -188,7 +195,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   useEffect(() => {
     if (!searchActive) return
     return () => {
-      updateSearchBridge({ isRegistered: false, playerResults: [], teamResults: [], resultsForgiving: { players: false, teams: false }, searching: false, handleSelectPlayer: null, handleSelectTeam: null, recentSearches: [], handleSelectRecent: null, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null })
+      updateSearchBridge({ isRegistered: false, playerResults: [], teamResults: [], resultsForgiving: { players: false, teams: false }, searching: false, handleSelectPlayer: null, handleSelectTeam: null, recentSearches: [], handleSelectRecent: null, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveContext: null })
       setSearchQuery('')
     }
   }, [searchActive])
