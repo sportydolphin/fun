@@ -18,6 +18,13 @@ const REPORT: UsageReport = {
   database: { ok: true, data: { bytes: 168676499, tables: [{ name: 'public.events', bytes: 93683712 }, { name: 'cron.job_run_details', bytes: 6594560 }] } },
   requests: { ok: true, data: { rest: 117942, auth: 416, storage: 0, realtime: 30 } },
   quota: { ok: true, data: { storageBytes: 0, storageObjects: 0, activeUsers: 52 } },
+  errors: { ok: true, data: { requests: 15291, api5xx: 1, api4xx: 1, dbErrors: 13, topDbErrors: [{ message: 'relation "supabase_migrations.schema_migrations" does not exist', count: 12 }] } },
+  functions: { ok: true, data: [{ name: 'admin-usage', calls: 30, errors: 0, avgMs: 812.4 }] },
+  advisors: { ok: true, data: {
+    security: [{ title: 'Leaked Password Protection Disabled', level: 'WARN', count: 1, remediation: 'https://supabase.com/docs/guides/auth/password-security' }, { title: 'RLS Enabled No Policy', level: 'INFO', count: 31, remediation: null }],
+    performance: [{ title: 'Unused Index', level: 'INFO', count: 35, remediation: null }],
+  } },
+  backups: { ok: true, data: { latest: new Date(Date.now() - 6 * 3600_000).toISOString(), count: 7, pitr: false } },
 }
 
 afterEach(() => { cleanup(); invoke.mockReset() })
@@ -34,14 +41,20 @@ describe('SupabaseUsage card', () => {
     expect(screen.getByText('0 B of 100 GB · 0 files')).toBeTruthy()
     expect(screen.getByText('events')).toBeTruthy()
     expect(screen.getByText('30%')).toBeTruthy()
+    expect(screen.getByText('1 5xx')).toBeTruthy()
+    expect(screen.getByText('1 4xx of 15,291 requests')).toBeTruthy()
+    expect(screen.getByText('30 calls · 812 ms avg')).toBeTruthy()
+    expect(screen.getByText('6h ago')).toBeTruthy()
+    expect(screen.getByText('Leaked Password Protection Disabled').closest('a')?.getAttribute('href')).toContain('password-security')
+    expect(screen.getByText('66')).toBeTruthy()
   })
 
   it('keeps the rest when an older function sends no quota', async () => {
-    const { quota: _quota, ...older } = REPORT
+    const { quota: _quota, errors: _errors, functions: _functions, advisors: _advisors, backups: _backups, ...older } = REPORT
     invoke.mockResolvedValue({ data: older, error: null })
     const { SupabaseUsage } = await import('../AdminUsage')
     render(<SupabaseUsage />)
-    expect(await screen.findByText('Redeploy admin-usage')).toBeTruthy()
+    expect(await screen.findAllByText('Redeploy admin-usage')).toHaveLength(5)
     expect(screen.getByText('$30.04')).toBeTruthy()
   })
 })
