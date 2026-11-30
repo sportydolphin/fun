@@ -148,7 +148,11 @@ flowchart LR
   sections and the toolbar, one `DESKTOP_SCALE` in App.tsx, `chromePx()` / `typePx()` in
   `src/ui/scale.ts` (see the traps in src/CLAUDE.md and item 0 in ROADMAP-WPBL.md).
 - **Search:** one box, [`src/CommandPalette.tsx`](src/CommandPalette.tsx), opened from the
-  toolbar field, its icon, "/" and Ctrl+K in both sections. Typed text is read by
+  toolbar field, its icon, "/" and Ctrl+K in both sections. Empty, it shows Recent, then on WPBL
+  "Most searched" (the players other readers picked from search results over 30 days, from the
+  anon-callable `wpbl_most_searched`: aggregates only, owner's browsers left out, two browsers at
+  least per player; [`src/wpbl/mostSearched.ts`](src/wpbl/mostSearched.ts)), then the headline
+  examples marked `lead`, with "?" for the rest. Typed text is read by
   [`src/league/finderParse.ts`](src/league/finderParse.ts) as one of several kinds of question,
   each turned into a link by [`src/finderSearch.ts`](src/finderSearch.ts): a Find question ("5
   strikeouts no walks"), a ranking ("most hr 2026", linking the stats table sorted on that column),

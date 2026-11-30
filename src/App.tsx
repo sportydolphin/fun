@@ -773,10 +773,21 @@ function AppInner() {
   const paletteIdle = useMemo<PaletteIdleGroup[]>(() => {
     if (!paletteOpen) return []
     if (bridge.source === 'wpbl') {
-      // The leaders only stand in for recents, never beside them, for the same reason: a first
-      // visit's box has room for three players above the examples, a returning one does not.
-      if (bridge.recentRows.length) return [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined }]
-      return bridge.suggestedRows.length ? [{ label: 'WAR leaders', kind: 'recent', rows: bridge.suggestedRows }] : []
+      // READERS SEARCH FOR PLAYERS. Over the 45 days to Nov 29, 2026, 86 of 116 picks by readers other
+      // than the owner were a player or club found by name, and the example rows got 4. So the box
+      // leads with players: Recent, then the players other readers searched for most, less any
+      // already in Recent, and the examples below them are cut to the headline few. The WAR leaders
+      // stand in only when there is no Most searched list and no Recent, as they did before it.
+      const recent: PaletteIdleGroup[] = bridge.recentRows.length
+        ? [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined }]
+        : []
+      // Against every recent, not the few the palette shows: CommandPalette is a lazy chunk, and
+      // reading its cap here would pull it into the entry.
+      const shown = new Set(bridge.recentRows.map(r => r.key))
+      const popular = bridge.popularRows.filter(r => !shown.has(r.key))
+      if (popular.length) return [...recent, { label: 'Most searched', kind: 'suggestion', rows: popular }]
+      if (recent.length) return recent
+      return bridge.suggestedRows.length ? [{ label: 'WAR leaders', kind: 'suggestion', rows: bridge.suggestedRows }] : []
     }
     const recents = bridge.recentSearches
     if (!recents.length) return []

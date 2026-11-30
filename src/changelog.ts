@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.273.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'WPBL search: most searched players',
+        full:  'The empty search box lists the players other readers have searched for most over the last 30 days, under Recent.',
+      },
+      {
+        short: 'Search: fewer examples',
+        full:  'The empty box shows eight example questions instead of 27. "?" still lists all of them.',
+      },
+    ],
+  },
+  {
     version: '1.272.0',
     date:    '2026-11-29',
     changes: [

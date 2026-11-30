@@ -62,6 +62,33 @@ describe('the search box', () => {
     expect(named('command_palette_dismissed')).toEqual([])
   })
 
+  // Nov 30, 2026: readers search for players, so the empty box leads with Most searched under Recent,
+  // and a pick from it is a 'suggestion', never the reader's own 'recent'.
+  it('shows Most searched under Recent, and a pick from it is a suggestion', async () => {
+    const user = userEvent.setup()
+    render(<Host idle={[
+      { label: 'Recent', kind: 'recent', rows: [row('p1', 'Kelsie Whitmore')] },
+      { label: 'Most searched', kind: 'suggestion', rows: [row('p2', 'Alyssa Zettlemoyer')] },
+    ]} />)
+    const options = screen.getAllByRole('option')
+    expect(options[0]).toHaveTextContent('Kelsie Whitmore')
+    expect(options[1]).toHaveTextContent('Alyssa Zettlemoyer')
+    expect(screen.getByText('Most searched')).toBeInTheDocument()
+    await user.click(screen.getByRole('option', { name: /Alyssa Zettlemoyer/ }))
+    expect(named('command_palette_picked')).toEqual([expect.objectContaining({ kind: 'suggestion', rank: 1 })])
+  })
+
+  it('shows the headline examples when empty, and "?" opens all of them', async () => {
+    const user = userEvent.setup()
+    render(<Host />)
+    const shown = within(screen.getByRole('group', { name: 'Suggestions' })).getAllByRole('option')
+    expect(shown).toHaveLength(9)
+    expect(shown[shown.length - 1]).toHaveTextContent('All examples')
+    await user.click(shown[shown.length - 1])
+    expect(input()).toHaveValue('?')
+    expect(within(screen.getByRole('group', { name: 'What the search understands' })).getAllByRole('option').length).toBeGreaterThan(20)
+  })
+
   it('clears the recents through the group, and reports that it did', async () => {
     const user = userEvent.setup()
     const onClear = vi.fn()
@@ -137,7 +164,7 @@ describe('the search box', () => {
     const user = userEvent.setup()
     render(<Host />)
     await user.click(screen.getByRole('button', { name: 'Close search' }))
-    await waitFor(() => expect(named('command_palette_dismissed')).toEqual([{ section: 'wpbl', typed: 0, shown: 27 }]))
+    await waitFor(() => expect(named('command_palette_dismissed')).toEqual([{ section: 'wpbl', typed: 0, shown: 9 }]))
   })
 
   it('offers the compare page for "A vs B" once the section finds both, and counts the pick', async () => {
