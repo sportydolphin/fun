@@ -2004,12 +2004,24 @@ export function finderAnswerRow<P extends LeaguePlayer, G extends LeagueGame>(
   if (query.per === 'season' || result.total === 0 || !result.rows.length) return null
   if (query.conditions.some(c => STREAK_FIELDS.has(c.field))) return null
   if (result.total === 1) return result.rows[0].game ? result.rows[0] : null
-  const [only] = query.conditions
-  if (query.conditions.length !== 1 || only.op !== 'gte' || only.value !== 1) return null
-  const top = result.rows.reduce((m, r) => Math.max(m, r.values[only.field] ?? 0), 0)
-  const best = result.rows.filter(r => (r.values[only.field] ?? 0) === top)
-  return best.length === 1 && best[0].game ? best[0] : null
+  const best = finderRecord(result, query)?.best
+  return best?.length === 1 && best[0].game ? best[0] : null
 }
+/**
+ * The record a question asks for, when it asks for one: a single stat at least 1, which is how "most
+ * walks in an inning" reaches Find. The search row and its card both read it from here, so the row's
+ * "Record 5" and the card under it cannot disagree; the card once listed the 196 innings with a walk.
+ * Null for any other question, and for a plate appearance whose top is 1: one PA holds one double, so
+ * "Hunters doubles" has no record in it, only every one ("Record 1 · 22 tied" otherwise).
+ */
+export function finderRecord<R extends FinderRow>(result: { rows: R[] }, query: Pick<FinderQuery, 'per' | 'conditions'>): { field: string; top: number; best: R[] } | null {
+  const [only] = query.conditions
+  if (query.conditions.length !== 1 || only.op !== 'gte' || only.value !== 1 || !result.rows.length) return null
+  const top = result.rows.reduce((m, r) => Math.max(m, r.values[only.field] ?? 0), 0)
+  if (query.per === 'pa' && top <= 1) return null
+  return { field: only.field, top, best: result.rows.filter(r => (r.values[only.field] ?? 0) === top) }
+}
+
 /** A run over games or plays, whose row is where the run ended rather than what it was. */
 const STREAK_FIELDS = new Set(['hstreak', 'obstreak', 'hitrow'])
 
@@ -2025,17 +2037,14 @@ export function finderAnswerText(result: FinderResult, side: FinderBoardSide, qu
     return `${won}–${result.rows.length - won}`
   }
   const [only] = query.conditions
-  if (query.conditions.length === 1 && only.op === 'gte' && only.value === 1 && result.rows.length) {
-    const top = result.rows.reduce((m, r) => Math.max(m, r.values[only.field] ?? 0), 0)
-    const best = result.rows.filter(r => (r.values[only.field] ?? 0) === top)
-    const first = best[0]
-    // ONE PLATE APPEARANCE HOLDS ONE DOUBLE, so "Hunters doubles" has no record in it, only every one,
-    // and read as one it said "Record 1 · 22 tied". Counted instead, like any other list.
-    if (query.per === 'pa' && top <= 1) return finderCountText(result)
-    const who = best.length > 1 ? `${best.length} tied`
+  const record = finderRecord(result, query)
+  if (record) {
+    const first = record.best[0]
+    const who = record.best.length > 1 ? `${record.best.length} tied`
       : [whose(first), first.game && day(first.game.game_date)].filter(Boolean).join(', ')
-    return `${query.per === 'season' ? 'Leader' : 'Record'} ${displayFinderValue(side, only.field, top)} · ${who}`
+    return `${query.per === 'season' ? 'Leader' : 'Record'} ${displayFinderValue(side, record.field, record.top)} · ${who}`
   }
+  if (query.conditions.length === 1 && only.op === 'gte' && only.value === 1 && result.rows.length) return finderCountText(result)
   // A batter's hits in a row are asked as two or more ("consecutive hits"), and the answer is the longest.
   if (query.conditions.length === 1 && only.field === 'hitrow' && only.op === 'gte' && result.rows.length) {
     const top = result.rows[0]

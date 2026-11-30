@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.281.1',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Record cards show the record',
+        full:  'In search, the card for a record like “most walks allowed in an inning” shows the record and the five best innings or games, not the latest ones that had a walk.',
+      },
+    ],
+  },
+  {
     version: '1.281.0',
     date:    '2026-11-30',
     changes: [
