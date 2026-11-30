@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyMatches, fuzzyNameScore } from '../fuzzyName'
+import { fuzzyMatches, fuzzyNameScore, matchRanges } from '../fuzzyName'
 import { matchesClubNickname } from '../../mlb/clubNicknames'
 
 const PLAYERS = ['Kelsie Whitmore', 'Diana Ibarra', 'Shohei Ohtani', 'Freddie Freeman', 'Pierson Ohl', 'José Ramírez']
@@ -27,5 +27,29 @@ describe('matchesClubNickname', () => {
     // Two letters only whole, so "o" on the way to "Orioles" is not taken for "O's".
     expect(matchesClubNickname(110, 'o')).toBe(false)
     expect(matchesClubNickname(119, 'cards')).toBe(false)
+  })
+})
+
+// What readers typed that found nothing, kept here once the forgiving pass answers it, so a change
+// to the allowance cannot lose one again. From /admin's misses.
+describe('real misses', () => {
+  it('finds the player behind each', () => {
+    // Nov 4, 2026, before one slip was forgiven on a name still being typed (v1.270.0).
+    expect(fuzzyMatches(['Samaria Benítez', 'Kelsie Whitmore'], 'benid', n => [n])).toEqual(['Samaria Benítez'])
+  })
+})
+
+describe('matchRanges', () => {
+  const show = (name: string, q: string) => matchRanges(name, q).map(([s, e]) => name.slice(s, e))
+  it('finds the typed letters at the start of a word, accents and apostrophes folded', () => {
+    expect(show('Alyssa Zettlemoyer', 'zett')).toEqual(['Zett'])
+    expect(show('Samaria Benítez', 'benitez')).toEqual(['Benítez'])
+    expect(show('Kelsie Whitmore', 'kel whit')).toEqual(['Kel', 'Whit'])
+    expect(show("Claire O'Sullivan", 'osul')).toEqual(["O'Sul"])
+  })
+  it('lets one word land inside a name, but not a word typed beside the name', () => {
+    expect(show("Claire O'Sullivan", 'sullivan')).toEqual(['Sullivan'])
+    expect(show('Kelsie Whitmore', 'whitmore more')).toEqual(['Whitmore'])
+    expect(show('Kelsie Whitmore', 'zz')).toEqual([])
   })
 })

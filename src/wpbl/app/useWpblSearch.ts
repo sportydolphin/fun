@@ -424,6 +424,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const m = await import('../searchAnswers')
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return null
+    if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
   }, [players, games, loadBoard])
   const resolveLeader = useCallback(async (ask: LeaderAsk) => {

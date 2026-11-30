@@ -83,3 +83,40 @@ export function fuzzyMatches<T>(items: readonly T[], query: string, namesOf: (t:
     .sort((a, b) => b.score - a.score)
     .map(x => x.item)
 }
+
+/**
+ * Where the typed words sit in a name, as [start, end) ranges of the name as written, for the search
+ * rows to bold: "zett" in "Alyssa Zettlemoyer", "benitez" in "Samaria Benítez". Folded like every
+ * match here, so an accent or an apostrophe typed or left out still lines up.
+ *
+ * A word lands on the start of a word of the name. Only a single typed word may land inside one
+ * ("sullivan" in "O'Sullivan"), as the search's own substring pass lets it; with several words, the
+ * one that is not part of the name ("Whitmore avg") would otherwise light up three letters of it.
+ */
+export function matchRanges(name: string, query: string): [number, number][] {
+  // The folded name, one entry per character kept, each pointing back at its place in `name`.
+  const at: number[] = []
+  let folded = ''
+  for (let i = 0; i < name.length; i++) {
+    const f = foldName(name[i])
+    if (f) { folded += f; at.push(i) }
+    else if (/\s/.test(name[i]) && folded && !folded.endsWith(' ')) { folded += ' '; at.push(i) }
+  }
+  const typed = foldName(query).split(' ').filter(Boolean)
+  const out: [number, number][] = []
+  for (const w of typed) {
+    let pos = -1
+    for (let i = folded.indexOf(w); i >= 0; i = folded.indexOf(w, i + 1)) {
+      if (i === 0 || folded[i - 1] === ' ') { pos = i; break }
+    }
+    if (pos < 0 && typed.length === 1) pos = folded.indexOf(w)
+    if (pos >= 0) out.push([at[pos], at[pos + w.length - 1] + 1])
+  }
+  out.sort((a, b) => a[0] - b[0])
+  return out.reduce<[number, number][]>((m, r) => {
+    const last = m[m.length - 1]
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1])
+    else m.push(r)
+    return m
+  }, [])
+}

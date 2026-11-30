@@ -24,7 +24,7 @@ import CommandPalette from '../CommandPalette'
 import { nameWords, typedStat } from '../league/finderParse'
 import { leaderSuggestions, peekText } from '../finderSearch'
 import { getRecentQuestions } from '../lib/recentQuestions'
-import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeagueAnswers, wpblPlayerAnswer, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
+import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeagueAnswers, wpblPlayerAnswer, wpblPlayerLine, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
 import { mlbLeaderPeek, mlbPlayerAnswer } from '../mlb/searchAnswers'
 import { fetchAllTimeLeaderboardData, fetchLeaderboardData } from '../mlb/api'
 import { fetchParkFactors, fetchSeasonSabermetrics } from '../mlb/apiSeasonStats'
@@ -114,6 +114,25 @@ const board = (season: number | null): WpblBoard =>
   buildWpblBoard({ season, schedule: games, players, teams, lines, env: null, plays: null, fmtEra, eraBasis: 7 })
 const ask = (columns: Record<string, string>, season: number | 'career' | null = null, lean: 'hitting' | 'pitching' | null = null) =>
   ({ columns, lean, season })
+
+// Nov 30, 2026: a name alone shows the player's season on the row.
+describe('WPBL: the season line on a player row', () => {
+  it('reads a hitter as AVG, HR and RBI, for the span', () => {
+    expect(wpblPlayerLine(players[0], board(2026))).toBe('.429 AVG · 2 HR · 0 RBI · 2026')
+    expect(wpblPlayerLine(players[0], board(null))).toBe('.636 AVG · 7 HR · 0 RBI · career')
+  })
+
+  it('leads with the bigger side, and keeps the other only with a real sample', () => {
+    const withBf = { ...lines, pitching: [pit('p2', 'g1', { outs: 9, er: 1, so: 5, bf: 30 } as Partial<WpblPitchingLine>)] }
+    const b = buildWpblBoard({ season: 2026, schedule: games, players, teams, lines: withBf, env: null, plays: null, fmtEra, eraBasis: 7 })
+    // 30 batters faced against 8 plate appearances: a pitcher's line, the 8 under the bar left off.
+    expect(wpblPlayerLine(players[1], b)).toMatch(/^2\.33 ERA · 5 SO · 3(\.0)? IP · 2026$/)
+  })
+
+  it('says nothing for a player with no line in the span', () => {
+    expect(wpblPlayerLine(player('p9', 'New Signing'), board(2026))).toBeNull()
+  })
+})
 
 describe('WPBL: the answer in the player row', () => {
   it('answers on the current season, cut against the whole schedule', () => {
@@ -287,6 +306,19 @@ function Host({ results = [], resolveLeader, resolvePlayerStat, resolveFindAnswe
 
 describe('the palette', () => {
   afterEach(() => { cleanup(); localStorage.clear() })
+
+  // Nov 30, 2026: a name alone asks for the season line, which reads in the subtitle's ink, and the
+  // typed letters are bold in the name.
+  it('shows the season line for a name alone, and bolds the letters typed', async () => {
+    const user = userEvent.setup()
+    const resolvePlayerStat = vi.fn(async () => '.429 AVG · 2 HR · 2026')
+    render(<Host results={[row('player-p1', 'Kelsie Whitmore')]} resolvePlayerStat={resolvePlayerStat} />)
+    await user.type(screen.getByRole('combobox'), 'whit')
+    await waitFor(() => expect(screen.getByRole('option', { name: /Kelsie Whitmore/ })).toHaveTextContent('Kelsie Whitmore.429 AVG · 2 HR · 2026'))
+    expect(resolvePlayerStat).toHaveBeenCalledWith('player-p1', { columns: {}, lean: null, season: null, line: true })
+    const marks = screen.getByRole('option', { name: /Kelsie Whitmore/ }).querySelectorAll('mark')
+    expect([...marks].map(m => m.textContent)).toEqual(['Whit'])
+  })
 
   it('puts the answer on its own line in the player row', async () => {
     const user = userEvent.setup()

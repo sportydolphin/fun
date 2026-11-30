@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.274.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'WPBL search: the season on each player row',
+        full:  'A name typed alone shows the first three players’ seasons on their rows: ".287 AVG · 3 HR · 12 RBI · 2026", or ERA, strikeouts and innings for a pitcher.',
+      },
+      {
+        short: 'Search: typed letters in bold',
+        full:  'The letters typed are bold in each player and club name found.',
+      },
+    ],
+  },
+  {
     version: '1.273.0',
     date:    '2026-11-30',
     changes: [
