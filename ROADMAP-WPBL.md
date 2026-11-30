@@ -1228,6 +1228,8 @@ worth doing:
     3 were stat questions and 4 were example rows, and the 4 misses were typos. So the empty box
     leads with "Most searched" under Recent (`wpbl_most_searched`), and the 27 examples are cut to
     8 plus "?" for all. Look again in spring, when the season brings stat questions to read.
+    Then (v1.274.0) a name alone shows the season on the first three player rows, and the typed
+    letters are bold. Still open: a preview card beside the list on desktop.
 14. ✅ **Measure the forgiving pass** (Oct 14). A pick of a row only the typo fallback found carries
     `forgiving: true`, and the Search box card says how many player and club picks it saved
     (migration `20261014194835`, not applied yet).

@@ -251,6 +251,37 @@ export function wpblPlayerAnswer(player: WpblPlayer, ask: PlayerStatAsk, board: 
   return [`${value} ${col.label}`, board.span, place].filter(Boolean).join(' · ')
 }
 
+/** The stats a player row shows when only a name was typed, by side, from the board's own columns. */
+const LINE_COLUMNS = { hitting: ['avg', 'hr', 'rbi'], pitching: ['era', 'so', 'ip'] } as const
+/** Plate appearances or batters faced for a side to count in a two-way player's line. */
+const LINE_MIN_SAMPLE = 20
+
+/**
+ * ".287 AVG · 3 HR · 12 RBI · 2026": a player's season on their row when the reader typed only a
+ * name, which is nearly every search (86 of 116 picks to Nov 29, 2026), so a quick look needs no
+ * click. A hitter's line, a pitcher's, or for a two-way player with a real sample on each side the
+ * bigger side's line and the other's headline figure (".308 AVG · 0 HR · 2 RBI · 9.00 ERA").
+ * Through the board's columns, so a figure reads as the stats table reads it, ERA on the reader's
+ * basis included. Null for a player with no line in the span.
+ */
+export function wpblPlayerLine(player: WpblPlayer, board: WpblBoard): string | null {
+  const bat = board.batting.get(player.id)
+  const pit = board.pitching.get(player.id)
+  const pa = bat ? plateAppearances(bat) : 0
+  const bf = pit?.bf ?? 0
+  const sides = ([['hitting', pa, bat], ['pitching', bf, pit]] as const)
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .filter(([, n], i) => i === 0 || n >= LINE_MIN_SAMPLE)
+  // The second side gives its headline figure only: all six ran to two lines on a phone.
+  const parts = sides.flatMap(([side, , t], i) => LINE_COLUMNS[side].slice(0, i ? 1 : undefined).flatMap(key => {
+    const col = column(board, side, key)
+    const value = col && t ? cell(col, t) : '—'
+    return value === '—' ? [] : [`${value} ${col!.label}`]
+  }))
+  return parts.length ? [...parts, board.span].join(' · ') : null
+}
+
 /** Who tops the stats table the row links to, ranked as that table ranks. */
 export function wpblLeaderPeek(ask: LeaderAsk, players: WpblPlayer[], board: WpblBoard): LeaderPeek | null {
   const col = column(board, ask.side, ask.sort)

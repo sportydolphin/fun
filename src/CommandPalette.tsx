@@ -7,6 +7,7 @@ import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recor
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
+import { matchRanges } from './lib/fuzzyName'
 import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, parseFirstText } from './league/firsts'
@@ -87,6 +88,12 @@ interface Item {
   /** The row's answer to the question ("Jaida Lee leads with 23", "4 times · last Aug 30"), drawn
    *  on a line of its own between the title and the subtitle. Never kept in Recent: it goes stale. */
   answer?: string
+  /** The answer is the row's season line rather than an answer to a typed stat: it reads in the
+   *  subtitle's ink, since the name is what was asked for. */
+  quiet?: boolean
+  /** The name words typed, for a player or club row found by name: their letters are bolded in the
+   *  title (`matchRanges`). Absent on a row the forgiving pass found, whose letters may not line up. */
+  highlight?: string
   /** The section has been asked for this row's answer and has not replied: the answer's line is
    *  held open so the rows under it do not move when it lands. */
   pending?: boolean
@@ -388,6 +395,22 @@ const questionItem = (q: RecentQuestion): Item => ({
   onOpen: () => { if (q.scrollTo) requestSectionScroll(q.scrollTo) },
 })
 
+/** A row's title with the typed letters bold, as most search boxes show them. Weight only, in the
+ *  title's own ink: a tint would need its own contrast check in both themes. */
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const ranges = matchRanges(text, query)
+  if (!ranges.length) return <>{text}</>
+  const out: React.ReactNode[] = []
+  let from = 0
+  for (const [s, e] of ranges) {
+    if (s > from) out.push(text.slice(from, s))
+    out.push(<Box key={s} component="mark" sx={{ bgcolor: 'transparent', color: 'inherit', fontWeight: 700 }}>{text.slice(s, e)}</Box>)
+    from = e
+  }
+  if (from < text.length) out.push(text.slice(from))
+  return <>{out}</>
+}
+
 const GROUP_LABEL_SX = {
   fontSize: TYPE_SCALE.micro, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary',
 } as const
@@ -576,7 +599,11 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   const statAsk = useMemo<PlayerStatAsk | null>(() => {
     // "whitmore av" asks Whitmore's AVG on the way to typing it.
     const alias = (pastStat ? null : typedStat(text)) ?? (completions.length ? typedStat(completions[0]) : null)
-    if (!alias) return null
+    // A NAME ALONE ASKS FOR THE SEASON LINE (Nov 30, 2026). Nearly every search is a name (86 of 116
+    // picks to Nov 29), and the row said only the number, position and club, so a quick look took a
+    // click. WPBL only: its line is read off the boards search already loads, where MLB would make a
+    // call per row for every name typed.
+    if (!alias) return section === 'wpbl' && text.trim() ? { columns: {}, lean: null, season: typedSeason(text), line: true } : null
     const columns: PlayerStatAsk['columns'] = {}
     for (const side of ['hitting', 'pitching', 'overall'] as const) {
       const col = alias[side] ? boardColumn(section, side, alias[side]) : null
@@ -589,6 +616,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
   }, [text, section, completions, pastStat])
   // The question goes in the key, since one row is asked "avg" and then "hr" as the reader types.
   const statKey = statAsk ? JSON.stringify(statAsk) : null
+  const lineAsk = !!statAsk?.line
   const answerKeys = useMemo(() => (statKey
     ? results.filter(r => r.key.startsWith('player-')).slice(0, ANSWERED_ROWS).map(r => `${statKey}${KEY_SEP}${r.key}`)
     : []), [results, statKey])
@@ -906,7 +934,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & clubs', items: results.slice(0, 8).map(r => {
       const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
       const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
-      return { ...rowItem('result')(r), answer: (k != null && answerByKey[k]) || undefined, pending: asked && !(k in answerByKey) }
+      return { ...rowItem('result')(r), answer: (k != null && answerByKey[k]) || undefined, pending: asked && !(k in answerByKey), quiet: lineAsk, highlight: r.forgiving ? undefined : (nameWords(text) ?? text) }
     }) }
     // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
     // as a finish, so while finishing, the players the letters match go first and the finished
@@ -939,7 +967,7 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
+  }, [text, results, idle, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1238,7 +1266,9 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
                       ? <SearchAvatar avatar={item.avatar} size={32} />
                       : <Box sx={{ width: 32, height: 32, flexShrink: 0, borderRadius: 1.5, bgcolor: 'action.hover', color: 'text.secondary', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{item.icon}</Box>}
                     <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 600, fontSize: TYPE_SCALE.body, lineHeight: 1.25 }}>{item.title}</Typography>
+                      <Typography sx={{ fontWeight: item.highlight ? 500 : 600, fontSize: TYPE_SCALE.body, lineHeight: 1.25 }}>
+                        {item.highlight ? <Highlighted text={item.title} query={item.highlight} /> : item.title}
+                      </Typography>
                       {/* THE ANSWER ON A LINE OF ITS OWN, in the accent: it is what the row is for, and in
                           the middle of the gray subtitle it read as one more label. In full ink it still
                           matched the name above it and read as a second title (Nov 10, 2026 audit).
@@ -1247,8 +1277,8 @@ export default function CommandPalette({ open, onClose, section, results, idle, 
                       {(item.answer || item.pending) && (
                         <Typography sx={{
                           fontSize: TYPE_SCALE.meta, lineHeight: 1.3,
-                          fontWeight: item.answer === 'Never' ? 400 : 700, fontVariantNumeric: 'tabular-nums',
-                          color: item.answer === 'Never' ? 'text.secondary' : ACCENT_EDGE,
+                          fontWeight: item.answer === 'Never' || item.quiet ? 400 : 700, fontVariantNumeric: 'tabular-nums',
+                          color: item.answer === 'Never' || item.quiet ? 'text.secondary' : ACCENT_EDGE,
                         }}>
                           {item.answer ?? '\u00a0'}
                         </Typography>

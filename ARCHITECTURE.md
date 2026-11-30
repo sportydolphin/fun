@@ -152,7 +152,9 @@ flowchart LR
   "Most searched" (the players other readers picked from search results over 30 days, from the
   anon-callable `wpbl_most_searched`: aggregates only, owner's browsers left out, two browsers at
   least per player; [`src/wpbl/mostSearched.ts`](src/wpbl/mostSearched.ts)), then the headline
-  examples marked `lead`, with "?" for the rest. Typed text is read by
+  examples marked `lead`, with "?" for the rest. A name alone puts the season on the first three
+  WPBL player rows (`line` on `PlayerStatAsk`, `wpblPlayerLine` in `src/wpbl/searchAnswers.ts`), and
+  every row found by name bolds the typed letters (`matchRanges` in `src/lib/fuzzyName.ts`). Typed text is read by
   [`src/league/finderParse.ts`](src/league/finderParse.ts) as one of several kinds of question,
   each turned into a link by [`src/finderSearch.ts`](src/finderSearch.ts): a Find question ("5
   strikeouts no walks"), a ranking ("most hr 2026", linking the stats table sorted on that column),

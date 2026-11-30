@@ -81,7 +81,11 @@ export interface AnswerGroup { label: string; icon: 'video' | 'game' | 'streak' 
 
 /** A stat typed beside a name ("Whitmore avg"): the column it means on each side the section's
  *  table has one for, the side the word leans to, and the span typed with it, if any. */
-export interface PlayerStatAsk { columns: Partial<Record<RankSide, string>>; lean: FinderSide | null; season: number | 'career' | null; post?: boolean }
+export interface PlayerStatAsk {
+  columns: Partial<Record<RankSide, string>>; lean: FinderSide | null; season: number | 'career' | null; post?: boolean
+  /** No stat typed, only a name: the row's season line instead (WPBL's `wpblPlayerLine`). */
+  line?: true
+}
 
 // A self-describing toolbar search result. Produced by whichever section owns search
 // so the always-loaded toolbar can render it WITHOUT statically importing that section's
