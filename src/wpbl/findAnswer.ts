@@ -8,7 +8,7 @@
 // count by construction: the same lines, cut to the same season, through the same engine and
 // qualifying bar. A second reading of the typed words could drift from what the link opens.
 
-import { decodeFinderByClub, decodeFinderCuts, finderColumns, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
+import { decodeFinderByClub, decodeFinderCuts, displayFinderValue, finderColumns, finderRecord, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
 import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, playTotals, teamInningLines } from '../league/inningLines'
 import type { SeasonScope } from '../league/season'
 import { fetchWpblAllFielding, fetchWpblAllLines } from './api'
@@ -103,7 +103,8 @@ export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): 
 /**
  * The search box's preview card for a Find row: how often, then the latest five matches with the
  * club faced and the line, and who did it most. A season question ("most hr vs lefties") is a ranking
- * rather than a list of nights, so its rows are the board's top five in the board's order. Read off the
+ * rather than a list of nights, so its rows are the board's top five in the board's order, and a record
+ * ("most walks in an inning") is its figure and the top five by it (`finderRecord`). Read off the
  * same link and through the same engine as the row's count (`readFind`), so the two cannot disagree.
  * Null for a question that never happened: the row's "Never" is the whole answer.
  */
@@ -116,8 +117,16 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
   const col = finderColumns(side, query).find(c => c.key === result.headlineField)
   const nights = result.rows.filter(r => r.game)
   const dated = nights.length === result.rows.length && nights.length > 0
+  // A RECORD IS RANKED, NOT DATED. "Most walks allowed in an inning" reaches Find as "BB at least 1",
+  // and listed newest first the card showed five innings of one walk each under "Record 5" beside it.
+  // A season's record is already the board's ranking, so only the dated lists change order.
+  const record = query.per === 'season' ? null : finderRecord(result, query)
+  const newest = (a: (typeof nights)[number], b: (typeof nights)[number]) =>
+    b.game!.game_date.localeCompare(a.game!.game_date) || (b.inning?.sequence ?? 0) - (a.inning?.sequence ?? 0)
   const shown = dated
-    ? [...nights].sort((a, b) => b.game!.game_date.localeCompare(a.game!.game_date) || (b.inning?.sequence ?? 0) - (a.inning?.sequence ?? 0)).slice(0, 5)
+    ? [...nights].sort(record
+      ? (a, b) => (b.values[record.field] ?? 0) - (a.values[record.field] ?? 0) || newest(a, b)
+      : newest).slice(0, 5)
     : result.rows.slice(0, 5)
   const day = (iso: string) => {
     const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
@@ -142,19 +151,31 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
   // EVERY MATCH TIES ON THE STAT ASKED ("grand slams", each one a home run), so the board orders by
   // the next stat that tells them apart (`flat`), pitches here. On a card with no heads to sort by,
   // a column of pitch counts under "P" read as the answer; the detail line says it instead.
-  const figure = !result.flat
+  const figure = !result.flat || !!record
+  // The column a record is ranked by, which the board's headline need not be.
+  const recordCol = record && finderColumns(side, query).find(c => c.key === record.field)
+  const shownCol = recordCol || col
+  const valueOf = (r: (typeof shown)[number]) => (record ? displayFinderValue(side, record.field, r.values[record.field] ?? 0) : r.headlineDisplay)
+  // A RECORD'S FACTS ARE THE RECORD. How often, first and last are of the bar ("at least 1"), so they
+  // counted innings with a walk, and "Most" named whoever had the most innings with one.
+  const facts = record
+    ? [
+        { label: 'Record', value: displayFinderValue(side, record.field, record.top) },
+        ...(record.best.length > 1 ? [{ label: 'Tied', value: String(record.best.length) }] : []),
+      ]
+    : [
+        { label: dated ? 'Times' : clubs ? 'Clubs' : 'Players', value: String(result.total) },
+        ...(result.span ? [{ label: 'Last', value: day(result.span.last.game_date) }, { label: 'First', value: day(result.span.first.game_date) }] : []),
+        ...(most.length ? [{ label: 'Most', value: most.map(t => `${t.name} ${t.games}`).join(' · ') }] : []),
+      ]
   return {
     lines: [],
-    facts: [
-      { label: dated ? 'Times' : clubs ? 'Clubs' : 'Players', value: String(result.total) },
-      ...(result.span ? [{ label: 'Last', value: day(result.span.last.game_date) }, { label: 'First', value: day(result.span.first.game_date) }] : []),
-      ...(most.length ? [{ label: 'Most', value: most.map(t => `${t.name} ${t.games}`).join(' · ') }] : []),
-    ],
+    facts,
     table: {
-      lead: dated ? 'Date' : '#', name: clubs ? 'Club' : 'Player', column: figure ? col?.unit ?? col?.label ?? '' : '',
+      lead: dated ? 'Date' : '#', name: clubs ? 'Club' : 'Player', column: figure ? shownCol?.unit ?? shownCol?.label ?? '' : '',
       rows: shown.map((r, i) => ({
         place: dated ? day(r.game!.game_date) : place(i),
-        title: r.name, subtitle: where(r), value: figure ? r.headlineDisplay : '',
+        title: r.name, subtitle: where(r), value: figure ? valueOf(r) : '',
         avatar: avatarOf?.(r.player?.id ?? null, r.name, r.teamId),
       })),
     },

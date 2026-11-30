@@ -42,6 +42,16 @@ describe('the Find card', () => {
     ])
   })
 
+  it('ranks a record by its figure, not by date, and names only the record', async () => {
+    // "Most hits in a game" reaches Find as "H at least 1"; newest first, the card led with a 1-hit night.
+    lines.batting = [bat('g1', 'a', 3), bat('g2', 'a', 4), bat('g3', 'b', 3), bat('g3', 'a', 1)]
+    const card = (await wpblFindPreview('/wpbl/stats?board=find&side=hitting&q=h.gte.1', ctx))!
+    expect(card.facts).toEqual([{ label: 'Record', value: '4' }])
+    expect(card.table!.rows.map(r => [r.place, r.title, r.value])).toEqual([
+      ['Jul 10', 'Jaida Lee', '4'], ['Sep 2', 'Ayami Sato', '3'], ['Jun 5', 'Jaida Lee', '3'], ['Sep 2', 'Jaida Lee', '1'],
+    ])
+  })
+
   it('is no card for a question that never happened', async () => {
     lines.batting = [bat('g1', 'a', 1)]
     expect(await wpblFindPreview(href, ctx)).toBeNull()
