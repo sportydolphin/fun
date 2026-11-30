@@ -283,6 +283,8 @@ them are load-bearing:
   "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
   (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
   `admin_search_log` in `totals.completed` and on each log row.
+- **`via: 'url'` on `command_palette_opened`** (Nov 30, 2026): the box opened from `?search=` in the
+  address, which is what the browser's own search for the site sends (public/opensearch.xml).
 - **`kind: 'context'` is a row of the page group** (Nov 30, 2026): the empty box's first group, the
   page it was opened on (a player's game log, a club's roster). Its "Compare with…" row fills the box
   and keeps it open, so it is counted as `example`, with that title, like every pick that does not leave.

@@ -64,6 +64,10 @@
   Cache-Control: public, max-age=86400
 /robots.txt
   Cache-Control: public, max-age=86400
+# The address bar's search for the site. Its own type, which Firefox checks before offering it.
+/opensearch.xml
+  Content-Type: application/opensearchdescription+xml
+  Cache-Control: public, max-age=86400
 
 # The open-data download (scripts/vite-plugin-wpbl-data.mjs). Stable paths whose bytes change
 # only when the weekly archive commits a correction, so an hour then a revalidation. Readable
