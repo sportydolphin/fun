@@ -1016,6 +1016,7 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   // link in the header, and the phone layout in a 525px column.
   if (panel) return (
     <ModalShell
+      searchable
       onClose={onClose ?? onBack}
       // The nickname, as WPBL's panel shows its clubs: "Chicago Cubs" beside four controls truncated
       // to "Chicago C…" in the panel's 525px.

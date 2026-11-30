@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.278.0',
+    date:    '2026-11-30',
+    changes: [
+      {
+        short: 'Search from a player or game sheet',
+        full:  'Player and game sheets have their own search button, so on a phone, where the sheet covers the toolbar, search is one tap away and opens on that page.',
+      },
+    ],
+  },
+  {
     version: '1.277.0',
     date:    '2026-11-30',
     changes: [

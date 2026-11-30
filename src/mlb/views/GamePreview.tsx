@@ -354,6 +354,7 @@ export function GamePreviewModal({ game, onClose, onPlayerClick, onTeamClick, on
 
   return (
     <ModalShell
+      searchable
       onClose={close}
       maxWidth={chromePx(480)}
       sheet

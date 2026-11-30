@@ -285,6 +285,8 @@ them are load-bearing:
   `admin_search_log` in `totals.completed` and on each log row.
 - **`via: 'url'` on `command_palette_opened`** (Nov 30, 2026): the box opened from `?search=` in the
   address, which is what the browser's own search for the site sends (public/opensearch.xml).
+- **`via: 'sheet'` on `command_palette_opened`** (Nov 30, 2026): the box opened from a player or
+  game sheet's own search button, which a phone's sheet carries because it covers the toolbar.
 - **`kind: 'context'` is a row of the page group** (Nov 30, 2026): the empty box's first group, the
   page it was opened on (a player's game log, a club's roster). Its "Compare with…" row fills the box
   and keeps it open, so it is counted as `example`, with that title, like every pick that does not leave.

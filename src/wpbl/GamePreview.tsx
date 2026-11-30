@@ -281,7 +281,7 @@ export function WpblMatchupPreview({ away, home, teams, games, eyebrow, onClose,
     // Wider as the screen allows: a 640px dialog is a quarter of a desktop monitor, and the
     // matchup (long stat bars, two rosters) is exactly the content that reads better with room.
     // Still full width on a phone and a comfortable dialog in between.
-    <ModalShell eyebrow={eyebrow} onClose={onClose} maxWidth={{ xs: '100%', sm: 720, md: 860, lg: 1000 }} zIndex={1600}>
+    <ModalShell searchable eyebrow={eyebrow} onClose={onClose} maxWidth={{ xs: '100%', sm: 720, md: 860, lg: 1000 }} zIndex={1600}>
       <MatchupHeader
         away={{ abbr: away.abbr, mark: size => <TeamBadge team={away} size={size} /> }}
         home={{ abbr: home.abbr, mark: size => <TeamBadge team={home} size={size} /> }}
