@@ -14,6 +14,21 @@ import { HOME_W, STATS_W } from '../ui/layoutWidths'
 export const HOME_WIDE_W = HOME_W
 /** The stats table, which takes the width so every column is visible. Shared with MLB's Stats. */
 export const STATS_FULL_BLEED_W = STATS_W
+
+/**
+ * A box `width` wide, centered on the column it sits in however much wider it is: the breakout.
+ *
+ * NEGATIVE MARGINS, NEVER `left: 50%` WITH `translateX(-50%)`. Firefox sizes the page's scrollable
+ * area from where a relatively positioned box sits BEFORE its transform, so a 1260px board offset
+ * half the 900px column to the right gave every Stats board, Home and Scores a 90px sideways scroll
+ * at 1440 in Firefox alone (Nov 23, 2026); Chrome sizes it from where the box ends up. A margin
+ * moves the box itself, so both agree, and no transformed ancestor captures what is positioned
+ * inside.
+ */
+export const breakoutSx = (width: string) => {
+  const side = `calc((100% - ${width}) / 2)`
+  return { width, marginLeft: side, marginRight: side }
+}
 /** The full-page Game Center. Home's width, so the two pages a game link lands between line up. */
 export const GAME_PAGE_W = HOME_W
 /**

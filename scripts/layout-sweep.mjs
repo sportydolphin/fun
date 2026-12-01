@@ -34,6 +34,8 @@
  * server's data is the real data, so the pages have something in them. Analytics skips automated
  * browsers (navigator.webdriver, see src/lib/analytics.ts), so a sweep is not a traffic spike.
  * Uses your installed Chrome (playwright-core ships no browser); SWEEP_CHROME=<path> overrides.
+ * `--browser firefox` uses your installed Firefox instead (SWEEP_FIREFOX=<path>), replaying the
+ * recording Chrome made.
  *
  * 3. RECORD AND REPLAY, which is what lets CI run this. CI has no `.env` and must not read the
  *    production database, and a page with no data is an empty state, which checks nothing. So
@@ -96,7 +98,7 @@
  * Exits 1 when anything is reported. CI runs it on every pull request (the `layout` job).
  */
 
-import { chromium } from 'playwright-core'
+import { chromium, firefox } from 'playwright-core'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
@@ -125,6 +127,26 @@ const EXPERIMENTS = flag('experiments')
 // CPU slowdown (Chrome's own throttling). A shift that depends on what is still loading when the
 // first snapshot is taken can show on CI's runner and never on a fast desktop; this brings it home.
 const CPU = Number(opt('cpu', '1'))
+// WHICH BROWSER. Chrome alone until Nov 23, 2026, when the Find table drew only its first column in
+// Firefox on production for a fixed-layout `min-width: max-content` Chrome measures and Firefox does
+// not (sportydolphin/fun#349). Firefox is the INSTALLED one, driven over WebDriver BiDi (`moz-firefox`):
+// Playwright's own Firefox build will not start on Windows here (a side-by-side error on mozglue),
+// and GitHub's Ubuntu runners already carry Firefox, as they carry Chrome.
+const BROWSER = opt('browser', 'chrome')
+const FIREFOX = BROWSER === 'firefox'
+// A DESKTOP ZOOMED IN, AND A DESKTOP WITH A LARGER DEFAULT FONT (--zoom). Neither is a phone, and
+// both break layouts that take "narrow" to mean "touch": at 200% a 1280px window is 640 CSS px with a
+// mouse and no touch, and at 400% it is 320, the width WCAG's reflow rule (1.4.10) asks for. The
+// browser's own default font size (24px, "very large") multiplies every rem through the root's
+// `100%`, half again past the site's own Large text, while the chrome stays put. Default text only:
+// each is already a larger reader than the Large text case.
+const ZOOM = flag('zoom')
+const ZOOMS = {
+  zoom200: { label: '200% zoom', width: 640, height: 450 },
+  zoom400: { label: '400% zoom', width: 320, height: 225 },
+  font24: { label: '24px browser font', width: 1440, height: 900, font: 24 },
+}
+const caseLabel = text => ZOOMS[text]?.label ?? `${text} text`
 // Where to save the two frames of a case that shifted. CI uploads this directory when the job
 // fails, because a shift that depends on timing may not happen again anywhere else, and a log
 // line saying "2" moved 12px is not enough to tell a real move from the sweep misreading one.
@@ -397,7 +419,18 @@ function probeOneRow(scale) {
 function probeOverflow(includeEllipsis) {
   const de = document.documentElement
   const vw = de.clientWidth
-  const out = { pageOverflow: Math.max(0, de.scrollWidth - vw), issues: [] }
+  const out = { pageOverflow: Math.max(0, de.scrollWidth - vw), culprit: '', issues: [] }
+  // WHAT WIDENS THE PAGE: the outermost box past the right edge whose parent is not, which is
+  // usually the one to fix. A number alone sent every one of these to a throwaway script.
+  if (out.pageOverflow) {
+    for (const el of document.body.querySelectorAll('*')) {
+      const r = el.getBoundingClientRect()
+      if (r.width === 0 || r.right <= vw + 1 || el.parentElement.getBoundingClientRect().right > vw + 1) continue
+      const cls = [...el.classList].filter(c => !/^css-/.test(c)).slice(0, 2).join('.')
+      out.culprit = `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''} ${Math.round(r.width)}px wide, ends at ${Math.round(r.right)} "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`
+      break
+    }
+  }
   const describe = el => {
     const text = el.textContent.trim().replace(/\s+/g, ' ').slice(0, 60)
     const chain = []
@@ -617,6 +650,26 @@ function requestKey(req) {
     h.prefer ?? '', h.range ?? '', req.postData() ?? ''].join(' ')
 }
 
+/**
+ * FIREFOX OVER BIDI HANDS OVER NO POST BODY, so an RPC's key ends where its arguments would be and
+ * matches nothing Chrome recorded. Without the body, the one recording with the same method, address
+ * and headers is the answer; two or more (one RPC asked with different arguments) is a miss, since
+ * guessing between them would sweep a page with the wrong data.
+ */
+let byBodyless = null
+function bodyless(req) {
+  if (!FIREFOX || req.method() !== 'POST' || req.postData()) return undefined
+  if (!byBodyless) {
+    byBodyless = new Map()
+    for (const k of Object.keys(fixture.responses)) {
+      const head = k.split(' ').slice(0, 4).join(' ')
+      byBodyless.set(head, byBodyless.has(head) ? null : k)
+    }
+  }
+  const k = byBodyless.get(requestKey(req).split(' ').slice(0, 4).join(' '))
+  return k ? fixture.responses[k] : undefined
+}
+
 /** The same idea for an image: one in Supabase storage is named by the client's URL, which CI changes. */
 const imageKey = url => url.replace(/^https?:\/\/[^/]+(?=\/storage\/v1\/)/, 'supabase')
 
@@ -711,7 +764,7 @@ async function wireContext(ctx, route) {
       return handle.fulfill({ status: 200, contentType: 'image/svg+xml',
         body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8884"/></svg>` })
     }
-    const hit = fixture.responses[requestKey(req)]
+    const hit = fixture.responses[requestKey(req)] ?? bodyless(req)
     if (!hit) {
       const miss = `${req.method()} ${req.url()}`
       fixture.misses.set(miss, (fixture.misses.get(miss) ?? new Set()).add(route))
@@ -796,12 +849,64 @@ async function waitForContent(page, ms = 30_000) {
   }
 }
 
+// FIREFOX OVER BIDI LOSES ITS WINDOWS after a few hundred contexts: every new tab then fails with
+// "can't access property selectedTab" (twice in full runs, about 18 minutes in, Nov 23, 2026), and
+// asking again asks the same broken browser. The case that met it gets a fresh Firefox, once, which
+// every case after it shares; the one tab opened at launch keeps a window open between contexts.
+// OVERLAY SCROLLBARS, as a phone, Windows 11 and macOS draw them. Linux Firefox on CI drew a 6px
+// classic bar, so every 100vw strip at 375 read as a sideways scroll no phone has (Dec 1, 2026).
+const firefoxOptions = (prefs = {}) => ({
+  channel: 'moz-firefox', ...(process.env.SWEEP_FIREFOX ? { executablePath: process.env.SWEEP_FIREFOX } : {}),
+  firefoxUserPrefs: { 'ui.useOverlayScrollbars': 1, 'widget.gtk.overlay-scrollbars.enabled': true, ...prefs },
+})
+async function launchFirefox(prefs) {
+  const b = await firefox.launch(firefoxOptions(prefs))
+  await b.newPage()
+  return b
+}
+const lostFirefox = err => FIREFOX && /selectedTab|browsingContext\.create|Target closed|has been closed/.test(String(err?.message ?? err))
+let relaunching = null
+async function relaunchFirefox(old) {
+  relaunching ??= (async () => {
+    await old.close().catch(() => {})
+    const fresh = await launchFirefox()
+    relaunching = null
+    return fresh
+  })()
+  return relaunching
+}
+
+// FIREFOX OVER BIDI SOMETIMES FAILS TO OPEN A TAB while others open and close around it ("can't
+// access property selectedTab"), which ended a whole run. A tab that fails is asked for
+// again; one that fails three times is a real failure.
+async function openPage(ctx) {
+  for (let i = 1; ; i++) {
+    try { return await ctx.newPage() } catch (err) {
+      if (!FIREFOX || i >= 3) throw err
+      await new Promise(r => setTimeout(r, 500 * i))
+    }
+  }
+}
+
+// FIREFOX TAKES ITS DEFAULT FONT AS A PREFERENCE, which is fixed at launch, so the font case gets a
+// browser of its own, launched once. Chrome sets it per page (Page.setFontSizes).
+const fontBrowsers = new Map()
+function fontBrowser(px) {
+  if (!fontBrowsers.has(px)) {
+    fontBrowsers.set(px, launchFirefox({ 'font.size.variable.x-western': px, 'font.size.monospace.x-western': Math.round(px * 13 / 16) }))
+  }
+  return fontBrowsers.get(px)
+}
+
 async function runCase(browser, route, width, text, { warm = false } = {}) {
-  const ctx = await browser.newContext({
-    viewport: { width, height: HEIGHT[width] ?? 900 },
+  const zoom = ZOOMS[text]
+  const phone = width < 768 && !zoom
+  const ctx = await (zoom?.font && FIREFOX ? await fontBrowser(zoom.font) : browser).newContext({
+    viewport: { width, height: zoom?.height ?? HEIGHT[width] ?? 900 },
     // Below 768 the app is a phone: touch, no hover, the bottom nav (usePhoneLayout and the raw
     // device queries both read this).
-    isMobile: width < 768, hasTouch: width < 768,
+    // Firefox has no mobile emulation (no meta viewport, no device UA), only touch.
+    ...(FIREFOX ? {} : { isMobile: phone }), hasTouch: phone,
     // A service worker answers requests before page.route sees them, so a replay would leak.
     serviceWorkers: 'block',
   })
@@ -820,8 +925,9 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
       try { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ source: {}, played: {} })) } catch { /* private mode */ }
     }, SEASONS_KEY)
   }
-  const page = await ctx.newPage()
+  const page = await openPage(ctx)
   if (CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU })
+  if (zoom?.font && !FIREFOX) await (await ctx.newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: zoom.font, fixed: Math.round(zoom.font * 13 / 16) } })
   const result = { route, width, text, pageOverflow: 0, issues: [], shifts: [], error: null }
   try {
     // THE FAKE 2027 NEEDS THE SCHEDULE FIRST: its clones are built from it, and the line reads of a
@@ -878,8 +984,9 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
     await recordImages(page)
     const o = await page.evaluate(probeOverflow, ELLIPSIS)
     result.pageOverflow = o.pageOverflow
+    result.culprit = o.culprit
     result.issues = o.issues
-    result.issues.push(...await page.evaluate(probeOneRow, text === 'large' ? 1.25 : 1))
+    result.issues.push(...await page.evaluate(probeOneRow, text === 'large' ? 1.25 : zoom?.font ? zoom.font / 16 : 1))
     if (stillLoading.length) result.issues.push({ kind: 'loading', px: 0, text: [...new Set(stillLoading)].join(', '), where: 'still loading after 30s' })
     // Both themes, on the same load: the theme follows the device until a reader picks one, so
     // flipping the emulated scheme re-renders the page in the other one without a second visit.
@@ -942,7 +1049,7 @@ async function runBehavior(browser, { route, steps }) {
   const width = 1440
   const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, serviceWorkers: 'block' })
   await wireContext(ctx, route)
-  const page = await ctx.newPage()
+  const page = await openPage(ctx)
   const lines = []
   // The address with its params sorted: the app writes them in the order the filters were set, and
   // a reload writes them in its own, which is the same address.
@@ -1249,6 +1356,197 @@ function reportSearchSpeed(rows) {
   return problems
 }
 
+// ─── Keyboard ─────────────────────────────────────────────────────────────────
+
+/**
+ * KEYBOARD ONLY (--keyboard), in place of the layout checks. Tabs through each page, as someone with
+ * no mouse does, and at every stop checks what they would see:
+ *  - focus landed on something (not lost to the page) and not inside content hidden from them
+ *    (`aria-hidden`, `inert`, invisible or zero-sized);
+ *  - the focused control is on screen and not under the pinned toolbar or the phone's bottom bar,
+ *    which is where a sticky header leaves a focused row;
+ *  - it shows a focus ring: the stop is drawn twice, focused and blurred, and must differ;
+ *  - focus never cycles among a few controls outside a modal dialog (a trap).
+ * Then the first control that opens a dialog (a player or a game, a picker) is opened with Enter:
+ * focus must move into the dialog, and Escape must close it and hand focus back to that control.
+ * axe already checks every control has a name, and the lint that a click handler has a key handler
+ * (`pressable`), so neither is repeated here. At 1440 and at 640, a desktop at 200% zoom.
+ */
+const KEYBOARD = flag('keyboard')
+const KEY_WIDTHS = [1440, 640]
+const KEY_STOPS = Number(opt('stops', '150'))
+
+function probeFocus() {
+  const el = document.activeElement
+  if (!el || el === document.body || el === document.documentElement) return { lost: true }
+  const r = el.getBoundingClientRect()
+  const cs = getComputedStyle(el)
+  const label = `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[role=${el.getAttribute('role')}]` : ''} "${(el.getAttribute('aria-label') || el.textContent || el.getAttribute('title') || '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`
+  const hiddenBy = el.closest('[aria-hidden="true"], [inert]')
+  const hidden = !!hiddenBy || cs.visibility === 'hidden' || r.width === 0 || r.height === 0
+  const vw = document.documentElement.clientWidth, vh = window.innerHeight
+  const onScreen = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw
+  // What is drawn at the control's middle: the control, something inside it, or a box over it.
+  const x = Math.min(vw - 1, Math.max(0, r.left + r.width / 2)), y = Math.min(vh - 1, Math.max(0, r.top + r.height / 2))
+  // COVERED BY PINNED CHROME ONLY: a fixed or sticky box (the toolbar, a control bar, a sticky
+  // header row, the phone's bottom bar) over the focused control is WCAG's "focus not obscured"
+  // (2.4.11). Anything else drawn over it is the page's own content, a neighbor dot on a dense
+  // scatter plot, and the ring still shows around it.
+  const top = document.elementFromPoint(x, y)
+  let pin = null
+  if (onScreen && top && !el.contains(top) && !top.contains(el)) {
+    for (let n = top; n && n !== document.body; n = n.parentElement) {
+      if (n.contains(el)) break
+      const pos = getComputedStyle(n).position
+      if (pos === 'fixed' || pos === 'sticky') { pin = n; break }
+    }
+  }
+  const covered = pin ? `${pin.tagName.toLowerCase()}${pin.getAttribute('aria-label') ? ` "${pin.getAttribute('aria-label')}"` : ''} (${getComputedStyle(pin).position})` : null
+  const dialog = el.closest('[role="dialog"], [role="alertdialog"], dialog')
+  return {
+    lost: false, label, hidden, onScreen, covered,
+    inModal: !!dialog && (dialog.getAttribute('aria-modal') === 'true' || dialog.tagName === 'DIALOG'),
+    rect: { x: r.left, y: r.top, width: r.width, height: r.height },
+    // THE ELEMENT ITSELF, tagged on its first visit: by position, the moving photo strip on /wpbl
+    // brought a later tile to where an earlier one had been, and read as focus going round in a loop.
+    // A RUNNING COUNT, not the number of keyed elements: a stop that leaves the page (a team in the
+    // Charts search list, closed as focus moved on) took its number with it, the next stop was given
+    // the same one, and the sweep read a repeat as focus trapped in a loop.
+    key: el.dataset.sweepStop ??= String(window.__sweepStops = (window.__sweepStops ?? 0) + 1),
+    // A dialog's own box takes focus as its trap wraps around, and a date input steps through its
+    // own fields on Tab: neither is a control missing a ring or a loop.
+    container: /^(dialog|alertdialog)$/.test(el.getAttribute('role') || '') || el.tagName === 'DIALOG',
+    segmented: el.tagName === 'INPUT' && /^(date|time|datetime-local|month|week)$/.test(el.type),
+    // A player or a game first, the page's own dialog; else a picker, which on most pages is the
+    // toolbar's Search and so the same dialog everywhere.
+    opens: /\/(players|games|player|game)\//.test(el.getAttribute('href') || '') ? 2 : el.getAttribute('aria-haspopup') === 'dialog' ? 1 : 0,
+  }
+}
+
+/** The stop drawn twice, focused and then blurred: identical means no visible focus ring. */
+async function hasRing(page, rect) {
+  const vp = page.viewportSize()
+  const pad = 6
+  const clip = {
+    x: Math.max(0, rect.x - pad), y: Math.max(0, rect.y - pad),
+    width: Math.min(vp.width, rect.x + rect.width + pad) - Math.max(0, rect.x - pad),
+    height: Math.min(vp.height, rect.y + rect.height + pad) - Math.max(0, rect.y - pad),
+  }
+  if (clip.width < 2 || clip.height < 2) return true
+  const focused = await page.screenshot({ clip, animations: 'disabled' })
+  const handle = await page.evaluateHandle(() => document.activeElement)
+  await page.evaluate(el => el.blur(), handle)
+  const blurred = await page.screenshot({ clip, animations: 'disabled' })
+  // Back to where it was, as a keyboard focus, so :focus-visible and the next Tab start from it.
+  await page.evaluate(el => el.focus({ focusVisible: true, preventScroll: true }), handle)
+  return !focused.equals(blurred)
+}
+
+async function runKeyboard(browser, route, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 450 : HEIGHT[width] ?? 900 }, serviceWorkers: 'block' })
+  await wireContext(ctx, route)
+  const page = await openPage(ctx)
+  const lines = []
+  const say = (stop, f, what) => lines.push(`  ${what}  (stop ${stop}: ${f.label})`)
+  // Chrome's focus emulation from before the page loads, on a session kept for the whole case.
+  const cdp = FIREFOX ? null : await ctx.newCDPSession(page)
+  const emulateFocus = () => cdp?.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  try {
+    await emulateFocus()
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 600)
+    const stillLoading = await waitForContent(page)
+    if (stillLoading.length) lines.push(`  still loading after 10s: ${[...new Set(stillLoading)].join(', ')}`)
+    await page.evaluate(settleAnimations)
+    // A PAGE THAT IS NOT IN FRONT HAS NO FOCUS, and Tab then moves nothing: every stop read as lost.
+    // Chrome can pretend each page is focused, so the pages still run side by side; Firefox cannot,
+    // and brings each one forward instead.
+    // NOT CHROME: on CI's Linux Chrome, bringing one page forward took focus from the three beside it
+    // in spite of the emulation, and about one page in ten tabbed with no focus at all
+    // (`document.hasFocus()` false, Dec 1, 2026). Windows never showed it.
+    if (FIREFOX) await page.bringToFront()
+    // AND AGAIN WHERE IT DID NOT HOLD: with the emulation on from the start, a heavy page on CI's
+    // Linux Chrome still began unfocused now and then (Dec 1, 2026). Asked once more, then brought
+    // forward as a last resort, so what the pass reports is the page and not the runner.
+    for (let i = 0; !FIREFOX && i < 3 && !(await page.evaluate(() => document.hasFocus())); i++) {
+      if (i === 2) await page.bringToFront()
+      await emulateFocus()
+      await page.waitForTimeout(100)
+    }
+    // --cpu reaches the keyboard pass too, to try a loss that only a slower machine shows.
+    if (CPU > 1) await cdp?.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+    const seen = new Map()
+    let opener = null
+    let lostOnce = false
+    for (let stop = 1; stop <= KEY_STOPS; stop++) {
+      await page.keyboard.press('Tab')
+      await page.waitForTimeout(60)
+      const f = await page.evaluate(probeFocus)
+      if (f.lost) {
+        // Once past the end of the page focus goes to the browser's own chrome and back to the
+        // document: one loss is the end of the page, two in a row before any repeat is a hole.
+        if (lostOnce) {
+          // WHY, since a loss on CI's Linux Chrome did not happen on Windows (Dec 1, 2026): whether
+          // the page has focus at all, where the address is, and what is open.
+          const why = await page.evaluate(() => ({
+            hasFocus: document.hasFocus(), url: location.pathname + location.search,
+            active: document.activeElement?.tagName.toLowerCase() ?? 'none',
+            dialogs: document.querySelectorAll('[role="dialog"], [aria-modal="true"]').length,
+            ready: document.readyState,
+          })).catch(err => ({ error: String(err.message ?? err).split('\n')[0] }))
+          lines.push(`  focus lost to the page at stop ${stop}  ${JSON.stringify(why)}`)
+          break
+        }
+        lostOnce = true
+        continue
+      }
+      lostOnce = false
+      if (f.segmented && seen.get(f.key) === stop - 1) { seen.set(f.key, stop); continue }
+      if (seen.has(f.key)) {
+        const loop = stop - seen.get(f.key)
+        if (!f.inModal && seen.size > loop && loop < 6) say(stop, f, `focus trapped in a loop of ${loop} outside a dialog`)
+        break
+      }
+      seen.set(f.key, stop)
+      if (f.hidden) { say(stop, f, 'focus inside hidden content'); continue }
+      if (!f.onScreen) { say(stop, f, 'focused control off screen'); continue }
+      if (f.covered) say(stop, f, `focused control under ${f.covered}`)
+      else if (!f.container && !(await hasRing(page, f.rect))) say(stop, f, 'no visible focus ring')
+      if (f.opens > (opener?.f.opens ?? 0)) opener = { stop, f }
+    }
+    if (opener) {
+      // Back to the opener by Tab from the top, so Enter lands on it as a keyboard user's would.
+      const handle = await page.evaluateHandle(key => document.querySelector(`[data-sweep-stop="${key}"]`), opener.f.key)
+      if (await handle.evaluate(el => !!el)) {
+        // BY COUNT: a page can be a dialog itself (the awards results), so "one is open" proves nothing.
+        const DIALOGS = '[role="dialog"], [role="alertdialog"], dialog[open]'
+        const before = await page.evaluate(sel => document.querySelectorAll(sel).length, DIALOGS)
+        await handle.evaluate(el => el.focus({ focusVisible: true }))
+        await page.keyboard.press('Enter')
+        const opened = await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length > n, [DIALOGS, before], { timeout: 4000 }).then(() => true, () => false)
+        if (opened) {
+          await page.waitForTimeout(400)
+          const inside = await page.evaluate(sel => { const all = document.querySelectorAll(sel); return !!all.length && all[all.length - 1].contains(document.activeElement) }, DIALOGS)
+          if (!inside) say(opener.stop, opener.f, 'Enter opened a dialog but focus stayed behind it')
+          await page.keyboard.press('Escape')
+          const closed = await page.waitForFunction(([sel, n]) => document.querySelectorAll(sel).length <= n, [DIALOGS, before], { timeout: 4000 }).then(() => true, () => false)
+          if (!closed) say(opener.stop, opener.f, 'Escape did not close the dialog')
+          else {
+            await page.waitForTimeout(300)
+            const back = await handle.evaluate(el => el.isConnected && document.activeElement === el)
+            if (!back) say(opener.stop, opener.f, 'closing the dialog did not return focus to what opened it')
+          }
+        }
+      }
+    }
+  } catch (err) {
+    lines.push(`  error: ${String(err.message ?? err).split('\n')[0]}`)
+  } finally {
+    await ctx.close()
+  }
+  return { route, width, lines }
+}
+
 async function main() {
   try {
     const res = await fetch(BASE)
@@ -1265,8 +1563,19 @@ async function main() {
   if (REPLAY || (RECORD && MERGE)) loadFixture()
   if (RECORD && !MERGE) fixture.recordedAt = Date.now()
 
-  const browser = await chromium.launch(process.env.SWEEP_CHROME
-    ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
+  if (!['chrome', 'firefox'].includes(BROWSER)) {
+    console.error(`--browser is chrome or firefox, not ${BROWSER}.`)
+    process.exit(2)
+  }
+  // A RECORDING IS CHROME'S: one fixture for both, so a Firefox replay asks exactly what Chrome
+  // recorded, and CPU throttling is a Chrome DevTools call Firefox has no answer to.
+  if (FIREFOX && (RECORD || CPU > 1)) {
+    console.error('Record and --cpu run in Chrome only; replay the recording with --browser firefox.')
+    process.exit(2)
+  }
+  let browser = FIREFOX
+    ? await launchFirefox()
+    : await chromium.launch(process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
 
   if (SEARCH_SPEED) {
     const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]
@@ -1283,6 +1592,34 @@ async function main() {
   // (CI, always) that lands inside the first cases: a skeleton snapshot taken before anything has
   // rendered, or a page reloaded between the two snapshots, reads as a layout shift.
   for (const r of ROUTES) await runCase(browser, r, WIDTHS[WIDTHS.length - 1], 'default', { warm: true })
+
+  if (KEYBOARD) {
+    const jobs = ROUTES.flatMap(r => KEY_WIDTHS.map(w => [r, w]))
+    const results = []
+    let n = 0
+    // A CHROME OF ITS OWN FOR EACH WORKER, its one page the only one there to have focus. Four pages
+    // in one Chrome on CI's Linux runner kept taking focus from each other whatever the emulation was
+    // told: 9 of 134 loads tabbed with `document.hasFocus()` false, and never on Windows (Dec 1, 2026).
+    const launchChrome = () => chromium.launch(process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
+    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+      const own = FIREFOX ? browser : await launchChrome()
+      while (n < jobs.length) { const [r, w] = jobs[n++]; results.push(await runKeyboard(own, r, w)) }
+      if (own !== browser) await own.close()
+    }))
+    await browser.close()
+    results.sort((a, b) => ROUTES.indexOf(a.route) - ROUTES.indexOf(b.route) || b.width - a.width)
+    let problems = 0
+    for (const r of results) {
+      if (!r.lines.length) continue
+      problems += r.lines.length
+      console.log(`\n${r.route}  ${r.width}px  keyboard`)
+      for (const l of r.lines) console.log(l)
+    }
+    // NO MISS REPORT: focusing a link prefetches what it opens, which no recording holds and no page
+    // needs to draw; the layout passes already fail a page whose own reads are missing.
+    console.log(problems ? `\n${problems} finding(s) across ${results.length} page loads.` : `\nClean: ${results.length} page loads by keyboard.`)
+    process.exit(problems ? 1 : 0)
+  }
 
   const boards = BEHAVIOR || opt('routes', '') ? BEHAVIOR_BOARDS.filter(b => ROUTES.includes(b.route)) : BEHAVIOR_BOARDS
   if (BEHAVIOR && !boards.length) {
@@ -1306,13 +1643,26 @@ async function main() {
     process.exit(problems ? 1 : 0)
   }
 
-  const cases = ROUTES.flatMap(r => WIDTHS.flatMap(w => TEXT.map(t => [r, w, t])))
+  const cases = ZOOM
+    ? ROUTES.flatMap(r => Object.entries(ZOOMS).map(([t, z]) => [r, z.width, t]))
+    : ROUTES.flatMap(r => WIDTHS.flatMap(w => TEXT.map(t => [r, w, t])))
   const results = []
   let next = 0
   const worker = async () => {
     while (next < cases.length) {
       const [r, w, t] = cases[next++]
-      const res = await runCase(browser, r, w, t)
+      // A case on a Firefox that died, either here or under another worker's case, runs again on the
+      // fresh one; the worker that saw it first relaunches, and the rest wait for that.
+      let res
+      for (let attempt = 1; ; attempt++) {
+        const on = browser
+        try { res = await runCase(on, r, w, t) } catch (err) {
+          if (!lostFirefox(err) || attempt >= 3) throw err
+          res = { error: String(err?.message ?? err) }
+        }
+        if (!(res.error && lostFirefox(res.error)) || attempt >= 3) break
+        browser = on === browser ? await relaunchFirefox(on) : browser
+      }
       results.push(res)
       // A terminal only: piped (CI, an agent's shell) each \r is one more line of a log nobody reads.
       if (process.stderr.isTTY) process.stderr.write(`\r${results.length}/${cases.length}`)
@@ -1320,6 +1670,7 @@ async function main() {
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
   await browser.close()
+  for (const b of fontBrowsers.values()) await (await b).close()
   process.stderr.write('\n')
   if (RECORD) saveFixture()
 
@@ -1336,7 +1687,7 @@ async function main() {
     // skeleton is the wrong size does not.
     const caseKey = `${r.route}${EXPERIMENTS ? ' +experiments' : ''}${SEASONS ? ' +seasons' : ''}|${r.width}|${r.text}`
     if (r.error) lines.push([null, `  ERROR ${r.error}`])
-    if (r.pageOverflow > 0) lines.push([`${caseKey}|page`, `  page scrolls sideways by ${r.pageOverflow}px`])
+    if (r.pageOverflow > 0) lines.push([`${caseKey}|page`, `  page scrolls sideways by ${r.pageOverflow}px${r.culprit ? `: ${r.culprit}` : ''}`])
     // One line per distinct thing: a repeated row would otherwise print once per row.
     const seen = new Set()
     for (const i of r.issues) {
@@ -1356,7 +1707,7 @@ async function main() {
     known += lines.length - fresh.length
     if (fresh.length) {
       problems += fresh.length
-      console.log(`\n${r.route}  ${r.width}px  ${r.text} text`)
+      console.log(`\n${r.route}  ${r.width}px  ${caseLabel(r.text)}`)
       for (const [, l] of fresh) console.log(l)
     }
   }

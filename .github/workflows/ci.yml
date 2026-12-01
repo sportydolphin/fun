@@ -174,14 +174,16 @@ jobs:
   # for 14 minutes before it failed and needed a rerun; at 25 a stall held the pull request for
   # longer than the whole sweep takes. Raise it with the slices, never to cover a hang.
   layout-shard:
-    name: layout ${{ matrix.shard }}${{ (matrix.shard != 'experiments' && matrix.shard != 'behavior' && matrix.shard != 'search-speed' && !startsWith(matrix.shard, 'seasons')) && '/8' || '' }}
+    name: layout ${{ matrix.shard }}${{ !contains(matrix.shard, '-') && matrix.shard != 'experiments' && matrix.shard != 'behavior' && '/8' || '' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, experiments, behavior, search-speed, seasons-1, seasons-2, seasons-3, seasons-4, seasons-5, seasons-6, seasons-7, seasons-8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, experiments, behavior, search-speed, seasons-1, seasons-2, seasons-3, seasons-4, seasons-5, seasons-6, seasons-7, seasons-8,
+          firefox-1, firefox-2, firefox-3, firefox-4, firefox-5, firefox-6, firefox-7, firefox-8, zoom-1, zoom-2, zoom-3, zoom-4,
+          keyboard-1, keyboard-2, keyboard-3, keyboard-4, keyboard-5, keyboard-6, keyboard-7, keyboard-8]
     env:
       SWEEP: ${{ needs.changes.outputs.sweep }}
       VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
@@ -210,7 +212,7 @@ jobs:
           cat vite.log; exit 1
 
       - name: Sweep
-        if: ${{ env.SWEEP == 'true' && matrix.shard != 'experiments' && matrix.shard != 'behavior' && matrix.shard != 'search-speed' && !startsWith(matrix.shard, 'seasons') }}
+        if: ${{ env.SWEEP == 'true' && !contains(matrix.shard, '-') && matrix.shard != 'experiments' && matrix.shard != 'behavior' }}
         run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --shard ${{ matrix.shard }}/8
 
       - name: Sweep with a second season
@@ -224,6 +226,35 @@ jobs:
       - name: Sweep with experiments on
         if: ${{ env.SWEEP == 'true' && matrix.shard == 'experiments' }}
         run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --routes /wpbl/stats?board=runs
+
+      # FIREFOX, ZOOM AND THE KEYBOARD (docs/CI.md, "Firefox, zoom and the keyboard"). Firefox is the
+      # runner's own, driven over WebDriver BiDi; no loading-shift check there, since its timing is
+      # Chrome's and the skeletons are the same markup in both.
+      - name: Sweep in Firefox
+        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'firefox') }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        # BY PATH: Playwright's moz-firefox channel looks only at /snap/bin/firefox on Linux, and the
+        # runner's Firefox is not a snap, so every slice failed to launch (Dec 1, 2026).
+        run: |
+          export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
+          echo "$SWEEP_FIREFOX"; firefox --version
+          npm run sweep -- --replay --baseline --browser firefox --shard "${SHARD#firefox-}/8"
+
+      - name: Sweep zoomed in
+        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'zoom') }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        # Four slices: two took 9 and 12 minutes against the job's 12 (Dec 1, 2026).
+        run: npm run sweep -- --replay --baseline --zoom --shard "${SHARD#zoom-}/4"
+
+      - name: Every page by keyboard
+        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'keyboard') }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        # Eight slices: each case tabs up to 150 stops and screenshots each twice, about 9s a page
+        # load locally, so two slices of 80 loads ran past the job's 12 minutes (Dec 1, 2026).
+        run: npm run sweep -- --replay --keyboard --shard "${SHARD#keyboard-}/8"
 
       - name: Filters survive a reload and Back
         if: ${{ env.SWEEP == 'true' && matrix.shard == 'behavior' }}

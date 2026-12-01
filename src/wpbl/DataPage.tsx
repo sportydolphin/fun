@@ -101,6 +101,9 @@ export default function DataPage({ onNavigate }: { onNavigate: (to: string) => v
                 width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: TYPE_SCALE.body,
                 '& th': { fontSize: TYPE_SCALE.micro, color: 'text.secondary', fontWeight: 700, textAlign: 'left', pb: 0.75 },
                 '& td': { py: 0.75, borderTop: '1px solid', borderColor: 'divider' },
+                // A TABLE'S NAME BREAKS INSIDE A WORD when the two fixed columns leave it less than one:
+                // at 320px (a desktop at 400% zoom) "corrections" is wider than all of it.
+                '& td:first-of-type': { overflowWrap: 'anywhere' },
                 '& .num': { textAlign: 'right', fontVariantNumeric: 'tabular-nums', pr: 2 },
                 '& .files': { textAlign: 'right', whiteSpace: 'nowrap' },
               }}>

@@ -363,7 +363,12 @@ export function VizView({
             </Box>
           ) : (
             <ClickAwayListener onClickAway={() => setVizSearchOpen(false)}>
-              <Box sx={{ position: 'relative', minWidth: { xs: 0, sm: chromePx(180) }, flex: { xs: 1, sm: 'none' } }}>
+              {/* CLOSED WHEN FOCUS LEAVES, not only on a click elsewhere: a keyboard never clicks, so
+                  the list stayed open under the pinned bar while Tab went on down the page, its 30
+                  teams below the screen's edge and over everything after them (the keyboard sweep,
+                  Nov 23, 2026). */}
+              <Box onBlur={(e: React.FocusEvent<HTMLElement>) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setVizSearchOpen(false) }}
+                sx={{ position: 'relative', minWidth: { xs: 0, sm: chromePx(180) }, flex: { xs: 1, sm: 'none' } }}>
                 <Box sx={{
                   display: 'flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.6, borderRadius: 999,
                   border: '1.5px solid', borderColor: 'outline', bgcolor: 'background.paper',
@@ -384,7 +389,7 @@ export function VizView({
                     : [...teamSummaries].sort((a, b) => (nameMap.get(a.id) ?? a.abbr).localeCompare(nameMap.get(b.id) ?? b.abbr))
                   if (matches.length === 0) return null
                   return (
-                    <Paper elevation={8} sx={{ position: 'absolute', width: '100%', zIndex: 20, mt: 0.5, borderRadius: 2, overflow: 'hidden' }}>
+                    <Paper elevation={8} sx={{ position: 'absolute', width: '100%', zIndex: 20, mt: 0.5, borderRadius: 2, maxHeight: '50vh', overflowY: 'auto' }}>
                       <List dense disablePadding>
                         {matches.map((t, i) => (
                           <React.Fragment key={t.id}>

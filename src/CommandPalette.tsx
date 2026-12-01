@@ -546,16 +546,22 @@ const PALETTE_SX = {
     width: `min(${chromePx(600)}, calc(100vw - 32px))`,
   },
   '.cmdk-paper.cmdk-paper.cmdk-wide': { width: `min(${chromePx(920)}, calc(100vw - 32px))` },
-  '.cmdk-head': { display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 1, borderBottom: '1px solid', borderColor: 'divider' },
+  // THE FIELD'S FOCUS is the header's bottom edge in the accent, drawn as a shadow so the box does not
+  // move. The field has no border of its own, and the keyboard sweep found it showed no focus at all
+  // (Dec 1, 2026). Its padding is the field's rather than the header's, so the line meets the field.
+  '.cmdk-head': {
+    display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 0.5, borderBottom: '1px solid', borderColor: 'divider',
+    '&:focus-within': { boxShadow: t => `inset 0 -2px 0 ${t.palette.primary.main}` },
+  },
   '.cmdk-field': { position: 'relative', flex: 1, minWidth: 0, display: 'flex' },
   '.cmdk-ghost': {
-    position: 'absolute', inset: 0, py: 0.5, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
+    position: 'absolute', inset: 0, py: 1, pointerEvents: 'none', whiteSpace: 'pre', overflow: 'hidden',
     fontSize: INPUT_TYPE, fontFamily: 'inherit', lineHeight: 'normal', display: 'flex', alignItems: 'center',
   },
   '.cmdk-ghost-typed': { color: 'transparent' },
   '.cmdk-ghost-rest': { color: 'text.secondary' },
   '.cmdk-input': {
-    flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 0.5, m: 0,
+    flex: 1, minWidth: 0, border: 'none', outline: 'none', bgcolor: 'transparent', p: 0, py: 1, m: 0,
     fontSize: INPUT_TYPE, fontFamily: 'inherit', color: 'text.primary',
     '&::placeholder': { color: 'text.secondary' },
     position: 'relative', lineHeight: 'normal',

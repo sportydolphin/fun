@@ -441,6 +441,16 @@ function useEntered(ref: React.RefObject<HTMLElement | null>): boolean {
   return entered
 }
 
+/**
+ * What focus can go back to when a shell closes. SVG ELEMENTS TOO: a chart's dots and the draft
+ * board's cells are SVG links, which are not HTMLElements, so a player opened from one closed with
+ * focus dropped on the body and Tab starting over from the top of the page (Nov 29, 2026).
+ */
+function focusable(el: EventTarget | null): (Element & HTMLOrSVGElement) | null {
+  if (!(el instanceof HTMLElement || el instanceof SVGElement) || el === document.body) return null
+  return el
+}
+
 /** How many ModalShells are mounted. See the effect in ModalShell for what it is for. */
 let modalDepth = 0
 
@@ -812,9 +822,10 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
   useEffect(() => {
     const panel = panelRef.current
     const active = document.activeElement
-    let lastOutside: HTMLElement | null = active instanceof HTMLElement && active !== document.body ? active : null
+    let lastOutside = focusable(active)
     const onFocusIn = (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement && panel && !panel.contains(e.target)) lastOutside = e.target
+      const el = focusable(e.target)
+      if (el && panel && !panel.contains(el)) lastOutside = el
     }
     document.addEventListener('focusin', onFocusIn)
     panel?.focus({ preventScroll: true })
@@ -956,8 +967,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
    */
   useEffect(() => {
     const card = cardRef.current
-    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
-      ? document.activeElement : null
+    const opener = focusable(document.activeElement)
     card?.focus({ preventScroll: true })
     // A MUI menu or dropdown opened from inside the card renders in a portal on the body, outside
     // the card, and traps focus in itself. Pulling focus back from it made the two traps hand

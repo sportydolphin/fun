@@ -145,6 +145,11 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
         // table's top; above one this box cannot scroll vertically, and `contain` on it was
         // what kept the wheel over the table from ever reaching the page.
         overscrollBehaviorX: 'contain', overscrollBehaviorY: 'auto',
+        // WHERE A FOCUSED CELL MAY STOP: clear of the pinned name and sorted columns, and of the
+        // sticky header row. Tab otherwise scrolled a column's heading in under the pinned ones (the
+        // keyboard sweep at 640, Nov 23, 2026); the sorted column has no fixed width, so 4.5rem covers
+        // its widest figure.
+        scrollPaddingLeft: `calc(${nameW} + 4.5rem)`, scrollPaddingTop: '2.5rem',
         ...(pinActive && {
           // ON A PHONE THE CAP IS THE REAL GAP: the screen, less the bars above, less the
           // footer below, less the board's own furniture. The board is sticky (see where it

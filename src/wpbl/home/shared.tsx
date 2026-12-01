@@ -5,7 +5,7 @@ import { WPBL_ACCENT, countdownLabel } from '../constants'
 import { linkTo, isModified } from '../../nav'
 import { TYPE_SCALE } from '../ui'
 import { track } from '../../lib/analytics'
-import { HOME_WIDE_W } from '../layoutWidths'
+import { HOME_WIDE_W, breakoutSx } from '../layoutWidths'
 
 /**
  * The gap between one top-level block of Home and the next, in MUI spacing units.
@@ -44,13 +44,12 @@ export const HEADER_GAP = 1.5
 //
 // APPLIED TO THE WHOLE PAGE, not to the grid alone: the scoreboard, the h1 and the league row are
 // the same column as the cards, and a grid wider than the strip above it reads as a mistake. `xs`
-// opts out: the page already fills a phone, and the transform would only fight the gutter
-// SwipeableViews hands each pane. Same device as StatsView's FULL_BLEED_W.
+// opts out: the page already fills a phone, and the breakout would only fight the gutter
+// SwipeableViews hands each pane. Same device as StatsView's FULL_BLEED_W (`breakoutSx`, which says why it is margins).
 export const homeWideSx = {
   width: { xs: 'auto', md: HOME_WIDE_W },
-  position: 'relative',
-  left: { xs: 0, md: '50%' },
-  transform: { xs: 'none', md: 'translateX(-50%)' },
+  marginLeft: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginLeft },
+  marginRight: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginRight },
 } as const
 
 export function Countdown({ target }: { target: number }) {

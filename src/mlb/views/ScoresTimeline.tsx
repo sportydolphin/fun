@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Box, Typography } from '@mui/material'
 import { TYPE_SCALE, ICON_SIZE, TextGhost } from '../../ui/card'
 import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined'
-import { pressable } from '../../ui/interaction'
+import { FOCUS_WITHIN_RING, pressable } from '../../ui/interaction'
 import { chromePx, typePx } from '../../ui/scale'
 import { useForegroundInterval } from '../../lib/foregroundInterval'
 import { TEAM_BG, CURRENT_SEASON, TONE } from '../constants'
@@ -413,7 +413,7 @@ function DateBar({ innerRef, days, current, homeDay, onPick, inSheet }: {
       </Box>
 
       {/* Any date in the season, through the platform's own picker. */}
-      <Box sx={{ position: 'relative', flexShrink: 0, width: chromePx(32), height: chromePx(32), display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' } }}>
+      <Box sx={{ position: 'relative', flexShrink: 0, width: chromePx(32), height: chromePx(32), display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', color: 'text.secondary', '&:hover': { bgcolor: 'action.hover', color: 'text.primary' }, ...FOCUS_WITHIN_RING }}>
         <CalendarMonthOutlined aria-hidden sx={{ fontSize: ICON_SIZE.sm }} />
         <Box component="input" type="date" aria-label="Jump to a date"
           value={current ?? ''} min={days?.[0]} max={days?.[days.length - 1]}

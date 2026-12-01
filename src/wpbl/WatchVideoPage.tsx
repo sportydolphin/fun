@@ -116,6 +116,22 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
   const inFlowHeight = useRef(0)
   const vertical = video?.is_short === true
   const viewer = phone && vertical
+  // THE PINNED VIDEO'S HEIGHT, for the page's scroll padding (styles.css): below `md` the stage sticks
+  // under the toolbar, and Tab scrolled the queue's links and the pager up underneath it, focused and
+  // out of sight (the keyboard sweep, Nov 23, 2026). Zero while it does not stick, cleared on leaving.
+  const stageRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const el = stageRef.current
+    const root = document.documentElement
+    if (!el) return
+    const publish = () => root.style.setProperty('--wpbl-watch-stage-h',
+      getComputedStyle(el).position === 'sticky' ? `${el.getBoundingClientRect().height}px` : '0px')
+    publish()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish)
+    ro?.observe(el)
+    window.addEventListener('resize', publish)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', publish); root.style.removeProperty('--wpbl-watch-stage-h') }
+  }, [viewer])
   // Measured on every render out of the viewer, and written straight to the element on the way in, so
   // nothing renders twice for it.
   useLayoutEffect(() => {
@@ -250,7 +266,7 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
           ? { position: 'fixed', inset: 0, zIndex: 1200, bgcolor: 'background.default', display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain' }
           : { minWidth: 0 }}>
           <BackLink viewer={viewer} shown={!!video} />
-          <Box sx={viewer ? { flex: 1, minHeight: 0, bgcolor: '#000', display: 'flex', justifyContent: 'center' } : {
+          <Box ref={stageRef} sx={viewer ? { flex: 1, minHeight: 0, bgcolor: '#000', display: 'flex', justifyContent: 'center' } : {
             // Pinned on a phone so the queue scrolls under a video still playing, and full-bleed
             // against the shell's 16px gutter.
             position: { xs: 'sticky', md: 'static' }, top: 'var(--app-header-h, 0px)', zIndex: 4,

@@ -271,7 +271,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
           carries the team name as its own heading. */}
       <TabTitle>WPBL Teams</TabTitle>
       <SeasonMenu label="season" />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
         {rows.map((r, i) => (
           <TeamCard
             key={r.team.id}

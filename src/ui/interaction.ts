@@ -99,3 +99,16 @@ export const FOCUS_RING = {
     outlineOffset: '2px',
   },
 } as const
+
+/** The ring drawn inside the box rather than around it, for a box flush inside a parent that clips
+ *  (a card's rows, a rail's tiles, an edge arrow): the parent's `overflow: hidden` cut the outside
+ *  ring off entirely, so the keyboard sweep saw the focused control drawn the same as a blurred one. */
+export const INSET_FOCUS_RING = {
+  '&:focus-visible': { ...FOCUS_RING['&:focus-visible'], outlineOffset: '-2px' },
+} as const
+
+/** The same ring on a box that holds an invisible control, such as a native date input laid over
+ *  a label at `opacity: 0`: the input takes the focus, and the ring it would draw cannot be seen. */
+export const FOCUS_WITHIN_RING = {
+  '&:has(:focus-visible)': FOCUS_RING['&:focus-visible'],
+} as const

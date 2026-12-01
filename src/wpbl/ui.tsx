@@ -24,7 +24,7 @@ import { nameStages, nameAtStage, useLineNameFit } from '../ui/names'
 import { TYPE_SCALE, CARD_BORDER, edge } from '../ui/card'
 import { ClubBadge } from '../ui/ClubBadge'
 export { TYPE_SCALE, MICRO_TEXT, CARD_BORDER, CARD_FILL, CARD_INK, INNER_BORDER, SectionCard } from '../ui/card'
-export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING } from '../ui/interaction'
+export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING, INSET_FOCUS_RING, FOCUS_WITHIN_RING } from '../ui/interaction'
 export { ModalShell, usePhoneLayout, AfterShellEnters } from '../ui/ModalShell'
 
 // ─── Name shortening ────────────────────────────────────────────────────────────
@@ -478,7 +478,10 @@ export function RailArrow({ dir, show, onClick, label }: {
       aria-label={`${dir === 'left' ? 'Previous' : 'More'} ${label}`}
       tabIndex={-1}
       sx={{
-        position: 'absolute', top: '34%', [dir]: -4, transform: 'translateY(-50%)', zIndex: 2,
+        // FLUSH BELOW `md`, where a rail can reach the screen's edge: a mouse there is a narrow or
+        // zoomed desktop window, and 4px past the rail was 4px past the page, a sideways scroll
+        // (Firefox at 375, Nov 23, 2026). Above it the page's gutter takes the overhang.
+        position: 'absolute', top: '34%', [dir]: { xs: 0, md: -4 }, transform: 'translateY(-50%)', zIndex: 2,
         width: 34, height: 34, borderRadius: '50%',
         display: 'none', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
         bgcolor: 'background.raised', border: '1px solid', borderColor: CARD_BORDER,

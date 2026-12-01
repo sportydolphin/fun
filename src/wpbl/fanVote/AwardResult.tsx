@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Box, Typography, Menu, MenuItem, ListItemIcon, Skeleton } from '@mui/material'
 import { EmojiEvents, IosShare, ContentCopy, Download } from '@mui/icons-material'
 import {
-  TeamBadge, PlayerPortrait, pressable, FOCUS_RING, TAPPABLE, hoverOnly, TYPE_SCALE, chromePx,
+  TeamBadge, PlayerPortrait, pressable, FOCUS_RING, INSET_FOCUS_RING, TAPPABLE, hoverOnly, TYPE_SCALE, chromePx,
 } from '../ui'
 import { useWpblPlayerLink, useWpblTeamLink } from '../LinkContext'
 import {
@@ -430,7 +430,7 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
                   // reads as the answer and they read as the field.
                   bgcolor: isWinner && !skeleton ? `${rowAccent}1f` : 'transparent',
                   textDecoration: 'none', color: 'text.primary',
-                  ...(rowExit ? { cursor: 'pointer', ...TAPPABLE, ...FOCUS_RING } : null),
+                  ...(rowExit ? { cursor: 'pointer', ...TAPPABLE, ...INSET_FOCUS_RING } : null),
                 }}
               >
                 {/* The rank on a runner-up, so 2 and 3 read as places rather than as two more
