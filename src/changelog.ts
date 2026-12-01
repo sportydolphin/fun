@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.283.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search finds new draft picks',
+        full:  'A player drafted or signed for 2027 who has not played in the league yet now turns up in search by name, and opens the 2027 rosters page at their line on the club’s card.',
+      },
+      {
+        short: 'Search card initials',
+        full:  'On a computer, the search card for a player without a photo now shows their initials correctly.',
+      },
+    ],
+  },
+  {
     version: '1.282.0',
     date:    '2026-11-30',
     changes: [

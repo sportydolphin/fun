@@ -236,6 +236,8 @@ flowchart LR
   in [ROADMAP-WPBL.md](ROADMAP-WPBL.md).
   **The Nov 20, 2026 additions** (v1.249.0), WPBL unless said: the roster answers bio questions
   (hometown, age, settled birthdays, draft slot, number) as player rows (`src/wpbl/rosterQuery.ts`);
+  (added Dec 1, 2026) a 2027 draft pick or signing with no `wpbl_players` row yet, by name from `wpbl_roster_moves`, as a row
+  that opens `/wpbl/rosters` at their outlined line (`src/wpbl/searchNewcomers.ts`);
   `resolveMore` also answers standings (`parseStandingsAsk` in `src/wpbl/searchMore.ts`), the league's
   own line (`parseLeagueText`, the board's `league` and `teamGames`), the Pitch by pitch rates
   (`src/wpbl/searchPitchRates.ts`, ranked by the board's `rankBy`), a lineup spot

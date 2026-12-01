@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblPlayerSeasons,
+  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblPlayerSeasons, fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
 } from '../api'
 import { wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
@@ -23,8 +23,11 @@ import { fetchWpblMostSearched } from '../mostSearched'
 import type { WpblTeam, WpblPlayer, WpblGame } from '../types'
 import { track, EVENTS } from '../../lib/analytics'
 import {
-  wpblGamePath, wpblComparePath, wpblPlayerPath,
+  wpblGamePath, wpblComparePath, wpblPlayerPath, WPBL_ROSTERS_PAGE,
 } from '../routes'
+import { matchNewcomers, newcomerStandingLabel, newcomerSubtitle, newcomersFrom, rosterLinePart, type Newcomer } from '../searchNewcomers'
+import { requestSectionScroll } from '../../lib/sectionScroll'
+import { navigate } from '../../nav'
 import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season'
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
@@ -168,6 +171,19 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const [popular, setPopular] = useState<string[]>(cached.popular)
   const [searchUsed, setSearchUsed] = useState(false)
   useEffect(() => onFirstSearchFocus(() => setSearchUsed(true)), [])
+  // The 2027 roster moves, for the draft picks and signings who have no player row yet
+  // (searchNewcomers.ts). Asked on the first focus like the positions; a small table, on the edge
+  // cache's slow list, and the rosters page has often read it already.
+  const [moves, setMoves] = useState(() => getCachedWpblRosterMoves() ?? [])
+  useEffect(() => {
+    if (!searchUsed) return
+    let cancelled = false
+    const read = () => { void fetchWpblRosterMoves().then(m => { if (!cancelled) setMoves(m) }) }
+    read()
+    // A move recorded in /admin in this tab: a pick just entered is searchable without a reload.
+    window.addEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
+    return () => { cancelled = true; window.removeEventListener(ROSTER_MOVES_CHANGED_EVENT, read) }
+  }, [searchUsed])
   // Asked on the first focus, beside the positions: a visitor who never searches never asks. A
   // failed read keeps last visit's list rather than emptying the group.
   useEffect(() => {
@@ -301,6 +317,24 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const recentRank = new Map(recentSearches.flatMap((r, i) => (r.type === 'player' ? [[r.id, recentSearches.length - i] as const] : [])))
     return (p: WpblPlayer) => (recentRank.get(p.id) ?? 0) * 10_000 + (p.active ? 1000 : 0) + (positionIndex.get(p.id)?.fielded ?? 0)
   }, [recentSearches, positionIndex])
+  const newcomers = useMemo(() => newcomersFrom(moves, players), [moves, players])
+  const buildNewcomerRow = useCallback((n: Newcomer): SearchResultRow => ({
+    key: `newcomer-${n.key}`,
+    title: n.name,
+    subtitle: newcomerSubtitle(n),
+    avatar: {
+      fallbackText: n.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
+      bg: wpblColor(n.teamId), ring: wpblSecondary(n.teamId), fit: 'cover', circle: true,
+    },
+    // No page of their own yet: the rosters page, at their line on the club's card.
+    href: WPBL_ROSTERS_PAGE,
+    onSelect: () => {
+      track(EVENTS.WPBL_SEARCH_PICKED, { type: 'newcomer', id: n.key, source: 'result' })
+      setSearchQuery('')
+      requestSectionScroll(rosterLinePart(n.key))
+      navigate(WPBL_ROSTERS_PAGE)
+    },
+  }), [])
   const matches = useMemo(() => {
     const raw = bridge.query.trim()
     // "Lefties", "switch hitters", "youngest player": the roster answers, a player row each (rosterQuery.ts).
@@ -342,17 +376,19 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (q.length < 2) return null
     // Ranked, not roster order: the six rows shown are the six best, so "le" opens on Leblanc
     // rather than on whoever sorts first with an "le" somewhere inside.
+    const n = matchNewcomers(raw, newcomers)
     let p = rankHeaderMatches(raw, players, tieWeight)
     let t = teams.filter(tm => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).includes(q))
     // A slip ("Whitmor", "Firebels"): the forgiving pass, and only once the exact one found nothing,
     // so a correct spelling is never crowded by near misses (src/lib/fuzzyName.ts).
-    const forgiving = !p.length && !t.length && q.length >= 3
+    // A draft pick found by name counts as found: the pass would add near misses beside the answer.
+    const forgiving = !p.length && !t.length && !n.length && q.length >= 3
     if (forgiving) {
       p = fuzzyMatches(players, q, pl => [pl.name])
       t = fuzzyMatches(teams, q, tm => [`${tm.city} ${tm.name}`, tm.name, tm.city])
     }
-    return { q, players: p, teams: t, forgiving }
-  }, [bridge.query, bridge.querySeason, players, teams, tieWeight, positionIndex])
+    return { q, players: p, teams: t, forgiving, newcomers: n }
+  }, [bridge.query, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers])
 
   // The World Cup's players and editions, after the WPBL's own rows. Dev only until the World Cup
   // goes public: the build replaces the flag with false and drops the import with it.
@@ -380,10 +416,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       return note ? { ...row, subtitle: [note, row.subtitle].filter(Boolean).join(' · ') } : row
     })
     preloadPortraits((matches?.players ?? []).slice(6, 12).map(p => wpblPortraitSet(p.name)?.src))
+    // After the players with a row: a draft pick's name is rarely half of a regular's, and when it is,
+    // the regular is the likelier reader's aim.
+    const newcomerRows = (matches && 'newcomers' in matches ? matches.newcomers ?? [] : []).slice(0, 4).map(buildNewcomerRow)
     const teamRows = (matches?.teams ?? []).slice(0, 4).map(t => buildTeamRow(t, 'result'))
     const forgiving = matches?.forgiving ?? false
-    updateSearchBridge({ resultRows: [...playerRows, ...teamRows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
-  }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, searchActive])
+    updateSearchBridge({ resultRows: [...playerRows, ...newcomerRows, ...teamRows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
+  }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
 
   // "Whitmore vs Ibarra" in the palette. The halves arrive lowercased with accents folded (the
   // parser's normalize), so the names are folded the same way before matching. Best match first:
@@ -489,6 +528,23 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         avatar: { imageUrl: wpblLogo(team.id) ?? undefined, fallbackText: team.abbr, bg: wpblColor(team.id), ring: wpblSecondary(team.id), fit: wpblLogoFill(team.id) ? 'cover' : 'contain', circle: true },
       } : null
     }
+    if (rowKey.startsWith('newcomer-')) {
+      // A draft pick or signing with no player row: what the rosters page says, and nothing more.
+      const n = newcomers.find(x => `newcomer-${x.key}` === rowKey)
+      if (!n) return null
+      const team = teamById.get(n.teamId)
+      return {
+        title: n.name,
+        kicker: [newcomerStandingLabel(n), team ? wpblFullName(team) : n.teamId].join(' · '),
+        color: wpblColor(n.teamId),
+        avatar: { fallbackText: n.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(n.teamId), ring: wpblSecondary(n.teamId), fit: 'cover', circle: true },
+        lines: [],
+        facts: [
+          ...(n.round ? [{ label: 'Draft', value: `Round ${n.round}${n.pick ? `, pick ${n.pick}` : ''}` }] : []),
+          { label: 'Announced', value: new Date(`${n.announced}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) },
+        ],
+      }
+    }
     const player = players.find(p => `player-${p.id}` === rowKey)
     if (!player) return null
     const team = player.team_id ? teamById.get(player.team_id) : undefined
@@ -500,7 +556,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       kicker: [jerseyOf(player) ? `#${jerseyOf(player)}` : null, displayPositionFromIndex(player, positionIndex).label, team ? wpblFullName(team) : null].filter(Boolean).join(' · '),
       color: wpblColor(player.team_id),
       // The 512, not the row's thumb: the card draws it at 96px, twice that on a sharp screen.
-      avatar: { imageUrl: wpblPortrait(player.name) ?? undefined, fallbackText: player.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(player.team_id), ring: wpblSecondary(player.team_id), fit: 'cover', circle: true },
+      avatar: { imageUrl: wpblPortrait(player.name) ?? undefined, fallbackText: player.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(player.team_id), ring: wpblSecondary(player.team_id), fit: 'cover', circle: true },
       lines,
       facts: [
         ...(hand[0] || hand[1] ? [{ label: 'B/T', value: `${hand[0] ?? '—'}/${hand[1] ?? '—'}` }] : []),
@@ -508,7 +564,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         ...(player.draft_round ? [{ label: 'Draft', value: `Round ${player.draft_round}${player.draft_pick ? `, pick ${player.draft_pick}` : ''}` }] : []),
       ],
     }
-  }, [players, teams, games, teamById, positionIndex, loadBoard])
+  }, [players, teams, games, teamById, positionIndex, loadBoard, newcomers])
   // A ranking row's card: the top five of the board it opens, off the same board as its leader peek.
   const resolveBoardPreview = useCallback(async (ask: LeaderAsk): Promise<SearchPreview | null> => {
     const m = await loadSearchAnswers()
@@ -527,7 +583,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
           return {
             place: r.place, title: r.name, value: r.value,
             subtitle: tid ? teamById.get(tid)?.abbr : undefined,
-            avatar: { imageUrl: wpblPortraitSet(r.name)?.src, fallbackText: r.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(tid), ring: wpblSecondary(tid), fit: 'cover', circle: true },
+            avatar: { imageUrl: wpblPortraitSet(r.name)?.src, fallbackText: r.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(tid), ring: wpblSecondary(tid), fit: 'cover', circle: true },
           }
         }),
       },
@@ -767,7 +823,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       }), named)
     }
     return cards.wpblPositionCard(ask, board, players, positionIndex, teams, p => ({
-      imageUrl: wpblPortraitSet(p.name)?.src, fallbackText: p.name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
+      imageUrl: wpblPortraitSet(p.name)?.src, fallbackText: p.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
       bg: wpblColor(p.team_id), ring: wpblSecondary(p.team_id), fit: 'cover', circle: true,
     }))
   }, [games, teams, players, positionIndex, loadBoard])
@@ -780,7 +836,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const resolveFindPreview = useCallback(async (href: string) => {
     const { wpblFindPreview } = await loadFindAnswer()
     return wpblFindPreview(href, { schedule: games, players, teams, eraInnings: eraBasis }, (playerId, name, teamId) => playerId
-      ? { imageUrl: wpblPortraitSet(name)?.src, fallbackText: name.split(/s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: 'cover', circle: true }
+      ? { imageUrl: wpblPortraitSet(name)?.src, fallbackText: name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: 'cover', circle: true }
       : teamId ? { imageUrl: wpblLogo(teamId) ?? undefined, fallbackText: teamById.get(teamId)?.abbr ?? teamId, bg: wpblColor(teamId), ring: wpblSecondary(teamId), fit: wpblLogoFill(teamId) ? 'cover' : 'contain', circle: true }
       : undefined)
   }, [games, players, teams, eraBasis, teamById])
@@ -801,11 +857,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   useEffect(() => {
     if (!searchActive || !matches || loggedQueries.current.has(matches.q)) return
     const { q, players: pl, teams: tm } = matches
+    // A draft pick found by name is a player found, not a miss (searchNewcomers.ts).
+    const found = pl.length + ('newcomers' in matches ? matches.newcomers?.length ?? 0 : 0)
     const id = setTimeout(() => {
       loggedQueries.current.add(q)
       // The miss rule, and why a stat question is not one, are in searchAnalytics.ts. Loaded here,
       // not imported: it reads the query with the whole finder parser (see resolveGames).
-      void loadSearchAnalytics().then(m => track(EVENTS.WPBL_SEARCHED, m.wpblSearchedProps(q, pl.length, tm.length)), () => {})
+      void loadSearchAnalytics().then(m => track(EVENTS.WPBL_SEARCHED, m.wpblSearchedProps(q, found, tm.length)), () => {})
     }, 700)
     return () => clearTimeout(id)
   }, [matches, searchActive])
