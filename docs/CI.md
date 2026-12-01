@@ -323,6 +323,11 @@ npx vite build && npx vite preview --port 4173
 npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173
 ```
 
+Then, on the phone only, it picks a player and a game (`SEARCH_PICKS`) and times Enter to the box
+gone and to the page it opens being ready: the sheet in place, its heading on screen, nothing loading
+in view. Over `PICK_BUDGET` fails. A slow `ready` is usually the page's own reads starting only once
+it is up, or a lazy sheet suspending; a slow `close` is the page being built in the pick's own task.
+
 A phrase with no rows fails too: an empty box is fast and proves nothing. A new reader the box runs
 on every key shows here first; profile it before raising the budget (the Nov 30, 2026 numbers are
 in `layout-sweep.mjs`). New reads the box makes record with
