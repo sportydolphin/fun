@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.295.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: the answer stays while you type',
+        full:  'Typing past a question the search box already answered keeps that answer up instead of going blank: "whitmore f" keeps Kelsie Whitmore while the rest of the question forms, and Enter opens it.',
+      },
+      {
+        short: 'Search: steady answers, and a few more',
+        full:  'The row that leads no longer depends on which lookup finishes first. A half-typed word leads with its likeliest finish ("stolen" is stolen bases), a swapped pair of letters finds the closer name, "la queens" is the team, "Yonetani stats" opens the player, "highest contact" is contact rate, "highest fielding percentage" opens the fielding table and "lob" ranks the teams. A play that never happened, such as a steal of home, says Never.',
+      },
+    ],
+  },
+  {
     version: '1.294.0',
     date:    '2026-12-01',
     changes: [

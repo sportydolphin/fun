@@ -1168,23 +1168,32 @@ fallback the site's own engine then computes; every answer comes from the site's
 
 **Phase 1: never a blank box.** Ordered by the scorecard.
 
-6. **Every prefix answers.** A half-typed word finishes against the stat, play and page words
-   (ghost text, Tab takes it); a player stays while the words after the name are still forming.
-7. **Concepts as things**: a country (players from it, its World Cup), the championship, a month,
-   "clutch" (WPA), "contact", "fielding percentage" (FPCT leaders, not the glossary), "stranded".
-8. **Ranking fixes the first run found**: "yonetani stats" missed; "la queens" led with a game, not
-   the team; "highest contact" led with Send feedback; "stolen" led with steals of home and "strike"
-   with strikes thrown; a swapped pair of letters lost the name ("scihano", "padidson"); the real
-   box disagrees with the unit corpus on "caught stealing twice", "avg with the bases loaded",
-   "steals of home" and "most fouls in a".
+6. **Every prefix answers.** Half done (Dec 1). The words so far keep their answer while new words
+   form (`data-state="carried"`: "whitmore f" keeps Whitmore, Enter opens it, the close still logs a
+   miss), which took dead keys from 10.4% to 5.1%. Left: prefixes that never had an answer, mostly a
+   word the finisher does not know yet ("most con" for consecutive, "imm" for immaculate, "biggest",
+   "relievers", "back-t", "errorle", "fewe").
+7. **A harder question set.** The set is at 100% on top 1, so it no longer finds anything: it needs
+   the generated phrasings (item 2) before the next fixes are picked.
+8. ✅ **What the first run found** (Dec 1). The list said it was final while a lookup was still out,
+   so the row that led depended on how fast the play log read; held lookups now count as busy. The
+   likeliest finish of a word leads whatever group its row is in ("stolen", "strike"); one swap beats
+   two changed letters in a name ("scihano"); two names of one team are the team ("la queens");
+   "stats" after a name is the name; "highest contact" is contact rate; "highest fielding
+   percentage" opens the fielding table on FPCT; "lob" and "stranded" rank the teams (the feed leaves
+   a player's LOB empty); a play that never happened answers Never ("steals of home", "triple play");
+   "last" no longer reaches the typo pass. Countries already listed their players. Top 1 went from
+   96.3% to 100% of 577.
+9. **Concepts as things**, still open: a month alone ("august"), "clutch" (WPA), the World Cup for a
+   country.
 
 **Phase 2: more power.**
 
-9. **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
+10. **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
    is changed without retyping it.
-10. **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link.
-11. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
-12. **The open items** from the sections below: all time and career scope, pace, MLB parity.
+11. **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link.
+12. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
+13. **The open items** from the sections below: all time and career scope, pace, MLB parity.
 
 **Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is
 instant; 50ms of work a key at 4x CPU in all three engines.
