@@ -38,6 +38,15 @@ describe('the answer line', () => {
     expect(finderAnswerText(runFinder('hitting', [bat('g2', 'a', 3)], [], [A], GAMES, threeHits), 'hitting', threeHits)).toBe('Once · Jul 10')
   })
 
+  // "highest average with the bases loaded" read Never though the bases were loaded 146 times: no
+  // hitter had the 10 plate appearances its ranking asks (Dec 1, 2026).
+  it('says nobody passed the bar, not Never, when only the bar is unmet', () => {
+    const none = { total: 0, rows: [] } as unknown as Parameters<typeof finderAnswerText>[0]
+    const ranked = { per: 'season' as const, conditions: [{ field: 'avg', op: 'gte' as const, value: 1 }, { field: 'pa', op: 'gte' as const, value: 10 }] }
+    expect(finderAnswerText(none, 'hitting', ranked)).toBe('None with 10+ PA')
+    expect(finderAnswerText(none, 'hitting', { per: 'season', conditions: [{ field: 'pa', op: 'gte', value: 10 }] })).toBe('Never')
+  })
+
   it('names nobody when the most is a tie, a one, or the only player', () => {
     const lines = [bat('g1', 'a', 3), bat('g2', 'b', 3)]
     expect(finderAnswerText(runFinder('hitting', lines, [], [A, B], GAMES, threeHits), 'hitting', threeHits)).toBe('2 times · last Jul 10')

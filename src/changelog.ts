@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.297.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: fewer blank moments while typing',
+        full:  'A question that answered a few words back keeps that answer up while the next words form, such as "hr" while "hr off whitmore" is typed. "Who won the championship" and "who is in first place" open their pages.',
+      },
+      {
+        short: 'Search: none past the bar, not Never',
+        full:  'A ranking with a minimum, such as the highest average with the bases loaded, says no one has reached it ("None with 10+ PA") instead of Never.',
+      },
+    ],
+  },
+  {
     version: '1.296.0',
     date:    '2026-12-01',
     changes: [
