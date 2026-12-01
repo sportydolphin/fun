@@ -1,7 +1,7 @@
 # Priorities: every roadmap in one order
 
 > Set **Oct 16, 2026**; realigned **Nov 1, 2026** around the site becoming women's baseball; the November list reset
-> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**. One
+> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**; brought current **Dec 1**. One
 > list across the four roadmaps, so nobody has to merge them in their head:
 > [ROADMAP-WPBL.md](ROADMAP-WPBL.md) (WPBL, plus the site-wide ops list and search),
 > [ROADMAP.md](ROADMAP.md) (MLB), [ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md) (the World
@@ -52,6 +52,11 @@
 - ✅ **World Cup stage 2's pages, dev only** (Nov 2 and 3): editions, games with our own play by play,
   a page for every player, navigation, search and the indexable threshold (#187 to #194).
 - ✅ **Search ranked and accent-blind, answered from the browser** (Nov 2, v1.207.0, #186).
+- ✅ **Stats accuracy** (Nov 23): one definition of each rate across the WPBL, MLB and the World Cup
+  (#345), and every 2026 season total checked against the league's own player pages (#346, all 118
+  agree). *ARCHITECTURE, source-of-truth index.*
+- ✅ **WPBL player pages: splits** (Nov 24, v1.262.0, #351), and player tables that drop their least
+  used columns to fit (v1.263.0).
 - ✅ **`wpbl-postseason-check`** is green: every run through Oct 31 passed, and its schedule only
   covers September and October.
 
@@ -76,6 +81,11 @@ What that asks of the site, in order, each done before its date:
 
 - ✅ **The roster model** (Nov 22): drafted and unsigned, signed and released, newcomers by name, each
   entered from /admin → Rosters; "Not announced" until a team's reveals end.
+- ✅ **Trades** (Nov 21 to 22, v1.253.0 to v1.255.0, #341): players and picks, the Transactions card on
+  Home, a push per trade, and a recorded trade moves the player (`wpbl_apply_trade`). Saving a trade
+  whole in one write followed (#358).
+- ✅ **The 2027 roster filter on Stats** (Nov 24, v1.264.0 to v1.264.2): the 2026 Players board by
+  2027 team or status, and search's "2027 rosters" group.
 - **The draft hub on `/wpbl/rosters`** (by Dec 15): these dates and the application link, the 40-pick
   board with traded picks, the eligible pool with 2026 lines, each team's positions.
 - **Newcomers** (January): how a player with no feed id gets a page and a World Cup link, how a move
@@ -83,7 +93,8 @@ What that asks of the site, in order, each done before its date:
 - **Draft night** (by mid-February): fast pick entry, a push per pick, a live board, rehearsed on a
   fake draft.
 - **Before free agency**: a migration for `wpbl_roster_moves_one_per_player`, which allows one row of
-  a kind per player and so refuses a second signing or release in one offseason. Also the roster
+  a kind per player and so refuses a second signing or release in one offseason (trades have been
+  exempt since Nov 21). Also the roster
   count toward 20, without a hard cap: New York's 10 kept and 11 picks already come to 21.
 
 ## Now: November, while the Figma file is finished
@@ -127,8 +138,12 @@ to change only if the change is small; anything larger waits so it is not built 
 
 **Not now, because the redesign would redo it:** the live field's drawing (its engine is
 under way, Nov 8: docs/LIVE_FIELD.md), the live files on the type
-scale, the World Cup's loading states, sweep and public switch, and anything on Home or the WPBL
-Stats controls.
+scale, the World Cup's loading states, sweep and public switch, and anything large on Home. The
+WPBL Stats boards and controls may change on `main` (owner, Nov 24); the redesign folds them in.
+
+**In flight off `main`** (Dec 1): the browser coverage pass (Firefox, zoom and keyboard in the
+sweep, #392). The Supabase cost card shipped (#371). A neutral gray behind portrait cut-outs is
+stashed, undecided.
 
 ## Winter: December to March, all of it before the 2027 season
 
