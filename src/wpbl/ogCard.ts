@@ -316,3 +316,42 @@ export function wpblVideoCard(video: WpblCardVideo): {
     imageAlt: video.title,
   }
 }
+
+export interface WpblCardPhoto {
+  id: string
+  full_url: string
+  width: number | null
+  height: number | null
+  caption: string | null
+  credit: string | null
+}
+
+/** The widest a photo may be off 1.91:1 and still be its own card: a 3:2 shot loses a fifth of
+ *  its height to Bluesky's center crop, which keeps its subject. */
+const PHOTO_CARD_MIN_ASPECT = 1.45
+
+/**
+ * A fan photo's link card: the caption, or a plain label, and the photographer's credit.
+ *
+ * THE PHOTO ITSELF ONLY WHEN IT IS LANDSCAPE, the video card's exception and for the same reason
+ * (functions/CLAUDE.md): Bluesky center-crops to 1.91:1, which takes a portrait phone shot down to
+ * a band across someone's middle. A portrait or square photo keeps the site's default cover. The
+ * stored dimensions are the published render's, so the size tags tell the truth.
+ */
+export function wpblPhotoCard(photo: WpblCardPhoto): {
+  title: string; ogTitle: string; description: string; image: string | null; imageSize?: { width: number; height: number }; imageAlt: string
+} {
+  const label = photo.caption?.trim() || 'WPBL photo'
+  const wide = photo.width && photo.height && photo.width / photo.height >= PHOTO_CARD_MIN_ASPECT
+    ? { width: photo.width, height: photo.height } : null
+  return {
+    title: `${label} | WPBL photos | sportydolphin.fun`,
+    ogTitle: label,
+    description: photo.credit
+      ? `A photo from the Women's Pro Baseball League by ${photo.credit}.`
+      : "A photo from the Women's Pro Baseball League.",
+    image: wide ? photo.full_url : null,
+    ...(wide ? { imageSize: wide } : null),
+    imageAlt: label,
+  }
+}

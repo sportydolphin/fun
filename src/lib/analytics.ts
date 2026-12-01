@@ -51,6 +51,7 @@ export const EVENTS = {
   WPBL_PHOTOS_SHOWN:      'wpbl_photos_shown',      // retired
   WPBL_PHOTOS_GALLERY:    'wpbl_photos_gallery',    // retired
   WPBL_FAN_PHOTO_OPENED:  'wpbl_fan_photo_opened',  // opened a FAN photo (not the Commons archive), props {photoId, from}
+  WPBL_FAN_PHOTO_SHARED:  'wpbl_fan_photo_shared',  // copied or shared a fan photo's link, props {photoId}
   // Naming who is in a photo (/wpbl/photos/tag, docs/PHOTO_TAGGING.md). No photo or player ids:
   // what a reader suggests is the database's to keep, not the analytics table's.
   WPBL_PHOTO_TAG_OPENED:    'wpbl_photo_tag_opened',    // opened the tagging page with photos waiting, props {from}
