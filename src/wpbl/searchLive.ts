@@ -5,6 +5,7 @@
 
 import { shortDay } from '../lib/gameRow'
 import { battingStatline, pitchingStatline } from './derive/recap'
+import { outsToIp } from './innings'
 import { deriveSituation } from './derive/liveSituation'
 import { matchFeedName } from './feedNames'
 import { seasonOf } from './season'
@@ -86,6 +87,33 @@ export function playerDayAnswer(
   if (!own || !player.team_id) return `No game ${dayWord}`
   if (own.status === 'scheduled') return [timeOf(own), against(own, player.team_id)].filter(Boolean).join(' ')
   return `Did not play · ${against(own, player.team_id)}`
+}
+
+/**
+ * A player's line in the game under way, for the search card: the figures a box score heads with,
+ * hitting and pitching each where the player has a line. Empty when they have none yet.
+ */
+export function playerTodayLines(
+  playerId: string,
+  lines: { batting: readonly WpblBattingLine[]; pitching: readonly WpblPitchingLine[] },
+): { label: string; stats: { label: string; value: string }[] }[] {
+  const out: { label: string; stats: { label: string; value: string }[] }[] = []
+  const b = lines.batting.find(l => l.player_id === playerId)
+  const p = lines.pitching.find(l => l.player_id === playerId)
+  // A pitcher's batting line with nothing in it is a row of zeros above the line that matters.
+  if (b && (b.ab || b.bb || b.r || !p)) {
+    out.push({ label: 'Today hitting', stats: [
+      { label: 'AB', value: String(b.ab) }, { label: 'H', value: String(b.h) }, { label: 'R', value: String(b.r ?? 0) },
+      { label: 'RBI', value: String(b.rbi ?? 0) }, { label: 'HR', value: String(b.hr ?? 0) }, { label: 'BB', value: String(b.bb ?? 0) },
+    ] })
+  }
+  if (p) {
+    out.push({ label: 'Today pitching', stats: [
+      { label: 'IP', value: outsToIp(p.outs ?? 0) }, { label: 'H', value: String(p.h ?? 0) }, { label: 'ER', value: String(p.er ?? 0) },
+      { label: 'K', value: String(p.so ?? 0) }, { label: 'BB', value: String(p.bb ?? 0) }, ...(p.pitches ? [{ label: 'P', value: String(p.pitches) }] : []),
+    ] })
+  }
+  return out
 }
 
 /** "Bottom 6", or the break's own name ("Middle of the 4th") while the sides change. */

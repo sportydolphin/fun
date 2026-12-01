@@ -283,6 +283,11 @@ them are load-bearing:
   "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
   (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
   `admin_search_log` in `totals.completed` and on each log row.
+- **`closest: true` on `command_palette_picked`** (Dec 1, 2026): a row from a miss's "Closest"
+  group, the text read again with one word left out. The text still counts as missed: a close after
+  it reports `q` as before, so `missed` keeps listing what the box could not read as typed. One
+  entry removed from Recent is its own event, `command_palette_recent_removed`, so the cleared count
+  stays whole-list clears. No RPC reads either yet.
 - **`via: 'url'` on `command_palette_opened`** (Nov 30, 2026): the box opened from `?search=` in the
   address, which is what the browser's own search for the site sends (public/opensearch.xml).
 - **`via: 'sheet'` on `command_palette_opened`** (Nov 30, 2026): the box opened from a player or

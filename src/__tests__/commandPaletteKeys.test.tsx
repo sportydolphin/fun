@@ -65,6 +65,14 @@ describe('the search box keys', () => {
     await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Opening Day 2027'))
   })
 
+  it('offers the closest reading of a miss, naming the word it left out', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'best whiff rate')
+    await waitFor(() => expect(screen.getByText('Closest')).toBeInTheDocument())
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Ignored: best')
+  })
+
   it('leads the empty box with the games under way', () => {
     render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false}
       liveNow={[{ title: 'SF 3 at NY 2', subtitle: 'Live · Bottom 6', href: '/wpbl/games/a', live: true }]} />)

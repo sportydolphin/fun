@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { playerDayAnswer, playerLiveNotes, slateGames } from '../searchLive'
+import { playerDayAnswer, playerLiveNotes, playerTodayLines, slateGames } from '../searchLive'
 import type { WpblBattingLine, WpblGame, WpblLiveState, WpblPitchingLine, WpblPlayer, WpblTeam } from '../types'
 
 const team = (id: string, abbr: string) => ({ id, abbr, name: abbr, city: abbr }) as WpblTeam
@@ -63,6 +63,14 @@ describe('playerDayAnswer', () => {
     expect(answer('p1', [game({ id: 'g2', status: 'scheduled', live_state: null })])).toBe('7:05 PM at NY')
     expect(answer('p7', [game({ status: 'final' })])).toBe('Did not play · vs SF')
     expect(answer('p1', [])).toBe('No game today')
+  })
+})
+
+describe('playerTodayLines', () => {
+  it('heads the card with the line so far, each side the player has one', () => {
+    expect(playerTodayLines('p1', LINES).map(l => l.label)).toEqual(['Today hitting'])
+    expect(playerTodayLines('p2', LINES)[0]).toMatchObject({ label: 'Today pitching', stats: expect.arrayContaining([{ label: 'IP', value: '2.1' }, { label: 'P', value: '74' }]) })
+    expect(playerTodayLines('p7', LINES)).toEqual([])
   })
 })
 

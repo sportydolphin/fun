@@ -16,7 +16,7 @@ import { useWpblRecents } from '../recentSearches'
 import { foldName, fuzzyMatches } from '../../lib/fuzzyName'
 import { gameRow, shortDay } from '../../lib/gameRow'
 import type { GameQuery, SlateQuery } from '../../league/finderParse'
-import { playerDayAnswer, playerLiveNotes, slateGames } from '../searchLive'
+import { playerDayAnswer, playerLiveNotes, playerTodayLines, slateGames } from '../searchLive'
 import { useAuth } from '../../AuthContext'
 import { jerseyQuery, jerseyOf, rankHeaderMatches } from '../playerSearch'
 import { readSearchIndex, saveSearchIndex } from '../searchIndex'
@@ -611,7 +611,12 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!player) return null
     const team = player.team_id ? teamById.get(player.team_id) : undefined
     const season = m.askedSeason(null, games)
-    const lines = season === undefined ? [] : m.wpblPreviewLines(player, await loadBoard(season, m.boardNeeds({}), false))
+    const seasonLines = season === undefined ? [] : m.wpblPreviewLines(player, await loadBoard(season, m.boardNeeds({}), false))
+    // IN A GAME UNDER WAY, the card leads with the game: where they are, and the line so far. The live
+    // games' lines are the read the row's note made, asked again here so the card is never behind it.
+    const now = liveNotes.get(player.id)
+    const today = now ? playerTodayLines(player.id, await fetchWpblLiveLines(liveGamesRef.current.map(g => g.id))) : []
+    const lines = [...today, ...seasonLines]
     const hand = [player.bats, player.throws].map(h => h?.trim().charAt(0).toUpperCase() || null)
     return {
       title: player.name,
@@ -621,12 +626,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       avatar: { imageUrl: wpblPortrait(player.name) ?? undefined, fallbackText: player.name.split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''), bg: wpblColor(player.team_id), ring: wpblSecondary(player.team_id), fit: 'cover', circle: true },
       lines,
       facts: [
+        ...(now ? [{ label: 'Now', value: now }] : []),
         ...(hand[0] || hand[1] ? [{ label: 'B/T', value: `${hand[0] ?? '—'}/${hand[1] ?? '—'}` }] : []),
         ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
         ...(player.draft_round ? [{ label: 'Draft', value: `Round ${player.draft_round}${player.draft_pick ? `, pick ${player.draft_pick}` : ''}` }] : []),
       ],
     }
-  }, [players, teams, games, teamById, positionIndex, loadBoard, newcomers])
+  }, [players, teams, games, teamById, positionIndex, loadBoard, newcomers, liveNotes])
   // A ranking row's card: the top five of the board it opens, off the same board as its leader peek.
   const resolveBoardPreview = useCallback(async (ask: LeaderAsk): Promise<SearchPreview | null> => {
     const m = await loadSearchAnswers()
