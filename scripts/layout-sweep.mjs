@@ -1448,7 +1448,11 @@ async function runKeyboard(browser, route, width) {
   const page = await openPage(ctx)
   const lines = []
   const say = (stop, f, what) => lines.push(`  ${what}  (stop ${stop}: ${f.label})`)
+  // Chrome's focus emulation from before the page loads, on a session kept for the whole case.
+  const cdp = FIREFOX ? null : await ctx.newCDPSession(page)
+  const emulateFocus = () => cdp?.send('Emulation.setFocusEmulationEnabled', { enabled: true })
   try {
+    await emulateFocus()
     await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
     await settle(page, 600)
     const stillLoading = await waitForContent(page)
@@ -1461,9 +1465,16 @@ async function runKeyboard(browser, route, width) {
     // in spite of the emulation, and about one page in ten tabbed with no focus at all
     // (`document.hasFocus()` false, Dec 1, 2026). Windows never showed it.
     if (FIREFOX) await page.bringToFront()
-    else await (await ctx.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    // AND AGAIN WHERE IT DID NOT HOLD: with the emulation on from the start, a heavy page on CI's
+    // Linux Chrome still began unfocused now and then (Dec 1, 2026). Asked once more, then brought
+    // forward as a last resort, so what the pass reports is the page and not the runner.
+    for (let i = 0; !FIREFOX && i < 3 && !(await page.evaluate(() => document.hasFocus())); i++) {
+      if (i === 2) await page.bringToFront()
+      await emulateFocus()
+      await page.waitForTimeout(100)
+    }
     // --cpu reaches the keyboard pass too, to try a loss that only a slower machine shows.
-    if (CPU > 1 && !FIREFOX) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU })
+    if (CPU > 1) await cdp?.send('Emulation.setCPUThrottlingRate', { rate: CPU })
     const seen = new Map()
     let opener = null
     let lostOnce = false
