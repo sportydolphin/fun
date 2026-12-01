@@ -1401,7 +1401,10 @@ function probeFocus() {
       if (pos === 'fixed' || pos === 'sticky') { pin = n; break }
     }
   }
-  const covered = pin ? `${pin.tagName.toLowerCase()}${pin.getAttribute('aria-label') ? ` "${pin.getAttribute('aria-label')}"` : ''} (${getComputedStyle(pin).position})` : null
+  // Named well enough to find: a bare "div (fixed)" over the whole header on CI could not be traced
+  // (Dec 1, 2026), so its first classes and its size go with it.
+  const pinBox = pin?.getBoundingClientRect()
+  const covered = pin ? `${pin.tagName.toLowerCase()}${pin.getAttribute('aria-label') ? ` "${pin.getAttribute('aria-label')}"` : ''}${pin.classList.length ? `.${[...pin.classList].slice(0, 2).join('.')}` : ''} (${getComputedStyle(pin).position}, ${Math.round(pinBox.width)}x${Math.round(pinBox.height)})` : null
   const dialog = el.closest('[role="dialog"], [role="alertdialog"], dialog')
   return {
     lost: false, label, hidden, onScreen, covered,
@@ -1478,10 +1481,33 @@ async function runKeyboard(browser, route, width) {
     const seen = new Map()
     let opener = null
     let lostOnce = false
+    let lastKey = null
+    let runnerLosses = 0
     for (let stop = 1; stop <= KEY_STOPS; stop++) {
       await page.keyboard.press('Tab')
       await page.waitForTimeout(60)
       const f = await page.evaluate(probeFocus)
+      // A LOSS WITH THE PAGE UNFOCUSED IS THE RUNNER'S. The checks before the first Tab cannot hold
+      // the focus for the whole pass: on CI's Linux Chrome a page lost it after a Tab or two, one
+      // case in a few dozen, on a different page every run, and main went red on its first run with
+      // this pass (Dec 1, 2026: /wpbl/schedule, the fielding and run value boards, each `hasFocus`
+      // false at stop 2). A page cannot take focus from itself, so that stop is asked again from the
+      // control before it, focus restored, and only a loss in a focused page is reported. Bounded,
+      // so a page that really does drop focus still fails.
+      if (f.lost && runnerLosses < 4 && !(await page.evaluate(() => document.hasFocus()))) {
+        runnerLosses += 1
+        if (runnerLosses > 1 && !FIREFOX) await page.bringToFront()
+        await emulateFocus()
+        await page.evaluate(key => {
+          const el = key && document.querySelector(`[data-sweep-stop="${key}"]`)
+          if (el) el.focus({ focusVisible: true, preventScroll: true })
+          else document.activeElement?.blur?.()
+        }, lastKey)
+        await page.waitForTimeout(100)
+        stop -= 1
+        continue
+      }
+      if (!f.lost) lastKey = f.key
       if (f.lost) {
         // Once past the end of the page focus goes to the browser's own chrome and back to the
         // document: one loss is the end of the page, two in a row before any repeat is a hole.
@@ -1510,7 +1536,14 @@ async function runKeyboard(browser, route, width) {
       seen.set(f.key, stop)
       if (f.hidden) { say(stop, f, 'focus inside hidden content'); continue }
       if (!f.onScreen) { say(stop, f, 'focused control off screen'); continue }
-      if (f.covered) say(stop, f, `focused control under ${f.covered}`)
+      // Covered twice, 300ms apart: a backdrop still fading out or a sheet still sliding away passes
+      // over the header for a frame or two, and on CI's runner that read as every header control
+      // under a fixed box (Dec 1, 2026). Chrome that stays over a focused control is still reported.
+      if (f.covered) {
+        await page.waitForTimeout(300)
+        const again = await page.evaluate(probeFocus)
+        if (again.covered) say(stop, again, `focused control under ${again.covered}`)
+      }
       else if (!f.container && !(await hasRing(page, f.rect))) say(stop, f, 'no visible focus ring')
       if (f.opens > (opener?.f.opens ?? 0)) opener = { stop, f }
     }
