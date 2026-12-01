@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import {
   fetchWpblArticles, getCachedWpblArticles,
@@ -76,8 +76,10 @@ export function LatestReadingCard() {
   )
 }
 
-/** How many posts the offseason Reading card shows: one row of three on a desktop. */
+/** How many posts the offseason Reading card always shows, and the most it shows when Watch beside
+ *  it is taller and leaves room (see useRowsThatFit). */
 const READING_HOME_COUNT = 3
+const READING_HOME_MAX = 7
 
 /**
  * The newest posts for the offseason Reading card, newest first, with each writer's latest
@@ -90,6 +92,55 @@ export function readingHomePicks(articles: WpblArticle[], n = READING_HOME_COUNT
     .filter((a): a is WpblArticle => !!a)
   const picked = [...firsts, ...articles.filter(a => !firsts.includes(a))].slice(0, n)
   return picked.sort((a, b) => b.published_at.localeCompare(a.published_at) || b.post_id - a.post_id)
+}
+
+/** The guaranteed picks, then the newest of the rest: a list whose every prefix of at least
+ *  READING_HOME_COUNT still names both writers, since the card shows only as many as fit. */
+export function readingHomeList(articles: WpblArticle[]): WpblArticle[] {
+  const head = readingHomePicks(articles)
+  return [...head, ...articles.filter(a => !head.includes(a))].slice(0, READING_HOME_MAX)
+}
+
+/**
+ * How many rows of a list fit the room its card is given, never fewer than `min`.
+ *
+ * THE EMPTY BAND UNDER READING. The card shares a grid row with Watch, which is taller at most
+ * widths (its posters grow with the column) and stretches Reading to match, so three posts left a
+ * band of nothing above the credit line. A fixed count cannot fix that: Watch's height moves with
+ * the width and Reading's rows with the text size. So the list is laid out absolutely inside a box
+ * that holds `min` rows' height and stretches with the card, contributing nothing to the row's
+ * height itself (or showing more posts would make Reading the taller card, and the band would move
+ * to Watch). Every row past the last one that fits whole is hidden and inert.
+ *
+ * The first pass draws the `min` rows in flow, to measure them, and switches before paint.
+ */
+function useRowsThatFit(count: number, min: number) {
+  const boxRef = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const [floor, setFloor] = useState<number | null>(null)
+  const [fit, setFit] = useState(Math.min(count, min))
+  useLayoutEffect(() => {
+    const box = boxRef.current, list = listRef.current
+    if (!box || !list) return
+    const measure = () => {
+      const rows = [...list.children] as HTMLElement[]
+      if (rows.length === 0) return
+      const bottom = (r: HTMLElement) => r.offsetTop + r.offsetHeight
+      const atMin = rows[Math.min(min, rows.length) - 1]
+      setFloor(bottom(atMin))
+      const room = box.clientHeight
+      let n = Math.min(min, rows.length)
+      while (n < rows.length && bottom(rows[n]) <= room + 0.5) n++
+      setFit(n)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(box)
+    ro.observe(list)
+    return () => ro.disconnect()
+  }, [count, min])
+  return { boxRef, listRef, floor, fit }
 }
 
 /**
@@ -113,7 +164,8 @@ export function ReadingHomeCard({ teamById }: { teamById: Map<string, WpblTeam> 
     return () => { live = false }
   }, [])
   const articles = useMemo(() => loaded ?? [], [loaded])
-  const picks = useMemo(() => readingHomePicks(articles), [articles])
+  const picks = useMemo(() => readingHomeList(articles), [articles])
+  const { boxRef, listRef, floor, fit } = useRowsThatFit(picks.length, READING_HOME_COUNT)
   const stamped = useMemo(() => loaded?.map(a => ({ id: String(a.post_id), at: a.published_at })) ?? null, [loaded])
   const { isNew, markOpened } = useNewSince('reading', stamped)
   const writers = useMemo(
@@ -144,13 +196,24 @@ export function ReadingHomeCard({ teamById }: { teamById: Map<string, WpblTeam> 
           row would be stamps. */}
       {/* Unboxed rows with a rule between them (see ReadingCard's `rows`), pulled out by their own
           padding so a cover lines up with the card's title rather than sitting a step in from it. */}
-      <Box sx={{
-        display: 'grid', gap: 0, gridTemplateColumns: '1fr', mx: -1,
-        // Doubled &&: each row's own `border: none` is one class too, and this has to outrank it.
-        '&& > * + *': { borderTop: '1px solid', borderColor: 'divider' },
+      <Box ref={boxRef} sx={{
+        mx: -1, position: 'relative', overflow: 'hidden',
+        ...(floor === null ? null : { flex: 1, minHeight: `${floor}px` }),
       }}>
-        {picks.map(a => <ReadingCard key={a.post_id} article={a} teamById={teamById} from="home" rows
-          isNew={isNew(String(a.post_id), a.published_at)} onOpen={() => markOpened(String(a.post_id))} />)}
+        <Box ref={listRef} sx={{
+          display: 'grid', gap: 0, gridTemplateColumns: '1fr',
+          ...(floor === null ? null : { position: 'absolute', top: 0, left: 0, right: 0 }),
+          // Doubled &&: each row's own `border: none` is one class too, and this has to outrank it.
+          '&& > * + *': { borderTop: '1px solid', borderColor: 'divider' },
+        }}>
+          {(floor === null ? picks.slice(0, READING_HOME_COUNT) : picks).map((a, i) => (
+            <Box key={a.post_id} inert={i >= fit} aria-hidden={i >= fit || undefined}
+              sx={i >= fit ? { visibility: 'hidden' } : undefined}>
+              <ReadingCard article={a} teamById={teamById} from="home" rows
+                isNew={isNew(String(a.post_id), a.published_at)} onOpen={() => markOpened(String(a.post_id))} />
+            </Box>
+          ))}
+        </Box>
       </Box>
       <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.disabled', mt: 'auto' }}>
         Written by {writers.map((w, i) => (

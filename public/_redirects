@@ -159,6 +159,9 @@
 /wpbl/photos/tag  /  200
 # A fan sending their own photos. Not a tab: see WPBL_PHOTO_SUBMIT_PAGE in src/wpbl/routes.ts.
 /wpbl/photos/submit  /  200
+# One photo. A wildcard because the ids live in the database; functions/wpbl/index.ts answers a real
+# 404 for one naming nothing, before this rewrite is reached. After /tag and /submit, which win.
+/wpbl/photos/*   /  200
 # One writer's coverage of the league. Not a tab: see WPBL_READING_PAGE in src/wpbl/routes.ts.
 /wpbl/reading    /  200
 # Every video of the league. Not a tab: see WPBL_WATCH_PAGE in src/wpbl/routes.ts.

@@ -53,7 +53,14 @@ export function WatchCard({ from, eyebrow = true, placeholder, compact }: {
   // WPBL from Day 1 posts no Shorts (condensed games and compilations, 44 uploads by Oct 12, 2026),
   // so a card built from clips alone never showed one of theirs. Their newest two get a row of
   // their own, credited, rather than being cropped into the 9:16 posters.
-  const fanVideos = useMemo(() => videos.filter(v => v.is_short !== true && videoCredit(v)).slice(0, 2), [videos])
+  // The newest podcast episode leads that row: the league's own long-form show, posted weekly into
+  // the offseason, which the posters (Shorts only) never reach. Two rows on a desktop's wide card,
+  // where they sit side by side, and three in the compact one, which stacks them.
+  const fanVideos = useMemo(() => {
+    const podcast = videos.find(v => v.kind === 'podcast')
+    const credited = videos.filter(v => v.is_short !== true && videoCredit(v)).slice(0, 2)
+    return (podcast ? [podcast, ...credited] : credited).slice(0, compact ? 3 : 2)
+  }, [videos, compact])
   const [fanActive, setFanActive] = useState<WpblVideo | null>(null)
   // Only where the reader can play one: the broadcasts are blocked in the US, and the list here
   // has already had what this reader cannot play taken out (fetchWpblVideos).
@@ -159,9 +166,12 @@ export function WatchCard({ from, eyebrow = true, placeholder, compact }: {
 }
 
 /** One of a credited channel's videos as a line: a small 16:9 poster, the title and the credit.
- *  The credit is on the card, not behind the click, the same rule as the Watch page. */
+ *  The credit is on the card, not behind the click, the same rule as the Watch page. The league's
+ *  own podcast has no credit to give, so it names what it is and when. */
 function FanVideoRow({ video, isNew, onPlay }: { video: WpblVideo; isNew: boolean; onPlay: () => void }) {
-  const credit = videoCredit(video)!
+  const credit = videoCredit(video)
+  const date = new Date(video.published_at)
+  const when = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { month: 'short', day: 'numeric' })
   return (
     <Box
       onClick={onPlay}
@@ -180,7 +190,13 @@ function FanVideoRow({ video, isNew, onPlay }: { video: WpblVideo; isNew: boolea
           fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.25,
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
         }}>{video.title}</Typography>
-        <VideoCreditLine credit={credit} what={videoKindName(video)} />
+        {credit
+          ? <VideoCreditLine credit={credit} what={videoKindName(video)} />
+          : (
+            <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 }}>
+              {[videoKindName(video), when].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
       </Box>
     </Box>
   )

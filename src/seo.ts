@@ -7,7 +7,7 @@
 // still carries sensible defaults for non-JS crawlers and social unfurlers.
 import { useEffect, useState } from 'react'
 import type { GlossaryRule } from './league/glossary'
-import { wpblWatchVideoIdFromPath } from './wpbl/routes'
+import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath } from './wpbl/routes'
 import { MLB_CLUBS, MLB_TEAMS_BASE, MLB_VIEW_PATHS, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, mlbGamePkFromPath, mlbSeriesFromPath, mlbPostseasonSeasonFromPath } from './mlb/routes'
 
 const SITE = 'https://sportydolphin.fun'
@@ -465,6 +465,12 @@ const WPBL_VIDEO_SEO: Seo = {
   description: "A video from the Women's Pro Baseball League.",
 }
 
+// A photo before the gallery has its row (PhotosGalleryPage registers the caption).
+const WPBL_PHOTO_SEO: Seo = {
+  title: 'WPBL photo | sportydolphin.fun',
+  description: "A photo from the Women's Pro Baseball League.",
+}
+
 // An MLB game before its sheet has the teams to title it with (mlb/state/gameSeo.ts), and for a
 // crawler that reads the tags before the fetch lands. Better than the site default, which is about
 // both leagues and names neither game nor team.
@@ -523,6 +529,7 @@ export function useSeo(path: string) {
     const recapSeason = mlbPostseasonSeasonFromPath(base)
     const seo = (dynamicSeo?.path === base ? dynamicSeo.seo : null) ?? ROUTES[base]
       ?? (wpblWatchVideoIdFromPath(base) ? WPBL_VIDEO_SEO : null)
+      ?? (wpblPhotoIdFromPath(base) ? WPBL_PHOTO_SEO : null)
       ?? (mlbGamePkFromPath(base) ? MLB_GAME_SEO : null) ?? (mlbSeriesFromPath(base) ? MLB_SERIES_SEO : null)
       ?? (recapSeason ? mlbPostseasonSeo(recapSeason) : null) ?? DEFAULT
     const url = `${SITE}${base === '/' ? '/wpbl' : base}`

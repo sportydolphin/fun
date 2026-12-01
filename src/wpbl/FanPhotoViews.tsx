@@ -5,7 +5,9 @@ import { fanPhotoTeamName, type FanPhotoWithSubjects, type FanPhotoIndex } from 
 import { SectionHead } from './cardParts'
 import { fetchWpblFanPhotoIndex, fetchWpblAllPlayers, getCachedWpblFanPhotoIndex, getCachedWpblAllPlayers, FAN_PHOTOS_CHANGED_EVENT } from './api'
 import type { WpblPlayer } from './types'
-import { WPBL_PHOTOS_PAGE, WPBL_PHOTO_TAG_PAGE, WPBL_PHOTO_SUBMIT_PAGE } from './routes'
+import { WPBL_PHOTOS_PAGE, WPBL_PHOTO_TAG_PAGE, WPBL_PHOTO_SUBMIT_PAGE, wpblPhotoPath } from './routes'
+import { CopyLinkButton } from '../ui/CopyLinkButton'
+import { headerIconChipSx, HEADER_ICON_SX } from '../ui/headerBar'
 import { useCanEditFanPhotos } from './fanPhotoGate'
 import { linkTo } from '../nav'
 import { devFanPhotosOn, DEV_FAN_PHOTOS_EVENT, mockFanPhotos } from './dev/devFanPhotos'
@@ -13,7 +15,7 @@ import { track, EVENTS } from '../lib/analytics'
 import { CONTACT_EMAIL } from '../lib/contact'
 import { useReducedMotion } from '../AccessibilityContext'
 import { TYPE_SCALE, ICON_SIZE } from '../ui/card'
-import { AddPhotoAlternateOutlined, SellOutlined } from '@mui/icons-material'
+import { AddPhotoAlternateOutlined, SellOutlined, IosShare } from '@mui/icons-material'
 
 // How many published photos before the Home card earns its slot, and the most it shows in the
 // rail. The threshold is deliberately not small: a card on the front page has to look like a
@@ -66,13 +68,17 @@ export function fanPhotoCaption(photo: FanPhotoWithSubjects, names: string[], fa
  *  photo there is of them, and the tile then fell back to the bare word "Photo", which read as a
  *  missing caption. Such a tile shows its credit alone. */
 const captionIsOnlySubject = (photo: FanPhotoWithSubjects, names: string[], subject?: string) =>
-  !!subject && !photo.caption && names.length === 0 && !photo.categoryName
+  !!subject && captionIsBare(photo, names)
+
+/** Nothing to say under the photo: no caption, nobody tagged, no category. */
+const captionIsBare = (photo: FanPhotoWithSubjects, names: string[]) =>
+  !photo.caption && names.length === 0 && !photo.categoryName
 
 function Credit({ credit }: { credit: string | null }) {
   if (!credit) return null
   return (
     <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', lineHeight: 1.35, mt: 0.5 }}>
-      Photo: <Box component="span" sx={{ fontWeight: 600 }}>{credit}</Box>
+      Credit: <Box component="span" sx={{ fontWeight: 600 }}>{credit}</Box>
     </Typography>
   )
 }
@@ -167,7 +173,8 @@ export function FanPhotoLightbox({ photo, names, onClose, onEdit, subject }: {
 }) {
   const caption = fanPhotoCaption(photo, names, subject)
   return (
-    <ModalShell eyebrow="Gallery" onClose={onClose} maxWidth={900} zIndex={1700}>
+    <ModalShell eyebrow="Gallery" onClose={onClose} maxWidth={900} zIndex={1700}
+      actions={<PhotoShareButton photo={photo} caption={caption} />}>
       <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Box sx={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -195,6 +202,30 @@ export function FanPhotoLightbox({ photo, names, onClose, onEdit, subject }: {
   )
 }
 
+/**
+ * The photo's own link, /wpbl/photos/<id>, from wherever the lightbox opened (Home, a player page,
+ * the gallery). A phone gets its share sheet, which is how a photo reaches the player in it; a
+ * desktop copies the link, since its share sheet (Windows has one) is a detour from pasting it.
+ */
+function PhotoShareButton({ photo, caption }: { photo: FanPhotoWithSubjects; caption: string }) {
+  const url = `${window.location.origin}${wpblPhotoPath(photo.id)}`
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+    && typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+  const onShared = () => track(EVENTS.WPBL_FAN_PHOTO_SHARED, { photoId: photo.id })
+  if (!canShare) return <CopyLinkButton url={url} title="Copy a link to this photo" onCopy={onShared} copiedColor="var(--wpbl-accent-fg)" />
+  const share = () => {
+    // A dismissed sheet rejects with AbortError, which is the reader changing their mind.
+    navigator.share({ url, title: caption }).then(onShared, () => { /* dismissed */ })
+  }
+  return (
+    <Box onClick={share} role="button" tabIndex={0} aria-label="Share this photo" title="Share this photo"
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); share() } }}
+      sx={headerIconChipSx}>
+      <IosShare aria-hidden sx={HEADER_ICON_SX} />
+    </Box>
+  )
+}
+
 // ─── One card, shared by the strip and the grid ───────────────────────────────────
 //
 // NO PHOTO IS EVER CROPPED TO FIT ITS TILE. These tiles used to be a fixed 4:3 box with
@@ -217,8 +248,11 @@ const RAIL_ASPECT_MAX = 2
 /** The rail's one fixed dimension. Structure, so it scales with the chrome (see chromePx). */
 const RAIL_TILE_H = { xs: 168, sm: 184 } as const
 
-function PhotoCard({ photo, names, onOpen, frame, focusable = true, subject, priority }: {
+function PhotoCard({ photo, names, onOpen, frame, focusable = true, subject, priority, bareCaption = true }: {
   photo: FanPhotoWithSubjects; names: string[]; onOpen: () => void
+  /** Whether a photo with nothing to name still shows the word "Photo" under it. Off on Home,
+   *  where the rail is pictures first and the bare word read as a label nobody wrote. */
+  bareCaption?: boolean
   /** The page's own subject (a player's name on their page), named nowhere in `names`. */
   subject?: string
   /** 'rail': fixed height, width follows the photo. 'natural': full width of its column, height
@@ -234,7 +268,7 @@ function PhotoCard({ photo, names, onOpen, frame, focusable = true, subject, pri
   // The subject stands in for the fallback so the photo's alt text and button name still say
   // who it is; only the VISIBLE line is dropped when it would just repeat the page's heading.
   const caption = fanPhotoCaption(photo, names, subject)
-  const showCaption = !captionIsOnlySubject(photo, names, subject)
+  const showCaption = !captionIsOnlySubject(photo, names, subject) && (bareCaption || !captionIsBare(photo, names))
   const size = frame === 'rail'
     ? { width: '100%', height: { xs: chromePx(RAIL_TILE_H.xs), sm: chromePx(RAIL_TILE_H.sm) } }
     : { width: '100%', aspectRatio: photo.width && photo.height ? `${photo.width} / ${photo.height}` : '4 / 3' }
@@ -286,14 +320,20 @@ function PhotoCard({ photo, names, onOpen, frame, focusable = true, subject, pri
 // edit (which refetches the index) the lightbox shows the edited photo rather than a stale copy.
 // Edit swaps the lightbox for the full-screen editor and puts the lightbox back on close; the two
 // are never stacked, since the editor is a plain MUI dialog under the lightbox's z-index.
-function useFanPhotoViewer(photos: FanPhotoWithSubjects[], resolveNames: ResolveNames, from: string, subject?: string) {
+/** The open photo held by the page's address instead of by the viewer (the gallery, where every
+ *  photo has its own /wpbl/photos/<id>). */
+export type PhotoRoute = { id: string | null; onChange: (id: string | null) => void }
+
+function useFanPhotoViewer(photos: FanPhotoWithSubjects[], resolveNames: ResolveNames, from: string, subject?: string, route?: PhotoRoute) {
   const canEdit = useCanEditFanPhotos()
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const [ownId, setOwnId] = useState<string | null>(null)
+  const activeId = route ? route.id : ownId
+  const setActiveId = route ? route.onChange : setOwnId
   const [editingId, setEditingId] = useState<string | null>(null)
   const open = useCallback((photo: FanPhotoWithSubjects) => {
     track(EVENTS.WPBL_FAN_PHOTO_OPENED, { photoId: photo.id, from })
     setActiveId(photo.id)
-  }, [from])
+  }, [from, setActiveId])
   const active = activeId ? (photos.find(p => p.id === activeId) ?? null) : null
   const viewing = activeId !== null || editingId !== null
   const node = (
@@ -493,8 +533,10 @@ function railFade(start: boolean, end: boolean): string | undefined {
  *  open event so a player-page strip and a Game Center strip can be judged separately.
  *  `autoScroll` makes it drift on its own (Home only; see useRailAutoScroll). `phoneInset` is for
  *  a rail bled to its card's edges on a phone (see RailScroller). */
-export function FanPhotoStrip({ photos, resolveNames, from, autoScroll = false, phoneInset = 0, subject }: {
+export function FanPhotoStrip({ photos, resolveNames, from, autoScroll = false, phoneInset = 0, subject, bareCaption }: {
   photos: FanPhotoWithSubjects[]; resolveNames: ResolveNames; from: string; autoScroll?: boolean; phoneInset?: number
+  /** See PhotoCard. */
+  bareCaption?: boolean
   /** The page's own subject, left out of `resolveNames` because every photo here is of them. */
   subject?: string
 }) {
@@ -521,7 +563,7 @@ export function FanPhotoStrip({ photos, resolveNames, from, autoScroll = false, 
         // rail is not holding a compositor layer per tile for nothing.
         ...(drifting ? { transform: `translateX(calc(var(${DRIFT_VAR}, 0) * -1px))`, willChange: 'transform' } : {}),
       }}>
-        <PhotoCard photo={p} names={resolveNames(p)} onOpen={() => open(p)} frame="rail" focusable={!copy} subject={subject}
+        <PhotoCard photo={p} names={resolveNames(p)} onOpen={() => open(p)} frame="rail" focusable={!copy} subject={subject} bareCaption={bareCaption}
           priority={copy || i >= 3 ? undefined : i === 0 && autoScroll ? 'high' : 'eager'} />
       </Box>
     )
@@ -566,10 +608,10 @@ export function FanPhotoStrip({ photos, resolveNames, from, autoScroll = false, 
  *  nothing is cropped or letterboxed. CSS columns rather than a grid because a grid row would be as
  *  tall as its tallest photo, leaving holes beside every landscape shot. A phone gets two columns,
  *  a desktop four. Reading order runs down each column, which a gallery can afford. */
-export function FanPhotoGrid({ photos, resolveNames, from }: {
-  photos: FanPhotoWithSubjects[]; resolveNames: ResolveNames; from: string
+export function FanPhotoGrid({ photos, resolveNames, from, route }: {
+  photos: FanPhotoWithSubjects[]; resolveNames: ResolveNames; from: string; route?: PhotoRoute
 }) {
-  const { open, node } = useFanPhotoViewer(photos, resolveNames, from)
+  const { open, node } = useFanPhotoViewer(photos, resolveNames, from, undefined, route)
 
   return (
     <>
@@ -763,7 +805,7 @@ export function FanPhotoHomeCard({ reserve = false }: {
             `phoneInset` puts the same 2 back inside the scroller, so at rest the photos line up
             with the title and the note, and only a scrolling photo runs to the edge. */}
         <Box sx={{ mx: { xs: -2, sm: 0 } }}>
-          <FanPhotoStrip photos={shuffled.slice(0, HOME_RAIL_MAX)} resolveNames={resolveNames} from="home" autoScroll phoneInset={2} />
+          <FanPhotoStrip photos={shuffled.slice(0, HOME_RAIL_MAX)} resolveNames={resolveNames} from="home" autoScroll phoneInset={2} bareCaption={false} />
         </Box>
         <FanPhotoActions email={false} size="sm" sx={{ mt: 1 }} />
       </SectionCard>
