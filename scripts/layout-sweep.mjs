@@ -853,9 +853,11 @@ async function waitForContent(page, ms = 30_000) {
 // "can't access property selectedTab" (twice in full runs, about 18 minutes in, Nov 23, 2026), and
 // asking again asks the same broken browser. The case that met it gets a fresh Firefox, once, which
 // every case after it shares; the one tab opened at launch keeps a window open between contexts.
+// OVERLAY SCROLLBARS, as a phone, Windows 11 and macOS draw them. Linux Firefox on CI drew a 6px
+// classic bar, so every 100vw strip at 375 read as a sideways scroll no phone has (Dec 1, 2026).
 const firefoxOptions = (prefs = {}) => ({
   channel: 'moz-firefox', ...(process.env.SWEEP_FIREFOX ? { executablePath: process.env.SWEEP_FIREFOX } : {}),
-  ...(Object.keys(prefs).length ? { firefoxUserPrefs: prefs } : {}),
+  firefoxUserPrefs: { 'ui.useOverlayScrollbars': 1, 'widget.gtk.overlay-scrollbars.enabled': true, ...prefs },
 })
 async function launchFirefox(prefs) {
   const b = await firefox.launch(firefoxOptions(prefs))
@@ -1457,6 +1459,8 @@ async function runKeyboard(browser, route, width) {
     // and brings each one forward instead.
     await page.bringToFront()
     if (!FIREFOX) await (await ctx.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    // --cpu reaches the keyboard pass too, to try a loss that only a slower machine shows.
+    if (CPU > 1 && !FIREFOX) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU })
     const seen = new Map()
     let opener = null
     let lostOnce = false
@@ -1467,7 +1471,18 @@ async function runKeyboard(browser, route, width) {
       if (f.lost) {
         // Once past the end of the page focus goes to the browser's own chrome and back to the
         // document: one loss is the end of the page, two in a row before any repeat is a hole.
-        if (lostOnce) { lines.push(`  focus lost to the page at stop ${stop}`); break }
+        if (lostOnce) {
+          // WHY, since a loss on CI's Linux Chrome did not happen on Windows (Dec 1, 2026): whether
+          // the page has focus at all, where the address is, and what is open.
+          const why = await page.evaluate(() => ({
+            hasFocus: document.hasFocus(), url: location.pathname + location.search,
+            active: document.activeElement?.tagName.toLowerCase() ?? 'none',
+            dialogs: document.querySelectorAll('[role="dialog"], [aria-modal="true"]').length,
+            ready: document.readyState,
+          })).catch(err => ({ error: String(err.message ?? err).split('\n')[0] }))
+          lines.push(`  focus lost to the page at stop ${stop}  ${JSON.stringify(why)}`)
+          break
+        }
         lostOnce = true
         continue
       }
