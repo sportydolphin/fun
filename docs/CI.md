@@ -349,8 +349,11 @@ how much of each question is typed before its row leads ("letters"), the share o
 show No match ("dead keys"), the share that keep the answer to the words before them ("carried")
 and how long the list takes to settle. The questions are every player four ways, the unit corpus
 (`searchCorpus.test.ts`) read at run time, readers' logged misses, a hand-written rest and fan
-phrasings (`phrasings.mjs`); `gold.mjs` says where a new one goes. `--check` compares the letters
-on the questions that led both times, so a long question that starts to lead is not a fall.
+phrasings (`phrasings.mjs`); `gold.mjs` says where a new one goes. `--check` fails when a question
+that led in the baseline no longer does; it compares the shares only over the same set of
+questions, and the letters only on the questions that led both times, so a harder question added to
+the set, or a long one that starts to lead, is not a fall. `--check --record` records only a run
+that is no worse.
 
 ```
 npm run build

@@ -2026,7 +2026,14 @@ export function finderRecord<R extends FinderRow>(result: { rows: R[] }, query: 
 const STREAK_FIELDS = new Set(['hstreak', 'obstreak', 'hitrow'])
 
 export function finderAnswerText(result: FinderResult, side: FinderBoardSide, query: Pick<FinderQuery, 'per' | 'conditions'>): string {
-  if (result.total === 0) return 'Never'
+  if (result.total === 0) {
+    // NOBODY PAST THE BAR IS NOT "NEVER". A ranking's link carries a plate-appearance bar ("highest
+    // average with the bases loaded" needs 10), and with no hitter past it the row read Never, as if
+    // the bases had never been loaded: they were, 146 times (search scorecard, Dec 1, 2026).
+    const bar = query.conditions.find(c => (c.field === 'pa' || c.field === 'ip' || c.field === 'bf') && c.op === 'gte' && c.value > 1)
+    if (bar && query.conditions.length > 1) return `None with ${bar.field === 'ip' ? `${Math.floor(bar.value / 3)}+ IP` : `${bar.value}+ ${bar.field.toUpperCase()}`}`
+    return 'Never'
+  }
   // ACROSS SEASONS A DATE SAYS ITS YEAR, and a season says which one: "Sep 2" of which year.
   const day = answerDay(result)
   const whose = (r: FinderRow) => (r.season != null ? `${r.name}, ${r.season}` : r.name)

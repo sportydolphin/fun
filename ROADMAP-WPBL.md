@@ -1161,7 +1161,8 @@ fallback the site's own engine then computes; every answer comes from the site's
 2. **Generated questions.** Begun (Dec 1): 149 fan phrasings (`scripts/search-score/phrasings.mjs`:
    slang, possessives, "who leads", abbreviations, typos), reviewed before they joined. They led at
    86.5% on their first run, where the hand set was at 100%, and at 100% once their gaps were fixed
-   (item 8). Next: a few hundred more, the MLB section, and every reader miss from `events` each week.
+   (item 8). A second batch of 31 (Dec 1) found the gaps in item 6. Next: a few hundred more, the MLB
+   section, and every reader miss from `events` each week.
 3. **Speed in Firefox and WebKit** in `--search-speed`, once the Firefox sweep (#392) is on main:
    input to paint per key, since only Chrome reports `TaskDuration`.
 4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
@@ -1174,8 +1175,11 @@ fallback the site's own engine then computes; every answer comes from the site's
    form (`data-state="carried"`: "whitmore f" keeps Whitmore, Enter opens it, the close still logs a
    miss), and the phrases the box answers whole finish from their first letters (`NAMED_QUESTIONS`:
    "imm", "most con", "highes", "back-t"), and a ranking word and a space offers the stats asked
-   with it ("most" is home runs, hits, strikeouts). Dead keys 10.4% to 5.0% over 703 questions, now
-   that "most" no longer counts a player whose name it is a slip of as its answer. Left: "relievers with",
+   with it ("most" is home runs, hits, strikeouts), and a miss carries the answer of the longest
+   answered text it goes on from, not only the last ("hr off w" keeps "hr"). Dead keys 10.4% to 2.6% on the 703 questions, 3.3% on 734 with the second batch.
+   Left: "who has the" and "who leads the" before the stat, "relievers with", "drove in", "walked 5".
+   Known gaps the fan set holds: "last game" with no team, "extra inning games" with nothing asked of
+   them, "rookies" (every 2026 player was one), "inside the park home run" (the feed never says). Left: "relievers with",
    "hr off w", "errors at sho", "drove in", "walked 5", "golden som": a clause still forming after
    words that read as nothing yet.
 7. **A harder question set.** Item 2; the scorecard is only as good as what it asks.

@@ -258,8 +258,11 @@ async function main() {
     const falls = []
     // Higher is better for these; the letters and dead keys are lower-is-better. Settle times move
     // with the machine, so they are reported and never judged.
-    for (const k of ['answered', 'top1', 'top3']) if (summary[k] < base.summary[k]) falls.push(`${k} ${base.summary[k]}% → ${summary[k]}%`)
-    if (!FAST && !base.fast && summary.deadKeys > base.summary.deadKeys + 0.5) falls.push(`deadKeys ${base.summary.deadKeys}% → ${summary.deadKeys}%`)
+    // Only over the same questions: a harder question added to the set lowers the shares without the
+    // box getting worse, and a question that led and no longer does is caught by `lost` either way.
+    const same = summary.questions === base.summary.questions
+    if (same) for (const k of ['answered', 'top1', 'top3']) if (summary[k] < base.summary[k]) falls.push(`${k} ${base.summary[k]}% → ${summary[k]}%`)
+    if (same && !FAST && !base.fast && summary.deadKeys > base.summary.deadKeys + 0.5) falls.push(`deadKeys ${base.summary.deadKeys}% → ${summary.deadKeys}%`)
     // LETTERS ON THE QUESTIONS THAT LED BOTH TIMES. The share over every leading question rises when
     // a long question starts to lead, which is a gain: compared like for like, it moves only when
     // the box gets slower to the same answers.

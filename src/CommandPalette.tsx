@@ -431,7 +431,7 @@ export const PALETTE_EXAMPLES = EXAMPLES
 // "trades" is roster moves). A label missing from a section simply has nothing to match there.
 const PAGE_WORDS: Record<string, string[]> = {
   'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores'],
-  'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back'],
+  'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back', 'first place', 'in first'],
   'Teams': ['clubs', 'rosters'],
   'Stats': ['leaderboard', 'statistics', 'league leaders', 'leaders', 'stat leaders', 'stats leaders'],
   'Playoff odds': ['odds', 'chances', 'projections', 'magic number'],
@@ -462,7 +462,8 @@ const PAGE_WORDS: Record<string, string[]> = {
  *  word people use for it, which beat a mention in the hint. Zero is no match. */
 // Words in front of a page's name that name nothing: "the standings", "league standings", "wpbl
 // schedule" found no page until Dec 1, 2026 (search scorecard).
-const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current)\s+)+/
+// And the question a page answers asked as one: "who won the championship", "who is in first place".
+const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current|who\s+won|who\s+is\s+in|whos\s+in|who's\s+in|who\s+is|whos|who's)\s+)+/
 
 function pageScore(p: PageEntry, typed: string): number {
   const q = typed.replace(PAGE_FILLER, '') || typed
@@ -1488,12 +1489,31 @@ export default function CommandPalette({ open, onClose, section, results: result
   // nothing. A closest reading of the whole text wins over it.
   // Only into new words, and from three letters: "standingsqq" is no question about the standings,
   // and the answer to "z" says nothing about "zzyzx".
-  const carrying = !!typedText && !answered && !holding && lastAnswered.current.text.length >= 3
-    && !groups.some(g => g.items.some(i => i.closest))
-    && foldTyped(typedText).startsWith(`${foldTyped(lastAnswered.current.text)} `)
-  const shown = holding || carrying ? lastAnswered.current.groups : groups
-  useEffect(() => { if (answered && typedText) lastAnswered.current = { text: typedText, groups } }, [answered, typedText, groups])
-  useEffect(() => { if (!open) lastAnswered.current = { text: '', groups: [] } }, [open])
+  // FROM THE LONGEST TEXT THE NEW WORDS GO ON FROM, not only the last answered: "hr of" answered (a
+  // finish of "of"), so "hr off w" did not go on from it and went blank, though "hr" had answered a
+  // word before (scorecard, Dec 1, 2026). The answers of this open are kept by text for that.
+  const answeredTexts = useRef(new Map<string, Group[]>())
+  const carried = useMemo(() => {
+    if (!typedText || answered || holding || groups.some(g => g.items.some(i => i.closest))) return null
+    const typed = foldTyped(typedText)
+    let best: string | null = null
+    for (const k of answeredTexts.current.keys()) {
+      if (k.length >= 3 && typed.startsWith(`${k} `) && (!best || k.length > best.length)) best = k
+    }
+    return best ? answeredTexts.current.get(best)! : null
+  }, [typedText, answered, holding, groups])
+  const carrying = !!carried
+  const shown = holding ? lastAnswered.current.groups : carried ?? groups
+  useEffect(() => {
+    if (!answered || !typedText) return
+    lastAnswered.current = { text: typedText, groups }
+    const kept = answeredTexts.current
+    kept.delete(foldTyped(typedText))
+    kept.set(foldTyped(typedText), groups)
+    // A long question's worth of prefixes; the oldest go first.
+    if (kept.size > 60) kept.delete(kept.keys().next().value!)
+  }, [answered, typedText, groups])
+  useEffect(() => { if (!open) { lastAnswered.current = { text: '', groups: [] }; answeredTexts.current.clear() } }, [open])
 
   const flat = useMemo(() => shown.flatMap(g => g.items), [shown])
   const current = Math.min(active, Math.max(0, flat.length - 1))
