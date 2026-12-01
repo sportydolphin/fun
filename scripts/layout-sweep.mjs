@@ -1597,8 +1597,14 @@ async function main() {
     const jobs = ROUTES.flatMap(r => KEY_WIDTHS.map(w => [r, w]))
     const results = []
     let n = 0
+    // A CHROME OF ITS OWN FOR EACH WORKER, its one page the only one there to have focus. Four pages
+    // in one Chrome on CI's Linux runner kept taking focus from each other whatever the emulation was
+    // told: 9 of 134 loads tabbed with `document.hasFocus()` false, and never on Windows (Dec 1, 2026).
+    const launchChrome = () => chromium.launch(process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-      while (n < jobs.length) { const [r, w] = jobs[n++]; results.push(await runKeyboard(browser, r, w)) }
+      const own = FIREFOX ? browser : await launchChrome()
+      while (n < jobs.length) { const [r, w] = jobs[n++]; results.push(await runKeyboard(own, r, w)) }
+      if (own !== browser) await own.close()
     }))
     await browser.close()
     results.sort((a, b) => ROUTES.indexOf(a.route) - ROUTES.indexOf(b.route) || b.width - a.width)
