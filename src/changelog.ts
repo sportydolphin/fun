@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.287.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Postseason firsts in search',
+        full:  'Search answers firsts, lasts and milestones from the postseason too, like “first playoff home run”, “first semifinal home run” or “last championship series hit”, and opens the play.',
+      },
+      {
+        short: 'Playoff plays under a plain “last”',
+        full:  'When a player’s or club’s last hit, home run or strikeout came in the postseason, “Whitmore last hit” shows that play first, labeled postseason, above the regular-season one.',
+      },
+    ],
+  },
+  {
     version: '1.286.0',
     date:    '2026-12-01',
     changes: [

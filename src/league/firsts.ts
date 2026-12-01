@@ -105,7 +105,25 @@ export interface FirstQuestion {
   kinds: FirstKind[]; season: number | null; teamId?: string; who?: string; which?: 'last' | number
   /** No play was typed ("Hunters 100th"): every headline kind, of which only those found are rows. */
   bare?: boolean
+  /** "playoff", "semifinal", "championship": that slice of the postseason instead of the regular season. */
+  phase?: Phase
 }
+
+export type Phase = 'postseason' | 'semifinal' | 'championship'
+
+// "first playoff home run", "Whitmore's last postseason hit", "first hr of the semifinals", "last
+// championship series hit". Read off the text before anything else, so the rest of the parse is the
+// same question asked of the regular season. A round needs no field of its own on the game: the
+// section works it out from the bracket's shape (`postseasonRounds`).
+const PHASE_WORDS: [Phase, string][] = [
+  ['semifinal', 'semi[\\s-]?finals?|semis'],
+  ['championship', 'championship(?:\\s+series)?|title\\s+series|finals?'],
+  ['postseason', 'playoffs?|post[\\s-]?seasons?'],
+]
+const PHASES = PHASE_WORDS.map(([phase, words]) => ({
+  phase,
+  re: new RegExp(`(?:\\s+(?:in|of|during)\\s+(?:the\\s+)?(?:wpbl\\s+)?(?:${words})(?=\\s|\\?|$)|(?<![a-z])(?:${words})(?![a-z]))`, 'i'),
+}))
 
 // The question around a first that names nobody: "who hit the", "the wpbl's", "when was the".
 const PREAMBLE = /^\s*(?:(?:who|what|when|where)\s+(?:hit|had|got|threw|recorded|was|were|turned|stole|committed|did)\s+)?(?:the\s+)?(?:(?:wpbl|league)(?:['’]s)?\s*)?$/i
@@ -148,6 +166,13 @@ function whichOf(word: string, digits: string | undefined): FirstQuestion['which
  * else is handed on as `who`, since only the section has a roster to find a name on.
  */
 export function parseFirstText(text: string, clubs: readonly { id: string; names: string[] }[] = []): FirstQuestion | null {
+  const hit = PHASES.find(p => p.re.test(text))
+  if (!hit) return parseRegular(text, clubs)
+  const q = parseRegular(text.replace(hit.re, ' ').replace(/\s+/g, ' ').trim(), clubs)
+  return q && { ...q, phase: hit.phase }
+}
+
+function parseRegular(text: string, clubs: readonly { id: string; names: string[] }[]): FirstQuestion | null {
   const all = text.match(ALL_FIRSTS)
   if (all) return { kinds: FIRST_KINDS.filter(k => k.listed).map(k => k.kind), season: all[1] ? Number(all[1]) : null }
   // "Hunters firsts": a club's list. A club only, since a player's list of firsts is mostly their
@@ -310,8 +335,8 @@ export function ordinal(n: number): string {
 }
 
 /** "First Hunters double", "Last double", "Hunters 100th hit", "Kelsie Whitmore's 10th home run". */
-export function occurrenceTitle(kind: FirstKind, which: FirstQuestion['which'], owner: { club?: string; player?: string }): string {
-  const noun = firstKind(kind).label.replace(/^First /, '')
+export function occurrenceTitle(kind: FirstKind, which: FirstQuestion['which'], owner: { club?: string; player?: string }, phase?: Phase): string {
+  const noun = `${phase ? `${phase} ` : ''}${firstKind(kind).label.replace(/^First /, '')}`
   const order = which === 'last' ? 'last' : typeof which === 'number' ? ordinal(which) : 'first'
   if (owner.player) return `${owner.player}'s ${order} ${noun}`
   const club = owner.club ? `${owner.club} ` : ''
@@ -327,7 +352,8 @@ export function occurrenceTitle(kind: FirstKind, which: FirstQuestion['which'], 
  * the board the first is credited on, a strikeout's being the pitcher's.
  */
 export function firstFindText(q: FirstQuestion): { text: string; side: 'hitting' | 'pitching' } | null {
-  if (!q.teamId || q.who || q.kinds.length !== 1) return null
+  // A postseason first is not the top of a regular-season board.
+  if (!q.teamId || q.who || q.kinds.length !== 1 || q.phase) return null
   const def = firstKind(q.kinds[0])
   if (!def.find) return null
   const side = def.by === 'pitcher' ? 'pitching' : 'hitting'
