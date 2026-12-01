@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
-import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
+import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
 import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
@@ -118,6 +118,12 @@ interface Item {
   /** A miss's closest reading, with the word it left out: offered, but the text still counts as
    *  missed, so /admin keeps hearing what the box could not read. */
   closest?: string
+  /** A closest reading's ranking, for its board card: the typed text's own rankings are in
+   *  `leaderAsks`, which the closest readings (read only on a miss) are not. */
+  leaderAsk?: LeaderAsk
+  /** What the row shows when its group's label already says the rest: "Pitching games" under
+   *  "Kelsie Whitmore vs Hunters". `title` stays whole for Recent, /admin and a screen reader. */
+  shortTitle?: string
 }
 
 /** No game under way: one empty list, so the box's memo keeps its identity. */
@@ -1178,7 +1184,15 @@ export default function CommandPalette({ open, onClose, section, results: result
       icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: playerQs!.stale,
     })
     const matchupRows = named.filter(r => r.matchup).map(playerItem)
-    const findRows = [...named.filter(r => !r.matchup).map(playerItem), ...(named.length ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
+    // ONE QUESTION AT SEVERAL GRAINS gets one heading. "Whitmore vs Hunters" read as four rows that
+    // each began "Kelsie Whitmore vs Hunters (", and only the end told them apart (Dec 2026). When
+    // every one of a player's rows is the same question, the question heads their group and each
+    // row says only its grain.
+    const own = named.filter(r => !r.matchup)
+    const grains = own.length >= 2 ? own.map(r => r.title.match(/^(.+) \((.+)\)$/)) : []
+    const oneQuestion = grains.length && grains.every(m => m && m[1] === grains[0]![1]) ? grains[0]![1] : null
+    const ownRows = own.map((r, i) => (oneQuestion ? { ...playerItem(r), shortTitle: grains[i]![2].charAt(0).toUpperCase() + grains[i]![2].slice(1) } : playerItem(r)))
+    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
     const seen = new Set<string>()
     const dated = datedScores(section, q)
     const pages: Item[] = [...(dated ? [dated] : []), ...sectionPages(section)]
@@ -1244,6 +1258,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       { label: 'Records', items: records },
       { label: 'Team stats', items: teamRanks },
       { label: 'Rankings', items: [...scopedRanks, ...leaders] },
+      ...(oneQuestion ? [{ label: oneQuestion, items: ownRows }] : []),
       { label: 'Find', items: findRows },
       ...(defined.asked ? [] : [glossary]),
       ...(nameFirst ? [] : [playersGroup]),
@@ -1266,7 +1281,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         const t = words.filter((_, j) => j !== i).join(' ')
         const ignored = `Ignored: ${words[i]}`
         const near: Item[] = [
-          ...leaderSuggestions(section, t, { seasonCount }).map((r): Item => ({ key: r.key, kind: 'leader', title: r.title, subtitle: `${ignored} · ${r.side} stats`, href: r.href, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...leaderSuggestions(section, t, { seasonCount }).map((r): Item => ({ key: r.key, kind: 'leader', title: r.title, subtitle: `${ignored} · ${r.side} stats`, href: r.href, leaderAsk: r.ask, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
           ...teamRankSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'team_rank', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
           ...recordSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'record', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, scrollTo: r.scrollTo, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })),
           ...(mightBeFinderQuestion(t) ? finderSuggestions(section, t).slice(0, 1) : []).map((r): Item => ({ key: r.key, kind: 'finder', title: r.title, subtitle: `${ignored} · Find`, href: r.href, icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
@@ -1412,11 +1427,14 @@ export default function CommandPalette({ open, onClose, section, results: result
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
   const previewing = wide && !!(resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview)
   const litItem = flat[current] ?? null
+  // A closest reading's ranking card: the ask rides on the row (`leaderAsk`).
+  const closestAsksRef = useRef(new Map<string, LeaderAsk>())
+  closestAsksRef.current = new Map(flat.flatMap(i => (i.leaderAsk ? [[i.key, i.leaderAsk] as const] : [])))
   const previewKeyOf = useCallback((i: Item | null): string | null => {
     if (!i) return null
     if (i.rowKey) return resolvePreview ? i.rowKey : null
     if (i.play) return resolvePlayPreview ? `${PLAY_PREVIEW}${i.play.gameId}${KEY_SEP}${i.play.sequence}` : null
-    if (resolveBoardPreview && leaderAsks.has(i.key)) return `${BOARD_PREVIEW}${i.key}`
+    if (resolveBoardPreview && (leaderAsks.has(i.key) || i.leaderAsk)) return `${BOARD_PREVIEW}${i.key}`
     // A Find row by its question's link: one that opens the night or play it found keeps the
     // question in `questionHref`.
     const find = i.questionHref ?? (findAnswerable(i) ? i.href : undefined)
@@ -1445,7 +1463,8 @@ export default function CommandPalette({ open, onClose, section, results: result
     }
     if (k.startsWith(FIND_PREVIEW)) return resolveFindPreview ? resolveFindPreview(k.slice(FIND_PREVIEW.length)) : Promise.resolve(null)
     if (!k.startsWith(BOARD_PREVIEW)) return resolvePreview ? resolvePreview(k) : Promise.resolve(null)
-    const ask = leaderAsksRef.current.get(k.slice(BOARD_PREVIEW.length))
+    const key = k.slice(BOARD_PREVIEW.length)
+    const ask = leaderAsksRef.current.get(key) ?? closestAsksRef.current.get(key)
     return ask && resolveBoardPreview ? resolveBoardPreview(ask) : Promise.resolve(null)
   } : null), [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview])
   const previews = useKeyedAnswers(previewKeys, askPreview, previewing ? PREVIEW_DELAY_MS : PHONE_PREVIEW_DELAY_MS, askPreview)
@@ -1656,6 +1675,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                     id={`cmdk-opt-${i}`}
                     role="option"
                     aria-selected={selected}
+                    aria-label={item.shortTitle ? [item.title, item.subtitle].filter(Boolean).join(', ') : undefined}
                     className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
@@ -1666,7 +1686,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                       : <div className="cmdk-icon">{item.icon}</div>}
                     <div className="cmdk-text">
                       <p className={item.highlight ? 'cmdk-title cmdk-title-light' : 'cmdk-title'}>
-                        {item.highlight ? <Highlighted text={item.title} query={item.highlight} /> : item.title}
+                        {item.shortTitle ?? (item.highlight ? <Highlighted text={item.title} query={item.highlight} /> : item.title)}
                       </p>
                       {/* THE ANSWER ON A LINE OF ITS OWN, in the accent: it is what the row is for, and in
                           the middle of the gray subtitle it read as one more label. In full ink it still

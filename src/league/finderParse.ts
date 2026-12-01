@@ -1544,6 +1544,9 @@ const PLAYER_KINDS: { re: RegExp; side: RankSide; field: string }[] = [
   { re: /^(?:the\s+)?(?:best|top)\s+(?:throwing\s+catchers?|catchers?\s+arms?|catchers?\s+throwing)$/, side: 'overall', field: 'cArm' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:blocking\s+catchers?|catchers?\s+blocking)$/, side: 'overall', field: 'cBlk' },
   { re: /^(?:the\s+)?(?:best|top|most)\s+(?:range|fielders?\s+by\s+range)$/, side: 'overall', field: 'rng' },
+  // "Clutch" is win probability added: the runs that changed who was likely to win, which is what a
+  // reader means by it. Before Dec 2026 "best clutch hitter" dropped the word and offered wRC+.
+  { re: /^(?:the\s+)?(?:(?:best|top|most)\s+)?clutch(?:est)?(?:\s+(?:hitters?|batters?|players?|performers?|pitchers?|arms?))?$/, side: 'overall', field: 'wpa' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:players?|position\s+players?)$|^(?:the\s+)?most\s+valuable(?:\s+players?)?$|^mvp(?:\s+race)?$/, side: 'overall', field: 'war' },
 ]
 

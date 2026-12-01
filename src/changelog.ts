@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.293.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: tidier answers',
+        full:  '“Clutch” reads as win probability added (“best clutch hitter”). One question asked several ways sits under one heading, each row naming only its grain, and its card names the game rather than repeating the player. A closest reading shows its ranking on the card.',
+      },
+    ],
+  },
+  {
     version: '1.292.0',
     date:    '2026-12-01',
     changes: [

@@ -160,13 +160,24 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
     const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`)
     return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(every ? { year: '2-digit' } : {}), timeZone: 'UTC' })
   }
-  const where = (r: (typeof shown)[number]) => {
+  const versus = (r: (typeof shown)[number]) => {
     const g = r.game
-    if (!g) return r.season != null ? String(r.season) : undefined
+    if (!g) return null
     const home = r.teamId === g.home_team_id
     const opp = abbr(home ? g.away_team_id : g.home_team_id)
-    return [opp && `${home ? 'vs' : 'at'} ${opp}`, r.inning ? shortInning(r.detail) : r.detail || null].filter(Boolean).join(' · ')
+    return opp ? `${home ? 'vs' : 'at'} ${opp}` : null
   }
+  const what = (r: (typeof shown)[number]) => (r.inning ? shortInning(r.detail) : r.detail || null)
+  const where = (r: (typeof shown)[number]) => {
+    if (!r.game) return r.season != null ? String(r.season) : undefined
+    return [versus(r), what(r)].filter(Boolean).join(' · ')
+  }
+  // ONE PLAYER'S OWN NIGHTS name the game, not the player. "Whitmore vs Hunters" printed her name on
+  // every line of its card, and the opponent, the part that differs, in small type under it (Dec 2026).
+  // Only when the question named the player: a record one player happens to hold every row of still
+  // names its holder, which is the answer.
+  const asked = query.playerId ?? (side === 'pitching' ? query.pitcherId : query.batterId) ?? null
+  const onePlayer = dated && !!asked && shown.every(r => r.player?.id === asked)
   // Who did it most, once there is more than one name to rank: a player's own question is all theirs.
   // A season's place, "T-2" when another row prints the same figure, as the ranking card marks it.
   const shownValues = result.rows.map(r => r.headlineDisplay)
@@ -200,11 +211,13 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
     lines: [],
     facts,
     table: {
-      lead: dated ? 'Date' : '#', name: clubs ? 'Team' : 'Player', column: figure ? shownCol?.unit ?? shownCol?.label ?? '' : '',
+      lead: dated ? 'Date' : '#', name: onePlayer ? 'Game' : clubs ? 'Team' : 'Player', column: figure ? shownCol?.unit ?? shownCol?.label ?? '' : '',
       rows: shown.map((r, i) => ({
         place: dated ? day(r.game!.game_date) : place(i),
-        title: r.name, subtitle: where(r), value: figure ? valueOf(r) : '',
-        avatar: avatarOf?.(r.player?.id ?? null, r.name, r.teamId),
+        ...(onePlayer
+          ? { title: versus(r) ?? r.name, subtitle: what(r) ?? undefined }
+          : { title: r.name, subtitle: where(r), avatar: avatarOf?.(r.player?.id ?? null, r.name, r.teamId) }),
+        value: figure ? valueOf(r) : '',
       })),
     },
   }

@@ -700,6 +700,8 @@ describe('the rest of the columns, by name', () => {
 describe('the best of a kind, and where a player ranks', () => {
   it('reads each kind as the column that measures it', () => {
     expect(parseLeaderText('best baserunner')).toMatchObject([{ side: 'overall', field: 'bsr' }])
+    for (const t of ['best clutch hitter', 'most clutch player', 'clutch', 'clutchest pitchers'])
+      expect(parseLeaderText(t), t).toMatchObject([{ side: 'overall', field: 'wpa' }])
     expect(parseLeaderText('best fielders')).toMatchObject([{ side: 'overall', field: 'fld' }])
     expect(parseLeaderText('best hitter 2026')).toMatchObject([{ side: 'hitting', field: 'wrcPlus', season: 2026 }])
     expect(parseLeaderText('best pitcher')).toMatchObject([{ side: 'overall', field: 'pitWar' }])
