@@ -350,7 +350,7 @@ export function ActivityChart({ series, tz }: { series: DayPoint[]; tz: string }
       }}>
       <Box component="svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none"
         sx={{ width: '100%', height: 150, display: 'block', color: 'text.disabled' }}>
-        {/* Quarter gridlines, unlabeled — they give the eye a reference without implying
+        {/* Quarter gridlines, unlabeled: they give the eye a reference without implying
             a shared scale the two series don't have. */}
         {[0.25, 0.5, 0.75].map(f => (
           <line key={f} x1={0} x2={W} y1={PAD + (H - PAD * 2) * f} y2={PAD + (H - PAD * 2) * f}
@@ -1217,7 +1217,7 @@ export default function AdminPage() {
                 </Box>
               ))}
             </Box>
-            {/* Grouped by tab so the pill/swipe split is a within-row comparison — the
+            {/* Grouped by tab so the pill/swipe split is a within-row comparison; the
                 actionable read is "which tabs do people swipe to", not the raw ranking. */}
             {Array.from(new Set(tabs.map(x => x.view))).map(view => {
               const rows = tabs.filter(x => x.view === view)
@@ -1504,7 +1504,7 @@ export default function AdminPage() {
                   {/* Searches a typo would have lost, found by the forgiving pass (lib/fuzzyName.ts). */}
                   {picks.some(p => p.forgiving) && (
                     <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      saved by typo matching {picks.reduce((n, p) => n + (p.forgiving ?? 0), 0)} of {picks.filter(p => p.kind === 'result').reduce((n, p) => n + p.events, 0)} player and club picks
+                      saved by typo matching {picks.reduce((n, p) => n + (p.forgiving ?? 0), 0)} of {picks.filter(p => p.kind === 'result').reduce((n, p) => n + p.events, 0)} player and team picks
                     </Typography>
                   )}
                   {/* Rows taken before the phrase was whole, from a question the box finished (completeQuestion). */}
@@ -1515,7 +1515,7 @@ export default function AdminPage() {
                   )}
                   {finder.length > 0 && (
                     <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      stat questions {finder.map(f => `${f.side} ${f.events}${f.clubs ? `, ${f.clubs} with a club` : ''}${f.ignored ? `, ${f.ignored} dropped a word` : ''}`).join(' · ')}
+                      stat questions {finder.map(f => `${f.side} ${f.events}${f.clubs ? `, ${f.clubs} with a team` : ''}${f.ignored ? `, ${f.ignored} dropped a word` : ''}`).join(' · ')}
                     </Typography>
                   )}
                   {sec.section === 'wpbl' && palette.wpbl_questions.events > 0 && (
@@ -1585,7 +1585,7 @@ export default function AdminPage() {
           toward a "joined" share that would eventually pass 100%. A card that has to open by
           telling you not to read it is not a card. The run it recorded (8.3% of sessions that
           saw it joined) is in the WPBL roadmap's shipped log, and `admin_discord_funnel` is
-          still there if the numbers are ever wanted again — it is just no longer a round trip
+          still there if the numbers are ever wanted again. It is just no longer a round trip
           on every load of this page. */}
 
       </SectionGrid>

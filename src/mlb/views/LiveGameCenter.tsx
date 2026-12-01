@@ -90,7 +90,7 @@ interface GcPlay {
   onFirst:       boolean
   onSecond:      boolean
   onThird:       boolean
-  /** Runs this play scored: the batting club's score across it, which counts the batter. */
+  /** Runs this play scored: the batting team's score across it, which counts the batter. */
   runs:          number
 }
 
@@ -258,7 +258,7 @@ async function fetchGameCenter(gamePk: number): Promise<GameCenterData | null> {
     const box = parseBoxScoreData(ls, ld.boxscore ?? {})
 
     // The feed picks these itself (by game score), which is the same three a broadcast would name.
-    // The club comes from which side's box lists the player, not `parentTeamId`, which is the
+    // The team comes from which side's box lists the player, not `parentTeamId`, which is the
     // organization and so is wrong for nobody here but is the wrong question.
     const awayIds = ld.boxscore?.teams?.away?.players ?? {}
     const performers: Performer[] = (ld.boxscore?.topPerformers ?? [])
@@ -403,7 +403,7 @@ function SituationPanel({ sit, onPlayerClick }: {
 // At rest the readout shows the biggest swing, and the Summary's numbered list of swings is marked
 // on the line with the same numbers.
 
-const WP_INFO = "Each club's chance of winning after every play, as MLB's own win probability model rates it."
+const WP_INFO = "Each team's chance of winning after every play, as MLB's own win probability model rates it."
 
 function WinProbChart({ pts, plays, away, home, live, marks = [] }: {
   pts: WpPoint[]; plays: GcPlay[]; away: GcTeam; home: GcTeam; live: boolean
@@ -411,7 +411,7 @@ function WinProbChart({ pts, plays, away, home, live, marks = [] }: {
   marks?: number[]
 }) {
   const isDark = useDark()
-  // Not the club primaries: half of them are near-black and two of them at 30% are one gray.
+  // Not the team primaries: half of them are near-black and two of them at 30% are one gray.
   // See chartPairColors.
   const [awayCol, homeCol] = chartPairColors(away.teamId, home.teamId, isDark)
   // StatsAPI speaks in percent, the chart in 0..1.
@@ -419,7 +419,7 @@ function WinProbChart({ pts, plays, away, home, live, marks = [] }: {
   if (pts.length < 2) return null
 
   const playByIdx = new Map(plays.map(p => [p.atBatIndex, p] as const))
-  // "SEA 52% → 82%", named for the club the play left in front, as WPBL's readout does.
+  // "SEA 52% → 82%", named for the team the play left in front, as WPBL's readout does.
   const pctLine = (before: number, after: number) => {
     const homeSide = after >= 50
     const f = (v: number) => `${Math.round(homeSide ? v : 100 - v)}%`
@@ -460,7 +460,7 @@ function WinProbChart({ pts, plays, away, home, live, marks = [] }: {
       info={WP_INFO}
       now={now}
       accent="primary.main"
-      // Each swing in the color of the club it favored, numbered to match the list under the chart.
+      // Each swing in the color of the team it favored, numbered to match the list under the chart.
       marks={marks.filter(i => pts[i]).map((i, k) => {
         const col = pts[i].wp >= pts[i].before ? homeCol : awayCol
         return { index: i, color: col, ink: inkOn(col), label: String(k + 1) }
@@ -498,7 +498,7 @@ interface HalfInning {
   plays: GcPlay[]
 }
 
-/** Plays grouped by half-inning, in game order. Runs are the change in the batting club's score
+/** Plays grouped by half-inning, in game order. Runs are the change in the batting team's score
  *  across the half, so they agree with the line score rather than with any one play's flag. */
 function halfInnings(plays: GcPlay[]): HalfInning[] {
   const out: HalfInning[] = []
@@ -525,7 +525,7 @@ function halfInnings(plays: GcPlay[]): HalfInning[] {
  * One play, on WPBL's row (src/ui/gameCenter.tsx): the batter in weight with the rest of the first
  * sentence beside them, the runners' sentences quieter underneath, and the count and the bases and
  * outs the play left in a column at the right. A run is the shared green rail, as on WPBL, rather
- * than the club's color this used to take: the half-inning heading already names the club.
+ * than the team's color this used to take: the half-inning heading already names the team.
  */
 function PlayCard({ p, onPlayerClick }: { p: GcPlay; onPlayerClick?: (id: number) => void }) {
   // StatsAPI writes one sentence for the batter and one per runner. The first is the play; the
@@ -654,16 +654,16 @@ function PlaysList({ plays, away, home, scoringOnly, expanded, onToggle, onPlaye
   )
 }
 
-// ─── Full box score: both clubs once there is room, a toggle below that ───────
+// ─── Full box score: both teams once there is room, a toggle below that ───────
 //
 // WPBL's arrangement (wpbl/gameDetail/): a box score is two teams, and the only reason to show one
 // is width. From `lg` the sheet is wide enough for both tables abreast and the toggle goes; CSS
-// rather than a media hook, so both are always in the DOM and find-in-page reaches either club.
+// rather than a media hook, so both are always in the DOM and find-in-page reaches either team.
 
 function TeamBoxColumns({ box, onPlayerClick, stacked = false }: {
   box: BoxScore
   onPlayerClick?: (id: number) => void
-  /** Both clubs, one above the other, at every width: the full page's right-hand column, which is
+  /** Both teams, one above the other, at every width: the full page's right-hand column, which is
    *  half the width that puts them abreast in the sheet. */
   stacked?: boolean
 }) {
@@ -676,7 +676,7 @@ function TeamBoxColumns({ box, onPlayerClick, stacked = false }: {
     color: accentColor(TEAM_BG[t.teamId] ?? '#888888', isDark),
   })
   // The heading exists only where the switch does not: below `lg` the switch IS the heading, and
-  // drawing both would name the club twice inside forty pixels.
+  // drawing both would name the team twice inside forty pixels.
   const heading = (t: BoxScore['away']) => { const c = club(t, 24); return <BoxTeamHeading badge={c.badge} name={c.name} color={c.color} /> }
 
   return (
@@ -701,22 +701,22 @@ function TeamBoxColumns({ box, onPlayerClick, stacked = false }: {
 
 // ─── The scoreboard ───────────────────────────────────────────────────────────
 //
-// The header is the line score itself, as on WPBL's game page: club, innings, R H E in one table,
-// the winning row tinted in its club's color. It used to be two 48px logos and two 2.2rem scores
+// The header is the line score itself, as on WPBL's game page: team, innings, R H E in one table,
+// the winning row tinted in its team's color. It used to be two 48px logos and two 2.2rem scores
 // stacked over a separate line score saying the same runs again, which spent the first 330px of
-// the sheet on one number per club.
+// the sheet on one number per team.
 
 function Scoreboard({ box, decided, onTeam, blank = false }: {
   box: BoxScore; decided: boolean; onTeam?: (id: number) => void
   /** Before the game is known at all (a cold landing on the full page): the table's own rows with
-   *  the clubs left empty, so the header is its loaded height from the first frame. */
+   *  the teams left empty, so the header is its loaded height from the first frame. */
   blank?: boolean
 }) {
   const isDark = useDark()
   const lastNum = box.innings.length ? box.innings[box.innings.length - 1].num : 0
   const byNum = new Map(box.innings.map(i => [i.num, i] as const))
   const cols = Array.from({ length: Math.max(9, lastNum) }, (_, k) => k + 1)
-  // Narrower below `sm`, where nine innings, R H E and a club have to share a phone's width
+  // Narrower below `sm`, where nine innings, R H E and a team have to share a phone's width
   // without the R H E scrolling off the edge.
   const head = (label: React.ReactNode, w = '1.5rem') => (
     <Box component="th" sx={{
@@ -753,7 +753,7 @@ function Scoreboard({ box, decided, onTeam, blank = false }: {
           const v = i ? (k === 'away' ? i.away : i.home) : undefined
           // Home team that did not bat in its last frame: the X a scorebook prints. ONLY ONCE THE GAME
           // IS DECIDED: StatsAPI sends the half being played with no `runs` until it starts, so a live
-          // top of the 7th read as the home club having skipped its bottom half.
+          // top of the 7th read as the home team having skipped its bottom half.
           const text = !i ? '' : v != null ? v : !decided ? '' : k === 'home' ? 'X' : '-'
           return (
             <Box component="td" key={num} sx={{
@@ -963,7 +963,7 @@ function GameCenterView({ game, onClose, onPlayerClick, onTeamClick, initialTab,
   const scoreHeader = (
     <>
       {/* Before the box score lands, the same table from what the scoreboard already had: the
-          clubs, the runs, hits and errors, and nine empty innings, so nothing moves when it does. */}
+          teams, the runs, hits and errors, and nine empty innings, so nothing moves when it does. */}
       <Scoreboard box={data?.box ?? { innings: [], away: game.away, home: game.home } as unknown as BoxScore} decided={isFinal} onTeam={toTeam} />
 
       {/* W/L/SV decisions (finals) */}
@@ -1069,7 +1069,7 @@ function GameCenterView({ game, onClose, onPlayerClick, onTeamClick, initialTab,
   // The shared sheet (src/ui/ModalShell): a bottom sheet on a phone that drags down to close, a
   // centered card above that. Laid out as WPBL's game page is (gameDetail/GameCenterPage.tsx): the line score as the
   // header, then tabs, and from `lg` a sheet wide enough to use: the win probability across its
-  // full width, and both clubs' box scores at once. It was 560px at every
+  // full width, and both teams' box scores at once. It was 560px at every
   // width, so a desktop reader scrolled one long column with most of the window empty beside it.
   return (
     <ModalShell
@@ -1133,7 +1133,7 @@ function GameCenterView({ game, onClose, onPlayerClick, onTeamClick, initialTab,
 
 /**
  * The full page while GameRoute is still reading which game the address names: a cold landing has
- * nothing but the gamePk. The same layout, the scoreboard's table with its clubs left blank, and the
+ * nothing but the gamePk. The same layout, the scoreboard's table with its teams left blank, and the
  * decisions line held open, since a game reached by a link is most often a finished one.
  */
 export function GamePageSkeleton({ gamePk, onBack }: { gamePk: number; onBack: () => void }) {
@@ -1257,7 +1257,7 @@ function GamePageLayout({ gamePk, heading, eyebrow, actions, onBack, header, awa
         <Box component="a" href={`#${GC_SECTION.box}`} onClick={jump('box')} sx={linkSx}>Box Score</Box>
         <Box component="a" href={`#${GC_SECTION.plays}`} onClick={jump('plays')} sx={linkSx}>Plays</Box>
         {/* The score at the far end, so the links stay put while it is not known yet: at the start of
-            the bar its width, which depends on the clubs, would slide them along when it arrived. */}
+            the bar its width, which depends on the teams, would slide them along when it arrived. */}
         <Typography sx={{ ml: 'auto', fontSize: GC_BODY, fontWeight: 800, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', visibility: showScore ? 'visible' : 'hidden' }}>
           {showScore ? `${away.abbr} ${away.runs ?? 0}, ${home.abbr} ${home.runs ?? 0}` : ' '}
         </Typography>

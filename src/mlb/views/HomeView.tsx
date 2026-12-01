@@ -112,7 +112,7 @@ export interface HomeViewProps {
 
 // Flex `order` for the personal column. The Predictor takes one of two slots
 // depending on whether the user still has picks to make, and the team card takes one of two
-// depending on whether its club is still playing: a club whose season is over shrinks to one line
+// depending on whether its team is still playing: a team whose season is over shrinks to one line
 // under the picks rather than leading the page with a week-old game. The follow-a-team prompt takes
 // that same lower slot, since it is an invitation and not news.
 const ORDER = {
@@ -167,7 +167,7 @@ function HomeViewInner({
   const phase      = useSeasonPhase(CURRENT_SEASON)
   const seasonOver = phase == null ? null : isSeasonOver(phase)
 
-  // The bracket, once the regular season is over: it says whether the followed club is still
+  // The bracket, once the regular season is over: it says whether the followed team is still
   // playing, and whether anyone is. Shared with the bracket card's own read (fetchBracket caches), so
   // it costs nothing. `undefined` is "not read yet", which the team card waits on; null is "no bracket".
   const [bracket, setBracket] = useState<Bracket | null | undefined>(() => seededBracket(CURRENT_SEASON) ?? undefined)
@@ -216,7 +216,7 @@ function HomeViewInner({
   const [pitchPa,   setPitchPa]   = useState<PitchPaLeaders | null>(null)
   const [salaries,  setSalaries]  = useState<SalaryRow[]>([])
   const [standings, setStandings] = useState<[StandingsDivision[], StandingsDivision[]] | null>(null)
-  // The team card's line on the club's winter, and its request to open the Hot Stove's list on the club.
+  // The team card's line on the team's winter, and its request to open the Hot Stove's list on the team.
   const [teamMoves,  setTeamMoves]  = useState<string | null>(null)
   const [movesFocus, setMovesFocus] = useState<{ teamId: number } | null>(null)
   const [loadingAges,     setLoadingAges]     = useState(false)
@@ -256,7 +256,7 @@ function HomeViewInner({
       .finally(() => setLoadingSpotlight(false))
   }, [seasonOver])
 
-  // The followed club's moves, for its card: the Hot Stove's own read, so it costs nothing more.
+  // The followed team's moves, for its card: the Hot Stove's own read, so it costs nothing more.
   useEffect(() => {
     if (!hotStove || !followedTeamId) { setTeamMoves(null); return }
     let cancelled = false
@@ -487,7 +487,7 @@ function HomeViewInner({
   // authoritative "City Nickname" for all 30 teams.
   const teamLabel = followedTeam?.name ?? followedTeam?.teamName ?? '—'
 
-  // The club's October, once the regular season is over and the bracket has been read. Null in
+  // The team's October, once the regular season is over and the bracket has been read. Null in
   // season, and null when the bracket cannot say, which keeps the regular-season card (fails open).
   const october = seasonOver && followedTeamId && bracket ? teamOctober(bracket, followedTeamId) : null
   // Out of it: missed the postseason, or eliminated. The card shrinks to one line under the picks.
@@ -513,7 +513,7 @@ function HomeViewInner({
       !standing.divisionLeader && standing.gamesBack !== '-' ? `${fmtGB(standing.gamesBack)} GB` : null,
     ] : []).filter((p): p is string => !!p)
 
-  // Clubs still playing, marked in the follow-a-team sheet: in October those are the ones a new
+  // Teams still playing, marked in the follow-a-team sheet: in October those are the ones a new
   // reader most likely came for.
   const playingIds = new Set<number>()
   if (bracket && !bracket.over) {
@@ -596,7 +596,7 @@ function HomeViewInner({
 
           {followedTeamId ? (
             <>
-              {/* Team card. Full size while its club is playing; one line, under the picks, once its
+              {/* Team card. Full size while its team is playing; one line, under the picks, once its
                   season is over (see `teamQuiet`). Not drawn until it knows which. */}
               {teamCardReady && (
                 <TrackedCard card="team_card" sx={{ order: teamQuiet ? ORDER.teamCardQuiet : ORDER.teamCard, minWidth: 0, ...winterSlot('team') }}>

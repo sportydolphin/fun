@@ -29,6 +29,10 @@ Violating these creates real problems. Treat them as hard constraints.
   license (the noun too), behavior. In UI copy, comments, commit messages, docs and the changelog.
   Identifiers and data values stay as they are: MLB's `'Cancelled'` status, `aria-labelledby`.
   The same test fails on British spelling in prose.
+- **Team, never `club`.** A league's sides are teams, in both sections: UI copy, comments, docs,
+  commit messages and the changelog (Nov 30, 2026). The same test fails on the word in prose.
+  Stored and typed values keep it: analytics' `clubs` prop and `club_page` pick, Find's `club`
+  grain in shared links, and `club` as a word a search box still understands.
 - **Copy is matter of fact: labels, not narration.** Name a stat, chart or filter the way a stat
   table does ("Qualified", "OBP vs SLG", "No data"); never describe it in prose ("Regulars only",
   "Everyone who played", "On base and power"). No subtitles or intro sentences explaining a page,
@@ -45,7 +49,7 @@ Violating these creates real problems. Treat them as hard constraints.
   name whole on a phone that then gets cut, and abbreviates one that fits on a desktop.
   `npm run sweep -- --ellipsis` lists every truncation on every page; a full name in that list is a bug.
 - **Never use the Yankees or their players as examples.** Not in comments, sample data,
-  docs, or explanations. Pick any other club.
+  docs, or explanations. Pick any other team.
 - **`main` is the deploy branch, and it only takes pull requests.** Cloudflare Pages deploys
   every commit that lands on it. Work on a feature branch, push the branch, and open a pull request
   that merges itself once CI passes: `gh pr create --fill && gh pr merge --auto --squash`. A plain
@@ -95,7 +99,7 @@ first when you are working on what the line describes, even from somewhere else 
 - The feed's `runs_scored` does not count the batter: call `runsOnPlay()`.
 - "Every row" needs `.range()` paging and an `.order()` (`fetchAllPaged`); PostgREST caps at 1000 in silence.
 - Postseason games never reach standings or season totals; `countsInStandings()` fails OPEN, and every aggregate takes the schedule as a required argument.
-- A player's feed id is not the player, and a player's club is a fact about a date: names come from `fetchWpblAllPlayers`, clubs from the line.
+- A player's feed id is not the player, and a player's team is a fact about a date: names come from `fetchWpblAllPlayers`, teams from the line.
 - A series being played is not "upcoming" (the pick'em lock).
 - `live_state` is the feed's last word: clamp the count, detect the break between halves.
 - Every bulk read is every season: `cut` before summing; the play log is the one per-season read. "All seasons" only where a surface asks (`{ all: true }`).
@@ -110,7 +114,7 @@ first when you are working on what the line describes, even from somewhere else 
 [`supabase/functions/wpbl-ingest/CLAUDE.md`](supabase/functions/wpbl-ingest/CLAUDE.md), the feed and the ingest:
 - `wpbl_game_plays` is a mirror: corrections go in `wpbl_play_corrections`. `wpbl_game_revisions` is the opposite, append-only and irreplaceable.
 - The league website's ACF fields change shape in silence (`acfValue`): a reader throws, never falls back to empty.
-- A club's feed id is not the club (`api_ids`, adoption by exact name); any `summary.errors` entry is a failed run (`ok: false`).
+- A team's feed id is not the team (`api_ids`, adoption by exact name); any `summary.errors` entry is a failed run (`ok: false`).
 - `feed-contract.ts` checks every `/games` and box score read; a break is reported, not skipped, and `deno.json` pins valibot to `package.json`.
 - The postseason is a separate presto season with no timezone twins; the league's own calendar outranks the feed's start times.
 - A game's status goes backwards; `completed_at` outranks the status string.

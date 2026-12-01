@@ -58,7 +58,7 @@ describe('seriesContext', () => {
   it('says nothing at all while the feed marks no game as postseason', () => {
     // The failure the whole module is written to survive: if the feed does not flag the
     // postseason, every surface has to render exactly as it does today rather than inventing
-    // a series out of the last four games two clubs happened to play.
+    // a series out of the last four games two teams happened to play.
     const season = [regular('2026-09-09', 'SF', 'BOS'), regular('2026-09-11', 'BOS', 'SF')]
     expect(seriesContexts(season, TEAMS).size).toBe(0)
     expect(ctx(season[0], season)).toBeNull()
@@ -86,7 +86,7 @@ describe('seriesContext', () => {
     const g2 = post('2026-09-11', 'BOS', 'SF')
     const all = [g1, g2]
     const c = ctx(g2, all)!
-    // g2's home club is BOS, so the wins are reported from BOS's side of the row.
+    // g2's home team is BOS, so the wins are reported from BOS's side of the row.
     expect(c.homeWins).toBe(0)
     expect(c.awayWins).toBe(1)
     expect(c.line).toBe('Firebells lead 1–0')
@@ -117,13 +117,13 @@ describe('seriesContext', () => {
     expect(ctx(all[0], all)!.clinched).toBe(false)
   })
 
-  it('names a club that can clinch tonight', () => {
+  it('names a team that can clinch tonight', () => {
     const all = [post('2026-09-09', 'SF', 'BOS', 4, 2), post('2026-09-11', 'BOS', 'SF')]
     expect(ctx(all[1], all)!.stakes).toBe('Firebells can clinch')
   })
 
-  it('calls a deciding game a deciding game rather than naming one club', () => {
-    // Both clubs a win away. Saying "SF can clinch" here would be true and would read as if
+  it('calls a deciding game a deciding game rather than naming one team', () => {
+    // Both teams a win away. Saying "SF can clinch" here would be true and would read as if
     // only one of them had anything at stake.
     const all = [
       post('2026-09-09', 'SF', 'BOS', 4, 2),
@@ -167,7 +167,7 @@ describe('the round a series belongs to', () => {
     expect(rounds.get(pairKey('SF', 'BOS'))).toBe('semifinal')
   })
 
-  it('picks the championship out by the clubs that appear in two pairings', () => {
+  it('picks the championship out by the teams that appear in two pairings', () => {
     const all = [...semiA, ...semiB, ...final]
     const rounds = postseasonRounds(all)
     expect(rounds.get(pairKey('SF', 'LA'))).toBe('championship')

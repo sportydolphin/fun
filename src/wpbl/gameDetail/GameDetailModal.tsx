@@ -65,15 +65,15 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
    *  dropped it from the address bar by the time this mounts. Unvalidated on purpose: which
    *  boards exist depends on data only this component has. */
   initialTab?: string | null
-  /** The raw `?side=`, captured the same way: which club's box score a phone shows first. A link
-   *  to one player's line names their club, or a home-side player lands on the other club's
+  /** The raw `?side=`, captured the same way: which team's box score a phone shows first. A link
+   *  to one player's line names their team, or a home-side player lands on the other team's
    *  table and has to find the switch. Anything but 'home' is the default, away. */
   initialSide?: string | null
   teams: WpblTeam[]
   games?: WpblGame[]
   onClose: () => void
   onOpenPlayer?: (p: WpblPlayer) => void
-  /** Open a club's page from a team name here. Same shape as `onOpenPlayer`: the section
+  /** Open a team's page from a team name here. Same shape as `onOpenPlayer`: the section
    *  closes this modal as it goes, so Back walks off the team page and lands on the game. */
   onOpenTeam?: (t: WpblTeam) => void
   /** Open as the desktop side panel rather than a centered dialog. See ModalShell's `panel`. Its
@@ -119,12 +119,12 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
     // what the link was for. Under an explicit ?tab=, because that is the reader naming a tab
     // and this is only ever inferring one.
     // A game reached through a stat (a Find row, a Bests card) opens on the box score that holds
-    // the line, on that club's side (requestBoxScore). Ahead of `urlTab`, which a cold open captured
+    // the line, on that team's side (requestBoxScore). Ahead of `urlTab`, which a cold open captured
     // and every later game inherits.
     opening.box ? 'box' : urlTab ?? (PLAY_HASH_RE.test(openingHash) ? 'plays'
       : seed.status === 'final' ? 'recap' : seed.status === 'live' ? 'live' : 'box'))
   // A side asked for in-app wins over the one captured at the cold open: that is older, and it can be
-  // some other page's `side` (Stats' `?side=pitching` reached here as the box score's club).
+  // some other page's `side` (Stats' `?side=pitching` reached here as the box score's team).
   const [boxTeam, setBoxTeam] = useState<'away' | 'home'>(() => opening.box ?? (initialSide === 'home' ? 'home' : 'away'))
   const [lines, setLines] = useState<{ batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }>(
     () => cached?.lines ?? { batting: [], pitching: [] })
@@ -143,7 +143,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
     let held = 0
     let lastTop = NaN
     const settle = () => {
-      // Both clubs are in the DOM and one is hidden below `lg`, so the row that counts is the one
+      // Both teams are in the DOM and one is hidden below `lg`, so the row that counts is the one
       // with a box.
       const el = [...document.querySelectorAll<HTMLElement>(`[${BOX_FOCUS_ATTR}]`)].find(e => e.getClientRects().length > 0)
       if (el) {
@@ -225,13 +225,13 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
     if (withSpinner) setLoading(true)
     let cancelled = false
     Promise.all([
-      // THE WHOLE LEAGUE, not the two clubs. Every line and play on this sheet carries a
-      // `player_id` and nothing else; the name comes from this map, and built from the two clubs'
+      // THE WHOLE LEAGUE, not the two teams. Every line and play on this sheet carries a
+      // `player_id` and nothing else; the name comes from this map, and built from the two teams'
       // CURRENT rosters it would ask a question about NOW to answer one about THEN. A player whose
       // roster row has since moved would simply be absent, and `nameOf` would fall through to the
       // no-value dash for a winning pitcher, a Star of the Game and a portrait. This is the trap
       // CLAUDE.md states as "team_id on a roster row means now, never then", one step further on:
-      // it is not only the CLUB that has to come off the line, it is the fact that the line's player
+      // it is not only the TEAM that has to come off the line, it is the fact that the line's player
       // is on the sheet at all.
       //
       // Cheap: the section fetches this list anyway for search and for the slug rules, and it
@@ -631,17 +631,17 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                           the stakes and the stadium are clutter. */}
                       {live && scoreboard && <Box sx={{ pb: 1.5 }}>{scoreboard}</Box>}
                       <Box sx={{ px: 2 }}>
-                      {/* BOTH CLUBS AT ONCE once there is room, and the switch goes away with
+                      {/* BOTH TEAMS AT ONCE once there is room, and the switch goes away with
                           them. A box score is two teams, and the reason this ever showed one is
                           width: at 520px the second could only live behind a control. Reading
-                          one club's half of a game and then tapping to see who they did it to
+                          one team's half of a game and then tapping to see who they did it to
                           is a worse way to read a box score than having both in front of you,
                           and comparing the two starting pitchers took two taps and a memory.
 
                           CSS rather than a media-query hook, so both are always in the DOM.
                           That costs a second table of about thirteen rows and buys two things:
-                          no flash of the wrong club while a JS query settles on first paint,
-                          and the browser's own find-in-page reaching a player on the club you
+                          no flash of the wrong team while a JS query settles on first paint,
+                          and the browser's own find-in-page reaching a player on the team you
                           are not currently looking at, which on a phone it could not. */}
                       <Box sx={{ display: { xs: 'block', lg: 'none' } }}>
                         <TeamSwitch away={away} home={home} value={boxTeam} onChange={setBoxTeam} />
@@ -660,7 +660,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                         {([['away', away], ['home', home]] as const).map(([side, team]) => (
                           <Box key={side} sx={{ minWidth: 0, display: { xs: boxTeam === side ? 'block' : 'none', lg: 'block' } }}>
                             {/* The heading only exists where the switch does not. Below `lg`
-                                the switch IS the heading, and drawing both would name the club
+                                the switch IS the heading, and drawing both would name the team
                                 twice inside forty pixels. */}
                             <Box sx={{ display: { xs: 'none', lg: 'block' } }}><TeamHeading team={team} /></Box>
                             {box(team)}
@@ -716,7 +716,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
       // vertically with room to spare horizontally.
       //
       // `lg` rather than `md` for the wide step, because the wide step is what lets the box
-      // score put both clubs side by side, and two of those tables want about 474px each. At
+      // score put both teams side by side, and two of those tables want about 474px each. At
       // `md` the viewport itself is 900px and they would be squeezed back into a scroll. So
       // the middle band gets the scale correction alone, and `lg` gets the layout.
       maxWidth={{ xs: chromePx(520), lg: chromePx(840) }}
@@ -762,7 +762,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
           ) : null
         ) : (
           <>
-        {/* Score header — one combined scoreboard for a played game (teams + line + R/H/E),
+        {/* Score header: one combined scoreboard for a played game (teams + line + R/H/E),
             or a plain name matchup for an unplayed one. */}
         <Box sx={{ flexShrink: 0, pb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
           {showScore && away && home ? (
@@ -835,8 +835,8 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
           <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CircularProgress /></Box>
         ) : hasLines ? (
           <>
-            {/* Scroll region — fixed height, one per tab. */}
-            {/* Scroll region — one scroller per tab, paged by the same swipe as the home tabs
+            {/* Scroll region: fixed height, one per tab. */}
+            {/* Scroll region: one scroller per tab, paged by the same swipe as the home tabs
                 (`mode="pane"`, since this is a modal with a locked body and an inner scroller
                 rather than the window-scrolled page the pager was first built for). */}
             <SwipeableViews
@@ -855,7 +855,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
             <GameClips gameId={seed.id} />
           </Box>
         ) : away && home ? (
-          // Unplayed game: a pre-game matchup card comparing the two clubs' season stats,
+          // Unplayed game: a pre-game matchup card comparing the two teams' season stats,
           // in place of a bare "not played yet" message (mirrors the MLB game preview).
           <Box sx={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
             <WpblGamePreview away={away} home={home} teams={teams} games={games} onOpenTeam={onOpenTeam} onOpenPlayer={onOpenPlayer} rosters />

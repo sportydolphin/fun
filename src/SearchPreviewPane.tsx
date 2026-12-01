@@ -1,4 +1,4 @@
-// The card beside the search box's list on a desktop: the lit player or club in a few figures, so
+// The card beside the search box's list on a desktop: the lit player or team in a few figures, so
 // arrowing through the names answers a quick look without opening a page (ROADMAP-WPBL, "Search:
 // what's next" item 13, Nov 30, 2026). Readers mostly search for a name, 86 of 116 picks to Nov 29.
 
@@ -54,7 +54,7 @@ export function SearchPreviewPane({ row, preview, loading, shape = 'line' }: {
   )
   return (
     <Box data-testid="search-preview" aria-live="off" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }}>
-      {/* The club's color as a band behind the picture, the one place on the card it shows. A
+      {/* The team's color as a band behind the picture, the one place on the card it shows. A
           question's card has no picture, so no band: its title leads, as the table's heading would. */}
       {avatar && <Box sx={{ height: chromePx(44), flexShrink: 0, bgcolor: preview?.color ?? avatar.bg ?? 'action.hover' }} />}
       <Box sx={{ px: 2.5, mt: avatar ? `calc(-1 * ${chromePx(36)})` : 2, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2 }}>
@@ -151,7 +151,7 @@ function StripTable({ table }: { table: NonNullable<SearchPreview['table']> }) {
             <tr key={`${r.title}-${i}`} className={r.mark ? 'cmdk-strip-mark' : undefined}>
               <td className="cmdk-strip-place">{r.place}</td>
               <td className="cmdk-strip-name">
-                {table.name === 'Club' ? <span className="cmdk-strip-club">{r.title}</span> : <NameText name={r.title} component="span" className="cmdk-strip-person" />}
+                {table.name === 'Team' ? <span className="cmdk-strip-club">{r.title}</span> : <NameText name={r.title} component="span" className="cmdk-strip-person" />}
               </td>
               {table.column && <td className="cmdk-strip-value">{r.value}</td>}
             </tr>
@@ -210,8 +210,8 @@ function RankingTable({ table }: { table: NonNullable<SearchPreview['table']> })
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                   {r.avatar && <SearchAvatar avatar={r.avatar} size={28} />}
                   <Box sx={{ minWidth: 0 }}>
-                    {/* A person's name steps down to "F. Last" (CLAUDE.md); a club's wraps instead. */}
-                    {table.name === 'Club'
+                    {/* A person's name steps down to "F. Last" (CLAUDE.md); a team's wraps instead. */}
+                    {table.name === 'Team'
                       ? <Typography sx={{ ...nameSx(r.mark) }}>{r.title}</Typography>
                       : <NameText name={r.title} sx={nameSx(r.mark)} />}
                     {r.subtitle && <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', lineHeight: 1.2 }}>{r.subtitle}</Typography>}
@@ -227,5 +227,5 @@ function RankingTable({ table }: { table: NonNullable<SearchPreview['table']> })
   )
 }
 
-/** A table row's name: the club a question named is marked in the accent. */
+/** A table row's name: the team a question named is marked in the accent. */
 const nameSx = (mark?: boolean) => ({ fontSize: TYPE_SCALE.body, fontWeight: mark ? 800 : 600, lineHeight: 1.25, color: mark ? ACCENT_EDGE : undefined })

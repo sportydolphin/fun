@@ -20,7 +20,7 @@ const TEAMS: WpblTeam[] = (['SF', 'LA', 'NY', 'BOS'] as const).map((id, i) => ({
   logo_url: null, sort_order: i, api_id: null, created_at: '',
 }))
 
-// All four clubs play every round. The qualifying bar scales off the LEAST-played club, so a
+// All four teams play every round. The qualifying bar scales off the LEAST-played team, so a
 // fixture where two of them never take the field leaves it switched off and every rank comes
 // back 'season-young', which looks like a component bug and is a fixture bug.
 const GAMES: WpblGame[] = Array.from({ length: 10 }, (_, i) => ({
@@ -485,13 +485,13 @@ describe('PlayerDetail: game log order', () => {
   })
 })
 
-// The dialog grew a second column and a club band that carries the headline numbers on
+// The dialog grew a second column and a team band that carries the headline numbers on
 // Aug 25, 2026, because desktop was rendering a layout measured on a 375px phone with ~800px
 // of empty screen either side of it. The COLUMNS are still not testable here for the reason
 // at the top of this file: jsdom runs no media queries, so both the band copy of the hero and
 // the pane copy are in the DOM at once and only CSS decides which one a reader sees. What is
 // testable, and worth pinning, is which block the numbers are IN and whose numbers they are.
-describe('PlayerDetail: the headline pair on the club band', () => {
+describe('PlayerDetail: the headline pair on the team band', () => {
   // `data-player-band` marks the block that names her. Not `data-sheet-drag`, which the band
   // carries only while it is pinned (see PlayerBand's `grab`).
   const band = (c: HTMLElement) => c.querySelector('[data-player-band]') as HTMLElement

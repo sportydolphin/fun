@@ -22,18 +22,18 @@ function move(over: Partial<WpblRosterMove>): WpblRosterMove {
 }
 
 describe('the 2026 rosters the league published', () => {
-  it('lists 70 players: 18, 17, 18 and 17, with nobody on two clubs', () => {
+  it('lists 70 players: 18, 17, 18 and 17, with nobody on two teams', () => {
     expect(Object.fromEntries(Object.entries(ROSTERS_2026).map(([k, v]) => [k, v.length])))
       .toEqual({ BOS: 18, NY: 17, LA: 18, SF: 17 })
     const all = Object.values(ROSTERS_2026).flat()
     expect(new Set(all).size).toBe(70)
   })
 
-  it('keys every club in the draft order', () => {
+  it('keys every team in the draft order', () => {
     expect([...DRAFT_ORDER_2027].sort()).toEqual(Object.keys(ROSTERS_2026).sort())
   })
 
-  it('puts a traded player on the club the league listed, not the one the season started on', () => {
+  it('puts a traded player on the team the league listed, not the one the season started on', () => {
     expect(club2026(DIANA)).toBe('LA')
   })
 })
@@ -55,7 +55,7 @@ describe('positionMix', () => {
 })
 
 describe('rosterBoards', () => {
-  it('splits each club into kept and the rest, in the league\'s order', () => {
+  it('splits each team into kept and the rest, in the league\'s order', () => {
     const boards = rosterBoards([move({})])
     const sf = boards.find(b => b.teamId === 'SF')!
     expect(sf.kept.map(r => r.playerId)).toEqual([KELSIE])
@@ -64,7 +64,7 @@ describe('rosterBoards', () => {
     expect(boards.map(b => b.teamId)).toEqual(['BOS', 'NY', 'SF', 'LA'])
   })
 
-  it('keeps nobody on a re-signing by another club, another season or a pick', () => {
+  it('keeps nobody on a re-signing by another team, another season or a pick', () => {
     const boards = rosterBoards([
       move({ team_id: 'BOS' }),
       move({ season: 2028 }),
@@ -81,7 +81,7 @@ describe('trades', () => {
   const trade = () => move({ kind: 'traded', player_id: ZETT, team_id: 'BOS', from_team_id: 'NY', trade_id: 't1', announced_on: '2026-11-21' })
   const pick = () => move({ kind: 'traded', player_id: null, team_id: 'NY', from_team_id: 'BOS', trade_id: 't1', draft_round: 6, announced_on: '2026-11-21' })
 
-  it('moves a re-signed player to the club that got them, counted there and off the board of the club they left', () => {
+  it('moves a re-signed player to the team that got them, counted there and off the board of the team they left', () => {
     const boards = rosterBoards([resign(), trade()])
     const ny = boards.find(b => b.teamId === 'NY')!, bos = boards.find(b => b.teamId === 'BOS')!
     expect(ny.kept).toHaveLength(0)
@@ -89,7 +89,7 @@ describe('trades', () => {
     expect(bos.kept.map(r => [r.playerId, r.from])).toEqual([[ZETT, 'NY']])
   })
 
-  it('places a traded player nobody re-signed, and ignores a trade from a club that does not hold them', () => {
+  it('places a traded player nobody re-signed, and ignores a trade from a team that does not hold them', () => {
     expect(rosterBoards([trade()]).find(b => b.teamId === 'BOS')!.kept).toHaveLength(1)
     const stray = move({ kind: 'traded', player_id: ZETT, team_id: 'LA', from_team_id: 'SF' })
     expect(rosterBoards([resign(), stray]).find(b => b.teamId === 'NY')!.kept.map(r => r.playerId)).toEqual([ZETT])
@@ -110,7 +110,7 @@ describe('trades', () => {
     expect(pickLabel(6)).toBe('6th-round pick')
   })
 
-  it('makes a trade one announcement, each thing that changed hands a leg under the club that got it', () => {
+  it('makes a trade one announcement, each thing that changed hands a leg under the team that got it', () => {
     const r = resign()
     const list = transactions([pick(), r, trade(), move({ season: 2028 })])
     expect(list.map(x => x.trade)).toEqual([true, false])
@@ -120,7 +120,7 @@ describe('trades', () => {
 
   it('moves picks through the draft, and ignores a pick the giver could not hold', () => {
     expect(tradedPicks([trade(), pick()])).toEqual([{ round: 6, original: 'BOS', holder: 'NY' }])
-    // New York trades a 6th to Los Angeles, then another to San Francisco. A club holding two picks
+    // New York trades a 6th to Los Angeles, then another to San Francisco. A team holding two picks
     // in a round gives its own first; the post rarely says which, and the order is what matters.
     const flip = move({ kind: 'traded', player_id: null, team_id: 'LA', from_team_id: 'NY', trade_id: 't9', draft_round: 6, announced_on: '2026-11-25' })
     const own = move({ kind: 'traded', player_id: null, team_id: 'SF', from_team_id: 'NY', trade_id: 't9', draft_round: 6, announced_on: '2026-11-26' })
@@ -133,7 +133,7 @@ describe('trades', () => {
 
   it('moves the pick a row names, not whichever the giver holds first', () => {
     // New York holds its own 6th and Boston's. It passes Boston's on to Los Angeles: the guess would
-    // have sent New York's own, and the draft board would show the wrong club picking.
+    // have sent New York's own, and the draft board would show the wrong team picking.
     const onward = move({ kind: 'traded', player_id: null, team_id: 'LA', from_team_id: 'NY', trade_id: 't9', draft_round: 6, pick_team_id: 'BOS', announced_on: '2026-11-25' })
     expect(tradedPicks([pick(), onward])).toEqual([{ round: 6, original: 'BOS', holder: 'LA' }])
     expect(openPicks([pick(), onward], 'NY').filter(p => p.round === 6).map(p => p.original)).toEqual(['NY'])
@@ -179,7 +179,7 @@ describe('the player card line', () => {
 describe('a player no move has placed, after the window', () => {
   const REVEALS = Date.parse('2026-11-22T00:00:00Z')
 
-  it('is not announced while the club is short of 10, and eligible once it has 10', () => {
+  it('is not announced while the team is short of 10, and eligible once it has 10', () => {
     expect(unplacedStatus(7, REVEALS)).toBe('not-announced')
     expect(unplacedStatus(10, REVEALS)).toBe('draft-eligible')
     expect(unplacedStatus(7, RESIGN_ANNOUNCEMENTS_UNTIL)).toBe('not-announced')
@@ -187,7 +187,7 @@ describe('a player no move has placed, after the window', () => {
     expect(unplacedStatus(10, OPEN)).toBe('unsigned')
   })
 
-  it('reads eligible on the player card of a club with its 10', () => {
+  it('reads eligible on the player card of a team with its 10', () => {
     const ten = ROSTERS_2026.SF.filter(id => id !== KELSIE).slice(0, 10).map(id => move({ player_id: id }))
     expect(rosterFact(KELSIE, ten, REVEALS)?.value).toBe('Draft eligible')
     expect(rosterFact(KELSIE, ten.slice(1), REVEALS)?.value).toBe('Not announced')
@@ -204,7 +204,7 @@ describe('the draft, signings and releases', () => {
   const signed = (over: Partial<WpblRosterMove> = {}) =>
     move({ kind: 'signed', player_id: DIANA, team_id: 'BOS', announced_on: on(10), ...over })
 
-  it('takes a drafted 2026 player off the old club and holds them unsigned on the new one', () => {
+  it('takes a drafted 2026 player off the old team and holds them unsigned on the new one', () => {
     const moves = [drafted()]
     expect(board('BOS', moves).drafted.map(p => p.key)).toEqual([DIANA])
     expect(board('BOS', moves).kept).toEqual([])
@@ -219,13 +219,13 @@ describe('the draft, signings and releases', () => {
     expect(rosterFact(DIANA, [pick, sign], AFTER)?.value).toBe('Signed with Boston')
   })
 
-  it('lets a pick who did not sign go to another club', () => {
+  it('lets a pick who did not sign go to another team', () => {
     const moves = [drafted(), signed({ team_id: 'SF', announced_on: on(20) })]
     expect(board('BOS', moves).drafted).toEqual([])
     expect(board('SF', moves).signed.map(p => p.key)).toEqual([DIANA])
   })
 
-  it('takes a released player off the roster, and lets any club sign them', () => {
+  it('takes a released player off the roster, and lets any team sign them', () => {
     const kept = move({}), out = move({ kind: 'released', announced_on: on(5) })
     expect(board('SF', [kept, out]).kept).toEqual([])
     expect(board('SF', [kept, out]).released.map(p => p.key)).toEqual([KELSIE])
@@ -236,7 +236,7 @@ describe('the draft, signings and releases', () => {
     expect(board('SF', [kept, out, back]).released).toEqual([])
   })
 
-  it('ignores a move of a player another club has under contract, and a release by a club without them', () => {
+  it('ignores a move of a player another team has under contract, and a release by a team without them', () => {
     const kept = move({})
     for (const kind of ['drafted', 'signed', 'released'] as const) {
       const moves = [kept, move({ kind, team_id: 'LA', announced_on: on(5) })]
@@ -245,13 +245,13 @@ describe('the draft, signings and releases', () => {
     }
   })
 
-  it('does not let the 2026 club trade a player it released', () => {
+  it('does not let the 2026 team trade a player it released', () => {
     const moves = [move({}), move({ kind: 'released', announced_on: on(2) }),
       move({ kind: 'traded', team_id: 'LA', from_team_id: 'SF', trade_id: 't5', announced_on: on(3) })]
     expect(board('LA', moves).kept).toEqual([])
   })
 
-  it('keeps a traded pick unsigned on the club that got them', () => {
+  it('keeps a traded pick unsigned on the team that got them', () => {
     const moves = [drafted(), move({ kind: 'traded', player_id: DIANA, team_id: 'NY', from_team_id: 'BOS', trade_id: 't6', announced_on: on(3) })]
     expect(board('NY', moves).drafted.map(p => [p.key, p.from])).toEqual([[DIANA, 'BOS']])
     expect(board('NY', moves).kept).toEqual([])
@@ -278,12 +278,12 @@ describe('the draft, signings and releases', () => {
     expect([...heldPlayers(moves).values()]).toEqual(['SF', 'SF', 'SF'])
   })
 
-  it('names a club\'s newest addition of any kind', () => {
+  it('names a team\'s newest addition of any kind', () => {
     const kept = move({}), pick = drafted({ team_id: 'SF' })
     expect(board('SF', [kept, pick]).newest?.key).toBe(DIANA)
   })
 
-  it('offers each club the picks it holds and has not used', () => {
+  it('offers each team the picks it holds and has not used', () => {
     const traded = move({ kind: 'traded', player_id: null, team_id: 'NY', from_team_id: 'BOS', trade_id: 't1', draft_round: 6 })
     expect(openPicks([traded], 'BOS')).toHaveLength(9)
     expect(openPicks([traded], 'NY').filter(p => p.round === 6))

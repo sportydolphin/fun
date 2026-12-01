@@ -105,7 +105,7 @@ describe('projections', () => {
 })
 
 describe('returningProduction', () => {
-  it('splits each club by who is back, and dashes WAR it cannot trust', () => {
+  it('splits each team by who is back, and dashes WAR it cannot trust', () => {
     const rows = [
       { teamId: 'BOS', playerId: 'a', pa: 100, outs: 0, war: 1.5 },
       { teamId: 'BOS', playerId: 'b', pa: 50, outs: 60, war: 0.5 },
@@ -117,7 +117,7 @@ describe('returningProduction', () => {
     expect(sf.war).toBeNull()
   })
 
-  it('counts a traded player as a loss to the old club and an addition to the new one', () => {
+  it('counts a traded player as a loss to the old team and an addition to the new one', () => {
     const rows = [
       { teamId: 'NY', playerId: 'z', pa: 90, outs: 30, war: 1.2 },
       { teamId: 'NY', playerId: 'y', pa: 40, outs: 0, war: 0.3 },

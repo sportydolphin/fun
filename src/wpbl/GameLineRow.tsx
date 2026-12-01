@@ -31,7 +31,7 @@ export default function GameLineRow({
   tied?: boolean
   name: string
   player: WpblPlayer | null
-  /** The club played for THAT DAY, off the line. Never the roster's, which means "now". */
+  /** The team played for THAT DAY, off the line. Never the roster's, which means "now". */
   teamId: string | null
   game: WpblGame | null
   /** The rest of the line, so the number has a shape: "5.0 IP, 4 H, 0 R". */
@@ -50,7 +50,7 @@ export default function GameLineRow({
   /** Color the top three ranks in the accent. Off where `rank` is just a list position (Find)
    *  rather than a real standing (Bests), where the accent would assert a ranking that is not one. */
   emphasizeRank?: boolean
-  /** The row is a club rather than a player (Find's club half-innings): the club's mark stands where
+  /** The row is a team rather than a player (Find's team half-innings): the team's mark stands where
    *  the portrait would, and there is no second, smaller one beside the name. */
   club?: boolean
   /** `onOpenGame` opens the game at one play (Find's innings and plate appearances), so the row does
@@ -62,7 +62,7 @@ export default function GameLineRow({
   const playerLink = useWpblPlayerLink()
   const gameLink = useWpblGameLink()
   const withYear = useContext(GameYearContext)
-  // A LINE OPENS ITS BOX SCORE, on its own club, not the game's Recap: the line is what the row was.
+  // A LINE OPENS ITS BOX SCORE, on its own team, not the game's Recap: the line is what the row was.
   const link = (() => {
     if (!game) return undefined
     if (opensPlay) return gameLink(game, onOpenGame)

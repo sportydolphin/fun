@@ -10,7 +10,7 @@
  *   • Per-game win prob via the log5 formula + a fixed home-field edge.
  *   • Simulate every remaining regular-season game N times; each sim decides
  *     division winners (best record per division) and 3 wild cards per league
- *     (2022+ format: 6 clubs per league). Ties broken by a per-sim random jitter.
+ *     (2022+ format: 6 teams per league). Ties broken by a per-sim random jitter.
  *
  * Output is one jsonb row per season into `playoff_odds` (mirrors the
  * streak_leaders precompute): the client reads one row and renders all 30 teams.
@@ -119,7 +119,7 @@ async function fetchRemainingGames(season) {
 // ─── Model ────────────────────────────────────────────────────────────────────
 
 // Pythagorean win% regressed toward .500, so a hot 20-game start doesn't read as a
-// true-talent .700 club.
+// true-talent .700 team.
 function strengthOf(t) {
   const rs = t.runsScored, ra = t.runsAllowed
   const gp = t.wins + t.losses

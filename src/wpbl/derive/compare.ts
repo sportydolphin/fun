@@ -374,7 +374,7 @@ export function buildWpblComparison(
   groups.sort((x, y) => weight(y) - weight(x))
 
   // Both directions. Two players who each bat and each pitch can have faced each other each
-  // way, and a four-club league is exactly where that happens.
+  // way, and a four-team league is exactly where that happens.
   const matchups: WpblCompareMatchup[] = []
   if (plays && plays.length > 0) {
     for (const [batter, x, y] of [['a', a, b], ['b', b, a]] as const) {

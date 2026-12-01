@@ -13,8 +13,8 @@ import type { WpblView } from './wpbl/routes'
 // (wpblStatsPath): its Stats view obeys a `?board=` it is moved to, mounted or not.
 //
 // A page with no counterpart (a player, a game, a series, /wpbl/api, the sources page) goes to the
-// other section's Home. A club page goes to Teams: the nearest page that is about clubs. Matching a
-// player or a club ACROSS leagues is not a thing to attempt: they are different people and clubs.
+// other section's Home. A team page goes to Teams: the nearest page that is about teams. Matching a
+// player or a team ACROSS leagues is not a thing to attempt: they are different people and teams.
 //
 // Here, in the shell, because it is the one place that may know both sections' routes; neither
 // section imports the other.

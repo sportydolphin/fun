@@ -117,7 +117,7 @@ export const WpblSearch = memo(function WpblSearch(props: WpblSearchProps) {
 })
 
 /** The section's half of the toolbar search: it registers as the owner while on screen, and answers
- *  the query with players, clubs, games, comparisons and stat answers. */
+ *  the query with players, teams, games, comparisons and stat answers. */
 function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, games, openPlayer, selectTeam, setOpeningSeason }: WpblSearchProps) {
   // Toolbar search bridge: WpblApp owns the shared header search while /wpbl is on screen.
   // The two fields this reads, not the whole bridge: this hook publishes resultRows to the bridge
@@ -350,7 +350,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       fallbackText: n.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
       bg: wpblColor(n.teamId), ring: wpblSecondary(n.teamId), fit: 'cover', circle: true,
     },
-    // No page of their own yet: the rosters page, at their line on the club's card.
+    // No page of their own yet: the rosters page, at their line on the team's card.
     href: WPBL_ROSTERS_PAGE,
     onSelect: () => {
       track(EVENTS.WPBL_SEARCH_PICKED, { type: 'newcomer', id: n.key, source: 'result' })
@@ -384,7 +384,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     // A jersey number, answered before the name path and on a SINGLE character: "7" is a real
     // search and cannot mean anything else, since no name contains a digit. 21 of the league's
     // numbers are worn by more than one player, so this returns all of them, in league order so
-    // the four #7s arrive grouped by club rather than alphabetically interleaved.
+    // the four #7s arrive grouped by team rather than alphabetically interleaved.
     const jersey = jerseyQuery(raw)
     if (jersey) {
       const order = new Map(teams.map((t, i) => [t.id, i]))
@@ -492,8 +492,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const plays = (g: WpblGame, ids: string[]) => ids.includes(g.home_team_id) || ids.includes(g.away_team_id)
     const pool = games.filter(g => plays(g, first) && (!second || plays(g, second)))
     const rows = pickGames(pool, q.when, todayIso(), g => g.game_date, g => g.status !== 'scheduled').map(toGameRow)
-    // "Boston today" on an off day: an answer, not a blank. Only for a day typed, so a club alone
-    // in the winter is the club and nothing else.
+    // "Boston today" on an off day: an answer, not a blank. Only for a day typed, so a team alone
+    // in the winter is the team and nothing else.
     if (rows.length || !q.when || typeof q.when !== 'object' || second) return rows
     const club = first.map(id => teamById.get(id)?.abbr ?? id).join('/')
     return [{ title: 'No game', subtitle: `${club} · ${shortDay(q.when.date)}`, href: wpblPathFor('schedule'), note: true }]
@@ -578,7 +578,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
   }, [players, games, loadBoard, teamById])
-  // The desktop preview card for the lit player or club row (CommandPalette's side pane). A player's
+  // The desktop preview card for the lit player or team row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
   const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
     const m = await loadSearchAnswers()
@@ -782,7 +782,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       found: ReturnType<typeof occurrences>[number], at: WpblGame): PlayAnswer => {
       const { sequence } = found
       // Whose it was, unless the title already says: a passed ball, a double play and a runner the
-      // log cannot place have only a club to name. A player's own says who it came against.
+      // log cannot place have only a team to name. A player's own says who it came against.
       const opp = found.teamId == null ? null : found.teamId === at.home_team_id ? at.away_team_id : at.home_team_id
       const who = owner ? (opp ? `vs ${teamById.get(opp)?.abbr ?? opp}` : undefined)
         : playersById.get(found.playerId ?? '')?.name ?? teamById.get(found.teamId ?? '')?.name
@@ -843,7 +843,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       const line = lineById.get(`${r.game.id}|${r.inning.sequence}`)
       if (!line) return []
       // Whose it was: both sides of one plate appearance; the pitcher alone for a run of outs or
-      // strikeouts; the club for its home runs in a row, which several batters share.
+      // strikeouts; the team for its home runs in a row, which several batters share.
       const who = measure.field === 'hrrow' ? teamById.get(line.batting_team ?? '')?.name
         : measure.side === 'pitching' && measure.field !== 'pitches' && measure.field !== 'strikes' ? name(line.pitcher_id)
         : [name(line.batter_id), name(line.pitcher_id)].filter(Boolean).join(' vs ')
@@ -902,7 +902,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const warmQuestions = useCallback(() => {
     void loadFindAnswer().then(m => m.warmWpblFindAnswers(games))
   }, [games])
-  // A club ranking's or a position ranking's card, read off the board link the row opens.
+  // A team ranking's or a position ranking's card, read off the board link the row opens.
   const resolveLinkPreview = useCallback(async (href: string, title: string) => {
     const [cards, m] = await Promise.all([loadSearchBoardCards(), loadSearchAnswers()])
     const ask = cards.boardLinkAsk(href)
@@ -911,7 +911,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (season == null) return null
     const board = await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), false)
     if (ask.board === 'teams') {
-      // The club the question named leads the row's title ("San Francisco Firebells team ERA").
+      // The team the question named leads the row's title ("San Francisco Firebells team ERA").
       const named = teams.find(t => title.startsWith(wpblFullName(t)))?.id ?? null
       return cards.wpblTeamCard(ask, board, { teams, games, season }, t => ({
         imageUrl: wpblLogo(t.id) ?? undefined, fallbackText: t.abbr, bg: wpblColor(t.id), ring: wpblSecondary(t.id), fit: wpblLogoFill(t.id) ? 'cover' : 'contain', circle: true,

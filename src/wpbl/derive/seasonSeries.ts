@@ -1,10 +1,10 @@
-// One pairing of clubs over a season: the record, every meeting in order, and who did what in them.
+// One pairing of teams over a season: the record, every meeting in order, and who did what in them.
 //
 // PURE, like matchups.ts and stats.ts beside it: arrays in, plain shapes out, no supabase and no
 // React. The page at /wpbl/series/<a>-vs-<b> draws it; see SeriesPage.tsx.
 //
 // THE RECORD IS THE STANDINGS' RULE, BY CONSTRUCTION. It reads `headToHead`, the same cell the
-// standings grid and the club page's chips read, rather than counting finals of its own. Three
+// standings grid and the team page's chips read, rather than counting finals of its own. Three
 // surfaces have each grown a loop of their own and leaked the postseason into a season series
 // (see the trap in CLAUDE.md); a fourth would be the next one.
 //
@@ -53,7 +53,7 @@ const decisive = (g: WpblGame) =>
 const byDate = (x: WpblGame, y: WpblGame) =>
   x.game_date.localeCompare(y.game_date) || String(x.start_time ?? '').localeCompare(String(y.start_time ?? ''))
 
-/** Every game the two clubs played or will play, in date order. */
+/** Every game the two teams played or will play, in date order. */
 export function seriesGames(games: WpblGame[], aId: string, bId: string): WpblGame[] {
   return games.filter(g => isPair(g, aId, bId)).sort(byDate)
 }
@@ -97,7 +97,7 @@ export interface SeriesBatter { season: WpblBatSeason; teamId: string | null; pa
 export interface SeriesPitcher { season: WpblPitSeason; teamId: string | null }
 
 /** The bar a series leader has to clear, on the league's own per-game rate (see `wpblQualifiers`),
- *  counted over the games the two clubs played each other in this slice. */
+ *  counted over the games the two teams played each other in this slice. */
 export function seriesQualifiers(gamesPlayed: number): { minPa: number; minOuts: number } {
   return {
     minPa: Math.max(QUALIFY_FLOOR_PA, Math.ceil(QUALIFY_PA_PER_GAME * gamesPlayed)),
@@ -108,7 +108,7 @@ export function seriesQualifiers(gamesPlayed: number): { minPa: number; minOuts:
 /**
  * Who hit and who pitched in these games, for the two leader boards.
  *
- * The club each player is drawn with is the one on the player's lines IN THESE GAMES, never the
+ * The team each player is drawn with is the one on the player's lines IN THESE GAMES, never the
  * roster row, which says where a traded player is now rather than where they were then.
  */
 export function seriesLeaders(

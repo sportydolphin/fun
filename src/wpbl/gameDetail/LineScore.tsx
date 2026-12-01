@@ -38,11 +38,11 @@ export function Scoreboard({ away, home, game, awayWon, homeWon, onOpenTeam }: {
     && runsThrough(game.home_line, lastInning - 1) > runsThrough(game.away_line, lastInning)
   const row = (team: WpblTeam, line: WpblGame['away_line'], runs: number | null, hits: number | null | undefined, errs: number | null | undefined, won: boolean, isHome = false) => {
     const accent = wpblAccent(team.id, isDark)
-    // THE WINNING ROW IS TINTED IN THE CLUB'S OWN COLOR, which is what carries the result now
+    // THE WINNING ROW IS TINTED IN THE TEAM'S OWN COLOR, which is what carries the result now
     // that every number in the row is the same size. A line score is twelve numbers and the one
     // a reader came for is the R: making that bigger was one way to say so and this is the
     // quieter one, since the tint marks the whole row rather than competing with the innings
-    // beside it. Same surface Home's club bands use, so a reader arriving from the scoreboard
+    // beside it. Same surface Home's team bands use, so a reader arriving from the scoreboard
     // meets the color they tapped.
     return (
       <Box component="tr" sx={{
@@ -52,7 +52,7 @@ export function Scoreboard({ away, home, game, awayWon, homeWon, onOpenTeam }: {
         {/* Thin team-color stripe on the winning row; a transparent one on the loser keeps
             both rows aligned. */}
         <Box component="td" sx={{ py: 0.5, pr: 1.5, pl: 1, borderLeft: '3px solid', borderColor: won ? accent : 'transparent' }}>
-          {/* The name opens the club. Only the NAME, not the whole cell and certainly not the
+          {/* The name opens the team. Only the NAME, not the whole cell and certainly not the
               row: the rest of the row is the innings, and a reader dragging that table
               sideways on a phone must not land on a team page for it. */}
           <Box

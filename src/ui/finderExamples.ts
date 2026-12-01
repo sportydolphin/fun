@@ -7,7 +7,7 @@ import type { FinderExample } from './finderBoard'
  * and 30+ innings all found nobody, five tiles saying "this board has nothing" (Nov 9, 2026). A
  * laddered example tries its bars from the most impressive down and shows the highest one that at
  * least two lines reach, or one, or failing that its last. So the tile names the best the slice on
- * screen actually holds, and moves with it: a club picked, a year changed, the playoffs on.
+ * screen actually holds, and moves with it: a team picked, a year changed, the playoffs on.
  *
  * NO TILE IS DROPPED, even at zero: the counts land after the grid draws, and a tile leaving would
  * reflow it. Only the words change. A fixed example (Immaculate, Walk-offs) is a yes-or-no question

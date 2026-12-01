@@ -243,7 +243,7 @@ export function StandingsSnapshot({ followedTeamId, season, onTeamClick }: {
         </Box>
       }
     >
-      {/* Run to the card's edges: each row's club stripe is the card's left edge. */}
+      {/* Run to the card's edges: each row's team stripe is the card's left edge. */}
       <Box sx={{ mx: -2, mb: -1.5 }}>
       {/* Rows */}
       {rows.map((r, i) => {

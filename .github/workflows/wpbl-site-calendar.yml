@@ -3,7 +3,7 @@ name: WPBL Site Calendar Sync
 on:
   schedule:
     # Every three hours. The league's website calendar is a slow-moving document for most of
-    # the year, and then it is not: the five championship games are published with no clubs on
+    # the year, and then it is not: the five championship games are published with no teams on
     # them, and get theirs within hours of the second semifinal ending. Three hours is short
     # enough that the site is never a day behind on that, and long enough that this is eight
     # reads a day of a page that usually has not changed.

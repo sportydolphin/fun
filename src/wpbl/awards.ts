@@ -113,7 +113,7 @@ export const NEXT_SEASON_CLOSE_AT = '2027-03-01T05:00:00Z'
 export const AWARDS_OPEN_FALLBACK = '2026-09-07'
 
 /**
- * WHO MANAGES EACH CLUB, because the league's own FEED does not say.
+ * WHO MANAGES EACH TEAM, because the league's own FEED does not say.
  *
  * Not on a team, not on a game, not in a box score: the mirror has no column for it and never
  * will, so these four are typed in here from the league's published announcements. They are the
@@ -139,7 +139,7 @@ export const AWARDS_OPEN_FALLBACK = '2026-09-07'
  * deleted: the day somebody asks why Boston's entry does not match the launch announcement, this
  * is the answer, and the next change will want the same treatment.
  *
- * KEYED ON THE PERSON, NOT ON THE CLUB, and Boston is the reason. A vote stored against `BOS`
+ * KEYED ON THE PERSON, NOT ON THE TEAM, and Boston is the reason. A vote stored against `BOS`
  * would read as a vote for whoever holds that chair whenever it is next rendered, so a 2026 ballot
  * would silently re-credit a 2027 manager. `mgr:<slug>` names the human being who was voted for
  * and keeps naming them.
@@ -182,14 +182,14 @@ export const WPBL_MANAGERS: WpblManager[] = [
  * version of what a sort would be pretending to do. Ordered as written, not by any column,
  * because the whole point is that no single column ranks them.
  *
- * NAME AND CLUB, RESOLVED AGAINST THE ROSTER, for the same reason WPBL_MANAGERS holds a key
+ * NAME AND TEAM, RESOLVED AGAINST THE ROSTER, for the same reason WPBL_MANAGERS holds a key
  * rather than a club: a uuid in this file could not be read or checked by anybody, and a name on
- * its own is ambiguous the moment two clubs share one (routes.ts already treats that case as
+ * its own is ambiguous the moment two teams share one (routes.ts already treats that case as
  * ambiguous on purpose). The pair is what a person can verify at a glance.
  *
  * A VOTE IS KEYED ON THE PLAYER, so editing this list changes what can be answered but never
  * rewrites an answer already given: a stored choice this list no longer offers reads as a busted
- * pick, the same way the pick'em treats a club that got knocked out.
+ * pick, the same way the pick'em treats a team that got knocked out.
  */
 export interface WpblNominee {
   /** EXACTLY as the roster spells it, accents and all: Andréanne Leblanc is `Andréanne`, though
@@ -210,7 +210,7 @@ export const WPBL_GLOVE_SHORTLIST: readonly WpblNominee[] = [
  * Hand-swapped onto Most Valuable Player, which is the one computed shortlist this ballot edits.
  *
  * WHY THERE IS A SEAM FOR THIS AT ALL. `mvpSlate` seeds itself from the run-value race and then
- * spreads the four tiles one per club, which is a good rule and not the only opinion worth
+ * spreads the four tiles one per team, which is a good rule and not the only opinion worth
  * having: the race prices a season and cannot price a fortnight of it, an injury, or a name a
  * fan would actually argue about. So the seed stands and this replaces a named tile with a named
  * tile, in place, keeping the position it was drawn in.
@@ -221,10 +221,10 @@ export const WPBL_GLOVE_SHORTLIST: readonly WpblNominee[] = [
  * resolved to exactly one roster row leaves the original standing, for the same reason: a hole
  * in the first question on the ballot is worse than a tile somebody disagrees with.
  *
- * WHAT IT COSTS, WHICH IS WORTH STATING WHERE THE SWAP IS. Both halves are named with a club,
- * and swapping across clubs breaks the one-per-club spread the slate is built on: Hastings out
+ * WHAT IT COSTS, WHICH IS WORTH STATING WHERE THE SWAP IS. Both halves are named with a team,
+ * and swapping across teams breaks the one-per-team spread the slate is built on: Hastings out
  * and Kaplan in leaves San Francisco with two tiles and Boston with none. mvpSlate's own header
- * explains why that rule exists (a fan who finds nobody of their club on the first question
+ * explains why that rule exists (a fan who finds nobody of their team on the first question
  * reads the whole ballot as not being about them), so this is a deliberate trade rather than an
  * oversight, and the search under the question still takes a vote for any Boston hitter.
  *
@@ -496,7 +496,7 @@ export const WPBL_AURA_SHORTLIST: readonly WpblNominee[] = [
  *
  * The fan awards exist because Ghost Baseboo suggested them, and the categories were picked with
  * them. That is a fact about where the feature came from rather than a promotion, and it stays
- * true however the traffic runs between a site and a channel that cover the same four clubs.
+ * true however the traffic runs between a site and a channel that cover the same four teams.
  *
  * HERE RATHER THAN INLINE IN THE SHEET, beside the managers and the two shortlists, because it
  * is the same kind of thing as those: a fact a person maintains that no feed will ever supply.

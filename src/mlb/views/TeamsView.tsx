@@ -10,11 +10,11 @@ import { chromePx, typePx } from '../../ui/scale'
 import { MlbTabTitle } from '../components/PageHeading'
 import { TYPE_SCALE } from '../../ui/card'
 
-// The Teams tab: every club, by division, one tap from its page. Teams had no tab before Sep 28,
-// 2026; a club page was reached only by searching for it or tapping a logo somewhere else, which is
+// The Teams tab: every team, by division, one tap from its page. Teams had no tab before Sep 28,
+// 2026; a team page was reached only by searching for it or tapping a logo somewhere else, which is
 // a lot to ask of a reader who just wants the Cubs. WPBL's Teams tab is the model.
 //
-// Every tile is a real link to the club's page, /mlb/teams/<club> (linkPress), so a crawler can follow it
+// Every tile is a real link to the team's page, /mlb/teams/<team> (linkPress), so a crawler can follow it
 // and a long-press opens it in a new tab; a plain tap stays in the app.
 
 const DIVISIONS: Array<{ code: string; label: string }> = [

@@ -121,38 +121,38 @@ describe('matchPlayers', () => {
 describe('matchTeams', () => {
   const body = (nick: string, n: number) => `filler ${`the ${nick} played. `.repeat(n)} more filler`
 
-  it('matches a club named in the headline, however thin the body', () => {
+  it('matches a team named in the headline, however thin the body', () => {
     expect(matchTeams("Who's Afraid of the Boston Hunters?", 'one passing word', TEAMS)).toEqual(['BOS'])
   })
 
-  it('matches a club the body keeps returning to', () => {
+  it('matches a team the body keeps returning to', () => {
     expect(matchTeams('a headline', body('Heights', TEAM_BODY_MENTIONS), TEAMS)).toEqual(['NY'])
   })
 
-  // A club mentioned once on the way to another subject is not what the team page is asking
-  // about. Before the threshold, one essay claimed all four clubs.
-  it('ignores a club mentioned only in passing', () => {
+  // A team mentioned once on the way to another subject is not what the team page is asking
+  // about. Before the threshold, one essay claimed all four teams.
+  it('ignores a team mentioned only in passing', () => {
     expect(matchTeams('a headline', body('Hunters', TEAM_BODY_MENTIONS - 1), TEAMS)).toEqual([])
   })
 
   // Her World Cup coverage names Boston and San Francisco as tournament venues. Bare-city
-  // matching filed four of those essays under WPBL clubs.
+  // matching filed four of those essays under WPBL teams.
   it('never matches on a bare city', () => {
     expect(matchTeams('Group play opens in Boston', 'games in Boston and San Francisco all week', TEAMS)).toEqual([])
   })
 
-  // A profile is about its subject's club whether or not it keeps naming the club. The
+  // A profile is about its subject's team whether or not it keeps naming the team. The
   // Benites post is 722 words of Heights baseball that says "Heights" exactly once, so its
-  // card carried no club badge at all.
-  it('tags the club of a player named in the headline', () => {
+  // card carried no team badge at all.
+  it('tags the team of a player named in the headline', () => {
     const benites = { ...player('p1', 'Denae Benites'), team_id: 'NY' }
     const headline = 'I Cannot Overstate to You How Good Denae Benites is Playing WPBL Baseball Right Now'
     expect(matchTeams(headline, 'the Heights won again', TEAMS, [benites])).toEqual(['NY'])
   })
 
   // Limiting rule 3 to the headline is what keeps it from undoing the mention threshold:
-  // her game write-ups name a dozen players across both clubs and a few from elsewhere.
-  it('ignores the clubs of players named only in the body', () => {
+  // her game write-ups name a dozen players across both teams and a few from elsewhere.
+  it('ignores the teams of players named only in the body', () => {
     const benites = { ...player('p1', 'Denae Benites'), team_id: 'NY' }
     expect(matchTeams('A day at the yard', 'Denae Benites went 2-for-4', TEAMS, [benites])).toEqual([])
   })
@@ -195,7 +195,7 @@ describe('matchGame', () => {
     expect(matchGame({ ...recap, publishedAt: '2026-08-09T15:00:00Z' }, games)).toBeNull()
   })
 
-  it('refuses a post that is about the club generally, not one night', () => {
+  it('refuses a post that is about the team generally, not one night', () => {
     expect(matchGame({ ...recap, title: "Who's Afraid of the Boston Hunters?" }, games)).toBeNull()
     expect(matchGame({ ...recap, teamIds: ['NY'] }, games)).toBeNull()
     expect(matchGame({ ...recap, teamIds: ['BOS', 'NY', 'LA'] }, games)).toBeNull()
@@ -320,7 +320,7 @@ describe('matchGame, a recap headline with no score', () => {
   const opts = (publishedAt: string, t = title) =>
     ({ title: t, publishedAt, teamIds: ['NY', 'LA', 'BOS'], titleTeamIds: teamsInTitle(t, TEAMS) })
 
-  it('links it when the headline names two clubs and says recap, and they met once in the window', () => {
+  it('links it when the headline names two teams and says recap, and they met once in the window', () => {
     expect(teamsInTitle(title, TEAMS).sort()).toEqual(['LA', 'NY'])
     expect(matchGame(opts('2026-08-02T15:00:00Z'), [opening])).toBe('op')
   })

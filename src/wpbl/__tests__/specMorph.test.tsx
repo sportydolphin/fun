@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useMorphedScores, MORPH_MS } from '../TeamSpecRadar'
 
-// The spec chart tweens from one club's hexagon to the next. Six spokes in the same order on
-// every club, so the whole animation is six lerps, and the only thing that can really go wrong
+// The spec chart tweens from one team's hexagon to the next. Six spokes in the same order on
+// every team, so the whole animation is six lerps, and the only thing that can really go wrong
 // is that it never arrives.
 
 const SF = [78, 66, 53, 5, 50, 93]
@@ -45,7 +45,7 @@ describe('useMorphedScores', () => {
 
     raf.frame(MORPH_MS / 2)
     const mid = result.current!
-    // Every spoke is strictly between the two clubs, on whichever side of its own gap.
+    // Every spoke is strictly between the two teams, on whichever side of its own gap.
     for (let i = 0; i < SF.length; i++) {
       const [lo, hi] = SF[i] < BOS[i] ? [SF[i], BOS[i]] : [BOS[i], SF[i]]
       expect(mid[i]).toBeGreaterThan(lo)
@@ -62,7 +62,7 @@ describe('useMorphedScores', () => {
     rerender({ t: BOS })
     raf.frame(MORPH_MS / 2)
     const mid = result.current!
-    // A third club tapped mid-flight. The next tween has to start from the half-drawn shape,
+    // A third team tapped mid-flight. The next tween has to start from the half-drawn shape,
     // not from Boston: starting from the target would snap the polygon forward to a shape the
     // reader never saw before setting out again.
     rerender({ t: SF })
@@ -71,7 +71,7 @@ describe('useMorphedScores', () => {
 
   // THE BUG THIS FILE EXISTS FOR. A hidden or backgrounded tab does not throttle
   // requestAnimationFrame, it stops calling it, so a version driven by frames alone left the
-  // polygon frozen on the previous club under the new club's name and numbers. Found by the
+  // polygon frozen on the previous team under the new team's name and numbers. Found by the
   // browser harness, which runs the page in a hidden pane and so never fires a frame at all.
   it('still arrives when no frame ever runs', () => {
     const raf = stubRaf()

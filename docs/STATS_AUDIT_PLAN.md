@@ -57,7 +57,7 @@ Nothing found is broken; the problems are consistency between boards and wasted 
 
 ### 1.4 Small copy fixes
 - Bests caption `Single game · 30 regular-season games` (`BestsView.tsx:51`) sits beside a Teams
-  board where each club shows G = 15. Make it unambiguous: `Single game · 30 league games` (and the
+  board where each team shows G = 15. Make it unambiguous: `Single game · 30 league games` (and the
   playoff variants to match).
 - Charts legend renders as `• ● Size: PA`. Find the stray glyph in the legend in `ChartsView.tsx`
   (the `size` field around lines 140 to 175) and leave one swatch.
@@ -183,7 +183,7 @@ Nothing found is broken; the problems are consistency between boards and wasted 
 
 ### 4.4 Charts filter chips wrap
 - **Problem:** at 375, `SF` and `Find player` drop to a second row.
-- **Fix:** below `sm`, replace the four club chips with one select (`FilterSelect`, as
+- **Fix:** below `sm`, replace the four team chips with one select (`FilterSelect`, as
   `ControlBar.tsx` already does below `lg`), keeping `Qualified`, `Clubs` and `Find player`.
 
 ### 4.5 Label collisions on Charts (both layouts)

@@ -21,7 +21,7 @@ import { isModified } from '../nav'
 // WHY A CONTEXT rather than a prop. The href is a SLUG, and both slug rules need the whole
 // list to decide whether one is ambiguous (see routes.ts). Threading the full roster to every
 // board that lists a player would mean a team page linking with its own 30-name roster, which
-// would happily mint a bare slug for a name that a player on ANOTHER club also holds: exactly
+// would happily mint a bare slug for a name that a player on ANOTHER team also holds: exactly
 // the silent wrong-player URL the slug rules exist to prevent. A game slug has the same shape
 // of hazard and the same answer. One provider holding the one roster and the one schedule is
 // what keeps both impossible.
@@ -90,9 +90,9 @@ export function WpblLinkProvider({ roster, schedule, teams, children }: {
     onOpen,
   ), [build, schedule, teams])
 
-  // A club needs the whole list for the same reason the other two do, though for a weaker
-  // reason: `teamSlug` falls back to the abbreviation for a club the list does not carry, and
-  // a card linking with its own club alone would mint '/wpbl/teams/sf' where every other link
+  // A team needs the whole list for the same reason the other two do, though for a weaker
+  // reason: `teamSlug` falls back to the abbreviation for a team the list does not carry, and
+  // a card linking with its own team alone would mint '/wpbl/teams/sf' where every other link
   // on the site says '/wpbl/teams/firebells'.
   const teamLink = useCallback<LinkFor<WpblSluggableTeam>>((team, onOpen) => build(
     team, team && teams.length > 0 ? wpblTeamPath(team, teams) : undefined, onOpen,

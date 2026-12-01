@@ -37,7 +37,7 @@
  * ONE DIRECTORY PER SEASON, plus one for the league. `archive/wpbl-<year>/` holds the tables keyed
  * to a game (the games, every line, the plays, the tracking, the corrections, the trade log),
  * each row filed under the year its game was played; `archive/wpbl/` holds what belongs to no one
- * year (the clubs, the people, and the links to videos, articles and photos). Everything used to
+ * year (the teams, the people, and the links to videos, articles and photos). Everything used to
  * go into `wpbl-2026/`, which would have filed the 2027 season under 2026 on its first game. The
  * split also means a finished year's directory stops changing for good: a diff in `wpbl-2026/`
  * after the season is a correction to that season, and reads as one.
@@ -107,7 +107,7 @@ const TABLES: Table[] = [
   { name: 'wpbl_pitch_tracking', order: 'activity_id', perSeason: true },
   // Our own work on top of the feed, and the part that would be hardest to reproduce: the
   // hand-made scoring corrections that no re-ingest could ever bring back, and the trade log,
-  // which is the only record of which club a player was on for a given GAME as opposed to
+  // which is the only record of which team a player was on for a given GAME as opposed to
   // today. The log was excluded when this file was written, because the ingest's insert was not
   // idempotent and it held 13,644 rows encoding 18 facts; the 20260901204532 migration made the
   // write conflict-safe and collapsed it, which is what let it in.
@@ -243,7 +243,7 @@ function manifestFor(s: Slice, entries: ManifestEntry[]) {
     league: "Women's Pro Baseball League",
     source: 'https://sportydolphin.fun, mirrored from stats.womensprobaseballleague.com',
     note: (s.season == null
-      ? 'The clubs, the players and the links to videos, articles and photos, across every season. '
+      ? 'The teams, the players and the links to videos, articles and photos, across every season. '
       : `The public record of the ${s.season} WPBL season: every row keyed to a game played that year. `)
       + 'Plain JSON arrays of rows, one file per table, keys sorted. NOT a database backup: it is '
       + 'what the anonymous client can read, which is what the website serves. See '

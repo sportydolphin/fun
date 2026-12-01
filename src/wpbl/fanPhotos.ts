@@ -5,10 +5,10 @@
 // data, and is deliberately pure: types-only imports, no supabase client, so it unit-tests as a
 // plain function. See docs/FAN_PHOTOS.md.
 //
-// A club is NOT derived here. A photo's club comes from `game_id`'s box score or from `taken_on`,
+// A team is NOT derived here. A photo's team comes from `game_id`'s box score or from `taken_on`,
 // never from a subject's roster row, so this module only ever answers "who is in this photo" and
 // "which photos is this subject in". Names for the tags come from fetchWpblAllPlayers at the
-// surface (trap: a traded player is absent from either club's current roster; build the name map
+// surface (trap: a traded player is absent from either team's current roster; build the name map
 // from the full player list, per CLAUDE.md), and from `figures` here for the non-players.
 
 import type { WpblFanPhoto, WpblPhotoSubject, WpblPhotoFigure, WpblTeam, WpblPhotoCategory } from './types'
@@ -18,13 +18,13 @@ import type { WpblFanPhoto, WpblPhotoSubject, WpblPhotoFigure, WpblTeam, WpblPho
 export interface FanPhotoWithSubjects extends WpblFanPhoto {
   playerIds: string[]
   figureKeys: string[]
-  /** Clubs tagged as a whole: a team photo, rather than one of its players. */
+  /** Teams tagged as a whole: a team photo, rather than one of its players. */
   teamIds: string[]
   /** The category's display name, for a caption when nothing else names the photo. */
   categoryName?: string | null
 }
 
-/** How a tagged club reads in a caption and a filter chip: "Boston Hunters". */
+/** How a tagged team reads in a caption and a filter chip: "Boston Hunters". */
 export function fanPhotoTeamName(team: WpblTeam | undefined): string {
   return team ? `${team.city} ${team.name}` : '—'
 }
@@ -39,11 +39,11 @@ export interface FanPhotoIndex {
   byFigure: Map<string, FanPhotoWithSubjects[]>
   /** Every photo from a given game, for Game Center's "from this game". */
   byGame: Map<string, FanPhotoWithSubjects[]>
-  /** Every photo a club is tagged in as a whole (team photos). */
+  /** Every photo a team is tagged in as a whole (team photos). */
   byTeam: Map<string, FanPhotoWithSubjects[]>
   /** The figure dictionary, for turning a tagged `figure_key` into a name and kind. */
   figures: Map<string, WpblPhotoFigure>
-  /** The clubs, for turning a tagged `team_id` into a name. */
+  /** The teams, for turning a tagged `team_id` into a name. */
   teams: Map<string, WpblTeam>
   /** Every photo filed under a category, keyed on its `key`. Uncategorized photos are in no bucket. */
   byCategory: Map<string, FanPhotoWithSubjects[]>

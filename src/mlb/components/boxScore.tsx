@@ -156,7 +156,7 @@ export function LiveDot({ size = 6 }: { size?: number }) {
   )
 }
 
-// The club's half of a box score, on WPBL's table (src/ui/gameCenter.tsx): WPBL's columns in WPBL's
+// The team's half of a box score, on WPBL's table (src/ui/gameCenter.tsx): WPBL's columns in WPBL's
 // order, then, off a phone, the season AVG and ERA StatsAPI hands over with the line, which WPBL's
 // feed has no equivalent for.
 const BAT_COLS: { key: keyof BatterLine; label: string }[] = [

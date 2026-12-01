@@ -96,8 +96,8 @@ describe('the half-inning headings', () => {
     expect(screen.getByText(/^Bottom 1st/).textContent).toContain('vs Jo Mata')
   })
 
-  // "NY" AND NOT "NY BATTING". The club badge is already in the row and "vs" already says which
-  // way round the two clubs are, so the word was the one thing here two others were saying, and
+  // "NY" AND NOT "NY BATTING". The team badge is already in the row and "vs" already says which
+  // way round the two teams are, so the word was the one thing here two others were saying, and
   // it was eight characters of the reason the pitcher's name truncated on a phone.
   it('do not spend a word saying what the badge and the "vs" already say', async () => {
     await openPlays()

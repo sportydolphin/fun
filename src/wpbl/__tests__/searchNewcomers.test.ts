@@ -13,7 +13,7 @@ const move = (m: Partial<WpblRosterMove>): WpblRosterMove => ({
 const PLAYERS = [{ name: 'Kelsie Whitmore' }, { name: 'Ayami Sato' }]
 
 describe('newcomersFrom', () => {
-  it('lists a name-only pick with its club, standing and round', () => {
+  it('lists a name-only pick with its team, standing and round', () => {
     const list = newcomersFrom([move({ player_name: 'Rowan Castellano', team_id: 'NY', draft_round: 2 })], PLAYERS)
     expect(list).toEqual([{ key: moveKey({ player_id: null, player_name: 'Rowan Castellano' }), name: 'Rowan Castellano', teamId: 'NY', standing: 'drafted', round: 2, pick: null, announced: '2027-02-20' }])
   })
@@ -68,7 +68,7 @@ describe('matchNewcomers', () => {
 })
 
 describe('the row', () => {
-  it('says what the move was, the round and the club', () => {
+  it('says what the move was, the round and the team', () => {
     const n = { key: 'k', name: 'x', pick: null, announced: '2027-02-20' }
     expect(newcomerSubtitle({ ...n, teamId: 'NY', standing: 'drafted', round: 2 })).toBe('Drafted · Rd 2 · NY')
     expect(newcomerSubtitle({ ...n, teamId: 'BOS', standing: 'signed', round: null })).toBe('Signed · BOS')

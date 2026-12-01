@@ -1,7 +1,7 @@
 import { ipToOuts } from '../../league/innings'
 import { totalBasesOf } from '../../league/rates'
 
-// StatsAPI stat objects (a season, a game, a club) summed into the counts src/league/rates.ts
+// StatsAPI stat objects (a season, a game, a team) summed into the counts src/league/rates.ts
 // takes. The career trend, the rolling-window chart and the followed players' sparklines each
 // summed these by hand until Nov 23, 2026, and not alike: the trend read StatsAPI's `totalBases`,
 // where the other two rebuilt it from the hits.

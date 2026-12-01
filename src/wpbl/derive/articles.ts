@@ -1,5 +1,5 @@
 // Turning independent writers' Substacks into rows the section can render: which posts are
-// about this league, and which players, clubs and games each one is actually about.
+// about this league, and which players, teams and games each one is actually about.
 //
 // TWO WRITERS since Sep 25, 2026: mary mustard's *towards a more perfect game* and D.A.
 // Espinoza's *The Rising Fastball*, each featured with their permission. Everything that differs
@@ -9,7 +9,7 @@
 //
 // Pure and testable on purpose. Everything here is a judgment call about someone else's
 // prose, and every one of those calls is wrong occasionally: a name that is also a common
-// word, a city that is a tournament venue rather than a club, a headline score that belongs
+// word, a city that is a tournament venue rather than a team, a headline score that belongs
 // to a different game. The bias throughout is towards saying nothing. A post that fails to
 // link to a player is a small loss; a post about the Women's Baseball World Cup wired onto
 // Denae Benites' player page is a bug a reader will notice and not forgive.
@@ -118,7 +118,7 @@ export const profilePostsUrlFor = (userId: number, cursor?: string) =>
   `https://substack.com/api/v1/profile/posts?profile_user_id=${userId}` +
   `&limit=${ARCHIVE_PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
 /** One post, body included. For a post outside the RSS window that has never been read: its
- *  body is where the players, clubs and clips come from, and the feed only carries the latest 20. */
+ *  body is where the players, teams and clips come from, and the feed only carries the latest 20. */
 export const postUrlFor = (host: string, slug: string) => `https://${host}/api/v1/posts/${encodeURIComponent(slug)}`
 
 /** A writer's photo through Substack's CDN at `px` square. The size matters more than it looks:
@@ -438,20 +438,20 @@ export function matchPlayers(text: string, players: readonly WpblPlayer[]): stri
 }
 
 /**
- * How many times a club has to be named in the body before the post counts as being ABOUT
- * that club rather than merely mentioning it.
+ * How many times a team has to be named in the body before the post counts as being ABOUT
+ * that team rather than merely mentioning it.
  *
- * Measured, not guessed. Across her live feed the two populations barely overlap: a club
+ * Measured, not guessed. Across her live feed the two populations barely overlap: a team
  * the post is actually about is named 8 to 15 times, and a passing nod on the way to
  * somewhere else is named 1 to 3. Four sits in the empty space between them.
  *
- * This matters because of where team_ids is rendered: the club badges on an article card,
+ * This matters because of where team_ids is rendered: the team badges on an article card,
  * in the rail and in the archive. Those badges answer "who is this about" at a glance, and
  * a post that mentions the Hunters once in a paragraph about someone else is not about the
  * Hunters. Without the threshold one essay carried all four badges, which tells the reader
  * nothing and crowds out the date and the read time beside it.
  *
- * (The threshold was originally introduced for a "written about this club" list on the team
+ * (The threshold was originally introduced for a "written about this team" list on the team
  * page. That surface has since been removed, but the rule earns its place on the badges.)
  */
 export const TEAM_BODY_MENTIONS = 4
@@ -463,28 +463,28 @@ function countPhrase(haystack: string, phrase: string): number {
 }
 
 /**
- * Which clubs this post is about.
+ * Which teams this post is about.
  *
- * Three ways a club qualifies, and each covers a case the others miss:
+ * Three ways a team qualifies, and each covers a case the others miss:
  *
- * 1. **Named in the headline.** If she put the club in the title, the post is about the
- *    club, however few times the body then repeats the name.
+ * 1. **Named in the headline.** If she put the team in the title, the post is about the
+ *    team, however few times the body then repeats the name.
  * 2. **Named repeatedly in the body**, at or above TEAM_BODY_MENTIONS.
- * 3. **The club of a player named in the headline.** A profile is about that player's team
+ * 3. **The team of a player named in the headline.** A profile is about that player's team
  *    whether or not it keeps saying so. "I Cannot Overstate to You How Good Denae Benites is
  *    Playing WPBL Baseball Right Now" is 722 words of New York Heights baseball that happens
  *    to say "Heights" exactly once, so rules 1 and 2 both passed it over and its card showed
- *    no club badge at all.
+ *    no team badge at all.
  *
  * Nicknames and city+nickname only, never a bare city. This is the trap a test run against
  * the live feed walked straight into: her World Cup coverage mentions Boston and San
  * Francisco as places where tournament baseball is played, and bare-city matching filed
- * four tournament essays under WPBL clubs. Nicknames ("Hunters", "Heights", "Queens") are
+ * four tournament essays under WPBL teams. Nicknames ("Hunters", "Heights", "Queens") are
  * unambiguous in a baseball context; cities are not.
  *
  * Rule 3 is deliberately limited to the HEADLINE. Extending it to every player named
  * anywhere in the body would undo rule 2 entirely: her game write-ups name a dozen players
- * from both clubs plus a few from elsewhere, so every post would claim every team again.
+ * from both teams plus a few from elsewhere, so every post would claim every team again.
  * A name in the headline is the piece announcing its own subject.
  */
 export function matchTeams(
@@ -521,7 +521,7 @@ export function matchTeams(
 
 /** How long after a game she might still be filing the recap of it. She writes the morning
  *  after a night game, so a day and a half covers the real cases without reaching so far
- *  forward that it catches the NEXT meeting of the same two clubs. */
+ *  forward that it catches the NEXT meeting of the same two teams. */
 const RECAP_WINDOW_MS = 48 * 60 * 60 * 1000
 
 /** Pull "10-8" (or "10–8", en dash) out of a headline as a sorted high-low pair. */
@@ -536,7 +536,7 @@ export function parseTitleScore(title: string): [number, number] | null {
 /**
  * The game this post recaps, or null.
  *
- * Requires all three signals to agree: exactly two clubs named, a publish time within the
+ * Requires all three signals to agree: exactly two teams named, a publish time within the
  * recap window of a game between them, and a score in the headline matching that game's
  * final. Any one alone is far too loose: she writes about the Hunters constantly, and most
  * of those posts are not recaps of a particular night.
@@ -577,7 +577,7 @@ export function matchGame(
 
 /** How long after a game a recap WITHOUT a score in its headline may still be linked to it.
  *  Wider than RECAP_WINDOW_MS because The Rising Fastball's recaps landed up to three days after
- *  opening weekend; what keeps it safe is requiring exactly one final between the two clubs
+ *  opening weekend; what keeps it safe is requiring exactly one final between the two teams
  *  inside it, rather than the score. */
 const TITLED_RECAP_WINDOW_MS = 4 * 24 * 60 * 60 * 1000
 
@@ -585,10 +585,10 @@ const TITLED_RECAP_WINDOW_MS = 4 * 24 * 60 * 60 * 1000
  * The game a scoreless recap headline names, or null.
  *
  * The Rising Fastball titles its recaps "Boston Hunters VS Los Angeles Queens Game 3 Recap": the
- * two clubs and the word, but no score, so matchGame's three-signal rule could never link one.
+ * two teams and the word, but no score, so matchGame's three-signal rule could never link one.
  * The replacement signals are strict in their own way: the headline itself must say "recap" and
- * name EXACTLY two clubs (not the body, which names everyone), and there must be exactly one
- * final between those two clubs from that morning back through the window. A pair that met twice
+ * name EXACTLY two teams (not the body, which names everyone), and there must be exactly one
+ * final between those two teams from that morning back through the window. A pair that met twice
  * inside it is ambiguous and links nothing, which is the failure this whole file prefers.
  */
 function matchRecapTitle(
@@ -610,8 +610,8 @@ function matchRecapTitle(
   return hits.length === 1 ? hits[0].id : null
 }
 
-/** The clubs a headline names by nickname or full name, and nothing else: no body counts and no
- *  featured players. What the scoreless recap route needs to know "which two clubs is this". */
+/** The teams a headline names by nickname or full name, and nothing else: no body counts and no
+ *  featured players. What the scoreless recap route needs to know "which two teams is this". */
 export function teamsInTitle(title: string, teams: readonly WpblTeam[]): string[] {
   const head = normalize(title)
   return teams.filter(t => {

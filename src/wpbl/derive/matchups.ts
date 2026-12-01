@@ -66,7 +66,7 @@ export type WpblMatchupPlay = Pick<WpblGamePlay,
 >
 
 /** What a matchup needs to know about a game: whether it counts (for the scope), and, when the
- *  caller has them, the two clubs, so a line can say which club each side played for. */
+ *  caller has them, the two teams, so a line can say which team each side played for. */
 export type WpblMatchupGame = WpblSeasonGame & Partial<Pick<WpblGame, 'home_team_id' | 'away_team_id'>>
 
 /**
@@ -85,9 +85,9 @@ export function playerPlayIds(p: Pick<WpblPlayer, 'id' | 'api_id' | 'api_ids'>):
 export interface WpblMatchupLine {
   batterId: string; batterName: string
   pitcherId: string; pitcherName: string
-  /** The clubs each side played for IN THESE PLATE APPEARANCES, off the play and the game, never
+  /** The teams each side played for IN THESE PLATE APPEARANCES, off the play and the game, never
    *  the roster, which says where a traded player is now rather than where she was then. Usually
-   *  one each; empty when the caller's games carry no clubs. */
+   *  one each; empty when the caller's games carry no teams. */
   batterTeamIds: string[]; pitcherTeamIds: string[]
   pa: number; ab: number; h: number; hr: number; xbh: number; bb: number; so: number
   avg: number | null                  // null when ab === 0 (all walks / HBP)
@@ -134,7 +134,7 @@ export function batterPitcherMatchups(
             pa: 0, ab: 0, h: 0, hr: 0, xbh: 0, bb: 0, so: 0, avg: null, edge: null, score: 0 }
       acc.set(key, r)
     }
-    // The batting side is on the play; the pitching side is the game's other club.
+    // The batting side is on the play; the pitching side is the game's other team.
     const g = gameById.get(p.game_id)
     add(r.batterTeamIds, p.team_id)
     if (p.team_id && g?.home_team_id && g.away_team_id) {
@@ -224,7 +224,7 @@ function boardOrder(view: MatchupBoardView, leagueAvg: number) {
  *
  * Numbered 1 to n, two identical 4-for-4s read as second and third, a verdict the figures beside
  * them do not support. Names break the tie in the list's order and nowhere else. `board` is the
- * list as drawn (a club filter included); `leagueAvg` is the one `matchupBoard` sorted with.
+ * list as drawn (a team filter included); `leagueAvg` is the one `matchupBoard` sorted with.
  */
 export function boardRanks(board: readonly WpblMatchupLine[], view: MatchupBoardView, leagueAvg: number): number[] {
   const order = boardOrder(view, leagueAvg)

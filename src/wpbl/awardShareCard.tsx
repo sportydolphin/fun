@@ -25,7 +25,7 @@ export interface ShareCardData {
    *  rather than an <img>, because html2canvas 1.4 mishandles srcSet + object-fit and rendered the
    *  portrait blank; background-size: cover it renders correctly. */
   portraitSrc: string | null
-  /** The winner's club, for the background gradient and the portrait's fallback fill. */
+  /** The winner's team, for the background gradient and the portrait's fallback fill. */
   teamId: string | null
   /** Initials for a winner with no bundled face. */
   initials: string
@@ -47,7 +47,7 @@ export interface ShareCardData {
 export const SHARE_W = 540
 export const SHARE_H = 540
 
-/** PORTRAIT FRAMING. The face is a plain <img> that fills a circular, club-colored, ringed frame,
+/** PORTRAIT FRAMING. The face is a plain <img> that fills a circular, team-colored, ringed frame,
  *  the same shape PlayerPortrait draws everywhere else on the site, which is what the section asked
  *  these to match.
  *
@@ -62,7 +62,7 @@ export const SHARE_H = 540
  *  ring over it, so the frame needs no canvas work at all.
  *
  *  NO object-fit. The cut-out headshots are 512 squares and the frame is square, so the image fills
- *  it exactly with nothing to fit: the transparent margin above a cap lands on the club-color fill,
+ *  it exactly with nothing to fit: the transparent margin above a cap lands on the team-color fill,
  *  and the whole head is in frame (a tight crop used to push a light cap panel up against the ring
  *  and read as a white band). object-fit is also one of the properties html2canvas mishandles, so
  *  leaving it off is both correct and safer. */
@@ -81,7 +81,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
 }) {
   const { category, name, detail, stats, pct, portraitSrc, teamId, initials } = data
   const grayGround = useExperiments()
-  // The club's colors: primary behind the photo, secondary as the portrait ring (the one place
+  // The team's colors: primary behind the photo, secondary as the portrait ring (the one place
   // the second color appears now that the background is a plain dark ground).
   const primary = wpblColor(teamId)
   const secondary = wpblSecondary(teamId)
@@ -97,7 +97,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
         width: SHARE_W, height: centered ? POSTER_CARD_H : SHARE_H, boxSizing: 'border-box', p: '34px',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
         fontFamily: '"Inter", system-ui, sans-serif', color: '#f4f6f8',
-        // The whole card in the club's primary (a near-black team color), with the secondary as
+        // The whole card in the team's primary (a near-black team color), with the secondary as
         // the portrait ring. Square corners, so the exported PNG is a full square rather than one
         // with transparent rounded corners.
         backgroundColor: primary,
@@ -122,7 +122,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
         alignItems: centered ? 'center' : 'stretch', textAlign: centered ? 'center' : 'left',
       }}>
         <Box component="div" sx={{
-          // The club's SECONDARY color, its identity hue lifted for this dark ground: Boston's
+          // The team's SECONDARY color, its identity hue lifted for this dark ground: Boston's
           // green measures 5.9:1 on its near-black green primary, San Francisco's purple 4.3:1 on
           // its own, which is large text here. Also the ring and the pop.
           // data-caption + pre-uppercased: captureNode repaints this line with the Canvas API, since
@@ -131,7 +131,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
           color: secondary, lineHeight: 1.1,
         }} data-caption="1">{category.toUpperCase()}</Box>
 
-        {/* The winner. The face is a plain <img> filling a circular, club-colored, ringed frame:
+        {/* The winner. The face is a plain <img> filling a circular, team-colored, ringed frame:
             see PORTRAIT FRAMING for why an <img> and not a background image or a canvas composite. */}
         <Box sx={{
           display: 'flex', alignItems: 'center', minWidth: 0,
@@ -172,7 +172,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
           </Box>
         </Box>
 
-        {/* The winning share, big, in the club's secondary so it pops off the primary ground. On the
+        {/* The winning share, big, in the team's secondary so it pops off the primary ground. On the
             poster the caption stacks UNDER the percent so the big number sits on the card's center
             line; beside it (baseline row) it would pull the number left of center. */}
         <Box sx={{
@@ -201,7 +201,7 @@ export function WinnerShareCard({ data, hideBrand = false }: {
   )
 }
 
-/** One winner as a wide, short ROW, for the all-winners story poster: the club-colored band, the
+/** One winner as a wide, short ROW, for the all-winners story poster: the team-colored band, the
  *  face on the left, the category / name / detail / stats stacked in the middle, and the vote share
  *  large on the right. A row per winner reads down a single column, which is what makes the poster a
  *  phone-shaped one-pager rather than a tiny two-up grid. Fixed px, `--app-chrome:1` inherited from
@@ -221,7 +221,7 @@ export function WinnerShareRow({ data }: { data: ShareCardData }) {
       gap: '30px', p: '30px', borderRadius: '26px', backgroundColor: primary, color: '#f4f6f8',
       fontFamily: '"Inter", system-ui, sans-serif',
     }}>
-      {/* The face is a plain <img> in a circular, club-colored, ringed frame. See PORTRAIT FRAMING. */}
+      {/* The face is a plain <img> in a circular, team-colored, ringed frame. See PORTRAIT FRAMING. */}
       <Box sx={{
         width: 148, height: 148, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box',
         border: `4px solid ${secondary}`, backgroundColor: portraitSrc && grayGround ? PORTRAIT_GROUND : primary, overflow: 'hidden',

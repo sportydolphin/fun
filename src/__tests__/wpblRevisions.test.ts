@@ -109,7 +109,7 @@ describe('revisionChanges', () => {
     ])
   })
 
-  // A TRADED PLAYER IS STILL THE SAME PERSON. The league mints a new player_id per club, so the
+  // A TRADED PLAYER IS STILL THE SAME PERSON. The league mints a new player_id per team, so the
   // id on this game's box score need not be the one she was first seen under. `api_ids` is what
   // holds the two together, and matching on the scalar api_id would report her line as removed
   // and somebody else's as added.
@@ -127,7 +127,7 @@ describe('revisionChanges', () => {
 
   // THE RULE THAT KEEPS A CORRECTION OFF THE WRONG PLAYER'S PAGE. An entry the league published
   // with no id cannot be matched to anybody, and the name is not a second-best key: reading one
-  // as identity is what put Emi Saiki on a club she has never played for. It is reported as
+  // as identity is what put Emi Saiki on a team she has never played for. It is reported as
   // unidentified, and the player it happens to share a name with is left alone.
   it('refuses to match a feed entry the league gave no id', () => {
     const anon = box({

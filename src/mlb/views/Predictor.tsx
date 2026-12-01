@@ -183,7 +183,7 @@ const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString
 const SLATE_LOOKAHEAD_DAYS = 14
 
 /**
- * The next date from `from` with a game that can be picked: both clubs real (a postseason game
+ * The next date from `from` with a game that can be picked: both teams real (a postseason game
  * against "NYY/BOS" cannot be) and not postponed. One schedule read for the whole window.
  */
 export async function fetchNextSlateDate(from: string, days = SLATE_LOOKAHEAD_DAYS): Promise<string | null> {
@@ -257,7 +257,7 @@ function QuickPickTeam({ team, side, picked, dimmed, onPick }: {
     <TeamLogo teamId={team.teamId} abbr={team.abbr} size={30} sx={{
       boxShadow: picked ? `0 0 0 2px ${col}40` : 'none',
       // The side not picked recedes by its logo and its ink, never by fading the name: the whole
-      // button at 0.45 put the club's name under 4.5:1.
+      // button at 0.45 put the team's name under 4.5:1.
       opacity: dimmed ? 0.45 : 1,
       transition: 'box-shadow 0.15s, opacity 0.15s',
     }} />

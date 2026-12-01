@@ -1,5 +1,5 @@
 /**
- * wpbl-clip-tags.mjs: which game, at-bat, players and club a WPBL YouTube Short shows.
+ * wpbl-clip-tags.mjs: which game, at-bat, players and team a WPBL YouTube Short shows.
  *
  * Pure: no network, no database. scripts/sync-wpbl-youtube.mjs loads the rows and writes the
  * result into wpbl_video_tags; src/wpbl/__tests__/clipTags.test.ts runs it against real titles.
@@ -13,10 +13,10 @@
  * FOUR LEVELS, and the rule is to stop at the level the evidence supports:
  *   play    the player and the event agree with exactly one play
  *   game    the game but not the at-bat: two plays agree, or the player is named with no event
- *           and the clip went up while that game was on, or a club is named while it was playing
+ *           and the clip went up while that game was on, or a team is named while it was playing
  *   player  a player, no game: an interview, a feature, a pre-season clip
- *   team    a club, no game: "How the Queens are preparing for the Postseason"
- * A club named OUTSIDE a game is never pinned to one: that is what put features on games in the
+ *   team    a team, no game: "How the Queens are preparing for the Postseason"
+ * A team named OUTSIDE a game is never pinned to one: that is what put features on games in the
  * first trial, and a clip on the wrong game is worse than a clip on none.
  *
  * NAMES. A player is found by full name, then by a surname or first name that belongs to exactly
@@ -188,7 +188,7 @@ function findTeam(title, teamWords) {
 /**
  * Everything the matcher reads, indexed once per run.
  * `lines` are box-score rows ({ game_id, player_id, team_id }), batting and pitching together:
- * they say who played in which game and for which club THAT DAY, which a roster row cannot.
+ * they say who played in which game and for which team THAT DAY, which a roster row cannot.
  */
 export function buildClipContext({ players, teams, games, lines, plays }) {
   const gameList = games
@@ -234,9 +234,9 @@ function playMatches(play, player, event) {
 }
 
 /**
- * The club a player played for on the day a clip went up: the club on the latest box-score line
- * at or before it, never the roster's current club (a traded player's August clip is from the
- * August club). Null before a first game.
+ * The team a player played for on the day a clip went up: the team on the latest box-score line
+ * at or before it, never the roster's current team (a traded player's August clip is from the
+ * August team). Null before a first game.
  */
 function clubAsOf(ctx, playerId, pubMs) {
   const apps = ctx.appearances.get(playerId)
@@ -308,7 +308,7 @@ export function tagClip(video, ctx) {
 
   const teamId = findTeam(video.title, ctx.teamWords)
   if (!teamId) return null
-  // A club named while it was playing: that game. Otherwise the club alone, never a game.
+  // A team named while it was playing: that game. Otherwise the team alone, never a game.
   const game = ctx.games.find(g =>
     (g.home_team_id === teamId || g.away_team_id === teamId)
     && g.startMs - EARLY_SLACK_MS <= pubMs && pubMs - g.startMs <= LIVE_WINDOW_MS)

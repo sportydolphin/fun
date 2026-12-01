@@ -5,7 +5,7 @@ import type { WpblGame, WpblSiteGame, WpblTeam } from '../types'
 
 // The postseason rows the schedule prints before the feed has any games for it. The whole
 // value of this list is that it says only true things about a bracket nobody has drawn yet, so
-// what is pinned here is mostly what it REFUSES to claim: no club in a slot that can still
+// what is pinned here is mostly what it REFUSES to claim: no team in a slot that can still
 // move, no "@" it cannot know, no if-necessary game after a series is over, and nothing at all
 // on a date the feed has taken over. The "@" it CAN know is the league's own designation for
 // the six semifinal games, which is pinned here too, seat by seat.
@@ -71,7 +71,7 @@ describe('postseasonScheduleRows', () => {
     expect(rows[rows.length - 1].date).toBe('2026-09-22')
   })
 
-  it('names a club only once that seed can no longer move', () => {
+  it('names a team only once that seed can no longer move', () => {
     const rows = rowsFor(finished())
     const g1 = rows.find(r => r.label === 'Semifinal A' && r.gameNumber === 1)!
     expect(g1.first.team?.id).toBe('SF')
@@ -79,7 +79,7 @@ describe('postseasonScheduleRows', () => {
   })
 
   // The reason this is seed-based rather than a projection. Mid-season every slot is still
-  // live, and a schedule that named clubs would be naming the wrong ones.
+  // live, and a schedule that named teams would be naming the wrong ones.
   it('falls back to the seed number while the race is open', () => {
     const open = [win('SF', 'BOS'), win('LA', 'NY'), game({ game_date: '2026-09-06', status: 'scheduled', home_score: null, away_score: null })]
     const g1 = rowsFor(open).find(r => r.label === 'Semifinal A' && r.gameNumber === 1)!
@@ -131,11 +131,11 @@ describe('postseasonScheduleRows', () => {
   // THE TWO HALVES OF THE TIEBREAK, on the real table of Sep 3, 2026.
   //
   // A clinch is not a statement about wins alone, because the standings break a tie on head to
-  // head. Whether a club that can only DRAW LEVEL with you is a threat depends on who holds that
+  // head. Whether a team that can only DRAW LEVEL with you is a threat depends on who holds that
   // series and whether it is finished, and these two go opposite ways on the same arithmetic.
   //
-  // BALANCED, every pair meeting five times so every club plays fifteen. `computeStandings`
-  // sorts on win PERCENTAGE, so a fixture with uneven games played can rank a 7-3 club above a
+  // BALANCED, every pair meeting five times so every team plays fifteen. `computeStandings`
+  // sorts on win PERCENTAGE, so a fixture with uneven games played can rank a 7-3 team above a
   // 9-5 one, and this test would then be asking the wrong question.
   //
   //   SF 9-4  LA 7-6  NY 6-7  BOS 4-9, two to play each
@@ -159,13 +159,13 @@ describe('postseasonScheduleRows', () => {
 
   // Los Angeles' ceiling is 9 and San Francisco's floor is 9, so the only way LA catch them is a
   // 9-6 tie, and SF hold that series 3-2 with nothing left in it. This list said "1 seed".
-  it('names a club that has clinched on a tiebreak it can no longer lose', () => {
+  it('names a team that has clinched on a tiebreak it can no longer lose', () => {
     expect(semiA1(season()).first.team?.id).toBe('SF')
   })
 
   // The mirror. Boston top out at 6 wins, which is exactly New York's total, and Boston hold
   // THAT series 3-2 with none left, so a tie goes their way and third is still reachable.
-  it('will not name a club that wins the tie it can still force', () => {
+  it('will not name a team that wins the tie it can still force', () => {
     const g1 = semiA1(season())
     expect(g1.second.team).toBeNull()
     expect(g1.second.label).toBe('4 seed')
@@ -202,7 +202,7 @@ describe('postseasonScheduleRows', () => {
     toPlay('LA', 'NY'),
   ]
 
-  it('names both clubs once only two can fill a pairing, even with the seeds open', () => {
+  it('names both teams once only two can fill a pairing, even with the seeds open', () => {
     const semiB = rowsFor(pairSettled()).find(r => r.label === 'Semifinal B' && r.gameNumber === 1)!
     expect([semiB.first.team?.id, semiB.second.team?.id].sort()).toEqual(['LA', 'NY'])
     // The one thing still unknown, and the row has to say so: the order printed is the current
@@ -215,9 +215,9 @@ describe('postseasonScheduleRows', () => {
     const semiA = rowsFor(pairSettled()).find(r => r.label === 'Semifinal A' && r.gameNumber === 1)!
     expect([semiA.first.team?.id, semiA.second.team?.id]).toEqual(['SF', 'BOS'])
     expect(semiA.seedOrderTbd).toBe(false)
-    // And mid-season, where three clubs can still land in the same two seats, naming two of
+    // And mid-season, where three teams can still land in the same two seats, naming two of
     // them would be a guess. The 1v4 pair is the one that has to be counted rather than tested
-    // for overlap: its seats are not adjacent, so every club's range starts out inside it.
+    // for overlap: its seats are not adjacent, so every team's range starts out inside it.
     const open = [win('SF', 'BOS'), win('LA', 'NY'), toPlay('SF', 'LA'), toPlay('NY', 'BOS')]
     for (const r of rowsFor(open)) {
       expect(r.first.team).toBeNull()
@@ -250,9 +250,9 @@ describe('postseasonScheduleRows', () => {
     expect(semiA.first.shortLabel).toBe('1 seed')
   })
 
-  // WHO BATS LAST. The league's schedule page designates a home club for every semifinal game
+  // WHO BATS LAST. The league's schedule page designates a home team for every semifinal game
   // and for none of the championship's: the higher seed bats last in games 1 and 3, the lower
-  // seed in game 2. Held as a seat rather than a club so it is true before the seeds are, which
+  // seed in game 2. Held as a seat rather than a team so it is true before the seeds are, which
   // is the same reason the pairings are seeds.
   it('carries the home designation the league published for the semifinals', () => {
     for (const label of ['Semifinal A', 'Semifinal B']) {
@@ -261,10 +261,10 @@ describe('postseasonScheduleRows', () => {
     }
   })
 
-  // Five rows the league lists as "WPBL Championship Game #1" with no clubs on them. Extending
+  // Five rows the league lists as "WPBL Championship Game #1" with no teams on them. Extending
   // the semifinals' pattern over them would be a guess, and a guessed "@" is the one thing
   // these rows exist not to print.
-  it('claims no home club for the championship, which the league has not designated', () => {
+  it('claims no home team for the championship, which the league has not designated', () => {
     for (const r of bySeries(finished(), 'Championship')) expect(r.homeSlot).toBeNull()
   })
 
@@ -295,12 +295,12 @@ describe('postseasonScheduleRows', () => {
 
   // ─── The league's own calendar, mirrored ────────────────────────────────────
   //
-  // The stats feed will not carry a postseason game until it has two clubs for it, so for the
-  // fixtures it has never published the league's website is the only source. It names clubs,
+  // The stats feed will not carry a postseason game until it has two teams for it, so for the
+  // fixtures it has never published the league's website is the only source. It names teams,
   // which is what lets it answer the one thing the seat rule cannot: the championship's home
-  // club, published with no clubs on it until the semifinals end.
+  // team, published with no teams on it until the semifinals end.
 
-  it('takes the home club from the mirrored calendar when it names these two clubs', () => {
+  it('takes the home team from the mirrored calendar when it names these two teams', () => {
     // Deliberately the OPPOSITE of the published pattern, so a pass cannot come from the
     // constant agreeing by accident: the league moved game 1 to the lower seed.
     const rows = rowsFor(finished(), [siteGame({ home_team_id: 'BOS', away_team_id: 'SF' })])
@@ -314,7 +314,7 @@ describe('postseasonScheduleRows', () => {
       event_id: 2, game_date: '2026-09-16', round: 'championship', series_key: null,
       game_number: 1, home_team_id: 'SF', away_team_id: 'LA',
     })]
-    // Both semifinals decided, so the final's two seats hold clubs and the calendar's can be
+    // Both semifinals decided, so the final's two seats hold teams and the calendar's can be
     // matched against them.
     const played = [...finished(),
       post('2026-09-09', 'SF', 'BOS'), post('2026-09-11', 'SF', 'BOS'),
@@ -325,10 +325,10 @@ describe('postseasonScheduleRows', () => {
     expect(postseasonSlots(g1).slots.map(s => s.team?.id)).toEqual(['LA', 'SF'])
   })
 
-  // A mirrored row naming two clubs that are not the two in front of us is a disagreement with
+  // A mirrored row naming two teams that are not the two in front of us is a disagreement with
   // the bracket, not an instruction. Falling back to the seat rule keeps the "@" consistent
-  // with the clubs printed beside it.
-  it('ignores a mirrored row whose clubs are not this matchup', () => {
+  // with the teams printed beside it.
+  it('ignores a mirrored row whose teams are not this matchup', () => {
     const rows = rowsFor(finished(), [siteGame({ home_team_id: 'NY', away_team_id: 'LA' })])
     expect(rows.find(r => r.label === 'Semifinal A' && r.gameNumber === 1)!.homeSlot).toBe('first')
   })
@@ -342,7 +342,7 @@ describe('postseasonScheduleRows', () => {
   })
 
   // A partial league is a test fixture and an empty state, not a bracket.
-  it('returns nothing when there are not four clubs', () => {
+  it('returns nothing when there are not four teams', () => {
     const two = TEAMS.slice(0, 2)
     expect(postseasonScheduleRows(computeStandings(two, [win('SF', 'LA')]), [win('SF', 'LA')])).toEqual([])
   })

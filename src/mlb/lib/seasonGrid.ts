@@ -10,7 +10,7 @@ import { MLB_QUALIFY_IP_PER_GAME, MLB_QUALIFY_C_GAMES_PER_GAME, MLB_QUALIFY_FIEL
 /** One row of either board. `id` is unique per row: a fielder can be four rows, one per position. */
 export interface GridRow {
   id: string
-  /** The player, on Fielding. A team row opens its club instead. */
+  /** The player, on Fielding. A team row opens its team instead. */
   playerId?: number
   name: string
   teamId: number
@@ -26,8 +26,8 @@ export type FieldingPosition = MlbFieldingPosition
 /** A board's chosen column. `asc` absent is the column's natural direction (ERA low, HR high). */
 export interface GridSort { key: string; asc?: boolean }
 
-/** The column each board opens on, and so the one its address leaves off. One club's fielders open
- *  on innings, most first, so the board reads like the club's defense; on fielding percentage with
+/** The column each board opens on, and so the one its address leaves off. One team's fielders open
+ *  on innings, most first, so the board reads like the team's defense; on fielding percentage with
  *  no bar (see SeasonGridView) its top was every one-game cameo with a clean 1.000. */
 export const gridDefaultSort = (view: 'teamStats' | 'fielding', group: 'hitting' | 'pitching' | 'fielding', club: number | null = null): string =>
   view === 'fielding' ? (club != null ? 'inn' : 'fpct') : group === 'fielding' ? 'fpct' : group === 'hitting' ? 'ops' : 'era'
@@ -64,7 +64,7 @@ export const fieldingDefsFor = (pos: FieldingPosition | 'all'): StatDef[] =>
   pos === 'C' ? [...FIELDING_DEFS, ...CATCHER_DEFS] : FIELDING_DEFS
 
 /** The fielding title's bar for one position row (Rule 9.22(c), see qualify.ts). `teamGames` is the
- *  row's club's games, which the board reads from the clubs' own season lines. */
+ *  row's team's games, which the board reads from the teams' own season lines. */
 export function fieldingQualified(row: GridRow, teamGames: number): boolean {
   if (!(teamGames > 0)) return false
   const s = row.stat as any
@@ -111,10 +111,10 @@ export function fieldingLeagueLine(rows: GridRow[]): Record<string, string> | nu
 // ─── Regular season plus playoffs ─────────────────────────────────────────────
 //
 // StatsAPI has no combined pool (see lib/gameScope.ts), so "Both" is the two halves summed here,
-// a club or a player-at-a-position at a time. Counts add through combineStatLines; the rates the
+// a team or a player-at-a-position at a time. Counts add through combineStatLines; the rates the
 // board reads are rebuilt from the summed counts, never carried over from one half.
 
-/** Every club's two lines as one. A club with no postseason keeps its regular season as it is. */
+/** Every team's two lines as one. A team with no postseason keeps its regular season as it is. */
 export function combineTeamLines(regular: Map<number, any>, post: Map<number, any>): Map<number, any> {
   const out = new Map(regular)
   for (const [id, s] of post) out.set(id, combineStatLines(out.get(id), s))
@@ -145,7 +145,7 @@ export function combineFieldingLines(a: any, b: any): any {
   return out
 }
 
-/** The two halves' fielding splits as one list, a row per player per position. The club is the
+/** The two halves' fielding splits as one list, a row per player per position. The team is the
  *  postseason one where there is one, as combineEntries has it for Players. */
 export function combineFieldingSplits(regular: any[], post: any[]): any[] {
   const key = (s: any) => `${s.player?.id}-${s.position?.abbreviation}`

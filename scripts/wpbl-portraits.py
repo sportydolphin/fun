@@ -12,7 +12,7 @@
     --keep               record the league's photo as seen and keep ours
 
     Needs Pillow, numpy, opencv-python, fonttools and brotli, and the two VITE_SUPABASE_* values
-    from .env to import (the share card names the player's club).
+    from .env to import (the share card names the player's team).
 
 WHY THIS EXISTS. The portraits are bundled, so a photo the league replaces reaches the site only
 when a person brings it over, and until Nov 22, 2026 that was a fresh one-off script each time:
@@ -190,7 +190,7 @@ def find_face(im: Image.Image, notes: list) -> tuple:
 
 
 def drop_shadow(im: Image.Image, notes: list) -> Image.Image:
-    """Some league cut-outs carry a soft shadow in the alpha, a dirty halo on a club color."""
+    """Some league cut-outs carry a soft shadow in the alpha, a dirty halo on a team color."""
     a = np.array(im)
     alpha = a[:, :, 3]
     # A clean cut is faint on about 1% of the frame, its edge. A shadow was on over half.
@@ -348,8 +348,8 @@ def main() -> None:
         slug = sources[pid]["slug"] if pid in sources else args.as_slug or match_new(player, rows, cards.slugify)
         row = by_name.get(slug)
         if not row or row.get("team_id") not in teams:
-            # Not a guess: the slug is how the app finds the file, and the card names the club.
-            failed.append(f"{player['name']} ({pid}): no player with a club in our database, see --as")
+            # Not a guess: the slug is how the app finds the file, and the card names the team.
+            failed.append(f"{player['name']} ({pid}): no player with a team in our database, see --as")
             continue
         if pid not in sources and slug in by_slug:
             failed.append(f"{player['name']} ({pid}): {slug} already comes from league player {by_slug[slug]}")

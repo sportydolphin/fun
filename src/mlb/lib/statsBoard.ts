@@ -10,7 +10,7 @@ export type StatsGroup = 'hitting' | 'pitching'
 /** A leaderboard row with the number it was ranked on. */
 export type RankedEntry = LeaderboardEntry & { _v: number; rowKey?: string }
 /** The side a phone list ranks: the bat, the arm, or the glove (the Fielding board's rows are a
- *  player at one position). A club list says so separately: it ranks by the same side's stats. */
+ *  player at one position). A team list says so separately: it ranks by the same side's stats. */
 export type ListGroup = StatsGroup | 'fielding'
 
 /** How many rows a phone's list shows before it asks. Ten is a leaderboard; fifty is a directory,
@@ -90,7 +90,7 @@ const apiRate = (n: number, places: number): string => {
  *
  * Summed from the board's own rows, which is only right because a season board's rows are the
  * whole league: `fetchSeasonPlayerStats` asks for playerPool=All, and on Oct 9, 2026 those rows
- * summed to the 30 clubs' totals exactly (163,329 at-bats, 39,849 hits). Never call it on a
+ * summed to the 30 teams' totals exactly (163,329 at-bats, 39,849 hits). Never call it on a
  * career board, whose rows are a union of leaders and would print the leaders' average.
  */
 export function leagueLine(entries: LeaderboardEntry[], group: StatsGroup): Record<string, string> | null {

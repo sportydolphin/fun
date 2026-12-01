@@ -24,16 +24,16 @@ import { inSeason, latestSeason } from './season'
 /**
  * One series, opened.
  *
- * WHY THE BOX IS A SINGLE TARGET. A tap through to a club's page on each row of the bracket
+ * WHY THE BOX IS A SINGLE TARGET. A tap through to a team's page on each row of the bracket
  * would make a series box two controls with a third of a control between them, and leave the
  * box itself, the thing a reader actually points at, doing nothing. The whole box opens this
- * instead, and the club links live in here where there is room to label them. A team page is
+ * instead, and the team links live in here where there is room to label them. A team page is
  * one tap further away and arrives with the reason to want it already read, and
  * `WPBL_BRACKET_TEAM` fires from the chips below so the retention number this card is judged
  * on stays comparable.
  *
  * WHAT IT ANSWERS, in the order somebody asks it: who is playing and how likely each of them is,
- * when the games are (and, once played, a way into each one), how the clubs compare, and who to
+ * when the games are (and, once played, a way into each one), how the teams compare, and who to
  * watch on each side. The first three exist in pieces elsewhere in the section; the
  * leaders are the reason this is a series overview rather than a bigger tooltip.
  *
@@ -42,8 +42,8 @@ import { inSeason, latestSeason } from './season'
  * request at all; on a cold one it asks for the same two reads the rest of the page wants.
  */
 
-/** A series' games that have started (final or live), oldest first. Two clubs meet in at most one
- *  series of a four-club bracket (the semifinals are 1v4 and 2v3, and the final takes one club
+/** A series' games that have started (final or live), oldest first. Two teams meet in at most one
+ *  series of a four-team bracket (the semifinals are 1v4 and 2v3, and the final takes one team
  *  from each), so every postseason game between them belongs to this series. */
 export function seriesGamesStarted(a: string, b: string, games: WpblGame[]): WpblGame[] {
   return games
@@ -56,7 +56,7 @@ function ClubChip({ team, seed, record, winP, wins, won, onOpenTeam }: {
   team: WpblTeam; seed: number | null; record: string | null; winP: number | null
   /** Series wins, shown in the percentage's slot once the odds are gone (a decided series). */
   wins: number | null
-  /** Whether this club took the series; the loser's count goes gray. */
+  /** Whether this team took the series; the loser's count goes gray. */
   won: boolean
   onOpenTeam?: (t: WpblTeam) => void
 }) {
@@ -86,7 +86,7 @@ function ClubChip({ team, seed, record, winP, wins, won, onOpenTeam }: {
       <Box sx={{ position: 'relative', minWidth: 0, flex: 1 }}>
         {/* THE NICKNAME ON TOP AND THE CITY UNDERNEATH, which is not the bracket's answer and
         should not be. Two of these sit side by side inside a 560px sheet with a percentage
-        on each, so "San Francisco Firebells" on one line ellipsises to "San Franci…" and
+        on each, so "San Francisco Firebells" on one line ellipsizes to "San Franci…" and
         throws the city away, which is the half the bracket's own boxes are already showing.
         Split across two lines nothing is lost and nothing is cut. */}
         <Typography sx={{
@@ -94,8 +94,8 @@ function ClubChip({ team, seed, record, winP, wins, won, onOpenTeam }: {
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{team.name}</Typography>
         {/* The seed LEADS the meta line, as "1 seed", rather than riding the nickname as a bare
-            digit: a lone grey "4" at caption size beside a 900-weight name read as a stray
-            character, not a seed. WRAPS RATHER THAN ELLIPSISES: it is the only line in the chip
+            digit: a lone gray "4" at caption size beside a 900-weight name read as a stray
+            character, not a seed. WRAPS RATHER THAN ELLIPSIZES: it is the only line in the chip
             that can afford a second row, and at the Large text setting the three items do not
             fit beside a percentage in half a 560px sheet. Cutting it would drop the record,
             which is the half that is not already on the bracket behind this sheet. */}
@@ -103,7 +103,7 @@ function ClubChip({ team, seed, record, winP, wins, won, onOpenTeam }: {
           fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.35, mt: 0.15,
         }}>{[seed != null ? `${seed} seed` : null, team.city, record].filter(Boolean).join(' · ')}</Typography>
       </Box>
-      {/* A step BELOW the club name. The chip is about a club and the number is what is said
+      {/* A step BELOW the team name. The chip is about a team and the number is what is said
       about it; a step above, the reader's eye lands on the percentage first, in a row whose
       whole job is to say who is playing. */}
       {figure != null && (
@@ -140,7 +140,7 @@ function SectionHead({ label, detail }: { label: string; detail?: string | null 
 const dayOf = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })
 
-/** One club's line on a game tile. */
+/** One team's line on a game tile. */
 interface TileSide { team: WpblTeam | null | undefined; score?: number | null; won?: boolean }
 
 /** What a tile can say about its game, which decides everything about how it is drawn. */
@@ -150,7 +150,7 @@ type TileState = 'final' | 'live' | 'upcoming' | 'unneeded'
  *
  *  WHY TILES AND NOT ROWS. Home's scoreboard is gone for the offseason, so this sheet is now the
  *  route from the bracket to a postseason box score, and a hairline row with a hover tint did not
- *  read as something to press: it looked like a table. A bordered tile with the two clubs stacked
+ *  read as something to press: it looked like a table. A bordered tile with the two teams stacked
  *  the way every scoreboard stacks them, and a "Box score ›" in the link color at its foot, says
  *  what it does before anybody hovers. A game still to come gets the same frame with no link, so
  *  the difference between the two is the link and nothing else.
@@ -254,7 +254,7 @@ function GameTile({ n, date, time, state, away, home, onOpen, ariaLabel }: {
 /** Every game of the series as a tile: the ones played, the published fixtures still to come, and
  *  once the series is decided the ones it did not need.
  *
- *  THE LEAGUE PUBLISHES A SEAT, NOT A CLUB ("higher" or "lower" seed bats last), which is what
+ *  THE LEAGUE PUBLISHES A SEAT, NOT A TEAM ("higher" or "lower" seed bats last), which is what
  *  makes a fixture printable before anyone knows who is in it. The championship's five carry no
  *  seat at all, because the league has not said which end of the bracket bats last in which game,
  *  and a guessed "@" is exactly what that field exists not to print.
@@ -367,7 +367,7 @@ export default function SeriesPreview({ series, odds, teams, games, rows, onClos
 
   // SERIES LEADERS ONCE A GAME OF IT IS FINAL, the season's before that. Before first pitch the
   // season is the only evidence of who to watch; after it, the sheet is about this series, and a
-  // club's season leader who has gone 1-for-12 in it is not who led it. The switch waits for a
+  // team's season leader who has gone 1-for-12 in it is not who led it. The switch waits for a
   // FINAL, not a live game, because a line in progress would make the board move mid-inning.
   const seriesScope = seriesFinals.length > 0 && !!home && !!away
   const leaders = useMemo(() => {
@@ -394,7 +394,7 @@ export default function SeriesPreview({ series, odds, teams, games, rows, onClos
       maxWidth={{ xs: 560, md: 900 }} onClose={onClose}>
       <Box sx={{ px: 2, py: 1.75, display: 'flex', flexDirection: 'column', gap: 2.25 }}>
         {/* Who, and how likely. The same two facts the bracket box shows, at the size a sheet
-            can afford, and the only place in here a club is a link. */}
+            can afford, and the only place in here a team is a link. */}
         {/* STACKED ON A PHONE. Side by side at 375px each chip gets ~160px for a badge, a seed, a
             nickname and a percentage, and the nickname is what gives: "Heights" came out as
             "Hei…" on the one surface where this sheet is most likely to be opened. */}
@@ -426,7 +426,7 @@ export default function SeriesPreview({ series, odds, teams, games, rows, onClos
           <SeriesGames season={year} series={series} played={played} teams={teams} onOpenGame={onOpenGame} />
         </Box>
 
-        {/* TWO COLUMNS FROM md UP: how the clubs measure up, and who to watch on each. Both are
+        {/* TWO COLUMNS FROM md UP: how the teams measure up, and who to watch on each. Both are
             "away on the left, home on the right" boards of about the same height, so side by side
             they read as one comparison. */}
         <Box sx={{

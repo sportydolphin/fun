@@ -12,7 +12,7 @@
 
 Keep these through any redesign. They are why the page reads as a stat site and not a template.
 
-- **The club band.** Real club colors, contrast-checked, a portrait with room for the uniform, facts
+- **The team band.** Real team colors, contrast-checked, a portrait with room for the uniform, facts
   as labels ("Hometown", "Drafted"). It is the one decorative surface, and it earns it.
 - **Ranks in the cell.** "1st" under the HR figure, linked to the board it came from, shown only
   past a bar. Context without a sentence.
@@ -62,7 +62,7 @@ Keep these through any redesign. They are why the page reads as a stat site and 
 
 10. **The season picker and Regular / Playoffs / Both assume the WPBL.** A World Cup has a group
     stage and a Finals, a different year cadence, and no season to pick.
-11. **The band is a club band.** A World Cup-only player (about 200 of the 2026 field) has no club,
+11. **The band is a team band.** A World Cup-only player (about 200 of the 2026 field) has no team,
     and a WPBL player's national team is not shown anywhere. Hometown carries a country by
     accident ("San Diego, California, USA").
 12. **Every section assumes WPBL depth.** Run value, WPA, the matchups, the pitch profile and the
@@ -75,7 +75,7 @@ Keep these through any redesign. They are why the page reads as a stat site and 
 
 What separates a stat page from template output. Every change below is held to these.
 
-- **One accent per page: the club's** (or the national team's). Blue stays the rank and link color.
+- **One accent per page: the team's** (or the national team's). Blue stays the rank and link color.
   No second gradient, no glow, no colored icon beside each heading.
 - **Numbers carry the weight; labels stay quiet.** Large tabular figures, small uppercase labels,
   two or three type sizes on a screen.
@@ -111,7 +111,7 @@ What separates a stat page from template output. Every change below is held to t
 - **Clips placement** (finding 5). Placed under the first role's season on purpose, so the most
   human thing on the page is not last. Kept.
 - **The spray chart's red** (finding 6). The convention for the chart, and chosen so the field does
-  not read as more club chrome. Kept.
+  not read as more team chrome. Kept.
 - **The phone's role pills above the band** (finding 7). The same pinned control as Game Center's
   tabs over the same pager; inside each pane it would scroll away or be drawn twice. Kept.
 - **The pitch mix legend** (finding 8). It is a key to the colors, not a definition, and a chart's
@@ -124,12 +124,12 @@ serve, phone, desktop and side panel each:
 
 1. **Kelsie Whitmore**: two-way, WPBL plus a World Cup, the most content the page can hold.
 2. **A WPBL pitcher with no World Cup**: the most common page.
-3. **A World Cup-only player with five games**: the thinnest page, with no club.
+3. **A World Cup-only player with five games**: the thinnest page, with no team.
 
 Decide in Figma:
 
 - [ ] **Whether a headline earns its place back** (finding 1), knowing why the last one was removed.
-- [ ] **The band for two kinds of team.** A club band for a WPBL player, with the national team as
+- [ ] **The band for two kinds of team.** A team band for a WPBL player, with the national team as
   a fact ("Team USA" with a small flag) beside Hometown and Drafted. A national-team band, in the
   federation's colors, for a World Cup-only player.
 - [ ] **The career table by competition** (finding 13): grouped rows, one per season per

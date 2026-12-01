@@ -1,7 +1,7 @@
 """Generate the 1200x630 share cards behind og:image on WPBL player pages.
 
 A manual design task, not part of the build or any cron job, exactly like
-make-brand-icons.py. Run it when the roster changes, when someone changes club, or
+make-brand-icons.py. Run it when the roster changes, when someone changes team, or
 when the art changes, then commit whatever it rewrites.
 
     pip install Pillow fonttools brotli
@@ -89,12 +89,12 @@ def team_meta() -> dict:
     """Colors and names, parsed out of the WPBL_TEAMS block in constants.ts.
 
     Parsed rather than duplicated. The alternative is a second copy of four hex values
-    that nothing keeps in step with the site, so the day a club restyles, every share
+    that nothing keeps in step with the site, so the day a team restyles, every share
     card quietly keeps the old identity while every page shows the new one.
     """
     source = CONSTANTS.read_text(encoding="utf-8")
     # The logo imports, so the watermark reads the same file the site does instead of a
-    # second mapping of club to filename.
+    # second mapping of team to filename.
     files = dict(re.findall(r"import\s+(\w+)\s+from\s+'\./logos/([\w.-]+)'", source))
     out = {}
     for entry in re.finditer(r"\{([^{}]*\bcolor:[^{}]*)\}", source):
@@ -111,7 +111,7 @@ def team_meta() -> dict:
             "logo_file": files.get((re.search(r"\blogo:\s*(\w+)", body) or [None, ""])[1], ""),
             # Boston's mark is a finished lockup with its own opaque background, so it
             # cannot be ghosted: tinting it by its alpha paints a solid rectangle across
-            # the plate. Those clubs get no watermark rather than a green box.
+            # the plate. Those teams get no watermark rather than a green box.
             "logo_fill": bool(re.search(r"\blogoFill:\s*true", body)),
         }
     if len(out) < 4:
@@ -164,12 +164,12 @@ def luminance(c: tuple) -> float:
 
 
 def plate(color: tuple, secondary: tuple) -> Image.Image:
-    """The background: the club's color, lifted enough to read as a color.
+    """The background: the team's color, lifted enough to read as a color.
 
     Los Angeles is #000000. Painted literally, its card is a black rectangle that reads
     as a broken image rather than as a design, so every plate is floored at a luminance
-    where the eye can still see it is deliberate. The lift is toward the club's own
-    secondary, not toward grey, so a lifted plate still looks like that club.
+    where the eye can still see it is deliberate. The lift is toward the team's own
+    secondary, not toward grey, so a lifted plate still looks like that team.
     """
     base = color
     for _ in range(24):
@@ -197,10 +197,10 @@ def plate(color: tuple, secondary: tuple) -> Image.Image:
 
 
 def watermark(im: Image.Image, team: dict, secondary: tuple) -> None:
-    """The club mark, ghosted behind the player.
+    """The team mark, ghosted behind the player.
 
     The logos are transparent knockouts (see constants.ts), so they are recolored to the
-    club's secondary and dropped to a tenth opacity: at full strength the mark competes
+    team's secondary and dropped to a tenth opacity: at full strength the mark competes
     with the face, which is the one thing on the card a reader is meant to recognize.
     """
     logo_path = LOGOS / team["logo_file"]
@@ -307,7 +307,7 @@ def card(player: dict, team: dict, face, out_path: Path) -> None:
         y -= round(name_face.size * 1.16)
         draw.text((PAD * SS, y), line, font=name_face, fill=(255, 255, 255))
 
-    # The club's color as a rule above the name, which is the only place the secondary
+    # The team's color as a rule above the name, which is the only place the secondary
     # is used at full strength: as text it fails contrast on two of the four plates.
     y -= round(30 * SS)
     draw.rectangle([PAD * SS, y - round(8 * SS), PAD * SS + round(72 * SS), y], fill=secondary)
@@ -321,16 +321,16 @@ def card(player: dict, team: dict, face, out_path: Path) -> None:
 # The image behind a shared /wpbl/compare/<a>-vs-<b> link. A card per PAIR OF PLAYERS is out of
 # reach: composing two faces per request needs image work at the edge, which the zone does not
 # have (Cloudflare's transforms are off) and which a free Worker's CPU budget would not cover, and
-# drawing every pair ahead of time is 6,903 files. So the art is per pair of CLUBS, 16 of them in
-# the link's order (left is the first player's club), and the names and numbers are the card's
-# text, rewritten at the edge. Named `compare-<a>-<b>.webp` with the lowercased club ids, which is
+# drawing every pair ahead of time is 6,903 files. So the art is per pair of TEAMS, 16 of them in
+# the link's order (left is the first player's team), and the names and numbers are the card's
+# text, rewritten at the edge. Named `compare-<a>-<b>.webp` with the lowercased team ids, which is
 # what compareCardPath in src/wpbl/ogCard.ts asks for; the two must agree or the image 404s.
 
 
 def logo_tile(team: dict, size: int) -> Image.Image:
-    """The club mark on a rounded tile of the club's own color, ringed in its secondary.
+    """The team mark on a rounded tile of the team's own color, ringed in its secondary.
 
-    The club color, not white, because two of the four marks (New York, San Francisco) are
+    The team color, not white, because two of the four marks (New York, San Francisco) are
     white knockouts drawn for a dark ground and vanish on white; it is the ground the site puts
     them on too. The ring is what lifts the tile off a plate of the same color. Boston's mark is
     a finished lockup with its own background (`logoFill`), so it fills the tile.
@@ -422,9 +422,9 @@ def main() -> None:
         return
 
     rows = supabase("wpbl_players?select=name,position,team_id")
-    # A player's club here is "now", which is the right answer for art regenerated when
+    # A player's team here is "now", which is the right answer for art regenerated when
     # the roster moves, and the reason this script is in the trade checklist rather than
-    # in the build: a card left alone after a trade shows the old club forever.
+    # in the build: a card left alone after a trade shows the old team forever.
     by_slug = {}
     for row in rows:
         by_slug.setdefault(slugify(row["name"]), row)

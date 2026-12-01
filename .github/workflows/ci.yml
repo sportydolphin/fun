@@ -159,7 +159,7 @@ jobs:
   # the preview pane is known to work on Linux, and keeps them as an artifact to look at.
   #
   # The eight seasons slices sweep every page with a season menu against the dev fake 2027 (--seasons):
-  # each Stats board, Standings, the clubs and a series, on the default year, on 2026 and on every
+  # each Stats board, Standings, the teams and a series, on the default year, on 2026 and on every
   # season. The league has one season until spring 2027, so without them the two-season layouts (the
   # menu, "All seasons", a Year column, years on dates) would first be looked at by a reader. Eight,
   # because each case first loads the schedule page to build the fake year, so a seasons case costs

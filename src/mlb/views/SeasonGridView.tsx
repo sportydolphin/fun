@@ -33,19 +33,19 @@ import { useStagesFit } from '../../ui/names'
 // "WPBL's Stats boards on MLB"). One component because they are one table with two kinds of row,
 // which is also how WPBL draws them: the same frame, header, league row and sorted-column tint as
 // Players (statsTable.tsx), minus what only a player board needs (career, Standard and Advanced).
-// Teams answers all three sides, Fielding included (the clubs' own fielding lines), since Oct 2026.
+// Teams answers all three sides, Fielding included (the teams' own fielding lines), since Oct 2026.
 //
 // ON A PHONE, PLAYERS' RANKED LIST (StatsRankedList), with the table behind the same "Full table"
 // preference. Until Oct 2026 these two drew the desktop grid at 375px, the only boards that did:
-// a club's name ran out of its column ("Diamondb…"), Fielding's position chips wrapped to three
+// a team's name ran out of its column ("Diamondb…"), Fielding's position chips wrapped to three
 // rows before a fielder was on screen, and the ranked stat was the one number frozen in place.
 //
 // EACH BOARD READS FOR ITSELF, on mount, as WPBL's Tracked board does, rather than through
-// useMlbState: nothing else in the section wants these rows, and the club lines it reads are the
+// useMlbState: nothing else in the section wants these rows, and the team lines it reads are the
 // cached ones the team page and Charts already share (fetchAllTeamStats).
 //
 // The side and the season are the section's, so a reader who switches from Players to Teams keeps
-// looking at the same season's pitching. The sort, the position and the club are the board's own,
+// looking at the same season's pitching. The sort, the position and the team are the board's own,
 // but held by the section too (useMlbState), because the address carries them and Back restores
 // them: /mlb/fielding?pos=SS&team=mariners&sort=e is a link anyone can send.
 
@@ -56,7 +56,7 @@ export interface SeasonGridViewProps {
   boardTabs: React.ReactNode
   isDesktop: boolean
   lbGroup: 'hitting' | 'pitching'
-  /** Teams on its Fielding side: the clubs' fielding lines. Fielding (the player board) always is. */
+  /** Teams on its Fielding side: the teams' fielding lines. Fielding (the player board) always is. */
   fielding: boolean
   /** The Stats tab's Hitting / Pitching / Fielding switch, built once by the section (MlbStats). */
   sideSwitch: React.ReactNode
@@ -75,16 +75,16 @@ export interface SeasonGridViewProps {
   club: number | null
   setClub: (id: number | null) => void
   /** Fielding's Qualified chip, held by the section so the address carries it. Null is the
-   *  board's default: qualified for the league, everyone for one club. */
+   *  board's default: qualified for the league, everyone for one team. */
   qualified: boolean | null
   setQualified: (q: boolean | null) => void
-  /** The row a link came to see (a club on Teams, a player on Fielding), tinted and scrolled to. */
+  /** The row a link came to see (a team on Teams, a player on Fielding), tinted and scrolled to. */
   highlightId: number | null
   setHighlightId: (id: number | null) => void
 }
 
 const POSITION_OPTIONS = [{ value: 'all', label: 'All' }, ...FIELDING_POSITIONS.map(p => ({ value: p, label: p }))]
-const CLUB_OPTIONS = [{ value: '', label: 'All clubs' }, ...[...MLB_CLUBS]
+const CLUB_OPTIONS = [{ value: '', label: 'All teams' }, ...[...MLB_CLUBS]
   .sort((a, b) => (TEAM_NICKNAME[a.id] ?? a.name).localeCompare(TEAM_NICKNAME[b.id] ?? b.name))
   .map(c => ({ value: String(c.id), label: TEAM_NICKNAME[c.id] ?? c.name }))]
 /** A row's height, in rem because it holds a name over a position, so it grows with the type. Fixed
@@ -108,7 +108,7 @@ const SAMPLE: Record<string, string> = {
   sba: '58', csPct: '.342', pb: '6',
 }
 
-/** A club's fielding totals, wider than any fielder's: a season of innings is five digits. */
+/** A team's fielding totals, wider than any fielder's: a season of innings is five digits. */
 const TEAM_FIELDING_SAMPLE: Record<string, string> = {
   g: '162', gs: '162', inn: '13023.0', tc: '6038', po: '4385', a: '1653', e: '118', dp: '163',
   fpct: '.990', rf9: '4.26', sba: '160', cs: '51', csPct: '.325', pb: '16',
@@ -116,8 +116,8 @@ const TEAM_FIELDING_SAMPLE: Record<string, string> = {
 
 interface Loaded { key: string; rows: GridRow[]; teamGames: Map<number, number> }
 
-/** A club in the frozen name column: its nickname, or its abbreviation when the nickname does not
- *  fit (CLAUDE.md's rule for names, applied to a club), never "Diamondb…". */
+/** A team in the frozen name column: its nickname, or its abbreviation when the nickname does not
+ *  fit (CLAUDE.md's rule for names, applied to a team), never "Diamondb…". */
 function ClubName({ teamId, name, sx }: { teamId: number; name: string; sx: object }) {
   const { ref, stage } = useStagesFit<HTMLSpanElement>([name, TEAM_ABBR[teamId] ?? name])
   return <Typography component="span" ref={ref} sx={sx}>{stage ? (TEAM_ABBR[teamId] ?? name) : name}</Typography>
@@ -129,18 +129,18 @@ export function SeasonGridView({
   qualified: qualifiedProp, setQualified: setQualifiedProp,
 }: SeasonGridViewProps) {
   const teams = kind === 'teams'
-  // The side the rows are: a club's bat or arm, or a glove (every Fielding row, and Teams on Fielding).
+  // The side the rows are: a team's bat or arm, or a glove (every Fielding row, and Teams on Fielding).
   const teamFielding = teams && fielding
   const side: 'hitting' | 'pitching' | 'fielding' = teams && !fielding ? lbGroup : 'fielding'
   const position = teams ? 'all' : posProp
   const club = teams ? null : clubProp
-  // One club's fielders open on everyone, as WPBL's roster link opens its board: the bar would leave a
-  // club's page showing eight of the names the reader had just been reading.
+  // One team's fielders open on everyone, as WPBL's roster link opens its board: the bar would leave a
+  // team's page showing eight of the names the reader had just been reading.
   const qualified = qualifiedProp ?? club == null
   const setQualified = (next: boolean | ((q: boolean) => boolean)) =>
     setQualifiedProp(typeof next === 'function' ? next(qualified) : next)
-  // A new club starts from its own default. Not on the first render, which is the address's
-  // choice arriving (a reload of one club's fielders, qualified).
+  // A new team starts from its own default. Not on the first render, which is the address's
+  // choice arriving (a reload of one team's fielders, qualified).
   const clubSeen = useRef(club)
   useEffect(() => {
     if (clubSeen.current === club) return
@@ -169,8 +169,8 @@ export function SeasonGridView({
         ? new Map([...r].map(([id, line]) => [id, p.has(id) ? combineFieldingLines(line, p.get(id)) : line] as [number, any]))
         : combineTeamLines(r, p))
       : fetchAllTeamStats(group, vizSeason, gameScope === 'post' ? 'P' : 'R')
-    // Fielding qualifies each row on its club's games IN THE SAME GAMES, which the clubs' own lines
-    // carry: a catcher's half of a club's playoff games, not of its season.
+    // Fielding qualifies each row on its team's games IN THE SAME GAMES, which the teams' own lines
+    // carry: a catcher's half of a team's playoff games, not of its season.
     const games = clubLines('hitting')
       .then(m => new Map([...m].map(([id, s]) => [id, Number(s?.gamesPlayed) || 0] as [number, number])))
     const rows: Promise<GridRow[]> = teams
@@ -190,7 +190,7 @@ export function SeasonGridView({
   const loading = !data && failed !== loadKey
 
   // ── Columns and sort ───────────────────────────────────────────────────
-  // A club's fielding is every position's, so its battery columns (SB allowed, CS, PB) are the club's.
+  // A team's fielding is every position's, so its battery columns (SB allowed, CS, PB) are the team's.
   const defs: StatDef[] = teamFielding ? fieldingDefsFor('C')
     : teams ? (lbGroup === 'hitting' ? HITTING_STAT_DEFS : PITCHING_STAT_DEFS)
     : fieldingDefsFor(position)
@@ -220,7 +220,7 @@ export function SeasonGridView({
     () => (data?.rows ?? []).filter(r => teams
       || ((position === 'all' ? r.position !== 'P' : r.position === position) && (club == null || r.teamId === club))),
     [data, teams, position, club])
-  // Thirty clubs all qualify; the bar is a fielder's. Rate columns only, as on Players: a part-time
+  // Thirty teams all qualify; the bar is a fielder's. Rate columns only, as on Players: a part-time
   // fielder can lead in assists, never in fielding percentage off eleven chances.
   const canQualify = !teams && !!activeDef.isRate
   const qualifies = (r: GridRow) => !data || fieldingQualified(r, data.teamGames.get(r.teamId) ?? Math.max(0, ...data.teamGames.values()))
@@ -254,15 +254,15 @@ export function SeasonGridView({
   const [atStart, setAtStart] = useState(true)
   const leagueCell = (def: StatDef) => (league && def.isRate ? def.format(def.getValue(league)) : '')
 
-  // Capped as Players is, with the rest one tap away. Thirty clubs fit under the cap's spirit and
-  // are drawn whole: a club board that hid five clubs would be hiding the question.
+  // Capped as Players is, with the rest one tap away. Thirty teams fit under the cap's spirit and
+  // are drawn whole: a team board that hid five teams would be hiding the question.
   const [open, setOpen] = useState<string | null>(null)
   const boardKey = `${loadKey}|${position}|${club}|${activeDef.key}|${asc}|${qualified}`
   // A picked-out row past the cap stretches it to include them, as Players' does.
   const cap = Math.max(TABLE_CAP, hlIdx + 1)
   const canCap = !teams && ranked.length > cap
   const shown = canCap && open !== boardKey ? ranked.slice(0, cap) : ranked
-  const noun = teams ? 'clubs' : 'fielders'
+  const noun = teams ? 'teams' : 'fielders'
 
   // ── Drawing ────────────────────────────────────────────────────────────
   const thSx = {
@@ -286,7 +286,7 @@ export function SeasonGridView({
     <Box component="thead">
       <Box component="tr">
         <Box component="th" sx={{ ...thSx, ...nameColSx, zIndex: 4, color: 'text.disabled', textTransform: 'uppercase' }}>
-          {teams ? 'Club' : 'Player'}
+          {teams ? 'Team' : 'Player'}
         </Box>
         {cols.map(def => {
           const on = def.key === activeDef.key
@@ -346,7 +346,7 @@ export function SeasonGridView({
   // Anything off the board's default, for the dot on the phone's pill.
   const filtersSet = vizSeason !== CURRENT_SEASON || gameScope !== 'regular'
     || (!teams && (position !== 'all' || club != null || (canQualify && qualified !== (club == null))))
-  // The rows as the phone's list reads them: a club's id stands in for the player's on Teams, which
+  // The rows as the phone's list reads them: a team's id stands in for the player's on Teams, which
   // is what its highlight and its key read.
   const listRows = ranked.map(r => ({
     playerId: r.playerId ?? r.teamId, playerName: r.name, teamId: r.teamId, teamAbbr: TEAM_ABBR[r.teamId] ?? '',
@@ -360,9 +360,9 @@ export function SeasonGridView({
     setHighlightId(null)
   }
 
-  // Every row while loading is a row of the loaded table's height: thirty clubs, or the fielders'
+  // Every row while loading is a row of the loaded table's height: thirty teams, or the fielders'
   // cap, which a season's qualified fielders always fill.
-  // Twelve clubs reach a postseason under the format in place since 2022.
+  // Twelve teams reach a postseason under the format in place since 2022.
   const skeletonRows = teams ? (gameScope === 'post' ? 12 : 30) : TABLE_CAP
 
   return (
@@ -389,7 +389,7 @@ export function SeasonGridView({
               </FilterChip>
             ))}
           </Box>
-          {/* Allowed to shrink and wrap inside itself: on Fielding this group is the games, the club,
+          {/* Allowed to shrink and wrap inside itself: on Fielding this group is the games, the team,
               the season and the bar. */}
           <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap', minWidth: 0 }}>
             {/* Players' chips (src/ui/FilterChip), the same three words in the same order. */}
@@ -401,7 +401,7 @@ export function SeasonGridView({
             <Box sx={{ width: '1px', alignSelf: 'stretch', bgcolor: 'divider', mx: 0.25, flexShrink: 0 }} />
             {!teams && (
               <FilterSelect
-                ariaLabel="Club"
+                ariaLabel="Team"
                 value={club == null ? '' : String(club)}
                 options={CLUB_OPTIONS}
                 onChange={v => choose(setClub)(v ? Number(v) : null)}
@@ -556,7 +556,7 @@ export function SeasonGridView({
             canQualify={canQualify} qualified={qualified} onQualified={() => setQualified(q => !q)}
             choices={teams ? undefined : [
               { title: 'Position', options: POSITION_OPTIONS, value: position, onChange: v => choose(setPosition)(v as FieldingPosition | 'all') },
-              { title: 'Club', options: CLUB_OPTIONS, value: club == null ? '' : String(club), onChange: v => choose(setClub)(v ? Number(v) : null) },
+              { title: 'Team', options: CLUB_OPTIONS, value: club == null ? '' : String(club), onChange: v => choose(setClub)(v ? Number(v) : null) },
             ]} />} />
       )}
     </Box>

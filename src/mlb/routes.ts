@@ -1,9 +1,9 @@
-// The MLB section's URL map: a path per tab, per club and per player.
+// The MLB section's URL map: a path per tab, per team and per player.
 //
 // PATHS, NOT A QUERY STRING, for the reason WPBL moved on Aug 21, 2026 (see src/wpbl/routes.ts).
 // Until Oct 2026 every MLB screen was `/mlb?view=…&pid=…`, which a search engine reads as ONE
 // page: one title, one canonical, one thing it could rank, for a section with seven tabs, thirty
-// clubs and every player in the majors. It also meant Cloudflare's analytics could not tell the
+// teams and every player in the majors. It also meant Cloudflare's analytics could not tell the
 // tabs apart, and that a pushState carried the CURRENT address rather than the destination, so
 // the stale-build reload in lib/staleBuild.ts reloaded the page the reader was leaving.
 //
@@ -37,7 +37,7 @@ export const isMlbStatsBoard = (v: unknown): v is MlbStatsBoard =>
 export const MLB_STATS_TABS = ['leaderboard', 'stats', 'teamStats', 'bests', 'find'] as const
 export type MlbStatsTab = (typeof MLB_STATS_TABS)[number]
 
-/** The two club boards drawn by VizView, which carry a season on the address and nothing else: no
+/** The two team boards drawn by VizView, which carry a season on the address and nothing else: no
  *  side, no regular / postseason choice. */
 export const isMlbChartsView = (v: unknown): v is 'viz' | 'reportCards' => v === 'viz' || v === 'reportCards'
 
@@ -61,7 +61,7 @@ export const MLB_VIEW_PATHS: Record<Exclude<MlbView, 'search'>, string> = {
   standings:   '/mlb/standings',
   leaderboard: '/mlb/leaders',
   stats:       '/mlb/stats',
-  // Not /mlb/teams/stats: everything under /mlb/teams/ is a club, and a club slug is the nickname.
+  // Not /mlb/teams/stats: everything under /mlb/teams/ is a team, and a team slug is the nickname.
   teamStats:   '/mlb/team-stats',
   fielding:    '/mlb/fielding',
   // The two boards on the mirrored box scores (seasonLines.ts), WPBL's Bests and Find.
@@ -92,19 +92,19 @@ export function mlbNavKeyFromPath(pathname: string): MlbNavKey | null {
   if (p === MLB_BASE) return 'home'
   if (p === MLB_VIEW_PATHS.scores) return 'scores'
   // Charts is a mode of Standings: run differential and payroll against wins are questions about
-  // how the clubs stand, and it was the one Stats board with no Hitting / Pitching / Fielding side.
+  // how the teams stand, and it was the one Stats board with no Hitting / Pitching / Fielding side.
   if (p === MLB_VIEW_PATHS.standings || p === MLB_VIEW_PATHS.viz) return 'standings'
   if (MLB_STATS_BOARDS.some(b => MLB_VIEW_PATHS[b] === p)) return 'stats'
   if (p === MLB_TEAMS_BASE || p.startsWith(`${MLB_TEAMS_BASE}/`)) return 'teams'
   return null
 }
 
-// ─── Clubs ────────────────────────────────────────────────────────────────────
+// ─── Teams ────────────────────────────────────────────────────────────────────
 //
-// WRITTEN OUT, NOT DERIVED FROM THE API. The edge, the sitemap and seo.ts all need a club's URL
-// with no StatsAPI call behind them, and there are thirty clubs that change about once a decade.
+// WRITTEN OUT, NOT DERIVED FROM THE API. The edge, the sitemap and seo.ts all need a team's URL
+// with no StatsAPI call behind them, and there are thirty teams that change about once a decade.
 // The slug is the nickname, which is unique across the league and is what a reader types; the id
-// is StatsAPI's and never changes when a club moves or renames (Oakland is still 133 in Sacramento).
+// is StatsAPI's and never changes when a team moves or renames (Oakland is still 133 in Sacramento).
 // A rename means editing a slug here and adding a 301 from the old one in public/_redirects.
 
 export interface MlbClub { id: number; slug: string; name: string }
@@ -144,7 +144,7 @@ export const MLB_CLUBS: readonly MlbClub[] = [
 
 export const mlbClubById = (id: number): MlbClub | undefined => MLB_CLUBS.find(c => c.id === id)
 
-/** A club's page. An id that is not one of the thirty (an All-Star side, a stale link) has no
+/** A team's page. An id that is not one of the thirty (an All-Star side, a stale link) has no
  *  page, and lands on the Teams tab rather than on a URL that would 404. */
 export function mlbTeamPath(teamId: number): string {
   const club = mlbClubById(teamId)
@@ -194,8 +194,8 @@ export function mlbPlayerIdFromPath(pathname: string): number | null {
 // (state/sheetHistory.ts), so it is in the bar exactly while the sheet is up and Back takes it
 // away with the sheet. Landed on cold, the page under it is Scores (state/GameRoute.tsx).
 //
-// THE PK ALONE, with no matchup in the slug. A game's clubs and date are fixed, but a postseason
-// game is published before its clubs are known ("HOU/CWS"), so a slug written then would be wrong
+// THE PK ALONE, with no matchup in the slug. A game's teams and date are fixed, but a postseason
+// game is published before its teams are known ("HOU/CWS"), so a slug written then would be wrong
 // by the time anyone shared it, and the id is what StatsAPI resolves on anyway.
 
 export function mlbGamePath(gamePk: number): string {
@@ -222,7 +222,7 @@ export function mlbLegacyGamePk(search: string): number | null {
 // ─── Postseason series ────────────────────────────────────────────────────────
 //
 // /mlb/postseason/<season>/<slot>: the series sheet, a sheet over Standings exactly as a game is a
-// sheet over Scores. The SLOT, not the clubs: the bracket is published before most of its clubs are
+// sheet over Scores. The SLOT, not the clubs: the bracket is published before most of its teams are
 // known, so "alds-1" is the only name the series has from the day the field is set, and it never
 // changes. The slots are StatsAPI's series ids (postseason.ts), restated here because this file
 // imports nothing. The season is in the path so a link shared in October still means that October
@@ -230,7 +230,7 @@ export function mlbLegacyGamePk(search: string): number | null {
 
 export const MLB_POSTSEASON_BASE = '/mlb/postseason'
 
-/** StatsAPI series id to slot. The 12-club format these ids describe began in 2022. */
+/** StatsAPI series id to slot. The 12-team format these ids describe began in 2022. */
 export const MLB_SERIES_SLUGS = {
   F_1: 'al-wild-card-1', F_2: 'al-wild-card-2', F_3: 'nl-wild-card-1', F_4: 'nl-wild-card-2',
   D_1: 'alds-1', D_2: 'alds-2', D_3: 'nlds-1', D_4: 'nlds-2',
@@ -441,19 +441,19 @@ export interface MlbSnapshot {
    *  section parses it, and drops what it does not know. */
   who?: string | null
   /** Qualified or Everyone on Players and Fielding, left off when it is the board's own default
-   *  (qualified, or everyone on one club's fielders). `who=all` / `who=qualified` on the address,
+   *  (qualified, or everyone on one team's fielders). `who=all` / `who=qualified` on the address,
    *  as WPBL's board spells it. A reload used to drop it. */
   qualified?: boolean | null
   /** Advanced rather than Standard columns on Players, `cols=advanced` on the address. Not `view`,
    *  which is the pre-Oct 2026 page param, and WPBL's board spells it the same. */
   advanced?: boolean
-  /** Fielding's club filter, by id; the address spells it as the club's slug. Not `teamId`, which
-   *  is a club's own PAGE: this is a board narrowed to one club's fielders. */
+  /** Fielding's team filter, by id; the address spells it as the team's slug. Not `teamId`, which
+   *  is a team's own PAGE: this is a board narrowed to one team's fielders. */
   club?: number | null
   /** Find's conditions, in the finder's own grammar (`so.gte.10~bb.lte.0`; src/league/finder.ts).
    *  Kept as the string here because this module imports nothing; the section decodes it. */
   find?: string | null
-  /** Find's club, its opponent, and home or away. The clubs go on the address as slugs. */
+  /** Find's team, its opponent, and home or away. The teams go on the address as slugs. */
   findTeam?: number | null
   findOpp?: number | null
   findVenue?: 'home' | 'away' | null
@@ -554,7 +554,7 @@ export function mlbSnapshotFromUrl(pathname: string, search: string): MlbSnapsho
     snap.dir = dir === 'asc' || dir === 'desc' ? dir : null
   }
   if (v === 'fielding') {
-    // A position or a club the board does not know reads as All: a stale or hand-edited link
+    // A position or a team the board does not know reads as All: a stale or hand-edited link
     // should open the board rather than an empty one.
     const pos = q.get('pos')
     snap.pos = isFieldingPosition(pos) ? pos : null
@@ -702,7 +702,7 @@ export const MLB_MORE: readonly MlbMoreRow[] = [
   { key: 'milestones',  group: 'Trackers',  href: `${MLB_BASE}?open=milestones`,  label: 'Milestone Watch',  hint: 'Career milestones in reach' },
   { key: 'moves',       group: 'Trackers',  href: `${MLB_BASE}?open=rosterMoves`, label: 'Roster moves',     hint: 'Trades, signings, call-ups and DFAs' },
   { key: 'bracket',     group: 'Standings', href: `${MLB_VIEW_PATHS.standings}?open=bracket`, label: 'Postseason bracket', hint: 'Every series, game by game' },
-  { key: 'odds',        group: 'Standings', href: `${MLB_VIEW_PATHS.standings}?open=odds`,    label: 'Playoff odds',       hint: 'Every club, simulated nightly' },
+  { key: 'odds',        group: 'Standings', href: `${MLB_VIEW_PATHS.standings}?open=odds`,    label: 'Playoff odds',       hint: 'Every team, simulated nightly' },
   { key: 'charts',      group: 'Standings', href: MLB_VIEW_PATHS.viz,             label: 'Charts & payroll', hint: 'Run differential, ERA vs OPS, payroll vs win%', page: true },
   // The event's name restated rather than imported, since this file imports nothing (EVENTS in
   // lib/analytics.ts has it as MLB_COMPARE_OPENED).

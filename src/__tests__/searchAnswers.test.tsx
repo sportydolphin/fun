@@ -411,11 +411,11 @@ describe('WPBL: a place on the board, and the league line', () => {
     expect(wpblPlayerAnswer(players[2], ask({ hitting: 'avg' }), board(2026), players)).toBe('1.000 AVG · 2026')
   })
 
-  it("reads the league's own line, a count per club game, and the line with no stat", () => {
+  it("reads the league's own line, a count per team game, and the line with no stat", () => {
     const b = board(2026)
     expect(wpblLeagueAnswers({ columns: { hitting: 'avg' }, lean: 'hitting', perGame: false }, b))
       .toEqual([expect.objectContaining({ title: 'League AVG', detail: '.333 · 2026', href: '/wpbl/stats?board=teams&side=hitting&sort=avg&season=2026' })])
-    // Five home runs over two finals, four club games.
+    // Five home runs over two finals, four team games.
     expect(wpblLeagueAnswers({ columns: { hitting: 'hr', pitching: 'hr' }, lean: 'hitting', perGame: true }, b))
       .toEqual([expect.objectContaining({ title: 'HR per team game', detail: '1.25 · 2026' })])
     expect(wpblLeagueAnswers({ columns: { hitting: 'avg' }, lean: 'hitting', perGame: true }, b)).toEqual([])

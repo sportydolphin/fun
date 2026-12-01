@@ -20,7 +20,7 @@ import {
 import type { InternationalEvent } from '../intl/wbsc/international'
 import type { WpblPlayer, WpblTeam } from './types'
 
-// /admin → Projections: the 2027 projections while they are built, owner-only because a club is
+// /admin → Projections: the 2027 projections while they are built, owner-only because a team is
 // still mostly unsigned (6 to 9 of 20 when this opened, Nov 20, 2026), and a projected roster that
 // is half empty reads as a ranking it is not. The model is derive/projections.ts, which says why
 // every constant is what it is. Public once the draft and free agency fill the rosters.
@@ -149,11 +149,11 @@ export default function AdminProjections() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Card title="Returning production" info={`Each club's ${FROM} regular season held by the players still with it for ${ROSTER_SEASON}. Added: players from another club's ${FROM} roster, and their WAR there.`}>
-        <Table cols={['Club', 'Back', 'PA', 'IP', 'WAR back', 'WAR', 'Added', 'WAR added']} widths="minmax(6rem, 1fr) repeat(7, 4.5rem)"
+      <Card title="Returning production" info={`Each team's ${FROM} regular season held by the players still with it for ${ROSTER_SEASON}. Added: players from another team's ${FROM} roster, and their WAR there.`}>
+        <Table cols={['Team', 'Back', 'PA', 'IP', 'WAR back', 'WAR', 'Added', 'WAR added']} widths="minmax(6rem, 1fr) repeat(7, 4.5rem)"
           rows={returning.map(c => [
             teamName(c.teamId), `${c.back}/${c.players}`, pct(c.pa.back, c.pa.total), pct(c.outs.back, c.outs.total),
-            // WAR, not a share of it: a club's total can sit at or under zero, where a share means nothing.
+            // WAR, not a share of it: a team's total can sit at or under zero, where a share means nothing.
             c.war ? c.war.back.toFixed(1) : '—', c.war ? c.war.total.toFixed(1) : '—',
             String(c.added.players), c.added.war == null ? '—' : c.added.war.toFixed(1),
           ])} />
@@ -170,7 +170,7 @@ export default function AdminProjections() {
       </ChipRow>
 
       <Card title="Hitters" info={`Projected rates. Range: wRC+ over a ${model?.hitterN ?? '—'} PA season, 10th to 90th percentile. Own: the share of the projection that is the player's own line and World Cup, the rest is league average.`}>
-        <Table cols={['Player', 'Club', 'PA', 'WC PA', 'AVG/OBP/SLG', 'wRC+', 'Range', 'Own']}
+        <Table cols={['Player', 'Team', 'PA', 'WC PA', 'AVG/OBP/SLG', 'wRC+', 'Range', 'Own']}
           widths="minmax(8rem, 1.4fr) 4.5rem 3rem 3.5rem 8.5rem 3rem 5.5rem 3rem"
           rows={hitters.map(h => [
             <NameText key="n" name={byId.get(h.id)?.name ?? h.id} sx={{ fontSize: 'inherit' }} />, teamName(clubOf(h.id)),
@@ -183,7 +183,7 @@ export default function AdminProjections() {
       </Card>
 
       <Card title="Pitchers" info={`Projected rates. Range: FIP over a ${model?.pitcherN ?? '—'} batter season, 10th to 90th percentile.`}>
-        <Table cols={['Player', 'Club', 'BF', 'WC BF', 'K%', 'BB%', 'FIP', 'Range', 'Own']}
+        <Table cols={['Player', 'Team', 'BF', 'WC BF', 'K%', 'BB%', 'FIP', 'Range', 'Own']}
           widths="minmax(8rem, 1.4fr) 4.5rem 3rem 3.5rem 3.5rem 3.5rem 3.5rem 6rem 3rem"
           rows={pitchers.map(h => [
             <NameText key="n" name={byId.get(h.id)?.name ?? h.id} sx={{ fontSize: 'inherit' }} />, teamName(clubOf(h.id)),

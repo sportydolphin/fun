@@ -160,7 +160,7 @@ export const MLB_RULES: MlbRule[] = [
   {
     id: 'postseason',
     question: 'How does the postseason work?',
-    answer: 'Twelve clubs, six from each league: the three division winners and three wild cards. The two '
+    answer: 'Twelve teams, six from each league: the three division winners and three wild cards. The two '
       + 'best division winners in each league skip the best-of-three Wild Card Series; then come the '
       + 'best-of-five Division Series and the best-of-seven League Championship Series and World Series.',
     source: 'league',

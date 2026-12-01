@@ -23,7 +23,7 @@
  *   "WPBL Highlights: San Francisco @ Los Angeles | August 7, 2026"
  *   "WPBL Highlights: Los Angeles Queens @ New York Heights | August 1st, 2026"
  * i.e. `<away> @ <home> | <Month Day[, ordinal], Year>`. The away/home segments may or may
- * not include the club nickname, and the date may carry an ordinal suffix: the parser
+ * not include the team nickname, and the date may carry an ordinal suffix: the parser
  * tolerates both. Anything that isn't a recognizable "<team> @ <team>" highlight is stored
  * with game_id null (podcasts, league features) so the rail can still show it if we want.
  *
@@ -32,7 +32,7 @@
  *   node --env-file=.env scripts/sync-wpbl-youtube.mjs --dry-run   # anon key, writes nothing
  *   ... --all   # every upload, not the latest 25 (needs YOUTUBE_API_KEY; for adding a channel)
  *   ... --reclassify   # re-run the classifiers over every stored row; no YouTube call
- *   ... --relink       # re-tag every Short with its game, play, players and club; no YouTube call
+ *   ... --relink       # re-tag every Short with its game, play, players and team; no YouTube call
  *
  * Source: prefers the YouTube Data API v3 when YOUTUBE_API_KEY is set (reliable from CI
  * datacenter IPs), otherwise falls back to the public RSS feed (keyless, but YouTube
@@ -379,7 +379,7 @@ export const CHANNELS = [
       // night of Aug 28, and that game has no other reel.
       HccwYeRm0GA: '2026-08-28',
       // "Semifinal B - Game 2 | New York Heights @ Los Angeles Queens | Sept. 10": the title kept
-      // Game 1's date, so it matched Game 1 (a flip of the same clubs) and Game 2 had no reel.
+      // Game 1's date, so it matched Game 1 (a flip of the same teams) and Game 2 had no reel.
       'vVlCL0H-7no': '2026-09-12',
     },
   },
@@ -498,8 +498,8 @@ async function fetchEntries(channelId) {
 /**
  * What one upload is and which game it belongs to, from its title alone.
  *
- * `gameByKey` is keyed `date|away|home`. When the title names the clubs the other way round
- * (the fan channel writes "LA Queens vs. NY Heights" whichever club was at home) the flip is
+ * `gameByKey` is keyed `date|away|home`. When the title names the teams the other way round
+ * (the fan channel writes "LA Queens vs. NY Heights" whichever team was at home) the flip is
  * tried, and the hints are then taken from the GAME rather than the title, so the card's
  * "away @ home" badges say what happened rather than what the title's word order implied.
  */
@@ -590,7 +590,7 @@ const RETAG_WINDOW_MS = 72 * 3600 * 1000
 const CLIP_GAME_LOOKBACK_MS = 49 * 3600 * 1000
 
 /**
- * Tag Shorts with the game, at-bat, players and club they show (wpbl_video_tags), by matching
+ * Tag Shorts with the game, at-bat, players and team they show (wpbl_video_tags), by matching
  * each title against play-by-play. The matching is scripts/wpbl-clip-tags.mjs; this loads its
  * inputs and writes its answers.
  *

@@ -4,11 +4,11 @@
  *
  * A SECOND SOURCE, AND THE ONLY ONE THAT KNOWS SOME THINGS. Everything else in this section
  * mirrors the stats feed (stats.womensprobaseballleague.com/v1), which will not carry a game
- * row until it has two clubs to put on it. That is fine for a regular season and useless for a
- * postseason whose clubs are settled by the last game of the regular one: on Sep 6, 2026 the
+ * row until it has two teams to put on it. That is fine for a regular season and useless for a
+ * postseason whose teams are settled by the last game of the regular one: on Sep 6, 2026 the
  * feed held 61 rows, every one of them `game_type: 'regular'`, while the league's own website
  * had all eleven postseason games with dates, first-pitch times, ticket links, and for the six
- * semifinal games WHICH CLUB BATS LAST. The section printed the postseason with no home club
+ * semifinal games WHICH TEAM BATS LAST. The section printed the postseason with no home team
  * for three days because nobody had looked here.
  *
  * WHAT IT IS FOR, precisely: a game the stats feed has not published yet. Scores, box scores,
@@ -127,12 +127,12 @@ function toRow(ev, teamIds) {
   if (ev?.id == null || !ev?.start) return null
   const home = String(p.homeAbbr ?? '').trim().toUpperCase()
   const away = String(p.awayAbbr ?? '').trim().toUpperCase()
-  // An abbreviation we do not know is a new club or a renamed one, and either way is something
+  // An abbreviation we do not know is a new team or a renamed one, and either way is something
   // for a person to look at rather than a foreign-key violation at 4am. The row is stored
-  // without the club instead: the game, its date and its tickets are all still true.
+  // without the team instead: the game, its date and its tickets are all still true.
   const known = (abbr) => (abbr && teamIds.has(abbr) ? abbr : null)
   if ((home && !teamIds.has(home)) || (away && !teamIds.has(away))) {
-    console.warn(`unknown club abbreviation on event ${ev.id}: ${away || '-'} @ ${home || '-'}`)
+    console.warn(`unknown team abbreviation on event ${ev.id}: ${away || '-'} @ ${home || '-'}`)
   }
   const now = new Date().toISOString()
   return {
@@ -210,7 +210,7 @@ async function main() {
   const post = rows.filter(r => r.round)
   console.log(`Calendar: ${events.length} events, ${rows.length} rows (${post.length} postseason).`)
   for (const r of post) {
-    const clubs = r.home_team_id ? `${r.away_team_id} @ ${r.home_team_id}` : 'clubs TBD'
+    const clubs = r.home_team_id ? `${r.away_team_id} @ ${r.home_team_id}` : 'teams TBD'
     console.log(`  ${r.game_date} ${r.start_time.padStart(8)}  ${r.round}${r.series_key ?? ''} G${r.game_number}  ${clubs}`)
   }
 

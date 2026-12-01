@@ -48,7 +48,7 @@ describe('otherSectionPath', () => {
     expect(otherSectionPath('/wpbl/stats', true, '?board=find')).toBe('/mlb/find')
   })
 
-  it('sends a page with no counterpart to Home, and a club page to Teams', () => {
+  it('sends a page with no counterpart to Home, and a team page to Teams', () => {
     expect(otherSectionPath('/mlb/players/shohei-ohtani-660271', false)).toBe('/wpbl')
     expect(otherSectionPath('/mlb/games/776543', false)).toBe('/wpbl')
     expect(otherSectionPath('/mlb/teams/red-sox', false)).toBe('/wpbl/teams')

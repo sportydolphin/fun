@@ -31,7 +31,7 @@ scale system, the sweep) stay; no library ships them.
 |---|---|
 | Canvas | True black or near-black, dark-first. Light mode is a translation, not the source. No visible page chrome. |
 | Cards | Large radius with continuous (squircle) corners. Separated by fill, not lines. Edge to edge on a phone with a 16px gutter. |
-| Team color | Each game card carries a soft gradient or tint of both clubs' primaries. Tints are contrast-checked, never guessed. |
+| Team color | Each game card carries a soft gradient or tint of both teams' primaries. Tints are contrast-checked, never guessed. |
 | Type | Heavy weights for scores, regular for labels, tabular figures everywhere. Two or three sizes per screen. Scores huge, everything else quiet. |
 | Hierarchy | Per card: score, then status (inning, Final), then team names. Stats only on tap. |
 | Density | Low on lists, rich on detail. Box score and plays sit one level down, never on the scoreboard. |
@@ -105,8 +105,8 @@ scale system, the sweep) stay; no library ships them.
 - **Variables first, mirroring code.** Color roles (canvas, raised, text primary, secondary,
   tertiary, separator, accent, live) in Dark and Light modes; spacing; radius; type sizes. Name them
   as the CSS variables will be named, so handoff is a copy.
-- **Team color as a variable collection**, one mode per club (WPBL's six, then MLB's 30), so one
-  card component previews every club.
+- **Team color as a variable collection**, one mode per team (WPBL's six, then MLB's 30), so one
+  card component previews every team.
 - **Frames:** phone 375 wide, desktop at the desktop scale (`--app-chrome`). Design both; the
   desktop side panel is its own case (`usePhoneLayout()`).
 - **Long names in every mock.** Use the longest real names on the roster so the "F. Last" stages
@@ -161,7 +161,7 @@ scale system, the sweep) stay; no library ships them.
 
 - **Borderless cards against the 3:1 outline rule** (`src/CLAUDE.md`). Does fill contrast count as
   the boundary, and at what ratio?
-- **Two-club gradients and text contrast.** Pick a tint recipe that passes axe on every pairing,
+- **Two-team gradients and text contrast.** Pick a tint recipe that passes axe on every pairing,
   or fall back to a neutral card with color only in the edges.
 - **Light mode.** A true equal, or a faithful translation of dark?
 - **Glass on low-end Android.** `backdrop-filter` costs; measure it on a mid-range phone before

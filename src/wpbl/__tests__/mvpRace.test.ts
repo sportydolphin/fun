@@ -172,9 +172,9 @@ describe('identity', () => {
   })
 
   // The badge beside a name is the shirt worn now, the roster row, as long as the plays have the
-  // player in that shirt: traded mid-season, the newer club. The play is the fallback for someone
+  // player in that shirt: traded mid-season, the newer team. The play is the fallback for someone
   // the roster has no row for at all.
-  it('takes the club from the roster when the player played for it', () => {
+  it('takes the team from the roster when the player played for it', () => {
     const values = [
       priced(1, { batter_id: 'p1', batter_name: 'Traded', team_id: 'NY', pitcher_id: null, pitcher_name: null }),
       priced(1, { batter_id: 'p1', batter_name: 'Traded', team_id: 'NY', pitcher_id: null, pitcher_name: null }),
@@ -185,14 +185,14 @@ describe('identity', () => {
   })
 
   // Traded after the season (Alyssa Zettlemoyer, New York to Boston, November 2026): the roster
-  // names a club that was never in the race, so the plays' club answers.
-  it('takes the club from the plays when the roster names a club the player never played for', () => {
+  // names a team that was never in the race, so the plays' team answers.
+  it('takes the team from the plays when the roster names a team the player never played for', () => {
     const values = [priced(1, { batter_id: 'p1', batter_name: 'Traded', team_id: 'NY', pitcher_id: null, pitcher_name: null })]
     const race = mvpRace(values, [player('p1', 'Traded', 'LA')], GAMES)
     expect(race.field[0].teamId).toBe('NY')
   })
 
-  it('falls back to the play club when there is no roster row', () => {
+  it('falls back to the play team when there is no roster row', () => {
     const values = [priced(1, { batter_id: null, batter_name: 'Nobody', team_id: 'NY', pitcher_id: null, pitcher_name: null })]
     expect(mvpRace(values, [], GAMES).field[0].teamId).toBe('NY')
   })

@@ -36,9 +36,9 @@ const CLUBS = [...MLB_CLUBS]
   .sort((a, b) => (TEAM_NICKNAME[a.id] ?? a.name).localeCompare(TEAM_NICKNAME[b.id] ?? b.name))
   .map(c => ({ value: String(c.id), label: TEAM_NICKNAME[c.id] ?? c.name }))
 
-// A player's game, a club's, and a season. MLB has no play log, so no inning or plate appearance.
+// A player's game, a team's, and a season. MLB has no play log, so no inning or plate appearance.
 const GRAINS: FinderPer[] = ['game', 'club', 'season']
-/** A club's name for a club's row: the nickname, as the club picker says it. */
+/** A team's name for a team's row: the nickname, as the team picker says it. */
 const clubName = (id: string) => TEAM_NICKNAME[Number(id)] ?? id
 
 // THE ONE-TAP QUESTIONS, in nine-inning terms and a 162-game season. Innings are in outs and rates
@@ -94,7 +94,7 @@ export function MlbFindView({
   // The table's column sort, held here because the engine sorts before it caps (WPBL's FindView).
   const [sortPick, setSort] = useState<FinderSort | null>(null)
   const sort = validFinderSort(side, query, sortPick)
-  // MLB's own rate-title bar (qualify.ts) on the fewest games any club has played in the slice, the
+  // MLB's own rate-title bar (qualify.ts) on the fewest games any team has played in the slice, the
   // same thing the batting title is measured against on the last day.
   const qualify = useMemo(() => {
     const played = new Map<string, number>()
@@ -149,7 +149,7 @@ export function MlbFindView({
     else navigate(mlbFinderHref(r))
   }
   const mirrored = MLB_LINES_SEASONS.includes(vizSeason)
-  // A club's game is the club's row, with its mark where a player's portrait goes.
+  // A team's game is the team's row, with its mark where a player's portrait goes.
   const clubRows = query.per === 'club'
 
   return (

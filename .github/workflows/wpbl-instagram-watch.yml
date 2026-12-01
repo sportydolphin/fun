@@ -1,6 +1,6 @@
 name: WPBL Instagram Watch
 
-# Reads the league's Instagram and the four clubs' for 2027 re-signings, stores every post in
+# Reads the league's Instagram and the four teams' for 2027 re-signings, stores every post in
 # wpbl_instagram_posts, and sends each re-signing to Discord once. The why, the token's 90-day
 # lapse and the matcher's rules are in scripts/watch-wpbl-instagram.mjs.
 #

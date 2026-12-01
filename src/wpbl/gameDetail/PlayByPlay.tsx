@@ -114,8 +114,8 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
     return out
   }, [clipVideos, clipTags, game.id])
   const [clipPlaying, setClipPlaying] = useState<WpblVideo | null>(null)
-  // The two clubs, for the running score on each half-inning header. Off the game rather than
-  // off the plays: a half-inning has one batting club and the score has two.
+  // The two teams, for the running score on each half-inning header. Off the game rather than
+  // off the plays: a half-inning has one batting team and the score has two.
   const awayTeam = teams.get(game.away_team_id)
   const homeTeam = teams.get(game.home_team_id)
   // Group consecutive plays into half-innings, in order.
@@ -465,8 +465,8 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                     one thing this heading exists to say.
 
                     "NY" AND NOT "NY BATTING", which keeps the name from truncating on a phone at all.
-                    The club badge is already in this row and "vs" already says which way round the two
-                    clubs are, so the word would be the one thing here two other things are saying.
+                    The team badge is already in this row and "vs" already says which way round the two
+                    teams are, so the word would be the one thing here two other things are saying.
 
                     The pitcher this half OPENED with, which is not always the only one: plenty of
                     half-innings use two or more, and those changes are their own lines in the list
@@ -477,7 +477,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                   never the state, so a reader scrolling to the 6th would see that two scored there and
                   not what the score was. "+2" rather than "2 runs" because both share the right edge of
                   a row that is already a chevron, a badge and the inning wide on a phone. AWAY FIRST,
-                  matching the line score directly above, and the club that just batted is named in the
+                  matching the line score directly above, and the team that just batted is named in the
                   same row, so the first scoring half says which number is whose. The aria-label spells
                   it out for anyone the layout cannot. */}
               <Box component="span" sx={{

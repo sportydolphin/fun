@@ -43,7 +43,7 @@ export interface WpblPlayer {
   zodiac_sign: string | null
   active: boolean
   api_id: string | null          // official-feed player id (reconciliation key), the current one
-  /** Every feed id this player has held. The feed mints a NEW one per club, so a traded
+  /** Every feed id this player has held. The feed mints a NEW one per team, so a traded
    *  player has more than one and anything keyed on the feed id (pitch tracking) needs all
    *  of them; `api_id` is whichever is current. */
   api_ids: string[]
@@ -171,7 +171,7 @@ export interface WpblVideo {
 }
 
 /**
- * One move toward a club's next roster (wpbl_roster_moves), recorded by hand from /admin with the
+ * One move toward a team's next roster (wpbl_roster_moves), recorded by hand from /admin with the
  * link that announced it. `player_name` stands in only for someone not in wpbl_players yet.
  */
 export interface WpblRosterMove {
@@ -180,15 +180,15 @@ export interface WpblRosterMove {
   kind: 're-signed' | 'drafted' | 'signed' | 'released' | 'traded'
   player_id: string | null
   player_name: string | null
-  /** The club the move is for; on a trade, the club that gets the player. */
+  /** The team the move is for; on a trade, the team that gets the player. */
   team_id: string
-  /** A trade only: the club that gives up this row's player or pick. Null on every other kind (the
+  /** A trade only: the team that gives up this row's player or pick. Null on every other kind (the
    *  table enforces both). */
   from_team_id: string | null
   /** A trade only: shared by every row of one trade (a player-for-player deal is two rows). */
   trade_id: string | null
-  /** A traded pick only: the club the pick originally belonged to, which is not `from_team_id` once
-   *  a club passes on a pick it acquired. Null on every other row (the table enforces it). */
+  /** A traded pick only: the team the pick originally belonged to, which is not `from_team_id` once
+   *  a team passes on a pick it acquired. Null on every other row (the table enforces it). */
   pick_team_id: string | null
   draft_round: number | null
   draft_pick: number | null
@@ -239,10 +239,10 @@ export interface WpblGameRecap {
  * One row of the league's own WEBSITE calendar (`wpbl_site_games`), which is a different
  * publication from the stats feed the rest of this file describes.
  *
- * It exists for the games the stats feed does not have yet: that feed needs two clubs before
- * it will carry a row, so it holds nothing for a postseason fixture whose clubs are not
+ * It exists for the games the stats feed does not have yet: that feed needs two teams before
+ * it will carry a row, so it holds nothing for a postseason fixture whose teams are not
  * settled, while the website lists every game, its first-pitch time, its tickets, and for the
- * semifinals which club bats last. Mirrored by `scripts/sync-wpbl-site-calendar.mjs`.
+ * semifinals which team bats last. Mirrored by `scripts/sync-wpbl-site-calendar.mjs`.
  *
  * NOT A SECOND OPINION on anything the stats feed carries. Scores and box scores are the
  * feed's; a row here is only consulted for a fixture the feed has never published, and stops
@@ -258,7 +258,7 @@ export interface WpblSiteGame {
   title: string
   status: string
   /** Our own team ids, which are exactly the abbreviations the site publishes. Null while the
-   *  league has not named the clubs, which is every championship game until the semifinals
+   *  league has not named the teams, which is every championship game until the semifinals
    *  finish. */
   home_team_id: string | null
   away_team_id: string | null
@@ -336,7 +336,7 @@ export interface WpblPhoto {
  *  WpblPhoto: a caller cannot forget the filter and publish the unreviewed backlog. Every
  *  string is PLAIN TEXT and nothing here is ever rendered as markup.
  *
- *  No club field: a photo's club comes from `game_id`'s box score or from `taken_on`, never
+ *  No team field: a photo's team comes from `game_id`'s box score or from `taken_on`, never
  *  from a subject's current `team_id`, which means "now" and not "then". The contributor's
  *  contact and permission record live in the owner-only wpbl_photo_contributors table; only
  *  the public `credit` is denormalized here, so the browser never reads that table. */
@@ -378,7 +378,7 @@ export interface WpblPhotoFigure {
 }
 
 /** One tag: exactly one of player_id / figure_key / team_id is set (a check constraint enforces
- *  it). A team tag is a club photo, the whole side at once. A tag is public only when its photo
+ *  it). A team tag is a team photo, the whole side at once. A tag is public only when its photo
  *  is, gated in RLS on the parent row. */
 export interface WpblPhotoSubject {
   id: string

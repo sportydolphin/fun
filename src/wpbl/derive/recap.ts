@@ -260,10 +260,10 @@ export function buildRecap(
 
   // ── Headline (present tense, news-style; score shown separately by the UI). ────────────
   const slugfest = !flags.blowout && !flags.shutout && winnerScore + loserScore >= ctx.slugfestRuns && loserScore >= ctx.slugfestSide
-  // Pools rather than one verb each, because a four-club league plays the same four matchups
+  // Pools rather than one verb each, because a four-team league plays the same four matchups
   // over and over and most finals land in the last branch: one verb each gives an entire season
   // of "Firebells top Queens". The pick is seeded on the game id, so a given game's headline
-  // never changes. Present tense, plural, and it has to read as a headline with the club name in
+  // never changes. Present tense, plural, and it has to read as a headline with the team name in
   // front of it, which is what rules out most of the obvious synonyms.
   const verbs: readonly string[] =
       flags.walkOff ? ['walk off']
@@ -311,7 +311,7 @@ export function buildRecap(
   //
   // Ranked purely on the line, that is 5 of the season's first 25 decided finals, a fifth of
   // them, and the arithmetic is ordinary rather than exotic: the league's best hitter plays for
-  // a club that loses a lot, so that line beats every winner's on a regular basis. Aug 30 is the
+  // a team that loses a lot, so that line beats every winner's on a regular basis. Aug 30 is the
   // clearest case: Andréanne Leblanc hit a two-out walk-off grand slam to win it 11-9, and a
   // pure ranking credits Benites, who went 1-for-4 in the loss with a bigger RBI total.
   //

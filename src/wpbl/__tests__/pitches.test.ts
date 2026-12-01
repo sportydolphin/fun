@@ -142,7 +142,7 @@ describe('aggregatePitchCodes', () => {
     const board = aggregatePitchCodes([play({ pitcher_name: 'Nobody Onroster' })], [], regular)
     expect(board.pitchers[0].player).toBeNull()
     expect(board.pitchers[0].teamId).toBeNull()
-    // A play's team_id is the batting side, so it is the batter's club and not the pitcher's.
+    // A play's team_id is the batting side, so it is the batter's team and not the pitcher's.
     expect(board.batters[0].teamId).toBe('BOS')
   })
 })

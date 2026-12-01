@@ -92,7 +92,7 @@ export default function LineupHistory({
               fontSize: TYPE_SCALE.micro, lineHeight: 1.2, textAlign: 'center',
               fontVariantNumeric: 'tabular-nums',
               // A start is stated plainly; a substitute appearance is lighter and italic, so
-              // scanning a row shows regular usage at a glance. PLAIN TEXT COLORS, not the club
+              // scanning a row shows regular usage at a glance. PLAIN TEXT COLORS, not the team
               // accent: a dense grid of red on a dark card read as a warning and was the lowest-
               // contrast thing on the page. Weight and italic already carry start against sub.
               fontWeight: c.started ? 800 : 500,

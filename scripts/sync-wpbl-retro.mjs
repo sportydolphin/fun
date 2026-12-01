@@ -54,7 +54,7 @@ const REPO = 'exu6jh/RetroWPBL'
 const RAW = `https://raw.githubusercontent.com/${REPO}/main/alldata`
 const API = `https://api.github.com/repos/${REPO}`
 
-/** Their club codes to ours. Hard-coded rather than fuzzy-matched: four clubs, and a wrong
+/** Their team codes to ours. Hard-coded rather than fuzzy-matched: four teams, and a wrong
  *  guess here silently attaches one game's weather to a different game. */
 export const TEAM_CODES = Object.freeze({ BSH: 'BOS', LAQ: 'LA', NYH: 'NY', SFF: 'SF' })
 
@@ -127,7 +127,7 @@ export function parseEventFile(text) {
  * a lookup against our schedule can supply.
  *
  * `date` comes back as their `info,date` (2026/08/01) normalized to ISO, and `homeCode` as
- * OUR club id, because those two are the match key and the caller should not have to know
+ * OUR team id, because those two are the match key and the caller should not have to know
  * their vocabulary to use it.
  */
 export function toDetails(game) {

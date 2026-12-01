@@ -121,9 +121,9 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' 
 
 export interface WpblCompareSide {
   player: WpblCardPlayer
-  /** Short club name, "San Francisco": two full names do not fit one description. */
+  /** Short team name, "San Francisco": two full names do not fit one description. */
   team: string | null
-  /** The club's id ("SF"), for the pair art. Today's club, as the player card's is. */
+  /** The team's id ("SF"), for the pair art. Today's team, as the player card's is. */
   teamId: string | null
   batting: WpblCardBatting[]
   pitching: WpblCardPitching[]
@@ -131,12 +131,12 @@ export interface WpblCompareSide {
 
 export interface WpblCompareCard {
   title: string; ogTitle: string; description: string
-  /** /cards/compare-<a>-<b>.webp, the club-pair art in the link's order, or null when either
-   *  player has no club. Drawn by scripts/make-wpbl-share-cards.py under the same name. */
+  /** /cards/compare-<a>-<b>.webp, the team-pair art in the link's order, or null when either
+   *  player has no team. Drawn by scripts/make-wpbl-share-cards.py under the same name. */
   cardPath: string | null
 }
 
-/** The pair art's path. Lowercased club ids, first player's club first, matching the script. */
+/** The pair art's path. Lowercased team ids, first player's team first, matching the script. */
 export function compareCardPath(a: string | null, b: string | null): string | null {
   const ok = (id: string | null): id is string => !!id && /^[A-Za-z]+$/.test(id)
   return ok(a) && ok(b) ? `/cards/compare-${a.toLowerCase()}-${b.toLowerCase()}.webp` : null

@@ -8,7 +8,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer } from '..
 //   - a postseason line standing as a regular-season league record;
 //   - a line from a game still being played, ranked as if it were finished;
 //   - a tie numbered 1, 2, which asserts an order the numbers do not support;
-//   - a traded player filed under the club they play for NOW rather than the one they played
+//   - a traded player filed under the team they play for NOW rather than the one they played
 //     for that night, which is the section's standing identity trap (see CLAUDE.md).
 
 const A = { id: 'a', name: 'Ayami Sato', team_id: 'SF' } as WpblPlayer
@@ -132,9 +132,9 @@ describe('the single-game records board', () => {
     expect(rows.map(r => r.name)).toEqual(['Ayami Sato'])
   })
 
-  it('takes the club off the LINE, never off the roster row', () => {
+  it('takes the team off the LINE, never off the roster row', () => {
     // Emi Saiki's roster row says LA. The line below was thrown for SF, and the badge beside a
-    // record has to say where that line was played: the league mints a new player id per club
+    // record has to say where that line was played: the league mints a new player id per team
     // and the ingest moves a traded player forward, so the roster only ever means "now".
     const rows = board(
       wpblBestGames('pitching', [], [pit({ player_id: 'c', team_id: 'SF', so: 7, outs: 15 })], [C], [game()]),

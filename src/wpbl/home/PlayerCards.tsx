@@ -297,8 +297,8 @@ export function PlayerSpotlightCard({ players, teams, games, onOpenPlayer }: {
           borderRadius: 2, p: 0.5, mx: -0.5, ...(player ? { ...TAPPABLE, ...FOCUS_RING } : null),
         }}>
           {/* The skeleton circle stays over the portrait until its face has loaded, and the face
-              fades in under it. Swapped straight in, the frame painted as a bare club-colored disc
-              for the beat before the photo arrived: grey, then navy, then a face, a blink. */}
+              fades in under it. Swapped straight in, the frame painted as a bare team-colored disc
+              for the beat before the photo arrived: gray, then navy, then a face, a blink. */}
           <Box sx={{ position: 'relative', flexShrink: 0 }}>
             {player
               ? <Box sx={{ opacity: faceReady ? 1 : 0, transition: 'opacity 0.25s' }}>
@@ -503,7 +503,7 @@ export function SeasonLeadersCard({ players, teams, games, onOpenPlayer, rosterF
 
   const rows = useMemo(() => {
     if (!read?.current || players.length === 0 || teams.size === 0) return null
-    // Each leader wears the club they played the season for, not the roster's: that is where they
+    // Each leader wears the team they played the season for, not the roster's: that is where they
     // are now, and the offseason moves it (`seasonClubs` in stats.ts).
     const view = viewPlayerSeasons(read.rows, withSeasonClubs(players, storedSeasonClubs(read.rows)))
     const ctx = { league: view.league('regular'), wWeights: view.weights.woba, fWeights: view.weights.fip, fmtEra, eraBasis }
@@ -573,8 +573,8 @@ export function FanAwardWinnersCard({ players, teams, onOpenPlayer, onOpenTeam, 
   const link = useTrackedPlayerLink('winners', openRoster)
   const teamLink = useWpblTeamLink()
   const [results, setResults] = useState<AwardResults | null>(() => getCachedWpblAwardResults())
-  // EACH WINNER WEARS THE CLUB THEY WON IT FOR. The award is about the season, and the roster's
-  // `team_id` is where a player is now, which the offseason moves. The club comes off the stored
+  // EACH WINNER WEARS THE TEAM THEY WON IT FOR. The award is about the season, and the roster's
+  // `team_id` is where a player is now, which the offseason moves. The team comes off the stored
   // season rows (`storedSeasonClubs`), the read the Leaders card beside this one already makes, so
   // it costs nothing; a stale or failed read still carries it, and an empty one leaves the roster's.
   const [clubs, setClubs] = useState<Map<string, string> | null>(null)
@@ -627,7 +627,7 @@ export function FanAwardWinnersCard({ players, teams, onOpenPlayer, onOpenTeam, 
           </Box>
         )
         if (r.player) return <PlayerRow key={r.id} player={r.player} link={link(r.player)} meta={r.title} aside={aside} />
-        // No player page for a manager: the club's is the page the award is about, as on the sheet.
+        // No player page for a manager: the team's is the page the award is about, as on the sheet.
         const team = teams.get(r.manager.teamId)
         const managerLink = team ? teamLink(team, () => onOpenTeam(team)) : linkPress(WPBL_AWARDS_PATH, openAt(r.id))
         return (

@@ -81,7 +81,7 @@ describe('the postseason on the scoreboard strip', () => {
     expect(screen.queryByText(/Champ G4/)).toBeNull()
   })
 
-  // A real fixture always beats a published date: it has clubs, a time and a page to open.
+  // A real fixture always beats a published date: it has teams, a time and a page to open.
   it('gives the games the feed already has the slots first', () => {
     const games = [final('g1', '2026-09-11')]
     draw([row({ ifNecessary: true })], games)

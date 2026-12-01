@@ -204,9 +204,9 @@ describe('lineFor', () => {
     expect(lineFor('Maika Dumais', HOME, names, [bat('x')], statline).player?.id).toBe('x')
   })
 
-  it('uses the club to settle a name two roster rows share', () => {
-    // The league mints a new player_id when somebody changes club, so one person can be on two
-    // rosters at once. Only one of those clubs is batting this half-inning.
+  it('uses the team to settle a name two roster rows share', () => {
+    // The league mints a new player_id when somebody changes team, so one person can be on two
+    // rosters at once. Only one of those teams is batting this half-inning.
     const names = new Map([
       ['a', player('a', 'Diana Ibarra', AWAY.id)],
       ['b', player('b', 'Diana Ibarra', HOME.id)],
@@ -215,7 +215,7 @@ describe('lineFor', () => {
     expect(lineFor('Diana Ibarra', AWAY, names, [bat('a')], statline).player?.id).toBe('a')
   })
 
-  it('resolves to nobody when even the club cannot settle it', () => {
+  it('resolves to nobody when even the team cannot settle it', () => {
     const names = new Map([
       ['a', player('a', 'Jamie Mackay', HOME.id)],
       ['b', player('b', 'Jamie Mackay', HOME.id)],
@@ -344,7 +344,7 @@ describe('the pitcher the feed will not name', () => {
   it('names the current pitcher from the box score when the feed sends none', () => {
     // Watched in the top of the 7th on 2026-09-17 (postseason, LA at SF): the feed dropped the
     // pitcher from BOTH the situation and every play, leaving the box score as the only source
-    // that named her. The current pitcher is the fielding club's latest-APPEARING line (upserted,
+    // that named her. The current pitcher is the fielding team's latest-APPEARING line (upserted,
     // so created_at is her first appearance), which is the reliever, never the starter she relieved.
     render0({ ...LIVE, pitcher_name: '' }, [
       pitch('p6', { created_at: '2026-09-05T19:00:00Z' }),

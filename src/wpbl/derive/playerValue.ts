@@ -122,7 +122,7 @@ export function playerValueSeasons(
 
   const byId = new Map(players.map(p => [p.id, p]))
   const rows = new Map<string, WpblValueTotals>()
-  // A line the play log could not resolve to a roster row has no page to open and no club to file
+  // A line the play log could not resolve to a roster row has no page to open and no team to file
   // under, so it is left off rather than shown as a name nobody can tap.
   const row = (id: string | undefined | null) => {
     if (!id || !byId.has(id)) return null

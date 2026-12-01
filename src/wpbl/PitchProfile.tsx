@@ -38,7 +38,7 @@ import { TYPE_SCALE } from '../ui/card'
 // amber, and an outcome with no better direction (a foul, a ball in play) is never colored at all.
 // An early version lit a hitter's high whiff rate green, which read as an achievement.
 //
-// NOTHING HERE USES THE CLUB'S COLOR, because "better" cannot depend on which club you play
+// NOTHING HERE USES THE TEAM'S COLOR, because "better" cannot depend on which team you play
 // for: the Firebells' color is red, and a pitcher's good walk rate drawn in red read as a warning.
 
 type Side = 'pitching' | 'batting'
@@ -106,7 +106,7 @@ function MixRows({ me, league, side, better, amber }: {
               {/* The league, as a tick the dot can sit on. */}
               <Box sx={{ position: 'absolute', top: '50%', left: `${(lg / max) * 100}%`, width: '2px', height: 12, bgcolor: 'text.disabled', transform: 'translate(-50%, -50%)' }} />
               {/* Worse than the league is a RING, not only a color, so the verdict survives a
-                  reader who cannot tell amber from the club's green. */}
+                  reader who cannot tell amber from the team's green. */}
               <Box sx={{
                 position: 'absolute', top: '50%', left: `${(v / max) * 100}%`, width: 10, height: 10, borderRadius: '50%',
                 transform: 'translate(-50%, -50%)', boxSizing: 'border-box',
@@ -205,7 +205,7 @@ export default function PitchProfileBlock({ side, profile, legend = true }: {
 }) {
   const dark = useDark()
   const amber = amberFor(dark)
-  // Better than the league: the section's own blue, the same for every club.
+  // Better than the league: the section's own blue, the same for every team.
   const better = useRankInk()
   if (!profile) return null
   const { me, league } = profile

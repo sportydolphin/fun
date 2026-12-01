@@ -8,7 +8,7 @@ import { rowsToCsv } from './wpbl-csv.mjs'
 //   /data/wpbl/index.json            every season and file, with row counts and sizes
 //   /data/wpbl/<year>/<table>.json   one season's tables (archive/wpbl-<year>/)
 //   /data/wpbl/<year>/<table>.csv    the same table as a spreadsheet file (scripts/wpbl-csv.mjs)
-//   /data/wpbl/league/<table>.json   the clubs, players and links (archive/wpbl/)
+//   /data/wpbl/league/<table>.json   the teams, players and links (archive/wpbl/)
 //   /data/wpbl/README.md             what the files are and are not
 //
 // WHY A COPY OF archive/ AND NOT A SECOND EXPORT. The archive is already the frozen season: the

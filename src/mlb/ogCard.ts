@@ -43,8 +43,8 @@ export interface MlbCardGame {
 const SUFFIX = ' | sportydolphin.fun'
 
 /**
- * The season line to quote. A player who changed clubs gets one split per club PLUS one with no
- * club, which is the season total; the first split would quote half a season as if it were all
+ * The season line to quote. A player who changed teams gets one split per team PLUS one with no
+ * team, which is the season total; the first split would quote half a season as if it were all
  * of it (Tarik Skubal's 2026 is 16 games with Detroit, 10 with Los Angeles, 26 in all).
  */
 export function seasonTotal(splits: Split[] | undefined): Stat | null {
@@ -69,7 +69,7 @@ function pitchingLine(s: Stat): string | null {
 }
 
 /**
- * The headshot on the club's color, at the 1200x630 every unfurler crops to (CLAUDE.md, og:image).
+ * The headshot on the team's color, at the 1200x630 every unfurler crops to (CLAUDE.md, og:image).
  * MLB's image CDN pads it to shape itself, so there is no art to generate and keep current for
  * fifteen hundred players; it is the same headshot the section already shows. The color is the
  * one the team card is drawn in, already deepened wherever white text would not read on it.

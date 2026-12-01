@@ -1,4 +1,4 @@
-// MLB's half of a stat question typed as words: its clubs as the parser reads them, and the
+// MLB's half of a stat question typed as words: its teams as the parser reads them, and the
 // address of its Find board. The shell's search (src/finderSearch.ts) and the board's own "Ask in
 // words" box both go through here (WPBL's twin is src/wpbl/finderLink.ts).
 
@@ -8,7 +8,7 @@ import { MLB_CLUBS, mlbUrlFor } from './routes'
 import { CURRENT_SEASON, TEAM_ABBR } from './constants'
 
 // The nickname is the slug ("red-sox"), and the city is the name with the nickname taken off. A
-// city two clubs share (Chicago, New York, Los Angeles) is listed under both, and the parser offers
+// city two teams share (Chicago, New York, Los Angeles) is listed under both, and the parser offers
 // a reading for each rather than guessing which one was meant.
 export const MLB_FINDER_CLUBS: FinderClubAlias[] = (() => {
   const cityOf = (c: (typeof MLB_CLUBS)[number]) => {

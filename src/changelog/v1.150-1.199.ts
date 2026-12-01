@@ -32,7 +32,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL Home: a new champion card',
-        full:  "The 2026 Season card on WPBL Home now leads with the champion on a field in the club's color, then the season, semifinal and final records, each game of the final, and the Star of the final.",
+        full:  "The 2026 Season card on WPBL Home now leads with the champion on a field in the team's color, then the season, semifinal and final records, each game of the final, and the Star of the final.",
       },
     ],
   },
@@ -84,7 +84,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB Home: awards card',
-        full:  "MVP, Cy Young, Rookie of the Year, Manager of the Year, Gold Glove and Silver Slugger winners appear on MLB Home as the league announces them, with a sheet listing every winner. A followed club's Gold Gloves and Silver Sluggers show on the card.",
+        full:  "MVP, Cy Young, Rookie of the Year, Manager of the Year, Gold Glove and Silver Slugger winners appear on MLB Home as the league announces them, with a sheet listing every winner. A followed team's Gold Gloves and Silver Sluggers show on the card.",
       },
     ],
   },
@@ -98,7 +98,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'MLB Home: offseason starts with the last out',
-        full:  "The scoreboard retires and Roster Moves becomes the Hot Stove when the World Series ends, not on Nov 1. Free agents from a followed club show on the card from the day they declare.",
+        full:  "The scoreboard retires and Roster Moves becomes the Hot Stove when the World Series ends, not on Nov 1. Free agents from a followed team show on the card from the day they declare.",
       },
       {
         short: 'MLB Home: Predictions and Streak Survivor in the offseason',
@@ -119,8 +119,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  "During the regular season, Next Game and Last Game sit above the playoff bracket, and on a phone above the Discord invite. The bracket leads once the regular season ends, until the first postseason final.",
       },
       {
-        short: 'WPBL Home: club chips are links',
-        full:  "The four club chips at the top of WPBL Home can open in a new tab.",
+        short: 'WPBL Home: team chips are links',
+        full:  "The four team chips at the top of WPBL Home can open in a new tab.",
       },
       {
         short: 'WPBL Home: less loading on a phone',
@@ -154,7 +154,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Firebells purple everywhere',
-        full:  "The San Francisco Firebells are purple across WPBL: leaderboards, scores, standings, the standings race, the player and team pages, Scorigami, the next game card and share images. Club badges are ringed in each club's own color, so Boston's ring is Hunters green rather than orange and San Francisco's is purple rather than red.",
+        full:  "The San Francisco Firebells are purple across WPBL: leaderboards, scores, standings, the standings race, the player and team pages, Scorigami, the next game card and share images. Team badges are ringed in each team's own color, so Boston's ring is Hunters green rather than orange and San Francisco's is purple rather than red.",
       },
     ],
   },
@@ -163,7 +163,7 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-10-29',
     changes: [
       {
-        short: 'Chart colors match the clubs',
+        short: 'Chart colors match the teams',
         full:  "On WPBL's Charts board the Firebells are purple, the Queens gold, the Heights blue and the Hunters green. OBP vs SLG drops its OPS lines, which read like a second set of averages; each dot's card still shows its OPS.",
       },
     ],
@@ -173,8 +173,8 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-10-29',
     changes: [
       {
-        short: 'Three new charts and a Clubs view',
-        full:  "WPBL's Charts board adds AVG vs ISO and BB% vs K% for hitters, and K% vs BB% for pitchers. A Clubs chip draws each club's season on the same axes over its players, counted by the club each game was played for. Tap a club to open its page.",
+        short: 'Three new charts and a Teams view',
+        full:  "WPBL's Charts board adds AVG vs ISO and BB% vs K% for hitters, and K% vs BB% for pitchers. A Teams chip draws each team's season on the same axes over its players, counted by the team each game was played for. Tap a team to open its page.",
       },
     ],
   },
@@ -183,8 +183,8 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-10-29',
     changes: [
       {
-        short: 'Charts by club, with a player search',
-        full:  "WPBL's Charts board colors each dot by club, and a club chip fades the other three. A search box finds a player on every chart at once. Point at a player and the chart beside it lights the same player. Each card shows the club and the figure the two axes make together: OPS, ERA minus FIP, or WAR. A key beside each title says what a dot's size counts. With Qualified off, a player with a tiny sample far outside the rest sits on the edge with an arrow instead of stretching the axes. The Overall chart is drawn at the same size as the others, and the arrow keys move between nearby dots.",
+        short: 'Charts by team, with a player search',
+        full:  "WPBL's Charts board colors each dot by team, and a team chip fades the other three. A search box finds a player on every chart at once. Point at a player and the chart beside it lights the same player. Each card shows the team and the figure the two axes make together: OPS, ERA minus FIP, or WAR. A key beside each title says what a dot's size counts. With Qualified off, a player with a tiny sample far outside the rest sits on the edge with an arrow instead of stretching the axes. The Overall chart is drawn at the same size as the others, and the arrow keys move between nearby dots.",
       },
     ],
   },
@@ -204,7 +204,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Charts readable on a phone',
-        full:  "Every chart's labels print at a readable size on a phone. MLB's player trend chart fits the screen instead of shrinking a desktop drawing into it, and a long career's years thin out rather than overlap. WPBL's Draft chart is taller, has an axis title, and works like the Charts board: tap a player to see their numbers, tap again to open them. On MLB's team charts a phone labels the clubs beside their dots, and the average and trend line labels no longer print over the corner labels. The spray chart's position names are larger.",
+        full:  "Every chart's labels print at a readable size on a phone. MLB's player trend chart fits the screen instead of shrinking a desktop drawing into it, and a long career's years thin out rather than overlap. WPBL's Draft chart is taller, has an axis title, and works like the Charts board: tap a player to see their numbers, tap again to open them. On MLB's team charts a phone labels the teams beside their dots, and the average and trend line labels no longer print over the corner labels. The spray chart's position names are larger.",
       },
     ],
   },
@@ -214,7 +214,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB charts work on a phone',
-        full:  "MLB's ERA vs OPS, Win% vs Run Differential and Payroll vs Win% charts are now drawn the same way as WPBL's Charts board. On a phone, tap a club to see its numbers and tap again to open its page; before, a phone could not open a club from the chart at all. The type is sized for the screen it is on, every club is a real link, and the axis and line labels are easier to read in both themes. Win% vs Run Differential shows each club's expected record and how far it is above or below it.",
+        full:  "MLB's ERA vs OPS, Win% vs Run Differential and Payroll vs Win% charts are now drawn the same way as WPBL's Charts board. On a phone, tap a team to see its numbers and tap again to open its page; before, a phone could not open a team from the chart at all. The type is sized for the screen it is on, every team is a real link, and the axis and line labels are easier to read in both themes. Win% vs Run Differential shows each team's expected record and how far it is above or below it.",
       },
     ],
   },
@@ -224,7 +224,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Names spelled one way, splits one row each',
-        full:  "Batter vs pitcher, the series pages and the season recap's Lopsided Matchups spell names the way the roster does (Andréanne Leblanc, Samaria Benítez), as do Game Center's First hit and Run value's worked play. A pitcher traded mid-season shows one row per split on MLB, not one per club with the total underneath. Player of the day no longer shows a roster position and then switches to the one played. Wildest Games lists the road club first with \"at\", strikeouts read K in every stat line, MLB's chart labels and axes are easier to read, negative run differentials take a true minus, a division leader's games back is a dash, and contract years take an en dash (2022–31). Instructions on MLB Home, Streak Survivor and the schedule sheet are gone or behind the i, and Compare's second slot is titled Second Player.",
+        full:  "Batter vs pitcher, the series pages and the season recap's Lopsided Matchups spell names the way the roster does (Andréanne Leblanc, Samaria Benítez), as do Game Center's First hit and Run value's worked play. A pitcher traded mid-season shows one row per split on MLB, not one per team with the total underneath. Player of the day no longer shows a roster position and then switches to the one played. Wildest Games lists the road team first with \"at\", strikeouts read K in every stat line, MLB's chart labels and axes are easier to read, negative run differentials take a true minus, a division leader's games back is a dash, and contract years take an en dash (2022–31). Instructions on MLB Home, Streak Survivor and the schedule sheet are gone or behind the i, and Compare's second slot is titled Second Player.",
       },
     ],
   },
@@ -244,7 +244,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Title Case, one link style, fewer instructions',
-        full:  "Card and section titles are Title Case on both sections. Every header link is blue and ends in ›, and every Back uses the same chevron. Instructions and sentences that explained a card are gone: Find's intro and its \"Add a condition\" line, the standings chart's \"Drag the chart, or press play\", the club profiles caption, Streak Survivor's pitch, the More menu's descriptions, the tap hints on player and league pages, and the glossary's subtitle. The standings chart's findings read as stats: San Francisco 20 · Los Angeles 7 · 5 lead changes.",
+        full:  "Card and section titles are Title Case on both sections. Every header link is blue and ends in ›, and every Back uses the same chevron. Instructions and sentences that explained a card are gone: Find's intro and its \"Add a condition\" line, the standings chart's \"Drag the chart, or press play\", the team profiles caption, Streak Survivor's pitch, the More menu's descriptions, the tap hints on player and league pages, and the glossary's subtitle. The standings chart's findings read as stats: San Francisco 20 · Los Angeles 7 · 5 lead changes.",
       },
     ],
   },
@@ -264,7 +264,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Display fixes',
-        full:  "Zeros in game logs, unplayed playoff games, the fan-awards deadline and the unpicked side in Predictions are easier to read. Long names on the star sign card and club rosters now fit on a phone, and the Overall stats list shows two stats under each name so the line is no longer cut off. A switch hitter's spray chart shows Pull as a dash, with the reason behind the i.",
+        full:  "Zeros in game logs, unplayed playoff games, the fan-awards deadline and the unpicked side in Predictions are easier to read. Long names on the star sign card and team rosters now fit on a phone, and the Overall stats list shows two stats under each name so the line is no longer cut off. A switch hitter's spray chart shows Pull as a dash, with the reason behind the i.",
       },
     ],
   },
@@ -304,7 +304,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Report cards look back on the season',
-        full:  "Once the regular season ends, MLB's schedule boards rank every game each club played, against its opponents' final records (each leaving out its games against that club), instead of going blank with no games left. Oldest and Youngest Rosters count the players who played for each club that season, at their age for it and weighted by playing time, so winter moves do not change them. Every report card row now draws its bar the full width under the name, and on the Report cards page the season picker sits beside the title instead of pinned in a band of its own.",
+        full:  "Once the regular season ends, MLB's schedule boards rank every game each team played, against its opponents' final records (each leaving out its games against that team), instead of going blank with no games left. Oldest and Youngest Rosters count the players who played for each team that season, at their age for it and weighted by playing time, so winter moves do not change them. Every report card row now draws its bar the full width under the name, and on the Report cards page the season picker sits beside the title instead of pinned in a band of its own.",
       },
     ],
   },
@@ -398,7 +398,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB game preview, in the WPBL style',
-        full:  "An upcoming MLB game's preview now looks like WPBL's: the two club logos in the matchup line and in the season comparison's key, and a tap on either opens the club. Its type now follows the site's sizes, with the probable starters, venue and weather where they were.",
+        full:  "An upcoming MLB game's preview now looks like WPBL's: the two team logos in the matchup line and in the season comparison's key, and a tap on either opens the team. Its type now follows the site's sizes, with the probable starters, venue and weather where they were.",
       },
     ],
   },
@@ -494,7 +494,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: more questions',
-        full:  "Try \"SF team ERA\", \"most hr in a game\", \"best catcher\", \"top relievers\", \"300 hitters\" or \"era between 2 and 3\". A club playing right now shows its live game first, and an MLB name on WPBL (or the reverse) offers a link across.",
+        full:  "Try \"SF team ERA\", \"most hr in a game\", \"best catcher\", \"top relievers\", \"300 hitters\" or \"era between 2 and 3\". A team playing right now shows its live game first, and an MLB name on WPBL (or the reverse) offers a link across.",
       },
       {
         short: 'Stats: filter by position',
@@ -548,7 +548,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: your questions come back',
-        full:  "Rankings, stat questions and glossary lookups you run now show up under Recent beside the players and clubs, so you can ask them again in one tap.",
+        full:  "Rankings, stat questions and glossary lookups you run now show up under Recent beside the players and teams, so you can ask them again in one tap.",
       },
     ],
   },
@@ -562,15 +562,15 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: find a game',
-        full:  "Type one or two clubs and a day, like \"SF vs NY sep 9\", \"Dodgers last night\" or \"Cubs next game\", to open that game. Two WPBL clubs on their own also link the page for their season series.",
+        full:  "Type one or two teams and a day, like \"SF vs NY sep 9\", \"Dodgers last night\" or \"Cubs next game\", to open that game. Two WPBL teams on their own also link the page for their season series.",
       },
       {
-        short: 'Search: compare two players, or jump to a club page',
-        full:  "\"Whitmore vs Ibarra\" opens the two players side by side, and \"Ohtani 2023\" opens a player on that season. \"Dodgers roster\" or \"SF schedule\" opens the club's page at that part of it.",
+        short: 'Search: compare two players, or jump to a team page',
+        full:  "\"Whitmore vs Ibarra\" opens the two players side by side, and \"Ohtani 2023\" opens a player on that season. \"Dodgers roster\" or \"SF schedule\" opens the team's page at that part of it.",
       },
       {
         short: 'Search: forgives typos',
-        full:  "A misspelled player, club or stat still finds what you meant (\"Whitmor\", \"Ohatni\", \"5 strikeuots\"), and MLB clubs answer to their nicknames, like Cards, Jays and Nats.",
+        full:  "A misspelled player, team or stat still finds what you meant (\"Whitmor\", \"Ohatni\", \"5 strikeuots\"), and MLB teams answer to their nicknames, like Cards, Jays and Nats.",
       },
       {
         short: 'Search: fewer recents, more room',
@@ -594,7 +594,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL: a page for every season series',
-        full:  "Each pair of WPBL clubs has its own page: the season series record, every game they played with a link to it, how the playoffs went if they met there, the best hitters and pitchers in those games, and the batters who had the better of a pitcher (or the other way round). Tap any record in the standings head-to-head grid, or on a team page, to open it.",
+        full:  "Each pair of WPBL teams has its own page: the season series record, every game they played with a link to it, how the playoffs went if they met there, the best hitters and pitchers in those games, and the batters who had the better of a pitcher (or the other way round). Tap any record in the standings head-to-head grid, or on a team page, to open it.",
       },
     ],
   },
@@ -626,7 +626,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'WPBL: shared Compare links show the pair',
-        full:  "A shared link to a WPBL comparison now previews as the two players, with each one's club and season line and a card in the two clubs' colors, instead of the site's general card.",
+        full:  "A shared link to a WPBL comparison now previews as the two players, with each one's team and season line and a card in the two teams' colors, instead of the site's general card.",
       },
       {
         short: 'MLB: the Hot Stove for the winter',
@@ -654,7 +654,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB: Bests and Find',
-        full:  "MLB Stats gets WPBL's Bests and Find boards: the season's best single-game lines, and a search across every box score by club, opponent and park, for the regular season, the playoffs or both.",
+        full:  "MLB Stats gets WPBL's Bests and Find boards: the season's best single-game lines, and a search across every box score by team, opponent and park, for the regular season, the playoffs or both.",
       },
     ],
   },
@@ -664,7 +664,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB: Teams and Fielding boards',
-        full:  'MLB Stats has two new boards, Teams and Fielding, laid out like WPBL’s. A club page links to its own team batting, team pitching and fielders, and each position on a player page links to that position’s board.',
+        full:  'MLB Stats has two new boards, Teams and Fielding, laid out like WPBL’s. A team page links to its own team batting, team pitching and fielders, and each position on a player page links to that position’s board.',
       },
     ],
   },

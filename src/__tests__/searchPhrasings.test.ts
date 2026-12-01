@@ -35,7 +35,7 @@ describe('single-game records', () => {
     expect(recordSuggestions('wpbl', 'most walks issued in a game')[0]).toMatchObject({ title: 'Most walks allowed in a game' })
     expect(recordSuggestions('mlb', 'most walks in a game')[0]).toMatchObject({ title: 'Most walks in a game' })
   })
-  it('narrows a record by club, place and year, which a Bests card cannot', () => {
+  it('narrows a record by team, place and year, which a Bests card cannot', () => {
     expect(recordSuggestions('wpbl', 'most hits in a game vs boston')[0]).toMatchObject({
       title: 'Most hits in a game vs BOS', href: '/wpbl/stats?board=find&side=hitting&q=h.gte.1&opp=BOS',
     })
@@ -93,7 +93,7 @@ describe('play-log questions from the search bar', () => {
       expect(finderSuggestions('wpbl', q).length, q).toBeGreaterThan(0)
     }
   })
-  it('opens a comeback on the club innings', () => {
+  it('opens a comeback on the team innings', () => {
     expect(finderSuggestions('wpbl', 'comebacks')[0].href).toBe('/wpbl/stats?board=find&side=hitting&q=inning~trail.gte.1~tooklead.eq.1')
   })
   it('reads the most in an inning as the inning grain, which lists the biggest first', () => {

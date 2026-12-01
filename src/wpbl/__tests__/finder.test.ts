@@ -97,9 +97,9 @@ describe('the finder', () => {
     expect(r.total).toBe(0)
   })
 
-  it('filters on the club from the LINE, not the roster row', () => {
+  it('filters on the team from the LINE, not the roster row', () => {
     // Emi Saiki's roster row says LA and this line was thrown for NY. Filtering by roster would
-    // put her August under a club she had not joined; see CLAUDE.md.
+    // put her August under a team she had not joined; see CLAUDE.md.
     const r = runWpblFinder('pitching', [], [pit({ player_id: 'c', team_id: 'NY', so: 6, outs: 12 })],
       PLAYERS, [game()], q({ teamId: 'NY', conditions: [{ field: 'so', op: 'gte', value: 5 }] }))
     expect(names(r)).toEqual(['Emi Saiki'])
@@ -111,7 +111,7 @@ describe('the finder', () => {
   })
 
   it('works out the opponent and the venue from the line\'s own side', () => {
-    // The game row names a home club and an away club, and which one the player was on is a fact
+    // The game row names a home team and an away team, and which one the player was on is a fact
     // about her LINE. Read the other way round, every filter here is inverted for half the league.
     const games = [game({ id: 'g1', home_team_id: 'NY', away_team_id: 'LA' })]
     const lines = [
@@ -168,9 +168,9 @@ describe('the finder', () => {
     expect(r.tally.map(t => [t.name, t.games])).toEqual([['Jaida Lee', 2], ['Ayami Sato', 1]])
   })
 
-  it('files a traded player under the club they matched for most, not the roster row', () => {
+  it('files a traded player under the team they matched for most, not the roster row', () => {
     // Emi Saiki's roster row says LA. She matched twice for NY and once for LA, so her one
-    // tally line belongs under NY: filing it under "now" would badge her NY games with a club
+    // tally line belongs under NY: filing it under "now" would badge her NY games with a team
     // she reached later. See CLAUDE.md on team_id meaning "now".
     const games = [game({ id: 'g1' }), game({ id: 'g2' }), game({ id: 'g3' })]
     const lines = [
@@ -285,7 +285,7 @@ describe('the query in the address bar', () => {
   })
 
   it('counts each player\'s appearances in the games searched, for "2 of 3"', () => {
-    // The denominator honors the club, venue and opponent filters: appearances in games the
+    // The denominator honors the team, venue and opponent filters: appearances in games the
     // question did not look at would make every rate look rarer than it is.
     const games = [game({ id: 'g1' }), game({ id: 'g2' }), game({ id: 'g3', home_team_id: 'LA', away_team_id: 'NY' })]
     const lines = [
@@ -652,14 +652,14 @@ describe('the finder, by the plate appearance', () => {
   })
 })
 
-describe('the finder, by a club half-inning', () => {
+describe('the finder, by a team half-inning', () => {
   const half = (o: Partial<TeamInningLine> = {}): TeamInningLine => ({
     id: Math.random().toString(36).slice(2), game_id: 'g1', team_id: 'NY', inning: 4, half: 'bottom', sequence: 30,
     r: 0, h: 0, doubles: 0, triples: 0, hr: 0, tb: 0, bb: 0, so: 0, hbp: 0, ab: 3, sh: 0, sf: 0, r2: 0, trail: 0, tooklead: 0, sb: 0, sbh: 0, cs: 0, pk: 0, ...o,
   })
   const clubName = (id: string) => ({ NY: 'New York Heights', LA: 'Los Angeles Queens' })[id] ?? id
 
-  it('rows and tallies clubs, named, with no player', () => {
+  it('rows and tallies teams, named, with no player', () => {
     const teamInnings = [
       half({ r: 5, h: 4, bb: 2, r2: 3, trail: 2, tooklead: 1, ab: 7 }),
       half({ r: 4, inning: 6 }), half({ team_id: 'LA', half: 'top', r: 1 }),
@@ -706,7 +706,7 @@ describe('the finder, for one player', () => {
     expect(r.rows.map(x => x.game?.id)).toEqual(['g2', 'g1'])
   })
 
-  it("asks it of a pitcher's innings, and of nobody's club half-innings", () => {
+  it("asks it of a pitcher's innings, and of nobody's team half-innings", () => {
     const inn = (o: Partial<InningPitchingLine>): InningPitchingLine => ({
       id: Math.random().toString(36).slice(2), game_id: 'g1', player_id: 'a', team_id: 'NY', inning: 2, half: 'top', sequence: 5,
       bf: 3, outs: 3, so: 3, bb: 0, hbp: 0, h: 0, hr: 0, r: 0, pitches: 12, strikes: 9, ...o,
@@ -736,10 +736,10 @@ it('drops a condition a plate appearance cannot meet when the grain becomes one'
   expect(conditionsForPer('pitching', 'game', asked)).toHaveLength(3)
 })
 
-// A club's whole game: its players' lines of one game summed, and the result off the game row. A
+// A team's whole game: its players' lines of one game summed, and the result off the game row. A
 // "most runs by a team" that read one player's line, or summed across games, would still look like a
-// list of clubs.
-describe('the finder, by a club game', () => {
+// list of teams.
+describe('the finder, by a team game', () => {
   const games = [
     game({ id: 'g1', home_team_id: 'NY', away_team_id: 'LA', home_score: 7, away_score: 2 } as Partial<WpblGame>),
     game({ id: 'g2', game_date: '2026-08-08', home_team_id: 'NY', away_team_id: 'LA', home_score: 1, away_score: 4 } as Partial<WpblGame>),
@@ -751,7 +751,7 @@ describe('the finder, by a club game', () => {
   ]
   const clubName = (id: string) => id
 
-  it('sums a club\'s lines in one game and files the row under the club', () => {
+  it('sums a team\'s lines in one game and files the row under the team', () => {
     const r = runWpblFinder('hitting', lines, [], PLAYERS, games, q({ per: 'club', conditions: [{ field: 'r', op: 'gte', value: 5 }] }), 50, null, { clubName })
     expect(r.rows.map(x => [x.name, x.game?.id, x.values.r, x.values.h])).toEqual([['NY', 'g1', 7, 5]])
   })
@@ -763,13 +763,13 @@ describe('the finder, by a club game', () => {
     expect(lost.rows.map(x => [x.name, x.values.margin])).toEqual([['NY', -3], ['LA', -5]])
   })
 
-  it('names no decision a club cannot have', () => {
+  it('names no decision a team cannot have', () => {
     expect(finderFields('pitching', 'club').map(f => f.key)).not.toContain('w')
     expect(finderFields('pitching', 'club').map(f => f.key)).toContain('won')
     expect(finderFields('hitting', 'game').map(f => f.key)).not.toContain('margin')
   })
 
-  it('reads a club game off the address and writes it back', () => {
+  it('reads a team game off the address and writes it back', () => {
     expect(decodeFinderPer('club~r.gte.10')).toBe('club')
     expect(encodeFinderQuery({ per: 'club', conditions: [{ field: 'margin', op: 'lte', value: -5 }] })).toBe('club~margin.lte.-5')
     expect(decodeFinderQuery('club~margin.lte.-5', 'hitting')).toEqual([{ field: 'margin', op: 'lte', value: -5 }])
@@ -801,9 +801,9 @@ describe('the finder, with the play totals', () => {
   })
 })
 
-// Fielding by the inning, a fielder's or the club's: the address says which.
+// Fielding by the inning, a fielder's or the team's: the address says which.
 describe('the finder, fielding by the inning', () => {
-  it('reads and writes the club’s inning in the address', () => {
+  it('reads and writes the team’s inning in the address', () => {
     expect(encodeFinderQuery({ per: 'inning', byClub: true, conditions: [{ field: 'e', op: 'gte', value: 2 }] })).toBe('clubinning~e.gte.2')
     expect(decodeFinderPer('clubinning~e.gte.2')).toBe('inning')
     expect(decodeFinderByClub('clubinning~e.gte.2')).toBe(true)

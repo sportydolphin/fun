@@ -96,7 +96,7 @@
   is cached for a week, so do not drop it. MLB player and game links get theirs from
   [`functions/mlb/`](mlb/index.ts) out of the same StatsAPI read that proves the page
   exists, worded by [`src/mlb/ogCard.ts`](../src/mlb/ogCard.ts); the player image is MLB's own
-  headshot padded to shape on the club color by MLB's image CDN, so there is no MLB art to
+  headshot padded to shape on the team color by MLB's image CDN, so there is no MLB art to
   generate. Both sections rewrite through one helper, [`src/lib/ogTags.ts`](../src/lib/ogTags.ts).
   **og:image must stay 1200x630**: Bluesky reads `og:`
   only, ignores the `twitter:card` hint asking for a square thumbnail, and center-crops

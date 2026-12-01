@@ -78,8 +78,8 @@ export interface ScheduleGameLite {
 }
 
 /**
- * A club's games, or two clubs' meetings, between two days: the palette's "Dodgers last night" and
- * "Cubs vs Cardinals". StatsAPI filters on both clubs itself (`opponentId`), so a pairing is one
+ * A team's games, or two teams' meetings, between two days: the palette's "Dodgers last night" and
+ * "Cubs vs Cardinals". StatsAPI filters on both teams itself (`opponentId`), so a pairing is one
  * small call whatever the range. Every game type, since a playoff game is a game someone asks for.
  */
 export async function fetchClubGames(teamId: number, opponentId: number | null, start: string, end: string): Promise<ScheduleGameLite[]> {
@@ -194,17 +194,17 @@ export async function fetchAllTeams(): Promise<Team[]> {
   return [...(d.teams ?? [])].sort((a: Team, b: Team) => a.name.localeCompare(b.name))
 }
 
-// EVERY CLUB'S SEASON LINE IN ONE READ, per group. This was one request per club per group, and
+// EVERY TEAM'S SEASON LINE IN ONE READ, per group. This was one request per team per group, and
 // the team page's league ranks (fetchTeamRankings) and the Visualize charts each want all thirty,
 // so opening a followed team's card fired 60 requests before anything drew. `/teams/stats` returns
-// the same stat object for every club (checked field for field, current and past seasons), so a
+// the same stat object for every team (checked field for field, current and past seasons), so a
 // single team's line is looked up in it.
 //
 // A failed read is evicted rather than cached, so a network blip on one visit is not an empty
 // ranking for the rest of the session.
 const allTeamStatsCache = new Map<string, Promise<Map<number, any>>>()
 
-/** `gameType` 'P' is the postseason, which answers with only the clubs that played in it. */
+/** `gameType` 'P' is the postseason, which answers with only the teams that played in it. */
 export function fetchAllTeamStats(group: 'hitting' | 'pitching' | 'fielding', season: number, gameType: 'R' | 'P' = 'R'): Promise<Map<number, any>> {
   const key = `${group}-${season}-${gameType}`
   let p = allTeamStatsCache.get(key)
@@ -335,7 +335,7 @@ const allTimeCache = new Map<string, Promise<AllTimeEntry[]>>()
 // the most plate appearances or innings), and "qualified" is a bar of ours. 100 PA and 40 IP is
 // roughly four and a half postseason series of a regular's at-bats, and a starter's dozen-odd
 // starts: enough that one hot October cannot top the board, low enough that the board is not
-// only the dynasty clubs.
+// only the dynasty teams.
 const CAREER_POST_VOLUME: Record<'hitting' | 'pitching', string> = { hitting: 'plateAppearances', pitching: 'inningsPitched' }
 
 // Career postseason is a pool of its own (`gameType=P`), and the same leaders-union applies. There
@@ -628,8 +628,8 @@ export async function fetchDivisionForTeam(teamId: number, season: number): Prom
 // current win%, and return 30 SosEntry objects sorted hardest → easiest.
 //
 // ONCE THE REGULAR SEASON IS OVER there is nothing remaining, and the remaining read came back
-// empty: every club at .000 with 0 games left, from Sep 28 to the next opening day. So `final`
-// turns it around: every game each club actually played, at the opponents' final records. The
+// empty: every team at .000 with 0 games left, from Sep 28 to the next opening day. So `final`
+// turns it around: every game each team actually played, at the opponents' final records. The
 // caller passes its phase rather than this reading one, so the board's words and its numbers
 // come from the same answer (the dev phase override included).
 
@@ -643,7 +643,7 @@ export function fetchStrengthOfSchedule(season: number, final = false): Promise<
   return sosCache.get(key)!
 }
 
-/** Win% and record per club from the standings, the shared half of both schedule boards. */
+/** Win% and record per team from the standings, the shared half of both schedule boards. */
 async function _sosStandings(season: number) {
   const standings = await fetchStandingsCached(season)
   const winPctMap = new Map<number, number>()
@@ -678,9 +678,9 @@ function _sosEntries(
   return entries.sort((a, b) => b.oppWinPct - a.oppWinPct)
 }
 
-// Each opponent's record here leaves out its games against the club being ranked. With every result
-// in hand that costs nothing, and without it the board ranks badness: the worst club's opponents
-// all padded their records beating it, which put a 58–104 club at the top of 2026's hardest.
+// Each opponent's record here leaves out its games against the team being ranked. With every result
+// in hand that costs nothing, and without it the board ranks badness: the worst team's opponents
+// all padded their records beating it, which put a 58–104 team at the top of 2026's hardest.
 async function _buildPlayedSosEntries(season: number): Promise<SosEntry[]> {
   const { teamInfoMap } = await _sosStandings(season)
   const r = await fetch(
@@ -690,7 +690,7 @@ async function _buildPlayedSosEntries(season: number): Promise<SosEntry[]> {
   const d = await r.json()
   // A rainout is listed twice under one gamePk (the postponed date and the makeup) and a suspended
   // game on both of its days, so each game counts once and an unplayed one never: without both,
-  // a club with a few rainouts would carry those opponents into its average two and three times.
+  // a team with a few rainouts would carry those opponents into its average two and three times.
   const seen = new Set<number>()
   const games: { home: number; away: number; homeWon: boolean }[] = []
   for (const dateObj of d.dates ?? []) {
@@ -811,11 +811,11 @@ export async function fetchStandings(season: number): Promise<StandingsDivision[
 
 // ─── Team average ages ────────────────────────────────────────────────────────
 //
-// In season this is today's roster: every player's current club and current age. Once the regular
+// In season this is today's roster: every player's current team and current age. Once the regular
 // season is over that stops describing the season, since free agency empties the rosters a week
 // after the World Series and everyone left gets a year older on their birthday. So `final` reads
-// who actually played instead: each club's own split of every player it used (a traded player
-// counts for both clubs), at their age for the season, weighted by playing time (plate appearances
+// who actually played instead: each team's own split of every player it used (a traded player
+// counts for both teams), at their age for the season, weighted by playing time (plate appearances
 // and batters faced) so a September call-up with ten trips to the plate barely moves it.
 
 const teamAgeCache = new Map<string, Promise<Record<number, number>>>()
@@ -829,7 +829,7 @@ export function fetchTeamAverageAges(season: number, final = false): Promise<Rec
 }
 
 async function _buildPlayedTeamAges(season: number): Promise<Record<number, number>> {
-  // One read per club: the league-wide read carries a traded player as one row, on their last club.
+  // One read per club: the league-wide read carries a traded player as one row, on their last team.
   const out: Record<number, number> = {}
   await Promise.all(Object.keys(TEAM_ABBR).map(async id => {
     const r = await fetch(
@@ -973,7 +973,7 @@ export async function fetchServedSuspensionIds(moves: RosterMove[]): Promise<Set
 // ─── Team season stats + league ranks ─────────────────────────────────────────
 //
 // Powers the game-preview matchup comparison. The league-wide endpoint returns
-// all 30 clubs in one request per group, which is what makes ranks possible:
+// all 30 teams in one request per group, which is what makes ranks possible:
 // per-team requests would give values with nothing to rank them against. Two
 // fetches total, module-cached for the session (season totals barely move
 // day to day, and every preview card reuses the same numbers).
@@ -1063,7 +1063,7 @@ async function computeTeamSeasonStats(): Promise<Map<number, TeamSeasonStats>> {
     put('slg', id, Number(st.slg))
     put('ops', id, Number(st.ops))
     put('hr',  id, Number(st.homeRuns))
-    // Runs per game, not total runs, since clubs sit on different game counts.
+    // Runs per game, not total runs, since teams sit on different game counts.
     if (Number(st.gamesPlayed) > 0) put('rpg', id, Number(st.runs) / Number(st.gamesPlayed))
   }
 

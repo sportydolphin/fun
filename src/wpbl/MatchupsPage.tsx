@@ -1,7 +1,7 @@
 // /wpbl/matchups: every batter-versus-pitcher duel in the league, three ways.
 //
-// THE PART NO ONE ELSE COVERING THIS LEAGUE CAN SHOW. Four clubs means the same hitter faces the
-// same pitcher again and again, a sample a thirty-club league never produces. The player card
+// THE PART NO ONE ELSE COVERING THIS LEAGUE CAN SHOW. Four teams means the same hitter faces the
+// same pitcher again and again, a sample a thirty-team league never produces. The player card
 // lists one player's duels and the compare page one pair's; this is the league's, which is where a
 // duel nobody thought to look for turns up.
 //
@@ -53,7 +53,7 @@ const VIEWS: { value: MatchupBoardView; label: string }[] = [
 ]
 
 /** Rows before "Show more". A board is a list to scan, and past a couple of dozen rows the reader
- *  who wanted a name is better served by the club filter than by scrolling. */
+ *  who wanted a name is better served by the team filter than by scrolling. */
 const PREVIEW = 25
 
 // H-AB AS ONE COLUMN ("4-5"), the way a box score and a broadcast print a hitter's day: two
@@ -85,7 +85,7 @@ const GHOST_NAME = ['Firstname Surname', 'Firstn Lastname'] as const
 type Club = 'all' | string // a lowercased club abbreviation, as the address bar spells it
 
 /**
- * The board, club and slice the reader was on, read back off the address bar.
+ * The board, team and slice the reader was on, read back off the address bar.
  *
  * A ROW OPENS THE PAIR'S COMPARISON AS A NEW PAGE, so Back remounts this one. Held only in
  * component state, the board came back as "Batter edge" with the scroll restored to where the
@@ -161,7 +161,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
     return () => { cancelled = true }
   }, [])
 
-  // A new board, club or slice starts at the top of the list again. In the handlers rather than an
+  // A new board, team or slice starts at the top of the list again. In the handlers rather than an
   // effect on the three, which would also fire on mount and throw away the "Show more" that Back
   // just restored.
   const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setExpanded(false) }
@@ -173,8 +173,8 @@ export default function WpblMatchupsPage({ onNavigate }: {
   const effScope: SeasonScope = hasPostseason ? scope : 'regular'
   const clubId = club === 'all' ? null : teams.find(t => t.abbr.toLowerCase() === club)?.id ?? null
 
-  // An abbreviation no club has (a typo, or a club renamed since the link was made) goes back to
-  // All clubs once the clubs are known, so the pill row always shows what the table is showing.
+  // An abbreviation no team has (a typo, or a team renamed since the link was made) goes back to
+  // All teams once the teams are known, so the pill row always shows what the table is showing.
   useEffect(() => {
     if (club !== 'all' && teams.length > 0 && !clubId) setClub('all')
   }, [club, teams, clubId])
@@ -199,7 +199,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
     return clubId == null ? all : all.filter(l => l.batterTeamIds.includes(clubId) || l.pitcherTeamIds.includes(clubId))
   }, [lines, view, clubId])
   const mostMet = useMemo(() => lines.reduce((m, l) => Math.max(m, l.pa), 0), [lines])
-  // The same average `matchupBoard` sorted with: every line in the slice, not just the club's.
+  // The same average `matchupBoard` sorted with: every line in the slice, not just the team's.
   const leagueAvg = useMemo(() => matchupLeagueAvg(lines), [lines])
   // A search narrows the board without renumbering it: a row keeps the rank it holds on the board,
   // so "Saiki" shows where that matchup stands rather than a 1 it has not earned.
@@ -210,7 +210,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
 
   const playerById = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
-  // The clubs are fixed for the season, so the pill row can be drawn from the bundled list while the
+  // The teams are fixed for the season, so the pill row can be drawn from the bundled list while the
   // table is still loading instead of growing four pills when the read lands.
   const clubs = useMemo(() => [...(teams.length > 0 ? teams : Object.values(WPBL_TEAMS))]
     .sort((a, b) => a.sort_order - b.sort_order), [teams])
@@ -270,13 +270,13 @@ export default function WpblMatchupsPage({ onNavigate }: {
       title="Batter vs pitcher"
       // Narrower than the standalone default: at 900px the two name columns took the slack and
       // left a gap the width of a name between the pitcher and PA. 48rem still holds the board and
-      // club controls on one row and the longest name in full.
+      // team controls on one row and the longest name in full.
       maxWidth="48rem"
     >
       <>
         {/* ONE TOOLBAR, NOT FLOATING PILLS. On a phone, a column of full-width controls (`fill`),
             which also puts the board choice under the thumb; from `sm` up, one row with the board
-            on the title's left edge and the clubs on the table's right edge. */}
+            on the title's left edge and the teams on the table's right edge. */}
         <Box sx={{
           display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, flexWrap: 'wrap',
           alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between',
@@ -290,15 +290,15 @@ export default function WpblMatchupsPage({ onNavigate }: {
             fill
           />
           <SegNav
-            options={[{ value: 'all', label: 'All clubs' }, ...clubs.map(t => ({ value: t.abbr.toLowerCase(), label: t.abbr }))]}
+            options={[{ value: 'all', label: 'All teams' }, ...clubs.map(t => ({ value: t.abbr.toLowerCase(), label: t.abbr }))]}
             value={club}
             onChange={pick(setClub)}
             mb={0}
             size="sm"
             fill
           />
-          {/* A NAME, NOT A CLUB, is what most readers arrive with: "how has Saiki done against
-              Sato". The club filter was the only way in, which left a 300-row board to scroll.
+          {/* A NAME, NOT A TEAM, is what most readers arrive with: "how has Saiki done against
+              Sato". The team filter was the only way in, which left a 300-row board to scroll.
               Last in the row, so it takes the room the two controls leave and wraps to a line of
               its own where there is none. */}
           <Box
@@ -488,7 +488,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
         )}
 
         {/* HOW THE BOARDS WORK, as four short lines rather than one paragraph. As a single block
-            it was eleven lines of grey on a phone, and the one rule a reader comes looking for
+            it was eleven lines of gray on a phone, and the one rule a reader comes looking for
             (what counts as an edge) sat in the middle of it. */}
         <Box component="dl" sx={{
           mt: 3, mb: 0, pt: 2, borderTop: '1px solid', borderColor: 'divider',
@@ -510,7 +510,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
           <dt>Most met</dt>
           <dd>{skeleton ? <TextGhost>10 PA</TextGhost> : mostMet > 0 ? `${mostMet} PA` : '—'}</dd>
           <dt>Logos</dt>
-          <dd>The club each player was on for these at-bats.</dd>
+          <dd>The team each player was on for these at-bats.</dd>
         </Box>
       </>
     </WpblPage>

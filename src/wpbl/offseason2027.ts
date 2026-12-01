@@ -1,7 +1,7 @@
 // The road to the 2027 rosters, as the league laid it out on Nov 9, 2026 in its "2027 WPBL Roster
 // Composition Explainer". Everything here is what that post says; nothing is inferred.
 //
-// THE 2026 ROSTERS ARE THE LEAGUE'S LIST, NOT OURS. A club may re-sign only from its 2026 roster, and
+// THE 2026 ROSTERS ARE THE LEAGUE'S LIST, NOT OURS. A team may re-sign only from its 2026 roster, and
 // the post names all 70 players. Our own `wpbl_players` cannot stand in for it: its `status` column
 // says "Signed" for 60 of them and "Drafted" for players the league counts as rostered, and its
 // `team_id` is "now", which the first re-signing elsewhere would move. So the list is pinned here by
@@ -17,7 +17,7 @@ import type { WpblRosterMove } from './types'
 
 export const ROSTER_SEASON = 2027
 
-/** How many of its 2026 players a club may keep. */
+/** How many of its 2026 players a team may keep. */
 export const MAX_RESIGNED = 10
 
 /** The 2027 roster size: up to 10 re-signed, 10 drafted, the rest from free agency. */
@@ -29,15 +29,15 @@ export const RESIGN_WINDOW = {
   closes: Date.parse('2026-11-21T04:59:59Z'),
 } as const
 
-/** The last moment a club's post can still be a re-signing: Nov 22, 11:59 p.m. ET. Clubs locked
+/** The last moment a team's post can still be a re-signing: Nov 22, 11:59 p.m. ET. Teams locked
  *  their choices by the window's close but kept revealing them after it (Madison Willan on Nov 21;
  *  the league said "over the weekend"), so the watch must not judge a post by the window alone.
- *  It was Nov 30, our own guess, until every club including Boston (7 kept) was confirmed final on
+ *  It was Nov 30, our own guess, until every team including Boston (7 kept) was confirmed final on
  *  Nov 23; moving it up is what turns Boston's "Not announced" into "Draft eligible". A cap stays
  *  because a "running it back" post in March is something else. */
 export const RESIGN_ANNOUNCEMENTS_UNTIL = Date.parse('2026-11-23T04:59:59Z')
 
-/** Whether a club's post at `ms` can announce a re-signing. */
+/** Whether a team's post at `ms` can announce a re-signing. */
 export const inResignAnnouncements = (ms: number): boolean =>
   ms >= RESIGN_WINDOW.opens && ms <= RESIGN_ANNOUNCEMENTS_UNTIL
 
@@ -67,18 +67,18 @@ export const MILESTONES_2027: readonly OffseasonMilestone[] = [
 export const nextMilestone = (now: number): OffseasonMilestone =>
   MILESTONES_2027.find(m => now <= m.until) ?? MILESTONES_2027[MILESTONES_2027.length - 1]
 
-/** The four clubs as the explainer names them: the card titles from the first paint, before the
- *  clubs read lands, so a title never changes under the reader. */
+/** The four teams as the explainer names them: the card titles from the first paint, before the
+ *  teams read lands, so a title never changes under the reader. */
 export const CLUB_NAMES_2026: Readonly<Record<string, string>> = {
   BOS: 'Boston Hunters', NY: 'New York Heights', SF: 'San Francisco Firebells', LA: 'Los Angeles Queens',
 }
 
-/** The clubs by city, for a line that already says what kind of thing it is ("Traded to Boston"). */
+/** The teams by city, for a line that already says what kind of thing it is ("Traded to Boston"). */
 export const CLUB_CITIES: Readonly<Record<string, string>> = {
   BOS: 'Boston', NY: 'New York', SF: 'San Francisco', LA: 'Los Angeles',
 }
 
-/** Each club's 2026 roster, in the order the league listed it. Keyed by `wpbl_teams.id`. */
+/** Each team's 2026 roster, in the order the league listed it. Keyed by `wpbl_teams.id`. */
 export const ROSTERS_2026: Readonly<Record<string, readonly string[]>> = {
   BOS: [
     'bede0e76-5f3b-481f-8970-27c87100cf92', // Hyeonah Kim
@@ -160,7 +160,7 @@ export const ROSTERS_2026: Readonly<Record<string, readonly string[]>> = {
   ],
 }
 
-/** Which club a player was on in 2026, by the league's list. */
+/** Which team a player was on in 2026, by the league's list. */
 export function club2026(playerId: string): string | null {
   for (const [team, ids] of Object.entries(ROSTERS_2026)) if (ids.includes(playerId)) return team
   return null
@@ -196,7 +196,7 @@ export function positionMix(labels: readonly string[]): string {
 }
 
 /**
- * How a club holds a player for 2027:
+ * How a team holds a player for 2027:
  * - 'kept': re-signed or traded for, the ones that count toward the 10;
  * - 'drafted': picked and not yet under contract, for which the league allows two weeks;
  * - 'signed': under contract since, as a pick or a free agent;
@@ -204,7 +204,7 @@ export function positionMix(labels: readonly string[]): string {
  */
 type Standing = 'kept' | 'drafted' | 'signed' | 'released'
 
-/** One player on a club's card. `playerId` is null for a player with no row in wpbl_players yet. */
+/** One player on a team's card. `playerId` is null for a player with no row in wpbl_players yet. */
 export interface BoardPlayer {
   key: string
   playerId: string | null
@@ -212,7 +212,7 @@ export interface BoardPlayer {
   name: string | null
   /** The move that put them where they are. */
   move: WpblRosterMove
-  /** The club that traded them here. */
+  /** The team that traded them here. */
   from?: string
 }
 
@@ -223,9 +223,9 @@ export interface ClubBoard {
   /** Picked and not yet signed. */
   drafted: BoardPlayer[]
   signed: BoardPlayer[]
-  /** Let go by this club and not placed since. */
+  /** Let go by this team and not placed since. */
   released: BoardPlayer[]
-  /** The club's most recent addition of any kind still on it. */
+  /** The team's most recent addition of any kind still on it. */
   newest: BoardPlayer | null
   /** 2026 players no move has placed, in the league's order. `unplacedStatus` says what they are. */
   unsigned: string[]
@@ -243,14 +243,14 @@ export function moveKey(m: Pick<WpblRosterMove, 'player_id' | 'player_name'>): s
 }
 
 /**
- * Where each player stands for 2027: re-signed by their 2026 club, then every other move in the order
- * announced. RE-SIGNINGS GO FIRST WHATEVER THEIR DATE, because clubs agreed them inside the window and
+ * Where each player stands for 2027: re-signed by their 2026 team, then every other move in the order
+ * announced. RE-SIGNINGS GO FIRST WHATEVER THEIR DATE, because teams agreed them inside the window and
  * revealed some after trades that came later.
  *
  * A move the rules make impossible is a data-entry slip and changes nothing (the admin form lists
- * every row): a re-signing by another club, a trade or release by a club that does not hold the
- * player, a pick or signing of a player another club has under contract. Two allowances: a trade of
- * a player nobody re-signed still places them (a club can only trade a player it holds), and a pick
+ * every row): a re-signing by another team, a trade or release by a team that does not hold the
+ * player, a pick or signing of a player another team has under contract. Two allowances: a trade of
+ * a player nobody re-signed still places them (a team can only trade a player it holds), and a pick
  * who has not signed may sign elsewhere, since a pick left unsigned becomes a free agent.
  */
 function placements(moves: readonly WpblRosterMove[]): Map<string, Placement> {
@@ -272,7 +272,7 @@ function placements(moves: readonly WpblRosterMove[]): Map<string, Placement> {
     const held = at && at.standing !== 'released' ? at : null
     switch (m.kind) {
       case 'traded': {
-        // Until a move says otherwise a 2026 player is their club's to trade.
+        // Until a move says otherwise a 2026 player is their team's to trade.
         const holder = at ? held?.teamId : m.player_id ? club2026(m.player_id) : null
         if (m.from_team_id && holder === m.from_team_id) put(key, m, held?.standing ?? 'kept', m.from_team_id)
         break
@@ -291,7 +291,7 @@ function placements(moves: readonly WpblRosterMove[]): Map<string, Placement> {
   return out
 }
 
-/** Each club's 2027 roster so far against its 2026 one, every group newest first. */
+/** Each team's 2027 roster so far against its 2026 one, every group newest first. */
 export function rosterBoards(moves: readonly WpblRosterMove[]): ClubBoard[] {
   const placed = placements(moves)
   const all = [...placed.values()].sort((a, b) => byNewest(a.move, b.move))
@@ -310,12 +310,12 @@ export function rosterBoards(moves: readonly WpblRosterMove[]): ClubBoard[] {
   })
 }
 
-/** A club's 2027 roster so far: kept (re-signed or traded for), drafted and signed. Released players
+/** A team's 2027 roster so far: kept (re-signed or traded for), drafted and signed. Released players
  *  are off it. */
 export const rosterCount = (b: ClubBoard): number => b.kept.length + b.drafted.length + b.signed.length
 
-/** What a club's count is made of, and the picks it still holds: "7 kept · 10 picks". A part at
- *  zero is left out once there is anything else to say, except kept, which every club has. */
+/** What a team's count is made of, and the picks it still holds: "7 kept · 10 picks". A part at
+ *  zero is left out once there is anything else to say, except kept, which every team has. */
 export function rosterMakeup(b: ClubBoard, picks: number): string {
   const parts = [`${b.kept.length} kept`]
   if (b.drafted.length) parts.push(`${b.drafted.length} drafted`)
@@ -327,10 +327,10 @@ export function rosterMakeup(b: ClubBoard, picks: number): string {
 export type UnplacedStatus = 'unsigned' | 'not-announced' | 'draft-eligible'
 
 /**
- * What a 2026 player no move has placed is, given how many their club has kept. THE WINDOW CLOSING
- * DOES NOT MAKE THEM DRAFT ELIGIBLE: clubs revealed re-signings for days after it, and from Nov 21
- * to 22, 2026 the page called players eligible hours before their clubs announced them. They are
- * eligible once the club has its 10, or once announcements end.
+ * What a 2026 player no move has placed is, given how many their team has kept. THE WINDOW CLOSING
+ * DOES NOT MAKE THEM DRAFT ELIGIBLE: teams revealed re-signings for days after it, and from Nov 21
+ * to 22, 2026 the page called players eligible hours before their teams announced them. They are
+ * eligible once the team has its 10, or once announcements end.
  */
 export function unplacedStatus(kept: number, now: number): UnplacedStatus {
   if (resignPhase(now) !== 'closed') return 'unsigned'
@@ -383,23 +383,23 @@ export function rosterStatuses(moves: readonly WpblRosterMove[], now: number): M
 
 // ─── The Stats board's 2027 filter ───────────────────────────────────────────────────────────────
 //
-// ONE CHOICE, A CLUB OR A STATUS, read off `rosterStatuses`, so the board, the player card and the
+// ONE CHOICE, A TEAM OR A STATUS, read off `rosterStatuses`, so the board, the player card and the
 // Rosters page can never disagree about a player. Nothing here names a phase of the offseason: the
-// choices are whatever kinds and clubs the moves have produced so far, so the draft adds "Drafted"
-// and free agency "Signed" the day their first move is entered, and an expansion club appears with
+// choices are whatever kinds and teams the moves have produced so far, so the draft adds "Drafted"
+// and free agency "Signed" the day their first move is entered, and an expansion team appears with
 // its first player. Each new offseason is a new ROSTER_SEASON and ROSTERS_2026's successor; the
 // filter needs nothing else.
 
 export type RosterKind = RosterStatus['kind']
 
-/** The kinds that put a player on a club's roster for next season. Released and the unplaced do not. */
+/** The kinds that put a player on a team's roster for next season. Released and the unplaced do not. */
 const ON_ROSTER: ReadonlySet<RosterKind> = new Set<RosterKind>(['re-signed', 'traded', 'drafted', 'signed'])
 
 /** The order the statuses are offered in: how a player gets onto a roster, then who is still off one. */
 export const ROSTER_KIND_ORDER: readonly RosterKind[] =
   ['re-signed', 'traded', 'drafted', 'signed', 'released', 'unsigned', 'not-announced', 'draft-eligible']
 
-/** As the player card says them, without the club (the filter's other half names that). */
+/** As the player card says them, without the team (the filter's other half names that). */
 export const ROSTER_KIND_LABELS: Readonly<Record<RosterKind, string>> = {
   're-signed': 'Re-signed', traded: 'Traded', drafted: 'Drafted', signed: 'Signed', released: 'Released',
   ...UNPLACED_LABELS,
@@ -410,8 +410,8 @@ export type RosterFilter =
   | { kind: 'club'; teamId: string }
   | { kind: 'status'; status: RosterKind }
 
-/** The address's `roster=` value: `any`, a status (`draft-eligible`) or a club (`bos`). Statuses are
- *  words and club ids are two or three letters, so one value cannot read as both. */
+/** The address's `roster=` value: `any`, a status (`draft-eligible`) or a team (`bos`). Statuses are
+ *  words and team ids are two or three letters, so one value cannot read as both. */
 export function rosterFilterParam(f: RosterFilter): string {
   return f.kind === 'any' ? 'any' : f.kind === 'status' ? f.status : f.teamId.toLowerCase()
 }
@@ -427,8 +427,8 @@ export function parseRosterFilter(v: string | null | undefined): RosterFilter | 
 export const sameRosterFilter = (a: RosterFilter | null, b: RosterFilter | null): boolean =>
   (a ? rosterFilterParam(a) : null) === (b ? rosterFilterParam(b) : null)
 
-/** Whether a player with `status` (undefined: none) passes. A club means the players it holds for
- *  next season, never its 2026 players still waiting: an unplaced status carries the 2026 club. */
+/** Whether a player with `status` (undefined: none) passes. A team means the players it holds for
+ *  next season, never its 2026 players still waiting: an unplaced status carries the 2026 team. */
 export function matchesRosterFilter(f: RosterFilter, status: RosterStatus | undefined): boolean {
   if (!status) return false
   if (f.kind === 'status') return status.kind === f.status
@@ -436,8 +436,8 @@ export function matchesRosterFilter(f: RosterFilter, status: RosterStatus | unde
   return f.kind === 'any' || status.teamId === f.teamId
 }
 
-/** What the filter offers, given the players a board lists: the clubs holding at least one of them
- *  and the statuses at least one of them has, each in its order. `any` only once some club holds one. */
+/** What the filter offers, given the players a board lists: the teams holding at least one of them
+ *  and the statuses at least one of them has, each in its order. `any` only once some team holds one. */
 export function rosterFilterChoices(statuses: ReadonlyMap<string, RosterStatus>, playerIds: Iterable<string>):
   { any: boolean; clubs: string[]; kinds: RosterKind[] } {
   const clubs = new Set<string>()
@@ -466,7 +466,7 @@ export function rosterFilterOffered(boardSeason: number | null, currentSeason: n
   return boardSeason === ROSTER_SEASON - 1 && (currentSeason ?? 0) < ROSTER_SEASON && resignPhase(now) !== 'before'
 }
 
-/** Every player some club holds now, by key: the ones on a 2027 roster, signed or not. */
+/** Every player some team holds now, by key: the ones on a 2027 roster, signed or not. */
 export function heldPlayers(moves: readonly WpblRosterMove[]): Map<string, string> {
   return new Map([...placements(moves)].filter(([, p]) => p.standing !== 'released').map(([key, p]) => [key, p.teamId]))
 }
@@ -492,7 +492,7 @@ export function moveLabel(m: WpblRosterMove): string {
   }
 }
 
-/** One thing that changed hands, drawn as one row under the club that got it: a player (any move),
+/** One thing that changed hands, drawn as one row under the team that got it: a player (any move),
  *  or a draft pick traded on its own row. */
 export type TransactionLeg =
   | { kind: 'player'; move: WpblRosterMove }
@@ -538,7 +538,7 @@ export function transactions(moves: readonly WpblRosterMove[]): Transaction[] {
 /** How many rounds the 2027 draft has (the explainer). */
 export const DRAFT_ROUNDS = 10
 
-/** A pick that has changed hands: its round, the club whose pick it was, and who holds it now. */
+/** A pick that has changed hands: its round, the team whose pick it was, and who holds it now. */
 export interface TradedPick { round: number; original: string; holder: string }
 
 /** Who holds each of the draft's 40 picks, keyed `round:original club`. */
@@ -548,7 +548,7 @@ function pickHolders(moves: readonly WpblRosterMove[]): Map<string, string> {
   const picks = moves.filter(m => m.season === ROSTER_SEASON && isPickRow(m)).sort((a, b) => -byNewest(a, b))
   for (const m of picks) {
     const r = m.draft_round!
-    // A row names its pick (pick_team_id), so a club holding two in one round gives up the right
+    // A row names its pick (pick_team_id), so a team holding two in one round gives up the right
     // one. A row without it can only be guessed at: the giver's own if it still holds that one.
     if (m.pick_team_id) {
       const key = `${r}:${m.pick_team_id}`
@@ -566,7 +566,7 @@ function pickHolders(moves: readonly WpblRosterMove[]): Map<string, string> {
 /** One pick: `pick` is its place within the round. */
 export interface DraftPick { round: number; pick: number; original: string }
 
-/** The picks a club holds and has not used, in draft order. */
+/** The picks a team holds and has not used, in draft order. */
 export function openPicks(moves: readonly WpblRosterMove[], teamId: string): DraftPick[] {
   const holder = pickHolders(moves)
   const used = new Set(moves.filter(m => m.season === ROSTER_SEASON && m.kind === 'drafted')
@@ -582,10 +582,10 @@ export function openPicks(moves: readonly WpblRosterMove[], teamId: string): Dra
 
 /**
  * The 2027 picks that are not where the draft order put them, by round, then by draft order.
- * Each club starts with its own pick in every round; each pick row moves the pick it names
- * (`pick_team_id`) from the giving club to the receiving club, in the order announced. A pick row
+ * Each team starts with its own pick in every round; each pick row moves the pick it names
+ * (`pick_team_id`) from the giving team to the receiving team, in the order announced. A pick row
  * the giver could not have held is ignored, the way
- * the rosters ignore a trade from a club that does not hold the player.
+ * the rosters ignore a trade from a team that does not hold the player.
  */
 export function tradedPicks(moves: readonly WpblRosterMove[]): TradedPick[] {
   const holder = pickHolders(moves)

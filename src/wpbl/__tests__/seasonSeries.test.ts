@@ -5,11 +5,11 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer } from '..
 
 // One pairing's season series, and the ways it could quietly disagree with the rest of the site:
 //
-//   - a postseason game counted as one more meeting, the leak the standings grid, the club page's
+//   - a postseason game counted as one more meeting, the leak the standings grid, the team page's
 //     chips and headToHead each shipped once (see the postseason trap in CLAUDE.md);
 //   - a record that differs from the standings grid's cell for the same pair, so two pages say
 //     two different things about one series;
-//   - a traded player drawn with the club they play for now rather than the one in these games.
+//   - a traded player drawn with the team they play for now rather than the one in these games.
 
 let n = 0
 const game = (o: Partial<WpblGame> = {}): WpblGame => ({
@@ -81,7 +81,7 @@ describe('series leaders', () => {
   const ace = { id: 'p', name: 'Ayami Sato', team_id: 'SF' } as WpblPlayer
   const players = [traded, star, ace]
 
-  it('ranks only lines from these games, and draws each player with the club they played for in them', () => {
+  it('ranks only lines from these games, and draws each player with the team they played for in them', () => {
     const batting = [
       bat({ game_id: 's1', player_id: 'a', ab: 4, h: 3, hr: 1 }),
       bat({ game_id: 's2', player_id: 'a', ab: 3, h: 1 }),

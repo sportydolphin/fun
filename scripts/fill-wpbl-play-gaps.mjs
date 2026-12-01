@@ -68,8 +68,8 @@ const DRY_RUN = process.argv.includes('--dry-run')
 const gameIx = process.argv.indexOf('--game')
 const ONE_DATE = gameIx > -1 ? process.argv[gameIx + 1] : null
 
-/** Their club codes to ours, hard-coded for the reason the other two retro jobs hard-code it:
- *  four clubs, and a wrong guess silently attributes one club's game to another. */
+/** Their team codes to ours, hard-coded for the reason the other two retro jobs hard-code it:
+ *  four teams, and a wrong guess silently attributes one team's game to another. */
 const TEAM_CODES = Object.freeze({ BSH: 'BOS', LAQ: 'LA', NYH: 'NY', SFF: 'SF' })
 
 /** Accents off, case folded, spaces collapsed. Same rule as the stats check and the ingest. */

@@ -202,11 +202,11 @@ describe('the search board', () => {
   })
 })
 
-// The season's clubs ride on the league row, since the boards that read stored rows never read the
-// lines. Both paths must name the same club for every player, or a board's club chip would hold
+// The season's teams ride on the league row, since the boards that read stored rows never read the
+// lines. Both paths must name the same team for every player, or a board's team chip would hold
 // different players depending on whether the hourly job had run.
-describe('the season clubs', () => {
-  it('stores the club the lines give each player', () => {
+describe('the season teams', () => {
+  it('stores the team the lines give each player', () => {
     const fromLinesClubs = seasonClubs(
       inSeason(lines.batting, schedule, season), inSeason(lines.pitching, schedule, season), players)
     expect(fromLinesClubs.size).toBeGreaterThan(0)

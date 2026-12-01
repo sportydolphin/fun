@@ -102,7 +102,7 @@ async function fetchTeamPage(teamId, slug) {
  * Collapse FanGraphs' free-text year label into a small enum the UI can style.
  *
  * The raw vocabulary is inconsistent and sometimes truncated at the source
- * ("PRE-ARB" vs "Pre-ARB", "FREE AGENT (DISPLAYED)", "CLUB OPTION (NON-GUARANT"),
+ * ("PRE-ARB" vs "Pre-ARB", "FREE AGENT (DISPLAYED)", "TEAM OPTION (NON-GUARANT"),
  * so this normalizes once here rather than making every consumer re-learn it.
  * The original string is kept alongside for tooltips.
  */

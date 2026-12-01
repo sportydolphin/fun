@@ -313,7 +313,7 @@ export function UserDetailDialog({ user, days, onClose }: {
                 ))}
               </Panel>
 
-              <Panel title="Clubs they open" when={detail.teams.length > 0}>
+              <Panel title="Teams they open" when={detail.teams.length > 0}>
                 {detail.teams.map((t, i) => {
                   const meta = WPBL_TEAMS[t.team_id]
                   return (

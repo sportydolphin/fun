@@ -1,7 +1,7 @@
 // The MLB player page, rebuilt in Oct 2026 on WPBL's card (src/ui/playerCard.tsx).
 //
-// It replaces a customizable "share card" (four auto-picked stats on a club-colored tile, a
-// palette shuffle, a PNG export) with a stat page: the club band, the whole season line with its
+// It replaces a customizable "share card" (four auto-picked stats on a team-colored tile, a
+// palette shuffle, a PNG export) with a stat page: the team band, the whole season line with its
 // league ranks, the game log, and what only MLB's feed can say (advanced metrics, splits, the
 // pitch mix, a career, a contract). The card was a picture of a player; a reader who wanted an
 // OBP had to open a menu to find it.
@@ -215,7 +215,7 @@ function Fielding({ lines, season, onOpen }: {
 
 /**
  * A chip's word, dropped below 600px, where Back, Follow, Compare and Copy link with all four words
- * came to 24px wider than a 375px phone and squeezed the club's name out of the bar entirely. The
+ * came to 24px wider than a 375px phone and squeezed the team's name out of the bar entirely. The
  * icon stays and the chip keeps its label for a screen reader (`aria-label` on each). Not inside
  * HeaderChipLabel's Typography: a hidden word there would still be a flex item, and its gap would
  * leave the icon off-center in its pill.
@@ -276,7 +276,7 @@ function CompareChip({ id, name, season, compact }: { id: number; name: string |
 
 export interface MlbPlayerDetailProps {
   playerId: number
-  /** What the section already knows (name, position, club) for the first paint, before the bio lands. */
+  /** What the section already knows (name, position, team) for the first paint, before the bio lands. */
   player: Player | null
   /** The season on screen, 'career' for the whole career, or null for the card's own choice: this
    *  season if the player has one, else the last one played. Controlled, so Back can restore it. */
@@ -343,7 +343,7 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   //
   // CAREER is the same page over the career totals: the line, the year-by-year and the trend, and
   // none of what only a season has (a game log, splits, ranks, a pitch mix), which it does not
-  // fetch. `season` stays the default year underneath, for the band's club and the trend's label.
+  // fetch. `season` stays the default year underneath, for the band's team and the trend's label.
   const careerView = seasonProp === 'career'
   const season = typeof seasonProp === 'number' ? seasonProp
     : (career ? (seasons.includes(CURRENT_SEASON) ? CURRENT_SEASON : seasons[0] ?? CURRENT_SEASON) : null)
@@ -391,8 +391,8 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   const ranksFor = (r: Role): SeasonRanks | undefined => (scope === 'regular' || !hasPost ? (r === 'hitting' ? rankHit : rankPit) : undefined)
   const pitchMix = useLoaded<PitchUsage[]>(key && plan.roles.includes('pitching') ? `${key}-mix` : null, () => fetchPitchMix(playerId, season!))
 
-  // The club the season was played for: the band wears it, so a 2019 page of a player since traded
-  // is in that year's colors. A traded season ends with the last club.
+  // The team the season was played for: the band wears it, so a 2019 page of a player since traded
+  // is in that year's colors. A traded season ends with the last team.
   const seasonTeamId = useMemo(() => {
     if (!career || season == null) return null
     const row = [...career.hitting, ...career.pitching].find(r => r.season === season)
@@ -879,12 +879,12 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
       badge={plan.roles.length > 1 ? <BandBadge>Two-way</BandBadge> : undefined}
       meta={meta || undefined}
       lines={bandLines}
-      // `teamPalette` solved these whites per club, so the smallest text on the band clears 4.5:1 on
+      // `teamPalette` solved these whites per team, so the smallest text on the band clears 4.5:1 on
       // all thirty colors (the reason MLB's band is flat where WPBL's washes).
       ink={{ name: palette.text, meta: palette.text, line: palette.sub }}
       chips={awards.length > 0 ? (
         // One row, the biggest honors first (AWARD_RULES' order), the rest behind "+N".
-        // Outlined in the band's own line ink, which is solid and solved per club, rather than the
+        // Outlined in the band's own line ink, which is solid and solved per team, rather than the
         // shared chip's faded white (see BandChips' `edge`).
         <BandChips edge={palette.sub}>
           {awards.map(a => (
@@ -1023,7 +1023,7 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
     </StatCardContext.Provider>
   )
 
-  // The panel is WPBL's player panel on MLB's card: the club as the eyebrow, Expand, Follow and Copy
+  // The panel is WPBL's player panel on MLB's card: the team as the eyebrow, Expand, Follow and Copy
   // link in the header, and the phone layout in a 525px column.
   if (panel) return (
     <ModalShell

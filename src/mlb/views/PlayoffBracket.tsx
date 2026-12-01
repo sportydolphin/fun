@@ -54,7 +54,7 @@ function seriesStatus(s: PsSeries, compact = false): { text: string; live: boole
     ? `${weekdayFmt(n.startMs)} ${n.timeSet ? timeFmt(n.startMs) : 'TBD'}`
     : n.timeSet ? `${dayFmt(n.startMs)}, ${timeFmt(n.startMs)}` : `${dayFmt(n.startMs)}, time TBD`
   const next = `${game(n.number)}${n.ifNecessary ? (compact ? ' if nec.' : ' (if necessary)') : ''} · ${when}`
-  // Both clubs one win short: the next game ends the series either way. "Series tied 1-1" said the
+  // Both teams one win short: the next game ends the series either way. "Series tied 1-1" said the
   // arithmetic and left the reader to work out that tonight was winner-take-all.
   const need = winsNeeded(s)
   if (s.winsTop === need - 1 && s.winsBottom === need - 1) {
@@ -70,7 +70,7 @@ function seriesStatus(s: PsSeries, compact = false): { text: string; live: boole
 }
 
 /** Series wins as pips, one per win the series needs. A number here was the scoreboard's exact
- *  grammar (logo, club, figure on the right), so a series at 0-0 with game 1 on read as a game
+ *  grammar (logo, team, figure on the right), so a series at 0-0 with game 1 on read as a game
  *  stuck at 0-0 directly under the scoreboard's real score. Pips cannot be read as runs, and the
  *  empty ones say how long the series is. */
 function WinPips({ wins, need }: { wins: number; need: number }) {
@@ -90,7 +90,7 @@ function TeamRow({ t, wins, need, won, lost, compact = false }: {
   t: PsTeam; wins: number; need: number; won: boolean; lost: boolean; compact?: boolean
 }) {
   return (
-    // An eliminated club is recessive in the secondary ink and a faded logo, not a faded row: at
+    // An eliminated team is recessive in the secondary ink and a faded logo, not a faded row: at
     // 50% the seed and name fell to 3.2:1 on white.
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5, ...(lost ? { '& .MuiTypography-root': { color: 'text.secondary' } } : null) }}>
       <Typography sx={{ width: '1rem', fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.disabled', textAlign: 'right' }}>
@@ -120,9 +120,9 @@ function SeriesCard({ s, season, onOpen, compact = false }: {
   const status = seriesStatus(s, compact)
   const winnerCol = s.winnerId != null ? TEAM_BG[s.winnerId] : undefined
   const need = winsNeeded(s)
-  // THE WHOLE CARD OPENS THE SERIES, and nothing on it is another link. The club names fill the
+  // THE WHOLE CARD OPENS THE SERIES, and nothing on it is another link. The team names fill the
   // card's width, so as team links they took nearly every tap and the series sheet was all but
-  // unreachable, on Home first and then on Standings; the sheet carries the same club links one
+  // unreachable, on Home first and then on Standings; the sheet carries the same team links one
   // tap later. A real link to the series' address, so it also opens in a new tab.
   const href = mlbSeriesPath(season, s.id)
   return (
@@ -130,7 +130,7 @@ function SeriesCard({ s, season, onOpen, compact = false }: {
       ...LINK_SX, display: 'block',
       borderRadius: 2.5, border: '1px solid',
       // The site's card outline, not `divider`, which left an undecided series barely separated
-      // from the page. A winner's color goes through the theme's readable tone first: most clubs'
+      // from the page. A winner's color goes through the theme's readable tone first: most teams'
       // primaries are navy or brown, and drawn raw on the dark page a decided series had no edge.
       borderColor: winnerCol ? tone(winnerCol) : CARD_BORDER,
       bgcolor: 'background.paper', px: 1.5, py: 1, cursor: 'pointer',
@@ -165,10 +165,10 @@ function SeriesCard({ s, season, onOpen, compact = false }: {
 
 /** The bracket's shape while its first read is in flight: the heading row and four series. */
 /** A round's series side by side wherever there is room. Two-by-two at every width left a desktop
- *  card 680px wide around a 3-letter club and three pips, and stacked a four-series round into two
+ *  card 680px wide around a 3-letter team and three pips, and stacked a four-series round into two
  *  rows of mostly empty card. On a wide screen it is always FOUR columns, whatever the round: the
  *  Championship Series' two and the World Series' one then sit at the same card width as the
- *  Division Series' four rather than stretching to fill the row. From `md` on Home, where the clubs
+ *  Division Series' four rather than stretching to fill the row. From `md` on Home, where the teams
  *  are abbreviations; the full bracket names them, so it waits for `lg`. */
 function seriesGrid(n: number, compact: boolean) {
   const four = 'repeat(4, minmax(0, 1fr))'
@@ -277,7 +277,7 @@ function BracketTree({ cell }: { cell: (id: SeriesId) => React.ReactNode }) {
   )
 }
 
-// A series card's height: label, two club rows, the status line. Part type and part fixed structure,
+// A series card's height: label, two team rows, the status line. Part type and part fixed structure,
 // so part rem and part chrome, fitted to the loaded cards in Oct 2026 at both text sizes and both
 // root sizes (Home's compact card and the Standings tab's full one differ). All in rem it was right
 // at the default size and 25px too tall at Large text; one figure for both cards was 2px out on one.
@@ -302,7 +302,7 @@ export function PlayoffBracketCard({ onTeamClick, onPlayerClick, heading = 'Play
   onOpenSeries?: (id: SeriesId) => void
   /** The champion card sits right above this one and says it already. */
   noChampionLine?: boolean
-  /** Home's version: two series abreast even on a phone, clubs by abbreviation, one status line.
+  /** Home's version: two series abreast even on a phone, teams by abbreviation, one status line.
    *  Four full-width Wild Card series were a screen of Home on their own. */
   compact?: boolean
 }) {

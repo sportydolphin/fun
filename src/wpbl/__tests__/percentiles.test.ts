@@ -23,8 +23,8 @@ const player = (id: string): WpblPlayer => ({
   birth_date: null, birth_date_source: null,
 } as unknown as WpblPlayer)
 
-// Enough regular-season finals that the qualifying bar switches on. Every club plays each
-// game so the bar (which scales off the LEAST-played club) rises evenly.
+// Enough regular-season finals that the qualifying bar switches on. Every team plays each
+// game so the bar (which scales off the LEAST-played team) rises evenly.
 const season = (n: number, over: Partial<WpblGame> = {}): WpblGame[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `g${i}`, game_date: `2026-08-${String(i + 1).padStart(2, '0')}`, start_time: '6:30 PM',

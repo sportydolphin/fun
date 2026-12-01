@@ -60,9 +60,9 @@ describe('classify: what it must refuse', () => {
     expect(classify('Where can I watch the Guardians game tonight?')).toBeNull()
   })
 
-  it('does not match a club nickname on its own', () => {
+  it('does not match a team nickname on its own', () => {
     // "Queens", "Heights" and "Hunters" are ordinary words. A watcher that reports every post
-    // containing "heights" is a watcher nobody opens, which is why only the full city-and-club
+    // containing "heights" is a watcher nobody opens, which is why only the full city-and-team
     // spellings are subject terms.
     expect(classify('Moved to Brooklyn Heights last year, where can I watch baseball?')).toBeNull()
     expect(classify('Best bar in Queens to watch a game?')).toBeNull()

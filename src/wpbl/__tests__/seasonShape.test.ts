@@ -5,7 +5,7 @@ import type { WpblGame, WpblTeam } from '../types'
 
 // The chart sits one card under the standings table, which is the whole reason these exist.
 // Two surfaces reading the same season have to agree, and the way that goes wrong is never
-// dramatic: it is a tiebreak, or a postseason game, or a club that was idle on a date.
+// dramatic: it is a tiebreak, or a postseason game, or a team that was idle on a date.
 
 const team = (id: string): WpblTeam => ({ id, abbr: id, name: id } as WpblTeam)
 const TEAMS = [team('SF'), team('NY'), team('LA'), team('BOS')]
@@ -48,7 +48,7 @@ describe('the shape of a season', () => {
     expect(s.columns.map(c => c.games)).toEqual([0, 2, 1, 2])
   })
 
-  it('gives every club a point on every column, idle or not', () => {
+  it('gives every team a point on every column, idle or not', () => {
     const s = seasonShape(TEAMS, SEASON)
     for (const t of s.tracks) expect(t.points).toHaveLength(s.columns.length)
     // LA and BOS did not play on Aug 3, so they hold whatever they were.
@@ -75,7 +75,7 @@ describe('the shape of a season', () => {
     })
   })
 
-  // Every club is 0-0 before a pitch is thrown, so `computeStandings` runs out of tiebreaks and
+  // Every team is 0-0 before a pitch is thrown, so `computeStandings` runs out of tiebreaks and
   // hands back the order the teams arrived in. Drawn, that is four rows in an arbitrary order
   // that all slide into a real one the moment the first game lands: a reorder animation for an
   // event that did not happen.
@@ -121,7 +121,7 @@ describe('what the chart refuses to count', () => {
     expect(s.games).toBe(0)
     expect(s.span).toBe(1)
     expect(s.columns).toHaveLength(1)
-    // Still a real frame, so a caller that renders it gets four clubs at 0-0 rather than a hole.
+    // Still a real frame, so a caller that renders it gets four teams at 0-0 rather than a hole.
     expect(standingsAt(s, 0)).toHaveLength(4)
   })
 })
@@ -144,10 +144,10 @@ describe('the longest climb', () => {
     expect(biggestRun(seasonShape(TEAMS, []))).toBeNull()
   })
 
-  // THE ONE THAT MADE THE LINE WORTH PRINTING. A club whose low is opening day has a climb that
+  // THE ONE THAT MADE THE LINE WORTH PRINTING. A team whose low is opening day has a climb that
   // is arithmetically its own record: "up 3 games since opening day" IS "3 games over .500",
   // which the standings table one card above already says, and that is the ordinary case for
-  // every club for most of a season's first month.
+  // every team for most of a season's first month.
   it('refuses a climb measured from opening day, which restates the standings', () => {
     const unbeaten = [
       won('2026-08-01', 'SF', 'BOS'), won('2026-08-02', 'SF', 'BOS'), won('2026-08-03', 'SF', 'NY'),
@@ -176,7 +176,7 @@ describe('the longest climb', () => {
 describe('the race', () => {
   // What the standings table structurally cannot say, because it is one frame: a frame cannot
   // report that the lead changed hands.
-  it('counts the days each club spent top of the table, and the changes', () => {
+  it('counts the days each team spent top of the table, and the changes', () => {
     // Aug 1: SF beat BOS, so SF lead. Aug 3: NY beat LA. Aug 5: LA beat SF twice over, taking
     // the top row off them.
     const race = [
@@ -206,8 +206,8 @@ describe('the race', () => {
   })
 
   // THE OPENING COLUMN IS NOT A DAY. It is `computeStandings` on nothing, where the sort falls
-  // through to a run differential of zero for all four clubs, so its top row is whichever club
-  // came back from the fetch first. Counting it would hand a club a day in first for existing.
+  // through to a run differential of zero for all four teams, so its top row is whichever team
+  // came back from the fetch first. Counting it would hand a team a day in first for existing.
   it('never counts the column before a pitch was thrown', () => {
     const story = leadStory(seasonShape(TEAMS, SEASON))!
     expect(story.dates).toBe(seasonShape(TEAMS, SEASON).columns.length - 1)
@@ -215,7 +215,7 @@ describe('the race', () => {
   })
 
   // FIRST PLACE IS THE TOP ROW OF THE TABLE, and that is not always the highest line on the
-  // chart: the y-axis is games above .500 and the table sorts by win percentage, so a club with
+  // chart: the y-axis is games above .500 and the table sorts by win percentage, so a team with
   // games in hand can lead while sitting lower on the chart. The card's guarantee is that it
   // agrees with the standings, so this has to follow the standings.
   it('names whoever the standings table names, not the highest line', () => {

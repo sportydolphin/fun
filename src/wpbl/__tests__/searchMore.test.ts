@@ -16,14 +16,14 @@ const game = (id: string, date: string, home: string, away: string, hs: number, 
 })
 
 describe('the words', () => {
-  it('reads a clip by player, club, opponent, play and year, and leaves a bare "videos" and a first alone', () => {
+  it('reads a clip by player, team, opponent, play and year, and leaves a bare "videos" and a first alone', () => {
     expect(parseVideoAsk('geldenhuis home run video', CLUBS)).toEqual({ season: null, kind: 'hr', who: 'geldenhuis' })
     expect(parseVideoAsk('hunters vs queens highlights', CLUBS)).toEqual({ teamId: 'BOS', oppId: 'LA', season: null })
     expect(parseVideoAsk('walk-off clips', CLUBS)).toEqual({ season: null, kind: 'walkoff' })
     for (const t of ['videos', 'watch', 'video of the first hunters double', 'hunters doubles']) expect(parseVideoAsk(t, CLUBS), t).toBeNull()
   })
 
-  it('reads a game record for the league, a club, an opponent and a year', () => {
+  it('reads a game record for the league, a team, an opponent and a year', () => {
     expect(parseGameRecord('longest game', CLUBS)).toEqual({ measure: 'longest', season: null })
     expect(parseGameRecord("hunters' biggest loss", CLUBS)).toEqual({ measure: 'loss', teamId: 'BOS', season: null })
     expect(parseGameRecord('highest-scoring game vs queens 2026', CLUBS)).toEqual({ measure: 'highest', oppId: 'LA', season: 2026 })
@@ -32,7 +32,7 @@ describe('the words', () => {
     for (const t of ['longest game whitmore', 'most runs in a game', 'blowouts']) expect(parseGameRecord(t, CLUBS), t).toBeNull()
   })
 
-  it('reads a club\'s streaks and a player\'s, and leaves the league\'s longest hitting streak to Find', () => {
+  it('reads a team\'s streaks and a player\'s, and leaves the league\'s longest hitting streak to Find', () => {
     expect(parseStreakAsk('hunters streak', CLUBS)).toEqual({ kind: 'club', teamId: 'BOS', type: null, longest: false, season: null })
     expect(parseStreakAsk('longest winning streak', CLUBS)).toEqual({ kind: 'club', type: 'W', longest: true, season: null })
     expect(parseStreakAsk('whitmore hitting streak', CLUBS)).toEqual({ kind: 'player', who: 'whitmore', type: 'hit', season: null })
@@ -56,7 +56,7 @@ describe('a game\'s records', () => {
     expect(gameRecord({ measure: 'longest', season: null }, games)).toEqual({ games: [games[1]], value: 9 })
   })
 
-  it('reads a club\'s own wins and losses', () => {
+  it('reads a team\'s own wins and losses', () => {
     expect(gameRecord({ measure: 'win', teamId: 'BOS', season: null }, games)!.games.map(g => g.id)).toEqual(['a'])
     expect(gameRecord({ measure: 'loss', teamId: 'BOS', season: null }, games)!.games.map(g => g.id)).toEqual(['c'])
     expect(gameRecord({ measure: 'lowest', season: null }, games)).toMatchObject({ value: 5 })
@@ -64,7 +64,7 @@ describe('a game\'s records', () => {
 })
 
 describe('streaks', () => {
-  it('runs each club\'s wins and losses in the order played, the postseason out', () => {
+  it('runs each team\'s wins and losses in the order played, the postseason out', () => {
     const games = [
       game('1', '2026-08-01', 'BOS', 'LA', 2, 1), game('2', '2026-08-02', 'BOS', 'LA', 2, 1),
       game('3', '2026-08-03', 'LA', 'BOS', 5, 1), game('p', '2026-09-10', 'BOS', 'LA', 9, 0, { game_type: 'Postseason' }),
@@ -101,7 +101,7 @@ describe('clips', () => {
     ['k', tag('k', { game_id: 'g1', play_sequence: 9, event_type: 'strikeout', team_id: 'LA', player_ids: ['bo', 'ace'] })],
   ])
 
-  it('finds a club\'s plays and games, a player\'s clips and a kind, newest first', () => {
+  it('finds a team\'s plays and games, a player\'s clips and a kind, newest first', () => {
     const ids = (ask: Parameters<typeof matchClips>[0], who: string[] | null = null) => matchClips(ask, videos, tags, games, who, null).map(c => c.video.video_id)
     expect(ids({ teamId: 'BOS', season: null })).toEqual(['recap', 'hr'])
     expect(ids({ season: null }, ['ann'])).toEqual(['hr'])
@@ -127,7 +127,7 @@ describe('standings questions', () => {
     expect(ask('hunters run differential')).toEqual({ measure: 'rundiff', pick: null, teamId: 'BOS', season: null })
     expect(ask('games remaining')).toEqual({ measure: 'remaining', pick: null, season: null })
   })
-  it("leaves Find's club records and other questions alone", () => {
+  it("leaves Find's team records and other questions alone", () => {
     for (const t of ['hunters home record', 'hunters record vs queens', 'record in one-run games', 'records', '3rd inning', 'most hr record'])
       expect(ask(t), t).toBeNull()
   })

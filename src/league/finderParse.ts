@@ -33,12 +33,12 @@ import { positionFilterDef, type PositionFilter } from './positionFilter'
  * home runs" could be either and is offered both ways, the night first. A count no bigger than a
  * good night ("3 hits") is offered as a game alone, since a season of three hits is everybody.
  *
- * LEAGUE-NEUTRAL like the engine, so the clubs come in as data: WPBL's four and MLB's thirty
+ * LEAGUE-NEUTRAL like the engine, so the teams come in as data: WPBL's four and MLB's thirty
  * differ only in their names.
  */
 
 export interface FinderClubAlias {
-  /** The id the finder query takes for this club (`teamId` / `oppId`). */
+  /** The id the finder query takes for this team (`teamId` / `oppId`). */
   id: string
   /** Every way a reader might write it, any case: "SF", "San Francisco", "Firebells". */
   names: string[]
@@ -48,7 +48,7 @@ export interface ParsedFinder {
   side: FinderBoardSide
   per: FinderPer
   conditions: FinderCondition[]
-  /** Fielding by the inning, filed under the club ("most errors in an inning by a team"). */
+  /** Fielding by the inning, filed under the team ("most errors in an inning by a team"). */
   byClub?: boolean
   teamId: string | null
   oppId: string | null
@@ -311,7 +311,7 @@ const FILLER = new Set([
   'has', 'have', 'did', 'got', 'any', 'anyone', 'anybody', 'player', 'players', 'times', 'time', 'find',
   'show', 'me', 'all', 'every', 'how', 'many', 'most', 'when', 'where', 'what', 'which', 'were', 'was',
   'is', 'are', 'least', 'than', 'more', 'fewer', 'less', 'only', 'single', 'one', 'that', 'scored',
-  // A club's lead word with no club after it: the club itself is what gets reported.
+  // A team's lead word with no team after it: the team itself is what gets reported.
   'vs', 'v', 'versus', 'against', 'facing', 'at', 'for', 'by',
 ])
 
@@ -326,18 +326,18 @@ const GAME_WORDS = /(?<![a-z])(in a game|in one game|in a single game|single gam
 const INNING_WORDS = /(?<![a-z0-9])(?:(?:in|during)\s+(?:an|one|1|a single|a|the same)|an|a single|single|the same|per)\s+(?:inning|frame)(?![a-z])/g
 // A number written right before "inning", which makes it innings pitched ("5 innings", "6.1 inning").
 const BARE_INNING_COUNT = new RegExp(`(?<![a-z0-9.])(?:\\d+(?:\\.\\d+)?|${Object.keys(NUMBER_WORDS).join('|')})\\+?[\\s-]*(?:in\\s+)?$`)
-// TWO-OUT RUNS ARE A CLUB'S, said any way round: "two out runs", "2-out runs scored", "runs with two
+// TWO-OUT RUNS ARE A TEAM'S, said any way round: "two out runs", "2-out runs scored", "runs with two
 // outs". Read as one stat before the situations, which would take the "two out" as a cut on each trip
 // and leave the runs unasked, since a trip carries no runs scored: "two out runs team" listed every
-// two-out plate appearance until Nov 10, 2026. The club's half-innings count every run that scored
+// two-out plate appearance until Nov 10, 2026. The team's half-innings count every run that scored
 // with two out, a wild pitch's too (`TeamInningLine.r2`).
 const TWO_OUT_RUNS = /(?<![a-z0-9])(?:(?:two|2)[\s-]+outs?[\s-]+runs?(?:\s+scored)?|runs?(?:\s+scored)?\s+(?:with\s+)?(?:two|2)[\s-]+outs?)(?![a-z])/g
-// A CLUB'S HALF-INNING, said the way a broadcast says it: "5-run innings", "innings with 3+ runs",
+// A TEAM'S HALF-INNING, said the way a broadcast says it: "5-run innings", "innings with 3+ runs",
 // "two-out rallies", "comebacks", "go-ahead innings". Taken before the plate-appearance phrases, which
 // would read the "2 out" of a two-out rally as the outs of one at-bat. A count of runs reads on either
-// side (a club's big inning is a pitcher's bad one); a comeback or a rally is the club's alone.
+// side (a team's big inning is a pitcher's bad one); a comeback or a rally is the team's alone.
 const TEAM_INNING_PHRASES: { re: RegExp; conditions: (m: string[]) => FinderCondition[] }[] = [
-  // "Two out runs" asked of one half-inning is the innings a club scored in with two out.
+  // "Two out runs" asked of one half-inning is the innings a team scored in with two out.
   { re: TWO_OUT_RUNS, conditions: () => [{ field: 'r2', op: 'gte', value: 1 }] },
   { re: /(?<![a-z0-9])(?:two|2)[\s-]+outs?\s+rall(?:y|ies)(?![a-z])/g,
     conditions: () => [{ field: 'r2', op: 'gte', value: 2 }] },
@@ -362,11 +362,11 @@ const featConditions = (feat: string): FinderCondition[] => (feat.startsWith('im
   ? [{ field: 'so', op: 'gte', value: 3 }, { field: 'pitches', op: 'lte', value: 9 }]
   : ONE_TWO_THREE)
 
-// ─── A club's whole game, said in words ───────────────────────────────────────
+// ─── A team's whole game, said in words ───────────────────────────────────────
 //
-// "BY A TEAM" IS THE GRAIN: "most runs in a game by a team", "teams with 15 hits", "club games with 3
-// errors". Without it the same words are a player's line, which is the commoner question, so the club
-// is read only when it is said. The named feats are a club's game by definition (a no-hitter is the
+// "BY A TEAM" IS THE GRAIN: "most runs in a game by a team", "teams with 15 hits", "team games with 3
+// errors". Without it the same words are a player's line, which is the commoner question, so the team
+// is read only when it is said. The named feats are a team's game by definition (a no-hitter is the
 // staff's, a blowout the score's) and carry their own side and conditions.
 const CLUB_WORDS = /(?<![a-z])(?:(?:by|for|from)\s+(?:a|one|the|either|any)\s+(?:team|club)|as\s+a\s+(?:team|club)|(?:teams?|clubs?)(?:\s+games?)?)(?![a-z])/g
 const CLUB_FEATS: { re: RegExp; side: FinderBoardSide; conditions: (m: string[]) => FinderCondition[] }[] = [
@@ -399,7 +399,7 @@ const CLUB_FEATS: { re: RegExp; side: FinderBoardSide; conditions: (m: string[])
 // THE NAMED GAMES A BOX SCORE CAN SAY, each a whole question in words and a player's single game by
 // definition: a cycle, a complete game, a quality start, and the streaks that end on a game (finder.ts,
 // `markStreaks`). Read before the stats, which would take "games" or "hitting" for something else, and
-// before the club's feats, so a complete-game shutout is the pitcher's and not the staff's. A count in
+// before the team's feats, so a complete-game shutout is the pitcher's and not the staff's. A count in
 // front of "complete games" is a season's ("5 complete games"), left to the stats.
 const NUM_WORD = `(?:\\d+|${Object.keys(NUMBER_WORDS).join('|')})`
 const GAME_FEATS: { re: RegExp; side: FinderBoardSide; conditions: (m: string[]) => FinderCondition[] }[] = [
@@ -865,8 +865,8 @@ function normalizeText(text: string): string {
 // A SLIP IN A STAT WORD ("5 strikeuots", "2 homres") made the whole question unreadable: the stat
 // was not found, so the number had nothing beside it and nothing was suggested. Each word is put
 // right when it is one slip from exactly one word the questions are made of. Only words of six
-// letters or more, because shorter ones collide with real names and clubs ("twins" is one letter
-// from "wins"), and never a word that is itself a club's, which the caller passes in. The corrected
+// letters or more, because shorter ones collide with real names and teams ("twins" is one letter
+// from "wins"), and never a word that is itself a team's, which the caller passes in. The corrected
 // question is what the row then states in words, so a wrong guess shows before anyone acts on it.
 //
 // NOT THE FIELDING WORDS. The name search runs its text through this too (`nameWords`), so a stat
@@ -989,11 +989,11 @@ function takeYear(rest: string): { rest: string; season: number | null } {
 }
 
 /**
- * The clubs in `rest`, each in its ROLE, and every club the name could mean: a city two clubs share
+ * The teams in `rest`, each in its ROLE, and every team the name could mean: a city two teams share
  * ("Chicago") is every one of them, and each becomes a reading of its own rather than a guess. A
- * name that means one club is the ordinary case of the same thing. "vs", "against" and "facing" name
+ * name that means one team is the ordinary case of the same thing. "vs", "against" and "facing" name
  * the opponent; "at Boston" is a road game in Boston, the opponent and the venue with it; any other
- * mention is the club played for. Each match is blanked to spaces of its own length.
+ * mention is the team played for. Each match is blanked to spaces of its own length.
  */
 function takeClubs(rest: string, clubs: readonly FinderClubAlias[], venue: FinderVenue):
   { rest: string; teamIds: (string | null)[]; oppIds: (string | null)[]; venue: FinderVenue } {
@@ -1036,7 +1036,7 @@ function takeVenue(rest: string, venue: FinderVenue): { rest: string; venue: Fin
 /**
  * A question that is only WHO AND WHERE: "vs Boston", "at the Firebells", "for LA at home 2026". What
  * is left once a player's name is taken out of "Sato vs hunters", which the Find parser reads as no
- * question since it names no stat. Null when anything else is left, or when no club or venue is named.
+ * question since it names no stat. Null when anything else is left, or when no team or venue is named.
  */
 export function parseClubScope(text: string, clubs: readonly FinderClubAlias[]):
   { teamIds: (string | null)[]; oppIds: (string | null)[]; venue: FinderVenue; season: number | null; per: FinderPer | null } & Cuts | null {
@@ -1058,9 +1058,9 @@ export function parseClubScope(text: string, clubs: readonly FinderClubAlias[]):
 }
 
 /**
- * A CLUB'S RECORD in some of its games: "Hunters home record", "Queens last 10", "Firebells in August",
- * "Heights record vs Queens". Find's club games with nothing asked, whose answer is the won-lost record
- * (`finderAnswerText`). Needs one club and something that narrows its games, since the club alone is
+ * A TEAM'S RECORD in some of its games: "Hunters home record", "Queens last 10", "Firebells in August",
+ * "Heights record vs Queens". Find's team games with nothing asked, whose answer is the won-lost record
+ * (`finderAnswerText`). Needs one team and something that narrows its games, since the team alone is
  * its page and "Firebells last game" is the game itself.
  */
 export function parseClubRecord(text: string, clubs: readonly FinderClubAlias[]):
@@ -1101,7 +1101,7 @@ export function isQuestionWord(word: string): boolean {
 /**
  * Every reading of `text` as a finder question, best first, or an empty list when it is not one.
  *
- * One reading per side, and per club when a name could mean more than one (two Chicagos, two
+ * One reading per side, and per team when a name could mean more than one (two Chicagos, two
  * Los Angeleses), capped at four. A condition the text names twice ("3 hits 4 hits") keeps the
  * last, which is what a reader who corrected themselves meant.
  *
@@ -1154,8 +1154,8 @@ export function parseFinderText(
       return ' '.repeat((args[0] as string).length)
     })
   }
-  // A CLUB'S GAME: its named feats first (they hold numbers "won by 10" would otherwise give a stat),
-  // then the words that say the club. Not with an inning, which on Hitting is a club's already.
+  // A TEAM'S GAME: its named feats first (they hold numbers "won by 10" would otherwise give a stat),
+  // then the words that say the team. Not with an inning, which on Hitting is a team's already.
   let clubHint = false
   let featSide: FinderBoardSide | null = cut.batters ? 'pitching' : null
   // A PLAYER'S NAMED GAME first (see GAME_FEATS), which settles the grain at a single game.
@@ -1341,7 +1341,7 @@ export function parseFinderText(
   venue = clubbed.venue
   const { teamIds, oppIds } = clubbed
 
-  // The grain, from what is left: the stats and clubs are gone, so "home runs" cannot be "runs" here
+  // The grain, from what is left: the stats and teams are gone, so "home runs" cannot be "runs" here
   // and "games played" has already been read as a stat.
   let seasonHint = false
   rest = rest.replace(SEASON_WORDS, m => { seasonHint = true; return ' '.repeat(m.length) })
@@ -1359,7 +1359,7 @@ export function parseFinderText(
 
   const readings: { parsed: ParsedFinder; score: number }[] = []
   for (const side of sides) {
-    // An inning is a pitcher's on Pitching and a club's turn at the plate on Hitting, and Fielding has
+    // An inning is a pitcher's on Pitching and a team's turn at the plate on Hitting, and Fielding has
     // none: the grain check below drops a side whose fields cannot ask it.
     if (paHint && side === 'fielding') continue
     if (featSide && side !== featSide) continue
@@ -1462,9 +1462,9 @@ export function parseFinderText(
       if (!conditions.every(c => askable.has(c.field))) continue
       for (const teamId of teamIds) {
         for (const oppId of oppIds) {
-          // A club cannot play itself, which is what "Chicago vs Chicago" would otherwise offer.
+          // A team cannot play itself, which is what "Chicago vs Chicago" would otherwise offer.
           if (teamId && teamId === oppId) continue
-          // "By a team" with an inning on Fielding is the club's half in the field.
+          // "By a team" with an inning on Fielding is the team's half in the field.
           const byClub = side === 'fielding' && per === 'inning' && clubHint && !posCond
           readings.push({ parsed: { side, per, conditions, teamId, oppId, venue, ignored, season, ...(byClub ? { byClub } : {}), ...(bare ? { bare } : {}), ...cuts }, score: score + bonus })
         }
@@ -1478,7 +1478,7 @@ export function parseFinderText(
   const order: FinderBoardSide[] = ['hitting', 'pitching', 'fielding']
   return (filtered.length ? filtered : readings)
     // Hitting, then pitching, then fielding on a tie, and a side's game before its season; within
-    // those, the clubs in the order they were listed.
+    // those, the teams in the order they were listed.
     .sort((a, b) => b.score - a.score
       || order.indexOf(a.parsed.side) - order.indexOf(b.parsed.side)
       || (a.parsed.per === b.parsed.per ? 0 : a.parsed.per === 'game' ? -1 : 1))
@@ -1659,7 +1659,7 @@ const STAT_ONE = new RegExp(`${B_START}${STAT}${B_END}`, 'g')
 
 /**
  * Two names to put side by side, and a year if one was typed, or null. Only names: a count or a
- * stat on either side makes it a line question against a club ("3 hits vs SF"), which is the
+ * stat on either side makes it a line question against a team ("3 hits vs SF"), which is the
  * finder's. Whether each half is really a player is the section's to say, against its own roster.
  */
 export function parseCompareText(text: string): { a: string; b: string; season: number | null } | null {
@@ -1773,7 +1773,7 @@ export function parseLeagueText(text: string): LeagueStatAsk | null {
 /**
  * One stat said bare beside who and where ("era vs queens", "avg at home"): the text without it, and
  * the sides it is kept on, its lean first. Null for no stat or more than one. A player's line against
- * a club shows every stat, so the stat only says which side to open.
+ * a team shows every stat, so the stat only says which side to open.
  */
 export function takeBareStat(text: string): { rest: string; sides: FinderSide[] } | null {
   const aliases = new Set<StatAlias>()
@@ -1796,10 +1796,10 @@ export function typedSeason(text: string): number | 'career' | null {
   return span.career ? 'career' : takeYear(span.rest).season
 }
 
-// ─── A club and one of its pages ──────────────────────────────────────────────
+// ─── A team and one of its pages ──────────────────────────────────────────────
 
-/** The parts of a club's page a reader asks for by name. Standings has no part of its own on a
- *  WPBL club's page, so that section sends it to the Standings tab instead. */
+/** The parts of a team's page a reader asks for by name. Standings has no part of its own on a
+ *  WPBL team's page, so that section sends it to the Standings tab instead. */
 export type ClubPagePart = 'roster' | 'schedule' | 'stats' | 'leaders' | 'standings'
 
 const CLUB_PAGE_WORDS: { re: RegExp; part: ClubPagePart }[] = [
@@ -1811,10 +1811,10 @@ const CLUB_PAGE_WORDS: { re: RegExp; part: ClubPagePart }[] = [
 ]
 
 /**
- * "SF schedule", "Dodgers roster", "the Cubs standings": one club and one part of its page, or null.
- * A club name alone is the ordinary name search's, and any other word makes it a question for one
+ * "SF schedule", "Dodgers roster", "the Cubs standings": one team and one part of its page, or null.
+ * A team name alone is the ordinary name search's, and any other word makes it a question for one
  * of the other readers ("3 hits vs SF" is the finder's), so nothing else may be left over. A name
- * two clubs share ("Chicago") yields one reading per club, as in the finder.
+ * two teams share ("Chicago") yields one reading per team, as in the finder.
  */
 export function parseClubPage(text: string, clubs: readonly FinderClubAlias[]): { clubId: string; part: ClubPagePart }[] {
   let rest = ` ${normalize(text)} `
@@ -1876,14 +1876,14 @@ const INNING_SPAN = /(?<![a-z])(?:in\s+(?:an|one|a single|a)\s+(?:half[\s-]+)?(?
 const BARE_INNING_SPAN = /(?<![0-9.]\s?)(?<![a-z])(?:in\s+)?(?:innings?|frames?)(?!\s+pitched)(?![a-z])/g
 const BARE_GAME_SPAN = /(?<![a-z])(?:in\s+)?(?:games?|outings?|nights?)(?!\s+(?:played|started|log))(?![a-z])/g
 
-/** A record asked of any stat, at a grain, narrowed by club, place and year (`parseRecordQuestion`). */
+/** A record asked of any stat, at a grain, narrowed by team, place and year (`parseRecordQuestion`). */
 export interface ParsedRecord {
   side: FinderBoardSide
   field: string
   /** A season only where the caller asked for one (`season: true`): the stats tables rank a season,
    *  so this is for the stats they have no column for ("most singles", "most errors"). */
   per: 'game' | 'inning' | 'season' | 'club'
-  /** Fielding by the inning, the club's half rather than a fielder's. */
+  /** Fielding by the inning, the team's half rather than a fielder's. */
   byClub?: boolean
   teamId: string | null
   oppId: string | null
@@ -1895,7 +1895,7 @@ export interface ParsedRecord {
  * "most walks in a game", "most strikeouts in an inning vs Boston", "most hits in a game at home
  * 2026": the most of any stat in one game or one inning. Unlike `parseRecordText`, which answers only
  * the records a Bests card keeps, any stat the Find board can rank at that grain is a record here,
- * since Find ranks highest first and its first row is the record. The club, place and year are read
+ * since Find ranks highest first and its first row is the record. The team, place and year are read
  * off first, so they narrow the record rather than making the words unreadable. Most only: the
  * fewest of something in one game is nearly always zero, which is no record anybody keeps.
  */
@@ -1926,8 +1926,8 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
   rest = rest.replace(BARE_GAME_SPAN, m => { per ??= 'game'; return ' '.repeat(m.length) })
   // A SEASON, said or (with a lead word) left unsaid: "most singles in a season", "most errors". Only
   // when the caller asks, since a season the stats tables can rank belongs to them.
-  // "By a team" makes a game record a club's ("most runs in a game by a team"). With no grain said it
-  // is the club's season, which the team stats table ranks ("most runs by a team"), so nothing here.
+  // "By a team" makes a game record a team's ("most runs in a game by a team"). With no grain said it
+  // is the team's season, which the team stats table ranks ("most runs by a team"), so nothing here.
   let byClub = false
   rest = rest.replace(CLUB_WORDS, m => { byClub = true; return ' '.repeat(m.length) })
   if (byClub && per === 'game') per = 'club'
@@ -1938,7 +1938,7 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
     // A stat typed bare, as a ranking is ("pickoffs", "double plays turned"): the season's most, which
     // is how a bare stat with a column already reads. Long phrases only, so a stat's letters on the
     // way to a name ("so", "ab") are never one. Both offered nothing until Nov 20, 2026.
-    // The whole text, so a club or a year beside it ("hunters doubles") stays the readers' who know them.
+    // The whole text, so a team or a year beside it ("hunters doubles") stays the readers' who know them.
     if (!per && bareStatText(text)) per = 'season'
   }
   if (!per) return []
@@ -2006,7 +2006,7 @@ function takeSituation(rest: string, regulationInnings: number): { rest: string;
   return { rest, conditions }
 }
 
-/** A season ranking against one club or at one place (`parseScopedRank`). */
+/** A season ranking against one team or at one place (`parseScopedRank`). */
 export interface ParsedScopedRank {
   side: FinderSide
   field: string
@@ -2029,27 +2029,27 @@ export interface ParsedScopedRank {
   /** A rate over a cut is a few dozen plate appearances at most, so the season's bar would leave
    *  almost nobody; a smaller one of its own goes beside it, as a condition the board shows. */
   bar?: { field: 'pa' | 'ip'; value: number }
-  /** Clubs ranked rather than players ("team avg with 2 outs", "two out runs"): `FinderQuery.byClub`. */
+  /** Teams ranked rather than players ("team avg with 2 outs", "two out runs"): `FinderQuery.byClub`. */
   byClub?: boolean
 }
 
 
 /**
  * "hr vs boston", "hits against the hunters", "most strikeouts at home 2026": who has the most of a
- * stat against one club, or at home or on the road, which no stats table can say (it has no split by
+ * stat against one team, or at home or on the road, which no stats table can say (it has no split by
  * opponent) and which the Find board's season grain is, since it sums each player's lines after the
- * club, opponent and venue cut. A count stat only: a rate against one club is a few dozen plate
- * appearances, under any bar. Needs an opponent or a place; the club alone ("Boston hr") is the
+ * team, opponent and venue cut. A count stat only: a rate against one team is a few dozen plate
+ * appearances, under any bar. Needs an opponent or a place; the team alone ("Boston hr") is the
  * team's total, which `parseTeamRankText` answers.
  */
 export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   { plays = false, regulationInnings = 9 }: { plays?: boolean; regulationInnings?: number } = {}): ParsedScopedRank[] {
   const clubWords = new Set(clubs.flatMap(c => c.names.flatMap(n => normalize(n).split(' '))))
   const year = takeYear(` ${fixStatTypos(normalize(text), clubWords)} `)
-  // "avg vs lefties", "hr since August", "era in September": a cut narrows the season as a club does.
+  // "avg vs lefties", "hr since August", "era in September": a cut narrows the season as a team does.
   const cut = takeCuts(year.rest)
   const { cuts } = cut
-  // "team", "by a club", "teams": the clubs ranked. Only where the plays are read, since a club's
+  // "team", "by a team", "teams": the teams ranked. Only where the plays are read, since a team's
   // season beside its two-out runs is the Find board's, and only Hitting has one.
   let byClub = false
   let twoOut = false
@@ -2058,7 +2058,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
     rest = rest.replace(TWO_OUT_RUNS, m => { twoOut = true; return ' '.repeat(m.length) })
     rest = rest.replace(CLUB_WORDS, m => { byClub = true; return ' '.repeat(m.length) })
   }
-  // A run with two out is the club's: no player's season can carry one, so the words alone rank clubs.
+  // A run with two out is the team's: no player's season can carry one, so the words alone rank teams.
   if (twoOut) byClub = true
   const sit = plays ? takeSituation(rest, regulationInnings) : { rest, conditions: [] }
   const situated = sit.conditions.length > 0
@@ -2067,7 +2067,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   if (cuts.stretch && (cuts.hand || situated || byClub)) return []
   const placed = takeVenue(sit.rest, 'any')
   const clubbed = takeClubs(placed.rest, clubs, placed.venue)
-  // A club's whole season with no cut is the Team stats board's (`parseTeamRankText`), all but its
+  // A team's whole season with no cut is the Team stats board's (`parseTeamRankText`), all but its
   // two-out runs, which no box score has.
   if (clubbed.oppIds[0] == null && clubbed.venue === 'any' && !narrowed && !twoOut) return []
   const left = clubbed.rest.replace(SEASON_WORDS, ' ')
@@ -2085,7 +2085,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   }
   const read = parseLeaderText(left)
     .filter(p => !p.career && p.season == null && p.side !== 'overall' && p.dir !== 'asc')
-    // A rate against one club stays out (see above); over a span, an arm or half the season's games
+    // A rate against one team stays out (see above); over a span, an arm or half the season's games
     // ("road avg", "home era", which offered nothing until Nov 10, 2026) it is the question.
     .filter(p => !RATE_FIELDS.has(p.field) || narrowed || (clubbed.venue !== 'any' && clubbed.oppIds[0] == null))
     // Only a hitter's season is summed by the arm or the situation (`seasonFromPas`), and only what a
@@ -2093,7 +2093,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
     .filter(p => (!cuts.hand && !situated) || (p.side === 'hitting' && !cut.batters && PA_SEASON_KEYS.has(p.field)))
     // A count in a situation with no word for a ranking is its plays ("hits with risp", "bases loaded
     // walks"), which the plate-appearance reading answers; a rate there, or "most", is the leaders.
-    // A club's count is a ranking either way: "team hits with risp" asks which club has the most.
+    // A team's count is a ranking either way: "team hits with risp" asks which team has the most.
     .filter(p => !situated || byClub || RATE_FIELDS.has(p.field) || p.dir != null)
     .filter(p => !byClub || p.side === 'hitting')
     .filter(p => finderFields(p.side as FinderSide, 'season', true, byClub).some(f => f.key === p.field && f.key !== 'g'))
@@ -2102,7 +2102,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
       side: p.side as FinderSide, field: p.field, teamId, oppId, venue: clubbed.venue, season: year.season, ...cuts,
       ...(situated ? { situation: sit.conditions } : {}),
       ...(byClub ? { byClub: true } : {}),
-      // Ten plate appearances, or five innings (stored as fifteen outs). A club comes up hundreds of
+      // Ten plate appearances, or five innings (stored as fifteen outs). A team comes up hundreds of
       // times in any cut, so its rate needs no bar.
       // A stretch's is the engine's own, so many a game of it (`finderStretchBar`).
       ...(RATE_FIELDS.has(p.field) && !byClub ? { bar: cuts.stretch ? finderStretchBar(p.side as FinderSide, cuts.stretch)
@@ -2158,15 +2158,15 @@ export function parsePositionRank(text: string): { pos: PositionFilter; leader: 
   return [{ pos, leader: null }]
 }
 
-// ─── A ranking of clubs ───────────────────────────────────────────────────────
+// ─── A ranking of teams ───────────────────────────────────────────────────────
 
 const TEAM_SUBJECT = /(?<![a-z])(?:by|as|for|of)?\s*(?:a|the)?\s*(?:teams?|clubs?)(?![a-z])/g
 
 /**
- * "SF team ERA", "most runs by a team", "Dodgers hr": a ranking whose subject is the clubs, for the
- * section's team stats board. Needs a word saying so ("team", "club") or a club's name, since a
- * stat alone is a PLAYER ranking (parseLeaderText) and must stay one. The club, when named, is who
- * the reader is asking about; the board still ranks every club, which is how "SF team ERA" is
+ * "SF team ERA", "most runs by a team", "Dodgers hr": a ranking whose subject is the teams, for the
+ * section's team stats board. Needs a word saying so ("team", or `club`, which a search still
+ * reads) or a team's name, since a stat alone is a PLAYER ranking (parseLeaderText) and must stay one. The team, when named, is who
+ * the reader is asking about; the board still ranks every team, which is how "SF team ERA" is
  * answered: by where SF sits. Never career, which no team board has.
  */
 export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[] }[] {
@@ -2194,15 +2194,15 @@ export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[
     .map(leader => ({ leader, clubIds }))
 }
 
-// ─── A game, or two clubs' meetings ───────────────────────────────────────────
+// ─── A game, or two teams' meetings ───────────────────────────────────────────
 
 /** When a game was asked for: a day, the latest one played, or the next one. */
 export type GameWhen = { date: string } | 'last' | 'next'
 
 export interface GameQuery {
-  /** Each club named, as every club the name could mean ("Chicago" is two). One or two of them. */
+  /** Each team named, as every team the name could mean ("Chicago" is two). One or two of them. */
   clubs: string[][]
-  /** Null when no day was said: two clubs alone ask for their meetings, latest and next. */
+  /** Null when no day was said: two teams alone ask for their meetings, latest and next. */
   when: GameWhen | null
 }
 
@@ -2225,7 +2225,7 @@ function dayFor(month: number, day: number, year: number | null, now: Date): str
   return d.getMonth() === month - 1 ? isoDay(d) : null
 }
 
-/** Each mention of a club in `rest`, blanked out, as every club the name could mean. */
+/** Each mention of a team in `rest`, blanked out, as every team the name could mean. */
 function clubMentions(rest: string, clubs: readonly FinderClubAlias[]): { rest: string; mentions: string[][] } {
   const byName = new Map<string, string[]>()
   for (const c of clubs) {
@@ -2246,8 +2246,8 @@ function clubMentions(rest: string, clubs: readonly FinderClubAlias[]): { rest: 
 
 /**
  * "SF vs NY sep 9", "Dodgers last night", "Cubs next game", "Firebells Hunters": a game to open, or
- * two clubs' meetings, or null. One club needs a day or a word like "game" ("Dodgers" alone is the
- * club); two clubs need nothing more. Any word it cannot place makes it some other question. `now`
+ * two teams' meetings, or null. One team needs a day or a word like "game" ("Dodgers" alone is the
+ * team); two teams need nothing more. Any word it cannot place makes it some other question. `now`
  * is a parameter so "yesterday" can be tested.
  */
 export function parseGameQuery(text: string, clubs: readonly FinderClubAlias[], now: Date = new Date()): GameQuery | null {
@@ -2283,7 +2283,7 @@ export function parseGameQuery(text: string, clubs: readonly FinderClubAlias[], 
   return { clubs: mentions, when }
 }
 
-/** The games a `GameWhen` asks for, out of one pairing's or one club's games: every game on a day
+/** The games a `GameWhen` asks for, out of one pairing's or one team's games: every game on a day
  *  (a doubleheader is two), the latest played, the next to come, or with no day said, one of each.
  *  Played means started, so a game under way answers "last" as well as "today". */
 export function pickGames<G>(games: readonly G[], when: GameWhen | null, today: string,
@@ -2300,7 +2300,7 @@ export function pickGames<G>(games: readonly G[], when: GameWhen | null, today: 
 /** Today in the reader's own zone, as the schedules spell a day. */
 export const todayIso = (now: Date = new Date()): string => isoDay(now)
 
-// ─── A day's games, with no club named ───────────────────────────────────────
+// ─── A day's games, with no team named ───────────────────────────────────────
 
 /** A day said in words, anywhere in the text: "Whitmore today", "Sato last night". */
 const DAY_ASKED = /(?<![a-z])(?:today|tonight|yesterday|tomorrow|last night)(?:['’]?s)?(?![a-z])/g
@@ -2338,9 +2338,9 @@ const SLATE_FILLER = new Set(['the', 'whats', 'what', 'is', 'are', 'who', 'whos'
 
 /**
  * "today", "live", "scores", "what's on tonight", "yesterday's scores": every game of one day, with
- * no club named (a club and a day is `parseGameQuery`'s). A day word or a game word alone is enough;
+ * no team named (a team and a day is `parseGameQuery`'s). A day word or a game word alone is enough;
  * any other word makes it some other question, so "live" is this and "live ab" is not, and "last
- * game" stays the club reader's. `now` is a parameter so "yesterday" can be tested.
+ * game" stays the team reader's. `now` is a parameter so "yesterday" can be tested.
  */
 export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuery | null {
   const words = normalize(text).replace(/['’]/g, '').replace(/\blast nights?\b/g, 'yesterday').split(/[^a-z]+/).filter(Boolean)

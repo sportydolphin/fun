@@ -69,10 +69,10 @@ export interface AwardStat {
 export interface AwardCandidate {
   key: string
   name: string
-  /** The club to show beside the candidate, which is "now" for a player and "then" for a play or
+  /** The team to show beside the candidate, which is "now" for a player and "then" for a play or
    *  a game. A player's roster row is the right answer for a season award: the badge should be
    *  the shirt they are wearing while the vote is open. A play belongs to the night it happened
-   *  and takes its club from the game. See the trade note in CLAUDE.md. */
+   *  and takes its team from the game. See the trade note in CLAUDE.md. */
   teamId: string | null
   /** Set for a player pick, so a surface can draw a portrait and link to her page. */
   playerId: string | null
@@ -132,8 +132,8 @@ export interface CatcherArm {
  * Caught stealing per catcher, read off the play log.
  *
  * NOT IN THE BOX SCORE AT ALL. The feed's fielding row is `po, a, e, dp, pb, sba, ci`: `sba`
- * counts the steals allowed and nothing counts the runners a catcher threw out. In all 80 club-games
- * of 2026 a club's `sba` is exactly twice the steals against it, once on the catcher and once on the
+ * counts the steals allowed and nothing counts the runners a catcher threw out. In all 80 team-games
+ * of 2026 a team's `sba` is exactly twice the steals against it, once on the catcher and once on the
  * pitcher, and never includes a caught stealing. So attempts are a catcher's own `sba` plus their
  * throw-outs, and only on a line where they caught.
  *
@@ -172,7 +172,7 @@ export function catcherArms(
     const n = p.narrative ?? ''
     if (!/caught stealing/i.test(n) || !CATCHER_THROW.test(n)) continue
     const g = gm.get(p.game_id); if (!g) continue
-    // A play's `team_id` is the BATTING side, so the fielding club is the other one.
+    // A play's `team_id` is the BATTING side, so the fielding team is the other one.
     const fieldingClub = p.team_id === g.home_team_id ? g.away_team_id : g.home_team_id
     const c = catcherAt(p.game_id, fieldingClub, p.sequence)
     if (c) { bump(c, 'caught'); bump(c, 'attempts') }
@@ -182,11 +182,11 @@ export function catcherArms(
 
 /**
  * Four names, or eight where the thing being picked is a moment rather than a person: a play
- * shortlist is drawn from a whole season of games and one per club per week is the least it can
+ * shortlist is drawn from a whole season of games and one per team per week is the least it can
  * be.
  *
  * FOUR BECAUSE MANAGER OF THE YEAR IS FOUR AND CANNOT BE ANYTHING ELSE. That category is the
- * league's four clubs, a slate rather than a shortlist, so it sets the shape of the sheet whether
+ * league's four teams, a slate rather than a shortlist, so it sets the shape of the sheet whether
  * or not the others agree with it: a different count elsewhere makes the ballot alternate row
  * counts, and the odd one out is the only category a reader cannot scroll past without noticing.
  * Four also fills the two-column grid exactly in the least height: five questions at six names
@@ -246,7 +246,7 @@ export function buildAwardBallot(input: AwardBallotInput): AwardBallotEntry[] {
  *
  * WHY IT IS HERE AND NOT IN EVERY BUILDER. A card says who a player is and what they did, and a
  * stat line alone says only the second half: four batting averages side by side do not tell a
- * reader that one is a catcher and another the club's shortstop. It is one pass over the finished
+ * reader that one is a catcher and another the team's shortstop. It is one pass over the finished
  * ballot rather than a line in each builder, because it is the same answer everywhere and a
  * builder that forgot it would be invisible.
  *
@@ -376,16 +376,16 @@ function valueStats(
  * hitter's line. That is the trade: the pitching is on Pitcher of the Year, where it can be
  * compared against other pitching instead of sitting next to four batting averages.
  *
- * ONE HITTER PER CLUB, WHICH ON A FOUR-CLUB LEAGUE MEANS ALL FOUR CLUBS ARE ON THE BALLOT. Taken
- * straight off the top, the list can run two deep into one club and leave another with nobody,
- * and the question this award asks is which season was the best rather than which club had the
+ * ONE HITTER PER TEAM, WHICH ON A FOUR-TEAM LEAGUE MEANS ALL FOUR TEAMS ARE ON THE BALLOT. Taken
+ * straight off the top, the list can run two deep into one team and leave another with nobody,
+ * and the question this award asks is which season was the best rather than which team had the
  * best pair. A fan who follows one team and finds nobody of theirs on the first question of the
  * ballot reads the whole thing as not being about them. It can cost a good hitter a tile they
  * would only hold because a team-mate already has one, and the search under every player
  * category still takes a vote for them.
  *
- * IT DEGRADES BY FILLING RATHER THAN BY SHRINKING. Once every club has a name the remaining slots
- * go to the best hitters left, so a league with fewer clubs than SHORTLIST, or a club with no
+ * IT DEGRADES BY FILLING RATHER THAN BY SHRINKING. Once every team has a name the remaining slots
+ * go to the best hitters left, so a league with fewer teams than SHORTLIST, or a team with no
  * qualified hitter, still gets four tiles instead of a short row.
  */
 function mvpSlate({ mvp, players, batting, games }: AwardBallotInput): AwardCandidate[] {
@@ -416,7 +416,7 @@ function mvpSlate({ mvp, players, batting, games }: AwardBallotInput): AwardCand
 /**
  * Replaces named candidates with other named candidates, in place.
  *
- * ON THE ROSTER ROW, like every other hand-kept list here, so a nominee is a (name, club) pair
+ * ON THE ROSTER ROW, like every other hand-kept list here, so a nominee is a (name, team) pair
  * that has to hit exactly one player: see resolveNominees. Either half failing to resolve leaves
  * the slate as the race built it, which is the direction that cannot leave a hole in the first
  * question on the ballot.
@@ -451,12 +451,12 @@ function swapNominees(
 }
 
 /**
- * The best SHORTLIST names, spread across the clubs: every club's best one first, in ranking
+ * The best SHORTLIST names, spread across the clubs: every team's best one first, in ranking
  * order, then the best of whoever is left.
  *
  * ORDER IS PRESERVED WITHIN BOTH PASSES, so the tile a reader sees first is still the top of the
- * race. The second pass exists so the row is always full: without it a three-club league, or a
- * club with nobody eligible, would render a short slate rather than a spread one.
+ * race. The second pass exists so the row is always full: without it a three-team league, or a
+ * team with nobody eligible, would render a short slate rather than a spread one.
  */
 function oncePerClub<T>(ranked: readonly T[], clubOf: (x: T) => string | null): T[] {
   const seen = new Set<string>()
@@ -464,7 +464,7 @@ function oncePerClub<T>(ranked: readonly T[], clubOf: (x: T) => string | null): 
   const rest: T[] = []
   for (const x of ranked) {
     const club = clubOf(x)
-    // A candidate with no club cannot claim a club's slot, so she waits for the fill pass.
+    // A candidate with no team cannot claim a team's slot, so she waits for the fill pass.
     if (club && !seen.has(club)) { seen.add(club); first.push(x) } else rest.push(x)
   }
   return [...first, ...rest].slice(0, SHORTLIST)
@@ -530,7 +530,7 @@ function armSlate(
  * Moves the named players to the end of a shortlist, in the order they are named.
  *
  * ON THE ROSTER ROW, not on the candidate's own name, so it agrees with `resolveNominees` about
- * what a nominee is: a (name, club) pair that has to hit exactly one player. A name that resolves
+ * what a nominee is: a (name, team) pair that has to hit exactly one player. A name that resolves
  * to nobody, or to two people, moves nobody and leaves the list as the sort built it, which is the
  * same way every hand-kept list in this file fails.
  */
@@ -551,7 +551,7 @@ function orderLast(
 /**
  * A hand-kept list of names into roster rows.
  *
- * NAME AND CLUB, AND ONLY AN UNAMBIGUOUS SINGLE HIT. Two players sharing a name on one club is
+ * NAME AND TEAM, AND ONLY AN UNAMBIGUOUS SINGLE HIT. Two players sharing a name on one team is
  * the case routes.ts already refuses to guess at, and a ballot is a worse place to guess than a
  * URL. A name that resolves to nobody is dropped and the rest stand: silently offering three is
  * better than an empty award and better than inventing a fourth, and the list is four lines of
@@ -781,12 +781,12 @@ function everyoneSlate({ players, batting, pitching, games }: AwardBallotInput):
     .map(p => ({ key: p.id, name: p.name, teamId: p.team_id, playerId: p.id, line: '' }))
 }
 
-// ── The bench, which is a club here ─────────────────────────────────────────────
+// ── The bench, which is a team here ─────────────────────────────────────────────
 
 /**
- * All four clubs, best record first.
+ * All four teams, best record first.
  *
- * A SLATE OF FOUR IS NOT A SHORTLIST. Every club is on it
+ * A SLATE OF FOUR IS NOT A SHORTLIST. Every team is on it
  * because there are only four, so the ordering is the whole of what this contributes and the
  * ordering is just the standings. That is fine for the one award where the reader already knows
  * every candidate by heart.
@@ -822,16 +822,16 @@ function managerSlate({ teams, games }: AwardBallotInput): AwardCandidate[] {
       const diff = r.rf - r.ra
       return {
         // The person, not the chair. See WPBL_MANAGERS: Boston has had two in fifteen games, so
-        // a vote stored against the club would re-credit whoever holds the job next.
+        // a vote stored against the team would re-credit whoever holds the job next.
         key: mgr?.key ?? t.id,
         name: mgr?.name ?? t.name,
         teamId: t.id,
         // NOT A PLAYER, and this is the field that says so. A surface drawing a portrait off
-        // `playerId` draws a club badge instead when it is null, and nothing links through to a
+        // `playerId` draws a team badge instead when it is null, and nothing links through to a
         // player page for a vote that was never about one.
         playerId: null,
         line: `${t.name} · ${r.w}–${r.l}`,
-        // The club, on every card rather than only on Boston's. Manager of the Year is the one
+        // The team, on every card rather than only on Boston's. Manager of the Year is the one
         // award where the badge alone is not enough context: a reader who could name all four
         // benches would not need the shortlist.
         sub: t.name,
@@ -858,9 +858,9 @@ function managerSlate({ teams, games }: AwardBallotInput): AwardCandidate[] {
  * name and a position and then nothing has a visible hole where every other question on the sheet
  * puts something, and a hole reads as a card that failed to load rather than as a question with no
  * arithmetic in it. The team is the one fact left that is worth stating and cannot be argued
- * with, and it is otherwise absent: a player tile draws a portrait where a club tile would draw
+ * with, and it is otherwise absent: a player tile draws a portrait where a team tile would draw
  * the badge, so only the accent color would name the player's side on this question. Labeled
- * TEAM rather than CLUB, which is the word this file's prose uses but not the one on any surface
+ * TEAM rather than TEAM, which is the word this file's prose uses but not the one on any surface
  * a reader sees.
  *
  * `awardStatsLookup` gives a write-in the same single line, or the one name a reader added
@@ -1054,7 +1054,7 @@ function playerCandidate(player: WpblPlayer, line: string): AwardCandidate {
   return { key: player.id, name: player.name, teamId: player.team_id, playerId: player.id, line }
 }
 
-/** Club nickname by id, falling back to the id itself so a club the roster fetch missed still
+/** Team nickname by id, falling back to the id itself so a team the roster fetch missed still
  *  reads as something rather than as blank. */
 function teamNames(teams: readonly WpblTeam[]): (id: string | null) => string {
   const map = new Map(teams.map(t => [t.id, t.name || t.abbr || t.id]))
@@ -1112,7 +1112,7 @@ export function withWriteIns(
     const p = byId.get(key)
     // A key that names nobody on the roster is left out rather than drawn as a blank tile. The
     // MVP race keys an unrostered name as `name:<lowercased>`, and a vote can also outlive the
-    // player it named; neither has a portrait, a club or a page to open.
+    // player it named; neither has a portrait, a team or a page to open.
     return p ? { key: p.id, name: p.name, teamId: p.team_id, playerId: p.id, line } : null
   }
 

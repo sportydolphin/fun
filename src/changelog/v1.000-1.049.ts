@@ -7,11 +7,11 @@ export const ENTRIES: ChangelogEntry[] = [
   {
     version: '1.49.0',
     date:    '2026-08-26',
-    title:   'The player page, and everywhere a club name should have been a link',
+    title:   'The player page, and everywhere a team name should have been a link',
     changes: [
       {
         short: 'A player page uses the whole screen on a desktop',
-        full:  'The player page was built for a phone and a desktop got that same narrow column: about a third of it visible at a time in a 640px panel, with most of a screen empty either side. On a wide screen it now opens wider and reads as two columns, the season on the left and the games it came out of on the right, with the headline pair moved onto the band that carries the player’s name and club colors. Same numbers, roughly half the scrolling, and nothing about the phone layout changed.',
+        full:  'The player page was built for a phone and a desktop got that same narrow column: about a third of it visible at a time in a 640px panel, with most of a screen empty either side. On a wide screen it now opens wider and reads as two columns, the season on the left and the games it came out of on the right, with the headline pair moved onto the band that carries the player’s name and team colors. Same numbers, roughly half the scrolling, and nothing about the phone layout changed.',
       },
       {
         short: 'Any game in a player\u2019s log opens from the log',
@@ -19,19 +19,19 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The game log says where each game was played in the field, and marks the best game in each column',
-        full:  'A new POS column gives the position actually played that day, taken from that game\u2019s box score rather than from the roster listing. Kylee Lahners is filed at third base and the column is what shows six games at DH, two at first, and a move from one to the other in the opener. The best value in each column is picked out in the club\u2019s color, for the columns where more is genuinely better: runs, hits, doubles, triples, home runs, RBI, steals and total bases, or innings and strikeouts for a pitcher. Strikeouts at the plate and the hits a pitcher gave up are never marked, and neither is a column where nothing stands out.',
+        full:  'A new POS column gives the position actually played that day, taken from that game\u2019s box score rather than from the roster listing. Kylee Lahners is filed at third base and the column is what shows six games at DH, two at first, and a move from one to the other in the opener. The best value in each column is picked out in the team\u2019s color, for the columns where more is genuinely better: runs, hits, doubles, triples, home runs, RBI, steals and total bases, or innings and strikeouts for a pitcher. Strikeouts at the plate and the hits a pitcher gave up are never marked, and neither is a column where nothing stands out.',
       },
       {
-        short: 'Team names open the club, everywhere a game is shown',
-        full:  'The club names in Game Center are links now: the two names at the top of a game that has not been played, the team rows in a finished or live box score, and the two badges on the season comparison card. Going back from a club page returns you to the game. The score itself is deliberately not part of the link, since that is where a thumb rests while reading a live game.',
+        short: 'Team names open the team, everywhere a game is shown',
+        full:  'The team names in Game Center are links now: the two names at the top of a game that has not been played, the team rows in a finished or live box score, and the two badges on the season comparison card. Going back from a team page returns you to the game. The score itself is deliberately not part of the link, since that is where a thumb rests while reading a live game.',
       },
       {
         short: 'Clearer credit for the writing in the Reading rail',
         full:  'The articles on Home are written by mary mustard for their own Substack, towards a more perfect game, and this site only links to them. That was not saying itself clearly enough: the card carried the masthead as though it were ours and printed the bio in the first person with nothing in front of it, and readers were coming away thinking mary mustard writes this site. The credit now says "Written by" before the name, keeps the description in quotation marks as the writer’s own words, and names the Substack as theirs. The full credit stays; it just says whose it is.',
       },
       {
-        short: 'Club colors carry further across a player\u2019s name band',
-        full:  'The color band behind a player\u2019s name held its club\u2019s near-black primary for most of its width and reached only a hint of the club\u2019s actual hue at one corner, which on Los Angeles and New York left it reading as black. Each club now carries as much of its own color as its text can stand: Boston\u2019s orange and San Francisco\u2019s red much further across, Los Angeles gold rather than black. The smallest lines on the band were lifted to match, so every one of them still reads on every club.',
+        short: 'Team colors carry further across a player\u2019s name band',
+        full:  'The color band behind a player\u2019s name held its team\u2019s near-black primary for most of its width and reached only a hint of the team\u2019s actual hue at one corner, which on Los Angeles and New York left it reading as black. Each team now carries as much of its own color as its text can stand: Boston\u2019s orange and San Francisco\u2019s red much further across, Los Angeles gold rather than black. The smallest lines on the band were lifted to match, so every one of them still reads on every team.',
       },
     ],
   },
@@ -42,7 +42,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Every finished game now opens with the shape of the game',
-        full:  'The Recap tab of a finished game starts with a win probability graph: one line across the whole game, each club holding the share of it their chances were worth at the time. It is worked out from this league’s own play-by-play rather than borrowed from somewhere else, so it prices a WPBL situation by how the WPBL actually scores. It reads the situation only, which the ⓘ beside it says out loud: who is pitching, who is at the plate, and how the two clubs have played all season are invisible to it.',
+        full:  'The Recap tab of a finished game starts with a win probability graph: one line across the whole game, each team holding the share of it their chances were worth at the time. It is worked out from this league’s own play-by-play rather than borrowed from somewhere else, so it prices a WPBL situation by how the WPBL actually scores. It reads the situation only, which the ⓘ beside it says out loud: who is pitching, who is at the plate, and how the two teams have played all season are invisible to it.',
       },
       {
         short: 'The highlight reel moved to the end of the recap',
@@ -50,11 +50,11 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The win probability card always names the play',
-        full:  'The line above the graph used to go blank of plays in a one-sided game: where nothing had swung it, it said so and left it there, which is a non-answer in the most useful part of the card. It now always names a moment, and the label says what that moment is worth: the swing of the game where one play really did turn it, the biggest moment where the game was never in doubt. It reads the same three lines whether you are holding the graph or not, so a finger landing on it moves a readout that is already there: the inning, the two clubs’ chances, the play, and the score it left.',
+        full:  'The line above the graph used to go blank of plays in a one-sided game: where nothing had swung it, it said so and left it there, which is a non-answer in the most useful part of the card. It now always names a moment, and the label says what that moment is worth: the swing of the game where one play really did turn it, the biggest moment where the game was never in doubt. It reads the same three lines whether you are holding the graph or not, so a finger landing on it moves a readout that is already there: the inning, the two teams’ chances, the play, and the score it left.',
       },
       {
         short: 'Hold the win probability graph to read any moment of the game',
-        full:  'The graph in a game’s recap shows how the game swung, and now it will tell you what did the swinging. Press and hold anywhere on it and the line above it changes to that moment: which half of which inning, how many were out, what the two clubs’ chances were before and after, and the play itself. Slide your finger along the graph to walk through the game, and lift it to go back to the summary. The reading sits above the graph rather than below it, so it is on screen without scrolling and your finger is not on top of it. It works the same way with a mouse by hovering, and with the arrow keys once the graph is selected.',
+        full:  'The graph in a game’s recap shows how the game swung, and now it will tell you what did the swinging. Press and hold anywhere on it and the line above it changes to that moment: which half of which inning, how many were out, what the two teams’ chances were before and after, and the play itself. Slide your finger along the graph to walk through the game, and lift it to go back to the summary. The reading sits above the graph rather than below it, so it is on screen without scrolling and your finger is not on top of it. It works the same way with a mouse by hovering, and with the arrow keys once the graph is selected.',
       },
     ],
   },
@@ -88,11 +88,11 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'A traded player keeps one page, one season and one set of numbers',
-        full:  'The league’s stats feed gives a player a brand new id on changing clubs, and says nothing that connects it to the old one. When Diana Ibarra moved from New York to Los Angeles, the move arrived here as a second, separate player: eight games under one name and one game under the other, neither of them the real season, and Ibarra’s own page answering “not found” because two people appeared to be claiming it. Ibarra is one player again, with all nine games, and the site now recognizes a trade for what it is instead of meeting a stranger.',
+        full:  'The league’s stats feed gives a player a brand new id on changing teams, and says nothing that connects it to the old one. When Diana Ibarra moved from New York to Los Angeles, the move arrived here as a second, separate player: eight games under one name and one game under the other, neither of them the real season, and Ibarra’s own page answering “not found” because two people appeared to be claiming it. Ibarra is one player again, with all nine games, and the site now recognizes a trade for what it is instead of meeting a stranger.',
       },
       {
-        short: 'A traded player’s old club keeps their games there',
-        full:  'A player who leaves does not take the first half of the season along. The game log names the right opponent for the games played before the trade, the old club’s page still counts what the player did for it, and the Hall of Firsts credits each milestone to the club they were actually playing for on the day. The only thing that changes when someone is traded is where they play next.',
+        short: 'A traded player’s old team keeps their games there',
+        full:  'A player who leaves does not take the first half of the season along. The game log names the right opponent for the games played before the trade, the old team’s page still counts what the player did for it, and the Hall of Firsts credits each milestone to the team they were actually playing for on the day. The only thing that changes when someone is traded is where they play next.',
       },
     ],
   },
@@ -137,11 +137,11 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'A playoff bracket on the home page, if you turn experimental features on',
-        full:  'All four clubs go to the postseason, so what the last games decide is not who gets in but where everyone lands: the standings order sets the semifinals, first against fourth and second against third, and the winners meet for the title. A new card on the home page draws that, so who plays whom is something you can see rather than something you work out from a table. Until Sep 6 it is a projection and moves with the standings; from Sep 9 the same three boxes carry the real series, so you can watch a provisional bracket harden into the actual one. Every club on it opens that club’s page. It is behind the experimental features switch in Settings while it settles.',
+        full:  'All four teams go to the postseason, so what the last games decide is not who gets in but where everyone lands: the standings order sets the semifinals, first against fourth and second against third, and the winners meet for the title. A new card on the home page draws that, so who plays whom is something you can see rather than something you work out from a table. Until Sep 6 it is a projection and moves with the standings; from Sep 9 the same three boxes carry the real series, so you can watch a provisional bracket harden into the actual one. Every team on it opens that team’s page. It is behind the experimental features switch in Settings while it settles.',
       },
       {
         short: 'Games back is on the home page standings',
-        full:  'The standings card on the home page showed wins, losses and run differential, which tells you the order but not how close it is. It now has a games back column, the same one the full Standings tab has had: a dash for whoever is top, and how far behind everyone else is. Half games show up as you would expect when two clubs have played a different number of games, which at the moment is the Queens sitting half a game behind the Firebells on one game in hand.',
+        full:  'The standings card on the home page showed wins, losses and run differential, which tells you the order but not how close it is. It now has a games back column, the same one the full Standings tab has had: a dash for whoever is top, and how far behind everyone else is. Half games show up as you would expect when two teams have played a different number of games, which at the moment is the Queens sitting half a game behind the Firebells on one game in hand.',
       },
     ],
   },
@@ -152,7 +152,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Playoff games will not be added to anyone’s season numbers',
-        full:  'Last week the standings were fixed so the postseason could not change a club’s record. This is the other half of it: the stat pages. A batting average, an ERA, a home run count and every leaderboard on the site are the regular season only, and the seven to eleven playoff games that start on September 9 will be kept apart from them. Left alone it would have been unfair as well as wrong, because a club that reaches the final plays up to eight extra games while a club knocked out in the first round plays two, so the leaderboards would have quietly reordered themselves by how far a team went rather than by how anyone played. Game pages still show every game, including playoff games, and a player’s game log still lists all of them.',
+        full:  'Last week the standings were fixed so the postseason could not change a team’s record. This is the other half of it: the stat pages. A batting average, an ERA, a home run count and every leaderboard on the site are the regular season only, and the seven to eleven playoff games that start on September 9 will be kept apart from them. Left alone it would have been unfair as well as wrong, because a team that reaches the final plays up to eight extra games while a team knocked out in the first round plays two, so the leaderboards would have quietly reordered themselves by how far a team went rather than by how anyone played. Game pages still show every game, including playoff games, and a player’s game log still lists all of them.',
       },
       {
         short: 'You can reset your password if you have forgotten it',
@@ -164,7 +164,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'A seeding race card, if you turn experimental features on',
-        full:  'All four clubs go to the postseason, so the standings table has been showing a race for a place nobody can miss. What the last games actually decide is the order, because that sets the semifinals: first plays fourth and second plays third. A new card under the standings says so, with how far each club is clear of the one below, how many results it needs to lock its place, and who it would draw. It is behind the experimental features switch in Settings for now, since it is the first thing here that predicts rather than reports.',
+        full:  'All four teams go to the postseason, so the standings table has been showing a race for a place nobody can miss. What the last games actually decide is the order, because that sets the semifinals: first plays fourth and second plays third. A new card under the standings says so, with how far each team is clear of the one below, how many results it needs to lock its place, and who it would draw. It is behind the experimental features switch in Settings for now, since it is the first thing here that predicts rather than reports.',
       },
     ],
   },
@@ -175,7 +175,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Playoff games will not count in the standings',
-        full:  'The postseason runs Sep 9 to Sep 22, and a playoff game is a real game with a real score. Until now every one of them would have been added to the regular season records, so a club that finished 3-4 could have been shown as 6-5, with run differential and streaks wrong to match. The standings, the head to head grid and the season series line on the home page now count the regular season only. The postseason will be kept separately.',
+        full:  'The postseason runs Sep 9 to Sep 22, and a playoff game is a real game with a real score. Until now every one of them would have been added to the regular season records, so a team that finished 3-4 could have been shown as 6-5, with run differential and streaks wrong to match. The standings, the head to head grid and the season series line on the home page now count the regular season only. The postseason will be kept separately.',
       },
       {
         short: 'Live scores use less of your data',
@@ -198,7 +198,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The next game card shows records and the season series',
-        full:  'It used to be two team names and a time, which was less than anything else on the page. Each club now carries its record, and a line underneath says where the season series between the two stands. The countdown has moved out of the small chip in the corner and into the card proper, since the time to first pitch is the one thing that card knows and nothing else on the page does. The records come from the same place the standings table does, so the two can never disagree.',
+        full:  'It used to be two team names and a time, which was less than anything else on the page. Each team now carries its record, and a line underneath says where the season series between the two stands. The countdown has moved out of the small chip in the corner and into the card proper, since the time to first pitch is the one thing that card knows and nothing else on the page does. The records come from the same place the standings table does, so the two can never disagree.',
       },
       {
         short: 'Leaders list five names, and batting and pitching share one card',
@@ -221,7 +221,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'The head to head grid is on Standings too',
-        full:  'The table tells you who is ahead. The grid underneath it now tells you of whom. It is the same four clubs in the same order, so you can carry a row straight down from one to the other, and in a four team league that is usually the thing worth knowing: a club can be unbeaten against two opponents and swept by the third, and a bare 4-3 hides all of it. On a wide screen each row spells the club out to match the table above; on a phone it stays initials so all four columns fit without scrolling sideways.',
+        full:  'The table tells you who is ahead. The grid underneath it now tells you of whom. It is the same four teams in the same order, so you can carry a row straight down from one to the other, and in a four team league that is usually the thing worth knowing: a team can be unbeaten against two opponents and swept by the third, and a bare 4-3 hides all of it. On a wide screen each row spells the team out to match the table above; on a phone it stays initials so all four columns fit without scrolling sideways.',
       },
     ],
   },
@@ -243,19 +243,19 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'The Teams tab shows records, form and the next game',
-        full:  'The Teams tab used to be four cards carrying a badge and a name, which told you nothing you could not get from the home page. Each club now shows its record and win percentage, a five dot strip of its last five results, its run differential, and who it plays next and when. The four are listed in standings order. A win is a solid dot and a loss is a hollow ring, so the strip reads the same way whether or not you can tell the two colors apart.',
+        full:  'The Teams tab used to be four cards carrying a badge and a name, which told you nothing you could not get from the home page. Each team now shows its record and win percentage, a five dot strip of its last five results, its run differential, and who it plays next and when. The four are listed in standings order. A win is a solid dot and a loss is a hollow ring, so the strip reads the same way whether or not you can tell the two colors apart.',
       },
       {
         short: 'A head to head grid on the Teams tab',
-        full:  'Underneath the four cards is a grid of every club against every other. Read a row across and you get how that team has fared against each of the other three. In a four team league a bare 4-3 hides the shape of a record completely, since a club can be unbeaten against two opponents and swept by the third, and that is usually the thing worth knowing before the next meeting.',
+        full:  'Underneath the four cards is a grid of every team against every other. Read a row across and you get how that team has fared against each of the other three. In a four team league a bare 4-3 hides the shape of a record completely, since a team can be unbeaten against two opponents and swept by the third, and that is usually the thing worth knowing before the next meeting.',
       },
       {
-        short: 'Team pages have a pinned header you can switch clubs from',
-        full:  'A team page is thousands of pixels tall on a phone, and once you were into the roster nothing on screen said whose roster it was. The back link and the team name are now a small bar that stays at the top as you scroll, showing the club and its record, with the other three clubs beside it. Tapping one takes you straight to that team rather than sending you back out to the list first.',
+        short: 'Team pages have a pinned header you can switch teams from',
+        full:  'A team page is thousands of pixels tall on a phone, and once you were into the roster nothing on screen said whose roster it was. The back link and the team name are now a small bar that stays at the top as you scroll, showing the team and its record, with the other three teams beside it. Tapping one takes you straight to that team rather than sending you back out to the list first.',
       },
       {
         short: 'Settings are split by league',
-        full:  'Settings showed a preferred team picker of thirty MLB clubs and two reminder switches for a prediction game, none of which mean anything if you only follow the WPBL. There is now a WPBL and MLB switch at the top, opening on whichever section you came from. The standing reminder for WPBL games, which until now lived only on a card on the WPBL home tab, is in Settings as well.',
+        full:  'Settings showed a preferred team picker of thirty MLB teams and two reminder switches for a prediction game, none of which mean anything if you only follow the WPBL. There is now a WPBL and MLB switch at the top, opening on whichever section you came from. The standing reminder for WPBL games, which until now lived only on a card on the WPBL home tab, is in Settings as well.',
       },
       {
         short: 'Text size and swipe settings, and less motion when you ask for it',
@@ -274,7 +274,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Team stats show runners left on base',
-        full:  'The team hitting table has a Left On Base column. It uses the league\u2019s own per-game totals rather than adding up the individual batting lines, because a batter\u2019s left-on-base counts every runner who happened to be aboard when they came up, and adding those together counts the same stranded runner several times over. Worth reading alongside the rest of the row rather than on its own: a club that puts fewer runners on base has fewer runners to leave there, so a low number is not automatically a good one.',
+        full:  'The team hitting table has a Left On Base column. It uses the league\u2019s own per-game totals rather than adding up the individual batting lines, because a batter\u2019s left-on-base counts every runner who happened to be aboard when they came up, and adding those together counts the same stranded runner several times over. Worth reading alongside the rest of the row rather than on its own: a team that puts fewer runners on base has fewer runners to leave there, so a low number is not automatically a good one.',
       },
     ],
   },
@@ -424,7 +424,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Sharing a WPBL player link now shows who it is',
-        full:  'Pasting a link to a WPBL player into a chat app now previews their name, position, club, season line, and headshot, instead of a card for the site in general. The preview is built when the link is opened, so it stays current as the season goes on.',
+        full:  'Pasting a link to a WPBL player into a chat app now previews their name, position, team, season line, and headshot, instead of a card for the site in general. The preview is built when the link is opened, so it stays current as the season goes on.',
       },
       {
         short: 'Box scores post to the WPBL fan Discord',
@@ -655,7 +655,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'WPBL rosters show the active roster',
-        full:  'A WPBL team\'s roster now lists the players signed to the club plus anyone who has played, instead of the whole draft board, so drafted players who did not make the team no longer clutter the list.',
+        full:  'A WPBL team\'s roster now lists the players signed to the team plus anyone who has played, instead of the whole draft board, so drafted players who did not make the team no longer clutter the list.',
       },
       {
         short: 'Pitch Data says when tracking is unavailable',
@@ -912,7 +912,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Trades show both players involved',
-        full:  'A trade on the Roster Moves card used to show only one of the players. It now shows both sides of a swap in a single trade block, with each player and the club that acquired them, and it handles bigger multi-player and multi-team deals too.',
+        full:  'A trade on the Roster Moves card used to show only one of the players. It now shows both sides of a swap in a single trade block, with each player and the team that acquired them, and it handles bigger multi-player and multi-team deals too.',
       },
       {
         short: 'Team pages now show the schedule',

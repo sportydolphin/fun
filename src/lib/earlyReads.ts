@@ -2,7 +2,7 @@
 //
 // WHY. Every read the section makes is asked by code inside the section's own chunk, so none could
 // start until the browser had downloaded and run every module the page needs: about 5s into a cold
-// load on a throttled phone, on the local build and on production alike (Nov 6, 2026). The clubs,
+// load on a throttled phone, on the local build and on production alike (Nov 6, 2026). The teams,
 // the schedule and the roster are what everything on /wpbl is drawn from, about 20 KB gzipped, so
 // an inline script in index.html asks the edge cache for them at the first byte of the page and
 // leaves the promises on `window`, and edgeFetch.ts answers the client's own request for that exact

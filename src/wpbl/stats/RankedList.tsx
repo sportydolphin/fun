@@ -45,7 +45,7 @@ export function StatList({ listRef, mode, activeCol, leagueCell, sortAsc, visibl
     }}>
       {/* A one-line header, the way the grid has one. Without it the big number on the right
           would be the only unlabeled figure on the row. Labeled here rather than on each row,
-          because ten greyed "AVG"s down a column is the same word ten times, and it gives the
+          because ten grayed "AVG"s down a column is the same word ten times, and it gives the
           list the direction arrow the grid gets: on the ERA board, ranked best first, the
           numbers ascend and nothing else says so. */}
       <Box sx={{
@@ -101,7 +101,7 @@ export function StatList({ listRef, mode, activeCol, leagueCell, sortAsc, visibl
 // One row of the phone board. Deliberately the same shape as LeaderRow, which every other
 // board on this tab already uses (Pitch by pitch, Run value, Tracked): rank, face, name, one
 // big number. Not literally LeaderRow, because that one takes a WpblPlayer and puts a portrait
-// on it, and half the rows here can be clubs, which want their badge and have no face.
+// on it, and half the rows here can be teams, which want their badge and have no face.
 //
 // The name is the league's spelling, in full: a list row has 200px and no reason to shorten
 // anybody.
@@ -125,9 +125,9 @@ function StatListRow({ row, rank, value, context, isTeam, first, total, faded, p
   total: number
 }) {
   // A top-three mark is a claim that three rows stand out from the rest, so it needs a rest to
-  // stand out FROM. On the teams board (four clubs), lighting 1, 2 and 3 and leaving 4 gray does
-  // not read as "these three lead": it reads as the fourth club's number having failed to render.
-  // Nothing is marked when the marked group would not be a clear minority, so the four clubs get
+  // stand out FROM. On the teams board (four teams), lighting 1, 2 and 3 and leaving 4 gray does
+  // not read as "these three lead": it reads as the fourth team's number having failed to render.
+  // Nothing is marked when the marked group would not be a clear minority, so the four teams get
   // one color and the ranking is carried by the order and the number on the right, which is all
   // it was ever carried by on a board this short.
   const marked = rank.n <= 3 && total > 6

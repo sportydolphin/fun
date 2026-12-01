@@ -1,6 +1,6 @@
 # WPBL client traps
 
-Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids, game status, start times, the `/games` cap, drift) are in [`supabase/functions/wpbl-ingest/CLAUDE.md`](../../supabase/functions/wpbl-ingest/CLAUDE.md): read it before touching anything that decides which game, club or player a row is.
+Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids, game status, start times, the `/games` cap, drift) are in [`supabase/functions/wpbl-ingest/CLAUDE.md`](../../supabase/functions/wpbl-ingest/CLAUDE.md): read it before touching anything that decides which game, team or player a row is.
 
 - **The feed's `runs_scored` does not count the batter.** It counts the runners who
   crossed, so a solo home run reads 0, a two-run homer 1, a grand slam 3. This has caught
@@ -33,7 +33,7 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   empty season. It excludes a game only on positive evidence (`counts_in_standings === false`, or a
   postseason-looking `game_type`) and counts everything it does not recognize. Do not invert it
   into "count only what looks regular": the day the feed renames its game types, that version
-  drops every game and renders four clubs at 0-0, which reads as an outage rather than as a
+  drops every game and renders four teams at 0-0, which reads as an outage rather than as a
   bug. Wrong by a couple of games is visible and recoverable. Blank is neither.
   **Four more things take the schedule for the same reason, and every one of them was found
   leaking the day the first postseason game went final**: `buildPositionIndex` /
@@ -47,7 +47,7 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   label fell back to the roster listing that module exists to override.
 
 - **A player's feed id is not the player, and a player's team is a fact about a DATE.** The
-  league mints a NEW `player_id` when someone changes club (Diana Ibarra is `moizfkn9…` on New
+  league mints a NEW `player_id` when someone changes team (Diana Ibarra is `moizfkn9…` on New
   York and `27svefz4…` on Los Angeles, both ACTIVE, `career_id` empty on both), so nothing in
   the payload says they are one person. Left alone, the ingest inserted a second Diana Ibarra
   and split her season 8 games to 1, which is not merely a duplicate: the slug rules in
@@ -56,32 +56,32 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   offering a "did you mean" for someone who exists once. `wpbl_players.api_ids` now holds every
   id a person has held and the resolver matches on any of them. Two consequences to keep:
   **`team_id` on a roster row means "now", never "then"**: a game log, a team page, or a Hall
-  of Firsts badge must take the club off the box-score line or the play, both of which carry
+  of Firsts badge must take the team off the box-score line or the play, both of which carry
   the team that game was played for, or a traded player's July reads as if she spent it
   somewhere she had not arrived yet. **A season board is the same**: in November 2026 the
   offseason trade of Alyssa Zettlemoyer filed her whole New York 2026 under Boston on the Players
-  board, Charts and Home. A board that names a club for a season's figures labels its players with
+  board, Charts and Home. A board that names a team for a season's figures labels its players with
   `seasonClubs` / `withSeasonClubs` ([`stats.ts`](stats.ts); stored on the league row of
   `wpbl_player_seasons` for the boards that never read the lines) and opens the roster's own record
   on a click. **And it is not only the club: it is whether she is on the
   sheet at all.** A line carries a `player_id` and nothing else, so any name map built from the
-  two clubs' CURRENT rosters simply omits her and every name falls through to `'—'`. Game
+  two teams' CURRENT rosters simply omits her and every name falls through to `'—'`. Game
   Center did this until Sep 6, 2026: the pitcher who threw six innings and won NY 14-2 on Sep 4
   was a dash in the winning-pitcher line, a dash as a Star of the Game and a dash in the
-  pitching table, because her roster row had been moved to another club. Build these from
-  `fetchWpblAllPlayers` (cached app-wide, so it costs nothing) and keep the club rosters only as
+  pitching table, because her roster row had been moved to another team. Build these from
+  `fetchWpblAllPlayers` (cached app-wide, so it costs nothing) and keep the team rosters only as
   the cold-failure floor. Pinned in `src/wpbl/__tests__/gameDetailNames.test.tsx`. And **the ingest only ever moves a player forward in
   time**, guarded by `team_as_of`: it re-reads old box scores constantly (`force`, the
   TrackMan backfill, mode `all`), every one of those is honest evidence of where she was
-  *then*, and without the guard her club is whichever game the loop happened to touch last.
+  *then*, and without the guard her team is whichever game the loop happened to touch last.
   **The feed's id is the only thing that separates a trade from a namesake, so an entry without
   one is evidence of NOTHING about identity**: it cannot be read as a trade, cannot move a
-  player's club, and cannot be inserted as a new player (`anonymous` in
+  player's team, and cannot be inserted as a new player (`anonymous` in
   [`names.ts`](../../supabase/functions/wpbl-ingest/names.ts), guarding three call sites). A real
   trade always carries a new id, by the same rule that opens this paragraph. Emi Saiki spent a
-  day on Los Angeles, a club she has never played a game for, because an id-less "Emi Saiki" in
+  day on Los Angeles, a team she has never played a game for, because an id-less "Emi Saiki" in
   a Los Angeles box score read as a trade out of New York; she has eleven rows in
-  `wpbl_player_team_changes`, in pairs, one club each way per game. Of 118 players, the 49 with
+  `wpbl_player_team_changes`, in pairs, one team each way per game. Of 118 players, the 49 with
   no feed id have no box-score line between them, which is what makes the rule free.
   `wpbl_merge_players(keep, dupe)` is the tool for the duplicates no rule can catch.
 
@@ -121,7 +121,7 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   season on purpose. **Every season at once** (`?season=all`, "All seasons" in the menu once there
   are two) is honored only where a surface asks with `useWpblSeason(…, { all: true })`: the Stats
   boards that rank lines or players (Players, Teams, Leaders, Bests, Find, Charts), never Overall,
-  whose run values are fit to one season's league, and never Standings or a club. Everywhere else
+  whose run values are fit to one season's league, and never Standings or a team. Everywhere else
   the pick reads as the current year. There `season` is null, `cut` keeps every row, the stored
   seasons are skipped (they are one year each) and the totals are summed from the lines, so the
   qualifying bar (`wpblQualifiers`, which scales with the games) is a career's. Find keeps one row

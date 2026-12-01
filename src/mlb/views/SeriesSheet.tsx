@@ -31,11 +31,11 @@ const GameCenterModal = lazy(() => import('./LiveGameCenter').then(m => ({ defau
 
 // ─── One postseason series ────────────────────────────────────────────────────
 //
-// Opened from a series card on Home or Standings. It used to be the two clubs and a list of games
+// Opened from a series card on Home or Standings. It used to be the two teams and a list of games
 // reading "NYY 0, TB 1 · Final", centered in a 480px dialog: everything it said was already on the
 // card, so the only reason to open it was to reach a game. It now answers what a fan opening a
 // series wants next: who won and lost each game, who starts the next one and where it is on TV, who
-// has carried the series, how the clubs met over the summer, and who the winner plays. Below `md`
+// has carried the series, how the teams met over the summer, and who the winner plays. Below `md`
 // it is one column with the next game first; from `md` the games run down the left beside the rest.
 // The data is seriesDetail.ts, read on open; each section fails on its own.
 
@@ -100,7 +100,7 @@ function Club({ t, wins, need, won, lost, record, align, toTeam }: {
   const sub = [t.seed != null ? `${t.seed} seed` : null, record ? `${record.wins}–${record.losses}` : null].filter(Boolean).join(' · ')
   return (
     // Stacked and centered on a phone, where a logo, a nickname and a record beside it left the
-    // series score no room between the two clubs.
+    // series score no room between the two teams.
     <Box sx={{
       display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, minWidth: 0, opacity: lost ? 0.5 : 1,
       flexDirection: { xs: 'column', sm: align === 'left' ? 'row' : 'row-reverse' }, textAlign: { xs: 'center', sm: align },
@@ -125,7 +125,7 @@ function Club({ t, wins, need, won, lost, record, align, toTeam }: {
   )
 }
 
-/** The two clubs facing each other, the lower seed on the left as the visitor in game 1, with the
+/** The two teams facing each other, the lower seed on the left as the visitor in game 1, with the
  *  series score between them. In the card this is pips only, because a pair of numbers under the
  *  scoreboard read as a game score; here it is the whole subject of the sheet, and labeled. */
 function Matchup({ s, bracket, records, toTeam }: {
@@ -186,8 +186,8 @@ function Matchup({ s, bracket, records, toTeam }: {
 
 // ─── The games ────────────────────────────────────────────────────────────────
 
-/** One club's line inside a game row: logo, abbreviation, and the runs once there are any, or the
- *  named starter's surname before, which is the one thing a future game has to say about a club. */
+/** One team's line inside a game row: logo, abbreviation, and the runs once there are any, or the
+ *  named starter's surname before, which is the one thing a future game has to say about a team. */
 function GameSide({ team, score, won, dim, starter }: {
   team: PsGame['home']; score: number | null; won: boolean; dim: boolean; starter: string | null
 }) {
@@ -450,11 +450,11 @@ function RegularSeason({ s, bracket, meeting, records }: {
 // ─── The address's title ──────────────────────────────────────────────────────
 
 /** The series' title and description while its sheet is up, as useGameSeo does for a game: the
- *  path names only a bracket slot, and the clubs in it arrive with the bracket. Returns the h1. */
+ *  path names only a bracket slot, and the teams in it arrive with the bracket. Returns the h1. */
 function useSeriesSeo(s: PsSeries, season: number): string {
   const name = (t: PsTeam) => t.real ? (mlbClubById(t.id)?.name ?? t.abbr) : t.abbr
   const title = `${season} ${seriesName(s)}: ${name(s.bottom)} vs. ${name(s.top)} | sportydolphin.fun`
-  const description = `The ${season} ${seriesName(s)}, ${name(s.bottom)} against ${name(s.top)}: every game, the next starters, the series leaders and how the two clubs compare.`
+  const description = `The ${season} ${seriesName(s)}, ${name(s.bottom)} against ${name(s.top)}: every game, the next starters, the series leaders and how the two teams compare.`
   const path = mlbSeriesPath(season, s.id)
   useEffect(() => {
     // Put back what the page under the sheet registered; see gameSeo.ts.
@@ -482,7 +482,7 @@ export default function SeriesSheet({ s, bracket, onClose, onTeamClick, onPlayer
   const [meeting, setMeeting] = useState<Meeting | null | undefined>(undefined)
   const [lines, setLines] = useState<Map<number, PitcherLine> | null>(null)
 
-  // Leaving for a club or a player closes the sheet first, so Back from that page does not reopen it.
+  // Leaving for a team or a player closes the sheet first, so Back from that page does not reopen it.
   const toTeam = onTeamClick ? (id: number) => { onClose(); onTeamClick(id) } : undefined
   const toPlayer = onPlayerClick ? (id: number) => { onClose(); onPlayerClick(id) } : undefined
 
@@ -542,7 +542,7 @@ export default function SeriesSheet({ s, bracket, onClose, onTeamClick, onPlayer
       <MlbHiddenH1>{heading}</MlbHiddenH1>
       <Matchup s={s} bracket={bracket} records={records} toTeam={toTeam} />
       {/* Two independent columns from `md`: what has happened (games, then who carried them) on the
-          left, what comes next (the next game, then how the clubs compare) on the right. It was one
+          left, what comes next (the next game, then how the teams compare) on the right. It was one
           grid whose left cell spanned every row, so the five game rows sat above half a column of
           blank while the right ran three sections long. On a phone the columns dissolve
           (`display: contents`) and `order` puts the next game first.

@@ -85,7 +85,7 @@ export function LeaderboardView({
             <FilterChip key={sc} active={gameScope === sc} onClick={() => setGameScope(sc)}>{GAME_SCOPE_LABEL[sc]}</FilterChip>
           ))}
         </Box>
-        {/* The chip family on the right too, as WPBL's Players board draws its club chips. The
+        {/* The chip family on the right too, as WPBL's Players board draws its team chips. The
             "Show all" switch that sat here is gone: the picker's own "All" does the same thing. */}
         <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexWrap: 'wrap' }}>
           <FilterSelect

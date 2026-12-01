@@ -48,7 +48,7 @@ export { VisuallyHiddenH1 as WpblVisuallyHiddenH1, VISUALLY_HIDDEN } from '../ui
  * Spread into a heading's `sx` to keep it for machines and drop it for a phone.
  *
  * FOR A SECTION LABEL WITHIN A PAGE, never a tab's title. Home's "Scoreboard" is the one user: a
- * row of tiles with dates, clubs and scores already reads as a scoreboard, and on a phone the word
+ * row of tiles with dates, teams and scores already reads as a scoreboard, and on a phone the word
  * costs room above the first card. The five tab titles used this too while the phone's tabs were
  * a pill row at the top naming the page; since the bottom bar replaced that row (Sep 14, 2026) the
  * title is the only thing at the top of a phone saying where you are, so TabTitle draws it at

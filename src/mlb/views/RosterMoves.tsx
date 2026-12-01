@@ -112,7 +112,7 @@ function renderUnit(u: DisplayUnit, props: {
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
-/** Only measured, never read: the row a loading card ghosts. One club each side, as a trade or a
+/** Only measured, never read: the row a loading card ghosts. One team each side, as a trade or a
  *  claim draws, which is the widest the logo column gets. */
 const GHOST_MOVE: RosterMove = {
   id: 0, playerId: 0, playerName: 'Bobby Witt Jr.', typeCode: 'SFA', typeDesc: 'Signed', date: '2026-01-01',
@@ -137,7 +137,7 @@ function MoveRowItem({ move, showDescription, onPlayerClick, onTeamClick, ghost 
   }
   return (
     <Box
-      // Whole-row click; the name is the link, since the club logos beside it are controls too.
+      // Whole-row click; the name is the link, since the team logos beside it are controls too.
       {...rowClick(onPlayerClick && (() => onPlayerClick(move.playerId)))}
       sx={{
         display: 'flex', alignItems: 'center', gap: 1.25,
@@ -178,7 +178,7 @@ function MoveRowItem({ move, showDescription, onPlayerClick, onTeamClick, ghost 
         )}
       </Box>
 
-      {/* Team(s): from → to for trades/claims, single club otherwise */}
+      {/* Team(s): from → to for trades/claims, single team otherwise */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
         {move.fromTeamId != null && (
           <Box {...pressable(onTeamClick ? teamClick(move.fromTeamId) : undefined)} aria-label={onTeamClick ? TEAM_ABBR[move.fromTeamId] : undefined} sx={onTeamClick ? { cursor: 'pointer' } : undefined}>
@@ -198,7 +198,7 @@ function MoveRowItem({ move, showDescription, onPlayerClick, onTeamClick, ghost 
   )
 }
 
-/** A 24px club logo's room, for the ghosted row. TeamLogo's box is exactly its size. */
+/** A 24px team logo's room, for the ghosted row. TeamLogo's box is exactly its size. */
 function GhostLogo() {
   return <Box sx={{ width: chromePx(24), height: chromePx(24), borderRadius: '50%', bgcolor: 'action.hover' }} />
 }
@@ -218,7 +218,7 @@ function TradeGroupItem({ group, showDescription, onPlayerClick, onTeamClick }: 
     e.stopPropagation()
     onTeamClick(id)
   }
-  // Distinct clubs in the deal, first-seen order (two for a straight swap, more for a
+  // Distinct teams in the deal, first-seen order (two for a straight swap, more for a
   // three-team trade).
   const teamIds: number[] = []
   for (const p of group.players) for (const id of [p.fromTeamId, p.toTeamId]) {
@@ -229,7 +229,7 @@ function TradeGroupItem({ group, showDescription, onPlayerClick, onTeamClick }: 
 
   return (
     <Box sx={{ py: 0.9, px: 0.75, mb: 0.25, borderRadius: 2, bgcolor: 'action.hover' }}>
-      {/* Header: TRADE badge · date · clubs involved */}
+      {/* Header: TRADE badge · date · teams involved */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, mb: 0.7 }}>
         <Box component="span" sx={{
           px: 0.6, py: '1px', borderRadius: 999, flexShrink: 0,
@@ -256,7 +256,7 @@ function TradeGroupItem({ group, showDescription, onPlayerClick, onTeamClick }: 
         </Box>
       </Box>
 
-      {/* One line per player, with the club that acquired them */}
+      {/* One line per player, with the team that acquired them */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
         {group.players.map(p => (
           <Box
@@ -306,7 +306,7 @@ function RosterMovesModal({ open, onClose, moves, hotStove, followedTeamId, focu
   onTeamClick?:   (id: number) => void
 }) {
   const isDark = useDark()
-  // Filter to one club (null = all) and per-day collapse. Both survive close/
+  // Filter to one team (null = all) and per-day collapse. Both survive close/
   // reopen within a visit. The selected chip and chevrons make the state visible.
   const [filterTeam, setFilterTeam]       = useState<number | null>(null)
   const [collapsedDays, setCollapsedDays] = useState<Set<string>>(new Set())
@@ -320,7 +320,7 @@ function RosterMovesModal({ open, onClose, moves, hotStove, followedTeamId, focu
   const stampedPlayer = onPlayerClick ? stampOverlay({ kind: 'rosterMoves' }, onPlayerClick) : undefined
   const stampedTeam   = onTeamClick   ? stampOverlay({ kind: 'rosterMoves' }, onTeamClick)   : undefined
 
-  // Every club appearing in the window, alphabetical by abbreviation
+  // Every team appearing in the window, alphabetical by abbreviation
   const teamIdSet = new Set<number>()
   for (const m of moves) {
     if (m.fromTeamId != null) teamIdSet.add(m.fromTeamId)
@@ -355,7 +355,7 @@ function RosterMovesModal({ open, onClose, moves, hotStove, followedTeamId, focu
           Last {days} days
         </Typography>
 
-        {/* Team filter: every club in the window; tap to isolate, tap again to clear. Pinned while
+        {/* Team filter: every team in the window; tap to isolate, tap again to clear. Pinned while
             the days scroll under it, since it is the control for them. */}
         {filterTeams.length > 0 && (
           <Box sx={{
@@ -458,7 +458,7 @@ function NoMoves({ hidden }: { hidden?: boolean }) {
 }
 
 export function RosterMovesCard({ hotStove, followedTeamId, focus, onPlayerClick, onTeamClick }: {
-  /** Open the full list on one club, from its team card. A new object each time it is asked. */
+  /** Open the full list on one team, from its team card. A new object each time it is asked. */
   focus?: { teamId: number } | null
   /** Winter mode, from the season phase; null while the phase is read, and nothing is fetched. */
   hotStove: boolean | null

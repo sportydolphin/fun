@@ -92,7 +92,7 @@ export async function fetchWpblVideoRow(videoId: string): Promise<{ video: WpblV
 
 /**
  * What each Short shows (wpbl_video_tags), keyed by video id: the game, the at-bat, the players
- * and the club. A few hundred rows at most, read once and shared by the Watch page, Game Center's
+ * and the team. A few hundred rows at most, read once and shared by the Watch page, Game Center's
  * clip row and the player page. A clip with no row has no tag, which is most of the pre-season.
  */
 export function fetchWpblVideoTags(fresh = false): Promise<Map<string, WpblVideoTag>> {
@@ -137,7 +137,7 @@ export function fetchWpblArticles(): Promise<WpblArticle[]> {
 /**
  * Set a clip's tag by hand (/admin → Clips). Always saved as method 'manual', which the sync's
  * matcher never overwrites or deletes, so a correction outlives every later --relink. A manual row
- * with no game, no players and no club is the way to say "this clip is from nothing": without it
+ * with no game, no players and no team is the way to say "this clip is from nothing": without it
  * the matcher would put a wrong tag back on the next pass. Patches the shared cache on success, so
  * the Watch page and Game Center show the fix without a reload.
  */

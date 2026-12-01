@@ -157,7 +157,7 @@ function ScheduleRow({ game, teamId, teamById, onOpenGame }: {
 // One "top N by stat" mini-list within the leaders card.
 function LeaderList({ label, note, rows, accent, teamId, onOpenPlayer }: {
   label: string
-  /** The club the lists are built from. The portrait rings in it, not the roster's club: a player
+  /** The team the lists are built from. The portrait rings in it, not the roster's club: a player
    *  traded since played these games here, and the roster's `team_id` is where they are now. */
   teamId: string
   /** The qualifying bar, on the lists that have one. Only the RATE stats do, so this appears
@@ -202,19 +202,19 @@ const BAR_PAD_Y = 0.75
  * at the top has scrolled a roster's length away.
  *
  * Order is the league's, NOT the standings'. A control that reshuffles itself as results
- * land is a mis-tap generator: the club that was third from the left this morning is third
+ * land is a mis-tap generator: the team that was third from the left this morning is third
  * from the left tonight, whatever happened last night. (The active pill is wider than a bare
  * badge, so its neighbors do shift a little as you move along the rail. But the sequence
- * never changes, which is the half that matters for finding a club without looking.)
+ * never changes, which is the half that matters for finding a team without looking.)
  *
- * The active club is the only one that spells itself out (badge, abbreviation and record)
+ * The active team is the only one that spells itself out (badge, abbreviation and record)
  * because that is the orientation cue; the other three are badges alone, which is all a
  * destination needs and what keeps the whole bar inside a phone's width.
  */
 function TeamRail({ teams, current, record, onSelect, onBack, onAllTeams }: {
   teams: WpblTeam[]
   current: WpblTeam
-  /** The active club's record ("4–3"), or null before the first game. */
+  /** The active team's record ("4–3"), or null before the first game. */
   record: string | null
   onSelect?: (t: WpblTeam) => void
   onBack: () => void
@@ -246,7 +246,7 @@ function TeamRail({ teams, current, record, onSelect, onBack, onAllTeams }: {
                 display: 'flex', alignItems: 'center', gap: 0.6, minWidth: 0,
                 pl: 0.5, pr: 1, py: 0.4, borderRadius: 999,
                 border: '1px solid', borderColor: edge(accent),
-                // A wash of the club's color rather than the color itself: a solid fill
+                // A wash of the team's color rather than the color itself: a solid fill
                 // needs a per-team contrast check for the text on top of it (seven of the
                 // eight team/theme pairs fail AA against white), and the border already
                 // carries the identity.
@@ -298,7 +298,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
   teams: WpblTeam[]
   games: WpblGame[]
   onBack: () => void
-  /** Switch to another club from the pinned rail. Optional so the page still renders
+  /** Switch to another team from the pinned rail. Optional so the page still renders
    *  standalone; without it the rail is a read-only "you are here" strip. */
   onSelectTeam?: (t: WpblTeam) => void
   /** Up to the four-team grid. Distinct from `onBack`, which returns to wherever this page
@@ -327,7 +327,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
   const [roster, setRoster] = useState<WpblPlayer[] | null>(null)
   // Everyone in the league, which is a different list from the roster and needed beside it.
-  // A player traded away still batted for this club before the trade: those lines are in
+  // A player traded away still batted for this team before the trade: those lines are in
   // `lines` (they carry the team the player played that game FOR), but the player is on somebody
   // else's roster now, and every helper below that resolves a line back to a person does it
   // through a player list. Hand those the roster and those games disappear from this page's
@@ -335,21 +335,21 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
   // a trade. The roster list itself still uses `roster`: they do not play here any more.
   const [league, setLeague] = useState<WpblPlayer[]>([])
   // The same fetch, UNFILTERED. The spec chart is a comparison against the league average, so a
-  // club's own lines cannot answer it: handed those, every axis reads 50 and the chart looks
+  // team's own lines cannot answer it: handed those, every axis reads 50 and the chart looks
   // finished. `fetchWpblAllLines` is league-wide and cached, so this costs nothing extra.
   const [leagueLines, setAllLines] = useState<{ batting: WpblBattingLine[]; pitching: WpblPitchingLine[] } | null>(null)
   const allLines = useMemo(
     () => leagueLines && { batting: cut(leagueLines.batting), pitching: cut(leagueLines.pitching) },
     [leagueLines, cut])
-  // League-wide too, and NOT cleared between clubs for the same reason `allLines` is not: see
+  // League-wide too, and NOT cleared between teams for the same reason `allLines` is not: see
   // the note in the effect below.
-  // The year on screen's plays, held with the year they were read for: a club tapped on the rail
+  // The year on screen's plays, held with the year they were read for: a team tapped on the rail
   // keeps them (they are league-wide), a year picked from the menu reads that year.
   const [pitchRead, setPitchRead] = useState<{ season: number | null; plays: WpblPitchPlay[] } | null>(null)
   const leaguePitchPlays = pitchRead && pitchRead.season === season ? pitchRead.plays : null
   const pitchPlays = useMemo(() => leaguePitchPlays && cut(leaguePitchPlays), [leaguePitchPlays, cut])
-  // DERIVED, NOT FETCHED. This is `allLines` with one club picked out of it. As state written
-  // inside the same `.then` as everything else, a club whose box scores were already in memory
+  // DERIVED, NOT FETCHED. This is `allLines` with one team picked out of it. As state written
+  // inside the same `.then` as everything else, a team whose box scores were already in memory
   // would still wait on the slowest read in that batch before anything below could render.
   // Nothing about it needs the network once the league's lines are in hand.
   const lines = useMemo(() => allLines ? {
@@ -357,14 +357,14 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     pitching: allLines.pitching.filter(x => x.team_id === team.id),
   } : null, [allLines, team.id])
   // Where each player has actually been playing. The roster's own labels go stale as a season
-  // goes on, and a club list that says "C" beside someone who has played third all year is
+  // goes on, and a team list that says "C" beside someone who has played third all year is
   // wrong in the one place a reader goes to learn the shape of the team.
   const positionIndex = useMemo(() => buildPositionIndex(lines?.batting ?? [], games), [lines, games])
   // Sorted by the position we are going to SHOW, not the one on file, or the list reads as
   // unsorted the moment a label is overridden.
-  // A PAST SEASON'S ROSTER IS WHO PLAYED, not who is signed now: the club's current roster under
+  // A PAST SEASON'S ROSTER IS WHO PLAYED, not who is signed now: the team's current roster under
   // "2026" would list this year's signings beside last year's numbers. Taken from the lines, which
-  // carry the club each game was played for, so a player traded away since is still listed here.
+  // carry the team each game was played for, so a player traded away since is still listed here.
   const seasonRoster = useMemo(() => {
     if (!pastSeason) return roster
     if (!roster || !lines) return null
@@ -381,19 +381,19 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
   const usage = useMemo(() => cut(allUsage), [allUsage, cut])
   const [scheduleOpen, setScheduleOpen] = useState(false)
 
-  // ─── Switching clubs, without the spinner ──────────────────────────────────
+  // ─── Switching teams, without the spinner ──────────────────────────────────
   //
   // The team rail is four buttons whose whole purpose is to be tapped back and forth, so the
-  // three per-club reads are cached (see keyedCache in api/core.ts) and this repaints from that
+  // three per-team reads are cached (see keyedCache in api/core.ts) and this repaints from that
   // cache, rather than clearing to null and waiting on the network, which would make the second
-  // visit to a club spin exactly as long as the first.
+  // visit to a team spin exactly as long as the first.
   //
   // DURING RENDER, NOT IN AN EFFECT. An effect runs after the browser has painted, so seeding
   // there still shows one frame of something wrong: either the empty state (a flash of spinner)
-  // or, worse, the previous club's roster under the new club's name. Setting state during
+  // or, worse, the previous team's roster under the new team's name. Setting state during
   // render while a prop has changed is the documented way to do this; React discards the pass
   // and re-renders before anything reaches the screen. Cache miss puts us back to null, which
-  // is the spinner, which is correct for a club nobody has opened yet.
+  // is the spinner, which is correct for a team nobody has opened yet.
   const [shownTeam, setShownTeam] = useState(team.id)
   if (shownTeam !== team.id) {
     setShownTeam(team.id)
@@ -407,8 +407,8 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     // NOTHING IS CLEARED HERE. `allLines`, `league` and `pitchPlays` are league-wide, so they
     // are the same objects for every club: clearing them would blank the spec chart to
     // "Loading." and back on every tap of the rail, and that switch is the one moment the chart
-    // is most worth watching, since the shape is supposed to morph from one club to the next.
-    // This club's own three were already re-seeded from the cache during render above; the
+    // is most worth watching, since the shape is supposed to morph from one team to the next.
+    // This team's own three were already re-seeded from the cache during render above; the
     // reads below revalidate behind whatever is on screen rather than replacing it with a gap.
     Promise.all([
       fetchWpblRoster(team.id), fetchWpblAllPlayers(), fetchWpblAllLines(),
@@ -448,11 +448,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
       .sort((a, b) => a.game_date !== b.game_date ? (a.game_date < b.game_date ? -1 : 1) : startMin(a.start_time) - startMin(b.start_time))
   }, [games, team.id])
 
-  // `lines` is already filtered to this club, so aggregating against the whole league gives
+  // `lines` is already filtered to this team, so aggregating against the whole league gives
   // exactly the people who played for it, current roster or not.
   const batSeasons = useMemo(() => lines ? aggregateBatting(league, lines.batting, games) : [], [league, lines, games])
   const pitSeasons = useMemo(() => lines ? aggregatePitching(league, lines.pitching, games) : [], [league, lines, games])
-  // The spec chart's six numbers, for every club, so this page can draw its own solid and the
+  // The spec chart's six numbers, for every team, so this page can draw its own solid and the
   // other three as faint outlines. League-wide input on purpose; see `allLines`.
   const teamIds = useMemo(() => teams.map(t => t.id), [teams])
   // Contact is whiff rate, so the chart also needs every plate appearance's pitch sequence.
@@ -464,11 +464,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
   // Only for the placeholder's "the league is on N" line, which is why it is computed even when
   // `specs` came back null.
   const specGames = useMemo(() => specLeagueGames(teamIds, games), [teamIds, games])
-  // The phone layout puts the club's numbers on the spokes and drops the readout beside the
+  // The phone layout puts the team's numbers on the spokes and drops the readout beside the
   // chart; see the `values` prop. What a readout would say permanently is one tap away instead.
   const narrow = useMediaQuery('(max-width:600px)')
   const [specAxis, setSpecAxis] = useState<TeamSpecKey | null>(null)
-  // A tapped axis is about the club you tapped it on. Carrying it to the next club would show
+  // A tapped axis is about the team you tapped it on. Carrying it to the next team would show
   // its Glove number under a heading the reader chose for somebody else.
   useEffect(() => { setSpecAxis(null) }, [team.id])
   const specValues = useMemo(() => {
@@ -556,12 +556,12 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
    *
    * `ab > 0` or `outs > 0` is not a bar at all: one at-bat and one hit is a 2.000 OPS and the top
    * of the team's board, and a reliever who recorded a single out without conceding leads it in
-   * ERA. Both are the leaderboard reading as a fact about the club when it is really a fact about
+   * ERA. Both are the leaderboard reading as a fact about the team when it is really a fact about
    * a cameo.
    *
    * PLATE APPEARANCES, NOT AT-BATS, which is CLAUDE.md's standing trap and is why this goes
    * through `plateAppearances()`: half of OPS is OBP, and a denominator of at-bats throws away
-   * every walk, so gating on `ab` quietly keeps the club's most patient hitter off its own
+   * every walk, so gating on `ab` quietly keeps the team's most patient hitter off its own
    * board. `wpblQualifiers` returns zeroes before the season is far enough along for a bar to
    * mean anything, which lets everyone through early on exactly as the league boards do.
    *
@@ -586,7 +586,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     { label: 'Innings', rows: top(pitSeasons, t => t.outs > 0 ? t.outs : null, t => outsToIp(t.outs), t => t.so) },
   ], [pitSeasons, fmtEra, qual, ipNote])
 
-  // Head-to-head. In a four-team league every club plays every other constantly, so a bare
+  // Head-to-head. In a four-team league every team plays every other constantly, so a bare
   // "4–3 · 2nd" hides the shape of the record: a team can be unbeaten against two opponents
   // and swept by the third, and that is the thing worth knowing before the next meeting.
   //
@@ -628,7 +628,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
   return (
     <Box>
-      {/* Header row. It says whose page this is, carries the record, and switches clubs in one
+      {/* Header row. It says whose page this is, carries the record, and switches teams in one
           tap. It scrolls away with the page rather than pinning to the top.
 
           Back and "All teams" are different journeys, so both are here as icons: Back retraces
@@ -650,7 +650,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           current={team}
           record={standing && played ? `${standing.row.wins}–${standing.row.losses}` : null}
           onSelect={onSelectTeam && (t => {
-            // A different club's page starts at its own top. Keeping the scroll depth would
+            // A different team's page starts at its own top. Keeping the scroll depth would
             // land you at whatever section happens to sit at that pixel on a page of a
             // different length: the roster of one team against the leaders of another.
             window.scrollTo({ top: 0 })
@@ -674,7 +674,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <TeamBadge team={team} size={52} />
         <Box sx={{ minWidth: 0 }}>
-          {/* The page's heading. A selected club replaces the Teams grid, which is why that
+          {/* The page's heading. A selected team replaces the Teams grid, which is why that
               grid's own h1 is not also on screen; this drops to a plain div if a player or
               game modal opens over it. See PageHeading.tsx. */}
           <Typography component={headingTag} sx={{ fontSize: TYPE_SCALE.display, fontWeight: 900, lineHeight: 1.1, m: 0 }}>{wpblFullName(team)}</Typography>
@@ -689,7 +689,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
             const better = h.w > h.l
             const worse = h.w < h.l
             return (
-              // Each chip opens the pair's season series page: a real link, so the club page is a
+              // Each chip opens the pair's season series page: a real link, so the team page is a
               // crawl path to its three series as well as the way a reader gets there.
               <Box
                 key={h.opp.id}
@@ -753,18 +753,18 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                <TeamSpecRadar specs={specs} teams={teams} focusId={team.id} radius={88} />
              </Box>
              <Box sx={{ minWidth: 132 }}>
-               {/* With the other three clubs gone from the chart, the middle ring is the only
+               {/* With the other three teams gone from the chart, the middle ring is the only
                    thing left saying what the shape is measured against, so it has to be named.
                    The readout under it is the same comparison in numbers.
 
                    RIGHT-ALIGNED, BECAUSE IT IS A COLUMN HEADING AND NOT A TITLE. The readout
                    is a three-column grid and only the last of them holds the pair this names;
-                   left-aligned, the words "Club / League" sat over "Power" and "Contact",
+                   left-aligned, the words "Team / League" sat over "Power" and "Contact",
                    which are the axis names, and pointed at nothing. Both this and the value
                    column are flush to the same right edge, so aligning it there parks it
                    directly above the ".192 / .148" it is explaining. */}
                <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4), textTransform: 'uppercase', color: 'text.disabled', mb: 0.5, textAlign: 'right' }}>
-                 Club / League
+                 Team / League
                </Typography>
                <TeamSpecReadout specs={specs} teamId={team.id} kLabel={kLabel}
                  scaleK={v => scaleK(v) ?? v} />
@@ -785,7 +785,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           {/* Results, team totals and leaders are all narrow-content cards: on a phone they
               stack, but on a wide screen a single 720px column leaves each one mostly empty
               space with a very tall list down the left. Auto-flow into two columns instead.
-              `alignItems: start` stops a short card stretching to match a tall neighbour. */}
+              `alignItems: start` stops a short card stretching to match a tall neighbor. */}
           <Box sx={{
             display: 'grid', gap: 2,
             gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },

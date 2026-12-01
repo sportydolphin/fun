@@ -33,7 +33,7 @@ on:
         default: false
         type: boolean
       relink:
-        description: 'Re-tag every Short with its game, play, players and club instead of syncing. No YouTube call. For the first run after the clip matcher changes.'
+        description: 'Re-tag every Short with its game, play, players and team instead of syncing. No YouTube call. For the first run after the clip matcher changes.'
         required: false
         default: false
         type: boolean

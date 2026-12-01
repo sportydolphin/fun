@@ -42,7 +42,7 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
   )
 }
 
-/** One choice: the club, the name, the bar, the count. The bar is the share of THIS category,
+/** One choice: the team, the name, the bar, the count. The bar is the share of THIS category,
  *  which is the only denominator that means anything on a question people answer once. */
 function ChoiceRow({ choice, votes, share, players }: {
   choice: string; votes: number; share: number; players: WpblPlayer[]

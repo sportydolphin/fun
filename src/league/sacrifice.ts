@@ -5,7 +5,7 @@
 // when the batter reached on an error) with "SAC" in capitals in the text, and that word is the whole
 // of the evidence: 3 of 2026's 10 never say "bunt" ("grounded out to 3b, SAC"). Read off "bunt"
 // alone, those three were lost from every bunt count, and three readers that each had their own rule
-// disagreed with the box scores: a club's half-inning counted a sacrifice fly as a bunt and a bunt
+// disagreed with the box scores: a team's half-inning counted a sacrifice fly as a bunt and a bunt
 // as an at-bat, batter vs pitcher counted a bunt as an at-bat, and the wOBA baseline counted one as
 // an ordinary out. Read both here so they cannot drift apart again.
 //

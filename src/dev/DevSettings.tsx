@@ -313,8 +313,8 @@ function DiscordInviteControl() {
  * block) only appear once the real final is played, which is one moment a season and gone by the
  * time anyone is working on them. This shows them on demand. STARTED is the moment the final goes
  * live: the recap card takes the Next-game slot, with no champion yet. FINISHED is the moment it
- * ends: a random club that could win becomes the champion on every one of those surfaces at once,
- * off a shared seed so they agree. Re-roll asks for a fresh club. Off is the real behavior, and
+ * ends: a random team that could win becomes the champion on every one of those surfaces at once,
+ * off a shared seed so they agree. Re-roll asks for a fresh team. Off is the real behavior, and
  * a genuine champion always wins over this.
  */
 function ChampionBannerControls() {

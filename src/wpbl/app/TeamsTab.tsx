@@ -29,7 +29,7 @@ export function TeamsView({ teams, games, selected, onSelect, onOpenGame, onOpen
         // Up to the grid, as distinct from Back. Back returns you to wherever you opened the
         // team from (Stats, a Home chip, a schedule link); this always goes to all four.
         onAllTeams={() => onSelect(null)}
-        // The sticky header's team rail: switching clubs from inside a team page, without
+        // The sticky header's team rail: switching teams from inside a team page, without
         // a trip back out to the grid.
         onSelectTeam={onSelect}
         onOpenGame={onOpenGame}

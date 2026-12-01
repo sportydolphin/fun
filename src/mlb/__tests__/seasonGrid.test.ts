@@ -9,7 +9,7 @@ import { mlbUrlFor, mlbSnapshotFromUrl, mlbNavKeyFromPath, MLB_STATS_BOARDS, MLB
 const row = (position: string, stat: Record<string, unknown>): GridRow => ({ id: `1-${position}`, playerId: 1, name: 'A', teamId: 136, position, stat })
 
 describe('the fielding title bar', () => {
-  // Rule 9.22(c): half the club's games at catcher, two thirds anywhere else, an inning a game pitched.
+  // Rule 9.22(c): half the team's games at catcher, two thirds anywhere else, an inning a game pitched.
   it('qualifies each position on its own terms', () => {
     expect(fieldingQualified(row('C', { games: 81 }), 162)).toBe(true)
     expect(fieldingQualified(row('C', { games: 80 }), 162)).toBe(false)
@@ -96,7 +96,7 @@ describe('the Teams and Fielding addresses', () => {
   })
 
   // Everything on the board is on the address, so a link says exactly what the sender was looking at.
-  it('round-trips the sort, the position and the club', () => {
+  it('round-trips the sort, the position and the team', () => {
     const url = mlbUrlFor({ view: 'fielding', season: 2025, sort: 'e', pos: 'SS', club: 136 }, 2026)
     expect(url).toBe('/mlb/fielding?season=2025&sort=e&pos=SS&team=mariners')
     const [path, q] = url.split('?')
@@ -104,7 +104,7 @@ describe('the Teams and Fielding addresses', () => {
     expect(mlbUrlFor({ view: 'teamStats', lb: 'pitching', sort: 'whip' }, 2026)).toBe('/mlb/team-stats?lb=pitching&sort=whip')
   })
 
-  it('opens the whole board on a position or club it does not know', () => {
+  it('opens the whole board on a position or team it does not know', () => {
     expect(mlbSnapshotFromUrl('/mlb/fielding', '?pos=DH&team=nowhere')).toMatchObject({ pos: null, club: null })
   })
 })
@@ -123,7 +123,7 @@ describe('regular season plus playoffs', () => {
     expect(both.caughtStealingPercentage).toBeUndefined()
   })
 
-  it('keys a fielder by player and position, on the club they finished with', () => {
+  it('keys a fielder by player and position, on the team they finished with', () => {
     const reg = [{ player: { id: 1 }, position: { abbreviation: 'SS' }, team: { id: 136 }, stat: { games: 100, putOuts: 1, assists: 1, errors: 0, innings: '1.0' } }]
     const post = [
       { player: { id: 1 }, position: { abbreviation: 'SS' }, team: { id: 141 }, stat: { games: 5, putOuts: 1, assists: 1, errors: 0, innings: '1.0' } },
@@ -134,7 +134,7 @@ describe('regular season plus playoffs', () => {
     expect(both[0]).toMatchObject({ team: { id: 141 }, stat: { games: 105 } })
   })
 
-  it('leaves a club with no postseason as it was', () => {
+  it('leaves a team with no postseason as it was', () => {
     const both = combineTeamLines(
       new Map([[136, { gamesPlayed: 162, hits: 1300, atBats: 5500 }], [141, { gamesPlayed: 162, hits: 1400, atBats: 5500 }]]),
       new Map([[141, { gamesPlayed: 6, hits: 50, atBats: 200 }]]),

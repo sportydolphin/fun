@@ -31,7 +31,7 @@ export interface StartSeries {
 }
 
 export interface GameStartInput {
-  /** Full club names, e.g. "Boston Hunters", "Los Angeles Queens". */
+  /** Full team names, e.g. "Boston Hunters", "Los Angeles Queens". */
   away: string
   home: string
   /** The league wall clock, e.g. "6:00 PM". The sender resolves the feed-vs-calendar
@@ -92,7 +92,7 @@ export function buildGameStartPost(input: GameStartInput): GameStartPost {
     `${blockA(false)}\n\n${leanB}${tail}`,
   ]
   const fitted = candidates.find(t => graphemes(t) <= POST_LIMIT)
-  // Unreachable in practice, but a matchup with a runaway club name should still publish rather
+  // Unreachable in practice, but a matchup with a runaway team name should still publish rather
   // than overrun. Cut by grapheme so an accented name never becomes a replacement glyph. The
   // budget subtracts the "⚾ " prefix (2) and the ellipsis clip adds (1) on top of the trailer.
   const text = fitted

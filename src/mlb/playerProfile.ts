@@ -150,9 +150,9 @@ export function parseSeasonBundle(d: any): SeasonBundle {
     const splits: any[] = st.splits ?? []
     if (group === 'fielding') {
       if (type === 'season') {
-        // A traded season comes back as a row per club per position PLUS a total with no team on
+        // A traded season comes back as a row per team per position PLUS a total with no team on
         // it, as the year-by-year does (see careerRows), so a pitcher dealt in July drew "P" three
-        // times. One row a position: the total where there is one, else the club with most games.
+        // times. One row a position: the total where there is one, else the team with most games.
         const byPos = new Map<string, any>()
         for (const s of [...splits].sort((a, b) => Number(!!a.team?.id) - Number(!!b.team?.id)
           || Number(b.stat?.gamesPlayed ?? 0) - Number(a.stat?.gamesPlayed ?? 0))) {
@@ -173,7 +173,7 @@ export function parseSeasonBundle(d: any): SeasonBundle {
     else if (type === 'statSplits') {
       // In SPLIT_CODES order (handedness first), not the feed's, which leads with home and away.
       const rank = (c: string) => { const i = (SPLIT_CODES as readonly string[]).indexOf(c); return i < 0 ? 99 : i }
-      // A traded season has the same shape as the fielding above: a row per club per split, then
+      // A traded season has the same shape as the fielding above: a row per team per split, then
       // a total with no team, so a pitcher dealt in July drew "vs LHB" three times with nothing to
       // tell the rows apart. One row a split: the total where there is one.
       const byCode = new Map<string, any>()
@@ -245,7 +245,7 @@ export interface LogGame extends RecentGameEntry {
   isWin: boolean | null
   /** Where the player stood that game, "C" or "LF/1B". */
   positions: string
-  /** The club the player played that game for, which for a traded player is not the current one. */
+  /** The team the player played that game for, which for a traded player is not the current one. */
   teamId: number | null
 }
 
@@ -322,9 +322,9 @@ export function decision(s: any): string {
 
 export interface CareerRow {
   season: number
-  /** Every club that season, in the order the player played for them: "DET/LAD". */
+  /** Every team that season, in the order the player played for them: "DET/LAD". */
   teams: string
-  /** The club the season ended with, for the band's colors. */
+  /** The team the season ended with, for the band's colors. */
   lastTeamId: number | null
   stat: any
 }
@@ -332,10 +332,10 @@ export interface CareerRow {
 /**
  * One row per season for a role, from StatsAPI's year-by-year.
  *
- * A TRADED SEASON COMES BACK AS A ROW PER CLUB PLUS A TOTAL, and the total is the one with no
- * team on it (`numTeams` 2). The old career table took the club row with the most games, so a
+ * A TRADED SEASON COMES BACK AS A ROW PER TEAM PLUS A TOTAL, and the total is the one with no
+ * team on it (`numTeams` 2). The old career table took the team row with the most games, so a
  * pitcher traded at the deadline showed two thirds of a season as the whole of it. The total is
- * the season; the club rows only say which clubs.
+ * the season; the team rows only say which teams.
  */
 export function careerRows(splits: any[]): CareerRow[] {
   const bySeason = new Map<number, any[]>()

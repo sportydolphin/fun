@@ -20,7 +20,7 @@ const game = (over: Partial<WpblGame> = {}): WpblGame => ({
 })
 
 describe('seriesGamesStarted', () => {
-  it('keeps the postseason games between the two clubs that have started, oldest first', () => {
+  it('keeps the postseason games between the two teams that have started, oldest first', () => {
     const g2 = game({ game_date: '2026-09-17', home_team_id: 'LA', away_team_id: 'SF' })
     const g1 = game({ game_date: '2026-09-16' })
     const live = game({ game_date: '2026-09-19', status: 'live' })

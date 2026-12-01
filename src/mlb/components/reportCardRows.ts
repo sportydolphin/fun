@@ -89,9 +89,9 @@ export function buildFraudRows(data: TeamSummary[], nameMap: Map<number, string>
     })
     .filter(t => isFraud ? t.delta > 0 : t.delta < 0)
     // RANKED BY THE NUMBER ON THE ROW. Until Oct 21, 2026 this sorted on the gap times win%, so a
-    // contender ranked above a worse club with a bigger gap, and the board read Rays +8 over Reds
+    // contender ranked above a worse team with a bigger gap, and the board read Rays +8 over Reds
     // +10: a list that looks unsorted to anyone who cannot see the hidden score. Win% now only
-    // breaks a tie, the contender first above and the worse club first below.
+    // breaks a tie, the contender first above and the worse team first below.
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || (isFraud ? b.winPct - a.winPct : a.winPct - b.winPct))
 
   const maxGap = Math.max(...withScores.map(t => Math.abs(t.delta)), 1)
@@ -146,7 +146,7 @@ export function buildPayrollRows(payrolls: Record<number, number>, nameMap: Map<
 
 const clubs = (divisions: StandingsDivision[]) => divisions.flatMap(d => d.teams)
 
-/** Wins against the season before. A club with no row last year (none today) is left out. */
+/** Wins against the season before. A team with no row last year (none today) is left out. */
 export function buildWinChangeRows(now: StandingsDivision[], before: StandingsDivision[], nameMap: Map<number, string>, direction: 'up' | 'down'): LbRow[] {
   const last = new Map(clubs(before).map(t => [t.teamId, t.wins]))
   const rows = clubs(now)
@@ -196,7 +196,7 @@ export function buildSosRows(entries: SosEntry[], direction: 'hardest' | 'easies
       teamId: e.teamId,
       abbr: e.abbr,
       name: e.teamName,
-      // Every club played 162 (161 after a cancellation), so a season's count says nothing.
+      // Every team played 162 (161 after a cancellation), so a season's count says nothing.
       sub: final ? `${e.wins}–${e.losses}` : `${e.wins}–${e.losses} · ${e.games}G left`,
       value: pctStr,
       barFraction: isHardest ? norm : 1 - norm,

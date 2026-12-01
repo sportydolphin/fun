@@ -13,7 +13,7 @@ import { shortDate } from '../lib/format'
 // The standings plotted against the calendar.
 //
 // The table above this card is the season's last row of numbers. This is every earlier one:
-// four lines from level on opening day to wherever each club stands, and a scrubber that puts
+// four lines from level on opening day to wherever each team stands, and a scrubber that puts
 // the league back the way it was on any date. Everything it draws comes from the same
 // `standingsFinals` the table folds, so the last column of the chart and the table above it
 // cannot disagree.
@@ -299,7 +299,7 @@ export default function SeasonShapeCard({ shape, final = false, onPreview, page 
       />
 
       {/* NO SECOND READOUT HERE. The scrub already updates the standings table directly above,
-      so chips with each club's record at the cursor would be the same four records printed
+      so chips with each team's record at the cursor would be the same four records printed
       twice a hundred pixels apart. What is left is the DATE, which the table cannot say for
       itself, and which is the one thing a reader needs when the table has scrolled off the
       top of a phone. */}
@@ -320,8 +320,8 @@ export default function SeasonShapeCard({ shape, final = false, onPreview, page 
         {col === last && shown.date ? (final ? ' · final standings' : ' · current standings') : ''}
       </Typography>
 
-      {/* THE FINDINGS, RACE FIRST. The climb alone is one club measured against its own past:
-      a fact that club's own page could tell you, under a chart whose whole subject is four
+      {/* THE FINDINGS, RACE FIRST. The climb alone is one team measured against its own past:
+      a fact that team's own page could tell you, under a chart whose whole subject is four
       lines crossing each other. The race is the part nothing else on the site can say,
       because the standings table is a single frame and a frame cannot report that the lead
       changed hands six times. It is also what the play button starts a motion for. */}
@@ -334,7 +334,7 @@ export default function SeasonShapeCard({ shape, final = false, onPreview, page 
           {': '}
           {/* CITY, NOT THE FULL NAME, because this one is a LIST. "San Francisco Firebells 20,
               Los Angeles Queens 7" is three lines on a phone to carry two numbers; the climb
-              below names one club in a sentence, which is where a club gets its whole name. */}
+              below names one team in a sentence, which is where a team gets its whole name. */}
           {lead.changes === 0
             ? `${lead.days[0].team.city}, all ${lead.dates} · wire to wire`
             : `${lead.days.map(d => `${d.team.city} ${d.days}`).join(' · ')} · ${lead.changes} lead change${lead.changes === 1 ? '' : 's'}`}
@@ -387,7 +387,7 @@ function Chart({ shape, col, scrub, colX, overY, dark }: {
       sx={{
         ...FOCUS_RING,
         position: 'relative', width: '100%',
-        // Structure, so chromePx. Tall enough that the gap between two clubs one game apart is
+        // Structure, so chromePx. Tall enough that the gap between two teams one game apart is
         // still a visible step at the season's widest spread.
         height: chromePx(190),
         // VERTICAL BELONGS TO THE PAGE, sideways is the scrub's. Claimed here rather than
@@ -423,7 +423,7 @@ function Chart({ shape, col, scrub, colX, overY, dark }: {
         ))}
       </Box>
 
-      {/* Where the cursor is, and where each club stands there. In the DOM over the chart for
+      {/* Where the cursor is, and where each team stands there. In the DOM over the chart for
           the reason given above, and positioned in percentages of the same box the viewBox
           describes, so the two coordinate systems cannot drift apart. */}
       <Box aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>

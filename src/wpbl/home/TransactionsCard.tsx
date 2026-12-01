@@ -3,11 +3,11 @@
 // September; the moves are the only WPBL news that changes from week to week, and the recap page
 // still has the champion.
 //
-// ONE ROW PER THING THAT CHANGED HANDS, under the club that got it. A trade is its rows together,
+// ONE ROW PER THING THAT CHANGED HANDS, under the team that got it. A trade is its rows together,
 // dated once with no rule between them, so "Zettlemoyer for a 6th"
 // reads as Boston getting the player and New York getting the pick, and a player-for-player deal
 // reads one row each way. A trade's later rows show ⇄ in the date column, and a pick carries the
-// small badge of the club it came from. The legs come from `transactions` in offseason2027.ts.
+// small badge of the team it came from. The legs come from `transactions` in offseason2027.ts.
 //
 // FIXED ROWS, so the card is the same height loaded or not, whatever the moves: the skeleton is this
 // card with `moves` null, and a season with fewer moves than ROWS fills the rest with invisible slots.
@@ -23,7 +23,7 @@ import { transactions, moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type Tr
 
 const ROWS = 8
 const BADGE = 22
-/** The giving club's badge beside a traded pick: ornament, under the line's height. */
+/** The giving team's badge beside a traded pick: ornament, under the line's height. */
 const PICK_BADGE = 14
 
 type OpenPlayer = (p: WpblPlayer) => void
@@ -130,7 +130,7 @@ function TransactionRow({ slot, name, title, titleBadge, sub, team, link, hidden
               ? <FittedName name={name} sx={{ font: 'inherit' }} wrapperSx={{ minWidth: 0 }} />
               : slot && title
                 ? <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
-                  {/* The club the pick came from, small, so "New York gets Boston's pick" reads at a glance. */}
+                  {/* The team the pick came from, small, so "New York gets Boston's pick" reads at a glance. */}
                   {titleBadge && <TeamBadge team={titleBadge} size={PICK_BADGE} />}
                   <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</Box>
                 </Box>

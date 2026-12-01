@@ -2,9 +2,9 @@ import type React from 'react'
 import { linkPress, pressable } from '../../ui/interaction'
 import { mlbPlayerPath, mlbTeamPath, mlbGamePath, mlbClubById } from '../routes'
 
-// Spread props that make a player, a club or a game a real <a href> to its page, for the
+// Spread props that make a player, a team or a game a real <a href> to its page, for the
 // section's many rows that used to be a Box with only an onClick. Googlebot follows no click
-// handler, so until Oct 2026 the MLB player and club pages were reachable only through the
+// handler, so until Oct 2026 the MLB player and team pages were reachable only through the
 // sitemap; and a reader could not ctrl-click a row into a new tab. The plain click still goes
 // to the handler the row always called, so the history entry, the event and the sheet are
 // unchanged (see linkPress).
@@ -23,7 +23,7 @@ export function playerLink(id: number, name: string | null | undefined, onOpen: 
   return onOpen ? linkPress(mlbPlayerPath({ id, fullName: name }), () => onOpen(id)) : {}
 }
 
-/** An id that is not one of the thirty clubs (an All-Star side) has no page, so it keeps the
+/** An id that is not one of the thirty teams (an All-Star side) has no page, so it keeps the
  *  click without claiming an address: mlbTeamPath would point it at the Teams tab. */
 export function teamLink(id: number, onOpen: ((id: number) => void) | undefined) {
   if (!onOpen) return {}

@@ -14,10 +14,10 @@ import { isModified } from '../../nav'
 // record read rather than the live table. Rank 1 is tinted, so a reader who scrubs back watches
 // the accent travel to whoever led on that date.
 
-// rank | club | W | L | PCT | (GB) | DIFF. The numeric columns are in rem so they hold their
+// rank | team | W | L | PCT | (GB) | DIFF. The numeric columns are in rem so they hold their
 // width against the reader's text size, which is the box-reserving-type rule from CLAUDE.md.
-// GB is dropped on a phone: at 375px the fixed columns crowd the club name down to an initial,
-// and PCT plus the record already say where each club sits, so GB is the one to lose. Its cell
+// GB is dropped on a phone: at 375px the fixed columns crowd the team name down to an initial,
+// and PCT plus the record already say where each team sits, so GB is the one to lose. Its cell
 // is display:none on xs and the xs template has one fewer track, so the grid stays aligned.
 const ST_COLS = '1.25rem minmax(0, 1fr) 1.75rem 1.75rem 2.75rem 2.25rem 2.75rem'
 const ST_COLS_XS = '1.1rem minmax(0, 1fr) 1.5rem 1.5rem 2.6rem 2.7rem'
@@ -28,19 +28,19 @@ const fmtDiff = (d: number) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '0')
 export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }: {
   rows: WpblStandingRow[]
   /** The SETTLED order the flip is keyed on, so a scrub that only moves the figures does not
-   *  re-measure. Its identity is stable until a club actually changes places. */
+   *  re-measure. Its identity is stable until a team actually changes places. */
   orderIds: string[]
   /** When playback is driving, how long until the next day lands; the row travel is fit inside it. */
   cadence: number | undefined
   teamHref: (t: WpblTeam) => string; onNavigate: (to: string) => void
 }) {
-  // Four clubs changing places IS the reading of a scrub, so the rows slide past each other rather
+  // Four teams changing places IS the reading of a scrub, so the rows slide past each other rather
   // than snapping to the new order, the same as the Standings tab. The DOM still reorders (React
-  // keys the rows by club), which keeps a screen reader's order honest; the flip only puts the
+  // keys the rows by team), which keeps a screen reader's order honest; the flip only puts the
   // movement back. See rowFlip.ts, and StandingsView for the surface this mirrors.
   const rowRef = useRowFlip(orderIds, cadence)
-  // The lines between the clubs, lifted off the rows and drawn as their own layer over them: a
-  // border on a row travels with the club standing in it and is painted under the opaque backing a
+  // The lines between the teams, lifted off the rows and drawn as their own layer over them: a
+  // border on a row travels with the team standing in it and is painted under the opaque backing a
   // moving row needs, so a reorder would take every divider with it. The rows keep a transparent
   // border for its GEOMETRY and the lines are drawn at the fixed slots. See `useRowDividers`.
   const dividers = useRowDividers(rows.length, '[data-standings-row]')
@@ -56,7 +56,7 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
         color: 'text.secondary',
       }}>
         <Box />
-        <Box>Club</Box>
+        <Box>Team</Box>
         <Box sx={{ textAlign: 'right' }}>W</Box>
         <Box sx={{ textAlign: 'right' }}>L</Box>
         <Box sx={{ textAlign: 'right' }}>PCT</Box>
@@ -80,11 +80,11 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
               px: 1.25, py: 0.85, textDecoration: 'none', color: 'inherit',
               // Border here for its HEIGHT, drawn by the overlay below. Transparent rather than
               // removed, so the slot keeps the pixel it has always been spaced by and nothing
-              // reflows when a club moves. The first row's line is the header's borderBottom.
+              // reflows when a team moves. The first row's line is the header's borderBottom.
               borderTop: i === 0 ? 'none' : '1px solid', borderColor: 'transparent',
               bgcolor: leader ? 'var(--wpbl-compare-lead)' : 'transparent',
               fontVariantNumeric: 'tabular-nums',
-              // ONLY WHILE MOVING. A row has no background of its own, so two clubs crossing print
+              // ONLY WHILE MOVING. A row has no background of its own, so two teams crossing print
               // through each other; this gives the moving pair an opaque page-colored backing and
               // a stacking order for exactly as long as the move lasts. `background.default`, the
               // PAGE's color, because the card has no fill of its own: `background.paper` here
@@ -103,7 +103,7 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
               {i + 1}
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.9, minWidth: 0 }}>
-              {/* The club logo, matching the Standings tab. */}
+              {/* The team logo, matching the Standings tab. */}
               <TeamBadge team={r.team} size={22} />
               {/* Full name where it fits, the nickname on a phone: once the fixed numeric columns
                   claim their widths the full name truncates, and the badge already carries the city. */}
@@ -125,7 +125,7 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
           </Box>
         )
       })}
-      {/* THE DIVIDERS, over the rows rather than on them, so a crossing club passes UNDER the line
+      {/* THE DIVIDERS, over the rows rather than on them, so a crossing team passes UNDER the line
           instead of dragging it along. Skip the first slot: the line above row 0 is the header's
           own borderBottom, and drawing one here too would double it. `zIndex` clears the 2 a row
           moving up takes. See `useRowDividers`. */}

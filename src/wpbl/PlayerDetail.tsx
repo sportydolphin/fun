@@ -196,10 +196,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const seasonGames = useMemo(() => (career || season == null ? games : gamesInSeason(games, season)), [games, season, career])
 
 
-  // The club that season was played for, off the lines, which carry the club of each game: the band
-  // wears it, so a past year reads in that year's colors. The newest season keeps the roster's club,
+  // The team that season was played for, off the lines, which carry the team of each game: the band
+  // wears it, so a past year reads in that year's colors. The newest season keeps the roster's team,
   // which is "now" and is right for a player traded since their last game. A season with no line
-  // naming a club falls back to it too.
+  // naming a team falls back to it too.
   const clubId = useMemo(() => {
     if (career || season == null || season === latestSeason(games)) return player.team_id
     const last = [...batting, ...pitching]
@@ -208,15 +208,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     return last?.team_id ?? player.team_id
   }, [season, career, games, batting, pitching, gameById, player.team_id])
   const team = useMemo(() => teams.find(t => t.id === clubId), [teams, clubId])
-  // Before the clubs load there is no team, and wpblAccent's own neutral is the fallback: it is
+  // Before the teams load there is no team, and wpblAccent's own neutral is the fallback: it is
   // picked to pass AA as text on both themes. A literal '#888' here was 3.5:1 on white, and the
   // layout sweep caught it once the tabs became their own chunks and the page drew a frame sooner.
   const color = wpblAccent(team?.id, isDark)
-  // The RAW club colors, for the header band only. Everywhere else on this page uses
+  // The RAW team colors, for the header band only. Everywhere else on this page uses
   // `color` above, which is the foreground-safe accent.
   const teamPrimary = wpblColor(clubId)
   const teamSecondary = wpblSecondary(clubId)
-  // The wash this club can carry, and its mid-ramp at 60% of it so the gradient keeps its shape
+  // The wash this team can carry, and its mid-ramp at 60% of it so the gradient keeps its shape
   // whatever the end is. Hex pairs because the color is a hex string and this is appended to it.
   const wash = BAND_WASH[clubId ?? ''] ?? BAND_WASH_FLOOR
   const washEnd = wash.toString(16).padStart(2, '0')
@@ -237,7 +237,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // appearance she took part in. It used to be a read of the whole league's batted balls, which a
   // player page opened cold paid for in full to draw one player's chart.
   //
-  // Matched on the id, never the name: the league mints a new player_id per club, so a traded
+  // Matched on the id, never the name: the league mints a new player_id per team, so a traded
   // player's rows carry two of them, and `api_ids` is what makes them one person. The batter
   // id on a play is already our own uuid, so this is the resolved one.
   const myBattedBalls = useMemo(
@@ -326,9 +326,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // Opponent label for a game the player appeared in.
   //
-  // `lineTeam` is the club the player played THAT game for, off the box-score line, not the one
+  // `lineTeam` is the team the player played THAT game for, off the box-score line, not the one
   // on their roster row. A traded player's old games are still in the log, and reading the
-  // current club would ask "was Los Angeles at home?" of a New York game played in July: neither
+  // current team would ask "was Los Angeles at home?" of a New York game played in July: neither
   // side matches, so the label would fall through to naming the player's own team and the row
   // would read "@ NY" for a game played for New York. The line always knows; the roster row only
   // knows now.
@@ -346,7 +346,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // The lead columns of one game-log row, plus what tapping it does. Every log builds its
   // stat cells itself and takes the rest from here, so the two of them cannot drift on which
-  // club a traded player's row is read against (see oppLabel) or on where the row goes.
+  // team a traded player's row is read against (see oppLabel) or on where the row goes.
   const logRow = (gameId: string, lineTeam: string | null) => {
     const g = gameById.get(gameId)
     const o = oppLabel(gameId, lineTeam)
@@ -386,7 +386,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // and "listed RHP" read as a note about our data rather than a fact about the player. What that
   // phrase was protecting is kept: a two-way player whose filed position is the mound says so as a
   // second position ("Center field / Pitcher"), and anyone else the season has moved still names
-  // the listing, so a reader who knows her as the club's catcher does not wonder whether we lost her.
+  // the listing, so a reader who knows her as the team's catcher does not wonder whether we lost her.
   const played = positionName(pos.label)
   const filed = pos.overridden ? positionName(pos.official) : null
   const posText = !played ? null
@@ -687,7 +687,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    *
    * THE MOST LIKELY SHAPE, where the shape depends on what has not loaded: one role, guessed off
    * the filed position (a two-way player gains the role switch above the band when the lines say
-   * so); the Regular / Playoffs control, held invisibly, since every club in the league played in
+   * so); the Regular / Playoffs control, held invisibly, since every team in the league played in
    * the postseason; the hitter's sample line under the caption, which a qualified pitcher's card
    * does not have; and a game log long enough for its Show more control.
    */
@@ -827,7 +827,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    * cannot render, and an unreachable layout is the first thing the next reader finds when they
    * go looking for how the desktop works.
    */
-  /** The club band. Drawn once, pinned, on a desktop; once per pane, scrolled, on a phone. */
+  /** The team band. Drawn once, pinned, on a desktop; once per pane, scrolled, on a phone. */
   const bandBlock = (ref?: (el: HTMLDivElement | null) => void) => (
     <PlayerBand
       bandRef={ref}
@@ -838,10 +838,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // that runs out of color. As a plain gradient the right-hand end would be `secondary` at low
       // alpha over whatever sits behind the card, which in light mode is white, so the band would
       // fade to near-white exactly where text sits. Washing over the primary keeps every point on the
-      // band dark enough for white text, and the club's actual hue stays visible in light mode.
+      // band dark enough for white text, and the team's actual hue stays visible in light mode.
       //
-      // MORE OF THE CLUB, LESS OF THE BLACK: the wash starts early and ramps to whatever each club can
-      // carry, so the band reads as the club's colors rather than as black with a hint of something
+      // MORE OF THE TEAM, LESS OF THE BLACK: the wash starts early and ramps to whatever each team can
+      // carry, so the band reads as the team's colors rather than as black with a hint of something
       // in one corner. See BAND_WASH for what sets the number.
       background={{
         color: teamPrimary,
@@ -861,7 +861,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       badge={twoWay ? <BandBadge>Two-way</BandBadge> : undefined}
       meta={subParts.length > 0 ? subParts.join(' · ') : undefined}
       // 0.75 alpha (PlayerBand's default) for the phone's lines and the wide card's labels: the band
-      // carries a strong club hue, and at 0.62 they fall to 3.7:1 over New York's sky blue. Separate
+      // carries a strong team hue, and at 0.62 they fall to 3.7:1 over New York's sky blue. Separate
       // FACTS: the draft line shows for a player with no hometown on file.
       facts={facts}
       // THE FAN AWARDS THIS PLAYER WON, as a seal under the facts rather than a card further down: it
@@ -949,10 +949,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     )
   })
 
-  // Full club name where it fits, the nickname on a phone. The header row also carries the
+  // Full team name where it fits, the nickname on a phone. The header row also carries the
   // Compare and Copy-link chips and the close button, and "New York Heights" plus those two
-  // chips overran a 360px header and ellipsized the club to "New York Heig…". The nickname
-  // ("Heights") is the same fact, shorter, and clears the row; both are the club, so this
+  // chips overran a 360px header and ellipsized the team to "New York Heig…". The nickname
+  // ("Heights") is the same fact, shorter, and clears the row; both are the team, so this
   // reads as a compact label rather than a truncation.
   const clubEyebrow = team ? (
     // The side panel's header is as narrow as a phone's and carries the same two chips, but it
@@ -993,12 +993,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         flex: { xs: '1 1 0%', sm: '0 1 auto' },
         maxHeight: { xs: 'none', sm: '100%' },
       }}>
-      {/* Identity, on the club's own colors.
-          The band takes the club's PRIMARY as its background: all four WPBL primaries are
+      {/* Identity, on the team's own colors.
+          The band takes the team's PRIMARY as its background: all four WPBL primaries are
           near-black (BOS #00281e, LA #000000, NY #091b47, SF #2d1747), so white text clears 12:1
           on every one of them and the wash of secondary across the right stays well under the
           point where it would stop being readable. The stripe along the bottom is the secondary
-          at full strength, which is where each club's actual hue lives: orange, gold, sky, red.
+          at full strength, which is where each team's actual hue lives: orange, gold, sky, red.
           It carries the same 2px as the ring around the portrait sitting on it, deliberately, so
           the band reads as one object drawn in one weight rather than as a photo with a heavier
           rule under it.
@@ -1114,7 +1114,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // THE FULL PAGE: the desktop layout as a page in the section's flow rather than a dialog over it.
   // Same card, same body, framed the way the full Game Center is (see DetailPageBar), at the width
-  // the desktop dialog was measured at. The header names the club in full: a page has the room the
+  // the desktop dialog was measured at. The header names the team in full: a page has the room the
   // panel does not, and the band below already carries the name.
   if (layout === 'page') return (
     <Box component="article" sx={{ width: PLAYER_PAGE_W, ml: `calc((100% - ${PLAYER_PAGE_W}) / 2)`, pb: 4 }}>

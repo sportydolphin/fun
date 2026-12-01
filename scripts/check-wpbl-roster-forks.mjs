@@ -5,7 +5,7 @@
  * WHY THIS EXISTS, AND THE DAY IT WOULD HAVE EARNED ITS KEEP. On Sep 10, 2026 the league
  * published New York's postseason box score with Claire O'Sullivan's first name as CATHERINE,
  * under a feed player id nobody had seen before. Postseason ids are minted fresh per context
- * (see CLAUDE.md), so the ingest fell back to matching on (club, name), "Catherine O'Sullivan"
+ * (see CLAUDE.md), so the ingest fell back to matching on (team, name), "Catherine O'Sullivan"
  * matched nobody, and it inserted a new player. Her game went under the new row: three at-bats,
  * a walk and an RBI, missing from the player the site knows, plus a second player page under a
  * name no fan recognizes. Nothing went red. A READER told us.
@@ -14,17 +14,17 @@
  * `matchFeedName` in src/wpbl/feedNames.ts already handles a feed that spells a name
  * differently: it takes a prefix or a single edit on each half of the name, which is how "Emi
  * Saki" finds Emi Saiki. Catherine and Claire are four edits apart. The only way to match them
- * automatically is to accept on the surname and the club alone, and that is precisely the guess
+ * automatically is to accept on the surname and the team alone, and that is precisely the guess
  * a name resolver must never make: two real teammates who share a surname would be welded into
  * one person, silently, and the evidence that they were ever two would be gone.
  *
  * So the rule this file applies is the SAME rule, and it stops one step short of acting on it.
- * A club with two players sharing a surname is either a fork or a coincidence, a machine cannot
+ * A team with two players sharing a surname is either a fork or a coincidence, a machine cannot
  * tell which, and a person can tell instantly. It prints what it found and goes red.
  *
  * WHY THE SIGNAL IS CLEAN. Across the 118 players on the roster there are six shared surnames
  * (Hastings, Kim, O'Sullivan, Park, Reynolds, Yamamoto) and every single pair is split across
- * two different clubs. Not one club carries two players with the same surname. So there is no
+ * two different teams. Not one team carries two players with the same surname. So there is no
  * baseline file and no allowlist here: the expected output is nothing at all, on every ordinary
  * day, and anything it prints is worth a person's minute. If the league ever signs a genuine
  * pair of teammates who share a surname, this fires once and the answer is to add them to
@@ -50,7 +50,7 @@
  *   node --env-file=.env scripts/check-wpbl-roster-forks.mjs
  *   node --env-file=.env scripts/check-wpbl-roster-forks.mjs --json
  *
- * Needs SUPABASE_DB_URL. Reads only. Exits 1 when a club carries two of a surname, 0 otherwise,
+ * Needs SUPABASE_DB_URL. Reads only. Exits 1 when a team carries two of a surname, 0 otherwise,
  * 2 when it could not run at all. npm script: npm run check-roster-forks
  */
 
@@ -62,7 +62,7 @@ const JSON_OUT = process.argv.includes('--json')
 /**
  * Pairs a person has already looked at and ruled a coincidence.
  *
- * Empty, and that is the whole point of the note above: no club has two of a surname today.
+ * Empty, and that is the whole point of the note above: no team has two of a surname today.
  * An entry is two player uuids, the date somebody checked, and why. Never add a pair to quiet
  * a red run without checking it: the one this file was written for looked exactly like a
  * coincidence and was not.
@@ -91,7 +91,7 @@ export async function findForks(db) {
   const { rows: players } = await db.query(
     `select id, name, team_id, created_at, api_ids from wpbl_players order by name`)
 
-  // Same club, same surname. Grouped rather than compared pairwise so a club with three of a
+  // Same team, same surname. Grouped rather than compared pairwise so a team with three of a
   // surname reports once, as one group, which is how a person would want to read it.
   const groups = new Map()
   for (const p of players) {
@@ -153,7 +153,7 @@ async function main() {
   }
 
   if (forks.length === 0) {
-    console.log('No club carries two players with the same surname.')
+    console.log('No team carries two players with the same surname.')
     process.exit(0)
   }
 

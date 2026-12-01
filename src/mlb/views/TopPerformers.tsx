@@ -195,7 +195,7 @@ export function TopPerformers({
     setBoxScoreLoadingId(entry.playerId)
     try {
       const games = await fetchFinalGames(entry.date)
-      // A postseason standout knows its game; the regular-season ones are found by club and date.
+      // A postseason standout knows its game; the regular-season ones are found by team and date.
       const game  = (entry.gamePk && games.find(g => g.gamePk === entry.gamePk))
         || games.find(g => g.home.teamId === entry.teamId || g.away.teamId === entry.teamId)
       if (game) setBoxScoreGame(game)
@@ -274,7 +274,7 @@ export function TopPerformers({
     return (
       <Box
         key={entry.playerId}
-        // The card keeps its whole-area click; the name and the club inside it are the links, since
+        // The card keeps its whole-area click; the name and the team inside it are the links, since
         // a link cannot hold another link (see rowClick).
         {...rowClick(onPlayerClick && (() => onPlayerClick(entry.playerId)))}
         sx={{

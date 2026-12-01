@@ -12,14 +12,14 @@ import type { WpblTeam } from './types'
 import { typePx } from '../ui/scale'
 import { TYPE_SCALE } from '../ui/card'
 
-// The spec chart. Six spokes, one polygon per club, drawn as SVG because the repo has no chart
+// The spec chart. Six spokes, one polygon per team, drawn as SVG because the repo has no chart
 // library and a hexagon does not justify adding one: the whole geometry is `pt()` below.
 //
-// TWO CALLERS, ONE COMPONENT, AND `focusId` IS THE WHOLE DIFFERENCE. Set, it draws that club
+// TWO CALLERS, ONE COMPONENT, AND `focusId` IS THE WHOLE DIFFERENCE. Set, it draws that team
 // and only that club: the league context comes from the RINGS, whose midpoint is the league
 // average by construction, not from three more polygons. The other three as faint dashed
 // outlines are noise, because a spec chart is read as a silhouette and four overlapping ones
-// have no silhouette. Unset, every club is drawn solid, which is the Teams grid, where there is
+// have no silhouette. Unset, every team is drawn solid, which is the Teams grid, where there is
 // no subject and the comparison is the point.
 //
 // WHY THE POLYGON IS NOT ALSO THE ACCESSIBLE VERSION. A radar is a picture of six numbers, and a
@@ -38,10 +38,10 @@ const polygon = (cx: number, cy: number, R: number, values: number[]): string =>
   values.map((v, i) => pt(cx, cy, (R * v) / 100, i, values.length).map(n => n.toFixed(1)).join(',')).join(' ')
 
 /**
- * The shape MORPHS from one club to the next instead of cutting.
+ * The shape MORPHS from one team to the next instead of cutting.
  *
  * WHY IT IS WORTH THE CODE. The four buttons above this chart exist to be tapped back and
- * forth, and the whole claim of a spec chart is that a club has a recognizable silhouette. Cut
+ * forth, and the whole claim of a spec chart is that a team has a recognizable silhouette. Cut
  * between two hexagons and a reader gets two pictures to remember and compare; tween between
  * them and they get the DIFFERENCE, drawn: the Speed spoke visibly collapsing as you go from
  * New York to San Francisco says more than either shape does standing still.
@@ -49,7 +49,7 @@ const polygon = (cx: number, cy: number, R: number, values: number[]): string =>
  * `requestAnimationFrame` rather than a CSS transition, because there is no CSS to hang it on.
  * A polygon's `points` is not an animatable property, and the `d` of a path only became one
  * recently enough that it is not worth the browser matrix. Interpolating is trivial here in any
- * case: every club has the same six spokes in the same order, so it is six lerps and no path
+ * case: every team has the same six spokes in the same order, so it is six lerps and no path
  * matching at all.
  *
  * STATE, NOT A REF WRITING THE ATTRIBUTE. Mutating `points` behind React's back is smoother by
@@ -66,7 +66,7 @@ const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
 export function useMorphedScores(target: number[] | null, enabled: boolean): number[] | null {
   const [shown, setShown] = useState(target)
   // What is currently ON SCREEN, which is where the next tween starts from. Not the previous
-  // target: tapping a third club mid-flight has to set off from the half-drawn shape, or the
+  // target: tapping a third team mid-flight has to set off from the half-drawn shape, or the
   // polygon jumps backwards to where the last one finished before setting out again.
   const fromRef = useRef(target)
   const key = target ? target.join(',') : ''
@@ -79,7 +79,7 @@ export function useMorphedScores(target: number[] | null, enabled: boolean): num
       return
     }
     // Already there: the first mount, and any re-run where the shape did not actually move.
-    // Without this, every mount schedules a frame and a timer to tween a club into itself.
+    // Without this, every mount schedules a frame and a timer to tween a team into itself.
     if (from.every((v, i) => v === target[i])) return
     let raf = 0
     const start = performance.now()
@@ -96,7 +96,7 @@ export function useMorphedScores(target: number[] | null, enabled: boolean): num
     // THE TIMER IS WHAT GUARANTEES ARRIVAL, and it is not belt and braces. A hidden or
     // backgrounded tab does not throttle `requestAnimationFrame`, it stops calling it
     // altogether, so a switch made while the tab is not on screen would leave the polygon
-    // frozen on the previous club forever, with that club's shape sitting under the new club's
+    // frozen on the previous team forever, with that team's shape sitting under the new team's
     // name and numbers. A page rendered in a hidden pane shows exactly that: without the timer
     // the chart never moves. Timers are only throttled, never stopped, so this lands the shape
     // whatever the browser decided to do with the frames.
@@ -113,13 +113,13 @@ export function useMorphedScores(target: number[] | null, enabled: boolean): num
 export interface TeamSpecRadarProps {
   specs: TeamSpecs
   teams: WpblTeam[]
-  /** The one club to draw. Null on the Teams grid, where every club is drawn. */
+  /** The one team to draw. Null on the Teams grid, where every team is drawn. */
   focusId?: string | null
   /** Ring radius in px. The box adds the label margins below. */
   radius?: number
   showLabels?: boolean
   /**
-   * The club's own number for each axis, printed under the trait name.
+   * The team's own number for each axis, printed under the trait name.
    *
    * This is the phone layout. With the numbers on the spokes the six-row readout beside the
    * chart has nothing left to say that the chart is not already saying, so it comes off: on a
@@ -233,7 +233,7 @@ export function TeamSpecRadar({
     return focusId ? rows.filter(r => r.teamId === focusId) : rows
   }, [specs, byId, focusId])
 
-  // Only the single-club chart morphs. The Teams grid draws four polygons that never change,
+  // Only the single-team chart morphs. The Teams grid draws four polygons that never change,
   // and a reader who has asked for less motion gets the cut.
   // The Settings toggle as well as the OS: the media query alone ignored a reader who asked here.
   const reduceMotion = useReducedMotion()
@@ -246,7 +246,7 @@ export function TeamSpecRadar({
   const gridMid = isDark ? 'rgba(255,255,255,0.26)' : 'rgba(0,0,0,0.22)'
   const labelFill = isDark ? 'rgba(255,255,255,0.62)' : 'rgba(0,0,0,0.58)'
   // The number is the thing being read, so it gets full-strength ink while the trait name
-  // beside it stays secondary. Both drop to the club's color on the tapped axis.
+  // beside it stays secondary. Both drop to the team's color on the tapped axis.
   const valueFill = isDark ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.88)'
   const focusColor = focusId && byId.has(focusId) ? wpblAccent(focusId, isDark) : null
 
@@ -266,7 +266,7 @@ export function TeamSpecRadar({
       <title id={titleId}>
         {focusId && byId.get(focusId)
           ? `${byId.get(focusId)!.name} team profile against the league average, six traits`
-          : 'All four clubs compared on six traits'}
+          : 'All four teams compared on six traits'}
       </title>
       <desc>{desc}</desc>
 
@@ -293,14 +293,14 @@ export function TeamSpecRadar({
         const color = wpblAccent(t.id, isDark)
         return (
           <polygon
-            // ONE STABLE KEY WHILE FOCUSED, so React reuses the same node from club to club.
+            // ONE STABLE KEY WHILE FOCUSED, so React reuses the same node from team to team.
             // Keyed by team it would be a different element each time, which unmounts the shape
             // mid-tween and puts the new one straight at its target: the morph would be written
             // and never seen.
             key={focusId ? 'focus' : r.teamId}
             points={polygon(cx, cy, radius, morphed ?? TEAM_SPEC_AXES.map(a => r.score[a.key]))}
             fill={color}
-            // A single club can afford a solid-looking fill. Four overlapping ones cannot: at
+            // A single team can afford a solid-looking fill. Four overlapping ones cannot: at
             // anything above about 0.15 the middle of the Teams chart turns to mud and the
             // outlines stop being readable through it.
             fillOpacity={focusId ? 0.3 : 0.13}
@@ -308,7 +308,7 @@ export function TeamSpecRadar({
             strokeWidth={2}
             strokeLinejoin="round"
             // The colors are CSS paint properties, so they tween for free. Same duration as
-            // the shape, or the club's red arrives while the hexagon is still New York's.
+            // the shape, or the team's red arrives while the hexagon is still New York's.
             style={reduceMotion ? undefined : { transition: `fill ${MORPH_MS}ms ease, stroke ${MORPH_MS}ms ease` }}
           />
         )
@@ -374,11 +374,11 @@ const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th']
 /**
  * The one line under the chart on a phone, which is what the six-row readout becomes there.
  *
- * TWO STATES, AND THE DEFAULT ONE IS THE POINT. Untapped it names the club's strongest and
+ * TWO STATES, AND THE DEFAULT ONE IS THE POINT. Untapped it names the team's strongest and
  * weakest trait, which is the silhouette said out loud: a reader who does not parse charts gets
  * the same answer the shape gives, in 32px instead of the readout's 121. Tapped, it becomes the
  * detail the wide readout carries in its middle column: the stat behind the axis, the league
- * average, and where the club ranks.
+ * average, and where the team ranks.
  *
  * The rank is here rather than in the chart because it is the figure a fan actually says. "1st
  * of 4" travels; an ISO of .192 means nothing yet in a league playing its first season.
@@ -485,7 +485,7 @@ export function TeamSpecReadout({ specs, teamId, kLabel, scaleK }: {
  * TWO DIFFERENT NOTHINGS, and collapsing them says something false. `teamSpecs` returns null
  * both when the league has not played enough AND when the box-score lines have not arrived yet,
  * and printing the games copy for both reads, on a page whose lines are still in flight,
- * "appears once every club has played 5 games. The league is on 13", which is a sentence
+ * "appears once every team has played 5 games. The league is on 13", which is a sentence
  * arguing with itself. `ready` is what separates them, and it is the caller's `lines` state
  * rather than anything this component can work out.
  */
@@ -505,8 +505,8 @@ export function TeamSpecPlaceholder({ minGames, ready = true }: { minGames: numb
         {waiting
           ? 'Loading.'
           : minGames == null
-            ? `Min. ${TEAM_SPEC_MIN_GAMES} G per club`
-            : `Min. ${TEAM_SPEC_MIN_GAMES} G per club · League: ${minGames}`}
+            ? `Min. ${TEAM_SPEC_MIN_GAMES} G per team`
+            : `Min. ${TEAM_SPEC_MIN_GAMES} G per team · League: ${minGames}`}
       </Typography>
     </Box>
   )

@@ -1,19 +1,19 @@
-// /wpbl/series/<a>-vs-<b>: one pairing of clubs over the season.
+// /wpbl/series/<a>-vs-<b>: one pairing of teams over the season.
 //
-// SIX PAGES, ONE PER PAIRING, AND THE ONLY PAGES BUILT AROUND ONE. Four clubs play the same six
+// SIX PAGES, ONE PER PAIRING, AND THE ONLY PAGES BUILT AROUND ONE. Four teams play the same six
 // series all season, so "how have the Firebells done against Boston" is the question a fan of this
-// league asks most, and until now the answer was a 4-1 chip on a club page. Here it is the record,
+// league asks most, and until now the answer was a 4-1 chip on a team page. Here it is the record,
 // every meeting with a link into Game Center, who hit and who pitched in those games, and which
 // batter had the better of which pitcher. All of it from data the section already holds.
 //
 // IN THE SITEMAP, unlike a player comparison: six pages a reader can search for by name, not
 // thousands of machine-made pairs. See WPBL_SERIES_BASE in routes.ts.
 //
-// EVERY READ IS ALREADY CACHED APP-WIDE (the schedule, the clubs, the roster, the league's lines and
-// its plate appearances), so a reader arriving from the standings or a club page costs nothing. The
+// EVERY READ IS ALREADY CACHED APP-WIDE (the schedule, the teams, the roster, the league's lines and
+// its plate appearances), so a reader arriving from the standings or a team page costs nothing. The
 // plays only feed the matchups at the bottom, and nothing above them waits on that read.
 //
-// LOADING IS THE PAGE DRAWN EMPTY: the title (the slug names both clubs, and the bundled club list
+// LOADING IS THE PAGE DRAWN EMPTY: the title (the slug names both teams, and the bundled team list
 // can spell them before any read), the record box, five meetings, five leaders a side and five
 // matchups a side, each at its loaded size.
 import { useEffect, useMemo, useState } from 'react'
@@ -81,7 +81,7 @@ export default function WpblSeriesPage({ path, onNavigate, onOpenGame }: {
     return () => { cancelled = true }
   }, [])
 
-  // The bundled club list names the pair before the clubs' read lands, so the title is real from
+  // The bundled team list names the pair before the teams' read lands, so the title is real from
   // the first frame. Drawn in the canonical (alphabetical) order whichever way the address has it,
   // so the page always reads the way its canonical URL and every link to it do. Production 301s
   // the other spelling anyway; this covers a client-side move to it.
@@ -180,7 +180,7 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
     const out: { href: string; label: string }[] = []
     for (let i = 0; i < clubs.length; i++) {
       for (let j = i + 1; j < clubs.length; j++) {
-        // Named in the URL's order, so a label and the page it opens agree on which club comes first.
+        // Named in the URL's order, so a label and the page it opens agree on which team comes first.
         const [x, y] = [clubs[i], clubs[j]].sort((p, q) => p.name.localeCompare(q.name))
         if ([x.id, y.id].includes(A.id) && [x.id, y.id].includes(B.id)) continue
         out.push({ href: wpblSeriesPath(x, y, clubs), label: `${x.name} vs ${y.name}` })
@@ -236,8 +236,8 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
       }}>
         {/* Two columns and nothing between them on a phone. A middle column holding the verdict
             changed width as it landed and moved both sides; a label there left a phone 57px for
-            "Firebells". The verdict and the runs take their own full-width lines under the clubs.
-            On a desktop the middle holds only a dash, whose width never changes, and each club
+            "Firebells". The verdict and the runs take their own full-width lines under the teams.
+            On a desktop the middle holds only a dash, whose width never changes, and each team
             gathers toward it like a scoreboard: pinned to the card's far edges, the two win counts
             sat 900px apart around an empty band. */}
         <ClubSide club={A} clubs={clubs} wins={regular.aWins} skeleton={skeleton} align="left" />
@@ -311,8 +311,8 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
       </Box>
       <Typography sx={{ ...SECTION_CAPTION_SX, mb: 0, gridRow: { md: 1 }, gridColumn: { md: 1 } }}>
         {qual
-          ? `In ${scopeNote} between these clubs. At least ${qual.minPa} plate appearances or ${outsToIp(qual.minOuts)} innings.`
-          : <TextGhost>In the regular season between these clubs. At least 12 plate appearances or 4.0 innings.</TextGhost>}
+          ? `In ${scopeNote} between these teams. At least ${qual.minPa} plate appearances or ${outsToIp(qual.minOuts)} innings.`
+          : <TextGhost>In the regular season between these teams. At least 12 plate appearances or 4.0 innings.</TextGhost>}
       </Typography>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 4, rowGap: 2 }}>
@@ -345,7 +345,7 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
       {/* ── Batter vs pitcher ──────────────────────────────────────────── */}
       <SectionHeading seen="series">Batter vs pitcher</SectionHeading>
       <Typography sx={{ ...SECTION_CAPTION_SX, mb: 1 }}>
-        The most lopsided matchups between these clubs in {scopeNote}, three plate appearances or more.{' '}
+        The most lopsided matchups between these teams in {scopeNote}, three plate appearances or more.{' '}
         <Box component="a" {...linkTo(WPBL_MATCHUPS_PAGE)} sx={{
           // UNDERLINED: it is the color of the sentence it ends, so the line is the only thing
           // that says it is a link (1.02:1 against the text around it in light mode).
@@ -474,9 +474,9 @@ function TileHead({ left, right, rightSx }: { left: React.ReactNode; right: Reac
   )
 }
 
-/** One meeting: date, both clubs and their runs with the winner in full weight, and either the
+/** One meeting: date, both teams and their runs with the winner in full weight, and either the
  *  running series or the postseason game on the right. The whole row, or tile, is the game's link.
- *  A tile lists the clubs away over home, the way a box score does, so it needs no "at". */
+ *  A tile lists the teams away over home, the way a box score does, so it needs no "at". */
 function MeetingRow({ m, A, B, clubs, round, meetingNo, standing, href, onOpen, tile }: {
   m: SeriesMeeting; A: Club; B: Club; clubs: Club[]; round: string | null; meetingNo: number
   standing: (a: number, b: number) => string

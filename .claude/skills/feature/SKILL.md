@@ -29,7 +29,7 @@ This is the list of those, in the order the work hits them.
   `nameStages`, never by character count. Lengths in `rem` / `chromePx()`. Links via `linkTo()`.
   Phone layout via `usePhoneLayout()`.
 - **Copy.** Labels, not narration; definitions in an `InfoDot`. No em dashes, American spelling,
-  ⚾ for WPBL, no Yankees in sample data.
+  "team" and never `club`, ⚾ for WPBL, no Yankees in sample data.
 
 ## 3. A new route
 

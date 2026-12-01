@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { wpblClubPreview } from '../searchAnswers'
 import type { WpblGame, WpblTeam } from '../types'
 
-// The search box's club card reads `games`, which is every season's schedule: a record summed over
+// The search box's team card reads `games`, which is every season's schedule: a record summed over
 // all of it would mix seasons (CLAUDE.md, "Every bulk read is every season"), and a playoff game
 // counts as the last result but never in the record.
 

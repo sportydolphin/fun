@@ -11,7 +11,7 @@ hand-edit of those files is lost on the next run, same as the brand icons.
 WHY THIS IS A SCRIPT AND NOT FOUR FILES SOMEBODY ONCE MADE. The league publishes a cut-out
 headshot of every player and none of any manager, so these are cropped out of the two posts
 that announced the benches. Boston has already changed managers once in a fifteen-game
-season; when the next club does it, the work is a new row in MANAGERS rather than an
+season; when the next team does it, the work is a new row in MANAGERS rather than an
 afternoon rediscovering how the first four were made.
 
 THE FRAMING RULE IS THE POINT. Cropping each face to "looks about right" is what produced
@@ -115,7 +115,7 @@ def matte(im: Image.Image, models: list[str]) -> np.ndarray:
     for k in range(1, count):
         if stats[k, cv2.CC_STAT_AREA] > 0.01 * hard.size:
             keep[labels == k] = 1
-    # One pixel of feather. The models hand back a hard edge, which against a flat club
+    # One pixel of feather. The models hand back a hard edge, which against a flat team
     # color reads as a sticker.
     return cv2.GaussianBlur((alpha * keep).astype("uint8"), (3, 3), 0)
 
@@ -125,7 +125,7 @@ def extend_bottom(rgba: Image.Image) -> Image.Image:
 
     A manager whose chest is behind the graphic's title ends at the region's bottom edge in a
     straight horizontal line. Framed to the roster's rule that edge lands ABOVE the frame's own
-    bottom, so she reads as a bust sawn off in mid-air, with club color under her. The roster
+    bottom, so she reads as a bust sawn off in mid-air, with team color under her. The roster
     headshots all run off the bottom of their frame, which is what this reproduces: the pixels
     added are the shirt she is already wearing, and the circle the portrait is drawn in crops
     most of them anyway.

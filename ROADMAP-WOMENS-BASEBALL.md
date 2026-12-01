@@ -240,7 +240,7 @@ The first probe found 32 by exact name (8 USA, 8 Australia, 8 Canada, 5 Mexico, 
 Britain); the crosswalk proposer also finds the roster's nicknames and an O'Sullivan WBSC spells
 "O ` SULLIVAN". Hand verification decides the final count. **None of the WPBL's nine Japanese players** was on Japan's roster, which is
 drawn from the domestic game. So the first feature covers about a quarter of the league, and most
-of the clubs' best-known names.
+of the teams' best-known names.
 
 **Two facts that shape the build:**
 
@@ -472,7 +472,7 @@ a new source goes through the [data table](#what-data-exists-probed-oct-15-2026)
   stage 4.
 - **A wrong crosswalk row** puts someone else's line on a player's page. Hand-checked, and a player
   page shows the WBSC name it matched so a reader can spot a mistake.
-- **The Finals overlap the 2027 WPBL season.** Some WPBL players will be away from their clubs that
+- **The Finals overlap the 2027 WPBL season.** Some WPBL players will be away from their teams that
   week, which is worth a line on the WPBL side too (availability, not just stats).
 - **The shell under the season.** Stage 3 is the one change that can break the WPBL's first game.
   The Mar 15 stop is the guard; a half-built shell waits.

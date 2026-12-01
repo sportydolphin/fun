@@ -14,13 +14,13 @@ import { LINK_SX, teamLink } from '../lib/links'
 const TeamScheduleStrip = lazy(() => import('./ScheduleStrip').then(m => ({ default: m.TeamScheduleStrip })))
 
 /**
- * The followed club, at the top of the personal column. Who they are, how their season stands, the
+ * The followed team, at the top of the personal column. Who they are, how their season stands, the
  * next game while there is one, and the same rows the other cards use for what opens a sheet.
  *
- * It was a colored stripe down the left edge, which most clubs' navy made invisible on the dark page,
+ * It was a colored stripe down the left edge, which most teams' navy made invisible on the dark page,
  * and two bordered pills that pushed the standing line onto a second row on a phone. The name now
- * opens the club, which it never did, and Change is the quiet control it should be: the card's one
- * way to lose the club should not look as inviting as the schedule.
+ * opens the team, which it never did, and Change is the quiet control it should be: the card's one
+ * way to lose the team should not look as inviting as the schedule.
  */
 export function TeamCard({ teamId, name, lines, champion, quiet, moves, showSchedule, onOpenSchedule, onCloseSchedule, onOpenMoves, onChange, onPlayerClick, onTeamClick }: {
   teamId: number

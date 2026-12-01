@@ -22,7 +22,7 @@ import { currentSeason, seasonCut, seasonGames as seasonSlice, seasonsOnRecord }
 // EVERY SEASON AT ONCE (`'all'`, `?season=all`) is a pick only some surfaces can show: the boards
 // that rank lines or players (Find, Bests, Leaders, the Players and Teams tables, Charts), where a
 // career or an all-time record means something. They ask for it with `{ all: true }`; everything
-// else (Standings, a club's page, the run-value models, which are fit to one season's league) reads
+// else (Standings, a team's page, the run-value models, which are fit to one season's league) reads
 // the pick as the current season, and its menu names that year. Offered only once there are two
 // seasons, since with one it is that season again.
 

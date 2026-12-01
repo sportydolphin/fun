@@ -116,10 +116,10 @@ export const SIDES: { value: Side; label: string }[] = [
   { value: 'hitting', label: 'Hitting' }, { value: 'pitching', label: 'Pitching' }, { value: 'fielding', label: 'Fielding' },
 ]
 /** Whether a board answers a side. Hitting and Pitching are answered everywhere. Fielding by the
- *  season tables (one row per fielder, one per club), the leader cards built from the same lines, and
+ *  season tables (one row per fielder, one per team), the leader cards built from the same lines, and
  *  Find, which searches the fielding lines one night at a time: Bests and the play-by-play boards
  *  read batting and pitching lines only. Overall by Leaders and Players, the two that rank players: a
- *  club's wins added is just its record. */
+ *  team's wins added is just its record. */
 export function sideOn(side: Side, source: Source, mode: Mode = 'players'): boolean {
   if (side === 'fielding') return source === 'season' || source === 'leaders' || source === 'find'
   // Run value too, as both ways: a player's batting and pitching in runs and wins (Nov 2026).
@@ -166,7 +166,7 @@ export function viewFor(side: Side, key: string, current: View): View {
 // ERA basis) are not in HIT_COLS / PIT_COLS, so without this list a shared `?sort=fip` link was
 // "unknown" and landed on ERA. Each maps to its `lowerBetter`. A key added to hitCols / pitCols
 // and not here still renders and sorts on click, it just cannot be linked to.
-// A club's record (TEAM_RECORD_COLS), which leads the Teams board on every side but Overall.
+// A team's record (TEAM_RECORD_COLS), which leads the Teams board on every side but Overall.
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false }
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
   hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TEAM_RECORD_SORTS },

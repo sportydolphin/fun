@@ -118,7 +118,7 @@ export function useColumnNameFit<T extends HTMLElement>(names: string[]): { ref:
 }
 
 /**
- * The same measured fit for a string whose stages are not a person's name: a club's nickname then
+ * The same measured fit for a string whose stages are not a person's name: a team's nickname then
  * its abbreviation ("Diamondbacks", "AZ"). Render `stages[stage]`; `key` is what resets it.
  */
 export function useStagesFit<T extends HTMLElement>(stages: string[]): { ref: RefObject<T>; stage: number } {

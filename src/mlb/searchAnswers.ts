@@ -65,8 +65,8 @@ function fetchPlayerLine(id: number, group: Group, span: number | 'career'): Pro
       .then(r => { if (!r.ok) throw new Error(`people/stats ${r.status}`); return r.json() })
       .then((d: { stats?: { splits?: { team?: unknown; stat?: unknown }[] }[] }) => {
         const splits = d.stats?.[0]?.splits ?? []
-        // A player traded in the season has a split per club and one for the whole season, which
-        // is the one without a club, and the one the table shows.
+        // A player traded in the season has a split per team and one for the whole season, which
+        // is the one without a team, and the one the table shows.
         return (splits.length > 1 ? splits.find(s => !s.team) : splits[0])?.stat ?? null
       })
     lineCache.set(key, p)

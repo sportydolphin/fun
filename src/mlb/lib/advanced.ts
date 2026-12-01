@@ -17,12 +17,12 @@ import { ipToOuts } from '../../league/innings'
 // header's league line is (leagueLine). FIP's constant is derived from the same pool, so the
 // league's FIP equals its ERA by construction, as FanGraphs sets it up.
 //
-// OPS+ AND ERA+ ARE PARK ADJUSTED on a season board, by the player's club's halved run factor
+// OPS+ AND ERA+ ARE PARK ADJUSTED on a season board, by the player's team's halved run factor
 // (fetchParkFactors): OPS+ divided by it and ERA+ multiplied, which is Baseball-Reference's shape.
 // Dividing the whole index rather than scaling OBP and SLG apart is deliberate: OPS+ is built to read
 // as a ratio of runs (100 * (a + b - 1) is close to a * b), and the factor is a ratio of runs. Two
-// approximations remain. A traded player carries only the club StatsAPI files the season under, so
-// the factor is that club's rather than one weighted by games in each park; and a career board has
+// approximations remain. A traded player carries only the team StatsAPI files the season under, so
+// the factor is that team's rather than one weighted by games in each park; and a career board has
 // no single season to take factors from, so it reads unadjusted (`parks` absent).
 //
 // A value that cannot be computed is UNDEFINED, never null or 0: `rankValue` takes Number() of it,
@@ -114,7 +114,7 @@ export function advancedFor(stat: unknown, group: 'hitting' | 'pitching', ctx: A
 }
 
 /** Every row with its advanced figures folded into its stat line, beside StatsAPI's own fields.
- *  `parks` is club id to halved park factor; a club missing from it is neutral, so a failed read
+ *  `parks` is team id to halved park factor; a team missing from it is neutral, so a failed read
  *  leaves the whole board unadjusted rather than half of it. 'pending' leaves OPS+ and ERA+ blank
  *  until the factors land, so no unadjusted figure is painted and then replaced under the reader. */
 export function withAdvanced(

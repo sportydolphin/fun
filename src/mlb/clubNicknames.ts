@@ -1,6 +1,6 @@
-// What fans call a club when they are not writing its name out: "Cards", "Jays", "Nats". The search
-// matches a club on its name and abbreviation, which none of these are, so each typed alone used
-// to find nothing. Keyed by StatsAPI team id; a club with no common short name has no entry.
+// What fans call a team when they are not writing its name out: "Cards", "Jays", "Nats". The search
+// matches a team on its name and abbreviation, which none of these are, so each typed alone used
+// to find nothing. Keyed by StatsAPI team id; a team with no common short name has no entry.
 //
 // A nickname answers only when typed whole, or as the start of one at least three letters long, so
 // two-letter ones ("A's", "O's") cannot catch a name still being typed.
@@ -29,7 +29,7 @@ export const MLB_CLUB_NICKNAMES: Record<number, string[]> = {
 
 const fold = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, '')
 
-/** Whether `query` is one of the club's nicknames, or the start of one (three letters or more). */
+/** Whether `query` is one of the team's nicknames, or the start of one (three letters or more). */
 export function matchesClubNickname(teamId: number, query: string): boolean {
   const q = fold(query)
   if (!q) return false

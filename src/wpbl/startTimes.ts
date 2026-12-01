@@ -19,7 +19,7 @@ import type { WpblSiteGame } from './types'
  * faithfully to a number that was an hour out at the source.
  *
  * MEASURED BEFORE IT WAS TRUSTED. Across all 34 games the feed had published, the two sources
- * agreed on the date and clubs every time and on the time 33 times out of 34. This is a
+ * agreed on the date and teams every time and on the time 33 times out of 34. This is a
  * correction for the odd stale row, not a second opinion being applied wholesale.
  *
  * SCHEDULED GAMES ONLY. Once a game is live or final the feed has actually watched it start,
@@ -59,7 +59,7 @@ export interface StartTimeRow {
   status: string
 }
 
-/** `2026-09-10|LA@NY`: one game per club pair per day, which is what makes this a key. */
+/** `2026-09-10|LA@NY`: one game per team pair per day, which is what makes this a key. */
 const pairKey = (date: string, away: string | null, home: string | null): string | null =>
   away && home ? `${date}|${away}@${home}` : null
 
@@ -73,8 +73,8 @@ const pairKey = (date: string, away: string | null, home: string | null): string
  * is the push reminder: it fires on this number, it cannot be taken back, and it would tell
  * a reader to sit down 90 minutes early.
  *
- * KEYED THE SAME WAY THE CALENDAR RULE IS, on the date and both clubs, so it names one game
- * and cannot reach the rest of a doubleheader-shaped day. The club ids are ours, not the feed's
+ * KEYED THE SAME WAY THE CALENDAR RULE IS, on the date and both teams, so it names one game
+ * and cannot reach the rest of a doubleheader-shaped day. The team ids are ours, not the feed's
  * per-context mints, which is what makes a literal here safe to write.
  *
  * SCHEDULED ROWS ONLY, inherited from the rule below it: once the game has actually started

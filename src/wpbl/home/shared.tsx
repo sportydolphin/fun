@@ -25,7 +25,7 @@ export const SECTION_GAP = 2.5
  * because typeScale.test.ts reads every fontSize for a TYPE_SCALE reference.
  *
  * FROM md UP IT IS THE PAGE'S TITLE, at the size every other WPBL page gives its h1. At `heading`
- * it was 21px beside a 38px row of club chips, so the chips set the row's height and the title
+ * it was 21px beside a 38px row of team chips, so the chips set the row's height and the title
  * read as a caption to them, with a full SECTION_GAP of air underneath. The gap is Home's card
  * gap rather than SECTION_GAP: what sits under the title now is the card grid itself (the
  * scoreboard heading that used to follow it is gone in the offseason), and a title reads as the

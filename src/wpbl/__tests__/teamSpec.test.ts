@@ -8,7 +8,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPitchPlay } from 
 // The six numbers behind the team spec chart. Every score is a RATIO TO THE LEAGUE AVERAGE, and
 // almost everything that can go wrong here goes wrong quietly: an inverted axis draws a bad
 // defense as a good one, a postseason game folded in moves the whole league, and a caller handed
-// one club's lines gets a perfectly plausible chart of four 50s.
+// one team's lines gets a perfectly plausible chart of four 50s.
 
 const TEAMS = ['SF', 'LA', 'NY', 'BOS']
 
@@ -25,7 +25,7 @@ const pit = (team: string, gameId: string, o: Partial<WpblPitchingLine> = {}): W
   decision: null, gs: 1, hbp: 0, ibb: 0, wp: 0, bk: 0, doubles: 1, triples: 0, ...o,
 })
 
-/** `n` finals per club pairing, enough to clear the games gate. */
+/** `n` finals per team pairing, enough to clear the games gate. */
 function season(n = TEAM_SPEC_MIN_GAMES): { games: WpblGame[]; ids: string[] } {
   const games: WpblGame[] = []
   for (let i = 0; i < n; i++) {
@@ -43,7 +43,7 @@ function season(n = TEAM_SPEC_MIN_GAMES): { games: WpblGame[]; ids: string[] } {
   return { games, ids: games.map(g => g.id) }
 }
 
-/** One identical line per club per game, so every club is exactly average by construction. */
+/** One identical line per team per game, so every team is exactly average by construction. */
 const flatLines = (ids: string[]) => ({
   batting: ids.flatMap(id => TEAMS.map(t => bat(t, id))),
   pitching: ids.flatMap(id => TEAMS.map(t => pit(t, id))),
@@ -63,7 +63,7 @@ const play = (team: string, gameId: string, seq: string): WpblPitchPlay => ({
   event_type: 'single', pitch_sequence: seq,
 })
 
-/** The same three swings and one miss for every club, so Contact is average by construction
+/** The same three swings and one miss for every team, so Contact is average by construction
  *  alongside the flat box-score lines. */
 const flatPlays = (ids: string[]) => ids.flatMap(id => TEAMS.map(t => play(t, id, 'BSFP')))
 
@@ -71,7 +71,7 @@ const flatPlays = (ids: string[]) => ids.flatMap(id => TEAMS.map(t => play(t, id
  * THE ONE RULE THE WHOLE CHART RESTS ON: further out is better, on every axis, always.
  *
  * The polygon, its fill, `specRank` and `specHighlights` all read `score`, so an axis whose
- * `better` flag is wrong does not draw a warning, it draws a club's worst trait as its best and
+ * `better` flag is wrong does not draw a warning, it draws a team's worst trait as its best and
  * looks entirely normal doing it. Two of the six axes are inverted (`contact` and `glove`), and
  * the day someone adds a third, or flips one while renaming a stat, this is what catches it.
  *
@@ -82,7 +82,7 @@ const flatPlays = (ids: string[]) => ids.flatMap(id => TEAMS.map(t => play(t, id
 const RICH_BAT: Partial<WpblBattingLine> = { ab: 4, h: 2, doubles: 1, tb: 3, bb: 1, so: 1, sb: 1 }
 const RICH_PIT: Partial<WpblPitchingLine> = { outs: 21, so: 5, r: 4, er: 3 }
 
-/** Every axis non-zero for every club, so none of them lands on the no-league-average branch. */
+/** Every axis non-zero for every team, so none of them lands on the no-league-average branch. */
 const richLeague = (ids: string[]) => ({
   batting: ids.flatMap(id => TEAMS.map(t => bat(t, id, RICH_BAT))),
   pitching: ids.flatMap(id => TEAMS.map(t => pit(t, id, RICH_PIT))),
@@ -175,7 +175,7 @@ describe('teamSpecs', () => {
   // at-bat where nobody tried to make any. It reads the play log instead. This fails the moment
   // anyone points it back at `b.so`, which is otherwise a completely reasonable-looking line of
   // code.
-  it('does not move Contact when a club strikes out more but swings the same', () => {
+  it('does not move Contact when a team strikes out more but swings the same', () => {
     const { games, ids } = season()
     const { batting, pitching } = flatLines(ids)
     const b = batting.map(l => l.team_id === 'BOS' ? { ...l, so: 3 } : l)
@@ -184,15 +184,15 @@ describe('teamSpecs', () => {
     expect(specs.byTeam.get('BOS')!.score.contact).toBe(50)
   })
 
-  // The failure mode a caller reaches for by accident. The team page already holds this club's
+  // The failure mode a caller reaches for by accident. The team page already holds this team's
   // lines, pre-filtered, and handing those over produces a chart rather than an error: the three
-  // clubs with no lines read as zero on every axis, which drags the average down and inflates
+  // teams with no lines read as zero on every axis, which drags the average down and inflates
   // the subject's own shape. Pinned so the plumbing on the page stays league-wide.
-  it('is a comparison, and says so loudly when handed one club', () => {
+  it('is a comparison, and says so loudly when handed one team', () => {
     const { games, ids } = season()
     const { batting, pitching } = flatLines(ids)
-    // A caller who filtered the PLAYS to one club as well gets nothing at all, which is the
-    // point of the swings gate: three clubs with no swings would each score a whiff rate of
+    // A caller who filtered the PLAYS to one team as well gets nothing at all, which is the
+    // point of the swings gate: three teams with no swings would each score a whiff rate of
     // zero, and zero on an axis where lower is better is the OUTERMOST spoke on the chart. The
     // failure would not look like missing data, it would look like three untouchable offenses.
     expect(teamSpecs(TEAMS,
@@ -204,19 +204,19 @@ describe('teamSpecs', () => {
       batting.filter(l => l.team_id === 'SF'), pitching.filter(l => l.team_id === 'SF'),
       games, flatPlays(ids))!
     // Los Angeles have no lines at all, so they record no strikeouts, and San Francisco are the
-    // only club that ever pitched: one club pegged at the rim and three on the floor. Nothing
+    // only team that ever pitched: one team pegged at the rim and three on the floor. Nothing
     // about that chart looks broken. (Arms, because it is the one axis the flat fixture gives a
     // non-zero league average to; the rest are zero for everybody and land on 50 by the
     // no-average rule, which would pass this test for the wrong reason.)
     expect(wrong.byTeam.get('LA')!.raw.arms).toBe(0)
     expect(wrong.byTeam.get('LA')!.score.arms).toBe(5)
     expect(wrong.byTeam.get('SF')!.score.arms).toBe(100)
-    // Against the whole league the same club is exactly average, which is the truth.
+    // Against the whole league the same team is exactly average, which is the truth.
     const right = teamSpecs(TEAMS, batting, pitching, games, flatPlays(ids))!
     expect(right.byTeam.get('SF')!.score.contact).toBe(50)
   })
 
-  it('will not draw anything until every club has played enough', () => {
+  it('will not draw anything until every team has played enough', () => {
     const short = season(TEAM_SPEC_MIN_GAMES - 1)
     const shortLines = flatLines(short.ids)
     expect(teamSpecs(TEAMS, shortLines.batting, shortLines.pitching, short.games, flatPlays(short.ids))).toBeNull()
@@ -225,9 +225,9 @@ describe('teamSpecs', () => {
     expect(teamSpecs(TEAMS, enoughLines.batting, enoughLines.pitching, enough.games, flatPlays(enough.ids))).not.toBeNull()
   })
 
-  // The gate is on the LEAGUE, not on each club: a club on two games does not only make its own
+  // The gate is on the LEAGUE, not on each club: a team on two games does not only make its own
   // shape noise, it sets the average the other three are drawn against.
-  it('gates on the club with the fewest games, not on the club being drawn', () => {
+  it('gates on the team with the fewest games, not on the team being drawn', () => {
     const { games, ids } = season()
     // Boston's last four games never happened.
     const thin = games.filter(g => !(g.home_team_id === 'NY' && Number(g.id.replace(/\D/g, '')) > 0))
@@ -264,7 +264,7 @@ describe('teamSpecs', () => {
   it('pegs rather than overflows, and never collapses a spoke to nothing', () => {
     const { games, ids } = season()
     const { batting, pitching } = flatLines(ids)
-    // One club with twenty times the league's steal attempts, one with none at all.
+    // One team with twenty times the league's steal attempts, one with none at all.
     const b = batting.map(l => l.team_id === 'NY' ? { ...l, sb: 20 } : l)
     const specs = teamSpecs(TEAMS, b, pitching, games, flatPlays(ids))!
     expect(specs.byTeam.get('NY')!.score.speed).toBe(100)
@@ -283,20 +283,20 @@ describe('teamSpecs', () => {
     expect(teamSpecs(TEAMS, batting, pitching, games, flatPlays(ids))).not.toBeNull()
   })
 
-  // Speed is STEALS per time on first, not attempts. Attempts would credit a club for being
+  // Speed is STEALS per time on first, not attempts. Attempts would credit a team for being
   // thrown out: every other axis on this chart is an outcome, and a caught stealing is a lost
   // runner and an out, so an attempts denominator draws a longer spoke for doing a bad thing
   // more often.
-  it('does not reward a club for being caught stealing', () => {
+  it('does not reward a team for being caught stealing', () => {
     const { games, ids } = season()
     const { batting, pitching } = flatLines(ids)
-    // Two clubs run exactly as often. New York succeed; Los Angeles are thrown out every time.
+    // Two teams run exactly as often. New York succeed; Los Angeles are thrown out every time.
     const b = batting.map(l =>
       l.team_id === 'NY' ? { ...l, sb: 2, cs: 0 } :
       l.team_id === 'LA' ? { ...l, sb: 0, cs: 2 } : l)
     const specs = teamSpecs(TEAMS, b, pitching, games, flatPlays(ids))!
     expect(specs.byTeam.get('NY')!.score.speed).toBeGreaterThan(specs.byTeam.get('LA')!.score.speed)
-    // And the club that only ever got caught is no faster than the clubs that never ran at all.
+    // And the team that only ever got caught is no faster than the teams that never ran at all.
     expect(specs.byTeam.get('LA')!.score.speed).toBe(specs.byTeam.get('SF')!.score.speed)
   })
 
@@ -343,9 +343,9 @@ describe('specRank and specHighlights', () => {
     expect(high.worst.key).toBe('arms')
   })
 
-  // A club level on all six has no best and no worst, and naming one would be reading a tie as
+  // A team level on all six has no best and no worst, and naming one would be reading a tie as
   // a fact. The caller prints "even across all six" instead.
-  it('returns nothing for a club that is level on every axis', () => {
+  it('returns nothing for a team that is level on every axis', () => {
     const { games, ids } = season()
     const { batting, pitching } = flatLines(ids)
     expect(specHighlights(teamSpecs(TEAMS, batting, pitching, games, flatPlays(ids))!, 'SF')).toBeNull()

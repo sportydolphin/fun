@@ -13,7 +13,7 @@
 // is no champion yet; the moment it finishes a champion appears, on the top banner, in that recap
 // card, and at the top of the season page. This lets a dev see both without waiting on the real
 // game. The pick itself is made by each surface off its own bracket (only they hold it); this
-// carries a shared SEED so every surface picks the SAME club without one having to tell another.
+// carries a shared SEED so every surface picks the SAME team without one having to tell another.
 //
 // AN EVENT plus a module getter, not a store: Home and the season page each read the current
 // value on mount (the getter) and listen for later changes (the event), which is all they need

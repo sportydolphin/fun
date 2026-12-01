@@ -31,7 +31,7 @@ import { trophyPalette } from '../../ui/trophy'
  *   - nothing is clickable. The real card's whole body opens the game page; there is no page.
  *   - no reminder row and no feed-delay note. Both are keyed on a game id, and a countdown
  *     that has run out on a game the feed has never heard of is not a story about a late feed.
- *   - a club is named only once its seed can no longer move. `postseasonScheduleRows` decides
+ *   - a team is named only once its seed can no longer move. `postseasonScheduleRows` decides
  *     that per seed, and the reason is on it: the bracket card may project because it reads as
  *     a projection, and a fixture card reads as fact.
  *
@@ -42,7 +42,7 @@ import { trophyPalette } from '../../ui/trophy'
  *
  * NO "@", AND NOTHING IN ITS PLACE, the same call `NextGameCard` and the scoreboard strip make:
  * away over home is how a fixture is written, the rows are stacked in that order, and a card
- * whose whole point is the next game does not need a character to say which club is at home.
+ * whose whole point is the next game does not need a character to say which team is at home.
  */
 /**
  * The season, in one card, once there are no games ahead.
@@ -60,7 +60,7 @@ import { trophyPalette } from '../../ui/trophy'
  */
 /** The stakes on a live championship game, or null while nobody is a win from the title yet:
  *  "Winner takes the title" when the series is level at the brink (a 2-2 in a best-of-five), else
- *  "<club> can clinch" when one club leads and can end it. `winsNeeded` keeps it right if the
+ *  "<team> can clinch" when one team leads and can end it. `winsNeeded` keeps it right if the
  *  series length ever changes. */
 function finalTitleStake(series: BracketSeries): string | null {
   const need = winsNeeded('championship')
@@ -76,7 +76,7 @@ export function SeasonRecapPreviewCard({ teams, games, devChampion, onOpenGame, 
   onOpenGame: (g: WpblGame) => void
   players: WpblPlayer[]; onOpenPlayer: (p: WpblPlayer) => void
   /** Dev only: a simulated champion to headline instead of the real one, with no series line
-   *  since a random winner is not the club that actually led the final. Null (or absent) shows
+   *  since a random winner is not the team that actually led the final. Null (or absent) shows
    *  whatever the real bracket gives, which is the pre-champion state while the final is on. */
   devChampion?: WpblTeam | null
 }) {
@@ -85,8 +85,8 @@ export function SeasonRecapPreviewCard({ teams, games, devChampion, onOpenGame, 
   const standings = useMemo(() => computeStandings(teamList, games), [teamList, games])
   const bracket = useMemo(() => buildBracket(standings, games), [standings, games])
   const realChamp = useMemo(() => bracket ? championResult(bracket) : null, [bracket])
-  // The dev simulation headlines its own club with no series line; otherwise the real champion,
-  // which carries one. Either resolves to a club to headline, or none for the pre-champion state.
+  // The dev simulation headlines its own team with no series line; otherwise the real champion,
+  // which carries one. Either resolves to a team to headline, or none for the pre-champion state.
   const champTeam = devChampion ?? realChamp?.champion ?? null
   const series = devChampion ? null : realChamp
   // The title series is being played RIGHT NOW: the recap card only reaches its pre-champion state
@@ -167,7 +167,7 @@ export function SeasonRecapPreviewCard({ teams, games, devChampion, onOpenGame, 
               Season recap
             </Typography>
 
-            {/* One line of fact so the card is not a bare link: the club that led the regular season. */}
+            {/* One line of fact so the card is not a bare link: the team that led the regular season. */}
             {leader ? (
               <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>
                 1st: {wpblFullName(leader.team)} {leader.wins}–{leader.losses}
@@ -183,7 +183,7 @@ export function SeasonRecapPreviewCard({ teams, games, devChampion, onOpenGame, 
 }
 
 /** The in-progress card's body: the title series as a scoreboard, so the height the slot gives it
- *  carries the series rather than white space. A gold "in progress" eyebrow, the two clubs with
+ *  carries the series rather than white space. A gold "in progress" eyebrow, the two teams with
  *  their series wins, the stakes, and a game-by-game log; the CTA pins to the bottom. */
 function ChampionshipInProgressBody({ series, teams, log, recap, onOpenGame }: {
   series: BracketSeries; teams: Map<string, WpblTeam>; log: WpblGame[]
@@ -217,7 +217,7 @@ function ChampionshipInProgressBody({ series, teams, log, recap, onOpenGame }: {
           }}>Championship · in progress</Typography>
         </Box>
 
-        {/* The two clubs and the series score, in the section's club-band treatment. */}
+        {/* The two teams and the series score, in the section's team-band treatment. */}
         <Box sx={CLUB_BAND}>
           {clubRow(home, series.home.wins, series.home.wins > series.away.wins)}
           {clubRow(away, series.away.wins, series.away.wins > series.home.wins)}
@@ -238,7 +238,7 @@ type RecapLinkProps = ReturnType<typeof trackedLinkTo>
 /** One block of the season card that opens the recap. The card used to be a single anchor; now
  *  that its games open their own box scores it is several, and each carries the same link and
  *  event, so the card still opens the recap from anywhere that is not a game. No padding of its
- *  own, so a full-bleed club band inside it still bleeds to the card edge. */
+ *  own, so a full-bleed team band inside it still bleeds to the card edge. */
 function RecapLink({ recap, sx, children }: { recap: RecapLinkProps; sx?: object; children: React.ReactNode }) {
   return (
     <Box {...recap} sx={{
@@ -277,9 +277,9 @@ function RecapButton({ children }: { children: React.ReactNode }) {
 /** The championship series, game by game, each one a way into its Game Center.
  *
  *  ONE COLUMN PER GAME, WITH NO BOX AROUND IT: game, winner, score, under a bar in the winner's
- *  color. Five outlined tiles of two stacked club rows made every game read the same; the bars alone
+ *  color. Five outlined tiles of two stacked team rows made every game read the same; the bars alone
  *  now tell the series (LA, LA, SF, SF, LA) before a number is read. The accent rather than the
- *  club's primary, because the Queens' primary is black and `edge()` lifts black to a gray that says
+ *  team's primary, because the Queens' primary is black and `edge()` lifts black to a gray that says
  *  nothing about who won. The winner's score leads, which is why the row needs no loser's name.
  *
  *  A game still to come has no winner to name, so it shows its date in a neutral bar. That is the
@@ -362,7 +362,7 @@ interface TitlePathStep {
   stage: string
   /** "8–7", or a series score "2–1". */
   value: string
-  /** "3rd seed", or the club beaten. */
+  /** "3rd seed", or the team beaten. */
   note?: string
   /** The step that won the title, and so the one column in gold. */
   title?: boolean
@@ -394,14 +394,14 @@ function titlePath(champion: WpblTeam, standings: ReturnType<typeof computeStand
   return steps
 }
 
-/** The champion's field, one set of inks in both themes: the field is the club's primary, and all
+/** The champion's field, one set of inks in both themes: the field is the team's primary, and all
  *  four primaries are near-black, so a light theme gets the same dark hero rather than a washed-out
  *  translation of it. This is why the card does not use `trophyPalette`, whose field has to change
- *  with the theme because it is gold; the warning there about club color in the field is about
+ *  with the theme because it is gold; the warning there about team color in the field is about
  *  mixing the two, and nothing is mixed here. */
 const HERO_INK = { gold: '#ffce55', name: '#f0d38a', text: '#efe9da' } as const
 
-/** The finished-season body, built so the title reads before anything else does: the club over a
+/** The finished-season body, built so the title reads before anything else does: the team over a
  *  full-bleed field in its own color, the road there, the final game by game, and the Star.
  *
  *  THE HERO WAS A QUARTER OF THE CARD, a gold wash that went brown over the Queens' black, and under
@@ -581,10 +581,10 @@ export function gameYear(games: WpblGame[], result: ChampionResult): string {
   return log[log.length - 1]?.game_date.slice(0, 4) ?? String(new Date().getFullYear())
 }
 
-/** The dev season-finale simulator's champion pick: a club chosen deterministically from a seed,
- *  so the top banner, the recap card and the season page all land on the SAME club off a shared
- *  seed without one telling another. `aliveContenders` gives the clubs that can still win; before
- *  there is a bracket (pre-postseason) it falls back to every club, so the simulator still
+/** The dev season-finale simulator's champion pick: a team chosen deterministically from a seed,
+ *  so the top banner, the recap card and the season page all land on the SAME team off a shared
+ *  seed without one telling another. `aliveContenders` gives the teams that can still win; before
+ *  there is a bracket (pre-postseason) it falls back to every team, so the simulator still
  *  previews. Dev only, reached only from the DEV-guarded call sites, so it drops out of the
  *  production bundle with them. */
 export function devChampionPick(bracket: WpblBracket | null, teams: WpblTeam[], seed: number): WpblTeam | null {
@@ -603,7 +603,7 @@ export function devChampionPick(bracket: WpblBracket | null, teams: WpblTeam[], 
  * `dev` marks.
  *
  * Fed the champion and, for the real one, the series line off the same record the bracket draws,
- * rather than recomputing either. The dev preview carries no score line: a random club is not
+ * rather than recomputing either. The dev preview carries no score line: a random team is not
  * the one that actually leads the final, so a real "won 3–1" beside it would be a lie.
  */
 export function ChampionBanner({ champion, season, runnerUp, champWins, rivalWins, dev, onOpenTeam }: {
@@ -624,12 +624,12 @@ export function ChampionBanner({ champion, season, runnerUp, champWins, rivalWin
     : undefined
   const showSeries = !dev && champWins != null && rivalWins != null && runnerUp
 
-  // Measured worst point under the name clears 4.5:1 for all four clubs in both themes, SF the floor
+  // Measured worst point under the name clears 4.5:1 for all four teams in both themes, SF the floor
   // at 4.72 dark / 5.39 light (a flat gold field had it at 2.67:1).
   const { gold, goldSoft, stripBg, cardBg } = trophyPalette(dark)
   // The name carries the club: its accent on the dark field, a deeper club/near-black mix on the
   // bright one. Los Angeles' accent is itself a gold and would sit gold-on-gold in dark, so it
-  // takes a cream-gold there; light mode's deep mix reads on gold for every club, LA included.
+  // takes a cream-gold there; light mode's deep mix reads on gold for every team, LA included.
   const nameColor = dark
     ? (champion.id === 'LA' ? '#f0d38a' : accent)
     : `color-mix(in srgb, ${accent} 78%, #1a0f00)`
@@ -643,7 +643,7 @@ export function ChampionBanner({ champion, season, runnerUp, champWins, rivalWin
         cursor: open ? 'pointer' : 'default',
         border: '1.5px solid', borderColor: alpha(gold, dark ? 0.55 : 0.7),
         boxShadow: `0 2px 14px -6px ${alpha(gold, dark ? 0.5 : 0.55)}`,
-        // A warm gold trophy card warming to a hint of the club's own color, so the title reads
+        // A warm gold trophy card warming to a hint of the team's own color, so the title reads
         // as the one biggest thing on the page without a flat color block fighting the cards
         // under it.
         backgroundImage: cardBg,

@@ -114,7 +114,7 @@ credit.
   pool run to several megabytes at 4000px. A file narrower than the requested width has no
   thumbnail and Commons returns the original's URL, so both columns can legitimately hold the
   same small image.
-- **Descend into `SKIP_CATEGORIES`.** One entry today, the AAGPBL logo category: twenty club
+- **Descend into `SKIP_CATEGORIES`.** One entry today, the AAGPBL logo category: twenty team
   wordmarks that were twenty guaranteed rejections in the queue every week. Add to it only
   when a whole category is wrong, never to express taste about individual files.
 

@@ -1,5 +1,5 @@
 // Recent MLB searches: MLB's binding of the shared store in src/lib/recentSearches.ts, synced to
-// `user_preferences.recent_searches`. Its items carry what MLB's rows draw from (the club for a
+// `user_preferences.recent_searches`. Its items carry what MLB's rows draw from (the team for a
 // player's logo tint, the position for the subtitle), so they are not WPBL's.
 
 import { useRecents, type RecentStore } from '../../lib/recentSearches'

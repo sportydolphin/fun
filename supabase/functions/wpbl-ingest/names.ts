@@ -65,7 +65,7 @@ export function editDistance(a: string, b: string, max = 1): number {
 }
 
 // ─── trades ───────────────────────────────────────────────────────────────────
-// The feed mints a NEW player_id when a player changes club. Diana Ibarra is
+// The feed mints a NEW player_id when a player changes team. Diana Ibarra is
 // moizfkn9dtrm4vno on New York and 27svefz41ds4k58k on Los Angeles, both flagged ACTIVE,
 // career_id empty on both: nothing in the payload says they are one person. Every other
 // matcher in this file is scoped to a single team, which is right for spelling variants and
@@ -78,8 +78,8 @@ export interface RosterEntry { id: string; norm: string; teamId: string }
  * A feed entry the league never gave an id to.
  *
  * THIS IS THE ONE SIGNAL THAT SEPARATES A TRADE FROM A NAMESAKE, and it took Emi Saiki
- * eleven club changes to make that obvious. The feed mints a NEW player_id when somebody
- * changes club, which is the fact the whole trade rule below is built on: it follows that a
+ * eleven team changes to make that obvious. The feed mints a NEW player_id when somebody
+ * changes team, which is the fact the whole trade rule below is built on: it follows that a
  * real trade ALWAYS arrives carrying an id. An entry with none cannot be one.
  *
  * What the anonymous entries actually are: measured on Sep 6, 2026, all 118 players were
@@ -90,7 +90,7 @@ export interface RosterEntry { id: string; norm: string; teamId: string }
  *
  * So it is not evidence of identity, and this predicate guards the three places that would
  * otherwise treat it as such: it cannot be read as a trade (`tradeMatch`), it cannot move
- * anybody's club (`noteTeam`), and it cannot become a new roster row (the insert at the foot
+ * anybody's team (`noteTeam`), and it cannot become a new roster row (the insert at the foot
  * of `resolve`). Both harms are already on the record. Emi Saiki spent Sep 5 to Sep 6 on Los
  * Angeles, where she has never played a game, because an anonymous "Emi Saiki" in a Los
  * Angeles box score read as a trade out of New York. And the second Suzu Narasaki, the one
@@ -99,8 +99,8 @@ export interface RosterEntry { id: string; norm: string; teamId: string }
 export const anonymous = (apiId: string): boolean => !apiId.trim()
 
 /**
- * The player a feed entry names, when they are already on the roster under a DIFFERENT club.
- * Null when nobody matches, when more than one does, or when they are already on this club
+ * The player a feed entry names, when they are already on the roster under a DIFFERENT team.
+ * Null when nobody matches, when more than one does, or when they are already on this team
  * (which the same-team matchers handle and this must not second-guess).
  *
  * This is the only rule that reaches across teams, so it is the only one that could merge two
@@ -119,7 +119,7 @@ export function tradeMatch(
 ): string | null {
   if (!teamSlug || !nm) return null
   // The feed's id is REQUIRED, and it is required here rather than at the call site so a
-  // future caller cannot forget it: this is the only matcher that reaches across clubs, so it
+  // future caller cannot forget it: this is the only matcher that reaches across teams, so it
   // is the only one an anonymous entry can use to become somebody else. See `anonymous`.
   if (anonymous(apiId)) return null
   if (nm.split(' ').length < 2) return null   // a lone surname is not evidence of anything
@@ -146,8 +146,8 @@ export interface GameEvidence { date: string | null; played: boolean }
  * `teamAsOf` is the date of the newest game we have already believed. The ingest re-reads old
  * box scores constantly (corrections via `force`, the late-TrackMan backfill, mode 'all'), and
  * every one of them is honest evidence of where the player was THEN. Without this guard a July
- * re-read would send a traded player back to her old club and the next pass would send her
- * forward again, so her club would depend on whichever game the loop happened to touch last.
+ * re-read would send a traded player back to her old team and the next pass would send her
+ * forward again, so her team would depend on whichever game the loop happened to touch last.
  * With it, evidence only moves forward and re-ingesting the whole season changes nothing.
  */
 export function teamMoveWins(
@@ -181,21 +181,21 @@ export function usableEvidence(game: GameEvidence, today: string): boolean {
   return game.date <= today
 }
 
-// ─── one game, two clubs ──────────────────────────────────────────────────────
+// ─── one game, two teams ──────────────────────────────────────────────────────
 
 /**
- * The players a single box score lists under more than one club.
+ * The players a single box score lists under more than one team.
  *
- * The feed mints a new id per club, so a player who has changed clubs can appear on BOTH
+ * The feed mints a new id per team, so a player who has changed teams can appear on BOTH
  * sides of the same game: Emi Saiki, Diana Ibarra and Suzu Narasaki were all on both rosters
- * of Sep 3, 2026's Los Angeles game. Both entries resolve to the same person, so the club
+ * of Sep 3, 2026's Los Angeles game. Both entries resolve to the same person, so the team
  * update ran twice with two different answers and whichever the loop read LAST won. Saiki
  * flipped to New York and back inside two minutes and settled on Los Angeles, while every
  * box-score line she owns says New York.
  *
  * One game saying two things is not evidence of either, so a name in this set moves nobody.
  * Identity still resolves normally, which is what stops a second Saiki being inserted; it is
- * only her club and her uniform number that this game is not allowed an opinion about. A real
+ * only her team and her uniform number that this game is not allowed an opinion about. A real
  * trade is still seen off the next box score that lists her once, which is every ordinary one.
  *
  * Keyed on the NAME because that is the level the duplicate exists at: the two entries carry

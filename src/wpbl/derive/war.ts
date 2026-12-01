@@ -129,7 +129,7 @@ export function centeredBaserunning(
   games: WpblGame[],
   gdp?: ReadonlyMap<string, number>,
 ): BaserunningRuns<WpblPlayer>[] {
-  // The club of the player's last line in the season, for a row with no runner event to take it from.
+  // The team of the player's last line in the season, for a row with no runner event to take it from.
   const club = new Map<string, string>()
   for (const l of batting) if (l.team_id) club.set(l.player_id, l.team_id)
   const hitters = aggregateBatting(players, batting, games, 'regular')

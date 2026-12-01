@@ -241,8 +241,8 @@ export function takeSwingSplit(
       row = {
         player: id ? byId.get(id) ?? null : null,
         name,
-        // The club that was batting is on the play, and the fielding one is worked out from
-        // the schedule: a traded player's July has to read as the club that player played it
+        // The team that was batting is on the play, and the fielding one is worked out from
+        // the schedule: a traded player's July has to read as the team that player played it
         // for, which the roster row no longer knows.
         teamId: side === 'hitting' ? v.play.team_id : v.fieldingTeamId,
         pitches: 0, taking: 0, swinging: 0, total: 0,

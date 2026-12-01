@@ -281,7 +281,7 @@ function Identity({ u, dense }: { u: AdminUser; dense?: boolean }) {
 }
 
 /**
- * The club they picked, if they picked one.
+ * The team they picked, if they picked one.
  *
  * EMPTY FOR EVERY ACCOUNT TODAY, AND THAT IS NOT A BUG IN THE QUERY. `wpbl_favorite_team_id`
  * is reserved: the favorite-team picker that would write it is parked on the
@@ -689,7 +689,7 @@ export function UsersPanel({ open, onClose, onChanged }: {
                 sub={summary.total ? `${Math.round((summary.active / summary.total) * 100)}% of accounts` : undefined} />
               <Tile label="Read WPBL" value={String(summary.wpbl)} sub={`${live.filter(u => userLeague(u) === 'mlb').length} MLB only`} />
               <Tile label="Reachable" value={String(summary.reachable)} sub="push on, with a toggle set" />
-              {/* NOT "picked a club", which reads 0 on every roster until the parked
+              {/* NOT "picked a team", which reads 0 on every roster until the parked
                   favorite-team picker ships. A headline tile that can only say zero teaches
                   you to stop reading the row. The dormant cohort is the number actually worth
                   a tile: it is the one that says how much of the roster is nominal. */}
@@ -777,7 +777,7 @@ export function UsersPanel({ open, onClose, onChanged }: {
                         <SortHead label="Last seen" sortKey="last_seen"    active={sort} desc={desc} onSort={onSort} />
                         <SortHead label={`Activity ${days}d`} sortKey="events" active={sort} desc={desc} onSort={onSort} />
                         <SortHead label={`Reads ${days}d`} sortKey="wpbl_events" active={sort} desc={desc} onSort={onSort} />
-                        <SortHead label="Club"      active={sort} desc={desc} onSort={onSort} align="center" width={64} />
+                        <SortHead label="Team"      active={sort} desc={desc} onSort={onSort} align="center" width={64} />
                         <SortHead label="Alerts"    sortKey="push_devices" active={sort} desc={desc} onSort={onSort} />
                         <SortHead label="Series"    sortKey="series_picks" active={sort} desc={desc} onSort={onSort} align="center" width={70} />
                         <SortHead label="MLB picks" sortKey="predictions"  active={sort} desc={desc} onSort={onSort} align="center" width={90} />

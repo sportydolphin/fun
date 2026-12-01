@@ -4,7 +4,7 @@
      the words in it (`?search=`, read once by src/App.tsx). Linked from index.html. -->
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>sportydolphin.fun</ShortName>
-  <Description>WPBL and MLB players, clubs, games and stats</Description>
+  <Description>WPBL and MLB players, teams, games and stats</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Image width="48" height="48" type="image/x-icon">https://sportydolphin.fun/favicon.ico</Image>
   <Url type="text/html" method="get" template="https://sportydolphin.fun/?search={searchTerms}"/>

@@ -2,8 +2,8 @@
 // src/wpbl/searchContext.ts, which explains the idea.
 //
 // FROM WHAT IS ALREADY IN HAND. A player is offered only once the section holds the player's details
-// (the card fetched them as it opened, through the same cache), and a club needs only its slug. A
-// game is not offered: its clubs are in the game's feed, a read the box would wait on, and rows that
+// (the card fetched them as it opened, through the same cache), and a team needs only its slug. A
+// game is not offered: its teams are in the game's feed, a read the box would wait on, and rows that
 // land late push the whole box down.
 
 import type { PaletteContext, PaletteContextRow } from './state/SearchBridgeContext'

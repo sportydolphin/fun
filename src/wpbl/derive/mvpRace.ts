@@ -39,14 +39,14 @@ export interface MvpCandidate {
   player: WpblPlayer | null
   name: string
   /**
-   * The club to show beside the player, which is "now" rather than "then" on purpose. A traded
-   * player's game log has to read as the club they played each game for, and this is not a
+   * The team to show beside the player, which is "now" rather than "then" on purpose. A traded
+   * player's game log has to read as the team they played each game for, and this is not a
    * game log: it is a live claim about who is having the best season, so the badge should be
    * the shirt the player is wearing while the race is on. The roster row answers that; the play
-   * only knows the club they were with that day, and is the fallback for someone off the roster.
-   * Only while the roster's club is one the plays have them playing for: once the offseason moves
-   * a player (Alyssa Zettlemoyer, New York to Boston, November 2026) the roster names a club that
-   * was never in the race, and the club most of their plays were for answers instead.
+   * only knows the team they were with that day, and is the fallback for someone off the roster.
+   * Only while the roster's team is one the plays have them playing for: once the offseason moves
+   * a player (Alyssa Zettlemoyer, New York to Boston, November 2026) the roster names a team that
+   * was never in the race, and the team most of their plays were for answers instead.
    */
   teamId: string | null
   /** Runs created at the plate. */
@@ -160,9 +160,9 @@ export function mvpRace(
       const { perDate: _drop, clubPlays, ...rest } = r
       return {
         ...rest,
-        // The roster's club when the plays show them playing for it (see `teamId`), else the club
+        // The roster's team when the plays show them playing for it (see `teamId`), else the team
         // most of their plays were for. The second is the offseason: a player traded after the
-        // race ended never wore the new club in it.
+        // race ended never wore the new team in it.
         teamId: r.player?.team_id && clubPlays.has(r.player.team_id) ? r.player.team_id
           : [...clubPlays].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? r.player?.team_id ?? null,
         twoWay: r.pa >= TWO_WAY_MIN_PA && r.bf >= TWO_WAY_MIN_BF,

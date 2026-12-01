@@ -112,7 +112,7 @@ async function twoWayRows(asked: number | null, ctx: MoreContext): Promise<PlayA
 
 interface ClubLine { teamId: string; w: number; l: number; homeW: number; homeL: number; roadW: number; roadL: number; rf: number; ra: number; left: number }
 
-/** Each club's season off the same finals the standings count, plus what is still to play. */
+/** Each team's season off the same finals the standings count, plus what is still to play. */
 function clubLines(games: readonly WpblGame[], teams: readonly WpblTeam[], season: number): ClubLine[] {
   const year = games.filter(g => g.game_date.startsWith(String(season)))
   const finals = standingsFinals(year)
@@ -134,8 +134,8 @@ function clubLines(games: readonly WpblGame[], teams: readonly WpblTeam[], seaso
 const pctText = (w: number, l: number) => (w + l ? (w / (w + l)).toFixed(3).replace(/^0/, '') : '.000')
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 
-/** "best record", "road records", "Hunters run differential": a row per club, best first, or the one
- *  club asked about. Best or worst alone is the top of that order, ties listed. */
+/** "best record", "road records", "Hunters run differential": a row per team, best first, or the one
+ *  team asked about. Best or worst alone is the top of that order, ties listed. */
 function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
   const season = ask.season ?? currentSeason(ctx.games)
   if (season == null) return []
@@ -144,7 +144,7 @@ function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
   const team = (id: string) => ctx.teams.find(t => t.id === id)
   const of = ask.season ? ` · ${ask.season}` : ''
   const m = ask.measure
-  // What the clubs are ordered by, highest first, and what each row says.
+  // What the teams are ordered by, highest first, and what each row says.
   const value = (c: ClubLine): number => m === 'home' ? (c.homeW + c.homeL ? c.homeW / (c.homeW + c.homeL) : 0)
     : m === 'road' ? (c.roadW + c.roadL ? c.roadW / (c.roadW + c.roadL) : 0)
     : m === 'rundiff' ? c.rf - c.ra
@@ -167,7 +167,7 @@ function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
     record: 'record', pct: 'win percentage', home: 'home record', road: 'road record', rundiff: 'run differential',
     pythag: 'Pythagorean record', remaining: 'games left',
   }
-  // After the last game every club reads "No games left": one row says it.
+  // After the last game every team reads "No games left": one row says it.
   if (m === 'remaining' && !ask.teamId && lines.every(c => !c.left)) {
     return [{ key: `standings-remaining-${season}`, title: 'Games left', detail: `None · ${season} regular season complete`, href: '/wpbl/standings', open: noop }]
   }
@@ -351,7 +351,7 @@ function clubStreakRows(ask: Extract<NonNullable<ReturnType<typeof parseStreakAs
     }
     return rows
   }
-  // The league: every club's streak now, unless the longest was asked.
+  // The league: every team's streak now, unless the longest was asked.
   if (!ask.longest && !ask.type) {
     // The hottest first: the longest winning streaks, then the shortest losing ones.
     const rank = (r: ClubRun) => (r.type === 'W' ? r.count : -r.count)

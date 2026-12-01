@@ -159,7 +159,7 @@ describe('the Fielding side', () => {
     expect(screen.getByText('Fielding').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('stays on Fielding from Players to Teams, and sums each club', async () => {
+  it('stays on Fielding from Players to Teams, and sums each team', async () => {
     draw()
     await openFielding()
     fireEvent.click(screen.getByText('Teams'))
@@ -172,8 +172,8 @@ describe('the Fielding side', () => {
   })
 
   // The feed charges a steal to the catcher and the pitcher both, and a double play to every fielder
-  // on it, so a club's line cannot be its players' added up.
-  it('counts a catcher’s steals and dashes the rest, and does not double a club’s', async () => {
+  // on it, so a team's line cannot be its players' added up.
+  it('counts a catcher’s steals and dashes the rest, and does not double a team’s', async () => {
     const was = { batting: [...BATTING], fielding: [...FIELDING] }
     BATTING.push(bat('g1', 'k', 'BOS'), bat('g2', 'k', 'BOS'))
     BATTING.slice(-2).forEach(l => { l.position = 'c' })

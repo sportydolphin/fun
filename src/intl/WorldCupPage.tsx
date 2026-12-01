@@ -3,7 +3,7 @@
 //
 // DRAWN WITH WPBL'S OWN PIECES wherever they are league-neutral (src/ui): the leader cards, the game
 // center's box score and play by play, the player card's career tables. A World Cup page should read
-// as the same site, and a fix to one of those pieces reaches both. Where WPBL draws a club's logo, a
+// as the same site, and a fix to one of those pieces reaches both. Where WPBL draws a team's logo, a
 // World Cup page draws the team's flag (`CountryBadge`, flags.ts).
 //
 // DEV ONLY UNTIL THE WORLD CUP GOES PUBLIC. App.tsx routes here only under `npm run dev`
@@ -110,7 +110,7 @@ function MedalLine({ medals }: { medals: Medals }) {
   )
 }
 
-/** A team's mark: its flag filling a round badge, as a club's logo fills WPBL's. A team with no flag
+/** A team's mark: its flag filling a round badge, as a team's logo fills WPBL's. A team with no flag
  *  (flags.ts says why Chinese Taipei has none) shows its IOC code on a neutral fill instead. Never a
  *  federation's or WBSC's own mark. */
 function CountryBadge({ team, size }: { team: string; size: number }) {
@@ -127,7 +127,7 @@ function TeamName({ team }: { team: string }) {
   )
 }
 
-/** The rule color a club's own color takes on WPBL's box score: one neutral for every country. */
+/** The rule color a team's own color takes on WPBL's box score: one neutral for every country. */
 const ACCENT = '#6b7280'
 
 function Loading() {

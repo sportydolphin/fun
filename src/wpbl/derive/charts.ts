@@ -7,7 +7,7 @@
 // controlled (FIP). Every one of them is a season figure the Stats tab already prints; nothing here invents a
 // stat, so a dot can always be checked against the table one tab over.
 //
-// REGULAR SEASON ONLY, like the Run value and Draft boards: a playoff series is four clubs' best
+// REGULAR SEASON ONLY, like the Run value and Draft boards: a playoff series is four teams' best
 // arms against each other, and mixing it into a season rate is the leak CLAUDE.md warns about.
 // The callers hand in seasons already cut to the regular season and the year on screen.
 

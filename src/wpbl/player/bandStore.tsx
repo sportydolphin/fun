@@ -6,7 +6,7 @@ import { TYPE_SCALE } from '../../ui/card'
 /**
  * Which phone panes' bands have scrolled out of view, held OUTSIDE the card's state.
  *
- * The header swaps the club for the player's name once the band scrolls away, and that swap
+ * The header swaps the team for the player's name once the band scrolls away, and that swap
  * happens mid-scroll, by definition. Kept as card state it re-rendered the whole card at that
  * moment: about 150ms of styling work on a mid-range phone, landing in the middle of the swipe
  * that caused it, every time the band crossed the top in either direction. As a store only the
@@ -37,11 +37,11 @@ export function createBandStore(): BandStore {
   }
 }
 
-/** The sheet header: the club, or the player's name once the band has scrolled out. */
+/** The sheet header: the team, or the player's name once the band has scrolled out. */
 export function BandAwareEyebrow({ store, index, name, children }: { store: BandStore; index: number; name: string; children: React.ReactNode }) {
   const hidden = useSyncExternalStore(store.subscribe, store.get, store.get)
   if (!hidden[index]) return <>{children}</>
-  // The NAME ALONE, in ordinary case: the header's small caps and letter-spacing are set for a club
+  // The NAME ALONE, in ordinary case: the header's small caps and letter-spacing are set for a team
   // nickname, and "Denae Benites · Heights" in them truncated to "DENAE BENITE…" beside Compare and
   // Copy link.
   return (
@@ -67,7 +67,7 @@ export function useBandObserver(
     // Each band is measured against ITS OWN SCROLLER, not the viewport. Against the viewport, a
     // card on its way in is "scrolled out" for as long as it is off screen: the desktop panel
     // slides in from the right edge and the phone sheet rises from the bottom, so for those 220ms
-    // the header named the player, then snapped back to the club once the card had landed. The
+    // the header named the player, then snapped back to the team once the card had landed. The
     // scroller moves with the band, so the slide no longer reads as a scroll. A pane's scroller is
     // still what clips it, so "out" keeps meaning scrolled out of the sheet.
     const scrollerOf = (el: HTMLElement): HTMLElement | null => {

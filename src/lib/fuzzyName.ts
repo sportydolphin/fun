@@ -83,7 +83,7 @@ export function fuzzyNameScore(name: string, query: string): number {
   return score
 }
 
-/** `items` that fit `query`, best first. `namesOf` is every name an item answers to (a club's city,
+/** `items` that fit `query`, best first. `namesOf` is every name an item answers to (a team's city,
  *  nickname and abbreviation), and the best of them counts. */
 export function fuzzyMatches<T>(items: readonly T[], query: string, namesOf: (t: T) => string[]): T[] {
   return items

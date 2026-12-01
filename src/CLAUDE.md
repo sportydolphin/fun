@@ -29,16 +29,16 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
 
 - **Borders: every outline is at least 3:1 against what is behind it, in both themes.** WCAG's
   floor for the edge of a component, and it covers anything bordered on all four sides: a card, a
-  chip, a button, a box nested in a card, a club's ring. Three tokens, in
+  chip, a button, a box nested in a card, a team's ring. Three tokens, in
   [`src/ui/card.tsx`](ui/card.tsx): `borderColor: 'outline'` (the theme's `palette.outline`,
-  which `CARD_BORDER` and `INNER_BORDER` also return) for a plain box, `edge(color)` for a club's
+  which `CARD_BORDER` and `INNER_BORDER` also return) for a plain box, `edge(color)` for a team's
   or a status's own color, which lifts it just far enough, and `ACCENT_EDGE` for the site blue.
   **Never fade a color with an alpha suffix to make a border** (`${teamColor}55`): fading can only
-  lower contrast, and most clubs' primaries are navy or brown, which is how the MLB bracket's
+  lower contrast, and most teams' primaries are navy or brown, which is how the MLB bracket's
   decided series came out at 1.2:1 on the dark page. `divider` is for the rule BETWEEN rows, one
   side only, and stays lighter on purpose. The layout sweep measures every outline on every page
   and fails the `layout` check under 3:1; exempt are row rules, anything disabled or deliberately
-  faded (an eliminated club at 50%), and anything sitting on a photo.
+  faded (an eliminated team at 50%), and anything sitting on a photo.
 
 - **Accessibility is checked twice, and both must stay clean.** The lint runs `eslint-plugin-jsx-a11y`:
   a click handler on something that is not a link or a button needs `pressable(fn)` from
@@ -47,7 +47,7 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   `onClick` beside the spread. A scrim or an event barrier is not a control and says so in a
   disable comment with the reason. The layout sweep runs axe-core on every page in both themes for
   text contrast and names: an icon-only control needs an `aria-label`, a decorative image `alt=""`.
-  **Never fade text with `opacity`** to make something recessive (an eliminated club, a heatmap
+  **Never fade text with `opacity`** to make something recessive (an eliminated team, a heatmap
   cell): it takes the text under 4.5:1 along with everything else. Use the secondary ink, and fade
   only the logo or the fill (`heatCell` in [`src/lib/contrast.ts`](lib/contrast.ts)).
 
@@ -72,7 +72,7 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
 
 - **A fixed px size in either section is one of three things, and only two of them scale.**
   Ordinary CSS has no equivalent of `zoom`, so every length now says what it is. A box **reserving room
-  for a string or a number** goes in `rem` (a rank column, a club-name column, the scoreboard
+  for a string or a number** goes in `rem` (a rank column, a team-name column, the scoreboard
   chip): it must grow with the type or it clips, and this is the one that bites, because a box
   sized in px around a font sized in rem looks perfectly right until someone enlarges the text.
   **Structure** goes through `chromePx()` (rail widths, a dialog's cap, a card's flex basis):

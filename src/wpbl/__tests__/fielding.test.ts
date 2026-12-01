@@ -74,7 +74,7 @@ describe('defenseIndex', () => {
     expect(at('g', 'SF', 'lf', 26)).toBe('d')
   })
 
-  it('answers only for the club whose sheet the name is on', () => {
+  it('answers only for the team whose sheet the name is on', () => {
     expect(at('g', 'BOS', 'ss', 13)).toBe(null)
   })
 })

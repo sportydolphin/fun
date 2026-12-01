@@ -245,10 +245,10 @@ last two rows, which say what they take instead.
 | `admin_traffic_sources(days_back, tz, passive)` | `landed` rows by referrer host × `utm` × installed app, and by landing route: loads, browsers, new browsers, and browsers engaged within 30 minutes; `since` |
 | `admin_daily_trend(section)` | `events_daily`'s all-events rows for one league (or `all`): events, browsers, users per UTC day. **Takes no window**: it is the whole history |
 | `admin_web_vitals(days_back, tz)` | real page loads: p75 LCP / INP / CLS / FCP / TTFB and the share under Google's "good" line, by device and section with rollups (null = all); and `shifts`, the elements that were the largest layout shift of loads over CLS 0.1, by route, ranked by how many such loads each one was |
-| `admin_user_roster(days_back, tz)` | one row per account: identity + auth.users email/provider/last sign-in, windowed activity and its WPBL/MLB split, favorite club, notification opt-ins, push devices, game reminders, series picks, feedback count, roles, MLB pick record |
+| `admin_user_roster(days_back, tz)` | one row per account: identity + auth.users email/provider/last sign-in, windowed activity and its WPBL/MLB split, favorite team, notification opt-ins, push devices, game reminders, series picks, feedback count, roles, MLB pick record |
 | `admin_set_user_role(target, want, granted, why)` | grant or revoke a `user_roles` row |
 | `admin_wpbl_award_votes()` | one row per fan-award and pick'em vote: category, choice, a stable HASH of the voter key, and when it was cast. **Takes no arguments and returns rows rather than `jsonb`**, unlike everything above it: it is a poll, not a window, and the table is one row per person per question. **It never returns the voter key.** Since Sep 10, 2026 a key is a user id, and knowing one is the whole of what lets a caller rewrite that person's ballot through `wpbl_cast_award_vote`, so a panel holding them would make every screenshot a set of credentials |
-| `admin_user_detail(target, days_back, tz, lim)` | one account: gap-filled daily series, browsers, first/last seen and lifetime total, then what they do (event names), where they go (WPBL tabs + routes), who they look at (players, clubs), what they searched for and did not find, their feedback, their series picks and their live game reminders |
+| `admin_user_detail(target, days_back, tz, lim)` | one account: gap-filled daily series, browsers, first/last seen and lifetime total, then what they do (event names), where they go (WPBL tabs + routes), who they look at (players, teams), what they searched for and did not find, their feedback, their series picks and their live game reminders |
 
 Two shared helpers: `admin_event_league(props, path)` and `admin_safe_tz(tz)`.
 
@@ -276,7 +276,7 @@ them are load-bearing:
   `_picked`, `_dismissed`, `_recents_cleared`, `search_finder_picked`) start that day and are read
   by `admin_search_palette`. Every open ends in one `picked` that left the box (an `example` row
   fills it with a sample question and keeps it open, so it is excluded) or one `dismissed`.
-  From the same day a pick of a player or club row that only the typo fallback found carries
+  From the same day a pick of a player or team row that only the typo fallback found carries
   `forgiving: true` (absent otherwise), counted per kind as `picks[].forgiving`; a question taken
   from Recent is `kind: 'recent'`, like a player taken from there. From Nov 28, 2026 a pick of a
   row that answered a question finished from what was typed (`completeQuestion`, "inher" read as
@@ -293,7 +293,7 @@ them are load-bearing:
 - **`via: 'sheet'` on `command_palette_opened`** (Nov 30, 2026): the box opened from a player or
   game sheet's own search button, which a phone's sheet carries because it covers the toolbar.
 - **`kind: 'context'` is a row of the page group** (Nov 30, 2026): the empty box's first group, the
-  page it was opened on (a player's game log, a club's roster). Its "Compare with…" row fills the box
+  page it was opened on (a player's game log, a team's roster). Its "Compare with…" row fills the box
   and keeps it open, so it is counted as `example`, with that title, like every pick that does not leave.
 - **`wpbl_search_picked` with `source: 'result'` is public in aggregate since Nov 30, 2026.**
   `wpbl_most_searched` (anon-callable, security definer) counts the browsers that picked each
@@ -302,7 +302,7 @@ them are load-bearing:
   signed in as the owner. Its rows and the WAR leaders pick as `kind: 'suggestion'` and
   `source: 'suggested'` (they were `recent` before), so a pick from the list never feeds its own count.
 - **Two events store typed text, and both only on a miss.** `wpbl_searched` keeps `q` when the
-  query matched nothing (no player, club, Find reading, ranking or pair), and since Oct 14, 2026
+  query matched nothing (no player, team, Find reading, ranking or pair), and since Oct 14, 2026
   `command_palette_dismissed` keeps it, in both sections, when the box was closed having offered
   no row at all for what was typed; `admin_search_palette` lists those as `missed`. Both drop it
   otherwise and cap it at 40 characters. Since Nov 20, 2026 `command_palette_picked` carries `title`, the
@@ -448,7 +448,7 @@ bearing:
 - **`props->>'teamId'` is shared by both sections and they do not mean the same thing.** A WPBL
   team id is our own slug, an MLB one is a StatsAPI integer. The first version of this grouped
   on the column raw and came back with `LA` on top of 136, 117, 139 and eight more, all of which
-  the panel would have drawn as an empty club badge. `players` and `teams` are scoped with
+  the panel would have drawn as an empty team badge. `players` and `teams` are scoped with
   `admin_event_league(props, path)`, and `teams` is joined to `wpbl_teams` so an id that
   resolves to nothing cannot reach the page. `actions`, `paths` and the series stay
   cross-section deliberately: they are what says this person reads MLB at all.

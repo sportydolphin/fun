@@ -4,20 +4,20 @@ import { seasonClubs, withSeasonClubs } from '../stats'
 import { buildRows } from '../stats/rows'
 import type { WpblBattingLine, WpblPitchingLine, WpblPlayer } from '../types'
 
-// A ROSTER ROW'S CLUB IS "NOW"; A SEASON'S BOARDS NEED "THEN". In November 2026 Alyssa Zettlemoyer
+// A ROSTER ROW'S TEAM IS "NOW"; A SEASON'S BOARDS NEED "THEN". In November 2026 Alyssa Zettlemoyer
 // was traded from New York to Boston, and the 2026 Players board filed her whole New York season
-// under Boston's club chip. These hold the rule that replaced the roster's club on those boards.
+// under Boston's team chip. These hold the rule that replaced the roster's team on those boards.
 
 const bat = (player_id: string, team_id: string | null, game_id: string) => ({ player_id, team_id, game_id })
 const roster = (id: string, team_id: string | null) => ({ id, team_id })
 
 describe('seasonClubs', () => {
-  it('names the club a player played for, not the one the roster holds now', () => {
+  it('names the team a player played for, not the one the roster holds now', () => {
     const clubs = seasonClubs([bat('z', 'NY', 'g1'), bat('z', 'NY', 'g2')], [], [roster('z', 'BOS')])
     expect(clubs.get('z')).toBe('NY')
   })
 
-  it('takes the club with the most games, a game counted once across batting and pitching', () => {
+  it('takes the team with the most games, a game counted once across batting and pitching', () => {
     const clubs = seasonClubs(
       [bat('t', 'NY', 'g1'), bat('t', 'LA', 'g3')],
       [bat('t', 'NY', 'g1'), bat('t', 'LA', 'g4')],
@@ -26,17 +26,17 @@ describe('seasonClubs', () => {
     expect(clubs.get('t')).toBe('LA')
   })
 
-  it('breaks a tie toward the club the roster holds now, then by id', () => {
+  it('breaks a tie toward the team the roster holds now, then by id', () => {
     expect(seasonClubs([bat('t', 'NY', 'g1'), bat('t', 'LA', 'g2')], [], [roster('t', 'NY')]).get('t')).toBe('NY')
     expect(seasonClubs([bat('t', 'NY', 'g1'), bat('t', 'LA', 'g2')], [], [roster('t', 'SF')]).get('t')).toBe('LA')
   })
 
-  it('ignores a line with no club and leaves out a player with no line', () => {
+  it('ignores a line with no team and leaves out a player with no line', () => {
     const clubs = seasonClubs([bat('a', null, 'g1')], [], [roster('a', 'SF'), roster('b', 'SF')])
     expect(clubs.size).toBe(0)
   })
 
-  it('relabels only the players whose club differs, keeping the others as they were', () => {
+  it('relabels only the players whose team differs, keeping the others as they were', () => {
     const a = { id: 'a', team_id: 'NY' }, b = { id: 'b', team_id: 'BOS' }
     const out = withSeasonClubs([a, b], new Map([['a', 'NY'], ['b', 'NY']]))
     expect(out[0]).toBe(a)
@@ -45,13 +45,13 @@ describe('seasonClubs', () => {
   })
 })
 
-// Over every archived season: the club named is always one the player has a line for that season.
+// Over every archived season: the team named is always one the player has a line for that season.
 const players = leagueTable<WpblPlayer>('wpbl_players')
 for (const season of archivedSeasons()) {
-  describe(`season clubs, ${season}`, () => {
+  describe(`season teams, ${season}`, () => {
     const batting = archiveTable<WpblBattingLine>('wpbl_batting_lines', [season])
     const pitching = archiveTable<WpblPitchingLine>('wpbl_pitching_lines', [season])
-    it('is a club the player has a line for', () => {
+    it('is a team the player has a line for', () => {
       const clubs = seasonClubs(batting, pitching, players)
       const played = new Map<string, Set<string>>()
       for (const l of [...batting, ...pitching]) if (l.team_id) played.set(l.player_id, (played.get(l.player_id) ?? new Set()).add(l.team_id))
@@ -61,9 +61,9 @@ for (const season of archivedSeasons()) {
   })
 }
 
-// The Players board's club chip, end to end through the row builder.
-describe('the Players board club chip', () => {
-  it('files a season under the club it was played for', async () => {
+// The Players board's team chip, end to end through the row builder.
+describe('the Players board team chip', () => {
+  it('files a season under the team it was played for', async () => {
     const { aggregateBatting, wpblQualifiers } = await import('../stats')
     const { hittingColumns, leagueLine } = await import('../statColumns')
     const p = (id: string, team_id: string) => ({ id, name: id, team_id, position: 'SS', active: true }) as unknown as WpblPlayer

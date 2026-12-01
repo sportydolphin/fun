@@ -32,7 +32,7 @@ export const P = {
   bg: '#0d1117', land: '#1f2735', coast: '#313c50', text: '#e6edf3', muted: '#9aa4b2',
   faint: '#6b7684', soft: '#c9d1d9', pin: '#ffffff', gold: '#e6c35c',
 }
-/** The four clubs in their DARK-surface accents, copied from WPBL_ACCENTS in
+/** The four teams in their DARK-surface accents, copied from WPBL_ACCENTS in
  *  src/wpbl/constants.ts rather than imported: that module pulls the team logos in as Vite
  *  assets, which an esbuild bundle for Node cannot load. Change them there, change them here. */
 export const CLUBS = [
@@ -96,7 +96,7 @@ export function text(x: number, y: number, s: string, size: number, fill: string
     `>${esc(s)}</text>`
 }
 
-/** The four clubs as a key, in a row or a column. Returns the SVG and how much room it took. */
+/** The four teams as a key, in a row or a column. Returns the SVG and how much room it took. */
 export function clubKey(x: number, y: number, f: Frame, dir: 'row' | 'column' = 'row', size = 14): string {
   const s = size * f.k
   return CLUBS.map((c, i) => {

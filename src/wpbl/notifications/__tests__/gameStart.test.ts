@@ -73,7 +73,7 @@ describe('WPBL game-start source', () => {
     expect(from).not.toHaveBeenCalled()
   })
 
-  it('names both clubs when a game is inside the lead window', async () => {
+  it('names both teams when a game is inside the lead window', async () => {
     localStorage.setItem(ALL_GAMES_KEY, '1')
     mockSupabase([gameIn(12)])
 

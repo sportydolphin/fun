@@ -2,8 +2,8 @@ import { regularSeasonLines, type SeasonGame } from './season'
 import type { League, LeagueGame, LeaguePlayer, RunValuePlay } from './types'
 
 /** What this module needs to know about a game: whether it counts, whether it has finished,
- *  who was on the other side of it, and how it came out. A play names only the batting club,
- *  so the pitcher's club is the other one in the pair; the score is what lets the last
+ *  who was on the other side of it, and how it came out. A play names only the batting team,
+ *  so the pitcher's team is the other one in the pair; the score is what lets the last
  *  half-inning of a finished game be measured at all (see `halfInningEndings`). */
 export type RunValueGame = SeasonGame &
   Pick<LeagueGame, 'status' | 'home_team_id' | 'away_team_id' | 'home_score' | 'away_score'
@@ -437,8 +437,8 @@ export interface PlayRunValue<T extends RunValuePlay = RunValuePlay> {
   /** Whether the play is a plate appearance, by `League.isPlateAppearance`. Optional so a value
    *  built by hand reads as before: a pitch sequence is a plate appearance. */
   pa?: boolean
-  /** The club in the field, worked out from the schedule. The play itself names only the club
-   *  batting, and a pitcher's leaderboard row has to show the club they were pitching for. */
+  /** The team in the field, worked out from the schedule. The play itself names only the team
+   *  batting, and a pitcher's leaderboard row has to show the team they were pitching for. */
   fieldingTeamId: string | null
   /** runs + after - before. Positive means the batting side gained. */
   value: number
@@ -572,7 +572,7 @@ export function runValueLeaders<P extends LeaguePlayer, T extends RunValuePlay>(
       row = {
         player: id ? byId.get(id) ?? null : null,
         name,
-        // The club that was batting is on the play. A traded player's July has to read as the club
+        // The team that was batting is on the play. A traded player's July has to read as the team
         // they played it for, which their roster row no longer knows.
         teamId: side === 'hitting' ? v.play.team_id : v.fieldingTeamId,
         pa: 0, value: 0, best: null,

@@ -33,7 +33,7 @@ that follows. Open work is what is left of the **second alignment pass** below t
 Oct 15 audit list is done), the plays mirror, and a
 decision after October (the note under item 12). Where these sit against the rest of the site is
 [ROADMAP-PRIORITIES.md](ROADMAP-PRIORITIES.md). The section now has
-WPBL's phone shell, history-backed sheets, a real path for every tab, club, player and game, a
+WPBL's phone shell, history-backed sheets, a real path for every tab, team, player and game, a
 postseason bracket, an offseason-aware Home, the desktop scale with no `zoom`, and a chunk per
 view. The offseason shape switches itself on at the last out of the World Series, not on the
 league's calendar (`homeStageOn` in `seasonPhase.ts`; the cron jobs keep `shared/mlbSeason.js`), and a
@@ -49,14 +49,14 @@ champion card leads Home for the week after it: nothing needs doing on the date.
    grid back and is remembered. The board math is `lib/statsBoard.ts`, shared with the grid.
    Pinned in `__tests__/statsBoard.test.ts` and `statsRankedList.test.tsx`.
 2. ✅ **Real `<a href>`s and an `<h1>` per page** (item 7, Oct 2, v1.117.0). Every row that opens a player,
-   a club or a game is now a link to its path (`lib/links.ts`): Leaders, the Stats grid, Standings
+   a team or a game is now a link to its path (`lib/links.ts`): Leaders, the Stats grid, Standings
    and the bracket, the odds board, rosters, box scores, Scores' game cards, Home's cards and the
    live card. A table row keeps its whole-width click through `rowClick`, with the link on the
-   name; a card holding a club chip does the same. Every page has exactly one `<h1>`
-   (`components/PageHeading.tsx`): Scores and Teams draw theirs, the other tabs, player and club
+   name; a card holding a team chip does the same. Every page has exactly one `<h1>`
+   (`components/PageHeading.tsx`): Scores and Teams draw theirs, the other tabs, player and team
    pages carry a hidden one, and a game sheet takes it over while its address is in the bar.
    Pinned in `__tests__/pageLinks.test.tsx`. Not converted: the Charts SVG marks, Predictor and
-   Live drama, the followed-players grid, and club logos inside schedule chips.
+   Live drama, the followed-players grid, and team logos inside schedule chips.
 3. ✅ **Leaders and Table, one job each** (item 7, Oct 2, v1.118.0). Leaders is the overview, the Table the
    full ranking. Each Leaders card ends in "All N ranked", a real link to the Table at
    `/mlb/stats?sort=<stat>` (`sort=` is on the address now, read on landing and on Back, and left
@@ -66,10 +66,10 @@ champion card leads Home for the week after it: nothing needs doing on the date.
    medal only for a place nobody shares. Pinned in `__tests__/leadersBoard.test.tsx`.
 4. ✅ **Readable color in both themes** (Oct 2, v1.118.0). MLB's colors were picked on dark, so on light
    the section blue, the status colors and team colors as text measured 1.9 to 3.8:1, and the
-   team cards' secondary white 2.1:1 on the red clubs. Text now goes through `ACCENT_TEXT`,
+   team cards' secondary white 2.1:1 on the red teams. Text now goes through `ACCENT_TEXT`,
    `TONE` (theme-keyed `--mlb-tone-*` in styles.css) or `textTone()` / `useTextTone()` for a
    color known only at runtime; white sits on `FILL` or the solid accent; `teamPalette` sizes
-   its secondary white per club and deepens Baltimore and Philadelphia's card a shade. Raw hexes
+   its secondary white per team and deepens Baltimore and Philadelphia's card a shade. Raw hexes
    stay for fills, bars and tints. A page-by-page audit (every MLB tab, team, player and game
    page, light and dark, phone and desktop) found nothing under 4.5:1 afterwards. Pinned in
    `__tests__/contrast.test.ts`. WPBL's bottom bar took the same fix in the same release: its
@@ -100,7 +100,7 @@ champion card leads Home for the week after it: nothing needs doing on the date.
 7. ✅ **Swipe pager with kept-alive tabs** (item 3's open note, Oct 3, v1.120.0). The five tabs sit
    in the shared `SwipeableViews`: swiped between on a phone, each returning to its own scroll,
    and kept mounted once visited on every width (`keepAlive`, new, since the pager rendered the
-   active panel alone above 600px). A player or club page draws over the pager, which stays
+   active panel alone above 600px). A player or team page draws over the pager, which stays
    mounted beneath it, so Back from a player opened off Home costs no requests where it rebuilt
    Home from nothing; the pager mounts with the first tab shown, so a cold landing on a player
    page does not pay for Home. Two things keep a hidden tab cheap (`lib/panelActive.ts`): its
@@ -174,7 +174,7 @@ champion card leads Home for the week after it: nothing needs doing on the date.
    Center is held at full height (`dialogFill` on ModalShell, MLB only; WPBL's dialogs still grow).
 12. ✅ **Player page rebuilt** (Oct 6). The customizable share card (four auto-picked stats, palette
    shuffle, PNG export) is gone; the page is WPBL's card, its parts shared in
-   `src/ui/playerCard.tsx`: the club band (bio, draft, MLB awards as ribbons, last-five form strip),
+   `src/ui/playerCard.tsx`: the team band (bio, draft, MLB awards as ribbons, last-five form strip),
    the full season line with league ranks (top ten lit; a rank opens the Stats table on that stat
    with the player picked out, which `handleStatCardClick` already did from the old card),
    Regular / Playoffs / Both, the game log (rows open Game Center), Advanced (WAR, wRC+, wOBA,
@@ -182,7 +182,7 @@ champion card leads Home for the week after it: nothing needs doing on the date.
    RISP), the pitch mix, a career table whose years open that season, the trend chart (kept),
    fielding, the contract and links out. Two-way seasons get WPBL's role
    tabs on a phone and stacked roles on a desktop; cameos are one line. A traded season now reads
-   its season total rather than the club with the most games. Data in `playerProfile.ts`, pinned in
+   its season total rather than the team with the most games. Data in `playerProfile.ts`, pinned in
    `__tests__/playerProfile.test.ts`; `useMlbState` lost its seventy player props for
    `playerSeason`. Back on a cold landing goes to the tab the page lights rather than off the site.
    *Oct 7:* a year menu on the season line with **Career** as its first choice (career totals,
@@ -192,7 +192,7 @@ champion card leads Home for the week after it: nothing needs doing on the date.
    on a phone); the header bar in one type style (`src/ui/headerBar.tsx`); the trend chart drawn at
    the card's width on a desktop instead of blown up to it, scrubbed sideways and scrolled
    vertically on a phone (`touch-action: pan-y`, only a tap selects); honors on one row with
-   "+N"; club stripes audited (Dodgers white, Angels navy, Brewers yellow, Guardians red). The same
+   "+N"; team stripes audited (Dodgers white, Angels navy, Brewers yellow, Guardians red). The same
    year menu is on WPBL's card, showing a plain label until a player has a second season.
 
 **Before deciding what moves into More**, read "MLB: what gets used" on `/admin` (item 1) once
@@ -214,8 +214,8 @@ October is over; it is the first real measurement of which Home cards are used.
   players declaring free agency (`DFA` on the wire, not a designation, which is `DES`) and Rule 5
   picks. It drops minor-league contracts in both modes: over Nov 1 to Dec 15, 2025, 234 of 279
   signings were minor-league deals. The free-agent class declares all at once the day after the
-  World Series, so on the card only the followed club's free agents show; the full list keeps every
-  one, and its club filter answers "who left my team". The filter is `lib/rosterMoves.ts`, pinned
+  World Series, so on the card only the followed team's free agents show; the full list keeps every
+  one, and its team filter answers "who left my team". The filter is `lib/rosterMoves.ts`, pinned
   in `__tests__/rosterMoves.test.ts`. *Not built:* a page of its own, and tracking the free-agent
   class to where each player signs. Read "MLB: what gets used" on `/admin` in December before
   building either.
@@ -224,7 +224,7 @@ October is over; it is the first real measurement of which Home cards are used.
   row, the bracket, Standouts and Happening Now leave, the two pick games share `WinterGames.tsx`,
   and the cards are ordered by `WINTER_ORDER` (`display: contents` on a phone). A winter load went from
   36 data requests and a poll a minute to 25 and none. The rest of that audit shipped the same day
-  (v1.205.0): division winners, a winter pool of report boards, the club's moves on its card, Hot Stove
+  (v1.205.0): division winners, a winter pool of report boards, the team's moves on its card, Hot Stove
   ranked by kind of move, Milestone Watch leading with the next marks. Read "MLB: what gets used" in
   December to see whether readers use them.
 - **The plays mirror (second pass, item 6, step 4) is unblocked, with a budget.** Ops item 4
@@ -249,8 +249,8 @@ will actually see all winter. The functional items do not wait.
 **Functional, in order:**
 
 1. ✅ **Share cards for MLB links** (Oct 9). Only `functions/wpbl/` rewrote `og:` tags, so a shared
-   MLB player or game link unfurled as the generic site card. A player now unfurls with club,
-   season line and the headshot on the club color; a game with the score, status and series.
+   MLB player or game link unfurled as the generic site card. A player now unfurls with team,
+   season line and the headshot on the team color; a game with the score, status and series.
    See "Link previews, MLB" in ARCHITECTURE.md.
 2. ✅ **Short links for MLB players, games and series** were already there (`/m/<code>`,
    `functions/m/`), and every MLB copy-link button uses them. Listed so nobody builds them twice.
@@ -270,7 +270,7 @@ will actually see all winter. The functional items do not wait.
    player card (Follow and Compare drop their words on a phone and in the side panel, where all
    four did not fit), the More menu and the footer. Pinned in `__tests__/compare.test.ts` and the
    edge cases in `routes.test.ts`. ✅ *Follow-ups, Oct 9 (v1.133.0):* any season, as `?season=`,
-   which the player card's Compare chip carries from its year menu (the club in each head is the
+   which the player card's Compare chip carries from its year menu (the team in each head is the
    one that season was played for); and the pair's skeleton is sized from the two bios, which land
    first and are usually cached, so a pitcher pair reserves a Pitching card and a hitter against a
    pitcher both cards and the duel. Still a guess with no bio in hand: a cold pitcher pair grows
@@ -311,9 +311,9 @@ will actually see all winter. The functional items do not wait.
       in `routes.ts`, where it was spelled out by hand in the shell, the state and the URL code.
       Pinned in `__tests__/seasonGrid.test.ts`. *Linked through, Oct 10:* everything on both boards
       is on the address (`?lb=`, `?season=`, `?sort=`, and Fielding's `?pos=` and `?team=<slug>`, a
-      club filter), held in `useMlbState` so Back restores it; the URL sync now writes the board's
-      own history snapshot, so a field added there reaches the address with no second list. A club
-      page links "Team batting", "Team pitching" (the club picked out and scrolled to) and
+      team filter), held in `useMlbState` so Back restores it; the URL sync now writes the board's
+      own history snapshot, so a field added there reaches the address with no second list. A team
+      page links "Team batting", "Team pitching" (the team picked out and scrolled to) and
       "Fielding" (its fielders, on innings, bar off); each position in a player card's Fielding
       section links that position's board with the player picked out, turning the bar off if they
       do not clear it. All of these are real `<a href>`s (`openGridBoard`). The glossary gained TC,
@@ -321,9 +321,9 @@ will actually see all winter. The functional items do not wait.
       Players included, as `?dir=asc|desc`, written only when the column is turned round from its
       natural order. Teams and Fielding take the section's Regular season / Playoffs / Both, shared
       with Players and Leaders (`?games=`): the playoffs are StatsAPI's `gameType=P`, and Both is
-      the halves summed per club and per player-position (`combineTeamLines`,
-      `combineFieldingSplits`), rates rebuilt from the counts. Fielding's bar uses the club's games
-      in the same slice, so a playoff catcher qualifies on half the club's playoff games. A club
+      the halves summed per team and per player-position (`combineTeamLines`,
+      `combineFieldingSplits`), rates rebuilt from the counts. Fielding's bar uses the team's games
+      in the same slice, so a playoff catcher qualifies on half the team's playoff games. A team
       page or player card opens its board on the regular season, which is what both show.
       On a phone the sorted column is frozen beside the name, as Players' is, on the same styles
       (`frozenSx` in `views/statsTable.tsx`, lifted out of Players).
@@ -361,7 +361,7 @@ will actually see all winter. The functional items do not wait.
       season from 2000. 35 of 2000's listed finals have StatsAPI box scores with nobody in them and
       are not stored. Before 2000 waits on two things: the Pitches thrown board standing aside for
       seasons without pitch counts (mostly missing before the late 1980s), and a duplicate check on
-      the old schedules (1920 lists more finals than its clubs could have played).
+      the old schedules (1920 lists more finals than its teams could have played).
    4. *Plays and pitches in the mirror,* then Pitch by pitch and Run value. MLB's run-expectancy
       table built from our own plays is a free check against published RE24. *Gated Oct 10* on
       database headroom; *cleared Oct 11* by the audit's ops item 4 in ROADMAP-WPBL.md. One season
@@ -373,7 +373,7 @@ will actually see all winter. The functional items do not wait.
       neutral columns (`FieldingGameLine` in `league/types.ts`: po, a, e, dp, pb, sba, ci), written
       by `sync-mlb-lines.mjs` from the same box scores it already reads (StatsAPI's per-player
       `stats.fielding`), a column on `mlb_season_lines`, and a backfill. Measure 2026 first: roughly
-      40k rows a season (eight-odd fielders a club a game) if written only for a game with a play,
+      40k rows a season (eight-odd fielders a team a game) if written only for a game with a play,
       as WPBL's feed does. Then the board
       is wiring: pass `fielding` to `runFinder`, add Fielding examples, and hand MLB's parser
       `['hitting', 'pitching', 'fielding']` in `finderSearch.ts` and `views/FindView.tsx`. A box score
@@ -392,7 +392,7 @@ will actually see all winter. The functional items do not wait.
 
    Every new board is a route (`routes.ts`, `seo.ts`, `_redirects`, the sitemap, pinned in
    `routes.test.ts`) and a layout-sweep route, so it ships with a `sweep:record --merge` of its reads.
-   Thirty clubs against WPBL's four: anything WPBL lays out per club (team chips, a Teams board's
+   Thirty teams against WPBL's four: anything WPBL lays out per team (team chips, a Teams board's
    frozen column) needs a 30-row shape on MLB.
 
 **Visual, after Nov 1, in order:**
@@ -418,7 +418,7 @@ will actually see all winter. The functional items do not wait.
    `defaultBorder` now returns `CARD_BORDER`'s values, so the cards not converted draw the same
    outline. The board rows take `TYPE_SCALE`, and `leaderboards.tsx` is the first MLB file on the
    type-scale test's adopted list. Pinned in `__tests__/boardCard.test.tsx`.
-   *Kept as they are:* Standouts and On Fire / Ice Cold, whose frames are the club's color and
+   *Kept as they are:* Standouts and On Fire / Ice Cold, whose frames are the team's color and
    gradient (a hero card, like WPBL's Last game, not a list card); and the scoreboard, bracket
    and live cards, which retire on Nov 1. `TabTitle` goes with item 2, which is what it is for.
    `TeamBadge` and `LeaderRow` stay in WPBL: both read WPBL's own logos, portraits and player
@@ -456,7 +456,7 @@ will actually see all winter. The functional items do not wait.
    ✅ *The switch keeps the page, Oct 9:* the toolbar's MLB | WPBL switch lands on the same tab in
    the other league (Standings to Standings, any of MLB's three Stats boards to WPBL Stats, WPBL
    Stats to MLB's Table), and the glossary and Compare likewise; a player, game or series goes to
-   Home, a club page to Teams (`src/sectionSwitch.ts`). A kept-alive WPBL now reads its tab off an
+   Home, a team page to Teams (`src/sectionSwitch.ts`). A kept-alive WPBL now reads its tab off an
    address it did not push, where it used to fall back to Home under any WPBL path.
 2. **Visible page titles.** Every WPBL page opens with one ("WPBL Standings"); MLB's `<h1>` is
    hidden, so its pages open on a row of pills. *Home done Oct 9 (v1.135.0):* "Major League
@@ -486,13 +486,13 @@ will actually see all winter. The functional items do not wait.
    strip; its caption is the footer ("124 hitters · 2026 MLB · Qualified · sort by any column
    heading"). The header is WPBL's small labels with the league average folded in under each rate
    (`leagueLine` in `lib/statsBoard.ts`, summed from the board's own playerPool=All rows, which
-   match the 30 clubs' totals exactly; none on a career board). Every row is drawn, in the capped
+   match the 30 teams' totals exactly; none on a career board). Every row is drawn, in the capped
    scroll box, where "Load 50 more" paged it. The qualifying bar and the regular / playoffs / all
    choice are WPBL's chips (`src/ui/FilterChip.tsx`, moved out of WPBL's StatsView). The phone's
    ranked list is unchanged. Still MLB's own: the medals, the headshots and the sort colors.
 5. ✅ **One box score and one play row** inside Game Center (Oct 10). The drawing is
    `src/ui/gameCenter.tsx`, WPBL's, and each section feeds it: `BoxTable` (centered cells, muted
-   zeros, the pinned name column, a totals row under the club's color, fitted on a phone),
+   zeros, the pinned name column, a totals row under the team's color, fitted on a phone),
    `BoxTeamHeading` and `BoxTeamSwitch` (underline tabs, where MLB had pills), `HalfHeading`
    ("Top 6th · CLE · vs A. Kay", then +N and the score after) and `PlayRow` (the green rail, the
    batter in weight, the runners underneath, the count and the bases and outs the play left at
@@ -510,13 +510,13 @@ will actually see all winter. The functional items do not wait.
    to MLB's and everything else on Stats to Leaders. The rest of each row is the league's own.
    ✅ *One look, Oct 9 (v1.142.0):* both Leaders boards draw `src/ui/leaders.tsx`'s card: five
    rows, ranks as numbers with the top three in the accent and "T-2" for a shared place, no medals,
-   a portrait and the club's mark beside the name, "See all ›" in the header, and the hovered player
+   a portrait and the team's mark beside the name, "See all ›" in the header, and the hovered player
    lit across every card. MLB's default cards are WPBL's eight in WPBL's order (Walks for Runs, and
    seven on pitching, since FIP is no StatsAPI leader category); the table's default sort moved to
    `TABLE_DEFAULT_SORT` so it no longer rides on that list. MLB's Players grid takes WPBL's row: a
-   20px club logo where the 35px headshot was (rows 42px, were 56), centered cells in WPBL's sizes and
+   20px team logo where the 35px headshot was (rows 42px, were 56), centered cells in WPBL's sizes and
    tint, and competition ranks on the sorted column. Kept apart: MLB's season and stat pickers,
-   WPBL's Advanced view and club chips. The predictions and Survivor boards keep their medals:
+   WPBL's Advanced view and team chips. The predictions and Survivor boards keep their medals:
    those are games, not stats.
    ✅ *One page, Oct 9 (v1.143.0):* measured element by element at 375, 760, 960 and 1440, the
    title, board tabs, controls, first card and table of both Stats tabs now share every edge.
@@ -526,11 +526,11 @@ will actually see all winter. The functional items do not wait.
    controls are WPBL's; the table's height cap is WPBL's. WPBL's Leaders spans the bleed rather than
    capping at 1150. Card titles are title case, MLB's labels word for word. MLB's scope is WPBL's
    chips and words ("Regular season / Playoffs / Both"). MLB's phone list takes WPBL's header (Player,
-   the league average), club logos, its "Show all N players" foot (`src/ui/ExpandRow.tsx`) and its
+   the league average), team logos, its "Show all N players" foot (`src/ui/ExpandRow.tsx`) and its
    footer row with the Full table switch inside the frame, and the foot's words are WPBL's ("10 of
    124 players · qualified only · 2026 season"). ✅ *The last measured difference, Oct 10:* WPBL's
-   control row is 1164px with its five club chips, so below `lg` it wrapped and the table sat 42px
-   under MLB's at 960. Below `lg` the clubs are one `FilterSelect` ("All clubs"), as MLB's season
+   control row is 1164px with its five team chips, so below `lg` it wrapped and the table sat 42px
+   under MLB's at 960. Below `lg` the teams are one `FilterSelect` ("All teams"), as MLB's season
    is; and MLB's scope chips take WPBL's 6px gap, without which MLB's row overflowed by a pixel at
    760. The table now starts at the same y on both at 760, 960, 1100 and 1440.
    ✅ *One table, Oct 10 (v1.144.0):* the last of what read as two products.
@@ -541,7 +541,7 @@ will actually see all winter. The functional items do not wait.
    - The desktop table stops at 25 rows in both sections (`TABLE_CAP`) with "Show all N players".
    - MLB's columns are WPBL's, in WPBL's (Baseball-Reference's) order: G, PA, R and the TB to IBB
      tail added, K labeled SO, 1B gone. Cells, header and padding are WPBL's; the line under a name
-     is the position (SP / RP for pitchers), and portraits wear the club's second color.
+     is the position (SP / RP for pitchers), and portraits wear the team's second color.
    - MLB has Advanced (`src/mlb/lib/advanced.ts`): WPBL's columns, computed from the season line
      except wOBA and wRC+, which come from StatsAPI's sabermetrics and only for a regular season.
    - Both headers are two rows, the labels and then a pinned "League avg" row
@@ -551,18 +551,18 @@ will actually see all winter. The functional items do not wait.
      aside, and vertical scroll handed to the page until the board pins. Both tables lock a drag to
      one axis (`src/ui/useAxisLock.ts`).
    ✅ *Park factors, Oct 10 (v1.146.0):* OPS+ and ERA+ on a season board are park adjusted, by the
-     club's run factor from StatsAPI's home and road team splits over three seasons, halved for the
+     team's run factor from StatsAPI's home and road team splits over three seasons, halved for the
      road half (`fetchParkFactors` in `src/mlb/apiSeasonStats.ts`). Coors reads highest and Seattle
      lowest, and OPS+ now sits beside wRC+ instead of apart from it. The splits endpoint answers 50
      of 60 rows without a `limit`; a year that comes back short is dropped. A traded player takes
-     the club StatsAPI files the season under; a career board stays unadjusted.
+     the team StatsAPI files the season under; a career board stays unadjusted.
 
 7. ✅ **One copy of each shared control and board** (Oct 12). What each section still drew for
    itself moved to `src/ui/`: the filter chip (WPBL's browse pages and MLB's `PillChip` onto
    `FilterChip`, with `ChipRow` and the new-item dot), the navigation pill (`SegNav`, which replaced
    MLB's `SegControl`), the info dot (MLB's `InfoTip` onto `InfoDot`), the heading drawing
    (`heading.tsx`; who owns the h1 stays per section), the game-line row (`gameLine.tsx`), and the
-   Bests and Find boards (`bestsBoards.tsx`, `finderBoard.tsx`), and the game preview (`gamePreview.tsx`, Oct 15, in WPBL's look: club marks in the legend, MLB's probable starters kept as its own slot), so each section's view now only
+   Bests and Find boards (`bestsBoards.tsx`, `finderBoard.tsx`), and the game preview (`gamePreview.tsx`, Oct 15, in WPBL's look: team marks in the legend, MLB's probable starters kept as its own slot), so each section's view now only
    feeds its own data, controls and row parts. Filter chips and nav pills are taller on a touch
    screen only. Two guards keep it that way: `src/__tests__/sectionParity.test.ts` fails on a
    component file name in both `wpbl/` and `mlb/` without a written reason, and the type-scale test
@@ -648,7 +648,7 @@ the 368 preload links in the built `index.html` are by design, the MLB ones iner
 `<template>` (`scripts/vite-plugin-wpbl-preload.mjs`).
 
 **Stays different, on purpose:** predictions, Milestones, Roster Moves, Live Drama and follow a
-team only make sense with thirty clubs (follow a team was dropped for WPBL's four), and each
+team only make sense with thirty teams (follow a team was dropped for WPBL's four), and each
 league keeps its own color on the section switch.
 
 ## Aligning with WPBL (Sep 27, 2026) 🎯⚙️
@@ -670,7 +670,7 @@ goes first and the rest is winter work.
 | Overlays | ✅ *Fixed Sep 28 to 30 (item 4).* Were 10 hand-rolled `position: fixed` boxes: centered, 26px close, `backdropFilter` blur (the cost WPBL removed), not portalled | `ModalShell`: portalled, a bottom sheet on a phone with drag to dismiss |
 | Back | ✅ *Fixed Sep 28 (item 4).* Back with Game Center open leaves the section entirely (lands on `/wpbl`), because no MLB modal is a history entry | Every modal is a history entry; Back closes it |
 | URLs, SEO | ✅ *Paths done Oct 2 (item 4), hrefs and headings Oct 2 (item 7), the address driving the state Oct 3.* Was one URL, `/mlb?view=&pid=`, so one title and nothing indexable; 8 `href`s against 201 `onClick`s (the scoreboard's "Box →" is a plain div); no `<h1>` | A path per tab, player, game and team; `linkTo()`; `PageHeading` |
-| Requests | ✅ *Fixed Sep 28 (item 5).* Was **107 on Home mount**, 60 of them per-team stats (`fetchTeamRankings`, 30 clubs x 2 groups) that `/teams/stats?sportIds=1` answers in 2 | 24 on Home |
+| Requests | ✅ *Fixed Sep 28 (item 5).* Was **107 on Home mount**, 60 of them per-team stats (`fetchTeamRankings`, 30 teams x 2 groups) that `/teams/stats?sportIds=1` answers in 2 | 24 on Home |
 | Loading | ✅ *Chunk per view in v1.115.1; skeletons on Scores, Standings, the bracket and the predictor (item 5).* Was no skeletons, "Loading…" text, all views in one chunk | Skeletons, lazy modals, last-good seeds |
 | Stats on a phone | Open (item 7). A wide spreadsheet in a nested scroller (`maxHeight: calc(100vh - 280px)`); sorted by OPS with the OPS column off screen | Ranked list with a sort sheet |
 | Desktop | ✅ *Fixed in v1.115.0*: off `zoom: 1.4`, onto the same 1.25 ramp as WPBL | `--app-type` / `--app-chrome`, `chromePx()` |
@@ -690,7 +690,7 @@ goes first and the rest is winter work.
    listed reason. Four postseason shapes came with it:
    - **Canceled is not final.** Sep 27's BAL@NYY (rain, `codedGameState` "C") rendered as
      "FINAL 0–0"; only a postponement was recognized.
-   - **Stand-in clubs** ("HOU/CWS", id 5528) are shown but cannot be picked, by people or bots,
+   - **Stand-in teams** ("HOU/CWS", id 5528) are shown but cannot be picked, by people or bots,
      since a pick against the stand-in's id can never resolve.
    - **Placeholder start times** (`startTimeTBD`, published as 07:33Z) print "TBD" and are never
      counted down to or pushed against.
@@ -729,11 +729,11 @@ goes first and the rest is winter work.
    `FullscreenEntry` so Back leaves fullscreen rather than the page. `ModalShell` now gives Escape
    to the newest shell only, since two stacked sheets each called `history.back()` on one key.
    *Done Oct 2 (v1.112.0), the real paths* (`src/mlb/routes.ts`): `/mlb/scores`,
-   `/mlb/standings`, `/mlb/leaders`, `/mlb/stats`, `/mlb/charts`, `/mlb/teams`, one page per club
+   `/mlb/standings`, `/mlb/leaders`, `/mlb/stats`, `/mlb/charts`, `/mlb/teams`, one page per team
    at `/mlb/teams/<nickname>` (`red-sox`, `blue-jays`: what a fan types, where an abbreviation is
    not), and `/mlb/players/<name>-<id>`, which resolves on the id alone since MLB has real
    namesakes. Every tab is a real link, each page has its own title and canonical, the tabs and
-   clubs are in the sitemap (players deliberately are not), and `routes.test.ts` pins the
+   teams are in the sitemap (players deliberately are not), and `routes.test.ts` pins the
    redirects, sitemap and tags together. `functions/mlb/` 301s every old `?view=` / `?pid=` /
    `?tid=` link onto its path, keeping `open=` so the notification URLs still open their board,
    and answers a real 404 for a player URL naming nobody. Each tap now pushes its DESTINATION's
@@ -745,19 +745,19 @@ goes first and the rest is winter work.
    in the bar exactly while the sheet is up and Back takes it away. `views/GameRoute.tsx` opens
    one from an address (cold, the bell, Forward, the old `?open=game`), seating Scores beneath a
    cold landing so Back cannot land on the same address and reopen it. Each game titles itself
-   with its clubs, score and date (`state/gameSeo.ts`). The edge 404s a pk that is no game the
+   with its teams, score and date (`state/gameSeo.ts`). The edge 404s a pk that is no game the
    scoreboard shows and 301s the old `open=game` push links; games stay out of the sitemap, as
    players do. The game-start push now opens any game, where the team card used to drop one
-   that was not the followed club's. *Done Oct 3 (v1.119.2):* the address drives `useMlbState`
+   that was not the followed team's. *Done Oct 3 (v1.119.2):* the address drives `useMlbState`
    (Handoff item 6).
    *Done Oct 2 (v1.113.0), Regular / Playoffs / All* on the Leaders and Table boards
    (`lib/gameScope.ts`, `games=` on the address). StatsAPI serves the postseason as `gameType=P`
    and has no combined pool, so All is summed per player with every rate rebuilt from its counts.
-   The postseason qualifier is MLB's 3.1 PA / 1 IP per team game counted per club, since the
+   The postseason qualifier is MLB's 3.1 PA / 1 IP per team game counted per team, since the
    regular rule's single bar with its 30 PA floor emptied every board for the first week. Career
    playoffs have no qualified pool in StatsAPI at all, so that board is built from volume with a
    bar of ours (100 PA, 40 IP), and career offers no All.
-5. 🟡 **Load cost.** *Done Sep 28:* one `/teams/stats` read per group replaces the 60 per-club
+5. 🟡 **Load cost.** *Done Sep 28:* one `/teams/stats` read per group replaces the 60 per-team
    reads behind a team's league ranks and the Visualize charts. *Done Oct 1, layout shift:* field
    CLS was 0.227 at p75 on phones (Google's "poor" starts at 0.25), measured with headless Chrome
    at 0.35 on a fresh Home load and 0.29 on desktop. The late bracket alone was 0.35; the standout
@@ -789,10 +789,10 @@ goes first and the rest is winter work.
 5c. ✅ **Home knows the regular season is over** (Oct 1, `seasonPhase.ts`). Not in the original
    plan either: an audit at 375px found Home still drawing the regular season a week into October
    (a Wild Card race at 0% down the column, On Fire over a window with no games, streaks called
-   "active", a followed club eliminated a week earlier leading the page). The phase comes from the
+   "active", a followed team eliminated a week earlier leading the page). The phase comes from the
    league's own `/seasons` calendar, plus a check for a makeup still to be played, and fails toward
-   the regular season. Past it: a club that is out shrinks to one line under the picks and says how
-   its season ended; a club still playing keeps its card with its series line; standouts are built
+   the regular season. Past it: a team that is out shrinks to one line under the picks and says how
+   its season ended; a team still playing keeps its card with its series line; standouts are built
    from postseason box scores; the race card, On Fire / Ice Cold and the remaining-schedule boards
    step aside; Milestone Watch leads with the season's reached marks and drops season totals that
    can no longer fall. The 30-logo team picker that led a new reader's feed is a one-line prompt

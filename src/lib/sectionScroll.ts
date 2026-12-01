@@ -1,4 +1,4 @@
-// "Take me to this part of the next page": the search's "Dodgers roster" row opens the club's page
+// "Take me to this part of the next page": the search's "Dodgers roster" row opens the team's page
 // and asks it to scroll to the roster.
 //
 // NOT A URL HASH. Both sections write their own address on every navigation (WPBL's urlFor, MLB's
@@ -9,7 +9,7 @@
 //
 // The page may draw the part only once its data lands, so the request waits, for a few seconds,
 // for an element with the id to exist. Without the limit a request whose page never drew that part
-// (a club with no roster loaded yet) would fire on some unrelated visit much later.
+// (a team with no roster loaded yet) would fire on some unrelated visit much later.
 
 import { useEffect, useReducer, useState } from 'react'
 import { scrollBehavior } from './motion'

@@ -83,7 +83,7 @@ describe('the /player card by role', () => {
 })
 
 describe("the /player card's uniform number", () => {
-  it('leads the line, ahead of the position and the club', () => {
+  it('leads the line, ahead of the position and the team', () => {
     expect(subject('3')).toBe('#3 · CF · Los Angeles Queens')
   })
 

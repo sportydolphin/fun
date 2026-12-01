@@ -177,7 +177,7 @@ describe('extra bases', () => {
 })
 
 describe('runnerIds', () => {
-  it('prefers the player of that name who batted for the club in that game', () => {
+  it('prefers the player of that name who batted for the team in that game', () => {
     const plays = [play({ game_id: 'g1', team_id: 'away', batter_id: 'diana-ny', batter_name: 'Diana Ibarra' })]
     const ids = runnerIds(plays, [{ id: 'diana-ny', name: 'Diana Ibarra' }, { id: 'diana-la', name: 'Diana Ibarra' }])
     expect(ids('g1', 'away', 'Diana Ibarra')).toBe('diana-ny')

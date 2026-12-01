@@ -248,7 +248,7 @@ export default function PhotoTagPage() {
               </Box>
             ))}
             {picked.length === 0 && taggedOptions.length === 0 && (
-              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Search below, or pick a club, to tag someone.</Typography>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Search below, or pick a team, to tag someone.</Typography>
             )}
           </Box>
 
@@ -271,7 +271,7 @@ export default function PhotoTagPage() {
               onEnter={() => { if (matches[0]) pick(matches[0]) }} />
           </Box>
 
-          {/* Narrow by club, for a fan who knows the cap before the face. One row, scrolling sideways
+          {/* Narrow by team, for a fan who knows the cap before the face. One row, scrolling sideways
               on a phone rather than wrapping into a block. */}
           <Box sx={{ mt: 1 }}>
             <ChipRow mb={0}>
@@ -374,14 +374,14 @@ function EndNote({ title, body }: { title: string; body: string }) {
 
 /** The page before the queue lands, drawn as the loaded page (src/CLAUDE.md) from the same pieces:
  *  the progress line, the frame at its fixed height, the picks row, the two actions, the search and
- *  the club chips, each in the box the loaded one takes. */
+ *  the team chips, each in the box the loaded one takes. */
 function TagSkeleton() {
   return (
     <Box aria-hidden sx={COLUMN_SX}>
       <ProgressLine text={<TextGhost>00 of 000 tagged</TextGhost>} />
       <Box sx={FRAME_SX}><Skeleton variant="rectangular" sx={{ position: 'absolute', inset: 0, height: '100%', bgcolor: 'grey.900' }} /></Box>
       <Box sx={{ display: 'flex', alignItems: 'center', mt: 1.25, minHeight: chromePx(36) }}>
-        <Typography sx={{ fontSize: TYPE_SCALE.meta }}><TextGhost>Search below, or pick a club, to tag someone.</TextGhost></Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.meta }}><TextGhost>Search below, or pick a team, to tag someone.</TextGhost></Typography>
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)', gap: 1, mt: 1 }}>
         <Pill onClick={() => {}} disabled>Skip</Pill>

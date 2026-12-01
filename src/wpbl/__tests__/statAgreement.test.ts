@@ -13,7 +13,7 @@ import { countsInStandings } from '../../league/season'
 import type { WpblBattingLine, WpblFieldingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
 // ONE NUMBER, EVERY PATH. The same stat is computed by more than one piece of code (the Players
-// board's totals, Find's season rows, a club's box score from both sides), and each is right on its
+// board's totals, Find's season rows, a team's box score from both sides), and each is right on its
 // own tests. These hold them to each other over every archived season, where a disagreement is a
 // figure on the site that differs by page. None pins a number: a correction moves the archive.
 
@@ -60,7 +60,7 @@ for (const season of archivedSeasons()) {
   })
 
   // ── A game's box score, from both sides ─────────────────────────────────────
-  // What one club's batters did is what the other club's pitchers and fielders allowed. The feed
+  // What one team's batters did is what the other team's pitchers and fielders allowed. The feed
   // writes the two halves separately, so a slip in either shows as a disagreement here. Two of
   // 2026's are the league's own and accepted, named by game and check, so a new one fails.
   describe(`each box score agrees with itself, ${season}`, () => {
@@ -99,7 +99,7 @@ for (const season of archivedSeasons()) {
     it('accepts nothing that is gone', () => { expect(stale).toEqual([]) })
 
     // The feed charges every steal to the catcher AND the pitcher; `catcherSteals` keeps the
-    // catcher's. A club's steals allowed must then be exactly what the other clubs' runners stole.
+    // catcher's. A team's steals allowed must then be exactly what the other teams' runners stole.
     it('charges each steal once, to the catcher', () => {
       const allowed = catcherSteals(fielding, batting, games).byTeam
       const counted = games.filter(countsInStandings).map(g => g.id)

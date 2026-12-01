@@ -45,12 +45,12 @@ const SIDE_WORDS: [RegExp, NonNullable<RosterAsk['side']>][] = [
   [/(?<![a-z])(?:hitters?|batters?|hitting|batting|bats)(?![a-z])/, 'hitting'],
   [/(?<![a-z])(?:pitchers?|pitching|arms)(?![a-z])/, 'pitching'],
 ]
-// What may be left once the status, the club, the side and the stat are out: words a list is asked
+// What may be left once the status, the team, the side and the stat are out: words a list is asked
 // with. Anything else is a different question ("re-signed whitmore" is a player's), so no row.
 const FILLER = /(?<![a-z0-9])(?:the|a|an|who|whos|who's|is|are|was|were|for|of|in|on|by|with|and|all|list|players?|stats?|roster|rosters|lineup|best|top|leaders?|leading|s|their|club|team|20\d\d)(?![a-z0-9])/g
 
-/** The 2027 roster question in `text`, or null. Needs a status word, or a club with "2027" or "next
- *  season" beside it ("Boston roster" alone is the club's page), or "2027 rosters" for every club. */
+/** The 2027 roster question in `text`, or null. Needs a status word, or a team with "2027" or "next
+ *  season" beside it ("Boston roster" alone is the team's page), or "2027 rosters" for every team. */
 export function parseRosterAsk(text: string, clubs: readonly FinderClubAlias[] = WPBL_FINDER_CLUBS): RosterAsk | null {
   let rest = ` ${foldName(text).replace(/[?!.,']+/g, ' ').replace(/\s+/g, ' ')} `
   let filter: RosterAsk['filter'] | null = null
@@ -85,7 +85,7 @@ export function parseRosterAsk(text: string, clubs: readonly FinderClubAlias[] =
 }
 
 /** The filter the ask means, given the statuses: `unplaced` becomes whichever unplaced kind the
- *  players have (the most common one, should a window leave clubs in different places). */
+ *  players have (the most common one, should a window leave teams in different places). */
 export function resolveRosterAsk(ask: RosterAsk, statuses: ReadonlyMap<string, RosterStatus>): RosterFilter | null {
   if (ask.filter.kind !== 'unplaced') return ask.filter
   const counts = new Map<RosterKind, number>()
@@ -110,7 +110,7 @@ export async function wpblRosterAnswers(text: string, ctx: { games: WpblGame[]; 
   const filter = resolveRosterAsk(ask, statuses)
   if (!filter) return []
   const club = filter.kind === 'club' ? ctx.teams.find(t => t.id === filter.teamId) : undefined
-  const word = filter.kind === 'any' ? 'Any club' : filter.kind === 'status' ? ROSTER_KIND_LABELS[filter.status]
+  const word = filter.kind === 'any' ? 'Any team' : filter.kind === 'status' ? ROSTER_KIND_LABELS[filter.status]
     : CLUB_CITIES[filter.teamId] ?? club?.name ?? filter.teamId
   const sides = ask.side ? [ask.side] : (['hitting', 'pitching'] as const)
   return sides.flatMap(side => {

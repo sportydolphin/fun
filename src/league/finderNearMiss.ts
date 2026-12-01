@@ -84,7 +84,7 @@ export function finderNearMisses(
   // 4. Each who, where or when dropped.
   const scopes: [boolean, string, Partial<FinderQuery>][] = [
     [!!query.oppId, 'Any opponent', { oppId: null }],
-    [!!query.teamId, 'Any club', { teamId: null }],
+    [!!query.teamId, 'Any team', { teamId: null }],
     [query.venue !== 'any', 'Home or away', { venue: 'any' }],
     [!!query.playerId, 'Any player', { playerId: null }],
     [!!query.pitcherId, 'Any pitcher', { pitcherId: null }],

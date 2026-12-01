@@ -100,8 +100,8 @@ export function TabSkeleton({ view }: { view: WpblView }) {
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
             {[0, 1, 2, 3].map(i => block(chromePx(96), i))}
           </Box>
-          {/* Club profiles, at the height it has once its chart is drawn (TeamsGrid draws the
-              chart's box grey until then), and Head to head. Taller on a phone, where the chart
+          {/* Team profiles, at the height it has once its chart is drawn (TeamsGrid draws the
+              chart's box gray until then), and Head to head. Taller on a phone, where the chart
               is near the card's full width and so near its full height. Both are there only once the season
               has a result, which every season since the first week has. */}
           {block({ xs: '404px', sm: chromePx(329.6) })}
