@@ -1,5 +1,5 @@
 // The desktop preview card beside the search list (Nov 30, 2026): the lit name row's card, read from
-// the section, on a screen wide enough and under a mouse; nothing of it on a phone.
+// the section, on a screen wide enough and under a mouse. On a phone, the top row's figures inside it.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, within } from '@testing-library/react'
@@ -57,14 +57,26 @@ describe('the preview card', () => {
     expect(resolveBoardPreview.mock.calls[0][0]).toMatchObject({ side: 'hitting', sort: 'hr' })
   })
 
-  it('is not drawn on a phone', async () => {
+  it('on a phone, puts the top row’s figures inside that row and reads no other card', async () => {
     setWide(false)
     const user = userEvent.setup()
     const resolvePreview = vi.fn(async () => card('Kelsie Whitmore'))
     render(<CommandPalette open onClose={() => {}} section="wpbl" idle={[]} searching={false}
-      results={[row('player-1', 'Kelsie Whitmore')]} resolvePreview={resolvePreview} />)
-    await user.type(screen.getByRole('combobox'), 'whit')
+      results={[row('player-1', 'Kelsie Whitmore'), row('player-2', 'Ayami Sato')]} resolvePreview={resolvePreview} />)
+    await user.type(screen.getByRole('combobox'), 'a')
     expect(screen.queryByTestId('search-preview')).not.toBeInTheDocument()
+    const strip = await screen.findByTestId('search-preview-strip')
+    expect(await within(strip).findByText('.312')).toBeInTheDocument()
+    expect(strip.closest('[role="option"]')).toHaveTextContent('Kelsie Whitmore')
+    expect(resolvePreview.mock.calls.map(c => (c as unknown[])[0])).toEqual(['player-1'])
+  })
+
+  it('on a phone, draws no card before anything is typed', async () => {
+    setWide(false)
+    const resolvePreview = vi.fn(async () => card('Kelsie Whitmore'))
+    render(<CommandPalette open onClose={() => {}} section="wpbl" idle={[]} searching={false}
+      results={[row('player-1', 'Kelsie Whitmore')]} resolvePreview={resolvePreview} />)
+    expect(screen.queryByTestId('search-preview-strip')).not.toBeInTheDocument()
     expect(resolvePreview).not.toHaveBeenCalled()
   })
 })

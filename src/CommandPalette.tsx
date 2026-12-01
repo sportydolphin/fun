@@ -17,7 +17,7 @@ import { chromePx, typePx } from './ui/scale'
 import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
 import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
-import { SearchPreviewPane } from './SearchPreviewPane'
+import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } from './SearchPreviewPane'
 import { WPBL_NAV, WPBL_AWARDS_PATH, wpblPathFor } from './wpbl/routes'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE } from './mlb/routes'
@@ -163,6 +163,11 @@ const ENTER_WAIT_MS = 1500
 const NEVER_MOVE_MS = 400
 /** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
 const PREVIEW_DELAY_MS = 40
+/** A phone's card waits for a pause in the typing. Its one card is the top row's, which changes with
+ *  nearly every letter of a name, so at the desktop's wait each mid-word top row was read (a board
+ *  load, a play-log lookup) and thrown away a key later, on the slowest CPU the box runs on. A thumb
+ *  types a key every 150 to 250ms; past that is a pause. */
+const PHONE_PREVIEW_DELAY_MS = 250
 const PREVIEW_AHEAD = 4
 /** Marks a ranking row's preview key, which is its board link, apart from a row key. */
 const BOARD_PREVIEW = 'board'
@@ -171,6 +176,9 @@ const PLAY_PREVIEW = 'play'
 const LINK_PREVIEW = 'link'
 /** Joins the parts of a cache key; no row key or question can contain it. */
 const KEY_SEP = '\u0001'
+/** The card a preview key will have, so it is drawn empty in that shape while it is read. */
+const previewShape = (key: string): PreviewShape =>
+  key.startsWith(PLAY_PREVIEW) ? 'play' : !key.startsWith('player-') && !key.startsWith('team-') ? 'table' : 'line'
 
 /**
  * Answers to row keys, kept BY KEY for as long as `scope` stands, rather than by the text they were
@@ -568,10 +576,16 @@ const ROW_CSS = (t: Theme) => ({
     display: 'flex', alignItems: 'center', justifyContent: 'center',
   },
   '.cmdk-text': { minWidth: 0 },
+  // The top row on a phone wraps its card onto a line of its own, under the text, not the picture.
+  // The text takes the rest of the first line from a zero basis, or its widest line wraps it under
+  // the picture.
+  '.cmdk-top': { flexWrap: 'wrap', rowGap: 0, pb: 1.25 },
+  '.cmdk-top > .cmdk-text': { flex: '1 1 0' },
+  '.cmdk-card': { flexBasis: '100%', minWidth: 0, pl: `calc(32px + ${t.spacing(1.25)})` },
   // The theme's face and line height, which Typography gave the label and the empty line: the page
   // around them has neither, and MLB's line height differs from WPBL's. (Not the field, which
   // inherits its face as the Box it replaced did.)
-  '.cmdk-group-label, .cmdk-empty': { fontFamily: t.typography.fontFamily, lineHeight: t.typography.body1.lineHeight },
+  '.cmdk-group-label, .cmdk-empty, .cmdk-strip': { fontFamily: t.typography.fontFamily, lineHeight: t.typography.body1.lineHeight },
   '.cmdk-text > p': { m: 0, fontFamily: t.typography.fontFamily, letterSpacing: t.typography.body1.letterSpacing },
   '.cmdk-title': { fontWeight: 600, fontSize: TYPE_SCALE.body, lineHeight: 1.25 },
   '.cmdk-title-light': { fontWeight: 500 },
@@ -583,7 +597,7 @@ const ROW_CSS = (t: Theme) => ({
 
 /** The stylesheet above, once per mount of the box; a theme change still redraws it (context). */
 const PaletteStyles = React.memo(function PaletteStyles() {
-  return <GlobalStyles styles={(t: Theme) => t.unstable_sx({ ...PALETTE_SX, ...ROW_CSS(t) })} />
+  return <GlobalStyles styles={(t: Theme) => t.unstable_sx({ ...PALETTE_SX, ...ROW_CSS(t), ...STRIP_SX })} />
 })
 
 // The paper's opening: A SHORT DROP INTO PLACE above a phone. Not on a phone: the keyboard rises in
@@ -1318,9 +1332,14 @@ export default function CommandPalette({ open, onClose, section, results: result
     if ((i.kind === 'team_rank' || i.key.startsWith('pos-rank-')) && i.href && resolveLinkPreview) return `${LINK_PREVIEW}${i.href}${KEY_SEP}${i.title}`
     return null
   }, [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, leaderAsks])
+  // ON A PHONE, THE TOP ROW'S CARD, inside the row (SearchPreviewStrip). The top row and not the lit
+  // one: a tap lights the row it lands on a moment before it opens, and a card jumping there would
+  // move the row under the finger. Only once something is typed: the empty box is Recent, a list to
+  // pick from, not a search with a best answer.
+  const topKey = !wide && typedText && (answered || holding) && flat[0]?.kind !== 'example' ? previewKeyOf(flat[0] ?? null) : null
   const previewKeys = useMemo(() => (previewing
     ? [...new Set([litItem, ...flat.slice(0, PREVIEW_AHEAD * 2)].map(previewKeyOf).filter((k): k is string => !!k))].slice(0, PREVIEW_AHEAD + 1)
-    : []), [previewing, flat, litItem, previewKeyOf])
+    : topKey ? [topKey] : []), [previewing, flat, litItem, previewKeyOf, topKey])
   const askPreview = useMemo(() => (resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview ? (k: string) => {
     if (k.startsWith(LINK_PREVIEW)) {
       const [href, title] = k.slice(LINK_PREVIEW.length).split(KEY_SEP)
@@ -1335,7 +1354,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const ask = leaderAsksRef.current.get(k.slice(BOARD_PREVIEW.length))
     return ask && resolveBoardPreview ? resolveBoardPreview(ask) : Promise.resolve(null)
   } : null), [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview])
-  const previews = useKeyedAnswers(previewKeys, askPreview, PREVIEW_DELAY_MS, askPreview)
+  const previews = useKeyedAnswers(previewKeys, askPreview, previewing ? PREVIEW_DELAY_MS : PHONE_PREVIEW_DELAY_MS, askPreview)
   const litPreviewKey = previewKeyOf(litItem)
 
   // Keep the lit row in view as the arrows move it. Optional, since jsdom has no scrollIntoView.
@@ -1523,13 +1542,14 @@ export default function CommandPalette({ open, onClose, section, results: result
                 // them re-ran MUI's style pipeline on every keystroke: the most time a profile of
                 // typing found after the parsers (Nov 30, 2026). The look is the ListItemButton's.
                 const Row = link ? 'a' : 'div'
+                const card = i === 0 && topKey ? topKey : null
                 return (
                   <Row
                     key={item.key}
                     id={`cmdk-opt-${i}`}
                     role="option"
                     aria-selected={selected}
-                    className={selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}
+                    className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
                     {...(link ? { href: link.href, onClick: link.onClick } : { onClick: () => pick(item) })}
@@ -1553,6 +1573,11 @@ export default function CommandPalette({ open, onClose, section, results: result
                       )}
                       {item.subtitle && <p className="cmdk-sub">{item.subtitle}</p>}
                     </div>
+                    {card && (
+                      <div className="cmdk-card">
+                        <SearchPreviewStrip preview={previews[card] ?? null} loading={!(card in previews)} shape={previewShape(card)} />
+                      </div>
+                    )}
                   </Row>
                 )
               })}
@@ -1567,7 +1592,7 @@ export default function CommandPalette({ open, onClose, section, results: result
             row={answered || !typedText ? litItem : null}
             preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
             loading={!!litPreviewKey && !(litPreviewKey in previews)}
-            shape={litPreviewKey?.startsWith(PLAY_PREVIEW) ? 'play' : litPreviewKey && !litPreviewKey.startsWith('player-') && !litPreviewKey.startsWith('team-') ? 'table' : 'line'}
+            shape={litPreviewKey ? previewShape(litPreviewKey) : 'line'}
           />
         </div>
       )}
