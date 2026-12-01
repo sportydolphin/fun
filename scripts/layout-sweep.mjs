@@ -90,7 +90,7 @@
  *   npm run sweep -- --replay --shift --shots out  # save both frames of every case that shifts
  *   npm run sweep -- --replay --shift --shard 2/8  # the second of eight slices, as CI runs it
  *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout behavior`)
- *   npm run sweep -- --replay --search-speed --cpu 4 --base http://localhost:4173   # vite preview; CI runs it at 1x
+ *   npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173   # vite preview; about CI's speed
  *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
  *
  * Exits 1 when anything is reported. CI runs it on every pull request (the `layout` job).
@@ -240,11 +240,11 @@ const SEARCH_PHRASES = [
 // Per key. WORK is what fails: Chrome's own total of main-thread time (script, style, layout, paint)
 // while a phrase is typed and its answers land, over the keys typed. It is the steady measure: the
 // time a key takes to paint (P90, WORST) is rounded to 8ms frames and moves by a frame or two between
-// runs. Measured Nov 30, 2026 at 4x CPU on a production build, which is about CI's runner at 1x
-// (`--cpu` above): 42 to 90ms of work a key, paint 32 to 72ms, the longest task 146ms ("hr with
-// risp", whose Find answer waits for the typing to stop). Production before that pull request did 185
-// to 527ms of work a key and fails every phrase. WORST at 200ms is what Chrome calls a poor interaction.
-const SEARCH_BUDGET = { work: 120, worst: 200, longTask: 250 }
+// runs. On CI's runner, the first run (Nov 30, 2026) did 9 to 25ms of work a key, so 50 is twice the
+// worst with room for a slow day; the production build before that pull request did several times
+// that and fails. The runner is about a fast desktop at 2x, not at 4x as first assumed: compare a
+// local run at `--cpu 2`. WORST at 200ms is what Chrome calls a poor interaction.
+const SEARCH_BUDGET = { work: 50, worst: 200, longTask: 250 }
 const SEARCH_KEY_DELAY_MS = 70
 // --seasons: the WPBL with a second season, from the dev fake 2027 (src/wpbl/dev/devSecondSeason.ts:
 // every 2026 regular-season game moved a year on, the first 40% of them played). The league has one
@@ -1041,6 +1041,17 @@ async function runSearchSpeed(browser, width) {
   const phone = width < 768
   const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
   await wireContext(ctx, '/wpbl')
+  // NO BLUR BEHIND THE BOX. A desktop draws the box's backdrop blurred (CommandPalette.tsx), and CI's
+  // runner has no graphics card, so it blurred in software on every frame: a letter took 104 to 184ms
+  // to appear there on the first run (Nov 30, 2026), against 16ms on the phone pass, which has no
+  // blur. A reader's GPU draws it for nothing, so the pass measures the box without it.
+  if (!phone) {
+    await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.textContent = '.cmdk-backdrop { backdrop-filter: none !important; }'
+      document.head.append(style)
+    }))
+  }
   // The browser's own measure of each key, input to the next paint, grouped by interaction (a key's
   // keydown, input and keyup are one), and every long task.
   await ctx.addInitScript(() => {
