@@ -1143,6 +1143,52 @@ layouts, NN/g on modal and nonmodal dialogs and on tabs, Notion's side peek and 
 
 ---
 
+## Search: the best on any stats site (Dec 1, 2026) 🎯⚙️
+
+The owner's bar: by a distance the most powerful, in-depth, smooth and good-looking search of any
+stats site. "Basically complete" was measured against our own list; this measures it against what a
+reader types, one key at a time. Decided: **no LLM reads or answers a question**, not even as a
+fallback the site's own engine then computes; every answer comes from the site's parsers.
+
+**Phase 0: the tools.**
+
+1. ✅ **The scorecard** (Dec 1). `npm run search-score` (docs/CI.md, "Search scorecard") types 572
+   questions into the real box on a real build, a key at a time, and reads the list once it is final
+   (the listbox's new `aria-busy` and `data-state`). First baseline: answered 99.3%, right row first
+   96.2%, top three 97.6%, **63.5% of each question typed before its row leads, and 10.4% of
+   prefixes showing No match**. Those last two are the smoothness gap: "who has the most " and "Lee o"
+   go blank, "whitmore f" drops Whitmore, "longest hitting stre" offers nothing.
+2. **Generated questions.** A few thousand fan phrasings, slang, abbreviations and typos, written
+   offline and reviewed before they join `gold.mjs`.
+3. **Speed in Firefox and WebKit** in `--search-speed`, once the Firefox sweep (#392) is on main:
+   input to paint per key, since only Chrome reports `TaskDuration`.
+4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
+5. **Snapshots and announcements**: the box's states in both themes and both widths, and the result
+   count and lit row read out by a screen reader.
+
+**Phase 1: never a blank box.** Ordered by the scorecard.
+
+6. **Every prefix answers.** A half-typed word finishes against the stat, play and page words
+   (ghost text, Tab takes it); a player stays while the words after the name are still forming.
+7. **Concepts as things**: a country (players from it, its World Cup), the championship, a month,
+   "clutch" (WPA), "contact", "fielding percentage" (FPCT leaders, not the glossary), "stranded".
+8. **Ranking fixes the first run found**: "yonetani stats" missed; "la queens" led with a game, not
+   the team; "highest contact" led with Send feedback; "stolen" led with steals of home and "strike"
+   with strikes thrown; a swapped pair of letters lost the name ("scihano", "padidson"); the real
+   box disagrees with the unit corpus on "caught stealing twice", "avg with the bases loaded",
+   "steals of home" and "most fouls in a".
+
+**Phase 2: more power.**
+
+9. **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
+   is changed without retyping it.
+10. **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link.
+11. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
+12. **The open items** from the sections below: all time and career scope, pace, MLB parity.
+
+**Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is
+instant; 50ms of work a key at 4x CPU in all three engines.
+
 ## Search: ready for the 2027 season (Nov 30, 2026) 🎯⚙️
 
 The box already answers records, firsts, situations, matchups and spans, with a preview card beside

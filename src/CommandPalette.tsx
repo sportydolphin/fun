@@ -1593,6 +1593,12 @@ export default function CommandPalette({ open, onClose, section, results: result
   }, [typing])
 
   const empty = typedText && !answered && !searching && !holding && !flat.some(i => i.closest)
+  // BUSY UNTIL THE LIST IS THE ANSWER TO THIS TEXT: a lookup out, a row held from an earlier
+  // spelling, or a miss not yet settled (an answered list is final at once). A screen reader waits
+  // on it, and the search scorecard (scripts/search-score.mjs) reads the rows only once it clears;
+  // without it the scorecard graded whatever a key ago left on screen.
+  const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale))
+  const listState = !typedText ? 'idle' : answered ? 'answered' : flat.some(i => i.closest) ? 'closest' : 'miss'
   let index = -1
   // The same element from render to render, so React leaves it be.
   const closeButton = useMemo(() => (
@@ -1654,7 +1660,7 @@ export default function CommandPalette({ open, onClose, section, results: result
             No match
           </p>
         )}
-        <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className="cmdk-list">
+        <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" aria-busy={busy} data-state={listState} className="cmdk-list">
           {shown.map(g => (
             <React.Fragment key={g.label}>
               <li role="presentation" className="cmdk-group-head">
@@ -1689,6 +1695,9 @@ export default function CommandPalette({ open, onClose, section, results: result
                     id={`cmdk-opt-${i}`}
                     role="option"
                     aria-selected={selected}
+                    data-kind={item.kind}
+                    data-title={item.shortTitle ? item.title : undefined}
+                    data-closest={item.closest ? '' : undefined}
                     aria-label={item.shortTitle ? [item.title, item.subtitle].filter(Boolean).join(', ') : undefined}
                     className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
                     tabIndex={-1}

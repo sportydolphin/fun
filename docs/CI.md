@@ -338,6 +338,32 @@ on every key shows here first; profile it before raising the budget (the Nov 30,
 in `layout-sweep.mjs`). New reads the box makes record with
 `npm run sweep:record -- --merge --search-speed --base http://localhost:4173`.
 
+## Search scorecard
+
+`npm run search-score` is the search box's quality in numbers, where the speed check above is its
+speed. It types every question in [`scripts/search-score/gold.mjs`](../scripts/search-score/gold.mjs)
+into the real box on a production build with the real data, a key at a time, waits after each key
+for the list to be final (the listbox's `aria-busy` and `data-state`, set in `CommandPalette.tsx`),
+and reports how many questions are answered, how many lead with the right row (top 1 and top 3),
+how much of each question is typed before its row leads ("letters"), the share of prefixes that
+show No match ("dead keys") and how long the list takes to settle. The questions are every player
+four ways, the unit corpus (`searchCorpus.test.ts`) read at run time, readers' logged misses and a
+hand-written rest; `gold.mjs` says where a new one goes.
+
+```
+npm run build
+npx vite preview --port 4199
+npm run search-score -- --base http://localhost:4199
+```
+
+It needs a real `.env`: the placeholder settings have no players to find. About 12 minutes at six
+workers; `--fast` types the full text only (no letters, no dead keys) in about two, and `--only` or
+`--tag miss` narrows it. `--check` fails when a figure falls below
+[`scripts/search-score/baseline.json`](../scripts/search-score/baseline.json) or a question that led
+there no longer does; `--record` rewrites the baseline, which a pull request that improves search
+does on purpose. Not in CI yet: CI's builds have no data. The report lands in
+`test-results/search-score/report.json`.
+
 ## Filters survive a reload and Back
 
 `npm run sweep -- --replay --behavior` (the `layout behavior` slice) opens every stats board in
