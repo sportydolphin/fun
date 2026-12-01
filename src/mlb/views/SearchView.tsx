@@ -74,7 +74,7 @@ export interface SearchViewProps {
   featuredPitLeaders: Map<string, number[]>
   divisionStandings: StandingsDivision | null
   teamRoster: RosterEntry[]
-  /** Teams or Fielding with this club picked out (useMlbState.openGridBoard). */
+  /** Teams or Fielding with this team picked out (useMlbState.openGridBoard). */
   onOpenGrid?: (to: { view: 'teamStats' | 'fielding'; lb?: 'hitting' | 'pitching'; season?: number; club?: number | null; highlight?: number | null }) => void
 }
 
@@ -90,9 +90,9 @@ export function SearchView({
   teamRoster, onOpenGrid,
 }: SearchViewProps) {
   const cardRef = useRef<HTMLDivElement>(null)
-  // THE CLUB AGAINST THE OTHER TWENTY-NINE, on the Stats tab's boards, beside the outside links that
+  // THE TEAM AGAINST THE OTHER TWENTY-NINE, on the Stats tab's boards, beside the outside links that
   // used to be the only way to compare it: WPBL's team page links its Teams board the same way.
-  // Real <a href>s (linkPress), so a crawler reaches the boards from all thirty club pages.
+  // Real <a href>s (linkPress), so a crawler reaches the boards from all thirty team pages.
   const boardLinks = (teamId: number) => onOpenGrid && (<>
     <Box {...linkPress(mlbUrlFor({ view: 'teamStats', lb: 'hitting', season }, CURRENT_SEASON), () => onOpenGrid({ view: 'teamStats', lb: 'hitting', season, highlight: teamId }))} sx={linkPillSx}>Team batting</Box>
     <Box {...linkPress(mlbUrlFor({ view: 'teamStats', lb: 'pitching', season }, CURRENT_SEASON), () => onOpenGrid({ view: 'teamStats', lb: 'pitching', season, highlight: teamId }))} sx={linkPillSx}>Team pitching</Box>

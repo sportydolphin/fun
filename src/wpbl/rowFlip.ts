@@ -4,7 +4,7 @@ import { prefersReducedMotion } from '../lib/motion'
 // Rows changing places, animated.
 //
 // WHAT THIS IS FOR. The standings table is driven by the chart under it: point at August 12 and
-// the four clubs reorder into the order they were in on August 12. Reordered without animation
+// the four teams reorder into the order they were in on August 12. Reordered without animation
 // that is a flicker, and a flicker is the one thing a reader cannot follow. Four rows swapping
 // is a small enough picture that the MOVEMENT is the information: you see New York pass Los
 // Angeles rather than seeing a table that is suddenly different.
@@ -13,7 +13,7 @@ import { prefersReducedMotion } from '../lib/motion'
 // this is to freeze the DOM order and position every row with a transform, which a CSS
 // transition then animates for free and which interrupts perfectly. It is also wrong here: a
 // standings table's ORDER IS ITS CONTENT, and a screen reader reads DOM order. Freezing it
-// would read the four clubs out in a fixed order while the screen shows another, on the one
+// would read the four teams out in a fixed order while the screen shows another, on the one
 // table where the order is the whole point. So React reorders the rows, the semantics stay
 // true at every instant, and this puts the movement back.
 //
@@ -61,7 +61,7 @@ const MOVE_MS = 340
  *  the way at the halfway point, and the material standard curve 76%, so a swap reads as a snap
  *  followed by a long settle and the crossing is over before the eye finds it.
  *
- *  What is being animated is not an arrival. It is two clubs PASSING each other, and a pass
+ *  What is being animated is not an arrival. It is two teams PASSING each other, and a pass
  *  only reads if the travel is spread evenly across the duration. This is easeInOutCubic: 50%
  *  of the distance at 50% of the time, measured.
  *
@@ -167,12 +167,12 @@ export function useRowFlip(order: string[], durationMs?: number) {
 
       // TWO ROWS SWAPPING PASS THROUGH EACH OTHER, and a table row has no background of its
       // own: the whole table is transparent down to the page. Left alone, the moment of the
-      // crossing is both clubs' names printed on top of each other. `data-moving` is what the
+      // crossing is both teams' names printed on top of each other. `data-moving` is what the
       // row's own style hangs an opaque background and a stacking context off, and it is
       // removed the instant the animation is done so a resting table is unchanged.
       //
       // The row moving UP goes over the one moving down. Either way round is legible and this
-      // way round matches the sentence a reader is telling themselves, which is about the club
+      // way round matches the sentence a reader is telling themselves, which is about the team
       // that gained rather than the one it passed.
       el.dataset.moving = from > 0 ? 'up' : 'down'
       const anim = el.animate(
@@ -193,13 +193,13 @@ export function useRowFlip(order: string[], durationMs?: number) {
 }
 
 /**
- * The divider lines between clubs, drawn as their own layer over the rows.
+ * The divider lines between teams, drawn as their own layer over the rows.
  *
- * A SEPARATOR BELONGS TO THE TABLE, NOT TO THE CLUB. It marks where one slot ends, and slots do
+ * A SEPARATOR BELONGS TO THE TABLE, NOT TO THE TEAM. It marks where one slot ends, and slots do
  * not move; a border on a `<tr>` travels with whoever is standing in it. That alone would be
  * survivable, but the table is `border-collapse: collapse`, so those borders are painted by the
  * table UNDERNEATH the opaque backing a moving row needs (see `data-moving` above). The two
- * together mean that the moment any club changes places, EVERY line in the table disappears for
+ * together mean that the moment any team changes places, EVERY line in the table disappears for
  * the length of the animation and comes back somewhere else. Four rows crossing stops looking
  * like a table and starts looking like loose text sliding around.
  *
@@ -207,7 +207,7 @@ export function useRowFlip(order: string[], durationMs?: number) {
  * covered by the very backing that makes the crossing legible.
  *
  * So the rows keep their border for its GEOMETRY and paint it transparent, and the lines are
- * drawn once, above everything, at the slots. A club passes under the divider instead of
+ * drawn once, above everything, at the slots. A team passes under the divider instead of
  * taking it along.
  *
  * `offsetTop` IS THE RIGHT TOOL HERE AND THE WRONG ONE FORTY LINES UP, for the same property:

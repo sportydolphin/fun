@@ -35,8 +35,8 @@ const TABLE_LABELS: Record<string, string> = {
   wpbl_pitch_tracking: 'Pitch tracking',
   wpbl_game_details: 'Game details',
   wpbl_play_corrections: 'Play corrections',
-  wpbl_player_team_changes: 'Club changes',
-  wpbl_teams: 'Clubs',
+  wpbl_player_team_changes: 'Team changes',
+  wpbl_teams: 'Teams',
   wpbl_players: 'Players',
   wpbl_videos: 'Videos',
   wpbl_articles: 'Articles',
@@ -61,7 +61,7 @@ export function dataGroups(manifests: Record<string, Manifest> = MANIFESTS): Dat
     const match = /\/archive\/(wpbl|wpbl-(\d{4}))\/manifest\.json$/.exec(file)
     if (!match) continue
     if (match[2]) seasons.push({ key: match[2], title: `${match[2]} season`, folder: match[2], exportedAt: m.exported_at, tables: m.tables })
-    else league = { key: 'league', title: 'Clubs, players and links', folder: 'league', exportedAt: m.exported_at, tables: m.tables }
+    else league = { key: 'league', title: 'Teams, players and links', folder: 'league', exportedAt: m.exported_at, tables: m.tables }
   }
   seasons.sort((a, b) => b.key.localeCompare(a.key))
   return league ? [...seasons, league] : seasons

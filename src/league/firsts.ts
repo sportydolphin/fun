@@ -22,7 +22,7 @@ import type { LeagueGame, RunValuePlay } from './types'
  * reading the inning grain counts with, so a first and "most balks in an inning" cannot disagree about
  * which rows were balks. The log names a runner by name alone, so the runner comes from
  * `runnerResolver`; one it cannot place, and a passed ball or a double play, which no one player owns
- * here, are credited to the club.
+ * here, are credited to the team.
  *
  * ONLY WHAT THE LOG STATES. A win, a save and a complete game are box-score facts with no single play
  * to open, so none of them is a first here.
@@ -40,7 +40,7 @@ interface BaseDef {
   /** Listed by a bare "firsts". The rest answer only when asked by name, which keeps that list short. */
   listed?: boolean
   /** The words the Find parser reads as every one of these ("doubles"), for the board of them all
-   *  beside a club's first. Absent where Find has no such question. */
+   *  beside a team's first. Absent where Find has no such question. */
   find?: string
 }
 /** A first read off a plate appearance. */
@@ -54,8 +54,8 @@ interface PaDef extends BaseDef {
 interface PlayDef extends BaseDef {
   source: 'play'
   test: (p: RunValuePlay) => boolean
-  /** Who owns it: the runner whose clause matches `clause`, the pitcher on the row, or the club in
-   *  the field. A runner the log cannot place falls back to the batting club. */
+  /** Who owns it: the runner whose clause matches `clause`, the pitcher on the row, or the team in
+   *  the field. A runner the log cannot place falls back to the batting team. */
   by: 'runner' | 'pitcher' | 'field'
   clause?: RegExp
 }
@@ -98,7 +98,7 @@ const KIND_BY_ID = new Map(FIRST_KINDS.map(k => [k.kind, k]))
 export const firstKind = (kind: FirstKind): KindDef => KIND_BY_ID.get(kind)!
 
 /** What a typed first asks: which kinds, in which season (null: the league's first ever), and whose.
- *  `teamId` is a club the words named ("first Hunters double"); `who` is any other owner, as typed
+ *  `teamId` is a team the words named ("first Hunters double"); `who` is any other owner, as typed
  *  ("Whitmore first hit"), for the section to find on its roster. Neither is set for the league's.
  *  `which` is the last one ("last Hunters double") or the Nth ("Hunters 100th hit"); absent is the first. */
 export interface FirstQuestion {
@@ -131,7 +131,7 @@ const ORDINAL_WORDS: Record<string, number> = { second: 2, third: 3, fourth: 4, 
 // "first", "last", "most recent", "100th", "tenth": which one of them. The earliest such word in the
 // text, so "the hunters 100th hit" keeps "the hunters" for the owner.
 const ORDER_WORD = new RegExp(`^(.*?)(?<![a-z0-9])(?:very\\s+)?(first|last|latest|most\\s+recent|(\\d+)(?:st|nd|rd|th)|${Object.keys(ORDINAL_WORDS).join('|')})\\s+(?:ever\\s+)?`, 'i')
-// Words that make the owner a grain or a count rather than a club or a name: "3rd inning home runs",
+// Words that make the owner a grain or a count rather than a team or a name: "3rd inning home runs",
 // "last 10 home runs" and "first inning hr" are Find's to read, and a first that took them as a
 // player would hide its rows.
 const NOT_AN_OWNER = /\d|(?<![a-z])(?:innings?|frames?|bases?|games?|outs?|pitch(?:es)?|counts?|strikes?|balls?|bats?|half|starts?|times?|in|of|on|with|at|vs|against)(?![a-z])/i
@@ -162,7 +162,7 @@ function whichOf(word: string, digits: string | undefined): FirstQuestion['which
  * not one. "First inning" is not one: it names an inning, which the Find parser reads.
  *
  * THE OWNER GOES WHEREVER IT WAS TYPED, before the order word, between it and the play, or after "by"
- * or "for", and only one of those places may hold words. A club is read here off `clubs`; anything
+ * or "for", and only one of those places may hold words. A team is read here off `clubs`; anything
  * else is handed on as `who`, since only the section has a roster to find a name on.
  */
 export function parseFirstText(text: string, clubs: readonly { id: string; names: string[] }[] = []): FirstQuestion | null {
@@ -175,7 +175,7 @@ export function parseFirstText(text: string, clubs: readonly { id: string; names
 function parseRegular(text: string, clubs: readonly { id: string; names: string[] }[]): FirstQuestion | null {
   const all = text.match(ALL_FIRSTS)
   if (all) return { kinds: FIRST_KINDS.filter(k => k.listed).map(k => k.kind), season: all[1] ? Number(all[1]) : null }
-  // "Hunters firsts": a club's list. A club only, since a player's list of firsts is mostly their
+  // "Hunters firsts": a team's list. A team only, since a player's list of firsts is mostly their
   // first game.
   const own = text.match(CLUB_FIRSTS)
   if (own) {
@@ -197,7 +197,7 @@ function parseRegular(text: string, clubs: readonly { id: string; names: string[
   const s = ` ${rest}`.match(SEASON_TAIL)
   if (s) { season = Number(s[1]); rest = ` ${rest}`.slice(0, s.index).trim() }
   let post = ''
-  // "in Hunters history": the club's history, said where the league's would be.
+  // "in Hunters history": the team's history, said where the league's would be.
   const hist = rest.match(IN_HISTORY)
   if (hist) {
     if (hist[1] && !/^(?:wpbl|league|club|team|franchise)$/.test(fold(hist[1]))) post = hist[1].trim()
@@ -254,9 +254,9 @@ export interface FirstFound {
   sequence: number
   /** The plate appearance, for one read off one. */
   line?: PlateAppearanceLine
-  /** The batter, the pitcher (a strikeout, a balk), the runner; null where only the club is known. */
+  /** The batter, the pitcher (a strikeout, a balk), the runner; null where only the team is known. */
   playerId: string | null
-  /** The club they played for that day, off the play, never the roster. */
+  /** The team they played for that day, off the play, never the roster. */
   teamId: string | null
 }
 
@@ -267,12 +267,12 @@ type Owner = { teamId?: string | null; playerId?: string | null }
  * the Nth [N - 1], and the length how many. `when` sorts the games (date, then first pitch, so the
  * second game of a doubleheader comes second); a play from a game not in `games` is left out. Lines from
  * unfinished games count: a first is a first the moment it happens. `plays` is the log the lines were
- * built from; without it the runners' kinds find nothing. `owner` narrows them to one club's or one
- * player's, credited the same way the league's are: a club's strikeouts are its pitchers'.
+ * built from; without it the runners' kinds find nothing. `owner` narrows them to one team's or one
+ * player's, credited the same way the league's are: a team's strikeouts are its pitchers'.
  *
  * ONE ENTRY PER EVENT, NOT PER ROW. A double steal is two stolen bases on one row, and the league's
  * 100th steal can be the second runner on it, so each runner the log names is its own entry. A row
- * naming no runner it can place still counts its events, credited to the club.
+ * naming no runner it can place still counts its events, credited to the team.
  */
 export function occurrences<G extends LeagueGame>(lines: readonly PlateAppearanceLine[], games: readonly G[], kind: FirstKind,
   when: (g: G) => string, plays: readonly RunValuePlay[] = [], owner: Owner = {}): FirstFound[] {
@@ -303,13 +303,13 @@ export function occurrences<G extends LeagueGame>(lines: readonly PlateAppearanc
     const at = { kind, game_id: p.game_id, sequence: p.sequence }
     const times = counted ? Math.max(1, runnerEvents(p)[counted]) : 1
     if (runners) {
-      // Each runner the clause names, then any the log could not place, filed under the batting club.
+      // Each runner the clause names, then any the log could not place, filed under the batting team.
       const named = runners(p).filter(r => def.clause!.test(r.clause))
       for (const r of named) if (theirs({ playerId: r.id, teamId: p.team_id })) out.push({ ...at, playerId: r.id, teamId: p.team_id })
       for (let i = named.length; i < times; i++) if (theirs({ playerId: null, teamId: p.team_id })) out.push({ ...at, playerId: null, teamId: p.team_id })
       continue
     }
-    // A play names only the batting club; the club in the field is the game's other one.
+    // A play names only the batting team; the team in the field is the game's other one.
     const g = gameById.get(p.game_id)!
     const fielding = p.team_id == null ? null : p.team_id === g.home_team_id ? g.away_team_id : g.home_team_id
     const credit = { playerId: def.by === 'pitcher' ? p.pitcher_id : null, teamId: fielding }
@@ -340,13 +340,13 @@ export function occurrenceTitle(kind: FirstKind, which: FirstQuestion['which'], 
   const order = which === 'last' ? 'last' : typeof which === 'number' ? ordinal(which) : 'first'
   if (owner.player) return `${owner.player}'s ${order} ${noun}`
   const club = owner.club ? `${owner.club} ` : ''
-  // The club's name comes after a word ("First Hunters double") and before a number ("Hunters 100th hit").
+  // The team's name comes after a word ("First Hunters double") and before a number ("Hunters 100th hit").
   if (typeof which === 'number') return `${club}${order} ${noun}`
   return `${order.charAt(0).toUpperCase()}${order.slice(1)} ${club}${noun}`
 }
 
 /**
- * A club's first asked as the Find question for every one of them: "first Hunters double" is the top
+ * A team's first asked as the Find question for every one of them: "first Hunters double" is the top
  * row of "BOS doubles", whose plate appearances run oldest first. Null for anything else: the league's
  * own is every one in the league, and a player's is the name search's (`playerQuestionRows`). `side` is
  * the board the first is credited on, a strikeout's being the pitcher's.

@@ -140,7 +140,7 @@ describe('takeSwingSplit', () => {
     expect(pit.name).toBe('Pitcher')
   })
 
-  it('takes a hitter\'s club off the play and a pitcher\'s off the schedule', () => {
+  it('takes a hitter\'s team off the play and a pitcher\'s off the schedule', () => {
     const [hit] = takeSwingSplit(values, table, [], 'hitting')
     const [pit] = takeSwingSplit(values, table, [], 'pitching')
     expect(hit.teamId).toBe('BOS')

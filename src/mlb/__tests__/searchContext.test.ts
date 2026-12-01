@@ -19,7 +19,7 @@ describe('the search box on an MLB page', () => {
     expect(mlbPageContext('/mlb/players/mookie-betts-605141', ohtani)).toBeNull()
   })
 
-  it("offers a club page's parts", () => {
+  it("offers a team page's parts", () => {
     const ctx = mlbPageContext('/mlb/teams/dodgers', null)
     expect(ctx?.label).toBe('Los Angeles Dodgers')
     expect(ctx?.rows.map(r => r.scrollTo)).toEqual(['roster', 'schedule', 'leaders', 'standings'])

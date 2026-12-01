@@ -9,7 +9,7 @@ const hitter = (playerId: number, teamId: number, stat: object): LeaderboardEntr
 const line = { plateAppearances: 600, atBats: 520, hits: 150, doubles: 30, triples: 3, homeRuns: 25, baseOnBalls: 60, hitByPitch: 5, sacFlies: 5, strikeOuts: 120 }
 
 describe('park-adjusted OPS+ and ERA+', () => {
-  it('divides OPS+ and multiplies ERA+ by the club factor, and a missing club is neutral', () => {
+  it('divides OPS+ and multiplies ERA+ by the team factor, and a missing team is neutral', () => {
     const pool = [hitter(1, 115, line), hitter(2, 136, line)]
     const raw = withAdvanced(pool, 'hitting', null, null)
     const adj = withAdvanced(pool, 'hitting', null, new Map([[115, 1.12]]))
@@ -53,7 +53,7 @@ describe('fetchParkFactors', () => {
   const split = (id: number, code: 'h' | 'a', runs: number) => ({ team: { id }, split: { code }, stat: { runs, gamesPlayed: 81 } })
 
   it('halves the home/road run ratio, summed over three years', async () => {
-    // Club 1 scores and allows 6 a game at home against 4 on the road: PF 1.5, halved 1.25.
+    // Team 1 scores and allows 6 a game at home against 4 on the road: PF 1.5, halved 1.25.
     const body = { stats: [{ totalSplits: 2, splits: [split(1, 'h', 243), split(1, 'a', 162)] }] }
     vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => body })))
     const map = await fetchParkFactors(2101)

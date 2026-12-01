@@ -20,7 +20,7 @@ const input = (o: Partial<WpblContextInput> = {}): WpblContextInput => ({
 const titles = (path: string, o?: Partial<WpblContextInput>) => wpblPageContext(path, input(o))?.rows.map(r => r.title)
 
 describe('the search box on a WPBL page', () => {
-  it("offers a player's comparison, the card's parts for the role, and the club", () => {
+  it("offers a player's comparison, the card's parts for the role, and the team", () => {
     const ctx = wpblPageContext(wpblPlayerPath(players[0], players), input())
     expect(ctx?.label).toBe('Kelsie Whitmore')
     expect(ctx?.rows.map(r => r.title)).toEqual(['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'Advanced stats', 'Fielding', 'San Francisco Firebells'])
@@ -32,14 +32,14 @@ describe('the search box on a WPBL page', () => {
       ['Compare with…', 'Game log', 'Pitch mix', 'Matchups', 'Hit locations', 'Advanced stats', 'Fielding', 'San Francisco Firebells'])
   })
 
-  it("offers a club's next game, else its last, and the parts of its page", () => {
+  it("offers a team's next game, else its last, and the parts of its page", () => {
     const ctx = wpblPageContext(wpblTeamPath(teams[0], teams), input())
     expect(ctx?.label).toBe('Boston Hunters')
     expect(ctx?.rows.map(r => r.title)).toEqual(['SF at BOS', 'Roster', 'Team stats', 'Schedule'])
     expect(titles(wpblTeamPath(teams[0], teams), { today: '2026-12-01' })?.[0]).toBe('SF 3 at BOS 2')
   })
 
-  it("offers a game's two clubs and their season series", () => {
+  it("offers a game's two teams and their season series", () => {
     const ctx = wpblPageContext(wpblGamePath(games[0], teams, games), input())
     expect(ctx?.label).toBe('SF 3 at BOS 2')
     expect(ctx?.rows.map(r => r.title)).toEqual(['San Francisco Firebells', 'Boston Hunters', 'Firebells vs Hunters'])

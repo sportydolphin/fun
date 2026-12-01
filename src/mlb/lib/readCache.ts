@@ -2,14 +2,14 @@
 //
 // WHY IT EXISTS. The section unmounts whenever the reader switches to WPBL, and every card on Home
 // fetches on mount, so a reader flipping MLB, WPBL, MLB re-ran twenty requests for data a minute
-// old: today's schedule four ways, three followed players' bio and season lines, the club list, a
+// old: today's schedule four ways, three followed players' bio and season lines, the team list, a
 // roster, the leaders, a month of finals and a box score. WPBL's reads have had this shape since
 // Sep 2026 (src/wpbl/api.ts, `isFresh`); MLB's were raw `fetch` calls in each component.
 //
 // THE WINDOW IS PER READ, AND FOR ANYTHING A LIVE GAME MOVES IT IS SHORTER THAN THAT READ'S POLL.
 // A poll asking through this cache must get a real read on every tick, or a cache would freeze a
 // live score: the shortest poll on Home is 10s, so nothing live here is held for longer than 8s.
-// What only changes overnight (rosters, the club list, a month of finals, milestones) is held for
+// What only changes overnight (rosters, the team list, a month of finals, milestones) is held for
 // minutes. Errors are never stored, so a failed read is retried by the next caller.
 //
 // In-flight reads are shared too: two cards asking for the same thing in the same tick make one

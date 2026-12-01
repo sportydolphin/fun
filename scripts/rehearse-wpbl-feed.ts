@@ -6,7 +6,7 @@
 //
 // WHY. Every trap in supabase/functions/wpbl-ingest/CLAUDE.md is a thing the 2026 feed did that
 // it never said, and each was found by a reader or a broken page, mid-season. The feed sleeps
-// all winter and can change shape before Opening Day (it minted new club and player ids for the
+// all winter and can change shape before Opening Day (it minted new team and player ids for the
 // postseason and changed the ERA basis mid-season), so the alternative to this is re-reading the
 // traps and hoping. Run it now and the 2026 diff is the baseline; run it again when the feed
 // wakes in the spring and anything new in the diff is a change to learn before the first game.
@@ -16,8 +16,8 @@
 // project. The rows the ingest writes are decided in transform.ts with no database in it, so
 // running that over the feed and comparing with archive/ tests the same thing with no writes.
 //
-// WHAT IT CANNOT SEE. The roster resolver here only reads (feed id, then club and exact name,
-// then exact name on any club), where the ingest's also forgives spelling and inserts newcomers.
+// WHAT IT CANNOT SEE. The roster resolver here only reads (feed id, then team and exact name,
+// then exact name on any team), where the ingest's also forgives spelling and inserts newcomers.
 // A player it cannot place is listed by name rather than guessed, and that player's lines then
 // show as missing. The feed also only serves its current version of a game, so a final the
 // league edited after the season shows up as a difference; check-wpbl-drift.mjs is what records
@@ -61,7 +61,7 @@ async function getJson(path: string, saveAs: string): Promise<any> {
   return body
 }
 
-// ─── clubs and players, read only ─────────────────────────────────────────────
+// ─── teams and players, read only ─────────────────────────────────────────────
 
 const teamSlug = new Map<string, string>()
 const teamByName = new Map<string, string>()
@@ -70,7 +70,7 @@ for (const t of archive.teams) {
   teamByName.set(normName(`${s(t.city)} ${s(t.name)}`), String(t.id))
   if (t.abbr) teamByName.set(normName(String(t.abbr)), String(t.id))
 }
-/** Club ids the ingest would ADOPT by exact name: new to us, and worth knowing about. */
+/** Team ids the ingest would ADOPT by exact name: new to us, and worth knowing about. */
 const adopted = new Map<string, string>()
 const slugFor = (apiTeamId: string, feedName: string): string | undefined => {
   const known = teamSlug.get(apiTeamId)
@@ -106,7 +106,7 @@ const resolver: BoxResolver = {
       if (!same.some(p => p.id === hit)) alias.set(nm, hit)
       return hit
     }
-    const key = `${s(feed.name)} (${team || 'no club'})`
+    const key = `${s(feed.name)} (${team || 'no team'})`
     unresolved.set(key, (unresolved.get(key) ?? 0) + 1)
     return null
   },
@@ -264,7 +264,7 @@ console.log(`Feed: ${list.count} games, ${phantoms.size} duplicate copies skippe
 console.log(`Contract breaks: ${contract.length}`)
 console.log(`TrackMan /activity: ${trackmanStatus}`)
 for (const b of contract.slice(0, 10)) console.log(`  ${b}`)
-if (adopted.size) console.log(`Club ids adopted by name: ${[...adopted.values()].join('; ')}`)
+if (adopted.size) console.log(`Team ids adopted by name: ${[...adopted.values()].join('; ')}`)
 if (unresolved.size) console.log(`Players not placed: ${[...unresolved.keys()].join('; ')}`)
 console.log('')
 console.log('Table'.padEnd(22), 'Same'.padStart(6), 'Changed'.padStart(8), 'Feed only'.padStart(10), 'Archive only'.padStart(13))

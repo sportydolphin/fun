@@ -8,7 +8,7 @@ import {
 // actually returns. Each case is one the old page got wrong or one the new page leans on.
 
 describe('careerRows', () => {
-  it('takes the season total for a traded season, not the club with the most games', () => {
+  it('takes the season total for a traded season, not the team with the most games', () => {
     // 2024 DET 18 G then LAD 10 G, and the total row with no team: what yearByYear returns.
     const rows = careerRows([
       { season: '2024', team: { id: 116 }, stat: { gamesPlayed: 18, era: '2.95' } },
@@ -19,7 +19,7 @@ describe('careerRows', () => {
     expect(rows.map(r => r.season)).toEqual([2024, 2023])
     expect(rows[0].stat.gamesPlayed).toBe(28)
     expect(rows[0].teams).toBe('DET/LAD')
-    // The band wears the club the season ended with.
+    // The band wears the team the season ended with.
     expect(rows[0].lastTeamId).toBe(119)
   })
 
@@ -131,7 +131,7 @@ describe('parseSeasonBundle', () => {
   })
 
   it('draws a traded season as one fielding row a position, the total', () => {
-    // Tarik Skubal's 2026 as StatsAPI sends it: the total with no team, then each club.
+    // Tarik Skubal's 2026 as StatsAPI sends it: the total with no team, then each team.
     const b = parseSeasonBundle({ stats: [
       { type: { displayName: 'season' }, group: { displayName: 'fielding' }, splits: [
         { position: { abbreviation: 'P' }, team: { id: 116 }, stat: { gamesPlayed: 16 } },
@@ -143,7 +143,7 @@ describe('parseSeasonBundle', () => {
   })
 
   it('draws a traded season as one row a split, the total', () => {
-    // Skubal's 2026 splits as StatsAPI sends them: each club, then the total with no team.
+    // Skubal's 2026 splits as StatsAPI sends them: each team, then the total with no team.
     const b = parseSeasonBundle({ stats: [
       { type: { displayName: 'statSplits' }, group: { displayName: 'pitching' }, splits: [
         { split: { code: 'vl' }, team: { id: 119 }, stat: { battersFaced: 52 } },

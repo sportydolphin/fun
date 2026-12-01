@@ -129,15 +129,15 @@ export function winnerShareData(
     category: award.title,
     name: winner.name,
     // The FULL 512 file, not the thumbnail `.src` a set hands out, so the capture is sharp:
-    // manager headshot, else the player's bundled portrait, else the club logo.
+    // manager headshot, else the player's bundled portrait, else the team logo.
     portraitSrc: wpblManagerPortrait(winner.key)
       ?? (winner.playerId ? wpblPortrait(winner.name) : null)
       ?? (winner.teamId ? wpblLogo(winner.teamId) : null),
     teamId: winner.teamId,
     initials: winner.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
-    // The FULL club name ("San Francisco Firebells") in the subtitle, not the nickname the compact
+    // The FULL team name ("San Francisco Firebells") in the subtitle, not the nickname the compact
     // rows use: a non-player winner (Manager of the Year) carries the nickname in `sub`, so prefer
-    // the full name here and keep `sub` only as the write-in fallback for a winner with no club.
+    // the full name here and keep `sub` only as the write-in fallback for a winner with no team.
     detail: winner.playerId ? [full, winner.sub].filter(Boolean).join(' · ') : (full ?? winner.sub ?? ''),
     stats: (winner.stats ?? []).filter(s => s.label !== 'Team').slice(0, 3).map(s => ({
       // ERA is stored on the league's basis and rescaled at DISPLAY time, so price it through the
@@ -174,14 +174,14 @@ const WINNER_CONFETTI_STAGGER_MS = 180
 
 /** The rows a result is drawn with before there is one: a winner and two runners-up, the shape
  *  every category with votes takes. Most Aura alone has no stat line, because its one figure is
- *  the club and the result drops it as a repeat of the subtitle (see `stats` in AwardResult). The
+ *  the team and the result drops it as a repeat of the subtitle (see `stats` in AwardResult). The
  *  words are never shown; they only give each skeleton bar a plausible width. */
 function placeholderResult(award: WpblAward): AwardCandidate[] {
   const stats = award.id === 'aura' ? [] : [
     { label: 'AVG', value: '.000' }, { label: 'HR', value: '00' }, { label: 'OPS', value: '0.000' },
   ]
   return [
-    { key: 'sk1', name: 'Placeholder Name', teamId: null, playerId: null, line: '', sub: 'Placeholder club', stats },
+    { key: 'sk1', name: 'Placeholder Name', teamId: null, playerId: null, line: '', sub: 'Placeholder team', stats },
     { key: 'sk2', name: 'Placeholder', teamId: null, playerId: null, line: '' },
     { key: 'sk3', name: 'Placeholder', teamId: null, playerId: null, line: '' },
   ]
@@ -248,7 +248,7 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
   // The empty groove a share bar fills, faint in both themes.
   const track = dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.07)'
 
-  // The way out of the hero row: a player to her page, a club (manager, aura) to the club page.
+  // The way out of the hero row: a player to her page, a team (manager, aura) to the team page.
   // A play or game winner has no page these two helpers reach, so it simply is not a link, the
   // same rule the tile's `exit` follows.
   const winnerPlayer = winner?.playerId ? players.find(p => p.id === winner.playerId) ?? null : null
@@ -259,7 +259,7 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
       ? teamLink(winnerTeam, () => onOpenTeam(winnerTeam))
       : null
 
-  // Every portrait rings in its OWN club's accent, so a card reads as one color per row: the
+  // Every portrait rings in its OWN team's accent, so a card reads as one color per row: the
   // hero in the winner's, each runner-up in theirs. Overriding the default secondary ring is what
   // stops the accent from stacking outside it as a second hue (see the ring note on the hero).
   const portrait = (c: AwardCandidate, size: number) => {
@@ -409,7 +409,7 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
             // Only the winner links out, the one name this card is really about; a runner-up is a
             // figure in a chart here, not a destination.
             const rowExit = isWinner ? exit : null
-            // Drop the aura award's lone "Team" stat: the club is already in the subtitle below the
+            // Drop the aura award's lone "Team" stat: the team is already in the subtitle below the
             // name, so the stat just repeats it. Leaves aura as name + subtitle, nothing else.
             const stats = (c.stats ?? []).filter(s => s.label !== 'Team').slice(0, 3)
             const club = teamOf(c.teamId)?.name
@@ -441,8 +441,8 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
                     width: chromePx(14), flexShrink: 0, fontVariantNumeric: 'tabular-nums',
                   }}>{idx + 1}</Typography>
                 )}
-                {/* One ring, in the row's own club accent (see the portrait helper): the hero and
-                    each runner are keyed to their own club rather than stacking a second hue. The
+                {/* One ring, in the row's own team accent (see the portrait helper): the hero and
+                    each runner are keyed to their own team rather than stacking a second hue. The
                     winner's portrait is measured (ref) so the confetti above can fire from its
                     exact center and rim. */}
                 <Box ref={isWinner ? portraitRef : undefined} sx={{ flexShrink: 0, display: 'flex' }}>
@@ -465,7 +465,7 @@ export function AwardResult({ entry, index, players, teams, state, onOpenPlayer,
                     {isWinner && !skeleton && (
                       // The one place the section spends a trophy: it marks the winner and nothing
                       // else on the sheet competes for the mark. After the name so it reads as a
-                      // seal on it. Gold rather than the club accent, because a trophy reads as
+                      // seal on it. Gold rather than the team accent, because a trophy reads as
                       // first place in a color a green or blue one would not; sized off the name.
                       <EmojiEvents titleAccess="Winner" sx={{
                         fontSize: { xs: TYPE_SCALE.title, md: TYPE_SCALE.heading }, color: '#eab308', flexShrink: 0,

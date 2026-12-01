@@ -36,7 +36,7 @@ describe('paRecordQuestion', () => {
     expect(ask('most fouls before a strikeout')!.title).toBe('Most fouls in a strikeout')
   })
 
-  it('keeps the situation, the club and the opponent', () => {
+  it('keeps the situation, the team and the opponent', () => {
     expect(fields('longest walk with the bases loaded')).toEqual(['pitches.gte.1', 'on.eq.3', 'bb.gte.1'])
     expect(fields('most fouls in a pa with 2 outs')).toEqual(['fouls.gte.1', 'paouts.eq.2'])
     expect(fields('longest at-bat in the 7th')).toEqual(['pitches.gte.1', 'inn.eq.7'])

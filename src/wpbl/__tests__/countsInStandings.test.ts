@@ -4,7 +4,7 @@ import type { WpblGame, WpblTeam } from '../types'
 
 // The postseason (Sep 9 to Sep 22, 2026: two best-of-three semifinals, then a best-of-five
 // championship) produces real finals with real scores. Every one of them would otherwise land
-// in the standings, run differential, streaks, last-10 and the head-to-head tiebreak, so a club
+// in the standings, run differential, streaks, last-10 and the head-to-head tiebreak, so a team
 // that finished 3-4 could be shown 6-5 and nothing would look broken.
 //
 // These pin the fail-open contract as much as the filtering. The feed has not sent a postseason
@@ -40,7 +40,7 @@ describe('countsInStandings', () => {
 
   // The important one. A game type nobody anticipated must COUNT, not vanish: being wrong by a
   // couple of games is visible and recoverable, while a filter that silently excludes
-  // everything renders four clubs at 0-0 and looks like a data outage.
+  // everything renders four teams at 0-0 and looks like a data outage.
   it('counts a game whose type it does not recognize', () => {
     expect(countsInStandings(game({ game_type: 'exhibition-ish', counts_in_standings: null }))).toBe(true)
   })
@@ -88,7 +88,7 @@ describe('computeStandings with a postseason', () => {
 
 // Games back is now on the home page as well as the Standings tab, and it had no test at all.
 // It is the one standings figure that is not a plain count: it is derived from the LEADER's
-// record as well as the club's own, so it is the one that silently goes wrong when the sort
+// record as well as the team's own, so it is the one that silently goes wrong when the sort
 // order changes or a game is filtered out from under it.
 describe('games back', () => {
   const teams: WpblTeam[] = (['BOS', 'SF'] as const).map(id => ({
@@ -112,7 +112,7 @@ describe('games back', () => {
     expect(rows[1].gamesBack).toBe(2)
   })
 
-  it('is zero for both clubs when they are level', () => {
+  it('is zero for both teams when they are level', () => {
     const rows = computeStandings(teams, series(2, 2))
     expect(rows.map(r => r.gamesBack)).toEqual([0, 0])
   })
@@ -120,7 +120,7 @@ describe('games back', () => {
   it('produces the half game that unequal games played makes', () => {
     // The half game cannot come from these two alone: playing only each other, every BOS win
     // is an SF loss, so the two halves of the formula always add to a whole number. It takes a
-    // third club, and a pair who have not played the same number of games. This is the real
+    // third team, and a pair who have not played the same number of games. This is the real
     // table on 2026-08-20, where the Firebells were 5-3 and the Queens 4-3: one fewer win but
     // one fewer loss too, which is half a game, and the reason the column is formatted to a
     // decimal place at all.

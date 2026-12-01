@@ -59,7 +59,7 @@ export function TeamCardInner({ team, hittingStats, pitchingStats, palette, seas
       ].filter(Boolean).join(' · ')
     : null
 
-  // The card's own ink as the ring, heavier than a list badge: this is the club the card is about.
+  // The card's own ink as the ring, heavier than a list badge: this is the team the card is about.
   const logoEl = (
     <TeamLogo teamId={team.id} abbr={team.abbreviation} size={logoSize} ring={palette.text} ringWidth={3} logoScale={0.82} />
   )

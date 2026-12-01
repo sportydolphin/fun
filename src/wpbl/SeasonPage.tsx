@@ -132,7 +132,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
 
   // The best single games of the postseason, at the plate and on the mound. Ranked on the recap
   // engine's own star scores, so the line that led a game's Stars of the game ranks the same way
-  // here. The club is the LINE's, never the roster's: a roster row says where a player is now.
+  // here. The team is the LINE's, never the roster's: a roster row says where a player is now.
   // The mound board needs three innings, the recap's own bar, or a two-out save with two
   // strikeouts would outrank a starter's six scoreless.
   const playoffBest = useMemo(() => {
@@ -180,8 +180,8 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
 
   // What the block shows: the real champion (with its series line) if there is one, else, in the
   // simulator's 'finished' phase, a random contender picked off the shared seed so it matches the
-  // same club Home shows. A simulated champion carries no series line: a random winner is not the
-  // club that actually led the final.
+  // same team Home shows. A simulated champion carries no series line: a random winner is not the
+  // team that actually led the final.
   const champion = useMemo((): ChampionResult | null => {
     if (realChampion) return realChampion
     if (import.meta.env.DEV && devSim.phase === 'finished') {
@@ -427,7 +427,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
             </>
           )}
 
-          {/* The standings race above is the clubs; this is the players. Same idea one level down. */}
+          {/* The standings race above is the teams; this is the players. Same idea one level down. */}
           {shape.games > 0 && (
             <>
               <SectionHeading seen="season">Leaderboard race</SectionHeading>
@@ -441,7 +441,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
             display: 'grid', gap: 1,
             gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr', md: 'repeat(4, 1fr)' },
           }}>
-            <StatTile value={runsPerGame.toFixed(1)} label="Runs per game" sub="Both clubs" />
+            <StatTile value={runsPerGame.toFixed(1)} label="Runs per game" sub="Both teams" />
             <StatTile value={fmtRate(leagueBat.avg)} label="League average" sub={`${fmtRate(leagueBat.obp)} on-base`} />
             <StatTile
               value={`${leagueBat.bb}–${leagueBat.so}`}

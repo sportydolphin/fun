@@ -4,7 +4,7 @@
 // THE SEARCH FOUND ONLY PLAYERS WITH A ROW. Draftees are the names readers will look up first when
 // the 2027 draft is announced, and until the feed carries them in the spring they have no player row,
 // no stats and no page: the box answered nothing for them (Nov 30, 2026). Each is found by name here,
-// and the row opens the 2027 rosters page at the player's line on the club's card, which is the one
+// and the row opens the 2027 rosters page at the player's line on the team's card, which is the one
 // place the site says anything about them.
 //
 // A name that matches a player who has a row is left out: once the move is pointed at the new row,
@@ -21,7 +21,7 @@ export interface Newcomer {
   /** The move's key for this player (offseason2027's `moveKey`), which the rosters page ids the line by. */
   key: string
   name: string
-  /** The club whose card the player is on: the one that drafted, signed or released them. */
+  /** The team whose card the player is on: the one that drafted, signed or released them. */
   teamId: string
   standing: NewcomerStanding
   round: number | null
@@ -30,7 +30,7 @@ export interface Newcomer {
   announced: string
 }
 
-/** Every newcomer on a club's card, from the moves, less anyone a player row already answers for. */
+/** Every newcomer on a team's card, from the moves, less anyone a player row already answers for. */
 export function newcomersFrom(moves: readonly WpblRosterMove[], players: readonly Pick<WpblPlayer, 'name'>[]): Newcomer[] {
   const known = new Set(players.map(p => foldName(p.name)))
   const out: Newcomer[] = []
@@ -67,10 +67,10 @@ const STANDING_LABEL: Readonly<Record<NewcomerStanding, string>> = {
   kept: 'Acquired', drafted: 'Drafted', signed: 'Signed', released: 'Released',
 }
 
-/** The move as the desktop card heads it: "Drafted", with the club's name after it. */
+/** The move as the desktop card heads it: "Drafted", with the team's name after it. */
 export const newcomerStandingLabel = (n: Newcomer): string => STANDING_LABEL[n.standing]
 
-/** The row's subtitle: what the move was, the round of a pick, and the club. "Drafted · Rd 2 · BOS". */
+/** The row's subtitle: what the move was, the round of a pick, and the team. "Drafted · Rd 2 · BOS". */
 export function newcomerSubtitle(n: Newcomer): string {
   return [STANDING_LABEL[n.standing], n.round ? `Rd ${n.round}` : null, n.teamId].filter(Boolean).join(' · ')
 }

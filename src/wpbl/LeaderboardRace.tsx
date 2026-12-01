@@ -280,8 +280,8 @@ export default function LeaderboardRace({ players, games, batting, plays }: {
     [regGames],
   )
 
-  // Color by the club a player LAST appeared for in a regular final, not the roster's current flag:
-  // a traded player wears the club she played the season's end with, matching the standings race.
+  // Color by the team a player LAST appeared for in a regular final, not the roster's current flag:
+  // a traded player wears the team she played the season's end with, matching the standings race.
   const teamOf = useMemo(() => {
     const bestCol = new Map<string, number>()
     const team = new Map<string, string>()
@@ -503,8 +503,8 @@ export default function LeaderboardRace({ players, games, batting, plays }: {
               pointerEvents: on ? 'auto' : 'none',
               transition: glide, willChange: 'transform',
             }}>
-              {/* Just the name. The placement number and the club dot are both gone: the row's
-                  POSITION already ranks it and the bar already carries the club color, so both were
+              {/* Just the name. The placement number and the team dot are both gone: the row's
+                  POSITION already ranks it and the bar already carries the team color, so both were
                   redundant, and dropping them keeps the row clean and hands their width to the bar.
                   RESERVES ROOM FOR A STRING, so it is sized in rem and packed LEFT. The width blends
                   vw (so it tracks screen width) with a rem term and rem bounds, so it GROWS with the

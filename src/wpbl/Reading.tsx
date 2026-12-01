@@ -188,7 +188,7 @@ function MetaLine({ article, sx, ghost }: { article: WpblArticle; sx?: object; g
   )
 }
 
-/** The cover, with the clubs laid over its corner. The badges used to share the meta line, and
+/** The cover, with the teams laid over its corner. The badges used to share the meta line, and
  *  on a phone three of them left the writer, date and cost about 120px to wrap into, which they
  *  did across three lines. On the picture they cost no width at all.
  *
@@ -248,7 +248,7 @@ function cardLink(article: WpblArticle, from: ReadingSource, isNew?: boolean, on
 /**
  * The post a loading card is drawn around: never shown, only measured. The strings are the length
  * of a typical post's headline and dek (24 and 65 characters across the 2026 posts), so a skeleton
- * card is the height most real ones are. No cover and no clubs, so the picture is the empty
+ * card is the height most real ones are. No cover and no teams, so the picture is the empty
  * `action.hover` box a cover is drawn on.
  */
 export const GHOST_ARTICLE: WpblArticle = {

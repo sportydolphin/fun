@@ -184,7 +184,7 @@ export interface WpblPitchLoc {
 // non-pitchers and for players the feed has no id for.
 //
 // Takes EVERY feed id the player has held, not just the current one. The tracking rows are
-// keyed on the feed's player id, and the feed mints a new id per club, so reading only
+// keyed on the feed's player id, and the feed mints a new id per team, so reading only
 // `api_id` would show a traded pitcher's work for their new team and silently nothing before
 // it, which looks exactly like a pitcher who has not thrown much rather than like a bug.
 // Paginated past PostgREST's 1000-row default so it holds up as the season fills in.

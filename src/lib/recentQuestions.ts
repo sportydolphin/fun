@@ -1,15 +1,15 @@
 // The questions a reader ran from the search box ("most hr all time", "5 strikeouts no walks",
-// "what is FIP"), kept so they come back under Recent beside the players and clubs.
+// "what is FIP"), kept so they come back under Recent beside the players and teams.
 //
-// THE SHELL'S, NOT THE SECTIONS'. Each section keeps its own player and club recents, synced to the
-// account in a column whose shape is a player or a club (`user_preferences.recent_searches`,
+// THE SHELL'S, NOT THE SECTIONS'. Each section keeps its own player and team recents, synced to the
+// account in a column whose shape is a player or a team (`user_preferences.recent_searches`,
 // `wpbl_recent_searches`), and a client from before this change drops any entry it does not know as
 // it writes the list back, so putting a question in there would lose it on the next sync from an
 // older tab. A question is a link and a title, already self-describing, so it lives here, on this
 // device only.
 //
 // AND THE ORDER. Recent is one list, newest first, but the sections' recents carry no time. So the
-// palette also notes when it opened each player or club row; a row it never saw opened (picked
+// palette also notes when it opened each player or team row; a row it never saw opened (picked
 // before this existed, or on another device) sorts after everything it did. See mergeRecent.
 
 import type { NavSection } from '../sectionNav'
@@ -53,7 +53,7 @@ export function recordRecentQuestion(section: NavSection, q: Omit<RecentQuestion
   write(qKey(section), [{ ...q, at: now }, ...getRecentQuestions(section).filter(x => !same(x))].slice(0, MAX_QUESTIONS))
 }
 
-/** When the palette opened a player or club row, by the row's key. */
+/** When the palette opened a player or team row, by the row's key. */
 export function getRowPicks(section: NavSection): Record<string, number> {
   const v = read<Record<string, number>>(pKey(section), {})
   return v && typeof v === 'object' && !Array.isArray(v) ? v : {}

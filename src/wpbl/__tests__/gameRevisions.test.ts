@@ -12,12 +12,12 @@ const rev = (changes: WpblRevisionChange[], over: Partial<WpblGameRevision> = {}
 const CLUBS = { away: 'San Francisco Sailors', home: 'Boston Bolts' }
 
 describe('describeRevision', () => {
-  it('names the club rather than the column', () => {
+  it('names the team rather than the column', () => {
     const [line] = describeRevision(rev([{ kind: 'game', field: 'home_score', before: 9, after: 10 }]), CLUBS)
     expect(line).toEqual({ who: 'Boston Bolts', playerId: null, what: 'Team runs', before: '9', after: '10' })
   })
 
-  it('still reads without the clubs', () => {
+  it('still reads without the teams', () => {
     const [line] = describeRevision(rev([{ kind: 'game', field: 'away_hits', before: 7, after: 8 }]))
     expect(line.who).toBe('Away')
     expect(line.what).toBe('Team hits')

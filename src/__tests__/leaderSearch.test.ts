@@ -68,14 +68,14 @@ describe('a year on a Find link', () => {
 })
 
 describe('clubPageSuggestions', () => {
-  it('opens a WPBL club page at the part asked for, and standings on its tab', () => {
+  it('opens a WPBL team page at the part asked for, and standings on its tab', () => {
     expect(clubPageSuggestions('wpbl', 'Firebells roster')).toEqual([{
       key: 'club-SF-roster', title: 'San Francisco Firebells roster', href: '/wpbl/teams/firebells', scrollTo: 'roster',
     }])
     expect(clubPageSuggestions('wpbl', 'SF standings')[0]).toMatchObject({ href: '/wpbl/standings', scrollTo: null })
   })
 
-  it("sends MLB stats to the club page's leaders, its nearest part", () => {
+  it("sends MLB stats to the team page's leaders, its nearest part", () => {
     expect(clubPageSuggestions('mlb', 'Dodgers stats')[0]).toMatchObject({
       title: 'Los Angeles Dodgers team leaders', href: '/mlb/teams/dodgers', scrollTo: 'leaders',
     })
@@ -83,7 +83,7 @@ describe('clubPageSuggestions', () => {
 })
 
 describe('matchupSuggestions', () => {
-  it('links two WPBL clubs to their season series page, one URL whichever order', () => {
+  it('links two WPBL teams to their season series page, one URL whichever order', () => {
     expect(matchupSuggestions('wpbl', 'Hunters vs Firebells')).toEqual([
       { key: 'matchup-/wpbl/series/firebells-vs-hunters', title: 'Hunters vs Firebells', href: '/wpbl/series/firebells-vs-hunters' },
     ])

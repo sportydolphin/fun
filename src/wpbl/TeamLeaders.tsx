@@ -13,7 +13,7 @@ import { typePx } from '../ui/scale'
 // game/matchup preview. Extracted from SeriesPreview so GamePreview can reuse it: both import from
 // here, and neither imports the other, which is what keeps the two out of an import cycle.
 
-/** One club's best in one category, as a line to print. */
+/** One team's best in one category, as a line to print. */
 export interface Leader {
   label: string
   player: WpblPlayer
@@ -21,21 +21,21 @@ export interface Leader {
 }
 
 /**
- * The clubs' leaders, from the lines played FOR that club.
+ * The teams' leaders, from the lines played FOR that team.
  *
  * KEYED ON THE LINE'S TEAM AND NEVER ON THE ROSTER ROW, which is the trap this section is built
  * around: `team_id` on a roster row means "now", so a traded player would be listed under the
- * club they finished the season at and be missing from the one they played these games for. A
- * box-score line carries the club that game was played for, which is the question being asked.
+ * team they finished the season at and be missing from the one they played these games for. A
+ * box-score line carries the team that game was played for, which is the question being asked.
  *
- * Rate stats are gated on the same qualifier the leaderboards use, so the club's batting average
+ * Rate stats are gated on the same qualifier the leaderboards use, so the team's batting average
  * is not a pinch-hitter who went 2-for-2 in August. Counting stats are not gated, because a home
  * run leader with nine home runs led whether or not they batted enough to hold a rate title.
  *
  * `scope` is the stats layer's slice, passed straight through to the aggregates and the
- * qualifier. A SERIES is `'postseason'` over only that series' games, with `teams` the two clubs
+ * qualifier. A SERIES is `'postseason'` over only that series' games, with `teams` the two teams
  * in it: the postseason slice keeps a line only when its game is in `games` and positively a
- * playoff game, and the qualifier then scales off the games those two clubs have played in the
+ * playoff game, and the qualifier then scales off the games those two teams have played in the
  * series, so a rate title in a best-of-five needs a best-of-five's worth of plate appearances.
  */
 export function teamLeaders(
@@ -103,17 +103,17 @@ const LEADER_GROUPS = [
   { label: 'Pitching', cats: ['ERA', 'SO', 'IP'] as const },
 ]
 
-// The label column carries the category between the two clubs. Wider on a desktop, where the
+// The label column carries the category between the two teams. Wider on a desktop, where the
 // wider column is the difference between "K. Whitmore" and "K. Whitmor…".
 const LEADER_LABEL_W = { xs: '2rem', sm: '2.5rem' }
 
 /**
- * Both clubs' leaders, with the category down the middle.
+ * Both teams' leaders, with the category down the middle.
  *
- * TWO LISTS SIDE BY SIDE IS NOT A COMPARISON. With one club's seven categories and then the
+ * TWO LISTS SIDE BY SIDE IS NOT A COMPARISON. With one team's seven categories and then the
  * other's, each with its own label column, reading "who has the better ERA" means finding ERA
  * twice and holding the first number while you look for the second. The category sits between
- * the two and each club's leader reads outward from it, which is exactly the shape of the team
+ * the two and each team's leader reads outward from it, which is exactly the shape of the team
  * comparison directly above and lets the two blocks be read the same way.
  *
  * AWAY ON THE LEFT, HOME ON THE RIGHT, matching that comparison rather than the bracket: the
@@ -190,7 +190,7 @@ export function LeaderTable({ away, home, awayLeaders, homeLeaders, onOpenPlayer
     <Box sx={{ mt: 0.75, maxWidth: chromePx(520), mx: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
         {head(away, 'right')}
-        {/* Holds the label column's width on the header row, so the two club names sit exactly
+        {/* Holds the label column's width on the header row, so the two team names sit exactly
             over the two sides they label. */}
         <Box sx={{ width: LEADER_LABEL_W, flexShrink: 0 }} />
         {head(home, 'left')}
@@ -215,9 +215,9 @@ export function LeaderTable({ away, home, awayLeaders, homeLeaders, onOpenPlayer
 }
 
 /**
- * The wide leaders board: a headshot and a stacked name-over-value for each club's leader in each
+ * The wide leaders board: a headshot and a stacked name-over-value for each team's leader in each
  * category, the categories grouped into Offense and Pitching the way the team comparison is. The
- * portrait and the club color turn a table into two lineups facing off, which is what the extra
+ * portrait and the team color turn a table into two lineups facing off, which is what the extra
  * room in the matchup preview is worth spending on.
  */
 function RichLeaders({ away, home, A, H, onOpenPlayer }: {
@@ -227,8 +227,8 @@ function RichLeaders({ away, home, A, H, onOpenPlayer }: {
 }) {
   const dark = useDark()
 
-  // One club's leader in one category: portrait on the OUTER edge, the name over the value
-  // reading in from it, so the two clubs face each other across the category label.
+  // One team's leader in one category: portrait on the OUTER edge, the name over the value
+  // reading in from it, so the two teams face each other across the category label.
   const cell = (l: Leader | undefined, team: WpblTeam, dir: 'away' | 'home') => {
     const outer = dir === 'away' ? 'flex-start' : 'flex-end'
     return (

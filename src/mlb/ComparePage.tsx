@@ -46,8 +46,8 @@ const PICK_LIMIT = 60
 
 // ─── Reads ──────────────────────────────────────────────────────────────────────
 
-/** `teamId` is the club the season was played for, which for any season but this one need not be
- *  the club the bio says they are on now. */
+/** `teamId` is the team the season was played for, which for any season but this one need not be
+ *  the team the bio says they are on now. */
 interface Side { bio: MlbBio | null; lines: MlbCompareLines; teamId: number | null }
 
 const toLines = (b: SeasonBundle): MlbCompareLines => ({ hitting: b.hitting, pitching: b.pitching, saber: b.saber })
@@ -58,7 +58,7 @@ async function readSide(id: number, season: number): Promise<Side> {
   const [bio, bundle, pastClub] = await Promise.all([
     fetchMlbBio(id).catch(() => null),
     fetchSeasonBundle(id, season).catch(() => null),
-    // A past season's club is the card's: off the year-by-year, the last club of a traded season.
+    // A past season's team is the card's: off the year-by-year, the last team of a traded season.
     // Read only for a past season, and cached under the card's own reads.
     season === CURRENT_SEASON ? null
       : fetchCareer(id).then(c => [...c.hitting, ...c.pitching].find(r => r.season === season)?.lastTeamId ?? null).catch(() => null),
@@ -100,10 +100,10 @@ function readVsPlayer(batter: number, pitcher: number): Promise<any> {
 
 // ─── Parts ──────────────────────────────────────────────────────────────────────
 
-/** The club's nickname and the position, which fit half a phone's width where "Pittsburgh Pirates
+/** The team's nickname and the position, which fit half a phone's width where "Pittsburgh Pirates
  *  · RF" does not; the badge beside it says the city. */
 const subline = (side: Side, current: boolean) => {
-  // No club this season is a free agent now, and in a past season simply no line that year.
+  // No team this season is a free agent now, and in a past season simply no line that year.
   const club = side.teamId != null
     ? TEAM_NICKNAME[side.teamId] ?? (side.bio?.currentTeam?.id === side.teamId ? side.bio.currentTeam.name : null)
     : current ? 'Free agent' : null

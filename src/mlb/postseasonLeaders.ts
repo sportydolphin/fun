@@ -5,7 +5,7 @@ import { parseIP } from './lib/utils'
 //
 // `/stats/leaders?gameType=P` ignores the game type and answers with regular-season totals (45 HR in
 // a month, Oct 2026), so these are `/stats?stats=season&gameType=P`, every player who appeared, ranked
-// here. Checked against a club's Division, League and World Series lines, which it sums to. Two reads
+// here. Checked against a team's Division, League and World Series lines, which it sums to. Two reads
 // for a whole October, where summing box scores would be some forty of them.
 
 /** A rate needs a floor, or a pinch hitter's one at bat leads. About four games of a regular. */

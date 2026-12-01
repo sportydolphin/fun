@@ -370,7 +370,7 @@ export function MilestoneWatchCard({ season, liveTeamIds: liveTeamIdsIn, seasonO
   onPlayerClick?: (id: number) => void
 }) {
   // No LIVE badge once the regular season is over. Postseason games do not count toward any of these
-  // marks, so a chase lit up because its club is playing in October would promise a milestone that
+  // marks, so a chase lit up because its team is playing in October would promise a milestone that
   // cannot fall tonight.
   const liveTeamIds = seasonOver ? undefined : liveTeamIdsIn
   const [items, setItems] = useState<MilestoneItem[] | null>(null)

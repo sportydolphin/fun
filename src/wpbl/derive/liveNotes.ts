@@ -19,7 +19,7 @@ export interface WpblNotesInput {
   games: readonly WpblGame[]
   /** The play log's columns are enough (`fetchWpblPlayLog`); a game's full rows work too. */
   plays: readonly WpblRunValuePlay[]
-  /** Batting and pitching lines, with positions: who started where, and each player's club that day. */
+  /** Batting and pitching lines, with positions: who started where, and each player's team that day. */
   lines: readonly { game_id: string; player_id: string; team_id: string | null; position?: string | null }[]
   players: readonly { id: string; name: string }[]
   teams: readonly { id: string; city: string | null; name: string }[]

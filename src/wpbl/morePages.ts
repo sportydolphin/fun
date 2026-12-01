@@ -33,7 +33,7 @@ export interface MorePage {
 }
 
 export const WPBL_MORE_PAGES: MorePage[] = [
-  // First while the clubs are building 2027: it is the one page here that changes week to week.
+  // First while the teams are building 2027: it is the one page here that changes week to week.
   { group: 'Season',    href: WPBL_ROSTERS_PAGE,   label: '2027 rosters', hint: 'Re-signings, trades, draft', footerLabel: 'WPBL 2027 rosters' },
   { group: 'Season',    href: WPBL_SEASON_PAGE,   label: 'Season recap', hint: 'Regular season and postseason', footerLabel: 'Season recap' },
   { group: 'Season',    href: WPBL_WATCH_PAGE,     label: 'Watch',             hint: 'Highlights, condensed games, clips', footerLabel: 'WPBL video' },
@@ -46,9 +46,9 @@ export const WPBL_MORE_PAGES: MorePage[] = [
   { group: 'Tools',     href: WPBL_MATCHUPS_PAGE,  label: 'Batter vs pitcher', hint: 'Batter vs pitcher records', footerLabel: 'WPBL batter vs pitcher' },
   { group: 'Tools',     href: WPBL_SCORIGAMI_PAGE, label: 'Scorigami',         hint: 'Every final score' },
   // The players index is the one page carrying a real <a href> to each player page, so it must
-  // stay in the footer even though a reader mostly reaches players through a club.
-  { group: 'Reference', href: WPBL_PLAYERS_INDEX,  label: 'All players',       hint: 'Rosters by club', footerLabel: 'WPBL players' },
-  { group: 'Reference', href: WPBL_LEAGUE_PAGE,    label: 'About the league',  hint: 'Format, clubs, countries' },
+  // stay in the footer even though a reader mostly reaches players through a team.
+  { group: 'Reference', href: WPBL_PLAYERS_INDEX,  label: 'All players',       hint: 'Rosters by team', footerLabel: 'WPBL players' },
+  { group: 'Reference', href: WPBL_LEAGUE_PAGE,    label: 'About the league',  hint: 'Format, teams, countries' },
   { group: 'Reference', href: WPBL_GLOSSARY_PAGE,  label: 'Rules & glossary',  hint: 'Rules, stat definitions' },
   // DEV ONLY until the World Cup goes public (src/intl/WorldCupPage.tsx), the same gate as its route in
   // App.tsx: a production menu row would open the 404. It sits in WPBL's menu because until the site

@@ -90,7 +90,7 @@ describe('parseFinderText', () => {
     expect(first('3 for 5 with a homer').conditions).toHaveLength(3)
   })
 
-  it('reads the club, the opponent and where', () => {
+  it('reads the team, the opponent and where', () => {
     expect(first('3 hits vs SF at home')).toMatchObject({ oppId: 'SF', teamId: null, venue: 'home' })
     expect(first('2 hr for Boston on the road')).toMatchObject({ teamId: 'BOS', oppId: null, venue: 'away' })
     expect(first('8 k at New York')).toMatchObject({ oppId: 'NY', venue: 'away' })
@@ -119,13 +119,13 @@ describe('parseFinderText', () => {
     expect(first('3 hits vs Atlantis').ignored).toEqual(['atlantis'])
   })
 
-  it('offers every club a shared city could mean, one reading each', () => {
+  it('offers every team a shared city could mean, one reading each', () => {
     const r = parseFinderText('3 hits vs Chicago', CLUBS)
     expect(r.filter(x => x.side === 'hitting').map(x => x.oppId)).toEqual(['CHC', 'CWS'])
     expect(parseFinderText('3 hits vs Cubs', CLUBS).every(x => x.oppId === 'CHC')).toBe(true)
   })
 
-  it('never pairs a club with itself, and caps the readings', () => {
+  it('never pairs a team with itself, and caps the readings', () => {
     const r = parseFinderText('5 strikeouts Chicago vs Chicago', CLUBS)
     expect(r.every(x => x.teamId !== x.oppId)).toBe(true)
     expect(r.length).toBeLessThanOrEqual(4)
@@ -311,7 +311,7 @@ describe('parseCompareText', () => {
     expect(parseCompareText('compare Kelsie Whitmore and Diana Ibarra')).toEqual({ a: 'kelsie whitmore', b: 'diana ibarra', season: null })
   })
 
-  it('leaves a line question against a club, and a plain "and", to the other searches', () => {
+  it('leaves a line question against a team, and a plain "and", to the other searches', () => {
     expect(parseCompareText('3 hits vs SF')).toBeNull()
     expect(parseCompareText('home runs vs Boston')).toBeNull()
     expect(parseCompareText('whitmore and ibarra')).toBeNull()
@@ -376,7 +376,7 @@ describe('a slip in a stat word', () => {
     expect(parseLeaderText('most doubels')[0]).toMatchObject({ side: 'hitting', field: '2b' })
   })
 
-  it('leaves club names, short words and names alone', () => {
+  it('leaves team names, short words and names alone', () => {
     const clubs: FinderClubAlias[] = [{ id: 'MIN', names: ['Twins', 'Minnesota'] }, { id: 'ATL', names: ['Braves', 'Atlanta'] }]
     expect(parseFinderText('5 hr vs twins', clubs)[0].oppId).toBe('MIN')
     expect(parseFinderText('3 hits vs braves', clubs)[0].oppId).toBe('ATL')
@@ -387,17 +387,17 @@ describe('a slip in a stat word', () => {
 })
 
 describe('parseClubPage', () => {
-  it('reads a club and a part of its page, in either order', () => {
+  it('reads a team and a part of its page, in either order', () => {
     expect(parseClubPage('SF schedule', CLUBS)).toEqual([{ clubId: 'SF', part: 'schedule' }])
     expect(parseClubPage('roster for the Hunters', CLUBS)).toEqual([{ clubId: 'BOS', part: 'roster' }])
     expect(parseClubPage("Boston's standings", CLUBS)).toEqual([{ clubId: 'BOS', part: 'standings' }])
   })
 
-  it('offers each club a shared city could mean', () => {
+  it('offers each team a shared city could mean', () => {
     expect(parseClubPage('Chicago roster', CLUBS).map(r => r.clubId)).toEqual(['CHC', 'CWS'])
   })
 
-  it('leaves a club alone, a stat question and a stray word to the other searches', () => {
+  it('leaves a team alone, a stat question and a stray word to the other searches', () => {
     expect(parseClubPage('SF', CLUBS)).toEqual([])
     expect(parseClubPage('3 hits vs SF', CLUBS)).toEqual([])
     expect(parseClubPage('Whitmore SF stats', CLUBS)).toEqual([])
@@ -437,7 +437,7 @@ describe('parseGameQuery', () => {
   const NOW = new Date(2026, 9, 14) // Oct 14, 2026
   const q = (t: string) => parseGameQuery(t, CLUBS, NOW)
 
-  it('reads two clubs and a day, written any of the usual ways', () => {
+  it('reads two teams and a day, written any of the usual ways', () => {
     expect(q('SF vs NY sep 9')).toEqual({ clubs: [['SF'], ['NY']], when: { date: '2026-09-09' } })
     expect(q('NY at SF 9/9/2025')).toEqual({ clubs: [['NY'], ['SF']], when: { date: '2025-09-09' } })
     expect(q('Boston 2026-08-30')).toEqual({ clubs: [['BOS']], when: { date: '2026-08-30' } })
@@ -454,12 +454,12 @@ describe('parseGameQuery', () => {
     expect(q('the Heights latest')?.when).toBe('last')
   })
 
-  it('reads two clubs alone as their meetings, and a shared city as both its clubs', () => {
+  it('reads two teams alone as their meetings, and a shared city as both its teams', () => {
     expect(q('Firebells Hunters')).toEqual({ clubs: [['SF'], ['BOS']], when: null })
     expect(q('Chicago tomorrow')?.clubs).toEqual([['CHC', 'CWS']])
   })
 
-  it('leaves a club alone, a stat question and a stray word to the other searches', () => {
+  it('leaves a team alone, a stat question and a stray word to the other searches', () => {
     expect(q('SF')).toBeNull()
     expect(q('3 hits vs SF')).toBeNull()
     expect(q('Whitmore SF last night')).toBeNull()
@@ -521,7 +521,7 @@ describe('parseFinderText: the inning grain', () => {
   it('reads "in an inning" as one pitcher half-inning, and only that', () => {
     for (const t of ['3 strikeouts in an inning', '3 k in one inning', 'pitchers with 3 strikeouts in a single inning', '3+ ks per inning']) {
       const r = inn(t)
-      // A pitcher's first: a strikeout leans that way. A club striking out three times is the other reading.
+      // A pitcher's first: a strikeout leans that way. A team striking out three times is the other reading.
       expect(r.map(x => [x.side, x.per])[0], t).toEqual(['pitching', 'inning'])
       expect(r.every(x => x.per === 'inning'), t).toBe(true)
       expect(r[0].conditions, t).toEqual([{ field: 'so', op: 'gte', value: 3 }])
@@ -554,7 +554,7 @@ describe('parseFinderText: the inning grain', () => {
   })
 
   it('offers nothing an inning cannot hold, and nothing to a section without the grain', () => {
-    // Three hits in an inning is a club's inning first and a pitcher's three allowed second.
+    // Three hits in an inning is a team's inning first and a pitcher's three allowed second.
     expect(inn('3 hits in an inning').map(x => [x.side, x.per])).toEqual([['hitting', 'inning'], ['pitching', 'inning']])
     expect(inn('era under 2 in an inning')).toEqual([])
     expect(parseFinderText('3 strikeouts in an inning', CLUBS)).toEqual([])
@@ -631,17 +631,17 @@ describe('parseFinderText: situations and the inning in words', () => {
   })
 })
 
-describe('parseFinderText: a club half-inning', () => {
+describe('parseFinderText: a team half-inning', () => {
   const wpbl = (t: string) => parseFinderText(t, CLUBS, ['hitting', 'pitching', 'fielding'], { plays: true, regulationInnings: 7 })
   const read = (t: string) => wpbl(t).map(r => [r.side, r.per, r.conditions.map(c => `${c.field}.${c.op}.${c.value}`).join(' ')])
 
-  it('reads big innings on either side, the club first', () => {
+  it('reads big innings on either side, the team first', () => {
     expect(read('5-run innings')).toEqual([['hitting', 'inning', 'r.gte.5'], ['pitching', 'inning', 'r.gte.5']])
     expect(read('innings with 4+ runs')[0]).toEqual(['hitting', 'inning', 'r.gte.4'])
     expect(read('pitchers allowing 4 run innings')[0]).toEqual(['pitching', 'inning', 'r.gte.4'])
   })
 
-  it('reads comebacks and rallies as the club alone', () => {
+  it('reads comebacks and rallies as the team alone', () => {
     expect(read('comeback innings')).toEqual([['hitting', 'inning', 'trail.gte.1 tooklead.eq.1']])
     expect(read('two-out rallies')).toEqual([['hitting', 'inning', 'r2.gte.2']])
     expect(read('go-ahead innings vs SF')).toEqual([['hitting', 'inning', 'tooklead.eq.1']])

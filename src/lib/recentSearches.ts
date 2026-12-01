@@ -1,4 +1,4 @@
-// Recent searches: the players and clubs a reader has opened from the header search, most recent
+// Recent searches: the players and teams a reader has opened from the header search, most recent
 // first. Kept in localStorage always (it works signed out and offline) and, for a signed-in
 // reader, mirrored to a `user_preferences` column so the list follows them across devices.
 //

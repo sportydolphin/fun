@@ -12,8 +12,8 @@ export type { SeasonDates, SeasonPhase }
 // ─── Where the MLB season is, for the surfaces that change shape with it ──────
 //
 // Home was built for the regular season, and on Oct 1, 2026 most of it was still drawing one: a
-// Wild Card race where every club read 0%, an On Fire card over "the last 14 days" with no game in
-// the last three, streaks called "active" that the season had ended, a followed club eliminated a
+// Wild Card race where every team read 0%, an On Fire card over "the last 14 days" with no game in
+// the last three, streaks called "active" that the season had ended, a followed team eliminated a
 // week earlier leading the page. Every one of those was right on Sep 27 and none of them can say
 // on its own that the season is over, so this is the one place that does.
 //

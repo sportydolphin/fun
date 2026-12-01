@@ -18,7 +18,7 @@ import { SeasonMenu } from './SeasonMenu'
 import { TYPE_SCALE } from '../ui/card'
 
 /**
- * The Teams tab's landing screen: one card per club, in standings order.
+ * The Teams tab's landing screen: one card per team, in standings order.
  *
  * Not four cards holding a badge, a name and an abbreviation: that is a menu, and a
  * near-duplicate of the Teams card on Home, so a whole nav slot would buy nothing you couldn't
@@ -131,7 +131,7 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
 
   return (
     // A REAL ANCHOR, NOT A role="button" DIV. This is the only link on the page a crawler can
-    // follow to a club, which is the hub that leads it to eighteen player pages. Same treatment,
+    // follow to a team, which is the hub that leads it to eighteen player pages. Same treatment,
     // same reasons, as every player name on the section: see the note at the top of
     // LinkContext.tsx.
     <Box {...link} sx={{
@@ -139,14 +139,14 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
       display: 'flex', flexDirection: 'column', gap: 0.9,
       p: 1.5, pl: 1.25, cursor: 'pointer',
       borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
-      // The club's color, permanently, rather than only on hover. Four cards of identical
+      // The team's color, permanently, rather than only on hover. Four cards of identical
       // chrome is what made the old grid read as a list of links. Hover still lifts the whole
       // hairline to the same color, so the two states are one idea at two strengths.
       borderLeft: '3px solid', borderLeftColor: accent,
       bgcolor: CARD_FILL,
       transition: 'border-color 0.15s',
       // On a phone a bare :hover latches on tap, so the card a reader opened stayed ringed in
-      // its club color behind them, reading as selected rather than as opened.
+      // its team color behind them, reading as selected rather than as opened.
       ...hoverOnly({ borderColor: edge(accent) }),
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
@@ -233,7 +233,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
   // sequence, neither of which this page reads for anything else. Both fetches are cached and
   // deduped, and the section warms the lines on open, so in practice the first resolves from
   // memory. Nothing else on the page waits for either: the card renders when they arrive and
-  // the four club cards above never blink.
+  // the four team cards above never blink.
   //
   // BOTH, OR NOTHING. `teamSpecs` takes the plays as a required argument because Contact is
   // whiff rate; a chart drawn from the lines alone would be five axes and a lie.
@@ -258,7 +258,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
     [lines, pitchPlays, teamIds, games, cut])
   const specGames = useMemo(() => specLeagueGames(teamIds, games), [teamIds, games])
   // WHETHER THE CHART IS COMING, decided from the schedule alone, which is here before either
-  // fetch. `teamSpecs` draws nothing until every club has TEAM_SPEC_MIN_GAMES, and that count is
+  // fetch. `teamSpecs` draws nothing until every team has TEAM_SPEC_MIN_GAMES, and that count is
   // `specGames`, so a qualifying league means the chart will land and its box is drawn now, gray,
   // at the chart's own size. The card used to hold a one-line "Loading." here and then grow 210px
   // under the reader when the chart arrived.
@@ -268,7 +268,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {/* The page's one <h1>: /wpbl/teams. A selected team renders TeamPage instead, which
-          carries the club name as its own heading. */}
+          carries the team name as its own heading. */}
       <TabTitle>WPBL Teams</TabTitle>
       <SeasonMenu label="season" />
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
@@ -283,13 +283,13 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
           />
         ))}
       </Box>
-      {/* All four overlaid, which is the one place in the section they can be. A club's own
+      {/* All four overlaid, which is the one place in the section they can be. A team's own
       page draws its shape alone, because there is a subject there; here there is not, and
       the comparison IS the page. Sits with Head to head rather than above the cards: both
       answer "how do these four differ", while the cards answer "who is who". */}
       {ranked && (
         <Box sx={{ border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1.5 }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, mb: 0.25 }}>Club profiles</Typography>
+          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, mb: 0.25 }}>Team profiles</Typography>
           <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', mb: 1 }}>
             {specs || chartPending ? `vs league average · ${specs?.minGames ?? specGames} games` : 'Six traits'}
           </Typography>

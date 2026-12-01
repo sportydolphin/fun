@@ -20,7 +20,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
   teams: WpblTeam[]; games: WpblGame[]; onOpenTeam?: (t: WpblTeam) => void
 }) {
   // One year's table. The whole schedule is every season the league has played, and standings
-  // summed across two of them are a record no club ever had.
+  // summed across two of them are a record no team ever had.
   const { season, current, seasonGames: games } = useWpblSeason(allGames)
   const pastSeason = season != null && season !== current
   // The table stops being "current" the day the regular season is played out, not on a date.
@@ -41,8 +41,8 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
   const cadence = preview.cadenceMs
 
   // THE SORT AND THE FIGURES COME FROM DIFFERENT COLUMNS, which is the whole of this. `order`
-  // is the settled day and decides which club is on which line; `figures` is the day under the
-  // cursor and fills those lines in. A club's row is therefore its rank on one day and its
+  // is the settled day and decides which team is on which line; `figures` is the day under the
+  // cursor and fills those lines in. A team's row is therefore its rank on one day and its
   // record on another for as long as the settle lasts, which is the trade SeasonPreview argues
   // for: digits ticking in place are free to read, and re-sorting four rows is not.
   const order = standingsAt(shape, preview.settled ?? last)
@@ -52,22 +52,22 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
     const byTeam = new Map(figures.map(r => [r.team.id, r]))
     return order.map(r => byTeam.get(r.team.id) ?? r)
   }, [order, figures])
-  // Four clubs changing places is the whole reading of a scrub, so the rows travel rather than
+  // Four teams changing places is the whole reading of a scrub, so the rows travel rather than
   // jump. The DOM still reorders, which is what keeps a screen reader's order true; see
   // rowFlip.ts for why that rules out the cheaper way of doing this.
   // Keyed off the ORDER rather than off `rows`, so the flip is not asked to re-measure on every
   // pointermove: `order` is one of the shape's own frames, so its identity only changes when the
   // settled day does, which is exactly when a row can have moved.
   const rowRef = useRowFlip(useMemo(() => order.map(r => r.team.id), [order]), cadence)
-  // The lines between the clubs, lifted off the rows and drawn over them. A border on a row
-  // travels with the club standing in it and is painted under the backing a moving row needs,
+  // The lines between the teams, lifted off the rows and drawn over them. A border on a row
+  // travels with the team standing in it and is painted under the backing a moving row needs,
   // so a reorder took every divider in the table with it. See `useRowDividers`.
   const dividers = useRowDividers(order.length)
   // Labels the FIGURES, because that is what a reader is reading. The sort may still be a
   // fraction of a second behind it.
   // THREE STATES, NOT TWO. The opening column is a real place on the chart and its date is
   // null, so "is there a date" read it as "the reader is not pointing at anything" and labeled
-  // four clubs at 0-0 as the current standings. Null here means the present; anything else is
+  // four teams at 0-0 as the current standings. Null here means the present; anything else is
   // the words for the day being shown.
   const asOf = (() => {
     if (preview.live == null || preview.live === last) return null
@@ -93,8 +93,8 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
   const NUM = 2.125, WIDE = 2.875
   const col = (rem: number) => `${rem}rem`
   // Below this the eight columns do not fit, and `tableLayout: 'fixed'` spends the shortfall
-  // entirely on the one column without a width: at 320px the club name is left under 5px, so the
-  // table renders as a badge and a single letter and three of the four clubs read alike.
+  // entirely on the one column without a width: at 320px the team name is left under 5px, so the
+  // table renders as a badge and a single letter and three of the four teams read alike.
   // GB and DIFF go rather than a few pixels off each of the others, because they are the two
   // a reader can rebuild from what is beside them (GB from the W-L columns, the run
   // differential from the team page), and because shaving all seven only moves the clipping
@@ -169,7 +169,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
                   // slots have always been spaced by and nothing above this reflows.
                   borderTop: '1px solid', borderColor: 'transparent',
                   cursor: clickable ? 'pointer' : 'default', ...tappableIf(clickable),
-                  // ONLY WHILE IT IS MOVING. A row has no background of its own, so two clubs
+                  // ONLY WHILE IT IS MOVING. A row has no background of its own, so two teams
                   // swapping print through each other at the crossing; this gives the pair an
                   // opaque page-colored backing and a stacking order for exactly as long as
                   // the move lasts. `background.default` and not a hardcoded color because it
@@ -232,7 +232,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
       <SeasonShapeCard shape={shape} final={final} onPreview={onPreview} page="standings" />
 
       {/* NO SEEDING CARD once the regular season is over. It existed to say what the
-          remaining games were FOR, since all four clubs qualify and the order was the whole
+          remaining games were FOR, since all four teams qualify and the order was the whole
           stake; with the order settled it answers a question nobody has, and the bracket on
           Home carries the postseason with the pairings drawn. `seedingRace` itself stays and
           is load-bearing: derive/bracket.ts builds the whole bracket out of it. */}

@@ -97,9 +97,9 @@ describe('Next game, in the postseason', () => {
     expect(line).toBe('Series tied 1–1 · Winner takes the series')
   })
 
-  // A real four-club bracket, because the round is inferred rather than labeled: the
-  // championship is the one pairing whose BOTH clubs appear in another pairing. A fixture
-  // that puts one club in both semifinals collapses to two pairings and no championship,
+  // A real four-team bracket, because the round is inferred rather than labeled: the
+  // championship is the one pairing whose BOTH teams appear in another pairing. A fixture
+  // that puts one team in both semifinals collapses to two pairings and no championship,
   // which is a bug in the fixture and not in the reading.
   it('knows the championship is longer than a semifinal', () => {
     const semiA = [post('2026-09-09', 'SF', 'LA', 4, 2), post('2026-09-11', 'LA', 'SF', 1, 5)]

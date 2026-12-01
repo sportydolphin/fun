@@ -1,7 +1,7 @@
 // A game's title and description, registered while its sheet is up.
 //
 // The sheet's address is the game's (/mlb/games/<pk>), so it is a page as far as a search engine
-// is concerned, and seo.ts can only give it a generic title from the path: the clubs and the score
+// is concerned, and seo.ts can only give it a generic title from the path: the teams and the score
 // arrive with a fetch. Called by both game sheets, Game Center and the preview, so every way of
 // opening a game titles it, not only the address.
 import { useEffect } from 'react'
@@ -40,7 +40,7 @@ export function useGameSeo(game: {
     ? `${score}${when ? ` (${when})` : ''}: box score | sportydolphin.fun`
     : `${matchup}${when ? `, ${when}` : ''}: ${state === 'live' ? 'live' : 'preview'} | sportydolphin.fun`
   const description = state === 'preview' || state === 'postponed'
-    ? `${matchup}${when ? `, ${when}` : ''}: the probable starters, how the two clubs compare, and Game Center once it starts.`
+    ? `${matchup}${when ? `, ${when}` : ''}: the probable starters, how the two teams compare, and Game Center once it starts.`
     : `${matchup}${when ? `, ${when}` : ''}: the box score, every play, the line score and the win probability, pitch by pitch.`
 
   // The sheet's <h1> says what the <title> says, without the site's name (PageHeading.tsx).

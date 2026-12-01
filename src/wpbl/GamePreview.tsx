@@ -16,12 +16,12 @@ import { useWpblSeason } from './SeasonContext'
 
 // WPBL's binding of the game preview (the drawing is src/ui/gamePreview.tsx), shown inside Game
 // Center for a game that hasn't been played yet, on Home's Next game card and in the series and
-// matchup sheets. It feeds the league's own numbers, club badges and links, and adds what only
-// WPBL has: each club's leaders and active roster as boards beside the comparison. Built from the
+// matchup sheets. It feeds the league's own numbers, team badges and links, and adds what only
+// WPBL has: each team's leaders and active roster as boards beside the comparison. Built from the
 // same box-score lines the leaders read (cached by Home), so it needs no extra fetch on a warm app.
 
 
-/** The three rows the compact cut keeps: how many runs a club scores, how well it hits, how
+/** The three rows the compact cut keeps: how many runs a team scores, how well it hits, how
  *  many runs it gives up. Score, hit, prevent: the shortest honest description of a baseball
  *  team, and the three a reader can hold in their head between the team rows above and the
  *  first pitch. The full nine live one tap away in Game Center, which is where somebody who
@@ -33,12 +33,12 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
   home: WpblTeam
   teams: WpblTeam[]
   games: WpblGame[]
-  /** Open a club's page from its chip. Optional so the preview still renders anywhere that
+  /** Open a team's page from its chip. Optional so the preview still renders anywhere that
    *  has nowhere to send the tap. */
   onOpenTeam?: (team: WpblTeam) => void
   /** Open a player's page from a roster row. Optional for the same reason as onOpenTeam. */
   onOpenPlayer?: (player: WpblPlayer) => void
-  /** Show each club's active roster under the season comparison. For the pre-game screen and the
+  /** Show each team's active roster under the season comparison. For the pre-game screen and the
    *  postseason matchup preview, where "who is on this team" is a question the reader has and the
    *  season bars do not answer. Off for the compact Home cut and the Home hero, which have no room
    *  for two rosters. */
@@ -55,9 +55,9 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
   compact?: boolean
   /** Drop the "Season Comparison" heading and the card's own padding, for a caller that has
    *  already titled this block and supplied the surround. The series overview has: it sits
-   *  under a "Tale of the tape" label, inside a sheet whose eyebrow already names both clubs,
+   *  under a "Tale of the tape" label, inside a sheet whose eyebrow already names both teams,
    *  so the heading was the third time in four inches that the same thing was said. The
-   *  club legend STAYS, because it is the key to which color is whose and the bars are
+   *  team legend STAYS, because it is the key to which color is whose and the bars are
    *  unreadable without it. */
   bare?: boolean
   /** With `rosters`, hand the three boards to the caller to lay out instead of drawing the toggle
@@ -68,7 +68,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
   const isDark = useDark()
   const playerLink = useWpblPlayerLink()
   const { basis: eraBasis, kLabel } = useEraBasis()
-  // THE CURRENT SEASON, which is what a preview compares: the clubs as they stand. In the spring,
+  // THE CURRENT SEASON, which is what a preview compares: the teams as they stand. In the spring,
   // before the new year has a result, that is still last season, which is the best evidence there is.
   const { season, cut, seasonGames: games } = useWpblSeason(allGames, { current: true })
   const [allLines, setLines] = useState(() => getCachedWpblAllLines())
@@ -76,7 +76,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
     () => allLines && { batting: cut(allLines.batting), pitching: cut(allLines.pitching) }, [allLines, cut])
   const [failed, setFailed] = useState(false)
   // The league roster, only when this cut shows it. App-wide cache, so on a warm page it costs
-  // no request; the club rosters are read off it by `team_id`, which means "now" and is exactly
+  // no request; the team rosters are read off it by `team_id`, which means "now" and is exactly
   // the active roster an upcoming game wants.
   const [players, setPlayers] = useState<WpblPlayer[] | null>(() => getCachedWpblAllPlayers())
 
@@ -103,7 +103,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
     [lines, teams, games, eraBasis],
   )
 
-  // Each club's stat leaders, for the "players to watch" board. Only when this cut offers rosters
+  // Each team's stat leaders, for the "players to watch" board. Only when this cut offers rosters
   // (which is what fetches the players); null until both the lines and the roster are in hand.
   const leaders = useMemo(
     () => (rosters && lines && players
@@ -130,7 +130,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
   const awayStats = stats?.get(away.id)
   const homeStats = stats?.get(home.id)
   const loading = !stats && !failed
-  // Nothing to compare yet (opening days, neither club has logged a line): say so plainly
+  // Nothing to compare yet (opening days, neither team has logged a line): say so plainly
   // rather than drawing empty tracks.
   if (!loading && (failed || (!awayStats && !homeStats))) {
     if (compact) return null
@@ -143,7 +143,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
     abbr: team.abbr,
     color: wpblAccent(team.id, isDark),
     mark: size => <TeamBadge team={team} size={size} />,
-    // `pressable` rather than an anchor, like every other team target in the section: a club
+    // `pressable` rather than an anchor, like every other team target in the section: a team
     // page is history state on /wpbl/teams rather than a URL of its own.
     onOpen: onOpenTeam ? () => onOpenTeam(team) : undefined,
     openLabel: `${wpblFullName(team)} team page`,
@@ -164,7 +164,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
   // The compact cut: three rows, and everything a host card already provides is left to it.
   if (compact) return comparisonView
 
-  // One club's active roster: whose club is this one now, sorted by position the way a lineup
+  // One team's active roster: whose team is this one now, sorted by position the way a lineup
   // card reads. `team_id` is "now", which is the right question for a game that has not happened
   // yet. A player belongs if the league has them Signed OR they have appeared in a game (see
   // `playedIds`): 'Drafted' is not off the roster, it is the status half the league carries, so
@@ -177,7 +177,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
       .sort((a, b) => positionRank(a.position) - positionRank(b.position) || a.name.localeCompare(b.name))
     return (
       <Box sx={{ minWidth: 0 }}>
-        {/* The full club name where the column is wide enough for it (desktop), the abbreviation
+        {/* The full team name where the column is wide enough for it (desktop), the abbreviation
             on a phone where two columns leave no room. */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
           <TeamBadge team={team} size={24} />
@@ -227,7 +227,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
     </Box>
   )
 
-  // Each club's stat leaders, side by side. The one board that answers "who is worth watching",
+  // Each team's stat leaders, side by side. The one board that answers "who is worth watching",
   // which the team bars and the full rosters do not.
   const leadersView = leaders && (leaders.away.length > 0 || leaders.home.length > 0) ? (
     <LeaderTable away={away} home={home} awayLeaders={leaders.away} homeLeaders={leaders.home} onOpenPlayer={onOpenPlayer} rich />
@@ -258,7 +258,7 @@ export function WpblGamePreview({ away, home, teams, games: allGames, onOpenTeam
 /**
  * A postseason matchup the league has dated but the feed has no game row for yet, opened.
  *
- * The Schedule tab and the Home scoreboard carry these as placeholder cards; once both clubs are
+ * The Schedule tab and the Home scoreboard carry these as placeholder cards; once both teams are
  * seeded there is a real matchup to preview even though there is no game to open, so the card
  * opens this instead of nothing. It is deliberately NOT the full Game Center (there is no box
  * score, play-by-play or line score to show) and NOT `SeriesPreview` (which needs the bracket's

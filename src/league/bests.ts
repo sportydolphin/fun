@@ -57,11 +57,11 @@ export interface BestRow<P extends LeaguePlayer = LeaguePlayer, G extends League
   detail: string
   player: P | null
   name: string
-  /** The club played for THAT DAY, taken off the line.
+  /** The team played for THAT DAY, taken off the line.
    *
-   *  NEVER the roster's `team_id`, which means "now": the league mints a new player id per club
+   *  NEVER the roster's `team_id`, which means "now": the league mints a new player id per team
    *  and the ingest moves a traded player forward, so a July line read through a September
-   *  roster row is filed under a club not yet joined. See CLAUDE.md. */
+   *  roster row is filed under a team not yet joined. See CLAUDE.md. */
   teamId: string | null
   game: G | null
   /** React key. The line's own uuid, unique per (game, player) in both tables. */

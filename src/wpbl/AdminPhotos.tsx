@@ -420,7 +420,7 @@ function TagFields({ photo, subjects, lookups, runner, recent, onPicked }: {
 
       <SubjectPicker candidates={candidates} onPick={pick} />
 
-      {/* Team photo: tag the whole club rather than twenty players one by one. Toggles. */}
+      {/* Team photo: tag the whole team rather than twenty players one by one. Toggles. */}
       {teams.length > 0 && (
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.6 }}>
           <Typography sx={{ fontSize: '0.68rem', fontWeight: 700, color: 'text.disabled', mr: 0.2 }}>
@@ -605,7 +605,7 @@ function TagMode({ ids, start, photos, subjectsByPhoto, lookups, onChange, onClo
     return () => window.removeEventListener('keydown', onKey)
   }, [go, cropping])
 
-  // Most recent first, eight at most: enough for one club's regulars without becoming a roster.
+  // Most recent first, eight at most: enough for one team's regulars without becoming a roster.
   const onPicked = (c: Candidate) =>
     setRecent(r => [c, ...r.filter(x => candidateKey(x) !== candidateKey(c))].slice(0, 8))
 

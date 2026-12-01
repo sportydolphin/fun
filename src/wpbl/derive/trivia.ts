@@ -110,7 +110,7 @@ const DISTRACTOR_POOL = [
  * live, which is the difference between a four-way question and a three-way one wearing a
  * fourth button.
  *
- * HIT BY PITCH IS NOT IN THAT CLUB, and assuming it was is a mistake this function made
+ * HIT BY PITCH IS NOT IN THAT TEAM, and assuming it was is a mistake this function made
  * first time round. A walk is a consequence of the count; being hit is an accident that can
  * happen on any pitch, and the season bears that out: 17 at one ball, 10 at two, 4 at three.
  * Gating it like a walk quietly made it a dead option on 27 questions.

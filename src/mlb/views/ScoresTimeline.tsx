@@ -71,7 +71,7 @@ export function ScoresTimeline({ followedTeamId, date, onDateChange, onGameClick
   onDateChange?: (date: string | null) => void
   onGameClick: (game: FinalGameSummary, slate: FinalGameSummary[]) => void
   inSheet?: boolean
-  /** The followed club's last and next game, pinned above the list. */
+  /** The followed team's last and next game, pinned above the list. */
   showMine?: boolean
 }) {
   const [days, setDays] = useState<string[] | null>(null)
@@ -434,7 +434,7 @@ function DateBar({ innerRef, days, current, homeDay, onPick, inSheet }: {
   )
 }
 
-// ─── The followed club ─────────────────────────────────────────────────────────
+// ─── The followed team ─────────────────────────────────────────────────────────
 
 function MineRow({ teamId, onOpen }: { teamId: number; onOpen: (gamePk: number) => void }) {
   const [games, setGames] = useState<ScheduleGame[] | null>(null)

@@ -615,7 +615,7 @@ export function SpotlightCard({ data, mode, onPlayerClick, onTeamClick }: {
 
   return (
     <Box
-      // Whole-card click; the name and club inside are the links (see rowClick).
+      // Whole-card click; the name and team inside are the links (see rowClick).
       {...rowClick(onPlayerClick && (() => onPlayerClick(data.playerId)))}
       sx={{
       flex: 1, minWidth: 0, borderRadius: 2.5, overflow: 'hidden',

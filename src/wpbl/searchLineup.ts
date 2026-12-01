@@ -23,7 +23,7 @@ const MAX_PLAYERS = 3
 export async function wpblLineupAnswers(text: string, ctx: { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] }): Promise<PlayAnswer[]> {
   const ask = parseLineupSpot(text)
   if (!ask) return []
-  // What is left is a club, a year, or nothing.
+  // What is left is a team, a year, or nothing.
   let rest = ` ${foldName(ask.rest)} `
   let season: number | null = null
   rest = rest.replace(/ (20\d\d) /, (_m, y: string) => { season = Number(y); return ' ' })
@@ -59,7 +59,7 @@ export async function wpblLineupAnswers(text: string, ctx: { games: WpblGame[]; 
   const all = [...byPlayer.values()].flat()
   const summary: PlayAnswer = {
     key: `lineup-${ask.spot}-${teamId ?? 'league'}-${year}`,
-    title: `${spot} spot${team ? `, ${team.name}` : ', every club'}`,
+    title: `${spot} spot${team ? `, ${team.name}` : ', every team'}`,
     detail: `${slash(all)} · ${year}`,
     href: team ? wpblTeamPath(team, ctx.teams) : '/wpbl/teams',
     open: () => {},

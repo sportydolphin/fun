@@ -12,7 +12,7 @@ import {
 import { allLinesCache, allFieldingCache, seedLines } from './lines'
 import { allTrackingCache, trackedGameIdsCache, seedTrackedIds } from './tracking'
 
-// Players: the league pool, each club's roster, lineups and usage, one player's lines and every player's season.
+// Players: the league pool, each team's roster, lineups and usage, one player's lines and every player's season.
 
 function readWpblRoster(teamId: string): Promise<WpblPlayer[]> {
   return safe('fetchWpblRoster', () =>
@@ -42,7 +42,7 @@ export const fetchWpblLineupHistory = lineupsCache.fetch
 export const fetchWpblPitchingUsage = usageCache.fetch
 export const fetchWpblPlayerLines = playerLinesCache.fetch
 
-/** The last good read for one club, or null. For painting on the first render; the caller
+/** The last good read for one team, or null. For painting on the first render; the caller
  *  should still call the matching `fetch` so a stale entry revalidates behind the paint. */
 export const getCachedWpblRoster = rosterCache.get
 export const getCachedWpblLineupHistory = lineupsCache.get

@@ -92,7 +92,7 @@ export function axesFromQuery(): {
   find?: string | null; findTeam?: string | null; findOpp?: string | null; findVenue?: FinderVenue; findBatter?: string | null; findPitcher?: string | null; findPlayer?: string | null
   pos?: string | null
   /** The board's filters, named as MLB's address names them (`games`, `team`), so one reader's
-   *  habit works in both sections. `team` is the Find board's club on Find and the filter
+   *  habit works in both sections. `team` is the Find board's team on Find and the filter
    *  everywhere else; the two never share a board. */
   games?: 'postseason' | 'all'
   team?: string | null
@@ -127,7 +127,7 @@ export function axesFromQuery(): {
     // The Find board's question. Decoded against the side the URL names, since the fields
     // differ between the two and a hitting condition means nothing on a pitching board.
     find: q.get('q'),
-    // A club's id is its upper-case abbreviation; a hand-typed `team=bos` matched no line and read
+    // A team's id is its upper-case abbreviation; a hand-typed `team=bos` matched no line and read
     // "For bos" over an empty answer.
     findTeam: q.get('team')?.toUpperCase() ?? null,
     findOpp: q.get('opp')?.toUpperCase() ?? null,

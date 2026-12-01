@@ -13,7 +13,7 @@ import { calendarCell, gamesInMonth, monthRecord, monthWeeks, openingMonth, sche
 
 const GamePreviewModal = lazy(() => import('./GamePreview').then(m => ({ default: m.GamePreviewModal })))
 
-// A CLUB'S SEASON AS ONE MONTH AT A TIME. This was WPBL's shape, one row of chips to swipe through,
+// A TEAM'S SEASON AS ONE MONTH AT A TIME. This was WPBL's shape, one row of chips to swipe through,
 // which holds a sixty-game season. A hundred and sixty-two games and a postseason is about 170 chips:
 // no way to reach June but to swipe past May. A calendar puts a month on one screen on a phone and in
 // a desktop's sheet alike, and says where in the week a game falls, which a list of chips did not.

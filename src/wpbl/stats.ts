@@ -12,7 +12,7 @@ import { caughtIn } from './derive/catching'
 // home leaders, team and player pages, the draft-value model, the Discord /player card and the
 // OG images on shared links. Unevenly, too, since a finalist's hitter gains up to eight extra
 // games and a team swept in the semis gains two, so the leaderboards would reorder by how far a
-// club went rather than by how anyone played.
+// team went rather than by how anyone played.
 //
 // `games` is REQUIRED rather than defaulted for that reason: an optional argument makes
 // forgetting it silent, and silence is the entire failure mode here. Pass the schedule you
@@ -29,7 +29,7 @@ import { caughtIn } from './derive/catching'
 // **The league publishes per 7 as well, and agreeing with the league is the rule.** A site
 // showing 2.58 against an official 3.32 for the same arm looks broken rather than better, so
 // what is stored follows womensprobaseballleague.com's own basis. Verified against its stat
-// page on Sep 3, 2026 rather than assumed: all 38 pitchers and all 4 clubs matched per 7, and
+// page on Sep 3, 2026 rather than assumed: all 38 pitchers and all 4 teams matched per 7, and
 // only the two 0.00 lines were also consistent with per 9 (Kelsie Whitmore, 18 ER in 24.0 IP,
 // printed as 5.25, which is only per 7; per 9 is 6.75).
 //
@@ -155,7 +155,7 @@ export interface WpblFieldingTotals {
   /** The running game, on a row that caught. Null on anyone else, so a shortstop reads as a dash
    *  rather than as the fewest steals allowed. Only the Fielding board fills it in. */
   catching?: CatcherRunningGame | null
-  /** Double plays a CLUB turned, on a team row. `dp` there would count each fielder on the play. */
+  /** Double plays a TEAM turned, on a team row. `dp` there would count each fielder on the play. */
   dpTurned?: number | null
 }
 
@@ -173,10 +173,10 @@ export function caughtStealingPct(c: CatcherRunningGame | null | undefined): num
 }
 
 /**
- * Steals allowed per catcher and per club, counting only the lines of whoever caught that game.
+ * Steals allowed per catcher and per team, counting only the lines of whoever caught that game.
  *
- * THE FEED CHARGES EVERY STEAL TWICE. In all 80 club-games of 2026 a club's `sba` is exactly double
- * the steals against it: once on the catcher, once on the pitcher. Summed straight, a club reads
+ * THE FEED CHARGES EVERY STEAL TWICE. In all 80 team-games of 2026 a team's `sba` is exactly double
+ * the steals against it: once on the catcher, once on the pitcher. Summed straight, a team reads
  * twice what it allowed, and a board ranks pitchers beside catchers on a catcher's stat. A player
  * who never caught is not in `byPlayer`; one who caught and allowed nothing is, at zero.
  */
@@ -414,7 +414,7 @@ export function isBattingGame(l: Pick<WpblBattingLine, 'ab' | 'bb' | 'hbp' | 'sf
 // for the thing the stat exists to reward: 40 AB with 18 BB is more playing time than 55 AB
 // with none, and an AB bar would qualify only the second. Both bars are in MLB's own units.
 //
-// The floors keep the opening days sane, and we scale off the LEAST-played team so a club
+// The floors keep the opening days sane, and we scale off the LEAST-played team so a team
 // with a game in hand can't push its own players below the line.
 export const QUALIFY_MIN_GAMES = 2      // every team must have played this many before the bar applies
 // The two 2.4s below are a coincidence and must not be folded into one constant: one is
@@ -497,17 +497,17 @@ export const fmtSigned = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `\u22
 // Group every box-score line by player and total it, attaching the player. One entry
 // per player who has logged at least one line; the home view ranks these per stat.
 
-/** Each player's club over the lines handed in: the one they played the most games for.
+/** Each player's team over the lines handed in: the one they played the most games for.
  *
  *  A roster row's `team_id` is where a player is NOW, and the offseason moves it. In November
  *  2026 Alyssa Zettlemoyer was traded to Boston, and the 2026 Players board filed her whole New
- *  York season under Boston, a club she has never played a game for. Every board that names a
- *  club for a season's figures takes it from here; the roster stays the answer for "now".
+ *  York season under Boston, a team she has never played a game for. Every board that names a
+ *  team for a season's figures takes it from here; the roster stays the answer for "now".
  *
- *  One club per player, not a row per club: the stored season rows hold one total per player,
- *  so a split line would exist on one read path and not the other. A tie goes to the club the
- *  roster holds now, when it is one of them (a traded player's newer club), then to the id, so
- *  the answer never depends on the order the lines arrived in. Both slices count: the club is a
+ *  One team per player, not a row per club: the stored season rows hold one total per player,
+ *  so a split line would exist on one read path and not the other. A tie goes to the team the
+ *  roster holds now, when it is one of them (a traded player's newer team), then to the id, so
+ *  the answer never depends on the order the lines arrived in. Both slices count: the team is a
  *  fact about the season, not about the scope chips. */
 export function seasonClubs(
   batting: readonly Pick<WpblBattingLine, 'player_id' | 'team_id' | 'game_id'>[],
@@ -646,7 +646,7 @@ export const WPBL_TEAM_STAT_DEFS: WpblTeamStatDef[] = [
 // Per-team, per-stat ranked values for every team that has logged box-score lines. A team
 // with no lines yet (opening days) simply isn't in the map, so the preview shows a dash on
 // that side. Ranks and bar scales are over the teams that HAVE played, so early in the
-// season the comparison is still meaningful between two clubs that have both taken the field.
+// season the comparison is still meaningful between two teams that have both taken the field.
 export function computeWpblTeamStats(
   teams: WpblTeam[],
   games: WpblGame[],

@@ -1,4 +1,4 @@
-// /wpbl/league, titled "About the league": what the WPBL is, its four clubs, and where its players
+// /wpbl/league, titled "About the league": what the WPBL is, its four teams, and where its players
 // come from.
 //
 // A PRIMER, NOT A GRAB-BAG. This page used to hold a reading/highlights/archive shelf, a draft-class
@@ -48,9 +48,9 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
 
   useEffect(() => {
     let cancelled = false
-    // The clubs and the schedule only add to the page (the club cards, the facts), so a FAILED read
+    // The teams and the schedule only add to the page (the team cards, the facts), so a FAILED read
     // leaves those blocks out rather than taking the roster with it. A slow one is waited for: the
-    // skeleton reserves the club cards and the champions' line, and painting the page without them
+    // skeleton reserves the team cards and the champions' line, and painting the page without them
     // would push the hometowns down by four cards the moment they arrived.
     Promise.allSettled([
       fetchWpblAllPlayers().then(p => { if (!cancelled) setPlayers(p) }),
@@ -75,7 +75,7 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
     .filter(c => c.shown > 0)
     .sort((a, b) => b.shown - a.shown || a.country.localeCompare(b.country)),
   [countries, filtering, appeared])
-  // ONE SEASON'S GAMES, NEVER THE WHOLE SCHEDULE. The schedule is every season, so the club table
+  // ONE SEASON'S GAMES, NEVER THE WHOLE SCHEDULE. The schedule is every season, so the team table
   // read off all of it would sum two years into one record the day 2027 has a final (15–7 under the
   // dev fake season, and "each playing 22 regular-season games"). The table is the current season;
   // the champions' line is the FIRST season's, which is what it names.
@@ -92,10 +92,10 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
   }, [games, teams])
   // Read once: whether this system draws a flag emoji as a flag (Windows draws the two letters).
   const flags = useMemo(() => flagEmojiDrawn(), [])
-  // Games per club, off the data rather than written down: the most any club is SCHEDULED for in
+  // Games per team, off the data rather than written down: the most any team is SCHEDULED for in
   // the season's regular season, not the most it has played, which in May would call it a 7-game
   // season. Null until a game is final, so the line leaves itself out rather than say 0, and the
-  // club table keeps the city order until there is a record to sort by.
+  // team table keeps the city order until there is a record to sort by.
   const anyFinal = useMemo(() => yearGames.some(g => g.status === 'final' && countsInStandings(g)), [yearGames])
   const perClub = useMemo(() => {
     if (!anyFinal) return null
@@ -110,7 +110,7 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
   const link = (href: string) => ({
     component: 'a' as const, href,
     onClick: (e: React.MouseEvent) => {
-      // Players are only linked from the hometowns list and clubs only from the club cards (and the
+      // Players are only linked from the hometowns list and teams only from the team cards (and the
       // champion line); anything else is one of the page's links onward to another page.
       const kind = href.includes('/players/') ? 'player' : href.includes('/teams/') ? 'team' : 'page'
       const section = kind === 'player' ? 'hometowns' : kind === 'team' ? 'clubs' : 'onward'
@@ -126,19 +126,19 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
   // The facts, in the order a newcomer needs them. Each is one plain sentence; the rules page has
   // the detail and is linked at the end.
   const facts: React.ReactNode[] = [
-    <>Four clubs{loading
+    <>Four teams{loading
       ? <TextGhost>, each playing 15 regular-season games</TextGhost>
       : perClub ? `, each playing ${perClub} regular-season games` : ''}.</>,
     <>Games are seven innings long, with extra innings if they are tied.</>,
     <>
-      All four clubs make the postseason: the top seed plays the fourth and the second plays the
+      All four teams make the postseason: the top seed plays the fourth and the second plays the
       third in best-of-three semifinals, and the winners meet in a best-of-five championship.
     </>,
   ]
   // Loading reserves the champions' line, which every season from here on has, at the width the
   // 2026 line sets in (within 1%), so it wraps where the real one will at every text size.
   if (loading) {
-    facts.push(<TextGhost>The first champions were the Winning City Club, who beat the Runners-up City Nickname 3–2 in the final.</TextGhost>)
+    facts.push(<TextGhost>The first champions were the Winning City Team, who beat the Runners-up City Nickname 3–2 in the final.</TextGhost>)
   } else if (champ) {
     facts.push(<>
       The first champions were the{' '}
@@ -152,7 +152,7 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
       title="About the league"
       // Labeled counts, not a sentence about the page (house rule, Oct 21, 2026).
       standfirst={<>
-        Since 2026 · 4 clubs
+        Since 2026 · 4 teams
         {loading && <> <TextGhost>· 118 players · 11 countries</TextGhost></>}
         {players.length > 0 && ` · ${players.length} players`}
         {countries.length > 1 && ` · ${countries.length} countries`}
@@ -179,9 +179,9 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
 
         {loading && (
           <>
-            <SectionHeading>The clubs</SectionHeading>
+            <SectionHeading>The teams</SectionHeading>
             <Box aria-hidden sx={CLUB_TABLE}>
-              <Box sx={CLUB_HEAD}><span>Club</span><span><TextGhost>2026</TextGhost> W–L</span></Box>
+              <Box sx={CLUB_HEAD}><span>Team</span><span><TextGhost>2026</TextGhost> W–L</span></Box>
               {Array.from({ length: 4 }, (_, i) => (
                 <Box key={i} sx={CLUB_ROW}>
                   <Skeleton variant="circular" width={chromePx(28)} height={chromePx(28)} sx={{ flexShrink: 0 }} />
@@ -211,13 +211,13 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
 
         {teams.length > 0 && (
           <>
-            <SectionHeading seen="league">The clubs</SectionHeading>
-            {/* A RULED TABLE, NOT CARDS. Four bordered cards with a club-color stripe down each
+            <SectionHeading seen="league">The teams</SectionHeading>
+            {/* A RULED TABLE, NOT CARDS. Four bordered cards with a team-color stripe down each
                 left edge read as template filler; a plain list with row rules is how a stat page
-                sets four clubs, and the badge already carries the club's color. Ordered by the
+                sets four teams, and the badge already carries the team's color. Ordered by the
                 regular-season table, city as the tiebreak (and the whole order before a game). */}
             <Box sx={CLUB_TABLE}>
-              <Box aria-hidden sx={CLUB_HEAD}><span>Club</span><span>{year != null && `${year} `}W–L</span></Box>
+              <Box aria-hidden sx={CLUB_HEAD}><span>Team</span><span>{year != null && `${year} `}W–L</span></Box>
               {[...teams].sort((a, b) => {
                 const ra = standings.findIndex(x => x.team.id === a.id)
                 const rb = standings.findIndex(x => x.team.id === b.id)

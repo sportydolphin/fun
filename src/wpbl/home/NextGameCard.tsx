@@ -189,10 +189,10 @@ function GameReminderRow({ game, away, home, startMs }: {
   )
 }
 
-// Head-to-head record between two clubs this season. Deliberately filtered the same way
+// Head-to-head record between two teams this season. Deliberately filtered the same way
 // `computeStandings` filters, decisive regular-season finals only, so the series line and the
 // standings table sitting beside it can never tell a reader two different stories about the
-// same games. That includes the postseason: two clubs meeting five times in a championship
+// same games. That includes the postseason: two teams meeting five times in a championship
 // series have not played a fifteen-game season series, and a line saying so next to a 3-4
 // record would be nonsense. Null before the two have met, which is a real state early in a
 // season and reads better as nothing than as "0–0".
@@ -213,18 +213,18 @@ function seasonSeries(games: WpblGame[], homeId: string, awayId: string): { home
 // HOW MANY RESULTS THE FORM STRIP DRAWS, AND WHY IT IS FIFTEEN.
 //
 // It is the whole season, and it is also the most that provably fits. A WPBL regular season is
-// 15 games a club, so the strip is a season at a glance rather than a peephole onto the last few.
+// 15 games a team, so the strip is a season at a glance rather than a peephole onto the last few.
 //
 // The number is a WIDTH, though, not a fact about the schedule, so it is derived from the
 // narrowest screen the site supports rather than from the fixture list. At 320px: 32px of page
-// gutter and 32px of card padding leave 256, the club abbreviation and the record take 78
+// gutter and 32px of card padding leave 256, the team abbreviation and the record take 78
 // between them with their gaps, and 178 remain. At a 9px dot on a 3px pitch that is
 // `12n - 3 <= 178`, so 15. A longer season would show its most recent 15, which is still a form
 // guide; a wider dot or a fatter gap would silently push the record off the row, so change
 // either of those and redo this arithmetic.
 const FORM_DOTS = 15
 
-/** A club's last `n` decided results before `beforeMs`, oldest first, as won/lost.
+/** A team's last `n` decided results before `beforeMs`, oldest first, as won/lost.
  *
  *  Filtered exactly as `seasonSeries` and `computeStandings` are, decisive regular-season
  *  finals only, for the same reason: this sits two rows above a record that comes out of
@@ -280,7 +280,7 @@ export function nextGameContext(
   let seriesLabel: string | null = null
   if (series && home && away) {
     const { homeWins, awayWins } = series
-    // Nicknames, matching the standings table next to it rather than the full club names on
+    // Nicknames, matching the standings table next to it rather than the full team names on
     // the rows above: "Boston Hunters lead the season series" says the city twice in one card.
     if (homeWins === awayWins) seriesLabel = `Season series tied ${homeWins}–${awayWins}`
     else seriesLabel = `${homeWins > awayWins ? home.name : away.name} lead the season series `
@@ -288,10 +288,10 @@ export function nextGameContext(
   }
 
   /**
-   * The two clubs' current runs, folded into the series line rather than drawn as their own block
+   * The two teams' current runs, folded into the series line rather than drawn as their own block
    * of dots.
    *
-   * NO DOTS HERE. A season-series line, a strip of dots per club and the tale of the tape at about
+   * NO DOTS HERE. A season-series line, a strip of dots per team and the tale of the tape at about
    * the same weight are three answers to one question, which is a list rather than a hierarchy.
    * The dots earn their space on the Teams page, where they sit in a table row and the shape of a
    * season is the column's whole job.
@@ -301,7 +301,7 @@ export function nextGameContext(
    * uses for the same fact: below three it is something the last two results already say.
    *
    * FORM IS COMPUTED FROM THE SAME `recentForm`, so nothing here can disagree with the strip on the
-   * Teams page about what a club's run is.
+   * Teams page about what a team's run is.
    */
   const streakClause = (t: WpblTeam | undefined): string | null => {
     if (!t) return null
@@ -313,12 +313,12 @@ export function nextGameContext(
     return `${t.name} have ${results[results.length - 1] ? 'won' : 'lost'} ${streak}`
   }
   // The series first, because it is about the fixture; the runs after, because they are about
-  // the clubs. Joined rather than stacked: one sentence at one weight is a thing a reader
+  // the teams. Joined rather than stacked: one sentence at one weight is a thing a reader
   // finishes, where three lines at one weight is a thing they skip.
   //
-  // IN THE POSTSEASON THE STREAKS COME OUT. `line` and `stakes` already name a club each, so
+  // IN THE POSTSEASON THE STREAKS COME OUT. `line` and `stakes` already name a team each, so
   // keeping the form clauses gives "Firebells lead 1-0 · Firebells can clinch · Firebells have
-  // won 3", which is one club's name three times in a sentence that only says two things. The
+  // won 3", which is one team's name three times in a sentence that only says two things. The
   // series record IS the form guide once the postseason starts, and it is the better one.
   const contextLine = (postseason
     ? [postseason.line, postseason.stakes]
@@ -415,8 +415,8 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
    *
    * SIZE CARRIES THE HIERARCHY, NOT WEIGHT. 800 at 1.2rem across a saturated band is a poster
    * rather than a card: heavy enough that the letterforms close up and the row reads as a block of
-   * ink before it reads as a club. 700 is the weight of the card's own title three steps down in
-   * size, which is the point. Not a rule for the section: LastGameCard's winning club stays at 800
+   * ink before it reads as a team. 700 is the weight of the card's own title three steps down in
+   * size, which is the point. Not a rule for the section: LastGameCard's winning team stays at 800
    * at a smaller size, where the weight is what says which side won.
    *
    * NO "AWAY" AND "HOME" WORDS, and no "@": the row order says it (see the note on the rows below).
@@ -424,10 +424,10 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
   const teamRow = (t: WpblTeam | undefined) => {
     const record = t ? recordOf(t.id) : null
     return (
-      // THE ROW WEARS THE CLUB'S COLOR, so four clubs with real identities are told apart by more
+      // THE ROW WEARS THE TEAM'S COLOR, so four teams with real identities are told apart by more
       // than a badge the size of a fingernail.
       //
-      // BOTH ROWS, EVEN THOUGH ONE CLUB IS AT HOME. This card is a fixture and the two clubs are
+      // BOTH ROWS, EVEN THOUGH ONE TEAM IS AT HOME. This card is a fixture and the two teams are
       // equals in it; Last Game tints the winner alone, because that card is a result and there the
       // color is carrying which way it went. Same device, two meanings.
       //
@@ -449,7 +449,7 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
             this page uses with no marker, and the order every schedule in the sport is written
             in. The full fixture is one tap away on the game page. What is lost is that a reader
             who does not know the convention cannot tell who is at home from this card alone;
-            what is gained is that the two club names line up. */}
+            what is gained is that the two team names line up. */}
         {/* NOT `flex: 1`. The name takes the width it needs so the record can sit against it;
             the spacer below eats the rest of the row. With flex on the name the record would
             go back to the card's right edge, which is what the record note underneath is about. */}
@@ -459,13 +459,13 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
           {t ? wpblFullName(t) : '?'}
         </Typography>
         {/* BESIDE THE NAME, NOT AGAINST THE CARD'S EDGE. Right-aligned, a muted record floats a
-            long way from the club it belongs to, in a column with nothing else in it, and looks
+            long way from the team it belongs to, in a column with nothing else in it, and looks
             accidental rather than deliberate. The slack falls to the right of the pair instead.
             LastGameCard keeps its right-aligned column and should: a score is a number the eye
             goes looking for down the edge of a card, and a record is not.
 
             SECONDARY INK, NOT DISABLED: disabled is tuned against the card's own paper, and
-            these two numbers sit on a club tint, where a low-alpha grey on a light club tint
+            these two numbers sit on a team tint, where a low-alpha gray on a light team tint
             goes muddy rather than quiet. */}
         {record && (
           <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: 'text.secondary', flexShrink: 0 }}>
@@ -512,9 +512,9 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
 
           `flex: 1` + centered absorbs whatever height the card beside it forces on this one,
           splitting it above and below rather than dropping it in one hole, so the card stays
-          even when the series line drops out, which it does the first time two clubs meet. */}
+          even when the series line drops out, which it does the first time two teams meet. */}
       <Box {...gameLink(g, onOpenGame)} sx={{ cursor: 'pointer', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', borderRadius: 1, p: 0.5, mx: -0.5, ...TAPPABLE }}>
-        {/* THE GROUPS ARE THE RHYTHM. The two club rows are tight because they are one fact; the
+        {/* THE GROUPS ARE THE RHYTHM. The two team rows are tight because they are one fact; the
             series line stands off them because it is a different one; the rule below opens the
             season context. */}
         {/* ONE BAND, EDGE TO EDGE, TWO FIELDS AND A ONE-PIXEL SEAM.
@@ -522,7 +522,7 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
             The seam is the card showing through a `gap`, not a border: two saturated tints
             meeting edge to edge blend into a third color along the join (Queens gold into
             Heights blue reads green for a pixel), and a `divider` rule there would be a third
-            color drawn on purpose. The card's own paper between them says "two clubs" without
+            color drawn on purpose. The card's own paper between them says "two teams" without
             adding any ink.
 
             FULL BLEED, because a tinted rectangle inset a few pixels inside a card is the one
@@ -532,7 +532,7 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
             canceled through the clickable block's own `p: 0.5, mx: -0.5`, so it lands exactly
             on the card's inner edge and the card's `overflow: hidden` takes care of the corners.
 
-            The rows get that padding back as `px: 2` so the club names stay on the text
+            The rows get that padding back as `px: 2` so the team names stay on the text
             column: a name that starts left of the series line under it would trade one
             accident for another. */}
         <Box sx={CLUB_BAND}>
@@ -574,7 +574,7 @@ export function NextGameCard({ games, teams, postseason: postRows, onOpenGame, p
         {/* The tale of the tape, BELOW A HAIRLINE AND AT FOOTER WEIGHT. Same component Game
             Center draws for an unplayed game, cut down to a block (see its `compact` note).
 
-            At full strength its values, heavy and in a club accent, out-punch the club names,
+            At full strength its values, heavy and in a team accent, out-punch the team names,
             which is backwards for a card whose subject is the fixture. The rule and the
             quieter type make it the thing you read if you are still here rather than the thing
             you meet first.

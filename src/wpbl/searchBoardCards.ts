@@ -1,5 +1,5 @@
 // The search box's preview cards for a row that opens a stats board other than through a ranking's
-// own ask: a club ranking ("most runs by a team", "SF team ERA") opens the Teams board, and a
+// own ask: a team ranking ("most runs by a team", "SF team ERA") opens the Teams board, and a
 // position ranking ("best catchers", "most hr by a shortstop") the Players board with `pos=`. Read
 // off the row's link, the way the Find card is, so the card is the board the click opens.
 
@@ -73,9 +73,9 @@ export function wpblPositionCard(ask: BoardLinkAsk, board: WpblBoard, players: W
 }
 
 /**
- * A club ranking: every club, ranked on the column as the Teams board ranks them. Built by the
- * board's own `buildRows`, so a club's figure (its games, its record, every sum scoped to the
- * regular season) is the board's by construction. `mark` is the club the question named.
+ * A team ranking: every team, ranked on the column as the Teams board ranks them. Built by the
+ * board's own `buildRows`, so a team's figure (its games, its record, every sum scoped to the
+ * regular season) is the board's by construction. `mark` is the team the question named.
  */
 export async function wpblTeamCard(ask: BoardLinkAsk, board: WpblBoard, ctx: { teams: WpblTeam[]; games: WpblGame[]; season: number },
   logo: (team: WpblTeam) => SearchResultAvatar, mark: string | null): Promise<SearchPreview | null> {
@@ -105,7 +105,7 @@ export async function wpblTeamCard(ask: BoardLinkAsk, board: WpblBoard, ctx: { t
   return {
     lines: [], facts: [],
     table: {
-      lead: '#', name: 'Club', column: col.label,
+      lead: '#', name: 'Team', column: col.label,
       rows: shown.map(({ r, v }) => {
         const first = shown.findIndex(x => x.v === v)
         const tied = shown.filter(x => x.v === v).length > 1

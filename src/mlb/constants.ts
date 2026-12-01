@@ -229,15 +229,15 @@ export const TEAM_ABBR: Record<number, string> = {
   [ATL]: 'ATL', [CWS]: 'CWS', [MIA]: 'MIA', [NYY]: 'NYY', [MIL]: 'MIL',
 }
 
-// ─── Placeholder clubs ────────────────────────────────────────────────────────
+// ─── Placeholder teams ────────────────────────────────────────────────────────
 //
 // Before a postseason series is decided, StatsAPI publishes its games with a stand-in team
 // ("HOU/CWS", id 5528) that exists nowhere else: no logo, no colors, no standings row. It is
 // fine to SHOW (it says exactly what is known), and wrong to let anyone PICK: the pick is stored
-// against the stand-in's id, the winner is recorded against a real club's, and the two never
+// against the stand-in's id, the winner is recorded against a real team's, and the two never
 // match, so the pick can never resolve.
 
-/** One of the 30 clubs, as opposed to a postseason stand-in. */
+/** One of the 30 teams, as opposed to a postseason stand-in. */
 export const isRealClub = (teamId: number): boolean => teamId in TEAM_ABBR
 
 // Team nickname only (no city/location): "Orioles", not "Baltimore Orioles".
@@ -309,10 +309,10 @@ export const TEAM_BG: Record<number, string> = {
 }
 
 // Secondary / accent colors, used as the contrasting foreground on team-color backgrounds. Read by
-// the player card's band (its bottom stripe and the portrait's ring), so each is a color the club
+// the player card's band (its bottom stripe and the portrait's ring), so each is a color the team
 // actually wears as its second color, not merely one on file somewhere: the Dodgers' red is real
-// (the front numbers) but nobody calls them blue and red, and they read as a different club in it.
-// Audited against the clubs' current palettes, Oct 2026.
+// (the front numbers) but nobody calls them blue and red, and they read as a different team in it.
+// Audited against the teams' current palettes, Oct 2026.
 export const TEAM_SECONDARY: Record<number, string> = {
   [LAA]: '#003263',  // navy (red, navy and silver; the light blue here was no Angels color)
   [ARI]: '#E3D4AD',  // sand
@@ -355,7 +355,7 @@ export const TEAM_SECONDARY: Record<number, string> = {
 // Fallback bubble background when a team has no TEAM_ICON_STYLE entry.
 export const DEFAULT_ICON_BG_DARK = '#2e2e2e'
 
-// Logo art variants MLB serves, verified to exist for all 30 clubs
+// Logo art variants MLB serves, verified to exist for all 30 teams
 export type LogoVariantKey = 'primary' | 'capDark' | 'capLight' | 'primDark' | 'primLight'
 export const LOGO_VARIANTS: { key: LogoVariantKey; label: string; url: (id: number) => string }[] = [
   { key: 'primary',   label: 'Primary',          url: id => `https://www.mlbstatic.com/team-logos/${id}.svg` },
@@ -492,7 +492,7 @@ export const TEAM_ICON_STYLE_LIGHT: Record<number, TeamIconStyle> = {
 }
 
 // A card's secondary text ("3rd in AL East", a jersey number, the W / L / PCT heads) was a fixed
-// 0.62 and 0.42 white, picked on navy. On the red clubs that is 2.1 to 3:1, so each palette now
+// 0.62 and 0.42 white, picked on navy. On the red teams that is 2.1 to 3:1, so each palette now
 // takes the faintest white that still reads at 4.5:1 on ITS color, keeping the 0.62 / 0.42 floor
 // wherever that already passes so the hierarchy survives on the dark cards. On the brightest reds
 // (Baltimore, Philadelphia) both collapse to solid white, and size and weight carry the hierarchy.
@@ -507,7 +507,7 @@ export const DEFAULT_PALETTE: Palette = {
 }
 
 export function teamPalette(teamId?: number): Palette {
-  // A shade deeper only where white cannot read on the club color itself (cardBgForWhite).
+  // A shade deeper only where white cannot read on the team color itself (cardBgForWhite).
   const bg = cardBgForWhite((teamId != null && TEAM_BG[teamId]) || DEFAULT_PALETTE.bg)
   return { bg, text: '#ffffff', sub: whiteOn(bg, 0.62), rank: whiteOn(bg, 0.42), divider: 'rgba(255,255,255,0.16)' }
 }
@@ -558,7 +558,7 @@ export function randomPalette(): Palette {
     bg,
     text: dark ? '#ffffff' : '#0a0a0a',
     // A light random card is near-white under black text, where 0.52 / 0.32 black already reads;
-    // the dark ones get the same per-color floor as a club's card.
+    // the dark ones get the same per-color floor as a team's card.
     sub: dark ? whiteOn(bg, 0.58) : 'rgba(0,0,0,0.66)',
     rank: dark ? whiteOn(bg, 0.42) : 'rgba(0,0,0,0.58)',
     divider: dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.1)',

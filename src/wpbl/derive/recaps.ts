@@ -128,7 +128,7 @@ export function recapThumb(coverUrl: string | null | undefined, width = 320): st
 // ─── Which game a headline is about ──────────────────────────────────────────
 
 /**
- * Every word they use for each club.
+ * Every word they use for each team.
  *
  * Nicknames and cities both, because they alternate freely inside one week: "Firebells hold off
  * Hunters" and "Los Angeles rallies late for 8-6 win over Boston" are the same kind of headline.
@@ -140,7 +140,7 @@ export const CLUB_WORDS: Readonly<Record<string, readonly string[]>> = {
   LA: ['queens', 'los angeles'],
 }
 
-/** The clubs a headline names, by our team id. */
+/** The teams a headline names, by our team id. */
 export function clubsNamed(title: string): string[] {
   const t = (title ?? '').toLowerCase()
   return Object.keys(CLUB_WORDS).filter(id => CLUB_WORDS[id].some(w => t.includes(w)))
@@ -179,8 +179,8 @@ const sameScore = (a: [number, number] | null, b: [number, number] | null): bool
 /** How a recap was placed. Stored, because these are judgment calls about someone else's
  *  headline and the day one is wrong the first question is which rule made it. */
 export type RecapMatchKind =
-  | 'both clubs' | 'clubs+score' | 'club played once' | 'one club+score'
-  | 'no club, sole game' | 'next night'
+  | 'both teams' | 'teams+score' | 'team played once' | 'one team+score'
+  | 'no team, sole game' | 'next night'
 
 export interface RecapMatch {
   gameId: string
@@ -200,17 +200,17 @@ export interface RecapMatch {
  *
  * THE RULES, IN DESCENDING CONFIDENCE. All of them are same-night except the last:
  *
- *   both clubs          the headline names both of these clubs and only these  (21 of 33)
- *   clubs+score         two such headlines, and one carries this game's score
- *   club played once    one club named, and that club played exactly ONE game that day, so the
+ *   both teams          the headline names both of these teams and only these  (21 of 33)
+ *   teams+score         two such headlines, and one carries this game's score
+ *   team played once    one team named, and that team played exactly ONE game that day, so the
  *                       post cannot be about any other  (10 of 33)
- *   one club+score      one club named and the headline's score is this game's
- *   no club, sole game  a headline naming a player and no club, on a single-game night   (1)
- *   next night          phase two: both clubs AND the exact score, for a recap filed late   (1)
+ *   one team+score      one team named and the headline's score is this game's
+ *   no team, sole game  a headline naming a player and no team, on a single-game night   (1)
+ *   next night          phase two: both teams AND the exact score, for a recap filed late   (1)
  *
- * "Club played once" rather than "only one game was played that day": the two agree on a quiet
- * night, and the second gives up on a two-game night where each club still played once. Aug 8
- * had two, and "Hunters Erase Six-Run Deficit for First Win" names one club that played one
+ * "Team played once" rather than "only one game was played that day": the two agree on a quiet
+ * night, and the second gives up on a two-game night where each team still played once. Aug 8
+ * had two, and "Hunters Erase Six-Run Deficit for First Win" names one team that played one
  * game and is therefore unambiguous.
  *
  * THE BIAS IS TOWARDS SAYING NOTHING, exactly as derive/articles.ts puts it. An unmatched game
@@ -224,7 +224,7 @@ export function matchRecaps(posts: readonly FeedRecap[], games: readonly RecapGa
   const out: RecapMatch[] = []
 
   const gamesOn = (date: string) => played.filter(g => g.game_date === date)
-  /** Did every club this headline names play exactly once that day? Then it cannot be about
+  /** Did every team this headline names play exactly once that day? Then it cannot be about
    *  another game, whatever else was on. */
   const playedOnce = (ids: readonly string[], date: string) => ids.length > 0 &&
     ids.every(id => gamesOn(date).filter(g => g.home_team_id === id || g.away_team_id === id).length === 1)
@@ -244,32 +244,32 @@ export function matchRecaps(posts: readonly FeedRecap[], games: readonly RecapGa
       const named = new Set(clubsNamed(p.title))
       return [...want].every(x => named.has(x))
     })
-    // Names one of ours, and nobody else's: a headline naming a third club is about another game.
+    // Names one of ours, and nobody else's: a headline naming a third team is about another game.
     const one = tonight.filter(p => {
       const named = clubsNamed(p.title)
       return named.length > 0 && named.some(x => want.has(x)) && named.every(x => want.has(x))
     })
     const silent = tonight.filter(p => clubsNamed(p.title).length === 0)
 
-    if (both.length === 1) { take(g.id, both[0], 'both clubs'); continue }
+    if (both.length === 1) { take(g.id, both[0], 'both teams'); continue }
     if (both.length > 1) {
       const byScore = both.filter(p => sameScore(scoreNamed(p.title), score))
-      if (byScore.length === 1) take(g.id, byScore[0], 'clubs+score')
+      if (byScore.length === 1) take(g.id, byScore[0], 'teams+score')
       continue
     }
     if (one.length === 1 && playedOnce(clubsNamed(one[0].title), g.game_date)) {
-      take(g.id, one[0], 'club played once'); continue
+      take(g.id, one[0], 'team played once'); continue
     }
     if (one.length === 1 && sameScore(scoreNamed(one[0].title), score)) {
-      take(g.id, one[0], 'one club+score'); continue
+      take(g.id, one[0], 'one team+score'); continue
     }
     if (one.length === 0 && silent.length === 1 && gamesOn(g.game_date).length === 1) {
-      take(g.id, silent[0], 'no club, sole game')
+      take(g.id, silent[0], 'no team, sole game')
     }
   }
 
   // ── phase 2: a recap filed the following night ─────────────────────────────
-  // The strongest evidence there is, and nothing less: both clubs named and the score agreeing.
+  // The strongest evidence there is, and nothing less: both teams named and the score agreeing.
   // Anything weaker would start pulling the next day's recaps onto the previous day's games.
   const done = new Set(out.map(m => m.gameId))
   for (const g of played) {

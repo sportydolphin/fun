@@ -42,8 +42,8 @@ describe('roster moves', () => {
   })
 
   // A whole free-agent class declares the day after the World Series; on the card only the
-  // followed club's leavers survive, so signings and trades still reach it.
-  it('leaves the free-agent class off the card except for the followed club', () => {
+  // followed team's leavers survive, so signings and trades still reach it.
+  it('leaves the free-agent class off the card except for the followed team', () => {
     const moves = pickMoves(feed, true)
     expect(cardMoves(moves, true, null).map(m => m.typeCode)).not.toContain('DFA')
     expect(cardMoves(moves, true, BOS).map(m => m.typeCode)).toContain('DFA')

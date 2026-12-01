@@ -62,7 +62,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   /** There is a second season, so the season menu draws (and can fold into the Filters sheet). */
   multiSeason?: boolean
 }) {
-  // [0] the club chips, [1] the season slice, [2] the side switch's padding, [3] the view switch's
+  // [0] the team chips, [1] the season slice, [2] the side switch's padding, [3] the view switch's
   // padding, [4] the desktop filters folding into the Filters sheet, [5] the season menu folding into
   // that sheet too: the order they give way in.
   const { rowRef, slotRef, fits } = useRowFit(6, !isNarrow)
@@ -268,7 +268,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
         {/* DRAWN ON EVERY BOARD once there is a postseason, and disabled where the board cannot
             take the slice: removed instead, the desktop bar reflowed every time the side or the board
             changed (Nov 7, 2026 audit). Overall is the regular season's, so that chip stays lit. */}
-        {/* A select when the row is short of room, after the clubs have already given way. */}
+        {/* A select when the row is short of room, after the teams have already given way. */}
         {hasPostseason && !isNarrow && (
           <Box ref={slotRef(1)} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
             {fits[1] ? SCOPES.map(([k, label]) => (
@@ -308,7 +308,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
           <Box ref={slotRef(4)} sx={{ ml: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
             {/* CHIPS WHEN THEY FIT, A SELECT WHEN THEY DO NOT, decided by measuring the row. This
                 was a CSS breakpoint (chips from `lg`), sized to the row as it stood; then Overall
-                added a fourth side and the row came to 1315px in a 1260px column, and the clubs
+                added a fourth side and the row came to 1315px in a 1260px column, and the teams
                 wrapped onto a second line at every desktop width (Nov 9, 2026). Any fixed width is
                 wrong the next time a control joins the row, so the row is measured instead, in
                 layout effects, before anything paints (useRowFit). */}
@@ -324,14 +324,14 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
               </> : (
                 <FilterSelect
                   value={teamId ?? ''}
-                  options={[{ value: '', label: 'All clubs' }, ...teamChips.map(t => ({ value: t.id, label: t.abbr }))]}
+                  options={[{ value: '', label: 'All teams' }, ...teamChips.map(t => ({ value: t.id, label: t.abbr }))]}
                   onChange={v => filterTeam(v || null)}
                   active={teamId !== null}
-                  ariaLabel="Club"
+                  ariaLabel="Team"
                 />
               )}
             </Box>
-            {/* ALWAYS A SELECT: up to nine choices, which as chips would push the clubs into their
+            {/* ALWAYS A SELECT: up to nine choices, which as chips would push the teams into their
                 own select at every desktop width. Named by the plural ("Catchers"), as the search's
                 rows and the phone's chip name it. */}
             <FilterSelect
@@ -342,7 +342,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
               ariaLabel="Position"
             />
             {/* After Position, as in the sheet: who is listed, cut by next season's rosters. A select
-                for the same reason as Position, and its clubs and statuses grow with the offseason. */}
+                for the same reason as Position, and its teams and statuses grow with the offseason. */}
             {roster && (
               <FilterSelect
                 value={roster.value}

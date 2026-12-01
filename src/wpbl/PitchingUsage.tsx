@@ -100,7 +100,7 @@ export default function PitchingUsage({
               <Typography sx={{
                 fontSize: TYPE_SCALE.meta, fontWeight: c.started ? 800 : 600,
                 fontVariantNumeric: 'tabular-nums',
-                // Plain text, as in the lineup grid: a start is told by its weight, not the club accent.
+                // Plain text, as in the lineup grid: a start is told by its weight, not the team accent.
                 color: 'text.primary',
               }}>
                 {c.pitches ?? '?'}

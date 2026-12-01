@@ -35,7 +35,7 @@
 //
 // 6. THE PREVIEW CARD. A shared player or game link unfurls as that player or game rather than as
 //    the site's one generic card: the title, the season line or the score, and for a player the
-//    headshot on the club's color. Unfurlers never run JS, so src/seo.ts cannot do this. The
+//    headshot on the team's color. Unfurlers never run JS, so src/seo.ts cannot do this. The
 //    wording is src/mlb/ogCard.ts (tested); the tag rewrite is src/lib/ogTags.ts, shared with WPBL.
 //    The reads that prove a player or game exists are the reads that carry its card, so a card
 //    costs no extra request.
@@ -277,7 +277,7 @@ export async function readPlayerName(id: number): Promise<string | null> {
   }
 }
 
-/** The player with club and season stats, null when StatsAPI says there is no such player, or a
+/** The player with team and season stats, null when StatsAPI says there is no such player, or a
  *  throw when it could not be asked. The page's existence check and its preview card in one read. */
 async function readPlayerCard(id: number, season: number): Promise<MlbCardPerson | null> {
   const ctrl = new AbortController()

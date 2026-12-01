@@ -8,7 +8,7 @@ token, no gateway, nothing to keep running:
 | **Watch-party board** | wherever you point its webhook | [`scripts/update-wpbl-discord-board.mjs`](../scripts/update-wpbl-discord-board.mjs) | One message, edited forever. Always shows the next few games with live countdowns. |
 | **Box scores** | a different channel | [`supabase/functions/wpbl-ingest/announce-final.ts`](../supabase/functions/wpbl-ingest/announce-final.ts) and [`scripts/post-wpbl-discord-recaps.ts`](../scripts/post-wpbl-discord-recaps.ts) | One message per finished game, edited in place if the stats are corrected later. |
 | **Highlights** | the highlights channel | [`scripts/post-wpbl-discord-highlights.mjs`](../scripts/post-wpbl-discord-highlights.mjs) | One message per league game highlight reel, posted once and never touched again. |
-| **Instagram posts** | the highlights channel | [`scripts/watch-wpbl-instagram.mjs`](../scripts/watch-wpbl-instagram.mjs) | One message per new photo, carousel or reel from the league's account and the four clubs', merch aside, posted once. |
+| **Instagram posts** | the highlights channel | [`scripts/watch-wpbl-instagram.mjs`](../scripts/watch-wpbl-instagram.mjs) | One message per new photo, carousel or reel from the league's account and the four teams', merch aside, posted once. |
 | **Shop feed** | a shop channel | [`scripts/watch-wpbl-restock.mjs`](../scripts/watch-wpbl-restock.mjs) | New merch and restocks across the whole Shopify store, plus new memorabilia lots on The Realest, batched into one message per run. Never pings. |
 | **Shortlist and drop alerts** | a private channel | the same script | A loud `@everyone` when something on the `wpbl_restock_watch` shortlist comes back, **and when new merch appears at all**, since a drop cannot be shortlisted, because a shortlist needs a handle that already exists. |
 | **Mention watch** | a private channel | [`scripts/watch-wpbl-mentions.mjs`](../scripts/watch-wpbl-mentions.mjs) | One digest per run of the public posts where somebody is asking where to follow a WPBL game. Threads to go and answer, not content for the server. |
@@ -42,16 +42,16 @@ suppress that and nothing else. Do not use the message's SUPPRESS_EMBEDS flag in
 would also kill the event cards the game links exist to produce.
 
 **The board carries the postseason, which the stats feed does not.** `wpbl_games` is the stats
-feed's mirror and that feed will not carry a game row without two clubs on it: measured Sep 7,
+feed's mirror and that feed will not carry a game row without two teams on it: measured Sep 7,
 2026 it held nothing at all from Sep 7 onward, while the postseason ran Sep 9 to Sep 22. Left
 alone the board would have posted "No games scheduled right now" through the eleven games anybody
 would actually turn up for. So it reads the league's own website calendar (`wpbl_site_games`) for
 postseason fixtures and merges them in behind the feed's rows, which win every collision because
 their `api_game_id` is what the event map is keyed on. Three things there are worth knowing:
 
-- **A fixture with no clubs is named by its round.** The championship's five are published weeks
+- **A fixture with no teams is named by its round.** The championship's five are published weeks
   before anyone knows who is in them, so those lines read "Championship · Game 1" rather than
-  "??? @ ???". Once the clubs are known the line names them and carries the round as a suffix.
+  "??? @ ???". Once the teams are known the line names them and carries the round as a suffix.
 - **"if needed" is derived from the format, not from the website's wording.** The site marks the
   championship's last two and marks no semifinal decider at all. `WINS_NEEDED` in the board is a
   copy of `winsNeeded` in [`src/wpbl/derive/series.ts`](../src/wpbl/derive/series.ts), because a
@@ -201,7 +201,7 @@ stream new again and drop everything but its newest item without posting it.
 
 #### Instagram posts
 
-The Instagram watcher already reads the league's account and the four clubs' every 15 minutes
+The Instagram watcher already reads the league's account and the four teams' every 15 minutes
 and stores every post in `wpbl_instagram_posts`, so it also posts each new one to the highlights
 channel (`isPostable`, `postMessage`): photos, carousels and reels. No extra API calls.
 
@@ -226,7 +226,7 @@ collected by hand, and [`scripts/ingest-wpbl-birthdays.mjs`](../scripts/ingest-w
 reconciles two collections into `wpbl_players.birth_date`:
 
 1. **The birthdays doc is the source of truth.** One date per player with the citations
-   behind it (USA Baseball, WBSC daily reports, club Instagram accounts), and an explicit
+   behind it (USA Baseball, WBSC daily reports, team Instagram accounts), and an explicit
    "we do not know" where the day has never been pinned down. Where it has a date, that date
    wins.
 2. **The BDay sheet is the fallback**, for players the doc does not list. It lays everyone
@@ -447,9 +447,9 @@ arrives at all.
 | `mention` | The league discussed, no question attached | No |
 
 Two rules in there are load-bearing. **Intent is matched as phrases, never single words**:
-"watch", "score" and "stats" appear in every second baseball post ever written. And **club
+"watch", "score" and "stats" appear in every second baseball post ever written. And **team
 nicknames are not subject terms on their own**: "Queens", "Heights" and "Hunters" are ordinary
-English words, so only the full city-and-club spellings count, plus "Firebells", which is
+English words, so only the full city-and-team spellings count, plus "Firebells", which is
 unique enough to stand alone.
 
 **Seeing and announcing are separate**, which is the one non-obvious thing in the script. The

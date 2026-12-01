@@ -26,8 +26,8 @@ import { WPBL_LEAGUE } from '../league'
  * counts, while our readers (`runnerEvents`) count the pitch, which is what the rules count and what
  * Find shows. Comparing pitches with the box would report 17 gaps that are the box's rule, not ours.
  *
- * Each finding is one club or player in one game, for one event. A player where our readers name one
- * (a batter's trip, a pitcher's balk), else the club (steals, whose runner the log names by name
+ * Each finding is one team or player in one game, for one event. A player where our readers name one
+ * (a batter's trip, a pitcher's balk), else the team (steals, whose runner the log names by name
  * alone; passed balls, whose catcher needs the lineup cards). Double plays are left out: the box
  * credits every fielder in the chain, so its sum is not a count of plays.
  */
@@ -41,11 +41,11 @@ export interface BoxFielding { game_id: string; player_id: string; team_id: stri
 
 export interface EventFinding {
   game_id: string
-  /** The club, or the player's club. */
+  /** The team, or the player's team. */
   team_id: string | null
-  /** Null on a club's count. */
+  /** Null on a team's count. */
   player_id: string | null
-  /** Which side's count: a batter, a pitcher, a batting club, a club in the field. */
+  /** Which side's count: a batter, a pitcher, a batting team, a team in the field. */
   who: 'batter' | 'pitcher' | 'club-batting' | 'club-fielding'
   event: string
   /** Our reading of the play log, and the box score. */
@@ -137,7 +137,7 @@ export function auditEventCounts(input: {
   for (const l of input.pitching) if (ids.has(l.game_id)) add(pitBox, `${l.game_id}|${l.player_id}`, 'bk', l.bk ?? 0)
   compare('pitcher', [...PITCHER_EVENTS, 'bk'], pitLog, pitBox, player)
 
-  // A club's runners, against its batting lines summed.
+  // A team's runners, against its batting lines summed.
   const club = (key: string) => {
     const [game_id, team_id] = key.split('|')
     return { game_id, team_id, player_id: null }
@@ -151,8 +151,8 @@ export function auditEventCounts(input: {
   }
   compare('club-batting', CLUB_RUNNER_EVENTS, runLog, runBox, club)
 
-  // A club's passed balls, against its fielding lines summed, by the box score's rule (runners moved).
-  // `clubFieldingInningLines` places the rows; no lineup cards, since a club's line needs nobody
+  // A team's passed balls, against its fielding lines summed, by the box score's rule (runners moved).
+  // `clubFieldingInningLines` places the rows; no lineup cards, since a team's line needs nobody
   // placed at a position. A row it reads as a passed ball is counted by its runners.
   const noFielders = { starts: [], byName: () => null, teamOf: () => null }
   const fldLog: Tally = new Map(), fldBox: Tally = new Map()

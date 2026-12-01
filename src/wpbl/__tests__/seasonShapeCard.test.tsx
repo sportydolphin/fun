@@ -169,7 +169,7 @@ describe('the standings chart', () => {
   // frame, and a frame cannot report that the lead changed hands: only the fold over every
   // earlier frame can, which is what this card holds.
 
-  it('says how long each club spent in first, and how often that moved', () => {
+  it('says how long each team spent in first, and how often that moved', () => {
     // SF lead from Aug 1, are caught on Aug 2 (the table's tiebreak keeps them top), and lose
     // the top row on Aug 3. Two days, one, one change.
     const race = [
@@ -195,7 +195,7 @@ describe('the standings chart', () => {
       .toMatch(/San Francisco, all 4 · wire to wire/)
   })
 
-  // A climb out of opening day is the club's own standings row read back to it, and the card
+  // A climb out of opening day is the team's own standings row read back to it, and the card
   // sits directly under that row. `biggestRun` refuses it; this is the surface half of that.
   it('prints no climb when the only one on offer starts on opening day', () => {
     const unbeaten = [won('2026-08-01', 'SF', 'BOS'), won('2026-08-02', 'SF', 'NY')]

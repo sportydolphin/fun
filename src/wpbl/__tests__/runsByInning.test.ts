@@ -5,7 +5,7 @@ import type { WpblGame, WpblTeam } from '../types'
 // The runs-by-inning grid, and the ways it could be wrong while drawing a perfectly plausible map:
 //
 //   - a bottom half the home side never batted counted as a scoreless inning, which is how the feed
-//     stores it, so every club's 7th reads quieter than it was;
+//     stores it, so every team's 7th reads quieter than it was;
 //   - a walk-off dropped by the same rule, which would lose the most dramatic runs in the season;
 //   - a postseason run reaching the regular season, on rows that say counts_in_standings: true;
 //   - a line score that does not add up to its own final trusted anyway.
@@ -65,7 +65,7 @@ describe('runsByInning', () => {
     expect(row(grid, 'LA').allowed[col(7)]).toMatchObject({ runs: 3, halves: 1 })
   })
 
-  it('credits the runs a club gives up to its allowed row', () => {
+  it('credits the runs a team gives up to its allowed row', () => {
     const grid = runsByInning([game([4, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 5])], TEAMS, 'regular')
     expect(row(grid, 'SF').allowed[col(1)].runs).toBe(4)
     expect(row(grid, 'LA').allowed[col(1)].runs).toBe(1)
@@ -115,7 +115,7 @@ describe('runsByInning', () => {
     expect(row(post, 'LA').scored[col(1)].runs).toBe(5)
   })
 
-  it('counts only finals, and leaves a club with no games in scope off the grid', () => {
+  it('counts only finals, and leaves a team with no games in scope off the grid', () => {
     const grid = runsByInning([
       game([3, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], { status: 'live' }),
       game([1, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0, 0]),

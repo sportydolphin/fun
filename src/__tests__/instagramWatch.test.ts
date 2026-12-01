@@ -56,7 +56,7 @@ describe('classifyCaption: real re-signings', () => {
     expect(classifyCaption('Valerie Perez, also known as Val Perez, is back with the Heights!', idx).player_ids).toEqual(['val'])
   })
 
-  it('reads "back to <club> in 2027"', () => {
+  it('reads "back to <team> in 2027"', () => {
     const idx = playerIndex([...players, { id: 'ayuri', name: 'Ayuri Shimano' }])
     const v = classifyCaption('Ayuri Shimano will bring her power, speed, and versatility back to LA in 2027. 🌴 Always a Queen!', idx)
     expect(v.player_ids).toEqual(['ayuri'])
@@ -142,7 +142,7 @@ describe('fold', () => {
 })
 
 describe('toRows and the message', () => {
-  it('gives a club account its team and the league account none', () => {
+  it('gives a team account its team and the league account none', () => {
     const media = [{ id: '1', caption: 'x', timestamp: '2026-11-10T21:20:00+0000', permalink: 'https://www.instagram.com/p/a/', media_type: 'IMAGE' }]
     const queens = ACCOUNTS.find(a => a.handle === 'wpbl_queens')!
     const league = ACCOUNTS.find(a => a.handle === 'wpbl_official')!
@@ -150,7 +150,7 @@ describe('toRows and the message', () => {
     expect(toRows(league, media, index)[0].team_id).toBeNull()
   })
 
-  it('labels the player and club, and ends on the link so Discord unfurls it', () => {
+  it('labels the player and team, and ends on the link so Discord unfurls it', () => {
     const msg = resignMessage({ team_id: 'SF', player_names: ['Alexia Jorge'], permalink: 'https://www.instagram.com/p/DfnsnRFCOgz/' })
     expect(msg).toBe('✍️ **Re-signed: Alexia Jorge**, San Francisco Firebells\nhttps://www.instagram.com/p/DfnsnRFCOgz/')
   })
@@ -173,7 +173,7 @@ const resign = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('plannedMoves: what reaches the rosters', () => {
-  it('records a club re-signing its own player, dated in the league time zone', () => {
+  it('records a team re-signing its own player, dated in the league time zone', () => {
     // 21:20 UTC on Nov 10 is still Nov 10 in New York; 03:00 UTC on Nov 12 is Nov 11 there.
     const { moves, skipped } = plannedMoves(resign(), [])
     expect(skipped).toEqual([])
@@ -184,12 +184,12 @@ describe('plannedMoves: what reaches the rosters', () => {
     expect(etDate('2026-11-12T03:00:00Z')).toBe('2026-11-11')
   })
 
-  it('lets the league account post for any club', () => {
+  it('lets the league account post for any team', () => {
     const { moves } = plannedMoves(resign({ account: 'wpbl_official', team_id: null }), [])
     expect(moves[0]?.team_id).toBe('LA')
   })
 
-  it('refuses a club naming another club\'s player', () => {
+  it('refuses a team naming another team\'s player', () => {
     const { moves, skipped } = plannedMoves(resign({ player_ids: [ALEXIA], player_names: ['Alexia Jorge'] }), [])
     expect(moves).toEqual([])
     expect(skipped[0]).toContain('SF')
@@ -206,7 +206,7 @@ describe('plannedMoves: what reaches the rosters', () => {
     expect(plannedMoves(resign({ posted_at: '2027-03-01T15:00:00Z' }), []).moves).toEqual([])
   })
 
-  it('records a re-signing a club reveals after the window closes', () => {
+  it('records a re-signing a team reveals after the window closes', () => {
     // Madison Willan's post, Nov 21, 2026, the morning after the deadline.
     expect(plannedMoves(resign({ posted_at: '2026-11-21T15:46:56Z' }), []).moves).toHaveLength(1)
     expect(plannedMoves(resign({ posted_at: '2026-12-01T05:00:00Z' }), []).moves).toEqual([])
@@ -223,7 +223,7 @@ describe('plannedMoves: what reaches the rosters', () => {
   })
   const LA_OTHERS = ROSTERS_2026.LA.filter(id => id !== ASHTON)
 
-  it('stops at ten per club', () => {
+  it('stops at ten per team', () => {
     const ten = LA_OTHERS.slice(0, 10).map((id, i) => row({ id: i + 1, player_id: id, team_id: 'LA' }))
     expect(plannedMoves(resign(), ten).skipped[0]).toContain('already has 10')
   })
@@ -256,7 +256,7 @@ describe('playerIndex: one id per name', () => {
 })
 
 describe('the re-signing push', () => {
-  it('names the player and club, and lands on the rosters page', async () => {
+  it('names the player and team, and lands on the rosters page', async () => {
     const { buildWpblResign } = await import('../../shared/notifications.js')
     const n = buildWpblResign({ playerId: 'p1', playerName: 'Alexia Jorge', teamName: 'San Francisco Firebells', season: 2027 })
     expect(n).toMatchObject({
@@ -311,7 +311,7 @@ describe('needsReview: the loose net during the window', () => {
   })
 })
 
-// The first trade, Nov 21, 2026, as the league and both clubs posted it.
+// The first trade, Nov 21, 2026, as the league and both teams posted it.
 describe('trades: flagged, never recorded', () => {
   const ZETT = 'ff1f001e-32ac-442d-b3aa-6bde77fec86c'
   const index = playerIndex([{ id: ZETT, name: 'Alyssa Zettlemoyer' }])
@@ -361,7 +361,7 @@ describe('the highlights channel', () => {
     caption: 'This energy. ⚡️ Ready for more in 2027. 🦅', ...over,
   })
 
-  it('takes reels, photos and carousels from the clubs and the league', () => {
+  it('takes reels, photos and carousels from the teams and the league', () => {
     expect(isPostable(post({}))).toBe(true)
     expect(isPostable(post({ media_type: 'IMAGE' }))).toBe(true)
     expect(isPostable(post({ media_type: 'CAROUSEL_ALBUM', account: 'wpbl_official', team_id: null }))).toBe(true)

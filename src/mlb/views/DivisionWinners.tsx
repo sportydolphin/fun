@@ -12,7 +12,7 @@ import type { StandingsDivision } from '../types'
 
 const DIVISIONS = ['AL East', 'AL Central', 'AL West', 'NL East', 'NL Central', 'NL West']
 
-// One row, ROW_H tall in every state: label, club, record.
+// One row, ROW_H tall in every state: label, team, record.
 const ROW_SX = {
   display: 'grid', gridTemplateColumns: `4.75rem ${chromePx(22)} minmax(0, 1fr) auto`, alignItems: 'center', columnGap: 1,
   minHeight: `max(${chromePx(34)}, 2.1rem)`, borderTop: '1px solid', borderColor: 'divider',

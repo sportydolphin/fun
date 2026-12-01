@@ -137,8 +137,8 @@ export async function fetchTeamSchedule(teamId: number): Promise<ScheduleGame[]>
 }
 
 /**
- * A club's whole season, for the Full schedule sheet. The strip's five weeks around today hold no
- * games at all from two weeks after a club's last one until spring, which left the sheet nothing to
+ * A team's whole season, for the Full schedule sheet. The strip's five weeks around today hold no
+ * games at all from two weeks after a team's last one until spring, which left the sheet nothing to
  * open: until Nov 1, 2026 the Schedule button on the card did nothing all winter.
  */
 export async function fetchTeamSeasonSchedule(teamId: number, season: number): Promise<ScheduleGame[]> {

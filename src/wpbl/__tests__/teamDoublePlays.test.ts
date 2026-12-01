@@ -3,7 +3,7 @@ import { teamDoublePlays } from '../derive/fielding'
 import { catcherSteals, caughtStealingPct, fmtTwo } from '../stats'
 import type { WpblBattingLine, WpblFieldingLine, WpblGame } from '../types'
 
-// Three figures the audit of Nov 1, 2026 found wrong without a single error being thrown: a club's
+// Three figures the audit of Nov 1, 2026 found wrong without a single error being thrown: a team's
 // double plays and steals allowed were its players' credits added up, which counts one event two or
 // three times, and an ERA of 4.725 printed 4.72 beside the league's 4.73.
 
@@ -22,7 +22,7 @@ describe('teamDoublePlays', () => {
     play('p1', 'NY', 'Tam Slow grounded into double play 3b to 2b to 1b (2-0 BB); Bo Batter out on the play.'),
   ]
 
-  it('files a double play under the club in the field, once however many fielders touched it', () => {
+  it('files a double play under the team in the field, once however many fielders touched it', () => {
     expect(teamDoublePlays(plays, games, 'regular')).toEqual(new Map([['NY', 2]]))
   })
 
@@ -38,7 +38,7 @@ describe('catcherSteals', () => {
   const fld = (player_id: string, sba: number) =>
     ({ game_id: 'g1', player_id, team_id: 'NY', sba }) as WpblFieldingLine
 
-  it('counts the catcher’s charge and not the pitcher’s, so a club reads what it allowed', () => {
+  it('counts the catcher’s charge and not the pitcher’s, so a team reads what it allowed', () => {
     const { byPlayer, byTeam } = catcherSteals(
       [fld('c1', 3), fld('p1', 3)], [bat('c1', 'c'), bat('p1', 'p'), bat('c2', 'dh/c')], games)
     expect(byTeam.get('NY')).toBe(3)

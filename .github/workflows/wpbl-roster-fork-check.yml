@@ -1,18 +1,18 @@
 name: WPBL roster fork check
 
-# Fails when one club carries two players with the same surname, which is almost always one
+# Fails when one team carries two players with the same surname, which is almost always one
 # player the ingest has split in two.
 #
 # THE DAY THIS WOULD HAVE EARNED ITS KEEP was Sep 10, 2026. The league published New York's
 # postseason box score with Claire O'Sullivan's first name as CATHERINE, under a feed player id
-# nobody had seen before; postseason ids are minted fresh, so the (club, name) fallback matched
+# nobody had seen before; postseason ids are minted fresh, so the (team, name) fallback matched
 # nobody and the ingest inserted a second player. Her game went under the new row, the site grew
 # a player page under a name no fan recognizes, and nothing anywhere went red. A reader told us.
 #
 # THIS JOB IS MEANT TO FAIL LOUDLY, like the postseason marking check beside it and unlike the
 # play-by-play validator, which reports dozens of known findings nightly and always exits 0. The
 # expected output here is nothing at all: across the 118 players on the roster there are six
-# shared surnames and every pair is split across two clubs, so no club has two of a surname
+# shared surnames and every pair is split across two teams, so no team has two of a surname
 # today. A red X IS the signal, which is why there is no baseline file.
 #
 # DO NOT quiet a red run by widening the rule. The fix for a real split is

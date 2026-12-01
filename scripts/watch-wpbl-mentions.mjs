@@ -154,7 +154,7 @@ export const hoursSince = (iso, now = Date.now()) =>
 /**
  * The league, named specifically enough that a sitewide search can be filtered locally.
  *
- * Club nicknames on their own are NOT in here and must not be added: "Queens", "Heights" and
+ * Team nicknames on their own are NOT in here and must not be added: "Queens", "Heights" and
  * "Hunters" are ordinary English words, and a watcher that reports every post containing
  * "heights" is a watcher nobody opens. "Firebells" is the one nickname unique enough to stand
  * alone.

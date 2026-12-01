@@ -72,7 +72,7 @@ export async function setAllGamesPref(userId: string, on: boolean): Promise<stri
 
 // ─── Re-signing opt-in ────────────────────────────────────────────────────────
 //
-// A push each time a club re-signs a player (user_preferences.notify_wpbl_resigns), sent by
+// A push each time a team re-signs a player (user_preferences.notify_wpbl_resigns), sent by
 // scripts/watch-wpbl-instagram.mjs when it records the move. The same shape as the game opt-in
 // above: a column the sender can read, mirrored to localStorage for the first frame, and turning
 // it on runs enablePush() so a device that never granted permission is asked.

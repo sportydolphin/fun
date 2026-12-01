@@ -5,7 +5,7 @@ import { gameStartMs } from '../constants'
 import type { WpblTeam } from '../types'
 
 /**
- * The bracket pick'em: predict each postseason series, by club AND by series score.
+ * The bracket pick'em: predict each postseason series, by team AND by series score.
  *
  * WHY IT RIDES ON THE AWARDS BALLOT rather than a table of its own. `wpbl_award_votes` is
  * already "one voter, one answer, per named question", write-open and read-closed, with two
@@ -22,7 +22,7 @@ import type { WpblTeam } from '../types'
  * WHAT A CHOICE HOLDS is `<team id>:<wins>-<losses>`, our own team id (a short slug like 'SF',
  * stable and ours) and the series score from the winner's side. Not a game id, not a feed id.
  * Nothing validates it in the database, so the reader maps a stored choice back onto the
- * options it can currently offer and ignores what it cannot place: a pick for a club that is
+ * options it can currently offer and ignores what it cannot place: a pick for a team that is
  * not in the series any more reads as a busted pick rather than as a broken card.
  *
  * Pure: bracket shapes in, plain strings out. No supabase, no React. It does read a clock,
@@ -33,14 +33,14 @@ import type { WpblTeam } from '../types'
 /** Bumped once a year, and never for anything else. See the header. */
 export const PICKEM_SEASON = '2026'
 
-/** One option on one series: a club, a series score, and the string that gets stored. */
+/** One option on one series: a team, a series score, and the string that gets stored. */
 export interface SeriesPickOption {
   choice: string
   teamId: string
   /** The winner's games, then the loser's. A best-of-3 is 2-0 or 2-1. */
   wins: number
   losses: number
-  /** "in 3", which reads under a club name. The club is the row, not the chip. */
+  /** "in 3", which reads under a team name. The team is the row, not the chip. */
   label: string
 }
 
@@ -66,7 +66,7 @@ export function parsePickChoice(choice: string): { teamId: string; wins: number;
 }
 
 /**
- * Every way this series could end, for these two clubs.
+ * Every way this series could end, for these two teams.
  *
  * The loser's total runs from 0 up to one short of clinching, which is what makes a best-of-3
  * two options a side and a best-of-5 three. Taking the ROUND and asking `winsNeeded` for the
@@ -120,7 +120,7 @@ export function seriesResultChoice(series: BracketSeries): string | null {
  *     is also what an undecided championship reads as, correctly: that series has not started
  *     either. This is the accurate signal, and it is entirely downstream of the ingest.
  *  2. THE PUBLISHED FIRST PITCH, because signal 1 is only as good as our mirror of the
- *     schedule, and the mirror can be empty. The league mints a new team id per club for the
+ *     schedule, and the mirror can be empty. The league mints a new team id per team for the
  *     postseason, and until wpbl-ingest maps them no bracket game has a row: the semifinal
  *     reads 'upcoming' through the whole of game 1 and the sheet goes on asking who will win a
  *     series that is being played (two days of it, from Sep 9, 2026). `POSTSEASON_SCHEDULE` is
@@ -150,12 +150,12 @@ export function seriesPickOpen(series: BracketSeries, now: number): boolean {
  * Can the FINAL still be picked?
  *
  * `seriesPickOpen` asks whether a series has started, which for the championship is Sep 16 and
- * is not the whole question. The final is picked out of clubs that are still playing semifinals,
+ * is not the whole question. The final is picked out of teams that are still playing semifinals,
  * so once ANY postseason baseball has been played, a championship pick is being made with
  * evidence the question was written before: with semifinal A at 1-0, a sheet that only checks
  * the final's own start is still asking, unchanged, who will win it all.
  *
- * THE WHOLE FINAL, NOT JUST THE READERS HOLDING A CLUB THAT HAS PLAYED. A narrower rule would
+ * THE WHOLE FINAL, NOT JUST THE READERS HOLDING A TEAM THAT HAS PLAYED. A narrower rule would
  * lock only a reader whose own pick is already on the field, on the reasoning that San
  * Francisco batting tells someone holding New York nothing. It is true and it is not the point:
  * the bracket is one question in three parts, everyone answers it against the same board, and a
@@ -176,18 +176,18 @@ export function championshipPickOpen(bracket: WpblBracket, now: number): boolean
 }
 
 /**
- * The two clubs to offer for the championship, which is the whole reason this file has a
+ * The two teams to offer for the championship, which is the whole reason this file has a
  * function for it.
  *
  * THE FINAL HAS NO ENTRANTS UNTIL THE SEMIFINALS END, and a pick'em that waited for them would
- * open on the day the thing it is predicting is half over. So before then it offers the clubs
+ * open on the day the thing it is predicting is half over. So before then it offers the teams
  * the READER has already picked, which is what makes this a bracket rather than three separate
  * questions: pick San Francisco and New York to advance and the final you are asked about is
  * San Francisco against New York. Both semifinals have to be answered first, because offering
- * one known club against a blank is a worse question than asking for the other half.
+ * one known team against a blank is a worse question than asking for the other half.
  *
  * Once the real entrants exist they win, always, including when they contradict the reader:
- * their championship pick is then a club that is not in the final, which the card marks as
+ * their championship pick is then a team that is not in the final, which the card marks as
  * busted rather than quietly re-offering.
  */
 export function championshipEntrants(
@@ -203,7 +203,7 @@ export function championshipEntrants(
   }
   const picked = bracket.semifinals.map(s => {
     // A semifinal already decided answers for itself: a reader who never picked it, or picked
-    // the club that lost, is still watching the club that won play in the final.
+    // the team that lost, is still watching the team that won play in the final.
     if (s.winner) return s.winner
     const mine = parsePickChoice(ballot[seriesPickCategory(s.round, s.key)] ?? '')
     return mine ? byId.get(mine.teamId) ?? null : null
@@ -212,8 +212,8 @@ export function championshipEntrants(
 }
 
 /**
- * Every club anyone could have picked to win it all, which is the championship's real
- * denominator and is NOT the two clubs it offers this reader.
+ * Every team anyone could have picked to win it all, which is the championship's real
+ * denominator and is NOT the two teams it offers this reader.
  *
  * See `pickShares` for why the difference matters. Built from the semifinal entrants rather
  * than from the final's own seats, because before the semifinals end those seats are empty and
@@ -237,7 +237,7 @@ export function championshipField(bracket: WpblBracket): SeriesPickOption[] {
  * TWO OPTION LISTS, AND THE SECOND ONE IS THE DENOMINATOR. A semifinal asks everyone the same
  * question, so what it offers and what could have been answered are the same set and the shares
  * add to 100. THE CHAMPIONSHIP DOES NOT: every reader answers `pickem:2026:championship`, but
- * before the semifinals end each of them is offered only the two clubs they sent through, so the
+ * before the semifinals end each of them is offered only the two teams they sent through, so the
  * options on screen are a slice of the field. Dividing by that slice makes the reader's own two
  * finalists add to 100% no matter how few people have either of them winning it all, which is a
  * number with no stated meaning: not "share of fans", not "share of this matchup", something in

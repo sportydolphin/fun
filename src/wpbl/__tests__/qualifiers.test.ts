@@ -72,7 +72,7 @@ describe('wpblQualifiers', () => {
     expect(wpblQualifiers(teams, schedule(2)).minPa).toBe(QUALIFY_FLOOR_PA)
   })
 
-  it('scales off the LEAST-played team, so a club with a game in hand cannot lower its own bar', () => {
+  it('scales off the LEAST-played team, so a team with a game in hand cannot lower its own bar', () => {
     const uneven = [...schedule(10), { id: 'extra', status: 'final', home_team_id: 'SF', away_team_id: 'SF', game_type: 'regular', counts_in_standings: true } as WpblGame]
     expect(wpblQualifiers(teams, uneven).teamGames).toBe(10)
   })

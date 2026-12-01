@@ -20,7 +20,7 @@ describe('MLB link helpers', () => {
     expect(onOpen).toHaveBeenCalledWith(660271)
   })
 
-  it('links a club to its page, and gives a side with no page a button rather than a wrong href', () => {
+  it('links a team to its page, and gives a side with no page a button rather than a wrong href', () => {
     render(<>
       <Box {...teamLink(111, () => {})}>Red Sox</Box>
       <Box {...teamLink(159, () => {})}>American League</Box>

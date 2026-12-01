@@ -5,7 +5,7 @@
 // StatsAPI ids and rendered from MLB's team colors and headshots. WPBL ids are string uuids and
 // its avatars are its own, so a shared list would either corrupt MLB recents or render WPBL rows
 // blank. Each row's avatar and subtitle are rebuilt from the live roster at render time (so a
-// traded player's tint and club follow them), which is why only the id, type and name are stored.
+// traded player's tint and team follow them), which is why only the id, type and name are stored.
 
 import { useRecents, type RecentStore } from '../lib/recentSearches'
 

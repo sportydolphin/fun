@@ -261,9 +261,9 @@ export { ICON_SIZE } from '../ui/card'
 
 /**
  * THE TWO SHAPES HOME'S FIXTURE CARDS SHARE. Next game and Last game sit one above the other in
- * the same column, so their club rows and their last row are drawn the same way on both, or the
+ * the same column, so their team rows and their last row are drawn the same way on both, or the
  * pair reads as two design systems on one page. The differences that DO carry meaning are in
- * the content: Next game tints both clubs because a fixture has two equals in it and Last game
+ * the content: Next game tints both teams because a fixture has two equals in it and Last game
  * tints only the winner because a result does not, and Next game puts a record beside the name
  * where Last game puts a score down the edge.
  *
@@ -271,7 +271,7 @@ export { ICON_SIZE } from '../ui/card'
  * back inside, so the numbers here are tied to that component's px/pb.
  */
 
-/** The club rows, run to the card's edges. Rows inside take `px: 2` to land back on the text
+/** The team rows, run to the card's edges. Rows inside take `px: 2` to land back on the text
  *  column, and the 1px `gap` is the card's own paper showing through: two saturated tints
  *  meeting edge to edge blend into a third color along the join. */
 export const CLUB_BAND = { mx: -2, overflow: 'hidden', display: 'flex', flexDirection: 'column', gap: '1px' } as const
@@ -299,17 +299,17 @@ export const CARD_LINK_SX = {
 // near-black or page-matching primaries stay defined), with the bundled logo on top:
 // full-bleed for finished lockups (Boston), centered for transparent knockouts, or
 // the abbreviation when no logo exists. The drawing is src/ui/ClubBadge.tsx, shared with MLB's
-// TeamLogo; this says which colors and art a WPBL club gets.
+// TeamLogo; this says which colors and art a WPBL team gets.
 export function TeamBadge({ team, size = 34, ring }: {
   team: Pick<WpblTeam, 'id' | 'abbr'>; size?: number
-  /** Override the ring color, which defaults to the club's secondary. For a surface that keys a
+  /** Override the ring color, which defaults to the team's secondary. For a surface that keys a
    *  whole card on one team color and needs the badge ring to match it rather than compete. */
   ring?: string
 }) {
   return (
     <ClubBadge size={size} alt={team.abbr} src={wpblLogo(team.id) ?? undefined}
       bg={wpblColor(team.id)}
-      // Through edge(): a club's secondary can sit close to the page (a club's near-black
+      // Through edge(): a team's secondary can sit close to the page (a team's near-black
       // primary on the dark page is under 1.5:1), and the ring is the badge's edge. CLAUDE.md, "Borders".
       ring={edge(ring ?? wpblSecondary(team.id))}
       fit={wpblLogoFill(team.id) ? 'cover' : 'contain'} logoScale={0.65} />
@@ -327,15 +327,15 @@ export function PlayerPortrait({ name, teamId, size = 40, square, src: given, ri
   name: string; teamId: string | null; size?: number
   /** Told once the frame has its final look: the face has loaded (or failed), or there is no
    *  face and the initials are it. For a caller that holds a placeholder over the frame until
-   *  then, since the bare club-colored disc in between reads as a blink. */
+   *  then, since the bare team-colored disc in between reads as a blink. */
   onReady?: () => void
   /** The face a card is ABOUT, drawn on arrival: the player card's band. Loads eagerly at high
    *  priority, and shows the 128 copy (almost always already cached, by the list row the card was
    *  opened from) until the full-size one has loaded. Without that the band rose into view with an
-   *  empty club-colored square where the face would arrive a beat later, and a lazy image that
+   *  empty team-colored square where the face would arrive a beat later, and a lazy image that
    *  remounts paints blank for a frame before it finds its cached copy. */
   priority?: boolean
-  /** Override the ring color, which defaults to the club's secondary. See TeamBadge's `ring`:
+  /** Override the ring color, which defaults to the team's secondary. See TeamBadge's `ring`:
    *  for a card keyed on one team color, so the portrait ring matches it instead of stacking a
    *  second hue outside it. */
   ring?: string
@@ -356,7 +356,7 @@ export function PlayerPortrait({ name, teamId, size = 40, square, src: given, ri
   const found: WpblPortraitSet | null =
     typeof given === 'string' ? { src: given } : (given ?? wpblPortraitSet(name))
   // A face that fails to load falls back to the initials, the same as one never bundled. Until
-  // Oct 21, 2026 a failed load left the club-colored disc empty, which reads as a broken image.
+  // Oct 21, 2026 a failed load left the team-colored disc empty, which reads as a broken image.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const art = found && found.src !== failedSrc ? found : null
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join('')
@@ -548,7 +548,7 @@ export function RailScroller({ onScroll, scrollRef, children, snap = true, phone
   )
 }
 
-/** One ranked row on a leaderboard: rank chip, portrait, name and club badge, a big value on
+/** One ranked row on a leaderboard: rank chip, portrait, name and team badge, a big value on
  *  the right. Shared by the two Stats boards that rank players outside the sortable table
  *  (Tracked and Pitches), which is why it lives here rather than inside either of them.
  *
@@ -646,7 +646,7 @@ export function CopyLinkButton(props: { url: string; title?: string; onCopy?: ()
 // ModalShell lives in src/ui/ModalShell.tsx (shared with MLB); re-exported above.
 
 /**
- * The player card's secondary block: a rule of the club's color, a label, a line of summary,
+ * The player card's secondary block: a rule of the team's color, a label, a line of summary,
  * and optionally something that opens.
  *
  * ONE COMPONENT for every such block on the card (`CameoBlock`, `FieldingLine`,
@@ -696,7 +696,7 @@ export function AccentPanel({ label, summary, meta, accent, defaultOpen = false,
         sx={{
           display: 'flex', alignItems: 'baseline', gap: 1, px: 1.5, py: 1,
           // ORDER MATTERS AND IT IS NOT OBVIOUS. A shorthand `borderColor` would repaint the left edge
-          // too, turning the club's rule the divider's gray and losing the only thing tying the panel to
+          // too, turning the team's rule the divider's gray and losing the only thing tying the panel to
           // the team. The long-hand bottom color leaves the left edge alone. Check the computed style
           // after touching this rather than the look: at a glance a 3px gray rule still reads as a
           // deliberate border.

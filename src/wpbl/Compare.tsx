@@ -52,7 +52,7 @@ import { playerSeasonValue } from './derive/seasonValue'
 import { TYPE_SCALE } from '../ui/card'
 
 // The frame (heads, cards, rows, picker and their loading states) is src/ui/compare.tsx since
-// Oct 9, 2026, shared with /mlb/compare. What stays here is what is WPBL's: the portrait and club
+// Oct 9, 2026, shared with /mlb/compare. What stays here is what is WPBL's: the portrait and team
 // badge, where a player has actually played, and the duel built from the league's own plays.
 
 /**
@@ -63,7 +63,7 @@ import { TYPE_SCALE } from '../ui/card'
  * one and link to nobody. `position` is where the player has actually taken the field, which is not
  * always what the roster filed (positions.ts: Kelsie Whitmore is listed RHP and plays center field).
  *
- * THE NICKNAME, NOT THE FULL CLUB NAME, and the badge is why it can be. "San Francisco Firebells
+ * THE NICKNAME, NOT THE FULL TEAM NAME, and the badge is why it can be. "San Francisco Firebells
  * · C" wraps onto two lines in a half-width column on any phone, which leaves the two heads
  * different heights.
  */
@@ -100,8 +100,8 @@ function CompareGroupCard({ group }: { group: WpblCompareGroup }) {
 
 /**
  * What happened when they actually faced each other: THE REASON THIS PAGE IS WORTH BUILDING FOR
- * THIS LEAGUE IN PARTICULAR. Four clubs means a hitter sees the same pitcher again and again, a
- * sample a thirty-club league never produces. The playoffs are their own line and NEVER summed
+ * THIS LEAGUE IN PARTICULAR. Four teams means a hitter sees the same pitcher again and again, a
+ * sample a thirty-team league never produces. The playoffs are their own line and NEVER summed
  * into the season: a reader who set the player card to "Both" can add them, and one who did not
  * is not handed a total the standings would not recognize.
  */

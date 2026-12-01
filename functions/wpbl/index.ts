@@ -322,7 +322,7 @@ async function withCompareCard(context: Ctx, pair: [WpblSluggable, WpblSluggable
     ...card,
     // The alphabetical spelling, which both orders declare as their rel=canonical.
     url: `${SITE}${wpblCompareCanonicalPath(pair[0], pair[1], roster)}`,
-    // The club-pair art, checked present first like a player's card; without it the site's
+    // The team-pair art, checked present first like a player's card; without it the site's
     // default cover stays, which is still a correct 1200x630 image.
     image: card.cardPath ? await cardUrl(card.cardPath, context.env, url) : null,
     imageAlt: `${sides[0].player.name} vs ${sides[1].player.name}`,
@@ -366,7 +366,7 @@ interface TeamRow { id: string; city: string; name: string }
 interface Resolved extends WpblPlayerCard { url: string; image: string | null; imageAlt: string }
 
 
-/** The two players' rows, clubs and lines in one round of parallel reads: a pair costs the same
+/** The two players' rows, teams and lines in one round of parallel reads: a pair costs the same
  *  number of requests as one player, the lines filtered with `in.(a,b)` and split here. */
 async function resolveCompare(
   pair: [WpblSluggable, WpblSluggable],
@@ -481,7 +481,7 @@ async function resolvePlayer(playerId: string, env: Env, url: URL): Promise<Reso
 //
 // THE VERSION IS THE FILE'S ETAG. The path is stable and cached for a week, by Cloudflare and by
 // every unfurler that keys on the image URL, so without it a regenerated card (a new photo, a new
-// club) keeps unfurling as the old one until that week runs out.
+// team) keeps unfurling as the old one until that week runs out.
 async function cardUrl(path: string, env: Env, url: URL): Promise<string | null> {
   // No binding to check against (a local runner, a future platform change): point at it
   // anyway rather than drop the image for every player.

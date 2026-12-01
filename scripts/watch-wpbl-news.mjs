@@ -8,7 +8,7 @@
  * season one day with no announcement at all. This reads every source each run and reports what
  * is new or changed since the last one.
  *
- * WHO HEARS WHAT. The stats feed (a new season, club or game) and the league's own club and venue
+ * WHO HEARS WHAT. The stats feed (a new season, team or game) and the league's own team and venue
  * records push to the owner's phone: those change what the ingest does and what the site may say.
  * Everything else (posts, pages, player status and headshots, the website calendar, promos,
  * partners, YouTube, press coverage) goes to the ops Discord channel as a quiet digest. Which sources are loud is
@@ -184,7 +184,7 @@ const SOURCES = {
   ],
   'site-player': async () => {
     // A release, a trade or a new signing edits these. A re-signing does not: none of the 37 in
-    // November 2026 moved a status or a club, so the Instagram watch is what hears those.
+    // November 2026 moved a status or a team, so the Instagram watch is what hears those.
     const teams = new Map((await wpAll('wpbl_team', 'id,title')).map(t => [String(t.id), wpTitle(t)]))
     return playerItems(await wpAll('wpbl_player', 'id,link,title,acf.player_status,acf.team_post'), teams)
   },

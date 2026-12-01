@@ -58,7 +58,7 @@ describe('parseTeamSchedule', () => {
     },
   })
 
-  it('reads the club side and keeps a doubleheader in order', () => {
+  it('reads the team side and keeps a doubleheader in order', () => {
     const games = parseTeamSchedule({ dates: [{ date: '2026-09-27', games: [game(2, 2), game(1, 1)] }] }, 116)
     expect(games.map(g => g.gamePk)).toEqual([1, 2])
     expect(games[0]).toMatchObject({ isHome: true, state: 'final', teamScore: 4, opponentScore: 1, isWin: true })

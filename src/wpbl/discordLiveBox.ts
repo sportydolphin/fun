@@ -38,7 +38,7 @@ function embedColor(team: WpblTeam | undefined): number | undefined {
  * feedNames.ts). Every other surface on the site runs those names through `canonicalFeedName`,
  * and without the roster the feed's typos reach the channel raw. Correcting inside the builder
  * means no caller can reintroduce that: a `/score` with no roster does not type-check. It
- * resolves only within the two clubs playing, so two players who share a surname across clubs
+ * resolves only within the two teams playing, so two players who share a surname across teams
  * (Claire and Elodie O'Sullivan) can never be confused for each other.
  */
 export function buildLiveBoxReply(
@@ -47,7 +47,7 @@ export function buildLiveBoxReply(
   home: WpblTeam,
   roster: readonly Pick<WpblPlayer, 'name' | 'team_id'>[],
 ): DiscordReply {
-  // The correction pool is the two clubs on the field. `canonicalFeedName` rewrites only on a
+  // The correction pool is the two teams on the field. `canonicalFeedName` rewrites only on a
   // unique match and returns the feed's own spelling otherwise, so a name it cannot place is
   // left exactly as it would have been, never guessed at.
   const pool = roster.filter(p => p.team_id === away.id || p.team_id === home.id)
@@ -60,7 +60,7 @@ export function buildLiveBoxReply(
 
   const state = game.live_state
   const s = state ? deriveSituation(state, away, home, { away: game.away_line, home: game.home_line }) : null
-  // The leading side gets the accent stripe; a tie takes the home club's color rather than none.
+  // The leading side gets the accent stripe; a tie takes the home team's color rather than none.
   const leader = awayScore > homeScore ? away : home
 
   const scoreLine = `**${away.abbr || away.id} ${awayScore}–${homeScore} ${home.abbr || home.id}**`

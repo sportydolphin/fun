@@ -52,7 +52,7 @@ describe('the admin move form', () => {
       { ...base, kind: 'signed', player_id: 'p-ana', player_name: null, draft_round: null, draft_pick: null }))
   })
 
-  it('releases a player the club holds', async () => {
+  it('releases a player the team holds', async () => {
     show([{ ...base, id: 1, kind: 'signed', player_id: 'p-ana', player_name: null, draft_round: null, draft_pick: null }])
     await choose('Move', 'Released')
     await choose('Player', 'Ana New')

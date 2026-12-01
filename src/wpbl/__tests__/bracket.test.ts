@@ -5,8 +5,8 @@ import type { WpblGame, WpblTeam } from '../types'
 
 // The bracket is drawn from the standings order plus whatever postseason games exist, and the
 // interesting part is that it needs NO new feed field to know how a series stands: a pair of
-// team ids identifies a series, because no two of the three pairings in a four-club bracket
-// can be the same two clubs.
+// team ids identifies a series, because no two of the three pairings in a four-team bracket
+// can be the same two teams.
 //
 // What is pinned here is that the pairings follow the seeds (1v4, 2v3), that a series is
 // reconstructed from grouped games rather than from anything the feed calls them, that each
@@ -86,7 +86,7 @@ describe('the shape of the bracket', () => {
     }
   })
 
-  it('returns null for a league with fewer than four clubs', () => {
+  it('returns null for a league with fewer than four teams', () => {
     // Half a bracket is worse than none.
     expect(buildBracket(computeStandings(TEAMS.slice(0, 2), []), [])).toBeNull()
   })
@@ -136,7 +136,7 @@ describe('series state, reconstructed without a series id', () => {
 
   it('keeps two series apart even though both are postseason games', () => {
     // The whole reason pair-keying works: A is SF v BOS and B is LA v NY, and neither game
-    // carries anything distinguishing them but the clubs in it.
+    // carries anything distinguishing them but the teams in it.
     const b = bracketOf([...seededSeason(),
       post('SF', 'BOS', '2026-09-09'),
       post('LA', 'NY', '2026-09-09'),
@@ -192,7 +192,7 @@ describe('the championship slot', () => {
 })
 
 describe('what must not leak in', () => {
-  it('ignores regular-season games between the same two clubs', () => {
+  it('ignores regular-season games between the same two teams', () => {
     // SF and BOS play all season. None of it may show up as a semifinal record.
     const b = bracketOf(seededSeason())
     expect(b.semifinals[0].played).toBe(0)
@@ -263,7 +263,7 @@ describe('settled', () => {
   })
 
   it('is true once every seed is locked', () => {
-    // Nothing left on the schedule, so every club's range has closed.
+    // Nothing left on the schedule, so every team's range has closed.
     expect(bracketOf(seededSeason()).settled).toBe(true)
   })
 })

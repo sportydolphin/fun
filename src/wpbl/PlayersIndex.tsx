@@ -1,4 +1,4 @@
-// /wpbl/players: every player who has APPEARED in a game, grouped by club, each one a real link.
+// /wpbl/players: every player who has APPEARED in a game, grouped by team, each one a real link.
 //
 // ONLY PLAYERS WHO PLAYED. A roster carries people who never got into a game (49 of the league's
 // 118 have no box-score line between them), and a directory of names that never played is noise a
@@ -11,7 +11,7 @@
 // keeps its inbound link there and its sitemap entry. What this page is, then, is the who-played
 // roster; the league page is the everyone-signed one.
 //
-// The names shown are still real <a> elements, present in the DOM on first paint (Club sort,
+// The names shown are still real <a> elements, present in the DOM on first paint (Team sort,
 // nothing typed): the search box and the Name/Number sorts only reorder or hide anchors that first
 // render already held, so a crawler, which does not type or click, is served the grouped roster.
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -51,9 +51,9 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('club')
-  // Which club groups the reader has collapsed, keyed by team id ('unassigned' for the loose
+  // Which team groups the reader has collapsed, keyed by team id ('unassigned' for the loose
   // group). Default empty, so every group opens expanded: the roster is in the DOM on first
-  // paint exactly as the crawl path this page exists for depends on. Only meaningful in Club sort.
+  // paint exactly as the crawl path this page exists for depends on. Only meaningful in Team sort.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const toggle = (key: string) => {
     track(EVENTS.WPBL_PAGE_CONTROL, { page: 'players', control: 'collapse', value: key })
@@ -104,7 +104,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
     )
   }, [appeared, q, positionOf])
 
-  // Grouped by club, alphabetical within it. Free agents and anyone the feed has not assigned a
+  // Grouped by team, alphabetical within it. Free agents and anyone the feed has not assigned a
   // team land in a trailing group rather than being dropped: a player with no page is exactly the
   // problem this file is solving. Built from the filtered set, so a search narrows each group and
   // drops the ones it empties.
@@ -125,8 +125,8 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
     return loose.length ? [...ordered, { team: null, roster: loose }] : ordered
   }, [teams, filtered])
 
-  // The flat list for Name / Number sort: one grid, no club headings, the club still readable off
-  // each portrait's ring. Name is the tiebreak on Number so a club's un-numbered players stay in a
+  // The flat list for Name / Number sort: one grid, no team headings, the team still readable off
+  // each portrait's ring. Name is the tiebreak on Number so a team's un-numbered players stay in a
   // stable, readable order rather than whatever the fetch happened to return.
   const flat = useMemo(() => {
     const arr = filtered.slice()
@@ -136,7 +136,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
   }, [filtered, sort])
 
   // One cell: portrait, name (the anchor and its own crawl text), then jersey and position. In the
-  // flat sorts the club abbreviation rides along too, since there is no club heading above to say it.
+  // flat sorts the team abbreviation rides along too, since there is no team heading above to say it.
   const PlayerCell = ({ p, showTeam }: { p: WpblPlayer; showTeam?: boolean }) => {
     const href = wpblPlayerPath(p, players)  // `players`, not a club roster: uniqueness is a league fact
     const team = p.team_id ? teamById.get(p.team_id) : undefined
@@ -198,7 +198,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
         }}
       >Compare players ›</Box>
 
-      {/* Search + sort. The input filters every mode; the pills reorder the results (Club keeps the
+      {/* Search + sort. The input filters every mode; the pills reorder the results (Team keeps the
           grouped view, Name and Number flatten to one list). Both are pure reader convenience: the
           first render below is the grouped roster with every name already an anchor. */}
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { sm: 'center' }, gap: 1.5, mb: 2.5 }}>
@@ -230,7 +230,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
             value={sort}
             onChange={v => { setSort(v as SortKey); track(EVENTS.WPBL_PAGE_CONTROL, { page: 'players', control: 'sort', value: v }) }}
             options={[
-              { value: 'club', label: 'Club' },
+              { value: 'club', label: 'Team' },
               { value: 'name', label: 'Name' },
               { value: 'number', label: 'Number' },
             ]}
@@ -250,9 +250,9 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
         </Typography>
       )}
 
-      {/* LOADING IS THE CLUB SORT DRAWN EMPTY, the view first paint always lands on. It was a
+      {/* LOADING IS THE TEAM SORT DRAWN EMPTY, the view first paint always lands on. It was a
           centered spinner, which left the footer 300px down the screen and then threw it 500px to
-          14,000px when the roster arrived. Four clubs of an even share of the roster each. */}
+          14,000px when the roster arrived. Four teams of an even share of the roster each. */}
       {loading && Array.from({ length: 4 }, (_, i) => (
         <Box key={i} aria-hidden sx={{ mb: 4 }}>
           <Box sx={{ ...GROUP_HEAD, cursor: 'default' }}>
@@ -266,7 +266,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
         </Box>
       ))}
 
-      {/* Club sort: grouped, collapsible, one card per club, the crawl-path default. */}
+      {/* Team sort: grouped, collapsible, one card per team, the crawl-path default. */}
       {sort === 'club' && groups.map(({ team, roster }) => {
         const key = team?.id ?? 'unassigned'
         const isCollapsed = collapsed.has(key)
@@ -305,7 +305,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
         )
       })}
 
-      {/* Name / Number sort: one flat grid, club read off each portrait's ring plus the abbr. */}
+      {/* Name / Number sort: one flat grid, team read off each portrait's ring plus the abbr. */}
       {sort !== 'club' && shown > 0 && (
         <Box sx={GRID}>
           {flat.map(p => <PlayerCell key={p.id} p={p} showTeam />)}

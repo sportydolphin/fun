@@ -74,7 +74,7 @@ describe('the options offered', () => {
       .toEqual(['in 2', 'in 3', 'in 2', 'in 3'])
   })
 
-  it('offers nothing for a slot with no club in it', () => {
+  it('offers nothing for a slot with no team in it', () => {
     expect(seriesPickOptions('championship', [null, null])).toEqual([])
   })
 })
@@ -161,7 +161,7 @@ describe('who the championship is picked between', () => {
     expect(championshipEntrants(bracket(), {}).map(t => t?.id)).toEqual([undefined, undefined])
   })
 
-  // A decided semifinal answers for itself. A reader who picked the club that lost still gets
+  // A decided semifinal answers for itself. A reader who picked the team that lost still gets
   // asked about the final that is actually going to be played.
   it('prefers what happened to what was picked', () => {
     const b = bracket()
@@ -184,7 +184,7 @@ describe('who the championship is picked between', () => {
       .toEqual(['LA', 'BOS'])
   })
 
-  // Which is what makes a busted pick detectable: the reader's club is not among the options.
+  // Which is what makes a busted pick detectable: the reader's team is not among the options.
   it('leaves a contradicted pick out of the options, so the card can say so', () => {
     const b = bracket({
       championship: series({
@@ -221,7 +221,7 @@ describe('the crowd’s share', () => {
     expect(share('SF:2-0')).toBe(0)
   })
 
-  // THE FINAL IS EVERY READER ANSWERING ONE QUESTION ABOUT A DIFFERENT PAIR OF CLUBS, so the two
+  // THE FINAL IS EVERY READER ANSWERING ONE QUESTION ABOUT A DIFFERENT PAIR OF TEAMS, so the two
   // it offers are a slice of the field and the shares must not be renormalized onto that slice.
   // Divided by the slice, a matchup two people out of twenty had would read 50/50 and look
   // exactly like a semifinal split down the middle.
@@ -249,7 +249,7 @@ describe('the crowd’s share', () => {
 describe('the championship field', () => {
   // Built from the semifinal entrants, because before the semifinals end the final's own seats
   // are empty and that is exactly when the question is being asked.
-  it('is all four clubs, with the final still empty', () => {
+  it('is all four teams, with the final still empty', () => {
     const ids = new Set(championshipField(bracket()).map(o => o.teamId))
     expect([...ids].sort()).toEqual(['BOS', 'LA', 'NY', 'SF'])
   })

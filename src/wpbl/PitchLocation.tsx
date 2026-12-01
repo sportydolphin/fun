@@ -64,7 +64,7 @@ function Zone({ points, size }: { points: Pt[]; size: number }) {
         )
       })}
       <polygon points={plate} fill="currentColor" fillOpacity={0.14} />
-      {/* pitches — translucent so overlapping locations darken into clusters */}
+      {/* Pitches, translucent so overlapping locations darken into clusters */}
       {points.map((p, i) => (
         <circle key={i} cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} fillOpacity={0.5} stroke={p.color} strokeOpacity={0.9} strokeWidth={0.6} />
       ))}

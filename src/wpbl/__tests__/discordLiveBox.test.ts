@@ -93,8 +93,8 @@ describe('the /score box score', () => {
     expect(field(g, 'Pitching')).toBe('Emi Saiki')
   })
 
-  it('resolves a shared surname by first name, never to the other club (Claire vs Elodie)', () => {
-    // A slightly-off first name on the pitching club still lands on Claire, not Elodie.
+  it('resolves a shared surname by first name, never to the other team (Claire vs Elodie)', () => {
+    // A slightly-off first name on the pitching team still lands on Claire, not Elodie.
     const g = game({ live_state: liveState({ pitcher_name: "Clare O'Sullivan" }) })
     expect(field(g, 'Pitching')).toBe("Claire O'Sullivan")
   })

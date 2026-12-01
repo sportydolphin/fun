@@ -48,10 +48,10 @@ const STORED_SCOPES: StoredScope[] = ['regular', 'postseason']
 export interface WpblSeasonWeights {
   woba: WobaWeights | null
   fip: FipWeights | null
-  /** Double plays each club turned in this row's scope. It lives on the league row because it is
-   *  the one club figure that needs the play log, which the Teams board otherwise never reads. */
+  /** Double plays each team turned in this row's scope. It lives on the league row because it is
+   *  the one team figure that needs the play log, which the Teams board otherwise never reads. */
   teamDp?: Record<string, number>
-  /** Each player's club for the season (`seasonClubs`), on the regular row's league line only. Here
+  /** Each player's team for the season (`seasonClubs`), on the regular row's league line only. Here
    *  for the reason teamDp is: the boards that read stored rows never read the lines it comes from,
    *  and the roster's `team_id` is where a player is now, not where the season was played. */
   clubs?: Record<string, string>
@@ -167,12 +167,12 @@ export interface PlayerSeasonsView {
   value: PlayerValueSeason<WpblPlayer>[]
   positions: Map<string, PrimaryPosition>
   weights: WpblSeasonWeights
-  /** Each player's club for the season (`seasonClubs`). */
+  /** Each player's team for the season (`seasonClubs`). */
   clubs: Map<string, string>
   teamDp(scope: SeasonScope): Map<string, number>
 }
 
-/** Each player's club for the season, off the regular row's league line (`seasonClubs`). */
+/** Each player's team for the season, off the regular row's league line (`seasonClubs`). */
 export function storedSeasonClubs(rows: readonly WpblPlayerSeasonRow[]): Map<string, string> {
   const league = rows.find(r => r.player_id === LEAGUE_ROW && r.scope === 'regular')
   return new Map(Object.entries(league?.weights?.clubs ?? {}))

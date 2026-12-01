@@ -20,8 +20,8 @@ import { TYPE_SCALE } from '../ui/card'
 // shell. The same photos also sit on each player's own page (FanPhotoPlayerStrip); this is the
 // browse-all surface, indexable and shareable. See docs/FAN_PHOTOS.md.
 //
-// Names come from the FULL roster, never a club's current sheet: a traded player is on neither
-// club's live roster, so a name map built from those would drop her (CLAUDE.md).
+// Names come from the FULL roster, never a team's current sheet: a traded player is on neither
+// team's live roster, so a name map built from those would drop her (CLAUDE.md).
 
 type SubjectFilter = { key: string; label: string; photos: FanPhotoWithSubjects[] }
 
@@ -192,12 +192,12 @@ function GallerySkeleton() {
 }
 
 const GROUPS: Array<{ prefix: string; label: string }> = [
-  { prefix: 't:', label: 'Clubs' },
+  { prefix: 't:', label: 'Teams' },
   { prefix: 'p:', label: 'Players' },
   { prefix: 'f:', label: 'Others' },
 ]
 
-/** "Who's in it": one chip, and the list behind it grouped (clubs, players, the figures), each with
+/** "Who's in it": one chip, and the list behind it grouped (teams, players, the figures), each with
  *  its count, and a search box once the list is long. */
 function SubjectPicker({ subjects, total, selected, onPick }: {
   subjects: SubjectFilter[]; total: number; selected: string; onPick: (key: string) => void
@@ -242,7 +242,7 @@ function SubjectPicker({ subjects, total, selected, onPick }: {
         } } }}>
         {subjects.length > 8 && (
           <Box sx={{ p: 1, pb: 0.5 }}>
-            <Box component="input" autoFocus value={query} aria-label="Search people and clubs" placeholder="Search"
+            <Box component="input" autoFocus value={query} aria-label="Search people and teams" placeholder="Search"
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)}
               sx={{
                 width: '100%', boxSizing: 'border-box', fontSize: TYPE_SCALE.body, fontFamily: 'inherit',

@@ -195,7 +195,7 @@ const DIALOG_FALLBACK = null
 // The WPBL tabs (/wpbl/schedule and friends) are routes too; they live in wpbl/routes.ts
 // because seo.ts and WpblApp need the same list. Adding one there means adding a line in
 // public/_redirects as well, or it 404s in production and works fine in dev. The same goes for
-// MLB's tabs, clubs and players under /mlb, which live in mlb/routes.ts (`isMlbPath`).
+// MLB's tabs, teams and players under /mlb, which live in mlb/routes.ts (`isMlbPath`).
 type Route = '/' | '/mlb' | '/wpbl' | '/wpbl/api' | '/privacy' | '/terms' | '/delete-account' | '/admin'
 
 /** A section kept mounted across a switch to the other one (see keptMlb in App). Hidden with
@@ -300,7 +300,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
     if (!open) return []
     if (bridge.source === 'wpbl') {
       // READERS SEARCH FOR PLAYERS. Over the 45 days to Nov 29, 2026, 86 of 116 picks by readers other
-      // than the owner were a player or club found by name, and the example rows got 4. So the box
+      // than the owner were a player or team found by name, and the example rows got 4. So the box
       // leads with players: Recent, then the players other readers searched for most, less any
       // already in Recent, and the examples below them are cut to the headline few. The WAR leaders
       // stand in only when there is no Most searched list and no Recent, as they did before it.
@@ -507,7 +507,7 @@ function retiredSpan(p: PlayerBridgeItem): string {
   return 'Retired'
 }
 
-// A StatsAPI club's logo, as a palette row's avatar.
+// A StatsAPI team's logo, as a palette row's avatar.
 function mlbTeamAvatar(id: number): SearchResultAvatar {
   return { imageUrl: `https://www.mlbstatic.com/team-logos/team-cap-on-dark/${id}.svg`, bg: TEAM_BG[id], fit: 'contain' }
 }
@@ -634,7 +634,7 @@ function AppInner() {
   if (isMlbPath(path)) keptMlb.current = true
   if (rendersWpblApp(path)) keptWpbl.current = true
   // The same, for a search opened on a standalone page of a section that was never visited (a
-  // cold load of /wpbl/league): the palette's players and clubs come from the section, so it is
+  // cold load of /wpbl/league): the palette's players and teams come from the section, so it is
   // mounted then, hidden. Bumped rather than read from the ref alone, so it renders.
   const [, setKeptBump] = useState(0)
   const keepMlb = keptMlb.current
@@ -1126,7 +1126,7 @@ function AppInner() {
         <Toolbar variant="dense" sx={{
           minHeight: 'calc(48px * var(--app-chrome, 1))', py: 0.5,
         }}>
-          {/* Brand name — hidden while mobile search is expanded. Version + What's
+          {/* Brand name, hidden while mobile search is expanded. Version + What's
               new now live in the site footer. */}
           <Box sx={{
             flex: 1, minWidth: 0, ...(hasToolbarNav && { [NAV_INLINE]: { flex: '0 0 auto' } }),
@@ -1347,7 +1347,7 @@ function AppInner() {
               onPointerEnter={prefetchPalette}
               onPointerDown={prefetchPalette}
               onFocus={prefetchPalette}
-              aria-label="Search players, clubs, pages or a stat question"
+              aria-label="Search players, teams, pages or a stat question"
               aria-keyshortcuts="Control+K Meta+K /"
               aria-haspopup="dialog"
               sx={{
@@ -1390,7 +1390,7 @@ function AppInner() {
             </Box>
           )}
 
-          {/* Right-side icons — flex:1 on desktop so they balance the brand and keep search centered */}
+          {/* Right-side icons: flex:1 on desktop so they balance the brand and keep search centered */}
           {/* Pulled out by the last button's own padding (and the handle pill's, when it shows),
               so the avatar's edge sits the bar's gutter from the screen edge, as the logo does on
               the left. It sat 5px further in. See TOOLBAR SPACING. */}
@@ -1409,7 +1409,7 @@ function AppInner() {
 
             <NotificationBell onNavigate={navigate} />
 
-            {/* Consolidated dev gear (local only) — skin picker, device/mobile
+            {/* Consolidated dev gear (local only): skin picker, device/mobile
                 simulation, notification tester, simulated login, and (on /mlb) the
                 MLB simulators. Renders on every section, so the mobile toggle works
                 in WPBL too. See src/dev/DevSettings.tsx. Never in a production build. */}

@@ -118,10 +118,10 @@ function PostseasonChip({ row, onOpenMatchup }: {
   // screen reader and as a tooltip, since an asterisk with no key beside it explains nothing.
   const eyebrow = `${round} G${row.gameNumber}${row.ifNecessary ? '*' : ''} · ${relativeDayShort(row.date)}`
   // Away over home once the league has designated one, and the ROW ORDER carries that on its own:
-  // no "@" marker, the same call the neighboring GameChip makes, where the home club is simply the
+  // no "@" marker, the same call the neighboring GameChip makes, where the home team is simply the
   // bottom row.
   const { slots } = postseasonSlots(row)
-  // Both clubs seeded: there is a matchup to preview even without a feed game, so the chip goes
+  // Both teams seeded: there is a matchup to preview even without a feed game, so the chip goes
   // solid and clickable. A seat still holding a seed number keeps the dashed, inert chip.
   const preview: MatchupPreviewArg | null = row.first.team && row.second.team && onOpenMatchup
     ? { away: slots[0].team!, home: slots[1].team!,
@@ -157,7 +157,7 @@ function PostseasonChip({ row, onOpenMatchup }: {
       aria-label={preview ? `Preview ${preview.away.abbr} at ${preview.home.abbr}` : undefined}
       sx={{
         flexShrink: 0, width: '8.5rem',
-        // Solid and clickable once both clubs are seeded; dashed and inert while a seat is a seed.
+        // Solid and clickable once both teams are seeded; dashed and inert while a seat is a seed.
         borderRadius: 2, border: preview ? '1px solid' : '1px dashed', borderColor: CARD_BORDER,
         bgcolor: CARD_FILL,
         p: 1, display: 'flex', flexDirection: 'column', gap: 0.6,
@@ -355,7 +355,7 @@ export function Scoreboard({ games, teams, postseason, onOpenGame, onOpenMatchup
       //
       // Once the rest of the season fits on screen the anchor cannot reach the left edge: the strip
       // runs out of scroll first and can leave a chip cut through the middle at the leading edge. A
-      // chip cut on the LEFT loses its date, its badges and its clubs and keeps only the score column.
+      // chip cut on the LEFT loses its date, its badges and its teams and keeps only the score column.
       // Cut on the RIGHT it keeps the eyebrow, both badges and both abbreviations and loses only the
       // scores, which reads as a card continuing past the edge. So give back the part-chip: one whole
       // game more on the left, and the last one part-shown on the right.
@@ -405,7 +405,7 @@ export function Scoreboard({ games, teams, postseason, onOpenGame, onOpenMatchup
           Home that is not a SectionCard, so without it a screen reader could not jump here.
 
           READ BUT NOT DRAWN ON A PHONE, for the reason the page's `h1` is (see the note there): a
-          row of tiles, each with a date, two clubs and their scores, is already recognizably a
+          row of tiles, each with a date, two teams and their scores, is already recognizably a
           scoreboard, and the word costs room above the first card. It stays in the DOM and the
           accessibility tree, which is what the heading is for. Drawn from `sm` up, where the page
           is a grid rather than a scroll and section headings tell the two columns apart. */}
@@ -441,7 +441,7 @@ export function Scoreboard({ games, teams, postseason, onOpenGame, onOpenMatchup
         {/* NO EDGE FADES. A leading fade paints over the anchor chip's date, since the chip sits
             flush with the page's column; a trailing fade alone leaves one edge fading and the
             other cutting hard, which reads as a bug rather than a style. A chip running off the
-            right keeps its eyebrow, both badges and both clubs and loses only the score column,
+            right keeps its eyebrow, both badges and both teams and loses only the score column,
             which reads as a card continuing past the edge. */}
         {/* Hover-to-scroll zones over each edge (desktop only; touch keeps swipe). */}
         {!atStart && (

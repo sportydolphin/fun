@@ -1,4 +1,4 @@
-// The matchups board keeps its board, club and slice in the address bar so Back from a pair's
+// The matchups board keeps its board, team and slice in the address bar so Back from a pair's
 // compare page (a new page, which remounts the board) lands on the list the reader left, not on
 // "Batter edge" at the scroll depth of a different list. These pin the round trip and the
 // fallbacks for links the page cannot honor.
@@ -26,7 +26,7 @@ describe('matchups URL state', () => {
       .toBe('?utm_source=discord&board=faced')
   })
 
-  it('falls back on a board or slice it does not know, and lowercases the club', () => {
+  it('falls back on a board or slice it does not know, and lowercases the team', () => {
     expect(readMatchupsUrlState('?board=nope&scope=spring&club=BOS', null))
       .toEqual({ view: 'batter', club: 'bos', scope: 'regular', q: '', expanded: false })
   })

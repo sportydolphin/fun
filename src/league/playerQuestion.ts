@@ -14,12 +14,12 @@ import { editDistance, foldName } from '../lib/fuzzyName'
  * unchanged, so the rest of the question means exactly what it means without a name in it.
  *
  * THREE SHAPES. Two players, a batter and a pitcher: their plate appearances (the matchup). One player
- * and a stat question: that question asked of their lines. One player and only a club or a place:
- * their games against that club, or at home, and their season against it.
+ * and a stat question: that question asked of their lines. One player and only a team or a place:
+ * their games against that team, or at home, and their season against it.
  *
  * A NAME IS MATCHED WHOLE OR BY ITS SURNAME, never by a first name alone, which is far more often
  * shared, and never where the surname is itself a word questions are made of ("Home", a stat, a
- * club's name): only the full name finds that player.
+ * team's name): only the full name finds that player.
  */
 
 export interface RosterPlayer {
@@ -35,7 +35,7 @@ export interface RosterPlayer {
 }
 
 export interface PlayerQuestion {
-  /** A batter against a pitcher, one player's stat question, one player against a club, or every
+  /** A batter against a pitcher, one player's stat question, one player against a team, or every
    *  batter's season against one pitcher (`pitcherId`). */
   kind: 'matchup' | 'player' | 'club' | 'against'
   /** Against one pitcher with a stat and no number ("hr off Whitmore"): the batters ranked by it. */
@@ -198,7 +198,7 @@ export function parsePlayerQuestion(
   const plays = (p: RosterPlayer, side: FinderBoardSide) => (side === 'pitching' ? p.pitches : side === 'hitting' ? p.hits : p.hits || p.pitches)
 
   // Not a stat said with no number ("Lee hr"): the name search's row answers that with the player's
-  // total, and the record, against and line-vs-club readings below own the rest of its phrasings.
+  // total, and the record, against and line-vs-team readings below own the rest of its phrasings.
   const read = parseFinderText(rest, clubs, sides, opts).filter(p => !p.ignored.length && !p.bare && !(p.per === 'inning' && p.side === 'hitting'))
   if (read.length) {
     for (const id of ids) {
@@ -276,7 +276,7 @@ export interface NameSuggestion { id: string; name: string; text: string }
  * asked everyone and said nothing about why, and "Sato" picked one of two Satos with no way to say
  * which. Three shapes, at most `max`: the last word typed so far is the start of a name ("hond"); a
  * word is a slip from a surname ("hondars", by `editDistance`); a surname is shared, so each holder is
- * offered whole. A word that is part of a question ("hits", a club) is never read as a name, and a
+ * offered whole. A word that is part of a question ("hits", a team) is never read as a name, and a
  * name already typed whole and alone is left be.
  */
 export function nameSuggestions(text: string, roster: readonly RosterPlayer[], clubs: readonly FinderClubAlias[], max = 3): NameSuggestion[] {

@@ -1,5 +1,6 @@
-// The house-rules check (no em dash, American spelling) on a handful of files, so a slip is caught
-// where it is made rather than by CI's full sweep minutes after a push. Three callers:
+// The house-rules check (no em dash, American spelling, one word for a team) on a handful of
+// files, so a slip is caught where it is made rather than by CI's full sweep minutes after a push.
+// Three callers:
 //
 //   node scripts/house-rules.mjs <file>...   any files, from anywhere in the repo
 //   node scripts/house-rules.mjs --staged    the pre-commit hook (.githooks/pre-commit)
@@ -20,9 +21,9 @@ const { houseRuleFindings, isHouseRuleFile } = await import(pathToFileURL(resolv
 
 const toRepoPath = p => relative(root, resolve(p)).replaceAll('\\', '/')
 const report = findings => findings
-  .map(f => `${f.file}:${f.line}  ${f.rule === 'em-dash' ? `em dash: ${f.text}` : `British spelling "${f.text}"`}`)
+  .map(f => `${f.file}:${f.line}  ${f.rule === 'em-dash' ? `em dash: ${f.text}` : f.rule === 'club' ? `"${f.text}": say team` : `British spelling "${f.text}"`}`)
   .join('\n')
-const RULE = 'Rewrite the sentence rather than swapping the character; fix spelling in prose only (identifiers and feed values stay).'
+const RULE = 'Rewrite the sentence rather than swapping the character; fix spelling and the word in prose only (identifiers and stored values stay).'
 
 const args = process.argv.slice(2)
 let files

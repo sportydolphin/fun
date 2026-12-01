@@ -45,7 +45,7 @@ const near = (a: string, b: string): boolean =>
  * own ("Andreanne Leblanc" for "Andréanne", "Samaria Benitez" for "Benítez").
  *
  * Returns the candidates rather than an answer, so a caller with more to go on than the name
- * can narrow further: `lineFor` knows which club is batting this half-inning, which is what
+ * can narrow further: `lineFor` knows which team is batting this half-inning, which is what
  * makes a traded player's two roster rows resolvable.
  */
 export function matchFeedName<T extends { name: string }>(

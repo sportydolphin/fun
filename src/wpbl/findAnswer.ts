@@ -2,7 +2,7 @@
 // Whitmore (3)".
 //
 // READ OFF THE LINK, NOT THE PARSE. Every row that opens Find (a typed question, a player's question,
-// a record no Bests card keeps, a stat against a club) already carries the whole question in its
+// a record no Bests card keeps, a stat against a team) already carries the whole question in its
 // address, built by `wpblFinderHref`, and the board answers from that address alone. Reading the same
 // address here means one resolver covers every such row, and the count in the row is the board's own
 // count by construction: the same lines, cut to the same season, through the same engine and
@@ -38,7 +38,7 @@ export function findAskFromHref(href: string, teams: readonly Pick<WpblTeam, 'id
   const s = p.get('side')
   const side: FinderBoardSide = s === 'pitching' || s === 'fielding' ? s : 'hitting'
   const raw = p.get('q')
-  // A link's club is matched to the club the way the board does once the clubs load, case aside.
+  // A link's team is matched to the team the way the board does once the teams load, case aside.
   const club = (id: string | null) => (id ? teams.find(t => t.id.toLowerCase() === id.toLowerCase())?.id ?? id : null)
   const venue = p.get('venue')
   const games = p.get('games')
@@ -105,7 +105,7 @@ function whenIdle(run: () => void): void {
 
 /**
  * The answer, and the night or play it names when it names one (`finderAnswerRow`): that game's box
- * score on the line's club, or the play-by-play at the play for an inning or a plate appearance.
+ * score on the line's team, or the play-by-play at the play for an inning or a plate appearance.
  */
 export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): Promise<FindAnswer | null> {
   const read = await readFind(href, ctx)
@@ -130,7 +130,7 @@ export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): 
 
 /**
  * The search box's preview card for a Find row: how often, then the latest five matches with the
- * club faced and the line, and who did it most. A season question ("most hr vs lefties") is a ranking
+ * team faced and the line, and who did it most. A season question ("most hr vs lefties") is a ranking
  * rather than a list of nights, so its rows are the board's top five in the board's order, and a record
  * ("most walks in an inning") is its figure and the top five by it (`finderRecord`). Read off the
  * same link and through the same engine as the row's count (`readFind`), so the two cannot disagree.
@@ -192,7 +192,7 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
         ...(record.best.length > 1 ? [{ label: 'Tied', value: String(record.best.length) }] : []),
       ]
     : [
-        { label: dated ? 'Times' : clubs ? 'Clubs' : 'Players', value: String(result.total) },
+        { label: dated ? 'Times' : clubs ? 'Teams' : 'Players', value: String(result.total) },
         ...(result.span ? [{ label: 'Last', value: day(result.span.last.game_date) }, { label: 'First', value: day(result.span.first.game_date) }] : []),
         ...(most.length ? [{ label: 'Most', value: most.map(t => `${t.name} ${t.games}`).join(' · ') }] : []),
       ]
@@ -200,7 +200,7 @@ export async function wpblFindPreview(href: string, ctx: FindContext,
     lines: [],
     facts,
     table: {
-      lead: dated ? 'Date' : '#', name: clubs ? 'Club' : 'Player', column: figure ? shownCol?.unit ?? shownCol?.label ?? '' : '',
+      lead: dated ? 'Date' : '#', name: clubs ? 'Team' : 'Player', column: figure ? shownCol?.unit ?? shownCol?.label ?? '' : '',
       rows: shown.map((r, i) => ({
         place: dated ? day(r.game!.game_date) : place(i),
         title: r.name, subtitle: where(r), value: figure ? valueOf(r) : '',
@@ -256,7 +256,7 @@ async function readFind(href: string, ctx: FindContext): Promise<FindRead | null
     ...wpblFinderQualify(ctx.teams, every ? ctx.schedule : games, every ? 'all' : null, query.scope, !!query.career),
     fielding: cut(fielding),
     innings: log && query.per === 'inning' && side === 'pitching' ? inningPitchingLines(WPBL_LEAGUE, log, games) : undefined,
-    // A club's season carries its two-out runs, off its half-innings.
+    // A team's season carries its two-out runs, off its half-innings.
     teamInnings: log && (query.per === 'inning' || (query.per === 'season' && !!query.byClub)) && side === 'hitting' ? teamInningLines(WPBL_LEAGUE, log, games) : undefined,
     // A hitter's season against one arm, one pitcher or in a situation is summed from the plate
     // appearances too; left out, "hr off Whitmore" answered "Never" over a board listing four.

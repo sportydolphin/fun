@@ -1,4 +1,4 @@
-// WPBL's half of a stat question typed as words: its clubs as the parser reads them, and the
+// WPBL's half of a stat question typed as words: its teams as the parser reads them, and the
 // address of its Find board. The shell's search (src/finderSearch.ts) and the board's own "Ask in
 // words" box both go through here, so a question means the same in both places, and neither
 // section imports the other to get at it.
@@ -69,7 +69,7 @@ export function wpblFinderRoster(
 
 /**
  * The board's question once a typed reading on its own side is asked. A typed question is a whole
- * question: its stat, club, place, span and arm replace the board's. Only the players outlive it when
+ * question: its stat, team, place, span and arm replace the board's. Only the players outlive it when
  * it names none, and a matchup only at the grain that asks it. Until Nov 19, 2026 the span and the
  * arm were dropped here, so "2 hits vs rhp" said "vs RHP" in the preview and then asked every pitcher.
  */

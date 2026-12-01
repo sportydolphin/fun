@@ -1,4 +1,4 @@
-// /wpbl/rosters: each club's 2027 roster as it is built: who it has kept of the 10 it may, out of the
+// /wpbl/rosters: each team's 2027 roster as it is built: who it has kept of the 10 it may, out of the
 // 2026 roster the league published, then whom it drafts, signs and releases.
 //
 // THE MOVES ARE RECORDED BY HAND (wpbl_roster_moves, /admin → Rosters), each with the link that
@@ -37,7 +37,7 @@ import { outsToIp } from './innings'
 
 const SEASON_2026 = 2026
 
-/** Each club's kept group as the window closed (Nov 21, 2026, the trade included), for a first
+/** Each team's kept group as the window closed (Nov 21, 2026, the trade included), for a first
  *  visit's skeleton only: a move after it costs that visit a row of shift until this is updated.
  *  `mix` is drawn invisible on every load, because the longer position lines wrap at 375 and 960
  *  and the shorter ones do not, so no one height fits all four. */
@@ -55,8 +55,8 @@ function dayLabel(iso: string): string {
 }
 
 // PLAYING TIME, NOT WAR, beside each player still unsigned. WAR here read as a verdict on people
-// whose clubs were deciding whether to keep them, and on 30 games it is mostly noise. PA (or IP)
-// says only how much each one played in 2026, which is the thing a reader checking a club's choices
+// whose teams were deciding whether to keep them, and on 30 games it is mostly noise. PA (or IP)
+// says only how much each one played in 2026, which is the thing a reader checking a team's choices
 // wants first, and it judges nobody.
 
 /** A pitcher's label, in either vocabulary: the box score's 'P' or the roster's "RHP" / "LHP". */
@@ -283,7 +283,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
     </SectionCard>
   )
 
-  // TWO STACKS, NOT A GRID OF ROWS, on a wide screen: in a grid the shorter club left a hole as tall
+  // TWO STACKS, NOT A GRID OF ROWS, on a wide screen: in a grid the shorter team left a hole as tall
   // as the difference, and expanding one list opened another beside it. The draft card fills out
   // whichever stack is shorter collapsed, so expanding a list never moves it across the page. Split
   // in the markup rather than with CSS `order`, so tab order follows the screen at every width.
@@ -310,8 +310,8 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
 
 const cardId = (teamId: string) => `rosters-${teamId.toLowerCase()}`
 
-// EVERY CLUB'S COUNT IN ONE PLACE, above the cards: on a phone the cards stack, so without this the
-// fourth club's count is three rosters down. Each tile scrolls to its club's card. A button, not a
+// EVERY TEAM'S COUNT IN ONE PLACE, above the cards: on a phone the cards stack, so without this the
+// fourth team's count is three rosters down. Each tile scrolls to its team's card. A button, not a
 // link: it moves within the page and changes no address (lib/sectionScroll.ts says why a hash
 // cannot ride WPBL's addresses). Drawn from the same boards as the cards, so it holds its shape
 // while loading the way they do; a badge not yet loaded keeps its box.
@@ -336,7 +336,7 @@ function Summary({ boards, teamById, isDark }: { boards: ClubBoard[]; teamById: 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
               {team ? <TeamBadge team={team} size={20} /> : <Box sx={{ width: chromePx(20), height: chromePx(20), flexShrink: 0 }} />}
               {/* Four tiles across a phone leave no room for the abbreviation beside the count; the
-                  badge names the club there, and the label names it to a screen reader. */}
+                  badge names the team there, and the label names it to a screen reader. */}
               <Typography component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
                 {board.teamId}
               </Typography>
@@ -418,8 +418,8 @@ const COLUMN_HEAD = { fontSize: TYPE_SCALE.micro, fontWeight: 600, color: 'text.
 // the position or the playing time used to do nothing. One link (the name) stretched over the row by
 // its ::after, so there is still one real <a href> per player and no link nested in another; the
 // placed row's source date sits above the stretch (DATE_LINK) and stays its own link.
-// A TRADE IS SHOWN ONLY BY THE CLUB THAT GOT THE PLAYER: this page is who is on each 2027 roster, and
-// Home's Transactions card has both sides. A "Traded" group under the old club listed the player twice.
+// A TRADE IS SHOWN ONLY BY THE TEAM THAT GOT THE PLAYER: this page is who is on each 2027 roster, and
+// Home's Transactions card has both sides. A "Traded" group under the old team listed the player twice.
 // A TRADE'S NOTE ("From NY") SITS ON THE NAME'S LINE, not in the position column, which is sized
 // for "UTL" and wrapped a sentence into five lines, nor on a second line, which would make the row
 // taller than its skeleton. The name measures the room the note leaves and shortens to fit.
@@ -456,9 +456,9 @@ function Row({ id, focus = false, name, href, meta, note, columns, cells, onOpen
 /** A link inside a row, lifted above the row's stretched player link so it keeps its own target. */
 const DATE_LINK = { position: 'relative', zIndex: 1, color: 'text.secondary', textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }) } as const
 
-/** The players the club has kept so far against the cap, one segment each. Drawn at 0 while loading, the
+/** The players the team has kept so far against the cap, one segment each. Drawn at 0 while loading, the
  *  same box either way. Ornament: the "N of 10" beside the title carries the number. Filled in the
- *  club's accent, not its primary: every primary is near-black and vanishes on the dark page, and
+ *  team's accent, not its primary: every primary is near-black and vanishes on the dark page, and
  *  the accent is the variant tuned to read as a bar fill in both themes. */
 function Meter({ filled, color, variant }: { filled: number; color: string; variant: 'card' | 'tile' }) {
   const compact = variant === 'tile'
@@ -482,7 +482,7 @@ function RowSkeleton({ columns }: { columns: readonly Column[] }) {
 }
 
 /** The roster's own listing, first role only: "RHP, UTL" is two labels in a column sized for one,
- *  and the first is the one the club filed the player under. Only for a player with no 2026 line.
+ *  and the first is the one the team filed the player under. Only for a player with no 2026 line.
  *  "RHP" / "LHP" read as "P" so the column matches the box score's labels above and below it. */
 function listed(p: WpblPlayer): string {
   const first = (p.position ?? '').split(',')[0].trim()

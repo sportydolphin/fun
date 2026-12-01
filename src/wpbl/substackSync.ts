@@ -281,7 +281,7 @@ async function syncSource(src: SubstackSource, ctx: Context): Promise<{ result: 
 
     if (post) {
       // The headline is included in the matched text because several of the titles name the
-      // player the piece is about. Players match on any mention; clubs are stricter, because
+      // player the piece is about. Players match on any mention; teams are stricter, because
       // "mentions the Hunters" and "is about the Hunters" are different claims. See matchTeams().
       bodiesAvailable++
       teamIds = matchTeams(headline, post.text, teams, players)

@@ -27,8 +27,8 @@ export interface TeamBridgeItem {
 
 /**
  * The page the box was opened on, as a group of next steps at the top of the empty box: on a player,
- * "Compare with…" and the parts of the card; on a club, its next game and its page's parts; on a
- * game, the two clubs. Each section builds it from what it already holds, never from a read, so the
+ * "Compare with…" and the parts of the card; on a team, its next game and its page's parts; on a
+ * game, the two teams. Each section builds it from what it already holds, never from a read, so the
  * group is there the moment the box opens and nothing under it moves when it lands.
  */
 export interface PaletteContext {
@@ -151,15 +151,15 @@ export interface SearchResultRow {
   live?: string
 }
 
-/** The card beside the list on a desktop for the lit player or club row: who it is and the season
+/** The card beside the list on a desktop for the lit player or team row: who it is and the season
  *  in figures, so arrowing through the names answers the quick look without opening a page. */
 export interface SearchPreview {
   /** Absent on a ranking's card, which keeps the row's own title and subtitle. */
   title?: string
-  /** "#3 · CF · San Francisco Firebells", or a club's record and place. */
+  /** "#3 · CF · San Francisco Firebells", or a team's record and place. */
   kicker?: string
   avatar?: SearchResultAvatar
-  /** The club's color, for the band behind the picture. */
+  /** The team's color, for the band behind the picture. */
   color?: string
   /** The figures in groups, each headed like a stat table ("2026 hitting"). */
   lines: { label: string; stats: { label: string; value: string }[] }[]
@@ -248,7 +248,7 @@ export interface SearchBridgeState {
   /** "Hunters highlights", "longest game", "Hunters streak": groups of rows the section reads off the
    *  text with its own data (src/wpbl/searchMore.ts). Null where the section has none (MLB). */
   resolveMore: ((text: string) => Promise<AnswerGroup[]>) | null
-  /** The desktop preview card for a player or club row, by the row's key. Null where the section has
+  /** The desktop preview card for a player or team row, by the row's key. Null where the section has
    *  none, and the answer is null for a row it cannot describe. */
   resolvePreview: ((rowKey: string) => Promise<SearchPreview | null>) | null
   /** The preview card for a ranking row: the top of the board it opens. */
@@ -257,8 +257,8 @@ export interface SearchBridgeState {
   resolveFindPreview: ((href: string) => Promise<SearchPreview | null>) | null
   /** The preview card for a row that opens one play (a first, a record): the play and its moment. */
   resolvePlayPreview: ((gameId: string, sequence: number) => Promise<SearchPreview | null>) | null
-  /** The preview card for a row that opens a Players or Teams board by link (a club ranking, a
-   *  position ranking); `title` is the row's, for the club a question named. */
+  /** The preview card for a row that opens a Players or Teams board by link (a team ranking, a
+   *  position ranking); `title` is the row's, for the team a question named. */
   resolveLinkPreview: ((href: string, title: string) => Promise<SearchPreview | null>) | null
 }
 

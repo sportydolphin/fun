@@ -29,7 +29,7 @@
  * transcriber's `(RBI)` annotation rather than on the event code, and an annotation is a thing a
  * human can forget in a way that a `D7` is not.
  *
- * THE SOURCE LAGS AND THAT IS NORMAL. One person cannot transcribe as fast as four clubs play.
+ * THE SOURCE LAGS AND THAT IS NORMAL. One person cannot transcribe as fast as four teams play.
  * A game they have not written up yet is skipped and counted, never reported as a disagreement.
  *
  * Usage:
@@ -48,8 +48,8 @@ import { pathToFileURL } from 'node:url'
 // download layout. The old top-level paths 404, which reads as a failed fetch and turns this,
 // the retro sync and the gap fill red together; if they all go red at once, check here first.
 export const RAW = 'https://raw.githubusercontent.com/exu6jh/RetroWPBL/main/alldata'
-/** Their club codes to ours. Hard-coded for the reason sync-wpbl-retro hard-codes it: four
- *  clubs, and a wrong guess silently attributes one club's game to another. */
+/** Their team codes to ours. Hard-coded for the reason sync-wpbl-retro hard-codes it: four
+ *  teams, and a wrong guess silently attributes one team's game to another. */
 const TEAM_CODES = Object.freeze({ BSH: 'BOS', LAQ: 'LA', NYH: 'NY', SFF: 'SF' })
 
 /** The first season RetroWPBL transcribed. */
@@ -69,14 +69,14 @@ export function retroSeasons(now = new Date()) {
   return out
 }
 
-/** One season's event files, one per club, in their naming (`2026BSH.EVW`). */
+/** One season's event files, one per team, in their naming (`2026BSH.EVW`). */
 export const eventFilesFor = (year) => Object.keys(TEAM_CODES).map(code => `${year}${code}.EVW`)
 
 /**
  * Fetch `${RAW}/<dir>/<name>` for every season `nameFor` names, as `{ texts, pending }`.
  *
  * A 404 ON THE CURRENT SEASON IS A TRANSCRIPTION NOT STARTED: one person cannot start a file
- * before its club has played, so January's 2027 files are missing by design, and that season's
+ * before its team has played, so January's 2027 files are missing by design, and that season's
  * names come back in `pending` for the run log. A 404 on an EARLIER season is the repository
  * moving under us (it did, to alldata/, on Oct 9, 2026) and still fails the run, as every other
  * failed fetch does. Shared by the stats check, the retro sync and the play-gap fill, so the three
@@ -243,7 +243,7 @@ export function parseGames(text) {
 /**
  * Their game to per-batter totals, keyed by normalized name.
  *
- * `names` is the whole FILE's id-to-name table, not the one game's. A club's event file carries
+ * `names` is the whole FILE's id-to-name table, not the one game's. A team's event file carries
  * one `start` record per player per game, but a substitute who entered as a pinch runner and
  * later batted can appear in the plays of a game whose own `start` and `sub` lines never named
  * her. Left to the single game the report printed a Retrosheet id where a person's name goes
@@ -387,7 +387,7 @@ async function main() {
   const { rows } = await client.query(OURS_SQL)
   await client.end()
 
-  // Ours, bucketed the way their game ids are keyed: date plus home club. Unique in a league
+  // Ours, bucketed the way their game ids are keyed: date plus home team. Unique in a league
   // that plays every game at one park, and the same match rule sync-wpbl-retro uses.
   const ourGames = new Map()
   for (const r of rows) {

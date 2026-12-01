@@ -105,7 +105,7 @@ describe('postseason event sync', () => {
     expect(deletions(clinched)).toEqual(['Championship Game 5'])
   })
 
-  it('names each event for the clubs the feed has published, away side first', () => {
+  it('names each event for the teams the feed has published, away side first', () => {
     const games = [
       game('a1', '2026-09-09', 'BOS', 'SF'),
       game('b1', '2026-09-10', 'NY', 'LA'),

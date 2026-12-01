@@ -6,7 +6,7 @@ import type {
 } from '../types'
 
 // The pitching half of the box score had no totals row while the batting half had always had
-// one, so a reader wanting the club's line added it up by eye. That is what this pins, and one
+// one, so a reader wanting the team's line added it up by eye. That is what this pins, and one
 // thing about it in particular:
 //
 // INNINGS ARE SUMMED AS OUTS. "3.1" is three innings and one out, so 3.1 + 0.2 is 4.0 and not

@@ -86,7 +86,7 @@ export function mergeBulkLines(fresh: WpblLinesResult, prev: WpblLinesResult | n
  * PAGED, AND ORDERED, which on this table is the whole risk. PostgREST caps a bare select at
  * 1000 rows and says nothing about it, and one season already runs to hundreds of fielding
  * lines, so a second season walks straight into a silent truncation that would quietly drop
- * whole clubs off the shortlist. `fetchAllPaged` with a deterministic order is the section's one
+ * whole teams off the shortlist. `fetchAllPaged` with a deterministic order is the section's one
  * answer to that; see CLAUDE.md.
  *
  * Cached on the same clock as the other bulk reads, and empty on error rather than throwing: a
@@ -110,7 +110,7 @@ export function fetchWpblAllFielding(): Promise<WpblFieldingLine[]> {
         .order('id', { ascending: true }).range(from, to) as unknown as
         PromiseLike<{ data: WpblFieldingLine[] | null; error: unknown }>)
     // A short read keeps the last good rows and leaves the clock alone, exactly as the batting
-    // and pitching reads do: half a league's fielding is a shortlist missing two clubs, and it
+    // and pitching reads do: half a league's fielding is a shortlist missing two teams, and it
     // looks precisely like a shortlist that is complete.
     if (rows.length === 0 && allFieldingCache) return allFieldingCache.data
     allFieldingCache = { data: rows, at: Date.now() }

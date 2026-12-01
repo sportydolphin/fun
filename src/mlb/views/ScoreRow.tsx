@@ -12,8 +12,8 @@ import type { FinalGameSummary, FinalTeam } from './scoresData'
 
 // A GAME AS ONE ROW, FOR A PHONE. WPBL's day holds two games and a card each is the right size for
 // them. MLB's holds fifteen, and a card each was 2,400px of scrolling for one day: a phone cannot show
-// a line score beside the club anyway, so it spent its height on a status row, a header of inning
-// numbers and a footer. Here the status sits beside the clubs and each detail on its club's own line,
+// a line score beside the team anyway, so it spent its height on a status row, a header of inning
+// numbers and a footer. Here the status sits beside the teams and each detail on its team's own line,
 // about 1,000px for the same day. The line score, hits, errors, records and saves are one tap away in
 // the game. A desktop keeps ScoreCard, which has the room to draw them.
 //
@@ -46,7 +46,7 @@ function Line({ label, name }: { label?: string; name?: string | null }) {
 /** The status column: "PPD" because "Postponed" does not fit it, and the reason is on the row. */
 const statusLabel = (g: FinalGameSummary) => (g.state !== 'postponed' ? g.statusText : g.statusText === 'Cancelled' ? 'CNCL' : 'PPD')
 
-/** The two detail lines, away club's first, each beside its club where it belongs to one. */
+/** The two detail lines, away team's first, each beside its team where it belongs to one. */
 function details(g: FinalGameSummary): [React.ReactNode, React.ReactNode] {
   if (g.state === 'final') {
     const win = g.decisions?.win?.name ?? g.winPitcher, loss = g.decisions?.loss?.name ?? g.losePitcher

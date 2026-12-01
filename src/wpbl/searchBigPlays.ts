@@ -31,7 +31,7 @@ const KINDS: { re: RegExp; kind: BigPlayKind }[] = [
   { re: /(?<![a-z])(?:biggest|most\s+important|highest\s+wpa|top\s+wpa|wpa)\s+(?:plays?|moments?)(?![a-z])|(?<![a-z])(?:plays?\s+of\s+the\s+(?:year|season))(?![a-z])/, kind: 'play' },
 ]
 
-/** The question in `text`, or null. Whatever is left beside it must be a club, a year or a name. */
+/** The question in `text`, or null. Whatever is left beside it must be a team, a year or a name. */
 export function parseBigPlay(text: string): BigPlayAsk | null {
   // The possessive off first: folded, "Whitmore's" would be a player called "whitmores".
   let t = ` ${foldName(text.replace(/['’]s(?![a-z])/gi, '').replace(/[-/]/g, ' '))} `

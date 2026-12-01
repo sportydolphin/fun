@@ -40,7 +40,7 @@ const REPLAY_MS = 9000
 const MIN_STEP_MS = 60
 const MAX_STEP_MS = 400
 
-// The four clubs as FILLS for two small triangles side by side, a role none of the palettes in
+// The four teams as FILLS for two small triangles side by side, a role none of the palettes in
 // constants.ts is tuned for. The accents are tuned to be read as text, and Hunters green and
 // Heights blue sit at almost the same lightness there (ΔL* 5 dark, 0.3 light). They differ mostly
 // on the blue-yellow axis, which is the first thing the eye stops resolving on a small patch, so
@@ -50,7 +50,7 @@ const MAX_STEP_MS = 400
 //
 // Firebells purple (red until Oct 2026) is dark in the light theme and mid in the dark one, so it
 // sits apart from Heights blue on lightness as well as hue. Under red-green color blindness green
-// and gold still sit close; the legend and each square's label, which names both clubs, carry what
+// and gold still sit close; the legend and each square's label, which names both teams, carry what
 // the color cannot.
 const SQUARE_COLORS: Record<string, { light: string; dark: string }> = {
   BOS: { light: '#135f34', dark: '#288f55' },
@@ -64,7 +64,7 @@ const squareColor = (teamId: string | null | undefined, dark: boolean): string =
   return dark ? c.dark : c.light
 }
 
-// Whether the reader wants the club split or the plain single-color grid. Per reader and per
+// Whether the reader wants the team split or the plain single-color grid. Per reader and per
 // browser, on by default; the plain grid is for anyone who finds four colors busier than it is
 // useful, and a choice like that should not have to be made again on every visit.
 const CLUB_COLORS_KEY = 'wpbl_scorigami_club_colors'
@@ -153,7 +153,7 @@ export default function WpblScorigami({ onOpenGame }: {
   const latestKey = frame != null && frame > 0 ? grid.steps[frame - 1]?.key ?? null : null
 
   // The winner and loser of the game a cell links to, by name, for the label and the aria text.
-  // A box-score row carries the club it was played for, so this reads the two ids off the game
+  // A box-score row carries the team it was played for, so this reads the two ids off the game
   // rather than any roster snapshot.
   const sides = (g: WpblGame) => {
     const homeWon = (g.home_score ?? 0) > (g.away_score ?? 0)
@@ -251,7 +251,7 @@ export default function WpblScorigami({ onOpenGame }: {
               labelPlacement="start"
               sx={{ m: 0, gap: 0.25 }}
               control={<Switch size="small" checked={clubColors} onChange={(_, on) => setClubColors(on)} />}
-              label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap' }}>Club colors</Typography>}
+              label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap' }}>Team colors</Typography>}
             />
             <Box {...pressable(play)} aria-label={playing ? 'Pause' : 'Replay the season onto the grid'} sx={{
               ...FOCUS_RING, cursor: 'pointer', userSelect: 'none', flexShrink: 0,
@@ -343,10 +343,10 @@ export default function WpblScorigami({ onOpenGame }: {
                   // The square the replay just landed on remounts under a key naming the frame, which
                   // is what restarts its animation, including for a second game on the same score.
                   const landing = key === latestKey
-                  // Split down the diagonal between the two clubs of the game it links to, each half
+                  // Split down the diagonal between the two teams of the game it links to, each half
                   // facing its own axis: the winner lower left toward the winning-score labels, the
                   // loser upper right toward the losing-score labels, so the square says who won as
-                  // well as who played. See SQUARE_COLORS for why these are not the club accents. A
+                  // well as who played. See SQUARE_COLORS for why these are not the team accents. A
                   // repeated score keeps its FIRST game's colors, which is also the game that lit it
                   // in the replay, so it never recolors.
                   const { winId, loseId } = sides(cell.first)
@@ -377,7 +377,7 @@ export default function WpblScorigami({ onOpenGame }: {
                           : 'var(--wpbl-accent-solid)',
                         // Not TAPPABLE: that paints the row-hover gray over the fill, which on a solid
                         // square reads as the square going blank. A lift and a slight brighten keep
-                        // both clubs' colors visible under the pointer.
+                        // both teams' colors visible under the pointer.
                         ...hoverOnly({ transform: 'scale(1.12)', filter: 'brightness(1.12)', zIndex: 1, position: 'relative' }),
                         transition: 'transform 80ms ease, filter 80ms ease',
                         ...(landing && !reduce && {
@@ -404,7 +404,7 @@ export default function WpblScorigami({ onOpenGame }: {
       )}
 
       {hasData && (
-        // The key, one line under the grid: the clubs when the split is on, then what the split and
+        // The key, one line under the grid: the teams when the split is on, then what the split and
         // the numbers mean. It replaces a footnote paragraph; the intro above already says what the
         // axes are and that a square opens its game.
         <Box sx={{

@@ -75,7 +75,7 @@ export function homeLandingReadsLines(now = Date.now()): boolean {
 export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpenGame, onOpenPlayer, onOpenTeam, onViewTracking, awardsOpen, onOpenAwards, onCloseAwards }: {
   teams: WpblTeam[]
   games: WpblGame[]
-  /** The league's mirrored website calendar, which is where a postseason game's home club
+  /** The league's mirrored website calendar, which is where a postseason game's home team
    *  comes from until the stats feed publishes the fixture. Optional: without it the rows fall
    *  back to their own published constant. */
   siteGames?: WpblSiteGame[]
@@ -208,7 +208,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
   }, liveGame ? 60000 : null)
 
   // The league's batting seasons: the pool the compare preview draws its pair from.
-  // Labeled with the club each player had this season, not the roster's, which the offseason moves.
+  // Labeled with the team each player had this season, not the roster's, which the offseason moves.
   const batSeasons = useMemo(
     () => aggregateBatting(withSeasonClubs(players, seasonClubs(lines.batting, lines.pitching, players)), lines.batting, seasonGames),
     [players, lines, seasonGames])
@@ -240,7 +240,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
     window.addEventListener(DEV_CHAMPION_EVENT, onDev)
     return () => window.removeEventListener(DEV_CHAMPION_EVENT, onDev)
   }, [])
-  // The simulated champion, only in the 'finished' phase: a random club that could win, picked off
+  // The simulated champion, only in the 'finished' phase: a random team that could win, picked off
   // the shared seed so the banner, the recap card and the season page land on the same one. The
   // DEV guard is first so production short-circuits to null and drops `devChampionPick` with it.
   const devChampTeam = useMemo(() => {
@@ -426,7 +426,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
           closes. */}
       <FanAwardsCta onOpen={onOpenAwards} />
 
-      {/* Slim league header. On mobile it's just the title; on wider screens the club chips
+      {/* Slim league header. On mobile it's just the title; on wider screens the team chips
           sit inline to the right. */}
       <Box sx={{
         display: 'flex', flexDirection: { xs: 'column', sm: 'row' },
@@ -441,7 +441,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
           {/* WEIGHT 800. At 600 the page's one `h1` sits lighter than the `h2`s beneath it
               (0.95rem/700) while being only slightly bigger, so it reads as a caption above
               "Scoreboard" rather than as the top of anything. Size alone does not make a title
-              on this page: the heaviest ink on it is the club names at display/800, and a title
+              on this page: the heaviest ink on it is the team names at display/800, and a title
               has to be in that conversation to win. */}
           {/* DRAWN AT EVERY WIDTH. On a phone the section nav is the bottom bar, so nothing at the
               top of the screen names the league but this; without it Home opened onto bare
@@ -453,7 +453,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
           </Typography>
         </Box>
         {/* Team chips: badge + abbreviation in a tappable pill so they read as controls (not
-            decoration) on touch, where there's no hover. Ring adopts the club color on hover,
+            decoration) on touch, where there's no hover. Ring adopts the team color on hover,
             and a press-scale gives tactile feedback. Each jumps to that team's page. Hidden on
             mobile: the chips are redundant there with the full Teams tab a swipe away. */}
         <Box sx={{ display: { xs: 'none', sm: 'flex' }, flexWrap: 'wrap', gap: 0.75, flexShrink: 0 }}>
@@ -582,7 +582,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
       {/* Two columns: today's games on the left, the season's cards on the right.
 
           EVEN TRACKS, not three up. Three columns at this page's width give each card about
-          317px, which clips club and player names; two at about 490px clip nothing. A tidier
+          317px, which clips team and player names; two at about 490px clip nothing. A tidier
           bottom edge is not worth reading "Meggie Meidling…".
 
           SUBGRID, so the two columns share their ROW boundaries. As two independent flex

@@ -31,7 +31,7 @@ export function wpblAccentFg(isDark: boolean): string {
 // This is also the static fallback used before the Supabase `wpbl_teams` rows load.
 //   color     : primary; badge fill + team accent
 //   secondary : the badge ring, so a badge stays defined when the primary is near-black
-//               (e.g. LA) or matches the page. It is the club's identity hue, the same green /
+//               (e.g. LA) or matches the page. It is the team's identity hue, the same green /
 //               gold / blue / purple as the accents below, not the brand sheet's secondary:
 //               Boston's orange and San Francisco's red ringed every badge in a color the rest of
 //               the site does not use for them (Oct 2026).
@@ -53,10 +53,10 @@ export const WPBL_TEAMS: Record<string, WpblTeamMeta> = {
   SF:  { id: 'SF',  city: 'San Francisco', name: 'Firebells', abbr: 'SF',  color: '#2d1747', secondary: '#9b6fe0', logo: sfLogo,     sort_order: 4 },
 }
 
-/** The ground behind a portrait cut-out, the same for every club so the faces read as one set,
- *  as MLB's own studio headshots do. The initials fallback keeps the club color: white
+/** The ground behind a portrait cut-out, the same for every team so the faces read as one set,
+ *  as MLB's own studio headshots do. The initials fallback keeps the team color: white
  *  initials on this gray would be unreadable. Behind the experimental-features switch while
- *  the owner decides between it and the club color. */
+ *  the owner decides between it and the team color. */
 export const PORTRAIT_GROUND = '#e4e6ea'
 
 // Team color lookup, mirroring the MLB app's TEAM_BG convention. Falls back to a
@@ -73,7 +73,7 @@ export function wpblSecondary(teamId: string | null | undefined): string {
 }
 
 // Curated per-team FOREGROUND colors: vivid, identity-tied, and chosen so any two of the
-// four clubs are clearly distinguishable in both themes.
+// four teams are clearly distinguishable in both themes.
 //
 // We deliberately do NOT derive these from the raw team colors. Every WPBL primary is
 // near-black (BOS #00281e, LA #000000, NY #091b47, SF #2d1747), so mixing the primary toward
@@ -84,13 +84,13 @@ export function wpblSecondary(teamId: string | null | undefined): string {
 //
 // Nor can we just use the brand sheet's secondaries: three of the four are warm hues (BOS
 // orange, LA gold, SF red) that blur into each other. So Boston takes its Hunters *green* and
-// San Francisco its Firebells *purple* (its primary's hue, and the color fans know the club by;
+// San Francisco its Firebells *purple* (its primary's hue, and the color fans know the team by;
 // it was red until Oct 2026), which leaves four distinct hues: green / gold / blue / purple.
 // Each has a light- and dark-mode variant tuned to read as both text and a bar fill on that
 // background.
 //
 // The light variants are all >= 4.6:1 on every light surface they are drawn on, measured: white,
-// the page, the gray of a selected row, and the club's own 12% tint behind its name. They are
+// the page, the gray of a selected row, and the team's own 12% tint behind its name. They are
 // small TEXT (the leader triangles, rank numbers, card links), where a value that is fine as a
 // badge fill can still fail AA, and axe in the layout sweep checks them on every page. Until Oct
 // 2026 they were tuned on white alone and came out at 3.97 to 4.4:1 on the tints. When one needs adjusting, take it down a step of the same hue
@@ -124,7 +124,7 @@ export function wpblAccent(teamId: string | null | undefined, isDark: boolean): 
 // weak to see or too strong to write on.
 //
 // So these are hand-picked like the accents above and for the same stated reason: every
-// attempt to derive one role from another collapses the four clubs together. Each is the club's
+// attempt to derive one role from another collapses the four teams together. Each is the team's
 // true hue taken to a surface lightness (Boston's Hunters green rather than its orange
 // secondary, Los Angeles' gold, New York's blue, San Francisco's Firebells purple), so a reader who has learned the accent on a leaderboard meets the same four
 // hues here. Light variants sit at roughly 95% lightness so 24px/800 text on them stays well

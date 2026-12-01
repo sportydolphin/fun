@@ -265,7 +265,7 @@ const PITCHER_LEAD_EDGE = 1.5
  *
  * So the box score gets a say, on two conditions, and it needs both:
  *
- *   A START. A club gives a position player mop-up innings in a blowout; it does not give that
+ *   A START. A team gives a position player mop-up innings in a blowout; it does not give that
  *   player the first inning. Of the nineteen non-'P' players who have pitched this season, the
  *   ones who are plainly hitters doing a favor have zero starts between them.
  *

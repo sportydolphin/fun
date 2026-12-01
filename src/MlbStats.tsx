@@ -161,7 +161,7 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     handleBridgeSelect(() => stateRef.current.selectTeam(t as any, { recordRecent: true }), { view: 'search', teamId: t.id })
   }, [handleBridgeSelect])
 
-  // A player page's title and description. seo.ts describes the tabs and the thirty clubs from a
+  // A player page's title and description. seo.ts describes the tabs and the thirty teams from a
   // table; a player cannot be in one, since the name arrives with a fetch. Keyed on the player's
   // canonical path, which is the address the URL sync writes, so it cannot outlive the page.
   const seoPlayer = active && state.view === 'search' ? state.player : null
@@ -648,7 +648,7 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
           so every tab change unmounted the one being left and refetched the one arrived at:
           Standings and Scores re-read StatsAPI and redrew from a skeleton on every visit, and Back
           from a player opened off Home rebuilt Home from nothing. On a phone the same pager is the
-          swipe between tabs. A player or club page is no tab, so it draws over the pager, which
+          swipe between tabs. A player or team page is no tab, so it draws over the pager, which
           stays mounted and hidden beneath it; it is first mounted by a tab, so a reader who lands
           on a player page from a search result does not pay for Home behind it. A hidden tab
           neither polls nor holds the page's h1 (lib/panelActive.ts). */}

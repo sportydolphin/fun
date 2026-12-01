@@ -17,7 +17,7 @@ import { matchesRosterFilter, type RosterFilter, type RosterStatus } from '../of
 import type { Side, Totals, Mode } from './axes'
 import type { Row } from './shared'
 
-/** The table's rows, sorted: one per player on Players (any side), one per club on Teams. */
+/** The table's rows, sorted: one per player on Players (any side), one per team on Teams. */
 export function buildRows({ mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams,
   teamById, teamId, qualified, qual, activeCol, sortAsc, onOpenPlayer, onOpenTeam, playerLink, lobByGameTeam,
   games, scope, positionIndex, pos, teamDp, armCs, roster = null, rosterStatuses = null }: {
@@ -44,7 +44,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   scope: SeasonScope
   positionIndex: ReturnType<typeof buildPositionIndex>
   pos: PositionFilter | null
-  /** Double plays per club in this scope, null until they are to hand. */
+  /** Double plays per team in this scope, null until they are to hand. */
   teamDp: Map<string, number> | null
   /** Runners thrown out per catcher, regular season, null until they are to hand. */
   armCs: Map<string, number> | null
@@ -58,7 +58,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   let stealsMemo: ReturnType<typeof catcherSteals> | null = null
   const steals = () => (stealsMemo ??= catcherSteals(fielding ?? [], lines.batting, games, scope))
   if (mode === 'teams') {
-    // Each club's record over the same slice as the rest of its row: the decided finals in this
+    // Each team's record over the same slice as the rest of its row: the decided finals in this
     // season (`games` is the year on screen) and this scope.
     const records = new Map<string, TeamRecord>()
     // The standings' rule for what a result is (`decidedFinals`), over this slice.
@@ -76,14 +76,14 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
     // game_ids), not the number of player lines that sumBatting/sumPitching add up.
     built = teams.map(team => {
       if (side === 'fielding') {
-        // The club's fielding lines summed, scoped like the rest. G is the club's games off its
+        // The team's fielding lines summed, scoped like the rest. G is the team's games off its
         // BATTING lines, which are written for every game: a fielding line exists only for a game
         // in which someone recorded something (see `gamesAppeared` in stats.ts).
         const totals = sumFielding((fielding ?? []).filter(l => l.team_id === team.id), games, scope)
         totals.g = new Set(scopedLines(lines.batting.filter(l => l.team_id === team.id), games, scope).map(l => l.game_id)).size
         totals.catching = { sba: steals().byTeam.get(team.id) ?? 0, cs: null }
-        // Null until the play log or the stored seasons say, so the cell dashes. A club that has
-        // turned none reads 0 once either has: the map only holds clubs that turned one.
+        // Null until the play log or the stored seasons say, so the cell dashes. A team that has
+        // turned none reads 0 once either has: the map only holds teams that turned one.
         totals.dpTurned = teamDp ? teamDp.get(team.id) ?? 0 : null
         return {
           key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
@@ -99,7 +99,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
       // `sumBatting` and `sumPitching` take the schedule and the scope as required arguments
       // precisely so a season total cannot silently include the postseason. The two figures this
       // branch computes ITSELF, G and LOB, get no such protection: built from unfiltered lines they
-      // would count a club's playoff games and runners on every scope, and nothing on screen would
+      // would count a team's playoff games and runners on every scope, and nothing on screen would
       // look wrong, because the other columns in the same row are filtered.
       //
       // Filtering here and still passing `games` and `scope` below is deliberate belt and

@@ -317,7 +317,7 @@ export function feedLines(box) {
 /** Pair the feed's lines with ours, and report the fields that differ.
  *
  *  MATCHED ON THE FEED'S ID AND NOTHING ELSE. `wpbl_players.api_ids` holds every id a person has
- *  held, which is what survives the league minting a new one when somebody changes club, and it
+ *  held, which is what survives the league minting a new one when somebody changes team, and it
  *  is the only thing that separates a trade from a namesake. There is deliberately no name
  *  fallback: an entry the league gave no id is evidence of nothing about identity (`anonymous`
  *  in supabase/functions/wpbl-ingest/names.ts), and guessing here would file one player's
@@ -351,7 +351,7 @@ export function matchLines(feedList, ourList, kind, out) {
   }
 }
 
-/** Every change the league made to this game, in reading order: the score, then the club
+/** Every change the league made to this game, in reading order: the score, then the team
  *  totals, then each player's line, then the play-by-play. */
 export function revisionChanges(box, row) {
   const changes = []
@@ -420,7 +420,7 @@ const OURS_SQL = `
          -- side cannot read as league drift), and that is exactly what makes it unreadable as a
          -- changelog. Two shapes of one fact, answering two different questions; see
          -- revisionChanges. It is api_ids and not api_id, because the league mints a new id per
-         -- club and the array is the only thing that holds a traded player together.
+         -- team and the array is the only thing that holds a traded player together.
          (select jsonb_agg(jsonb_build_object(
               'name', coalesce(pl.name, ''), 'player_id', b.player_id,
               'api_ids', coalesce(to_jsonb(pl.api_ids), '[]'::jsonb),

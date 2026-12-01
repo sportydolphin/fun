@@ -33,7 +33,7 @@ import type { BattingGameLine, FieldingGameLine, LeagueGame, LeaguePlayer, Pitch
  * TWO GRAINS: A GAME, OR A SEASON. "Five home runs" in a game is a question about one night and
  * "five home runs" on the season is a question about a body of work, and a reader asks both in the
  * same breath. Season mode is the same engine over the same lines: each player's lines are summed
- * (after the club, opponent and venue cuts, so "at home" is a home split) and the conditions run on
+ * (after the team, opponent and venue cuts, so "at home" is a home split) and the conditions run on
  * the sums. It is the only place a RATE can be asked about, since a batting average over one night
  * is three at-bats, and a rate needs a qualifying bar or the answer to ".300 hitters" is a pinch
  * hitter who went 1-for-2. See `runFinder`.
@@ -77,16 +77,16 @@ export type FinderVenue = 'any' | 'home' | 'away'
 /** What one match is: a single game line, a player's lines summed over the season on screen, one
  *  pitcher's half-inning, or one plate appearance (both from the play log, src/league/inningLines.ts).
  *  The inning grain is pitching only: a batter's half-inning is one trip to the plate, rarely two,
- *  which is the plate-appearance grain, asked of either side. `club` is a club's whole game: its
+ *  which is the plate-appearance grain, asked of either side. `club` is a team's whole game: its
  *  batting, pitching or fielding lines of one game summed ("most runs in a game by a team", shutouts,
  *  no-hitters), built from the same lines as a game, so it costs no read. */
 export type FinderPer = 'game' | 'season' | 'inning' | 'pa' | 'club'
 
 export interface FinderQuery {
   conditions: FinderCondition[]
-  /** The club the player was playing FOR. Null is every club. */
+  /** The team the player was playing FOR. Null is every team. */
   teamId: string | null
-  /** The club being played AGAINST. Null is every club. */
+  /** The team being played AGAINST. Null is every team. */
   oppId: string | null
   venue: FinderVenue
   scope: SeasonScope
@@ -94,12 +94,12 @@ export interface FinderQuery {
   /** THE MATCHUP: one batter, one pitcher, or both, at the plate-appearance grain only. A trip to the
    *  plate is the one line that names both players, so it is the only grain where "against this
    *  pitcher" is a fact about the line rather than about the game (a box-score line knows only the
-   *  club it faced). Either side can ask either: on Hitting a pitcher picks who batters faced, on
+   *  team it faced). Either side can ask either: on Hitting a pitcher picks who batters faced, on
    *  Pitching a batter picks who pitchers faced, and with both set it is the head-to-head. Ignored at
    *  every other grain, and absent is everyone. */
-  /** FILED UNDER THE CLUB rather than each player, where a grain has both. Fielding by the inning: a
-   *  club's half-inning in the field, every charge counted whether or not the log let it be placed on
-   *  a fielder (`clubinning` at the head of `q`). Hitting by the season: a club's season at the plate
+  /** FILED UNDER THE TEAM rather than each player, where a grain has both. Fielding by the inning: a
+   *  team's half-inning in the field, every charge counted whether or not the log let it be placed on
+   *  a fielder (`clubinning` at the head of `q`). Hitting by the season: a team's season at the plate
    *  (`clubseason`), its two-out runs, and the same cut by a situation ("team avg with 2 outs").
    *  Ignored at every other grain. */
   byClub?: boolean
@@ -109,7 +109,7 @@ export interface FinderQuery {
    *  board, which is one season) or `YYYYMMDD`. "Since August", "in September". Absent is the season. */
   from?: string | null
   to?: string | null
-  /** The last N games of the club asked for, or of the one player, or the league's last N when
+  /** The last N games of the team asked for, or of the one player, or the league's last N when
    *  neither is: "Queens last 10", "Whitmore last game". Cut after every other cut. */
   last?: number | null
   /** THE OTHER PLAYER'S HAND: the pitcher's throwing arm on Hitting, the side the batter stood in on
@@ -121,7 +121,7 @@ export interface FinderQuery {
    *  runs in extra inning games". The whole game, unlike "in extras" said of a play, which is the
    *  inning cut (`inn`). Absent is every game. */
   extra?: boolean | null
-  /** GAMES OF A DOUBLEHEADER: two or more finals between the same two clubs on one date, numbered in
+  /** GAMES OF A DOUBLEHEADER: two or more finals between the same two teams on one date, numbered in
    *  the order they were played. `any` is either game, 1 the opener, 2 the nightcap. */
   dh?: 'any' | 1 | 2 | null
   /** A STRETCH OF N STRAIGHT GAMES, at the season grain: each player's best run of N games in a row
@@ -135,7 +135,7 @@ export interface FinderQuery {
   /** ONE PLAYER'S LINES: the player each match is filed under, at a game, a season or a pitcher's
    *  inning. Not at a plate appearance, where the matchup's batter (Hitting) or pitcher (Pitching) is
    *  the same thing and the board swaps one for the other with the grain (`finderPlayerAt`), and not
-   *  at a club's half-inning, which is nobody's. Before it, a name in a typed question was dropped,
+   *  at a team's half-inning, which is nobody's. Before it, a name in a typed question was dropped,
    *  since Find could not ask about one player. Absent is everyone. */
   playerId?: string | null
 }
@@ -223,10 +223,10 @@ interface Field<L> {
   /** Only an inning or a plate appearance can be asked about this (which inning it was, the count):
    *  never a game or a season. Which of the two is `INNING_KEYS` / the PA keys. */
   fineOnly?: boolean
-  /** Only a club's whole game can be asked about this: whether it won, and by how much. */
+  /** Only a team's whole game can be asked about this: whether it won, and by how much. */
   clubOnly?: boolean
   /** Only a player's single game: a streak, counted on the game that ends it, which a season or a
-   *  club's game summing would turn into nonsense. */
+   *  team's game summing would turn into nonsense. */
   gameOnly?: boolean
   /** Below zero means something (a loss by five is a margin of -5), so a minus is read, not dropped. */
   signed?: boolean
@@ -286,8 +286,8 @@ const decided = (l: PitchingGameLine, solo?: ReadonlySet<string>): DecidedPitchi
 })
 
 /**
- * A COMPLETE GAME IS THE CLUB'S ONLY PITCHER THAT DAY, which no line says: the feed has no CG column,
- * so it is read off how many pitchers each club used in each game. Every line in, not the cut, so
+ * A COMPLETE GAME IS THE TEAM'S ONLY PITCHER THAT DAY, which no line says: the feed has no CG column,
+ * so it is read off how many pitchers each team used in each game. Every line in, not the cut, so
  * "complete games vs Boston" is still the whole game. A line with no outs (a forfeit row) is none.
  */
 function soloPitchers(pitching: readonly PitchingGameLine[]): Set<string> {
@@ -439,7 +439,7 @@ const PIT_SEASON_FIELDS = pitSeasonFields(9)
 const INNING_KEYS = new Set(['inn', 'outs', 'bf', 'so', 'bb', 'hbp', 'h', 'hr', 'r', 'pitches', 'strikes', 'baserunners',
   // The runners' rows, which only the play log sees (`runnerEvents` in inningLines.ts).
   'sb', 'cs', 'pk', 'wp', 'pb', 'bk'])
-// A CLUB'S HALF-INNING AT THE PLATE is Hitting's inning (src/league/inningLines.ts, `teamInningLines`): the
+// A TEAM'S HALF-INNING AT THE PLATE is Hitting's inning (src/league/inningLines.ts, `teamInningLines`): the
 // batting line's counts, plus the two-out runs and the score it began in, which is what a rally or a
 // comeback is.
 const HIT_INNING_KEYS = new Set(['inn', 'pa', 'ob', 'r', 'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'bb', 'so', 'hbp', 'sf', 'sh', 'r2', 'trail', 'tooklead',
@@ -462,7 +462,7 @@ const POS_FIELD: Field<{ pos: number }> = { key: 'pos', label: 'Position', unit:
 // a count, so "home runs at least 1" is the same condition at every grain. What only a trip to the
 // plate has is the situation it began in and how it got there: the count before the last pitch, the
 // outs, the runners on, the fouls, the runs the play scored, and whether it ended the game.
-// And the runs of plays a plate appearance ends (`hrrow`, `krow`, `retired`): a club's home runs in a
+// And the runs of plays a plate appearance ends (`hrrow`, `krow`, `retired`): a team's home runs in a
 // row on either side, and the pitcher's own two only on Pitching, since a batter has no streak in them.
 // And what the log says of how the trip began or how the ball was hit: leading off the half, a pinch
 // hitter's, a bunt, an infield hit. `hitrow` is the batter's own hits in a row, across games.
@@ -506,7 +506,7 @@ const PIT_FINE_FIELDS: Field<FineLine>[] = [
 const HIT_FINE_FIELDS: Field<FineLine>[] = [
   INN_FIELD,
   { key: 'pitches', label: 'Pitches seen', unit: 'P', value: l => l.pitches ?? 0, playOnly: true },
-  // A runner's, resolved from the name in the clause (`runnerResolver`): a club's inning has them off
+  // A runner's, resolved from the name in the clause (`runnerResolver`): a team's inning has them off
   // `runnerEvents`, a player's game and season off the play totals.
   { key: 'pk', label: 'Picked off', unit: 'PK', value: l => l.pk ?? 0, playOnly: true },
   { key: 'sbh', label: 'Steals of home', unit: 'SBH', value: l => l.sbh ?? 0, playOnly: true },
@@ -534,16 +534,16 @@ const FLD_SEASON_FIELDS: Field<SeasonFielding>[] = [
     value: l => thousandths(ratio(l.po + l.a, l.po + l.a + l.e)) },
 ]
 
-// A CLUB'S WHOLE GAME: the result, which no player's line can carry. The margin is the club's runs
-// less the other club's, so a loss is negative: "won by 10+" is at least 10, "lost by 5+" at most -5.
+// A TEAM'S WHOLE GAME: the result, which no player's line can carry. The margin is the team's runs
+// less the other team's, so a loss is negative: "won by 10+" is at least 10, "lost by 5+" at most -5.
 type ClubGame = { won: number; margin: number }
 const CLUB_FIELDS: Field<ClubGame>[] = [
   { key: 'won', label: 'Won', unit: 'W', value: l => l.won, clubOnly: true },
   { key: 'margin', label: 'Run margin', unit: '+/-', value: l => l.margin, clubOnly: true, signed: true,
     display: v => (v > 0 ? `+${v}` : String(v)) },
 ]
-// What a club's game sums: everything on the side's line but what belongs to one pitcher (the
-// decisions and the start), which a club's game has one of each of by definition.
+// What a team's game sums: everything on the side's line but what belongs to one pitcher (the
+// decisions and the start), which a team's game has one of each of by definition.
 const CLUB_KEYS: Record<FinderBoardSide, Set<string>> = {
   hitting: new Set([...HIT_FIELDS.map(f => f.key), 'won', 'margin']),
   pitching: new Set([...PIT_FIELDS.map(f => f.key).filter(k => !['w', 'l', 'sv', 'hld', 'gs', 'cg'].includes(k)), 'won', 'margin']),
@@ -562,9 +562,9 @@ function fineKeys(side: FinderBoardSide, per: 'inning' | 'pa'): Set<string> {
   return side === 'pitching' ? PIT_PA_KEYS : side === 'hitting' ? HIT_PA_KEYS : new Set()
 }
 
-// A CLUB'S SEASON AT THE PLATE: its box-score lines summed, its games, the rates, and the two-out runs
+// A TEAM'S SEASON AT THE PLATE: its box-score lines summed, its games, the rates, and the two-out runs
 // its half-innings scored (`TeamInningLine.r2`, every play, so a run home on a wild pitch counts),
-// which no player's season can carry: a run with two out belongs to the club. "Two out runs team"
+// which no player's season can carry: a run with two out belongs to the team. "Two out runs team"
 // asked for this and got every two-out plate appearance until Nov 10, 2026. No streaks and no
 // play-log counts per player (pitches seen, bunts), which are a batter's.
 const CLUB_SEASON_KEYS = new Set([...['pa', 'ab', 'r', 'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'rbi', 'bb', 'so', 'hbp', 'sb', 'cs', 'gdp', 'sf', 'sh', 'ob'],
@@ -755,20 +755,20 @@ const FLD_COLUMNS = ['tc', 'po', 'a', 'e', 'dp']
 const FLD_SEASON_COLUMNS = ['g', 'tc', 'po', 'a', 'e', 'dp', 'fpct']
 // An inning's line leads with which inning it was, which the game column beside it cannot say.
 const PIT_INNING_COLUMNS = ['inn', 'bf', 'h', 'r', 'bb', 'so', 'pitches']
-// A club's half-inning: who came up, what they did, and the two-out runs a rally is made of.
+// A team's half-inning: who came up, what they did, and the two-out runs a rally is made of.
 const HIT_INNING_COLUMNS = ['inn', 'pa', 'h', 'r', 'hr', 'bb', 'so', 'r2']
 // A plate appearance's line is its situation: when, the outs, who was on, the count it ended in, and
 // what it cost. What happened is the row's result, drawn where a game row draws its score.
 const PA_COLUMNS = ['inn', 'paouts', 'on', 'balls', 'scount', 'pitches', 'runs']
 // Only pitching has an inning grain and fielding no plate-appearance one; those keep their game line
 // so the record is total.
-// A club's game: the line score's three and what made them, and the margin, which is the result.
+// A team's game: the line score's three and what made them, and the margin, which is the result.
 const HIT_CLUB_COLUMNS = ['pa', 'h', 'r', 'hr', 'bb', 'so', 'sb', 'margin']
 const PIT_CLUB_COLUMNS = ['ip', 'h', 'r', 'er', 'bb', 'so', 'pitches', 'margin']
 const FLD_CLUB_COLUMNS = ['tc', 'po', 'a', 'e', 'dp', 'margin']
 const FLD_INNING_COLUMNS = ['inn', 'pos', 'po', 'a', 'e', 'dp']
 const HAND_SEASON_COLUMNS = ['g', 'pa', 'h', 'hr', 'rbi', 'bb', 'so', 'avg', 'obp', 'slg', 'ops']
-// A club's season: the runs and the two-out runs first, which is what a club's season is asked for.
+// A team's season: the runs and the two-out runs first, which is what a team's season is asked for.
 const CLUB_SEASON_COLUMNS = ['g', 'r', 'r2', 'h', 'hr', 'bb', 'so', 'sb', 'avg', 'ops']
 const COLUMNS: Record<FinderBoardSide, Record<FinderPer, string[]>> = {
   hitting: { game: HIT_COLUMNS, season: HIT_SEASON_COLUMNS, inning: HIT_INNING_COLUMNS, pa: PA_COLUMNS, club: HIT_CLUB_COLUMNS },
@@ -779,7 +779,7 @@ const COLUMNS: Record<FinderBoardSide, Record<FinderPer, string[]>> = {
 /** The stat columns for the table: the side's standard line, then every field a condition names
  *  that the line lacks, in the order asked. */
 export function finderColumns(side: FinderBoardSide, query: Pick<FinderQuery, 'conditions'> & { per?: FinderPer; byClub?: boolean; hand?: FinderQuery['hand']; pitcherId?: string | null }): { key: string; unit: string; label: string }[] {
-  // A club's half-inning in the field is every position, so it has no position column. A season
+  // A team's half-inning in the field is every position, so it has no position column. A season
   // summed from plate appearances carries no runs scored or steals, and its situation is a cut on the
   // trips rather than a number on the season, so it has no column either.
   const fromPas = seasonFromPas(side, { per: query.per ?? 'game', conditions: query.conditions, hand: query.hand, pitcherId: query.pitcherId })
@@ -802,7 +802,7 @@ export function validFinderSort(side: FinderBoardSide, query: Pick<FinderQuery, 
   return finderColumns(side, query).some(c => c.key === sort.key) ? sort : null
 }
 
-/** A club's half-inning's score, its own runs first, as the half began and as it ended. */
+/** A team's half-inning's score, its own runs first, as the half began and as it ended. */
 export interface FinderInningScore { before: [number, number]; after: [number, number] }
 
 /** "2–5 → 10–5". */
@@ -812,8 +812,8 @@ export interface FinderRow<P extends LeaguePlayer = LeaguePlayer, G extends Leag
   key: string
   player: P | null
   name: string
-  /** The club played for THAT DAY, off the line. Never the roster's, which means "now". A season
-   *  row's is the club its lines were played for most often. */
+  /** The team played for THAT DAY, off the line. Never the roster's, which means "now". A season
+   *  row's is the team its lines were played for most often. */
   teamId: string | null
   /** The night. Null on a season row, which is many. */
   game: G | null
@@ -887,15 +887,15 @@ export interface FinderOptions {
   /** Every pitcher's half-innings (`inningPitchingLines`), for the inning grain. Built from the play
    *  log, which a section reads only once the grain is asked for; without them it searches nothing. */
   innings?: InningPitchingLine[]
-  /** Every club's half-innings at the plate (`teamInningLines`), for Hitting's inning grain. */
+  /** Every team's half-innings at the plate (`teamInningLines`), for Hitting's inning grain. */
   teamInnings?: TeamInningLine[]
-  /** A club's name, for a row that is a club rather than a player (Hitting's inning grain). */
+  /** A team's name, for a row that is a team rather than a player (Hitting's inning grain). */
   clubName?: (teamId: string) => string
   /** Every plate appearance (`plateAppearanceLines`), for that grain, read the same way. */
   plateAppearances?: PlateAppearanceLine[]
   /** Every fielder's half-innings (`fieldingInningLines`), for Fielding's inning grain. */
   fieldInnings?: FieldingInningLine[]
-  /** Every club's half-innings in the field (`clubFieldingInningLines`), for that grain by the club. */
+  /** Every team's half-innings in the field (`clubFieldingInningLines`), for that grain by the team. */
   clubFieldInnings?: FieldingInningLine[]
   /** A player's play-log counts in each game (`playTotals`), keyed `${game_id}|${player_id}`: what a
    *  game or a season knows of pickoffs and pitches seen. Without them those fields match nothing. */
@@ -915,7 +915,7 @@ export function finderNeedsPlays(side: FinderBoardSide, q: Pick<FinderQuery, 'pe
   // A hitter's season against one arm, one pitcher or in a situation is summed from the plate appearances.
   if (seasonFromPas(side, q)) return true
   if (q.per === 'club') return false
-  // A club's season carries its two-out runs, which only the plays hold.
+  // A team's season carries its two-out runs, which only the plays hold.
   if (q.per === 'season' && q.byClub && side === 'hitting') return true
   const keys = new Set(playFields(side).map(f => f.key))
   return q.conditions.some(c => keys.has(c.field)) || (!!sort && keys.has(sort.key))
@@ -947,7 +947,7 @@ const teamInningDetail = (l: TeamInningLine): string => [
   l.tooklead > 0 && 'took the lead',
 ].filter(Boolean).join(', ')
 
-/** "Top 4th at SS: 2 PO, 1 A, 1 E, 1 DP", or a club's without the position. */
+/** "Top 4th at SS: 2 PO, 1 A, 1 E, 1 DP", or a team's without the position. */
 const fieldInningDetail = (l: FieldingInningLine): string => [
   `${l.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(l.inning)}${l.pos ? ` at ${POSITION_LABELS[l.pos - 1] ?? '?'}` : ''}: ${l.po} PO`,
   l.a > 0 && `${l.a} A`,
@@ -957,7 +957,7 @@ const fieldInningDetail = (l: FieldingInningLine): string => [
   l.sba > 0 && plural(l.sba, 'SB', 'SB'),
 ].filter(Boolean).join(', ')
 
-/** The id a club's row is filed under on Hitting's inning grain, apart from every player's. */
+/** The id a team's row is filed under on Hitting's inning grain, apart from every player's. */
 const CLUB_KEY = 'club:'
 
 const RUNNERS = ['bases empty', '1 on', '2 on', 'bases loaded']
@@ -1054,11 +1054,11 @@ const gameOrder = (g: LeagueGame & { start_time?: string | null }): string => `$
  *
  * A game's length is its line score's when it has one (WPBL's `innings` column is never filled, and
  * MLB's mirrored games carry no line score at all). Without one it is read off the pitching lines:
- * a club whose pitchers got more than the regulation's outs was in the field past the last
+ * a team whose pitchers got more than the regulation's outs was in the field past the last
  * regulation inning, which only happens in extras, whoever won. A shortened game (WPBL's six-inning
  * Aug 19, 2026) is neither.
  *
- * A doubleheader is the same two clubs twice on one date, in the order `gameOrder` gives: the first
+ * A doubleheader is the same two teams twice on one date, in the order `gameOrder` gives: the first
  * pitch, then the id, which for MLB's game pks is the order StatsAPI scheduled them.
  */
 export function finderGameKinds(
@@ -1113,7 +1113,7 @@ type AnyLine = { id: string; player_id: string; team_id: string | null; game_id:
 /** The key a season line is filed under: the player, and the year when the lines hold several. */
 const seasonKey = (playerId: string, year: number | null): string => (year == null ? playerId : `${playerId}@${year}`)
 
-/** Each player's lines summed into one, with `g` the lines in it and the club the most of them were
+/** Each player's lines summed into one, with `g` the lines in it and the team the most of them were
  *  played for. Every number on the line is summed, so a column added to the line type is summed too
  *  without anyone remembering to add it here; a null (a night the feed did not count pitches) adds
  *  nothing.
@@ -1142,7 +1142,7 @@ function seasonLines<L extends AnyLine>(lines: L[], yearOf: ((l: L) => number | 
     }
     const clubs = new Map<string | null, number>()
     for (const l of list) clubs.set(l.team_id, (clubs.get(l.team_id) ?? 0) + 1)
-    // Ties broken on the club id, so the badge is deterministic rather than insertion-ordered.
+    // Ties broken on the team id, so the badge is deterministic rather than insertion-ordered.
     sum.team_id = [...clubs.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0][0]
     sum.g = list.length
     if (year != null) sum.season = year
@@ -1203,7 +1203,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
   const kinds = query.extra || query.dh ? finderGameKinds(finals, pitching, opts.regulationInnings) : null
 
   // Every filter that is about the GAME rather than the line, applied once per line because a
-  // line's club is its own and not the roster's. `oppId` and `venue` both need the game row,
+  // line's team is its own and not the roster's. `oppId` and `venue` both need the game row,
   // which is why neither can be pushed into the line filter above.
   const gameOk = (g: G | undefined, teamId: string | null): boolean => {
     if (!g) return false
@@ -1221,16 +1221,16 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     return true
   }
 
-  // The lines a question looks at: finals, the season slice, then the club, opponent and venue. The
-  // club, opponent and venue cut BEFORE a season is summed, which is what makes a season question
+  // The lines a question looks at: finals, the season slice, then the team, opponent and venue. The
+  // team, opponent and venue cut BEFORE a season is summed, which is what makes a season question
   // "at home" a home split.
-  // One player, where the grain files lines under one (a club's half-inning is filed under the club).
+  // One player, where the grain files lines under one (a team's half-inning is filed under the team).
   const subject = query.playerId && finderPlayerApplies(side, query.per, query.byClub) ? query.playerId : null
   const cutLines = <L extends AnyLine>(lines: L[]): L[] => {
     const cut = scopedLines(lines.filter(l => gameById.has(l.game_id)), finals, query.scope)
       .filter(l => (!query.teamId || l.team_id === query.teamId) && (!subject || l.player_id === subject)
         && gameOk(gameById.get(l.game_id), l.team_id))
-    // THE LAST N GAMES among what is left, which is the club's games when a club was asked, the
+    // THE LAST N GAMES among what is left, which is the team's games when a team was asked, the
     // player's when one was, and the league's otherwise: the cut is the question's own subject.
     if (!query.last || query.last <= 0) return cut
     const latest = new Set([...new Set(cut.map(l => l.game_id))]
@@ -1423,9 +1423,9 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
 
     // A SEASON HAS NO TALLY: each player is one row already, so "who did it most" is the list.
     const counts = new Map<string, number>()
-    // The club a player matched for MOST OFTEN, so a traded player's tally is one row filed
-    // under the club it mostly belongs to rather than the roster's "now", which would put
-    // earlier games under a club not yet joined. Tallied here in the same pass as the counts.
+    // The team a player matched for MOST OFTEN, so a traded player's tally is one row filed
+    // under the team it mostly belongs to rather than the roster's "now", which would put
+    // earlier games under a team not yet joined. Tallied here in the same pass as the counts.
     const clubs = new Map<string, Map<string | null, number>>()
     for (const m of season ? [] : matched) {
       counts.set(m.line.player_id, (counts.get(m.line.player_id) ?? 0) + 1)
@@ -1436,7 +1436,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     const topClub = (id: string): string | null => {
       const byClub = clubs.get(id)
       if (!byClub) return null
-      // Ties broken on the club id, so the badge is deterministic rather than insertion-ordered.
+      // Ties broken on the team id, so the badge is deterministic rather than insertion-ordered.
       return [...byClub.entries()]
         .sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))[0]?.[0] ?? null
     }
@@ -1465,7 +1465,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
           inning: query.per === 'inning' || query.per === 'pa'
             ? (({ inning, half, sequence, event, start, r }: FineLine) => ({
               inning, half, sequence, ...(query.per === 'pa' ? { event } : {}),
-              // A CLUB'S HALF AT THE PLATE carries the score it changed; a pitcher's or a fielder's half has none.
+              // A TEAM'S HALF AT THE PLATE carries the score it changed; a pitcher's or a fielder's half has none.
               ...(start ? { score: { before: [start.us, start.them], after: [start.us + r, start.them] } as FinderInningScore } : {}),
             }))(line as unknown as FineLine)
             : null,
@@ -1488,12 +1488,12 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
   }
 
   const qualify = opts.qualify ?? null
-  // A CLUB'S WHOLE GAME, filed under the club as its half-innings are: the side's lines of one game
+  // A TEAM'S WHOLE GAME, filed under the team as its half-innings are: the side's lines of one game
   // summed, then the result off the game row. Summed from the lines rather than read off the line
-  // score, so every field a player's line has is a club's too, and a club's game agrees with its
-  // players' lines by construction. The lines are cut (finals, the slice, the club, the opponent,
-  // the venue) before they are summed, inside `collect`, which sees the summed line's own club and
-  // game exactly as it sees a player's. A club's season is these summed again.
+  // score, so every field a player's line has is a team's too, and a team's game agrees with its
+  // players' lines by construction. The lines are cut (finals, the slice, the team, the opponent,
+  // the venue) before they are summed, inside `collect`, which sees the summed line's own team and
+  // game exactly as it sees a player's. A team's season is these summed again.
   type Club = { id: string; game_id: string; player_id: string; team_id: string | null } & ClubGame
   const sum = <L extends AnyLine>(lines: L[]): (L & Club)[] => {
     const byClub = new Map<string, L[]>()
@@ -1534,7 +1534,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     return collect(sum(batting), fields as unknown as Field<BattingGameLine & Club>[], hitDetail, () => true, none)
   }
   if (query.per === 'inning' && side === 'fielding') {
-    // A FIELDER'S HALF-INNING, a player's as a pitcher's inning is, or the club's when asked by the club.
+    // A FIELDER'S HALF-INNING, a player's as a pitcher's inning is, or the team's when asked by the team.
     // "Played" in the tally is the innings the fielder had a play charged in, as a fielding line exists
     // only for a night with one.
     type Filed = FieldingInningLine & { player_id: string }
@@ -1545,9 +1545,9 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     return collect<Filed>(lines, fields, fieldInningDetail, () => true, { field: 'pa', own: [], min: undefined })
   }
   if (query.per === 'inning' && side === 'hitting') {
-    // A CLUB'S HALF-INNING, filed under the club: its row has no player, and its tally is clubs. The
+    // A TEAM'S HALF-INNING, filed under the club: its row has no player, and its tally is teams. The
     // line is keyed `club:<id>` so it can never collide with a player's id, and named through
-    // `opts.clubName`. "Played" in the tally is the club's half-innings at the plate.
+    // `opts.clubName`. "Played" in the tally is the team's half-innings at the plate.
     type FiledInning = TeamInningLine & { player_id: string }
     const lines = (opts.teamInnings ?? []).map((l): FiledInning => ({ ...l, player_id: `${CLUB_KEY}${l.team_id}` }))
     const fields = allFields(side).filter(f => askable(side, f, 'inning')) as unknown as Field<FiledInning>[]
@@ -1565,8 +1565,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       { field: 'ip', own: [], min: undefined })
   }
   if (query.per === 'pa') {
-    // ONE LINE, FILED UNDER WHICHEVER SIDE IS ASKING: the batter and the club batting on Hitting, the
-    // pitcher and the club in the field on Pitching. A plate appearance with nobody to file it under
+    // ONE LINE, FILED UNDER WHICHEVER SIDE IS ASKING: the batter and the team batting on Hitting, the
+    // pitcher and the team in the field on Pitching. A plate appearance with nobody to file it under
     // (a name the feed did not resolve) is left out of that side, as a box-score line with no player
     // would be. No fielding side. "Played" in the tally is plate appearances.
     const pas = side === 'fielding' ? [] : opts.plateAppearances ?? []
@@ -1635,7 +1635,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       if (!l.batter_id) continue
       if (query.pitcherId && l.pitcher_id !== query.pitcherId) continue
       if (!situationFields.every(({ c, f }) => !!f && passes(f.value(l), c))) continue
-      // A club's season in the situation is its batters' trips, filed under the club.
+      // A team's season in the situation is its batters' trips, filed under the team.
       const who = query.byClub ? (l.batting_team ? `${CLUB_KEY}${l.batting_team}` : null) : l.batter_id
       if (!who) continue
       const key = `${l.game_id}|${who}`
@@ -1656,8 +1656,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       undefined, undefined, query.conditions.filter(c => !PA_CUT_KEYS.has(c.field)))
   }
   if (season && query.byClub) {
-    // A CLUB'S SEASON: its games (`sum`), each with the two-out runs its half-innings scored, summed
-    // again by the club. No qualifier: every club has played its whole schedule.
+    // A TEAM'S SEASON: its games (`sum`), each with the two-out runs its half-innings scored, summed
+    // again by the team. No qualifier: every team has played its whole schedule.
     const r2 = new Map<string, number>()
     for (const l of opts.teamInnings ?? []) r2.set(`${l.game_id}|${l.team_id}`, (r2.get(`${l.game_id}|${l.team_id}`) ?? 0) + l.r2)
     const clubGames = sum(batting).map(l => ({ ...l, r2: r2.get(l.id) ?? 0 }))
@@ -1673,7 +1673,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     })
     : batting
   // The streaks run over every line handed in, before any cut: a streak through a game against
-  // another club is still one streak.
+  // another team is still one streak.
   const lines = season ? withTotals : markStreaks(withTotals, new Map(finals.map(g => [g.id, g])))
   return collect(lines, [...HIT_FIELDS, ...(season ? [] : HIT_STREAK_FIELDS), ...HIT_SEASON_FIELDS, ...(totals ? playFields(side) : [])] as Field<BattingGameLine>[],
     season ? hitSeasonDetail as (l: BattingGameLine) => string : hitDetail,
@@ -1682,7 +1682,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
 }
 
 /** Whether a query's stretch can be asked: a player's season on Hitting or Pitching, from the box
- *  scores (not one summed from plate appearances, and not a club's). */
+ *  scores (not one summed from plate appearances, and not a team's). */
 export function finderStretchApplies(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'conditions' | 'byClub' | 'hand' | 'pitcherId'>): boolean {
   return q.per === 'season' && side !== 'fielding' && !q.byClub && !seasonFromPas(side, q)
 }
@@ -1713,7 +1713,7 @@ const INNING_TOKEN = 'inning'
 // And a plate appearance: `q=pa~hr.gte.1~balls.eq.0~scount.eq.2`. Never confused with the `pa` field,
 // whose part always carries an operator after it.
 const PA_TOKEN = 'pa'
-/** A club's whole game: `q=club~r.gte.10`. */
+/** A team's whole game: `q=club~r.gte.10`. */
 const CLUB_TOKEN = 'club'
 /** Fielding by the inning, filed under the club: `q=clubinning~e.gte.2`. */
 const CLUB_INNING_TOKEN = 'clubinning'
@@ -1854,7 +1854,7 @@ export function finderMonths(games: Iterable<{ game_date: string }>): number[] {
   return [...seen].sort((a, b) => a - b)
 }
 
-/** Whether a `q` value asks fielding by the inning, or hitting by the season, filed under the club
+/** Whether a `q` value asks fielding by the inning, or hitting by the season, filed under the team
  *  (`FinderQuery.byClub`). */
 export function decodeFinderByClub(raw: string | null): boolean {
   const lead = raw?.split(COND_SEP)[0]
@@ -1938,7 +1938,7 @@ export function describeFinderConditions(
   const innWords: Record<FinderOp, (v: number) => string> = {
     eq: v => `${ordinal(v)} inning`, gte: v => `${ordinal(v)} inning or later`, lte: v => `Through the ${ordinal(v)}`,
   }
-  // A club's half-inning says its score the same way: "Took the lead", "Down 2 or more".
+  // A team's half-inning says its score the same way: "Took the lead", "Down 2 or more".
   if (q.per === 'inning' && side === 'hitting') said.tooklead = v => (v === 1 ? 'Took the lead' : 'Did not take the lead')
   const pair = balls && strikes ? [q.conditions.indexOf(balls), q.conditions.indexOf(strikes)] : []
   return q.conditions.flatMap((c, i) => {
@@ -1966,7 +1966,7 @@ export function describeFinderQuery(side: FinderBoardSide, q: Pick<FinderQuery, 
   const parts = describeFinderConditions(side, q).map(p => p.text)
   return parts.length ? parts.join(' and ')
     : q.per === 'season' ? 'every season line' : q.per === 'inning' ? 'every inning'
-    : q.per === 'pa' ? 'every plate appearance' : q.per === 'club' ? 'every club game' : 'every game line'
+    : q.per === 'pa' ? 'every plate appearance' : q.per === 'club' ? 'every team game' : 'every game line'
 }
 
 /** When the matches happened: "Sep 2" for one night, "Jun 5 to Sep 2" for more, each with its year
@@ -1996,7 +1996,7 @@ export function finderSpanText(span: FinderResult['span']): string {
  * The one row `finderAnswerText` names, when it names one: the only match ("Once · Aug 22"), or the
  * record held alone ("Record 3 · Kelsie Whitmore, Aug 3"). That night, or that play, IS the answer,
  * so the search row opens it rather than a board listing one row. Null for a season (a player, not a
- * night), a club's record, a tie, and a streak, whose row is only the game the run ended in.
+ * night), a team's record, a tie, and a streak, whose row is only the game the run ended in.
  */
 export function finderAnswerRow<P extends LeaguePlayer, G extends LeagueGame>(
   result: FinderResult<P, G>, query: Pick<FinderQuery, 'per' | 'conditions'>,
@@ -2030,7 +2030,7 @@ export function finderAnswerText(result: FinderResult, side: FinderBoardSide, qu
   // ACROSS SEASONS A DATE SAYS ITS YEAR, and a season says which one: "Sep 2" of which year.
   const day = answerDay(result)
   const whose = (r: FinderRow) => (r.season != null ? `${r.name}, ${r.season}` : r.name)
-  // A CLUB'S GAMES WITH NOTHING ASKED ARE ITS RECORD: "Hunters at home", "Queens last 10" read "6–4".
+  // A TEAM'S GAMES WITH NOTHING ASKED ARE ITS RECORD: "Hunters at home", "Queens last 10" read "6–4".
   // Every match is counted, so `result` must be uncapped here too.
   if (query.per === 'club' && query.conditions.length === 0) {
     const won = result.rows.filter(r => (r.values.won ?? 0) > 0).length

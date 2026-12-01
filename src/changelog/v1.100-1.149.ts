@@ -40,7 +40,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'One Game Center for both leagues',
-        full:  "MLB's Game Center now draws its box score and play-by-play the way WPBL's does: centered columns, totals under the club's color, and each play ending in the bases and outs it left.",
+        full:  "MLB's Game Center now draws its box score and play-by-play the way WPBL's does: centered columns, totals under the team's color, and each play ending in the bases and outs it left.",
       },
       {
         short: 'MLB: OPS+ and ERA+ adjust for the park',
@@ -178,7 +178,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB: compare any season',
-        full:  "MLB's Compare is no longer this season only. Pick a year on a player page, tap Compare, and the comparison, the players on offer and the head-to-head are all from that season, with each player shown on the club they played for that year.",
+        full:  "MLB's Compare is no longer this season only. Pick a year on a player page, tap Compare, and the comparison, the players on offer and the head-to-head are all from that season, with each player shown on the team they played for that year.",
       },
     ],
   },
@@ -212,7 +212,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL: a Fielding board in Stats',
-        full:  'Stats has a Fielding tab beside Players and Teams: fielding percentage, total chances, putouts, assists, errors, double plays, passed balls and stolen bases allowed for every player, sortable like the other boards. A fielder qualifies after playing two thirds of their club\'s games.',
+        full:  'Stats has a Fielding tab beside Players and Teams: fielding percentage, total chances, putouts, assists, errors, double plays, passed balls and stolen bases allowed for every player, sortable like the other boards. A fielder qualifies after playing two thirds of their team\'s games.',
       },
     ],
   },
@@ -286,7 +286,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'New MLB player pages',
-        full:  'MLB player pages are rebuilt on the same card as WPBL players: the club header with awards, the full season line with league ranks, a game log you can open games from, advanced stats, splits, the pitch mix, a career table, the trend chart, fielding and the contract. Two-way players get a tab for each role on a phone.',
+        full:  'MLB player pages are rebuilt on the same card as WPBL players: the team header with awards, the full season line with league ranks, a game log you can open games from, advanced stats, splits, the pitch mix, a career table, the trend chart, fielding and the contract. Two-way players get a tab for each role on a phone.',
       },
       {
         short: 'Pick any season, or the whole career',
@@ -302,7 +302,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Tidier player headers',
-        full:  'Back, the team name, Follow, Compare and Copy link now share one style across player and game pages, awards sit on a single row with a +N for the rest, and several clubs use their right colors in the header, including the Dodgers in blue and white.',
+        full:  'Back, the team name, Follow, Compare and Copy link now share one style across player and game pages, awards sit on a single row with a +N for the rest, and several teams use their right colors in the header, including the Dodgers in blue and white.',
       },
       {
         short: 'Players and games open beside the page',
@@ -418,7 +418,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Every MLB playoff series has its own page',
-        full:  'Tap a series in the bracket for every game with its winning and losing pitchers, the next game\'s starters and TV, the series leaders, how the two clubs met over the summer, and who the winner plays next. Each series has a link of its own you can share.',
+        full:  'Tap a series in the bracket for every game with its winning and losing pitchers, the next game\'s starters and TV, the series leaders, how the two teams met over the summer, and who the winner plays next. Each series has a link of its own you can share.',
       },
       {
         short: 'Copy a short link to MLB games and players',
@@ -568,7 +568,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Real links for every MLB page',
-        full:  'Every MLB tab, club and player now has an address of its own, like /mlb/standings, /mlb/teams/cubs or a player\'s name, so a link you copy opens exactly that page and the tabs open in a new tab. Old links still work.',
+        full:  'Every MLB tab, team and player now has an address of its own, like /mlb/standings, /mlb/teams/cubs or a player\'s name, so a link you copy opens exactly that page and the tabs open in a new tab. Old links still work.',
       },
     ],
   },
@@ -657,7 +657,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Choosing a team takes one line',
-        full:  'With no team followed, MLB Home shows a short invitation instead of all 30 logos. Choose a team opens a sheet grouped by division, with the clubs still in the postseason marked.',
+        full:  'With no team followed, MLB Home shows a short invitation instead of all 30 logos. Choose a team opens a sheet grouped by division, with the teams still in the postseason marked.',
       },
       {
         short: 'Milestones are dated the day they happened',
@@ -697,15 +697,15 @@ export const ENTRIES: ChangelogEntry[] = [
   {
     version: '1.107.0',
     date:    '2026-09-30',
-    title:   'Scorigami: play the season, in club colors',
+    title:   'Scorigami: play the season, in team colors',
     changes: [
       {
         short: 'Watch the grid fill in',
         full:  'Press Play on the Scorigami page and the grid fills in one final at a time, in the order the games were played, with the date ticking along above it. Pause and Play pick up where you left off.',
       },
       {
-        short: 'Club colors on every score',
-        full:  'Each square is split between the two clubs in the first game that ended on that score, the winner lower left. A switch above the grid turns it back to the single-color version, and the page remembers which you chose.',
+        short: 'Team colors on every score',
+        full:  'Each square is split between the two teams in the first game that ended on that score, the winner lower left. A switch above the grid turns it back to the single-color version, and the page remembers which you chose.',
       },
       {
         short: 'A simpler Scorigami page',
@@ -735,8 +735,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'A player\'s page shows the clips they are in, each labeled with the game and inning where we could tell.',
       },
       {
-        short: 'Filter clips by club',
-        full:  'The Clips shelf on Watch can be narrowed to one club, each clip carries its club\'s badge, and a clip from a game says which one, with a link to the box score.',
+        short: 'Filter clips by team',
+        full:  'The Clips shelf on Watch can be narrowed to one team, each clip carries its team\'s badge, and a clip from a game says which one, with a link to the box score.',
       },
       {
         short: 'Watch is quicker on a phone',
@@ -789,7 +789,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Series wins show as dots, not a score',
-        full:  'The playoff cards on MLB Home showed each club\'s series wins as a number, laid out exactly like the scoreboard above them, so a series at 0-0 with game 1 on looked like a scoreless game. Wins are now dots, one per win the series needs, and every card says how many games it is.',
+        full:  'The playoff cards on MLB Home showed each team\'s series wins as a number, laid out exactly like the scoreboard above them, so a series at 0-0 with game 1 on looked like a scoreless game. Wins are now dots, one per win the series needs, and every card says how many games it is.',
       },
       {
         short: 'A live playoff game shows its score and inning',
@@ -815,7 +815,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Batter vs pitcher, league-wide',
-        full:  'A new page lists every WPBL batter\'s record against each pitcher faced at least three times, as three boards: batter edge, pitcher edge and most faced. Filter by club, or by regular season and playoffs, and tap any row for the full head-to-head. It is in the More menu.',
+        full:  'A new page lists every WPBL batter\'s record against each pitcher faced at least three times, as three boards: batter edge, pitcher edge and most faced. Filter by team, or by regular season and playoffs, and tap any row for the full head-to-head. It is in the More menu.',
       },
       {
         short: 'The season recap shows its most lopsided matchups',
@@ -823,7 +823,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Back returns you to the same board',
-        full:  'The board, club and season you picked are kept in the address, so coming back from a matchup, or opening a shared link, lands on the same list at the same place.',
+        full:  'The board, team and season you picked are kept in the address, so coming back from a matchup, or opening a shared link, lands on the same list at the same place.',
       },
       {
         short: 'Pages outside the tabs use the full width on phones',
@@ -853,7 +853,7 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'The game log and the matchup tables can be collapsed again after you expand them, and on a phone the tables now run edge to edge.',
       },
       {
-        short: 'Team records against each club no longer count playoff games',
+        short: 'Team records against each team no longer count playoff games',
         full:  'The head-to-head records on a WPBL team page were counting playoff games as regular season meetings. They now match the standings.',
       },
       {
@@ -869,7 +869,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Follow the MLB postseason round by round',
-        full:  'MLB Home and Standings now show the postseason bracket: every series with its seeds and wins, the next game and when it starts, live games as they happen, and a tap on any series to see it game by game. Clubs still to be decided show as the two that could get there, like HOU/CWS.',
+        full:  'MLB Home and Standings now show the postseason bracket: every series with its seeds and wins, the next game and when it starts, live games as they happen, and a tap on any series to see it game by game. Teams still to be decided show as the two that could get there, like HOU/CWS.',
       },
     ],
   },
@@ -884,7 +884,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'New Scores and Teams tabs for MLB',
-        full:  'Scores shows every game on a date and keeps live scores updating while you watch. Teams lists all thirty clubs by division. Leaderboards, the stats table and the charts are now three views inside one Stats tab.',
+        full:  'Scores shows every game on a date and keeps live scores updating while you watch. Teams lists all thirty teams by division. Leaderboards, the stats table and the charts are now three views inside one Stats tab.',
       },
       {
         short: 'Back closes an MLB game instead of leaving the page',

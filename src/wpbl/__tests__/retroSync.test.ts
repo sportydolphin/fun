@@ -71,8 +71,8 @@ describe('toDetails', () => {
       .toEqual({ temp: 72, sky: 'overcast', precip: 'drizzle', field: 'wet' })
   })
 
-  // The match key. Their id carries the home club and the date, but in their vocabulary.
-  it('resolves the match key into our club id and an ISO date', () => {
+  // The match key. Their id carries the home team and the date, but in their vocabulary.
+  it('resolves the match key into our team id and an ISO date', () => {
     expect(d.date).toBe('2026-08-01')
     expect(d.homeTeamId).toBe('NY')
   })
@@ -90,9 +90,9 @@ describe('toDetails', () => {
     expect(bare.temp_f).toBeNull()
   })
 
-  // A club code we do not recognize must not fall through to a default: the sync skips an
+  // A team code we do not recognize must not fall through to a default: the sync skips an
   // unmatched game, and silently attaching one game's crew to another is the failure to avoid.
-  it('refuses to guess at an unknown club code', () => {
+  it('refuses to guess at an unknown team code', () => {
     expect(toDetails({ id: 'X', info: { hometeam: 'XXX', date: '2026/08/12' } }).homeTeamId).toBeNull()
   })
 
@@ -222,9 +222,9 @@ play,1,0,davim201,01,SX,E6/G
 })
 
 describe('TEAM_CODES', () => {
-  // Four clubs, and a wrong entry here is invisible: the row writes, it just lands on the
-  // wrong game. Pinned against our own club ids.
-  it('covers all four clubs and maps to our ids', () => {
+  // Four teams, and a wrong entry here is invisible: the row writes, it just lands on the
+  // wrong game. Pinned against our own team ids.
+  it('covers all four teams and maps to our ids', () => {
     expect(TEAM_CODES).toEqual({ BSH: 'BOS', LAQ: 'LA', NYH: 'NY', SFF: 'SF' })
   })
 })

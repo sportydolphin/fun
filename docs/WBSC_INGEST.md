@@ -519,7 +519,7 @@ enters git.
     WPBL's league-neutral pieces in `src/ui` (the leader cards, the game center's box score and play
     by play, the player card's career tables), and the career tables are one component on both
     sections ([`WorldCupCareer.tsx`](../src/intl/WorldCupCareer.tsx)). A team's flag stands where a
-    club's logo would ([`flags.ts`](../src/intl/flags.ts), from `flag-icons`, MIT); Chinese Taipei
+    team's logo would ([`flags.ts`](../src/intl/flags.ts), from `flag-icons`, MIT); Chinese Taipei
     shows its code, since it plays under an Olympic flag no flag set carries. On a Spanish-speaking
     team a given name opening with María, Ana, Rosa, Luz, José, Flor or Sor keeps its second word
     ("María José", "Rosa Maria"). The names the display

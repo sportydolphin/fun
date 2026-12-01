@@ -121,7 +121,7 @@ function CompactGameCard({ game, myTeamId, label, labelColor, actionLabel, onAct
     <TeamLogo teamId={teamId} abbr={TEAM_ABBR[teamId] ?? ''} size={size}
       {...pressable(e => { e.stopPropagation(); onTeamClick?.(teamId) })}
       // The W/L ring through edge(): raw #22c55e measured 2.13:1 on the light page. The heavier
-      // width is what says "result" rather than "club".
+      // width is what says "result" rather than "team".
       ring={ringCol ? edge(ringCol) : undefined} ringWidth={ringCol ? 2.5 : undefined}
       sx={{
         cursor: onTeamClick ? 'pointer' : 'default',
@@ -386,7 +386,7 @@ function gameToFinalSummary(game: ScheduleGame, myTeamId: number): FinalGameSumm
 export function TeamScheduleStrip({ teamId, showSchedule, onScheduleClose, onPlayerClick, onTeamClick, collapsed }: {
   teamId:           number
   showSchedule?:    boolean
-  /** Draw no strip, only the sheets it opens: the full schedule, a preview, a box score. For a club
+  /** Draw no strip, only the sheets it opens: the full schedule, a preview, a box score. For a team
    *  whose season is over, whose card is one line but whose "Season" link still opens all of it. */
   collapsed?:       boolean
   onScheduleClose?: () => void

@@ -5,7 +5,7 @@
  * Sep 9, 2026: whether the league's feed flags a postseason game through `game_type` or
  * `counts_in_standings`. `countsInStandings()` in src/wpbl/season.ts deliberately FAILS OPEN,
  * excluding a game only on positive evidence and counting everything it does not recognize,
- * because the alternative renders four clubs at 0-0 the day the feed renames its game types.
+ * because the alternative renders four teams at 0-0 the day the feed renames its game types.
  * That is the right failure direction and it has a price: if the feed marks a semifinal as
  * nothing in particular, the site silently folds 7 to 11 postseason games into every
  * leaderboard, every player page, the OG cards and the Discord `/player` card, and the
@@ -104,7 +104,7 @@ export interface Disagreement {
  *     This is the one the whole file was written for.
  *   excluded-regular: a game before the postseason that the feed says does not count, which
  *     drops a real regular-season game out of the standings. Less likely and just as quiet:
- *     it would read as a club having played fewer games than it has.
+ *     it would read as a team having played fewer games than it has.
  *
  * Exported and pure so the rules can be tested without a live feed, which matters more here
  * than usual: this code's whole job happens on a day that has not arrived yet.

@@ -71,7 +71,7 @@ const ROUTES: Record<string, Seo> = {
   '/wpbl/standings': {
     title: "WPBL Standings 2026: Women's Pro Baseball League | sportydolphin.fun",
     description:
-      "Current WPBL standings: wins, losses, run differential and games back for all four Women's Pro Baseball League clubs.",
+      "Current WPBL standings: wins, losses, run differential and games back for all four Women's Pro Baseball League teams.",
   },
   '/wpbl/stats': {
     title: "WPBL Stat Leaders 2026: batting, pitching & fielding | sportydolphin.fun",
@@ -83,10 +83,10 @@ const ROUTES: Record<string, Seo> = {
     description:
       "All four Women's Pro Baseball League clubs: rosters, team stats, and results for the Firebells, Queens, Hunters and Heights.",
   },
-  // ONE PAGE PER CLUB, WRITTEN OUT RATHER THAN REGISTERED AT RUNTIME. A player page gets its
+  // ONE PAGE PER TEAM, WRITTEN OUT RATHER THAN REGISTERED AT RUNTIME. A player page gets its
   // tags through setDynamicSeo because there are 118 of them and their names arrive with a
-  // fetch; there are four clubs, they are not going to change mid-season, and a static entry
-  // needs no JavaScript to have run. Each targets the query a club can actually win, which is
+  // fetch; there are four teams, they are not going to change mid-season, and a static entry
+  // needs no JavaScript to have run. Each targets the query a team can actually win, which is
   // its own name plus what a reader wants under it, rather than "WPBL stats", where these
   // would only compete with /wpbl/stats and with each other.
   '/wpbl/teams/firebells': {
@@ -109,9 +109,9 @@ const ROUTES: Record<string, Seo> = {
     description:
       "The Boston Hunters in the 2026 Women's Pro Baseball League: full roster, team batting and pitching, every result, and how they have fared against each rival.",
   },
-  // The six season series, one per pairing of clubs, written out for the reason the four club
-  // pages are: six fixed pages need no fetch to describe. Each targets "<club> vs <club>", the
-  // query a rivalry can win; the page registers the same tags again once the clubs are read, so
+  // The six season series, one per pairing of teams, written out for the reason the four team
+  // pages are: six fixed pages need no fetch to describe. Each targets "<team> vs <team>", the
+  // query a rivalry can win; the page registers the same tags again once the teams are read, so
   // the wording here and in SeriesPage.tsx should move together.
   '/wpbl/series/firebells-vs-heights': {
     title: "Firebells vs Heights: the 2026 WPBL season series | sportydolphin.fun",
@@ -148,15 +148,15 @@ const ROUTES: Record<string, Seo> = {
   '/wpbl/players': {
     title: "WPBL Players 2026: full rosters | sportydolphin.fun",
     description:
-      "Every player in the 2026 Women's Pro Baseball League, by club, with a stats page for each: the Firebells, Queens, Hunters and Heights rosters in one list.",
+      "Every player in the 2026 Women's Pro Baseball League, by team, with a stats page for each: the Firebells, Queens, Hunters and Heights rosters in one list.",
   },
-  // The league as a subject rather than as a set of games: what it is, its clubs, and where the
+  // The league as a subject rather than as a set of games: what it is, its teams, and where the
   // players are from. The hometowns stay in the description because that is the query it can
   // plausibly win, a question no other site covering this league answers at all.
   '/wpbl/league': {
-    title: "About the WPBL: the league, its clubs and its players | sportydolphin.fun",
+    title: "About the WPBL: the league, its teams and its players | sportydolphin.fun",
     description:
-      "What the Women's Pro Baseball League is and how it works: four clubs, seven-inning games, the postseason format, and hometowns for all 118 players of the 2026 season, by country.",
+      "What the Women's Pro Baseball League is and how it works: four teams, seven-inning games, the postseason format, and hometowns for all 118 players of the 2026 season, by country.",
   },
   // The rules, and the only page in the section written for a question the WPBL itself does
   // not answer anywhere public: how a pitcher earns a win. Searched for, and currently
@@ -183,11 +183,11 @@ const ROUTES: Record<string, Seo> = {
   '/wpbl/rosters': {
     title: "WPBL 2027 rosters: re-signings and the draft | sportydolphin.fun",
     description:
-      "Who each Women's Pro Baseball League club has re-signed for 2027, out of the 10 each may keep from its 2026 roster, and who is headed for the 2027 WPBL Draft.",
+      "Who each Women's Pro Baseball League team has re-signed for 2027, out of the 10 each may keep from its 2026 roster, and who is headed for the 2027 WPBL Draft.",
   },
   // The season as a finished thing: leaders, the numbers that make this league its own, and the
   // plays that turned its games. Written for the query it can win in November, which is "WPBL
-  // 2026 season" rather than "WPBL stats", where /wpbl/stats and every club page already compete.
+  // 2026 season" rather than "WPBL stats", where /wpbl/stats and every team page already compete.
   //
   // One entry per finished season (WPBL_RECAP_YEARS). The bare /wpbl/season is the latest of them,
   // so it declares that year's URL as canonical; the page itself re-declares it once the schedule
@@ -250,7 +250,7 @@ const ROUTES: Record<string, Seo> = {
   '/wpbl/reading': {
     title: "WPBL reading: mary mustard and D.A. Espinoza on the league | sportydolphin.fun",
     description:
-      "Everything two independent writers have published about the Women's Pro Baseball League: mary mustard's towards a more perfect game and D.A. Espinoza's The Rising Fastball, newest first and filterable by writer and club.",
+      "Everything two independent writers have published about the Women's Pro Baseball League: mary mustard's towards a more perfect game and D.A. Espinoza's The Rising Fastball, newest first and filterable by writer and team.",
   },
   // Every video of the league in one place. Titled for what a reader searches ("WPBL highlights")
   // rather than for the page's own name, and it says plainly that the condensed games are a fan's.
@@ -326,9 +326,9 @@ const ROUTES: Record<string, Seo> = {
       'Sort every qualified MLB hitter or pitcher by any stat, for one season or across careers.',
   },
   [MLB_VIEW_PATHS.teamStats]: {
-    title: 'MLB Team Stats: batting, pitching and fielding for all 30 clubs | sportydolphin.fun',
+    title: 'MLB Team Stats: batting, pitching and fielding for all 30 teams | sportydolphin.fun',
     description:
-      'Every MLB club’s batting, pitching and fielding, side by side and sortable by any stat, for this season or any past one.',
+      'Every MLB team’s batting, pitching and fielding, side by side and sortable by any stat, for this season or any past one.',
   },
   [MLB_VIEW_PATHS.bests]: {
     title: 'MLB Single-Game Bests: the best games of the season | sportydolphin.fun',
@@ -348,17 +348,17 @@ const ROUTES: Record<string, Seo> = {
   [MLB_VIEW_PATHS.viz]: {
     title: 'MLB Charts: run differential, ERA vs OPS and payroll vs wins | sportydolphin.fun',
     description:
-      'MLB in charts: every club\'s run differential against its record, ERA against OPS, and payroll against wins.',
+      'MLB in charts: every team\'s run differential against its record, ERA against OPS, and payroll against wins.',
   },
   [MLB_VIEW_PATHS.reportCards]: {
     title: 'MLB Report Cards: streaks, wins above expected and roster ages | sportydolphin.fun',
     description:
-      'MLB report cards: the longest active hitting and scoreless streaks, the clubs winning more than their scoring says, the hardest schedules, the oldest rosters and the biggest payrolls.',
+      'MLB report cards: the longest active hitting and scoreless streaks, the teams winning more than their scoring says, the hardest schedules, the oldest rosters and the biggest payrolls.',
   },
   [MLB_VIEW_PATHS.teams]: {
-    title: 'MLB Teams: all 30 clubs, rosters and stats | sportydolphin.fun',
+    title: 'MLB Teams: all 30 teams, rosters and stats | sportydolphin.fun',
     description:
-      'All 30 Major League Baseball clubs by division: rosters, team batting and pitching, standings and leaders.',
+      'All 30 Major League Baseball teams by division: rosters, team batting and pitching, standings and leaders.',
   },
   // The rules and the abbreviations, as WPBL's glossary is. The title leads with the questions
   // people type ("how does a pitcher get a win"), and the FAQ markup is built from MLB_RULES for
@@ -376,8 +376,8 @@ const ROUTES: Record<string, Seo> = {
     description:
       'Put any two MLB players side by side: the season line, WAR, wRC+ and FIP, and every time the two have faced each other, this season, over their careers and in October.',
   },
-  // One per club, written from the routes table rather than registered at runtime, for the reason
-  // the WPBL clubs are: thirty fixed pages need no fetch to describe. A player page has thousands
+  // One per team, written from the routes table rather than registered at runtime, for the reason
+  // the WPBL teams are: thirty fixed pages need no fetch to describe. A player page has thousands
   // of possible addresses and a name that arrives with a fetch, so it goes through setDynamicSeo.
   ...Object.fromEntries(MLB_CLUBS.map(c => [`${MLB_TEAMS_BASE}/${c.slug}`, {
     title: `${c.name}: stats, roster and standings | sportydolphin.fun`,
@@ -465,18 +465,18 @@ const WPBL_VIDEO_SEO: Seo = {
   description: "A video from the Women's Pro Baseball League.",
 }
 
-// An MLB game before its sheet has the clubs to title it with (mlb/state/gameSeo.ts), and for a
+// An MLB game before its sheet has the teams to title it with (mlb/state/gameSeo.ts), and for a
 // crawler that reads the tags before the fetch lands. Better than the site default, which is about
-// both leagues and names neither game nor club.
+// both leagues and names neither game nor team.
 const MLB_GAME_SEO: Seo = {
   title: 'MLB Game Center: box score, play-by-play and win probability | sportydolphin.fun',
   description: 'An MLB game: the box score, every play, the line score and the win probability, live or final.',
 }
 
-// Until the bracket arrives and the sheet names the clubs (useSeriesSeo in SeriesSheet.tsx).
+// Until the bracket arrives and the sheet names the teams (useSeriesSeo in SeriesSheet.tsx).
 const MLB_SERIES_SEO: Seo = {
   title: 'MLB postseason series: every game, starters and leaders | sportydolphin.fun',
-  description: 'An MLB postseason series: every game, the next starters, the series leaders and how the two clubs compare.',
+  description: 'An MLB postseason series: every game, the next starters, the series leaders and how the two teams compare.',
 }
 
 // One page a season, so the season is the title: "2025 MLB postseason" is what a reader searches.

@@ -109,7 +109,7 @@ export function aggregateTracking(
   const pById = new Map<string, WpblPlayer>()
   for (const p of players) {
     // EVERY feed id she has held, not just the current one. The league mints a new player id
-    // per club and again for the postseason, and a tracking row is keyed on whichever was
+    // per team and again for the postseason, and a tracking row is keyed on whichever was
     // current when the pitch was thrown: mapping only `api_id` drops a traded pitcher's earlier
     // work onto the name matcher and, when two players share a name, onto nobody.
     for (const a of [...(p.api_ids ?? []), p.api_id]) if (a) byApi.set(a, p)

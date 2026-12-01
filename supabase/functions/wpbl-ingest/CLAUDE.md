@@ -14,21 +14,21 @@ What the league feed does that it never says, and what the ingest does about it.
   repair, and nothing can regenerate it: the repair replaces the old scoring and the feed
   only ever serves the current version, so rebuilding this table would empty it in silence.
 
-- **A CLUB'S FEED ID IS NOT THE CLUB EITHER, and the postseason proved it.** The league mints a
+- **A TEAM'S FEED ID IS NOT THE TEAM EITHER, and the postseason proved it.** The league mints a
   new team id per context exactly as it does per player: Boston is `9f08or2mffx81409` all regular
-  season and `rknw1oz8pl20apx4` in the bracket, same name, same club, both live in `/games` at
-  once. `wpbl_teams.api_id` held one id, so `wpbl-ingest` could map neither postseason club and
+  season and `rknw1oz8pl20apx4` in the bracket, same name, same team, both live in `/games` at
+  once. `wpbl_teams.api_id` held one id, so `wpbl-ingest` could map neither postseason team and
   pushed `unmapped team in <game>` into `summary.errors` for all four bracket games, every pass,
   for two days. **`summary.errors` did not then set `ok: false`**, so the run logged `ok: true` and
   the only surface that noticed was an amber chip on `/admin` that nobody was looking at. Since
   Oct 2026 any entry there makes the run `ok: false`, which pages with the first errors named;
   do not add an expected, routine error to it, or the alarm learns to be ignored. Game 1 was
   played on Sep 9, 2026 with no row on the site: no scoreboard line, no Game Center, no push, no
-  Discord recap. `wpbl_teams.api_ids` now holds every id a club has held and the ingest matches on
-  any of them; it also ADOPTS an unseen id whose feed name matches a club exactly, and persists it,
+  Discord recap. `wpbl_teams.api_ids` now holds every id a team has held and the ingest matches on
+  any of them; it also ADOPTS an unseen id whose feed name matches a team exactly, and persists it,
   because the next set the feed mints will otherwise fail the same silent way. Two things to keep
   from it. **The postseason player ids are new too** and resolve on `(team, name)`, which is only
-  safe because the club maps first: get the club wrong and every one of those lines forks a
+  safe because the team maps first: get the team wrong and every one of those lines forks a
   duplicate roster row. And **the feed sends `counts_in_standings: true` on postseason rows**, so
   the flag is useless here and `countsInStandings()` is holding the postseason out of the standings
   and every season total on its `game_type` backstop alone.
@@ -51,7 +51,7 @@ What the league feed does that it never says, and what the ingest does about it.
   first pitch, and the fix is not to touch the zone math, which was right the whole time.
   `applyLeagueStartTimes` in [`src/wpbl/startTimes.ts`](../../../src/wpbl/startTimes.ts) puts the
   league's own calendar (`wpbl_site_games`) over the feed's `start_time` for a game still
-  SCHEDULED, matched on the date and both clubs, and nothing else about the row. Applied in
+  SCHEDULED, matched on the date and both teams, and nothing else about the row. Applied in
   `WpblApp` rather than at `fetchWpblSchedule` where the section's three other schedule rules
   live, because it needs a second table the section deliberately does not wait on; the bell
   ([`notifications/gameStart.ts`](../../../src/wpbl/notifications/gameStart.ts)) and the push sender
@@ -116,13 +116,13 @@ What the league feed does that it never says, and what the ingest does about it.
   dropping them would blank the site. Only a list envelope with no numeric `count` stops the pass,
   because the truncation guard needs it. Two facts the contract had to learn from the real feed:
   `completed_at` is ABSENT, not `''`, until a game ends (so a final without it is the check), and an
-  undecided bracket game's box score has `''` for both club ids. **The import is a bare
+  undecided bracket game's box score has `''` for both team ids. **The import is a bare
   `'valibot'`**, mapped in this folder's `deno.json`; a test fails if its version leaves
   `package.json`'s, and `denoGraph.test.ts` fails on any bare import the map lacks.
 
 - **The league website's player fields changed shape in silence.** News Watch read
   `acf.player_status.value` and `acf.team_post.value`. On Nov 12, 2026 both became plain values,
-  the fallback turned every player into "no status, no club", and the 130 changes were taken for
+  the fallback turned every player into "no status, no team", and the 130 changes were taken for
   the league clearing its records: the fix that day was to Discord's rate limit. The source then
   watched nothing for ten days with a green run. `acfValue` in
   [`shared/newsWatch.js`](../../../shared/newsWatch.js) reads both shapes and throws on a third,

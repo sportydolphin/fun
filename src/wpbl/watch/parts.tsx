@@ -95,7 +95,7 @@ export function PosterTile({ video, vertical, queue, isNew, badge, footer, foote
   vertical?: boolean
   queue?: string[]
   isNew?: boolean
-  /** Drawn in the corner of a tall poster: its club. */
+  /** Drawn in the corner of a tall poster: its team. */
   badge?: React.ReactNode
   /** A line under a tall poster, saying why it is in the row. */
   footer?: string | null

@@ -52,7 +52,7 @@
 /wpbl/series/heights-vs-hunters/   /wpbl/series/heights-vs-hunters 301
 /wpbl/series/heights-vs-queens/    /wpbl/series/heights-vs-queens 301
 /wpbl/series/hunters-vs-queens/    /wpbl/series/hunters-vs-queens 301
-# A season series is one URL per pair, the two club slugs in alphabetical order. The other order
+# A season series is one URL per pair, the two team slugs in alphabetical order. The other order
 # is a permanent redirect rather than a second page. See WPBL_SERIES_BASE in src/wpbl/routes.ts.
 /wpbl/series/heights-vs-firebells  /wpbl/series/firebells-vs-heights 301
 /wpbl/series/hunters-vs-firebells  /wpbl/series/firebells-vs-hunters 301
@@ -127,11 +127,11 @@
 /wpbl/standings  /  200
 /wpbl/stats      /  200
 /wpbl/teams      /  200
-# ONE LINE PER CLUB, AND DELIBERATELY NOT A WILDCARD. The two wildcards below exist because a
-# player slug and a game slug live in the database and cannot be enumerated here; a club slug
+# ONE LINE PER TEAM, AND DELIBERATELY NOT A WILDCARD. The two wildcards below exist because a
+# player slug and a game slug live in the database and cannot be enumerated here; a team slug
 # can, because there are four of them. Written out, an unknown /wpbl/teams/<anything> matches
 # nothing and falls through to the real 404 with no edge-function check standing behind it,
-# which is the arrangement this file prefers everywhere it is possible. A fifth club means a
+# which is the arrangement this file prefers everywhere it is possible. A fifth team means a
 # line here, exactly like a sixth tab does, and routes.test.ts fails until it is added.
 /wpbl/teams/firebells /  200
 /wpbl/teams/queens    /  200
@@ -168,9 +168,9 @@
 /wpbl/watch/*    /  200
 # Not a tab either: see the note on WPBL_COMPARE_BASE in src/wpbl/routes.ts.
 /wpbl/compare    /  200
-# The six season series, ONE LINE PER PAIR AND NOT A WILDCARD, for the reason the clubs above give:
-# four clubs make six pairings, so an unknown /wpbl/series/<anything> falls through to the real 404
-# with no Function standing behind it. A fifth club means four more lines, and routes.test.ts
+# The six season series, ONE LINE PER PAIR AND NOT A WILDCARD, for the reason the teams above give:
+# four teams make six pairings, so an unknown /wpbl/series/<anything> falls through to the real 404
+# with no Function standing behind it. A fifth team means four more lines, and routes.test.ts
 # fails until they exist. No /wpbl/series index either; the bare path 404s.
 /wpbl/series/firebells-vs-heights  /  200
 /wpbl/series/firebells-vs-hunters  /  200
@@ -218,7 +218,7 @@
 # functions/mlb/[[path]].ts answering a real 404 for a path that names nobody before this is reached.
 /mlb/compare     /  200
 /mlb/compare/*   /  200
-# One line per club, as WPBL's four are: thirty is enumerable, so an unknown
+# One line per team, as WPBL's four are: thirty is enumerable, so an unknown
 # /mlb/teams/<anything> falls through to the real 404 with nothing standing behind it.
 /mlb/teams/angels           /  200
 /mlb/teams/diamondbacks     /  200

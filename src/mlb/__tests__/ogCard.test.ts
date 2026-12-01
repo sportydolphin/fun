@@ -19,7 +19,7 @@ describe('a shared MLB player link', () => {
     expect(card.title).toBe('Cal Raleigh stats, game log and career | sportydolphin.fun')
   })
 
-  it('quotes a traded player\'s season total, not the first club\'s half', () => {
+  it('quotes a traded player\'s season total, not the first team\'s half', () => {
     const splits = [
       { stat: { gamesPlayed: 26, inningsPitched: '158.2' } },
       { team: { name: 'Detroit Tigers' }, stat: { gamesPlayed: 16, inningsPitched: '96.2' } },
@@ -62,12 +62,12 @@ describe('a shared MLB player link', () => {
     expect(card.description).toBe('Stats, game log, splits and career for the Seattle Mariners on sportydolphin.fun.')
   })
 
-  it('points og:image at a 1200x630 headshot on the club color', () => {
+  it('points og:image at a 1200x630 headshot on the team color', () => {
     const url = mlbPlayerImage(663728, 136)
     expect(url).toContain('w_1200,h_630,c_pad')
     expect(url).toMatch(/b_rgb:[0-9a-f]{6},/i)
     expect(url).toContain('/people/663728/headshot/silo/current')
-    // No club (a free agent): a fixed navy rather than an invalid color, which the CDN would refuse.
+    // No team (a free agent): a fixed navy rather than an invalid color, which the CDN would refuse.
     expect(mlbPlayerImage(1, undefined)).toContain('b_rgb:0E2340,')
   })
 })

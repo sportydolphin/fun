@@ -6,14 +6,14 @@ import { ringColor, teamLogoBg, teamLogoSrc, teamLogoCrop } from '../lib/colorUt
 // Its own module, not Standings': Home, Milestone Watch, Survivor and the odds board draw it, and
 // importing it from the Standings page put that whole page's chunk on every Home landing.
 //
-// THE ONE MLB CLUB BADGE. `LogoBubble` and the leaderboard's own `TeamLogo` folded into this in
+// THE ONE MLB TEAM BADGE. `LogoBubble` and the leaderboard's own `TeamLogo` folded into this in
 // Oct 2026, along with a dozen circles written inline; the drawing is src/ui/ClubBadge.tsx, shared
-// with WPBL's TeamBadge. This only says which art and colors a club gets in each theme:
+// with WPBL's TeamBadge. This only says which art and colors a team gets in each theme:
 //   • Light mode: full-color primary logo on a white center.
 //   • Dark mode: per-team locked-in bg / ring / logo (TEAM_ICON_STYLE).
-// The team-color ring carries the club's identity in both.
+// The team-color ring carries the team's identity in both.
 
-/** `size` is the badge's outer width in chrome px. `ring` overrides the club's ring color (a W/L
+/** `size` is the badge's outer width in chrome px. `ring` overrides the team's ring color (a W/L
  *  result, a hero card's ink); pass it already at 3:1, through `edge()`. */
 export function TeamLogo({ teamId, abbr, size = 28, ring, ...rest }: {
   teamId: number; abbr: string
@@ -24,7 +24,7 @@ export function TeamLogo({ teamId, abbr, size = 28, ring, ...rest }: {
   const isDark = useDark()
   return (
     <ClubBadge {...rest} size={size} alt={abbr}
-      // No club (id 0, as the leaderboards' loading rows carry) asks for no image: mlbstatic has
+      // No team (id 0, as the leaderboards' loading rows carry) asks for no image: mlbstatic has
       // no 0.svg, and every load of /mlb logged a 404 for it.
       src={teamId > 0 ? teamLogoSrc(teamId, isDark) : undefined} bg={teamLogoBg(teamId, isDark)}
       ring={ring ?? ringColor(teamId, isDark)} logoTransform={teamLogoCrop(teamId, isDark)}

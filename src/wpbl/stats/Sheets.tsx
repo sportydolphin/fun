@@ -204,7 +204,7 @@ export function StatsSheet({ tab, onTab, side, sort, filter, filtersSet, onClose
 
 // The two filters, on a phone, in one sheet.
 //
-// Rows rather than tiles: there are only seven, and a club wants its badge and its whole name
+// Rows rather than tiles: there are only seven, and a team wants its badge and its whole name
 // rather than three letters.
 export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, roster = null, qualified, onQualified, scope, onScope, season, seasons, onSeason, offerAll = false, showWho, showQualified = true, bar }: {
   teams: WpblTeam[]
@@ -249,7 +249,7 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
         </SheetGroup>
       )}
 
-      {/* BEFORE THE CLUB, because it is the wider cut: it changes which GAMES everything
+      {/* BEFORE THE TEAM, because it is the wider cut: it changes which GAMES everything
           below is counted from, where the other two only choose who to list out of them. */}
       {scope && (
         <SheetGroup title="Games">

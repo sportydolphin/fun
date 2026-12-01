@@ -3,7 +3,7 @@ import { countsInStandings } from '../season'
 
 // The seeding race: what the remaining regular-season games actually decide.
 //
-// All four clubs qualify for the postseason, so a clinch tracker or a playoff-odds board has
+// All four teams qualify for the postseason, so a clinch tracker or a playoff-odds board has
 // nothing to say, which is why both stay parked. Seeding is the opposite: the standings order
 // IS the bracket (1v4 and 2v3 in the semifinals), and it is the only thing the last games
 // decide.
@@ -21,7 +21,7 @@ export interface WpblSeedRow {
   seed: number
   wins: number
   losses: number
-  /** Regular-season games this club has left to play (live counts as unplayed). */
+  /** Regular-season games this team has left to play (live counts as unplayed). */
   remaining: number
   /** Wins if it takes every one of them. The ceiling every magic number is measured against. */
   maxWins: number
@@ -35,7 +35,7 @@ export interface WpblSeedRow {
   magic: number | null
   /** The same number for the BEST seed still reachable, which is the only figure the bottom
    *  seed has: it holds nothing, so "N to lock 4th" is vacuous while "N to reach 3rd" is the
-   *  whole of its remaining season. null when the club is already in the best seat it can
+   *  whole of its remaining season. null when the team is already in the best seat it can
    *  reach, where `magic` is the number that matters instead. Never both on screen at once. */
   climbMagic: number | null
   /** The best seed still mathematically reachable, and the worst it can still fall to.
@@ -79,7 +79,7 @@ export function magicOver(a: { wins: number }, b: { maxWins: number }): number {
  * to seed obviously do not seed themselves.
  */
 export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSeedRow[] {
-  // Remaining games per club, from the games that count toward the season record.
+  // Remaining games per team, from the games that count toward the season record.
   const left = new Map<string, number>(rows.map(r => [r.team.id, 0]))
   for (const g of games) {
     if (isPlayed(g) || !countsInStandings(g)) continue
@@ -101,8 +101,8 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
 
     // Magic to lock seed k = be guaranteed ahead of at least (N - k) of the others. So sort the
     // per-rival magic numbers and read off the (N - k)th smallest: the cheapest set of rivals
-    // that gets there. For the seed this club currently holds, k = seed, so it needs to hold off
-    // (N - seed) clubs, which for the bottom seed is none, hence null rather than a vacuous 0.
+    // that gets there. For the seed this team currently holds, k = seed, so it needs to hold off
+    // (N - seed) teams, which for the bottom seed is none, hence null rather than a vacuous 0.
     const perRival = others.map(o => magicOver(me.row, o)).sort((a, b) => a - b)
     const magicFor = (k: number) => {
       const needed = base.length - k
@@ -111,13 +111,13 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
     const magic = magicFor(me.seed)
 
     // Ceiling and floor, on the same "outright, no tiebreak" footing as the magic number. Best
-    // case: this club wins out, everyone else loses out, and a rival can still finish ahead if its
+    // case: this team wins out, everyone else loses out, and a rival can still finish ahead if its
     // CURRENT wins already match that ceiling. Worst case is the mirror image.
     const bestPossible = 1 + others.filter(o => o.row.wins >= me.maxWins).length
     const worstPossible = 1 + others.filter(o => o.maxWins >= me.row.wins).length
 
     // The climb is priced with the same function as the defense, deliberately: two formulas for
-    // "what does this club still need" would eventually disagree in front of a reader, and the
+    // "what does this team still need" would eventually disagree in front of a reader, and the
     // question is the same one asked about a different seed.
     const climbMagic = bestPossible < me.seed ? magicFor(bestPossible) : null
 
@@ -147,10 +147,10 @@ export function seedingRace(rows: WpblStandingRow[], games: WpblGame[]): WpblSee
 }
 
 /**
- * The head-to-head record between two clubs this regular season, and whether they still meet.
+ * The head-to-head record between two teams this regular season, and whether they still meet.
  *
  * `remaining` is the whole point of returning it. `computeStandings` breaks a tie on head to
- * head, so a club that leads the series is ahead on a tie TODAY, but a series with a game left
+ * head, so a team that leads the series is ahead on a tie TODAY, but a series with a game left
  * in it can still flip and the lead is not yet a fact. Only a completed series decides anything.
  *
  * Filtered exactly as `computeStandings` filters (decisive regular-season finals), because a
@@ -197,16 +197,16 @@ export function finishesAhead(
   // Nothing left for either of them, so there is nothing to reason about: `computeStandings`
   // has already sorted them on percentage, then head to head, then run differential, and
   // `seed` IS that order. This has to come first because the win comparisons below cannot see
-  // it: two clubs can finish level on WINS and not be level at all (1-3 against 1-6 is two
+  // it: two teams can finish level on WINS and not be level at all (1-3 against 1-6 is two
   // different seasons), and the wins-only rule reads that as an unresolved tie forever.
   if (me.remaining === 0 && rival.remaining === 0) return me.seed < rival.seed
 
   // COMPARED AS PERCENTAGES, NOT AS WINS, because that is what `computeStandings` sorts on and
   // a claim here that disagrees with the table beside it is worse than no claim. The two only
-  // coincide while every club has played the same number of games, which is not a property of
+  // coincide while every team has played the same number of games, which is not a property of
   // the fixture list: a postponement makes 9-5 and 7-3 two different orders depending on which
   // number you read. Cross-multiplied so the equality below is exact rather than a float
-  // comparison, and each club's final games played is fixed (`total`) whatever happens in them.
+  // comparison, and each team's final games played is fixed (`total`) whatever happens in them.
   const myTotal = me.wins + me.losses + me.remaining
   const rivalTotal = rival.wins + rival.losses + rival.remaining
   if (myTotal === 0 || rivalTotal === 0) return false
@@ -225,7 +225,7 @@ export function finishesAhead(
 }
 
 /**
- * The seed a club has mathematically clinched, or null while it can still move.
+ * The seed a team has mathematically clinched, or null while it can still move.
  *
  * A seed is clinched when EVERY rival is resolved one way or the other, and the seed is then
  * simply how many of them finish above. Deliberately separate from `bestPossible` /
@@ -236,7 +236,7 @@ export function finishesAhead(
 export function bestReachableSeed(seeds: WpblSeedRow[], games: WpblGame[], teamId: string): number {
   const me = seeds.find(s => s.team.id === teamId)
   if (!me) return 0
-  // Only the rivals who are GUARANTEED to finish above can hold a club down; everyone else is
+  // Only the rivals who are GUARANTEED to finish above can hold a team down; everyone else is
   // still catchable, on wins or on a tiebreak. This is `bestPossible` with the tiebreak added,
   // and it differs from it exactly where a tiebreak is the only route left: on Sep 3, 2026
   // Boston's `bestPossible` said 4th, and Boston could still draw level with New York at 6-9
@@ -256,29 +256,29 @@ export function clinchedSeeds(seeds: WpblSeedRow[], games: WpblGame[]): Map<stri
 }
 
 /** Which semifinal a seed lands in, as a letter: 1 and 4 play in A, 2 and 3 in B. Our own
- *  labels, not the league's, which names its games by date. They exist so the two clubs that
+ *  labels, not the league's, which names its games by date. They exist so the two teams that
  *  would meet carry a mark in common on a list sorted by seed, where they are never adjacent. */
 export function semifinalLabel(seed: number): string | null {
   const i = SEMIFINAL_PAIRS.findIndex(p => p.includes(seed))
   return i < 0 ? null : String.fromCharCode(65 + i)
 }
 
-/** Whether the whole order is settled: every club's seed is fixed, so the bracket above is
+/** Whether the whole order is settled: every team's seed is fixed, so the bracket above is
  *  the real bracket rather than a snapshot.
  *
  *  No separate "the schedule is empty" case, which looks like an omission and is not: with
  *  nothing left to play `maxWins` collapses onto `wins`, both range formulas reduce to the
- *  same count, and every club's range closes on its own. Two clubs finishing level on record
+ *  same count, and every team's range closes on its own. Two teams finishing level on record
  *  both land on the LOWER of their two seeds there, which is the pessimistic reading the rest
  *  of this module takes everywhere and does not affect the answer here. */
 export function bracketIsSet(seeds: WpblSeedRow[]): boolean {
   return seeds.length > 0 && seeds.every(s => s.bestPossible === s.worstPossible)
 }
 
-/** A remaining game between two clubs directly disputing a seed line. */
+/** A remaining game between two teams directly disputing a seed line. */
 export interface WpblSwingGame {
   game: WpblGame
-  /** The two clubs, better seed first. Both are in the standings order the card renders. */
+  /** The two teams, better seed first. Both are in the standings order the card renders. */
   higher: WpblSeedRow
   lower: WpblSeedRow
 }
@@ -286,8 +286,8 @@ export interface WpblSwingGame {
 /**
  * The games left that can still move the order, which is the fact a magic number cannot carry.
  *
- * A column of magic numbers says what each club needs and never says WHEN it gets decided. In a
- * four-club league most of the answer is one date: two of the clubs disputing a seed line play
+ * A column of magic numbers says what each team needs and never says WHEN it gets decided. In a
+ * four-team league most of the answer is one date: two of the teams disputing a seed line play
  * each other, and that game settles more than any other night left.
  *
  * TWO CONDITIONS, AND BOTH ARE DELIBERATELY STRICT.
@@ -297,7 +297,7 @@ export interface WpblSwingGame {
  * rest without a win model, and the point of this line is to name a game rather than to grade
  * every game. Adjacency is the one relationship a reader can check against the table above.
  *
- * OPEN, in the same outright sense the magic numbers use: neither club has yet clinched
+ * OPEN, in the same outright sense the magic numbers use: neither team has yet clinched
  * finishing ahead of the other. `magicOver` at 0 in either direction means the order between
  * them is already settled and the game, whoever wins it, decides nothing about their pairing.
  * That is what keeps a dead rubber off this line in the last week, which is exactly when the

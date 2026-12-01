@@ -255,7 +255,7 @@ describe('write-ins on the ballot', () => {
   })
 
   // The MVP race keys an unrostered name as `name:<lowercased>`, and a vote can outlive the
-  // player it named. Neither has a portrait, a club or a page to open.
+  // player it named. Neither has a portrait, a team or a page to open.
   it('leaves out a key that names nobody on the roster', () => {
     const out = withWriteIns(seeded('a'), { ...base, bucket: { a: 1, 'name:ghost': 50 } })
     expect(out.map(c => c.key)).toEqual(['a'])
@@ -328,10 +328,10 @@ describe('MVP and Pitcher do not card the same player', () => {
   })
 })
 
-describe('MVP puts every club on the ballot', () => {
-  // Four clubs, five hitters, and the club that leads has two of the top four. Taken straight
-  // off the race the first question of the ballot ran two deep into one club and left another
-  // with nobody, which reads to a fan of that club as a ballot that is not about them.
+describe('MVP puts every team on the ballot', () => {
+  // Four teams, five hitters, and the team that leads has two of the top four. Taken straight
+  // off the race the first question of the ballot ran two deep into one team and left another
+  // with nobody, which reads to a fan of that team as a ballot that is not about them.
   const clubbed = () => {
     const rank = [
       ['n1', 'Nina Alder', 'NY', 30],
@@ -355,7 +355,7 @@ describe('MVP puts every club on the ballot', () => {
     } as unknown as Parameters<typeof buildAwardBallot>[0]
   }
 
-  it('cards each club’s best hitter, in race order, rather than the top four names', () => {
+  it('cards each team’s best hitter, in race order, rather than the top four names', () => {
     const mvp = buildAwardBallot(clubbed()).find(e => e.award.id === 'mvp')
     expect(mvp!.candidates.map(c => c.key)).toEqual(['n1', 's1', 'b1', 'l1'])
     // The second-best hitter in the league is off the ballot only because a team-mate outranks
@@ -363,8 +363,8 @@ describe('MVP puts every club on the ballot', () => {
     expect(mvp!.candidates.map(c => c.key)).not.toContain('n2')
   })
 
-  // The fill pass: fewer clubs than slots must still fill the row rather than render a short one.
-  it('fills the row from the race when the clubs run out', () => {
+  // The fill pass: fewer teams than slots must still fill the row rather than render a short one.
+  it('fills the row from the race when the teams run out', () => {
     const mvp = buildAwardBallot(raced()).find(e => e.award.id === 'mvp')
     expect(mvp!.candidates.map(c => c.key)).toEqual(['b1', 'h1'])
   })
@@ -484,7 +484,7 @@ describe('the ballot closes at first pitch of the final', () => {
 describe('every manager on the ballot has a face', () => {
   // The four are hand-cropped out of the league's announcement graphics, so nothing regenerates
   // them and nothing else notices when one is missing: a manager whose art was never cut simply
-  // renders as two initials on a club color, on a tile that looks otherwise finished. That is
+  // renders as two initials on a team color, on a tile that looks otherwise finished. That is
   // the whole failure this pins. Keyed on `key` rather than on the name for the same reason the
   // vote is: the league can respell "Rachelle" and neither the stored vote nor the portrait
   // should move.
@@ -583,8 +583,8 @@ describe('the hand-picked Defensive Wizard shortlist', () => {
     expect(short?.candidates.map(c => c.name)).toEqual(WPBL_GLOVE_SHORTLIST.slice(1).map(n => n.name))
   })
 
-  // Two players of one name on one club is the case routes.ts already refuses to guess at.
-  it('refuses to guess between two players sharing a name on the same club', () => {
+  // Two players of one name on one team is the case routes.ts already refuses to guess at.
+  it('refuses to guess between two players sharing a name on the same team', () => {
     const twin = player({ id: 'twin', name: named[0].name, team_id: named[0].team_id })
     const names = glove(input({ players: [...named, twin] }))?.candidates.map(c => c.name)
     expect(names).not.toContain(named[0].name)
@@ -655,7 +655,7 @@ describe('what a catcher is carded on', () => {
   })
 
   // The narrative names the runner and never the thrower, so the catcher comes from the lineup.
-  it('credits nobody when the club used two catchers in that game', () => {
+  it('credits nobody when the team used two catchers in that game', () => {
     const second = player({ id: 'c2', name: 'Someone Else', team_id: her.team_id })
     const c = cardFrom(input([caught('Runner out at second c to 2b, caught stealing.')], {
       players: [...roster, second],

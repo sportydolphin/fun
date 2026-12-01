@@ -109,7 +109,7 @@ export function searchPlayers<T extends { name: string; jersey_number?: string |
   query: string, players: T[],
 ): SearchHit<T>[] {
   // A number is asked and answered before any name scoring runs. 21 of the league's numbers are
-  // worn by more than one player (one per club is the usual shape), so this is confident only
+  // worn by more than one player (one per team is the usual shape), so this is confident only
   // when exactly one person wears it: with four #7s the honest answer is the list, not a guess.
   const jersey = jerseyQuery(query)
   if (jersey) {

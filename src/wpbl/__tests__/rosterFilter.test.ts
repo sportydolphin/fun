@@ -44,14 +44,14 @@ describe('the 2027 roster filter', () => {
     for (const id of Object.values(ROSTERS_2026).flat()) expect(all.get(id) ?? null).toEqual(rosterStatus(id, MOVES, AFTER))
   })
 
-  it('puts a traded player on the club that got them, and never a 2026 club on its unsigned players', () => {
+  it('puts a traded player on the team that got them, and never a 2026 team on its unsigned players', () => {
     const all = rosterStatuses(MOVES, AFTER)
     const bos = { kind: 'club', teamId: 'BOS' } as const
     const ny = { kind: 'club', teamId: 'NY' } as const
     expect(matchesRosterFilter(bos, all.get(ZETT))).toBe(true)
     expect(matchesRosterFilter(ny, all.get(ZETT))).toBe(false)
     expect(matchesRosterFilter(ny, all.get(LAHNERS))).toBe(true)
-    // Sato is unplaced: her status carries LA, the 2026 club, and LA's 2027 roster must not list her.
+    // Sato is unplaced: her status carries LA, the 2026 team, and LA's 2027 roster must not list her.
     expect(all.get(SATO)?.kind).toBe('draft-eligible')
     expect(matchesRosterFilter({ kind: 'club', teamId: 'LA' }, all.get(SATO))).toBe(false)
     expect(matchesRosterFilter({ kind: 'any' }, all.get(SATO))).toBe(false)
@@ -59,7 +59,7 @@ describe('the 2027 roster filter', () => {
     expect(matchesRosterFilter({ kind: 'any' }, undefined)).toBe(false)
   })
 
-  it('offers only the clubs and statuses some listed player has', () => {
+  it('offers only the teams and statuses some listed player has', () => {
     const all = rosterStatuses(MOVES, AFTER)
     const c = rosterFilterChoices(all, [KELSIE, ZETT, LAHNERS, SATO])
     expect(c).toEqual({ any: true, clubs: ['BOS', 'NY', 'SF'], kinds: ['re-signed', 'traded', 'draft-eligible'] })
@@ -87,7 +87,7 @@ describe('the 2027 roster questions in search', () => {
     expect(parseRosterAsk('most hr draft eligible')).toMatchObject({ filter: { kind: 'unplaced' }, side: 'hitting', sort: 'hr' })
   })
 
-  it('reads a club only with the season beside it', () => {
+  it('reads a team only with the season beside it', () => {
     expect(parseRosterAsk('Boston 2027 roster')).toMatchObject({ filter: { kind: 'club', teamId: 'BOS' } })
     expect(parseRosterAsk('hunters next season')).toMatchObject({ filter: { kind: 'club', teamId: 'BOS' } })
     expect(parseRosterAsk('2027 rosters')).toMatchObject({ filter: { kind: 'any' } })

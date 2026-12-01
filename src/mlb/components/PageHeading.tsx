@@ -8,7 +8,7 @@ import { usePanelActive } from '../../lib/panelActive'
 // The ONE <h1> per MLB page, and who owns it.
 //
 // Until Oct 2026 only Scores and Teams had a heading. Standings, the three Stats boards, Charts,
-// Home and every player and club page had none, so a crawler asking "what is this page" got the
+// Home and every player and team page had none, so a crawler asking "what is this page" got the
 // toolbar, and a screen reader's heading list was empty. The same problem WPBL solved in
 // src/wpbl/PageHeading.tsx; the drawing is shared (src/ui/heading.tsx), the ownership is not, since
 // neither section imports the other and their overlays are built differently.

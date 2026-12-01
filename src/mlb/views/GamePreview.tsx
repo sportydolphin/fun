@@ -1,7 +1,7 @@
 // Game preview modal: the pre-game matchup card (probable pitchers, weather,
 // season-stat comparison bars) shown from the Scores scoreboard and the team
 // ScheduleStrip. MLB's binding of src/ui/gamePreview.tsx: it feeds StatsAPI's numbers, the
-// club logos, headshots and links, and fills the probable-starters slot only StatsAPI has.
+// team logos, headshots and links, and fills the probable-starters slot only StatsAPI has.
 
 import { useDark } from '../../ui/useDark'
 import { TeamLogo } from '../components/TeamLogo'
@@ -120,7 +120,7 @@ function hexHue(hex: string): number {
   return (h * 60 + 360) % 360
 }
 
-// Plenty of matchups are two navy clubs (MIN/CLE) or two red ones (BOS/STL), and
+// Plenty of matchups are two navy teams (MIN/CLE) or two red ones (BOS/STL), and
 // team colors would then be indistinguishable, and color is doing real work
 // here. When the hues are too close, both sides fall back to a colorblind-safe
 // blue/orange pair instead.
@@ -133,19 +133,19 @@ function comparisonColors(awayId: number, homeId: number, isDark: boolean): [str
   const h = accentColor(TEAM_BG[homeId] ?? '#444', isDark)
   const gap = Math.abs(hexHue(a) - hexHue(h))
   const hueGap = Math.min(gap, 360 - gap)
-  // Held to AA like the club colors above them (accentColor): these are printed as the numbers.
+  // Held to AA like the team colors above them (accentColor): these are printed as the numbers.
   return hueGap < MIN_HUE_GAP ? [textTone(FALLBACK_AWAY, isDark, isDark ? undefined : '#f6f7f9'), textTone(FALLBACK_HOME, isDark, isDark ? undefined : '#f6f7f9')] : [a, h]
 }
 
 // MLB's binding of the season comparison (the drawing is src/ui/gamePreview.tsx): StatsAPI's team
-// season stats, the club logos, and the hue check above, which WPBL's four clubs never need.
+// season stats, the team logos, and the hue check above, which WPBL's four teams never need.
 // Purely informational, so a failed fetch renders nothing rather than an error.
 export function TeamComparison({ away, home, sx, onTeamClick }: {
   away: { teamId: number; abbr: string }
   home: { teamId: number; abbr: string }
   /** The series sheet sets its own gutter and divider; the preview keeps these. */
   sx?: SxProps<Theme>
-  /** Open a club from its chip in the legend. */
+  /** Open a team from its chip in the legend. */
   onTeamClick?: (id: number) => void
 }) {
   const isDark = useDark()
@@ -181,7 +181,7 @@ export function TeamComparison({ away, home, sx, onTeamClick }: {
           <ComparisonBars
             away={side(away, awayColor)} home={side(home, homeColor)} defs={TEAM_STAT_DEFS}
             awayStats={awayStats} homeStats={homeStats} loading={loading}
-            footnote={`${CURRENT_SEASON} season · bar length = rank among all 30 clubs, longer is better`}
+            footnote={`${CURRENT_SEASON} season · bar length = rank among all 30 teams, longer is better`}
           />
         ),
       }]}
@@ -316,7 +316,7 @@ export function GamePreviewModal({ game, onClose, onPlayerClick, onTeamClick, on
               { label: 'K',    value: String(pitcher.k) },
             ].map(s => (
               <Box key={s.label} sx={{ textAlign: 'center' }}>
-                {/* 800, the comparison's own winner weight: at 900 a club accent on a tabular
+                {/* 800, the comparison's own winner weight: at 900 a team accent on a tabular
                     figure closes up its counters. */}
                 <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800, lineHeight: 1, color: accentText, letterSpacing: typePx(-0.3) }}>
                   {s.value}
@@ -412,7 +412,7 @@ export function GamePreviewModal({ game, onClose, onPlayerClick, onTeamClick, on
           </Box>
         </Box>
 
-        {/* How the two clubs stack up on the season */}
+        {/* How the two teams stack up on the season */}
         <TeamComparison away={game.away} home={game.home} onTeamClick={openTeam} />
     </ModalShell>
   )

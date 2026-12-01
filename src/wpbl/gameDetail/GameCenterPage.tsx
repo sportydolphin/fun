@@ -213,7 +213,7 @@ export function GameCenterPage({
           </>}
           right={<>
             <PageSection v="box" order={2}>
-              {/* Both clubs, and neither behind a switch: a box score is two teams. Side by side when
+              {/* Both teams, and neither behind a switch: a box score is two teams. Side by side when
                   the section is wide enough for two tables (one column of page, between `md` and
                   `lg`), one under the other in the right-hand column, which holds one. 24rem is the
                   floor, in rem because it is room reserved for type, and it is MEASURED: the widest
@@ -268,10 +268,10 @@ export function GameCenterPage({
 }
 
 /**
- * One club's heading above its own box score, for the side-by-side layout at `lg`.
+ * One team's heading above its own box score, for the side-by-side layout at `lg`.
  *
  * Drawn to match the ACTIVE `TeamSwitch` tab exactly: same badge, same 0.94rem at weight 800,
- * same 2px rule in the club's accent. They are the same object at two widths, one of which
+ * same 2px rule in the team's accent. They are the same object at two widths, one of which
  * happens also to be a control, and a reader who widens the window should recognize what they
  * were tapping a moment ago rather than meet a new thing.
  */
@@ -280,7 +280,7 @@ export function TeamHeading({ team }: { team: WpblTeam }) {
   return <BoxTeamHeading badge={<TeamBadge team={team} size={24} />} name={wpblFullName(team)} color={wpblAccent(team.id, isDark)} />
 }
 
-// The club switch over a phone's box score (src/ui/gameCenter.tsx, shared with MLB). The nickname
+// The team switch over a phone's box score (src/ui/gameCenter.tsx, shared with MLB). The nickname
 // alone on a phone ("Heights") so the two tabs share a line; "City Nickname" where there is room.
 export function TeamSwitch({ away, home, value, onChange }: {
   away: WpblTeam; home: WpblTeam

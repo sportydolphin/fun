@@ -17,9 +17,9 @@ import { winsNeeded, type WpblBracket, type BracketSeries } from './bracket'
  *      scored/allowed. Pythagenpat rather than a fixed 1.83 exponent because this league scores
  *      ~15 runs a game, three times a normal environment, and the exponent is supposed to track
  *      exactly that (it is `(runs per game)^0.287`).
- *   2. A single game's odds between two clubs from log5 on those strengths, then BLENDED with
- *      how the two clubs actually fared head to head this season. A four-club league plays the
- *      same pairing 10-15 times, a sample a 30-club league never produces, so the real results
+ *   2. A single game's odds between two teams from log5 on those strengths, then BLENDED with
+ *      how the two teams actually fared head to head this season. A four-team league plays the
+ *      same pairing 10-15 times, a sample a 30-team league never produces, so the real results
  *      deserve weight; but 12 games is still noisy, so the head-to-head is regressed toward the
  *      run-differential model by `n / (n + REGRESSION_GAMES)`. At a full season series that is
  *      ~55% actual, ~45% model; with two meetings it is almost all model.
@@ -52,10 +52,10 @@ const pairKey = (a: string, b: string): string => [a, b].sort().join('|')
 const clamp = (p: number): number => Math.min(0.95, Math.max(0.05, p))
 
 /**
- * A club's quality as a win expectation in (0,1), from its season runs.
+ * A team's quality as a win expectation in (0,1), from its season runs.
  *
  * Pythagenpat: exponent `((RF+RA)/G)^0.287`, then `RF^e / (RF^e + RA^e)`. Falls back to a coin
- * flip before a club has played (G=0) or scored (RF+RA=0), neither of which happens with a real
+ * flip before a team has played (G=0) or scored (RF+RA=0), neither of which happens with a real
  * 30-game season behind it but both of which a test or an empty state can hand us.
  */
 export function pythagenpat(runsFor: number, runsAgainst: number, games: number): number {
@@ -86,7 +86,7 @@ export function seriesWinProb(an: number, bn: number, p: number): number {
   return p * seriesWinProb(an - 1, bn, p) + (1 - p) * seriesWinProb(an, bn - 1, p)
 }
 
-/** The two clubs' regular-season record against each other, relative to the series' home/away
+/** The two teams' regular-season record against each other, relative to the series' home/away
  *  entrants. Null when they never met in the regular season (which cannot happen with a real
  *  schedule, but a test or a partial season can produce). */
 export interface HeadToHead { homeWins: number; awayWins: number }
@@ -98,29 +98,29 @@ export interface SeriesOdds {
   awayWinP: number
   /** P(home beats away in a single game), the blended input the series odds are built from. */
   gameHomeP: number
-  /** The season series between the two clubs, feeding gameHomeP and worth showing on its own. */
+  /** The season series between the two teams, feeding gameHomeP and worth showing on its own. */
   h2h: HeadToHead | null
-  /** The club that loses the series with its next loss, or null if neither is on the brink. */
+  /** The team that loses the series with its next loss, or null if neither is on the brink. */
   eliminationFor: WpblTeam | null
-  /** The club that wins the series with its next win, or null if neither can clinch yet. */
+  /** The team that wins the series with its next win, or null if neither can clinch yet. */
   clinchFor: WpblTeam | null
 }
 
 export interface TitleOdds {
   team: WpblTeam
   seed: number | null
-  /** P(this club wins the championship), from where the bracket stands now. */
+  /** P(this team wins the championship), from where the bracket stands now. */
   p: number
 }
 
 export interface WpblPostseasonOdds {
   semifinals: SeriesOdds[]     // aligned with bracket.semifinals
   championship: SeriesOdds | null
-  /** Every club's title chance, highest first. Sums to ~1 across the four. */
+  /** Every team's title chance, highest first. Sums to ~1 across the four. */
   title: TitleOdds[]
 }
 
-/** Regular-season head-to-head wins per club, keyed on the unordered team pair. Postseason games
+/** Regular-season head-to-head wins per team, keyed on the unordered team pair. Postseason games
  *  are excluded (they are the series being priced, not evidence of season strength) exactly as
  *  the rating excludes them. */
 export function regularH2H(games: WpblGame[]): Map<string, Map<string, number>> {
@@ -170,7 +170,7 @@ function freshSeriesP(round: BracketSeries['round'], pHome: number): number {
   return seriesWinProb(need, need, pHome)
 }
 
-/** Odds for one concrete series, from its current win count, the two clubs' ratings, and their
+/** Odds for one concrete series, from its current win count, the two teams' ratings, and their
  *  season head-to-head. */
 function oddsForSeries(
   s: BracketSeries,
@@ -188,7 +188,7 @@ function oddsForSeries(
     ? (s.winner.id === s.home.team.id ? 1 : 0)
     : seriesWinProb(need - s.home.wins, need - s.away.wins, gameHomeP)
 
-  // Stakes are deterministic on the count: a club is on the brink when its opponent is one win
+  // Stakes are deterministic on the count: a team is on the brink when its opponent is one win
   // from the series, and can clinch when it is itself one win away. A decided series has neither.
   let eliminationFor: WpblTeam | null = null
   let clinchFor: WpblTeam | null = null
@@ -208,9 +208,9 @@ function oddsForSeries(
  * Two cases for the title, both exact:
  *  - Both finalists known (the final is set, whether or not it has started): the two of them get
  *    their championship-series odds read off the current count, everyone else gets 0.
- *  - Otherwise: each club's title chance is P(it wins its own semifinal) times the chance it then
+ *  - Otherwise: each team's title chance is P(it wins its own semifinal) times the chance it then
  *    beats whoever comes out of the other semifinal, that opponent being a distribution over the
- *    other semifinal's two clubs weighted by their own series odds. The final is priced fresh
+ *    other semifinal's two teams weighted by their own series odds. The final is priced fresh
  *    (0-0) because it cannot have started while a semifinal is still open.
  */
 export function postseasonOdds(
@@ -230,7 +230,7 @@ export function postseasonOdds(
   const semiOdds = bracket.semifinals.map(s => oddsForSeries(s, rating, h2h))
   const champOdds = oddsForSeries(bracket.championship, rating, h2h)
 
-  // Collect the four semifinal clubs with the probability each REACHES the final.
+  // Collect the four semifinal teams with the probability each REACHES the final.
   interface Finalist { team: WpblTeam; seed: number | null; reachP: number; semi: number }
   const finalists: Finalist[] = []
   bracket.semifinals.forEach((s, i) => {

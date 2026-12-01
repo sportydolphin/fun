@@ -4,7 +4,7 @@
 // WPBL built these (src/wpbl/Compare.tsx, where the reasoning behind each choice still sits beside
 // the data it is fed) and they moved here on Oct 9, 2026 for MLB's page, so the two leagues'
 // comparisons cannot drift into two designs. What differs between them is only what the leagues
-// differ on: the stats in each block, the portrait and club badge, and what a head-to-head is
+// differ on: the stats in each block, the portrait and team badge, and what a head-to-head is
 // built from. Every part takes those as props and knows nothing about either league.
 
 import React, { useMemo, useState } from 'react'
@@ -70,9 +70,9 @@ export function CompareHead({ name, href, portrait, badge, subline, onNavigate, 
   href: string
   /** 64px of chrome: the league's own portrait. */
   portrait: React.ReactNode
-  /** The club's badge, 18px, or nothing for a free agent. */
+  /** The team's badge, 18px, or nothing for a free agent. */
   badge?: React.ReactNode
-  /** The club's nickname and the position, on one line under the name. */
+  /** The team's nickname and the position, on one line under the name. */
   subline: string
   onNavigate: (to: string) => void
   /** "Change": keeps the OTHER player and goes back to the picker to replace this one. A word and
@@ -386,7 +386,7 @@ export function duelLine(m: { pa: number; ab: number; h: number; hr: number; bb:
 export interface ComparePick {
   key: string
   name: string
-  /** The club's badge, 20px. */
+  /** The team's badge, 20px. */
   badge?: React.ReactNode
   position: string | null
   /** The sort key, printed, so the order explains itself: innings for a pitcher, PA for a hitter. */
@@ -403,7 +403,7 @@ const PICK_ROW = {
 
 /**
  * Choosing a player: a FLAT SEARCHABLE LIST, since the comparison a reader wants is usually across
- * clubs. The order is the caller's and typing only filters it, floating names that START with what
+ * teams. The order is the caller's and typing only filters it, floating names that START with what
  * was typed. `limit` caps the rows drawn with no query (a league of 1,500 is not a list anybody
  * scrolls), and says so under them, since a silent cap would hide players with no sign they exist.
  */

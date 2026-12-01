@@ -94,7 +94,7 @@ describe('live notes: the 2026 season replayed', () => {
   })
 
   // MLB keeps game streaks to the regular season, and a playoff game counted would also put four
-  // clubs' series into a league-wide "longest" that no regular-season run could match.
+  // teams' series into a league-wide "longest" that no regular-season run could match.
   it('keeps game streaks out of the postseason', () => {
     const byId = new Map(games.map(g => [g.id, g]))
     const game = all.filter(n => /^streak(?:-end)?:(?:hit|ob|hr|win|loss)$/.test(n.kind))
@@ -116,7 +116,7 @@ describe('live notes: the 2026 season replayed', () => {
     expect(mine.players[0]).toBe(crew.players[0])
   })
 
-  it("counts each club's wins in its own history only", () => {
+  it("counts each team's wins in its own history only", () => {
     const firsts = all.filter(n => n.kind === 'win' && n.nth === 1 && n.lens === 'club')
     expect(firsts).toHaveLength(teams.length)
     expect(all.some(n => n.kind === 'win' && n.lens === 'league')).toBe(false)

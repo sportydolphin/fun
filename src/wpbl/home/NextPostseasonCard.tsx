@@ -16,7 +16,7 @@ import { Countdown } from './shared'
  *  AN IF-NECESSARY GAME IS STILL THE NEXT GAME (drawn with the caveat on it): a conditional
  *  decider is the one thing actually on the calendar between now and the next certain fixture, so
  *  skipping it would jump a week ahead past the game that decides whether that fixture involves a
- *  club at all. Safe because `postseasonScheduleRows` DROPS an if-necessary row the moment its
+ *  team at all. Safe because `postseasonScheduleRows` DROPS an if-necessary row the moment its
  *  series is decided and CLEARS the flag the moment the game is forced. The grace window matches
  *  the feed branch in `NextGameCard`, so a game that started three hours ago is still "next"
  *  rather than skipped the moment its clock runs out.
@@ -49,7 +49,7 @@ export function NextPostseasonCard({ rows, teams, games }: {
   const bestOf = BEST_OF[r.round]
   const { slots } = postseasonSlots(r)
 
-  /** One seat: the club if it is settled, the seed it is reserved for if it is not. */
+  /** One seat: the team if it is settled, the seed it is reserved for if it is not. */
   const slotRow = (p: PostseasonSlot, i: number) => {
     const record = p.team ? recordOf(p.team.id) : null
     return (
@@ -130,8 +130,8 @@ export function NextPostseasonCard({ rows, teams, games }: {
         )}
 
         {/* THE ONE THING A READER CANNOT WORK OUT FROM THE ROWS. A pairing can close before the
-            seeds inside it do: two clubs certain to meet can still be contesting 2 and 3. Both
-            clubs are named, so the card looks as settled as the other semifinal, and the order
+            seeds inside it do: two teams certain to meet can still be contesting 2 and 3. Both
+            teams are named, so the card looks as settled as the other semifinal, and the order
             it prints them in is a guess. */}
         {r.seedOrderTbd && (
           <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600, color: 'text.secondary', lineHeight: 1.4, mt: 0.4 }}>
@@ -139,7 +139,7 @@ export function NextPostseasonCard({ rows, teams, games }: {
           </Typography>
         )}
 
-        {/* The tale of the tape, when both seats are filled. It takes its two clubs as `away`
+        {/* The tale of the tape, when both seats are filled. It takes its two teams as `away`
             and `home` and draws them left and right without ever printing either word, so the
             order above is a safe thing to hand it whether or not that order is away-at-home. */}
         {slots[0].team && slots[1].team && (

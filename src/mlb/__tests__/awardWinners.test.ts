@@ -59,7 +59,7 @@ describe('awardCardRows', () => {
     expect(names(awardCardRows(all, null, true))).toContain('William Contreras')
   })
 
-  it('lists a position class only for the followed club', () => {
+  it('lists a position class only for the followed team', () => {
     expect(names(awardCardRows(all, null, false))).not.toContain('Bobby Witt Jr.')
     expect(names(awardCardRows(all, 118, false))).toContain('Bobby Witt Jr.')
     expect(names(awardCardRows(all, 118, false))).not.toContain('Christian Vazquez')

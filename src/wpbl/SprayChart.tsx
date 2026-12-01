@@ -205,7 +205,7 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
    * The heat color, and it is deliberately NOT the section accent.
    *
    * Every other chart in this section is drawn in the WPBL blue, which is exactly the problem:
-   * on a player page the accent is already carrying the club, the header band and half the
+   * on a player page the accent is already carrying the team, the header band and half the
    * furniture, so a blue field reads as more chrome. Red is the convention for a spray chart
    * anyway, and it is the only warm thing on the page, which is what makes the busy zones the
    * first thing the eye lands on.

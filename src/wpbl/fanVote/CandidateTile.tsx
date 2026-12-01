@@ -72,9 +72,9 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
   onPick, onOpenPlayer, onOpenTeam }: {
   candidate: AwardCandidate
   award: WpblAward
-  /** The club behind a club vote, for its badge. Null for a player pick, which draws a portrait. */
+  /** The team behind a team vote, for its badge. Null for a player pick, which draws a portrait. */
   team?: WpblTeam | null
-  /** The player's roster row, for the link out to their page. Absent for a club, a game or a
+  /** The player's roster row, for the link out to their page. Absent for a team, a game or a
    *  play, and for a write-in naming somebody the roster no longer carries. */
   player?: WpblPlayer | null
   on: boolean
@@ -103,7 +103,7 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
   const headshot = wpblManagerPortraitSet(candidate.key)
   const stats = candidate.stats ?? []
   // WHERE THIS CARD LETS YOU OUT, or null where it cannot. A player goes to their page; a manager,
-  // who has none, goes to their club's. Resolved once here rather than twice in the markup so the
+  // who has none, goes to their team's. Resolved once here rather than twice in the markup so the
   // chip below stays one control with one shape, and so a category that is neither (a game, a
   // play, a write-in the roster no longer carries) simply has no chip instead of a dead one.
   const exit = player && onOpenPlayer
@@ -136,7 +136,7 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
         borderColor: on ? edge(accent) : 'outline',
         bgcolor: on ? `${accent}2e` : 'transparent',
         // The same ring and tick the pick'em uses, for the same reason it needed them: the share
-        // behind the card is drawn in this club's accent too, so a selection made only of that
+        // behind the card is drawn in this team's accent too, so a selection made only of that
         // accent competes with the crowd's answer instead of standing out from it.
         boxShadow: on ? `inset 0 0 0 2px ${accent}` : 'none',
         ...TAPPABLE, ...FOCUS_RING,
@@ -173,9 +173,9 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
           A REAL ANCHOR, via `playerLink`: it stops the click from reaching the tile (which would
           cast a vote on the way past), and it leaves a modified click alone so open-in-new-tab
           works. See CLAUDE.md on onClick-only controls. */}
-      {/* AND MANAGER OF THE YEAR GETS ONE TOO, to the club rather than to a player page, because
+      {/* AND MANAGER OF THE YEAR GETS ONE TOO, to the team rather than to a player page, because
           it is the only category whose four names have no page of their own: the feed carries no
-          managers at all (see WPBL_MANAGERS), so the club's is the page the question is actually
+          managers at all (see WPBL_MANAGERS), so the team's is the page the question is actually
           about. Without it this would be the one card on the sheet a reader could not leave,
           which is exactly backwards for the category where the case is a record and a run
           differential that live somewhere else.
@@ -232,8 +232,8 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
         </Box>
       )}
       {/* A face where there is one, and a badge where there is not. Manager of the Year is the
-          category this distinction was written for: the vote is for a person, so a club crest
-          on the tile made four tiles that looked like a vote for the club, which is the exact
+          category this distinction was written for: the vote is for a person, so a team crest
+          on the tile made four tiles that looked like a vote for the team, which is the exact
           reading `mgr:<slug>` exists to prevent. A game or a play still draws the badge, since
           the thing being voted for really is a night rather than a face. */}
       <Box sx={{ position: 'relative', display: { xs: 'flex', sm: 'none' } }}>
@@ -261,7 +261,7 @@ export function CandidateTile({ candidate, award, team, player, on, share, showS
               fontSize: TYPE_SCALE.body, fontWeight: on ? 800 : 700, lineHeight: 1.25,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}>{candidate.name}</Typography>}
-        {/* Whatever the figures do not already say: the club a manager runs, the "if needed" on a
+        {/* Whatever the figures do not already say: the team a manager runs, the "if needed" on a
             play, the note that Boston changed benches in week one. Dropped when the stats below
             already carry the same sentence, which is the ordinary player case. */}
         {(candidate.sub || (stats.length === 0 && candidate.line)) && (

@@ -37,7 +37,7 @@ const pa = (o: Partial<PlateAppearanceLine>): PlateAppearanceLine => ({
 const q = (o: Partial<FinderQuery>): FinderQuery => ({ ...EMPTY_FINDER_QUERY, ...o })
 
 describe('complete games', () => {
-  it('are a club\'s only pitcher that day, never one of two', () => {
+  it('are a team\'s only pitcher that day, never one of two', () => {
     const lines = [
       pit({ game_id: 'g1', player_id: 'b', outs: 24, gs: 1 }),
       pit({ game_id: 'g2', player_id: 'b', outs: 15, gs: 1 }), pit({ game_id: 'g2', player_id: 'c', outs: 9 }),
@@ -68,7 +68,7 @@ describe('cuts', () => {
     expect(r.rows.map(x => x.game?.id).sort()).toEqual(['g2', 'g3'])
   })
 
-  it('keep a club\'s last N games, and its record is the answer with nothing asked', () => {
+  it('keep a team\'s last N games, and its record is the answer with nothing asked', () => {
     const club = q({ per: 'club', teamId: 'NY', last: 3 })
     const r = runWpblFinder('hitting', lines, [], PLAYERS, GAMES, club, Infinity)
     expect(r.rows.map(x => x.game?.id).sort()).toEqual(['g2', 'g3', 'g4'])
@@ -131,9 +131,9 @@ describe('cuts', () => {
     expect(walkoffHits.rows.map(r => r.values.h)).toEqual([1])
   })
 
-  // "two out runs team" (Nov 10, 2026): a club's season, its two-out runs off its half-innings, and
-  // "team avg with 2 outs" the same plate-appearance sum filed under the club.
-  it("sum a club's season, with its two-out runs, and cut it by a situation", () => {
+  // "two out runs team" (Nov 10, 2026): a team's season, its two-out runs off its half-innings, and
+  // "team avg with 2 outs" the same plate-appearance sum filed under the team.
+  it("sum a team's season, with its two-out runs, and cut it by a situation", () => {
     const batting = [
       bat({ game_id: 'g1', player_id: 'a', team_id: 'NY', h: 2, r: 2 }), bat({ game_id: 'g1', player_id: 'd', team_id: 'NY', h: 1, r: 1 }),
       bat({ game_id: 'g3', player_id: 'a', team_id: 'NY', h: 1, r: 1 }), bat({ game_id: 'g1', player_id: 'b', team_id: 'LA', h: 1, r: 1 }),
@@ -158,7 +158,7 @@ describe('cuts', () => {
     expect(twoOut.rows.map(r => [r.name, r.values.avg, r.values.pa])).toEqual([['NY', 500, 2], ['LA', 0, 1]])
   })
 
-  it("carry a club's season in q", () => {
+  it("carry a team's season in q", () => {
     const raw = encodeFinderQuery(q({ per: 'season', byClub: true, conditions: [{ field: 'r2', op: 'gte', value: 1 }] }))
     expect(raw).toBe('clubseason~r2.gte.1')
     expect(decodeFinderQuery(raw, 'hitting')).toEqual([{ field: 'r2', op: 'gte', value: 1 }])
@@ -193,7 +193,7 @@ describe('cuts', () => {
     const games = [
       game('g1', '2026-08-08', { start_time: '6:30 PM' } as Partial<WpblGame>),
       game('g2', '2026-08-08', { start_time: '1:00 PM' } as Partial<WpblGame>),
-      // The same date between other clubs is no doubleheader.
+      // The same date between other teams is no doubleheader.
       game('g3', '2026-08-08', { home_team_id: 'SF', away_team_id: 'BOS' }),
       game('g4', '2026-08-09'),
     ]

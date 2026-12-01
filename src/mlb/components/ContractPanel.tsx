@@ -1,7 +1,7 @@
 // ─── Contract & team control panel ────────────────────────────────────────────
 //
 // Shown under the player card. The money is the obvious half; the more useful
-// half is *control*: how many seasons the club holds the player, and when they can
+// half is *control*: how many seasons the team holds the player, and when they can
 // leave. FanGraphs' year rows carry both, and they run past the guaranteed money
 // into future arbitration and free agency, so even a minimum-salary rookie with
 // no contract to speak of gets a meaningful timeline.

@@ -161,7 +161,7 @@ export function ScoresSkeleton() {
 
 export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenTeam, onOpenPlayer }: {
   teams: WpblTeam[]; games: WpblGame[]; siteGames?: WpblSiteGame[]; onOpenGame: (g: WpblGame) => void
-  /** For the postseason matchup preview's roster and club links; optional so the view still
+  /** For the postseason matchup preview's roster and team links; optional so the view still
    *  renders without them. */
   onOpenTeam?: (t: WpblTeam) => void
   onOpenPlayer?: (p: WpblPlayer) => void
@@ -171,7 +171,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
   const isDark = useDark()
   const gameLink = useWpblGameLink()
   const { notes: gameNotes, players: notePlayers, settled: notesSettled } = useGameNotes(games, teams)
-  // A GRID ABOVE A PHONE. A four-club league plays at most two games a day, so a grid inside each
+  // A GRID ABOVE A PHONE. A four-team league plays at most two games a day, so a grid inside each
   // date would be one card and a hole most days: the date moves into the card instead, and the
   // games flow across the row in date order. A phone, and the side panel, keep the dated list.
   const grid = !usePhoneLayout()
@@ -180,7 +180,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
   // rosters, which is what a seeded-but-unplayed fixture can answer.
   const [matchup, setMatchup] = useState<{ away: WpblTeam; home: WpblTeam; eyebrow: string } | null>(null)
   // The postseason is series-shaped and this list was not: a best-of-three read as three
-  // unrelated games between the same two clubs. Empty all regular season, and empty for as
+  // unrelated games between the same two teams. Empty all regular season, and empty for as
   // long as the feed marks no game as postseason, so nothing here changes shape on its own.
   const series = useMemo(() => seriesContexts(games, byId), [games, byId])
   // Season-to-date record per team, so upcoming games can show each side's W-L.
@@ -260,12 +260,12 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
 
   // A postseason game the league has dated but not yet drawn. Deliberately a different object
   // from a game card: dashed rather than solid, no score column, no link, and slots that name a
-  // seed rather than a club. A reader must not be able to mistake it for a fixture that exists.
+  // seed rather than a team. A reader must not be able to mistake it for a fixture that exists.
   const renderPostseason = (r: PostseasonScheduleRow, kicker?: string) => {
     // Away over home when the league has designated one, seed order when it has not, and no venue
     // marker either way, matching the real game card: one ballpark means "home" is only batting last.
     const { slots } = postseasonSlots(r)
-    // Both clubs seeded: there is a matchup to preview even though there is no game to open, so the
+    // Both teams seeded: there is a matchup to preview even though there is no game to open, so the
     // card goes solid and clickable. A slot still holding a seed number (team null) has no matchup
     // yet, so that card stays dashed and inert, the way it always was.
     const preview = r.first.team && r.second.team
@@ -303,7 +303,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
         aria-label={preview ? `Preview ${preview.away.abbr} at ${preview.home.abbr}` : undefined}
         sx={{
           display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25,
-          // Solid and clickable once both clubs are seeded (there is a matchup to preview); dashed
+          // Solid and clickable once both teams are seeded (there is a matchup to preview); dashed
           // and inert while a seat is still a seed number.
           borderRadius: 2, border: preview ? '1px solid' : '1px dashed', borderColor: CARD_BORDER,
           bgcolor: CARD_FILL,
@@ -333,7 +333,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
               schedule row to explain what the asterisk meant. "Seeding TBD" replaces the bare
               "Scheduled" rather than joining it, because a row that is here at all is scheduled:
               what the reader needs is the one thing about it we do not know, which is which of
-              these two clubs is the higher seed. */}
+              these two teams is the higher seed. */}
           <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.disabled' }}>
             {r.ifNecessary ? 'If necessary' : r.seedOrderTbd ? 'Seeding TBD' : 'Scheduled'}
           </Typography>
@@ -414,10 +414,10 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
         )}
        </Box>
         {/* "Semifinal · Game 2" and the record, which is the unit a fan tracks in the
-            postseason and the one thing three rows between the same two clubs cannot say
+            postseason and the one thing three rows between the same two teams cannot say
             for themselves. The record only, not what a win would clinch: that is
             broadcast copy and it belongs on the game's own page, where there is room
-            for it. Wraps rather than truncates, because the club names in it are as
+            for it. Wraps rather than truncates, because the team names in it are as
             long as the row is wide on a small phone. */}
         {ser && (
           <Box sx={kicker ? GRID_STRIP_SX : {

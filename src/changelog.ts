@@ -32,8 +32,18 @@ export const CHANGELOG: ChangelogEntry[] = [
         full:  'Picking a player or game in search closes the box at once, and a player’s card opens with their stats already in, without loading placeholders.',
       },
       {
-        short: 'Club names in search',
-        full:  'Typing a club’s name on a day it does not play leads with the club, not “No game”.',
+        short: 'Team names in search',
+        full:  'Typing a team’s name on a day it does not play leads with the team, not “No game”.',
+      },
+    ],
+  },
+  {
+    version: '1.287.1',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Teams, one word everywhere',
+        full:  'Search, menus, filters, tooltips and every page say “team” in both WPBL and MLB, where the two sections used to differ.',
       },
     ],
   },
@@ -47,7 +57,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         short: 'Playoff plays under a plain “last”',
-        full:  'When a player’s or club’s last hit, home run or strikeout came in the postseason, “Whitmore last hit” shows that play first, labeled postseason, above the regular-season one.',
+        full:  'When a player’s or team’s last hit, home run or strikeout came in the postseason, “Whitmore last hit” shows that play first, labeled postseason, above the regular-season one.',
       },
     ],
   },
@@ -78,8 +88,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         full:  'While a game is on, the search box opens with it at the top, and a player in it says where they are: “At bat · Bottom 6, 1-2”, “Pitching · Top 3 · 41 pitches”, “On 2nd”.',
       },
       {
-        short: 'A player or club today',
-        full:  'On WPBL, “Whitmore today” or “Sato last night” shows that game’s line. A club name on a game day shows its game before, during and after it, and “Boston today” on an off day says there is no game.',
+        short: 'A player or team today',
+        full:  'On WPBL, “Whitmore today” or “Sato last night” shows that game’s line. A team name on a game day shows its game before, during and after it, and “Boston today” on an off day says there is no game.',
       },
       {
         short: 'Remove one recent search',
@@ -93,7 +103,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search previews on phones',
-        full:  'On a phone, the top search result shows a preview inside its row: a player’s or club’s season figures, the top three of a ranking, or the words of a play. Tap it to open the page, as before.',
+        full:  'On a phone, the top search result shows a preview inside its row: a player’s or team’s season figures, the top three of a ranking, or the words of a play. Tap it to open the page, as before.',
       },
     ],
   },
@@ -103,7 +113,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search finds new draft picks',
-        full:  'A player drafted or signed for 2027 who has not played in the league yet now turns up in search by name, and opens the 2027 rosters page at their line on the club’s card.',
+        full:  'A player drafted or signed for 2027 who has not played in the league yet now turns up in search by name, and opens the 2027 rosters page at their line on the team’s card.',
       },
       {
         short: 'Search card initials',
@@ -141,11 +151,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Cards for every search result',
-        full:  'On a computer, the card beside the search results now covers questions too: a ranking shows the top five, a club ranking all four clubs with the one asked about marked, and a position ranking the top five at that position.',
+        full:  'On a computer, the card beside the search results now covers questions too: a ranking shows the top five, a team ranking all four teams with the one asked about marked, and a position ranking the top five at that position.',
       },
       {
         short: 'The latest matches for a Find question',
-        full:  'A search like “2 hit games” or “5 run innings” shows how often it happened, when first and last, who did it most, and the five latest games or innings with the club faced.',
+        full:  'A search like “2 hit games” or “5 run innings” shows how often it happened, when first and last, who did it most, and the five latest games or innings with the team faced.',
       },
       {
         short: 'The play for a first or a record',
@@ -159,7 +169,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'A card beside the search results',
-        full:  'On a computer, the highlighted player or club in the search box has a card beside the list: the season in figures, bats and throws, hometown and draft pick for a player, and the record, place, last game and next game for a club.',
+        full:  'On a computer, the highlighted player or team in the search box has a card beside the list: the season in figures, bats and throws, hometown and draft pick for a player, and the record, place, last game and next game for a team.',
       },
       {
         short: 'Search results hold still as you type',
@@ -233,7 +243,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search: the page you are on comes first',
-        full:  'Opened on a player, club or game page, the search box leads with that page: Compare with…, the game log and the rest of a player’s card, a club’s next game, roster and schedule, or a game’s two clubs and their season series.',
+        full:  'Opened on a player, team or game page, the search box leads with that page: Compare with…, the game log and the rest of a player’s card, a team’s next game, roster and schedule, or a game’s two teams and their season series.',
       },
     ],
   },
@@ -247,7 +257,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         short: 'Search: typed letters in bold',
-        full:  'The letters typed are bold in each player and club name found.',
+        full:  'The letters typed are bold in each player and team name found.',
       },
     ],
   },
@@ -331,7 +341,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL Home: 2027 rosters count toward 20',
-        full:  "With re-signing over, the 2027 Rosters card counts each club's roster toward its 20 players: kept, drafted and signed, with the draft picks each club holds. Below the clubs is the league's next date, starting with the Dec 15 deadline for draft applications.",
+        full:  "With re-signing over, the 2027 Rosters card counts each team's roster toward its 20 players: kept, drafted and signed, with the draft picks each team holds. Below the teams is the league's next date, starting with the Dec 15 deadline for draft applications.",
       },
     ],
   },
@@ -341,7 +351,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Experimental: gray portrait backgrounds',
-        full:  'With experimental features on, WPBL player photos sit on a light gray background instead of the club color, on every page and on award share cards. Players without a photo keep their initials on the club color.',
+        full:  'With experimental features on, WPBL player photos sit on a light gray background instead of the team color, on every page and on award share cards. Players without a photo keep their initials on the team color.',
       },
     ],
   },
@@ -389,7 +399,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'About the league: one season at a time',
-        full:  "The club table is the current season's record, labeled with its year, and the season length counts the schedule. Country chips sort by the count shown, Curaçao is spelled right, and Windows shows country names without letter pairs.",
+        full:  "The team table is the current season's record, labeled with its year, and the season length counts the schedule. Country chips sort by the count shown, Curaçao is spelled right, and Windows shows country names without letter pairs.",
       },
     ],
   },
@@ -419,7 +429,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL Stats: a cleaner 2027 menu',
-        full:  'The 2027 roster menu lists plain names under its Club and Status headings. The chip still says "2027: Boston" once a choice is made.',
+        full:  'The 2027 roster menu lists plain names under its Team and Status headings. The chip still says "2027: Boston" once a choice is made.',
       },
     ],
   },
@@ -429,7 +439,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL Stats: filter by 2027 roster',
-        full:  "The 2026 Players board has a 2027 filter: one club's 2027 roster, any club, or a status such as Re-signed, Traded or Draft eligible. New statuses and clubs appear as the draft and free agency add them. Search answers it too: try \"draft eligible hr\" or \"Boston 2027 roster\".",
+        full:  "The 2026 Players board has a 2027 filter: one team's 2027 roster, any team, or a status such as Re-signed, Traded or Draft eligible. New statuses and teams appear as the draft and free agency add them. Search answers it too: try \"draft eligible hr\" or \"Boston 2027 roster\".",
       },
     ],
   },
@@ -472,8 +482,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         full:  'Firefox drew the Find results table with only the rank and the name; the game, result and stat columns sat far off to the right. They are back.',
       },
       {
-        short: 'Find: a score column for club innings',
-        full:  'A club\'s inning on Hitting shows the score before and after it, "2–6 → 9–6", and each club row leads with its mark. The Game column is wider, so "Aug 28 vs BOS" no longer runs into its result.',
+        short: 'Find: a score column for team innings',
+        full:  'A team\'s inning on Hitting shows the score before and after it, "2–6 → 9–6", and each team row leads with its mark. The Game column is wider, so "Aug 28 vs BOS" no longer runs into its result.',
       },
     ],
   },
@@ -482,8 +492,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     date:    '2026-11-23',
     changes: [
       {
-        short: 'WPBL stats: each season under the club it was played for',
-        full:  "A player traded since the season now reads under the club they played it for on the Stats boards, Charts, Home, the tracking leaders, team leaders and the fan awards. Alyssa Zettlemoyer's 2026 season is back under New York.",
+        short: 'WPBL stats: each season under the team it was played for',
+        full:  "A player traded since the season now reads under the team they played it for on the Stats boards, Charts, Home, the tracking leaders, team leaders and the fan awards. Alyssa Zettlemoyer's 2026 season is back under New York.",
       },
     ],
   },
@@ -493,7 +503,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL rosters: re-signings final',
-        full:  'Every club has finished announcing re-signings. Boston kept 7, so its other 2026 players read Draft eligible in place of Not announced.',
+        full:  'Every team has finished announcing re-signings. Boston kept 7, so its other 2026 players read Draft eligible in place of Not announced.',
       },
     ],
   },
@@ -537,7 +547,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL portraits: 18 new team photos',
-        full:  "Eighteen players have the league's newer photos in their club's cap and uniform, including Ayuri Shimano, whose photo was cut off at the chin. Their link preview cards have the new photos too.",
+        full:  "Eighteen players have the league's newer photos in their team's cap and uniform, including Ayuri Shimano, whose photo was cut off at the chin. Their link preview cards have the new photos too.",
       },
     ],
   },
@@ -556,8 +566,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     date:    '2026-11-22',
     changes: [
       {
-        short: 'WPBL rosters: shorter club cards',
-        full:  'Draft eligible and Not announced start collapsed with a player count, and open on a tap. On a wide screen the cards stack in two columns with no gaps between them. A traded player is listed only by the club that got them, marked with the club they came from.',
+        short: 'WPBL rosters: shorter team cards',
+        full:  'Draft eligible and Not announced start collapsed with a player count, and open on a tap. On a wide screen the cards stack in two columns with no gaps between them. A traded player is listed only by the team that got them, marked with the team they came from.',
       },
     ],
   },
@@ -577,7 +587,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL rosters: Not announced',
-        full:  'A 2026 player whose club has not finished announcing re-signings reads Not announced, on the rosters page and the player page. Draft eligible waits until the club has its 10 or announcements end. A club’s count of 10 reads kept, since it includes players traded for: Boston has 7, six re-signed and one by trade.',
+        full:  'A 2026 player whose team has not finished announcing re-signings reads Not announced, on the rosters page and the player page. Draft eligible waits until the team has its 10 or announcements end. A team’s count of 10 reads kept, since it includes players traded for: Boston has 7, six re-signed and one by trade.',
       },
       {
         short: 'WPBL rosters: draft picks, signings and releases',
@@ -591,7 +601,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL: traded picks and trade alerts',
-        full:  'The 2027 draft card on the rosters page lists every pick that changed hands. Transactions on Home marks a trade with ⇄ and shows the club each traded pick came from. Trades can now include picks on their own and players new to the league. The Roster moves setting (formerly Re-signings) also sends a push for each trade.',
+        full:  'The 2027 draft card on the rosters page lists every pick that changed hands. Transactions on Home marks a trade with ⇄ and shows the team each traded pick came from. Trades can now include picks on their own and players new to the league. The Roster moves setting (formerly Re-signings) also sends a push for each trade.',
       },
       {
         short: 'WPBL: rosters page',
@@ -615,7 +625,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL: Transactions on Home',
-        full:  'Home lists every 2027 roster move, newest first, in place of the season card. A trade shows each player and pick under the club that got it: Boston gets Alyssa Zettlemoyer, New York gets a 2027 6th-round pick. The rosters page and player page show the trade too.',
+        full:  'Home lists every 2027 roster move, newest first, in place of the season card. A trade shows each player and pick under the team that got it: Boston gets Alyssa Zettlemoyer, New York gets a 2027 6th-round pick. The rosters page and player page show the trade too.',
       },
     ],
   },

@@ -53,7 +53,7 @@ export interface FinalGameSummary {
   live?:       LiveSituation
   /** Starters announced for a game not yet played, with their season W-L and ERA. */
   probables?:  { away: Probable | null; home: Probable | null }
-  /** Where to watch: the national carrier when there is one, else each club's own channel. */
+  /** Where to watch: the national carrier when there is one, else each team's own channel. */
   tv?:         string
   venue?:      string
   /** A postponed game's makeup date (YYYY-MM-DD), when one is set. */
@@ -102,7 +102,7 @@ export function dateLabel(iso: string): string {
 // ─── API ────────────────────────────────────────────────────────────────────
 
 /** Where to watch, as a scoreboard prints it: the national carrier when the game has one (every
- *  postseason game, and the weekly national windows), else the two clubs' own channels, away first.
+ *  postseason game, and the weekly national windows), else the two teams' own channels, away first.
  *  English TV only; radio and the Spanish feeds are on the game's own page. */
 function tvLine(broadcasts: any[] | undefined): string | undefined {
   const tv = (broadcasts ?? []).filter(b => b?.type === 'TV' && (b.language ?? 'en') === 'en')
@@ -221,7 +221,7 @@ function parseScheduleDateGames(dateObj: any): FinalGameSummary[] {
     const probable = (raw: any): Probable | null => {
       const p = person(raw)
       if (!p) return null
-      // A pitcher traded in-season has a split per club; the one without a club is the season.
+      // A pitcher traded in-season has a split per team; the one without a team is the season.
       const splits: any[] = raw.stats?.find((x: any) => x.type?.displayName === 'season')?.splits ?? []
       const st = (splits.find(x => !x.team) ?? splits[splits.length - 1])?.stat
       return { ...p, hand: raw.pitchHand?.code ?? null, wins: st?.wins ?? null, losses: st?.losses ?? null, era: st?.era ?? null }

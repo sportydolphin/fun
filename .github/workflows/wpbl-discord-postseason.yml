@@ -1,7 +1,7 @@
 name: WPBL Discord postseason events
 
 # Reconciles the bracket's Discord watch-party events against the feed: names each one for
-# the clubs that actually made the round, follows a rescheduled first pitch, and deletes
+# the teams that actually made the round, follows a rescheduled first pitch, and deletes
 # the games a clinched series will never play (a best-of-3 that goes 2-0 otherwise leaves a
 # Game 3 event in the server, with an RSVP list, that Discord will remind people about).
 #

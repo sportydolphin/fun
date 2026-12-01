@@ -88,7 +88,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
     () => {
       if (!rows) return null
       const pitching = cut(rows.pitching)
-      // Each leader wears the club they threw or hit for that season (`seasonClubs`), not the
+      // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
       // roster's, which is where they are now and moves in the offseason.
       const players = withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), pitching, rows.players))
       return aggregateTracking(cut(rows.track), players, pitching, games)

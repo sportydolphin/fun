@@ -3,7 +3,7 @@ import { seriesStar } from '../derive/seriesStar'
 import type { WpblBattingLine, WpblPitchingLine } from '../types'
 
 // The Star of the final on the offseason Home. What this pins: it sums a player's games on Game
-// Center's own star scale, and it never names a player from the club that lost the final, however
+// Center's own star scale, and it never names a player from the team that lost the final, however
 // big their series was.
 
 let seq = 0
@@ -40,7 +40,7 @@ describe('seriesStar', () => {
     expect(star?.statline).toBe('7.0 IP, 9 K, 0 ER')
   })
 
-  it('never names a player from the club that lost', () => {
+  it('never names a player from the team that lost', () => {
     const star = seriesStar('LA', [
       bat('loser', 'SF', { h: 4, tb: 12, hr: 3, rbi: 8, r: 3 }),
       bat('a', 'LA', { h: 1, tb: 1 }),

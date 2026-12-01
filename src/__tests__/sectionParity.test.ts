@@ -14,11 +14,11 @@ import { join } from 'node:path'
 const ALLOWED: Record<string, string> = {
   'ui.tsx': "each section's own primitives, re-exporting what has moved to src/ui",
   'PageHeading.tsx': "who owns the page's h1 differs (a context in WPBL, the address in MLB); the drawing is src/ui/heading.tsx",
-  'GameLineRow.tsx': 'binds each section\'s portrait, club mark and links to src/ui/gameLine.tsx',
+  'GameLineRow.tsx': 'binds each section\'s portrait, team mark and links to src/ui/gameLine.tsx',
   'GlossaryPage.tsx': "binds each league's terms to src/ui/Glossary.tsx and StandalonePage.tsx",
   'StatsView.tsx': "each league's own boards; the table frame and head are shared (statsTableHead.ts, leaders.tsx)",
   'BestsView.tsx': "each league's inputs and controls; the engine is src/league/bests.ts, the layout src/ui/bestsBoards.tsx",
-  'GamePreview.tsx': "each league's numbers, club marks and links, plus what only it has (MLB's probable starters, WPBL's leaders and rosters); the drawing is src/ui/gamePreview.tsx",
+  'GamePreview.tsx': "each league's numbers, team marks and links, plus what only it has (MLB's probable starters, WPBL's leaders and rosters); the drawing is src/ui/gamePreview.tsx",
   'FindView.tsx': "each league's inputs and parts; the engine is src/league/finder.ts, the board src/ui/finderBoard.tsx",
   // Still two drawings. Each is a candidate for a shared frame, and taking it off this list is how
   // that is recorded.
@@ -28,10 +28,10 @@ const ALLOWED: Record<string, string> = {
   // league feed; MLB: StatsAPI), so the reads, the row shapes and the rules over them are per league.
   'api.ts': "the section's reads: WPBL's Supabase tables, MLB's StatsAPI",
   'types.ts': "the section's row shapes: WPBL's tables, MLB's StatsAPI payloads",
-  'constants.ts': "each league's clubs, logos, colors and stat definitions",
+  'constants.ts': "each league's teams, logos, colors and stat definitions",
   'routes.ts': "each section's URL map; the shell and the edge functions read both",
   'league.ts': "binds each league's innings, pitch letters and run counting to the engines in src/league",
-  'finderLink.ts': "binds each league's clubs and Find address to src/league/finder.ts",
+  'finderLink.ts': "binds each league's teams and Find address to src/league/finder.ts",
   'recentSearches.ts': "binds each section's key, column and item shape to src/lib/recentSearches.ts",
   'gameStart.ts': "each league's 'game is starting' source over the one builder in shared/notifications.js",
   'compare.ts': "each league's comparison rules: WPBL's from our own lines and plays, MLB's from StatsAPI with WAR and the head-to-head",

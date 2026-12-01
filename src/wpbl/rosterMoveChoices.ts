@@ -7,7 +7,7 @@ export type Kind = 'drafted' | 'signed' | 'released'
 
 export interface Choice { key: string; playerId: string | null; name: string; label: string }
 
-/** Who a club can make this move with. A club's own unsigned picks lead its signings. */
+/** Who a team can make this move with. A team's own unsigned picks lead its signings. */
 export function moveChoices(
   kind: Kind, club: string, moves: readonly WpblRosterMove[], players: readonly WpblPlayer[],
 ): Choice[] {

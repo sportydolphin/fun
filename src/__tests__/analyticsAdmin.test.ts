@@ -161,7 +161,7 @@ describe('the event catalog', () => {
       { seen: 'discord_shown', seen_browsers: 0, used_browsers: 0 },
     ])
     // A card nobody saw in the range is left out rather than drawn at 0 of 0.
-    expect(rows).toEqual([{ label: 'Bracket', verb: 'opened a series or club', seen: 820, used: 41 }])
+    expect(rows).toEqual([{ label: 'Bracket', verb: 'opened a series or team', seen: 820, used: 41 }])
   })
 
   it('counts the Compare card only from Home', () => {

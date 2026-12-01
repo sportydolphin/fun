@@ -87,7 +87,7 @@ describe('the scoring changelog', () => {
 
     fireEvent.click(screen.getByText('Scoring changes'))
     await waitFor(() => expect(row('Jamie Mackay · Hits')).toBeTruthy())
-    // The player is named, and the club is named rather than the column.
+    // The player is named, and the team is named rather than the column.
     expect(screen.getAllByText('Jamie Mackay').length).toBeGreaterThan(0)
     expect(screen.getAllByText('New York Heights').length).toBeGreaterThan(0)
     expect(row('New York Heights · Team runs')).toBeTruthy()

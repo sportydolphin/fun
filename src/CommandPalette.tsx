@@ -23,11 +23,11 @@ import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE } from './mlb/routes'
 import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
 
-// The site's search: one box for a player, a club, a page, or a stat question.
+// The site's search: one box for a player, a team, a page, or a stat question.
 //
 // IT IS THE ONLY SEARCH. The field in the toolbar, the icon it folds to, "/" and Ctrl+K (Cmd+K) all
 // open this (App.tsx). It drives the shared search bridge, so each section answers exactly as its
-// own search always has: WPBL's rows and recents come from WpblApp, MLB's player and club results,
+// own search always has: WPBL's rows and recents come from WpblApp, MLB's player and team results,
 // recents from MlbStats, and every pick runs that section's own handler, which is
 // what keeps the section's open events (`wpbl_search_picked`, `mlb_player_opened` from
 // `header_search` or `recent`) counting the same things they did before the field became a button.
@@ -82,9 +82,9 @@ interface Item {
   icon?: React.ReactNode
   /** Everything a pick does other than the navigation itself, which a link does on its own. */
   onOpen: () => void
-  /** A player or club row only the forgiving pass found (SearchResultRow.forgiving). */
+  /** A player or team row only the forgiving pass found (SearchResultRow.forgiving). */
   forgiving?: boolean
-  /** The section's own key for a player or club row, so the palette can note when it was opened. */
+  /** The section's own key for a player or team row, so the palette can note when it was opened. */
   rowKey?: string
   /** For a question row: the scroll its page is opened at, kept with it in Recent. */
   scrollTo?: string
@@ -96,7 +96,7 @@ interface Item {
   /** The answer is the row's season line rather than an answer to a typed stat: it reads in the
    *  subtitle's ink, since the name is what was asked for. */
   quiet?: boolean
-  /** The name words typed, for a player or club row found by name: their letters are bolded in the
+  /** The name words typed, for a player or team row found by name: their letters are bolded in the
    *  title (`matchRanges`). Absent on a row the forgiving pass found, whose letters may not line up. */
   highlight?: string
   /** The section has been asked for this row's answer and has not replied: the answer's line is
@@ -126,7 +126,7 @@ const NO_LIVE: CompareRow[] = []
 /** A term asked about in words ("what is lob") that the glossary has: an answer, not a guess. */
 const termAsked = (d: { asked: boolean; rows: unknown[] }) => d.asked && d.rows.length > 0
 
-/** How many recents show before anything is typed, players, clubs and questions together: few,
+/** How many recents show before anything is typed, players, teams and questions together: few,
  *  so the example questions below them stay in view on a phone. */
 const PALETTE_RECENTS = 3
 /** How many player rows answer a stat typed beside a name. A common surname is several players, and
@@ -270,7 +270,7 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
   wpbl: [
     { label: 'Leaders', hint: 'Stats', href: '/wpbl/stats?board=leaders' },
     { label: 'Players', hint: 'Stats: the season table', href: '/wpbl/stats?board=players' },
-    { label: 'Team stats', hint: 'Stats: the four clubs', href: '/wpbl/stats?board=teams' },
+    { label: 'Team stats', hint: 'Stats: the four teams', href: '/wpbl/stats?board=teams' },
     // A side of Leaders rather than a board of its own, but "fielding" is what a reader types for
     // it, and it found nothing until Nov 2026 because MLB's Fielding board is the only one named so.
     { label: 'Fielding', hint: 'Stats: leaders', href: '/wpbl/stats?board=leaders&side=fielding' },
@@ -284,7 +284,7 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
   mlb: [
     { label: 'Leaders', hint: 'Stats', href: MLB_VIEW_PATHS.leaderboard },
     { label: 'Players', hint: 'Stats: the season table', href: MLB_VIEW_PATHS.stats },
-    { label: 'Team stats', hint: 'Stats: all thirty clubs', href: MLB_VIEW_PATHS.teamStats },
+    { label: 'Team stats', hint: 'Stats: all thirty teams', href: MLB_VIEW_PATHS.teamStats },
     { label: 'Fielding', hint: 'Stats', href: MLB_VIEW_PATHS.fielding },
     { label: 'Bests', hint: 'Stats: the best single games', href: MLB_VIEW_PATHS.bests },
     { label: 'Find', hint: 'Stats: search every box-score line', href: MLB_VIEW_PATHS.find },
@@ -318,7 +318,7 @@ const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 
 // THE EMPTY BOX IS THE MANUAL. Until Oct 2026 it showed the section's tabs (already on screen in
 // the toolbar) and three stat questions, so a reader who opened it had no way to learn it also takes
-// a player's stat, a game, a series, a club's page, a definition or the other league's names. One
+// a player's stat, a game, a series, a team's page, a definition or the other league's names. One
 // row per thing it understands, in roughly the order a reader reaches for them, each a real query
 // that answers (pinned in commandPaletteExamples.test.ts). A pick types it into the box rather than
 // opening it, so the reader sees the answer form and learns the phrasing.
@@ -328,7 +328,7 @@ const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 //
 // A RANGE, NOT A SAMPLE (Nov 20, 2026). Sixteen rows showed one of each kind and hid most of what the box
 // reads: a split, a matchup, a position, a situation, a kind of play, a record at each grain. Each row
-// now names its kind in a label, grouped players, rankings, records, plays, games and clubs, the site.
+// now names its kind in a label, grouped players, rankings, records, plays, games and teams, the site.
 const EXAMPLES: Record<NavSection, Example[]> = {
   wpbl: [
     { q: 'Whitmore', what: 'Player', icon: ic(Person) },
@@ -343,7 +343,7 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard) },
     { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard) },
     { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard) },
-    { q: 'SF team ERA', what: 'Club rankings', icon: ic(Groups) },
+    { q: 'SF team ERA', what: 'Team rankings', icon: ic(Groups) },
     { q: 'League OBP', what: 'League average', icon: ic(Leaderboard) },
     { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
     { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents) },
@@ -354,8 +354,8 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true },
     { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
     { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows) },
-    { q: 'Queens last 10', what: 'Club record', icon: ic(Groups) },
-    { q: 'SF roster', what: 'Club page', icon: ic(Groups) },
+    { q: 'Queens last 10', what: 'Team record', icon: ic(Groups) },
+    { q: 'SF roster', what: 'Team page', icon: ic(Groups) },
     { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true },
     { q: 'Standings', what: 'Page', icon: ic(Article) },
     { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore) },
@@ -369,11 +369,11 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true },
     { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows) },
     { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
-    { q: 'Dodgers team ERA', what: 'Club rankings', icon: ic(Groups) },
+    { q: 'Dodgers team ERA', what: 'Team rankings', icon: ic(Groups) },
     { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
     { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch) },
     { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
-    { q: 'Dodgers roster', what: 'Club page', icon: ic(Groups), lead: true },
+    { q: 'Dodgers roster', what: 'Team page', icon: ic(Groups), lead: true },
     { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true },
     { q: 'Playoff odds', what: 'Page', icon: ic(Article) },
     { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore) },
@@ -448,8 +448,8 @@ function datedScores(section: NavSection, q: string): PageEntry | null {
   return { label: `Scores ${label}`, hint: iso, href: `${MLB_VIEW_PATHS.scores}?date=${iso}` }
 }
 
-/** The club ids `text` names when it is a club and nothing else ("Dodgers", "SF", "Firebells
- *  score"), or null. A name two clubs share is both. */
+/** The team ids `text` names when it is a team and nothing else ("Dodgers", "SF", "Firebells
+ *  score"), or null. A name two teams share is both. */
 export function soleClub(text: string, clubs: readonly { id: string; names: string[] }[]): string[] | null {
   const t = text.trim().toLowerCase().replace(/^the\s+/, '').replace(/\s+(score|game|live|now)$/, '')
   if (!t) return null
@@ -650,7 +650,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   open: boolean
   onClose: () => void
   section: NavSection
-  /** The section's own player and club rows for the current text, from the search bridge. */
+  /** The section's own player and team rows for the current text, from the search bridge. */
   results: SearchResultRow[]
   /** What to show before anything is typed, ahead of the pages. */
   idle: PaletteIdleGroup[]
@@ -788,7 +788,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   const gameAsk = useMemo(() => (resolveGames ? parseGameQuery(text, sectionClubs(section)) : null), [text, section, resolveGames])
   const gameRows = useHeldLookup(text, gameAsk ? JSON.stringify(gameAsk) : null,
     () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames)
-  // "today", "live", "scores": the day's games with no club named. Until Dec 2026 these offered the
+  // "today", "live", "scores": the day's games with no team named. Until Dec 2026 these offered the
   // Scores page at best and nothing for "live", the first thing a reader types once a season starts.
   const slateAsk = useMemo(() => (resolveSlate ? parseSlateQuery(text) : null), [text, resolveSlate])
   const slate = useHeldLookup(text, slateAsk ? JSON.stringify(slateAsk) : null,
@@ -815,9 +815,9 @@ export default function CommandPalette({ open, onClose, section, results: result
     return own
   }, settle, resolvePlayerQuestion)
 
-  // Two clubs read as a game question are not two players to compare: no lookup for them. Nor is a
-  // player and a club ("Sato vs hunters"), which the player rows above answer: matched as a second
-  // name, the club's word found whoever's name was nearest it.
+  // Two teams read as a game question are not two players to compare: no lookup for them. Nor is a
+  // player and a team ("Sato vs hunters"), which the player rows above answer: matched as a second
+  // name, the team's word found whoever's name was nearest it.
   const comparePair = useMemo(() => {
     const clubs = sectionClubs(section)
     const pair = resolveCompare && !parseGameQuery(text, clubs) ? parseCompareText(text) : null
@@ -848,7 +848,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const field = asTyped?.fielding && !asTyped.hitting && !asTyped.pitching && !asTyped.overall ? asTyped.fielding : 'line'
     if (typedPart(text) === 'fielding') return fieldingAsk(field)
     // A NAME ALONE ASKS FOR THE SEASON LINE (Nov 30, 2026). Nearly every search is a name (86 of 116
-    // picks to Nov 29), and the row said only the number, position and club, so a quick look took a
+    // picks to Nov 29), and the row said only the number, position and team, so a quick look took a
     // click. WPBL only: its line is read off the boards search already loads, where MLB would make a
     // call per row for every name typed.
     if (!alias) return section === 'wpbl' && text.trim() ? { columns: {}, lean: null, season: typedSeason(text), line: true } : null
@@ -924,18 +924,18 @@ export default function CommandPalette({ open, onClose, section, results: result
   } : null), [resolveLeader])
   const peek = useKeyedAnswers<LeaderPeek>(leaderRows.map(r => r.key), askLeader, settle, resolveLeader)
 
-  // A club playing RIGHT NOW: "Dodgers" offers their live game above everything else, with the score
-  // and the inning. Asked of the section's own game lookup for today, only when the text is a club and
-  // nothing more (a day or a second club is already a game question, answered by the rows above).
-  // And A CLUB PLAYING TODAY at all (Dec 2026): its game before first pitch ("Today · 7:05 PM") and
+  // A team playing RIGHT NOW: "Dodgers" offers their live game above everything else, with the score
+  // and the inning. Asked of the section's own game lookup for today, only when the text is a team and
+  // nothing more (a day or a second team is already a game question, answered by the rows above).
+  // And A TEAM PLAYING TODAY at all (Dec 2026): its game before first pitch ("Today · 7:05 PM") and
   // after the final, in the Today group under any live game, so "Dodgers" on a game day is the game.
   const liveClub = useMemo(() => {
     const clubs = sectionClubs(section)
     return resolveGames && !parseGameQuery(text, clubs) ? soleClub(text, clubs) : null
   }, [text, section, resolveGames])
   // Games only, never the day's note: the lookup answers "Boston today" on an off day with "No game",
-  // which typed is an answer, but under a club's name alone it led the box every day of the winter
-  // ("hunters" opened Scores on "No game", Nov 30, 2026) instead of the club.
+  // which typed is an answer, but under a team's name alone it led the box every day of the winter
+  // ("hunters" opened Scores on "No game", Nov 30, 2026) instead of the team.
   const liveRows = useHeldLookup(text, liveClub ? JSON.stringify(liveClub) : null,
     () => (liveClub && resolveGames
       ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } }).then(rows => rows.filter(r => !r.note))
@@ -997,7 +997,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     if (q === '?') return [{ label: 'What the search understands', grid: true, items: suggestionItems }]
 
     if (!q) {
-      // Recent is the section's players and clubs and this device's questions, as one list.
+      // Recent is the section's players and teams and this device's questions, as one list.
       const sectionRecent = idle.find(g => g.label === 'Recent')
       const recent = mergeRecent(sectionRecent?.rows ?? [], recentQs, rowPicks, PALETTE_RECENTS)
         .map((e): Item => ('row' in e
@@ -1042,7 +1042,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     })
     const asked = gameRows?.value ?? []
     const day = slate?.value ?? []
-    // Live games lead, whichever lookup found them: a reader typing a club mid-game wants the game.
+    // Live games lead, whichever lookup found them: a reader typing a team mid-game wants the game.
     const liveGames: Item[] = [
       ...asked.filter(r => r.live).map(gameItem(!!gameRows?.stale)),
       ...(liveRows?.value ?? []).filter(r => r.live).map(gameItem(!!liveRows?.stale)),
@@ -1064,7 +1064,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: compare.stale,
     }] : []
     const clubPages: Item[] = clubPageSuggestions(section, text).map(s => ({
-      key: s.key, kind: 'club_page', title: s.title, subtitle: 'Club page', href: s.href,
+      key: s.key, kind: 'club_page', title: s.title, subtitle: 'Team page', href: s.href,
       icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => { if (s.scrollTo) requestSectionScroll(s.scrollTo) },
     }))
@@ -1085,7 +1085,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         onOpen: () => {},
       } as Item
     })]
-    // "hr vs boston": who has the most against them, on Find, beside the club's own total below.
+    // "hr vs boston": who has the most against them, on Find, beside the team's own total below.
     const scopedRanks: Item[] = (paAsk ? [] : readRows(t => scopedRankSuggestions(section, t))).map(s => ({
       key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href, completes: s.completes,
       icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
@@ -1152,7 +1152,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       onOpen: () => requestSectionScroll(s.scrollTo),
     }))
     // A ranking is never also a line question ("top 10 ops" is not "an OPS of at least 10").
-    // A club's first opens its play; beside it, the board of every one of them, the first at its top.
+    // A team's first opens its play; beside it, the board of every one of them, the first at its top.
     const firstFind = firstAsk ? firstFindText(firstAsk) : null
     const findReadings = firstFind ? finderSuggestions(section, firstFind.text).filter(s => s.parsed.side === firstFind.side).slice(0, 1)
       : !leaders.length && !firstAsk && !paAsk
@@ -1200,7 +1200,7 @@ export default function CommandPalette({ open, onClose, section, results: result
 
     // A PAGE NAMED IN FULL IS THE ANSWER. "Standings" on MLB led with Garrett Stallings, a fuzzy name
     // match, and left the page under every player (Nov 20, 2026). Typed exactly as a page is called
-    // (its name or a word in PAGE_WORDS), the page goes first, unless a player or club has that very name.
+    // (its name or a word in PAGE_WORDS), the page goes first, unless a player or team has that very name.
     const namesPage = sectionPages(section).some(p => p.label.toLowerCase() === q || PAGE_WORDS[p.label]?.includes(q))
     const namesResult = results.some(r => r.title.toLowerCase() === q)
     const pagesGroup = { label: 'Pages', items: pages }
@@ -1208,7 +1208,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     // A term asked about in words ("what is OPS") is the answer; typed bare ("ops") it is more
     // likely the board, so it waits behind the rankings and the Find readings.
     const glossary = { label: 'Glossary', items: definitions }
-    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & clubs', items: results.slice(0, 8).map(r => {
+    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & teams', items: results.slice(0, 8).map(r => {
       const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
       const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
       const answer = (k != null && answerByKey[k]) || undefined
@@ -1225,7 +1225,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
     // as a finish, so while finishing, the players the letters match go first and the finished
     // questions follow. One word only: after more words the text is a question, and a name its letters
-    // found is the guess. Only a player row counts: a club or page the letters match keeps its place.
+    // found is the guess. Only a player row counts: a team or page the letters match keeps its place.
     const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-'))
     const found = [
       { label: 'Live now', items: liveGames },
@@ -1235,7 +1235,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(defined.asked ? [glossary] : []),
       { label: 'Games', items: games },
       { label: 'Matchups', items: matchups },
-      { label: 'Clubs', items: clubPages },
+      { label: 'Teams', items: clubPages },
       { label: 'Batter vs pitcher', items: matchupRows },
       { label: 'Compare', items: compared },
       { label: firstGroup, items: firstRows },
@@ -1320,7 +1320,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         const a = byHref[href]
         const out = { ...i, answer: a?.text, pending: asked.has(href) && !(href in byHref) }
         // ONE NIGHT OR ONE PLAY IS THE ANSWER ITSELF ("Once · Aug 22", a record held alone), so the
-        // row opens it, at the box score on the line's club or the play-by-play at the play, rather
+        // row opens it, at the box score on the line's team or the play-by-play at the play, rather
         // than a board that lists one row. Recent keeps the question.
         const target = a?.target
         if (!target) return out
@@ -1379,7 +1379,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   const lit = useRef<{ key: string; at: number; chosen: boolean } | null>(null)
   // Each open starts at the top row. Kept from the last open, the lit key walked the highlight down
   // to wherever that row now sits: under the page group (Nov 30, 2026), that was Recent's first row,
-  // so Enter on a club's page opened a glossary question. Before the effect below, so it sees none.
+  // so Enter on a team's page opened a glossary question. Before the effect below, so it sees none.
   useLayoutEffect(() => { if (open) lit.current = null }, [open])
   const litKey = flat[current]?.key
   useLayoutEffect(() => {
@@ -1407,7 +1407,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   // THE PREVIEW CARD, on a desktop wide enough for it beside the list. Always there at that width, so
   // the box keeps one size as the reader types: a row with no card shows what it says of itself.
   // Read for the lit row and the first few rows that have a card, so arrowing down them is instant.
-  // A player or club row's card is asked by its row key; a ranking row's by its board link, which
+  // A player or team row's card is asked by its row key; a ranking row's by its board link, which
   // names the whole ranking (season and slice included), with BOARD_PREVIEW in front.
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
   const previewing = wide && !!(resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview)
@@ -1421,8 +1421,8 @@ export default function CommandPalette({ open, onClose, section, results: result
     // question in `questionHref`.
     const find = i.questionHref ?? (findAnswerable(i) ? i.href : undefined)
     if (find) return resolveFindPreview ? `${FIND_PREVIEW}${find}` : null
-    // A club ranking or a position ranking: the board its link opens, with the row's title for
-    // the club a question named.
+    // A team ranking or a position ranking: the board its link opens, with the row's title for
+    // the team a question named.
     if ((i.kind === 'team_rank' || i.key.startsWith('pos-rank-')) && i.href && resolveLinkPreview) return `${LINK_PREVIEW}${i.href}${KEY_SEP}${i.title}`
     return null
   }, [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, leaderAsks])
@@ -1478,7 +1478,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(item.closest ? { closest: true } : {}),
     })
     if (item.kind === 'example') { item.onOpen(); return }
-    // Into Recent: a question by its link, a player or club by when it was opened.
+    // Into Recent: a question by its link, a player or team by when it was opened.
     const asked = item.question ?? (QUESTION_KINDS.has(item.kind) && item.href
       ? { kind: item.kind as RecentQuestion['kind'], title: item.title, subtitle: item.subtitle?.replace(/^(Box score|Play-by-play)\b/, 'Find'), href: item.questionHref ?? item.href, scrollTo: item.scrollTo }
       : null)
@@ -1602,9 +1602,9 @@ export default function CommandPalette({ open, onClose, section, results: result
           value={typing}
           onChange={e => change(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Players, clubs, games, stats"
+          placeholder="Players, teams, games, stats"
           role="combobox"
-          aria-label="Search players, clubs, pages or a stat question"
+          aria-label="Search players, teams, pages or a stat question"
           aria-expanded
           aria-controls="cmdk-list"
           aria-activedescendant={flat.length ? `cmdk-opt-${current}` : undefined}

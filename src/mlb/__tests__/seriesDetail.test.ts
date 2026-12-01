@@ -74,13 +74,13 @@ describe('parseSeriesGame', () => {
   })
 })
 
-// A bracket of placeholders, filled in per test: nextRound reads only clubs and winners.
+// A bracket of placeholders, filled in per test: nextRound reads only teams and winners.
 function bracket(fill: Partial<Record<SeriesId, { top: number; bottom: number; winner?: number }>>): Bracket {
   const ids: SeriesId[] = ['F_1', 'F_2', 'F_3', 'F_4', 'D_1', 'D_2', 'D_3', 'D_4', 'L_1', 'L_2', 'W_1']
   let pk = 1
   const series = ids.map(id => {
     const f = fill[id]
-    const team = (t?: number) => t ? { id: t, name: 'Club' } : { id: 0, name: 'AL Higher Seed' }
+    const team = (t?: number) => t ? { id: t, name: 'Team' } : { id: 0, name: 'AL Higher Seed' }
     const games = [1, 2, 3].map(n => ({
       gamePk: pk++, seriesGameNumber: n, gamesInSeries: 3, gameDate: '2026-10-01T22:00:00Z',
       status: { abstractGameState: f?.winner ? 'Final' : 'Preview', detailedState: f?.winner ? 'Final' : 'Scheduled', codedGameState: f?.winner ? 'F' : 'S' },

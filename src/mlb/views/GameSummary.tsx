@@ -150,7 +150,7 @@ export function TopPerformers({ performers, onPlayerClick }: {
 export interface Swing {
   /** Index into the win probability points, so the graph can mark it. */
   index: number
-  /** Points of win probability, toward the club named. */
+  /** Points of win probability, toward the team named. */
   delta: number
   teamId: number
   abbr: string
@@ -181,7 +181,7 @@ export function biggestSwings<P extends { atBatIndex: number; inning: number; ha
   return out.sort((a, b) => b.delta - a.delta).slice(0, count)
 }
 
-/** Colored as the chart colors each club, so a numbered dot here matches the one on the line. */
+/** Colored as the chart colors each team, so a numbered dot here matches the one on the line. */
 export function BiggestSwings({ swings, away, home }: { swings: Swing[]; away: number; home: number }) {
   const isDark = useDark()
   const [awayCol, homeCol] = chartPairColors(away, home, isDark)

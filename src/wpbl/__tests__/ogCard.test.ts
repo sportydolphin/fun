@@ -30,13 +30,13 @@ const hitter = { id: 'p1', name: 'Denae Benites', position: 'C' }
 const pitcher = { id: 'p2', name: 'Jill Albayati', position: 'RHP' }
 
 describe('wpblPlayerCard', () => {
-  it('titles the card with the player, their position, and their club', () => {
+  it('titles the card with the player, their position, and their team', () => {
     const card = wpblPlayerCard(hitter, HEIGHTS, [bat({ ab: 4, h: 2 })], [], GAMES)
     expect(card.ogTitle).toBe('Denae Benites · C · New York Heights')
     expect(card.title).toBe('Denae Benites: WPBL stats | sportydolphin.fun')
   })
 
-  it('separates a two-way position code from the club with a middot, not a comma', () => {
+  it('separates a two-way position code from the team with a middot, not a comma', () => {
     const card = wpblPlayerCard({ id: 'p4', name: 'Jill Albayati', position: 'RHP, UTL' }, 'San Francisco Firebells', [], [], GAMES)
     expect(card.ogTitle).toBe('Jill Albayati · RHP, UTL · San Francisco Firebells')
   })
@@ -121,9 +121,9 @@ describe('the generated share cards', () => {
     expect(dir('cards').filter(f => !isPair(f))).toEqual(dir('portraits'))
   })
 
-  // The compare unfurl names its art from two club ids (compareCardPath); a pair the script did
+  // The compare unfurl names its art from two team ids (compareCardPath); a pair the script did
   // not draw is a shared link with the default cover instead, silently.
-  it('draws the compare art for every ordered pair of clubs', () => {
+  it('draws the compare art for every ordered pair of teams', () => {
     const clubs = ['bos', 'la', 'ny', 'sf']
     const want = clubs.flatMap(a => clubs.map(b => `compare-${a}-${b}.webp`)).sort()
     expect(dir('cards').filter(isPair)).toEqual(want)
@@ -143,7 +143,7 @@ describe('the generated share cards', () => {
 })
 
 // The link-preview card for /wpbl/compare/<a>-vs-<b>: both names, a line each by the player
-// card's role rule, and the club-pair art in the link's order.
+// card's role rule, and the team-pair art in the link's order.
 describe('wpblCompareCard', () => {
   const side = (player: typeof hitter, team: string | null, teamId: string | null, b: WpblCardBatting[], p: WpblCardPitching[]) =>
     ({ player, team, teamId, batting: b, pitching: p })
@@ -184,7 +184,7 @@ describe('wpblCompareCard', () => {
     expect(card.description).toMatch(/^Denae Benites \(New York\): \.250\//)
   })
 
-  it('builds the art path only from plain club ids', () => {
+  it('builds the art path only from plain team ids', () => {
     expect(compareCardPath('LA', 'BOS')).toBe('/cards/compare-la-bos.webp')
     expect(compareCardPath('LA', '../x')).toBeNull()
   })
@@ -229,7 +229,7 @@ describe('wpblGameCard', () => {
     expect(card.ogTitle).toBe('Queens at Hunters, Aug 23, 2026')
   })
 
-  it('falls back to the club id rather than leaving a hole', () => {
+  it('falls back to the team id rather than leaving a hole', () => {
     expect(wpblGameCard(game(), []).ogTitle).toBe('BOS 7, LA 3, Aug 23, 2026')
   })
 

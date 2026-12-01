@@ -92,22 +92,22 @@ const FIRST: [string, string][] = [
   ['most errors', 'record: Most errors'],
   ['most singles in a season', 'record: Most singles'],
   ['most baserunners allowed', 'record: Most baserunners allowed'],
-  // A club's whole game, said with "by a team" or a named game; the team totals keep the season.
-  ['most runs in a game by a team', 'record: Most runs scored in a game by a club'],
-  ['most strikeouts in a game by a team', 'record: Most strikeouts in a game by a club'],
+  // A team's whole game, said with "by a team" or a named game; the team totals keep the season.
+  ['most runs in a game by a team', 'record: Most runs scored in a game by a team'],
+  ['most strikeouts in a game by a team', 'record: Most strikeouts in a game by a team'],
   ['most runs by a team', 'team: Most runs scored by a team'],
-  ['teams with 15 hits', 'find: Hits at least 15 (Batting, club games)'],
-  ['teams that scored 10 runs', 'find: Runs scored at least 10 (Batting, club games)'],
-  ['shutouts', 'find: Shutouts (Pitching, club games)'],
-  ['no-hitters', 'find: No-hitters (Pitching, club games)'],
-  ['won by 10', 'find: Run margin at least +10 (Batting, club games)'],
-  ['lost by 8', 'find: Run margin at most -8 (Batting, club games)'],
-  ['errorless games', 'find: Errorless games (Fielding, club games)'],
-  // The club in the field by the inning, and the play log's counts over a game or a season.
+  ['teams with 15 hits', 'find: Hits at least 15 (Batting, team games)'],
+  ['teams that scored 10 runs', 'find: Runs scored at least 10 (Batting, team games)'],
+  ['shutouts', 'find: Shutouts (Pitching, team games)'],
+  ['no-hitters', 'find: No-hitters (Pitching, team games)'],
+  ['won by 10', 'find: Run margin at least +10 (Batting, team games)'],
+  ['lost by 8', 'find: Run margin at most -8 (Batting, team games)'],
+  ['errorless games', 'find: Errorless games (Fielding, team games)'],
+  // The team in the field by the inning, and the play log's counts over a game or a season.
   ['most errors in an inning', 'find: Most errors in an inning (Fielding, single innings)'],
   ['2 errors in an inning', 'find: Errors at least 2 (Fielding, single innings)'],
-  ['2 errors in an inning by a team', 'find: Errors at least 2 (Fielding, club innings)'],
-  ['most errors in an inning by a team', 'record: Most errors in an inning by a club'],
+  ['2 errors in an inning by a team', 'find: Errors at least 2 (Fielding, team innings)'],
+  ['most errors in an inning by a team', 'record: Most errors in an inning by a team'],
   // A position is where a fielder's inning was played.
   ['errors at shortstop', 'find: Errors at least 1 and Position exactly SS (Fielding, single innings)'],
   ['2 errors by a catcher in an inning', 'find: Errors at least 2 and Position exactly C (Fielding, single innings)'],
@@ -122,7 +122,7 @@ const FIRST: [string, string][] = [
   ['picked off in a game', 'record: Most picked off in a game'],
   ['steals of home', 'find: Steals of home (Batting lines)'],
   ['most steals of home', 'record: Most steals of home'],
-  // A player and a club or a place.
+  // A player and a team or a place.
   ['Sato vs hunters', 'find: Ayami Sato vs Hunters (pitching games) (Pitching lines)'],
   ['sato vs boston', 'find: Ayami Sato vs Hunters (pitching games) (Pitching lines)'],
   ['sato at boston', 'find: Ayami Sato vs Hunters, on the road (pitching games) (Pitching lines)'],
@@ -141,7 +141,7 @@ const FIRST: [string, string][] = [
   ['lee home runs on 0-2', 'find: Jaida Lee: 0-2 count and Home run (Batting, plate appearances)'],
   ['most hr in a game by jaida lee', 'find: Jaida Lee: most home runs in a game (Batting lines)'],
   ['most walks in a game by lee', 'find: Jaida Lee: most walks in a game (Batting lines)'],
-  // A stat against a club or at a place, with no number.
+  // A stat against a team or at a place, with no number.
   ['home runs off boston', 'leader: Most home runs vs BOS'],
   ['hr at home', 'leader: Most home runs at home'],
   ['hr off boston at home', 'leader: Most home runs vs BOS at home'],
@@ -202,7 +202,7 @@ const FIRST: [string, string][] = [
   ['complete game shutouts', 'find: Complete-game shutouts (Pitching lines)'],
   ['5 complete games', 'find: Complete games at least 5 (Pitching, season totals)'],
   ['quality starts', 'find: Quality starts (Pitching lines)'],
-  ['perfect games', 'find: Perfect games (Pitching, club games)'],
+  ['perfect games', 'find: Perfect games (Pitching, team games)'],
   ['leadoff home runs', 'find: Leadoff home runs (Batting, plate appearances)'],
   ['home runs leading off the game', 'find: Home runs leading off the game (Batting, plate appearances)'],
   ['pinch hits', 'find: Pinch hits (Batting, plate appearances)'],
@@ -213,7 +213,7 @@ const FIRST: [string, string][] = [
   ['10 game hitting streaks', 'find: Hitting streak at least 10 (Batting lines)'],
   ['on base streak', 'find: On-base streaks (Batting lines)'],
   ['most consecutive hits', 'find: Hits in a row (Batting, plate appearances)'],
-  // The cuts: an arm, a span, the last N games, and a club's record.
+  // The cuts: an arm, a span, the last N games, and a team's record.
   ['avg vs lefties', 'leader: Highest batting average vs LHP'],
   ['home runs off lhp', 'leader: Most home runs vs LHP'],
   ['ops vs righties', 'leader: Highest OPS vs RHP'],
@@ -224,9 +224,9 @@ const FIRST: [string, string][] = [
   ['whitmore last game', 'find: Kelsie Whitmore last game (pitching games) (Pitching lines)'],
   ['jaida lee in september', 'find: Jaida Lee September (games) (Batting lines)'],
   ['jaida lee avg vs lefties', 'find: Jaida Lee vs LHP (Batting, season totals)'],
-  ['hunters home record', 'find: Hunters record at home (Club games)'],
-  ['queens last 10', 'find: Queens record last 10 games (Club games)'],
-  ['heights record vs queens', 'find: Heights record vs Queens (Club games)'],
+  ['hunters home record', 'find: Hunters record at home (Team games)'],
+  ['queens last 10', 'find: Queens record last 10 games (Team games)'],
+  ['heights record vs queens', 'find: Heights record vs Queens (Team games)'],
   // The verbs a line is told in, the homers by who was on, and the named lines (Nov 10, 2026 probe:
   // "hit 2 home runs" was two hits, "2 run homer" two runs scored, "one run games" a run scored).
   ['hit 2 home runs', 'find: Home runs at least 2 (Batting lines)'],
@@ -243,8 +243,8 @@ const FIRST: [string, string][] = [
   ['first pitch home runs', 'find: First-pitch home runs (Batting, plate appearances)'],
   ['two out rbi', 'find: Two-out RBI (Batting, plate appearances)'],
   ['walk off wins', 'find: Walk-offs (Batting, plate appearances)'],
-  ['one run games', 'find: One-run games (Batting, club games)'],
-  ['one run losses', 'find: One-run losses (Batting, club games)'],
+  ['one run games', 'find: One-run games (Batting, team games)'],
+  ['one run losses', 'find: One-run losses (Batting, team games)'],
   ['golden sombrero', 'find: Golden sombreros (Batting lines)'],
   ['maddux', 'find: Madduxes (Pitching lines)'],
   ['relievers with 3 ks', 'find: Strikeouts at least 3 and Games started exactly 0 (Pitching lines)'],
@@ -260,11 +260,11 @@ const FIRST: [string, string][] = [
   ['avg with the bases loaded', 'leader: Highest batting average with the bases loaded'],
   ['avg on 0-2', 'leader: Highest batting average on 0-2'],
   ['lee hr off whitmore', 'matchup: Jaida Lee vs Kelsie Whitmore: Home run'],
-  // A RUN WITH TWO OUT IS THE CLUB'S, and "team" ranks the clubs (Nov 10, 2026: "two out runs team"
+  // A RUN WITH TWO OUT IS THE TEAM'S, and "team" ranks the teams (Nov 10, 2026: "two out runs team"
   // listed every two-out plate appearance with both "runs" and "team" unused). The rules it showed:
   // a stat and a situation in either order are one question ("two out runs", "runs with 2 outs");
   // a word the reading would drop means the reading is wrong, not the word; and a team word turns a
-  // ranking into the clubs' one, a count in a situation included.
+  // ranking into the teams' one, a count in a situation included.
   ['two out runs team', 'leader: Most two-out runs by a team'],
   ['two out runs', 'leader: Most two-out runs by a team'],
   ['2-out runs', 'leader: Most two-out runs by a team'],
@@ -310,14 +310,14 @@ describe('the search bar corpus', () => {
   })
 
   // One plate appearance is one line on each side, so the pitchers' reading is the same plays.
-  it('offers one row for a plate-appearance event, and both sides once a club cuts it', () => {
+  it('offers one row for a plate-appearance event, and both sides once a team cuts it', () => {
     expect(rows('grand slams')).toEqual(['find: Grand slams (Batting, plate appearances)'])
     expect(rows('full count')).toEqual(['find: Full counts (Batting, plate appearances)'])
     expect(rows('grand slams vs boston')).toHaveLength(2)
   })
 
-  // Words that could mean either: both readings, the club's own total first.
-  it('offers both readings of a stat against a club', () => {
+  // Words that could mean either: both readings, the team's own total first.
+  it('offers both readings of a stat against a team', () => {
     expect(rows('hr vs boston')).toEqual(expect.arrayContaining(['team: Boston Hunters team home runs', 'leader: Most home runs vs BOS']))
     expect(rows('hits against hunters')).toEqual(expect.arrayContaining(['team: Boston Hunters team hits', 'leader: Most hits vs BOS']))
   })
@@ -328,15 +328,15 @@ describe('the search bar corpus', () => {
   })
 
   // Nothing at all for a plain name, a name and a bare stat (the player row answers those), or a
-  // club alone (the club row does).
+  // team alone (the team row does).
   // The fewest of something in one game is no record, whichever reader takes the words.
   it('reads no record for the fewest', () => {
     expect(rows('fewest errors in a game')).not.toContain('record: Most errors in a game')
   })
 
-  // A count with no number is every one of them once a club, a place or a year is beside it, each
-  // its own plate appearance where the log can list them (Nov 11, 2026). The club's total leads.
-  it('reads a club\'s count with no number as every one of them', () => {
+  // A count with no number is every one of them once a team, a place or a year is beside it, each
+  // its own plate appearance where the log can list them (Nov 11, 2026). The team's total leads.
+  it('reads a team\'s count with no number as every one of them', () => {
     expect(rows('hunters doubles')).toEqual(['team: Boston Hunters team doubles', 'find: Hunters doubles (Batting, plate appearances)'])
     expect(rows('home runs vs sf')).toContain('find: Home runs vs Firebells (Batting, plate appearances)')
     expect(rows('hunters stolen bases')).toContain('find: Hunters stolen bases (Batting lines)')
@@ -345,7 +345,7 @@ describe('the search bar corpus', () => {
     for (const t of ['doubles', 'home runs', 'lee doubles']) expect(rows(t).filter(r => r.startsWith('find:')), t).toEqual([])
   })
 
-  it('leaves names and clubs to the name search', () => {
+  it('leaves names and teams to the name search', () => {
     for (const t of ['jaida lee', 'lee hr', 'boston hunters']) expect(rows(t), t).toEqual([])
   })
 })

@@ -19,7 +19,7 @@ import type { SeasonGame } from './season'
 export interface LeaguePlayer {
   id: string
   name: string
-  /** The club NOW. Never the club a line was played for: that is on the line. */
+  /** The team NOW. Never the team a line was played for: that is on the line. */
   team_id: string | null
 }
 
@@ -39,7 +39,7 @@ export interface LeagueGame extends SeasonGame {
   away_line?: LineScoreEntry[] | null
 }
 
-/** One batter's line for one game. `team_id` is the club played for THAT DAY. */
+/** One batter's line for one game. `team_id` is the team played for THAT DAY. */
 export interface BattingGameLine {
   id: string
   game_id: string
@@ -118,7 +118,7 @@ export interface FieldingGameLine {
 export interface PitchPlay {
   game_id: string
   sequence: number
-  /** The BATTING side. A play never names the club in the field. */
+  /** The BATTING side. A play never names the team in the field. */
   team_id: string | null
   batter_id: string | null
   batter_name: string | null
@@ -147,7 +147,7 @@ export interface RunValuePlay extends PitchPlay {
 export type PitchKind = 'ball' | 'called' | 'swinging' | 'foul' | 'inplay' | 'hbp'
 
 /**
- * The pitch-code boards' sample bars, per game the club has played.
+ * The pitch-code boards' sample bars, per game the team has played.
  *
  * Per league because both the game length and the pitches a plate appearance takes differ, and a
  * bar set in one league's units is either nobody or everybody in the other's.

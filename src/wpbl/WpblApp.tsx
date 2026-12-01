@@ -95,7 +95,7 @@ const PLAYER_DETAIL = lazyTab(() => import('./PlayerDetail'))
 const PlayerDetailModal = PLAYER_DETAIL.Tab
 
 // THE FOUR TABS BESIDE HOME ARE CHUNKS OF THEIR OWN. Imported statically they were about half of
-// this chunk (Stats, the club page, Schedule, Standings: ~40 KB gzipped), all of it downloaded and
+// this chunk (Stats, the team page, Schedule, Standings: ~40 KB gzipped), all of it downloaded and
 // parsed before Home could draw, for tabs most readers open later or never (Nov 6, 2026). Each
 // is fetched at once when the address opens on it, and the rest while the section is idle
 // (usePreloadGameDetail), so a tap or a swipe finds its tab already loaded; a tab that is not
@@ -289,7 +289,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   const [feedGames, setFeedGames] = useState<WpblGame[]>(() => getCachedWpblSchedule() ?? [])
   const [players, setPlayers] = useState<WpblPlayer[]>([])
   // The league's own website calendar, mirrored nightly. It answers two questions the stats
-  // feed answers worse: for a postseason game the feed has not published yet, which club bats
+  // feed answers worse: for a postseason game the feed has not published yet, which team bats
   // last, and for one it HAS published, when the game actually starts (see
   // applyLeagueStartTimes). Held here rather than fetched twice, because the Schedule tab and
   // Home's Next game card build their postseason rows from the same function and must not
@@ -389,9 +389,9 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
    * particular game actually has.
    */
   const pendingGameTab = useRef<string | null>(pendingParam('tab'))
-  /** The box score's club (`?side=home`), dropped by `urlFor` for the same reason as the tab. */
+  /** The box score's team (`?side=home`), dropped by `urlFor` for the same reason as the tab. */
   const pendingGameSide = useRef<string | null>(pendingParam('side'))
-  /** And for /wpbl/teams/<slug>, which selects a club on the Teams tab rather than opening a
+  /** And for /wpbl/teams/<slug>, which selects a team on the Teams tab rather than opening a
    *  modal, so it is applied with the tab itself rather than through `openFromLink`. */
   const pendingTeamSlug = useRef<string | null>(
     window.history.state?.wpbl ? null : wpblTeamSlugFromPath(window.location.pathname),
@@ -539,7 +539,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   // as it goes, so Back walks off the team page and lands back on the game.
   const selectTeamFromGame      = useCallback((t: WpblTeam) => selectTeam(t, 'game'), [selectTeam])
   // `opts` is how the team page asks for a specific board: the four-team comparison, or the
-  // player table already filtered to one club. Omitted by every other caller, which keeps
+  // player table already filtered to one team. Omitted by every other caller, which keeps
   // the leader-card jumps behaving exactly as they did.
   const openStats  = useCallback((
     g: WpblStatsFocus['group'],
@@ -551,7 +551,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   }, [selectTab])
   // Tracking is a Stats group now, so "view the tracking boards" means "open Stats on it".
   const openTracking = useCallback(() => openStats('tracking'), [openStats])
-  // A rank on a player's card: the full player board, unfiltered by club, so the row is there to
+  // A rank on a player's card: the full player board, unfiltered by team, so the row is there to
   // pick out. Pushed like any tab switch, so Back closes the board and reopens the card.
   const openBoardFromPlayer = useCallback((g: 'hitting' | 'pitching', sortKey: string, o: { qualified: boolean; playerId: string }) =>
     openStats(g, sortKey, { mode: 'players', teamId: null, ...o }), [openStats])
@@ -712,7 +712,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   // ?game=<uuid> still carried by shared links, push payloads and the Discord bot's posts.
   // A slug naming no game is left alone rather than falling back to the tab: the edge has
   // already answered a real 404 for it, and rendering the section instead would turn a dead
-  // link into a soft 404. The slug needs the clubs as well as the schedule, because the
+  // link into a soft 404. The slug needs the teams as well as the schedule, because the
   // matchup half of it is nicknames.
   useEffect(() => {
     const id = pendingGameId.current
@@ -754,18 +754,18 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     openFromLink({ view, team: selectedTeam, game: detailGame, player: p, gamePage, playerPage: !withGame })
   }, [players, detailPlayer, view, selectedTeam, detailGame, gamePage, openFromLink])
 
-  // A cold load on /wpbl/teams/<slug>: select that club once the clubs are in.
+  // A cold load on /wpbl/teams/<slug>: select that team once the teams are in.
   //
   // `replaceState` rather than `openFromLink`, which is the whole difference between this and
-  // the player effect above. A club is not a modal over a tab, it is the tab in a particular
+  // the player effect above. A team is not a modal over a tab, it is the tab in a particular
   // state, so there is nothing for Back to unwind to and nothing to seat an entry under: the
   // reader is already where the URL says. Pushing here would make Back a no-op that appears
   // to do nothing, which is the trap openFromLink exists to avoid in the other direction.
   //
-  // A slug that names no club is left alone rather than falling back to the bare tab. The
+  // A slug that names no team is left alone rather than falling back to the bare tab. The
   // edge never sees these (they are enumerated in _redirects, so an unknown one is a real 404
-  // before the app loads), but a stale link from a renamed club should not quietly render the
-  // Teams tab under a URL claiming to be a club that no longer exists.
+  // before the app loads), but a stale link from a renamed team should not quietly render the
+  // Teams tab under a URL claiming to be a team that no longer exists.
   useEffect(() => {
     if (teams.length === 0) return
     const slug = pendingTeamSlug.current
@@ -775,11 +775,11 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     if (!t) return
     setSelectedTeam(t)
     setView('teams')
-    // Stamp the entry the shell already created, which was seated before the clubs loaded and
-    // so carries `team: null`. Without this the club is on screen and absent from the
+    // Stamp the entry the shell already created, which was seated before the teams loaded and
+    // so carries `team: null`. Without this the team is on screen and absent from the
     // snapshot, and the first Back or a refresh drops it while the address bar still names it.
     const snap: WpblSnap = { view: 'teams', team: t, game: null, player: null }
-    // The club's own path, NOT `window.location.href`: anything that ran before the roster
+    // The team's own path, NOT `window.location.href`: anything that ran before the roster
     // landed has already had a chance to rewrite the bar, and re-stamping whatever is in it
     // would make that rewrite permanent. This is the one place that knows the URL is right.
     window.history.replaceState({ ...window.history.state, wpbl: stamp(snap) }, '',
@@ -886,7 +886,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
       setTeams(t); setFeedGames(g); setLoading(false)
     })
     // Deliberately NOT in that Promise.all: nothing waits on the mirrored calendar, and the
-    // section must not sit behind it. It fills in the home clubs on the postseason rows when
+    // section must not sit behind it. It fills in the home teams on the postseason rows when
     // it lands, and if it never lands those rows print exactly what they printed before the
     // table existed.
     fetchWpblSiteGames().then(rows => { if (!cancelled) setSiteGames(rows) }).catch(() => { /* keep last-good */ })
@@ -918,7 +918,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   return (
     // The roster the whole section links players by. It sits at the top because a slug needs
     // the FULL roster to know whether a name is ambiguous, and a board holding only its own
-    // club's list would mint a bare slug for a name someone on another club also holds. See
+    // team's list would mint a bare slug for a name someone on another team also holds. See
     // LinkContext.tsx.
     <WpblLinkProvider roster={players} schedule={games} teams={teams}>
     <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
@@ -930,7 +930,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     {/* Cap + center on wide screens (site convention); full width on mobile. */}
     {/* THE COLUMN TRACKS THE SCALE, it is not a fixed screen width. What a text column is
         designed against is its own type, so pinning it at a screen width while the desktop
-        scale moves makes every row wider than the words in it: club names on the left of a
+        scale moves makes every row wider than the words in it: team names on the left of a
         Teams card with their record marooned at the far right, a schedule row with a gulf
         between the matchup and the time. Home and the stats table break out of this column on
         purpose and DO spend extra width, on another chip and more columns; a list has nothing

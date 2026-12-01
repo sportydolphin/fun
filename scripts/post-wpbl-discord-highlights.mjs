@@ -5,7 +5,7 @@
  *
  * REELS ONLY. The league publishes game highlight REELS ("WPBL Highlights: Boston Hunters @ San
  * Francisco Firebells") and SHORTS. Shorts were posted here too until Nov 28, 2026, when the
- * channel moved to the league's and clubs' Instagram (scripts/watch-wpbl-instagram.mjs): the
+ * channel moved to the league's and teams' Instagram (scripts/watch-wpbl-instagram.mjs): the
  * league uploads each Short to Instagram within a minute (13 of its 15 videos, Oct 3 to Nov 28),
  * so posting both doubled every clip. The game reels are on YouTube alone, so they stay.
  *

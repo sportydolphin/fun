@@ -168,7 +168,7 @@ export const WPBL_RULES: WpblRule[] = [
   {
     id: 'postseason',
     question: 'How does the postseason work?',
-    answer: 'All four clubs reach it. The top seed plays the fourth and the second plays the third in '
+    answer: 'All four teams reach it. The top seed plays the fourth and the second plays the third in '
       + 'best-of-three semifinals, and those winners meet in a best-of-five for the championship.',
     source: 'league',
   },

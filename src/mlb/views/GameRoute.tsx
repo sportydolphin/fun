@@ -22,7 +22,7 @@
 // the page. The page draws in the section's own column, so MlbStats hides the tabs while it is up.
 //
 // It took over the team card's own handling of the game-start push (ScheduleStrip), which only
-// opened the game when it was the followed club's and dropped it otherwise.
+// opened the game when it was the followed team's and dropped it otherwise.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useMediaQuery, useTheme } from '@mui/material'
 import { fetchGameSummary } from './FinalGames'

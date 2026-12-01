@@ -127,9 +127,9 @@ const EXAMPLES: Record<FinderBoardSide, FinderExample[]> = {
 }
 
 
-/** The grains each side can be asked at. An inning is a pitcher's on Pitching, a club's turn at the
- *  plate on Hitting and a club's turn in the field on Fielding; a plate appearance has no fielder. A
- *  club's whole game sits beside the player's, the grain a "by a team" question asks. */
+/** The grains each side can be asked at. An inning is a pitcher's on Pitching, a team's turn at the
+ *  plate on Hitting and a team's turn in the field on Fielding; a plate appearance has no fielder. A
+ *  team's whole game sits beside the player's, the grain a "by a team" question asks. */
 const GRAINS: Record<FinderBoardSide, FinderPer[]> = {
   hitting: ['game', 'club', 'inning', 'pa', 'season'],
   pitching: ['game', 'club', 'inning', 'pa', 'season'],
@@ -186,7 +186,7 @@ export default function WpblFindView({
   }, [seasonGames])
   const grains = GRAINS[side]
   const askInnings = query.per === 'inning' && grains.includes('inning')
-  // A club's season carries the two-out runs its half-innings scored.
+  // A team's season carries the two-out runs its half-innings scored.
   const clubSeason = query.per === 'season' && side === 'hitting' && !!query.byClub
   // A hitter's season against one arm, one pitcher or in a situation is summed from the plate
   // appearances (`seasonFromPas`).
@@ -233,11 +233,11 @@ export default function WpblFindView({
   const clubFieldInnings = useMemo(
     () => (askFielders && plays && fielders && query.byClub ? clubFieldingInningLines(cut(plays), games, fielders) : undefined),
     [askFielders, plays, fielders, query.byClub, cut, games])
-  // A club's game, and a club's half-inning at the plate or (asked so) in the field: rows are clubs.
+  // A team's game, and a team's half-inning at the plate or (asked so) in the field: rows are teams.
   const clubRows = query.per === 'club' || clubSeason || (query.per === 'inning' && (side === 'hitting' || (side === 'fielding' && !!query.byClub)))
   // THE NICKNAME, NOT THE FULL NAME: every name column here steps a name down the way it does a
   // person's, so "Los Angeles Queens" came out "L. Queens", which reads as a player. One word has no
-  // stage to step to, and four clubs never share a nickname.
+  // stage to step to, and four teams never share a nickname.
   const clubName = useCallback((id: string) => teams.find(x => x.id === id)?.name ?? id, [teams])
   const playTotals = useMemo(
     () => (askTotals && plays ? buildPlayTotals(WPBL_LEAGUE, cut(plays), games) : undefined),
@@ -247,7 +247,7 @@ export default function WpblFindView({
     [askPas, plays, cut, games])
   // THE PLAYER PICKERS: whoever has a line on the side on screen (one player), and everyone who came
   // to the plate and everyone who pitched to them in the plays on screen (the matchup), each under the
-  // club they did it for most, so no list holds somebody with nothing to find. The matchup's lists are
+  // team they did it for most, so no list holds somebody with nothing to find. The matchup's lists are
   // empty until the plays land, which the board shows as only "Any batter".
   const picks = useMemo((): FinderPlayerPicks => {
     const byId = new Map(players.map(p => [p.id, p]))
@@ -360,7 +360,7 @@ export default function WpblFindView({
   // AN INNING ROW OPENS ITS INNING, not the top of the game: the answer to "three strikeouts in an
   // inning" is those three at-bats. In the app the play is handed to Game Center (requestPlay); a
   // new tab gets it as the `#play-N` fragment a link to one at-bat already uses.
-  // Any other row opens its game at the box score, on the row's club (requestBoxScore): the line is
+  // Any other row opens its game at the box score, on the row's team (requestBoxScore): the line is
   // the answer, and a final's Recap is not where it is.
   const openRowGame = (r: FinderRow<WpblPlayer, WpblGame>) => (r.inning
     ? (g: WpblGame) => { requestPlay(g.id, r.inning!.sequence); onOpenGame?.(g) }

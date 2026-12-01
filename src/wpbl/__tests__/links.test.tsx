@@ -154,8 +154,8 @@ describe('game links', () => {
     expect(ev.defaultPrevented).toBe(true)
   })
 
-  it('stays a plain click until the schedule and the clubs land', () => {
-    // The matchup half of the slug is nicknames, so the clubs are as load-bearing as the
+  it('stays a plain click until the schedule and the teams land', () => {
+    // The matchup half of the slug is nicknames, so the teams are as load-bearing as the
     // schedule: without them every link would come out as ids and then change shape.
     for (const props of [{ schedule: [] }, { teams: [] }]) {
       const onOpen = vi.fn()

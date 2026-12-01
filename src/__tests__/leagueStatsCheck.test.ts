@@ -65,7 +65,7 @@ describe('compareTable', () => {
     expect(compareTable(t.get('batting'), cols(['G', 'WAR']), { g: 15 }, 2026, who('batting')).error).toMatch(/WAR/)
   })
 
-  it('sums the counts of two club rows and leaves the rates alone', () => {
+  it('sums the counts of two team rows and leaves the rates alone', () => {
     const split = parseSeasonTables(`<h2>Season Statistics</h2>${table('Batting', ['G', 'AB', 'AVG'], [
       ['2026 · Boston Hunters', '5', '20', '.250'], ['2026 · Los Angeles Queens', '7', '25', '.400']])}`)
     expect(compareTable(split.get('batting'), cols(['G', 'AB', 'AVG'], ['AVG']), { g: 12, ab: 45, avg: 0.1 }, 2026, who('batting')).gaps).toEqual([])

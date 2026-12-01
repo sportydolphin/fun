@@ -66,7 +66,7 @@ describe('findFirsts', () => {
     expect(hr.line.game_id).toBe('z')
   })
 
-  it('reads a grand slam off the runners, and credits a strikeout to the pitcher and the club in the field', () => {
+  it('reads a grand slam off the runners, and credits a strikeout to the pitcher and the team in the field', () => {
     expect(run(['slam'])[0].playerId).toBe('earlier')
     expect(run(['so'])[0]).toMatchObject({ playerId: 'ace', teamId: 'away' })
   })
@@ -105,7 +105,7 @@ describe('firsts off the rows', () => {
   const lines = plateAppearanceLines(WPBL_LEAGUE, plays, games)
   const run = (kinds: Parameters<typeof findFirsts>[2]) => findFirsts(lines, games, kinds, g => g.game_date, plays)
 
-  it('names the runner off the clause, the pitcher for a balk, and the club in the field for a double play', () => {
+  it('names the runner off the clause, the pitcher for a balk, and the team in the field for a double play', () => {
     expect(run(['sb'])[0]).toMatchObject({ playerId: 'ann', teamId: 'away', sequence: plays[1].sequence })
     expect(run(['bk'])[0]).toMatchObject({ playerId: 'ace', teamId: 'home', sequence: plays[2].sequence })
     expect(run(['dp'])[0]).toMatchObject({ playerId: null, teamId: 'home' })
@@ -116,13 +116,13 @@ describe('firsts off the rows', () => {
   })
 })
 
-// A club's or a player's first: "first Hunters double", "Whitmore first hit". The owner can be typed
+// A team's or a player's first: "first Hunters double", "Whitmore first hit". The owner can be typed
 // before "first", between it and the play, or after "by" / "for", and it narrows the same search.
 describe('whose first', () => {
   const clubs = [{ id: 'BOS', names: ['BOS', 'Boston', 'Hunters', 'Boston Hunters'] }, { id: 'SF', names: ['SF', 'San Francisco', 'Firebells'] }]
   const ask = (t: string) => parseFirstText(t, clubs)
 
-  it('reads a club wherever it is typed', () => {
+  it('reads a team wherever it is typed', () => {
     for (const t of ['first hunters double', 'hunters first double', "hunters' first double", "boston's first double",
       'first double by the hunters', 'first double for boston', 'the first double in hunters history', 'who hit the hunters first double?'])
       expect(ask(t), t).toEqual({ kinds: ['double'], season: null, teamId: 'BOS' })
@@ -142,20 +142,20 @@ describe('whose first', () => {
     expect(ask('first hit by pitch')).toEqual({ kinds: ['hbp'], season: null })
   })
 
-  it('lists a club\'s firsts, and gives up on two owners', () => {
+  it('lists a team\'s firsts, and gives up on two owners', () => {
     expect(ask('hunters firsts')).toMatchObject({ teamId: 'BOS' })
     expect(ask('whitmore firsts')).toBeNull()
     expect(ask('first hunters double by whitmore')).toBeNull()
   })
 
-  it('asks Find for every one beside a club\'s first, on the side it is credited to', () => {
+  it('asks Find for every one beside a team\'s first, on the side it is credited to', () => {
     expect(firstFindText({ kinds: ['double'], season: null, teamId: 'BOS' })).toEqual({ text: 'BOS doubles', side: 'hitting' })
     expect(firstFindText({ kinds: ['so'], season: 2026, teamId: 'BOS' })).toEqual({ text: 'BOS strikeouts 2026', side: 'pitching' })
     expect(firstFindText({ kinds: ['double'], season: null })).toBeNull()
     expect(firstFindText({ kinds: ['double'], season: null, teamId: 'BOS', who: 'x' })).toBeNull()
   })
 
-  // Two clubs, so the club's first is not the league's: the home side's first strikeout comes after the
+  // Two teams, so the team's first is not the league's: the home side's first strikeout comes after the
   // away side's, and a player's first is theirs even when someone else did it sooner.
   const games = [game('g1', '2026-06-01'), game('g2', '2026-06-02')]
   const plays = [
@@ -168,7 +168,7 @@ describe('whose first', () => {
   const lines = plateAppearanceLines(WPBL_LEAGUE, plays, games)
   const run = (kinds: Parameters<typeof findFirsts>[2], owner: Parameters<typeof findFirsts>[5]) => findFirsts(lines, games, kinds, g => g.game_date, plays, owner)
 
-  it('narrows to a club, crediting a strikeout to the club in the field', () => {
+  it('narrows to a team, crediting a strikeout to the team in the field', () => {
     expect(run(['double'], { teamId: 'home' })[0]).toMatchObject({ playerId: 'h2', game_id: 'g2' })
     expect(run(['so'], { teamId: 'home' })[0]).toMatchObject({ playerId: 'hp', game_id: 'g2' })
     expect(run(['so'], { teamId: 'away' })[0]).toMatchObject({ playerId: 'ap', game_id: 'g1' })

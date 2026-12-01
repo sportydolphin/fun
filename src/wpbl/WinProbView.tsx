@@ -88,7 +88,7 @@ function WinProbCard({ game, teams, wp, li }: {
   /** Leverage index of each point's starting state, by index. */
   li: number[]
 }) {
-  // The curated foreground colors, not the primaries. Every club in this league is
+  // The curated foreground colors, not the primaries. Every team in this league is
   // near-black (BOS #00281e, LA #000000, NY #091b47, SF #2d1747), which is fine behind a logo
   // and useless for two areas that have to be told apart: the primaries draw Los Angeles in
   // pure black at 30% over a dark card. See the note on wpblAccent.
@@ -128,9 +128,9 @@ function WinProbCard({ game, teams, wp, li }: {
  *
  * THE PERCENTAGES ARE THE TEAM THE PLAY LEFT IN FRONT, not a fixed side, so the second number
  * is always the bigger half of the chart and always over 50%. Pinned to the home team instead,
- * half the chart reads as a club losing, and scrubbing across a game the visitors ran away
+ * half the chart reads as a team losing, and scrubbing across a game the visitors ran away
  * with is a column of numbers falling toward zero for a team that won. It only ever changes
- * club on a lead change, which is a thing worth seeing happen under your thumb.
+ * team on a lead change, which is a thing worth seeing happen under your thumb.
  *
  * The two are collapsed to one when rounding makes them equal: "38% → 38%" claims a change the
  * model is not being allowed to print (see fmtWinPct), and most plays of a game are that.
@@ -142,7 +142,7 @@ function pctLine(pt: WinProbPoint, game: WpblGame, teams: Map<string, WpblTeam>)
   return before === after ? `${abbr} ${after}` : `${abbr} ${before} → ${after}`
 }
 
-/** Which club a probability leaves in front, and how to name them. Shared so the header's live
+/** Which team a probability leaves in front, and how to name them. Shared so the header's live
  *  figure and the readout's can never pick different sides of the same number. */
 function leader(p: number, game: WpblGame, teams: Map<string, WpblTeam>) {
   const homeSide = p >= 0.5
@@ -153,9 +153,9 @@ function leader(p: number, game: WpblGame, teams: Map<string, WpblTeam>) {
 /**
  * "NY 63%". Where a game still being played stands, for the card header.
  *
- * Named for the club IN FRONT rather than for a fixed side, the same choice and the same
+ * Named for the team IN FRONT rather than for a fixed side, the same choice and the same
  * reason as pctLine: pinned to the home team, half the live games in the league would show a
- * number falling toward zero for the club that is winning.
+ * number falling toward zero for the team that is winning.
  */
 export function nowLine(p: number, game: WpblGame, teams: Map<string, WpblTeam>): string {
   const { homeSide, abbr } = leader(p, game, teams)

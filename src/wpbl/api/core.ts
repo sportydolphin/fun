@@ -138,7 +138,7 @@ export const isFreshSlow = (c: { at: number } | null): boolean => !!c && Date.no
 // ─── Per-entity session cache ───────────────────────────────────────────────────
 //
 // The same contract as the bulk caches, for PER-THING reads, which is what the two surfaces a
-// reader opens over and over are made of: the four club buttons on a team page, whose whole job
+// reader opens over and over are made of: the four team buttons on a team page, whose whole job
 // is to be tapped back and forth, and a player card opened from a leaderboard, closed, and
 // opened again. Uncached, the second visit spins exactly as long as the first, on data that has
 // not changed since ten seconds ago.
@@ -151,7 +151,7 @@ export const isFreshSlow = (c: { at: number } | null): boolean => !!c && Date.no
 //
 // AN EMPTY RESULT NEVER EVICTS A GOOD ONE. `safe()` answers a failed or timed-out read with its
 // fallback, which is `[]` or null here, so without this guard one dropped request would replace
-// a club's roster with "no players" and keep serving that for the rest of the freshness window.
+// a team's roster with "no players" and keep serving that for the rest of the freshness window.
 // Same reasoning as `mergeBulkLines`, one section up. `isEmpty` is per-cache because the shapes
 // differ: a list is empty when it has no rows, a player's season when all three of its reads are.
 //
@@ -171,7 +171,7 @@ export const isFreshSlow = (c: { at: number } | null): boolean => !!c && Date.no
 //     the assembled view, not the four reads.
 //
 // So this is for entities whose data changes on the ingest's schedule rather than a poll's:
-// a roster, a club's lineup history and usage, a player's season.
+// a roster, a team's lineup history and usage, a player's season.
 export function keyedCache<T>(name: string, read: (key: string) => Promise<T>, isEmpty: (v: T) => boolean) {
   const cache = new Map<string, { data: T; at: number }>()
   return {

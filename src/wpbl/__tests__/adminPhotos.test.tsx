@@ -111,13 +111,13 @@ describe('AdminPhotos curation', () => {
     await waitFor(() => expect(removeFanPhotoSubject).toHaveBeenCalledWith('s9'))
   })
 
-  it('tags and untags a whole club as a team photo', async () => {
+  it('tags and untags a whole team as a team photo', async () => {
     render(<AdminPhotos />)
     fireEvent.click(await screen.findByText('BOS'))
     await waitFor(() => expect(addFanPhotoSubject).toHaveBeenCalledWith('ph1', { teamId: 'BOS' }))
   })
 
-  it('untags a club already on the photo', async () => {
+  it('untags a team already on the photo', async () => {
     subjects = [{ id: 's7', photo_id: 'ph1', player_id: null, figure_key: null, team_id: 'BOS' }]
     render(<AdminPhotos />)
     expect(await screen.findByText('Boston Hunters (team)')).toBeTruthy()

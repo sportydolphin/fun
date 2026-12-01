@@ -49,7 +49,7 @@ export default function WpblBestsView({
   const finals = useMemo(
     () => scopedGames(games.filter(g => g.status === 'final'), scope).length, [games, scope])
   // "LEAGUE GAMES", not "regular-season games": the Teams board beside this shows G = 15 for each
-  // club, and 30 regular-season games read as each club's count. The total is the league's.
+  // team, and 30 regular-season games read as each team's count. The total is the league's.
   const gamesWord = scope === 'postseason' ? 'league playoff games' : 'league games'
 
   return (

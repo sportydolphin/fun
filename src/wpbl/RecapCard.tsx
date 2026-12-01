@@ -46,7 +46,7 @@ function StarRow({ star, rank, name, teamId, portraitSize = 30, rankSize = 20, f
         <FittedName name={name} className="starname" fitKey={fitKey} sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700 }} />
         {/* The statline is deliberately kept out of the column's intrinsic width, so the
             three columns are sized by their NAMES and a wordy stat line can't take room
-            from a neighbour's name. A percentage min-width is ignored while the browser
+            from a neighbor's name. A percentage min-width is ignored while the browser
             measures max-content, so this contributes 0 there and still fills the column
             once the width is settled. */}
         <Box sx={{ width: 0, minWidth: '100%' }}>
@@ -309,17 +309,17 @@ export function LastGameCard({ games, teams, players, onOpenGame, onOpenPlayer }
   const away = teams.get(game.away_team_id), home = teams.get(game.home_team_id)
   const dateLabel = relativeDayLabel(game.game_date)
 
-  // THE WINNER'S ROW WEARS ITS CLUB'S COLOR AND THE LOSER'S DOES NOT.
+  // THE WINNER'S ROW WEARS ITS TEAM'S COLOR AND THE LOSER'S DOES NOT.
   //
   // Home's Next game card tints both of its rows, because a fixture has two equals in it.
   // This card is a result, so the same device is spent on saying which way it went: the band
-  // is the loudest thing on the row and it is under the club that won. The weight and the ink
+  // is the loudest thing on the row and it is under the team that won. The weight and the ink
   // already carry that on their own, which is exactly why this is safe to add: a reader who
   // cannot see color loses nothing that is not already said twice.
   //
   // THE SHAPE AND THE SCALE ARE NEXT GAME'S, and only the tinting rule differs. `CLUB_BAND` and
   // the sizes here are the same ones that card uses (see the note on the shared shapes in
-  // ui.tsx): the two cards sit one above the other in Home's column, and a club row drawn as an
+  // ui.tsx): the two cards sit one above the other in Home's column, and a team row drawn as an
   // inset 26px pill on one and a full-bleed 30px band on the other would be two answers to a
   // question neither card is asking. What stays different is the half that means something.
   const scoreRow = (team: WpblTeam | undefined, score: number | null, won: boolean) => team && (
@@ -334,7 +334,7 @@ export function LastGameCard({ games, teams, players, onOpenGame, onOpenPlayer }
     }}>
       <TeamBadge team={team} size={30} />
       {/* `noWrap`, like Next game's: at a large text scale on a narrow phone "San Francisco
-          Firebells" is wider than the row minus a badge and a score, and a club name that
+          Firebells" is wider than the row minus a badge and a score, and a team name that
           wraps onto a second line takes the row's height with it. */}
       <Typography noWrap sx={{
         flex: 1, minWidth: 0, fontSize: TYPE_SCALE.display, letterSpacing: typePx(-0.2), lineHeight: 1.15,

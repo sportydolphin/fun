@@ -8,7 +8,7 @@ import { postseasonSlotKey } from '../../../scripts/sync-wpbl-discord-postseason
 import { BEST_OF, winsNeeded } from '../derive/series'
 
 // The Discord watch-party board reads `wpbl_games`, which is the STATS feed's mirror, and that
-// feed will not carry a game row without two clubs on it. Measured Sep 7, 2026: it held nothing
+// feed will not carry a game row without two teams on it. Measured Sep 7, 2026: it held nothing
 // at all from Sep 7 onward, while the postseason ran Sep 9 to Sep 22. So the board was going to
 // post "No games scheduled right now" for the whole postseason, on a server whose entire purpose
 // is watch parties, through the eleven games anybody would turn up for.
@@ -34,14 +34,14 @@ describe('a website-calendar fixture as a board line', () => {
   })
 
   // The championship's five fixtures are published weeks before anyone knows who is in them.
-  // "??? @ ???" was the old answer to a missing club and it is the wrong one: the round and the
+  // "??? @ ???" was the old answer to a missing team and it is the wrong one: the round and the
   // game number ARE that fixture's name until the semifinals fill it in.
-  it('falls back to the round when a fixture has no clubs yet', () => {
+  it('falls back to the round when a fixture has no teams yet', () => {
     const g = siteRowToGame(row({ round: 'championship', series_key: null, game_number: 1, home_team_id: null, away_team_id: null }))
     expect(matchupLine(new Map(), g)).toBe('Championship · Game 1')
   })
 
-  it('names the clubs when it has them', () => {
+  it('names the teams when it has them', () => {
     const names = new Map([['SF', 'San Francisco Firebells'], ['BOS', 'Boston Hunters']])
     expect(matchupLine(names, siteRowToGame(row())))
       .toBe('Boston Hunters @ San Francisco Firebells')
@@ -75,7 +75,7 @@ describe('which fixtures might never be played', () => {
 })
 
 describe('the watch-party link', () => {
-  // A slot has an identity before it has clubs, which is why these events can be created early.
+  // A slot has an identity before it has teams, which is why these events can be created early.
   // The board and the event sync have to agree on how that identity is spelled, or every
   // postseason line silently falls back to the generic events link and three different games
   // point at one event.
@@ -101,7 +101,7 @@ describe('one fixture from two sources', () => {
     expect(fixtureKey(siteRowToGame(row()))).toBe(fixtureKey(feed))
   })
 
-  it('does not care which club the source called home', () => {
+  it('does not care which team the source called home', () => {
     const feed = { game_date: '2026-09-09', home_team_id: 'BOS', away_team_id: 'SF', id: 'uuid' }
     expect(fixtureKey(siteRowToGame(row()))).toBe(fixtureKey(feed))
   })

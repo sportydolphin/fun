@@ -63,7 +63,7 @@ describe('the TrackMan boards and the postseason', () => {
     expect(aggregateTracking(rows, [blunt], NO_PITCHING, PLAYOFF).pitchCount).toBe(1)
   })
 
-  // The league mints a new player id per club and again for the postseason, and a tracking row
+  // The league mints a new player id per team and again for the postseason, and a tracking row
   // is keyed on whichever was current when the pitch was thrown. Mapping only the CURRENT id
   // drops her earlier work onto the name matcher, which is a worse answer and sometimes none.
   it('attributes pitches thrown under an id the player no longer carries', () => {

@@ -176,7 +176,7 @@ export interface ContractYear {
   season: number
   /** Normalized at scrape time; see normaliseYearType in scripts/update-payrolls.mjs. */
   kind:   'guaranteed' | 'arb' | 'pre-arb' | 'option' | 'free-agent' | 'other'
-  /** FanGraphs' own label, e.g. "CLUB OPTION", shown on hover. */
+  /** FanGraphs' own label, e.g. "TEAM OPTION", shown on hover. */
   label:  string
   /** Whole dollars. Zero for future arb/FA years, which aren't yet negotiated. */
   salary: number

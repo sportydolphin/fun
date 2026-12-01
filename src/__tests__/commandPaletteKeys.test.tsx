@@ -1,5 +1,5 @@
 // The box's own keys and its live row: Tab completes the lit row's name, "?" lists what the search
-// understands, and a club playing right now leads with its game.
+// understands, and a team playing right now leads with its game.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
@@ -34,7 +34,7 @@ describe('the search box keys', () => {
     expect(screen.getAllByRole('option')).toHaveLength(PALETTE_EXAMPLES.wpbl.length)
   })
 
-  it('puts a club playing right now above everything else', async () => {
+  it('puts a team playing right now above everything else', async () => {
     const user = userEvent.setup()
     const resolveGames = vi.fn(async () => [{ title: 'SF 3 at NY 2', subtitle: 'Live · Bottom 6', href: '/wpbl/games/x', live: true }])
     box({ resolveGames })
@@ -43,8 +43,8 @@ describe('the search box keys', () => {
     expect(screen.getByText('Live now')).toBeInTheDocument()
   })
 
-  // The lookup answers an off day with a note, which under a club's name alone led the box all winter.
-  it('leads with the club, not "No game", on a day the club does not play', async () => {
+  // The lookup answers an off day with a note, which under a team's name alone led the box all winter.
+  it('leads with the team, not "No game", on a day the team does not play', async () => {
     const user = userEvent.setup()
     const resolveGames = vi.fn(async () => [{ title: 'No game', subtitle: 'SF · Nov 30, 2026', href: '/wpbl/schedule', note: true }])
     box({ resolveGames, results: [row('team-SF', 'San Francisco Firebells')] })
@@ -123,7 +123,7 @@ describe('the live row pieces', () => {
     expect(gameRow({ ...at, date: '2027-06-03' }).subtitle).toBe('Scheduled · Jun 3, 2027 · 7:05 PM')
     expect(gameRow({ ...at, state: 'final', awayScore: 6, homeScore: 4, date: '2027-06-01' }).subtitle).toBe('Final · Today')
   })
-  it('reads a club and nothing more', () => {
+  it('reads a team and nothing more', () => {
     const clubs = [{ id: 'sf', names: ['SF', 'Firebells', 'San Francisco'] }]
     expect(soleClub('Firebells', clubs)).toEqual(['sf'])
     expect(soleClub('the firebells score', clubs)).toEqual(['sf'])

@@ -101,7 +101,7 @@ export async function fetchAwards(season: number, today: string): Promise<AwardW
 }
 
 /**
- * The card's rows: every single-winner award, newest first, then a followed club's Gold Gloves and
+ * The card's rows: every single-winner award, newest first, then a followed team's Gold Gloves and
  * Silver Sluggers. The full classes are twenty names each, so the card counts them (`positionCounts`)
  * and the sheet lists them. The World Series MVP waits for the champion card to step aside.
  */

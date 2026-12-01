@@ -457,7 +457,7 @@ const escapeStack: object[] = []
 type ModalShellProps = {
   eyebrow: React.ReactNode
   /** The dialog's name for a screen reader, when the eyebrow does not say what it is: a player's
-   *  card heads itself with the club, drawn at two lengths to fit, which read out as "New York
+   *  card heads itself with the team, drawn at two lengths to fit, which read out as "New York
    *  HeightsHeights". Left off, the eyebrow names it. */
   label?: string
   onClose: () => void
@@ -1023,7 +1023,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
           is. A sibling of the card rather than its parent, because fading a parent fades the card.
 
           NO `backdrop-filter`, AND THIS IS A PERFORMANCE RULE RATHER THAN A TASTE ONE. A
-          full-viewport backdrop filter makes the browser rasterise and blur EVERYTHING painted beneath
+          full-viewport backdrop filter makes the browser rasterize and blur EVERYTHING painted beneath
           it, which is the whole page, every time anything invalidates the backdrop. Every tappable row
           in this section changes its background on hover (TAPPABLE), so moving the mouse across a
           sheet of tiles over a page of large portraits asks for that work on every small change,
