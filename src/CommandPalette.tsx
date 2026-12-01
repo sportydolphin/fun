@@ -893,7 +893,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   // "Ohtani" on WPBL, "Whitmore" on MLB: one row into the other section, asked only once this one
   // has finished and found no player, and only for text that is a plain name (no stat, year or
   // number), so a question never costs a lookup in a section it is not about.
-  const ownPlayers = results.some(r => r.key.startsWith('player-'))
+  // A draft pick found by name (WPBL's `newcomer-` rows) is the section's own player as much as one
+  // with a page: "Rowan" there is no question for MLB.
+  const ownPlayers = results.some(r => r.key.startsWith('player-') || r.key.startsWith('newcomer-'))
   const [elsewhere, setElsewhere] = useState<{ text: string; row: OtherSectionRow } | null>(null)
   useEffect(() => {
     const name = text.trim()

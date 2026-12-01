@@ -10,7 +10,7 @@
 // window closed has neither, and draws CLOSED_SHAPE: the collapsed lists no longer hold the height,
 // and the page grew by 2,000px without it.
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Typography, Skeleton, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Typography, Skeleton, useMediaQuery, useTheme, type Theme } from '@mui/material'
 import { SectionCard, TYPE_SCALE, TeamBadge, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from './ui'
 import WpblPage from './WpblPage'
 import {
@@ -24,6 +24,8 @@ import { NameText } from '../ui/NameText'
 import { isModified } from '../nav'
 import { track, EVENTS } from '../lib/analytics'
 import { scrollBehavior } from '../lib/motion'
+import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
+import { rosterLinePart } from './searchNewcomers'
 import {
   rosterBoards, unplacedStatus, UNPLACED_LABELS, positionMix, tradedPicks, DRAFT_ORDER_2027, DRAFT_ROUNDS, MAX_RESIGNED,
   ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, pickLabel, resignPhase,
@@ -102,6 +104,10 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
   const [season, setSeason] = useState<Season2026>({ batting: new Map(), pitching: new Map(), pos: new Map() })
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  // A draft pick found by name in the search opens here, at their line (searchNewcomers.ts), outlined
+  // as the box score outlines the line a stat link came from: a card holds up to twenty names.
+  const [landed, setLanded] = useState<string | null>(null)
+  useSectionScroll(setLanded)
 
   useEffect(() => {
     let cancelled = false
@@ -172,7 +178,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
         const name = p?.name ?? r.name
         if (loading || !name) return <RowSkeleton key={r.key} columns={PLACED_COLS} />
         return (
-          <Row key={r.key} name={name} href={p && wpblPlayerPath(p, players)} onOpen={open}
+          <Row key={r.key} id={sectionAnchorId(rosterLinePart(r.key))} focus={landed === sectionAnchorId(rosterLinePart(r.key))} name={name} href={p && wpblPlayerPath(p, players)} onOpen={open}
             meta={p ? season.pos.get(p.id) ?? listed(p) : ''} note={noteOf?.(r)} columns={PLACED_COLS}
             cells={[<Box key="d" component="a" href={r.move.source_url} target="_blank" rel="noopener noreferrer" sx={DATE_LINK}>
               {dayLabel(r.move.announced_on)}
@@ -417,12 +423,18 @@ const COLUMN_HEAD = { fontSize: TYPE_SCALE.micro, fontWeight: 600, color: 'text.
 // A TRADE'S NOTE ("From NY") SITS ON THE NAME'S LINE, not in the position column, which is sized
 // for "UTL" and wrapped a sentence into five lines, nor on a second line, which would make the row
 // taller than its skeleton. The name measures the room the note leaves and shortens to fit.
-function Row({ name, href, meta, note, columns, cells, onOpen }: {
+function Row({ id, focus = false, name, href, meta, note, columns, cells, onOpen }: {
+  /** The line's anchor, which the search scrolls to for a draft pick it found by name. */
+  id?: string
+  /** The line the search landed on, outlined in the primary color as a box score's linked line is. */
+  focus?: boolean
   name: string; href?: string; meta: string; note?: string; columns: readonly Column[]; cells: React.ReactNode[]
   onOpen: (href: string, e: React.MouseEvent) => void
 }) {
   return (
-    <Box sx={{ ...ROW, ...(href ? TAPPABLE : {}), position: 'relative' }}>
+    // Landed on from the search, it sits below the pinned header with its group's heading in view.
+    <Box id={id} sx={{ ...ROW, ...(href ? TAPPABLE : {}), position: 'relative', scrollMarginTop: `calc(var(--app-header-h, 0px) + ${chromePx(40)})`,
+      ...(focus ? { borderRadius: 1, boxShadow: (t: Theme) => `inset 0 0 0 2px ${t.palette.primary.main}` } : {}) }}>
       <Typography component="span" sx={META}>{meta}</Typography>
       <Box sx={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
         <Box sx={{ minWidth: 0, flex: note ? '0 1 auto' : 1 }}>

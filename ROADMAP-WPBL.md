@@ -1173,8 +1173,12 @@ checked against the boards it opens. In the order worth doing:
    while their game is live, as a club row does already ("Live games first", item 5 above).
 4. **"Today", "tonight", "live", "scores" alone** open today's games, and name opening day in the
    offseason (also "the gaps a 268-phrasing probe found", item 6).
-5. **New names before any stats.** A draftee or new signing is found by name the day they are on a
-   2027 roster, with no line yet. Checked in a test against the draft list once it is public.
+5. ✅ **New names before any stats** (Dec 1, v1.283.0). A draft pick or signing recorded in
+   `wpbl_roster_moves` with a name and no player row is found by name (`src/wpbl/searchNewcomers.ts`),
+   after the players who have a row: "Rowan Castellano · Drafted · Rd 2 · NY". The row opens
+   `/wpbl/rosters` scrolled to their line on the club's card, outlined. A name a player row already
+   answers for is left out. Left for the draft itself: once the league's list is public, add its
+   names to the corpus test and check them in the box.
 6. ✅ **The answer row checked against its board, nightly** (Nov 30). `scripts/check-search-answers.mjs`
    (`wpbl-search-answers.yml`, 08:40 UTC) types 21 questions into the live box, opens each answer
    row's link and compares: a ranking's leader, value and ties with the sorted board, a Find count
