@@ -12,7 +12,8 @@
  *     also checked against the real box and the real data;
  *   - what readers typed and left with nothing (the `events` misses, Dec 1, 2026), with the row that
  *     should have answered: these are expected to fail until the box learns them;
- *   - the hand-written rest: teams, pages, games, the glossary.
+ *   - the hand-written rest: teams, pages, games, the glossary;
+ *   - fan phrasings (`phrasings.mjs`): the same questions in slang, abbreviations and typos.
  *
  * Never loosen an expectation to make a run pass. A wrong expectation is fixed with a note why.
  */
@@ -20,6 +21,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { PHRASINGS } from './phrasings.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -177,7 +179,7 @@ const HAND = [
 /** Every question, de-duplicated by text (the first expectation wins). */
 export function goldQuestions() {
   const seen = new Set()
-  return [...HAND, ...corpusQuestions(), ...playerQuestions()].filter(g => {
+  return [...HAND, ...corpusQuestions(), ...playerQuestions(), ...PHRASINGS].filter(g => {
     const k = g.q.toLowerCase()
     if (seen.has(k)) return false
     seen.add(k)

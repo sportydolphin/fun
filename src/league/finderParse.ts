@@ -91,9 +91,11 @@ const add = (alias: StatAlias, ...phrases: string[]) => { for (const p of phrase
 
 add(both('h', 'h'), 'hits', 'hit', 'h')
 add(both('r', 'r'), 'runs', 'run', 'r')
-add(both('bb', 'bb'), 'walks', 'walk', 'bb', 'bases on balls', 'base on balls')
+add(both('bb', 'bb'), 'walks', 'walk', 'bb', 'bases on balls', 'base on balls', 'walks drawn')
 add(both('so', 'so', 'pitching'), 'strikeouts', 'strikeout', 'strike outs', 'k', 'ks', 'so', 'punchouts')
-add(both('hr', 'hr', 'hitting'), 'home runs', 'home run', 'homers', 'homer', 'hr', 'hrs', 'homeruns', 'homerun')
+add(both('hr', 'hr', 'hitting'), 'home runs', 'home run', 'homers', 'homer', 'hr', 'hrs', 'homeruns', 'homerun',
+  // How fans say it ("most dingers" found nothing, search scorecard, Dec 1, 2026).
+  'dingers', 'dinger', 'bombs', 'taters', 'long balls')
 add(both('hbp', 'hbp'), 'hbp', 'hit by pitch', 'hit by pitches')
 add({ hitting: 'ab' }, 'at bats', 'at bat', 'ab', 'abs')
 add({ hitting: 'tb' }, 'total bases', 'tb')
@@ -891,8 +893,32 @@ const STAT_WORDS = new Set(STAT_VOCAB)
 const NOT_TYPOS = new Set(['extras'])
 
 function fixStatTypos(text: string, keep: ReadonlySet<string> = new Set()): string {
-  return text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
+  const fixed = text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
+  // A SHORT WORD AFTER THE START OF A TWO-WORD STAT: "home rnus" is home runs. Short words are left
+  // alone above because they collide with names; after "home" the only question is which stat, so
+  // one slip (a swap counts as one) is read as the stat's second word (Dec 1, 2026).
+  if (!/[a-z]{4,} [a-z]{3,5}(?![a-z])/.test(fixed)) return fixed
+  const words = fixed.split(' ')
+  for (let i = 1; i < words.length; i++) {
+    const second = PAIR_SECONDS.get(words[i - 1])
+    const b = words[i]
+    if (!second || b.length < 3 || b.length > 5 || !/^[a-z]+$/.test(b) || second.includes(b)) continue
+    const fix = second.find(w => w.length === b.length && editDistance(b, w, 1) <= 1)
+    if (fix) words[i] = fix
+  }
+  return words.join(' ')
 }
+
+/** The second words of the two-word stat phrases, by their first ("home" to "runs" and "run"). */
+const PAIR_SECONDS: Map<string, string[]> = (() => {
+  const m = new Map<string, string[]>()
+  for (const p of Object.keys(STAT_ALIASES)) {
+    const w = p.split(' ')
+    if (w.length !== 2 || w[0].length < 4 || w[1].length < 3) continue
+    m.set(w[0], [...new Set([...(m.get(w[0]) ?? []), w[1]])])
+  }
+  return m
+})()
 
 /** The stat word `w` is a slip of, or `w`. Kept per word: every reader passes the question through
  *  here, and each pass measured every long word against the whole vocabulary, so a name typed into
@@ -1651,8 +1677,9 @@ export function nameWords(text: string): string | null {
 // ops" Team USA, and "where does Whitmore rank in hr" asked for a player called "does whitmore". No
 // WPBL player's name holds one of these words.
 // "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
-// scorecard, Dec 1, 2026): the words that order the plays go too.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|first|next|recent)$/
+// scorecard, Dec 1, 2026): the words that order the plays go too. Not "first", which "first round
+// picks" needs, to reach the draft round reading.
+const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 

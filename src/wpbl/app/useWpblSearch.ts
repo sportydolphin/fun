@@ -414,6 +414,10 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     // rather than on whoever sorts first with an "le" somewhere inside.
     const n = matchNewcomers(raw, newcomers)
     let p = rankHeaderMatches(q, players, tieWeight)
+    // "o sullivan" is O'Sullivan with the apostrophe typed as a space, which folding leaves as two
+    // words (Dec 1, 2026, search scorecard): a lone letter is read joined to the word after it too.
+    const joined = q.replace(/(?<![a-z])([a-z]) (?=[a-z]{2})/g, '$1')
+    if (!p.length && joined !== q) p = rankHeaderMatches(joined, players, tieWeight)
     // Every word on a word of the team's names, in any order: "la queens" is the city's letters and
     // the nickname, which no single substring of "los angeles queens la" holds (it missed until
     // Dec 1, 2026, search scorecard).
@@ -462,7 +466,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const newcomerRows = (matches && 'newcomers' in matches ? matches.newcomers ?? [] : []).slice(0, 4).map(buildNewcomerRow)
     const teamRows = (matches?.teams ?? []).slice(0, 4).map(t => buildTeamRow(t, 'result'))
     const forgiving = matches?.forgiving ?? false
-    updateSearchBridge({ resultRows: [...playerRows, ...newcomerRows, ...teamRows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
+    // A TEAM NAMED IN FULL LEADS: "la" is the Queens before Laura Hirai, whose name only starts with
+    // it (search scorecard, Dec 1, 2026). Typed as the abbreviation, the city, the nickname or all of
+    // it; letters that only start one keep the players first.
+    const q = matches?.q ?? ''
+    const teamNamed = (matches?.teams ?? []).some(t => [t.abbr, t.city, t.name, `${t.city} ${t.name}`].some(n => foldName(n) === q))
+    const rows = teamNamed ? [...teamRows, ...playerRows, ...newcomerRows] : [...playerRows, ...newcomerRows, ...teamRows]
+    updateSearchBridge({ resultRows: [...rows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
   }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
 
   // "Whitmore vs Ibarra" in the palette. The halves arrive lowercased with accents folded (the
