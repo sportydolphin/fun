@@ -1127,6 +1127,102 @@ async function runSearchSpeed(browser, width) {
   return rows
 }
 
+// A PICK, FROM ENTER TO THE PAGE IT OPENS, on a phone: what the reader feels after the box. Asked for
+// on Nov 30, 2026, when a player picked from search left Home on screen, unchanged, for half a second,
+// then rose as a card of skeletons that filled about 2s later, with the box frozen before it closed
+// (all at 4x). PAINT is Enter to the next frame, as Chrome's event timing reports it (the box fading out
+// is not a freeze, so it is not "the box gone"); READY is Enter to the sheet in place,
+// its heading on screen, nothing loading in view, and still for a frame. Calibrated after #390 at
+// `--cpu 2` on the replay (see `reportSearchPicks`).
+const SEARCH_PICKS = [
+  { q: 'whitmore', kind: 'player' },
+  { q: 'firebells last game', kind: 'game' },
+]
+// PAINT at 200ms is what Chrome calls a poor interaction; after #390 it was 24 to 48ms at 2x. READY was
+// 390 to 770ms on the replay at 2x (460 to 1,080ms on live reads); before #390 a player card stayed
+// skeletons for seconds.
+const PICK_BUDGET = { paint: 200, ready: 1500 }
+
+async function runSearchPicks(browser) {
+  const rows = []
+  for (const pick of SEARCH_PICKS) {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: HEIGHT[375] }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+    await wireContext(ctx, '/wpbl')
+    const page = await ctx.newPage()
+    try {
+      await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+      await settle(page, 1500)
+      await waitForContent(page)
+      // After the shell's preloads, as runSearchSpeed waits: the box's, then the sheets' (WpblApp's
+      // usePreloadGameDetail), which is when a reader who opens search has them.
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /CommandPalette/.test(e.name)), null, { timeout: 15_000 }).catch(() => {})
+      await page.waitForTimeout(6000)
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+      await page.locator('button[aria-label="Search"]').first().tap()
+      const box = page.locator('[role="dialog"] input').first()
+      await box.waitFor({ timeout: 15_000 })
+      await box.pressSequentially(pick.q, { delay: SEARCH_KEY_DELAY_MS })
+      // The answers and the lit row's preview land, which is where a reader's thumb comes down.
+      await page.waitForTimeout(1500)
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+      const top = (await page.locator('[role="option"]').first().innerText().catch(() => '')).split('\n')[0]
+      const cdp = await ctx.newCDPSession(page)
+      if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+      await page.evaluate(() => {
+        const t0 = performance.now()
+        const m = window.__pick = { paint: null, ready: null }
+        let gone = false
+        // Every interaction from here on is the Enter: the observer starts just before it. Not filtered on
+        // startTime, which for an input sent through DevTools lands before `t0`.
+        new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) m.paint = Math.max(m.paint ?? 0, e.duration) }))
+          .observe({ type: 'event', durationThreshold: 16, buffered: false })
+        let lastTop = null
+        const frame = () => {
+          const now = performance.now() - t0
+          if (!gone && !document.querySelector('[role="dialog"] input')) gone = true
+          // A player or a game opens as a sheet: the dialog without the search field.
+          const sheet = !gone ? null : [...document.querySelectorAll('[role="dialog"]')].filter(d => !d.querySelector('input')).pop()
+          if (sheet) {
+            const h = sheet.querySelector('h1, h2, h3')?.getBoundingClientRect()
+            const inView = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }
+            const loading = [...sheet.querySelectorAll('.MuiSkeleton-root')].some(inView)
+            const sheetTop = sheet.getBoundingClientRect().top
+            if (h && h.top >= 0 && h.bottom <= innerHeight && !loading && sheetTop === lastTop) { m.ready = now; return }
+            lastTop = sheetTop
+          }
+          if (now < 15_000) requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+      })
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => window.__pick.ready != null, null, { timeout: 20_000 }).catch(() => {})
+      const m = await page.evaluate(() => window.__pick)
+      // An Enter painted within 16ms reports no entry, so none is a fast one.
+      rows.push({ ...pick, top, paint: m.paint ?? 0, ready: m.ready })
+    } catch (err) {
+      rows.push({ ...pick, error: String(err?.message ?? err).split('\n')[0] })
+    } finally {
+      await ctx.close()
+    }
+  }
+  return rows
+}
+
+/** The pick half of --search-speed. Returns the number of findings. */
+function reportSearchPicks(rows) {
+  const b = PICK_BUDGET
+  console.log(`\nSearch picks at ${CPU}x CPU, phone (budget: Enter to paint ${b.paint}ms, page ready ${b.ready}ms)`)
+  let problems = 0
+  for (const r of rows) {
+    if (r.error) { console.log(`  ERROR ${r.q}: ${r.error}`); problems++; continue }
+    const over = [r.paint > b.paint ? 'paint' : null, r.ready == null || r.ready > b.ready ? 'ready' : null].filter(Boolean)
+    problems += over.length
+    const ms = v => (v == null ? '   never' : `${String(Math.round(v)).padStart(5)}ms`)
+    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.kind.padEnd(7)} "${r.q}" → ${r.top || '(no row)'}: paint ${ms(r.paint)}  ready ${ms(r.ready)}${over.length ? `  (${over.join(', ')})` : ''}`)
+  }
+  return problems
+}
+
 /** The --search-speed report. Returns the number of findings. */
 function reportSearchSpeed(rows) {
   const b = SEARCH_BUDGET
@@ -1174,9 +1270,10 @@ async function main() {
 
   if (SEARCH_SPEED) {
     const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]
+    const picks = await runSearchPicks(browser)
     await browser.close()
     if (RECORD) saveFixture()
-    const problems = reportSearchSpeed(rows) + reportMisses()
+    const problems = reportSearchSpeed(rows) + reportSearchPicks(picks) + reportMisses()
     console.log(problems ? `\n${problems} finding(s).` : '\nClean: every key within the budget.')
     process.exit(problems ? 1 : 0)
   }
