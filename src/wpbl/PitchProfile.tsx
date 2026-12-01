@@ -197,9 +197,12 @@ export function usePitchProfiles({ player, players, teams, games, season, scope 
  * on the ground. What is left of the pitch profile once its headline rates moved into the season's
  * Plate discipline table, where they sit in the same table as every other rate on the card.
  */
-export default function PitchProfileBlock({ side, profile, legend = true }: {
+export default function PitchProfileBlock({ side, profile, legend = true, anchored = true }: {
   side: Side
   profile: PitchProfilePair | null | undefined
+  /** False for a two-way player's pitches seen: "pitch mix" asks for what they throw, and the card
+   *  holds one anchor per part. */
+  anchored?: boolean
   /** False under a second pitch mix on the same page, which shares the first one's key. */
   legend?: boolean
 }) {
@@ -216,7 +219,7 @@ export default function PitchProfileBlock({ side, profile, legend = true }: {
 
   return (
     <Box sx={{ mt: BLOCK_GAP }}>
-      <SectionHead title="Pitch mix" part="pitches" caption={coverage} />
+      <SectionHead title="Pitch mix" part={anchored ? 'pitches' : undefined} caption={coverage} />
       <MixRows me={me.counts} league={league.counts} side={side} better={better} amber={amber} />
       {legend && (
         <Typography sx={{ mt: 0.5, fontSize: TYPE_SCALE.caption, color: 'text.disabled' }}>

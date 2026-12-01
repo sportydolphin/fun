@@ -377,7 +377,9 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   // "Ohtani era" on a phone: the pitching section is the other pane of the pager, so the search
   // turns to it, for each request and again once the lines say which roles there are.
   const battingAsked = useRequestedSection([playerPartAnchor('batting')], String(playerId))
-  const pitchingAsked = useRequestedSection([playerPartAnchor('pitching')], String(playerId))
+  // The pitch mix is drawn in the pitching pane only, so "Ohtani pitch mix" turns there too: it
+  // opened on whichever role was showing and waited for a heading never drawn (Dec 1, 2026).
+  const pitchingAsked = useRequestedSection([playerPartAnchor('pitching'), playerPartAnchor('pitches')], String(playerId))
   useEffect(() => {
     if (battingAsked) setRoleTab('hitting')
     else if (pitchingAsked) setRoleTab('pitching')

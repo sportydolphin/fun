@@ -306,7 +306,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // drawn. Turned for each request, and again when the lines land and the card learns the player is
   // two-way (which resets the role above, so this is declared after it); a swipe back stays put.
   const battingAsked = useRequestedSection(['fielding', 'spray', 'batting'].map(p => playerPartAnchor(p as PlayerPart)), player.id)
-  const pitchingAsked = useRequestedSection([playerPartAnchor('pitching')], player.id)
+  // "Sato pitch mix" is the pitches thrown, in the Pitching pane (Dec 1, 2026: it opened on whichever
+  // pane was showing).
+  const pitchingAsked = useRequestedSection(['pitching', 'pitches'].map(p => playerPartAnchor(p as PlayerPart)), player.id)
   useEffect(() => {
     if (!twoWay) return
     if (battingAsked) setRole('batting')
@@ -567,7 +569,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const battingPane = {
     hasLog: battingLog.length > 0,
     /** Between the season line and the log: how the season was hit, from every pitch seen. */
-    profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} />,
+    profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} anchored={!twoWay} />,
     /** Under the profile: her line against every pitcher she has faced. */
     matchups: <MatchupTable player={player} side="batting" lines={matchups?.vsPitchers ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : <SplitsTable side="batting" groups={splits?.batting ?? null} accent={color} />,

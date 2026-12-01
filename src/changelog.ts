@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.293.1',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: a smoother miss',
+        full:  'A search that finds nothing says “No match” over the same few examples as the empty box, and the card beside them shows the lit example. A search link opens the box at once, without a fade. “Pitch mix” for a two-way player opens on the Pitching tab on a phone.',
+      },
+    ],
+  },
+  {
     version: '1.293.0',
     date:    '2026-12-01',
     changes: [

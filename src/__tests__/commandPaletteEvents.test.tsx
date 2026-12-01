@@ -145,7 +145,7 @@ describe('the search box', () => {
     render(<Host />)
     await user.type(input(), 'zzyzx')
     // The miss message waits for the text to settle (MISS_SETTLE_MS), so it is read before the close.
-    expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument()
+    expect(await screen.findByText(/^No match$/)).toBeInTheDocument()
     await user.keyboard('{Escape}')
     await waitFor(() => expect(named('command_palette_dismissed')).toEqual([{ section: 'wpbl', typed: 5, shown: 0, q: 'zzyzx' }]))
     expect(named('command_palette_picked')).toEqual([])
@@ -310,8 +310,9 @@ describe('a search that finds nothing', () => {
     const user = userEvent.setup()
     render(<Host />)
     await user.type(input(), 'zzyzx')
-    expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Suggestions' })).toBeInTheDocument()
+    expect(await screen.findByText(/^No match$/)).toBeInTheDocument()
+    // The empty box's headline nine, not every example.
+    expect(within(screen.getByRole('group', { name: 'Suggestions' })).getAllByRole('option')).toHaveLength(9)
     await user.keyboard('{Enter}')
     await user.keyboard('{Tab}')
     expect(input()).toHaveValue('zzyzx')
@@ -332,6 +333,6 @@ describe('a search that finds nothing', () => {
     const opt = screen.getByRole('option', { name: /Scorigami/ })
     expect(opt).toHaveAttribute('href', '/wpbl/scorigami')
     expect(opt).toHaveTextContent('WPBL')
-    expect(screen.queryByText(/Nothing matches/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^No match$/)).not.toBeInTheDocument()
   })
 })

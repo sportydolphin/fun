@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act } from 'react'
+import { requestSectionScroll } from '../../lib/sectionScroll'
+import { playerPartKey } from '../../lib/playerParts'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 
 // The player page folded four stacked stat blocks into role tabs on Aug 25, 2026. What is
@@ -215,6 +218,18 @@ describe('PlayerDetail: when the role tabs exist', () => {
 
     await waitFor(() => expect(battingShown()).toBe(true))
     expect(rolePills().map(p => p.textContent)).toEqual(['Batting', 'Pitching'])
+  })
+
+  // "Saiki pitch mix" for a two-way player who leads with batting: the pitch mix asked for is what
+  // they throw, in the Pitching pane, which is not mounted until it is shown (Dec 1, 2026).
+  it('turns to the Pitching pane when the search asks for the pitch mix', async () => {
+    lines.batting = [bat({ ab: 12, h: 8, tb: 8, bb: 5 })]
+    lines.pitching = [pit({ outs: 14, bf: 28, gs: 0, er: 6, h: 8, bb: 3, so: 2 })]
+    show(player({ position: 'SS' }))
+    await waitFor(() => expect(battingShown()).toBe(true))
+
+    act(() => { requestSectionScroll(playerPartKey('pitches')) })
+    await waitFor(() => expect(pitchingShown()).toBe(true))
   })
 
   // A pitcher's handful of at-bats is not a second role. Giving it a tab would put an
