@@ -668,7 +668,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           is no gap to fill and it stacks under the chips. */}
       <Box sx={{
         display: 'grid', gap: 2, mb: 2, alignItems: 'center',
-        gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) auto' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(min-content, 1fr) minmax(0, auto)' },
       }}>
        <Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

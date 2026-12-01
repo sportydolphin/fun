@@ -273,3 +273,13 @@ h1 { margin: 0 0 8px 0; }
 html {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* WHERE A FOCUSED CONTROL MAY STOP: below the pinned chrome. Tab scrolls the next control into
+   view by the least it can, which on a page with a pinned toolbar and a stats board's control bar
+   left it underneath them (WCAG 2.4.11, focus not obscured): the keyboard sweep found 71 such stops
+   (Nov 23, 2026). Each bar (and a video pinned on Watch) publishes its height and clears it when it
+   unmounts, so off those pages
+   the sum is the toolbar alone, which is 0 on a phone. The half rem keeps the ring clear of the edge. */
+html {
+  scroll-padding-top: calc(var(--app-header-h, 0px) + var(--wpbl-stats-bar-h, 0px) + var(--mlb-stats-bar-h, 0px) + var(--wpbl-watch-stage-h, 0px) + 0.5rem);
+}

@@ -6,7 +6,7 @@ import { computeStandings,
 import { WPBL_ACCENT, wpblAccent, wpblFullName, formatGameTime } from '../constants'
 import { SectionLabel, TYPE_SCALE, TeamBadge, CARD_BORDER, CARD_FILL, chromePx, hoverOnly, pressable, TAPPABLE, FOCUS_RING } from '../ui'
 import { usePhoneLayout } from '../../ui/ModalShell'
-import { HOME_WIDE_W } from '../layoutWidths'
+import { HOME_WIDE_W, breakoutSx } from '../layoutWidths'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblSiteGame } from '../types'
 import { seriesContexts } from '../derive/series'
 import { boxScoreRevision, formatRevisionDay } from '../derive/feedHealth'
@@ -45,9 +45,8 @@ const revisedLabel = (g: WpblGame): string => {
 // nothing to spend it on.
 const SCORES_WIDE_SX = {
   width: { xs: 'auto', md: HOME_WIDE_W },
-  position: 'relative',
-  left: { xs: 0, md: '50%' },
-  transform: { xs: 'none', md: 'translateX(-50%)' },
+  marginLeft: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginLeft },
+  marginRight: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginRight },
 } as const
 
 /** The grid itself: as many columns as fit a card's minimum width, which is three on a desktop. */

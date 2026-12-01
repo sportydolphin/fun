@@ -1,7 +1,7 @@
 import { useDark } from '../../ui/useDark'
 import { TeamLogo } from '../components/TeamLogo'
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
-import { pressable } from '../../ui/interaction'
+import { FOCUS_WITHIN_RING, INSET_FOCUS_RING, pressable } from '../../ui/interaction'
 import { TYPE_SCALE, ICON_SIZE, edge } from '../../ui/card'
 import { ScoresTimeline } from './ScoresTimeline'
 import { Box, Typography, Skeleton, useTheme } from '@mui/material'
@@ -215,8 +215,9 @@ function DateNav({ dateISO, onChange }: { dateISO: string; onChange: (iso: strin
         <Typography sx={{ fontSize: ICON_SIZE.sm, lineHeight: 1 }}>‹</Typography>
       </Box>
 
-      {/* Clickable label with an overlaid native date input for jumping */}
-      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+      {/* Clickable label with an overlaid native date input for jumping. The input is invisible, so
+          its focus ring is drawn on the label it covers. */}
+      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', borderRadius: 1, ...FOCUS_WITHIN_RING }}>
         <Typography sx={{
           fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.primary',
           minWidth: '5.5rem', textAlign: 'center', lineHeight: 1, userSelect: 'none',
@@ -546,7 +547,9 @@ export function FinalGamesSection({ followedTeamId, onPlayerClick, onTeamClick, 
                 Desktop: hovering glides the strip continuously (see startAutoScroll).
                 Mobile: no hover to speak of, so a tap just jumps one page. */}
             <Box
-              {...pressable(() => scrollStrip('left'))}
+              // OUT OF THE TAB ORDER WHILE FADED: at the strip's end it is invisible, and a stop on
+              // something nobody can see is a stop with no ring.
+              {...{ ...pressable(() => scrollStrip('left')), ...(canScrollLeft ? {} : { tabIndex: -1, 'aria-hidden': true }) }}
               aria-label="Earlier games"
               onMouseEnter={() => startAutoScroll('left')}
               onMouseLeave={stopAutoScroll}
@@ -555,7 +558,7 @@ export function FinalGamesSection({ followedTeamId, onPlayerClick, onTeamClick, 
                 display: 'flex', alignItems: 'center', justifyContent: 'flex-start',
                 cursor: 'pointer',
                 opacity: canScrollLeft ? 1 : 0, pointerEvents: canScrollLeft ? 'auto' : 'none',
-                transition: 'opacity 0.15s',
+                transition: 'opacity 0.15s', ...INSET_FOCUS_RING,
                 background: `linear-gradient(to right, ${pageBg} 0%, ${pageBg}cc 55%, transparent 100%)`,
                 '&:hover .scoreArrowIcon': { color: 'text.primary', transform: 'scale(1.15)' },
               }}
@@ -568,7 +571,9 @@ export function FinalGamesSection({ followedTeamId, onPlayerClick, onTeamClick, 
               </Box>
             </Box>
             <Box
-              {...pressable(() => scrollStrip('right'))}
+              // OUT OF THE TAB ORDER WHILE FADED: at the strip's end it is invisible, and a stop on
+              // something nobody can see is a stop with no ring.
+              {...{ ...pressable(() => scrollStrip('right')), ...(canScrollRight ? {} : { tabIndex: -1, 'aria-hidden': true }) }}
               aria-label="Later games"
               onMouseEnter={() => startAutoScroll('right')}
               onMouseLeave={stopAutoScroll}
@@ -577,7 +582,7 @@ export function FinalGamesSection({ followedTeamId, onPlayerClick, onTeamClick, 
                 display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
                 cursor: 'pointer',
                 opacity: canScrollRight ? 1 : 0, pointerEvents: canScrollRight ? 'auto' : 'none',
-                transition: 'opacity 0.15s',
+                transition: 'opacity 0.15s', ...INSET_FOCUS_RING,
                 background: `linear-gradient(to left, ${pageBg} 0%, ${pageBg}cc 55%, transparent 100%)`,
                 '&:hover .scoreArrowIcon': { color: 'text.primary', transform: 'scale(1.15)' },
               }}
@@ -611,13 +616,16 @@ export function FinalGamesSection({ followedTeamId, onPlayerClick, onTeamClick, 
               {earlier && (
                 <>
                   {/* The previous game day, labeled, so its finals are never read as today's. */}
+                  {/* Line height 1.2, not 1: set sideways, Inter's letters stand about 1.15em tall
+                      across the line, and Firefox spilled "Yesterday" 2px out of a 1em line (the
+                      Firefox sweep, Nov 29, 2026). */}
                   <Box sx={{
                     flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center',
                     pl: 0.5, pr: 0.25, borderLeft: '1px solid', borderColor: 'divider', ml: 0.5,
                   }}>
                     <Typography sx={{
                       fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.5), textTransform: 'uppercase',
-                      color: 'text.secondary', writingMode: 'vertical-rl', transform: 'rotate(180deg)', lineHeight: 1,
+                      color: 'text.secondary', writingMode: 'vertical-rl', transform: 'rotate(180deg)', lineHeight: 1.2,
                     }}>
                       {dateLabel(earlier.date)}
                     </Typography>

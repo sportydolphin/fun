@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
-import { CARD_BORDER, CARD_FILL, FOCUS_RING, NewTag, TeamBadge, TextGhost, TYPE_SCALE, chromePx, hoverOnly } from '../ui'
+import { CARD_BORDER, CARD_FILL, FOCUS_RING, INSET_FOCUS_RING, NewTag, TeamBadge, TextGhost, TYPE_SCALE, chromePx, hoverOnly } from '../ui'
 import { VideoCreditLine, VideoThumb, PLAYABLE_HOVER, videoDateLabel } from '../Highlights'
 import { formatDuration, formatViews, videoCredit, videoKindName, watchShelves } from '../videoChannels'
 import { seriesContexts } from '../derive/series'
@@ -149,7 +149,7 @@ function Featured({ video, isNew }: { video: WpblVideo | null; isNew: boolean })
     }}>
       <Box sx={{ position: 'relative', borderRadius: { xs: 0, sm: 2 }, overflow: 'hidden', mx: { xs: 'calc(50% - 50vw)', sm: 0 } }}>
         {video ? (
-          <Box {...videoLink(video)} aria-label={`Play: ${video.title}`} sx={{ ...CARD_LINK, ...PLAYABLE_HOVER, ...FOCUS_RING }}>
+          <Box {...videoLink(video)} aria-label={`Play: ${video.title}`} sx={{ ...CARD_LINK, ...PLAYABLE_HOVER, ...INSET_FOCUS_RING }}>
             <VideoThumb video={video} badge={56} sizes="(max-width: 899px) 100vw, 800px" />
             {isNew && <NewTag />}
           </Box>
@@ -220,7 +220,7 @@ function BestGameTile({ best, teamById, roundLabel, queue, isNew }: {
   const credit = videoCredit(video)
   return (
     <Box sx={outer}>
-      <Box {...videoLink(video, queue)} aria-label={`Play ${videoKindName(video).toLowerCase()}: ${video.title}`} sx={{ ...CARD_LINK, ...FOCUS_RING }}>
+      <Box {...videoLink(video, queue)} aria-label={`Play ${videoKindName(video).toLowerCase()}: ${video.title}`} sx={{ ...CARD_LINK, ...INSET_FOCUS_RING }}>
         <Box sx={{ position: 'relative' }}>
           <VideoThumb video={video} badge={34} />
           {isNew && <NewTag />}

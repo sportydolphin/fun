@@ -19,7 +19,9 @@ experiments` sweeps the flag-gated routes beside them in about a minute, and `la
 checks that board filters survive a reload and Back ([below](#filters-survive-a-reload-and-back)),
 also in about a minute. `layout search-speed` types questions into the search box and fails over its
 speed budget ([below](#search-speed)). `layout seasons-1` to `seasons-8` sweep the pages a second season changes
-([below](#a-second-season)). Four slices took about 9
+([below](#a-second-season)). `layout firefox-1` to `firefox-8`, `zoom-1` and `zoom-2`, and
+`keyboard-1` and `keyboard-2` run the same pages in Firefox, zoomed in and by keyboard
+([below](#firefox-zoom-and-the-keyboard)). Four slices took about 9
 minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits; eight slices, and the
 loading-shift check at the default text size only, brought that down without shortening a wait.
 A slice takes 2 to 6 minutes, and the slowest one sets the pull request's time: 4m22s to 5m44s
@@ -276,6 +278,9 @@ Flags worth knowing:
 | `--behavior` | the filter check below, in place of the layout checks |
 | `--seasons` | the WPBL with a second season (below), on its own list of routes |
 | `--search-speed` | the search box's speed budget (below), in place of the layout checks |
+| `--browser firefox` | the same checks in your installed Firefox, replaying Chrome's recording ([below](#firefox-zoom-and-the-keyboard)) |
+| `--zoom` | a desktop at 200% and 400% zoom and with a 24px browser font, in place of the four widths |
+| `--keyboard` | tab through every page, in place of the layout checks ([below](#firefox-zoom-and-the-keyboard)) |
 
 The sweep needs a dev server built the way CI builds it. With a real `.env` the app talks to the
 real project; for a replay, start one with the placeholder settings:
@@ -347,6 +352,35 @@ a filter to the address, or stopped reading it back. "No control" means the boar
 changed: fix the clicks in `BEHAVIOR_BOARDS`. Its reads are in the same fixture, and every
 `--record` runs this pass on the boards among its routes, so the record command a miss prints
 covers it.
+
+## Firefox, zoom and the keyboard
+
+Until Nov 23, 2026 every check here ran in Chrome alone, and the Find table reached production
+drawing only its first column in Firefox (sportydolphin/fun#349). Three more passes cover what a
+Chrome window at four widths never sees:
+
+- **`--browser firefox`** runs the overflow, border and axe checks in Firefox, replaying the
+  fixture Chrome recorded. It drives the **installed** Firefox over WebDriver BiDi (Playwright's
+  `moz-firefox` channel; `SWEEP_FIREFOX=<path>` overrides), because Playwright's own Firefox build
+  will not start on Windows here, and GitHub's Ubuntu runners carry Firefox already. Recording and
+  `--cpu` stay Chrome's. Firefox has no phone emulation, only touch, so below 768px it is a narrow
+  touch window rather than a phone. Its first full run found the full-bleed boards (Stats, Home,
+  Scores) scrolling sideways by 90px at 1440: they were centered with `left: 50%` and a transform,
+  which Firefox counts at the untransformed spot. `breakoutSx` centers with margins instead.
+- **`--zoom`** replaces the four widths with three desktop cases: 640px (a 1280px window at 200%),
+  320px (400%, WCAG's reflow width) and 1440px with a 24px browser default font. Each has a mouse
+  and no touch, which is what separates it from a phone. The root font is `100%`, so the browser's
+  own font size reaches every `rem`; Chrome sets it per page (`Page.setFontSizes`), Firefox by a
+  preference on a browser of its own.
+- **`--keyboard`** tabs through every page at 1440 and 640 and fails a stop that loses focus to
+  the page, lands in hidden content, sits off screen or under the pinned chrome, or shows no focus
+  ring (the stop drawn focused and blurred must differ), and focus cycling among a few controls
+  outside a modal dialog. Then it opens the first player, game or picker with Enter: focus must move
+  into the dialog, and Escape must close it and return focus to the control. A page not in front
+  has no focus, so Chrome's pages run with focus emulation and Firefox's are brought forward.
+
+CI runs them as `layout firefox-1` to `firefox-8`, `layout zoom-1` and `zoom-2`, and `layout
+keyboard-1` and `keyboard-2`, all from the same fixture.
 
 ## Looking at a page without the preview pane
 

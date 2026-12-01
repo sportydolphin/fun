@@ -137,11 +137,15 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
 
   // One cell: portrait, name (the anchor and its own crawl text), then jersey and position. In the
   // flat sorts the team abbreviation rides along too, since there is no team heading above to say it.
-  const PlayerCell = ({ p, showTeam }: { p: WpblPlayer; showTeam?: boolean }) => {
+  // A FUNCTION CALLED FOR ITS ELEMENT, NOT A COMPONENT: declared in the render, a component is a new
+  // type every render, so opening a player (which re-renders this page under the overlay) remounted
+  // every cell and the link that opened it was gone when the overlay closed, taking focus with it.
+  const playerCell = (p: WpblPlayer, showTeam?: boolean) => {
     const href = wpblPlayerPath(p, players)  // `players`, not a club roster: uniqueness is a league fact
     const team = p.team_id ? teamById.get(p.team_id) : undefined
     return (
       <Box
+        key={p.id}
         component="a"
         href={href}
         onClick={e => {
@@ -298,7 +302,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
           </Box>
           <Collapse in={!isCollapsed} id={`roster-${key}`}>
             <Box sx={GRID}>
-              {roster.map(p => <PlayerCell key={p.id} p={p} />)}
+              {roster.map(p => playerCell(p))}
             </Box>
           </Collapse>
         </Box>
@@ -308,7 +312,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
       {/* Name / Number sort: one flat grid, team read off each portrait's ring plus the abbr. */}
       {sort !== 'club' && shown > 0 && (
         <Box sx={GRID}>
-          {flat.map(p => <PlayerCell key={p.id} p={p} showTeam />)}
+          {flat.map(p => playerCell(p, true))}
         </Box>
       )}
     </WpblPage>

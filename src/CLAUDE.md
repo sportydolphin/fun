@@ -50,6 +50,17 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   **Never fade text with `opacity`** to make something recessive (an eliminated team, a heatmap
   cell): it takes the text under 4.5:1 along with everything else. Use the secondary ink, and fade
   only the logo or the fill (`heatCell` in [`src/lib/contrast.ts`](lib/contrast.ts)).
+  The sweep also tabs through every page (`--keyboard`): each stop needs a visible focus ring
+  (`FOCUS_RING`), must not sit under the pinned chrome, and a dialog opened with Enter takes focus
+  and hands it back on Escape.
+
+- **Chrome is not the only browser, and narrow is not always a phone.** The sweep runs in Firefox
+  too (`--browser firefox`) and as a desktop zoomed to 200% and 400% and with a 24px browser font
+  (`--zoom`), with a mouse and no touch. Firefox broke twice on CSS Chrome forgives (Nov 23, 2026):
+  a fixed-layout table with `min-width: max-content` measured millions of pixels wide, and a box
+  centered with `left: 50%` and `translateX(-50%)` widened the page by where it stood before the
+  transform. Break out of a column with `breakoutSx` ([`src/wpbl/layoutWidths.ts`](wpbl/layoutWidths.ts)),
+  and give a fixed-layout table a summed `min-width`. More in [docs/CI.md](../docs/CI.md).
 
 - **Both sections render at a DESKTOP SCALE in CSS, not under a `zoom`, and there are two scales.**
   Until Aug 31, 2026 the whole app sat inside `zoom: 1.4` at `md`, which split it into two

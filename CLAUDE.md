@@ -67,6 +67,7 @@ Violating these creates real problems. Treat them as hard constraints.
   loading state is the loaded page drawn empty, measured rather than
   eyeballed (`npm run sweep -- --shift`); every outline is at least 3:1 in both themes, never an alpha-faded color; and
   accessibility is checked by the lint and by axe in the sweep, never fading text with `opacity`.
+  The sweep also runs in Firefox, zoomed in and by keyboard (docs/CI.md).
 - **A lockfile written on Windows can fail `npm ci` on Linux.** npm on Windows left
   `@napi-rs/wasm-runtime`'s optional `@emnapi/*` peers out of the lockfile's top level, CI's Linux
   npm required them, and every check failed in seconds (Oct 14, 2026). Both are now plain
@@ -124,6 +125,7 @@ first when you are working on what the line describes, even from somewhere else 
 
 [`src/CLAUDE.md`](src/CLAUDE.md), UI in both sections:
 - Loading states, borders and accessibility in full (the three rules above).
+- Firefox and zoom: no `left: 50%` + transform breakouts (`breakoutSx`), no `max-content` on a fixed-layout table.
 - Two desktop scales in CSS, no `zoom`: `--app-type` for type, `--app-chrome` for structure.
 - A fixed px length is type (`rem`), structure (`chromePx()`) or ornament (raw px); letter spacing is `typePx()`.
 - `--app-header-h` is the pinned chrome's height from the rect; 0 on a phone.

@@ -24,6 +24,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.294.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Firefox: no sideways scroll on Stats, Home and Scores',
+        full:  'The wide boards on Stats, Home and Scores no longer give the page a sideways scroll in Firefox.',
+      },
+      {
+        short: 'Keyboard: focus stays in sight',
+        full:  'Tabbing through a page no longer leaves the focused control under the pinned toolbar, a board’s control bar or the video on Watch. The date pickers, the game strip arrows, the award winners and the Watch cards show a focus ring, and the team search on Charts closes when focus leaves it. Closing a player opened from Players, a chart or the draft board puts focus back where it was.',
+      },
+      {
+        short: 'Zoomed in: Teams, team pages and Open data fit',
+        full:  'At 200% and 400% zoom and with a larger browser font, the Teams list, a team’s name, the division table on an MLB team page, the Open data tables and the playoff series on MLB Home fit their boxes.',
+      },
+    ],
+  },
+  {
     version: '1.293.1',
     date:    '2026-12-01',
     changes: [

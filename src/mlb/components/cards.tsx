@@ -298,6 +298,11 @@ export function FeaturedMiniCard({
 
 // ─── Division standings card ───────────────────────────────────────────────────
 
+// THE FIGURES IN REM, THE LOGO IN CHROME PX: rank, W, L and GB hold numbers, which grow with the type,
+// and at a 24px browser font a 100-loss season spilled its chromePx(26) column (Nov 23, 2026). The
+// widths are the old px over 16.
+const DIVISION_COLS = `1.125rem ${chromePx(40)} 1fr 1.625rem 1.625rem 2.25rem`
+
 export function DivisionStandingsCard({
   division, highlightTeamId, season, onTeamClick,
 }: {
@@ -337,7 +342,7 @@ export function DivisionStandingsCard({
       </Box>
 
       {/* Column headers */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: [18, 40, 0, 26, 26, 36].map(w => (w ? chromePx(w) : '1fr')).join(' '), px: 1.25, py: 0.5, borderBottom: '1px solid', borderColor: 'divider', gap: chromePx(4) }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: DIVISION_COLS, px: 1.25, py: 0.5, borderBottom: '1px solid', borderColor: 'divider', gap: chromePx(4) }}>
         <Typography sx={hdrSx}>#</Typography>
         <Box />
         <Typography sx={hdrSx}>Team</Typography>
@@ -354,7 +359,7 @@ export function DivisionStandingsCard({
           <Box key={t.teamId}
             {...teamLink(t.teamId, clickable ? onTeamClick : undefined)}
             sx={{
-            ...LINK_SX, display: 'grid', gridTemplateColumns: [18, 40, 0, 26, 26, 36].map(w => (w ? chromePx(w) : '1fr')).join(' '),
+            ...LINK_SX, display: 'grid', gridTemplateColumns: DIVISION_COLS,
             alignItems: 'center', gap: chromePx(4),
             px: 1.25, py: 0.7,
             bgcolor: isHL ? `${teamColor}14` : undefined,

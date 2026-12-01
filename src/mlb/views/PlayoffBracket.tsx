@@ -172,8 +172,12 @@ function SeriesCard({ s, season, onOpen, compact = false }: {
  *  are abbreviations; the full bracket names them, so it waits for `lg`. */
 function seriesGrid(n: number, compact: boolean) {
   const four = 'repeat(4, minmax(0, 1fr))'
+  // TWO ACROSS ONLY WHILE TWO FIT. A compact card needs about 9.75rem ("Best of 7", the label, the
+  // team and its pips); at 320px, a desktop zoomed to 400%, two of them pushed the second past the
+  // screen's edge (the zoom sweep, Nov 29, 2026). In rem, so a larger browser font wraps sooner too.
+  const two = 'repeat(auto-fill, minmax(min(100%, 9.75rem), 1fr))'
   return compact
-    ? { xs: n > 1 ? '1fr 1fr' : '1fr', md: four }
+    ? { xs: n > 1 ? two : '1fr', sm: n > 1 ? '1fr 1fr' : '1fr', md: four }
     : { xs: '1fr', sm: n > 1 ? '1fr 1fr' : 'minmax(0, 26rem)', lg: four }
 }
 

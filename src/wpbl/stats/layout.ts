@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { STATS_FULL_BLEED_W } from '../layoutWidths'
+import { STATS_FULL_BLEED_W, breakoutSx } from '../layoutWidths'
 
 // Break the table out of the 720px page column so every stat column is visible. The page
 // is horizontally centered, so centering a viewport-wide box on it reads as full-bleed.
@@ -12,12 +12,7 @@ const FULL_BLEED_W = STATS_FULL_BLEED_W
 // BOTTOM is `BOTTOM_NAV_SPACE`, which the board's cap subtracts on its own. There was a second term
 // for the WPBL pill row until v1.124.0 moved the tabs into the toolbar.
 export const PINNED_CHROME = 'var(--app-header-h, 0px)'
-export const fullBleedSx = {
-  width: FULL_BLEED_W,
-  position: 'relative',
-  left: '50%',
-  transform: 'translateX(-50%)',
-} as const
+export const fullBleedSx = breakoutSx(FULL_BLEED_W)
 
 // The sticky control bar, which is wider than everything else on purpose. Centered with a
 // margin rather than left + transform: the bar is the one full-bleed block here that also has
