@@ -1457,8 +1457,11 @@ async function runKeyboard(browser, route, width) {
     // A PAGE THAT IS NOT IN FRONT HAS NO FOCUS, and Tab then moves nothing: every stop read as lost.
     // Chrome can pretend each page is focused, so the pages still run side by side; Firefox cannot,
     // and brings each one forward instead.
-    await page.bringToFront()
-    if (!FIREFOX) await (await ctx.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    // NOT CHROME: on CI's Linux Chrome, bringing one page forward took focus from the three beside it
+    // in spite of the emulation, and about one page in ten tabbed with no focus at all
+    // (`document.hasFocus()` false, Dec 1, 2026). Windows never showed it.
+    if (FIREFOX) await page.bringToFront()
+    else await (await ctx.newCDPSession(page)).send('Emulation.setFocusEmulationEnabled', { enabled: true })
     // --cpu reaches the keyboard pass too, to try a loss that only a slower machine shows.
     if (CPU > 1 && !FIREFOX) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU })
     const seen = new Map()
