@@ -181,7 +181,7 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   }, [seoPlayer])
 
   // Push recent searches + their re-open / clear handlers up to the toolbar
-  const { recentSearches, handleTeamSearchClick, handleFollowedPlayerClick, clearRecentSearches } = state
+  const { recentSearches, handleTeamSearchClick, handleFollowedPlayerClick, clearRecentSearches, removeRecentSearch } = state
   useEffect(() => {
     if (!searchActive) return
     updateSearchBridge({
@@ -192,8 +192,9 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
         else handleFollowedPlayerClick(item.id, 'recent')
       },
       clearRecentSearches,
+      removeRecentSearch,
     })
-  }, [recentSearches, handleTeamSearchClick, handleFollowedPlayerClick, clearRecentSearches, searchActive])
+  }, [recentSearches, handleTeamSearchClick, handleFollowedPlayerClick, clearRecentSearches, removeRecentSearch, searchActive])
 
 
   // Warm every other view once this one has had the network to itself, on the same few-second

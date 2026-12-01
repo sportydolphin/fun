@@ -1171,10 +1171,17 @@ checked against the boards it opens. In the order worth doing:
    (`SearchPreviewStrip`): four figures, a ranking's top three, a play's words. Only the top row,
    which is what Go opens: a phone has no pointer to light another, and the keyboard leaves room for
    one card. No band, facts or clip, which the row and the page already carry.
-3. **A player in a game today.** A player row says "At bat · Bottom 6, 1-2" or "Pitching · 74 pitches"
-   while their game is live, as a club row does already ("Live games first", item 5 above).
-4. **"Today", "tonight", "live", "scores" alone** open today's games, and name opening day in the
-   offseason (also "the gaps a 268-phrasing probe found", item 6).
+3. ✅ **A player in a game today** (Dec 1, v1.285.0). A player row says "At bat · Bottom 6, 1-2",
+   "Pitching · Top 3 · 41 pitches", "On 2nd · Bottom 6" or "Live · Bottom 5 · 1-for-3" while their game
+   is live, in the results, Recent and Most searched (`playerLiveNotes` in `src/wpbl/searchLive.ts`, off
+   the live games' box-score lines, read only after the first search). "Whitmore today" answers that
+   game's line (`playerDayAnswer`). WPBL only: MLB would be a call a row. Left: the live line in the
+   preview card.
+4. ✅ **"Today", "tonight", "live", "scores" alone** (Dec 1, v1.285.0) open that day's games, live first,
+   then by first pitch, which a game still to come now shows ("Today · 7:05 PM"). With none, the next game
+   day or Opening Day (WPBL from its schedule, MLB from its season calendar). The empty box leads with
+   "Live now" while a game is on, and a club alone on a game day shows its game. Also: Recent's × and
+   Shift+Delete take one entry out.
 5. ✅ **New names before any stats** (Dec 1, v1.283.0). A draft pick or signing recorded in
    `wpbl_roster_moves` with a name and no player row is found by name (`src/wpbl/searchNewcomers.ts`),
    after the players who have a row: "Rowan Castellano · Drafted · Rd 2 · NY". The row opens

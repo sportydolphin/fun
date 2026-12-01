@@ -214,24 +214,34 @@ export function fetchWpblLinesForGames(gameIds: string[]): Promise<{ batting: Wp
   if (hit) return Promise.resolve(hit)
   if (gameIds.length === 0) return Promise.resolve({ batting: [], pitching: [] })
   return once(`linesFor:${key}`, async () => {
-    // The dev overlay can stand one game in for another; read the source ids and hand each row
-    // back under the id it was asked for, as fetchWpblGameLines does for one.
-    const asked = new Map(gameIds.map(g => [overlayGameId(g), g]))
-    const ids = [...asked.keys()]
-    const [batting, pitching] = await Promise.all([
-      safe('fetchWpblLinesForGamesBatting', () =>
-        supabase.from('wpbl_batting_lines').select(BATTING_LINE_COLUMNS).in('game_id', ids)
-          .order('id', { ascending: true }) as unknown as PromiseLike<{ data: WpblBattingLine[] | null; error: unknown }>,
-        [] as WpblBattingLine[]),
-      safe('fetchWpblLinesForGamesPitching', () =>
-        supabase.from('wpbl_pitching_lines').select(PITCHING_LINE_COLUMNS).in('game_id', ids)
-          .order('id', { ascending: true }) as unknown as PromiseLike<{ data: WpblPitchingLine[] | null; error: unknown }>,
-        [] as WpblPitchingLine[]),
-    ])
-    const back = <T extends { game_id: string }>(rows: T[]) => rows.map(r => ({ ...r, game_id: asked.get(r.game_id) ?? r.game_id }))
-    const out = { batting: back(batting), pitching: back(pitching) }
+    const out = await readLinesForGames(gameIds)
     // An empty answer may be a timeout (safe() falls back to []), so only a real one is kept.
     if (out.batting.length > 0 || out.pitching.length > 0) linesForGamesCache.set(key, out)
     return out
   })
+}
+
+/** The same read for games under way, never kept: search's live rows ask it again as the game moves. */
+export function fetchWpblLiveLines(gameIds: string[]): Promise<{ batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }> {
+  if (gameIds.length === 0) return Promise.resolve({ batting: [], pitching: [] })
+  return once(`liveLinesFor:${[...gameIds].sort().join(',')}`, () => readLinesForGames(gameIds))
+}
+
+async function readLinesForGames(gameIds: string[]): Promise<{ batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }> {
+  // The dev overlay can stand one game in for another; read the source ids and hand each row
+  // back under the id it was asked for, as fetchWpblGameLines does for one.
+  const asked = new Map(gameIds.map(g => [overlayGameId(g), g]))
+  const ids = [...asked.keys()]
+  const [batting, pitching] = await Promise.all([
+    safe('fetchWpblLinesForGamesBatting', () =>
+      supabase.from('wpbl_batting_lines').select(BATTING_LINE_COLUMNS).in('game_id', ids)
+        .order('id', { ascending: true }) as unknown as PromiseLike<{ data: WpblBattingLine[] | null; error: unknown }>,
+      [] as WpblBattingLine[]),
+    safe('fetchWpblLinesForGamesPitching', () =>
+      supabase.from('wpbl_pitching_lines').select(PITCHING_LINE_COLUMNS).in('game_id', ids)
+        .order('id', { ascending: true }) as unknown as PromiseLike<{ data: WpblPitchingLine[] | null; error: unknown }>,
+      [] as WpblPitchingLine[]),
+  ])
+  const back = <T extends { game_id: string }>(rows: T[]) => rows.map(r => ({ ...r, game_id: asked.get(r.game_id) ?? r.game_id }))
+  return { batting: back(batting), pitching: back(pitching) }
 }

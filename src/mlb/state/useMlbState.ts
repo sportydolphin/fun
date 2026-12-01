@@ -229,7 +229,7 @@ export function useMlbState() {
 
   // ─── Recent searches (localStorage + cross-device sync when signed in) ────────
   const {
-    items: recentSearches, record: addRecentSearch, clear: clearRecentSearches,
+    items: recentSearches, record: addRecentSearch, clear: clearRecentSearches, remove: removeRecentSearch,
   } = useMlbRecents(user?.id ?? null)
 
   // ─── Supabase: load prefs on login ────────────────────────────────────────────
@@ -993,7 +993,7 @@ export function useMlbState() {
     handleTeamSearchClick,
 
     // Recent searches
-    recentSearches, addRecentSearch, clearRecentSearches,
+    recentSearches, addRecentSearch, clearRecentSearches, removeRecentSearch,
 
     // View & navigation
     view, setView,

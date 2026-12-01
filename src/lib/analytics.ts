@@ -162,7 +162,7 @@ export const EVENTS = {
   COMMAND_PALETTE_OPENED:    'command_palette_opened',    // props {section, via: 'field' | 'icon' | 'slash' | 'shortcut' | 'sheet' | 'url'}
   COMMAND_PALETTE_PICKED:    'command_palette_picked',    // props {section, kind: 'club_page' | 'game' | 'matchup' | 'compare' | 'finder' | 'leader' | 'definition' | 'result' | 'recent' | 'suggestion' | 'page' | 'example', rank, typed, top, title, forgiving?, completed?}; `title` is the row's own label, since Nov 20, 2026; `completed` since Nov 28, 2026
   COMMAND_PALETTE_DISMISSED: 'command_palette_dismissed', // closed with no pick, props {section, typed, shown, q?}; `q` only when the box offered nothing for the text
-  COMMAND_PALETTE_RECENTS_CLEARED: 'command_palette_recents_cleared', // props {section}
+  COMMAND_PALETTE_RECENTS_CLEARED: 'command_palette_recents_cleared', // props {section, one?} (one: a single row's ×)
   // A stat question typed as words ("5 strikeouts no walks") and opened on the Find board. Fires
   // beside the palette's own pick, with what the question asked.
   SEARCH_FINDER_PICKED:      'search_finder_picked',      // props {section, side, conditions, clubs, venue, ignored, from: 'palette'}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { finderAskReadings } from '../finderAsk'
-import { nameWords, parseClubPage, parseGameQuery, pickGames, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
+import { nameWords, parseClubPage, parseGameQuery, parseSlateQuery, typedDay, pickGames, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
 
 const CLUBS: FinderClubAlias[] = [
   { id: 'CHC', names: ['Cubs', 'Chicago'] },
@@ -401,6 +401,35 @@ describe('parseClubPage', () => {
     expect(parseClubPage('SF', CLUBS)).toEqual([])
     expect(parseClubPage('3 hits vs SF', CLUBS)).toEqual([])
     expect(parseClubPage('Whitmore SF stats', CLUBS)).toEqual([])
+  })
+})
+
+describe('parseSlateQuery', () => {
+  const NOW = new Date(2026, 9, 14) // Oct 14, 2026
+  const q = (t: string) => parseSlateQuery(t, NOW)
+
+  it("reads a day or a word for the games alone as that day's games", () => {
+    for (const t of ['today', 'tonight', 'live', 'scores', 'Live scores', 'games today', "today's games", "what's on tonight", 'who is playing', 'scoreboard']) {
+      expect(q(t), t).toEqual({ date: '2026-10-14', day: 'today' })
+    }
+    expect(q('yesterday')).toEqual({ date: '2026-10-13', day: 'yesterday' })
+    expect(q("last night's scores")).toEqual({ date: '2026-10-13', day: 'yesterday' })
+    expect(q('tomorrow games')).toEqual({ date: '2026-10-15', day: 'tomorrow' })
+  })
+
+  it('reads a day beside a name, and leaves the name to search', () => {
+    expect(typedDay('Whitmore today', NOW)).toEqual({ date: '2026-10-14', day: 'today' })
+    expect(typedDay("Sato last night's", NOW)).toEqual({ date: '2026-10-13', day: 'yesterday' })
+    expect(typedDay('Whitmore', NOW)).toBeNull()
+    expect(nameWords('Whitmore today')).toBe('whitmore')
+    expect(nameWords('kelsie whitmore last night')).toBe('kelsie whitmore')
+    expect(nameWords('today')).toBeNull()
+  })
+
+  it('leaves anything more to the other readers', () => {
+    for (const t of ['', 'the', 'live ab', 'Firebells today', 'last game', 'whitmore', 'today yesterday', 'most hr today']) {
+      expect(q(t), t).toBeNull()
+    }
   })
 })
 

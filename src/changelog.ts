@@ -24,6 +24,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.285.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Today’s games in search',
+        full:  'Type “today”, “live”, “scores” or “yesterday” in search for that day’s games, live ones first, with first pitch for those still to come. With no games, it names the next game day or Opening Day.',
+      },
+      {
+        short: 'Live games in the search box',
+        full:  'While a game is on, the search box opens with it at the top, and a player in it says where they are: “At bat · Bottom 6, 1-2”, “Pitching · Top 3 · 41 pitches”, “On 2nd”.',
+      },
+      {
+        short: 'A player or club today',
+        full:  'On WPBL, “Whitmore today” or “Sato last night” shows that game’s line. A club name on a game day shows its game before, during and after it, and “Boston today” on an off day says there is no game.',
+      },
+      {
+        short: 'Remove one recent search',
+        full:  'Each recent search has an × to take it out of the list, and Shift+Delete removes the highlighted one.',
+      },
+    ],
+  },
+  {
     version: '1.284.0',
     date:    '2026-12-01',
     changes: [

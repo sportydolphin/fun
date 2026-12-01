@@ -1626,6 +1626,8 @@ export function nameWords(text: string): string | null {
   rest = rest.replace(PLAYOFF_WORDS, () => { found = true; return ' ' })
   // "Whitmore rank", "where does Sato rank": the name, asked where it stands (typedStat reads WAR).
   rest = rest.replace(RANK_ASKED, () => { found = true; return ' ' })
+  // "Whitmore today", "Sato last night": the name, asked about one day's game (typedDay).
+  rest = rest.replace(DAY_ASKED, () => { found = true; return ' ' })
   rest = rest.replace(STAT_ANY, (m: string, p: string) => {
     if (p.length < 2) return m
     found = true
@@ -2297,6 +2299,68 @@ export function pickGames<G>(games: readonly G[], when: GameWhen | null, today: 
 
 /** Today in the reader's own zone, as the schedules spell a day. */
 export const todayIso = (now: Date = new Date()): string => isoDay(now)
+
+// ─── A day's games, with no club named ───────────────────────────────────────
+
+/** A day said in words, anywhere in the text: "Whitmore today", "Sato last night". */
+const DAY_ASKED = /(?<![a-z])(?:today|tonight|yesterday|tomorrow|last night)(?:['’]?s)?(?![a-z])/g
+
+/** The day a question beside a name asks about ("Whitmore tonight"), or null with none said. */
+export function typedDay(text: string, now: Date = new Date()): SlateQuery | null {
+  const m = normalize(text).match(DAY_ASKED)
+  if (!m) return null
+  const w = m[0].replace(/['’]/g, '').replace(/^last nights?$/, 'yesterday')
+  const d = SLATE_DAYS[w]
+  if (!d) return null
+  const when = new Date(now)
+  when.setDate(when.getDate() + d.shift)
+  return { date: isoDay(when), day: d.day }
+}
+
+/** A day's whole slate: "today", "live", "scores", "yesterday's games". */
+export interface SlateQuery {
+  /** 'YYYY-MM-DD' in the reader's zone. */
+  date: string
+  /** How the day was said, which is what the group is called. */
+  day: 'today' | 'yesterday' | 'tomorrow'
+}
+
+const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
+  today: { day: 'today', shift: 0 }, todays: { day: 'today', shift: 0 },
+  tonight: { day: 'today', shift: 0 }, tonights: { day: 'today', shift: 0 },
+  yesterday: { day: 'yesterday', shift: -1 }, yesterdays: { day: 'yesterday', shift: -1 },
+  tomorrow: { day: 'tomorrow', shift: 1 }, tomorrows: { day: 'tomorrow', shift: 1 },
+}
+/** The words that make the text a question about the day's games, any one of them enough. */
+const SLATE_ASK = new Set(['live', 'scores', 'score', 'scoreboard', 'games', 'game', 'results', 'playing', 'now'])
+/** Words a question about the day is said with, which say nothing on their own. */
+const SLATE_FILLER = new Set(['the', 'whats', 'what', 'is', 'are', 'who', 'whos', 'on', 'any', 'there', 'right', 'all', 'of'])
+
+/**
+ * "today", "live", "scores", "what's on tonight", "yesterday's scores": every game of one day, with
+ * no club named (a club and a day is `parseGameQuery`'s). A day word or a game word alone is enough;
+ * any other word makes it some other question, so "live" is this and "live ab" is not, and "last
+ * game" stays the club reader's. `now` is a parameter so "yesterday" can be tested.
+ */
+export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuery | null {
+  const words = normalize(text).replace(/['’]/g, '').replace(/\blast nights?\b/g, 'yesterday').split(/[^a-z]+/).filter(Boolean)
+  if (!words.length || words.length > 5) return null
+  let day: (typeof SLATE_DAYS)[string] | null = null
+  let asked = false
+  for (const w of words) {
+    const d = SLATE_DAYS[w]
+    if (d) {
+      if (day && day.day !== d.day) return null
+      day = d
+    } else if (SLATE_ASK.has(w)) asked = true
+    else if (!SLATE_FILLER.has(w)) return null
+  }
+  if (!day && !asked) return null
+  const when = day ?? SLATE_DAYS.today
+  const d = new Date(now)
+  d.setDate(d.getDate() + when.shift)
+  return { date: isoDay(d), day: when.day }
+}
 
 // ─── Completing a question as it is typed ─────────────────────────────────────────────────────────
 //
