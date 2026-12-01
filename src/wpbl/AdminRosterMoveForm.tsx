@@ -6,7 +6,7 @@ import { ROSTER_SEASON, openPicks, heldPlayers, moveKey, moveLabel } from './off
 import { moveChoices, type Kind } from './rosterMoveChoices'
 import type { WpblPlayer, WpblRosterMove } from './types'
 
-// /admin → Rosters: a pick, a signing or a release for the club in the chips. Re-signings and trades
+// /admin → Rosters: a pick, a signing or a release for the team in the chips. Re-signings and trades
 // have their own forms. THE LISTS OFFER ONLY WHAT THE ROSTERS WOULD ACCEPT: rosterBoards ignores a move
 // the rules make impossible, so a row saved outside them would be on no page and say nothing about it.
 

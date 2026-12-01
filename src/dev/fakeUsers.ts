@@ -176,12 +176,12 @@ export function makeFakeDetail(u: AdminUser, days = 30): AdminUserDetail {
       player_id: `fake-${i}`, name, team_id: CLUBS[i % CLUBS.length], n: 5 - i,
     })) : [],
     teams: u.wpbl_events > 20 ? CLUBS.slice(0, 1 + Math.floor(r() * 3)).map((id, i) => ({
-      team_id: id, name: `Club ${id}`, n: 9 - i * 3,
+      team_id: id, name: `Team ${id}`, n: 9 - i * 3,
     })) : [],
     misses: r() < 0.35 ? MISSES.slice(0, 1 + Math.floor(r() * 3)).map(q => ({ q, n: 1 })) : [],
     feedback: u.feedback ? Array.from({ length: u.feedback }, (_, i) => ({
       created_at: iso((3 + i * 9) * day),
-      message: 'The standings table wraps on my phone in landscape, and the GB column ends up under the club name. Otherwise this is great, thank you for building it.',
+      message: 'The standings table wraps on my phone in landscape, and the GB column ends up under the team name. Otherwise this is great, thank you for building it.',
       path: '/wpbl/standings',
       handled: i > 0,
     })) : [],

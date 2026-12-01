@@ -22,7 +22,7 @@ describe('a finished postseason (2025)', () => {
     expect(seriesLine(ws)).toBe('LAD wins 4–3')
   })
 
-  it('carries each club’s seed forward from the round it entered', () => {
+  it('carries each team’s seed forward from the round it entered', () => {
     // Toronto hosted D_1, so it was the AL 1 seed, and it carries that into the ALCS and the WS.
     expect(b.series.D_1.top).toMatchObject({ abbr: 'TOR', seed: 1 })
     const ws = b.series.W_1
@@ -56,7 +56,7 @@ describe('a postseason about to start (2026)', () => {
     expect(b.series.F_2).toMatchObject({ top: { abbr: 'NYY', seed: 4 }, bottom: { abbr: 'BOS', seed: 5 } })
   })
 
-  it('shows a stand-in by the name that says who it is, and never as a real club', () => {
+  it('shows a stand-in by the name that says who it is, and never as a real team', () => {
     const ds = b.series.D_2
     expect(ds.top).toMatchObject({ abbr: 'CLE', seed: 2, real: true })
     expect(ds.bottom).toMatchObject({ abbr: 'HOU/CWS', real: false, seed: null })
@@ -111,9 +111,9 @@ describe('wins needed', () => {
   })
 })
 
-// Home's team card reads a club's October from the bracket: full size while the club is playing,
+// Home's team card reads a team's October from the bracket: full size while the team is playing,
 // one line once it is out. These pin both the kind and the words, from each side of a series.
-describe('one club’s October', () => {
+describe('one team’s October', () => {
   const done = buildBracket(2025, done2025)!
   const eve = buildBracket(2026, open2026)!
   const line = (b: typeof done, id: number) => { const o = teamOctober(b, id); return o && teamOctoberLine(o) }
@@ -124,13 +124,13 @@ describe('one club’s October', () => {
     expect(line(done, 141)).toBe('Lost the World Series 3–4 vs LAD')
   })
 
-  it('reads a series from the club’s own side, wherever it was seeded', () => {
+  it('reads a series from the team’s own side, wherever it was seeded', () => {
     expect(line(done, 135)).toBe('Out in the NL Wild Card Series, 1–2 vs CHC')   // the bottom seed
     expect(line(done, 143)).toBe('Out in the NLDS, 1–3 vs LAD')                  // the top seed
     expect(line(done, 158)).toBe('Out in the NLCS, 0–4 vs LAD')
   })
 
-  it('says a club outside the field missed it, and keeps only the clubs still playing at full size', () => {
+  it('says a team outside the field missed it, and keeps only the teams still playing at full size', () => {
     expect(teamOctober(done, 115)).toEqual({ kind: 'missed' })
     expect(line(done, 115)).toBe('Missed the postseason')
     expect(stillPlaying(teamOctober(done, 115))).toBe(false)

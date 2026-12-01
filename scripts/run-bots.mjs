@@ -286,9 +286,9 @@ async function main() {
   if (preview.length > 0) {
     console.log('\n🎯 Making picks…')
     const standings = await fetchStandings()
-    // A postseason game whose series is undecided has a stand-in club ("HOU/CWS", id 5528) that
+    // A postseason game whose series is undecided has a stand-in team ("HOU/CWS", id 5528) that
     // has no standings row and never wins: a pick on it can never resolve. It comes back on its
-    // own once the matchup is set. The standings hold exactly the 30 real clubs.
+    // own once the matchup is set. The standings hold exactly the 30 real teams.
     const pickable = preview.filter(g => standings[g.homeId] && standings[g.awayId])
 
     const coinFlipRows = pickable.map(g => ({

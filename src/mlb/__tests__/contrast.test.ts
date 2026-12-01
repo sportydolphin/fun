@@ -5,7 +5,7 @@ import { TEAM_BG, teamPalette, TONE, FILL } from '../constants'
 
 // MLB's colors were picked on the dark theme. On the light one a win's green, a streak's orange
 // and the section's own blue measured 1.9 to 3.8:1 as text, and the team cards' secondary white
-// was 2.1:1 on the red clubs. These pin the arithmetic that fixed it and the values it produced,
+// was 2.1:1 on the red teams. These pin the arithmetic that fixed it and the values it produced,
 // so a new color cannot quietly reintroduce the problem.
 
 const rgb = (c: string): [number, number, number] => {
@@ -57,7 +57,7 @@ describe('the published tones', () => {
 })
 
 describe('team-colored cards', () => {
-  it('keeps every club card\'s white and secondary text at AA', () => {
+  it('keeps every team card\'s white and secondary text at AA', () => {
     for (const id of Object.keys(TEAM_BG).map(Number)) {
       const p = teamPalette(id)
       expect(contrastRatio(rgb(WHITE), rgb(p.bg)), `${id} text`).toBeGreaterThanOrEqual(4.5)
@@ -66,7 +66,7 @@ describe('team-colored cards', () => {
     }
   })
 
-  it('only deepens a club color that white cannot already read on', () => {
+  it('only deepens a team color that white cannot already read on', () => {
     expect(cardBgForWhite('#002D62')).toBe('#002D62')
     expect(cardBgForWhite('#DF4601')).not.toBe('#DF4601')
     expect(whiteAlphaOn('#002D62', 0.62)).toBe(0.62)

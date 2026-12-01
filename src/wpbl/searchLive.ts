@@ -62,8 +62,8 @@ export function slateGames(games: readonly WpblGame[], date: string, today: stri
 
 /**
  * A player's line on one day ("Whitmore today"): "2-3, 1 HR · at NY" from the box score, the game
- * still to come ("7:05 PM vs NY"), "Did not play · at NY", or "No game today". The club is the one
- * on the player's line, a fact about the game; the roster's club only for a game not yet played.
+ * still to come ("7:05 PM vs NY"), "Did not play · at NY", or "No game today". The team is the one
+ * on the player's line, a fact about the game; the roster's team only for a game not yet played.
  */
 export function playerDayAnswer(
   player: Pick<WpblPlayer, 'id' | 'team_id'>,
@@ -129,7 +129,7 @@ const BASE_NAMES = [['firstName', '1st'], ['secondName', '2nd'], ['thirdName', '
  * pitcher whose side is batting). A player with no line in the game is not in it yet.
  *
  * THE BATTER AND THE RUNNERS ARE NAMES, matched against the batting side's lineup first (a player's
- * club is a fact about the game, not the roster: see src/wpbl/CLAUDE.md) and the club's roster only
+ * team is a fact about the game, not the roster: see src/wpbl/CLAUDE.md) and the team's roster only
  * when the lineup cannot tell. The pitcher is the box score's: each side's last pitching line to
  * appear, which `LiveGameView` found the feed leaves blank at times (Sep 17, 2026).
  */

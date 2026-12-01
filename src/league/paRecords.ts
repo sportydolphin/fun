@@ -146,7 +146,7 @@ const YEAR = /\b(?:(?:of|in|during)\s+(?:the\s+)?)?(20\d\d)(?:\s+season)?\b/
 // "Longest at-bat ending in a home run": the event, read by the filter half.
 const ENDING = /\b(?:that\s+)?end(?:ing|ed|s)?\s+(?:in|on|with)\s+(?:an?\s+)?/g
 const FILLER = /\b(?:record|season|this\s+year|so\s+far)\b/g
-// Left dangling once the measure and the side's words are out: "by the Firebells" keeps its club.
+// Left dangling once the measure and the side's words are out: "by the Firebells" keeps its team.
 const DANGLING = /^(?:(?:by|the|a|an|in|of|for|to|on)\s+)+|(?:\s+(?:by|the|a|an|in|of|for|to|on))+$/g
 
 /**

@@ -11,7 +11,7 @@
 // searchAnswers.ts, so none of this is in the section's first chunk.
 //
 // REGULAR SEASON ONLY, for the games and the streaks: a postseason game is in no season total, and a
-// streak that ran from September into a semifinal would read as a regular-season one on a club page
+// streak that ran from September into a semifinal would read as a regular-season one on a team page
 // that never counted it. `standingsFinals` is the one definition, the same the standings use.
 
 import { FIRST_KINDS, firstKind, type FirstKind } from '../league/firsts'
@@ -27,7 +27,7 @@ const YEAR = /(?<![a-z0-9])(20\d\d)(?![a-z0-9])/
 const FILLER = new Set(['the', 'a', 'an', 'of', 'in', 'ever', 'wpbl', 'league', 'history', 'all', 'time', 'every', 'for', 'by', 'season', 'this', 'year'])
 
 /**
- * What is left of the text once a phrase is taken out: a club, an opponent ("vs", "against", "over"),
+ * What is left of the text once a phrase is taken out: a team, an opponent ("vs", "against", "over"),
  * a year, and any words nothing placed, which the caller reads as a name or as no question.
  */
 function takeOwners(rest: string, clubs: Clubs): { teamId?: string; oppId?: string; season: number | null; words: string[] } | null {
@@ -35,7 +35,7 @@ function takeOwners(rest: string, clubs: Clubs): { teamId?: string; oppId?: stri
   let season: number | null = null
   const y = text.match(YEAR)
   if (y) { season = Number(y[1]); text = text.replace(y[0], ' ') }
-  // Longest names first, so "boston hunters" is one club and not a club and a leftover word.
+  // Longest names first, so "boston hunters" is one team and not a team and a leftover word.
   const names = clubs.flatMap(c => c.names.map(n => ({ id: c.id, n: fold(n) }))).sort((a, b) => b.n.length - a.n.length)
   let teamId: string | undefined
   let oppId: string | undefined
@@ -118,7 +118,7 @@ export function matchClips(
     const game = gameById.get(tag?.game_id ?? video.game_id ?? '') ?? null
     if (ask.season && (!game || !game.game_date.startsWith(String(ask.season)))) continue
     const clubs = game ? [game.home_team_id, game.away_team_id] : tag?.team_id ? [tag.team_id] : []
-    // A club's clip is one of its plays, or one of its games where no play is pinned.
+    // A team's clip is one of its plays, or one of its games where no play is pinned.
     if (ask.teamId && !(tag?.team_id === ask.teamId || (!tag?.play_sequence && clubs.includes(ask.teamId)))) continue
     if (ask.oppId && !clubs.includes(ask.oppId)) continue
     if (playerIds && !(tag?.player_ids ?? []).some(id => playerIds.includes(id))) continue
@@ -169,14 +169,14 @@ const GAME_MEASURES: { measure: GameMeasure; re: RegExp; label: string }[] = [
 ]
 
 /** "longest game", "Hunters biggest win", "highest-scoring game vs Queens 2026". Null for anything else,
- *  and for any word left that is neither a club, a year nor filler. */
+ *  and for any word left that is neither a team, a year nor filler. */
 export function parseGameRecord(text: string, clubs: Clubs): GameRecordAsk | null {
   const t = fold(text.replace(/\?\s*$/, ''))
   const hit = GAME_MEASURES.find(m => m.re.test(t))
   if (!hit) return null
   const owners = takeOwners(t.replace(hit.re, ' '), clubs)
   if (!owners || owners.words.some(w => w !== 'game' && w !== 'games')) return null
-  // A club's biggest loss is the one it lost; the league's biggest loss is its biggest win.
+  // A team's biggest loss is the one it lost; the league's biggest loss is its biggest win.
   const measure = hit.measure === 'loss' && !owners.teamId ? 'win' : hit.measure
   return { measure, teamId: owners.teamId, oppId: owners.oppId, season: owners.season }
 }
@@ -247,7 +247,7 @@ export function parseStreakAsk(text: string, clubs: Clubs): StreakAsk | null {
 
 export interface ClubRun { teamId: string; type: 'W' | 'L'; count: number; from: WpblGame; to: WpblGame }
 
-/** Each club's runs of wins and losses over the regular season's finals, in the order played. */
+/** Each team's runs of wins and losses over the regular season's finals, in the order played. */
 export function clubRuns(games: readonly WpblGame[], season: number): { current: Map<string, ClubRun>; all: ClubRun[] } {
   const finals = standingsFinals(games.filter(g => g.game_date.startsWith(String(season))))
   const open = new Map<string, ClubRun>()
@@ -300,7 +300,7 @@ export type StandingsMeasure = 'record' | 'home' | 'road' | 'rundiff' | 'pythag'
 
 export interface StandingsAsk {
   measure: StandingsMeasure
-  /** 'best' or 'worst' is one answer (ties listed); null ranks every club. */
+  /** 'best' or 'worst' is one answer (ties listed); null ranks every team. */
   pick: 'best' | 'worst' | null
   teamId?: string
   season: number | null
@@ -318,8 +318,8 @@ const STANDINGS_WORDS: [RegExp, StandingsMeasure][] = [
 
 /**
  * "best record", "worst record", "home record", "road records", "best run differential", "Pythagorean
- * record", "Hunters run differential", "games remaining". A club's own home or road record is Find's
- * ("Hunters home record" ranks its club games), so with a club named only the measures Find has no
+ * record", "Hunters run differential", "games remaining". A team's own home or road record is Find's
+ * ("Hunters home record" ranks its team games), so with a team named only the measures Find has no
  * grain for are read here. Before Nov 20, 2026 the unscoped ones offered nothing or MLB's charts.
  */
 export function parseStandingsAsk(text: string, clubs: Clubs): StandingsAsk | null {

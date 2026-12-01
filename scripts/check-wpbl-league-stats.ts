@@ -197,8 +197,8 @@ const show = (v: unknown, kind: Col['kind']): string => {
 }
 
 /**
- * One table against our totals. A player who changed clubs mid-season would get one row per
- * club; their counts are summed and the rates skipped, since a rate cannot be summed and we
+ * One table against our totals. A player who changed teams mid-season would get one row per
+ * team; their counts are summed and the rates skipped, since a rate cannot be summed and we
  * would be comparing ours with a figure nobody printed.
  */
 export function compareTable(

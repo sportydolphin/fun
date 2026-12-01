@@ -18,7 +18,7 @@ import type { FinalGameSummary, FinalTeam, Probable } from './scoresData'
 // its 124px chip; this is for a page with the room.
 //
 // EVERY CARD HAS THE SAME ROWS, whatever its state: a status row (the line score's headings on a
-// played game), two club rows, an optional series row in the postseason, and one footer line. That
+// played game), two team rows, an optional series row in the postseason, and one footer line. That
 // is what lets the skeleton reserve a card's exact height without knowing the game, and what keeps
 // a grid of mixed live, final and upcoming games level.
 
@@ -39,7 +39,7 @@ const RHE_W  = 1.4
 const TEAM_W = 6.5    // badge, abbreviation and a record
 const SEP_W  = 0.5
 
-/** The width of an inning column, in rem, or null when the innings do not fit beside the club
+/** The width of an inning column, in rem, or null when the innings do not fit beside the team
  *  column. Measured rather than set by breakpoint: the card's width depends on the grid, not on the
  *  screen. An extra-inning game narrows its columns to keep its line score (a ten-inning card read
  *  R H E alone beside nine-inning neighbors that had theirs); past INN_MIN it gives up and keeps

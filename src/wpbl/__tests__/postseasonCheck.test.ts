@@ -57,7 +57,7 @@ describe('findDisagreements', () => {
   })
 
   it('fires the other way when a regular-season game is marked as not counting', () => {
-    // Quieter and less likely, and it would read on the site as a club having played fewer
+    // Quieter and less likely, and it would read on the site as a team having played fewer
     // games than it has, which nobody would think to question.
     const g = game({ game_date: '2026-08-15', counts_in_standings: false })
     expect(findDisagreements([g], FROM).map(d => d.kind)).toEqual(['excluded-regular'])

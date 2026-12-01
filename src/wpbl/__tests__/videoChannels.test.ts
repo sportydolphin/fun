@@ -38,7 +38,7 @@ describe('the two channel lists', () => {
 })
 
 describe('WPBL from Day 1 titles', () => {
-  it('matches a regular-season condensed game, whichever club the title names first', () => {
+  it('matches a regular-season condensed game, whichever team the title names first', () => {
     const r = resolveVideo(fan, 'LA Queens vs. NY Heights Highlights | WPBL | Aug. 1, 2026', resolveTeam, gameByKey)
     expect(r).toMatchObject({ kind: 'condensed', gameId: 'g-aug1', date: '2026-08-01' })
     // The hints follow the game, not the title's word order.

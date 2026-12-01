@@ -156,7 +156,7 @@ export default function FanVoteCard({
    *  "—" on that line rather than as a zero nobody earned. */
   plays?: readonly WpblRunValuePlay[]
   onOpenPlayer?: (p: WpblPlayer) => void
-  /** Manager of the Year's way out: her club's page, since she has no page of her own. */
+  /** Manager of the Year's way out: her team's page, since she has no page of her own. */
   onOpenTeam?: (t: WpblTeam) => void
   fill?: boolean
   /** Injectable clock, so the closed state is testable without waiting for September. */
@@ -216,10 +216,10 @@ export default function FanVoteCard({
     return () => { cancelled = true }
   }, [allFielding.length])
 
-  // Every card names the club the player had in the award's season (`seasonClubs`), off the
+  // Every card names the team the player had in the award's season (`seasonClubs`), off the
   // season's lines this card is handed. The roster's `team_id` is where they are now, and the
-  // offseason moves it: a player traded after the season would wear the new club on the ballot,
-  // and a shortlist pinned to the club they played for would stop finding them.
+  // offseason moves it: a player traded after the season would wear the new team on the ballot,
+  // and a shortlist pinned to the team they played for would stop finding them.
   const players = useMemo(() => withSeasonClubs(roster, seasonClubs(batting, pitching, roster)), [roster, batting, pitching])
   const rosterById = useMemo(() => new Map(roster.map(p => [p.id, p])), [roster])
   // The player page is about now, so a click hands it the roster's own record.
@@ -382,7 +382,7 @@ export default function FanVoteCard({
 
           FACES, because a nominee's face is what makes an award read as a contest rather than
           as a form; without them the card is a column of titles, the word "Vote" and a wide
-          empty middle on a desktop. Every candidate already carries a portrait and a club.
+          empty middle on a desktop. Every candidate already carries a portrait and a team.
 
           THE PILE IS THE SEEDED SHORTLIST, IN SEEDED ORDER, which is what keeps it clear of the
           hidden-until-you-answer rule. It is the same list the sheet opens with and leaks
@@ -466,7 +466,7 @@ export default function FanVoteCard({
                     {(() => {
                       // A manager has no playerId but a bundled headshot keyed on her `mgr:` key,
                       // the same one the results sheet's portrait helper uses; without this the
-                      // card fell back to the club badge for Manager of the Year while the sheet
+                      // card fell back to the team badge for Manager of the Year while the sheet
                       // showed her face.
                       const headshot = wpblManagerPortraitSet(c.key)
                       if (c.playerId || headshot) return <PlayerPortrait name={c.name} teamId={c.teamId} size={face} src={headshot} />

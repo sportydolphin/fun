@@ -51,7 +51,7 @@ export interface WpblBoard {
   qual: ReturnType<typeof wpblQualifiers>
   /** The whole league's regular-season line, the one the plus columns are measured against. */
   league: WpblLeagueLine
-  /** Club games played: two per counted final, the per-game figures' denominator. */
+  /** Team games played: two per counted final, the per-game figures' denominator. */
   teamGames: number
 }
 
@@ -134,7 +134,7 @@ function board(
     // The bar is measured in the span's own games, as the table measures it in the season on screen.
     qual: wpblQualifiers(i.teams, games, i.scope ?? 'regular'),
     league: d.league,
-    // Club games in the slice: the regular season's finals, or the playoffs' decided games.
+    // Team games in the slice: the regular season's finals, or the playoffs' decided games.
     teamGames: (i.scope === 'postseason' ? games.filter(g => g.status === 'final' && !countsInStandings(g)).length : standingsFinals(games).length) * 2,
   }
 }
@@ -361,7 +361,7 @@ export interface WpblLeagueAnswer { key: string; title: string; detail: string; 
 /**
  * "League AVG .247 · 2026", "HR per team game 0.85 · 2026": the league's own line, through the same
  * column the table prints, so a league ERA is on the reader's ERA basis like every other. A count per
- * game is the count over club games; a rate has no per-game form and offers nothing. With no stat it
+ * game is the count over team games; a rate has no per-game form and offers nothing. With no stat it
  * is the league's line on each side. `columns` is the board column per side, or none for the line.
  */
 export function wpblLeagueAnswers(ask: { columns: Partial<Record<LeagueSide, string>>; lean: LeagueSide | null; perGame: boolean; post?: boolean },
@@ -455,7 +455,7 @@ const shortDate = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toL
  * The desktop preview card for a club: its place and record in the current season, the standings'
  * own figures, and its last result (a playoff game included) and next game. The table is the
  * regular-season finals only (`computeStandings` reads `standingsFinals`), cut to the season first,
- * since `games` is every season's schedule. Null before the club has a season.
+ * since `games` is every season's schedule. Null before the team has a season.
  */
 export function wpblClubPreview(team: WpblTeam, teams: WpblTeam[], games: WpblGame[], abbr: (id: string) => string) {
   const season = currentSeason(games)

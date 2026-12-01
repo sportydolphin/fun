@@ -25,7 +25,7 @@ import { TYPE_SCALE } from '../ui/card'
 // WHY A PAGE AND NOT A SHELF. The writing used to be one of three segments in a collapsible card
 // on the league page, itself one entry in the More menu, behind a rail that stopped at twelve with
 // the rest in a modal that had no URL. Four steps to the fourteenth post, none of it shareable or
-// indexable. A page gives the writing an address, a list that shows every post, and a club filter,
+// indexable. A page gives the writing an address, a list that shows every post, and a team filter,
 // which is the one way a reader actually narrows 27 headlines.
 //
 // JUST READING. Video lives on /wpbl/watch and on each game, and the Commons archive is a
@@ -61,8 +61,8 @@ export default function ReadingPage() {
   const stamped = useMemo(() => articles?.map(a => ({ id: String(a.post_id), at: a.published_at })) ?? null, [articles])
   const { isNew, markOpened } = useNewSince('reading', stamped, true)
   const fresh = (a: WpblArticle) => ({ isNew: isNew(String(a.post_id), a.published_at), onOpen: () => markOpened(String(a.post_id)) })
-  // Only clubs somebody has written about, in the order the feed lists the clubs, each with its
-  // count. A post can be about two clubs (a series preview), so the counts can sum past the total.
+  // Only teams somebody has written about, in the order the feed lists the teams, each with its
+  // count. A post can be about two teams (a series preview), so the counts can sum past the total.
   // The writers with anything here, in SOURCES order, each with a count.
   const writers = useMemo(() => {
     const list = articles ?? []
@@ -70,7 +70,7 @@ export default function ReadingPage() {
       .map(src => ({ src, count: list.filter(a => sourceOf(a.source).key === src.key).length }))
       .filter(w => w.count > 0)
   }, [articles])
-  // The writer filter applies first, so the club chips count what is left to narrow.
+  // The writer filter applies first, so the team chips count what is left to narrow.
   const byWriter = useMemo(() => {
     const list = articles ?? []
     return writer === 'all' ? list : list.filter(a => sourceOf(a.source).key === writer)
@@ -81,8 +81,8 @@ export default function ReadingPage() {
       .map(t => ({ team: t, count: list.filter(a => a.team_ids.includes(t.id)).length }))
       .filter(c => c.count > 0)
   }, [byWriter, teams])
-  // A club picked under one writer may have nothing under the next, and then its chip is gone
-  // and the list is empty with no way to see why. Fall back to every club rather than show that.
+  // A team picked under one writer may have nothing under the next, and then its chip is gone
+  // and the list is empty with no way to see why. Fall back to every team rather than show that.
   const activeClub = club !== 'all' && clubChips.some(c => c.team.id === club) ? club : 'all'
   const rows = useMemo(
     () => activeClub === 'all' ? byWriter : byWriter.filter(a => a.team_ids.includes(activeClub)),
@@ -134,7 +134,7 @@ export default function ReadingPage() {
             )}
             {clubChips.length > 1 && (
               <ChipRow mb={1.75}>
-                <FilterChip active={activeClub === 'all'} onClick={() => pickClub('all')}>{`All clubs (${byWriter.length})`}</FilterChip>
+                <FilterChip active={activeClub === 'all'} onClick={() => pickClub('all')}>{`All teams (${byWriter.length})`}</FilterChip>
                 {clubChips.map(c => (
                   <FilterChip key={c.team.id}
                     active={activeClub === c.team.id} onClick={() => pickClub(c.team.id)}>{`${c.team.name} (${c.count})`}</FilterChip>
@@ -172,7 +172,7 @@ const GRID_SX = {
 
 /**
  * The page before the posts land, drawn with the loaded page's own parts (CLAUDE.md, loading
- * states): both writers' credits, which need nothing from the read; the writer and club chips with
+ * states): both writers' credits, which need nothing from the read; the writer and team chips with
  * their counts held open; the lead; and a month of cards. It was a centered spinner, which left the
  * footer half a screen down and threw it 7,000 to 14,000px when the list landed.
  */
@@ -189,7 +189,7 @@ function ReadingSkeleton() {
           {SOURCES.map(src => <FilterChip key={src.key} active={false} onClick={() => {}}>{src.authorName} {count}</FilterChip>)}
         </ChipRow>
         <ChipRow mb={1.75}>
-          <FilterChip active onClick={() => {}}>All clubs {count}</FilterChip>
+          <FilterChip active onClick={() => {}}>All teams {count}</FilterChip>
           {Object.values(WPBL_TEAMS).map(t => <FilterChip key={t.id} active={false} onClick={() => {}}>{t.name} {count}</FilterChip>)}
         </ChipRow>
       </Box>

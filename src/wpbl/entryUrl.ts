@@ -44,7 +44,7 @@ export function playHashSequence(hash: string): number | null {
  */
 let requestedPlay: { gameId: string; hash: string; box: BoxSide | null; takenAt: number | null } | null = null
 
-/** Which club's box score a game opens on. */
+/** Which team's box score a game opens on. */
 export type BoxSide = 'away' | 'home'
 
 /** How long a taken request still answers the same game. Game Center can mount twice as it opens
@@ -58,12 +58,12 @@ export function requestPlay(gameId: string, sequence: number): void {
 }
 
 /**
- * A game opened from a stat, at the box score that holds the line, on the club that line was for.
+ * A game opened from a stat, at the box score that holds the line, on the team that line was for.
  *
  * A FINAL OPENS ON ITS RECAP, which is right for a game looked up as a game (a score, the schedule,
  * "Firebells last game") and wrong for one reached through a number: a reader who tapped "4 HR" on
  * Bests or a row on Find came for that line, and the Recap made them find the Box Score tab and then
- * the right club. The same one-shot, game-keyed hand-off as `requestPlay`; a link that leaves the app
+ * the right team. The same one-shot, game-keyed hand-off as `requestPlay`; a link that leaves the app
  * carries `?tab=box` (and `&side=home`) instead, which a cold open already reads.
  */
 export function requestBoxScore(gameId: string, side: BoxSide, line?: BoxLine | null): void {
@@ -82,7 +82,7 @@ export function boxLineOf(player: { id: string } | null | undefined, side: strin
 
 /** A player's line in the box score, the way `#play-N` names one at-bat: the row a stat came from,
  *  outlined for a moment where it lands, so a reader who tapped one line of twenty is shown which.
- *  Keyed by the site's player id, never the feed's, which changes when a player changes club. */
+ *  Keyed by the site's player id, never the feed's, which changes when a player changes team. */
 export const LINE_HASH_RE = /^#line-(pitching-)?([\w-]+)$/
 
 function lineHash(line: BoxLine | null | undefined): string {

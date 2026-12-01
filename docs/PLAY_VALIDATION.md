@@ -70,7 +70,7 @@ the same events without our parsing, so a gap between the two is ours until show
 
 Compared per player and game: a batter's hits, doubles, triples, home runs, walks, strikeouts, hit
 batters, sacrifice flies and bunts; a pitcher's hits, home runs, walks, strikeouts, hit batters, wild
-pitches and balks. Per club and game: steals, caught stealing, passed balls. Double plays are left out,
+pitches and balks. Per team and game: steals, caught stealing, passed balls. Double plays are left out,
 since the box credits every fielder in the chain.
 
 **What its first run found.** 41 gaps over 2026. 35 were ours: WPBL counted a row as a plate
@@ -191,7 +191,7 @@ say "bunt"** ("grounded out to 3b, SAC"). With "SAC" read as the bunt, the log's
 scores' SH exactly, and the season has 18 bunts in all rather than the 15 the word alone finds.
 
 Four readers each had their own rule and each was wrong in its own way: the bunt counts missed the
-three; a club's half-inning in Find filed every sac fly as a sac bunt and every sac bunt as an
+three; a team's half-inning in Find filed every sac fly as a sac bunt and every sac bunt as an
 at-bat; batter vs pitcher counted a sac bunt as an at-bat; and the wOBA baseline counted one as an
 ordinary out, against its own comment. All four now read `isSacBunt` / `isBunt` in
 [`src/league/sacrifice.ts`](../src/league/sacrifice.ts), pinned by its test on the real rows.

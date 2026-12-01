@@ -10,7 +10,7 @@ import { useNameFit } from './NameText'
 //
 // SHARED BY THE BOARDS THAT RANK SINGLE GAMES, Bests and Find, in BOTH sections. They ask different
 // questions and return the same kind of answer. Until Oct 2026 each section drew its own copy of
-// this row, line for line, with its own portrait, club mark and links; two rows that look alike
+// this row, line for line, with its own portrait, team mark and links; two rows that look alike
 // stay alike only until one of them gets a fix. The frame lives here and each section hands it
 // its parts, the way the leader cards do (leaders.tsx).
 //
@@ -28,7 +28,7 @@ import { useNameFit } from './NameText'
 // seven rows a board at 375 (Nov 7, 2026 audit), and the part a reader came for was the part cut.
 
 /** "Aug 12 vs LA". There was a compact "8/12" for Bests and Find until Oct 21, 2026: one date
- *  format across the site outranks the four characters it saved. `home` must come off the LINE's club, the club
+ *  format across the site outranks the four characters it saved. `home` must come off the LINE's team, the team
  *  played for that day: the roster's means "now", and would put a traded player on the wrong side
  *  of "vs". */
 export function formatGameLineLabel(gameDate: string, home: boolean, opp: string | null | undefined, withYear = false): string {
@@ -78,7 +78,7 @@ export function GameLineFrame({
   portrait: React.ReactNode
   /** The full name. Fitted here, "F. Last" before an ellipsis (CLAUDE.md). */
   name: string
-  /** The club's mark for the club played for THAT DAY. */
+  /** The team's mark for the team played for THAT DAY. */
   club?: React.ReactNode
   label: string | null
   /** The rest of the line, so the number has a shape: "5.0 IP, 4 H, 0 R". */

@@ -169,15 +169,17 @@ dependency list at all, the directive goes above the hook call, not above its cl
 chart could fade every axis label under 4.5:1 and pass both checks, which MLB's charts did until
 v1.181.0. Use `theme.palette.text.secondary` for a recessive label.
 
-**Em dashes and British spelling fail a test**, `src/__tests__/houseRules.test.ts`, run with the
+**Em dashes, British spelling and the word `club` fail a test**, `src/__tests__/houseRules.test.ts`, run with the
 others. It reads every tracked file, so it covers what the lint never opens: `scripts/`,
 `supabase/`, the workflows and the docs. In code it reads prose only (comments, strings with a
-space, JSX text) through TypeScript's parser, so `let cancelled` and MLB's `'Cancelled'` stay
+space, JSX text and `{/* */}` comments) through TypeScript's parser, so `let cancelled` and MLB's `'Cancelled'` stay
 legal while the same word in a sentence fails. Inline code in backticks is skipped. The one `—`
 allowed is the "no value" glyph: a whole string, `>—<`, or a whole table cell. Migrations applied
 before Oct 22, 2026 and the legacy `scripts/*.sql` are history and are left out. The scanner and
 its word lists are in `src/test/houseRules.ts`; an English word wrongly caught by the `-ise`
-ending goes on its allow list there.
+ending goes on its allow list there. Inside a string, `club` counts only standing alone, so a CSS
+class (`.cmdk-strip-club`) or a key prefix (`club:`) is not prose; a lone `'Club'` is a label and
+fails.
 
 The same scanner runs earlier on fewer files through `scripts/house-rules.mjs`: on each file Claude
 Code edits (a PostToolUse hook in `.claude/settings.json`, which hands the findings back in the same
@@ -289,7 +291,7 @@ The league has one season until spring 2027, so the layouts a second one brings 
 "All seasons" on Stats, a Year column in Find, a year on every date, career totals) are on no page
 the sweep sees. `--seasons` turns on the dev fake 2027 (`src/wpbl/dev/devSecondSeason.ts`, every
 2026 regular-season game moved a year on, the first 40% played) and sweeps `SEASON_ROUTES`: each
-Stats board, Find at every shape the year changes, Standings, the clubs, a series and the season
+Stats board, Find at every shape the year changes, Standings, the teams, a series and the season
 recap, the ones with a season menu on the default year, on `season=2026` and on `season=all`. Not
 Home: it picks its season or offseason shape by the calendar, and the fixture's clock is the
 offseason while the fake 2027 has played games, a mix no reader meets. All
@@ -332,7 +334,7 @@ in `layout-sweep.mjs`). New reads the box makes record with
 `BEHAVIOR_BOARDS` at 1440px, changes its filters, and checks they all hold after a reload, after
 following a link elsewhere in the app and going Back, and after leaving the page and going Back.
 A board's state is every pressed control and every select's value, plus the address with its
-params sorted. sportydolphin/fun#201 is the bug it catches: WPBL's club, Playoffs and Qualified
+params sorted. sportydolphin/fun#201 is the bug it catches: WPBL's team, Playoffs and Qualified
 lived in component state, so a reload or a shared link dropped them.
 
 A finding names what was lost and the address before and after. Either the board stopped writing

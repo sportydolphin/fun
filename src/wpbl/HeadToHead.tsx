@@ -16,16 +16,16 @@ const CELL_WIN = 'rgba(34,197,94,0.15)'
 const CELL_LOSS = 'rgba(239,68,68,0.15)'
 
 /**
- * The four-by-four matchup grid: read a row across and you get how that club has fared
+ * The four-by-four matchup grid: read a row across and you get how that team has fared
  * against each of the other three.
  *
  * This is the one artifact a four-team league can have and a thirty-team league cannot. Over
- * a 15-game season every club plays every other constantly, so a bare "4–3" hides the shape
+ * a 15-game season every team plays every other constantly, so a bare "4–3" hides the shape
  * of a record completely: a team can be unbeaten against two opponents and swept by the
  * third, and that is the thing worth knowing before the next meeting. Sixteen cells is the
  * entire league, and at four columns it fits a phone with no sideways scrolling.
  *
- * Rows are in standings order, matching the cards above, so the eye can carry a club from one
+ * Rows are in standings order, matching the cards above, so the eye can carry a team from one
  * to the other. Built from the shared `headToHead` derivation over the `games` already in
  * memory, so no extra read.
  *
@@ -34,7 +34,7 @@ const CELL_LOSS = 'rgba(239,68,68,0.15)'
  * ink than a phone can spend on a card whose whole job is to be scanned.
  */
 export default function HeadToHead({ rows, games, onSelect, title = 'Head to head' }: {
-  /** Clubs in the order they should appear, rows and columns alike. Callers pass their own
+  /** Teams in the order they should appear, rows and columns alike. Callers pass their own
    *  standings rows so the grid always matches the order of whatever it sits under. */
   rows: WpblStandingRow[]
   games: WpblGame[]
@@ -77,7 +77,7 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
           <Box component="tr">
             {/* Corner cell. Fixed so the four matchup columns split what's left evenly and
                 every cell in the grid is the same width. Wider on a big screen, where the row
-                labels spell the club out (see below). */}
+                labels spell the team out (see below). */}
             <Box component="th" sx={{ width: { xs: 58, sm: 124, md: 200 } }} />
             {teams.map(t => (
               <Box component="th" key={t.id} sx={head}>{t.abbr}</Box>
@@ -88,9 +88,9 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
           {teams.map(rowTeam => (
             <Box component="tr" key={rowTeam.id}>
               <Box component="th" scope="row" sx={{ p: 0 }}>
-                {/* The row label is also the way into that club's page: the badge is right
+                {/* The row label is also the way into that team's page: the badge is right
                     there, and a reader who has just spotted a 0–3 wants to go look. */}
-                {/* The label is the second way into a club, and now the second crawlable one:
+                {/* The label is the second way into a team, and now the second crawlable one:
                     a reader who has just spotted an 0-3 wants to go and look. */}
                 <Box {...teamLink(rowTeam, () => onSelect(rowTeam))} sx={{
                   ...FOCUS_RING,
@@ -118,7 +118,7 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
                 </Box>
               </Box>
               {teams.map(colTeam => {
-                // The diagonal: a club has no record against itself, and leaving it blank is
+                // The diagonal: a team has no record against itself, and leaving it blank is
                 // what makes the grid read as a matrix rather than as a table with a hole.
                 if (colTeam.id === rowTeam.id) {
                   return (

@@ -59,7 +59,7 @@ const Mounted = () => (
   </AppThemeProvider>
 )
 
-const PALETTE_INPUT = { name: 'Search players, clubs, pages or a stat question' }
+const PALETTE_INPUT = { name: 'Search players, teams, pages or a stat question' }
 // The palette is a lazy chunk, and the first test to open it pays for the import. Under a full
 // related run on a busy machine that took past findBy's 1s default, and the pre-push hook failed
 // on main about half the time (Nov 21, 2026). Waiting longer costs nothing when it is fast.

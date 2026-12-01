@@ -21,7 +21,7 @@ export const CARD_BORDER = (t: Theme) => t.palette.outline
 
 /** A color as an outline, in any sx: `borderColor: edge(teamColor)`. The color lifted toward white
  *  on the dark theme or black on the light one by the least that reaches 3:1 (edgeTone), read off
- *  the theme so a call site needs no `isDark`. For a club's or a status's own color; a plain box
+ *  the theme so a call site needs no `isDark`. For a team's or a status's own color; a plain box
  *  takes `'outline'`. CLAUDE.md, "Borders". */
 export const edge = (hex: string) => (t: Theme) => edgeTone(hex, t.palette.mode === 'dark')
 
@@ -86,7 +86,7 @@ export const TYPE_SCALE = {
   /** A standalone page's own title (the <h1> on /wpbl/league, /wpbl/season and the rest).
    *  Bigger than `display`, which is the largest thing INSIDE a card; this is the page itself. */
   page: '1.5rem',
-  /** Club names on Next game, the one thing a card is about. */
+  /** Team names on Next game, the one thing a card is about. */
   display: '1.2rem',
   /** Section headings, and a leaderboard's first row. */
   heading: '1.05rem',
@@ -339,7 +339,7 @@ export function CardLink({ label, onClick, href, disabled }: {
       }}
     >
       {/* One look for every header link on the site (Oct 21, 2026): the site blue and a ›, added
-          here so no caller can leave it off or pick a club color instead. */}
+          here so no caller can leave it off or pick a team color instead. */}
       {label.replace(/\s*[›→]$/, '')}<span aria-hidden> ›</span>
     </Typography>
   )

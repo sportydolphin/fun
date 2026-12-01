@@ -10,9 +10,9 @@ import type { MlbLineGame, MlbLinePlayer } from '../seasonLines'
 
 // One box-score line drawn as a row, for MLB's Bests and Find: the shared frame (src/ui/gameLine.tsx,
 // where the reasoning behind its two link modes is written) in MLB's own parts, the headshot in its
-// club ring, the club's logo, and the section's player and game links.
+// team ring, the team's logo, and the section's player and game links.
 
-/** "Jun 12 vs SEA", or "6/12 vs SEA" when compact. Home or away is read off the LINE's club. */
+/** "Jun 12 vs SEA", or "6/12 vs SEA" when compact. Home or away is read off the LINE's team. */
 export function mlbGameLineLabel(game: MlbLineGame | null, teamId: string | null): string | null {
   if (!game) return null
   const home = teamId != null && game.home_team_id === teamId
@@ -28,7 +28,7 @@ export default function GameLineRow({
   tied?: boolean
   name: string
   player: MlbLinePlayer | null
-  /** The club played for THAT DAY, off the line. */
+  /** The team played for THAT DAY, off the line. */
   teamId: string | null
   game: MlbLineGame | null
   detail: string
@@ -42,7 +42,7 @@ export default function GameLineRow({
   nameOpens?: 'player' | 'game'
   /** The accent on the top three, where `rank` is a real standing rather than a list position. */
   emphasizeRank?: boolean
-  /** The row is a club's game rather than a player's (Find's club grain): the club's logo stands where
+  /** The row is a team's game rather than a player's (Find's team grain): the team's logo stands where
    *  the headshot goes, and is not repeated beside the name. */
   club?: boolean
 }) {

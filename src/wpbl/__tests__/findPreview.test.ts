@@ -28,7 +28,7 @@ const ctx = { schedule, players: [A, B], teams, eraInnings: 7 }
 const href = '/wpbl/stats?board=find&side=hitting&q=h.gte.3'
 
 describe('the Find card', () => {
-  it('lists the latest matches newest first, with the club faced, and who did it most', async () => {
+  it('lists the latest matches newest first, with the team faced, and who did it most', async () => {
     lines.batting = [bat('g1', 'a', 3), bat('g2', 'a', 4), bat('g3', 'b', 3), bat('g3', 'a', 1)]
     const card = (await wpblFindPreview(href, ctx))!
     expect(card.facts).toEqual([

@@ -3,7 +3,7 @@ import type { WpblGame, WpblTeam } from '../types'
 // (supabase/functions/wpbl-ingest announces a final straight to Discord, and that message is
 // series-aware). Type-only imports are erased before resolution and stay extensionless.
 // Same reason recap.ts and routes.ts carry the extension. For that same reason NOTHING here
-// may import constants.ts, which pulls the club logos in as Vite assets.
+// may import constants.ts, which pulls the team logos in as Vite assets.
 import { countsInStandings } from '../season.ts'
 
 // What series a postseason game belongs to, and where that series stands.
@@ -23,7 +23,7 @@ import { countsInStandings } from '../season.ts'
 // NO SERIES ID IS NEEDED. The postseason is the only part of the schedule `countsInStandings`
 // rejects, and within it an unordered pair of team ids identifies a series uniquely: the
 // semifinals are 1v4 and 2v3, the championship is the two winners, and no two of those three
-// pairings can be the same two clubs. So grouping by team pair reconstructs every series with
+// pairings can be the same two teams. So grouping by team pair reconstructs every series with
 // no new field, whatever the feed decides to call them.
 //
 // IT FAILS TOWARD THE REGULAR SEASON. Every function here returns null or an empty map when the
@@ -33,13 +33,13 @@ import { countsInStandings } from '../season.ts'
 //
 // Pure: games and teams in, plain shapes out. No supabase, no React.
 
-/** The two rounds a WPBL postseason has. Four clubs, so there is no wild card and no division. */
+/** The two rounds a WPBL postseason has. Four teams, so there is no wild card and no division. */
 export type BracketRound = 'semifinal' | 'championship'
 
 /** Semifinals are best-of-three, the championship best-of-five (format confirmed Aug 16). */
 export const BEST_OF: Record<BracketRound, number> = { semifinal: 3, championship: 5 }
 
-/** Games a club must win to take the series: 2 of 3, 3 of 5. */
+/** Games a team must win to take the series: 2 of 3, 3 of 5. */
 export const winsNeeded = (round: BracketRound): number => Math.floor(BEST_OF[round] / 2) + 1
 
 /** An unordered pair of team ids, as a stable key. */
@@ -84,8 +84,8 @@ export function postseasonPairings(games: WpblGame[]): Map<string, WpblGame[]> {
  * Which round each pairing is, worked out from the shape of the bracket rather than from
  * dates or from anything the feed says.
  *
- * A club that reaches the championship plays in TWO postseason pairings; one knocked out in
- * the semifinals plays in one. So the championship is the pairing both of whose clubs appear
+ * A team that reaches the championship plays in TWO postseason pairings; one knocked out in
+ * the semifinals plays in one. So the championship is the pairing both of whose teams appear
  * in more than one pairing, and there can only ever be one such pairing. That holds however
  * the league labels its rounds, and it holds for a championship whose games are all still
  * scheduled, because the pairing exists as soon as the rows do.
@@ -128,7 +128,7 @@ export interface SeriesContext {
    *  un-clamped on purpose. Clamping would hide a doubled row behind a plausible number, and
    *  the same doubling is also silently inflating the series record beside it. */
   gameNumber: number
-  /** Series wins for this GAME's home and away club, through this game: including it once it
+  /** Series wins for this GAME's home and away team, through this game: including it once it
    *  is final, and only the games before it while it is not. That is what each surface wants
    *  without having to ask: a box score reports the series as it stands after the game it is
    *  reporting, a schedule row previews the one about to be played. */
@@ -167,7 +167,7 @@ const roundNoun = (round: BracketRound): string =>
  * Where this game's series stands, or null when the game is not a postseason game.
  *
  * `games` must be the WHOLE schedule. A series record cannot be read off one row, in exactly
- * the way a season total cannot: the game carries its own two clubs and its own result, and
+ * the way a season total cannot: the game carries its own two teams and its own result, and
  * the record is a fact about the games around it.
  */
 export function seriesContext(
@@ -224,8 +224,8 @@ function contextIn(
   else if (homeWins === awayWins) line = `Series tied ${homeWins}–${awayWins}`
   else if (lead) line = `${lead.name} lead ${leadWins}–${trailWins}`
 
-  // What a win tonight would settle. Both clubs can be one win away at once (a deciding game),
-  // and saying it once from the series' point of view beats saying it twice from each club's.
+  // What a win tonight would settle. Both teams can be one win away at once (a deciding game),
+  // and saying it once from the series' point of view beats saying it twice from each team's.
   let stakes: string | null = null
   if (!isPlayed(game)) {
     const homeCanClinch = homeWins + 1 >= need

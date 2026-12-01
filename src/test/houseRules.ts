@@ -1,7 +1,7 @@
-// THE HOUSE RULES THAT CAN BE READ OFF THE TEXT (CLAUDE.md): no em dash as punctuation, and
-// American spelling. Two hand sweeps on Oct 21, 2026 cleaned the copy and the comments, and both
-// found what earlier sweeps had already fixed once, because nothing stopped the next change from
-// bringing it back. Run by src/__tests__/houseRules.test.ts over every tracked file the lint never
+// THE HOUSE RULES THAT CAN BE READ OFF THE TEXT (CLAUDE.md): no em dash as punctuation, American
+// spelling, and "team", never "club". Two hand sweeps on Oct 21, 2026 cleaned the copy and the
+// comments, and both found what earlier sweeps had already fixed once, because nothing stopped the
+// next change from bringing it back. Run by src/__tests__/houseRules.test.ts over every tracked file the lint never
 // sees too (scripts/, supabase/, the docs, the workflows).
 //
 // It reads PROSE only. In code that means comments, string literals with a space in them, and JSX
@@ -15,7 +15,7 @@ import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
-interface Finding { file: string; line: number; rule: 'em-dash' | 'spelling'; text: string }
+interface Finding { file: string; line: number; rule: 'em-dash' | 'spelling' | 'club'; text: string }
 
 const CODE = /\.(ts|tsx|js|mjs|cjs)$/
 const PROSE = /\.(md|yml|yaml|html|css|sql)$/
@@ -62,6 +62,13 @@ function codeFragments(file: string, source: string): Fragment[] {
   }
   const visit = (node: ts.Node) => {
     comments(node.pos)
+    // A JSX comment, `{/* ... */}`, is an expression slot holding nothing: the parser hands its
+    // text to no node, so it is read off the source between the braces.
+    if (ts.isJsxExpression(node) && !node.expression) {
+      const start = node.getStart(sf)
+      push(start, stripInlineCode(source.slice(start, node.end)), 'comment')
+      return
+    }
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)
       || ts.isTemplateMiddle(node) || ts.isTemplateTail(node) || ts.isJsxText(node)) {
       // The source text, not the cooked value: an escaped newline in a string would shift every
@@ -133,6 +140,27 @@ function spelling(f: Fragment): string[] {
   return hits
 }
 
+// TEAM, NEVER CLUB. The site said both until Nov 30, 2026 ("Players & teams" on MLB, "Players &
+// clubs" on WPBL), and "club" is a front-office word American fans do not use. Prose only, like
+// the spelling rule, and only the word standing alone in a string: `.cmdk-strip-club` in a
+// selector, `club:` as a key prefix or `?club=` stays. A value with no space stays too (analytics' `clubs` prop and
+// `club_page` pick, Find's `club` grain token in shared links, the words a search box still
+// accepts), except "Club" or "Clubs" alone, which is a label. Migrations are history and keep
+// theirs, so the check starts with the first one written after the switch.
+const CLUB_IN_CODE = /(?<![\w\-./:#@$])clubs?(?![\w\-/:=]|\.\w)/gi
+/** In a comment or a doc a hyphen joins words ("team-colored"); code there is in backticks. */
+const CLUB_IN_PROSE = /(?<![\w./:#@$])clubs?(?![\w/:=]|\.\w)/gi
+
+function club(f: Fragment): string[] {
+  const t = f.text.trim()
+  if (f.kind === 'string' && /^Clubs?$/.test(t)) return [t]
+  if (f.kind === 'comment' || f.kind === 'prose') return [...f.text.matchAll(CLUB_IN_PROSE)].map(m => m[0])
+  if (f.kind !== 'part' && !/\s/.test(t)) return []
+  return [...f.text.matchAll(CLUB_IN_CODE)].map(m => m[0])
+}
+
+const CLUB_FROM_MIGRATION = '20261201'
+
 export function houseRuleFindings(files = houseRuleFiles()): Finding[] {
   const out: Finding[] = []
   for (const file of files) {
@@ -141,6 +169,9 @@ export function houseRuleFindings(files = houseRuleFiles()): Finding[] {
     for (const f of fragments) {
       if (emDash(f)) out.push({ file, line: f.line, rule: 'em-dash', text: f.text.trim() })
       for (const w of spelling(f)) out.push({ file, line: f.line, rule: 'spelling', text: w })
+      if (!/^scripts\/migrations\/\d+_/.test(file) || file.slice('scripts/migrations/'.length) >= CLUB_FROM_MIGRATION) {
+        for (const w of club(f)) out.push({ file, line: f.line, rule: 'club', text: w })
+      }
     }
   }
   return out

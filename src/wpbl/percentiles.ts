@@ -21,7 +21,7 @@ import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine 
 // claim the player is bad rather than that we do not know yet.
 //
 // HOW HONEST IS A PERCENTILE HERE. Less than it looks, and the UI should not oversell it.
-// This is a four-club league playing a short first season, so a qualified population is
+// This is a four-team league playing a short first season, so a qualified population is
 // dozens of players, not hundreds: one good week moves a bar a long way, and the difference
 // between the 60th and 70th percentile is a couple of hits. `of` is returned with every rank
 // so the caller can print the population size next to the strip, which is the one thing that

@@ -139,9 +139,9 @@ describe('batterPitcherMatchups', () => {
       .toEqual([['a1', 3, 0, 0], ['a2', 0, 3, 0]])
   })
 
-  // The clubs come off the play and the game, which is what keeps a traded player's July on the
-  // club she played it for. The roster only says where she is now.
-  it('names the club each side played for, off the play and the game', () => {
+  // The teams come off the play and the game, which is what keeps a traded player's July on the
+  // team she played it for. The roster only says where she is now.
+  it('names the team each side played for, off the play and the game', () => {
     const g = { id: 'r1', game_type: 'regularSeason', counts_in_standings: true, home_team_id: 'SF', away_team_id: 'LA' } as WpblGame
     const plays = [1, 2, 3].map(() => pa('r1', kw, as, 'single', 'SF'))
     expect(batterPitcherMatchups(plays, [g])[0]).toMatchObject({ batterTeamIds: ['SF'], pitcherTeamIds: ['LA'] })

@@ -156,7 +156,7 @@ const squash = (s: string) => s.replace(/\s{2,}/g, ' ').replace(/\s+([,.])/g, '$
  *
  * THE FIELDER ON AN ERROR STAYS, in all three spellings ("error by 3b", "throwing error by 1b",
  * "fielding error by ss"). It is tempting to strip it on the grounds that the fielder is in the
- * box score, but the box score carries a COUNT, six errors against a club, and never which of
+ * box score, but the box score carries a COUNT, six errors against a team, and never which of
  * them let this run in; the narrative is the only place that says.
  *
  * A POSITION AND NOT A NAME, deliberately. The feed says "3b", and turning that into a person

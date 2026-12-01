@@ -29,17 +29,17 @@ describe('applyLeagueStartTimes', () => {
     }
   })
 
-  it('matches on the date and both clubs, so a game the league moved keeps the feed time', () => {
+  it('matches on the date and both teams, so a game the league moved keeps the feed time', () => {
     // A moved game needs a different key to follow (the calendar row carries its own event id).
     // Silently keeping the feed's time is the correct half of that: the alternative is matching
-    // a club pair across days and rewriting the wrong game.
+    // a team pair across days and rewriting the wrong game.
     expect(applyLeagueStartTimes([game()], [published({ game_date: '2026-09-17' })])[0].start_time)
       .toBe('5:00 PM')
     expect(applyLeagueStartTimes([game()], [published({ away_team_id: 'SF' })])[0].start_time)
       .toBe('5:00 PM')
   })
 
-  it('ignores a calendar row with no clubs on it, which is every championship game until the semifinals end', () => {
+  it('ignores a calendar row with no teams on it, which is every championship game until the semifinals end', () => {
     const nameless = published({ home_team_id: null, away_team_id: null })
     expect(applyLeagueStartTimes([game()], [nameless])[0].start_time).toBe('5:00 PM')
   })

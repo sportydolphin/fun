@@ -60,8 +60,8 @@ import {
 // The Functions allow-list, imported as data: a short-link function that is not routed here
 // compiles, deploys, and is never called (the documented _routes.json trap).
 import routesJson from '../../../public/_routes.json'
-// The real club list, so the four files below are pinned against what the app actually ships
-// rather than against four strings copied into this test. A fifth club fails every assertion
+// The real team list, so the four files below are pinned against what the app actually ships
+// rather than against four strings copied into this test. A fifth team fails every assertion
 // in the block until its line, its tags and its sitemap entry exist.
 import { WPBL_TEAMS } from '../constants'
 
@@ -246,7 +246,7 @@ describe('game slugs', () => {
     expect(wpblGameSlug(schedule[0], teams, schedule)).toBe('2026-08-23-queens-at-hunters')
   })
 
-  // Two games on one day is ordinary here: the league plays four clubs, so a game day is
+  // Two games on one day is ordinary here: the league plays four teams, so a game day is
   // usually two games. They must not collide, and the pairing is what separates them.
   it('separates two games played on the same day', () => {
     expect(wpblGameSlug(schedule[1], teams, schedule)).toBe('2026-08-22-heights-at-queens')
@@ -270,9 +270,9 @@ describe('game slugs', () => {
     expect(findWpblGameBySlug('2026-08-23-queens-at-queens', schedule, teams)).toBeNull()
   })
 
-  // A club missing from `teams` must still produce a whole, stable slug rather than a hole
+  // A team missing from `teams` must still produce a whole, stable slug rather than a hole
   // in the middle of one. The id IS the abbreviation, so it is a reasonable stand-in.
-  it('falls back to the club id when a team is missing', () => {
+  it('falls back to the team id when a team is missing', () => {
     expect(wpblGameSlug(schedule[0], [], schedule)).toBe('2026-08-23-la-at-bos')
   })
 
@@ -464,12 +464,12 @@ describe('every tab page is discoverable and distinct', () => {
 // A real page that is deliberately NOT a tab, which is the shape most likely to be spelled in
 // three of the four places and forgotten in the fourth. It is absent from WPBL_NAV on purpose,
 // so every loop above that keeps the tabs honest skips it entirely.
-describe('team pages, one per club', () => {
+describe('team pages, one per team', () => {
   const clubs = Object.values(WPBL_TEAMS)
 
-  it('slugs a club the same way a game URL already does', () => {
+  it('slugs a team the same way a game URL already does', () => {
     // /wpbl/games/2026-08-30-heights-at-firebells and /wpbl/teams/firebells have to name the
-    // club identically, or the two URL shapes disagree about who the Firebells are.
+    // team identically, or the two URL shapes disagree about who the Firebells are.
     for (const t of clubs) {
       expect(wpblTeamPath(t, clubs)).toBe(`/wpbl/teams/${teamSlug(t.id, clubs)}`)
     }
@@ -477,7 +477,7 @@ describe('team pages, one per club', () => {
     expect(wpblTeamPath(WPBL_TEAMS.BOS, clubs)).toBe('/wpbl/teams/hunters')
   })
 
-  it('gives every club a 200 rewrite and a trailing-slash 301', () => {
+  it('gives every team a 200 rewrite and a trailing-slash 301', () => {
     for (const t of clubs) {
       const slug = teamSlug(t.id, clubs)
       expect(redirects).toMatch(new RegExp(`^/wpbl/teams/${slug}\\s+/\\s+200\\s*$`, 'm'))
@@ -492,7 +492,7 @@ describe('team pages, one per club', () => {
     expect(redirects).not.toMatch(/^\/wpbl\/teams\/\*/m)
   })
 
-  it('gives every club its own title and description', () => {
+  it('gives every team its own title and description', () => {
     for (const t of clubs) {
       const path = `/wpbl/teams/${teamSlug(t.id, clubs)}`
       expect(seoSource).toContain(`'${path}': {`)
@@ -500,30 +500,30 @@ describe('team pages, one per club', () => {
     }
   })
 
-  it('puts every club in the sitemap', () => {
+  it('puts every team in the sitemap', () => {
     for (const t of clubs) {
       expect(sitemap).toContain(`<loc>https://sportydolphin.fun/wpbl/teams/${teamSlug(t.id, clubs)}</loc>`)
     }
   })
 
-  it('reads a club back out of its path, and refuses what is not one', () => {
+  it('reads a team back out of its path, and refuses what is not one', () => {
     expect(wpblTeamSlugFromPath('/wpbl/teams/firebells')).toBe('firebells')
     expect(wpblTeamSlugFromPath('/wpbl/teams/firebells/')).toBe('firebells')
-    // The tab itself is not a club, the same way the players index is not a player.
+    // The tab itself is not a team, the same way the players index is not a player.
     expect(wpblTeamSlugFromPath('/wpbl/teams')).toBeNull()
     expect(wpblTeamSlugFromPath('/wpbl/players/x')).toBeNull()
     // Cloudflare's `*` matches across slashes; this must not.
     expect(wpblTeamSlugFromPath('/wpbl/teams/a/b')).toBeNull()
   })
 
-  it('resolves a slug to a club and nothing else to anything', () => {
+  it('resolves a slug to a team and nothing else to anything', () => {
     expect(findWpblTeamBySlug('queens', clubs)?.id).toBe('LA')
     expect(findWpblTeamBySlug('QUEENS', clubs)?.id).toBe('LA')
     expect(findWpblTeamBySlug('yankees', clubs)).toBeNull()
     expect(findWpblTeamBySlug('', clubs)).toBeNull()
   })
 
-  // The section has to claim the path or a Back onto a club page is dropped: the address bar
+  // The section has to claim the path or a Back onto a team page is dropped: the address bar
   // moves and the page does not, which is the bug player pages had before wpblAppOwnsPath
   // learned about them.
   it('is a path the section owns, and is not mistaken for a tab', () => {
@@ -533,13 +533,13 @@ describe('team pages, one per club', () => {
   })
 })
 
-// Six pages, one per pairing of clubs, and the same four files to keep in step as the club pages.
+// Six pages, one per pairing of teams, and the same four files to keep in step as the team pages.
 // Written out in _redirects rather than a wildcard, so no Function has to stand behind them.
 describe('season series pages, one per pairing', () => {
   const clubs = Object.values(WPBL_TEAMS)
   const paths = wpblSeriesPaths(clubs)
 
-  it('is six pages, each slugged in alphabetical order whichever way round the clubs are passed', () => {
+  it('is six pages, each slugged in alphabetical order whichever way round the teams are passed', () => {
     expect(paths).toHaveLength(6)
     expect(wpblSeriesPath(WPBL_TEAMS.SF, WPBL_TEAMS.BOS, clubs)).toBe('/wpbl/series/firebells-vs-hunters')
     expect(wpblSeriesPath(WPBL_TEAMS.BOS, WPBL_TEAMS.SF, clubs)).toBe('/wpbl/series/firebells-vs-hunters')

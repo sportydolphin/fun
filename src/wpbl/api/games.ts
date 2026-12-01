@@ -7,13 +7,13 @@ import type {
 } from '../types'
 import { safe, once, readOverlay, isList, seeded, isFreshSlow } from './core'
 
-// The clubs, the schedule and one game's own rows: what the scoreboard and the standings stand on.
+// The teams, the schedule and one game's own rows: what the scoreboard and the standings stand on.
 
 // Last good teams read, for a synchronous seed on a surface that opens after the section has
 // already loaded them (the overlay hosts). Never overwritten by an empty read, same reasoning
 // as the schedule's last-good below.
 export let teamsCache: WpblTeam[] | null = null
-// The last visit's clubs (seed.ts), for the first paint only: kept apart from teamsCache, which
+// The last visit's teams (seed.ts), for the first paint only: kept apart from teamsCache, which
 // short-circuits every later read, so a seed never stops the session's one real read of them.
 let seededTeams: WpblTeam[] | null | undefined
 export function getCachedWpblTeams(): WpblTeam[] | null {
@@ -22,7 +22,7 @@ export function getCachedWpblTeams(): WpblTeam[] | null {
   return seededTeams
 }
 export function fetchWpblTeams(): Promise<WpblTeam[]> {
-  // Served from the last good read once there is one. The four clubs do not change inside a
+  // Served from the last good read once there is one. The four teams do not change inside a
   // session, and without this every surface that joins against them paid its own round trip:
   // Home's first paint read the table twice, once for the section and again for the gallery.
   if (teamsCache) return Promise.resolve(teamsCache)
@@ -59,7 +59,7 @@ export function getCachedWpblSchedule(): WpblGame[] | null {
  * WHAT IT COSTS TO GET WRONG IS THE WHOLE SECTION, not a stale row. `WpblApp` pushes this
  * straight into state every 20-60 seconds, and everything under /wpbl is derived from it: the
  * scoreboard, the standings, Home's next and last game, the live banner. One 8-second timeout
- * on a phone changing cells therefore empties the section and renders four clubs with no games,
+ * on a phone changing cells therefore empties the section and renders four teams with no games,
  * which reads as the league having gone quiet rather than as a dropped request. Serving the
  * copy we already had is wrong by at most one poll and self-corrects on the next one.
  *
@@ -199,14 +199,14 @@ export function getCachedWpblSiteGames(): WpblSiteGame[] | null { seedSiteGames(
  * `scripts/sync-wpbl-site-calendar.mjs`.
  *
  * A SECOND SOURCE, FOR THE GAMES THE STATS FEED HAS NOT PUBLISHED. Everything else here comes
- * from the feed, which needs two clubs before it will carry a game row and so holds nothing for
+ * from the feed, which needs two teams before it will carry a game row and so holds nothing for
  * a postseason until the seeds are set, while the website publishes those games weeks out with
- * the times, the tickets and, for the semifinals, which club bats last. Only
+ * the times, the tickets and, for the semifinals, which team bats last. Only
  * `postseasonScheduleRows` reads it, and only for a fixture the feed has no row for.
  *
  * A few dozen rows for a whole season, so it is read whole, ordered, and cached app-wide like
  * the videos above it. An empty result keeps the last good list: the postseason placeholders
- * fall back to their own published constant rather than losing their home clubs on one bad
+ * fall back to their own published constant rather than losing their home teams on one bad
  * read.
  */
 export function fetchWpblSiteGames(): Promise<WpblSiteGame[]> {

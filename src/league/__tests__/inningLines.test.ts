@@ -6,7 +6,7 @@ import { WPBL_LEAGUE } from '../../wpbl/league'
 
 // The inning lines are the finder's third grain, so every number on one is a number a reader can
 // ask about. These pin the parts that are not a plain count: outs read off the next row, a half
-// split between pitchers, a walk-off, and the club in the field.
+// split between pitchers, a walk-off, and the team in the field.
 
 const game = (over: Partial<LeagueGame> = {}): LeagueGame => ({
   id: 'g1', game_date: '2026-08-10', status: 'final', game_type: 'R', counts_in_standings: true,
@@ -31,7 +31,7 @@ describe('inningPitchingLines', () => {
     expect(line).toMatchObject({ player_id: 'p1', inning: 1, half: 'top', so: 3, bf: 3, outs: 3, pitches: 9, strikes: 9 })
   })
 
-  it('files the line under the club in the field, not the one batting', () => {
+  it('files the line under the team in the field, not the one batting', () => {
     const lines = inningPitchingLines(WPBL_LEAGUE, [
       k(0), play({ half: 'bottom', team_id: 'home', pitcher_id: 'q', event_type: 'walk', pitch_sequence: 'BBBB' }),
     ], [game()])
@@ -128,7 +128,7 @@ describe('plateAppearanceLines', () => {
     expect(k).toMatchObject({ balls: 0, scount: 2, so: 1, event: 'K' })
   })
 
-  it('reads the outs and runners it began with, and files both clubs', () => {
+  it('reads the outs and runners it began with, and files both teams', () => {
     const [pa] = plateAppearanceLines(WPBL_LEAGUE, [play({ outs: 2, first_base: 'A', second_base: '', third_base: 'C', event_type: 'walk', pitch_sequence: 'BBBB' })], [game()])
     expect(pa).toMatchObject({ paouts: 2, on: 2, risp: 1, bb: 1, batting_team: 'away', fielding_team: 'home', balls: 3, scount: 0 })
   })
@@ -163,7 +163,7 @@ describe('plateAppearanceLines', () => {
     const pas = plateAppearanceLines(WPBL_LEAGUE, [
       hr(), hr(), hr(), k(0),
       hr({ outs: 1 }),
-      // A new half: the club batting changed, so this is no fourth in a row.
+      // A new half: the team batting changed, so this is no fourth in a row.
       hr({ half: 'bottom', team_id: 'home', pitcher_id: 'q' }),
     ], [game()])
     expect(pas.map(p => p.hrrow)).toEqual([0, 0, 3, 0, 1, 1])
@@ -187,7 +187,7 @@ describe('plateAppearanceLines', () => {
 })
 
 describe('teamInningLines', () => {
-  it('files a half-inning under the club batting, with its two-out runs', () => {
+  it('files a half-inning under the team batting, with its two-out runs', () => {
     const plays = [
       play({ outs: 0, event_type: 'single', pitch_sequence: 'P' }),
       play({ outs: 0, event_type: 'strikeout', pitch_sequence: 'KSS' }),
@@ -216,7 +216,7 @@ describe('teamInningLines', () => {
     expect(lines.map(l => [l.inning, l.half, l.r, l.trail, l.tooklead])).toEqual([
       [1, 'top', 2, 0, 1], [1, 'bottom', 1, 2, 0], [2, 'top', 0, 0, 0], [2, 'bottom', 2, 1, 1],
     ])
-    // Each club's own runs first; the last half's score after is the final, 3–2 for the home club.
+    // Each team's own runs first; the last half's score after is the final, 3–2 for the home team.
     expect(lines.map(l => l.start)).toEqual([{ us: 0, them: 0 }, { us: 0, them: 2 }, { us: 2, them: 1 }, { us: 1, them: 2 }])
     const last = lines[3]
     expect(finderScoreText({ before: [last.start!.us, last.start!.them], after: [last.start!.us + last.r, last.start!.them] })).toBe('1–2 → 3–2')
@@ -233,7 +233,7 @@ describe('the runners rows', () => {
     expect(runnerEvents({ event_type: 'unknown', narrative: 'Andreanne Leblanc advanced to second on a balk.' }).bk).toBe(1)
   })
 
-  it('credits them to the pitcher on the mound and the club batting', () => {
+  it('credits them to the pitcher on the mound and the team batting', () => {
     const plays = [
       play({ outs: 0, event_type: 'single', pitch_sequence: 'P' }),
       play({ outs: 0, event_type: 'stolen_base', narrative: 'Runner stole second.' }),
@@ -303,7 +303,7 @@ describe('fieldingInningLines', () => {
     expect(by('1b1')).toMatchObject({ po: 2, a: 0 })
   })
 
-  it('counts every charge on the club’s line, placed or not', () => {
+  it('counts every charge on the team’s line, placed or not', () => {
     const plays = [
       play({ outs: 0, event_type: 'unknown', narrative: 'Jo Doe reached on an error by cf.' }),
       play({ outs: 0, event_type: 'unknown', narrative: 'Al Roe reached on a throwing error by ss.' }),
@@ -318,7 +318,7 @@ describe('fieldingInningLines', () => {
 })
 
 describe('the runner a clause names', () => {
-  it('is the batter of that club and game whose name the clause starts with, the longest first', () => {
+  it('is the batter of that team and game whose name the clause starts with, the longest first', () => {
     const plays = [
       play({ batter_id: 'k1', batter_name: 'Kim', event_type: 'single', pitch_sequence: 'P' }),
       play({ batter_id: 'k2', batter_name: 'Hyeonah Kim', event_type: 'single', pitch_sequence: 'P' }),

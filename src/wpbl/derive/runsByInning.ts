@@ -1,4 +1,4 @@
-// Runs by inning: when in a game each club scores, and when it gives them up.
+// Runs by inning: when in a game each team scores, and when it gives them up.
 //
 // FROM THE LINE SCORES ALONE. Every final row carries `away_line` / `home_line`, and both lines sum
 // exactly to the final score, so this is a group-by over the schedule the section already caches:
@@ -7,8 +7,8 @@
 // THE DENOMINATOR IS HALF-INNINGS BATTED, NOT GAMES, and the feed hides the difference. A bottom
 // half the home side never needed to bat (it led after the top of the last inning) is stored as
 // `{ runs: 0 }`, byte-identical to a half it batted and did not score in, and nearly every home win
-// ends on one. Divide by games and every club's home 7th reads as a scoreless inning it never
-// played, dragging each club's 7th toward zero by roughly half its home games, so the league's
+// ends on one. Divide by games and every team's home 7th reads as a scoreless inning it never
+// played, dragging each team's 7th toward zero by roughly half its home games, so the league's
 // "quiet 7th" would be an artefact of scorekeeping rather than a finding. `battedHalves` infers the
 // unbatted half from the score and drops it.
 //
@@ -41,7 +41,7 @@ export interface InningCell {
 export interface RunsByInningRow {
   /** Null on the league row. */
   teamId: string | null
-  /** Games in scope this row played. On the league row, games rather than club-games. */
+  /** Games in scope this row played. On the league row, games rather than team-games. */
   games: number
   /** Indexed by column - 1, always EXTRAS_COLUMN long so a column is a direct lookup. */
   scored: InningCell[]
@@ -51,7 +51,7 @@ export interface RunsByInningRow {
 export interface RunsByInning {
   /** The columns worth drawing: 1..7, plus EXTRAS_COLUMN only when a game in scope went long. */
   columns: number[]
-  /** One row per club that played in scope, in the order `teams` arrived. */
+  /** One row per team that played in scope, in the order `teams` arrived. */
   clubs: RunsByInningRow[]
   league: RunsByInningRow
   /** Finals counted. 0 is the empty state. */
@@ -59,7 +59,7 @@ export interface RunsByInning {
   /** The league's runs per half-inning over regulation innings: the color scale's gray midpoint.
    *  The same number scored or allowed, since every run is both. */
   mean: number
-  /** How far the furthest club square sits from `mean`, over regulation innings, scored and
+  /** How far the furthest team square sits from `mean`, over regulation innings, scored and
    *  allowed both, so flipping between the two does not rescale the colors under the reader.
    *  Extras are left out: a four-game column would otherwise set the scale for the whole grid. */
   spread: number
@@ -131,7 +131,7 @@ export function runsByInning(
     if (away) away.games++
     if (home) home.games++
 
-    // A club missing from `teams` still counts toward the league row; it just has no row of its own.
+    // A team missing from `teams` still counts toward the league row; it just has no row of its own.
     const sides: [Half[], RunsByInningRow | undefined, RunsByInningRow | undefined][] = [
       [halves.away, away, home],
       [halves.home, home, away],

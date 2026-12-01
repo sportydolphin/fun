@@ -9,10 +9,10 @@ import AdminRosterMoveForm from './AdminRosterMoveForm'
 import { wpblFullName } from './constants'
 import type { WpblPlayer, WpblTeam } from './types'
 
-// /admin → Rosters: record each 2027 move as the league or a club announces it. The news watch
+// /admin → Rosters: record each 2027 move as the league or a team announces it. The news watch
 // pages the owner when something moves; this is where it becomes a row on /wpbl/rosters.
 //
-// THE LINK AND DATE ARE SET ONCE, ABOVE THE LIST, because the league tends to announce a club's
+// THE LINK AND DATE ARE SET ONCE, ABOVE THE LIST, because the league tends to announce a team's
 // re-signings together: paste the post, then mark each name in it. A move cannot be saved without
 // an https link (the table refuses one too), since every row on the public page cites its source.
 
@@ -20,7 +20,7 @@ import type { WpblPlayer, WpblTeam } from './types'
 const PICK = '__pick'
 const UNLISTED = '__unlisted'
 
-/** A trade row as the form lists it: the player, or "Round 6 pick (BOS)", the pick's own club. */
+/** A trade row as the form lists it: the player, or "Round 6 pick (BOS)", the pick's own team. */
 function legName(m: NewRosterMove, playerById: Map<string, WpblPlayer>): string {
   if (isPickRow(m)) return `Round ${m.draft_round} pick${m.pick_team_id ? ` (${m.pick_team_id})` : ''}`
   return playerById.get(m.player_id ?? '')?.name ?? m.player_name ?? '?'
@@ -52,7 +52,7 @@ export default function AdminRosterMoves() {
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const playerById = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const board = useMemo(() => rosterBoards(moves ?? []).find(b => b.teamId === club), [moves, club])
-  // The club's own re-signing rows, not the board's list: a player re-signed and then traded away
+  // The team's own re-signing rows, not the board's list: a player re-signed and then traded away
   // still has the row here to remove, and a player traded in is not on this list at all.
   const resignedIds = new Map((moves ?? []).filter(m => m.season === ROSTER_SEASON && m.kind === 're-signed' && m.team_id === club && m.player_id)
     .map(m => [m.player_id!, m]))
@@ -68,10 +68,10 @@ export default function AdminRosterMoves() {
     setBusy(null)
     if (!ok) setError('Not saved. The console has the reason.')
   }
-  // A TRADE IS BUILT HERE AND SAVED WHOLE. Each leg is one thing moving from the club the chips
-  // pick to the club in "To": a player (from the club's list, or a name typed for someone not in
+  // A TRADE IS BUILT HERE AND SAVED WHOLE. Each leg is one thing moving from the team the chips
+  // pick to the team in "To": a player (from the team's list, or a name typed for someone not in
   // wpbl_players yet) or one of the picks it holds. "Add" puts the leg on the trade below; switch
-  // the chips for the other club's legs (Zettlemoyer for a 6th is New York's player to Boston, then
+  // the chips for the other team's legs (Zettlemoyer for a 6th is New York's player to Boston, then
   // Boston's 6th-round pick to New York), and "Save trade" writes every leg in one insert. Saving a
   // leg at a time let the hourly push go out with half a trade, and a leg saved without picking its
   // trade again became a trade of its own. "Part of" adds legs to a trade already saved, a
@@ -81,7 +81,7 @@ export default function AdminRosterMoves() {
   const [tradeName, setTradeName] = useState('')
   const [tradeGroup, setTradeGroup] = useState('')
   const [legs, setLegs] = useState<NewRosterMove[]>([])
-  // Everyone the club can trade: who it holds, picks and typed names included, and the 2026 players
+  // Everyone the team can trade: who it holds, picks and typed names included, and the 2026 players
   // no move has placed, who are still its to trade. Less whatever is already on the trade below.
   const holdable = useMemo(() => {
     if (!board) return []
@@ -90,7 +90,7 @@ export default function AdminRosterMoves() {
       ...board.unsigned.map(id => ({ key: id, playerId: id, name: null })),
     ].filter(p => !legs.some(m => m.from_team_id === club && onTrade(m, p.key)))
   }, [board, legs, club])
-  // The picks the club holds, its own and any it traded for, named by round and original club.
+  // The picks the team holds, its own and any it traded for, named by round and original team.
   const picks = useMemo(() => openPicks(moves ?? [], club)
     .map(p => ({ ...p, key: `${PICK}:${p.round}:${p.original}` }))
     .filter(p => !legs.some(m => m.from_team_id === club && onTrade(m, p.key))), [moves, club, legs])

@@ -49,7 +49,7 @@ import { isModified } from '../nav'
 // that shows one (videoCredit), the same rule as the fan photographs.
 //
 // A VIDEO IS A PAGE OF ITS OWN (/wpbl/watch/<id>, WatchVideoPage), AND THE SHELVES STAY MOUNTED UNDER
-// IT, hidden. Back from a video has to land on the same shelf, the same club filter, the same "Show
+// IT, hidden. Back from a video has to land on the same shelf, the same team filter, the same "Show
 // more" and the same scroll, and all of that is state here. A reader who lands on a video cold has no
 // shelf to come back to, so it is not drawn until they ask for it.
 
@@ -66,7 +66,7 @@ const SHELVES: { key: Shelf; label: string }[] = [
   { key: 'features', label: 'Features' },
   { key: 'podcast', label: 'Podcast' },
 ]
-/** The shelves a club can narrow, which are the ones whose videos carry one. */
+/** The shelves a team can narrow, which are the ones whose videos carry one. */
 const CLUB_SHELVES: Shelf[] = ['games', 'plays', 'clips']
 const CLIPS_PAGE = 30
 const shelfHash = (s: Shelf, sub?: string) => (s === 'featured' ? '' : `#${s}${sub ? `/${sub}` : ''}`)
@@ -92,7 +92,7 @@ export default function WatchPage({ path, onNavigate, onOpenGame }: {
   const [teams, setTeams] = useState<WpblTeam[]>(() => getCachedWpblTeams() ?? [])
   const [players, setPlayers] = useState<WpblPlayer[]>(() => getCachedWpblAllPlayers() ?? [])
   const [{ shelf, sub }, setPlace] = useState(readHash)
-  // One club for every shelf that can narrow by one, so a Hunters fan stays a Hunters fan moving
+  // One team for every shelf that can narrow by one, so a Hunters fan stays a Hunters fan moving
   // from Games to Plays.
   const [club, setClub] = useState('all')
   const { tags, ready: tagsReady } = useClipTags()
@@ -183,8 +183,8 @@ export default function WatchPage({ path, onNavigate, onOpenGame }: {
       </Box>
       {CLUB_SHELVES.includes(shelf) && (
         <Box sx={{ flexShrink: 0 }}>
-          <FilterSelect ariaLabel="Club" value={club} active={club !== 'all'} onChange={pickClub}
-            options={[{ value: 'all', label: 'All clubs' }, ...(teams.length ? teams : Object.values(WPBL_TEAMS)).map(t => ({ value: t.id, label: t.name }))]} />
+          <FilterSelect ariaLabel="Team" value={club} active={club !== 'all'} onChange={pickClub}
+            options={[{ value: 'all', label: 'All teams' }, ...(teams.length ? teams : Object.values(WPBL_TEAMS)).map(t => ({ value: t.id, label: t.name }))]} />
         </Box>
       )}
     </Box>
@@ -244,7 +244,7 @@ function GamesShelf({ videos, gameIds, games, teams, onOpenGame, fresh, club }: 
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const series = useMemo(() => seriesContexts(games, teamById), [games, teamById])
 
-  // Only games the schedule knows: a card is built around the score and the clubs, and a video
+  // Only games the schedule knows: a card is built around the score and the teams, and a video
   // whose game has left the schedule has neither. Newest first.
   const entries = useMemo<GameEntry[]>(() => {
     const byId = new Map(games.map(g => [g.id, g]))
@@ -256,7 +256,7 @@ function GamesShelf({ videos, gameIds, games, teams, onOpenGame, fresh, club }: 
   }, [videos, gameIds, games])
 
   const rows = club === 'all' ? entries : entries.filter(e => e.game.home_team_id === club || e.game.away_team_id === club)
-  // With a club picked, the queue is that club's games in the order shown. Otherwise the video's own
+  // With a team picked, the queue is that team's games in the order shown. Otherwise the video's own
   // default, which keeps to one kind rather than running a reel into its three-hour broadcast.
   const queue = useMemo(() => (club === 'all' ? undefined : rows.flatMap(e => e.videos.map(v => v.video_id))), [club, rows])
 
@@ -315,7 +315,7 @@ const SHELF_BAR = {
   mx: { xs: 'calc(50% - 50vw)', sm: 0 }, px: { xs: 'calc(50vw - 50%)', sm: 0 },
   display: 'flex', alignItems: 'center', gap: 0.75,
 } as const
-// The shelves scroll sideways on a phone and stop at the Club menu, which stays in reach: at the end
+// The shelves scroll sideways on a phone and stop at the Team menu, which stays in reach: at the end
 // of the row it would be the one control off the screen.
 const SHELF_CHIPS = {
   flex: 1, minWidth: 0, display: 'flex', gap: 0.75,
@@ -404,7 +404,7 @@ function WatchSkeleton({ shelf }: { shelf: Shelf }) {
             <Box sx={GAME_INFO}>
               <Box sx={GAME_SCORE}>
                 {side}
-                {/* Hidden with the clubs either side of it: where it sits depends on them. */}
+                {/* Hidden with the teams either side of it: where it sits depends on them. */}
                 <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}><TextGhost hidden>@</TextGhost></Typography>
                 {side}
               </Box>
@@ -539,8 +539,8 @@ const CLIP_GRID = {
  * before, the draft, tryouts and the build-up; from it, the season itself. Opening day is the
  * schedule's first game, not a date written here, so next season moves the line on its own.
  *
- * The club comes from the clip tags (wpbl_video_tags), which name one for about half the Shorts. A
- * clip with no club is under "All clubs" only: it is not evidence of being about nobody, just of a
+ * The team comes from the clip tags (wpbl_video_tags), which name one for about half the Shorts. A
+ * clip with no team is under "All teams" only: it is not evidence of being about nobody, just of a
  * title that did not say.
  */
 function ClipsShelf({ clips, tags, games, teams, fresh, club }: {
@@ -581,7 +581,7 @@ function ClipsShelf({ clips, tags, games, teams, fresh, club }: {
                   <VideoThumb video={v} vertical badge={34} />
                   <ClipCaption title={v.title} lines={3} />
                   {/* The date chip carries the marker rather than a second tag beside it: a clip
-                      poster is ~110px wide on a phone, with a club badge in the other corner. */}
+                      poster is ~110px wide on a phone, with a team badge in the other corner. */}
                   <Typography sx={{
                     position: 'absolute', top: 6, left: 6, px: 0.6, borderRadius: 1,
                     bgcolor: isNew ? 'var(--wpbl-accent-solid)' : 'rgba(0,0,0,0.55)',

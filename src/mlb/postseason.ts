@@ -5,7 +5,7 @@ import { cachedJson, FRESH_LONG_MS } from './lib/readCache'
 // ─── The MLB postseason bracket, as data ──────────────────────────────────────
 //
 // ONE READ: `/schedule/postseason/series` returns all eleven series with every game in each,
-// including the "if necessary" ones and, before a round is decided, games between stand-in clubs
+// including the "if necessary" ones and, before a round is decided, games between stand-in teams
 // ("HOU/CWS", "AL Higher Seed"). Nothing here is projected; the bracket is exactly what the league
 // has published, which is why it can be read on the day of a game and be right.
 //
@@ -49,7 +49,7 @@ export interface PsTeam {
   /** "TB", or a stand-in's own name ("HOU/CWS"), or "TBD" for "AL Higher Seed" and the like. */
   abbr: string
   name: string
-  /** One of the 30 clubs. A stand-in is shown but never linked. */
+  /** One of the 30 teams. A stand-in is shown but never linked. */
   real: boolean
   seed: number | null
 }
@@ -82,7 +82,7 @@ export interface PsSeries {
   bottom: PsTeam
   winsTop: number
   winsBottom: number
-  /** Set once a club has won enough games, from the games themselves. */
+  /** Set once a team has won enough games, from the games themselves. */
   winnerId: number | null
   games: PsGame[]
   /** The first game not yet final, skipping "if necessary" games the series never reached. */
@@ -141,7 +141,7 @@ export function buildBracket(season: number, raw: any): Bracket | null {
 
   const seedOf = new Map<number, number>()
   const series = {} as Record<SeriesId, PsSeries>
-  // Rounds in order, so a club's seed from an earlier round is known when it reaches a later one.
+  // Rounds in order, so a team's seed from an earlier round is known when it reaches a later one.
   for (const id of SERIES_ORDER.slice().sort((a, b) => 'FDLW'.indexOf(a[0]) - 'FDLW'.indexOf(b[0]))) {
     const shape = SHAPE[id]
     const games = (byId.get(id).games as any[]).map(parseGame).sort((a, b) => a.number - b.number || a.startMs - b.startMs)
@@ -238,7 +238,7 @@ export function likelySeriesInRound(now = new Date()): 1 | 2 | 4 {
   return 1
 }
 
-/** Whether the field is set: all four Wild Card series between real clubs. The league can publish
+/** Whether the field is set: all four Wild Card series between real teams. The league can publish
  *  the postseason's series while every slot is still "AL Lower Seed", and a bracket of placeholders
  *  says nothing, so no surface draws one before this. */
 export function fieldIsSet(b: Bracket): boolean {
@@ -318,11 +318,11 @@ export function seriesLine(s: PsSeries): string | null {
   return `${lead.abbr} leads ${Math.max(a, b)}–${Math.min(a, b)}`
 }
 
-// ─── One club's October, from the bracket ─────────────────────────────────────
+// ─── One team's October, from the bracket ─────────────────────────────────────
 //
 // What Home's team card says once the regular season is over, and whether it still leads the page.
-// A club that is still playing keeps the full card, because its next game is the most useful thing
-// on Home for its fans; a club that is out shrinks to one line, because its last game is a week old.
+// A team that is still playing keeps the full card, because its next game is the most useful thing
+// on Home for its fans; a team that is out shrinks to one line, because its last game is a week old.
 
 export type TeamOctober =
   /** In a series that has not been decided. */
@@ -336,9 +336,9 @@ export type TeamOctober =
 const ROUND_ORDER: Round[] = ['wc', 'ds', 'lcs', 'ws']
 
 /**
- * Null when the bracket cannot say: no bracket, or a field still made of placeholders. A club absent
+ * Null when the bracket cannot say: no bracket, or a field still made of placeholders. A team absent
  * from a bracket whose field IS set missed the postseason, since every entrant plays a Wild Card
- * series or holds a bye into a Division Series, and both of those name real clubs once the field is set.
+ * series or holds a bye into a Division Series, and both of those name real teams once the field is set.
  */
 export function teamOctober(b: Bracket | null, teamId: number): TeamOctober | null {
   if (!b || !fieldIsSet(b)) return null
@@ -357,14 +357,14 @@ export function teamOctober(b: Bracket | null, teamId: number): TeamOctober | nu
   return { kind: s.round === 'ws' ? 'champion' : 'advanced', series: s, wins, losses, opp }
 }
 
-/** The series as a fan of the club says it: "ALDS", "NL Wild Card Series", "World Series". */
+/** The series as a fan of the team says it: "ALDS", "NL Wild Card Series", "World Series". */
 export function seriesName(s: Pick<PsSeries, 'round' | 'league'>): string {
   if (s.round === 'wc') return `${s.league ?? ''} Wild Card Series`.trim()
   if (s.round === 'ws') return 'World Series'
   return `${s.league ?? ''}${s.round === 'ds' ? 'DS' : 'CS'}`
 }
 
-/** One line for the team card. Records read from the club's side: wins first. */
+/** One line for the team card. Records read from the team's side: wins first. */
 export function teamOctoberLine(o: TeamOctober): string {
   if (o.kind === 'missed') return 'Missed the postseason'
   const name = seriesName(o.series)
@@ -381,7 +381,7 @@ export function teamOctoberLine(o: TeamOctober): string {
   }
 }
 
-/** Whether the club's season is still going, which is what keeps its card at full size. */
+/** Whether the team's season is still going, which is what keeps its card at full size. */
 export const stillPlaying = (o: TeamOctober | null): boolean =>
   o == null || o.kind === 'playing' || o.kind === 'advanced' || o.kind === 'champion'
 
@@ -398,8 +398,8 @@ export function postseasonGameLabel(g: { gameType?: string; description?: string
 }
 
 /**
- * Whether a game still to be played decides its series: both clubs one win short. Read off the two
- * clubs' series records as the schedule publishes them on a postseason game (`leagueRecord` there is
+ * Whether a game still to be played decides its series: both teams one win short. Read off the two
+ * teams' series records as the schedule publishes them on a postseason game (`leagueRecord` there is
  * the series, not the season), so it needs nothing beyond the game itself.
  */
 export function isDecider(g: { gamesInSeries?: number; teams?: { away?: { leagueRecord?: { wins?: number } }; home?: { leagueRecord?: { wins?: number } } } }): boolean {

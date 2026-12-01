@@ -58,7 +58,7 @@
  * 5. BEHAVIOR (--behavior), in place of the checks above. On every stats board with filters, at
  *    desktop width: change the filters, reload, and check every one held; then go somewhere else
  *    inside the app and come Back, and leave the app and come Back, and check again. Until Nov 2026
- *    (sportydolphin/fun#201) WPBL's club, Playoffs and Qualified lived in component state only, so a
+ *    (sportydolphin/fun#201) WPBL's team, Playoffs and Qualified lived in component state only, so a
  *    reload or a shared link dropped them, and nothing but a person clicking through saw it. The
  *    boards and the clicks are BEHAVIOR_BOARDS; a board's state is every pressed control and every
  *    select's value (probeControls), so a filter added to a listed board is covered without a
@@ -191,7 +191,7 @@ const DEFAULT_ROUTES = [
   '/wpbl/stats?board=find&q=season~avg.gte.300', '/mlb/find?q=season~hr.gte.30',
   // The two play-log grains, which read the play log and draw a Result column of events.
   '/wpbl/stats?board=find&side=pitching&q=inning~so.gte.3', '/wpbl/stats?board=find&q=pa~hr.gte.1~on.eq.3',
-  // Hitting's inning is a club's half-inning, whose rows are clubs: a badge where a portrait goes.
+  // Hitting's inning is a team's half-inning, whose rows are clubs: a badge where a portrait goes.
   '/wpbl/stats?board=find&q=inning~r.gte.4',
   // A run of plays: the widest unit on the board ("RET") in a column the standard PA line lacks.
   '/wpbl/stats?board=find&side=pitching&q=pa~retired.gte.7',
@@ -214,10 +214,10 @@ const DEFAULT_ROUTES = [
 // Every board here has filters a reader sets and expects to find again; the side tabs (Hitting,
 // Pitching) are in the steps too, since a reload that lands on the wrong side loses the rest with it.
 const BEHAVIOR_BOARDS = [
-  { route: '/wpbl/stats?board=players&side=hitting', steps: ['Playoffs', { select: 'Club', value: 'LA' }, '✓ Qualified'] },
-  // The clubs as chips here: the row measures itself (useRowFit in ControlBar), and with the Position
+  { route: '/wpbl/stats?board=players&side=hitting', steps: ['Playoffs', { select: 'Team', value: 'LA' }, '✓ Qualified'] },
+  // The teams as chips here: the row measures itself (useRowFit in ControlBar), and with the Position
   // menu naming positions ("Designated hitter", not "Designated hitters") the chips fit beside it at
-  // 1440 again. If this says there is no control "NY", the row got wider and the clubs are a select:
+  // 1440 again. If this says there is no control "NY", the row got wider and the teams are a select:
   // step `{ select: 'Club', value: 'NY' }` instead.
   { route: '/wpbl/stats?board=players&side=fielding', steps: ['Both', 'NY', { select: 'Position', value: 'SS' }, '✓ Qualified'] },
   { route: '/wpbl/stats?board=teams', steps: ['Pitching', 'Playoffs', 'Advanced'] },
@@ -370,7 +370,7 @@ function probeChartNames() {
 
 /**
  * A row marked `data-one-row="<min width>"` whose children no longer share one line at or above
- * that viewport width. The stats control bar wrapped its club chips onto a second line at every
+ * that viewport width. The stats control bar wrapped its team chips onto a second line at every
  * desktop width after Overall joined it (Nov 9, 2026), the latest of several times a control
  * added to that row did the same, and no other check sees a wrap: nothing overflows, it just
  * grows a line. At Large text the width scales by `scale`: every control is wider, and a second
@@ -512,7 +512,7 @@ function probeBorders(floor) {
     if (document.elementsFromPoint(cx, cy).some(n => !el.contains(n) && !n.contains(el) && /^(IMG|VIDEO|CANVAS|PICTURE)$/.test(n.tagName))) continue
     let opacity = 1
     for (let n = el; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity)
-    // Faded on purpose (an eliminated club's row in the bracket, at 50%), which is the same signal
+    // Faded on purpose (an eliminated team's row in the bracket, at 50%), which is the same signal
     // as a disabled control and is exempt for the same reason; or faded out entirely (a rail arrow
     // with nothing to scroll to), which is not on screen at all.
     if (opacity < 0.75) continue
@@ -671,7 +671,7 @@ const TEXTUAL = /json|text|javascript|xml|csv/
 async function wireContext(ctx, route) {
   if (!RECORD && !REPLAY) return
   await ctx.clock.setFixedTime(fixture.recordedAt)
-  // And seed the dice: MLB's home feed picks its featured clubs and players at random, and a
+  // And seed the dice: MLB's home feed picks its featured teams and players at random, and a
   // different pick is a different request.
   await ctx.addInitScript(() => {
     let a = 0x5eed

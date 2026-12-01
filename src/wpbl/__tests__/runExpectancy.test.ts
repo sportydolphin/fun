@@ -352,7 +352,7 @@ describe('what a play was worth', () => {
     const pit = runValueLeaders(values, [], 'pitching').find(r => r.name === 'Victim')!
     expect(hit.value).toBeGreaterThan(0)
     expect(pit.value).toBeLessThan(0)
-    // The play names the club batting. A pitcher's row has to show the other one.
+    // The play names the team batting. A pitcher's row has to show the other one.
     expect(hit.teamId).toBe('SF')
     expect(pit.teamId).toBe('BOS')
   })

@@ -103,7 +103,7 @@ async function readRoster(): Promise<WpblSluggable[]> {
 }
 
 /**
- * The schedule and the clubs, for the game URLs.
+ * The schedule and the teams, for the game URLs.
  *
  * FINALS ONLY. A scheduled game's page is a preview with no box score and no play-by-play,
  * which is a thin page by anyone's definition and there are never more than a handful of
@@ -176,8 +176,8 @@ const players: Entry[] = roster.map(p => ({
   priority: '0.7',
 }))
 
-// One entry per club, derived from the schedule's own team list rather than a literal, so the
-// sitemap cannot name a club the game URLs do not. High priority and weekly: a club page is a
+// One entry per team, derived from the schedule's own team list rather than a literal, so the
+// sitemap cannot name a team the game URLs do not. High priority and weekly: a team page is a
 // season-long destination whose numbers move every day, and it is the hub that gives a crawler
 // a path to eighteen player pages it would otherwise reach only from the flat index.
 const teamEntries: Entry[] = (schedule.teams as WpblSluggableTeam[]).map(t => ({
@@ -186,7 +186,7 @@ const teamEntries: Entry[] = (schedule.teams as WpblSluggableTeam[]).map(t => ({
   priority: '0.8',
 }))
 
-// The six season series, one per pairing of clubs, from the same club list. Weekly, like a club
+// The six season series, one per pairing of teams, from the same team list. Weekly, like a team
 // page in season: each one's record moves with every meeting.
 const wpblSeriesEntries: Entry[] = wpblSeriesPaths(schedule.teams as WpblSluggableTeam[]).map(loc => ({
   loc,
@@ -209,11 +209,11 @@ const gameEntries: Entry[] = played.map(g => ({
 const missing = WPBL_VIEW_PATHS.filter(p => !STATIC.some(e => e.loc === p))
 if (missing.length) throw new Error(`WPBL tabs missing from STATIC: ${missing.join(', ')}`)
 
-// MLB's tabs and its thirty clubs, from src/mlb/routes.ts like the WPBL tabs. The section root is
+// MLB's tabs and its thirty teams, from src/mlb/routes.ts like the WPBL tabs. The section root is
 // already in STATIC. NO PLAYER PAGES: they are every player in StatsAPI, thousands of pages built
 // from a public feed that MLB.com and Baseball Savant both serve better, which would bury this
 // site's own ~125 written URLs exactly the way the comparison pairs would. They are indexable,
-// and found by being linked from a club page or a leaderboard.
+// and found by being linked from a team page or a leaderboard.
 const mlbEntries: Entry[] = [
   ...Object.values(MLB_VIEW_PATHS).filter(p => !STATIC.some(e => e.loc === p))
     .map(loc => ({ loc, changefreq: 'daily', priority: '0.6' })),
@@ -226,10 +226,10 @@ const mlbEntries: Entry[] = [
 ]
 
 /**
- * Every MLB postseason series that has been PLAYED, one URL each, from 2022 (the first 12-club
+ * Every MLB postseason series that has been PLAYED, one URL each, from 2022 (the first 12-team
  * bracket) to now. Unlike a player or a game, a series is a page people search for by name
  * ("2025 ALDS") and there are only eleven a year, so it earns an entry the way a WPBL final does:
- * once its first game is final. A slot whose clubs are not decided yet is a page of stand-ins.
+ * once its first game is final. A slot whose teams are not decided yet is a page of stand-ins.
  *
  * StatsAPI down must not cost the WPBL half of the file its daily rebuild, nor quietly drop every
  * series from it: a failed season keeps whatever series URLs the current file already lists.
@@ -287,5 +287,5 @@ if (existing && locsIn(existing) === wanted) {
 } else {
   const lastmod = new Date().toISOString().slice(0, 10)
   writeFileSync(OUT, xml(entries, lastmod), 'utf8')
-  console.log(`sitemap: ${entries.length} URLs (${teamEntries.length} clubs, ${wpblSeriesEntries.length} club series, ${players.length} players, ${gameEntries.length} games, ${seriesEntries.length} MLB series) -> public/sitemap.xml`)
+  console.log(`sitemap: ${entries.length} URLs (${teamEntries.length} teams, ${wpblSeriesEntries.length} team series, ${players.length} players, ${gameEntries.length} games, ${seriesEntries.length} MLB series) -> public/sitemap.xml`)
 }

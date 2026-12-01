@@ -9,7 +9,7 @@
 
 export interface LineupSpotAsk {
   spot: number
-  /** The words after the spot that are left for a club or a year, read by the section. */
+  /** The words after the spot that are left for a team or a year, read by the section. */
   rest: string
 }
 

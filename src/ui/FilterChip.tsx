@@ -6,7 +6,7 @@ import { chromePx } from './scale'
 import { TapTip } from './TapTip'
 import { VISUALLY_HIDDEN } from './heading'
 
-// A FILTER on the board in front of the reader: a club, a slice of the season, the qualifying
+// A FILTER on the board in front of the reader: a team, a slice of the season, the qualifying
 // bar. Moved out of WPBL's StatsView in Oct 2026 for MLB's stats table, which drew its qualifying
 // bar as a "✓ Qual" pill of its own. The third of the boards' three visual languages: PageTabs
 // for pages, PillGroup for a switch, this for a filter. WPBL's browse pages (the gallery, Reading,
@@ -108,7 +108,7 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
   /** `group` sorts an option under a heading in the open list (an `<optgroup>`); options with the
    *  same group should be adjacent. Ungrouped options render as they are. `shown` is the chip's
    *  words while the option is picked, where they differ from the list's (`fitChoice` only): the
-   *  list says "Boston" under its Club heading, and the closed chip, with no heading beside it,
+   *  list says "Boston" under its Team heading, and the closed chip, with no heading beside it,
    *  says "2027: Boston". A plain select can only ever show the option's own text. */
   options: { value: string; label: string; group?: string; shown?: string }[]
   onChange: (v: string) => void
@@ -118,7 +118,7 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
   disabled?: boolean
   hint?: string
   /** As wide as the choice showing, not the widest choice. A native select is always as wide as its
-   *  longest option, which for a list that grows after the first paint (the 2027 rosters' clubs and
+   *  longest option, which for a list that grows after the first paint (the 2027 rosters' teams and
    *  statuses) means a chip that widens under the reader when the read lands, and one wide enough
    *  for "Not yet re-signed" while it says "All". The words are drawn in a span and the select
    *  lies over them, unpainted, so the list, the keyboard and the screen reader are still native. */

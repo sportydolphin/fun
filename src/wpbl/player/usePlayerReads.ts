@@ -125,7 +125,7 @@ export function usePlayerLines(player: WpblPlayer, onSwap: () => void) {
   const [pitchLocs, setPitchLocs] = useState<WpblPitchLoc[]>([])
 
   // Every official-feed id this player has held. `api_id` alone is only the id for the player's
-  // CURRENT club, and the feed mints a new one per club. The joined string IS the value passed on:
+  // CURRENT team, and the feed mints a new one per team. The joined string IS the value passed on:
   // it is stable across re-renders where an array would not be, and it is the cache key on the
   // other side, so the two ends agree by construction.
   const feedKey = [...new Set([...(player.api_ids ?? []), player.api_id].filter(Boolean))].sort().join(',')
@@ -174,7 +174,7 @@ export function usePlayerLines(player: WpblPlayer, onSwap: () => void) {
     })
     // Pitch-location tracking keys on the feed id; empty for non-pitchers / unmapped players.
     // Every id she has held, not just the current one, so a trade does not erase the half of
-    // her season she threw under the old club's id.
+    // her season she threw under the old team's id.
     fetchWpblPitcherLocations(feedKey).then(locs => { if (!cancelled) lateUpdate(() => setPitchLocs(prev => (sameRows(prev, locs) ? prev : locs))) })
     return () => { cancelled = true }
   }, [player.id, feedKey])

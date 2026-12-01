@@ -1,7 +1,7 @@
 // THE FIND BOARD'S QUESTION AS CHIPS: each piece of it a chip, and a tap on one opens that piece and
 // nothing else. A popover beside the chip where there is a pointer and room, a sheet from the bottom on
 // a phone. Until Nov 10, 2026 the question was a form: three rows of pills, then a stack of native
-// selects for every stat, comparison and number, then four more selects for the clubs and the dates,
+// selects for every stat, comparison and number, then four more selects for the teams and the dates,
 // all open at once, so asking "8 strikeouts" meant scrolling past the whole form to see what it found.
 //
 // EDITS APPLY AS THEY ARE MADE. The board under the sheet answers each change, and the sheet says the
@@ -186,7 +186,7 @@ export function ConditionEditor({ side, per, plays, byClub = false, condition, o
   side: FinderBoardSide
   per: FinderPer
   plays: boolean
-  /** Filed under the club (`FinderQuery.byClub`), which a club's season asks different stats of. */
+  /** Filed under the team (`FinderQuery.byClub`), which a team's season asks different stats of. */
   byClub?: boolean
   condition: FinderCondition
   onChange: (c: FinderCondition) => void

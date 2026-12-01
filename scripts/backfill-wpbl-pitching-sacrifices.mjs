@@ -9,8 +9,8 @@
  * new columns and nothing else, so it cannot move any figure the site already prints except the
  * one that was wrong (pitcher BABIP).
  *
- * CHECKED BEFORE IT WRITES. Every game's sacrifice bunts against each club's pitchers must sum to
- * the other club's batters' `sh`, which our box score already holds. A game that disagrees is
+ * CHECKED BEFORE IT WRITES. Every game's sacrifice bunts against each team's pitchers must sum to
+ * the other team's batters' `sh`, which our box score already holds. A game that disagrees is
  * reported and skipped, so a mismatched player cannot write a wrong count.
  *
  * Usage:
@@ -67,7 +67,7 @@ try {
         sh += n(pit.sha)
         writes.push({ line, ab: n(pit.ab), sh: n(pit.sha), sf: n(pit.sfa) })
       }
-      // The free cross-check: bunts against this club's pitchers are the other club's bunts.
+      // The free cross-check: bunts against this team's pitchers are the other team's bunts.
       const theirs = batSh.get(`${g.id}|${opp}`) ?? 0
       if (sh !== theirs) problems.push(`${ours} pitchers faced ${sh} sacrifice bunts, ${opp} batters laid down ${theirs}`)
     }

@@ -1,10 +1,10 @@
 // The page the search box was opened on, as the empty box's first group (Nov 30, 2026).
 //
 // THE LIKELIEST NEXT STEP IS ABOUT THE PAGE IN VIEW. A reader on Whitmore's page who opens the box
-// mostly wants something about Whitmore: the game log, a comparison, the club. Linear and Raycast
+// mostly wants something about Whitmore: the game log, a comparison, the team. Linear and Raycast
 // lead their empty boxes the same way. Before this the empty box was the same on every page.
 //
-// BUILT FROM WHAT THE SEARCH ALREADY HOLDS, never from a read: the roster, the clubs and the
+// BUILT FROM WHAT THE SEARCH ALREADY HOLDS, never from a read: the roster, the teams and the
 // schedule. The group sits at the top of the box, so a row that arrived late would push every row
 // under it down (src/CLAUDE.md, loading states). That is also why a game's players are not offered:
 // they need the game's box score.
@@ -49,7 +49,7 @@ function gameText(g: WpblGame, teams: readonly WpblTeam[], schedule: readonly Wp
   })
 }
 
-/** The club's game a reader on its page most likely wants: one under way, else the next, else the
+/** The team's game a reader on its page most likely wants: one under way, else the next, else the
  *  last (the offseason's answer). */
 function clubGame(teamId: string, games: readonly WpblGame[], today: string): WpblGame | null {
   const own = games.filter(g => g.home_team_id === teamId || g.away_team_id === teamId)

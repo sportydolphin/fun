@@ -68,7 +68,7 @@ export async function readRosterEdge(env: Env): Promise<WpblSluggable[]> {
 }
 
 /**
- * The whole schedule and the four clubs, which is what game-slug and game short-code resolution
+ * The whole schedule and the four teams, which is what game-slug and game short-code resolution
  * both need. Whole for the same reason the roster is: a slug or a code cannot be turned into a
  * query. Forty rows of a few short columns, plus four teams, both in flight at once.
  *

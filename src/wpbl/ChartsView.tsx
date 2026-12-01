@@ -21,7 +21,7 @@ import { TYPE_SCALE } from '../ui/card'
 import { typePx } from '../ui/scale'
 
 // THE CHARTS BOARD: every player on two stats at once (derive/charts.ts says what each chart asks).
-// The section's take on MLB's Charts page, which plots the 30 clubs; four clubs make a thin plot, so
+// The section's take on MLB's Charts page, which plots the 30 teams; four teams make a thin plot, so
 // here the dots are players. Hitting shows the hitter charts and Pitching the pitcher charts, so the
 // side switch above means what it means on every other board. Overall has no chart: Pos WAR vs Pit
 // WAR held only the handful who did both, and plotted a thin corner of the league.
@@ -65,8 +65,8 @@ interface ChartSpec {
   size: string
   /** A third figure the two axes make together, for the card (OPS on OBP vs SLG). */
   extra?: { name: string; value: (x: number, y: number) => string }
-  /** A club's place on the chart from its season totals, for the Clubs overlay. Absent on the
-   *  pitch-by-pitch chart, which has no club line to read it from. */
+  /** A team's place on the chart from its season totals, for the Teams overlay. Absent on the
+   *  pitch-by-pitch chart, which has no team line to read it from. */
   club?: (t: ClubTotals) => { x: number; y: number } | null
 }
 
@@ -85,7 +85,7 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
   pitching: WpblPitSeason[]
   league: { batting: WpblBattingTotals; pitching: WpblPitchingTotals }
   fWeights: FipWeights | null
-  /** Qualified off, and the club the dots are narrowed to. Owned by StatsView, which writes them
+  /** Qualified off, and the team the dots are narrowed to. Owned by StatsView, which writes them
    *  to the address as `who=all` and `team=`, so a reload or Back keeps them. */
   everyone: boolean
   setEveryone: (on: boolean) => void
@@ -206,7 +206,7 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
     },
   ]
 
-  // What the reader has narrowed the dots to: one club, a name typed into the search, or both.
+  // What the reader has narrowed the dots to: one team, a name typed into the search, or both.
   // Everything else stays drawn, faded, so a player is still seen against the league.
   const [query, setQuery] = useState('')
   const focus = useMemo(() => {
@@ -225,14 +225,14 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
   // inside the desktop side panel this reads as the phone it is laid out as. `noSsr` so the first
   // paint already has the right box, rather than the wide one and then a jump.
   const large = useMediaQuery((t: Theme) => t.breakpoints.up('lg'), { noSsr: true })
-  // A club's color is its accent, the hand-picked hue it wears on every board (constants.ts says
+  // A team's color is its accent, the hand-picked hue it wears on every board (constants.ts says
   // why none is derived from the primaries). The primaries lifted off the page came out as slate,
-  // a gray-blue and a dull red, and New York's dots read as faded rather than as a club.
+  // a gray-blue and a dull red, and New York's dots read as faded rather than as a team.
   const clubColor = useCallback((id: string | null | undefined) => (id && teamById.has(id) ? wpblAccent(id, dark) : undefined), [teamById, dark])
-  // THE CLUBS OVERLAY: each club's season on the same axes, drawn over its players. A club's
-  // totals come from the box-score lines, which carry the club that game was played for, so a
-  // traded player's months count for the club they were played for (summing the players by
-  // roster club would not). The lines are the board's heaviest read and the Charts board
+  // THE TEAMS OVERLAY: each team's season on the same axes, drawn over its players. A team's
+  // totals come from the box-score lines, which carry the team that game was played for, so a
+  // traded player's months count for the team they were played for (summing the players by
+  // roster team would not). The lines are the board's heaviest read and the Charts board
   // otherwise never needs them, so they are read only once a reader turns this on.
   const [clubsOn, setClubsOn] = useState(false)
   const [clubLines, setClubLines] = useState(() => getCachedWpblAllLines())
@@ -291,8 +291,8 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
     <Box>
       <Box sx={{ display: 'flex', gap: 1, mb: 2, flexWrap: 'wrap', alignItems: 'center' }}>
         {qual.active && <FilterChip active={!everyone} onClick={() => setEveryone(!everyone)}>Qualified</FilterChip>}
-        {specs.some(sp => sp.club) && <FilterChip active={clubsOn} onClick={() => setClubsOn(c => !c)}>Clubs</FilterChip>}
-        {/* ONE SELECT BELOW `sm`, the club chips from there up: four chips beside Qualified, Clubs and
+        {specs.some(sp => sp.club) && <FilterChip active={clubsOn} onClick={() => setClubsOn(c => !c)}>Teams</FilterChip>}
+        {/* ONE SELECT BELOW `sm`, the team chips from there up: four chips beside Qualified, Teams and
             the search wrapped onto a second row at 375 (Nov 7, 2026 audit). Both drawn and CSS picks,
             as the Stats bar does below `lg`, so nothing is measured and nothing moves on load. */}
         <Box sx={{ display: { xs: 'none', sm: 'contents' } }}>
@@ -304,8 +304,8 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
           ))}
         </Box>
         <Box sx={{ display: { xs: 'flex', sm: 'none' } }}>
-          <FilterSelect value={club ?? ''} active={club !== null} ariaLabel="Club"
-            options={[{ value: '', label: 'All clubs' }, ...sortedTeams.map(t => ({ value: t.id, label: t.abbr }))]}
+          <FilterSelect value={club ?? ''} active={club !== null} ariaLabel="Team"
+            options={[{ value: '', label: 'All teams' }, ...sortedTeams.map(t => ({ value: t.id, label: t.abbr }))]}
             onChange={v => setClub(v || null)} />
         </Box>
         <Box component="input" type="search" value={query} placeholder="Find player" aria-label="Find player"
@@ -336,10 +336,10 @@ function ChartPanel({ spec, everyone, onOpenPlayer, focus, lit, onLit, clubOf, c
   focus: ReadonlySet<string> | null
   lit: string | null
   onLit: (id: string | null) => void
-  /** A club's abbreviation and its dot color. The roster club, as on the Players table. */
+  /** A team's abbreviation and its dot color. The roster team, as on the Players table. */
   clubOf: (teamId: string | null) => string | null
   colorOf: (teamId: string | null) => string | undefined
-  /** The clubs, drawn over the players when the overlay is on; null when it is off. */
+  /** The teams, drawn over the players when the overlay is on; null when it is off. */
   clubPoints: ScatterPoint[] | null
   /** Each chart has half a full-width desktop row, so it draws in the plot's large box. */
   large: boolean
@@ -399,7 +399,7 @@ function ChartPanel({ spec, everyone, onOpenPlayer, focus, lit, onLit, clubOf, c
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [shown, playerLink, onOpenPlayer, spec.key, focus, clubOf, colorOf])
 
-  // Narrowed to a club or a name, the names go to the players in focus: the notable ones among
+  // Narrowed to a team or a name, the names go to the players in focus: the notable ones among
   // them first, then the rest by playing time.
   const playerLabels = useMemo(() => {
     if (!data) return undefined
@@ -407,12 +407,12 @@ function ChartPanel({ spec, everyone, onOpenPlayer, focus, lit, onLit, clubOf, c
     const inFocus = shown.filter(p => focus.has(p.player.id)).sort((a, b) => b.weight - a.weight).map(p => p.player.id)
     return [...data.notable.filter(id => focus.has(id)), ...inFocus.filter(id => !data.notable.includes(id))]
   }, [data, focus, shown])
-  // With the clubs drawn, the players step back (faded, unnamed) so the four clubs read first.
+  // With the teams drawn, the players step back (faded, unnamed) so the four teams read first.
   const drawn = useMemo(() => (clubPoints?.length
     ? [...points.map(p => ({ ...p, muted: true })), ...clubPoints]
     : points), [points, clubPoints])
-  // A club's badge carries its letters on a wide screen; a phone's badge is too small for them,
-  // so there the clubs are named beside their dots instead.
+  // A team's badge carries its letters on a wide screen; a phone's badge is too small for them,
+  // so there the teams are named beside their dots instead.
   const phone = usePhoneLayout()
   const labeled = clubPoints?.length ? (phone ? clubPoints.map(c => c.id) : []) : playerLabels
 

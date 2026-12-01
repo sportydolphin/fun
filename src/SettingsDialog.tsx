@@ -470,7 +470,7 @@ function MlbNotificationRows({ userId, push }: { userId: string; push: PushState
   )
 }
 
-// ─── MLB club ───────────────────────────────────────────────────────────────
+// ─── MLB team ───────────────────────────────────────────────────────────────
 
 /** The followed MLB club: not a notification, so it has its own card. */
 function MlbTeamCard({ userId }: { userId: string }) {
@@ -722,7 +722,7 @@ export function SettingsDialog({ open, onClose, userId, email, currentUsername, 
     // every control here writes the moment it is touched, and the ✕ in the header is the way out.
     <ModalShell eyebrow="Settings" onClose={onClose} maxWidth={signedIn ? { xs: 460, md: 780 } : 460}>
       {/* One column on a phone and for a signed-out reader; two on a desktop once signed in. The
-          left column holds what belongs to the account (who you are, what reaches you, your club);
+          left column holds what belongs to the account (who you are, what reaches you, your team);
           the right holds how the site looks and counts, which works signed out too. */}
       <Box sx={{ p: 2, display: 'flex', flexDirection: columns ? 'row' : 'column', gap: 2.5, alignItems: columns ? 'flex-start' : 'stretch' }}>
         <Box sx={columnSx}>

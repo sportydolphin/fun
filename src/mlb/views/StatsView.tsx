@@ -432,7 +432,7 @@ export function StatsView({
           </Box>
         </Box>
         <Box sx={{ display: 'flex', gap: 0.75, alignItems: 'center', flexShrink: 0 }}>
-          {/* The position or role, as WPBL's board has it beside its clubs. */}
+          {/* The position or role, as WPBL's board has it beside its teams. */}
           {setWho && (
             <FilterSelect
               ariaLabel="Position"
@@ -668,7 +668,7 @@ export function StatsView({
                           <Typography sx={{ width: '1.25rem', display: 'flex', justifyContent: 'flex-end', flexShrink: 0, fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.disabled', whiteSpace: 'nowrap', lineHeight: 1 }}>
                             <RankMarkText rank={ranks[idx]} />
                           </Typography>
-                          {/* The club's mark where the headshot was, as WPBL's table draws it: a
+                          {/* The team's mark where the headshot was, as WPBL's table draws it: a
                               face per row made every row 56px against WPBL's 42, and the player
                               card behind the tap already has the face. */}
                           {e.teamId > 0 && <TeamLogo teamId={e.teamId} abbr={e.teamAbbr} size={20} />}
@@ -676,7 +676,7 @@ export function StatsView({
                             <NameText name={e.playerName}
                               linkProps={playerLink(e.playerId, e.playerName, handleLbPlayerClick)}
                               sx={{ ...LINK_SX, display: 'block', fontWeight: 600, fontSize: TYPE_SCALE.body, lineHeight: 1.15 }} />
-                            {/* The position, as WPBL's row says it: the club is already the mark beside it.
+                            {/* The position, as WPBL's row says it: the team is already the mark beside it.
                                 StatsAPI calls every pitcher "P", so the pitching table says which kind. */}
                             {/* Not on a phone, where the board is capped to the screen and the line
                                 costs a sixth of every row: WPBL's table drops it there too. */}

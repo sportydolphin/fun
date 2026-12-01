@@ -7,7 +7,7 @@ import { TYPE_SCALE } from './card'
 
 // GAME CENTER'S DRAWING, SHARED (Oct 2026). Both sections already shared the panel and page frames,
 // but the box score and the play log inside them were two products: MLB's tables right-aligned in
-// small type under a gray club band, WPBL's centered with muted zeros, a pinned name column and a
+// small type under a gray team band, WPBL's centered with muted zeros, a pinned name column and a
 // totals row; MLB's plays as tinted cards, WPBL's as a ruled column with the bases and outs at the
 // end of each row. These are WPBL's, moved here, and each section feeds them its own data. What a
 // row SAYS stays with the section (WPBL parses the league's sentences, MLB reads StatsAPI's), so
@@ -134,8 +134,8 @@ function BoxNameCell({ r, dense, hoverColor }: { r: BoxRow; dense: boolean; hove
 }
 
 /**
- * One table of a box score: a club's batters or its pitchers, with a totals row under a rule in
- * the club's color. Every column is the caller's; this only draws them.
+ * One table of a box score: a team's batters or its pitchers, with a totals row under a rule in
+ * the team's color. Every column is the caller's; this only draws them.
  */
 export function BoxTable({ head, cols, rows, totals, rule, dense, hoverColor }: {
   /** The name column's heading: "Batting", "Pitching". */
@@ -144,7 +144,7 @@ export function BoxTable({ head, cols, rows, totals, rule, dense, hoverColor }: 
   rows: BoxRow[]
   /** The totals row, one per column, or none. */
   totals?: (number | string | null)[]
-  /** The club's color, for the rule over the totals. */
+  /** The team's color, for the rule over the totals. */
   rule: string
   /** The phone's fitted table. */
   dense: boolean
@@ -189,7 +189,7 @@ export function BoxTable({ head, cols, rows, totals, rule, dense, hoverColor }: 
   )
 }
 
-/** A club's name over its half of the box score, where both clubs are drawn abreast. */
+/** A team's name over its half of the box score, where both teams are drawn abreast. */
 export function BoxTeamHeading({ badge, name, color }: { badge: React.ReactNode; name: string; color: string }) {
   return (
     <Box sx={{
@@ -213,7 +213,7 @@ export interface BoxSwitchTeam {
   color: string
 }
 
-/** Which club's box score, below the width that draws both: underline tabs in each club's color,
+/** Which team's box score, below the width that draws both: underline tabs in each team's color,
  *  deliberately not the pill the page's own tabs are. */
 export function BoxTeamSwitch({ away, home, value, onChange, dense }: {
   away: BoxSwitchTeam; home: BoxSwitchTeam
@@ -256,7 +256,7 @@ export function BoxTeamSwitch({ away, home, value, onChange, dense }: {
 export const RUN_GREEN = '#16a34a'
 
 /**
- * A half-inning's heading: the chevron that opens it, the batting club, the inning, and on the
+ * A half-inning's heading: the chevron that opens it, the batting team, the inning, and on the
  * right the runs it produced and the score after it. The runs alone are the delta and never the
  * state, so the score rides with them. Away first, matching the line score above.
  */

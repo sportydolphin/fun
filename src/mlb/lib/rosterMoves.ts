@@ -52,7 +52,7 @@ export function pickMoves(transactions: FeedTransaction[], hotStove: boolean): R
     if (seen.has(key)) continue
     const fromId = t.fromTeam?.id && TEAM_ABBR[t.fromTeam.id] ? Number(t.fromTeam.id) : null
     const toId   = t.toTeam?.id   && TEAM_ABBR[t.toTeam.id]   ? Number(t.toTeam.id)   : null
-    // The feed includes minor-league paper moves. Keep only moves touching an MLB club.
+    // The feed includes minor-league paper moves. Keep only moves touching an MLB team.
     if (fromId == null && toId == null) continue
     seen.add(key)
     moves.push({
@@ -72,8 +72,8 @@ export function pickMoves(transactions: FeedTransaction[], hotStove: boolean): R
 /**
  * The card's few rows in the winter. The day after the World Series a whole free-agent class
  * declares at once (well over a hundred rows on one date), so left in, the card would be nothing
- * but names leaving clubs and no signing or trade would reach it. They stay in the full list, where
- * the club filter makes them "who left my team"; on the card only the followed club's are kept.
+ * but names leaving teams and no signing or trade would reach it. They stay in the full list, where
+ * the team filter makes them "who left my team"; on the card only the followed team's are kept.
  */
 export function cardMoves(moves: RosterMove[], hotStove: boolean, followedTeamId?: number | null): RosterMove[] {
   if (!hotStove) return moves
@@ -94,7 +94,7 @@ export function cardMoves(moves: RosterMove[], hotStove: boolean, followedTeamId
 // NEWEST-FIRST LET A RELEASE BURY A SIGNING. The card holds four rows, and the feed files a nine-figure
 // contract beside a waiver claim on the same day, so a real signing could be gone from the card by the
 // next morning. Within the last week (a band, so an old signing never outranks this week's news) the
-// moves readers came for lead, and a followed club's lead its kind. Only the winter's card: the full
+// moves readers came for lead, and a followed team's lead its kind. Only the winter's card: the full
 // list stays in date order, and in season the card is a deadline-week log.
 const FRESH_DAYS = 7
 const MOVE_RANK: Record<string, number> = { SFA: 0, TR: 0, R5: 1, CLW: 1, SU: 1, DFA: 2, DES: 3, REL: 3 }
@@ -105,7 +105,7 @@ const MOVE_NOUNS: [string, string, string][] = [
   ['CLW', 'claim', 'claims'], ['DES', 'DFA', 'DFAs'], ['REL', 'release', 'releases'], ['SU', 'suspension', 'suspensions'],
 ]
 
-/** The club's winter on one line, its two commonest kinds of move: "6 free agents · 2 trades". Null with none. */
+/** The team's winter on one line, its two commonest kinds of move: "6 free agents · 2 trades". Null with none. */
 export function moveSummary(moves: RosterMove[], teamId: number): string | null {
   const mine = moves.filter(m => m.fromTeamId === teamId || m.toTeamId === teamId)
   const seenTrades = new Set<number>()

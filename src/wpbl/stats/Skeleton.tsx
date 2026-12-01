@@ -18,7 +18,7 @@ const DESKTOP_BOARD_SKELETON = `calc(${TABLE_CAP} * (1.56rem + ${chromePx(8.06)}
 // The header's league row, which a board with no rate on it (Overall) does not draw (SeasonTable).
 // Measured at 15.05px on the 16px root and 18.69px on the desktop's 20px.
 const LEAGUE_ROW = `(0.66rem + ${chromePx(4.5)})`
-// The Teams board: one row per club, no "Show all" row, the same head and foot. Four clubs until the
+// The Teams board: one row per team, no "Show all" row, the same head and foot. Four teams until the
 // cache says otherwise.
 const teamsBoardSkeleton = (clubs: number) => `calc(${clubs} * (1.56rem + ${chromePx(8.06)} + 1px)`
   + ` + 0.64rem + ${chromePx(28.36)} + 0.99rem + ${chromePx(16.8)} + 2px)`

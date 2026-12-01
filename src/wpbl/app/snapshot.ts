@@ -85,18 +85,18 @@ export function viewFromLocation(): string | null {
 
 /** The snapshot an address asks for when its history entry carries none: a cold load, and an
  *  entry someone else pushed, which is the toolbar's league switch landing on the same tab in this
- *  section (src/sectionSwitch.ts). The tab and the awards sheet come from the path; a club, a
+ *  section (src/sectionSwitch.ts). The tab and the awards sheet come from the path; a team, a
  *  player or a game has to wait for the roster. */
 export function snapFromLocation(): WpblSnap {
   const v = viewFromLocation()
   if (v != null) return { ...HOME_SNAP, view: normalizeView(v).view, season: seasonFromLocation() }
-  // /wpbl/teams/<slug> is the Teams tab with a club chosen, and `viewFromLocation` says
+  // /wpbl/teams/<slug> is the Teams tab with a team chosen, and `viewFromLocation` says
   // null for it because it is not a tab path. Left at that fallback the section seeds on
-  // HOME, the very first replaceState rewrites the address bar to /wpbl, and the club that
+  // HOME, the very first replaceState rewrites the address bar to /wpbl, and the team that
   // then resolves out of the path has had its own URL thrown away before it arrives. The
-  // club itself cannot be seeded here (the roster has not loaded), only the tab.
+  // team itself cannot be seeded here (the roster has not loaded), only the tab.
   if (wpblTeamSlugFromPath(window.location.pathname)) return { ...HOME_SNAP, view: 'teams', season: seasonFromLocation() }
-  // /wpbl/awards is Home with the ballot open. Unlike a club or a player there is nothing to
+  // /wpbl/awards is Home with the ballot open. Unlike a team or a player there is nothing to
   // resolve, so this is the whole of the cold-load path for it: no pending ref, no effect
   // waiting on a fetch.
   if (isWpblAwardsPage(window.location.pathname)) return { ...HOME_SNAP, awards: true }
@@ -130,7 +130,7 @@ export function wpblUrlFor(s: WpblSnap, { players, games, teams, pickedSeason }:
   // A PLAYER opened from a game keeps the player's path and leaves the game on the query:
   // the deeper modal is the page, the one under it is state.
   //
-  // Falls back to the query form while the schedule or the clubs are still in flight,
+  // Falls back to the query form while the schedule or the teams are still in flight,
   // since a slug cannot be proven unique without the whole schedule (see wpblGameSlug).
   if (s.game && !s.player && games.length > 0 && teams.length > 0) {
     // The play fragment a reader arrived on rides the game's own URL and nothing else.
@@ -181,17 +181,17 @@ export function wpblUrlFor(s: WpblSnap, { players, games, teams, pickedSeason }:
     q.set('season', String(season))
   }
 
-  // THE BALLOT, THEN A CLUB, CAN OWN THE PATH, both BELOW the game and player branches above for
+  // THE BALLOT, THEN A TEAM, CAN OWN THE PATH, both BELOW the game and player branches above for
   // the reason those are ordered that way: the deeper modal is the page and what is under it is
   // state.
   //
   // The ballot: a player opened from it keeps the player's URL, and closing that player returns to
   // /wpbl/awards, because the entry underneath still carries `awards: true`.
   //
-  // A club selected on its own tab opens a whole page of content (results, team stats, lineup
+  // A team selected on its own tab opens a whole page of content (results, team stats, lineup
   // history, pitching usage, leaders, the roster) that would otherwise have no URL: unindexable,
   // unlinkable, and with no href to give the cards. Only on the Teams tab, because `selectedTeam`
-  // deliberately rides along through a tab switch: a reader who picks a club and swipes to Stats is
+  // deliberately rides along through a tab switch: a reader who picks a team and swipes to Stats is
   // on Stats, and the path has to say so.
   const str = q.toString()
   if (s.awards && !s.game && !s.player) {

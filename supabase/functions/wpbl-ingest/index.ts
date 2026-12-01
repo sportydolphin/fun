@@ -43,7 +43,7 @@ const json = (body: unknown, status = 200) =>
 // Resolve a feed player to our wpbl_players.id: by any feed id we have ever seen for them,
 // else by (team, name), else by a league-wide name match that means they were traded, else
 // insert a new roster row. Backfills feed ids / uniform / bats / throws on the way, and moves
-// a player's club forward when a box score puts them somewhere new.
+// a player's team forward when a box score puts them somewhere new.
 //
 // TRADES. The feed mints a NEW player_id per club: Diana Ibarra is moizfkn9dtrm4vno on New
 // York and 27svefz41ds4k58k on Los Angeles, both ACTIVE, career_id empty on both, so nothing
@@ -53,7 +53,7 @@ const json = (body: unknown, status = 200) =>
 // 1 and turning her name ambiguous enough that /wpbl/players/diana-ibarra started 404ing.
 class PlayerResolver {
   // One entry per roster row, kept in step with what we write back, so every matcher below
-  // and every later call in the same run sees the current club rather than the one we loaded.
+  // and every later call in the same run sees the current team rather than the one we loaded.
   private players = new Map<string, {
     id: string
     norm: string
@@ -85,7 +85,7 @@ class PlayerResolver {
     }
   }
 
-  /** Everyone currently on this club, for the same-team matchers. */
+  /** Everyone currently on this team, for the same-team matchers. */
   private roster(teamSlug: string) {
     const out: { id: string; norm: string }[] = []
     for (const p of this.players.values()) if (p.teamId === teamSlug) out.push(p)
@@ -150,7 +150,7 @@ class PlayerResolver {
     return hit
   }
 
-  // A trade: a feed id we have never seen, naming someone already on another club's roster.
+  // A trade: a feed id we have never seen, naming someone already on another team's roster.
   // The rule itself is `tradeMatch` in names.ts, where it can be tested; every hit is also
   // written to wpbl_player_team_changes, because a heuristic that reaches across teams and
   // runs unattended every two minutes needs somewhere you can go and check what it did.
@@ -173,14 +173,14 @@ class PlayerResolver {
   }
 
   /**
-   * Move a player to the club whose box score just listed them, if this game is newer than the
+   * Move a player to the team whose box score just listed them, if this game is newer than the
    * evidence we already had.
    *
    * The date guard is what makes this safe to run on every pass. The ingest re-reads old box
    * scores all the time (corrections via `force`, the late-TrackMan backfill, mode 'all'), and
    * each one is true evidence of where the player was THEN. Without the guard a July re-read
-   * would send a traded player back to her old club and the next pass would send her forward
-   * again, so her club would depend on whichever game the loop happened to touch last. With
+   * would send a traded player back to her old team and the next pass would send her forward
+   * again, so her team would depend on whichever game the loop happened to touch last. With
    * it, evidence only ever moves forward and re-ingesting the whole season changes nothing.
    */
   private noteTeam(id: string, teamSlug: string, ctx: GameCtx, apiId: string, reason: string): boolean {
@@ -190,10 +190,10 @@ class PlayerResolver {
     // of first pitch, `mode: "all"` walks the whole schedule, and a staged copy of tonight's
     // game is dated today, so the date alone never sees it.
     if (!usableEvidence(ctx, chicagoDate(new Date().toISOString()))) return false
-    // Listed on both sides of this game, so it names two clubs and means neither.
+    // Listed on both sides of this game, so it names two teams and means neither.
     if (ctx.contested) return false
     if (p.teamId === teamSlug) {
-      // Same club, but a newer game: raise the floor so a later re-read of an older game
+      // Same team, but a newer game: raise the floor so a later re-read of an older game
       // cannot move them. Cheap: in steady state this is only the games ingested for the
       // first time, and a re-poll of the same live game writes nothing.
       if (p.teamAsOf == null || ctx.date > p.teamAsOf) {
@@ -208,7 +208,7 @@ class PlayerResolver {
     // to a team, and any future one. Emi Saiki was moved to Los Angeles on Sep 5, 2026 off an
     // anonymous entry in a Los Angeles box score, having never played a game for them; the
     // eleven rows she has in wpbl_player_team_changes are that argument in both directions,
-    // one club each way per game. See `anonymous` in names.ts for why the id is the signal.
+    // one team each way per game. See `anonymous` in names.ts for why the id is the signal.
     if (anonymous(apiId)) return false
     if (!teamMoveWins(p, teamSlug, ctx, chicagoDate(new Date().toISOString()))) return false   // older news
     const from = p.teamId || null
@@ -229,13 +229,13 @@ class PlayerResolver {
    * lives, so without this it is only ever set at insert: the players who predate the column
    * would stay blank forever.
    *
-   * Same date guard as noteTeam, and for the same reason plus one more. A new club usually
+   * Same date guard as noteTeam, and for the same reason plus one more. A new team usually
    * means a new number (Ibarra wore 8 in New York and wears 6 in Los Angeles), so an old box
    * score is honest evidence of the number she wore THEN, and the ingest re-reads old games
    * constantly (`force`, the TrackMan backfill, mode 'all'). `team_as_of` is the floor
    * because it already means "the newest game we have seen this player in": anything older
-   * either shows the same club, where the number is the one we already hold, or an older
-   * club, where it is the wrong one. noteTeam runs first and raises that floor to this game
+   * either shows the same team, where the number is the one we already hold, or an older
+   * team, where it is the wrong one. noteTeam runs first and raises that floor to this game
    * when the game is newer, which is exactly when we want the number.
    */
   private noteJersey(id: string, uniform: string, ctx: GameCtx) {
@@ -243,7 +243,7 @@ class PlayerResolver {
     if (!p || !uniform) return
     // A staged lineup for a game nobody has played is a plan, not evidence.
     if (!usableEvidence(ctx, chicagoDate(new Date().toISOString()))) return
-    // Both sides of this game list her, and a new club usually means a new number, so the
+    // Both sides of this game list her, and a new team usually means a new number, so the
     // two entries disagree about this too.
     if (ctx.contested) return
     if (p.teamAsOf != null && ctx.date < p.teamAsOf) return
@@ -270,7 +270,7 @@ class PlayerResolver {
     let id = apiId ? this.byApi.get(apiId) ?? null : null
     let reason = 'feed-id'
 
-    // 2) (team, name), or a roster row with no club yet
+    // 2) (team, name), or a roster row with no team yet
     if (!id) {
       for (const cand of this.byName.get(nm) ?? []) {
         const p = this.players.get(cand)
@@ -290,7 +290,7 @@ class PlayerResolver {
     if (!id) id = this.nickname(teamSlug, nm)
 
     // 3.75) exact name, different club: she was traded, not born. PLAYED GAMES ONLY: this is
-    // the one matcher that reaches across clubs, so it is the one a staged lineup can turn into
+    // the one matcher that reaches across teams, so it is the one a staged lineup can turn into
     // a mass trade, and on Sep 3, 2026 it did. Seventeen Hunters read as Queens off a copy of
     // that night's Los Angeles game that was never played, which left Boston's roster page
     // showing one name. The guard in noteTeam could not help: the staged game was TODAY'S.
@@ -317,9 +317,9 @@ class PlayerResolver {
     }
     // PLAYED GAMES ONLY, the same rule and for a sharper version of the same reason. A roster
     // row is permanent and a staged lineup is a plan, typos included: Aug 27, 2026's staged
-    // LA-at-NY carried Suzu Narasaki twice, spelled "Narasaki" under the club she had just
+    // LA-at-NY carried Suzu Narasaki twice, spelled "Narasaki" under the team she had just
     // been traded to and "Naraski" under the one she had left. Every matcher but one is scoped
-    // to a single club, and `tradeMatch`, the one that is not, demands the exact spelling
+    // to a single team, and `tradeMatch`, the one that is not, demands the exact spelling
     // precisely because it is the only rule that could merge two different people. So the
     // typo matched nothing and landed here, and the league had a second Suzu Narasaki with no
     // feed id, no stats and no way back out but wpbl_merge_players. The played box score for
@@ -423,14 +423,14 @@ class PlayerResolver {
   }
 }
 
-/** The game a box-score row came from: which club a player was on is only ever true as of a
+/** The game a box-score row came from: which team a player was on is only ever true as of a
  *  date, so every resolve carries one, and only ever true at all if the game was played, so
  *  every resolve carries that too.
  *
  *  `played` is the box score's DERIVED status, not the feed's list status: a game the feed
  *  still calls "Not Started" can be underway, and one it has only staged a lineup for has not
  *  been played at all. Everything that writes a fact about a PERSON rather than about a game
- *  (her club, her uniform number) is gated on it. */
+ *  (her team, her uniform number) is gated on it. */
 interface GameCtx {
   gameId: string
   date: string | null
@@ -485,7 +485,7 @@ async function ingestBoxscore(
   const breaks = checkBoxscore(body, apiGameId)
 
   const slugOf = (apiTeamId: string) => teamSlug.get(apiTeamId) ?? null
-  // Names this box score puts on both sides: contradictory evidence about a club, and the
+  // Names this box score puts on both sides: contradictory evidence about a team, and the
   // one thing a box score can say that must move nobody. See contestedNames in names.ts.
   const contested = contestedNames((box.teams ?? []).flatMap((t: any) =>
     (t.players ?? []).map((pl: any) => ({ club: slugOf(s(t.id)) ?? '', name: s(pl.name) }))))
@@ -549,13 +549,13 @@ Deno.serve(async (req) => {
   try {
     // Feed team id → slug map (and reject if the seed migration hasn't run).
     //
-    // A CLUB HAS MORE THAN ONE FEED ID, for the same reason a player does: the league mints a
+    // A TEAM HAS MORE THAN ONE FEED ID, for the same reason a player does: the league mints a
     // new one per context and nothing in the payload says the two are the same team. Boston is
     // 9f08or2mffx81409 all regular season and rknw1oz8pl20apx4 in the postseason, both live in
     // /games at once. Reading the scalar `api_id` alone left every bracket game unmapped, so
     // the loop below skipped all four, into `summary.errors`, which did not then set
     // `ok: false`. Game 1 was played on Sep 9, 2026 with no row on the site at all.
-    // So match on ANY id the club has held; api_ids is the same shape as wpbl_players.api_ids.
+    // So match on ANY id the team has held; api_ids is the same shape as wpbl_players.api_ids.
     const { data: teams } = await db.from('wpbl_teams').select('id, city, name, abbr, api_id, api_ids')
     const teamSlug = new Map<string, string>()
     for (const t of teams ?? []) {
@@ -567,11 +567,11 @@ Deno.serve(async (req) => {
     }
 
     // And LEARN the next one, because the postseason ids will not be the last set the feed
-    // mints and a club it cannot map is a game we drop entirely. The feed names the club on
+    // mints and a team it cannot map is a game we drop entirely. The feed names the team on
     // the same row as the id ("San Francisco Firebells" = city + name), and there are four
-    // clubs with nothing close to a shared name, so an exact full-name hit is unambiguous.
+    // teams with nothing close to a shared name, so an exact full-name hit is unambiguous.
     // Adopt on that alone, persist it into api_ids, and the mapping is there next pass.
-    // Deliberately EXACT and never fuzzy: a wrong club here silently files a whole game's
+    // Deliberately EXACT and never fuzzy: a wrong team here silently files a whole game's
     // lines under the other team, which is far worse than the missing row it replaces.
     const teamByName = new Map<string, string>()
     for (const t of teams ?? []) {

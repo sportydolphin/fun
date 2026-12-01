@@ -111,7 +111,7 @@ describe('the search box', () => {
   })
 
   // Nov 30, 2026: a highlight kept from the last open walked down to its old row, under the page
-  // group, so Enter on a club's page opened a Recent question.
+  // group, so Enter on a team's page opened a Recent question.
   it('lights the top row on every open, whatever was lit the last time', async () => {
     const user = userEvent.setup()
     render(<Host context={page} idle={[{ label: 'Recent', kind: 'recent', rows: [row('p2', 'Diana Ibarra')] }]} />)
@@ -172,7 +172,7 @@ describe('the search box', () => {
     expect(named('command_palette_dismissed')).toEqual([])
   })
 
-  it('reports what a stat question named: clubs, venue, and the words it dropped', async () => {
+  it('reports what a stat question named: teams, venue, and the words it dropped', async () => {
     const user = userEvent.setup()
     render(<Host />)
     await user.type(input(), 'Whitmore 3 hits vs SF at home')
@@ -286,7 +286,7 @@ describe('the search box', () => {
     expect(screen.getByTestId('bridge')).toHaveTextContent('ohtani|career')
   })
 
-  it('asks the section for the games and offers each, with no compare lookup for the two clubs', async () => {
+  it('asks the section for the games and offers each, with no compare lookup for the two teams', async () => {
     const user = userEvent.setup()
     const resolveGames = vi.fn(async () => [{ title: 'SF 6 at NY 4', subtitle: 'Final · Sep 9, 2026', href: '/wpbl/games/x' }])
     const resolveCompare = vi.fn(async () => null)

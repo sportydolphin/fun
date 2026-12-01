@@ -102,21 +102,21 @@ game nothing claimed and a post nothing claimed.
 
 | Rule | Meaning | Games |
 |---|---|---:|
-| `both clubs` | The headline names both of these clubs and no others | 18 |
+| `both clubs` | The headline names both of these teams and no others | 18 |
 | `clubs+score` | Two such headlines, and one carries this game's score | 0 |
-| `club played once` | One club named, and that club played exactly one game that day | 13 |
-| `one club+score` | One club named and the headline's score is this game's | 0 |
-| `no club, sole game` | A headline naming a player and no club, on a single-game night | 1 |
-| `next night` | Phase two: both clubs **and** the exact score, for a recap filed late | 1 |
+| `club played once` | One team named, and that team played exactly one game that day | 13 |
+| `one club+score` | One team named and the headline's score is this game's | 0 |
+| `no club, sole game` | A headline naming a player and no team, on a single-game night | 1 |
+| `next night` | Phase two: both teams **and** the exact score, for a recap filed late | 1 |
 
 Two of these were found by a rule failing:
 
 - **`club played once` replaced "only one game was played that day."** They are the same thing
-  on a quiet night, and the weaker version gives up on a two-game night where each club still
-  played once. That cost one game: Aug 8 had two, and a headline naming one club that played one
+  on a quiet night, and the weaker version gives up on a two-game night where each team still
+  played once. That cost one game: Aug 8 had two, and a headline naming one team that played one
   game is unambiguous whatever else it says.
 - **`no club, sole game` exists for Aug 5**, where the headline is about a player's grand slam
-  and names nobody's club.
+  and names nobody's team.
 
 `matched_by` is stored on every row. These are judgment calls about someone else's headline,
 and the day one is wrong the first question is which rule made it.

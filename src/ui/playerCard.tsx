@@ -1,7 +1,7 @@
 // ─── Player card parts ───────────────────────────────────────────────────────────
 //
 // The pieces a player page is built from, shared by both sections since Oct 2026: the type scale,
-// the season tables and the All stats control under them, the game log (and every other per-row stat table), the club
+// the season tables and the All stats control under them, the game log (and every other per-row stat table), the team
 // band and its form strip, and the section heading and show-more control they all sit under.
 //
 // They were written for WPBL's card first (src/wpbl/PlayerDetail.tsx, whose comments still carry
@@ -28,7 +28,7 @@ import { ordinal } from '../lib/format'
 export interface StatCardEnv {
   /** The tooltip for a column header, or null for none. */
   tip: (label: string) => React.ReactNode
-  /** The color of a good number: a lit rank, a best game. Never the club's color (see WPBL's
+  /** The color of a good number: a lit rank, a best game. Never the team's color (see WPBL's
    *  `useRankInk` for why). */
   ink: string
   /** A rank at or above this is printed in a counting column and lit wherever it appears. */
@@ -78,8 +78,8 @@ export const TIP_Z = 1700
 //
 // ONE DEFINITION EACH, because the card grew them one block at a time. By Sep 28, 2026 it had
 // five heading styles (three sizes, two weights, two grays), two show-more buttons (a centered
-// uppercase one in the club's color under the tables, a left-aligned gray sentence under the
-// reading list), and a good rank drawn in the club's color a few pixels above bars where blue
+// uppercase one in the team's color under the tables, a left-aligned gray sentence under the
+// reading list), and a good rank drawn in the team's color a few pixels above bars where blue
 // meant "better than the league". Each was reasonable on its own; together they made a card of
 // correct numbers read as confused.
 
@@ -650,7 +650,7 @@ const FORM_INK = { label: 'rgba(255,255,255,0.72)', opp: 'rgba(255,255,255,0.75)
  *
  * WHY HERE. The band is a row of portrait then bio, and the bio is the flexible part, so on a
  * wide card its box is far wider than its longest line: the largest uncommitted area on the page,
- * where the club's wash is strongest. This costs no height at all, which matters: the desktop card
+ * where the team's wash is strongest. This costs no height at all, which matters: the desktop card
  * already runs close to the viewport's height, so anything that grew the page would be paid for
  * out of the reading list at the bottom.
  *
@@ -669,7 +669,7 @@ export function FormStrip({ title, games, ink = FORM_INK }: {
   title: string
   games: { opp: string; value: string }[]
   /** The band's text colors. WPBL's defaults are measured against its wash (see BAND_WASH in
-   *  PlayerDetail); MLB passes the per-club whites `teamPalette` already solved for contrast. */
+   *  PlayerDetail); MLB passes the per-team whites `teamPalette` already solved for contrast. */
   ink?: { label: string; opp: string; value: string }
 }) {
   if (games.length === 0) return null
@@ -686,7 +686,7 @@ export function FormStrip({ title, games, ink = FORM_INK }: {
     <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minWidth: 0, px: 1.5, maxWidth: '12.5rem' }}>
       {/* 0.72 white, the dimmest thing on the band and so the case its wash is budgeted against.
           These sit 74% to 96% along it, which is its strongest end, and still clear 4.5:1 on all
-          four clubs with about a fifth of a step to spare. See BAND_WASH. */}
+          four teams with about a fifth of a step to spare. See BAND_WASH. */}
       <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: ink.label, mb: 0.6 }}>
         {title}
       </Typography>
@@ -713,7 +713,7 @@ export function FormStrip({ title, games, ink = FORM_INK }: {
  *
  * A SECTION LIKE EVERY OTHER, a heading over one line, and deliberately the same shape as the
  * fielding section: both are one honest line about a part of the season the headline is not
- * describing. It used to be a bordered panel with a rule in the club's color, which made it the
+ * describing. It used to be a bordered panel with a rule in the team's color, which made it the
  * loudest frame on the card for its smallest fact.
  */
 export function CameoBlock({ label, text }: { label: string; text: string }) {
@@ -1021,9 +1021,9 @@ export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], st
                   } : {}),
                 }}
               >
-                {/* The opponent is plain, deliberately. The opponent's own club color would give the log a spine to scan
+                {/* The opponent is plain, deliberately. The opponent's own team color would give the log a spine to scan
                     by and cost more than it buys: a reader looking at a player's card does not need other
-                    clubs competing for attention with that player's numbers, and the color would land on
+                    teams competing for attention with that player's numbers, and the color would land on
                     the one column nobody came here to read. Emphasis on this card is for the figures. See
                     the best-game marks below and the ranks in the season line. */}
                 {r.lead.map((c, k) => (
@@ -1065,7 +1065,7 @@ export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], st
             // to scroll forty rows to reach is a total nobody reads.
             <Box component="tfoot">
               <Box component="tr">
-                {/* A label, so the card's label grey rather than the club's color: red "SEASON" on the
+                {/* A label, so the card's label gray rather than the team's color: red "SEASON" on the
                     Firebells sat in the same row as blue best-game marks and read as a third kind of
                     emphasis. The rule above the row is what sets it apart. */}
                 <Box component="td" sx={{ ...totalTdSx, textAlign: 'left', fontSize: TYPE_SCALE.caption, letterSpacing: typePx(0.5), textTransform: 'uppercase', color: 'text.secondary' }}>
@@ -1118,7 +1118,7 @@ const STAT_COL_MIN = '1.3rem'
  *  able to reach it, which is what the control is for. It folds back up: see useCollapsibleTable. */
 export const LOG_PREVIEW = 5
 
-/** The log's season row. The rule above it is the club's color and the row's own background
+/** The log's season row. The rule above it is the team's color and the row's own background
  *  is the paper, because it has to stay legible over whichever game row it comes to rest on
  *  while the log scrolls under it. */
 export const totalTdSx = {
@@ -1163,7 +1163,7 @@ export const thSx = {
 } as const
 export const tdSx = { ...TYPE.body, py: 0.55, px: { xs: 0.22, sm: 0.85 }, textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap' } as const
 
-// ─── The club band ───────────────────────────────────────────────────────────────
+// ─── The team band ───────────────────────────────────────────────────────────────
 
 /** The longest meta fact kept on one line: "Bats R, throws R" fits the band's text column at 320px. */
 const META_KEEP_WHOLE = 18
@@ -1174,13 +1174,13 @@ const META_SEP = '1em'
 const BAND_INK = { name: '#fff', meta: 'rgba(255,255,255,0.88)', line: 'rgba(255,255,255,0.75)' }
 
 /**
- * Identity, on the club's own colors: portrait, name, the facts about the player, and room on the
+ * Identity, on the team's own colors: portrait, name, the facts about the player, and room on the
  * right for the form strip. Who the player is rather than how a role went, so it carries no rates.
  *
  * THE COLORS ARE THE CALLER'S, because each league solved them its own way. WPBL's four primaries
  * are all near-black and take a wash of the secondary across the right (PlayerDetail's BAND_WASH);
  * MLB's thirty are not, so it sits on the flat card color `teamPalette` already deepened for white
- * text and says the club's second color in the stripe alone.
+ * text and says the team's second color in the stripe alone.
  *
  * `data-sheet-drag` makes this the phone sheet's grab surface: the card is taller than the sheet,
  * so its body is a scroller, and a scroller takes ownership of a touch before the drag handler can.
@@ -1200,7 +1200,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
   grab?: boolean
   /** `backgroundColor` and, optionally, `backgroundImage`. */
   background: { color: string; image?: string }
-  /** The 2px rule along the bottom, in the club's second color. */
+  /** The 2px rule along the bottom, in the team's second color. */
   stripe: string
   portrait: React.ReactNode
   name: string
@@ -1301,8 +1301,8 @@ export interface BandFact {
   inline?: string
 }
 
-/** A small uppercase tag beside the name. White on a translucent white wash rather than a club
- *  color, which on some clubs' primaries measures under 4.5:1. */
+/** A small uppercase tag beside the name. White on a translucent white wash rather than a team
+ *  color, which on some teams' primaries measures under 4.5:1. */
 export function BandBadge({ children }: { children: React.ReactNode }) {
   return (
     <Box sx={{ flexShrink: 0, px: 0.85, py: 0.2, borderRadius: 1, bgcolor: 'rgba(255,255,255,0.22)', color: '#fff', fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.5) }}>
@@ -1312,7 +1312,7 @@ export function BandBadge({ children }: { children: React.ReactNode }) {
 }
 
 /** A chip on the band (an award): a light wash with a hairline, which reads over both a dark band
- *  and a bright club color. `href` makes it a link. */
+ *  and a bright team color. `href` makes it a link. */
 export const BAND_CHIP_SX = {
   display: 'inline-flex', alignItems: 'center', gap: 0.4, textDecoration: 'none',
   px: 0.9, py: 0.3, borderRadius: 999, color: '#fff', whiteSpace: 'nowrap', flexShrink: 0,
@@ -1338,7 +1338,7 @@ export function BandChips({ children, noun = ['award', 'awards'], edge }: {
   children: React.ReactElement[]
   noun?: [singular: string, plural: string]
   /** An opaque outline for the "+N" chip, where the band is a flat color: BAND_CHIP_SX's faded
-   *  white is under 3:1 on it (MLB's clubs measured 2.0 to 2.6). Left alone on a photo. */
+   *  white is under 3:1 on it (MLB's teams measured 2.0 to 2.6). Left alone on a photo. */
   edge?: string
 }) {
   const boxRef = useRef<HTMLDivElement>(null)

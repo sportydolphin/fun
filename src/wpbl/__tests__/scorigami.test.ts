@@ -17,7 +17,7 @@ const game = (o: Partial<WpblGame> = {}): WpblGame => ({
 } as WpblGame)
 
 describe('wpblScorigami', () => {
-  it('keys a cell by (winner, loser) regardless of which club was home', () => {
+  it('keys a cell by (winner, loser) regardless of which team was home', () => {
     // Same 5-2 final, once with the home side winning and once the away side. One cell, two games.
     const grid = wpblScorigami([
       game({ id: 'g1', home_score: 5, away_score: 2 }),

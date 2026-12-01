@@ -178,7 +178,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Reading lays out for your screen',
-        full:  'The Reading page now leads with the newest post drawn large, then groups the rest by month: a grid of cards on a desktop and compact rows on a phone. Picking a club no longer leaves an empty list when you switch writers.',
+        full:  'The Reading page now leads with the newest post drawn large, then groups the rest by month: a grid of cards on a desktop and compact rows on a phone. Picking a team no longer leaves an empty list when you switch writers.',
       },
       {
         short: 'The Home gallery lines up on a phone',
@@ -193,7 +193,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'The Rising Fastball joins Reading',
-        full:  'D.A. Espinoza’s The Rising Fastball now sits beside mary mustard’s towards a more perfect game on the Reading page, with the writer’s permission: game recaps, weekly check-ins, the playoff preview and the profiles of the league’s players. Filter by writer or by club, and every post opens on the writer’s own Substack.',
+        full:  'D.A. Espinoza’s The Rising Fastball now sits beside mary mustard’s towards a more perfect game on the Reading page, with the writer’s permission: game recaps, weekly check-ins, the playoff preview and the profiles of the league’s players. Filter by writer or by team, and every post opens on the writer’s own Substack.',
       },
       {
         short: 'Player pages lead with the profiles',
@@ -239,11 +239,11 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Reading: every post from the writer the site links, on one page',
-        full:  'The league coverage we link to has its own page at /wpbl/reading, with every post and a filter by club. It used to be one section of a card on the league page, with an archive that had no address of its own, so it could not be shared or found by search. Home carries just the latest headline and a link to the rest.',
+        full:  'The league coverage we link to has its own page at /wpbl/reading, with every post and a filter by team. It used to be one section of a card on the league page, with an archive that had no address of its own, so it could not be shared or found by search. Home carries just the latest headline and a link to the rest.',
       },
       {
         short: 'About the league: a shorter page that says what the WPBL is',
-        full:  'The league page now answers one question, what is this league, for someone arriving cold: how it works, the four clubs, and where the players come from, picked one country at a time. The things it used to hold have moved to where they fit: the writing to Reading, the history photos into the gallery, highlights onto the season recap and each game, and the draft chart onto Stats.',
+        full:  'The league page now answers one question, what is this league, for someone arriving cold: how it works, the four teams, and where the players come from, picked one country at a time. The things it used to hold have moved to where they fit: the writing to Reading, the history photos into the gallery, highlights onto the season recap and each game, and the draft chart onto Stats.',
       },
       {
         short: 'Postseason games are easier to open from Home and the recap',
@@ -255,7 +255,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The season recap tells the postseason',
-        full:  'Under the champion: the final’s five games as cards, the bracket as it finished, and the best single playoff performances at the plate and on the mound. Each row opens that game’s box score on the player’s own club. Home drops the title odds and the series details that only mattered while there was still something to decide.',
+        full:  'Under the champion: the final’s five games as cards, the bracket as it finished, and the best single playoff performances at the plate and on the mound. Each row opens that game’s box score on the player’s own team. Home drops the title odds and the series details that only mattered while there was still something to decide.',
       },
     ],
   },
@@ -289,7 +289,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The season card crowns the champion',
-        full:  'Once the final was decided, Home’s season card turned into a champion card: the winning club in gold, the runner-up, the series score, and the box scores under it.',
+        full:  'Once the final was decided, Home’s season card turned into a champion card: the winning team in gold, the runner-up, the series score, and the box scores under it.',
       },
       {
         short: 'The scoreboard row fills out when only a few games are left',
@@ -308,7 +308,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'The players page shows faces, numbers and positions, with search and sort',
-        full:  'Every player has a headshot, jersey number and position, with a search box that takes a name, a position or a number, and a sort by club, name or number. It lists the 69 players who got into a game, rather than the whole 118-name roster.',
+        full:  'Every player has a headshot, jersey number and position, with a search box that takes a name, a position or a number, and a sort by team, name or number. It lists the 69 players who got into a game, rather than the whole 118-name roster.',
       },
       {
         short: 'The More menu is grouped, and Compare has a place in it',
@@ -373,7 +373,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Game previews: matchups, leaders and rosters',
-        full:  'A game preview has a Matchup, Leaders and Rosters toggle. Leaders shows each club’s best hitters and pitchers with their photos, Rosters lists who is active, and every row opens that player. It is wider on a desktop.',
+        full:  'A game preview has a Matchup, Leaders and Rosters toggle. Leaders shows each team’s best hitters and pitchers with their photos, Rosters lists who is active, and every row opens that player. It is wider on a desktop.',
       },
       {
         short: 'Settings: pick light, dark or system theme, and your default section',
@@ -395,8 +395,8 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'When in a game the runs come',
     changes: [
       {
-        short: 'Runs by inning: a heatmap of when each club scores, on the season page',
-        full:  'One row for every club and one for the league, one column for every inning, and each square is the runs that club put up in that inning, per time it batted in it. Red squares are more runs than the league’s average inning, blue fewer and gray about average, and the number is printed in every square too. Flip it to Allowed to see when a club gives them up instead, and to Postseason to see the bracket on its own, kept apart from the regular season. A bottom of the 7th the home side never needed to bat is left out rather than counted as a scoreless inning, which is how the league’s own line score records it and would otherwise make every club look quiet late.',
+        short: 'Runs by inning: a heatmap of when each team scores, on the season page',
+        full:  'One row for every team and one for the league, one column for every inning, and each square is the runs that team put up in that inning, per time it batted in it. Red squares are more runs than the league’s average inning, blue fewer and gray about average, and the number is printed in every square too. Flip it to Allowed to see when a team gives them up instead, and to Postseason to see the bracket on its own, kept apart from the regular season. A bottom of the 7th the home side never needed to bat is left out rather than counted as a scoreless inning, which is how the league’s own line score records it and would otherwise make every team look quiet late.',
       },
     ],
   },
@@ -410,8 +410,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'One square for every final: the winning runs read down the side, the losing runs across the top, so a square’s position is the score and the grid prints no number inside it. A lit square is a final that has happened, and it opens the first game that ended on it; a brighter square with a number is a score that has come up more than once. 28 different finals across the season’s 34 games so far. It counts the postseason too, because a score is a score wherever it happened. Linked from the players page and the footer, with its own address to share.',
       },
       {
-        short: 'Collapse a club on the players page',
-        full:  'The full-roster page runs long, so each club’s list now folds away: tap a club’s name to collapse it, tap again to open it. Every player is still a real link underneath, so nothing changes about finding anyone, there is just less to scroll past.',
+        short: 'Collapse a team on the players page',
+        full:  'The full-roster page runs long, so each team’s list now folds away: tap a team’s name to collapse it, tap again to open it. Every player is still a real link underneath, so nothing changes about finding anyone, there is just less to scroll past.',
       },
       {
         short: 'Flick the More menu down to close it on a phone',
@@ -430,7 +430,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Find: search every box-score line for the games that match',
-        full:  'Ask the questions no leaderboard was built for: how often has anyone struck out five in a game, who has gone four for four more than once, has a pitcher walked nobody through five. Stack up conditions, narrow by club, opponent and home or away, and get two answers at once, the games that match and who has done it most. The whole question lives in the address, so you can send somebody the search rather than describing it.',
+        full:  'Ask the questions no leaderboard was built for: how often has anyone struck out five in a game, who has gone four for four more than once, has a pitcher walked nobody through five. Stack up conditions, narrow by team, opponent and home or away, and get two answers at once, the games that match and who has done it most. The whole question lives in the address, so you can send somebody the search rather than describing it.',
       },
     ],
   },
@@ -445,7 +445,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'It says what happened the times the two of them faced each other',
-        full:  'Four clubs means a hitter sees the same pitcher ten or fifteen times in a season, which is a real record rather than the four at-bats the same thing gives you in the majors. A hitter and a pitcher compared here get their own line: how many times the hitter has come up against that pitcher, and what happened. Kelsie Whitmore is 2-for-5 against Ayami Sato with two home runs.',
+        full:  'Four teams means a hitter sees the same pitcher ten or fifteen times in a season, which is a real record rather than the four at-bats the same thing gives you in the majors. A hitter and a pitcher compared here get their own line: how many times the hitter has come up against that pitcher, and what happened. Kelsie Whitmore is 2-for-5 against Ayami Sato with two home runs.',
       },
       {
         short: 'A possible game 3 shows on the scoreboard',
@@ -518,11 +518,11 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Standings by date: the whole season as a chart, under the table',
-        full:  'The standings table says San Francisco finished 10-5 and nothing about whether they led all year. The chart under it now plots all four clubs against the calendar, in games above .500, so every club starts at zero and one game is always one step. Point at any day of it and the table itself goes back to that day: hover on a desktop, press and hold on a phone. Press play and it walks the whole season. The table says which date it is showing, and the chart reads the same games the table does, so the two cannot disagree, tiebreaks included. Under it, the things one table cannot tell you on its own: how many days each club spent in first, how often the lead changed hands, and the season’s biggest climb.',
+        full:  'The standings table says San Francisco finished 10-5 and nothing about whether they led all year. The chart under it now plots all four teams against the calendar, in games above .500, so every team starts at zero and one game is always one step. Point at any day of it and the table itself goes back to that day: hover on a desktop, press and hold on a phone. Press play and it walks the whole season. The table says which date it is showing, and the chart reads the same games the table does, so the two cannot disagree, tiebreaks included. Under it, the things one table cannot tell you on its own: how many days each team spent in first, how often the lead changed hands, and the season’s biggest climb.',
       },
       {
-        short: 'Clubs slide past each other when the standings reorder',
-        full:  'Scrubbing the chart or pressing play reorders the table above it, and a table that reorders in one frame is a flicker: you see that something changed without seeing what. The rows travel to their new places instead, so you watch New York pass Los Angeles rather than finding them already swapped. The records themselves keep up with your cursor exactly; it is only the ORDER that waits for you to hold still for a moment, because digits ticking in place are easy to read and four rows changing places a dozen times during one sweep is not. A row on the move gets an opaque backing while it moves, since two clubs crossing would otherwise print through each other. The light gray lines between the clubs stay where they are throughout, so a club slides under its divider instead of taking it along. Under play the moves are cut to the speed the season is running at, so every club lands as the next day arrives. Off entirely if you have asked for reduced motion.',
+        short: 'Teams slide past each other when the standings reorder',
+        full:  'Scrubbing the chart or pressing play reorders the table above it, and a table that reorders in one frame is a flicker: you see that something changed without seeing what. The rows travel to their new places instead, so you watch New York pass Los Angeles rather than finding them already swapped. The records themselves keep up with your cursor exactly; it is only the ORDER that waits for you to hold still for a moment, because digits ticking in place are easy to read and four rows changing places a dozen times during one sweep is not. A row on the move gets an opaque backing while it moves, since two teams crossing would otherwise print through each other. The light gray lines between the teams stay where they are throughout, so a team slides under its divider instead of taking it along. Under play the moves are cut to the speed the season is running at, so every team lands as the next day arrives. Off entirely if you have asked for reduced motion.',
       },
       {
         short: 'Findings has folded into Run value, so the prices and the players are on one board',
@@ -563,8 +563,8 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'One character off the next game',
     changes: [
       {
-        short: 'The next game card drops the “@” before the home club',
-        full:  'Away over home is how a fixture is written and the two rows are already stacked that way, so the marker was doing work the order had already done. The card that shows a regular-season game dropped it a while ago; the postseason one had not, which meant the same slot on the same page printed it on some days and not others. The scoreboard strip above still carries one, on purpose: there the clubs are three-letter abbreviations in a narrow box, where order alone is harder to read and a character is cheap.',
+        short: 'The next game card drops the “@” before the home team',
+        full:  'Away over home is how a fixture is written and the two rows are already stacked that way, so the marker was doing work the order had already done. The card that shows a regular-season game dropped it a while ago; the postseason one had not, which meant the same slot on the same page printed it on some days and not others. The scoreboard strip above still carries one, on purpose: there the teams are three-letter abbreviations in a narrow box, where order alone is harder to read and a character is cheap.',
       },
     ],
   },
@@ -594,23 +594,23 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Tap any matchup in the bracket for a full series overview',
-        full:  'Who is playing and how likely each of them is, every game of the series with its date and time and who bats last, what happened when the two clubs met in the season, the tale of the tape, and the players to watch on each side. Most of that existed in pieces scattered around the section and none of it was in one place. On a wide screen it opens as two columns so the whole thing is on one screen; on a phone it stacks.',
+        full:  'Who is playing and how likely each of them is, every game of the series with its date and time and who bats last, what happened when the two teams met in the season, the tale of the tape, and the players to watch on each side. Most of that existed in pieces scattered around the section and none of it was in one place. On a wide screen it opens as two columns so the whole thing is on one screen; on a phone it stacks.',
       },
       {
         short: 'Every regular-season meeting, as it was played, and each one opens',
-        full:  'The five games the two clubs played each other, each as away at home with both scores and the winner in their own color, and each a tap through to that game’s box score. It used to print the date on the left and “SF 13-7” on the right with a hand’s width of nothing between, which never said where the game was and, in a series one club swept, printed that club’s name five times.',
+        full:  'The five games the two teams played each other, each as away at home with both scores and the winner in their own color, and each a tap through to that game’s box score. It used to print the date on the left and “SF 13-7” on the right with a hand’s width of nothing between, which never said where the game was and, in a series one team swept, printed that team’s name five times.',
       },
       {
-        short: 'Away club first, everywhere in the overview',
-        full:  'The schedule reads "BOS @ SF", the team comparison reads "BOS vs SF" and team leaders puts Boston on the left, but the two club panels at the top led with the higher seed: four blocks, one of them the other way round. Away first throughout now, which is also how a baseball line reads.',
+        short: 'Away team first, everywhere in the overview',
+        full:  'The schedule reads "BOS @ SF", the team comparison reads "BOS vs SF" and team leaders puts Boston on the left, but the two team panels at the top led with the higher seed: four blocks, one of them the other way round. Away first throughout now, which is also how a baseball line reads.',
       },
       {
-        short: 'Team leaders, the two clubs side by side with the stat between them',
-        full:  'Batting average, OPS, home runs and RBI, then ERA, strikeouts and innings, laid out the same way as the team comparison above it: one club on the left, one on the right, the stat down the middle. Two separate lists is not a comparison, since reading who has the better ERA meant finding ERA twice. Rate stats use the same qualifier the leaderboards do, so a club’s batting average is not a pinch-hitter who went 2-for-2 in August, and leaders are worked out from the box-score lines played FOR that club rather than from who is on its roster today.',
+        short: 'Team leaders, the two teams side by side with the stat between them',
+        full:  'Batting average, OPS, home runs and RBI, then ERA, strikeouts and innings, laid out the same way as the team comparison above it: one team on the left, one on the right, the stat down the middle. Two separate lists is not a comparison, since reading who has the better ERA meant finding ERA twice. Rate stats use the same qualifier the leaderboards do, so a team’s batting average is not a pinch-hitter who went 2-for-2 in August, and leaders are worked out from the box-score lines played FOR that team rather than from who is on its roster today.',
       },
       {
         short: 'The whole matchup box is the tap target now',
-        full:  'Each club row used to be its own link to that club’s page, which made a box two controls with a strip of nothing between them and left the box itself, the thing you point at, doing nothing. The club links moved into the overview, where there is room to label them properly.',
+        full:  'Each team row used to be its own link to that team’s page, which made a box two controls with a strip of nothing between them and left the box itself, the thing you point at, doing nothing. The team links moved into the overview, where there is room to label them properly.',
       },
       {
         short: 'Fixed: a pop-up opened from a tab could run off the bottom of the screen',
@@ -628,16 +628,16 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'A bracket you can read across the room',
     changes: [
       {
-        short: 'Each club’s chance to win its series is now the row it is written on',
-        full:  'The odds used to be a six-pixel bar under both clubs with a percentage at each end, which meant a bar running red at one end and green at the other: that reads as good-against-bad rather than as San Francisco against Boston. Each club’s chance is now drawn as a field behind its own name, in its own color, with its own number at the end of its own row. Same information, no legend, and the color finally says whose it is.',
+        short: 'Each team’s chance to win its series is now the row it is written on',
+        full:  'The odds used to be a six-pixel bar under both teams with a percentage at each end, which meant a bar running red at one end and green at the other: that reads as good-against-bad rather than as San Francisco against Boston. Each team’s chance is now drawn as a field behind its own name, in its own color, with its own number at the end of its own row. Same information, no legend, and the color finally says whose it is.',
       },
       {
-        short: 'Clubs go by their full names where the column can hold one',
+        short: 'Teams go by their full names where the column can hold one',
         full:  'San Francisco Firebells rather than Firebells, on a wide enough screen. The cut-off is measured rather than picked: below about a thousand pixels each series box is narrow enough that the longest name would ellipsize to “San Francisco Fireb…”, which is worse than the nickname, and the cut-off allows for the Large text setting too, since that grows the name and narrows its column at the same time. The Chance to win it all list keeps nicknames on purpose: the bars are the point of that list, and a city takes a third of the length out of every one of them.',
       },
       {
-        short: 'Club names are half again bigger, and the card is a quarter shorter',
-        full:  'The biggest thing in a series box was a 16px club name, which is smaller than the club names on the card directly underneath it, so nothing in the bracket had any weight. Names are 21px now, the percentages 19px, and the seed, the dates and the season series have dropped back to one quiet size. The published dates and the season series share one line where there used to be three.',
+        short: 'Team names are half again bigger, and the card is a quarter shorter',
+        full:  'The biggest thing in a series box was a 16px team name, which is smaller than the team names on the card directly underneath it, so nothing in the bracket had any weight. Names are 21px now, the percentages 19px, and the seed, the dates and the season series have dropped back to one quiet size. The published dates and the season series share one line where there used to be three.',
       },
       {
         short: 'The championship is a full-height card with the title odds inside it',
@@ -655,12 +655,12 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'Who wins each series, and in how many games. The bracket card carries a single button at the top of it rather than a row of controls under every series: the card is there to draw a bracket, and most readers will never want to predict anything. Pressing it opens the picking on its own, with room to do it properly. On a phone, where the bracket arrives folded up, the button rides in the card’s header and takes you straight there without unfolding anything.',
       },
       {
-        short: 'Two taps per series: the club, then how long',
-        full:  'Pick a club and the lengths appear underneath it in that club’s color: in 2 or in 3 for a semifinal, in 3, 4 or 5 for the final. Asking both halves at once meant four options of equal weight with nothing saying which half you were answering. This says it in the order people say it, and the second question only ever has two or three answers.',
+        short: 'Two taps per series: the team, then how long',
+        full:  'Pick a team and the lengths appear underneath it in that team’s color: in 2 or in 3 for a semifinal, in 3, 4 or 5 for the final. Asking both halves at once meant four options of equal weight with nothing saying which half you were answering. This says it in the order people say it, and the second question only ever has two or three answers.',
       },
       {
         short: 'Your semifinal calls decide the final you are asked about',
-        full:  'Send the Firebells and the Heights through and the championship asks you about the Firebells against the Heights, before either semifinal has been played. It is a bracket, so it flows like one. Once a semifinal is actually decided the real winner takes over, whoever you picked, and if the club you had in the final is not in it any more you are told and asked again.',
+        full:  'Send the Firebells and the Heights through and the championship asks you about the Firebells against the Heights, before either semifinal has been played. It is a bracket, so it flows like one. Once a semifinal is actually decided the real winner takes over, whoever you picked, and if the team you had in the final is not in it any more you are told and asked again.',
       },
       {
         short: 'Your call shows on each series box, and how many agreed',
@@ -706,7 +706,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Every change names the player it is about',
-        full:  'Corrections are matched to a player through every id the league has ever issued them, so somebody who changed clubs mid-season is still one person here rather than a line vanishing from one page and appearing on another. An entry the league published without an id is reported as exactly that and is never guessed at by name.',
+        full:  'Corrections are matched to a player through every id the league has ever issued them, so somebody who changed teams mid-season is still one person here rather than a line vanishing from one page and appearing on another. An entry the league published without an id is reported as exactly that and is never guessed at by name.',
       },
       {
         short: 'The list only ever fills going forward',
@@ -754,8 +754,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'Opening a finished game gave you, before anything else: a ten-column grid, how long the game took, the weather, the umpires’ names, a transcription credit and a revision date. That was 268 pixels of a phone screen, about 43% of the sheet, and none of it is why anyone opens a game. The score is now the biggest thing on the sheet and the story is above the fold.',
       },
       {
-        short: 'The winning club’s row is tinted in its own color',
-        full:  'A line score is twelve numbers and nothing in it said who won except a thin stripe and the color of one figure. The winner’s row now carries a wash of the club’s color, the same one the scoreboard on the home page uses, so the result reads at a glance without any number having to grow. Runs, hits and errors all stay, at the size they were.',
+        short: 'The winning team’s row is tinted in its own color',
+        full:  'A line score is twelve numbers and nothing in it said who won except a thin stripe and the color of one figure. The winner’s row now carries a wash of the team’s color, the same one the scoreboard on the home page uses, so the result reads at a glance without any number having to grow. Runs, hits and errors all stay, at the size they were.',
       },
       {
         short: 'Length, weather, umpires and the rest are one list at the foot of the recap',
@@ -831,7 +831,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'A box score now totals its pitching, the way it has always totaled its batting',
-        full:  'The batting half of a box score ends in a Totals row and the pitching half stopped at the last reliever, so the club’s own line, the hits and runs it gave up and how many pitches it took, was left to be added up by eye. There is a Totals row under the pitchers now, in the same place and the same weight as the batting one. Innings are added as outs rather than as the decimals they print in, so three and a third plus two thirds comes out as the four innings it is instead of 3.3. A column the league has left a gap in shows a dash rather than a total that quietly leaves somebody out.',
+        full:  'The batting half of a box score ends in a Totals row and the pitching half stopped at the last reliever, so the team’s own line, the hits and runs it gave up and how many pitches it took, was left to be added up by eye. There is a Totals row under the pitchers now, in the same place and the same weight as the batting one. Innings are added as outs rather than as the decimals they print in, so three and a third plus two thirds comes out as the four innings it is instead of 3.3. A column the league has left a gap in shows a dash rather than a total that quietly leaves somebody out.',
       },
     ],
   },
@@ -842,11 +842,11 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Who bats last now comes from the league’s own calendar, not from a list typed in here',
-        full:  'The postseason dates on this site were copied from the league’s August announcement into a constant, and nothing had checked them since. The league’s website publishes the same calendar as data, with things the stats feed does not have: the home club for each semifinal game, the first-pitch times, its own page for each game, and the ticket link. That calendar is now mirrored every three hours and the schedule reads it, so a game the league moves moves here too, and the five championship games get their home clubs the moment the finalists are known instead of waiting for a code change.',
+        full:  'The postseason dates on this site were copied from the league’s August announcement into a constant, and nothing had checked them since. The league’s website publishes the same calendar as data, with things the stats feed does not have: the home team for each semifinal game, the first-pitch times, its own page for each game, and the ticket link. That calendar is now mirrored every three hours and the schedule reads it, so a game the league moves moves here too, and the five championship games get their home teams the moment the finalists are known instead of waiting for a code change.',
       },
       {
         short: 'The old list is still there as a floor, and is now checked rather than trusted',
-        full:  'The constant stays as the fallback, because it says "the higher seed bats last in games 1 and 3" rather than naming clubs, so it is still true on a morning when the mirror has not been read. A nightly job now compares the two and goes red if they ever disagree, which is how a moved game reaches a person instead of sitting wrong on the schedule.',
+        full:  'The constant stays as the fallback, because it says "the higher seed bats last in games 1 and 3" rather than naming teams, so it is still true on a morning when the mirror has not been read. A nightly job now compares the two and goes red if they ever disagree, which is how a moved game reaches a person instead of sitting wrong on the schedule.',
       },
     ],
   },
@@ -861,7 +861,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'An error says which position made it',
-        full:  'An error read as "reached first on an error", with the position dropped on the grounds that the box score carries it. The box score carries a count, six errors against a club, and never which of them let a run in. The position is back, in all three of the ways the league spells it, so a throwing error by first and a fielding error by short are told apart. It stays a position rather than a name: the league gives a position, and deciding who was standing there is a guess as soon as somebody changes position mid-game.',
+        full:  'An error read as "reached first on an error", with the position dropped on the grounds that the box score carries it. The box score carries a count, six errors against a team, and never which of them let a run in. The position is back, in all three of the ways the league spells it, so a throwing error by first and a fielding error by short are told apart. It stays a position rather than a name: the league gives a position, and deciding who was standing there is a guess as soon as somebody changes position mid-game.',
       },
     ],
   },
@@ -871,12 +871,12 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'Playoff games say who bats last',
     changes: [
       {
-        short: 'The semifinals now show a home club, matching the league’s own schedule',
-        full:  'The postseason rows on the home page and the schedule listed their two clubs in seed order with no "@" between them, on the grounds that the league had published dates and times and no home team. Its schedule page does carry one, for all six semifinal games: the higher seed bats last in games 1 and 3, the lower seed in game 2. Sep 9 now reads Boston @ San Francisco and Sep 11 reads San Francisco @ Boston, the same as the league lists them, and the scoreboard strip, the schedule and the Next game card all say it the same way.',
+        short: 'The semifinals now show a home team, matching the league’s own schedule',
+        full:  'The postseason rows on the home page and the schedule listed their two teams in seed order with no "@" between them, on the grounds that the league had published dates and times and no home team. Its schedule page does carry one, for all six semifinal games: the higher seed bats last in games 1 and 3, the lower seed in game 2. Sep 9 now reads Boston @ San Francisco and Sep 11 reads San Francisco @ Boston, the same as the league lists them, and the scoreboard strip, the schedule and the Next game card all say it the same way.',
       },
       {
         short: 'The championship still does not, because the league has not said yet',
-        full:  'Those five are listed as "WPBL Championship Game #1" with no clubs on them, so there is no home team to show. They keep printing the two seats in bracket order with no "@" rather than guessing the pattern from the semifinals, and a matchup whose clubs are known while their seed order is not is treated the same way.',
+        full:  'Those five are listed as "WPBL Championship Game #1" with no teams on them, so there is no home team to show. They keep printing the two seats in bracket order with no "@" rather than guessing the pattern from the semifinals, and a matchup whose teams are known while their seed order is not is treated the same way.',
       },
     ],
   },
@@ -891,7 +891,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'It says what it does not know, rather than guessing',
-        full:  'A club is named only once it can no longer change seeds; until then the card shows the seat, "2 seed", the way the schedule does. There is nothing to tap, because the league has published a date and not a fixture, and the card says so instead of looking like a broken link. A game that might never be played, like a deciding game 3, is never the one it heads itself with.',
+        full:  'A team is named only once it can no longer change seeds; until then the card shows the seat, "2 seed", the way the schedule does. There is nothing to tap, because the league has published a date and not a fixture, and the card says so instead of looking like a broken link. A game that might never be played, like a deciding game 3, is never the one it heads itself with.',
       },
     ],
   },
@@ -902,11 +902,11 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'A pitcher who has never played for Los Angeles was listed on their roster',
-        full:  'Emi Saiki was showing as a Queen, a club they have never played a game for: all six batting lines and both pitching lines are New York, and on Sep 4 Saiki threw six innings and won the Heights’ 14-2 over San Francisco. It was not a trade, it was flapping between the two clubs, once each way per game, eleven times. The league lists a second, unidentified "Emi Saiki" in Los Angeles box scores, and the part of the ingest that recognizes a trade took the matching name as one. It now wants the league’s own player id before it will move anybody between clubs, which a real trade always carries, and the roster row is back on New York.',
+        full:  'Emi Saiki was showing as a Queen, a team they have never played a game for: all six batting lines and both pitching lines are New York, and on Sep 4 Saiki threw six innings and won the Heights’ 14-2 over San Francisco. It was not a trade, it was flapping between the two teams, once each way per game, eleven times. The league lists a second, unidentified "Emi Saiki" in Los Angeles box scores, and the part of the ingest that recognizes a trade took the matching name as one. It now wants the league’s own player id before it will move anybody between teams, which a real trade always carries, and the roster row is back on New York.',
       },
       {
-        short: 'Suzu Narasaki was on the wrong club too, from the same night',
-        full:  'Checking every player’s club against the club they last actually played for turned up one more. Suzu Narasaki really was traded, from Los Angeles to New York on Aug 27, and has played for the Heights ever since. The same Sep 5 Los Angeles box score that moved Saiki moved Narasaki back, within the same minute. Both are corrected, and the check now comes back clean for all 118 players.',
+        short: 'Suzu Narasaki was on the wrong team too, from the same night',
+        full:  'Checking every player’s team against the team they last actually played for turned up one more. Suzu Narasaki really was traded, from Los Angeles to New York on Aug 27, and has played for the Heights ever since. The same Sep 5 Los Angeles box score that moved Saiki moved Narasaki back, within the same minute. Both are corrected, and the check now comes back clean for all 118 players.',
       },
     ],
   },
@@ -916,8 +916,8 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'Every player in a box score gets their name back',
     changes: [
       {
-        short: 'A player who has changed clubs is named in the games they played before the move',
-        full:  'A box score identifies its players by an id and nothing else, and the game page was looking those ids up against the two clubs’ rosters as they stand today. Anybody whose roster row had moved on was simply missing, and the name came out as a dash. On the Sep 4 game, New York 14 San Francisco 2, that was the winning pitcher: a dash on the decision line, a dash under a blank portrait as a Star of the Game, and a dash in the pitching table, on a night they threw six innings and struck out four. The page now looks names up against the whole league, which is the only list that can answer a question about who played in a game last month.',
+        short: 'A player who has changed teams is named in the games they played before the move',
+        full:  'A box score identifies its players by an id and nothing else, and the game page was looking those ids up against the two teams’ rosters as they stand today. Anybody whose roster row had moved on was simply missing, and the name came out as a dash. On the Sep 4 game, New York 14 San Francisco 2, that was the winning pitcher: a dash on the decision line, a dash under a blank portrait as a Star of the Game, and a dash in the pitching table, on a night they threw six innings and struck out four. The page now looks names up against the whole league, which is the only list that can answer a question about who played in a game last month.',
       },
     ],
   },
@@ -958,8 +958,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'The strip at the top of the home page has always been the feed’s games, and the feed’s games stop on Sep 6. From Sep 7 it would have been six weeks of finished scores with nothing ahead of it, in the one week of the season you are most likely to open it for. It now carries the postseason dates the league published, in the same shape: Semifinal game 1 on Sep 9, the other on Sep 10, and so on into the championship. They are drawn with a dashed outline, because they are dates rather than fixtures the league has published a page for, and there is nothing to tap yet.',
       },
       {
-        short: 'And it names the clubs, because the matchups are already settled',
-        full:  'San Francisco have the 1 seed and Boston the 4, so Semifinal A is San Francisco against Boston. New York and Los Angeles are still arguing over 2 and 3, which sounds like it leaves the other semifinal open and does not: 2 plays 3, so whoever wins that argument, those two are playing each other. The schedule and the scoreboard now say so, and mark the pairing as one whose seeding is still to come rather than pretending to know which club is the higher seed.',
+        short: 'And it names the teams, because the matchups are already settled',
+        full:  'San Francisco have the 1 seed and Boston the 4, so Semifinal A is San Francisco against Boston. New York and Los Angeles are still arguing over 2 and 3, which sounds like it leaves the other semifinal open and does not: 2 plays 3, so whoever wins that argument, those two are playing each other. The schedule and the scoreboard now say so, and mark the pairing as one whose seeding is still to come rather than pretending to know which team is the higher seed.',
       },
       {
         short: 'A deciding game stops being marked “if necessary” once it is necessary',
@@ -970,19 +970,19 @@ export const ENTRIES: ChangelogEntry[] = [
   {
     version: '1.66.0',
     date:    '2026-09-04',
-    title:   'It only loads once now, and the club chart moves',
+    title:   'It only loads once now, and the team chart moves',
     changes: [
       {
-        short: 'Tapping between clubs is instant after the first visit',
-        full:  'The four club buttons at the top of a team page exist to be tapped back and forth, and every tap fetched that club’s roster, lineup history and pitching usage again, so going back to a club you had just looked at spun exactly as long as the first time, on numbers that had not changed. Each club is kept for the rest of your visit and the page repaints from that immediately, then quietly checks for anything new behind what you are already reading. The first visit to a club still loads, once.',
+        short: 'Tapping between teams is instant after the first visit',
+        full:  'The four team buttons at the top of a team page exist to be tapped back and forth, and every tap fetched that team’s roster, lineup history and pitching usage again, so going back to a team you had just looked at spun exactly as long as the first time, on numbers that had not changed. Each team is kept for the rest of your visit and the page repaints from that immediately, then quietly checks for anything new behind what you are already reading. The first visit to a team still loads, once.',
       },
       {
         short: 'Player cards reopen instantly too',
         full:  'A player card is opened from a leaderboard, which is a list of twenty of them: open one, read it, close it, open the next, come back to the first. Every one of those was three fresh database reads behind a spinner. The same treatment applies, and it needed one extra piece: closing the card throws it away entirely, so reopening is a fresh start rather than a change of player, and the card has to reach for what it already knows before it draws anything at all.',
       },
       {
-        short: 'The club profile chart now moves from one club to the next',
-        full:  'The six-sided shape on a team page used to cut straight from one club to another. It now slides between them over about a third of a second. This is not decoration: the whole claim of that chart is that a club has a recognizable silhouette, and cutting between two of them gives you two pictures to remember and compare, where sliding shows you the difference itself. Watching the Speed spoke collapse as you go from New York to San Francisco says more than either shape does standing still. Turned off automatically if your device asks for reduced motion.',
+        short: 'The team profile chart now moves from one team to the next',
+        full:  'The six-sided shape on a team page used to cut straight from one team to another. It now slides between them over about a third of a second. This is not decoration: the whole claim of that chart is that a team has a recognizable silhouette, and cutting between two of them gives you two pictures to remember and compare, where sliding shows you the difference itself. Watching the Speed spoke collapse as you go from New York to San Francisco says more than either shape does standing still. Turned off automatically if your device asks for reduced motion.',
       },
       {
         short: 'The live scoreboard is deliberately left out of all this',
@@ -996,20 +996,20 @@ export const ENTRIES: ChangelogEntry[] = [
     title:   'The Contact axis now measures contact',
     changes: [
       {
-        short: 'Contact on the club profile chart is swing-and-miss rate, not strikeout rate',
-        full:  'The six-sided chart on a team page has an axis called Contact, and until today it was drawn from how often a club struck out. That is not the same thing, and the number that settles it is this: 38 per cent of strikeouts in this league are called, with no swing taken at all. So an axis named Contact was, two times in five, counting an at-bat where nobody tried to make any. It now uses whiff rate, swings and misses as a share of swings, where every term in the fraction is a swing and taking a pitch cannot enter it. San Francisco read 11.1 per cent before and 12.8 per cent now, and moved from second in the league to first.',
+        short: 'Contact on the team profile chart is swing-and-miss rate, not strikeout rate',
+        full:  'The six-sided chart on a team page has an axis called Contact, and until today it was drawn from how often a team struck out. That is not the same thing, and the number that settles it is this: 38 per cent of strikeouts in this league are called, with no swing taken at all. So an axis named Contact was, two times in five, counting an at-bat where nobody tried to make any. It now uses whiff rate, swings and misses as a share of swings, where every term in the fraction is a swing and taking a pitch cannot enter it. San Francisco read 11.1 per cent before and 12.8 per cent now, and moved from second in the league to first.',
       },
       {
-        short: 'It also separates the clubs better than the old number did',
-        full:  'The reason the axis was a strikeout rate in the first place was spread: a chart where all four clubs sit on the middle ring says nothing, and stating this as a contact percentage does exactly that, putting the league between 79 and 87 per cent. Whiff rate turns out to spread the four clubs wider than strikeout rate did, 50 per cent against 41. So the change costs nothing on the thing the old choice was protecting. It also stops Contact and Eye quietly measuring the same trait: a club that takes a lot of pitches draws more walks AND takes more called strikeouts, so two of the six spokes were partly the same fact.',
+        short: 'It also separates the teams better than the old number did',
+        full:  'The reason the axis was a strikeout rate in the first place was spread: a chart where all four teams sit on the middle ring says nothing, and stating this as a contact percentage does exactly that, putting the league between 79 and 87 per cent. Whiff rate turns out to spread the four teams wider than strikeout rate did, 50 per cent against 41. So the change costs nothing on the thing the old choice was protecting. It also stops Contact and Eye quietly measuring the same trait: a team that takes a lot of pitches draws more walks AND takes more called strikeouts, so two of the six spokes were partly the same fact.',
       },
       {
-        short: 'The chart refuses to draw rather than invent a club that never swung',
-        full:  'The pitch data arrives from a different read than the box scores, so it can fail on its own. A club with no swings would score a whiff rate of zero, and on an axis where lower is better, zero is the furthest-out spoke there is. The failure would not have looked like missing data, it would have looked like a club that was untouchable at the one thing that could not be measured. If any club has no swings on file, the chart shows its placeholder instead.',
+        short: 'The chart refuses to draw rather than invent a team that never swung',
+        full:  'The pitch data arrives from a different read than the box scores, so it can fail on its own. A team with no swings would score a whiff rate of zero, and on an axis where lower is better, zero is the furthest-out spoke there is. The failure would not have looked like missing data, it would have looked like a team that was untouchable at the one thing that could not be measured. If any team has no swings on file, the chart shows its placeholder instead.',
       },
       {
         short: 'Further out is better, on every axis, and now there is a test saying so',
-        full:  'Two of the six axes are the kind where a smaller number is a better club, and the chart has always handled that when working out how long to draw a spoke. Nothing checked it, though, and a mistake there does not look like a bug: it draws a club’s worst trait as its best and looks entirely normal doing it. Every axis is now covered by a test that makes one club genuinely better at one thing and insists the spoke grows, the rank goes to first, and the underlying number moved the way the axis claims it should.',
+        full:  'Two of the six axes are the kind where a smaller number is a better team, and the chart has always handled that when working out how long to draw a spoke. Nothing checked it, though, and a mistake there does not look like a bug: it draws a team’s worst trait as its best and looks entirely normal doing it. Every axis is now covered by a test that makes one team genuinely better at one thing and insists the spoke grows, the rank goes to first, and the underlying number moved the way the axis claims it should.',
       },
     ],
   },
@@ -1028,7 +1028,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The next game card says when in plain words, at the top',
-        full:  'The countdown read 05h 52m 44s in a block under the two clubs, which is a launch console rather than a fixture card: the only part moving was the least useful digit on it. It now reads "in 5h 52m" beside the start time on the card’s own title line, so "Next game, Today, 4:30 PM, in 5h 52m" is one sentence rather than three parts scattered down a card. The seconds are gone and nothing is lost, because nobody was reading them.',
+        full:  'The countdown read 05h 52m 44s in a block under the two teams, which is a launch console rather than a fixture card: the only part moving was the least useful digit on it. It now reads "in 5h 52m" beside the start time on the card’s own title line, so "Next game, Today, 4:30 PM, in 5h 52m" is one sentence rather than three parts scattered down a card. The seconds are gone and nothing is lost, because nobody was reading them.',
       },
       {
         short: 'The last game card shows the score while it is closed',
@@ -1036,7 +1036,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Both game cards are drawn as one thing now',
-        full:  'They sit one above the other and were drawing the same two parts three different ways between them: club rows as a color band on one card and as small tinted pills on the other, and a last row as a shaded footer on one and a hairline plus a link on the other. Both now use one shape. What stays different is the half that means something: the next game tints both clubs because a fixture has two equals in it, and the last game tints only the winner.',
+        full:  'They sit one above the other and were drawing the same two parts three different ways between them: team rows as a color band on one card and as small tinted pills on the other, and a last row as a shaded footer on one and a hairline plus a link on the other. Both now use one shape. What stays different is the half that means something: the next game tints both teams because a fixture has two equals in it, and the last game tints only the winner.',
       },
       {
         short: 'On a phone, every page opens on the page instead of three headings saying the same thing',
@@ -1070,23 +1070,23 @@ export const ENTRIES: ChangelogEntry[] = [
   {
     version: '1.62.0',
     date:    '2026-09-03',
-    title:   'Every club gets a shape, and the schedule runs to the final',
+    title:   'Every team gets a shape, and the schedule runs to the final',
     changes: [
       {
-        short: 'Every club drawn as a shape, on its own page and all four together on Teams',
-        full:  'The standings say who is winning and the team stats card says how much of each thing a club did. Neither tells you what KIND of team it is: that New York run on a fifth of their times on first while San Francisco almost never do. Six traits, drawn as the radial chart a video game would use for a character. Power is extra bases, Contact is how rarely they strike out, Eye is walks, Speed is steals, Arms is how often the pitchers miss bats, and Glove is unearned runs allowed. The middle ring is the league average, so the shape is read against the rest of the league rather than in a vacuum. A club’s own page draws that club; the Teams tab overlays all four, because there the comparison is the point. Two axes that seem obvious are missing on purpose: every club’s ERA is within nine per cent of every other, and every fielding percentage within two, so both would have drawn four spokes of the same length and said nothing.',
+        short: 'Every team drawn as a shape, on its own page and all four together on Teams',
+        full:  'The standings say who is winning and the team stats card says how much of each thing a team did. Neither tells you what KIND of team it is: that New York run on a fifth of their times on first while San Francisco almost never do. Six traits, drawn as the radial chart a video game would use for a character. Power is extra bases, Contact is how rarely they strike out, Eye is walks, Speed is steals, Arms is how often the pitchers miss bats, and Glove is unearned runs allowed. The middle ring is the league average, so the shape is read against the rest of the league rather than in a vacuum. A team’s own page draws that team; the Teams tab overlays all four, because there the comparison is the point. Two axes that seem obvious are missing on purpose: every team’s ERA is within nine per cent of every other, and every fielding percentage within two, so both would have drawn four spokes of the same length and said nothing.',
       },
       {
         short: 'The schedule runs to the championship instead of stopping on Sep 6',
-        full:  'A postseason game needs two clubs, and nobody knows who plays whom until the last regular-season game sets the seeds, so the league’s feed carries no rows for it and the schedule tab simply ended at the last regular-season day. It now runs through the championship’s game 5 on Sep 22, from the calendar the league published on Aug 24. A row names a seed rather than a club until that seed can no longer move, so it says “1 seed” until the club holding it is actually locked in. Games that are only played if a series is still alive are marked, and disappear once the series is won. When the league draws the real bracket, its own games take these places automatically.',
+        full:  'A postseason game needs two teams, and nobody knows who plays whom until the last regular-season game sets the seeds, so the league’s feed carries no rows for it and the schedule tab simply ended at the last regular-season day. It now runs through the championship’s game 5 on Sep 22, from the calendar the league published on Aug 24. A row names a seed rather than a team until that seed can no longer move, so it says “1 seed” until the team holding it is actually locked in. Games that are only played if a series is still alive are marked, and disappear once the series is won. When the league draws the real bracket, its own games take these places automatically.',
       },
       {
         short: 'Search a player by their number',
-        full:  'Type 7 in the search box and you get every player in the league wearing it, one per club, grouped by club. The hash is optional, so “7” and “#7” both work. A single digit is enough, which it is not for a name, because no name contains a number and so there is nothing else it could mean. Every search row now shows the player’s number beside their position and club. Players who have not been issued a number cannot be found this way, which is 49 of the 119 on the league’s books.',
+        full:  'Type 7 in the search box and you get every player in the league wearing it, one per team, grouped by team. The hash is optional, so “7” and “#7” both work. A single digit is enough, which it is not for a name, because no name contains a number and so there is nothing else it could mean. Every search row now shows the player’s number beside their position and team. Players who have not been issued a number cannot be found this way, which is 49 of the 119 on the league’s books.',
       },
       {
         short: 'A team’s leaders in OPS and ERA now need enough playing time',
-        full:  'The rate leaders on a team page had no minimum at all, so one at-bat and one hit was the best OPS on the club and a single out without conceding was the best ERA. Two of the four teams were being led in ERA by somebody who had thrown exactly one inning, and one team’s best hitter had nineteen trips to the plate. Both lists now use the same qualifying bar as the league leaderboards, which scales with how far the season has gone, and the bar is printed beside the heading so it is clear why a hot week does not put somebody on the list. Home runs, RBI, strikeouts and innings are unchanged: nobody hits four home runs in a cameo.',
+        full:  'The rate leaders on a team page had no minimum at all, so one at-bat and one hit was the best OPS on the team and a single out without conceding was the best ERA. Two of the four teams were being led in ERA by somebody who had thrown exactly one inning, and one team’s best hitter had nineteen trips to the plate. Both lists now use the same qualifying bar as the league leaderboards, which scales with how far the season has gone, and the bar is printed beside the heading so it is clear why a hot week does not put somebody on the list. Home runs, RBI, strikeouts and innings are unchanged: nobody hits four home runs in a cameo.',
       },
       {
         short: 'A team page a phone can reach the bottom of',
@@ -1124,7 +1124,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Both teams’ box scores side by side on a wide screen',
-        full:  'A box score is two teams, and this one showed you one of them with a switch to see the other. That was a decision about width rather than about baseball: the card was a narrow column, and the second club could only live behind a control. On a wide screen both now sit next to each other and the switch is gone, so comparing the two starting pitchers is a glance instead of two taps and a memory. Phones and smaller windows keep the switch, which is right for them.',
+        full:  'A box score is two teams, and this one showed you one of them with a switch to see the other. That was a decision about width rather than about baseball: the card was a narrow column, and the second team could only live behind a control. On a wide screen both now sit next to each other and the switch is gone, so comparing the two starting pitchers is a glance instead of two taps and a memory. Phones and smaller windows keep the switch, which is right for them.',
       },
       {
         short: 'Player names in the box score stopped being cut off',
@@ -1190,19 +1190,19 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'What the last five games actually decide, under the standings table',
-        full:  'All four clubs are already in the postseason, so the table has been showing a race for a place nobody can miss. What the remaining games decide is the ORDER, which sets the semifinals: first plays fourth and second plays third. There is now a card under the table giving each club its seed, how many wins or rivals\u2019 losses it still needs to lock that seed, and the club it would draw in the semifinals. It had been available only to readers who had turned experimental features on, which with five games left was nobody who needed it.',
+        full:  'All four teams are already in the postseason, so the table has been showing a race for a place nobody can miss. What the remaining games decide is the ORDER, which sets the semifinals: first plays fourth and second plays third. There is now a card under the table giving each team its seed, how many wins or rivals\u2019 losses it still needs to lock that seed, and the team it would draw in the semifinals. It had been available only to readers who had turned experimental features on, which with five games left was nobody who needed it.',
       },
       {
         short: 'It names the one game left that can still move the order',
-        full:  'A magic number says what a club needs and never says when it gets settled. The card now names the remaining games between two clubs who are next to each other in the table and whose order is still genuinely open, which as of today is exactly one: Heights at Queens on Sep 3. A game between clubs already separated is left off, however good the fixture, because it cannot change anybody\u2019s seed.',
+        full:  'A magic number says what a team needs and never says when it gets settled. The card now names the remaining games between two teams who are next to each other in the table and whose order is still genuinely open, which as of today is exactly one: Heights at Queens on Sep 3. A game between teams already separated is left off, however good the fixture, because it cannot change anybody\u2019s seed.',
       },
       {
-        short: 'The bottom club gets a number instead of a sentence',
-        full:  'It used to read \u201cCan still reach 3rd\u201d, which answered a different question from the rest of the column and was the longest line on the card. It now reads \u201c5 to reach 3rd\u201d, counted the same way as every other row: the Hunters need their own wins plus the Heights\u2019 losses to add up to five, which is every game both clubs have left.',
+        short: 'The bottom team gets a number instead of a sentence',
+        full:  'It used to read \u201cCan still reach 3rd\u201d, which answered a different question from the rest of the column and was the longest line on the card. It now reads \u201c5 to reach 3rd\u201d, counted the same way as every other row: the Hunters need their own wins plus the Heights\u2019 losses to add up to five, which is every game both teams have left.',
       },
       {
         short: 'The card fits the phone it is on again',
-        full:  'It was built before the section was redrawn at desktop scale and had kept fixed pixel widths around text that is now a quarter larger, so a column overflowed, a row wrapped onto two lines and \u201cvs BOS\u201d was cut to \u201cvs B\u201d. On a 320-pixel phone the club names had been squeezed out altogether. Every column now scales with the text, including at the Large text setting, and the record column steps aside on a phone since the table directly above it carries the same four records.',
+        full:  'It was built before the section was redrawn at desktop scale and had kept fixed pixel widths around text that is now a quarter larger, so a column overflowed, a row wrapped onto two lines and \u201cvs BOS\u201d was cut to \u201cvs B\u201d. On a 320-pixel phone the team names had been squeezed out altogether. Every column now scales with the text, including at the Large text setting, and the record column steps aside on a phone since the table directly above it carries the same four records.',
       },
     ],
   },
@@ -1221,7 +1221,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Schedule, Standings and Teams are no longer stretched',
-        full:  'Those three pages are lists, and their column had grown wider than the words in it: a club name on the left of a card with its record marooned at the far right, a schedule row with a gulf between the matchup and the time. The column is now sized against the type again. Home and the stats table keep their full width, because unlike a list they have somewhere to put it: another scoreboard game, more stat columns.',
+        full:  'Those three pages are lists, and their column had grown wider than the words in it: a team name on the left of a card with its record marooned at the far right, a schedule row with a gulf between the matchup and the time. The column is now sized against the type again. Home and the stats table keep their full width, because unlike a list they have somewhere to put it: another scoreboard game, more stat columns.',
       },
       {
         short: 'Large text can go further before anything clips',
@@ -1240,7 +1240,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'The next-game card now shows form and a season comparison',
-        full:  'It had two clubs, two records and a countdown, and about a third of it was blank. It now carries each club\u2019s season as a run of dots, oldest on the left, green for a win and a red ring for a loss, with the current streak beside it once it reaches three. Under that are three bars comparing the two on runs per game, OPS and ERA, which is the same comparison Game Center draws for a game that has not been played, cut down to the three that matter. Between them they answer the two things anyone asks before a first pitch: how good are these clubs, and how are they going right now.',
+        full:  'It had two teams, two records and a countdown, and about a third of it was blank. It now carries each team\u2019s season as a run of dots, oldest on the left, green for a win and a red ring for a loss, with the current streak beside it once it reaches three. Under that are three bars comparing the two on runs per game, OPS and ERA, which is the same comparison Game Center draws for a game that has not been played, cut down to the three that matter. Between them they answer the two things anyone asks before a first pitch: how good are these teams, and how are they going right now.',
       },
       {
         short: 'The bracket folds away on a phone, with its answer left showing',
@@ -1260,7 +1260,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The scoreboard no longer opens on two bare numerals in the corner',
-        full:  'The strip starts at the most recent result, and the game before that one was cut off at the left edge showing only its score column: a \u201c6\u201d over a \u201c10\u201d with no badge or club beside them, which read as something broken rather than as a hint that there is more to scroll. The soft edge over it is now measured against the card it has to cover instead of being a fixed 24 pixels, and it reaches the bottom of the strip, where a bright corner of that card used to sit below it.',
+        full:  'The strip starts at the most recent result, and the game before that one was cut off at the left edge showing only its score column: a \u201c6\u201d over a \u201c10\u201d with no badge or team beside them, which read as something broken rather than as a hint that there is more to scroll. The soft edge over it is now measured against the card it has to cover instead of being a fixed 24 pixels, and it reaches the bottom of the strip, where a bright corner of that card used to sit below it.',
       },
       {
         short: 'The postseason odds moved into the empty half of the bracket',
@@ -1351,7 +1351,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'A page for the league itself, starting with where its players are from',
-        full:  'Everything on this section is a game, a club or a player, so anything about the league as a whole had nowhere to live. /wpbl/league is that page, and it opens with the one fact about the WPBL that needs no season to be true: all 118 players and the towns they come from, by country. Sixty-four from the United States, eighteen from Canada, nine each from Mexico, Australia and Japan, four from South Korea, and one each from Venezuela, the United Kingdom, France, Puerto Rico and Curacao. The youngest player in the league is 18 and the oldest is 40. It is in the footer, and every name on it opens that player\u2019s page. Each country folds, and one press closes the lot if you would rather read the eleven totals on their own.',
+        full:  'Everything on this section is a game, a team or a player, so anything about the league as a whole had nowhere to live. /wpbl/league is that page, and it opens with the one fact about the WPBL that needs no season to be true: all 118 players and the towns they come from, by country. Sixty-four from the United States, eighteen from Canada, nine each from Mexico, Australia and Japan, four from South Korea, and one each from Venezuela, the United Kingdom, France, Puerto Rico and Curacao. The youngest player in the league is 18 and the oldest is 40. It is in the footer, and every name on it opens that player\u2019s page. Each country folds, and one press closes the lot if you would rather read the eleven totals on their own.',
       },
       {
         short: 'Reading, highlights and the archive moved off the home page',
@@ -1363,7 +1363,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'The watch parties for all eleven postseason games are up on Discord',
-        full:  'Every game of the bracket has a Discord event already, named for its slot (\u201cSemifinal A Game 1\u2019) rather than for clubs nobody knows yet, because an event is only worth having if you can RSVP to it in advance. Each one renames itself as the bracket fills in, follows a first pitch that moves, and disappears if a series is clinched before it is needed.',
+        full:  'Every game of the bracket has a Discord event already, named for its slot (\u201cSemifinal A Game 1\u2019) rather than for teams nobody knows yet, because an event is only worth having if you can RSVP to it in advance. Each one renames itself as the bracket fills in, follows a first pitch that moves, and disappears if a series is clinched before it is needed.',
       },
       {
         short: 'The per-7 ERA notice says how to switch back',

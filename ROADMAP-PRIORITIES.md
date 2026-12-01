@@ -63,7 +63,7 @@ until the league publishes one.
 | When | What | Source |
 |---|---|---|
 | Nov 9 to 20 | Exclusive re-signing window, closed | [Explainer](https://www.womensprobaseballleague.com/2026/11/09/2027-wpbl-roster-composition-explainer/) |
-| Nov 21 to 22 | Re-signings revealed after the window; all final, Boston at 7 (confirmed Nov 23) | Club posts (`RESIGN_ANNOUNCEMENTS_UNTIL`) |
+| Nov 21 to 22 | Re-signings revealed after the window; all final, Boston at 7 (confirmed Nov 23) | Team posts (`RESIGN_ANNOUNCEMENTS_UNTIL`) |
 | **Dec 15, 11:59 p.m. ET** | Draft applications close | [Application](https://www.womensprobaseballleague.com/2027-player-draft-application/) |
 | By Jan 22, 2027 | Applicants hear whether they are eligible | Application |
 | Late Feb to early Mar | Draft combine, no day or place yet | Application |
@@ -75,9 +75,9 @@ until the league publishes one.
 What that asks of the site, in order, each done before its date:
 
 - ✅ **The roster model** (Nov 22): drafted and unsigned, signed and released, newcomers by name, each
-  entered from /admin → Rosters; "Not announced" until a club's reveals end.
+  entered from /admin → Rosters; "Not announced" until a team's reveals end.
 - **The draft hub on `/wpbl/rosters`** (by Dec 15): these dates and the application link, the 40-pick
-  board with traded picks, the eligible pool with 2026 lines, each club's positions.
+  board with traded picks, the eligible pool with 2026 lines, each team's positions.
 - **Newcomers** (January): how a player with no feed id gets a page and a World Cup link, how a move
   recorded by name joins that player's id, and how both later merge with the feed's player.
 - **Draft night** (by mid-February): fast pick entry, a push per pick, a live board, rehearsed on a
@@ -206,39 +206,39 @@ Stats controls.
 ## When the league announces a second season
 
 Started by the announcement (teams, cities, dates), not by the calendar: each needs the real shape
-of 2027. Reports say the four clubs move to their home cities and two expansion clubs join; none of
+of 2027. Reports say the four teams move to their home cities and two expansion teams join; none of
 that is confirmed. Detail in *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 
 **Home's 2027 Rosters card** ([`home/RostersCard.tsx`](src/wpbl/home/RostersCard.tsx), shipped Nov 9,
 2026 for the re-signing window) grows one phase at a time, each only once the league publishes it.
 Since Nov 28 it counts toward 20 (kept, drafted, signed, plus picks held) and names the next date in
 `MILESTONES_2027`; add the combine and draft days there when the league names them. Still to come:
-the draft itself (picks by round, each club's count toward 20); free
+the draft itself (picks by round, each team's count toward 20); free
 agency (the same count); then the schedule, when the card becomes Opening Day and
 `offseasonByCalendar` starts turning Home back. The move kinds and the dates so far are in "The
 2027 offseason calendar" at the top.
 
 20. **The home-park era** (build): park factors from our own run-expectancy table, home and road
     splits, a page per venue, road trips. None of it could exist while every game was in Springfield.
-21. **The press box** (build): game notes before every game, the pack a club hands broadcasters and
+21. **The press box** (build): game notes before every game, the pack a team hands broadcasters and
     writers. The links it earns are the SEO brake.
 22. **Fantasy** (to explore): a free season-long game scored by run value. Only with enough players
     to draft from.
 23. **Projections and a season simulator** (started Nov 20, 2026, owner-only on /admin → Projections):
-    returning production per club, and player projections regressed by points measured from the
+    returning production per team, and player projections regressed by points measured from the
     season's own talent spread, World Cup lines translated and weighted, a simulated season's range.
     Grows with the rosters, each step when the league fills them in, not on a date:
     - **each roster move**: nothing to do, the tab reads `heldPlayers` (every kind of move); check that the
       re-signed, drafted and signed players all project (a drafted player with no WPBL or World Cup
       line projects as league average and should read as such). Checked Nov 24, 2026 at 37 held
       (re-signings and the Zettlemoyer trade): every one has a 2026 line of 10 PA or BF and projects.
-      A trade counts as an addition to the new club in Returning production, not only a loss to the old;
-    - **the draft** (10 rounds): a replacement-level prior for players with no line, so a club's
+      A trade counts as an addition to the new team in Returning production, not only a loss to the old;
+    - **the draft** (10 rounds): a replacement-level prior for players with no line, so a team's
       depth is not priced at league average; team strength as projected runs over a depth chart;
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
-      bracket), and the call on going public, with a plain line on how noisy a 15-game club season is;
-    - **the schedule and club count**: the season simulator on the real schedule (expansion
-      clubs included), then "sim this matchup".
+      bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
+    - **the schedule and team count**: the season simulator on the real schedule (expansion
+      teams included), then "sim this matchup".
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.
 
 ## Later, when there is room
@@ -259,6 +259,8 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
   doubleheaders and stretches Nov 20, v1.250.0; no series, which the WPBL regular season lacks). Firsts ✅ (Nov 9, v1.216.0; runners' plays Nov 10, v1.232.0).
 - The Visuals list, the data-mining backlog, portrait rights. *ROADMAP-WPBL.*
 - UI overhaul phases 4 (motion) and 5 (styling engine).
+- **Team rename in code**: every `club` identifier (about 2,400 in 206 files) to `team`, in one pull
+  request once the redesign has merged and no other branch is open. *[docs/TEAM_RENAME.md](docs/TEAM_RENAME.md).*
 
 ## Parked, and why
 

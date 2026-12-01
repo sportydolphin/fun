@@ -56,7 +56,7 @@ describe('lineScoreBlock', () => {
     ].join('\n'))
   })
 
-  it('abbreviates the clubs, so the block stays inside a phone', () => {
+  it('abbreviates the teams, so the block stays inside a phone', () => {
     const block = lineScoreBlock(game(), recap(), TEAMS)
     expect(block).not.toContain('Boston Hunters')
     expect(Math.max(...block.split('\n').map(l => l.length))).toBeLessThan(48)
@@ -93,7 +93,7 @@ describe('lineScoreBlock', () => {
     expect(lines[3]).not.toContain('X')
   })
 
-  it('falls back to the club name when a team is missing from the map', () => {
+  it('falls back to the team name when a team is missing from the map', () => {
     expect(lineScoreBlock(game(), recap(), new Map())).toContain('Boston Hunters')
   })
 })

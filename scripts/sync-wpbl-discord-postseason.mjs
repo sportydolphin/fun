@@ -8,7 +8,7 @@
  * So they go up as placeholders ("Semifinal A Game 1", "Championship Game 5") and this
  * script does the three things that placeholder then needs, every few hours:
  *
- *   1. NAMES:   rewrites each one to "<round> Game N: Away vs Home" once the clubs are
+ *   1. NAMES:   rewrites each one to "<round> Game N: Away vs Home" once the teams are
  *               known, matching the "Los Angeles vs New York" shape of the regular-season
  *               events. Home/away comes from the published game row; between the last
  *               semifinal out and the league publishing the final's schedule it falls back
@@ -57,7 +57,7 @@ const HERE = dirname(fileURLToPath(import.meta.url))
  * The bracket, as a fact about the season rather than something inferred. Reading the
  * series length off "how many Game N events exist" would work exactly once: the first
  * deletion shortens the list and the next run would compute a best-of-2.
- * 2026: four clubs, both semifinals best-of-3, the championship best-of-5.
+ * 2026: four teams, both semifinals best-of-3, the championship best-of-5.
  */
 export const ROUNDS = Object.freeze([
   { key: 'semi-a', label: 'Semifinal A', bestOf: 3 },
@@ -111,11 +111,11 @@ export function parseSlot(name) {
  *
  * WHY THIS EXISTS. The board links each game to its watch party through
  * scripts/wpbl-event-urls.json, which is keyed on the stats feed's `api_game_id`, and that feed
- * carries no postseason row until the game has two clubs on it, which for the championship is
+ * carries no postseason row until the game has two teams on it, which for the championship is
  * days before it is played. So every postseason fixture on the board fell back to the generic
  * events link, and the three semifinal games it listed all pointed at one unrelated event.
  *
- * A slot has an identity before it has clubs, which is the whole reason these events can be
+ * A slot has an identity before it has teams, which is the whole reason these events can be
  * created early, so the map gets a second key per event in that identity. Written in the website
  * calendar's words ('semifinal' / 'championship', an 'A' or 'B', a game number), because that is
  * the vocabulary of the table the board reads postseason fixtures from; the `semi-a` / `final`
@@ -132,7 +132,7 @@ export function postseasonSlotKey(roundKey, game) {
   return m ? `postseason:semifinal:${m[1].toUpperCase()}:${game}` : null
 }
 
-/** Both clubs of a game, order-independent, so the two ends of a series group together. */
+/** Both teams of a game, order-independent, so the two ends of a series group together. */
 function seriesKey(game) {
   return [game.home_team_id, game.away_team_id].sort().join('|')
 }
@@ -143,7 +143,7 @@ function iso(ms) { return new Date(ms).toISOString() }
 
 /**
  * Work out what the bracket's events should look like. Pure: takes the guild's events, the
- * whole games table and the club cities, returns the actions to run and the lines to log.
+ * whole games table and the team cities, returns the actions to run and the lines to log.
  *
  * Actions are { kind: 'delete' | 'patch' | 'link' | 'unlink' } and are already in the order
  * they should be applied.
@@ -199,7 +199,7 @@ export function planPostseasonSync({ events = [], games = [], cities = new Map()
     return r && r.w + r.l ? r.w / (r.w + r.l) : 0
   }
 
-  // ── Group the published postseason games into series, one per pair of clubs ──
+  // ── Group the published postseason games into series, one per pair of teams ──
   const series = new Map()
   for (const g of postGames) {
     const key = seriesKey(g)
@@ -243,7 +243,7 @@ export function planPostseasonSync({ events = [], games = [], cities = new Map()
     }
   }
 
-  /** The club that has already won the series, or null while it is still live. */
+  /** The team that has already won the series, or null while it is still live. */
   const clinched = s => {
     if (!s) return null
     const bestOf = ROUND_BY_KEY.get(seriesRound.get(s.key))?.bestOf ?? 0
@@ -305,7 +305,7 @@ export function planPostseasonSync({ events = [], games = [], cities = new Map()
     } else if (slot.roundKey === 'final' && provisional) {
       away = provisional.away
       home = provisional.home
-      source = 'provisional (semifinal winners, host club a guess)'
+      source = 'provisional (semifinal winners, host team a guess)'
     }
 
     const body = {}
@@ -408,7 +408,7 @@ async function main() {
 
   /**
    * Every game, paged. A bare .select() stops at 1000 rows with no error, and this one
-   * feeds both the series win counts and each club's regular-season record, so a silent
+   * feeds both the series win counts and each team's regular-season record, so a silent
    * prefix would decide a series that is still being played (see CLAUDE.md).
    */
   /**

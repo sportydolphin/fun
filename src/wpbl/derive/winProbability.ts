@@ -29,7 +29,7 @@ import type { WpblGame, WpblRunValuePlay } from '../types'
  * always returns the same number, which matters for a chart somebody might screenshot.
  *
  * WHAT IT DOES NOT KNOW. It is team-neutral, like every published win-probability model: it
- * has no idea who is pitching, who is up, or that one club has outscored the league by fifty
+ * has no idea who is pitching, who is up, or that one team has outscored the league by fifty
  * runs. It is a statement about the situation, not about the two teams in it. And the
  * distributions behind it come from 263 half-innings, so the tail is thin, which is why the
  * runs axis is capped (see DIST_MAX) rather than pretending to know the shape of a nine-run
@@ -414,8 +414,8 @@ export function wildestGames<G extends GameForWinProb & { id: string }>(
 export interface WpaLine<P> {
   player: P | null
   name: string
-  /** The club they batted or pitched for in these games, off the play, never the roster row,
-   *  which describes today and would put a traded player's July with the club they joined. */
+  /** The team they batted or pitched for in these games, off the play, never the roster row,
+   *  which describes today and would put a traded player's July with the team they joined. */
   teamId: string | null
   pa: number
   /** Win probability added, summed: +1 is one win's worth of moving the game. */

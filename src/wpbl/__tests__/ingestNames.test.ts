@@ -62,7 +62,7 @@ describe('editDistance', () => {
 })
 
 // ─── trades ───────────────────────────────────────────────────────────────────
-// The league feed mints a NEW player_id when a player changes club, and says nothing that
+// The league feed mints a NEW player_id when a player changes team, and says nothing that
 // links the two. On Aug 21, 2026 that turned Diana Ibarra into two players: eight games on
 // New York, one on Los Angeles, her name suddenly ambiguous enough that the canonical
 // /wpbl/players/diana-ibarra started 404ing and the Discord bot offered a "did you mean"
@@ -76,11 +76,11 @@ describe('tradeMatch', () => {
     entry('dumais', 'Maïka Dumais', 'BOS'),
   ]
 
-  // The id the feed mints for the club she has moved to. A real trade always carries one,
+  // The id the feed mints for the team she has moved to. A real trade always carries one,
   // which is the whole basis of this rule; see `anonymous`.
   const NEW_ID = '27svefz41ds4k58k'
 
-  it('recognizes a player who turns up in another club’s box score', () => {
+  it('recognizes a player who turns up in another team’s box score', () => {
     expect(tradeMatch(normName('Diana Ibarra'), 'LA', roster, NEW_ID)).toBe('ibarra')
   })
 
@@ -107,13 +107,13 @@ describe('tradeMatch', () => {
     expect(tradeMatch(normName('Diane Ibarra'), 'LA', roster, NEW_ID)).toBeNull()
   })
 
-  it('does nothing without a club, so play-by-play cannot move anyone', () => {
+  it('does nothing without a team, so play-by-play cannot move anyone', () => {
     expect(tradeMatch(normName('Diana Ibarra'), '', roster, NEW_ID)).toBeNull()
   })
 
   // The rule this whole matcher rests on is that the feed mints a NEW id when somebody changes
-  // club. An entry with no id therefore cannot be a trade, and reading it as one is what put
-  // Emi Saiki on Los Angeles, a club she has never played a game for, for a day.
+  // team. An entry with no id therefore cannot be a trade, and reading it as one is what put
+  // Emi Saiki on Los Angeles, a team she has never played a game for, for a day.
   it('refuses an entry the feed gave no id, which cannot be a trade', () => {
     expect(tradeMatch(normName('Diana Ibarra'), 'LA', roster, '')).toBeNull()
     expect(tradeMatch(normName('Diana Ibarra'), 'LA', roster, '   ')).toBeNull()
@@ -122,7 +122,7 @@ describe('tradeMatch', () => {
 
 describe('anonymous', () => {
   // Three guards in the ingest read this: an anonymous entry cannot be a trade, cannot move
-  // anybody's club, and cannot become a roster row. All three failures are on the record.
+  // anybody's team, and cannot become a roster row. All three failures are on the record.
   it('is what the feed did not identify', () => {
     expect(anonymous('')).toBe(true)
     expect(anonymous('   ')).toBe(true)
@@ -150,7 +150,7 @@ describe('teamMoveWins', () => {
   it('ignores an older game, so re-reading the season cannot undo a trade', () => {
     // The ingest re-reads old box scores constantly: corrections via `force`, the late
     // TrackMan backfill, mode 'all'. Each one is honest evidence of where she was THEN, and
-    // without this guard her club would be whichever game the loop happened to touch last.
+    // without this guard her team would be whichever game the loop happened to touch last.
     const traded = { teamId: 'LA', teamAsOf: '2026-08-21' }
     expect(teamMoveWins(traded, 'NY', played('2026-07-15'), TODAY)).toBe(false)
     expect(teamMoveWins(traded, 'NY', played('2026-08-21'), TODAY)).toBe(true)   // same day, a doubleheader
@@ -193,7 +193,7 @@ describe('usableEvidence', () => {
 
 describe('contestedNames', () => {
   // Sep 3, 2026: the feed listed three players on both rosters of the same game, because it
-  // mints a new id per club and both of a traded player's ids stay ACTIVE.
+  // mints a new id per team and both of a traded player's ids stay ACTIVE.
   const bothSides = [
     { club: 'NY', name: 'Natsuki Yonetani' },
     { club: 'NY', name: 'Emi Saiki' },
@@ -220,15 +220,15 @@ describe('contestedNames', () => {
     ])).toEqual(new Set(['samaria benitez']))
   })
 
-  it('ignores an entry with no club, so an unmapped team cannot contest anything', () => {
+  it('ignores an entry with no team, so an unmapped team cannot contest anything', () => {
     expect(contestedNames([
       { club: '', name: 'Emi Saiki' },
       { club: 'LA', name: 'Emi Saiki' },
     ]).size).toBe(0)
   })
 
-  it('does not flag a player listed twice by the SAME club', () => {
-    // A duplicated entry on one roster is a feed hiccup, not a contradiction about her club.
+  it('does not flag a player listed twice by the SAME team', () => {
+    // A duplicated entry on one roster is a feed hiccup, not a contradiction about her team.
     expect(contestedNames([
       { club: 'LA', name: 'Emi Saiki' },
       { club: 'LA', name: 'Emi Saiki' },

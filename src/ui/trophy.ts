@@ -1,15 +1,15 @@
 import { alpha } from '@mui/material'
 
 /**
- * One shared trophy gold for every champion in both leagues, no club color in the field. The title is
- * a league award, so every champion card reads as the same trophy, and the club lives in the badge
- * and the name. This replaced a gold-into-club-color gradient that turned to mud for the warm clubs
- * and needed a per-club special case to hide it.
+ * One shared trophy gold for every champion in both leagues, no team color in the field. The title is
+ * a league award, so every champion card reads as the same trophy, and the team lives in the badge
+ * and the name. This replaced a gold-into-team-color gradient that turned to mud for the warm teams
+ * and needed a per-team special case to hide it.
  *
  * The field goes DARK under the name and keeps the gold on the far edge, like an engraved plaque: a
- * flat gold field left bright club names short of AA there. Dark is espresso warming to a gold edge;
+ * flat gold field left bright team names short of AA there. Dark is espresso warming to a gold edge;
  * light stays bright under the name and deepens to gold. Do not flatten this to an even gold and do
- * not put the club color back in the field: both drop the name below 4.5:1.
+ * not put the team color back in the field: both drop the name below 4.5:1.
  */
 export function trophyPalette(dark: boolean) {
   const gold = dark ? '#ffce55' : '#e8a900'

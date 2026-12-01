@@ -61,7 +61,7 @@ export function awardChoiceLabel(choice: string, players: readonly WpblPlayer[])
   return choice
 }
 
-/** The club to badge a choice with, where it has one. Null for a play, a game, or a name the
+/** The team to badge a choice with, where it has one. Null for a play, a game, or a name the
  *  roster no longer carries. */
 export function awardChoiceTeam(choice: string, players: readonly WpblPlayer[]): string | null {
   const manager = WPBL_MANAGERS.find(m => m.key === choice)

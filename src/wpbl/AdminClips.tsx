@@ -59,7 +59,7 @@ export function homersWithoutClips(plays: readonly WpblRunValuePlay[], games: re
 }
 
 const METHOD_LABEL: Record<string, string> = {
-  play: 'At-bat', game: 'Game', player: 'Player', team: 'Club', manual: 'Manual',
+  play: 'At-bat', game: 'Game', player: 'Player', team: 'Team', manual: 'Manual',
 }
 
 function when(iso: string): string {
@@ -130,8 +130,8 @@ export default function AdminClips() {
     const bits = [clipLabel(t, gameById, teamById)]
     const names = t.player_ids.map(id => playerById.get(id)?.name ?? '—')
     if (names.length) bits.push(names.join(', '))
-    // A club tag with no game and no player (a club's own post) named nothing else, so the row read
-    // "Club" over a bare dash. The club is the whole tag there; say which one.
+    // A team tag with no game and no player (a team's own post) named nothing else, so the row read
+    // "Team" over a bare dash. The team is the whole tag there; say which one.
     else if (!t.game_id && t.team_id) { const c = teamById.get(t.team_id); bits.push(c ? wpblFullName(c) : t.team_id) }
     if (t.method === 'manual' && !t.game_id && !names.length && !t.team_id) bits.push('from no game')
     return bits.filter(Boolean).join(' · ') || '—'
@@ -258,7 +258,7 @@ function SmallButton({ onClick, children, disabled, tone }: {
 /**
  * One clip's tag, edited with the clip playing above it. Choosing a game loads that game's plays and
  * box score, so the at-bat list and the player chips are the ones that could possibly be right;
- * choosing an at-bat sets the club to the batting side. Anyone outside the game can still be added
+ * choosing an at-bat sets the team to the batting side. Anyone outside the game can still be added
  * by name (an interview about a game the player sat out).
  */
 function ClipTagEditor({ video, tag, games, teams, players, onClose, onSaved }: {
@@ -430,9 +430,9 @@ function ClipTagEditor({ video, tag, games, teams, players, onClose, onSaved }: 
             )}
           </Field>
 
-          <Field label="Club">
+          <Field label="Team">
             <Select value={teamId} displayEmpty size="small" sx={selectSx} MenuProps={menu} onChange={e => setTeamId(String(e.target.value))}>
-              <MenuItem value="" sx={{ fontSize: '0.8rem' }}>No club</MenuItem>
+              <MenuItem value="" sx={{ fontSize: '0.8rem' }}>No team</MenuItem>
               {teams.map(t => <MenuItem key={t.id} value={t.id} sx={{ fontSize: '0.8rem' }}>{t.city} {t.name}</MenuItem>)}
             </Select>
           </Field>

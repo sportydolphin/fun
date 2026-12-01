@@ -71,7 +71,7 @@ export function usePageSeo({ active, detailPlayer, detailGame, players, games, t
       })
       return () => setDynamicSeo(null)
     }
-    // A tab or a club page that sums a season, titled for the year on screen. Only when that is
+    // A tab or a team page that sums a season, titled for the year on screen. Only when that is
     // not the year seo.ts's entries are written for, so a reader on the current season in the
     // year those were written gets exactly the static tags.
     const shown = seasonPicked ?? seasonNow

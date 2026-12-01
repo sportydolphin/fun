@@ -56,7 +56,7 @@ describe('adaptSeasonLines', () => {
     expect(hr.rows[0].player?.playerId).toBe(10)
   })
 
-  it('finds a road game by the club played for that day', () => {
+  it('finds a road game by the team played for that day', () => {
     const res = runFinder('hitting', lines.batting, [], lines.players, lines.games,
       { ...EMPTY_FINDER_QUERY, venue: 'away', scope: 'all' })
     expect(res.rows.map(r => r.game?.gamePk)).toEqual([2])

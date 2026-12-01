@@ -8,7 +8,7 @@ import type { WpblBattingLine, WpblPitchingLine } from '../types'
 //
 // The shipped version asked "cache the pair unless BOTH came back empty", so a run where only
 // the batting read came up short cached a league with no batting. Nothing errored. The Team
-// stats card said a 13-game club had not played, and the spec chart drew four confident 50s
+// stats card said a 13-game team had not played, and the spec chart drew four confident 50s
 // beside four correct pitching numbers.
 
 const b = (id: string) => ({ id } as unknown as WpblBattingLine)

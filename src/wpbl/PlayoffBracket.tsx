@@ -21,9 +21,9 @@ import { typePx } from '../ui/scale'
  *
  * A table can state a pairing as a letter in a column and a name in a cell. That is the right
  * shape for a table and the wrong shape for the question a fan actually asks, which is who
- * plays whom. Four clubs and three series is a picture, and this is the picture.
+ * plays whom. Four teams and three series is a picture, and this is the picture.
  *
- * IT IS THE ONLY POSTSEASON SURFACE. A bracket drawn beside a seeding list puts the four clubs
+ * IT IS THE ONLY POSTSEASON SURFACE. A bracket drawn beside a seeding list puts the four teams
  * on screen twice over, and that duplication is the thing to avoid: the objection is to a
  * bracket beside a list, not to a bracket. With no list beside it, anything that wants to move
  * this card, split it or add a ladder is free to, as long as it does not recreate that.
@@ -39,7 +39,7 @@ import { typePx } from '../ui/scale'
  * thing about a bracket is watching a provisional one harden.
  */
 
-/** Every club here is a tap through to a team page. That is not decoration: opening a player
+/** Every team here is a tap through to a team page. That is not decoration: opening a player
  *  or team page is the section's retention event by a tenfold margin, and Home is where the
  *  traffic says readers are lost. */
 type OpenTeam = (t: WpblTeam) => void
@@ -49,12 +49,12 @@ type OpenTeam = (t: WpblTeam) => void
 const BRACKET_OPEN_KEY = 'wpbl:bracketOpen'
 
 /**
- * One club's row inside a series box, and the row IS the bar.
+ * One team's row inside a series box, and the row IS the bar.
  *
- * The probability is drawn as a fill BEHIND the club's own name, in that club's own tint, and
+ * The probability is drawn as a fill BEHIND the team's own name, in that team's own tint, and
  * the number sits at the end of its own row. The alternatives each fail a different way: plain
  * names no bigger or bolder than anything else make the bracket look like a footnote beside Next
- * game's 24px club names; a thin separate odds bar is the only color on the card, so four clubs
+ * game's 24px team names; a thin separate odds bar is the only color on the card, so four teams
  * with four strong identities render as white text; and a bar running red at one end and green
  * at the other reads as good-against-bad rather than as San Francisco against Boston, which is
  * what it actually is.
@@ -71,7 +71,7 @@ function SeriesTeamRow({ entrant, series, leading, winP, wide, placeholder }: {
    *  Decided once by the diagram, from the COLUMN's width and not the viewport's: this row is
    *  drawn inside a half-card, so what matters is how much of the card it got. */
   wide: boolean
-  /** This club's chance to take the series, 0-1, or null where there is no model to ask (an
+  /** This team's chance to take the series, 0-1, or null where there is no model to ask (an
    *  undecided championship, a series already over). Null draws no fill and no number. */
   winP: number | null
   /** What an empty slot reads as. The championship names WHICH semifinal feeds each slot
@@ -103,16 +103,16 @@ function SeriesTeamRow({ entrant, series, leading, winP, wide, placeholder }: {
   const beaten = !!series.winner && series.winner.id !== team.id
 
   return (
-    // NOT ITS OWN TARGET. A tap through to the club's page on each row would make a series box two
+    // NOT ITS OWN TARGET. A tap through to the team's page on each row would make a series box two
     // controls with a strip of nothing between them and leave the box itself, the thing a reader
-    // points at, inert. The box opens the series and the club links live in there, where there is
+    // points at, inert. The box opens the series and the team links live in there, where there is
     // room to label them.
     <Box
       sx={{
         position: 'relative', overflow: 'hidden',
         display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 1.1, minWidth: 0,
-        // The club that is through, or ahead, carries the only weight in the box. Everything
-        // else stays flat so the eye lands on it without reading the numbers. A BEATEN CLUB IS
+        // The team that is through, or ahead, carries the only weight in the box. Everything
+        // else stays flat so the eye lands on it without reading the numbers. A BEATEN TEAM IS
         // SET IN THE SECONDARY INK, NOT FADED: the whole row at 45% took its seed and name down to
         // 2.75:1, unreadable rather than recessive. Only the badge fades.
         ...(beaten ? { '& .MuiTypography-root': { color: 'text.secondary' } } : null),
@@ -152,8 +152,8 @@ function SeriesTeamRow({ entrant, series, leading, winP, wide, placeholder }: {
         <Typography sx={{
           position: 'relative', fontSize: TYPE_SCALE.title, fontWeight: 900, flexShrink: 0,
           minWidth: '2.5rem', textAlign: 'right', fontVariantNumeric: 'tabular-nums',
-          // ALWAYS THE CLUB'S OWN COLOR, not "the favorite's". It is that club's number, on
-          // that club's row, over that club's tint, so anything else would be the card picking a
+          // ALWAYS THE TEAM'S OWN COLOR, not "the favorite's". It is that team's number, on
+          // that team's row, over that team's tint, so anything else would be the card picking a
           // side before a ball is thrown. `leading` is about a series lead and there is none before a
           // game is played, which is why keying the color on it would leave both numbers gray.
           color: wpblAccent(team.id, dark),
@@ -163,7 +163,7 @@ function SeriesTeamRow({ entrant, series, leading, winP, wide, placeholder }: {
   )
 }
 
-/** The season series between these two clubs, as a fan would say it ("SF 5–0"). Its own line
+/** The season series between these two teams, as a fan would say it ("SF 5–0"). Its own line
  *  because the odds are built on it, so it is the one number that explains the fill above. */
 function seasonSeriesLine(series: BracketSeries, odds?: SeriesOdds): string | null {
   const h = odds?.h2h
@@ -179,7 +179,7 @@ function seasonSeriesLine(series: BracketSeries, odds?: SeriesOdds): string | nu
  * One series.
  *
  * THE FOOT OF THE BOX IS ONE LINE: the published dates on the left, the season series on the
- * right. The odds live in the club rows (see SeriesTeamRow). Dates, an odds bar and the season
+ * right. The odds live in the team rows (see SeriesTeamRow). Dates, an odds bar and the season
  * series stacked as three rows of 12px type would say three unrelated things under two rows of
  * 16px type saying the thing the box is about.
  */
@@ -190,7 +190,7 @@ function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, bare, chi
   /** Open this series' overview. Absent where there is nowhere to open one, which is any
    *  surface drawing the diagram outside Home. */
   onOpen?: () => void
-  /** Passed through to the club rows. See SeriesTeamRow. */
+  /** Passed through to the team rows. See SeriesTeamRow. */
   wide: boolean
   /** Both only for the pick strip, which needs the whole bracket to work out who could still
    *  reach the final. Absent on any surface that draws the diagram without one. */
@@ -206,7 +206,7 @@ function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, bare, chi
   const homeLeads = winner ? winner.id === home.team?.id : home.wins > away.wins
   const awayLeads = winner ? winner.id === away.team?.id : away.wins > home.wins
   const isFinal = series.round === 'championship'
-  // The most dramatic true thing about a live series is when one club is a loss from going home.
+  // The most dramatic true thing about a live series is when one team is a loss from going home.
   const elim = odds?.eliminationFor ?? null
   // The whole foot goes once a series is decided. The dates are no longer news (see the row
   // below), and the season series is there to explain the odds, which a decided series no longer
@@ -260,7 +260,7 @@ function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, bare, chi
         }}>{series.summary}</Typography>
         {/* NAME THE PERCENTAGE, because the card has two bare numbers meaning different things
         otherwise: this one is the chance of winning THIS SERIES, and the strip in the
-        championship box is the chance of winning the whole thing. A reader comparing a club's
+        championship box is the chance of winning the whole thing. A reader comparing a team's
         78% here against its 66% there needs something on screen telling them those are
         different questions. Sits at the right of the header band, over the column it names,
         and only while there is a number under it: once a series starts the rows show wins
@@ -376,8 +376,8 @@ export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks,
   picks?: SeriesPickState
 }) {
   /**
-   * FULL CLUB NAMES ONCE THE COLUMN CAN HOLD ONE. The same call GameDetail's scoreboard makes,
-   * and the same direction: a club's whole name where it reads, its nickname where it would not.
+   * FULL TEAM NAMES ONCE THE COLUMN CAN HOLD ONE. The same call GameDetail's scoreboard makes,
+   * and the same direction: a team's whole name where it reads, its nickname where it would not.
    *
    * THE QUERY IS ABOUT THE COLUMN, NOT THE SCREEN. A series box is half the card minus the
    * connector, so between 600 and 899 it is nearer 250px with the type scale still at 1, and
@@ -469,10 +469,10 @@ export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks,
 }
 
 /**
- * What the readers picked to win it all, as a share per club.
+ * What the readers picked to win it all, as a share per team.
  *
- * THE SAME QUESTION THE STRIP ASKS, ALREADY ASKED. `pickem:<season>:championship` stores a club
- * and a series score, and before the semifinals resolve it is offered against the four clubs the
+ * THE SAME QUESTION THE STRIP ASKS, ALREADY ASKED. `pickem:<season>:championship` stores a team
+ * and a series score, and before the semifinals resolve it is offered against the four teams the
  * reader picked to get there, so a season's worth of those answers is exactly "who wins it all"
  * across the whole field. Nothing new is collected and no id is invented; see the header of
  * derive/seriesPicks.ts for why inventing one would be the expensive choice.
@@ -506,7 +506,7 @@ function useTitlePicks(bracket: WpblBracket, picks?: SeriesPickState) {
   }, [bracket, picks])
 }
 
-/** The headline the bracket cannot draw: each club's chance to WIN IT ALL, ranked by that
+/** The headline the bracket cannot draw: each team's chance to WIN IT ALL, ranked by that
  *  chance rather than by record. Ordered by probability, so a stronger lower seed can sit above
  *  a weaker higher one, which is the whole point of pricing it off run differential instead of
  *  reading the standings back. Never drawn once there is a champion (see BracketDiagram). */
@@ -530,10 +530,10 @@ function TitleOddsStrip({ odds, bracket, picks, onOpenTeam }: {
       px: 1.25, pt: 1, pb: 1.1, borderTop: '1px solid', borderColor: 'divider',
     }}>
       {/* THE HEADING AND THE COLUMN LABELS ARE THE POINT, not decoration on it. Two bare
-      percentages against one club read as the card contradicting itself; the same two
+      percentages against one team read as the card contradicting itself; the same two
       under the words ODDS and FANS read as two different questions, which is what they
       are. The series boxes above label their own percentage for the same reason. */}
-      {/* `px` MATCHES THE CLUB ROWS BELOW, which carry their own 0.5 so the tap target is wider
+      {/* `px` MATCHES THE TEAM ROWS BELOW, which carry their own 0.5 so the tap target is wider
           than the text in it. Without the same padding here the two column headings sit five
           pixels right of the numbers they name, which is exactly far enough to look like a
           mistake and not far enough to look deliberate. */}
@@ -585,7 +585,7 @@ function TitleOddsStrip({ odds, bracket, picks, onOpenTeam }: {
                   chart and the bars are its subject: "San Francisco Firebells" needs 11rem of a
                   ~36rem row, which takes a third of the length out of every bar to say a city
                   four rows of the same card have already said. A series box is the opposite,
-                  the club IS the subject there, which is why the two differ on purpose. */}
+                  the team IS the subject there, which is why the two differ on purpose. */}
               <Typography sx={{
                 width: '5.75rem', flexShrink: 0, fontSize: TYPE_SCALE.body, fontWeight: 700,
                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
@@ -642,7 +642,7 @@ export default function PlayoffBracket({ rows, games, onOpenTeam, onOpenPlayer, 
   const bracket = useMemo(() => buildBracket(rows, games), [rows, games])
   const odds = useMemo(() => bracket ? postseasonOdds(bracket, rows, games) : null, [bracket, rows, games])
   // Games left is the seeding card's own figure, recomputed here rather than passed down so
-  // the two cards cannot drift: each remaining game sits on two clubs, hence the halving.
+  // the two cards cannot drift: each remaining game sits on two teams, hence the halving.
   const left = useMemo(() => {
     const seeds = seedingRace(rows, games)
     return Math.round(seeds.reduce((n, s) => n + s.remaining, 0) / 2)

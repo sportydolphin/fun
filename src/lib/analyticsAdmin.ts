@@ -191,7 +191,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_season_card_open:  A('Opened the season recap from Home', 'Home'),
   wpbl_bracket_shown:     I('Bracket shown', 'Home'),
   wpbl_bracket_series:    A('Opened a series from the bracket', 'Home'),
-  wpbl_bracket_team:      A('Opened a club from the bracket', 'Home'),
+  wpbl_bracket_team:      A('Opened a team from the bracket', 'Home'),
   wpbl_compare_shown:     I('Compare card shown', 'Home'),
   wpbl_home_players_shown: I('Player card shown', 'Home'),
   wpbl_home_player_open:  A('Opened a player from a Home card', 'Home'),
@@ -274,7 +274,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_shelf_collapsed:   R('Collapsed Home shelf', 'Home'),
   wpbl_highlights_shown:  R('Highlights shown on Home', 'Home'),
   wpbl_seeding_shown:     R('Seeding race shown', 'Home'),
-  wpbl_seeding_team:      R('Opened a club from the seeding race', 'Home'),
+  wpbl_seeding_team:      R('Opened a team from the seeding race', 'Home'),
   wpbl_mvp_shown:         R('MVP race shown', 'Home'),
   wpbl_mvp_player:        R('Opened a player from the MVP race', 'Home'),
 }
@@ -323,7 +323,7 @@ export function groupActions(events: EventCount[]): ActionGroup[] {
  */
 export const HOME_FUNNELS: Array<{ label: string; seen: string; used: string[]; from?: string[]; verb: string }> = [
   { label: 'Fan awards',   seen: 'wpbl_award_shown',       used: ['wpbl_award_open'],                             verb: 'opened it' },
-  { label: 'Bracket',      seen: 'wpbl_bracket_shown',     used: ['wpbl_bracket_series', 'wpbl_bracket_team'],    verb: 'opened a series or club' },
+  { label: 'Bracket',      seen: 'wpbl_bracket_shown',     used: ['wpbl_bracket_series', 'wpbl_bracket_team'],    verb: 'opened a series or team' },
   { label: 'Season card',  seen: 'wpbl_season_card_shown', used: ['wpbl_season_card_open'],                       verb: 'opened the recap' },
   { label: 'League card',  seen: 'wpbl_league_card_shown', used: ['wpbl_league_card_open'],                       verb: 'opened it' },
   { label: 'Compare card', seen: 'wpbl_compare_shown',     used: ['wpbl_compare_opened'], from: ['home'],      verb: 'opened Compare' },
@@ -851,7 +851,7 @@ export interface SearchLogRow {
   result: SearchResult
   kind: string | null
   /** The picked row's label. Null on a close, and on picks before Nov 20, 2026 that were not a
-   *  WPBL player or club. */
+   *  WPBL player or team. */
   title: string | null
   /** What was typed, kept only when the box offered nothing for it. */
   q: string | null
@@ -900,9 +900,9 @@ export function fetchSearchLog(days: number, tz: string, excludeMe: boolean, sec
 
 /** What the palette's `kind` means, as the Search tab labels it. */
 export const SEARCH_KIND_LABELS: Record<string, string> = {
-  result: 'Player or club', recent: 'Recent', suggestion: 'Suggested', page: 'Page', finder: 'Find',
-  leader: 'Ranking', team_rank: 'Club ranking', record: 'Record', first: 'First', compare: 'Compare',
-  matchup: 'Matchup', game: 'Game', club_page: 'Club page', definition: 'Definition', action: 'Setting',
+  result: 'Player or team', recent: 'Recent', suggestion: 'Suggested', page: 'Page', finder: 'Find',
+  leader: 'Ranking', team_rank: 'Team ranking', record: 'Record', first: 'First', compare: 'Compare',
+  matchup: 'Matchup', game: 'Game', club_page: 'Team page', definition: 'Definition', action: 'Setting',
   other_section: 'Other section',
 }
 

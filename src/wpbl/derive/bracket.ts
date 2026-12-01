@@ -10,13 +10,13 @@ import { BEST_OF, winsNeeded, pairKey, type BracketRound } from './series'
 // The postseason bracket: who plays whom, and how far each series has got.
 //
 // The companion to derive/seeding.ts, the standings race that decides the seeds: this answers
-// the question after it, "so who goes where". Four clubs, two semifinals, one championship: a
+// the question after it, "so who goes where". Four teams, two semifinals, one championship: a
 // shape small enough to draw, and drawing it is the point.
 //
 // WHY THIS DOES NOT WAIT ON THE FEED. Nothing here needs the feed to hand over a series id or a
 // game number. The postseason is the only part of the schedule `countsInStandings` rejects, and
 // within it a pair of team ids identifies a series uniquely: the semifinals are 1v4 and 2v3, the
-// championship is the two winners, and no two of those three pairings can be the same two clubs.
+// championship is the two winners, and no two of those three pairings can be the same two teams.
 // So grouping postseason games by their unordered pair of teams reconstructs every series without
 // a single new field, and it keeps working whatever the feed decides to call them.
 //
@@ -34,7 +34,7 @@ export type { BracketRound }
  * The postseason calendar, as the league published it.
  *
  * WHY THIS IS A CONSTANT AND NOT A TABLE. The feed carries no postseason row until the seeds are
- * set: `wpbl_games` needs two clubs per row and nobody knows who plays whom until the last
+ * set: `wpbl_games` needs two teams per row and nobody knows who plays whom until the last
  * regular-season game. Dates are known before opponents are, so the dates live here and the
  * pairings stay derived from the standings. When the feed publishes real rows they take over on
  * their own; nothing here has to be removed, because this only ever labels a series with when it
@@ -57,13 +57,13 @@ export interface PostseasonGame {
   /**
    * Which seat bats last, as the league's own schedule publishes it.
    *
-   * A SEAT AND NOT A CLUB, for the same reason the pairings are seeds: this is true before
+   * A SEAT AND NOT A TEAM, for the same reason the pairings are seeds: this is true before
    * anyone knows who the 1 seed is. The semifinals run higher, lower, higher, which is the
-   * 1-1-1 the league's calendar spells out club by club (Boston @ San Francisco, San Francisco
+   * 1-1-1 the league's calendar spells out team by team (Boston @ San Francisco, San Francisco
    * @ Boston, Boston @ San Francisco, and Los Angeles @ New York the same way).
    *
    * ABSENT MEANS UNPUBLISHED, WHICH IS THE WHOLE CHAMPIONSHIP. Those five are listed as "WPBL
-   * Championship Game #1" with no clubs on them, because the clubs are semifinal winners, and
+   * Championship Game #1" with no teams on them, because the teams are semifinal winners, and
    * the league has not said which end of the bracket bats last in which game. Do not fill them
    * in by extending the semifinals' pattern: a best-of-five is not a best-of-three, and a
    * guessed "@" is exactly the thing this list exists not to print.
@@ -99,7 +99,7 @@ export const POSTSEASON_SCHEDULE: Record<string, PostseasonGame[]> = {
 /**
  * The year POSTSEASON_SCHEDULE was published for. A bracket from any other year gets no dates
  * from it: a 2027 bracket printing "Sep 9, 11, 13" would be last year's calendar under this year's
- * clubs. Replace the schedule when the league publishes the next one and this follows.
+ * teams. Replace the schedule when the league publishes the next one and this follows.
  */
 export const POSTSEASON_SCHEDULE_SEASON = Number(POSTSEASON_SCHEDULE.championship[0].date.slice(0, 4))
 
@@ -184,7 +184,7 @@ const isPlayed = (g: WpblGame): boolean =>
  *  still offers "who wins this series". */
 const hasStarted = (g: WpblGame): boolean => g.status === 'live' || isPlayed(g)
 
-/** Wins per club within one postseason pairing, and whether a ball has been thrown in it. */
+/** Wins per team within one postseason pairing, and whether a ball has been thrown in it. */
 interface SeriesTally {
   wins: Map<string, number>
   started: boolean
@@ -273,7 +273,7 @@ function buildSeries(
  */
 export function buildBracket(rows: WpblStandingRow[], games: WpblGame[]): WpblBracket | null {
   const seeds = seedingRace(rows, games)
-  // A bracket needs all four slots. Fewer clubs than that is a partial league, which happens
+  // A bracket needs all four slots. Fewer teams than that is a partial league, which happens
   // in tests and in an empty state, and half a bracket is worse than none.
   if (seeds.length < 4) return null
 
@@ -292,8 +292,8 @@ export function buildBracket(rows: WpblStandingRow[], games: WpblGame[]): WpblBr
   ))
 
   // The championship's entrants are the semifinal winners, and EACH seat fills the moment its own
-  // semifinal is decided rather than waiting on the other. A club that has clinched is IN the final
-  // with its opponent still reading "Semifinal B winner": a club that sweeps its semifinal 2-0
+  // semifinal is decided rather than waiting on the other. A team that has clinched is IN the final
+  // with its opponent still reading "Semifinal B winner": a team that sweeps its semifinal 2-0
   // belongs in the championship box that day, not on the day the other semifinal ends. Blanking
   // both seats until both are known hides a clinched finalist for as long as the other series runs
   // (as much as five days).
@@ -322,7 +322,7 @@ export function buildBracket(rows: WpblStandingRow[], games: WpblGame[]): WpblBr
   }
 }
 
-/** The champion, the club it beat, and the series score, in one place so every surface that
+/** The champion, the team it beat, and the series score, in one place so every surface that
  *  names the champion (the Home banner, the Home season-recap card, the season page's champion
  *  block) reads the same facts off the same record rather than re-deriving which side won. Null
  *  until the final is decided, which is exactly when `bracket.champion` is set. */
@@ -333,9 +333,9 @@ export interface ChampionResult {
   rivalWins: number
 }
 
-/** The clubs that can still win the title: the champion alone once decided, otherwise every club
+/** The teams that can still win the title: the champion alone once decided, otherwise every team
  *  not yet eliminated (a semifinal winner is through to the final; a semifinal still in progress
- *  leaves both its clubs alive). Empty when there is no bracket. Pure, so the dev season-finale
+ *  leaves both its teams alive). Empty when there is no bracket. Pure, so the dev season-finale
  *  simulator can pick a plausible champion off it on Home and the season page alike. */
 export function aliveContenders(bracket: WpblBracket): WpblTeam[] {
   if (bracket.champion) return [bracket.champion]
@@ -393,7 +393,7 @@ export function championBannerUntil(games: WpblGame[], result: ChampionResult): 
 
 /** One side of a postseason game before the feed has a row for it. */
 export interface PostseasonSlot {
-  /** The club, once this slot is decided. Null while it is still a projection. */
+  /** The team, once this slot is decided. Null while it is still a projection. */
   team: WpblTeam | null
   /** What to print when `team` is null: "1 seed", "Semifinal A winner". */
   label: string
@@ -407,7 +407,7 @@ export interface PostseasonSlot {
 }
 
 export interface PostseasonScheduleRow {
-  /** Stable across renders and independent of the clubs, which move. */
+  /** Stable across renders and independent of the teams, which move. */
   id: string
   /** Central calendar date, matching `wpbl_games.game_date`. */
   date: string
@@ -423,7 +423,7 @@ export interface PostseasonScheduleRow {
    *  series is OVER, and unflagged when the series is alive and every game before this one has
    *  been played. */
   ifNecessary: boolean
-  /** The two clubs are known but which of them is the higher seed is not, so `first` and
+  /** The two teams are known but which of them is the higher seed is not, so `first` and
    *  `second` are the current projection rather than a fact. True only in the window where a
    *  pairing has closed and the seeds inside it have not: see `postseasonScheduleRows`. */
   seedOrderTbd: boolean
@@ -432,11 +432,11 @@ export interface PostseasonScheduleRow {
   first: PostseasonSlot
   second: PostseasonSlot
   /**
-   * Which seat the league has designated the home club, or null when nothing here can say.
+   * Which seat the league has designated the home team, or null when nothing here can say.
    *
    * Null for three different reasons, and a surface treats all three the same by printing no
-   * "@": the league has not published this game's home club (the championship), the two seats
-   * hold clubs whose seed order is still open (`seedOrderTbd`, where "the higher seed bats
+   * "@": the league has not published this game's home team (the championship), the two seats
+   * hold teams whose seed order is still open (`seedOrderTbd`, where "the higher seed bats
    * last" names nobody), or the round has no published designation at all.
    */
   homeSlot: 'first' | 'second' | null
@@ -462,9 +462,9 @@ export function postseasonSlots(
  * Which seat the mirrored calendar says bats last, or null when it cannot say.
  *
  * Null covers every way this can fail to mean anything, and all of them are ordinary: no
- * mirrored row for this game, a row the league has not put clubs on yet (the whole
- * championship until the semifinals end), a seat with no club named in it, and a pair of clubs
- * that are not the two clubs in front of us. The caller then falls back to the seat rule, which
+ * mirrored row for this game, a row the league has not put teams on yet (the whole
+ * championship until the semifinals end), a seat with no team named in it, and a pair of teams
+ * that are not the two teams in front of us. The caller then falls back to the seat rule, which
  * is never wrong about a semifinal and simply silent about everything else.
  */
 function siteHomeSlot(
@@ -489,7 +489,7 @@ function siteHomeSlot(
  * as soon as the feed carries a real postseason game on its date, so nothing has to be deleted
  * later and the real row is always the one that wins.
  *
- * SEEDS, NOT PROJECTED CLUBS. A slot names a club only once that exact seed can no longer move
+ * SEEDS, NOT PROJECTED TEAMS. A slot names a team only once that exact seed can no longer move
  * (`bestPossible === worstPossible`, the same test `bracketIsSet` applies to the whole
  * bracket), and prints "1 seed" until then. The bracket card is free to project because it
  * reads as a projection; a schedule reads as fact, and a fan who screenshots "Firebells at
@@ -498,23 +498,23 @@ function siteHomeSlot(
  *
  * AWAY AT HOME WHERE THE LEAGUE HAS SAID SO, SEED ORDER WHERE IT HAS NOT. Every other card in
  * the schedule is "away @ home" because the feed says which is which. Before the feed carries a
- * postseason row, the league's own schedule page already designates a home club for all six
+ * postseason row, the league's own schedule page already designates a home team for all six
  * semifinal games: the higher seed bats last in games 1 and 3, the lower seed in game 2. That
- * lives on `POSTSEASON_SCHEDULE` as a seat rather than a club, so it is true before the seeds
+ * lives on `POSTSEASON_SCHEDULE` as a seat rather than a team, so it is true before the seeds
  * are, and it reaches a surface through `homeSlot` and `postseasonSlots`.
  *
  * TWO SOURCES FOR THAT, IN ORDER, and the order is the point. `siteGames` is the league's own
- * calendar as mirrored last night (`wpbl_site_games`), which names actual clubs and is the only
- * thing that will ever know the CHAMPIONSHIP's home clubs, since those games are published with
- * no clubs on them until the semifinals end. `POSTSEASON_SCHEDULE`'s own `home` seat is the
+ * calendar as mirrored last night (`wpbl_site_games`), which names actual teams and is the only
+ * thing that will ever know the CHAMPIONSHIP's home teams, since those games are published with
+ * no teams on them until the semifinals end. `POSTSEASON_SCHEDULE`'s own `home` seat is the
  * fallback, and it is not merely a stale copy of the same thing: it is expressed as "the higher
- * seed" rather than as a club, so it still answers when the mirror is empty, when a row cannot
+ * seed" rather than as a team, so it still answers when the mirror is empty, when a row cannot
  * be matched, and on any render that happens before the mirror has been read.
  *
  * A row whose two seats are settled as a PAIRING but not as seeds gets a designation from
  * neither: "the higher seed bats last" names nobody until there is a higher seed, and the
- * mirror's clubs cannot be assigned to seats we cannot put in order. It prints seed order with
- * no `@`. There is one hub venue, so no club has a home park: "home" here only ever means who
+ * mirror's teams cannot be assigned to seats we cannot put in order. It prints seed order with
+ * no `@`. There is one hub venue, so no team has a home park: "home" here only ever means who
  * bats last.
  */
 export function postseasonScheduleRows(
@@ -536,13 +536,13 @@ export function postseasonScheduleRows(
     }
   }
 
-  // A seed names a club only when it has CLINCHED it, which `clinchedSeeds` decides. Per seed,
+  // A seed names a team only when it has CLINCHED it, which `clinchedSeeds` decides. Per seed,
   // not per bracket: the top seed routinely locks days before the bottom two stop swapping, and
   // holding every slot vague until the whole bracket settles would say less than we know.
   //
   // THE TIEBREAK LIVES IN seeding.ts, next to the standings rule it has to agree with. A local
   // rule that resolves a rival only on wins and treats any possible tie as open is right for a
-  // magic number and wrong for a clinch: a club that holds the head-to-head tiebreak has clinched
+  // magic number and wrong for a clinch: a team that holds the head-to-head tiebreak has clinched
   // even while a rival can still tie its record.
   const settled = new Map<number, WpblTeam>()
   for (const [teamId, seed] of clinchedSeeds(seeds, games)) {
@@ -551,7 +551,7 @@ export function postseasonScheduleRows(
   }
 
   // The dates the feed has already claimed. A published postseason game always beats the
-  // constant: it carries the clubs, the real time, and a page to open.
+  // constant: it carries the teams, the real time, and a page to open.
   const feedDates = new Set<string>()
   for (const g of games) if (!countsInStandings(g)) feedDates.add(g.game_date)
 
@@ -560,18 +560,18 @@ export function postseasonScheduleRows(
     ({ team: settled.get(seed) ?? null, label: `${seed} seed`, shortLabel: `${seed} seed`, seed })
 
   /**
-   * The clubs that can still land in one semifinal's two seats: those whose whole remaining
+   * The teams that can still land in one semifinal's two seats: those whose whole remaining
    * range of seeds lies inside the pair.
    *
-   * A PAIRING CLOSES BEFORE ITS SEEDS DO. With the 1 and 4 seeds clinched and two clubs still
+   * A PAIRING CLOSES BEFORE ITS SEEDS DO. With the 1 and 4 seeds clinched and two teams still
    * disputing 2 and 3, those two are certain to play EACH OTHER, because 2v3 is the whole of the
    * other semifinal; but neither has clinched a seed, so the per-seed rule above would print "2
    * seed" against "3 seed" and say less than the standings already know.
    *
-   * Exactly two clubs is the only answer that means anything. One says nothing (a known club
+   * Exactly two teams is the only answer that means anything. One says nothing (a known team
    * against an open opponent is not a matchup), and more is the ordinary case early on, when
    * every range is still wide. The 1v4 pair is the reason the test is a subset rather than an
-   * overlap: its seats are not adjacent, so before anything is settled EVERY club's 1-to-4 range
+   * overlap: its seats are not adjacent, so before anything is settled EVERY team's 1-to-4 range
    * lies inside it, and only the count keeps that from reading as a decided matchup.
    */
   const pairOccupants = ([a, b]: [number, number]): WpblSeedRow[] => {
@@ -609,10 +609,10 @@ export function postseasonScheduleRows(
       // designation to them would print an "@" against a coin toss.
       //
       // The mirror wins where it can be applied, because it names clubs: it is the only thing
-      // that will know the championship's home club, and the only thing that would notice the
-      // league swapping one. It applies only when its two clubs ARE these two seats, so a row
+      // that will know the championship's home team, and the only thing that would notice the
+      // league swapping one. It applies only when its two teams ARE these two seats, so a row
       // that has drifted out of agreement with the bracket falls back to the seat rule rather
-      // than contradicting the clubs printed beside it.
+      // than contradicting the teams printed beside it.
       const seatHome = !g.home ? null : g.home === 'higher' ? 'first' : 'second'
       const homeSlot = seedOrderTbd ? null : (siteHomeSlot(site, first, second) ?? seatHome)
       out.push({
@@ -629,8 +629,8 @@ export function postseasonScheduleRows(
     const [hi, lo] = pair
     const key = String.fromCharCode(65 + i)
     const first = seedSlot(hi), second = seedSlot(lo)
-    // Both seats open and only two clubs left that can fill them: the matchup is settled even
-    // though neither seed is. The clubs go in standings order, which is the projected seeding,
+    // Both seats open and only two teams left that can fill them: the matchup is settled even
+    // though neither seed is. The teams go in standings order, which is the projected seeding,
     // and the row carries the flag saying that order is the one thing still unknown.
     let seedOrderTbd = false
     if (!first.team && !second.team) {

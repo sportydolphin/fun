@@ -40,7 +40,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Rosters: pitchers all read P',
-        full:  'On the 2027 rosters page, a pitcher labeled from the club’s roster listing reads P like the rest, not RHP or LHP. A player who both hit and pitched in 2026 without a main position reads UTL.',
+        full:  'On the 2027 rosters page, a pitcher labeled from the team’s roster listing reads P like the rest, not RHP or LHP. A player who both hit and pitched in 2026 without a main position reads UTL.',
       },
     ],
   },
@@ -50,7 +50,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search: Suggestions',
-        full:  'The empty search box’s Try list is now Suggestions, with more kinds of question: splits, batter vs pitcher, rankings by position, situation or kind of play, records for a game, an inning and an at-bat, and club records. Each is labeled by its kind.',
+        full:  'The empty search box’s Try list is now Suggestions, with more kinds of question: splits, batter vs pitcher, rankings by position, situation or kind of play, records for a game, an inning and an at-bat, and team records. Each is labeled by its kind.',
       },
       {
         short: 'Search: a page typed by its name comes first',
@@ -101,8 +101,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'On a phone, the Find board asks Hitting, Games and Players in one row of menus, with the typed question first and Filters beside it, so the answers start on the first screen. Column labels sit once above the list, a season answer names its year, and a single answer has no rank.',
       },
       {
-        short: 'Find: Club games',
-        full:  'The grain for a club’s whole game is called Club games, so it no longer shares a name with the Clubs choice for seasons.',
+        short: 'Find: Team games',
+        full:  'The grain for a team’s whole game is called Team games, so it no longer shares a name with the Teams choice for seasons.',
       },
     ],
   },
@@ -159,8 +159,8 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-11-14',
     changes: [
       {
-        short: '2027 Rosters: club counts, countdown and clearer cards',
-        full:  'The 2027 Rosters page has a row of every club’s re-signed count at the top, each opening that club’s card, and the days left in the re-signing window. Each card’s meter is in the club’s color, with the re-signed players’ positions under it, and each group has column headers: Announced for re-signings, PA / IP for 2026 playing time.',
+        short: '2027 Rosters: team counts, countdown and clearer cards',
+        full:  'The 2027 Rosters page has a row of every team’s re-signed count at the top, each opening that team’s card, and the days left in the re-signing window. Each card’s meter is in the team’s color, with the re-signed players’ positions under it, and each group has column headers: Announced for re-signings, PA / IP for 2026 playing time.',
       },
       {
         short: 'Home: re-signing countdown',
@@ -183,8 +183,8 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-11-13',
     changes: [
       {
-        short: 'About the league: clubs as a table',
-        full:  'The clubs on About the league are a table of badge, name and regular-season record, in standings order. The country filters are plain square tags.',
+        short: 'About the league: teams as a table',
+        full:  'The teams on About the league are a table of badge, name and regular-season record, in standings order. The country filters are plain square tags.',
       },
     ],
   },
@@ -244,7 +244,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Stats: a position filter',
-        full:  'The Players table on both WPBL and MLB has a Position menu beside the clubs: catchers to designated hitters, infielders and outfielders on Hitting, starters and relievers on Pitching. On a phone it is in the Filters sheet. The address keeps it, so a filtered table can be shared. On a narrow desktop window the clubs, position and Qualified move into a Filters button.',
+        full:  'The Players table on both WPBL and MLB has a Position menu beside the clubs: catchers to designated hitters, infielders and outfielders on Hitting, starters and relievers on Pitching. On a phone it is in the Filters sheet. The address keeps it, so a filtered table can be shared. On a narrow desktop window the teams, position and Qualified move into a Filters button.',
       },
     ],
   },
@@ -282,7 +282,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: streaks',
-        full:  'Searching "streaks", "Hunters streak" or "longest winning streak" gives each club’s current streak or longest run, and "Geldenhuis hitting streak" or "active hitting streaks" gives a player’s current and longest hitting or on-base streak.',
+        full:  'Searching "streaks", "Hunters streak" or "longest winning streak" gives each team’s current streak or longest run, and "Geldenhuis hitting streak" or "active hitting streaks" gives a player’s current and longest hitting or on-base streak.',
       },
     ],
   },
@@ -291,12 +291,12 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-11-11',
     changes: [
       {
-        short: 'Search: a club’s count, every one',
-        full:  'Searching a club and a stat with no number, such as "Hunters doubles" or "home runs vs SF", opens Find with every one of them, oldest first, each its own plate appearance where the play log has it. The row shows how many, the last one and who has the most.',
+        short: 'Search: a team’s count, every one',
+        full:  'Searching a team and a stat with no number, such as "Hunters doubles" or "home runs vs SF", opens Find with every one of them, oldest first, each its own plate appearance where the play log has it. The row shows how many, the last one and who has the most.',
       },
       {
-        short: 'Search: a club’s or a player’s firsts',
-        full:  'Searching "first Hunters double", "Boston’s first home run" or "Geldenhuis first hit" opens the play it happened on. A club’s first comes with its Find list beside it, and "Hunters firsts" lists them all.',
+        short: 'Search: a team’s or a player’s firsts',
+        full:  'Searching "first Hunters double", "Boston’s first home run" or "Geldenhuis first hit" opens the play it happened on. A team’s first comes with its Find list beside it, and "Hunters firsts" lists them all.',
       },
       {
         short: 'Search: lasts and milestones',
@@ -310,15 +310,15 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search: two-out runs by team',
-        full:  'Searching "two out runs", "runs with 2 outs" or "two out runs team" ranks the clubs by runs scored with two outs, counting every run, including one home on a wild pitch. It used to list every two-out plate appearance.',
+        full:  'Searching "two out runs", "runs with 2 outs" or "two out runs team" ranks the teams by runs scored with two outs, counting every run, including one home on a wild pitch. It used to list every two-out plate appearance.',
       },
       {
-        short: 'Find: club seasons',
-        full:  'Hitting season totals on Find have a Players and Clubs switch. A club season shows games, runs, two-out runs and the slash line, and can be cut by a situation, so "team avg with 2 outs" and "team hits with risp" rank the clubs.',
+        short: 'Find: team seasons',
+        full:  'Hitting season totals on Find have a Players and Teams switch. A team season shows games, runs, two-out runs and the slash line, and can be cut by a situation, so "team avg with 2 outs" and "team hits with risp" rank the teams.',
       },
       {
         short: 'Find: rows centered on a phone',
-        full:  'On a phone, each Find result card centers its rank and photo or club logo instead of pinning them to the top.',
+        full:  'On a phone, each Find result card centers its rank and photo or team logo instead of pinning them to the top.',
       },
     ],
   },
@@ -336,7 +336,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Find: ignored words stay on screen',
-        full:  'Words Find did not understand stay listed under the box after you ask, as you typed them, so a dropped club or name is not lost when the question becomes chips.',
+        full:  'Words Find did not understand stay listed under the box after you ask, as you typed them, so a dropped team or name is not lost when the question becomes chips.',
       },
       {
         short: 'Small phones: the top bar and Find fit',
@@ -372,7 +372,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Find: the closest questions when nothing matches',
-        full:  'A Find question with no matches offers the nearest ones that have some, each with its count: the same question on Pitching or Hitting, a number one step easier ("Strikeouts ≥ 7"), a condition dropped, or any opponent, club or month. Tap one to ask it.',
+        full:  'A Find question with no matches offers the nearest ones that have some, each with its count: the same question on Pitching or Hitting, a number one step easier ("Strikeouts ≥ 7"), a condition dropped, or any opponent, team or month. Tap one to ask it.',
       },
     ],
   },
@@ -382,7 +382,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Find: the question as chips',
-        full:  'Each piece of a Find question is a chip. Tap one to change it: the stat, at least, exactly or at most, and the number with − and + beside it. "+ Add" offers every stat with a search, and the club, opponent, home or away, month, last games and player. It opens beside the chip on a computer and as a sheet on a phone, and the count updates as you change it.',
+        full:  'Each piece of a Find question is a chip. Tap one to change it: the stat, at least, exactly or at most, and the number with − and + beside it. "+ Add" offers every stat with a search, and the team, opponent, home or away, month, last games and player. It opens beside the chip on a computer and as a sheet on a phone, and the count updates as you change it.',
       },
       {
         short: 'Find: no form to scroll past',
@@ -414,7 +414,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: home runs by who was on, and one-run games',
-        full:  'Search finds solo, two-run and three-run home runs, first-pitch home runs, two-out RBI and walk-off wins. "One-run games", "one-run wins" and "one-run losses" are a club’s games by the margin; before, "one run games" asked for a run scored.',
+        full:  'Search finds solo, two-run and three-run home runs, first-pitch home runs, two-out RBI and walk-off wins. "One-run games", "one-run wins" and "one-run losses" are a team’s games by the margin; before, "one run games" asked for a run scored.',
       },
       {
         short: 'Search: more ways to ask',
@@ -436,7 +436,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Sacrifices fixed in Find, batter vs pitcher and wOBA',
-        full:  'A club’s half-inning in Find no longer counts a sacrifice fly as a bunt or a sacrifice bunt as an at-bat. Batter vs pitcher no longer counts a sacrifice bunt as an at-bat. And a sacrifice bunt no longer counts as an ordinary out in the wOBA baseline, which moves wOBA and run values very slightly.',
+        full:  'A team’s half-inning in Find no longer counts a sacrifice fly as a bunt or a sacrifice bunt as an at-bat. Batter vs pitcher no longer counts a sacrifice bunt as an at-bat. And a sacrifice bunt no longer counts as an ordinary out in the wOBA baseline, which moves wOBA and run values very slightly.',
       },
     ],
   },
@@ -446,7 +446,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Find: pick a month or the last games',
-        full:  'Find has a When row: a month of the season, or a club’s or a player’s last 1, 5, 10, 15 or 20 games. Before, only the search box could set these.',
+        full:  'Find has a When row: a month of the season, or a team’s or a player’s last 1, 5, 10, 15 or 20 games. Before, only the search box could set these.',
       },
       {
         short: 'Search: a range of dates and a month on its own',
@@ -472,11 +472,11 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: a record or a one-time feat opens the game',
-        full:  '"Most home runs in a game", or anything that has happened once, opens that game’s box score on the club it was for. One inning or one at-bat opens the play-by-play at that play.',
+        full:  '"Most home runs in a game", or anything that has happened once, opens that game’s box score on the team it was for. One inning or one at-bat opens the play-by-play at that play.',
       },
       {
         short: 'Games from Bests and Find open on the box score',
-        full:  'A game opened from a Bests card or a Find row now opens on the box score, on the club whose line it was, rather than on the recap.',
+        full:  'A game opened from a Bests card or a Find row now opens on the box score, on the team whose line it was, rather than on the recap.',
       },
       {
         short: 'Search: no lost letters, and faster answers',
@@ -494,7 +494,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Find: splits by month, by the last few games and by the arm',
-        full:  'Ask "hr since August", "avg in September", "Whitmore last game", "Queens last 10", "Hunters home record" or "avg vs lefties". A club’s games come back as its record, and a hitter’s line against left- or right-handed pitching is added up from every plate appearance. Each split shows as a chip on the board you can remove.',
+        full:  'Ask "hr since August", "avg in September", "Whitmore last game", "Queens last 10", "Hunters home record" or "avg vs lefties". A team’s games come back as its record, and a hitter’s line against left- or right-handed pitching is added up from every plate appearance. Each split shows as a chip on the board you can remove.',
       },
       {
         short: 'Search: lefties, switch hitters, youngest and oldest',
@@ -525,12 +525,12 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-11-10',
     changes: [
       {
-        short: 'Find: club games',
-        full:  'Find asks about a club’s whole game, beside single games: runs, hits and steals at the plate, strikeouts and hits allowed on the mound, errors in the field, and whether it won and by how much. Search reads "most runs in a game by a team", "teams with 15 hits", "shutouts", "no-hitters", "won by 10" and "errorless games". On MLB too.',
+        short: 'Find: team games',
+        full:  'Find asks about a team’s whole game, beside single games: runs, hits and steals at the plate, strikeouts and hits allowed on the mound, errors in the field, and whether it won and by how much. Search reads "most runs in a game by a team", "teams with 15 hits", "shutouts", "no-hitters", "won by 10" and "errorless games". On MLB too.',
       },
       {
         short: 'Find: fielding by the inning',
-        full:  'Putouts, assists, errors, double plays, passed balls and steals allowed can be asked by the inning, for each fielder with the position played, or for the club in the field: "most errors in an inning", "errors at shortstop", "2 errors in an inning by a team". The play-by-play names only the position ("error by ss"), so each is placed on whoever was playing there at the time.',
+        full:  'Putouts, assists, errors, double plays, passed balls and steals allowed can be asked by the inning, for each fielder with the position played, or for the team in the field: "most errors in an inning", "errors at shortstop", "2 errors in an inning by a team". The play-by-play names only the position ("error by ss"), so each is placed on whoever was playing there at the time.',
       },
       {
         short: 'Find: pickoffs and pitches seen',
@@ -562,7 +562,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Search: fewer words needed',
-        full:  'Search reads a question without its small words: "most walks game", "strikeouts inning", "most pitches at bat", "hr at bat". A stat against a club or at a place is a ranking too: "hr vs Boston" lists who has hit the most home runs off Boston, beside Boston’s own totals, and "hr at home" who has hit the most at home.',
+        full:  'Search reads a question without its small words: "most walks game", "strikeouts inning", "most pitches at bat", "hr at bat". A stat against a team or at a place is a ranking too: "hr vs Boston" lists who has hit the most home runs off Boston, beside Boston’s own totals, and "hr at home" who has hit the most at home.',
       },
       {
         short: 'Find: switching to plate appearances',
@@ -594,7 +594,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Find: one player',
-        full:  'Find asks about one player too: their 3-hit games, their innings with 3 strikeouts, their season against one club. A player with nothing else asked is their game log. The player stays picked when you switch between games, plate appearances and seasons.',
+        full:  'Find asks about one player too: their 3-hit games, their innings with 3 strikeouts, their season against one team. A player with nothing else asked is their game log. The player stays picked when you switch between games, plate appearances and seasons.',
       },
     ],
   },
@@ -618,11 +618,11 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Search: plate-appearance records',
-        full:  'Search answers records set in one plate appearance and opens the game at that play: "longest at-bat", "most fouls", "longest strikeout", "most pitches thrown to one batter", "most runs on one play", "most strikeouts in a row", "most batters retired in a row". Add a situation, a club or a year ("longest walk with the bases loaded", "longest at-bat by the Firebells", "in the playoffs"). A shared record lists up to three plays, then the rest in Find.',
+        full:  'Search answers records set in one plate appearance and opens the game at that play: "longest at-bat", "most fouls", "longest strikeout", "most pitches thrown to one batter", "most runs on one play", "most strikeouts in a row", "most batters retired in a row". Add a situation, a team or a year ("longest walk with the bases loaded", "longest at-bat by the Firebells", "in the playoffs"). A shared record lists up to three plays, then the rest in Find.',
       },
       {
         short: 'Find: examples fit the season',
-        full:  'Find’s examples name the best the season holds instead of a fixed bar that often found nothing: "6+ strikeouts", "7+ runs" in an inning, "3+ wins". They follow the club, year and playoffs on screen. Immaculate innings stay, at zero.',
+        full:  'Find’s examples name the best the season holds instead of a fixed bar that often found nothing: "6+ strikeouts", "7+ runs" in an inning, "3+ wins". They follow the team, year and playoffs on screen. Immaculate innings stay, at zero.',
       },
       {
         short: 'Game rows in search open the game',
@@ -646,7 +646,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Find: examples, chips, and logs',
-        full:  'Find opens on its examples, grouped by games, innings, plate appearances and seasons, each with how often it happened. An asked question shows as chips, one per condition or club, each with its own ✕. A question every match answers alike, such as home runs on 0-2, lists in date order and leads each row with what differs. Names no longer cut off beside the tally, and clubs read by their nickname.',
+        full:  'Find opens on its examples, grouped by games, innings, plate appearances and seasons, each with how often it happened. An asked question shows as chips, one per condition or team, each with its own ✕. A question every match answers alike, such as home runs on 0-2, lists in date order and leads each row with what differs. Names no longer cut off beside the tally, and teams read by their nickname.',
       },
     ],
   },
@@ -666,7 +666,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: '2027 Rosters on Home',
-        full:  'WPBL Home leads with 2027 Rosters: each club\'s re-signings out of 10, its newest re-signing, and the re-signing window. Each club opens /wpbl/rosters.',
+        full:  'WPBL Home leads with 2027 Rosters: each team\'s re-signings out of 10, its newest re-signing, and the re-signing window. Each team opens /wpbl/rosters.',
       },
     ],
   },
@@ -675,8 +675,8 @@ export const ENTRIES: ChangelogEntry[] = [
     date:    '2026-11-09',
     changes: [
       {
-        short: 'Find: club innings',
-        full:  'WPBL Find\'s Hitting side searches a club\'s half-innings: 5-run innings, two-out rallies, comebacks, go-ahead innings. Each row is the club, with its runs, hits, two-out runs and the score it came from.',
+        short: 'Find: team innings',
+        full:  'WPBL Find\'s Hitting side searches a team\'s half-innings: 5-run innings, two-out rallies, comebacks, go-ahead innings. Each row is the team, with its runs, hits, two-out runs and the score it came from.',
       },
     ],
   },
@@ -706,7 +706,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Stats filters on one row',
-        full:  'The WPBL Stats filter row stays on one line on a desktop. When it runs short of room, the club chips become a club select first, then the season chips become a select, then the side switch tightens.',
+        full:  'The WPBL Stats filter row stays on one line on a desktop. When it runs short of room, the team chips become a team select first, then the season chips become a select, then the side switch tightens.',
       },
     ],
   },
@@ -734,7 +734,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL 2027 rosters',
-        full:  '2027 rosters, at /wpbl/rosters and in the More menu: each club\'s re-signings out of the 10 it may keep from its 2026 roster, each linked to its announcement, and the rest of the roster by 2026 WAR. The re-signing window runs Nov 9 to Nov 20. A 2026 player\'s card now has a 2027 line: Re-signed, Not yet re-signed, or Draft eligible once the window closes.',
+        full:  '2027 rosters, at /wpbl/rosters and in the More menu: each team\'s re-signings out of the 10 it may keep from its 2026 roster, each linked to its announcement, and the rest of the roster by 2026 WAR. The re-signing window runs Nov 9 to Nov 20. A 2026 player\'s card now has a 2027 line: Re-signed, Not yet re-signed, or Draft eligible once the window closes.',
       },
     ],
   },
@@ -748,7 +748,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'WPBL open data',
-        full:  'Open data, at /wpbl/data and in the footer: every 2026 WPBL table (games, batting, pitching and fielding lines, plays, pitch tracking) and the clubs and players, each as a CSV for a spreadsheet or JSON for code.',
+        full:  'Open data, at /wpbl/data and in the footer: every 2026 WPBL table (games, batting, pitching and fielding lines, plays, pitch tracking) and the teams and players, each as a CSV for a spreadsheet or JSON for code.',
       },
     ],
   },
@@ -787,8 +787,8 @@ export const ENTRIES: ChangelogEntry[] = [
         full:  'The WPBL Players and Teams tables are as wide as their columns, so each number sits next to its name.',
       },
       {
-        short: 'Club records on Teams',
-        full:  'The WPBL Teams board leads with each club’s W-L, runs scored, runs allowed and run differential, and the footer follows its four rows.',
+        short: 'Team records on Teams',
+        full:  'The WPBL Teams board leads with each team’s W-L, runs scored, runs allowed and run differential, and the footer follows its four rows.',
       },
       {
         short: 'Nine leader cards',
@@ -818,7 +818,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'Charts on phones',
-        full:  'The WPBL Charts filters fit one row on a phone, with the clubs in one select. Player names on every scatter chart stay clear of the other dots, and a name with no clear spot is left off.',
+        full:  'The WPBL Charts filters fit one row on a phone, with the teams in one select. Player names on every scatter chart stay clear of the other dots, and a name with no clear spot is left off.',
       },
     ],
   },
@@ -856,7 +856,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'More filters in links',
-        full:  "Standard or Advanced on the Players and Teams boards, and the WPBL Charts board's Qualified and club, now hold through a reload, a shared link or Back.",
+        full:  "Standard or Advanced on the Players and Teams boards, and the WPBL Charts board's Qualified and team, now hold through a reload, a shared link or Back.",
       },
     ],
   },
@@ -866,7 +866,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'Stats filters in links',
-        full:  'A WPBL Stats board keeps its club, Playoffs or Both, and Everyone through a reload or a shared link. On both leagues, Everyone on the Players and Fielding boards does too.',
+        full:  'A WPBL Stats board keeps its team, Playoffs or Both, and Everyone through a reload or a shared link. On both leagues, Everyone on the Players and Fielding boards does too.',
       },
       {
         short: 'Sheets and screen readers',
@@ -988,7 +988,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB team card',
-        full:  'The MLB team card is redrawn. The club name opens the club, and in the offseason the card counts its moves and opens them.',
+        full:  'The MLB team card is redrawn. The team name opens the team, and in the offseason the card counts its moves and opens them.',
       },
       {
         short: 'MLB division winners',
@@ -1010,7 +1010,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB Scores on a phone',
-        full:  'On a phone each MLB game on Scores is one row: status, clubs, runs, and the decisions or probable starters. A full day takes about a third of the scrolling. Line scores are in the game.',
+        full:  'On a phone each MLB game on Scores is one row: status, teams, runs, and the decisions or probable starters. A full day takes about a third of the scrolling. Line scores are in the game.',
       },
       {
         short: 'MLB schedule by month',
@@ -1024,11 +1024,11 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'MLB Home for the offseason',
-        full:  'With no games left, MLB Home leads with the champion, your club and the Hot Stove. The bracket moves to the recap, and Predictions and Streak Survivor share one card with your record, the leaderboards and the date of Opening Day.',
+        full:  'With no games left, MLB Home leads with the champion, your team and the Hot Stove. The bracket moves to the recap, and Predictions and Streak Survivor share one card with your record, the leaderboards and the date of Opening Day.',
       },
       {
         short: 'Full schedule, all season',
-        full:  'Schedule on the MLB team card opens the whole season. It did nothing for a club with no game in the last two weeks.',
+        full:  'Schedule on the MLB team card opens the whole season. It did nothing for a team with no game in the last two weeks.',
       },
     ],
   },
@@ -1098,7 +1098,7 @@ export const ENTRIES: ChangelogEntry[] = [
       },
       {
         short: 'WPBL Watch: new shelves',
-        full:  "Watch has Featured, Games, Plays, Clips, Features and Podcast. Plays are the clips from a game. One Club menu narrows Games, Plays and Clips.",
+        full:  "Watch has Featured, Games, Plays, Clips, Features and Podcast. Plays are the clips from a game. One Team menu narrows Games, Plays and Clips.",
       },
     ],
   },

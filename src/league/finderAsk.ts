@@ -102,7 +102,7 @@ const sameQuestion = (a: ParsedFinder, b: ParsedFinder) => a.side === b.side && 
   && JSON.stringify(a.conditions) === JSON.stringify(b.conditions)
 
 /**
- * Every reading of `text` as a Find question, best first: a ranking against a club, a place, a span
+ * Every reading of `text` as a Find question, best first: a ranking against a team, a place, a span
  * or an arm, then a record at any grain (a season one too, since on the board a season record is
  * the leaders), then the plain question. What the plain grammar already reads the same way is not
  * said twice. Each is a question the board can ask on one of `sides`.
@@ -139,7 +139,7 @@ type AddableQuestion = Pick<ParsedFinder, 'side' | 'per' | 'conditions' | 'teamI
  * WHAT A PHRASE TYPED UNDER A QUESTION ADDS TO IT, best first, ahead of `readings` (the phrase read on
  * its own, which stays offered for a reader who meant a new question). The box says "Add: vs LA, 2+
  * RBI" once a question is set, but every reading replaced the question whole: "2+ RBI" under "Bases
- * loaded, walk" threw the walk away, and "for BOS" read as nothing at all, since a club alone names no
+ * loaded, walk" threw the walk away, and "for BOS" read as nothing at all, since a team alone names no
  * stat (Nov 20, 2026). A who or where alone (`parseClubScope`) sets that and keeps the rest; a stat
  * the question's grain can ask joins its conditions, replacing one on the same stat. A ranking, a
  * named player or another side is a new question, and is left as it reads.

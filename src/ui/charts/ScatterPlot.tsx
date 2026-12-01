@@ -6,8 +6,8 @@ import { ChartTooltip } from './ChartTooltip'
 import { boxesMeet, labelSpots, leaderLine, placeLabels, sumSegment, type Domain, type LabelBox, type LabelSpot } from './scale'
 
 /**
- * A scatter of every player (or club) on two stats, shared by both sections. Grown out of MLB's team
- * plots (Pitching vs Hitting, Wins vs Run Margin), which drew 30 clubs with hover only; this one has
+ * A scatter of every player (or team) on two stats, shared by both sections. Grown out of MLB's team
+ * plots (Pitching vs Hitting, Wins vs Run Margin), which drew 30 teams with hover only; this one has
  * to carry about a hundred players on a phone, so three things differ:
  *
  *   • EVERY DOT IS A REAL LINK when the caller gives it an href, so the plot is crawlable and a
@@ -41,12 +41,12 @@ export interface ScatterPoint {
   ariaLabel: string
   /** The tooltip's body. */
   tip: React.ReactNode
-  /** Drawn faint, behind the rest: a club not highlighted. */
+  /** Drawn faint, behind the rest: a team not highlighted. */
   muted?: boolean
-  /** A club's own color for the dot. Default: the chart's one blue. */
+  /** A team's own color for the dot. Default: the chart's one blue. */
   color?: string
-  /** A few letters printed in the dot (a club's abbreviation), for a plot of thirty clubs where
-   *  every dot is worth naming. The dot is solid and one fixed size: a club is not a sample. */
+  /** A few letters printed in the dot (a team's abbreviation), for a plot of thirty teams where
+   *  every dot is worth naming. The dot is solid and one fixed size: a team is not a sample. */
   badge?: string
   href?: string
   /** The link's click, as `linkTo` / `playerLink` hand it back: it cancels the browser's own
@@ -65,7 +65,7 @@ export interface ScatterAxis extends Domain {
 
 export interface ScatterGuides {
   /** A dashed crosshair at the league's line, which splits the plot into four quadrants. The label
-   *  sits at the crossing, or at the top of the vertical line where thirty clubs bunch at the
+   *  sits at the crossing, or at the top of the vertical line where thirty teams bunch at the
    *  crossing and would bury it. */
   avg?: { x: number; y: number; label?: string; labelAt?: 'center' | 'top' }
   /** Words in the four corners, read in SCREEN terms (after any inversion). */
@@ -163,7 +163,7 @@ export function ScatterPlot({ points, x, y, guides = {}, labeled, title, onActiv
   labeled?: readonly string[]
   /** The chart's accessible name. */
   title: string
-  /** Told which dot is showing its card, or null: lets a page light the same club on its other charts. */
+  /** Told which dot is showing its card, or null: lets a page light the same team on its other charts. */
   onActive?: (id: string | null) => void
   /** A dot lit from outside, the player in focus on the chart beside this one: ringed and named
    *  as if pointed at, with no card. The reader's own pointer wins over it. */
@@ -224,9 +224,9 @@ export function ScatterPlot({ points, x, y, guides = {}, labeled, title, onActiv
   const order = useMemo(() => [...points].sort((a, b) =>
     (a.muted ? 0 : 1) - (b.muted ? 0 : 1) || b.weight - a.weight), [points])
 
-  // Which dots get a direct label. On a phone a badge plot labels its clubs instead of printing in
+  // Which dots get a direct label. On a phone a badge plot labels its teams instead of printing in
   // the dots: the one in focus first, then the farthest from the middle of the cloud, since those
-  // are the clubs a reader is looking for and the ones with room around them.
+  // are the teams a reader is looking for and the ones with room around them.
   const labelIds = useMemo(() => {
     if (labeled) return labeled
     if (!phone || !points.some(p => p.badge)) return undefined
@@ -515,8 +515,8 @@ export function ScatterPlot({ points, x, y, guides = {}, labeled, title, onActiv
           const off = offEdge(p)
           const show = () => setActive(a => (a?.pinned && a.id !== p.id ? a : { id: p.id, pinned: false }))
           const body = p.badge ? (
-            // A badge is solid in its club's color, so the fade is the whole mark's, letters
-            // included: the deliberately faded case the contrast rules exempt (a club not in focus).
+            // A badge is solid in its team's color, so the fade is the whole mark's, letters
+            // included: the deliberately faded case the contrast rules exempt (a team not in focus).
             <g opacity={on ? 1 : faded ? (p.muted ? 0.18 : 0.35) : 1}>
               <circle cx={cx} cy={cy} r={Math.max(r, phone ? 10 : 7)} fill="transparent" />
               <circle cx={cx} cy={cy} r={on ? r + 2 : r} fill={p.color ?? dot}

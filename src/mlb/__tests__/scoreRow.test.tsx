@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { ScoreRow } from '../views/ScoreRow'
 import type { FinalGameSummary, FinalTeam } from '../views/scoresData'
 
-// The phone's row in each state a day can hold, each detail on its club's own line.
+// The phone's row in each state a day can hold, each detail on its team's own line.
 
 const team = (teamId: number, abbr: string, runs: number, extra: Partial<FinalTeam> = {}): FinalTeam =>
   ({ teamId, abbr, name: abbr, runs, hits: runs + 3, errors: 0, isWinner: false, record: '80-70', ...extra })
@@ -26,7 +26,7 @@ describe('ScoreRow', () => {
     expect(screen.queryByText('R')).toBeNull()
   })
 
-  it('puts the win on the winning club when the home side wins', () => {
+  it('puts the win on the winning team when the home side wins', () => {
     const { container } = render(<ScoreRow game={base({
       away: team(158, 'MIL', 1), home: team(119, 'LAD', 2, { isWinner: true }),
       decisions: { win: person('Home Starter'), loss: person('Away Starter'), save: null },

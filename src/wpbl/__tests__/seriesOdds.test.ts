@@ -25,7 +25,7 @@ const game = (over: Partial<WpblGame> = {}): WpblGame => ({
 })
 
 // A regular-season win by `w` over `l`, with a lopsided score so run differential separates
-// the clubs cleanly (the rating reads runs, not just wins).
+// the teams cleanly (the rating reads runs, not just wins).
 const win = (w: string, l: string, date: string): WpblGame =>
   game({ game_date: date, home_team_id: w, away_team_id: l, home_score: 8, away_score: 1 })
 
@@ -59,7 +59,7 @@ describe('seriesOdds math', () => {
     expect(pythagenpat(0, 0, 0)).toBe(0.5)
   })
 
-  it('log5 is a coin flip between equals and favors the stronger club', () => {
+  it('log5 is a coin flip between equals and favors the stronger team', () => {
     expect(log5(0.6, 0.6)).toBeCloseTo(0.5, 6)
     expect(log5(0.7, 0.4)).toBeGreaterThan(0.5)
     expect(log5(0.4, 0.7)).toBeLessThan(0.5)
@@ -77,7 +77,7 @@ describe('seriesOdds math', () => {
     expect(HOME_EDGE).toBe(0)
   })
 
-  it('matchupProb blends the head-to-head toward the club that won it, regressed by sample size', () => {
+  it('matchupProb blends the head-to-head toward the team that won it, regressed by sample size', () => {
     const [A, B] = TEAMS  // SF, LA
     const even = () => 0.5  // identical ratings, so the model alone is a coin flip
     const model = matchupProb(A, B, even, new Map())
@@ -120,7 +120,7 @@ describe('seriesOdds math', () => {
 })
 
 describe('postseasonOdds (projection, before any postseason game)', () => {
-  it('gives every club a title chance summing to ~1', () => {
+  it('gives every team a title chance summing to ~1', () => {
     const { odds } = oddsFor(season())
     expect(odds.title).toHaveLength(4)
     const total = odds.title.reduce((s, t) => s + t.p, 0)
@@ -128,7 +128,7 @@ describe('postseasonOdds (projection, before any postseason game)', () => {
     for (const t of odds.title) expect(t.p).toBeGreaterThan(0)
   })
 
-  it('ranks the top seed / strongest club ahead of the bottom one', () => {
+  it('ranks the top seed / strongest team ahead of the bottom one', () => {
     const { odds } = oddsFor(season())
     const sf = odds.title.find(t => t.team.id === 'SF')!
     const bos = odds.title.find(t => t.team.id === 'BOS')!

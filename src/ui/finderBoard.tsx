@@ -63,7 +63,7 @@ const MAX_CONDITIONS = 6
 // half rem it gained came out of Result, whose widest score ("W 18–7") used 53px of 75, so the
 // player column kept its width: taken from the player column instead, "N. Yonetani" clipped.
 // THE GAME COLUMN HOLDS "Aug 28 vs BOS" in bold, 85px at 1rem = 16px: at 5.25rem it had 72px, and the
-// date ran into its result (Nov 23, 2026). A two-digit day and a three-letter club is the widest night.
+// date ran into its result (Nov 23, 2026). A two-digit day and a three-letter team is the widest night.
 const COL = { rank: 2, player: 8, game: 6.25, result: 3.25, stat: 2.4, gap: 0.4 }
 // A LINE'S STATS ARE COUNTS, a digit or two, so their columns are narrower than a season's rates
 // (".552", "1.155") and the player column takes the difference, floor and all. At 2.4 and 8 every
@@ -73,7 +73,7 @@ const COL = { rank: 2, player: 8, game: 6.25, result: 3.25, stat: 2.4, gap: 0.4 
 const LINE_COL = { ...COL, player: 10, stat: 2.15 }
 // A STRETCH'S GAMES, "Aug 13 to Sep 22" at the meta size: sixteen characters, about 0.5rem each.
 const STRETCH_COL_REM = 8.25
-// A CLUB'S HALF-INNING'S SCORE, "10–5 → 12–5" at the meta size: eleven characters and an arrow.
+// A TEAM'S HALF-INNING'S SCORE, "10–5 → 12–5" at the meta size: eleven characters and an arrow.
 const SCORE_COL_REM = 6.5
 // EVERY SEASON AT ONCE (GameYearContext): a season row's year in a column of its own ("2026"), and
 // the year on every game's date (", 2026", about six characters more in the Game column).
@@ -110,16 +110,16 @@ const tableMinRem = (units: readonly { unit: string; count: boolean }[], per: Fi
     : c.rank + c.player + c.game + c.result + statsRem + (stats + 3) * c.gap + 2.5 + (years ? GAME_YEAR_REM : 0) + (scored ? SCORE_COL_REM + c.gap : 0)
 }
 /** A grain's name over its examples. */
-const GRAIN_LABEL: Record<FinderPer, string> = { game: 'Single games', club: 'Club games', inning: 'Single innings', pa: 'Plate appearances', season: 'Season totals' }
+const GRAIN_LABEL: Record<FinderPer, string> = { game: 'Single games', club: 'Team games', inning: 'Single innings', pa: 'Plate appearances', season: 'Season totals' }
 // THE SWITCH SAYS THEM SHORT ON EVERY SIDE. More than two do not fit a phone at the long names, and
 // until Nov 9, 2026 a side with two (Fielding, MLB) said "Single games / Season totals" while the
 // sides with four said "Games / Seasons" for the same two choices.
-// "CLUB GAMES", NOT "CLUBS": a hitting season asks Players or Clubs right after this switch, and two
-// "Clubs" a row apart meant two different things (a club's game, a club's season).
-const GRAIN_SHORT: Record<FinderPer, string> = { game: 'Games', club: 'Club games', inning: 'Innings', pa: 'PAs', season: 'Seasons' }
+// "TEAM GAMES", NOT "TEAMS": a hitting season asks Players or Teams right after this switch, and two
+// "Teams" a row apart meant two different things (a team's game, a team's season).
+const GRAIN_SHORT: Record<FinderPer, string> = { game: 'Games', club: 'Team games', inning: 'Innings', pa: 'PAs', season: 'Seasons' }
 /** What one row is, for the counts and titles: "12 games", "Most innings matching". */
 const GRAIN_NOUN: Record<FinderPer, [string, string]> = {
-  game: ['game', 'games'], club: ['club game', 'club games'], inning: ['inning', 'innings'], pa: ['plate appearance', 'plate appearances'], season: ['season', 'seasons'],
+  game: ['game', 'games'], club: ['team game', 'team games'], inning: ['inning', 'innings'], pa: ['plate appearance', 'plate appearances'], season: ['season', 'seasons'],
 }
 const GRAIN_LEAD: Record<FinderPer, string> = { game: '', club: 'Club: ', inning: 'Inning: ', pa: 'PA: ', season: 'Season: ' }
 const DEFAULT_GRAINS: FinderPer[] = ['game', 'season']
@@ -172,7 +172,7 @@ export interface FinderReading {
   ignored: string[]
   /** A year typed with the question, or null (or absent) for the board's own season. */
   season?: number | null
-  /** The rest of `FinderQuery`, where the reading says it: a club's rows, a span, an arm and the
+  /** The rest of `FinderQuery`, where the reading says it: a team's rows, a span, an arm and the
    *  players a name in the question picked (src/league/playerQuestion.ts). Absent leaves the board's own
    *  players as they are; the section decides what the rest means. */
   byClub?: boolean
@@ -192,7 +192,7 @@ export interface FinderReading {
 
 type PickGroups = { label: string; options: { value: string; label: string }[] }[]
 
-/** The board's player pickers, under their clubs, and a picked player's name. `players` is who the
+/** The board's player pickers, under their teams, and a picked player's name. `players` is who the
  *  side on screen files its lines under (its hitters, pitchers or fielders); the other two are a plate
  *  appearance's two sides, for the matchup. */
 export interface FinderPlayerPicks {
@@ -202,7 +202,7 @@ export interface FinderPlayerPicks {
   name: (id: string) => string
 }
 
-/** The club, opponent, venue and players in words: "for NY, vs LA, at home, by K. Whitmore". */
+/** The team, opponent, venue and players in words: "for NY, vs LA, at home, by K. Whitmore". */
 function scopeWords(side: FinderBoardSide, q: Pick<FinderQuery, 'teamId' | 'oppId' | 'venue' | 'per' | 'batterId' | 'pitcherId' | 'playerId' | 'byClub' | 'from' | 'to' | 'last' | 'hand' | 'extra' | 'dh' | 'stretch'>,
   clubAbbr: (id: string) => string, name: (id: string) => string = id => id): string {
   const pa = q.per === 'pa'
@@ -247,7 +247,7 @@ function AskBox({ side, parse, onAsk, clubAbbr, name, asking, answer, names }: {
   const inputRef = useRef<HTMLInputElement>(null)
   // WHAT THE LAST QUESTION DROPPED, kept past the Ask. Said only in the preview, it vanished with the
   // text the moment the chips appeared, and "2 hits at home vs Cleveland" became a list of every
-  // home game with nothing to say the club had been left out (Nov 10, 2026 audit).
+  // home game with nothing to say the team had been left out (Nov 10, 2026 audit).
   const [dropped, setDropped] = useState<string[]>([])
   const readings = text.trim() ? parse(text) : []
   const best = readings.find(r => r.side === side) ?? readings[0] ?? null
@@ -354,7 +354,7 @@ function rankWords(side: FinderBoardSide, per: FinderPer, rank: { lead: string; 
   // Mid-sentence, so lower case, except an initialism ("RISP").
   const cut = cuts.length ? describeFinderConditions(side, { per, conditions: cuts })
     .map(p => (/^[A-Z]{2}/.test(p.text) ? p.text : p.text.charAt(0).toLowerCase() + p.text.slice(1))) : []
-  return [`${rank.lead} ${stat}${at}${byClub ? ' by a club' : ''}`, ...cut].join(', ')
+  return [`${rank.lead} ${stat}${at}${byClub ? ' by a team' : ''}`, ...cut].join(', ')
 }
 
 /**
@@ -432,7 +432,7 @@ function askedFirst(side: FinderBoardSide, query: FinderQuery): { key: string; u
   return cols.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c.key) - rank(b.c.key) || a.i - b.i).map(x => x.c)
 }
 
-/** What a section hands the table for one row: its face, its club mark, and its two links. */
+/** What a section hands the table for one row: its face, its team mark, and its two links. */
 export interface FinderRowParts {
   portrait: React.ReactNode
   club?: React.ReactNode
@@ -451,7 +451,7 @@ function gameResult(game: LeagueGame | null, teamId: string | null): string {
   return `${us > them ? 'W' : us < them ? 'L' : 'T'} ${us}–${them}`
 }
 
-/** "Aug 2 at BOS", the game a line came from, with home or away off the line's own club, and the
+/** "Aug 2 at BOS", the game a line came from, with home or away off the line's own team, and the
  *  year once the board spans seasons ("Aug 2, 2026 at BOS"). */
 function gameLabel(game: LeagueGame | null, teamId: string | null, clubAbbr: (id: string) => string, withYear = false): string {
   if (!game) return ''
@@ -526,8 +526,8 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
   const press = (key: string) => onSort({ key, desc: active.key === key ? !active.desc : best(key) })
   // A lone answer has no place to number.
   const ranked = loading || rows.length > 1
-  const clubRow = whoFor(side, query.per, query.byClub)[0] === 'club'
-  // A CLUB'S HALF AT THE PLATE says the score it changed: what makes a big inning big is the game it
+  const clubRow = whoFor(side, query.per, query.byClub)[0] === 'team'
+  // A TEAM'S HALF AT THE PLATE says the score it changed: what makes a big inning big is the game it
   // turned, and the final beside it cannot say whether those runs came from behind.
   const scored = query.per === 'inning' && side === 'hitting'
   const narrowOnly = { [wide]: { display: 'none' } }
@@ -680,7 +680,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                       {ranked && <Box sx={rankSx}>{rankText(ranks[i])}</Box>}
                       <Box sx={{ flex: 1, minWidth: 0, pl: ranked ? 0.5 : 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
-                          {/* A CLUB ROW LEADS WITH ITS MARK, as the tally beside it does; a player's
+                          {/* A TEAM ROW LEADS WITH ITS MARK, as the tally beside it does; a player's
                               mark follows the name, which is the row's subject. */}
                           {clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
                           <NameText name={r.name} linkProps={parts.playerLink} sx={{
@@ -728,11 +728,11 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
   )
 }
 
-/** Who a row is, for the counts: a player on every side, and a club on Hitting by the inning, where
- *  a row is a club's half-inning at the plate. */
+/** Who a row is, for the counts: a player on every side, and a team on Hitting by the inning, where
+ *  a row is a team's half-inning at the plate. */
 function whoFor(side: FinderBoardSide, per: FinderPer, byClub = false): [string, string] {
   if (per === 'club' || (per === 'season' && side === 'hitting' && byClub)
-    || (per === 'inning' && (side === 'hitting' || (side === 'fielding' && byClub)))) return ['club', 'clubs']
+    || (per === 'inning' && (side === 'hitting' || (side === 'fielding' && byClub)))) return ['team', 'teams']
   return side === 'pitching' ? ['pitcher', 'pitchers'] : side === 'fielding' ? ['fielder', 'fielders'] : ['hitter', 'hitters']
 }
 
@@ -844,15 +844,15 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   query: FinderQuery
   onQuery: (q: FinderQuery) => void
   result: FinderResult<P, G>
-  /** The league's clubs for the club and opponent pickers, in the order to offer them. */
+  /** The league's teams for the team and opponent pickers, in the order to offer them. */
   clubs: { value: string; label: string }[]
   clubAbbr: (id: string) => string
   /** The line under the question's title: what the board searches. */
   /** While the lines are still coming (MLB reads them; WPBL already holds them). */
   loading?: boolean
-  /** A matching line's parts (face, club mark, links), for the table and the cards alike. */
+  /** A matching line's parts (face, team mark, links), for the table and the cards alike. */
   rowParts: (row: FinderRow<P, G>) => FinderRowParts
-  /** The section's face, club mark and link for a tally row. */
+  /** The section's face, team mark and link for a tally row. */
   tallyParts: (t: FinderTally<P>) => Pick<LeaderItem, 'key' | 'name' | 'portrait' | 'badge' | 'linkProps'>
   /** The table's order. Held by the section, because the engine sorts before it caps. */
   sort: FinderSort | null
@@ -1036,8 +1036,8 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
     ...(playerHere ? [{ key: 'player', label: 'Player', text: query.playerId ? picks!.name(query.playerId) : null,
       groups: [{ label: '', options: [{ value: '', label: 'Any player' }] }, ...picks!.players], value: query.playerId ?? '',
       pick: (v: string) => onQuery({ ...query, playerId: v || null }) }] : []),
-    { key: 'team', label: 'Club', text: query.teamId ? `For ${clubAbbr(query.teamId)}` : null,
-      groups: [{ label: '', options: clubOptions('Any club') }], value: query.teamId ?? '', pick: v => onQuery({ ...query, teamId: v || null }) },
+    { key: 'team', label: 'Team', text: query.teamId ? `For ${clubAbbr(query.teamId)}` : null,
+      groups: [{ label: '', options: clubOptions('Any team') }], value: query.teamId ?? '', pick: v => onQuery({ ...query, teamId: v || null }) },
     { key: 'opp', label: 'Opponent', text: query.oppId ? `Vs ${clubAbbr(query.oppId)}` : null,
       groups: [{ label: '', options: clubOptions('Any opponent') }], value: query.oppId ?? '', pick: v => onQuery({ ...query, oppId: v || null }) },
     { key: 'venue', label: 'Home or away', text: query.venue === 'home' ? 'At home' : query.venue === 'away' ? 'On the road' : null,
@@ -1137,14 +1137,14 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   )
 
   // THE SECOND "BY" SWITCH, where the grain has both: fielding by the inning is a fielder's or a
-  // club's (the log places most plays on a fielder, and a club's half counts every one), and a season
-  // at the plate is a player's or a club's (a club's carries its two-out runs, which no player's can).
+  // team's (the log places most plays on a fielder, and a team's half counts every one), and a season
+  // at the plate is a player's or a team's (a team's carries its two-out runs, which no player's can).
   const byClub = side === 'fielding' && query.per === 'inning'
-    ? { label: 'Innings by', options: [{ value: 'fielder', label: 'Fielders' }, { value: 'club', label: 'Clubs' }], value: query.byClub ? 'club' : 'fielder',
+    ? { label: 'Innings by', options: [{ value: 'fielder', label: 'Fielders' }, { value: 'club', label: 'Teams' }], value: query.byClub ? 'club' : 'fielder',
       pick: (v: string) => onQuery({ ...query, byClub: v === 'club', playerId: v === 'club' ? null : query.playerId,
         conditions: v === 'club' ? query.conditions.filter(c => c.field !== 'pos') : query.conditions }) }
     : side === 'hitting' && query.per === 'season'
-      ? { label: 'Seasons by', options: [{ value: 'player', label: 'Players' }, { value: 'club', label: 'Clubs' }], value: query.byClub ? 'club' : 'player',
+      ? { label: 'Seasons by', options: [{ value: 'player', label: 'Players' }, { value: 'club', label: 'Teams' }], value: query.byClub ? 'club' : 'player',
         pick: (v: string) => onQuery({ ...query, byClub: v === 'club', playerId: v === 'club' ? null : query.playerId,
           conditions: conditionsForPer(side, 'season', query.conditions, plays, v === 'club') }) }
       : null

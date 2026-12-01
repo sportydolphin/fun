@@ -116,14 +116,14 @@ export const WORKFLOW_FAILURE_WINDOW_MS = 6 * 60 * 60_000
 // ─── Game states: the failures a clean run cannot report ─────────────────────────
 //
 // Everything above watches the PIPELINE, and every one of the ingest's worst breaks so far
-// passed it: the 50-row cap, the unmapped postseason clubs and the status that walked backwards
+// passed it: the 50-row cap, the unmapped postseason teams and the status that walked backwards
 // all logged runs that looked healthy or close to it, while a game sat in the wrong state on the
 // site. These look at the games themselves, so they need nothing from the ingest to fire.
 //
 // Each threshold is far past anything a healthy game reaches, because a false page here is a
 // phone buzzing at midnight over a rain delay:
 //   * NEVER STARTED: still `scheduled` three hours after first pitch. This is what the Aug 30
-//     truncation and the Sep 9 unmapped clubs both looked like from the outside. A postponed,
+//     truncation and the Sep 9 unmapped teams both looked like from the outside. A postponed,
 //     suspended or delayed game says so in status_detail and is left alone.
 //   * STUCK LIVE: still `live` five hours after first pitch. A seven-inning game runs well under
 //     three. This is the status-gone-backwards shape: a live dot on a game nobody is playing.

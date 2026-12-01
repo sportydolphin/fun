@@ -199,7 +199,7 @@ export function FieldingLine({ ft, positions, bare = false }: {
 
 /**
  * Her line against each opponent she has faced from one side of the plate: pitchers when she
- * bats, batters when she pitches. What four clubs make possible and a thirty-club league does
+ * bats, batters when she pitches. What four teams make possible and a thirty-team league does
  * not, since the same hitter sees the same pitcher across a whole season.
  *
  * DRAWN AS THE GAME LOG IS, in its own header, cell and zebra styles, because it sits directly
@@ -338,9 +338,9 @@ export function CompareChip({ player, roster }: { player: WpblPlayer; roster: Wp
 }
 
 /**
- * How much of each club's secondary the band's wash reaches at its far edge, 0-255.
+ * How much of each team's secondary the band's wash reaches at its far edge, 0-255.
  *
- * PER CLUB, because one number gives four different results: the four secondaries have nothing
+ * PER TEAM, because one number gives four different results: the four secondaries have nothing
  * like the same luminance, so the same alpha over four different near-black primaries is four
  * different amounts of visible color (a single 40% looks right on New York's pale sky blue and
  * leaves Boston's orange barely there).
@@ -360,13 +360,13 @@ export function CompareChip({ player, roster }: { player: WpblPlayer; roster: Wp
  * The ceilings before headroom are 46 / 62 / 41 / 58 percent, so there is not much left in any
  * of them. LA sits within three points of failing: 0xa0 (63%) measures 4.50 and does not clear.
  *
- * Change a club's colors in constants.ts, lift the wash, or move a block along the band, and
+ * Change a team's colors in constants.ts, lift the wash, or move a block along the band, and
  * these have to be re-solved against every text opacity sitting in it, or the smallest lines on
- * the card quietly stop being readable on one club and nobody reports it.
+ * the card quietly stop being readable on one team and nobody reports it.
  */
 // BOS and SF re-solved in Oct 2026, when their rings went from orange and red to green and purple.
 export const BAND_WASH: Record<string, number> = { BOS: 0x6e, LA: 0x98, NY: 0x61, SF: 0x89 }
-/** For a club not in the table: the tightest of the four, which is safe for any secondary. */
+/** For a team not in the table: the tightest of the four, which is safe for any secondary. */
 export const BAND_WASH_FLOOR = 0x61
 
 /**

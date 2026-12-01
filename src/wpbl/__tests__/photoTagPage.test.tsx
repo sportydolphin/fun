@@ -98,11 +98,11 @@ describe('PhotoTagPage', () => {
     expect(screen.getByLabelText('Remove Diana Ibarra')).toBeTruthy()
   })
 
-  it('a team photo is the whole club, picked from the club chip', async () => {
+  it('a team photo is the whole team, picked from the team chip', async () => {
     render(<PhotoTagPage />)
     await screen.findByText('38 of 115 tagged')
     fireEvent.click(screen.getAllByText('San Francisco Firebells')[0])
-    fireEvent.click(await screen.findByText('Team photo: the whole club'))
+    fireEvent.click(await screen.findByText('Team photo: the whole team'))
     fireEvent.click(screen.getByText('Send and next'))
     await waitFor(() => expect(suggestPhotoTags).toHaveBeenCalledWith('p1', [{ team: 'SF' }]))
   })

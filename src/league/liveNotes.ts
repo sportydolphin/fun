@@ -21,7 +21,7 @@ import type { League, LeagueGame, RunValuePlay } from './types'
  *
  * COUNTED AT EVERY LENS. A play yields facts (a home run, a 6-4-3 double play, a runner thrown out at
  * home 7-2), and each fact is counted at every lens it has: the league ever, the postseason, the
- * season, the club, the player's career and season, the pitcher it came against, the batter and
+ * season, the team, the player's career and season, the pitcher it came against, the batter and
  * pitcher pair, and the crew, the exact defenders in a chain. The first three times at a lens are
  * notes, and so are round numbers. That is what makes the owner's list as wide as the log allows;
  * the score decides what a reader sees.
@@ -103,7 +103,7 @@ export interface NotesSource<G extends LeagueGame> {
   playerName: (id: string) => string
   clubName: (id: string) => string
   read?: (p: RunValuePlay) => PlayReading
-  /** Who played a position for a club at a row; null when the log cannot say. */
+  /** Who played a position for a team at a row; null when the log cannot say. */
   fielderAt?: (gameId: string, clubId: string, pos: NotePos, sequence: number) => string | null
 }
 
@@ -136,7 +136,7 @@ interface Fact {
   /** Counted against the batter and pitcher pair. */
   pair?: boolean
   crew?: string[]
-  /** Whole-game facts (a final score) have no owner lens even with a club. */
+  /** Whole-game facts (a final score) have no owner lens even with a team. */
   leagueOnly?: boolean
   /** One shape of a kind counted on its own (a 9-4-5 assist, a 15–11 final): new far more often
    *  than the kind, so its firsts score below the kind's. */
@@ -144,7 +144,7 @@ interface Fact {
   /** One player's view of a kind counted elsewhere (a catcher's runners caught stealing): its own
    *  league count would repeat that kind's. */
   playerOnly?: boolean
-  /** A club's own count (its wins): "the first win in WPBL history" says nothing, so no league lens. */
+  /** A team's own count (its wins): "the first win in WPBL history" says nothing, so no league lens. */
   clubOnly?: boolean
 }
 
@@ -195,7 +195,7 @@ const depthBonus = (games: number) => clamp(Math.round(10 * Math.log10(Math.max(
 interface Seen { n: number; last: NotePlace[] }
 interface Valued { v: number; place: NotePlace; who: string }
 
-/** A single-unit record: a player's or a club's game, an inning, a plate appearance. */
+/** A single-unit record: a player's or a team's game, an inning, a plate appearance. */
 interface RecordDef { noun: string; unit: 'game' | 'inning' | 'pa'; min: number }
 const RECORDS: Record<string, RecordDef> = {
   'p.h': { noun: 'hits', unit: 'game', min: 3 },
@@ -224,7 +224,7 @@ const RECORDS: Record<string, RecordDef> = {
   'g.innings': { noun: 'innings', unit: 'game', min: 0 },
   'g.margin': { noun: 'run margin', unit: 'game', min: 10 },
   'g.comeback': { noun: 'run comeback', unit: 'game', min: 4 },
-  'g.total': { noun: 'runs between the clubs', unit: 'game', min: 20 },
+  'g.total': { noun: 'runs between the teams', unit: 'game', min: 20 },
 }
 /** Games of a scope before it can hold a record ("most in a WPBL game" off three games is noise). */
 const RECORD_HISTORY = { reg: 10, post: 6, season: 10 }
@@ -281,7 +281,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
   const streakDone = new Map<string, Valued[]>()
   const matchups = new Map<string, { pa: number; ab: number; h: number; hr: number; bb: number; so: number }>()
   const leaders = new Map<string, Map<string, number>>()
-  /** `${inning}|${deficit}` → how clubs trailing by exactly that much after that inning finished. */
+  /** `${inning}|${deficit}` → how teams trailing by exactly that much after that inning finished. */
   const comebacks = new Map<string, { w: number; l: number; games: NotePlace[] }>()
   const gamesIn = { reg: 0, post: 0, season: new Map<number, number>() }
 
@@ -354,7 +354,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
         case 'league': return `${Ord(n)} ${f.noun} in ${L} history`
         case 'postseason': return `${Ord(n)} ${f.noun} in ${L} postseason history`
         case 'season': return `${Ord(n)} ${f.noun} of ${season}`
-        case 'club': return `${club(f.club)}: ${ord(n)} ${f.noun} in club history`
+        case 'club': return `${club(f.club)}: ${ord(n)} ${f.noun} in team history`
         case 'club-season': return `${club(f.club)}: ${ord(n)} ${f.noun} of ${season}`
         case 'player': return `${who}: ${ord(n)} career ${f.noun}`
         case 'player-season': return `${who}: ${ord(n)} ${f.noun} of ${season}`
@@ -565,7 +565,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
           score: 18 + 8 * (h.inning - 3) + (perfect ? 10 : 0) + (before ? 0 : 8), sequence: h.last,
         })
       }
-      // Situations: a club well behind, against every club that stood there before.
+      // Situations: a team well behind, against every team that stood there before.
       const diff = score.home - score.away
       const d = Math.abs(diff)
       if (h.inning >= 3 && d >= 3) {
@@ -580,7 +580,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
           push({
             key: `situation|${trailing}|${g.id}|${h.inning}|${d}`, group: `situation|${trailing}|${g.id}`, category: 'situation',
             kind: 'situation:behind', lens: 'league', text: `${club(trailing)}: down ${d} after ${h.inning} innings`,
-            detail: `Clubs down ${d} or more after ${h.inning} in ${L} history: ${w}–${l}`,
+            detail: `Teams down ${d} or more after ${h.inning} in ${L} history: ${w}–${l}`,
             players: [], clubs: [trailing], nth: null, before: games.slice(-10), beforeTotal: games.length,
             score: 16 + 2 * d + (w === 0 ? 12 : 0) + Math.min(8, Math.floor((w + l) / 4)), sequence: h.last,
           })
@@ -926,8 +926,8 @@ function select(notes: LiveNote[], bar: number, cap: number) {
   for (const n of ranked) {
     if (left <= 0) break
     const kind = n.kind.split(':')[0]
-    // A family's notes name different owners (a shutout the club, a complete game its pitcher), so
-    // the moment is the club's.
+    // A family's notes name different owners (a shutout the team, a complete game its pitcher), so
+    // the moment is the team's.
     const moment = FAMILY[kind]
       ? `${n.sequence}|${FAMILY[kind]}|${n.clubs[0] ?? n.players[0] ?? ''}`
       : `${n.sequence}|${kind}|${n.players[0] ?? n.clubs[0] ?? ''}`

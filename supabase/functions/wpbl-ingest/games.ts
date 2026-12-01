@@ -11,7 +11,7 @@ export interface TwinCopy {
   gameId: string
   /** Completed, in progress, or anything the feed does not call "Not Started". */
   played: boolean
-  /** Both club ids present. A TBD placeholder has neither. */
+  /** Both team ids present. A TBD placeholder has neither. */
   hasTeams: boolean
   /** `presto_data.timeZone`: the zone the feed tagged THIS copy's start with. */
   feedZone: string

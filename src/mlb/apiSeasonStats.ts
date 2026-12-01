@@ -24,7 +24,7 @@ export function fetchSeasonPlayerStats(group: 'hitting' | 'pitching', season: nu
 }
 
 // Every fielder's season, ONE ROW PER PLAYER PER POSITION: StatsAPI splits fielding by position,
-// so a utility player is four rows and a traded one carries the club they finished with. About 2,700
+// so a utility player is four rows and a traded one carries the team they finished with. About 2,700
 // rows a full season, under the 3000 asked for; `totalSplits` says how many there were, and a read
 // that came back short is thrown away rather than drawn as the whole league. DH rows are dropped:
 // there is no fielding in them, and they would rank 1.000 on nothing.
@@ -77,19 +77,19 @@ export function fetchSeasonSabermetrics(season: number): Promise<Map<number, { w
   return sabermetricsCache.get(season)!
 }
 
-// Each club's park factor for a season: what its home park does to scoring, from StatsAPI's team
+// Each team's park factor for a season: what its home park does to scoring, from StatsAPI's team
 // home and road splits, since StatsAPI publishes no park factor of its own (Savant's page answers
 // HTML, not data). The classic run factor, (runs scored + allowed per home game) / (the same per
 // road game), over the season and the two before it, because one year of a park is mostly noise.
-// Keyed by club id, which survives a rename (Oakland to the Athletics), though not a move: the
+// Keyed by team id, which survives a rename (Oakland to the Athletics), though not a move: the
 // three years then straddle two parks, which is the price of having no venue on the split.
 //
 // HALVED before it is returned, (1 + PF) / 2, as Baseball-Reference and FanGraphs both do: half
-// of a season is played on the road, so what applies to a player's line is half the home park's. A failed or short year is dropped rather than failing the read, and a club with no
+// of a season is played on the road, so what applies to a player's line is half the home park's. A failed or short year is dropped rather than failing the read, and a team with no
 // years at all is simply absent, which reads as neutral (lib/advanced.ts).
 //
 // `limit` IS REQUIRED: without it the endpoint answers the first 50 of 60 splits with no sign of
-// it, which leaves ten clubs with a home half and no road half, or the reverse.
+// it, which leaves ten teams with a home half and no road half, or the reverse.
 const parkFactorCache = new Map<number, Promise<Map<number, number>>>()
 const PARK_FACTOR_YEARS = 3
 
@@ -107,7 +107,7 @@ export function fetchParkFactors(season: number): Promise<Map<number, number>> {
     parkFactorCache.set(season, Promise.all(years.map(y =>
       Promise.all([teamHomeRoad('hitting', y), teamHomeRoad('pitching', y)]).catch(() => null)))
       .then(reads => {
-        // Runs scored (hitting) and allowed (pitching) per club and side; games from the hitting half.
+        // Runs scored (hitting) and allowed (pitching) per team and side; games from the hitting half.
         const sums = new Map<number, { h: number; hg: number; a: number; ag: number }>()
         for (const read of reads) {
           if (!read) continue

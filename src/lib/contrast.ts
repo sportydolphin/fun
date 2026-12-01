@@ -86,8 +86,8 @@ function hslRgb(c: string): Rgb | null {
 }
 
 /** `hex` darkened by the least that lets solid white read at `target`:1 on it. For a card painted in
- *  a club color: Baltimore's #DF4601 and Philadelphia's #E81828 carry white at 4.2 and 4.6, so
- *  their small print failed even at full white. Every darker club color comes back unchanged. */
+ *  a team color: Baltimore's #DF4601 and Philadelphia's #E81828 carry white at 4.2 and 4.6, so
+ *  their small print failed even at full white. Every darker team color comes back unchanged. */
 export function cardBgForWhite(hex: string, target = 4.5): string {
   const b = hexRgb(hex)
   if (!b) return hex
@@ -105,7 +105,7 @@ export function cardBgForWhite(hex: string, target = 4.5): string {
  * so most colors come back untouched. CLAUDE.md, "Borders".
  *
  * WHY NOT AN ALPHA. Card borders used to be the team color at 80% (dark) or 27% (light), and
- * most clubs' primaries are navy, brown or deep red: on the dark page a decided bracket series or
+ * most teams' primaries are navy, brown or deep red: on the dark page a decided bracket series or
  * a Home game card measured 1.2:1, an edge nobody could see. Fading a color can only lower its
  * contrast; this is the one direction that raises it. Opaque, so it composes the same over any
  * surface.

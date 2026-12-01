@@ -167,12 +167,12 @@ export default function WpblApiDocs() {
 
       <EndpointCard
         path="/teams"
-        purpose="The four clubs, with their ids. You need a team_id for the two routes below."
+        purpose="The four teams, with their ids. You need a team_id for the two routes below."
         returns={`{ "count", "teams": [ { "team_id", "name", ... } ] }`}
       />
       <EndpointCard
         path="/teams/{id}/players"
-        purpose="A club's roster. The only place the feed publishes biographical detail: birth date, hometown, height, weight, headshot, uniform number, position, and whether the player is a listed starter."
+        purpose="A team's roster. The only place the feed publishes biographical detail: birth date, hometown, height, weight, headshot, uniform number, position, and whether the player is a listed starter."
         returns={`{
   "count",
   "players": [
@@ -187,7 +187,7 @@ export default function WpblApiDocs() {
       />
       <EndpointCard
         path="/teams/{id}/stats?season_id={season_id}"
-        purpose="A club's season totals, computed by the league: a standings block plus batting, pitching and fielding. season_id is REQUIRED and comes off any game in /games; without it the response is 400."
+        purpose="A team's season totals, computed by the league: a standings block plus batting, pitching and fielding. season_id is REQUIRED and comes off any game in /games; without it the response is 400."
         returns={`{
   "calculation_version", "source_through",
   "aggregation": "roster_player_sums",
@@ -221,7 +221,7 @@ export default function WpblApiDocs() {
       />
       <EndpointCard
         path="/players/{id}"
-        purpose="One player. There is no way to LIST players: /players answers 404, so you reach a player through a club's roster or through a box score."
+        purpose="One player. There is no way to LIST players: /players answers 404, so you reach a player through a team's roster or through a box score."
         returns={`{ "player_id", "first_name", "last_name", ... }`}
       />
 
@@ -259,11 +259,11 @@ export default function WpblApiDocs() {
       </Note>
       <Note title="Team stats are summed over the CURRENT roster">
         <Code>/teams/{'{id}'}/stats</Code> reports <Code>aggregation: "roster_player_sums"</Code>,
-        and it means what it says: the club's season totals are the sum of whoever is on its
-        roster today. A player who changed clubs mid-season therefore brings their whole season with
-        them, counted for the club they are on now and missing from the one they played those games
+        and it means what it says: the team's season totals are the sum of whoever is on its
+        roster today. A player who changed teams mid-season therefore brings their whole season with
+        them, counted for the team they are on now and missing from the one they played those games
         for. The league mints a new <Code>player_id</Code> on a move, so this is easy to miss. If
-        you need a club's real season, sum the box-score lines instead: each line carries the
+        you need a team's real season, sum the box-score lines instead: each line carries the
         team that player played that game for. The standings block is unaffected, being counted from
         results rather than from players.
       </Note>

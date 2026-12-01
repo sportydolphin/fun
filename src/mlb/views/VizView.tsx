@@ -24,7 +24,7 @@ import { AGE_TIP, SOS_TIP, WINS_ABOVE_TIP, WINS_BELOW_TIP, HIT_STREAK_TIP, SCORE
 // TWO PAGES, ONE COMPONENT: the graphs are Standings' Charts (/mlb/charts) and the report cards a
 // page of their own under More (/mlb/report-cards). Until Oct 2026 they were the two halves of a
 // switch on Charts, which put the report cards, the boards Home links to most, three levels down.
-// They share the season chip and the clubs' summary read, which is why they are still one view.
+// They share the season chip and the teams' summary read, which is why they are still one view.
 type VizShow = 'graphs' | 'report-card'
 
 

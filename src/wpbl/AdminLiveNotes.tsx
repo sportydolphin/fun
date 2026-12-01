@@ -31,7 +31,7 @@ const CATEGORY_LABEL: Record<NoteCategory, string> = {
   situation: 'Situation', matchup: 'Matchup', leader: 'Leader',
 }
 const LENS_LABEL: Record<NoteLens, string> = {
-  league: 'League', postseason: 'Postseason', season: 'Season', club: 'Club', 'club-season': 'Club season',
+  league: 'League', postseason: 'Postseason', season: 'Season', club: 'Team', 'club-season': 'Team season',
   player: 'Career', 'player-season': 'Player season', against: 'Pitcher', pair: 'Matchup', crew: 'Crew', game: 'Game',
 }
 

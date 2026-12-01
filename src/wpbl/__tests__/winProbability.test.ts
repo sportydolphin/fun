@@ -345,7 +345,7 @@ describe('wins added', () => {
     const ap = arm.find(r => r.name === 'Away Arm')!
     expect(hb.wpa).toBeGreaterThan(0.3)
     expect(ap.wpa).toBeCloseTo(-hb.wpa, 10)
-    // A pitcher's club is the one in the field, which the play does not name.
+    // A pitcher's team is the one in the field, which the play does not name.
     expect(ap.teamId).toBe('away')
     expect(hb.teamId).toBe('home')
   })

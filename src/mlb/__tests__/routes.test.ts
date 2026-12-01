@@ -32,7 +32,7 @@ describe('reading an address', () => {
     }
   })
 
-  it('round-trips every club, by id', () => {
+  it('round-trips every team, by id', () => {
     for (const c of MLB_CLUBS) expect(mlbTargetFromPath(mlbTeamPath(c.id))).toEqual({ view: 'search', teamId: c.id })
   })
 
@@ -59,7 +59,7 @@ describe('reading an address', () => {
     expect(mlbLegacyGamePk('?open=predictor&gamePk=849844')).toBeNull()
   })
 
-  // A series is a sheet over Standings, named by season and bracket slot, never by its clubs.
+  // A series is a sheet over Standings, named by season and bracket slot, never by its teams.
   it('reads a series as Standings with the series over it', () => {
     expect(mlbSeriesPath(2026, 'D_1')).toBe('/mlb/postseason/2026/alds-1')
     expect(mlbTargetFromPath('/mlb/postseason/2026/alds-1/')).toEqual({ view: 'standings', series: { season: 2026, id: 'D_1' } })
@@ -111,8 +111,8 @@ describe('writing an address', () => {
   })
 })
 
-describe('the club table', () => {
-  it('names exactly the thirty clubs the rest of the section knows', () => {
+describe('the team table', () => {
+  it('names exactly the thirty teams the rest of the section knows', () => {
     expect(MLB_CLUBS.map(c => c.id).sort()).toEqual(Object.keys(TEAM_ABBR).map(Number).sort())
     expect(new Set(MLB_CLUBS.map(c => c.slug)).size).toBe(30)
   })
@@ -397,7 +397,7 @@ describe('the MLB preloads an /mlb page unwraps', () => {
     for (const path of Object.values(MLB_VIEW_PATHS)) for (const k of mlbLandingChunks(path, '')) keys.add(k)
     for (const k of mlbLandingChunks('/mlb/players/660271', '')) keys.add(k)
     for (const k of mlbLandingChunks('/mlb/games/776543', '')) keys.add(k)
-    // A club's page is the view `search` with a team picked.
+    // A team's page is the view `search` with a team picked.
     for (const k of mlbLandingChunks('/mlb', '?tid=119')) keys.add(k)
     expect([...keys].sort()).toEqual(Object.keys(MLB_VIEWS).sort())
   })

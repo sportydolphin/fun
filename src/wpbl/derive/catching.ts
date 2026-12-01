@@ -23,7 +23,7 @@ import { countsInStandings, type SeasonGame } from '../../league/season.ts'
  *
  * THE CATCHER IS WHOEVER WAS BEHIND THE PLATE AT THAT PLAY. A play row names the batter and the
  * pitcher and nobody in the field, so the candidates come from the box score's position column:
- * one player at "c" is the whole answer, and 75 of the 80 club-games in 2026 were that. The other
+ * one player at "c" is the whole answer, and 75 of the 80 team-games in 2026 were that. The other
  * five changed catchers, and the play log records each change as a row of its own, "Hyeonah Kim
  * to c for Beth Greenwood", so a steal goes to whoever the last such row put there, and before
  * any, to the one candidate no row names. A game the rows cannot settle (two candidates and no
@@ -45,7 +45,7 @@ export interface CatcherSourceLine {
 /** A play as this module reads it: enough to find a "to c" row and when it came. */
 export interface CatcherSourcePlay { game_id: string; sequence: number; narrative: string | null }
 
-/** Who caught for a club at a play: `(gameId, teamId, sequence)` to a player id, or null. */
+/** Who caught for a team at a play: `(gameId, teamId, sequence)` to a player id, or null. */
 export type CatcherAt = (gameId: string, teamId: string, sequence: number) => string | null
 
 // The whole row and nothing else. A play that merely ends "to c" ("out at home 3b to c") is a
@@ -73,7 +73,7 @@ export function catcherIndex(
     seen.set(k, s)
   }
   const single = new Map<string, string>()
-  // Per club-game with more than one candidate: who started, and each switch in order.
+  // Per team-game with more than one candidate: who started, and each switch in order.
   const timeline = new Map<string, { starter: string; switches: { seq: number; id: string }[] }>()
   const multi = [...seen].filter(([, ids]) => ids.size > 1)
   for (const [k, ids] of seen) if (ids.size === 1) single.set(k, [...ids][0])
@@ -91,8 +91,8 @@ export function catcherIndex(
       const byName = new Map([...ids].map(id => [nameOf.get(id), id]))
       const switches: { seq: number; id: string }[] = []
       for (const p of rows.get(gameId) ?? []) {
-        // The row is the fielding club's, but sits in the other club's half, so it is matched to
-        // this club by the name being one of this club's candidates rather than by the row's team.
+        // The row is the fielding team's, but sits in the other team's half, so it is matched to
+        // this team by the name being one of this team's candidates rather than by the row's team.
         const id = byName.get(TO_CATCHER.exec(p.narrative!)![1].trim())
         if (id) switches.push({ seq: p.sequence, id })
       }

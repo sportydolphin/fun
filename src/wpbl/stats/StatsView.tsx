@@ -162,12 +162,12 @@ export default function WpblStatsView({
   // cold load there's nothing to keep, and an old ?view=tracking bookmark means the velocity
   // boards, so seed those rather than dropping it somewhere it has never been.
   // THE ADDRESS BAR WINS ON A COLD LOAD, and `focus` wins after that. They answer two different
-  // questions: `focus` is an in-app jump ("Full stats" on a club), which arrives with a bumped
+  // questions: `focus` is an in-app jump ("Full stats" on a team), which arrives with a bumped
   // token and should always be obeyed; this is what the reader asked for by opening the link,
   // and it only exists at mount. Read once, for that reason.
   const fromUrl = useRef(axesFromQuery()).current
   // Leaders unless something asked for a board: the address, or an in-app jump (a player card's
-  // rank, a club's "Full stats"), which always means a table sorted by a column.
+  // rank, a team's "Full stats"), which always means a table sorted by a column.
   const [source, setSource] = useState<Source>(fromUrl.source ?? (focus?.token ? seedAxes.source : 'leaders'))
   // An in-app jump always names Hitting or Pitching; an address names a side or means the board's own.
   const jumped = !!focus?.token && !fromUrl.source
@@ -229,10 +229,10 @@ export default function WpblStatsView({
   const storedCurrent = !!storedHere?.current
   // Settled once the read has answered either way; until then neither heavy read is started.
   const storedSettled = season == null || storedHere != null
-  // THE BOARDS' PLAYERS CARRY THEIR CLUB FOR THE SEASON ON SCREEN, not the roster's: `team_id` on a
+  // THE BOARDS' PLAYERS CARRY THEIR TEAM FOR THE SEASON ON SCREEN, not the roster's: `team_id` on a
   // roster row is where a player is now, and the offseason moves it (`seasonClubs` in stats.ts).
   // Off the stored rows when they describe the year, which is when the lines are never read, else
-  // off the lines. Every club chip, label, portrait ring and chart color below reads it from here.
+  // off the lines. Every team chip, label, portrait ring and chart color below reads it from here.
   const clubs = useMemo(() => (storedCurrent
     ? storedSeasonClubs(storedHere!.rows)
     : seasonClubs(lines.batting, lines.pitching, roster)), [storedCurrent, storedHere, lines, roster])
@@ -267,7 +267,7 @@ export default function WpblStatsView({
     pitcherId: fromUrl.findPitcher || null,
     playerId: fromUrl.findPlayer || null,
   }))
-  // Matched to a club once the clubs load (below): a link's `?team=` is the club's id in lower case.
+  // Matched to a team once the teams load (below): a link's `?team=` is the team's id in lower case.
   // Not on a Charts link, whose `team` and `who` are the chart's own (chartsClub below).
   const [teamId, setTeamId] = useState<string | null>(() => (fromUrl.source === 'charts' ? null : fromUrl.team ?? null))
   // A position or role, from the address only (the search writes it): the board has no picker for
@@ -360,7 +360,7 @@ export default function WpblStatsView({
   const positionIndex = useMemo(
     () => (stored ? stored.positions : buildPositionIndex(lines.batting, games)), [stored, lines.batting, games])
   const [qualified, setQualified] = useState(() => (fromUrl.source === 'charts' || !fromUrl.everyone) && qual.active)
-  // NEXT SEASON'S ROSTERS, ON LAST SEASON'S PLAYERS BOARD (Nov 24, 2026): a club's 2027 roster, or a
+  // NEXT SEASON'S ROSTERS, ON LAST SEASON'S PLAYERS BOARD (Nov 24, 2026): a team's 2027 roster, or a
   // status ("Draft eligible" is the draft pool), from the same `rosterStatuses` the player card and
   // the Rosters page read. Offered by the calendar and the schedule alone (`rosterFilterOffered`),
   // so the control is in the bar from the first paint and only its choices wait on the moves. The
@@ -372,8 +372,8 @@ export default function WpblStatsView({
   const rosterOn = rosterOffered ? rosterCut : null
   const rosterMoves = useWpblRosterMoves(rosterOffered)
   const rosterMap = useMemo(() => (rosterMoves ? rosterStatuses(rosterMoves, rosterNow) : null), [rosterMoves, rosterNow])
-  // The Charts board's Qualified and club chips. Their own state, not `qualified` and `teamId`:
-  // a chart's club is a highlight over the whole league rather than a filter on the rows, and the
+  // The Charts board's Qualified and team chips. Their own state, not `qualified` and `teamId`:
+  // a chart's team is a highlight over the whole league rather than a filter on the rows, and the
   // chart's bar is the regular season's whatever slice the tables show. Read from the address only
   // when it names Charts, where the writer below puts them.
   const chartsLink = fromUrl.source === 'charts'
@@ -441,7 +441,7 @@ export default function WpblStatsView({
     setSide(linkSide); setBallSide(linkSide); setChosenSide(linkSide)
     setSource(axes.source)
     // A link can also ask for the teams board, for the player board already narrowed to one
-    // club, or for the qualified filter off: the states the team page links into. All three
+    // team, or for the qualified filter off: the states the team page links into. All three
     // are left alone when the link doesn't mention them, so an ordinary jump is unaffected.
     if (focus.mode) setMode(focus.mode)
     if (focus.teamId !== undefined) setTeamId(focus.teamId)
@@ -566,7 +566,7 @@ export default function WpblStatsView({
   const valueSeasons = useMemo(
     () => (stored ? stored.value : (side === 'overall' || side === 'fielding') && rvPlays ? playerValueSeasons(rvPlays, games, players, lines).seasons : null),
     [stored, side, rvPlays, games, players, lines])
-  // What the Fielding side reads from the plays: throw-outs per catcher, double plays per club. An
+  // What the Fielding side reads from the plays: throw-outs per catcher, double plays per team. An
   // empty log is not an answer, so those cells dash rather than print a confident zero.
   const rngBy = useMemo(
     () => (valueSeasons && valueSeasons.length > 0 ? new Map(valueSeasons.map(s => [s.player.id, s.totals.rng])) : null),
@@ -590,7 +590,7 @@ export default function WpblStatsView({
     () => (stored ? stored.league(scope) : leagueLine(lines.batting, lines.pitching, games, scope)),
     [stored, lines.batting, lines.pitching, games, scope])
   // The Charts board plots the regular season whatever slice the tables show: a dot's place is a
-  // season rate, and a playoff series is four clubs' best arms against each other. From the stored
+  // season rate, and a playoff series is four teams' best arms against each other. From the stored
   // rows when current, like everything above, so the board reads nothing the tables have not.
   const chartInputs = useMemo<ChartInputs | null>(() => {
     if (source !== 'charts' || (!stored && !linesIn)) return null
@@ -626,14 +626,14 @@ export default function WpblStatsView({
 
   const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? (mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
     [side, mode, hitCols, pitCols])
-  // A club's record leads the Teams board on every side (TEAM_RECORD_COLS), and sorts like any column.
+  // A team's record leads the Teams board on every side (TEAM_RECORD_COLS), and sorts like any column.
   const cols = useMemo(() => (mode === 'teams' ? [...TEAM_RECORD_COLS as Col<Totals>[], ...sideCols] : sideCols), [mode, sideCols])
   const activeCol = cols.find(c => c.key === sortKey) ?? cols[0]
   // Four rows: the section's screen-tall floor comes off while this board is up. See the hook.
   useShortStatsPage(active && source === 'season' && mode === 'teams')
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
-  // A link's `?team=` is lower case and may name no club at all (a hand-edited or stale link).
-  // Matched once the clubs are in, and dropped if nothing matches: a filter on a club that is not
+  // A link's `?team=` is lower case and may name no team at all (a hand-edited or stale link).
+  // Matched once the teams are in, and dropped if nothing matches: a filter on a team that is not
   // there would show an empty board with nothing on it to say why.
   useEffect(() => {
     if (!teamId || !teams.length || teamById.has(teamId)) return
@@ -648,13 +648,13 @@ export default function WpblStatsView({
   // rank → name → its ranking value are always adjacent and the table can rest at its
   // natural left (G, AB, R, H…). Wide screens keep the plain single-scroll table.
   const pinActive = isNarrow
-  // Teams mode only narrows on a phone; a wide screen has room for the full club name.
+  // Teams mode only narrows on a phone; a wide screen has room for the full team name.
   const teamsNarrow = pinActive && mode === 'teams'
   const nameW = teamsNarrow ? TEAM_NAME_W : NAME_W
   const nameInnerMax = teamsNarrow ? TEAM_NAME_INNER_MAX : NAME_INNER_MAX
   // The record first in both views; `orderForView` would file keys it does not know under Standard's end.
   const viewCols = mode === 'teams'
-    // A club's pitching W and L are its record again, so W-L stands for them.
+    // A team's pitching W and L are its record again, so W-L stands for them.
     ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, view, sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
     : orderForView(side, view, cols)
   const hasViews = VIEW_ORDER[side].advanced.length > 0
@@ -931,20 +931,20 @@ export default function WpblStatsView({
 
   const teamChips = [...teams].sort((a, b) => a.abbr.localeCompare(b.abbr))
 
-  // The 2027 filter's choices: the clubs holding, and the statuses held by, at least one player with
+  // The 2027 filter's choices: the teams holding, and the statuses held by, at least one player with
   // a line this season, so no choice opens an empty board. Before the moves land, only the address's
   // own choice beside All, so a link to the draft pool says so while the board waits for it.
   const rosterClubName = (id: string) => CLUB_CITIES[id] ?? teamById.get(id)?.name ?? id
   const rosterChoiceOf = (f: RosterFilter): RosterControl['choices'][number] => {
     const value = rosterFilterParam(f)
-    if (f.kind === 'any') return { value, label: 'Any club', shown: '2027: Any club', sheetLabel: 'Any club' }
+    if (f.kind === 'any') return { value, label: 'Any team', shown: '2027: Any team', sheetLabel: 'Any team' }
     if (f.kind === 'status') {
       const word = ROSTER_KIND_LABELS[f.status]
       return { value, label: word, shown: `2027: ${word}`, sheetLabel: word, group: 'Status' }
     }
     const team = teamById.get(f.teamId)
     const city = rosterClubName(f.teamId)
-    return { value, label: city, shown: `2027: ${city}`, sheetLabel: team ? wpblFullName(team) : city, group: 'Club', team }
+    return { value, label: city, shown: `2027: ${city}`, sheetLabel: team ? wpblFullName(team) : city, group: 'Team', team }
   }
   const rosterControl = useMemo<RosterControl | null>(() => {
     if (!rosterOffered) return null
@@ -979,7 +979,7 @@ export default function WpblStatsView({
     const target: Source = k === 'players' || k === 'teams' ? 'season' : k === 'analysis' ? lastAnalysis : k as Source
     const nextMode: Mode = k === 'players' || k === 'teams' ? k : mode
     // The side the reader chose, where the board answers it, so Players to Teams on Fielding compares
-    // the clubs' gloves and Teams back to Players returns to Overall. Otherwise the last of Hitting
+    // the teams' gloves and Teams back to Players returns to Overall. Otherwise the last of Hitting
     // and Pitching, which every board answers. Moved for the reader, so never logged as a 'side'.
     const nextSide: Side = sideOn(chosenSide, target, nextMode) ? chosenSide : ballSide
     // One tap, one board event, named for the widest axis it moved.
@@ -997,7 +997,7 @@ export default function WpblStatsView({
     if (sideOn(s, source, mode)) switchSide(s)
   }
 
-  // The Leaders board's rows: the same aggregates as the Players table, before its sort, its club
+  // The Leaders board's rows: the same aggregates as the Players table, before its sort, its team
   // chip or its qualifier, which the board applies per card (rates only; see LeadersBoard.tsx).
   const leaderSeasons = useMemo(() => source !== 'leaders' ? { batting: [], pitching: [], fielding: [] } : (() => {
     const steals = side === 'fielding' ? catcherSteals(fielding ?? [], lines.batting, games, scope) : null
@@ -1036,7 +1036,7 @@ export default function WpblStatsView({
   // Playoffs on one board and came back to it later has no other way to find out.
   // Bests and Find take only the season slice; the team chip and the qualified toggle do not
   // reach either (neither has a per-player population to cut or a rate to gate, and Find has a
-  // club picker of its own), so counting them here would light the dot on a board where nothing
+  // team picker of its own), so counting them here would light the dot on a board where nothing
   // had been filtered.
   // A past year is a filter too, and on every board: the dot is what says this is not this season.
   // Overall has neither a qualifier nor a season slice, so neither can be "set" there.
@@ -1044,7 +1044,7 @@ export default function WpblStatsView({
   const filtersSet = season !== current || (source === 'season'
     ? teamId !== null || posOn !== null || rosterOn !== null || (!overall && (qualified !== qual.active || scope !== 'regular'))
     : !overall && scope !== 'regular')
-  // Whether the phone's sheet has a Filter tab: the club and the qualifying bar on Players, the
+  // Whether the phone's sheet has a Filter tab: the team and the qualifying bar on Players, the
   // year once there is more than one, and the season slice wherever it does something (see the
   // chips below) once there is a postseason.
   const canFilter = (source === 'season' && mode === 'players') || multiSeason
@@ -1123,7 +1123,7 @@ export default function WpblStatsView({
   // players · Boston · qualified only" is every filter's state AND what it did to the board,
   // in less room than the chips took to say only the first half.
   const noun = mode === 'teams' ? (rows.length === 1 ? 'team' : 'teams') : (rows.length === 1 ? 'player' : 'players')
-  // The club's full name, not the nickname the chip shows: "Boston Hunters" is a sentence
+  // The team's full name, not the nickname the chip shows: "Boston Hunters" is a sentence
   // and "Hunters" is a crossword clue.
   const teamWord = teamId ? (() => { const t = teamById.get(teamId); return t ? wpblFullName(t) : null })() : null
   const qualWord = mode === 'players' && qualified && !overall ? 'qualified only' : null

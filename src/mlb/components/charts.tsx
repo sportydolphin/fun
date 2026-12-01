@@ -13,7 +13,7 @@ import { TYPE_SCALE } from '../../ui/card'
 // The Charts page's three team plots, drawn by the shared ScatterPlot that WPBL's Charts board uses.
 // These were a hand-rolled copy of it until Oct 2026, and drifted: their own type sizes, quadrant
 // fills, a hover-only dot a phone could not open, and axis text faded under 4.5:1. What is left here
-// is only what makes each one MLB's: the clubs, their colors and the reference lines.
+// is only what makes each one MLB's: the teams, their colors and the reference lines.
 
 interface PlotProps {
   data: TeamSummary[]
@@ -26,7 +26,7 @@ interface PlotProps {
 const pct = (v: number) => fmtR(v, 3)
 const signed = (v: number) => (v > 0 ? `+${Math.round(v)}` : v < 0 ? `−${Math.abs(Math.round(v))}` : '0')
 
-/** One club's dot: its color, its abbreviation, and a real link to its page. */
+/** One team's dot: its color, its abbreviation, and a real link to its page. */
 function teamPoint(t: TeamSummary, x: number, y: number, name: string, facts: [string, string][],
   { highlightTeamId, onSelectTeam }: PlotProps): ScatterPoint {
   return {
@@ -130,7 +130,7 @@ export function PayrollWinsPlot({ payrolls, ...props }: PlotProps & { payrolls: 
   const medPay = [...pay].sort((a, b) => a - b)[Math.floor(pay.length / 2)]
   const x = { ...niceDomain(pay, { include: [medPay] }), label: 'Payroll', fmt: (v: number) => `$${Math.round(v)}M` }
   const y = { ...niceDomain(pts.map(p => p.winPct), { include: [0.5] }), label: 'Win%', fmt: pct }
-  // Least squares: the win% a payroll predicts, so a club above the line wins more than it pays for.
+  // Least squares: the win% a payroll predicts, so a team above the line wins more than it pays for.
   const n = pts.length
   const sx = pay.reduce((a, b) => a + b, 0), sy = pts.reduce((a, p) => a + p.winPct, 0)
   const sxy = pts.reduce((a, p) => a + p.payroll * p.winPct, 0), sxx = pts.reduce((a, p) => a + p.payroll ** 2, 0)

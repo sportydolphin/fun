@@ -27,7 +27,7 @@ export function exportCell(v: string | number | null | undefined): string {
   // boards already draw is not, so a hyphenated one is given the same.
   if (/^\d+-\d+$/.test(s)) return s.replace('-', '–')
   // CSV INJECTION: a text cell opening with one of these is run as a formula by Excel. Names never
-  // do, but a club or a label from the feed could, and the quote makes Excel show it as text.
+  // do, but a team or a label from the feed could, and the quote makes Excel show it as text.
   return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s
 }
 

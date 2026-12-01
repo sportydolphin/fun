@@ -55,7 +55,7 @@ describe('playerLiveNotes', () => {
 
 describe('playerDayAnswer', () => {
   const answer = (id: string, on: WpblGame[]) => playerDayAnswer(PLAYERS.find(p => p.id === id)!, on, LINES, TEAMS, 'today', () => '7:05 PM')
-  it('reads the line from the box score, against the club on the line', () => {
+  it('reads the line from the box score, against the team on the line', () => {
     expect(answer('p1', [game()])).toBe('1-2 · at NY')
     expect(answer('p2', [game()])).toBe('2.1 IP, 3 K, 1 ER · at NY')
   })

@@ -1,7 +1,7 @@
 // THE STARTER. Copy this file to make a new visual: rename it, change the slug, add it to
 // index.ts, then `npm run visual -- <slug> --stills` to look at it before rendering video.
 //
-// It draws a real chart on purpose (runs scored by each club in the regular season, bars growing
+// It draws a real chart on purpose (runs scored by each team in the regular season, bars growing
 // in) so the copy starts from something that renders, and it shows the three things every visual
 // does: load rows with fetchAll, draw the chart inside the box it is given, and scale type and
 // strokes by `f.k` so the portrait sizes do not come out tiny.
@@ -17,7 +17,7 @@ interface Row { id: string; name: string; color: string; runs: number }
 const visual: Visual<Row[]> = {
   slug: 'template',
   title: 'Runs scored, 2026',
-  subtitle: ['Every regular-season run, by club'],
+  subtitle: ['Every regular-season run, by team'],
   path: '/wpbl/standings',
   duration: 4,
   landscape: 'header',

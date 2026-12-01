@@ -51,11 +51,11 @@ export function useFanPhotosVersion(): number {
 }
 
 /** Turns a photo's tags into display names. Built at the call site from the full roster (never a
- *  club's current roster: a traded player is absent from both) and the figure dictionary. */
+ *  team's current roster: a traded player is absent from both) and the figure dictionary. */
 export type ResolveNames = (photo: FanPhotoWithSubjects) => string[]
 
 /** What a card and the lightbox show as the line under the image: the curator's caption where
- *  there is one, else who is in it (a team photo names the club), else its category ("Fan
+ *  there is one, else who is in it (a team photo names the team), else its category ("Fan
  *  signs"), else a bare label so a screen reader is not handed a URL. */
 export function fanPhotoCaption(photo: FanPhotoWithSubjects, names: string[], fallback = 'Photo'): string {
   return photo.caption ?? (names.length > 0 ? names.join(', ') : (photo.categoryName ?? fallback))
@@ -617,8 +617,8 @@ export function FanPhotoGridSkeleton({ count = 18 }: { count?: number }) {
  * the app-wide-cached index itself, so several player pages share one read, and renders NOTHING
  * until there are photos (which is most of the roster, for now).
  *
- * Names for the OTHER people in a shot come from the full roster passed in, never a club's current
- * roster: a traded player is absent from both her old and new club's live sheet, so a name map
+ * Names for the OTHER people in a shot come from the full roster passed in, never a team's current
+ * roster: a traded player is absent from both her old and new team's live sheet, so a name map
  * built from those would drop her (CLAUDE.md). The subject that is this player is left out of the
  * caption, since it is her page.
  */

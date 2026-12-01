@@ -21,7 +21,7 @@ import { WinnerShareRow, captureNode, downloadBlob, type ShareCardData } from '.
 import { FOCUS_RING, TAPPABLE, TYPE_SCALE, chromePx, hoverOnly } from './ui'
 
 /** The reader picks the ground the poster sits on when they export. Only the ground and the text
- *  ON it (masthead, footer) change; the winner rows carry their own club colors and read on either.
+ *  ON it (masthead, footer) change; the winner rows carry their own team colors and read on either.
  *  The footer's dolphin mark is a black frame with a white dolphin, so it needs a chip of the
  *  OPPOSITE tone to stay visible: a white chip on the dark ground, a dark chip on the light one. */
 export type PosterMode = 'light' | 'dark'

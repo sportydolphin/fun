@@ -1,10 +1,10 @@
 /**
- * Watches the league's Instagram and the four clubs' for 2027 re-signings, records every post,
+ * Watches the league's Instagram and the four teams' for 2027 re-signings, records every post,
  * and sends each re-signing to Discord once.
  *
  * WHY INSTAGRAM. The league announces re-signings there and nowhere else: the feed has no
  * transactions endpoint, and there is no press release. The first two (Ashton Lansdell, Nov 10,
- * and Alexia Jorge, Nov 11, 2026) were posted by the CLUB accounts, not wpbl_official, which is
+ * and Alexia Jorge, Nov 11, 2026) were posted by the TEAM accounts, not wpbl_official, which is
  * why all five are read. A collab post shows on both grids but the API lists it only under the
  * account that made it.
  *
@@ -34,8 +34,8 @@
  * row is deleted from /admin the same way.
  *
  * TRADES ARE FLAGGED, NEVER RECORDED. A trade post ('trade') names who moved but not reliably in
- * which direction or for what, and a wrong trade row moves a player between clubs on the site. So
- * it goes to Discord once (one ping per trade, though the league and both clubs post it) for a
+ * which direction or for what, and a wrong trade row moves a player between teams on the site. So
+ * it goes to Discord once (one ping per trade, though the league and both teams post it) for a
  * person to record from /admin. Once recorded, the run pushes it to readers: the browser cannot
  * send a push, so every traded row with no `pushed_at` is sent here and stamped.
  *
@@ -70,7 +70,7 @@ import webpush from 'web-push'
 import { buildWpblResign, buildWpblTrade } from '../shared/notifications.js'
 // The league's own 2026 rosters and the window, from the module the rosters page draws with.
 // Imported, not copied: a re-signing the watcher records and the page then ignores (a player
-// it thinks is on another club) would be a row on the site that shows nowhere. Node 24 strips
+// it thinks is on another team) would be a row on the site that shows nowhere. Node 24 strips
 // the types itself; the module has no runtime imports, so nothing else comes with it.
 import {
   ROSTERS_2026, ROSTER_SEASON, MAX_RESIGNED, CLUB_CITIES, club2026, inResignAnnouncements, rosterBoards, transactions, pickLabel,
@@ -108,7 +108,7 @@ const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin
 const GRAPH = 'https://graph.facebook.com/v27.0'
 
 /**
- * Whose posts are read, and which club each one speaks for. The handles were found by asking
+ * Whose posts are read, and which team each one speaks for. The handles were found by asking
  * Business Discovery directly (Nov 11, 2026); `thelaqueens` is an unrelated account with
  * sixteen followers, which is why a guessed handle is never good enough here.
  */
@@ -184,7 +184,7 @@ const RESIGN_WORDING = [
   /\bback (to|with|in)\b[^.!?]*\b2027\b/,
 ]
 
-// A trade, in the words the league and the clubs used for the first one (Nov 21, 2026): "We have
+// A trade, in the words the league and the teams used for the first one (Nov 21, 2026): "We have
 // traded ...", "agreed to trade ...", "In exchange for ...". Checked BEFORE the re-signing wording,
 // since the league's post said "Prior to the close of the Exclusive Player Re-signing Window".
 // "Trade" alone is not enough: "trading cards" and "trade show" are merch posts.
@@ -281,7 +281,7 @@ function namedIn(text, index) {
 
 // ─── Review: the loose net ──────────────────────────────────────────────────
 
-// Anything that might be a club keeping a player. Far too loose to record from, which is the
+// Anything that might be a team keeping a player. Far too loose to record from, which is the
 // point: these only go to Discord for a person to look at.
 const LOOSE_WORDING = /\b(back|return\w*|stay\w*|remain\w*|re-?sign\w*|sign\w*|re-?up\w*|contract|extend\w*|extension|commit\w*|retain\w*|keep\w*|kept|again|another (year|season)|next (year|season)|run(ning)? it back|lock(ed)? in|here to stay|welcome back|2027)\b/
 
@@ -348,12 +348,12 @@ export const etDate = (iso) =>
  * The rosters on Home and the rosters page read that table, so a row here is public the moment
  * it is written. Each rule below is a way a right-looking caption could still put a wrong name on
  * the site, and a player who fails one is announced in Discord for a person to record by hand:
- *   - the post falls outside the announcements: the window plus the days clubs kept revealing
+ *   - the post falls outside the announcements: the window plus the days teams kept revealing
  *     their picks after it (a "running it back" in March is something else);
- *   - the player is not on a 2026 roster, or not on the posting club's (the league account may post
- *     for any club, a club only for its own);
+ *   - the player is not on a 2026 roster, or not on the posting team's (the league account may post
+ *     for any team, a team only for its own);
  *   - the player is already recorded (by hand, or by an earlier run);
- *   - the club already has its ten.
+ *   - the team already has its ten.
  * Pure: `existing` is this season's roster moves (every kind), passed in so the tests need no database.
  */
 export function plannedMoves(row, existing) {
@@ -362,8 +362,8 @@ export function plannedMoves(row, existing) {
   const already = []
   const at = Date.parse(row.posted_at)
   const inWindow = inResignAnnouncements(at)
-  // Each club's 2027 roster so far as the site counts it: its re-signings plus anyone traded in,
-  // less anyone traded away. Counting re-signing rows alone would let a club that traded for a
+  // Each team's 2027 roster so far as the site counts it: its re-signings plus anyone traded in,
+  // less anyone traded away. Counting re-signing rows alone would let a team that traded for a
   // player go past its ten.
   const counts = Object.fromEntries(rosterBoards(existing).map(b => [b.teamId, b.kept.length]))
   row.player_ids.forEach((id, i) => {
@@ -432,7 +432,7 @@ export function tradeMessage(row) {
 }
 
 /**
- * Whether a trade post repeats one already announced: the league and both clubs post the same
+ * Whether a trade post repeats one already announced: the league and both teams post the same
  * trade within minutes, and one ping is enough. Same player, within three days. Pure.
  */
 export function repeatsTrade(row, announced) {

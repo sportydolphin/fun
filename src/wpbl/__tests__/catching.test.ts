@@ -3,7 +3,7 @@ import { catcherIndex, catcherArmLeaders, type CatcherAt } from '../derive/catch
 import type { RunnerEvent } from '../derive/baserunning'
 
 // Catcher arm runs: the runner's steal price turned around and centered on the league's mean
-// attempt. The traps pinned here: a club that changed catchers credits each steal to whoever the
+// attempt. The traps pinned here: a team that changed catchers credits each steal to whoever the
 // play log's "to c" row had put behind the plate by then, a throw "to c" is not such a row, a
 // pickoff is the pitcher's, and an average arm is worth zero however often it is run on.
 
@@ -42,7 +42,7 @@ describe('catcherIndex', () => {
     const at = catcherIndex(lines, [
       // Not a change: the catcher took a throw.
       { game_id: 'g2', sequence: 20, narrative: 'Val Perez out at home 3b to c.' },
-      // The row sits in the other club's half, which is why it is matched by name.
+      // The row sits in the other team's half, which is why it is matched by name.
       { game_id: 'g2', sequence: 40, narrative: 'Hyeonah Kim to c for Beth Greenwood.' },
     ], PLAYERS)
     expect(at('g2', 'BOS', 39)).toBe('cB1')

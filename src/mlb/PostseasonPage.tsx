@@ -27,7 +27,7 @@ import { TopPerformers } from './views/TopPerformers'
 // What Home's winter cards link to. Home can give a finished postseason one line and one card, and
 // the answers to "who won, how did they get there, who carried it" had no address of their own.
 //
-// Outside the section (see routes.ts), so a player, a club, a series or a game is a link that leaves
+// Outside the section (see routes.ts), so a player, a team, a series or a game is a link that leaves
 // for its address. A sheet opened here would move the address onto what it shows, the shell would
 // draw the section for that address, and this page would unmount under its own sheet.
 

@@ -108,7 +108,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 /**
  * The true UTC instant (epoch ms) of a game's first pitch: the stored "H:MM AM/PM" wall clock
  * read as Central, DST-safe. Identical math to the client's gameStartMs and the push sender's,
- * replicated rather than imported because constants.ts pulls the club logos in as Vite assets and
+ * replicated rather than imported because constants.ts pulls the team logos in as Vite assets and
  * this is a plain Node bundle. Null when there is no valid start time.
  */
 function gameStartMs(gameDate: string, startTime: string | null): number | null {

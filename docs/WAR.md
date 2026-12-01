@@ -155,7 +155,7 @@ total rather than a different question.
 
 ## What it does not do, and why
 
-- **No park factors.** One season of four clubs cannot separate a park from the teams that play in
+- **No park factors.** One season of four teams cannot separate a park from the teams that play in
   it; OPS+ and ERA+ on the site make the same call.
 - **One replacement level for every pitcher.** FanGraphs sets relievers' a little higher than
   starters'. With most outings here two or three innings, the line between the two roles is not

@@ -4,7 +4,7 @@ import type { WinProbPoint } from '../derive/winProbability'
 import type { WpblGame, WpblRunValuePlay, WpblTeam } from '../types'
 
 // The readout, which is the only part of this card that is a decision rather than a gesture:
-// which club the two percentages are about, when they are worth printing twice, and what the
+// which team the two percentages are about, when they are worth printing twice, and what the
 // card claims about the play it rests on.
 
 const game = { home_team_id: 'sf', away_team_id: 'la', status: 'final' } as WpblGame
@@ -29,7 +29,7 @@ function point(over: Partial<WinProbPoint> = {}, play: Partial<WpblRunValuePlay>
 }
 
 describe('scrubReadout', () => {
-  it('reads the percentages for the club the play left in front', () => {
+  it('reads the percentages for the team the play left in front', () => {
     // A play that hands the game to the home team is the home team's line...
     expect(scrubReadout(point({ before: 0.4, after: 0.7 }), game, teams).pct).toBe('SF 40% → 70%')
     // ...and one that leaves the visitors in front is told from theirs, rather than as San
@@ -87,10 +87,10 @@ describe('restingReadout', () => {
 })
 
 describe('nowLine', () => {
-  // The live game's headline, in the card header. It names the club in FRONT for the same
+  // The live game's headline, in the card header. It names the team in FRONT for the same
   // reason the readout does: pinned to the home team, half the league's live games would show
-  // a number sinking toward zero for the club that is winning.
-  it('names whichever club is ahead', () => {
+  // a number sinking toward zero for the team that is winning.
+  it('names whichever team is ahead', () => {
     expect(nowLine(0.63, game, teams)).toBe('SF 63%')
     expect(nowLine(0.37, game, teams)).toBe('LA 63%')
   })

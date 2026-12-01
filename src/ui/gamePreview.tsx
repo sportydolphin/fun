@@ -8,11 +8,11 @@ import { typePx } from './scale'
 import { useDark } from './useDark'
 import { ordinal } from '../lib/format'
 
-// The game preview, for both sections: the two clubs' season numbers set against each other as
+// The game preview, for both sections: the two teams' season numbers set against each other as
 // diverging bars, the frame around them, and the matchup line on top. Each section drew all of this
 // for itself until Oct 2026 and the two had drifted (MLB's dot legend, its 900-weight numbers, its
 // own sizes); WPBL's version is the one kept. Each section's GamePreview.tsx feeds its own numbers,
-// colors, club marks and links, and anything only one league has (StatsAPI's probable starters,
+// colors, team marks and links, and anything only one league has (StatsAPI's probable starters,
 // WPBL's leaders and rosters) comes in as a slot rather than being drawn here.
 
 /** One stat row, whatever the league's own definition type. */
@@ -22,7 +22,7 @@ export interface PreviewStatDef {
   group: 'hitting' | 'pitching'
 }
 
-/** A club's value on one stat: the printed figure, its league rank (1 = best, whichever way the
+/** A team's value on one stat: the printed figure, its league rank (1 = best, whichever way the
  *  stat runs) and its place in the league's range, 0 to 1, which is the bar's length. */
 export interface PreviewStatValue {
   display: string
@@ -30,13 +30,13 @@ export interface PreviewStatValue {
   pct: number
 }
 
-/** One club as the preview draws it. `color` is the bar and the printed winner, so it must already
- *  be held to text contrast by the section; `mark` is the club's logo at the size asked for. */
+/** One team as the preview draws it. `color` is the bar and the printed winner, so it must already
+ *  be held to text contrast by the section; `mark` is the team's logo at the size asked for. */
 export interface PreviewSide {
   abbr: string
   color: string
   mark: (size: number) => React.ReactNode
-  /** Open the club. Leaves the chip inert when there is nowhere to send the tap. */
+  /** Open the team. Leaves the chip inert when there is nowhere to send the tap. */
   onOpen?: () => void
   /** The chip's accessible name when it opens something, e.g. "Boston Red Sox team page". */
   openLabel?: string
@@ -72,7 +72,7 @@ export function PreviewEmpty() {
 /**
  * The season comparison: a legend, the Offense and Pitching groups and a footnote, or in the
  * compact cut three rows under a hairline and nothing else. Each row is a diverging bar scaled to
- * the league's range for that stat, so the two clubs read against each other (and against the
+ * the league's range for that stat, so the two teams read against each other (and against the
  * league) at a glance; bars always grow toward "better", including for ERA and WHIP.
  *
  * `loading` draws the same rows with shimmering values and empty tracks, which is the loaded
@@ -105,7 +105,7 @@ export function ComparisonBars({ away, home, defs, awayStats, homeStats, loading
       ) : (
         <>
           {/* THE COMPACT CUT IS A FOOTER AND IS TYPED LIKE ONE. At full size these were the
-              heaviest ink in WPBL's Next game card, ahead of the club names the card is about.
+              heaviest ink in WPBL's Next game card, ahead of the team names the card is about.
               The winner keeps its color at both sizes: that is the comparison.
 
               800 AND NOT 900 AT FULL SIZE. Weight and a saturated accent are two emphases on
@@ -206,9 +206,9 @@ export function ComparisonBars({ away, home, defs, awayStats, homeStats, loading
     </Box>
   )
 
-  // The club's mark plus its abbr in the bar color, so side, club and color tie together
-  // without decoding a legend. It opens the club where the section has somewhere to send it:
-  // a wall of a club's season numbers makes "how are they doing" the obvious next question.
+  // The team's mark plus its abbr in the bar color, so side, team and color tie together
+  // without decoding a legend. It opens the team where the section has somewhere to send it:
+  // a wall of a team's season numbers makes "how are they doing" the obvious next question.
   const teamChip = (side: PreviewSide, align: 'right' | 'left') => (
     <Box
       {...(side.onOpen ? pressable(side.onOpen) : {})}
@@ -274,8 +274,8 @@ export function PreviewFrame({ boards, heading = 'Season Comparison', bare, sx }
 }
 
 /**
- * The matchup line at the top of a preview sheet: both clubs' marks either side of "AWY at HOM".
- * Each mark opens its club where the section passes somewhere to send it.
+ * The matchup line at the top of a preview sheet: both teams' marks either side of "AWY at HOM".
+ * Each mark opens its team where the section passes somewhere to send it.
  */
 type HeaderSide = Pick<PreviewSide, 'abbr' | 'mark' | 'onOpen' | 'openLabel'>
 

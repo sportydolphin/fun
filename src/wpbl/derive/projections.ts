@@ -410,15 +410,15 @@ export interface ClubReturning {
   pa: { back: number; total: number }
   outs: { back: number; total: number }
   war: { back: number; total: number } | null
-  /** Players another club had in 2026 that this one holds now (a trade, later a pick or a
+  /** Players another team had in 2026 that this one holds now (a trade, later a pick or a
    *  signing), with what they produced there. Kept apart from `back` so the shares stay a share of
-   *  this club's own 2026. */
+   *  this team's own 2026. */
   added: { players: number; pa: number; outs: number; war: number | null }
 }
 
-/** What share of each club's 2026 the players it still holds account for, and what it took on from
- *  other clubs. A player's lines are filed under their 2026 club; `held` maps each player on a 2027
- *  roster to the club holding them. A traded player is a loss to the first and an addition to the
+/** What share of each team's 2026 the players it still holds account for, and what it took on from
+ *  other teams. A player's lines are filed under their 2026 team; `held` maps each player on a 2027
+ *  roster to the team holding them. A traded player is a loss to the first and an addition to the
  *  second, never "back" for either: without the addition a trade read as production leaving the
  *  league, which is how Boston looked after the Nov 21 trade for Alyssa Zettlemoyer. */
 export function returningProduction(rows: ClubShareInput[], held: ReadonlyMap<string, string>): ClubReturning[] {

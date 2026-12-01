@@ -17,7 +17,7 @@ import { NameColumn, useNameFit } from './NameText'
 // name and the value all at 700 or more, nothing on the card led, and the value is what it ranks.
 //
 // The frame and the row are shared; what a row SHOWS is the section's own, the way the Compare
-// frame is (src/ui/compare.tsx): MLB's headshot and club logo, WPBL's portrait and badge, each
+// frame is (src/ui/compare.tsx): MLB's headshot and team logo, WPBL's portrait and badge, each
 // section's player link. Neither section imports the other, both import this.
 
 /** Five, in both sections. Ten is the Players table again, card after card. */
@@ -25,7 +25,7 @@ export const LEADERS_SHOWN = 5
 
 // A card's narrowest width: the row's type (the rank column, a value like "1.752", and an "F. Last"
 // as long as "P. Crow-Armstrong") in rem, plus its structure (card and row padding, the face, the
-// club badge, the gaps) in chrome px. Four across at 1440 left a name 79px at Large text, so
+// team badge, the gaps) in chrome px. Four across at 1440 left a name 79px at Large text, so
 // "M. Meidlinger" was cut even after shortening; a fixed column count cannot know the text size,
 // the same reason names are never shortened by character count.
 const CARD_MIN = `calc(12.25rem + ${chromePx(124)})`
@@ -50,7 +50,7 @@ export interface LeaderItem {
   name: string
   /** A round face, `PORTRAIT_PX` across. */
   portrait: React.ReactNode
-  /** The club's mark, beside the name. */
+  /** The team's mark, beside the name. */
   badge?: React.ReactNode
   value: string
   /** A quiet word after the value, at caption size: Find's tally puts "of 11" there, so a count

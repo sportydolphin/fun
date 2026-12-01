@@ -20,8 +20,8 @@ export interface GameNotes {
  * score card is the name Game Center, Discord and Bluesky gave the same game. Plays are passed
  * empty: they feed one sentence of the blurb (back-to-back homers) and nothing drawn here.
  *
- * Names come from `fetchWpblAllPlayers`, never the club rosters, because a line's player may
- * have moved club since (see the trade note in CLAUDE.md).
+ * Names come from `fetchWpblAllPlayers`, never the team rosters, because a line's player may
+ * have moved team since (see the trade note in CLAUDE.md).
  */
 export function useGameNotes(games: WpblGame[], teams: WpblTeam[]): {
   notes: Map<string, GameNotes>

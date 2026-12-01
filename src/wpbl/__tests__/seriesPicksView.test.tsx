@@ -7,7 +7,7 @@ import type { WpblGame, WpblTeam } from '../types'
 // quietly undo:
 //
 //   · the bracket card carries ONE control, and no controls at all until it is pressed;
-//   · a club and a length are two questions in that order, and a club alone stores nothing;
+//   · a team and a length are two questions in that order, and a team alone stores nothing;
 //   · the tally stays hidden until you have answered;
 //   · a series already under way cannot be called after the fact.
 
@@ -125,7 +125,7 @@ describe('the pick’em button', () => {
 })
 
 describe('picking a series', () => {
-  it('asks for a club before it asks how long', async () => {
+  it('asks for a team before it asks how long', async () => {
     draw()
     await openSheet()
     expect(radio('Semifinal A: SF to win')).toBeTruthy()
@@ -162,7 +162,7 @@ describe('picking a series', () => {
     expect(noRadio('Championship: SF in 2')).toBeNull()
   })
 
-  // The final has no clubs until the semifinals end, and the reader's own calls are what supply
+  // The final has no teams until the semifinals end, and the reader's own calls are what supply
   // them. Saying so beats a blank space where the third question should be.
   it('asks for the semifinals before it will ask for the final', async () => {
     draw()
@@ -185,9 +185,9 @@ describe('picking a series', () => {
   })
 
   // THE FINAL'S PERCENTAGES ARE NOT OUT OF THE FINAL. Every reader answers one championship
-  // question about whichever two clubs their own semifinal calls sent through, so the two on
+  // question about whichever two teams their own semifinal calls sent through, so the two on
   // screen are a slice of the field. Renormalized onto that slice they added to 100 no matter
-  // how few people had either club winning it all, which is a number with no stated meaning.
+  // how few people had either team winning it all, which is a number with no stated meaning.
   it('divides the championship by everyone who called it, not by the matchup on screen', async () => {
     ballot = {
       'pickem:2026:semifinal:A': 'SF:2-0',
@@ -239,8 +239,8 @@ describe('picking a series', () => {
     expect(radio('Semifinal A: SF to win').textContent).toBe('SF')
   })
 
-  // AN ANSWERED QUESTION SAYS NOTHING. The chosen club and the chosen length are both ringed,
-  // filled in the club's color and ticked, so a caption reading "Called." under each of them is
+  // AN ANSWERED QUESTION SAYS NOTHING. The chosen team and the chosen length are both ringed,
+  // filled in the team's color and ticked, so a caption reading "Called." under each of them is
   // a third of the sheet spent telling the reader what they can see.
   it('says nothing under a question that has been answered', async () => {
     ballot = { 'pickem:2026:semifinal:A': 'SF:2-0' }
@@ -249,7 +249,7 @@ describe('picking a series', () => {
     expect(radio('Semifinal A: SF in 2').getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText(/Called/)).toBeNull()
     // The questions that still want something keep saying so.
-    expect(screen.getByText('Pick a club.')).toBeTruthy()
+    expect(screen.getByText('Pick a team.')).toBeTruthy()
   })
 
   // A prediction made after the first pitch is not a prediction.
@@ -275,7 +275,7 @@ describe('a pick needs an account', () => {
     authUser = null
     draw()
     await openSheet()
-    // The clubs and the format are all there to read.
+    // The teams and the format are all there to read.
     expect(screen.getByText(/Semifinal A · best of 3/)).toBeTruthy()
     // The controls are not.
     expect(screen.queryAllByRole('radio')).toHaveLength(0)

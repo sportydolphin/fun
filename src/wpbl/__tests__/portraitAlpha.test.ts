@@ -5,8 +5,8 @@ import { describe, it, expect } from 'vitest'
 /**
  * Every bundled headshot has to be a CUT-OUT, and nothing else can tell you when one is not.
  *
- * `PlayerPortrait` fills its circle with the club's primary color and draws the portrait over
- * it, so a file that kept its white studio background lands as a white disc in a club-colored
+ * `PlayerPortrait` fills its circle with the team's primary color and draws the portrait over
+ * it, so a file that kept its white studio background lands as a white disc in a team-colored
  * ring. It renders, it is the right player, it is sharp, and it is the only face on the page
  * wearing no color. 65 of the 118 shipped that way for months.
  *

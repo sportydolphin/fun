@@ -10,7 +10,7 @@ export const GAME_SCOPES: readonly GameScope[] = ['regular', 'post', 'all']
 /** The control's labels. "Playoffs" rather than "Postseason" so three fit across a phone. */
 // WPBL's words for the same three slices (its StatsView chips), so the control reads the same in both
 // sections. "Both" rather than "All", for WPBL's reason: beside a filter that has its own "All"
-// (a club, the qualifying bar's Everyone), two Alls in a row are a coin toss.
+// (a team, the qualifying bar's Everyone), two Alls in a row are a coin toss.
 export const GAME_SCOPE_LABEL: Record<GameScope, string> = { regular: 'Regular season', post: 'Playoffs', all: 'Both' }
 
 /** The career postseason rate boards' bar, which is ours: StatsAPI has no qualified pool there.
@@ -90,7 +90,7 @@ export function combineStatLines(a: any, b: any): any {
   return out
 }
 
-/** One entry per player across the two halves. The club is the postseason one when there is
+/** One entry per player across the two halves. The team is the postseason one when there is
  *  one, since that is where the player is now. */
 export function combineEntries<T extends { playerId: number; teamId: number; teamAbbr: string; stat: any }>(
   regular: T[], post: T[],

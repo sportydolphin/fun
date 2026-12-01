@@ -184,7 +184,7 @@ async function writeBatch(client, batch) {
   }
 }
 
-/** Names always take the newest spelling; the club moves only forward in time. */
+/** Names always take the newest spelling; the team moves only forward in time. */
 async function writePlayers(client, latest) {
   const rows = [...latest.values()]
   for (let i = 0; i < rows.length; i += 500) {

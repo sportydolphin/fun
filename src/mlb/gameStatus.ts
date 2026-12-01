@@ -1,6 +1,6 @@
 // IMPORT-FREE ON PURPOSE. The notification bell reads SCHEDULE_GAME_TYPES and it loads on every
 // page of the site, WPBL included; pulling constants.ts in here would ship the MLB team tables
-// with it. The placeholder-club test needs those tables, so it lives beside them (isRealClub).
+// with it. The placeholder-team test needs those tables, so it lives beside them (isRealClub).
 
 // ─── Which games a schedule read asks for ─────────────────────────────────────
 //

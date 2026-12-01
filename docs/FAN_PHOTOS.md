@@ -168,7 +168,7 @@ field on a publicly-readable row is a leak, not a precaution).
   re-identifying every photograph by eye.
 - `approved bool not null default false`, `sort_order`.
 
-No club column. A photo's club comes from the game or the date, for the reason in the traps below.
+No team column. A photo's team comes from the game or the date, for the reason in the traps below.
 
 ### `wpbl_photo_subjects`
 
@@ -232,7 +232,7 @@ such a source its own contributor record so its credit reads truthfully.
    `.order()`. The failure is a short array with no error: player pages quietly stop showing
    photographs, starting with whichever players sort last.
 3. **A player's `team_id` means "now", never "then".** A photo taken in July of a player who
-   changed clubs in August must not be captioned with her current cap. The club comes from
+   changed teams in August must not be captioned with her current cap. The team comes from
    `game_id`'s box-score line, or from the date, both of which record where she actually was.
 4. **A new page needs four places, three of which cannot fail locally.** `/wpbl/photos` wants an
    entry in [`routes.ts`](../src/wpbl/routes.ts) and [`seo.ts`](../src/seo.ts), two lines in

@@ -1,12 +1,12 @@
-// Home's way into the 2027 rosters: each club's count toward the 20 it will carry, what that count is
+// Home's way into the 2027 rosters: each team's count toward the 20 it will carry, what that count is
 // made of, and the next date the league has published. Until this card the rosters page was
 // reachable only from the More menu and the footer.
 //
-// The count is out of 20, not out of the 10 a club could keep: with the re-signing window closed
+// The count is out of 20, not out of the 10 a team could keep: with the re-signing window closed
 // (Nov 20, 2026) a "7/10" read as a target Boston had missed, and the draft and free agency both add
 // to the same 20. There is no cap on the figure: New York's 10 kept and 11 picks come to 21.
 //
-// ONE ROW PER CLUB, ALWAYS TWO LINES, AND ONE MILESTONE LINE, so the card is the same height loaded or
+// ONE ROW PER TEAM, ALWAYS TWO LINES, AND ONE MILESTONE LINE, so the card is the same height loaded or
 // not and whatever the moves say: the skeleton is this card with no moves (`RostersCardView` with
 // `moves` null). The milestone needs no data, so the skeleton draws the real words.
 //
@@ -48,8 +48,8 @@ export function RostersCardView({ teams, moves, now }: {
         All rosters ›
       </Box>
     }>
-      {/* The wide gap between columns keeps a club's count with its own row: at 1.5 the count sat
-          nearer the next club's badge than its own name, and read as that club's. */}
+      {/* The wide gap between columns keeps a team's count with its own row: at 1.5 the count sat
+          nearer the next team's badge than its own name, and read as that team's. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 } }}>
         {boards.map(board => {
           const team = teams.get(board.teamId)

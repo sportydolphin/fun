@@ -69,7 +69,7 @@ type Line = CatcherSourceLine
 type Play = Pick<WpblRunValuePlay, 'game_id' | 'sequence' | 'narrative'>
 
 /**
- * Who played each position for a club at each play.
+ * Who played each position for a team at each play.
  *
  * THE STARTER AT A POSITION is a player whose box-score position begins with it ("lf/p" started
  * in left) and who did not ENTER there: a substitute's line also begins with the position they
@@ -78,8 +78,8 @@ type Play = Pick<WpblRunValuePlay, 'game_id' | 'sequence' | 'narrative'>
  * claiming one position leave it unknown until a row settles it.
  *
  * Every "X to POS" row after that puts X at POS from the next play on, and takes X off wherever
- * they were. The row sits in the other club's half (a club changes its defense while the other
- * one bats), so it is matched to a club by the name being on that club's sheet that game.
+ * they were. The row sits in the other team's half (a team changes its defense while the other
+ * one bats), so it is matched to a team by the name being on that team's sheet that game.
  */
 export function defenseIndex(
   lines: readonly Line[],
@@ -87,7 +87,7 @@ export function defenseIndex(
   players: readonly { id: string; name: string }[],
 ): FielderAt {
   const nameOf = new Map(players.map(p => [p.id, p.name.trim()]))
-  // Per game: name to [club, id], from that game's box score.
+  // Per game: name to [team, id], from that game's box score.
   const sheet = new Map<string, Map<string, { team: string; id: string; first: string }>>()
   for (const l of lines) {
     if (!l.team_id) continue
@@ -123,7 +123,7 @@ export function defenseIndex(
     }
   }
 
-  // The starting defense per club-game.
+  // The starting defense per team-game.
   const start = new Map<string, Map<FieldPosition, string | null>>()
   for (const [gameId, m] of sheet) {
     for (const who of m.values()) {
@@ -198,11 +198,11 @@ export function readDoublePlay(narrative: string): DoublePlayRead | null {
 }
 
 /**
- * Double plays each club turned, off the play log.
+ * Double plays each team turned, off the play log.
  *
  * NEVER THE SUM OF ITS FIELDERS' `dp`. The box score credits a double play to everyone who touched
  * it, so a 6-4-3 is three: added up, New York's 7 in 2026 read 20 and Los Angeles's 15 read 40. A row
- * is the club's whatever its words go on to say about the fielders, so this reads the batter's own
+ * is the team's whatever its words go on to say about the fielders, so this reads the batter's own
  * clause and not the chain `readDoublePlay` needs. The play's `team_id` is the batting side.
  */
 export function teamDoublePlays(

@@ -30,7 +30,7 @@ describe('diffSource', () => {
 })
 
 describe('isLoud', () => {
-  it('pushes the feed and the league club and venue records', () => {
+  it('pushes the feed and the league team and venue records', () => {
     for (const s of ['feed-season', 'feed-team', 'feed-game', 'site-team', 'site-venue']) {
       expect(isLoud(s, item('1'))).toBe(true)
     }
@@ -128,7 +128,7 @@ describe('league player records', () => {
   it('allows one empty record, and never spells it like the misread', () => {
     const empty = { id: 2, title: { rendered: 'B' }, acf: { player_status: '', team_post: null } }
     const item = playerItems([plain, empty], clubs)[1]
-    expect(item.fingerprint).toBe('status blank, no club')
+    expect(item.fingerprint).toBe('status blank, no team')
     expect(item.fingerprint).not.toBe(MISREAD_PLAYER)
   })
 

@@ -161,9 +161,9 @@ async function fetchTeamNames() {
 export function matchupLine(teamNames, game) {
   const away = teamNames.get(game.away_team_id)
   const home = teamNames.get(game.home_team_id)
-  // A POSTSEASON GAME MAY HAVE NO CLUBS YET, which is not a data fault: the championship's
+  // A POSTSEASON GAME MAY HAVE NO TEAMS YET, which is not a data fault: the championship's
   // five fixtures are published weeks before anybody knows who is in them. "??? @ ???" was
-  // the old answer to a missing club and it is the wrong one here, because the round and the
+  // the old answer to a missing team and it is the wrong one here, because the round and the
   // game number ARE the name of that fixture until the semifinals fill it in.
   if (!away || !home) return game.series_label ?? `${away ?? '???'} @ ${home ?? '???'}`
   return `${away} @ ${home}`
@@ -180,7 +180,7 @@ function eventUrlFor(game) {
 
 // ─── The postseason, which the feed does not carry ────────────────────────────
 
-/** Games a club must win to take the round. Best of three, then best of five.
+/** Games a team must win to take the round. Best of three, then best of five.
  *
  *  A LITERAL HERE AND NOT AN IMPORT, because this is a plain .mjs and the one definition
  *  (`BEST_OF` / `winsNeeded` in src/wpbl/derive/series.ts) is TypeScript the app bundles. Keep
@@ -188,7 +188,7 @@ function eventUrlFor(game) {
  *  that lengthened a round would have this board promising a game that may never be played. */
 export const WINS_NEEDED = { semifinal: 2, championship: 3 }
 
-/** "Semifinal A · Game 2", or "Championship · Game 4". The name of a fixture that has no clubs
+/** "Semifinal A · Game 2", or "Championship · Game 4". The name of a fixture that has no teams
  *  in it yet, and the suffix on one that does. */
 export function seriesLabel(row) {
   if (!row.round || !row.game_number) return null
@@ -202,13 +202,13 @@ export function seriesLabel(row) {
  * The postseason fixtures, from the league's own WEBSITE calendar.
  *
  * WHY THIS EXISTS AT ALL. The board reads `wpbl_games`, which is the STATS feed's mirror, and
- * that feed will not carry a game row without two clubs on it: measured Sep 7, 2026, it held
+ * that feed will not carry a game row without two teams on it: measured Sep 7, 2026, it held
  * nothing at all from Sep 7 onward while the postseason ran Sep 9 to Sep 22. So the board was
  * going to post "No games scheduled right now" for the entire postseason, on a server whose
  * whole purpose is watch parties, through the eleven games anybody would actually turn up for.
  *
  * `wpbl_site_games` is the league's website calendar (see the migration that adds it), which had
- * all eleven with dates, first-pitch times and, for the six semifinal games, which club bats
+ * all eleven with dates, first-pitch times and, for the six semifinal games, which team bats
  * last. It is not a second opinion about anything the stats feed carries; it answers the one
  * question the feed cannot yet answer, and it retires itself fixture by fixture as the feed
  * picks each one up, which is what the de-duplication below is for.
@@ -255,8 +255,8 @@ export function siteRowToGame(r) {
 }
 
 /** One key per fixture, so a site row disappears the moment the stats feed carries the same
- *  game. Date plus the unordered pair of clubs, because that is all the two sources share: the
- *  feed has no event id and the website has no api_game_id. A fixture with no clubs cannot
+ *  game. Date plus the unordered pair of teams, because that is all the two sources share: the
+ *  feed has no event id and the website has no api_game_id. A fixture with no teams cannot
  *  collide with anything, so it keys on itself. */
 export function fixtureKey(g) {
   if (!g.home_team_id || !g.away_team_id) return g.id
@@ -305,7 +305,7 @@ function buildBoardContent(games, teamNames, now) {
     const when = startMs == null ? ''
       : startMs <= now ? ' · 🟢 **live now**'
       : ` · ${tsRel(startMs)}`
-    // The round, on a line that already names the clubs, and the caveat on a fixture that may
+    // The round, on a line that already names the teams, and the caveat on a fixture that may
     // never be played. A board that lists a Game 3 without saying so is promising a game half
     // of these series will not have.
     const round = game.series_label && teamNames.get(game.home_team_id) && teamNames.get(game.away_team_id)

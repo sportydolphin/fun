@@ -87,15 +87,15 @@ describe('the stats view in the address bar', () => {
   })
 
   // THE FILTERS SURVIVE A RELOAD. They used to live only in component state, so a link to one
-  // club's playoff board opened on the whole league's regular season.
-  it('keeps a club filter a pasted link names, matched to the club', async () => {
+  // team's playoff board opened on the whole league's regular season.
+  it('keeps a team filter a pasted link names, matched to the team', async () => {
     at('/wpbl/stats?board=players&team=sf')
     draw()
     await screen.findByText('Hitting')
     expect(url()).toBe('/wpbl/stats?board=players&team=sf')
   })
 
-  it('drops a club filter that names no club', async () => {
+  it('drops a team filter that names no team', async () => {
     at('/wpbl/stats?board=players&team=zz')
     draw()
     await screen.findByText('Hitting')
@@ -222,7 +222,7 @@ describe('the params a cold load arrives with', () => {
     for (const k of keys) expect(STATS_URL_PARAMS).toContain(k)
   })
 
-  // A SOURCE CHECK, DELIBERATELY. `wpblUrlFor` takes the roster, the schedule and the clubs,
+  // A SOURCE CHECK, DELIBERATELY. `wpblUrlFor` takes the roster, the schedule and the teams,
   // and building all three to assert one line of address bar would be a slow test of everything
   // else. The failure to catch is this call not existing at all, and that is a thing a file can
   // be asked.

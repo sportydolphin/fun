@@ -86,7 +86,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   }, [searchActive, searchUsed])
   useForegroundInterval(readLive, searchActive && searchUsed && dayOpen ? 60_000 : null)
 
-  // Clubs and this season's players at once, from what is in hand; StatsAPI after a pause, for who
+  // Teams and this season's players at once, from what is in hand; StatsAPI after a pause, for who
   // the season list lacks (a retired player, a prospect not yet up).
   useEffect(() => {
     if (!searchActive) return
@@ -101,7 +101,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
     let teamMatches = allTeams.filter(t =>
       t.name.toLowerCase().includes(q) || t.abbreviation.toLowerCase().includes(q) || matchesClubNickname(t.id, q),
     )
-    // A slip in a club's name ("Dodgrs"), only once the exact pass found nothing (lib/fuzzyName.ts).
+    // A slip in a team's name ("Dodgrs"), only once the exact pass found nothing (lib/fuzzyName.ts).
     const teamsForgiven = !teamMatches.length && q.length >= 3
     if (teamsForgiven) teamMatches = fuzzyMatches(allTeams, q, t => [t.name])
     teamMatches = teamMatches.slice(0, 5)
@@ -113,7 +113,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
       return
     }
 
-    // The season list has no club names, so they come off the clubs in hand for the page's eyebrow.
+    // The season list has no team names, so they come off the teams in hand for the page's eyebrow.
     const teamName = new Map(allTeams.map(t => [t.id, t.name]))
     const withTeam = (p: Player): Player => (p.currentTeam && !p.currentTeam.name
       ? { ...p, currentTeam: { id: p.currentTeam.id, name: teamName.get(p.currentTeam.id) ?? '' } } : p)
@@ -197,8 +197,8 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
         const player = playerResultsRef.current.find(p => p.id === id) ?? await fetchPlayerDetails(id).catch(() => null)
         return player ? mlbPlayerAnswer(player, ask).catch(() => null) : null
       },
-      // "Dodgers last night", "Cubs vs Cardinals": StatsAPI's schedule for the club (and opponent),
-      // over the days the question can mean. A name two clubs share is each of them, at most two
+      // "Dodgers last night", "Cubs vs Cardinals": StatsAPI's schedule for the team (and opponent),
+      // over the days the question can mean. A name two teams share is each of them, at most two
       // calls for a pairing of the two Chicagos with someone.
       resolveGames: async q => {
         const today = todayIso()

@@ -329,8 +329,8 @@ export function useMlbState() {
   // The Players table's position or role ("best catcher" in the search), on the address as `pos`.
   const [statsWho, setStatsWho] = useState<PositionFilter | null>(() => parsePositionFilter(landing?.who))
   const [fieldingClub, setFieldingClub] = useState<number | null>(landing?.club ?? null)
-  // Fielding's Qualified chip. Null is the board's own default, which depends on the club (one
-  // club's fielders open on everyone); a choice the reader made is held here because the address
+  // Fielding's Qualified chip. Null is the board's own default, which depends on the team (one
+  // team's fielders open on everyone); a choice the reader made is held here because the address
   // carries it and Back restores it.
   const [fieldingQualified, setFieldingQualified] = useState<boolean | null>(
     landing?.view === 'fielding' ? landing.qualified ?? null : null)
@@ -342,7 +342,7 @@ export function useMlbState() {
   // The day on the Scores page, null for today. Here because the address carries it: a refresh or
   // a shared link to Tuesday's scores used to land on today's.
   const [scoresDate, setScoresDate] = useState<string | null>(landing?.view === 'scores' ? landing.date ?? null : null)
-  // The row a link came to see: a club on Teams, a player on Fielding. Not on the address, as the
+  // The row a link came to see: a team on Teams, a player on Fielding. Not on the address, as the
   // Table's picked-out player is not: it belongs to the trip, and a shared link has no trip.
   const [gridHighlightId, setGridHighlightId] = useState<number | null>(null)
 
@@ -372,7 +372,7 @@ export function useMlbState() {
   // Dev mode: auto-pick a random team + a few players when running on localhost
   useEffect(() => {
     if (!import.meta.env.DEV) return
-    // Not for an automated browser (the layout sweep): a club followed a beat after first paint
+    // Not for an automated browser (the layout sweep): a team followed a beat after first paint
     // swaps Home's whole left column for the followed-team layout, which the sweep reported as a
     // loading shift no reader in production can ever see.
     if (navigator.webdriver) return
@@ -389,7 +389,7 @@ export function useMlbState() {
       setFollowedPlayerIds(picks)
       try { localStorage.setItem('mlb_fav_player_ids', JSON.stringify(picks)) } catch {}
     }
-    // Once, when the clubs first arrive (the ref guards it): the follows are read at that moment
+    // Once, when the teams first arrive (the ref guards it): the follows are read at that moment
     // and deliberately not watched, or unfollowing everything would refill them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allTeams])
@@ -403,7 +403,7 @@ export function useMlbState() {
   const lbLoaded = useRef<{ key: string; at: number } | null>(null)
   const fresh = (r: { key: string; at: number } | null, key: string) => r?.key === key && Date.now() - r.at < BOARD_FRESH_MS
 
-  // Load the clubs' summaries for Charts and the report cards, on arrival or a change of season.
+  // Load the teams' summaries for Charts and the report cards, on arrival or a change of season.
   useEffect(() => {
     if (!isMlbChartsView(view)) return
     const key = String(vizSeason)
@@ -692,7 +692,7 @@ export function useMlbState() {
     setView('stats')
   }, [lbGroup, lbGameScope, vizSeason, stampCurrentEntry])
 
-  /** A link into Teams or Fielding from a club's page or a player's card: its own history entry, so
+  /** A link into Teams or Fielding from a team's page or a player's card: its own history entry, so
    *  Back returns to the page, with the row the link was about picked out. From the side panel it
    *  goes on top of the panel's entry, as a stat rank's link does (handleStatCardClick). */
   const openGridBoard = useCallback((to: {
@@ -711,7 +711,7 @@ export function useMlbState() {
     const group = to.lb ?? lbGroup
     const season = to.season ?? vizSeason
     const games = to.games ?? 'regular'
-    // The regular season: a club page and a player card both show it, so the board they open does too.
+    // The regular season: a team page and a player card both show it, so the board they open does too.
     const snap: MlbSnapshot = to.view === 'teamStats'
       ? { view: 'teamStats', lb: group, season, games }
       : { view: 'fielding', season, games, pos: to.pos && to.pos !== 'all' ? to.pos : null, club: to.club ?? null, sort: to.sort ?? null }
@@ -782,7 +782,7 @@ export function useMlbState() {
     if (!autoLoadedRef.current || !sectionActive) return
     // NOTHING IS WRITTEN WHILE AN OPEN IS IN FLIGHT. Every open pushes its destination's address
     // first (pushEntry), then loads, and the old page stays on screen until the new one is ready
-    // (v1.111.1). In between, the state is half of each: a team page's club is set while the view
+    // (v1.111.1). In between, the state is half of each: a team page's team is set while the view
     // is still Home, or the view is already 'search' with no player yet. Written then, the address
     // would flick back to the page being left, or to the bare /mlb, and the title with it. A tab
     // never leaves a player behind (clearSelection), so a player or team off its page means an
@@ -872,7 +872,7 @@ export function useMlbState() {
     return () => window.removeEventListener('popstate', handlePop)
   }, [allTeams, selectTeam, selectPlayer])
 
-  // Load the player or club the landing address names. The filters it names are already in state
+  // Load the player or team the landing address names. The filters it names are already in state
   // (the initializers above), so this is only what needs a fetch.
   useEffect(() => {
     if (autoLoadedRef.current) return

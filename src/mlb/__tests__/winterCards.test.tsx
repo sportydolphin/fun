@@ -36,7 +36,7 @@ describe('the boards that need a finished season', () => {
   const now = [div([[116, 'DET', 76, 86], [158, 'MIL', 103, 59], [119, 'LAD', 90, 72]])]
   const before = [div([[116, 'DET', 86, 76], [158, 'MIL', 97, 65], [119, 'LAD', 90, 72]])]
 
-  it('ranks wins against last season, leaving out a club that did not move', () => {
+  it('ranks wins against last season, leaving out a team that did not move', () => {
     expect(buildWinChangeRows(now, before, names, 'up').map(r => [r.abbr, r.value])).toEqual([['MIL', '+6 wins']])
     expect(buildWinChangeRows(now, before, names, 'down').map(r => [r.abbr, r.value])).toEqual([['DET', '−10 wins']])
   })
@@ -70,7 +70,7 @@ describe('the Hot Stove card', () => {
     expect(cardMoves(moves, true, null).map(m => m.id)).toEqual([1, 2])
   })
 
-  it("leads a kind with the followed club's", () => {
+  it("leads a kind with the followed team's", () => {
     const moves = [
       move({ id: 1, typeCode: 'SFA', toTeamId: 147 }),
       move({ id: 2, typeCode: 'SFA', toTeamId: 116 }),
@@ -95,7 +95,7 @@ describe('moveSummary', () => {
     expect(moveSummary(moves, 116)).toBe('3 free agents · 1 trade')
   })
 
-  it('leaves out other clubs, and is null with nothing', () => {
+  it('leaves out other teams, and is null with nothing', () => {
     expect(moveSummary([move({ typeCode: 'SFA', toTeamId: 147 })], 116)).toBeNull()
   })
 })

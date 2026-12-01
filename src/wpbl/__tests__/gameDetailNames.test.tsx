@@ -5,7 +5,7 @@ import type {
 } from '../types'
 
 // A box score names its players by `player_id` and nothing else, so the map that turns those
-// ids into names decides whether a sheet reads at all. Built from the two clubs' CURRENT
+// ids into names decides whether a sheet reads at all. Built from the two teams' CURRENT
 // rosters it answers a question about NOW to name somebody who played THEN, and a player whose
 // roster row has since moved is simply absent: `nameOf` falls through to '—'.
 //
@@ -51,7 +51,7 @@ const lines = {
   ],
 }
 
-// The two club rosters are what the sheet used to be built from, and neither carries her.
+// The two team rosters are what the sheet used to be built from, and neither carries her.
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {
@@ -81,9 +81,9 @@ const open = () => render(
 )
 
 describe('a box score names everyone who played in it', () => {
-  it('names a pitcher whose roster row has moved to a third club', async () => {
+  it('names a pitcher whose roster row has moved to a third team', async () => {
     open()
-    // She is on neither club's roster today, and she is on this sheet twice: the decision line
+    // She is on neither team's roster today, and she is on this sheet twice: the decision line
     // and the pitching table.
     await waitFor(() => expect(screen.getAllByText('Emi Saiki').length).toBeGreaterThan(0))
     expect(screen.queryByText('—')).toBeNull()

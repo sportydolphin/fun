@@ -16,7 +16,7 @@ const ROSTER: RosterPlayer[] = [
 const ask = (text: string) => parsePlayerQuestion(text, ROSTER, WPBL_FINDER_CLUBS, WPBL_FINDER_SIDES, WPBL_FINDER_OPTS)
 
 describe('a Find question naming players', () => {
-  it('reads a player and a club as their games and their season against it', () => {
+  it('reads a player and a team as their games and their season against it', () => {
     const r = ask('Ayami Sato vs hunters')
     expect(r.map(q => [q.kind, q.side, q.per, q.oppId, q.playerId])).toEqual([
       ['club', 'pitching', 'game', 'BOS', 'as'], ['club', 'pitching', 'season', 'BOS', 'as'],

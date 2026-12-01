@@ -15,11 +15,11 @@ import { chromePx, typePx } from '../../ui/scale'
 //
 // Until Oct 1, 2026 a reader with no team got all 30 logos in a grid as the first card of Home's
 // feed. On a phone that grid was a screen and a half tall, straight under the bracket, so a first
-// visit (which is most visits in October) had to scroll past every club in the league before
+// visit (which is most visits in October) had to scroll past every team in the league before
 // reaching a single thing about baseball. The choice still matters, since Home is built around it,
 // so it stays on the page as one compact card, and the grid moves into a sheet that opens on purpose.
 //
-// The sheet groups clubs BY DIVISION, the way a fan already files them: finding the Mariners in an
+// The sheet groups teams BY DIVISION, the way a fan already files them: finding the Mariners in an
 // alphabetical grid of abbreviations meant reading all thirty.
 
 const DIVISIONS: Array<{ code: string; label: string }> = [
@@ -34,7 +34,7 @@ const clubsIn = (division: string) => Object.keys(TEAM_ABBR).map(Number)
 /** The card in Home's feed. Opens the sheet; following happens there. */
 export function FollowTeamPrompt({ onFollow, playing }: {
   onFollow: (teamId: number) => void
-  /** Clubs still in the postseason, marked in the sheet. */
+  /** Teams still in the postseason, marked in the sheet. */
   playing?: Set<number>
 }) {
   const [open, setOpen] = useState(false)

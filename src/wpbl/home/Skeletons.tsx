@@ -16,7 +16,7 @@ import { SECTION_GAP, HEADER_GAP, homeWideSx } from './shared'
 // data loads and doesn't grow/jump when the data lands. Replaces the old centered
 // spinner (which was much shorter than the loaded card, causing the page to shift).
 
-// Four clubs, and a scoreboard strip long enough to run off the right edge at any width the
+// Four teams, and a scoreboard strip long enough to run off the right edge at any width the
 // page is drawn at. The loaded strip always does, and a placeholder that stops short of the
 // edge announces itself as a placeholder.
 
@@ -82,7 +82,7 @@ export function WpblHomeSkeleton() {
     // for itself, which is indistinguishable from a page that failed. `role="status"` and a
     // label give it one line to read, and `aria-busy` tells AT the subtree is mid-update.
     <Box role="status" aria-busy="true" aria-label="Loading the Women's Pro Baseball League home page" sx={homeWideSx}>
-      {/* The h1 row, and the club chips that sit beside it from sm up. Same flex, same gaps,
+      {/* The h1 row, and the team chips that sit beside it from sm up. Same flex, same gaps,
           so the heading lands on the pixel it is about to occupy. */}
       {/* No margin under it on a phone, where the loaded row has 12px: the scoreboard block below
           makes up the difference, and the two measure the same at 375px. Check any change to

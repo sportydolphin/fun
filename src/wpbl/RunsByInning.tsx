@@ -1,17 +1,17 @@
-// Runs by inning: a heatmap of when each club scores, and when it gives them up.
+// Runs by inning: a heatmap of when each team scores, and when it gives them up.
 //
-// One row per club and one for the league, one column per inning, and each square is runs per
+// One row per team and one for the league, one column per inning, and each square is runs per
 // half-inning batted. See derive/runsByInning.ts for why that denominator and not games.
 //
 // IT IS A REAL <table>, not a grid of colored boxes. The numbers are printed in every square and the
-// clubs and innings are row and column headers, so a screen reader walks it as the table it is and
-// nobody needs the color to read a value. The color is for seeing the SHAPE: which clubs come out
+// teams and innings are row and column headers, so a screen reader walks it as the table it is and
+// nobody needs the color to read a value. The color is for seeing the SHAPE: which teams come out
 // swinging, which ones fade.
 //
 // DIVERGING AROUND THE LEAGUE AVERAGE, NOT A RAMP FROM ZERO. This league averages over a run a
 // half-inning and almost no square sits near zero, so a zero-based ramp spends most of its range
 // where no square is and every square comes out a similar shade. Centring on the league's own
-// half-inning (`mean`) and stretching each arm to the furthest club square (`spread`) spends the
+// half-inning (`mean`) and stretching each arm to the furthest team square (`spread`) spends the
 // whole scale on the differences. Red is more runs than the league average, blue fewer, gray about
 // average, and the meaning is the same on Scored and Allowed: it is always a statement about runs,
 // never about whether that was good. Blue and red with a gray midpoint because that pair stays
@@ -88,7 +88,7 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
   const mode: Mode = theme.palette.mode === 'dark' ? 'dark' : 'light'
   const tone = (v: number | null) => {
     if (v == null) return { fill: 'transparent', ink: null as string | null }
-    // -1 is the club square furthest below the league average, +1 the furthest above; extras can
+    // -1 is the team square furthest below the league average, +1 the furthest above; extras can
     // sit outside that range and are clamped to the pole.
     const t = grid.spread > 0 ? Math.max(-1, Math.min(1, (v - grid.mean) / grid.spread)) : 0
     let bg = mix(NEUTRAL[mode], t >= 0 ? MORE[mode] : FEWER[mode], Math.abs(t))
@@ -149,7 +149,7 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
                 fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
                 bgcolor: fill,
                 color: ink ?? 'text.disabled',
-                // A column this club never batted in: outlined so the grid keeps its shape, with no
+                // A column this team never batted in: outlined so the grid keeps its shape, with no
                 // fill, because gray would claim "about average" for something that did not happen.
                 // An inset shadow, so it costs no layout.
                 boxShadow: v == null ? `inset 0 0 0 1px ${theme.palette.divider}` : 'none',
@@ -186,7 +186,7 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
 
       <Box
         component="table"
-        aria-label={`Runs ${verb} per half-inning by club and inning, ${scopeWord}`}
+        aria-label={`Runs ${verb} per half-inning by team and inning, ${scopeWord}`}
         sx={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'separate', borderSpacing: '2px' }}
       >
         <colgroup>
@@ -223,10 +223,10 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
         <Typography sx={legendLabel}>More runs</Typography>
         <Typography sx={legendLabel}>· Avg {fmt(grid.mean)}</Typography>
         <InfoDot text={[
-          `Each square is a club's runs ${verb} in that inning, per half-inning. Gray is the league's average half-inning this ${scopeWord}, ${fmt(grid.mean)} runs; red is more, blue fewer.`,
+          `Each square is a team's runs ${verb} in that inning, per half-inning. Gray is the league's average half-inning this ${scopeWord}, ${fmt(grid.mean)} runs; red is more, blue fewer.`,
           `A bottom half the home side never needed to bat is left out rather than counted as a scoreless inning${grid.columns.includes(EXTRAS_COLUMN) ? ', and every extra inning shares the last column' : ''}.`,
           ...(ext ? [`High: ${ordinal(ext.high.inning)}, ${fmt(perHalf(ext.high)!)}. Low: ${ordinal(ext.low.inning)}, ${fmt(perHalf(ext.low)!)}.`] : []),
-          ...(scope === 'postseason' ? [`Postseason: ${minG === maxG ? minG : `${minG} to ${maxG}`} games a club.`] : []),
+          ...(scope === 'postseason' ? [`Postseason: ${minG === maxG ? minG : `${minG} to ${maxG}`} games a team.`] : []),
         ]} />
       </Box>
     </Box>

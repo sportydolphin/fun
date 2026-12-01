@@ -128,7 +128,7 @@ describe('without an event', () => {
     expect(clip("Leblanc's big night", '2026-09-17T17:00:00Z')).toMatchObject({ method: 'player', game_id: null, team_id: 'SF' })
   })
 
-  it('pins a club to a game only while it was playing, and to no game otherwise', () => {
+  it('pins a team to a game only while it was playing, and to no game otherwise', () => {
     expect(clip('The Queens go ahead!', '2026-09-17T01:00:00Z')).toMatchObject({ method: 'game', game_id: 'g16', team_id: 'LA' })
     expect(clip('How the Queens are preparing for the Postseason', '2026-09-17T20:00:00Z'))
       .toMatchObject({ method: 'team', game_id: null, team_id: 'LA' })

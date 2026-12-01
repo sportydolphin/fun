@@ -56,7 +56,7 @@ export type RunnerKind = 'sb' | 'cs' | 'pickoff' | 'extra' | 'held' | 'out_advan
 export interface RunnerEvent {
   game_id: string
   sequence: number
-  /** The club batting, which is the runner's club that day. */
+  /** The team batting, which is the runner's team that day. */
   teamId: string
   runner: string
   runnerId: string | null
@@ -193,7 +193,7 @@ function opportunity(event: string, from: Base, outs: number): { usual: Base; ba
 /**
  * Every baserunning decision of the season, priced.
  *
- * `idOf` resolves a runner's name for a game and club to a player id; see `runnerIds`.
+ * `idOf` resolves a runner's name for a game and team to a player id; see `runnerIds`.
  */
 export function baserunningEvents(
   plays: WpblRunValuePlay[],
@@ -306,10 +306,10 @@ function center(chances: { e: RunnerEvent; spot: string }[]): void {
 }
 
 /**
- * Name to player id, per game and club, from the batters in that game.
+ * Name to player id, per game and team, from the batters in that game.
  *
  * A base field holds a NAME, and two players can share one, so the id comes from the player of
- * that name who batted for that club in that game. A pinch runner never batted, so the fallback
+ * that name who batted for that team in that game. A pinch runner never batted, so the fallback
  * is the roster, and only where exactly one player carries the name.
  */
 export function runnerIds(
@@ -397,7 +397,7 @@ export interface BaserunningRuns<P> extends BaserunningLine<P> {
  */
 export function baserunningRuns<P extends { id: string; name: string }>(
   runners: BaserunningLine<P>[],
-  /** Every hitter, with the club off their lines (never the roster's, which is today's). */
+  /** Every hitter, with the team off their lines (never the roster's, which is today's). */
   hitters: { player: P; onFirst: number; teamId: string | null }[],
   lgOnFirst: number,
   /** Double-play runs by player id; a player it leaves out has none. */

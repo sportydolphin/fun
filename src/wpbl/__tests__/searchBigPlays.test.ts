@@ -3,7 +3,7 @@ import { parseBigPlay } from '../searchBigPlays'
 
 // The Nov 20, 2026 probe: "highest wpa play" and "biggest play" found a World Cup name, or nothing.
 describe('parseBigPlay', () => {
-  it('reads the kind, and a club, a player or a year beside it', () => {
+  it('reads the kind, and a team, a player or a year beside it', () => {
     expect(parseBigPlay('biggest play')).toEqual({ kind: 'play', season: null })
     expect(parseBigPlay('highest wpa play')).toEqual({ kind: 'play', season: null })
     expect(parseBigPlay('biggest hit of 2026')).toEqual({ kind: 'hit', season: 2026 })

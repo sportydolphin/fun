@@ -89,7 +89,7 @@ const sql = {
   // the box score credits Maggie Foxx 3-for-3 and the play log has nothing for her.
   missingBatters: `
     with pbp as (select game_id, batter_id from wpbl_game_plays where batter_id is not null group by 1,2),
-         -- The club off the box-score line, never the roster's: team_id on a player is where
+         -- The team off the box-score line, never the roster's: team_id on a player is where
          -- they are now, so an offseason trade relabeled an old game, and the team is part of a
          -- finding's fingerprint, so an accepted finding came back as new (Nov 2026).
          box as (select game_id, player_id, max(team_id) team_id, sum(ab) ab, sum(h) h, sum(bb) bb,
@@ -226,7 +226,7 @@ const sql = {
   // repeated. With it, one team-game is left, and that one is a real lead.
   //
   // `team_id` on a play is the BATTING side, verified against a game where the two halves
-  // matched the two clubs exactly. Do not "fix" this join.
+  // matched the two teams exactly. Do not "fix" this join.
   runs: `
     with pbp as (
       select p.game_id, p.team_id,
@@ -268,7 +268,7 @@ const sql = {
       select p.game_id, p.batter_id, count(*) as pa
       from wpbl_game_plays p where p.batter_id is not null and ${PA_FILTER} group by 1,2
     ), box as (
-      -- The club off the line, as in missingBatters above.
+      -- The team off the line, as in missingBatters above.
       select game_id, player_id, max(team_id) as team_id, sum(ab + bb + hbp + sf + sh) as pa
       from wpbl_batting_lines group by 1,2
     )

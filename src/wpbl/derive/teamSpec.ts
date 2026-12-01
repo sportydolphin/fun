@@ -3,12 +3,12 @@ import { countsInStandings, regularSeasonLines } from '../season'
 import { plateAppearances, sumBatting, sumPitching, kRateLabel, ERA_BASIS_CANONICAL } from '../stats'
 import { readSequence } from './pitches'
 
-// A club's identity as six numbers, drawn as the radial spec chart a video game would use.
+// A team's identity as six numbers, drawn as the radial spec chart a video game would use.
 //
 // WHAT THIS IS FOR, AND WHAT IT IS NOT. It answers "what KIND of team is this", which nothing
 // else in the section does: the standings say who is winning, the team-stats card says how much
 // of each thing they did, and neither tells you that New York run on a quarter of their times on
-// first while San Francisco almost never do. It is a shape to recognize a club by, not a rating,
+// first while San Francisco almost never do. It is a shape to recognize a team by, not a rating,
 // and deliberately does not add up to one number.
 //
 // ─── Why these six, and not the obvious ones ────────────────────────────────
@@ -16,7 +16,7 @@ import { readSequence } from './pitches'
 // Two of the axes a reader would expect are unusable, and both were measured before being
 // dropped (live totals through Sep 2, 2026, 13 games each):
 //
-//   * ERA separates the four clubs by NINE PER CENT, 7.06 to 7.69. Four spokes of the same
+//   * ERA separates the four teams by NINE PER CENT, 7.06 to 7.69. Four spokes of the same
 //     length is a chart that says nothing. K/9 spreads 39% and is what pitching can actually be
 //     told apart by here.
 //   * Fielding percentage is worse still, .937 to .953, a two per cent spread. But the gap ERA
@@ -26,7 +26,7 @@ import { readSequence } from './pitches'
 //     It also needs no new data: `r` minus `er` is already on the pitching line.
 //
 // EVERY AXIS IS A RAW RATE, AND DIRECTION IS APPLIED AT SCORING TIME. Contact written as "1 minus
-// K%" puts all four clubs between 46 and 53: the variation is real in the bad event and vanishes
+// K%" puts all four teams between 46 and 53: the variation is real in the bad event and vanishes
 // as a share of the good one. Anything of that form compresses the league into the middle of the
 // ring. If a new axis is ever added, state it as the thing itself and set `better: 'low'`.
 //
@@ -35,7 +35,7 @@ import { readSequence } from './pitches'
 // K% IS NOT A CONTACT STAT, and the number that settles it is this: 38.2% of strikeouts in this
 // league are called, with no swing taken. So an axis named Contact built on K% counts an event
 // where nobody attempted contact, two times in five. The share is not even constant across the
-// clubs it is comparing, running 31.5% (Boston) to 43.6% (San Francisco), so the contamination
+// teams it is comparing, running 31.5% (Boston) to 43.6% (San Francisco), so the contamination
 // is itself a variable. What K% picks up instead is plate approach, which is what Eye measures
 // one spoke over: San Francisco take the most called strikeouts AND draw the second most walks,
 // and a chart whose axes overlap is a chart carrying less than six axes' worth of information.
@@ -43,7 +43,7 @@ import { readSequence } from './pitches'
 // WHIFF% IS THE SAME TRICK APPLIED TO THE RIGHT EVENT. Swings and misses over swings: every
 // term is a swing, so taking a pitch cannot enter it, and it is bat-to-ball and nothing else.
 // It is stated as the miss rather than the contact rate for the reason above, and the
-// measurement is not close. Relative spread across the four clubs, Sep 4, 2026:
+// measurement is not close. Relative spread across the four teams, Sep 4, 2026:
 //
 //     whiff%     league 15.4%    50.1% spread     <- what this axis uses
 //     K%         league 13.2%    41.3% spread     <- the obvious alternative
@@ -68,7 +68,7 @@ export interface TeamSpecAxis {
   better: 'high' | 'low'
 }
 
-/** Render order, clockwise from the top. Offense first, then run prevention, so a club's
+/** Render order, clockwise from the top. Offense first, then run prevention, so a team's
  *  batting and its pitching each occupy a contiguous half and the shape reads as a lean rather
  *  than as noise. */
 /**
@@ -95,11 +95,11 @@ export const TEAM_SPEC_AXES: TeamSpecAxis[] = [
 ]
 
 /**
- * Games every club must have played before the chart is drawn at all.
+ * Games every team must have played before the chart is drawn at all.
  *
- * Checked across the WHOLE LEAGUE rather than per club, and that is the point: every score here
- * is a ratio to the league average, so one club sitting on two games does not just make its own
- * shape noise, it drags the mean every other shape is measured against. Gating per club would
+ * Checked across the WHOLE LEAGUE rather than per team, and that is the point: every score here
+ * is a ratio to the league average, so one team sitting on two games does not just make its own
+ * shape noise, it drags the mean every other shape is measured against. Gating per team would
  * draw three confident hexagons around an average that three games are setting.
  */
 export const TEAM_SPEC_MIN_GAMES = 5
@@ -123,29 +123,29 @@ export interface TeamSpecs {
   /** The league average of each raw stat, which is what 50 means. Printed under the chart so
    *  the ring is not an unexplained abstraction. */
   league: Record<TeamSpecKey, number>
-  /** The fewest regular-season games any club has played, for the "through N games" line. */
+  /** The fewest regular-season games any team has played, for the "through N games" line. */
   minGames: number
 }
 
 /**
  * How far from the league average fills the ring.
  *
- * Half a ring is 50% off the mean in either direction, so a club twice as good as the league at
+ * Half a ring is 50% off the mean in either direction, so a team twice as good as the league at
  * something is pegged at the rim rather than drawn off the page. Speed already clips at both
  * ends (New York steal on 20.7% of their times on first against a league 12.4%, San Francisco on
  * 5.1%), and that is the accepted cost of ONE window for every axis: widening it
  * far enough for Speed flattens Contact, which genuinely varies a third as much.
  *
  * The alternative, a window sized per axis from the league's own spread, is min-max scaling
- * wearing a hat: it pins one club to the rim and one to the floor on every axis no matter how
- * close together they are, so a league where all four clubs are nearly identical still draws
+ * wearing a hat: it pins one team to the rim and one to the floor on every axis no matter how
+ * close together they are, so a league where all four teams are nearly identical still draws
  * four dramatic and completely misleading shapes. A pegged spoke here means "off the chart",
  * which is true and legible, and the readout carries the real number.
  */
 const WINDOW = 0.5
 
 /** No spoke ever reaches the center. A zero-length one reads as missing data rather than as a
- *  club that is bad at something, and the polygon degenerates into a shape with a corner
+ *  team that is bad at something, and the polygon degenerates into a shape with a corner
  *  missing. */
 const FLOOR = 5
 
@@ -153,7 +153,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const safe = (num: number, den: number) => den > 0 ? num / den : 0
 
 /**
- * Regular-season games played, per club, off the SCHEDULE rather than off the box-score lines:
+ * Regular-season games played, per team, off the SCHEDULE rather than off the box-score lines:
  * a line per player would count one game nine times, and `sumBatting().g` is a count of lines.
  *
  * Exported because the placeholder needs it too. `teamSpecs` returns null below the bar, so
@@ -172,18 +172,18 @@ export function specGamesPlayed(teamIds: string[], games: WpblGame[]): Map<strin
   return played
 }
 
-/** The fewest any club has played, which is the number the gate is against. */
+/** The fewest any team has played, which is the number the gate is against. */
 export function specLeagueGames(teamIds: string[], games: WpblGame[]): number {
   const played = [...specGamesPlayed(teamIds, games).values()]
   return played.length ? Math.min(...played) : 0
 }
 
 /**
- * The six numbers per club, plus the league averages they are measured against.
+ * The six numbers per team, plus the league averages they are measured against.
  *
  * `batting` and `pitching` must be LEAGUE-WIDE: the scores are relative, so a caller holding one
- * club's lines would be comparing that club with itself and every axis would come out at exactly
- * 50. Returns null when the league has not played enough yet, or when there are not two clubs to
+ * team's lines would be comparing that team with itself and every axis would come out at exactly
+ * 50. Returns null when the league has not played enough yet, or when there are not two teams to
  * compare.
  *
  * `games` is the full schedule, and is REQUIRED for the reason every aggregate in stats.ts takes
@@ -207,10 +207,10 @@ export function teamSpecs(
 
   const played = specGamesPlayed(teamIds, games)
 
-  // Swings and misses per swing, per BATTING club.
+  // Swings and misses per swing, per BATTING team.
   //
   // `play.team_id` IS THE BATTING SIDE, which is what makes this a hitters' number without any
-  // player resolution: the same column read as the pitcher's club would draw every club's
+  // player resolution: the same column read as the pitcher's team would draw every team's
   // Contact from the pitching it faced. aggregatePitchCodes says the same thing next door.
   //
   // Through `regularSeasonLines` and `readSequence` rather than counting letters here, so this
@@ -242,7 +242,7 @@ export function teamSpecs(
       power:   safe(tb - b.h, b.ab),
       contact: safe(swingsOf.get(id)!.whiffs, swingsOf.get(id)!.swings),
       eye:     safe(b.bb, pa),
-      // STEALS, NOT ATTEMPTS. Attempts (`sb + cs`) look like the better measure of how much a club
+      // STEALS, NOT ATTEMPTS. Attempts (`sb + cs`) look like the better measure of how much a team
       // RUNS independently of how well, which is the identity a spec chart is after. Two things are
       // wrong with that. Every other axis here is an outcome (extra bases produced, strikeouts taken,
       // walks drawn, strikeouts recorded, runs allowed), so attempts would make Speed the only one
@@ -268,7 +268,7 @@ export function teamSpecs(
   //
   // IT HAPPENS. `fetchWpblAllLines` reads batting and pitching in parallel and keeps its
   // last-good result only when BOTH come back empty, so a run where the batting read alone comes
-  // up short caches a half-empty league. Every club's at-bats are then zero, every batting mean
+  // up short caches a half-empty league. Every team's at-bats are then zero, every batting mean
   // is zero, and the four offensive axes all score exactly 50 (the honest answer to "how far
   // above an average of nothing") beside completely correct pitching: a chart that looks
   // finished and is half fiction. The games gate above cannot catch this: the games are real,
@@ -278,10 +278,10 @@ export function teamSpecs(
   if (leagueAb === 0 || leagueOuts === 0) return null
 
   // AND THE SAME GATE FOR THE PLAYS, which arrive from a different read and so fail on their
-  // own. A club with no swings scores a contact rate of 0, and 0 against a league mean built
+  // own. A team with no swings scores a contact rate of 0, and 0 against a league mean built
   // from the other three is the FURTHEST-OUT spoke on the chart, because lower is better here:
-  // the failure mode is not a club that looks average, it is a club that looks untouchable at
-  // the one thing we could not measure. Every club has to have swung, not just the league.
+  // the failure mode is not a team that looks average, it is a team that looks untouchable at
+  // the one thing we could not measure. Every team has to have swung, not just the league.
   if (teamIds.some(id => swingsOf.get(id)!.swings === 0)) return null
 
   const league = {} as Record<TeamSpecKey, number>
@@ -311,7 +311,7 @@ export function teamSpecs(
 }
 
 /**
- * Where a club sits on one axis, 1 = best. Ties share the better rank, as the leaderboards do.
+ * Where a team sits on one axis, 1 = best. Ties share the better rank, as the leaderboards do.
  *
  * Ranked on the SCORE rather than the raw stat, which is what makes one function enough for all
  * six: the score has already had direction applied, so 1st is the fewest unearned runs on Glove
@@ -324,10 +324,10 @@ export function specRank(specs: TeamSpecs, teamId: string, key: TeamSpecKey): nu
 }
 
 /**
- * The club's strongest and weakest trait, for the one line that replaces the readout on a phone.
+ * The team's strongest and weakest trait, for the one line that replaces the readout on a phone.
  *
  * Deliberately always returns both rather than applying a "is this strong ENOUGH" threshold. A
- * threshold reads well for the two clubs at the ends of the league and produces nothing at all
+ * threshold reads well for the two teams at the ends of the league and produces nothing at all
  * for the average one, and a summary line that is sometimes blank is worse than one that is
  * sometimes unsurprising. Los Angeles being best at Control and worst at Speed is still the
  * honest one-sentence version of Los Angeles.
@@ -338,7 +338,7 @@ export function specHighlights(specs: TeamSpecs, teamId: string): { best: TeamSp
   const sorted = [...TEAM_SPEC_AXES].sort((a, b) => row.score[b.key] - row.score[a.key])
   const best = sorted[0]
   const worst = sorted[sorted.length - 1]
-  // A club that is identical on every axis has no best and no worst, and naming one would be
+  // A team that is identical on every axis has no best and no worst, and naming one would be
   // reading a tie as a fact.
   return best.key === worst.key || row.score[best.key] === row.score[worst.key] ? null : { best, worst }
 }

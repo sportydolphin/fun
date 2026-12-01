@@ -234,11 +234,11 @@ describe('rows changing places', () => {
   })
 })
 
-// ── The lines between the clubs ─────────────────────────────────────────────────
+// ── The lines between the teams ─────────────────────────────────────────────────
 //
-// A divider drawn by the row it belongs to goes traveling the moment the clubs change places,
+// A divider drawn by the row it belongs to goes traveling the moment the teams change places,
 // and because the table is `border-collapse: collapse` it is painted UNDER the opaque backing a
-// moving row needs, so it does not merely move, it disappears: on the page the clubs appear to
+// moving row needs, so it does not merely move, it disappears: on the page the teams appear to
 // pass over the divider lines and the lines vanish while they do. The lines are their own
 // layer, and the only thing that keeps them still is reading a measurement that cannot see a
 // transform.
@@ -256,7 +256,7 @@ function Standings({ ids }: { ids: string[] }) {
   )
 }
 
-describe('the lines between the clubs', () => {
+describe('the lines between the teams', () => {
   beforeEach(() => {
     SLOTS.clear()
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
@@ -278,7 +278,7 @@ describe('the lines between the clubs', () => {
   // THE WHOLE FIX, IN ONE ASSERTION. `offsetTop` is transform-blind and the rect is not, which
   // is exactly backwards from what the flip twenty lines up needs: the flip asks where a row
   // LOOKS, and a static line asks which slot it belongs to. Read the rect here and every
-  // divider goes sliding along with the club that was standing on it.
+  // divider goes sliding along with the team that was standing on it.
   it('does not follow a row that is mid-move', () => {
     const ids = ['SF', 'NY']
     SLOTS.set('SF', 36); SLOTS.set('NY', 87)

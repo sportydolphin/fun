@@ -23,19 +23,19 @@ const db = (players: Row[], appearances: { player_id: string; game_id: string }[
 const ROSTER = [
   player('sf-1', 'Kelsie Whitmore', 'SF'),
   player('ny-1', "Claire O'Sullivan", 'NY'),
-  // Six surnames are shared across the real roster and every pair is split across two clubs.
+  // Six surnames are shared across the real roster and every pair is split across two teams.
   // Both of these belong here for that reason: they are what the rule has to stay quiet about.
   player('la-1', "Elodie O'Sullivan", 'LA'),
   player('bos-1', 'Lexi Hastings', 'BOS'),
   player('la-2', 'Genevieve Hastings', 'LA'),
 ]
 
-describe('a club carrying two of a surname', () => {
+describe('a team carrying two of a surname', () => {
   it('says nothing about the roster as it actually stands', async () => {
     expect(await findForks(db(ROSTER))).toEqual([])
   })
 
-  it('does not mind two clubs sharing a surname, which is the ordinary case', async () => {
+  it('does not mind two teams sharing a surname, which is the ordinary case', async () => {
     const forks = await findForks(db(ROSTER))
     expect(forks.find(f => f.surname === 'osullivan')).toBeUndefined()
     expect(forks.find(f => f.surname === 'hastings')).toBeUndefined()
@@ -75,7 +75,7 @@ describe('a club carrying two of a surname', () => {
 
   it('keeps a compound surname whole', async () => {
     // "Ela Day-Bedard" is one surname, not a given name and a last word. Splitting on the last
-    // token would pair her with anybody on her club called Bedard, and worse, would NOT pair a
+    // token would pair her with anybody on her team called Bedard, and worse, would NOT pair a
     // real fork of her, since the feed's copy would split the same wrong way.
     const rows = [
       player('sf-1', 'Ela Day-Bedard', 'SF'),
@@ -97,7 +97,7 @@ describe('a club carrying two of a surname', () => {
     expect(await findForks(db(rows))).toHaveLength(1)
   })
 
-  it('reports a club with three of a surname once, as one group', async () => {
+  it('reports a team with three of a surname once, as one group', async () => {
     const rows = [
       player('ny-1', "Claire O'Sullivan", 'NY'),
       player('ny-2', "Catherine O'Sullivan", 'NY'),

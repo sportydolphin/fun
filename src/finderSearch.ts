@@ -1,7 +1,7 @@
 // A stat question typed into the search, as a link to the section's Find board.
 //
 // The shell's half of src/league/finderParse.ts: the parser knows the grammar and nothing about
-// either section, and each section's finderLink.ts knows its clubs and where its Find board lives. The header
+// either section, and each section's finderLink.ts knows its teams and where its Find board lives. The header
 // search and the Ctrl+K palette both draw from here, so a question reads the same in both.
 //
 // THE RESULT IS AN ADDRESS, never a callback into the section. Both Find boards read their whole
@@ -35,7 +35,7 @@ export interface FinderSuggestion {
   key: string
   /** The question in words, as the board will state it: "Strikeouts at least 5 and Walks exactly 0". */
   title: string
-  /** Which lines, and any club or venue: "Pitching lines · vs SF · at home". */
+  /** Which lines, and any team or venue: "Pitching lines · vs SF · at home". */
   subtitle: string
   href: string
   parsed: ParsedFinder
@@ -57,7 +57,7 @@ export function paRecordQuestion(section: FinderSection, text: string): PaRecord
     if (!rest) return { conditions: [], teamId: null, oppId: null, venue: 'any' }
     const parse = (t: string) => parseFinderText(t, WPBL_FINDER_CLUBS, WPBL_FINDER_SIDES, WPBL_FINDER_OPTS)
       .filter(p => p.per === 'pa' && !p.ignored.length && p.season == null)
-    // A club or an opponent alone is no question to the Find parser, which wants a stat, so it is
+    // A team or an opponent alone is no question to the Find parser, which wants a stat, so it is
     // asked beside a stand-in condition that every plate appearance meets, which is then dropped.
     let read = parse(`${rest} in a plate appearance`)
     if (!read.length) {
@@ -68,7 +68,7 @@ export function paRecordQuestion(section: FinderSection, text: string): PaRecord
     // The side the measure is filed under when the words allow it; an event leans its own way
     // ("strikeout" reads as the pitcher's first), and the plays are the same lines on either side.
     const p = read.find(r => r.side === side) ?? read[0]
-    // A club alone ("Firebells") reads as no condition, which is fine: the record is theirs.
+    // A team alone ("Firebells") reads as no condition, which is fine: the record is theirs.
     return p ? { conditions: p.conditions, teamId: p.teamId, oppId: p.oppId, venue: p.venue } : null
   })
 }
@@ -80,7 +80,7 @@ export function paRecordQuestion(section: FinderSection, text: string): PaRecord
 // Each named question is read by the parser itself, and a row whose question comes out the same
 // (side, grain and every condition) takes the name, however it was typed: "bases loaded home runs"
 // is a grand slam too. A question with anything more in it ("grand slams on 0-2") has no name and
-// keeps the board's own statement. Clubs, venue and year are the subtitle's, so they do not count.
+// keeps the board's own statement. Teams, venue and year are the subtitle's, so they do not count.
 type Side = FinderSide | 'fielding'
 const NAMED_QUESTIONS: [phrase: string, label: Partial<Record<Side, string>>][] = [
   ['grand slams', { hitting: 'Grand slams', pitching: 'Grand slams allowed' }],
@@ -159,7 +159,7 @@ function questionTitle(section: FinderSection, q: Question): string {
 }
 
 /** "Hunters doubles", "Home runs allowed": a count asked with no number is the stat's name, said for
- *  the club when there is one, since "Doubles at least 1" reads as a threshold nobody typed. */
+ *  the team when there is one, since "Doubles at least 1" reads as a threshold nobody typed. */
 function bareTitle(section: FinderSection, p: ParsedFinder): string {
   // A plate appearance names its event in the singular ("Double"); a title for all of them is the
   // stat's plural name, read off the conditions with no grain.
@@ -171,20 +171,20 @@ function bareTitle(section: FinderSection, p: ParsedFinder): string {
 }
 
 // TWO ROWS NEVER SHARE A TITLE. "3 strikeouts in an inning" offered "Strikeouts at least 3" twice (a
-// pitcher's inning, a club's half at the plate), "Sato vs Hunters" "Ayami Sato vs BOS" four times,
+// pitcher's inning, a team's half at the plate), "Sato vs Hunters" "Ayami Sato vs BOS" four times,
 // and the difference sat at the end of a subtitle a phone cuts off. Rows that collide take the first
 // qualifier that tells them all apart: who the line belongs to, then the grain, then both.
 const GRAIN_PHRASE: Record<ParsedFinder['per'], string> = {
   game: 'in a game', club: 'in a game', inning: 'in an inning', season: 'in a season', pa: 'in a plate appearance',
 }
 const GRAIN_NOUN: Record<ParsedFinder['per'], string> = {
-  game: 'games', club: 'club games', inning: 'innings', season: 'seasons', pa: 'plate appearances',
+  game: 'games', club: 'team games', inning: 'innings', season: 'seasons', pa: 'plate appearances',
 }
-/** Whose line a question counts: a club's for a club's game or half-inning, and for a run of plays
+/** Whose line a question counts: a team's for a team's game or half-inning, and for a run of plays
  *  at the plate (back-to-back home runs are two batters'), else the side's player. */
 function whose(q: Pick<ParsedFinder, 'side' | 'per' | 'byClub'> & { conditions?: ParsedFinder['conditions'] }): string {
-  if (q.per === 'club' || q.byClub || (q.per === 'inning' && q.side === 'hitting')) return 'by a club'
-  if (q.side === 'hitting' && q.conditions?.some(c => RUN_FIELDS.has(c.field))) return 'by a club'
+  if (q.per === 'club' || q.byClub || (q.per === 'inning' && q.side === 'hitting')) return 'by a team'
+  if (q.side === 'hitting' && q.conditions?.some(c => RUN_FIELDS.has(c.field))) return 'by a team'
   return q.side === 'pitching' ? 'by a pitcher' : q.side === 'fielding' ? 'by a fielder' : 'by a batter'
 }
 const sideWord = (side: Side) => (side === 'pitching' ? 'pitching' : side === 'fielding' ? 'fielding' : 'batting')
@@ -211,9 +211,9 @@ export function distinctTitles<T extends { title: string }>(
 }
 
 // ONE PLATE APPEARANCE IS ONE LINE ON EACH SIDE, so "grand slams" read for the batters and for the
-// pitchers is one set of plays, counted twice under two rows with the same count. With no club or
+// pitchers is one set of plays, counted twice under two rows with the same count. With no team or
 // venue to cut it (both of which mean something different on each side), the second reading goes.
-// Not the runs of plays: back-to-back home runs by a club and allowed by one pitcher are different
+// Not the runs of plays: back-to-back home runs by a team and allowed by one pitcher are different
 // runs once the pitcher changes in the middle of one.
 const RUN_FIELDS = new Set(['hrrow', 'krow', 'retired'])
 function dropPaTwins<T extends { parsed: ParsedFinder }>(rows: T[]): T[] {
@@ -240,11 +240,11 @@ function cutBits(side: FinderBoardSide, p: Pick<ParsedFinder, 'from' | 'to' | 'l
     ...(p.post ? ['playoffs'] : [])]
 }
 
-/** Which lines a question searches, and any club, venue and year: "Pitching lines · vs SF · 2026". */
+/** Which lines a question searches, and any team, venue and year: "Pitching lines · vs SF · 2026". */
 function scopeBits(section: FinderSection, p: Pick<ParsedFinder, 'side' | 'per' | 'teamId' | 'oppId' | 'venue' | 'season' | 'byClub' | 'from' | 'to' | 'last' | 'hand' | 'post' | 'extra' | 'dh' | 'stretch'>): string[] {
   const sideWord = p.side === 'pitching' ? 'Pitching' : p.side === 'fielding' ? 'Fielding' : 'Batting'
-  const bits = [p.per === 'season' ? `${sideWord}, season totals` : p.per === 'inning' ? `${sideWord}, ${p.byClub ? 'club innings' : 'single innings'}`
-    : p.per === 'pa' ? `${sideWord}, plate appearances` : p.per === 'club' ? `${sideWord}, club games` : `${sideWord} lines`]
+  const bits = [p.per === 'season' ? `${sideWord}, season totals` : p.per === 'inning' ? `${sideWord}, ${p.byClub ? 'team innings' : 'single innings'}`
+    : p.per === 'pa' ? `${sideWord}, plate appearances` : p.per === 'club' ? `${sideWord}, team games` : `${sideWord} lines`]
   if (p.teamId) bits.push(`for ${clubLabel(section, p.teamId)}`)
   if (p.oppId) bits.push(`vs ${clubLabel(section, p.oppId)}`)
   if (p.venue === 'home') bits.push('at home')
@@ -258,7 +258,7 @@ function scopeBits(section: FinderSection, p: Pick<ParsedFinder, 'side' | 'per' 
  * "Sato vs hunters", "Whitmore off Schroder", "Whitmore 2-hit games": a Find question naming players,
  * read against the roster the section hands in (src/league/playerQuestion.ts), as rows. WPBL only,
  * since MLB's Find has no play log for a matchup and its search has no roster in the browser.
- * `name` turns a player id into the name the row says; `club` a club id into its name.
+ * `name` turns a player id into the name the row says; `club` a team id into its name.
  */
 export function playerQuestionRows(
   section: FinderSection, text: string, roster: readonly RosterPlayer[], club: (id: string) => string,
@@ -279,7 +279,7 @@ export function playerQuestionRows(
       ? `${ranked ? `${q.rank!.rate ? 'Highest' : 'Most'} ${/^[A-Z]{2}/.test(ranked.label) ? ranked.label : ranked.label.toLowerCase()}` : questionTitle(section, q)} off ${who}`
       : null
     const title = off ?? (q.kind === 'club' ? [who, where].filter(Boolean).join(' ') : asked ? `${who}: ${asked}` : who)
-    // The club already said in a club row's title is not said again under it.
+    // The team already said in a team row's title is not said again under it.
     const bits = scopeBits(section, q.kind === 'club' ? { ...q, teamId: null, oppId: null, venue: 'any', ...finderCutsOf({}) } : q)
     return { key: `player-q-${href}`, title, subtitle: bits.join(' · '), href, matchup: q.kind === 'matchup', q }
   })
@@ -300,14 +300,14 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
   const rows = parsed
     // MLB has no play log to cut by the arm, and its Playoffs slice is the section's, not the link's.
     .filter(p => section === 'wpbl' || !(p.hand || p.post))
-    // A stat with no number ("Hunters doubles") wants a club, a place or a year beside it. Alone,
+    // A stat with no number ("Hunters doubles") wants a team, a place or a year beside it. Alone,
     // "doubles" is a word to define and a board to rank, which the rows above answer, and a name
     // beside it ("Whitmore doubles") is the player question's (playerQuestionRows).
     .filter(p => !p.bare || (!p.ignored.length && !!(p.teamId || p.oppId || p.venue !== 'any' || p.season || hasFinderCut(p))))
     .map(p => {
     const field = record ? finderFields(p.side, 'inning').find(f => f.key === p.conditions[0].field) : null
     const title = field ? `Most ${field.label.toLowerCase()} in an inning` : p.bare ? bareTitle(section, p) : questionTitle(section, p)
-    // A club the title already names is not said again under it.
+    // A team the title already names is not said again under it.
     const bits = scopeBits(section, p.bare ? { ...p, teamId: null, oppId: null } : p)
     // Said, not dropped: Find cannot ask about a named player, so "Whitmore 2 hr" is everyone's
     // two-homer games, and the row has to admit the name went unused.
@@ -318,7 +318,7 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
   return [...clubRecordRows(section, text), ...distinctTitles(dropPaTwins(rows), r => [whose(r.parsed), GRAIN_PHRASE[r.parsed.per]])]
 }
 
-/** "Hunters home record", "Queens last 10": the club's games there, whose answer is the record. */
+/** "Hunters home record", "Queens last 10": the team's games there, whose answer is the record. */
 function clubRecordRows(section: FinderSection, text: string): FinderSuggestion[] {
   if (section !== 'wpbl') return []
   const r = parseClubRecord(text, WPBL_FINDER_CLUBS)
@@ -329,7 +329,7 @@ function clubRecordRows(section: FinderSection, text: string): FinderSuggestion[
   const where = [r.oppId && `vs ${WPBL_TEAMS[r.oppId]?.name ?? r.oppId}`, r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null,
     ...cutBits('hitting', parsed)].filter(Boolean)
   const href = wpblFinderHref(parsed)
-  return [{ key: `finder-${href}`, title: `${name} record ${where.join(', ')}`.trim(), subtitle: ['Club games', r.season && String(r.season)].filter(Boolean).join(' · '), href, parsed }]
+  return [{ key: `finder-${href}`, title: `${name} record ${where.join(', ')}`.trim(), subtitle: ['Team games', r.season && String(r.season)].filter(Boolean).join(' · '), href, parsed }]
 }
 
 export interface LeaderSuggestion {
@@ -459,7 +459,7 @@ export function leaderSuggestions(section: FinderSection, text: string, opts: Le
 
 export interface TeamRankSuggestion {
   key: string
-  /** "Lowest ERA by a team", or "San Francisco Firebells team ERA" when a club was named. */
+  /** "Lowest ERA by a team", or "San Francisco Firebells team ERA" when a team was named. */
   title: string
   subtitle: string
   href: string
@@ -498,7 +498,7 @@ export function teamRankSuggestions(section: FinderSection, text: string): TeamR
     const subtitle = ['Team stats', side === 'pitching' ? 'Pitching' : 'Hitting', span].join(' · ')
     const club = clubIds.length === 1 ? clubFullName(section, clubIds[0]) : null
     const ranked = leaderTitle(p)
-    // "Lowest ERA" names the ranking; with a club named, the stat alone is the question.
+    // "Lowest ERA" names the ranking; with a team named, the stat alone is the question.
     const stat = ranked.replace(/^(Most|Fewest|Highest|Lowest) /, '')
     const title = club ? `${club} team ${stat}` : `${ranked} by a team`
     return [{ key: `team-rank-${href}-${club ?? ''}`, title, subtitle, href, side }]
@@ -590,7 +590,7 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     return board && (field === 'outs' || field === 'scoreless') ? bestsRow(side as FinderSide, board) : []
   })
   // "Most X in an inning" said bare is already the Find reading's (inningRecord), which also knows
-  // "biggest innings"; this takes the inning records that reading cannot, with a club or a year.
+  // "biggest innings"; this takes the inning records that reading cannot, with a team or a year.
   const innings = section === 'wpbl' && !inningRecord(text)
   // A SEASON is the stats tables' to rank. Find answers only the counts they have no column for
   // ("most singles", "most errors", "most baserunners allowed"), and only when no ranking row does.
@@ -620,12 +620,12 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
       who: whose(r),
       key: `record-${href}`,
       // The record book's own name for it where Bests keeps one ("Most RBI in a game", "Longest outing").
-      title: bests ? board!.label : [`Most ${field.label.toLowerCase()}${r.per === 'season' ? '' : ` in ${r.per === 'inning' ? 'an inning' : 'a game'}`}${r.per === 'club' || r.byClub ? ' by a club' : ''}`, ...where].join(' '),
-      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.side === 'fielding' ? 'Fielding' : club ? 'Clubs' : 'Batting'}, ${r.per === 'inning' ? 'single innings' : r.per === 'season' ? 'season totals' : r.per === 'club' ? 'club games' : 'single games'}`,
+      title: bests ? board!.label : [`Most ${field.label.toLowerCase()}${r.per === 'season' ? '' : ` in ${r.per === 'inning' ? 'an inning' : 'a game'}`}${r.per === 'club' || r.byClub ? ' by a team' : ''}`, ...where].join(' '),
+      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.side === 'fielding' ? 'Fielding' : club ? 'Teams' : 'Batting'}, ${r.per === 'inning' ? 'single innings' : r.per === 'season' ? 'season totals' : r.per === 'club' ? 'team games' : 'single games'}`,
       href,
     }]
   })]
-  // "most strikeouts in an inning": a pitcher's inning and a club's half at the plate, told apart.
+  // "most strikeouts in an inning": a pitcher's inning and a team's half at the plate, told apart.
   return distinctTitles(found, r => [r.who ?? ''], (t, q) => (t.includes(q) ? t : `${t} ${q}`))
     .map(({ who: _who, ...row }) => row)
 }
@@ -651,7 +651,7 @@ function situationWords(situation: FinderCondition[]): string[] {
 }
 
 /**
- * "hr vs boston", "hits against the hunters", "strikeouts at home": who has the most against one club
+ * "hr vs boston", "hits against the hunters", "strikeouts at home": who has the most against one team
  * or at one place, as the Find board's season grain asking for at least one, ranked highest first.
  * Beside the team-total row the same words also read as ("Boston Hunters team home runs"), since
  * either could be meant.
@@ -661,7 +661,7 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
     const field = finderFields(r.side, 'season', true, !!r.byClub).find(f => f.key === r.field)
     const parsed = scopedRankFinder(r)
     if (!field || !parsed) return []
-    // MLB has no play log to cut by the arm or sum a club's season from.
+    // MLB has no play log to cut by the arm or sum a team's season from.
     if (section === 'mlb' && (r.hand || r.byClub)) return []
     const situation = r.situation ?? []
     const href = section === 'mlb' ? mlbFinderHref(parsed) : wpblFinderHref(parsed)
@@ -672,7 +672,7 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
     return [{
       // "Highest batting average", "Highest OPS": an initialism keeps its capitals.
       key: `scoped-${href}`, title: [`${lead} ${/^[A-Z]{2}/.test(field.label) ? field.label : field.label.toLowerCase()}`, ...where].join(' '),
-      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.byClub ? 'Clubs' : 'Batting'}, season totals`, href,
+      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.byClub ? 'Teams' : 'Batting'}, season totals`, href,
     }]
   })
   return [...rows, ...paRankSuggestions(section, text).filter(p => !rows.some(r => r.href === p.href))]
@@ -724,14 +724,14 @@ const PART_LABEL: Record<ClubPagePart, string> = {
   roster: 'roster', schedule: 'schedule', stats: 'team stats', leaders: 'team leaders', standings: 'standings',
 }
 
-/** "SF schedule", "Dodgers roster": the club's page, opened at that part of it. */
+/** "SF schedule", "Dodgers roster": the team's page, opened at that part of it. */
 export function clubPageSuggestions(section: FinderSection, text: string): ClubPageSuggestion[] {
   const clubs = section === 'mlb' ? MLB_FINDER_CLUBS : WPBL_FINDER_CLUBS
   return parseClubPage(text, clubs).flatMap<ClubPageSuggestion>(({ clubId, part }) => {
     if (section === 'mlb') {
       const club = mlbClubById(Number(clubId))
       if (!club) return []
-      // MLB's club page has leaders and its division but no team-stats card, so "stats" is the
+      // MLB's team page has leaders and its division but no team-stats card, so "stats" is the
       // leaders, the nearest thing on it.
       const to: ClubPagePart = part === 'stats' ? 'leaders' : part
       const label = to === 'standings' ? 'division standings' : PART_LABEL[to]
@@ -740,7 +740,7 @@ export function clubPageSuggestions(section: FinderSection, text: string): ClubP
     const team = WPBL_TEAMS[clubId]
     if (!team) return []
     const name = `${team.city} ${team.name}`
-    // A WPBL club's page has no standings of its own: four clubs are one table, on its own tab.
+    // A WPBL team's page has no standings of its own: four teams are one table, on its own tab.
     if (part === 'standings') return [{ key: `club-${clubId}-standings`, title: 'WPBL standings', href: '/wpbl/standings', scrollTo: null }]
     return [{
       key: `club-${clubId}-${part}`, title: `${name} ${PART_LABEL[part]}`,
@@ -749,13 +749,13 @@ export function clubPageSuggestions(section: FinderSection, text: string): ClubP
   })
 }
 
-/** The clubs each section's questions can name, for the shell's own readers. */
+/** The teams each section's questions can name, for the shell's own readers. */
 export const sectionClubs = (section: FinderSection) => section === 'mlb' ? MLB_FINDER_CLUBS : WPBL_FINDER_CLUBS
 
 /**
  * "Firebells vs Hunters" with no day: the pairing's season-series page, every meeting and the
  * leaders in them. WPBL only: MLB's series pages are the postseason bracket's slots, and a
- * regular-season pairing has no page there, so its two clubs get their latest and next game instead.
+ * regular-season pairing has no page there, so its two teams get their latest and next game instead.
  */
 export function matchupSuggestions(section: FinderSection, text: string): { key: string; title: string; href: string }[] {
   if (section !== 'wpbl') return []

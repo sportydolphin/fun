@@ -39,7 +39,7 @@ describe('batting', () => {
   })
 
   // A sacrifice is a plate appearance and not an at-bat. Getting this backwards would show up
-  // as a one-per-sacrifice AB gap on every club, which is the shape that hides in plain sight.
+  // as a one-per-sacrifice AB gap on every team, which is the shape that hides in plain sight.
   it('does not charge an at-bat for a sacrifice', () => {
     expect(batting('8/SF.3-H(RBI)')).toMatchObject({ pa: 1, ab: 0, sf: 1, rbi: 1 })
     expect(batting('23/SH.1-2')).toMatchObject({ pa: 1, ab: 0, sh: 1 })

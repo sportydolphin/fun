@@ -8,7 +8,7 @@
  * TWO SOURCES, IN ORDER.
  *
  * 1. The birthdays DOC is the source of truth. It lists one date per player with the
- *    citations behind it (USA Baseball, WBSC daily reports, club Instagram accounts), and
+ *    citations behind it (USA Baseball, WBSC daily reports, team Instagram accounts), and
  *    it says out loud when a date is not pinned down. Where the doc has a date, that date
  *    wins, full stop.
  * 2. The BDay SHEET is the fallback, for players the doc does not list at all. It lays the

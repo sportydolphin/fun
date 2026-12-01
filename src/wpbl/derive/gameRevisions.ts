@@ -77,9 +77,9 @@ function halfInning(change: WpblRevisionChange): string {
 /**
  * One revision, as lines to render.
  *
- * The club names are passed in rather than looked up, because the score fields are stored as
+ * The team names are passed in rather than looked up, because the score fields are stored as
  * `away_score` / `home_score` and "Away runs" is not what anybody calls it. A caller without
- * the clubs to hand can pass nothing and gets the side instead, which is still readable.
+ * the teams to hand can pass nothing and gets the side instead, which is still readable.
  */
 export function describeRevision(
   revision: WpblGameRevision,
@@ -105,7 +105,7 @@ export function describeRevision(
       const sheet = c.kind === 'pitching' ? 'pitching line' : 'batting line'
       // `unidentified` is a feed entry the league published with no player id. It cannot be
       // matched to anybody, and guessing by name is exactly the mistake that put one player on
-      // a club they have never played for, so it is reported as what it is.
+      // a team they have never played for, so it is reported as what it is.
       lines.push({
         who: c.player ?? null, playerId: c.player_id ?? null,
         what: c.change === 'added' ? `Added to the ${sheet}`

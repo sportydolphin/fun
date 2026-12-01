@@ -161,7 +161,7 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
       seo: {
         title: `${video.title} | WPBL video | sportydolphin.fun`,
         description: `${name} from the Women's Pro Baseball League: ${video.title}.`,
-        // A Short tied to no game, player or club is a social post ("Keep flying"), and a page that
+        // A Short tied to no game, player or team is a social post ("Keep flying"), and a page that
         // says nothing but its title is thin. It still plays and shares; it just is not offered to
         // search. Only once the tags have answered, or every clip would flicker to noindex.
         noindex: vertical && tagsReady && !tag,

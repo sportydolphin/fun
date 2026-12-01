@@ -4,7 +4,7 @@
 // left the series sheet as five rows of "Game N, score, Final" in a dialog with room for far more.
 // This is what the sheet reads on open, all of it keyed to one series and none of it needed by
 // the card: who won and lost each game, who starts the next ones and where they are on TV, the
-// series' best performers from the box scores, and how the two clubs met in the regular season.
+// series' best performers from the box scores, and how the two teams met in the regular season.
 //
 // Every read is best effort and independent, so a slow or failed one costs its own section and
 // never the sheet. The pure parts (leaders, the next-round pairing) are exported for the tests.
@@ -171,7 +171,7 @@ export interface Meeting { wins: Record<number, number>; games: number }
 
 const h2hCache = new Map<string, Promise<Meeting | null>>()
 
-/** How the two clubs did against each other from April to September. */
+/** How the two teams did against each other from April to September. */
 export function fetchRegularSeasonMeeting(season: number, a: number, b: number): Promise<Meeting | null> {
   const key = `${season}:${Math.min(a, b)}:${Math.max(a, b)}`
   if (!h2hCache.has(key)) {
@@ -224,7 +224,7 @@ const SIBLING: Partial<Record<SeriesId, SeriesId>> = {
 export interface NextRound {
   /** "ALCS", "World Series". */
   name: string
-  /** The club waiting there, once there is one. */
+  /** The team waiting there, once there is one. */
   opponent: PsTeam | null
   /** Who it will be while it is still being decided: "CLE or CWS". */
   pending: [PsTeam, PsTeam] | null

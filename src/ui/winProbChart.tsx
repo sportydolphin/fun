@@ -7,8 +7,8 @@ import { chromePx, typePx } from './scale'
 import { nameAtStage, useLineNameFit } from './names'
 
 /**
- * The win probability chart both sections draw in Game Center: each club's share of the game as its
- * territory in its own color (the away club above the line, the home club below), a readout box
+ * The win probability chart both sections draw in Game Center: each team's share of the game as its
+ * territory in its own color (the away team above the line, the home team below), a readout box
  * ABOVE the plot, and the plot read by hovering, holding or arrowing along it.
  *
  * ONE COPY BECAUSE THERE WERE TWO. MLB's was a port of WPBL's, line for line, and from the day it
@@ -16,13 +16,13 @@ import { nameAtStage, useLineNameFit } from './names'
  * scale, and an off-by-one in WPBL's x axis that stacked the last play's before and after on the
  * right edge. A reader moving between the sections is reading one chart, so it is drawn once. The
  * sections differ only in where the numbers come from (WPBL's own model, StatsAPI's) and in the
- * words, so those are the props: points, two clubs' colors, and a readout for any moment.
+ * words, so those are the props: points, two teams' colors, and a readout for any moment.
  *
  * Everything here is a fixed height, so the card does not move as the model lands or as a finger
  * moves along it. `WinProbFrame` is the same card with no data, for the loading state.
  */
 
-/** One play. Probabilities are the HOME club's, 0..1. */
+/** One play. Probabilities are the HOME team's, 0..1. */
 export interface WinProbPlotPoint {
   before: number
   after: number
@@ -289,7 +289,7 @@ export function WinProbChart({ points, away, home, info, now, accent, marks = []
           }} />
         )}
 
-        {/* The clubs on their own halves rather than in a legend, so the chart needs no key. The
+        {/* The teams on their own halves rather than in a legend, so the chart needs no key. The
             midline is labeled once, on the right, where the line has almost always left it. */}
         <Label sx={{ top: 4, left: 6, color: away.ink ?? 'text.secondary' }}>{away.abbr}</Label>
         <Label sx={{ bottom: 4, left: 6, color: home.ink ?? 'text.secondary' }}>{home.abbr}</Label>

@@ -40,7 +40,7 @@ export function AwardQuestion({ entry, players, teams, state, closed, onOpenPlay
   const share = (key: string) => (total > 0 ? (bucket[key] ?? 0) / total : 0)
 
   // Anybody at all, for the categories where six names cannot be the whole answer. Only players:
-  // the one club award has four candidates and every one of them is already on screen.
+  // the one team award has four candidates and every one of them is already on screen.
   const hits = useMemo(() => {
     if (award.pick !== 'player' || query.trim().length < 2) return []
     const onList = new Set(candidates.map(c => c.key))

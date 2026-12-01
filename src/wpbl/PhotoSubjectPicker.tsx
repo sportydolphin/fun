@@ -9,12 +9,12 @@ import { chromePx } from '../ui/scale'
 import type { TagSubject } from './api'
 import type { WpblPlayer, WpblPhotoFigure, WpblTeam } from './types'
 
-// Saying who is in a fan photo, from a closed list: the full roster (never a club's current sheet,
-// which drops a traded player), the figures the owner keeps, and the clubs for a team photo. No
+// Saying who is in a fan photo, from a closed list: the full roster (never a team's current sheet,
+// which drops a traded player), the figures the owner keeps, and the teams for a team photo. No
 // free text, so there is nothing to moderate and nothing a stranger can make a page render.
 // Shared by the tagging queue (PhotoTagPage) and the submit page (PhotoSubmitPage).
 
-/** One thing that can be picked: a player, a figure (a mascot, a manager) or a whole club. */
+/** One thing that can be picked: a player, a figure (a mascot, a manager) or a whole team. */
 export type SubjectOption =
   | { kind: 'player'; key: string; subject: TagSubject; label: string; player: WpblPlayer }
   | { kind: 'figure'; key: string; subject: TagSubject; label: string; figure: WpblPhotoFigure }
@@ -37,7 +37,7 @@ export function useSubjectOptions(players: WpblPlayer[] | null, figures: WpblPho
 
 /**
  * What the list under the search shows. A name or a number searches everyone (a number is how a
- * fan recognizes a player in a photo); with nothing typed, a club chip lists that club, and with
+ * fan recognizes a player in a photo); with nothing typed, a team chip lists that team, and with
  * neither, nothing, so the list does not open on a wall of 118 names.
  */
 export function matchSubjects(
@@ -61,7 +61,7 @@ export function matchSubjects(
   return []
 }
 
-/** One name the reader can pick, as a row: who, and what tells them apart (number, club, role). */
+/** One name the reader can pick, as a row: who, and what tells them apart (number, team, role). */
 export function OptionRow({ option, teams, onPick, disabled }: {
   option: SubjectOption; teams: Map<string, WpblTeam>; onPick: () => void; disabled?: boolean
 }) {
@@ -70,7 +70,7 @@ export function OptionRow({ option, teams, onPick, disabled }: {
        option.player.team_id ? teams.get(option.player.team_id)?.abbr : null,
        option.player.position].filter(Boolean).join(' · ')
     : option.kind === 'figure' ? option.figure.kind[0].toUpperCase() + option.figure.kind.slice(1)
-    : 'Team photo: the whole club'
+    : 'Team photo: the whole team'
   return (
     <Box component="button" type="button" onClick={onPick} disabled={disabled}
       sx={{
@@ -110,7 +110,7 @@ export function SearchBox({ id, inputRef, value, onChange, onEnter, disabled }: 
   )
 }
 
-/** The whole picker in one block: search, club chips, and the matching rows. The submit page puts
+/** The whole picker in one block: search, team chips, and the matching rows. The submit page puts
  *  one under each photo; the tagging page lays the same pieces out around its own actions. */
 export function SubjectPicker({ id, players, teams, options, optionByKey, teamById, exclude, onPick, disabled }: {
   id: string

@@ -6,7 +6,7 @@ import {
 } from '../derive/seeding'
 import type { WpblGame, WpblStandingRow, WpblTeam } from '../types'
 
-// The seeding race is the only frame the last regular-season games have. All four clubs
+// The seeding race is the only frame the last regular-season games have. All four teams
 // qualify, so nothing here is about making the playoffs and everything is about which pairing
 // you land in. These pin the two claims a fan will repeat out loud: "they need N more" and
 // "they can't finish below third". Both are stated OUTRIGHT, with no head-to-head tiebreak
@@ -43,8 +43,8 @@ const rowFor = (s: Spec): WpblStandingRow => ({
   gamesBack: 0, streak: null, lastTen: { wins: 0, losses: 0 }, recent: [],
 })
 
-// The unplayed games each club has left. The opponent is a club outside the four, which the
-// remaining-count ignores, so a spec can give each club its own number without having to
+// The unplayed games each team has left. The opponent is a team outside the four, which the
+// remaining-count ignores, so a spec can give each team its own number without having to
 // balance a real schedule.
 const race = (spec: Spec[]) => {
   const games: WpblGame[] = []
@@ -148,13 +148,13 @@ describe('seedingRace', () => {
     // BOS tops out at 7 wins. LA already has 7 and SF 8, so only NY (ceiling 8) is catchable.
     expect(bos.bestPossible).toBe(3)
     // Which costs NY's ceiling of 8, minus BOS's 4, plus one: three BOS wins and two NY losses,
-    // exactly the whole of what both clubs have left.
+    // exactly the whole of what both teams have left.
     expect(bos.climbMagic).toBe(5)
   })
 
-  // A club already in the best seat it can reach has nothing to climb to, and printing a
+  // A team already in the best seat it can reach has nothing to climb to, and printing a
   // climb number beside a defense number would put two answers in one cell.
-  it('has no climb number for a club that cannot move up', () => {
+  it('has no climb number for a team that cannot move up', () => {
     const rows = race(MID)
     // The top seed, which has nowhere to go.
     expect(rows[0].climbMagic).toBeNull()
@@ -197,7 +197,7 @@ describe('seedingRace', () => {
     expect([rows[2].bestPossible, rows[2].worstPossible]).toEqual([2, 3])
   })
 
-  it('settles the bracket only when no club can move', () => {
+  it('settles the bracket only when no team can move', () => {
     expect(bracketIsSet(race(MID))).toBe(false)
 
     const done = race([
@@ -211,10 +211,10 @@ describe('seedingRace', () => {
   })
 
   // A tie on the final day is settled by the standings tiebreak, not by this module's
-  // "outright" range math, which puts both clubs on the LOWER of their two seeds. What must
+  // "outright" range math, which puts both teams on the LOWER of their two seeds. What must
   // hold is that the card still reads as finished rather than running a magic-number countdown
   // through the postseason it is meant to be introducing.
-  it('settles a season that ended with two clubs level on record', () => {
+  it('settles a season that ended with two teams level on record', () => {
     const done = race([
       { id: 'SF', w: 11, l: 4, left: 0 },
       { id: 'NY', w: 8, l: 7, left: 0 },
@@ -226,14 +226,14 @@ describe('seedingRace', () => {
     expect(done.map(r => [r.team.id, r.seed])).toEqual([['SF', 1], ['NY', 2], ['LA', 3], ['BOS', 4]])
   })
 
-  // The two clubs that would meet are never adjacent on a list sorted by seed, so the letter
+  // The two teams that would meet are never adjacent on a list sorted by seed, so the letter
   // is the only thing pairing them on screen.
-  it('marks the two clubs of a semifinal with the same letter', () => {
+  it('marks the two teams of a semifinal with the same letter', () => {
     expect([1, 2, 3, 4].map(semifinalLabel)).toEqual(['A', 'B', 'B', 'A'])
     expect(semifinalLabel(5)).toBeNull()
   })
 
-  // Before a pitch is thrown every club is 0-0 and the sort is arbitrary, so the card must not
+  // Before a pitch is thrown every team is 0-0 and the sort is arbitrary, so the card must not
   // claim anything: every seed is reachable by everyone.
   it('says nothing is decided on opening day', () => {
     const rows = race([
@@ -263,12 +263,12 @@ describe('swingGames', () => {
   // `remaining` is read off the schedule, so a scenario is the records plus real fixtures.
   const withGames = (games: WpblGame[]) => swingGames(seedingRace(SPEC.map(rowFor), games), games)
 
-  it('names a game between two clubs arguing over the same seed', () => {
+  it('names a game between two teams arguing over the same seed', () => {
     const g = game('LA', 'NY', null, null)
     expect(withGames([g]).map(s => s.game.id)).toEqual([g.id])
   })
 
-  it('ignores a game between clubs two seeds apart, which decides no single seat', () => {
+  it('ignores a game between teams two seeds apart, which decides no single seat', () => {
     expect(withGames([game('SF', 'NY', null, null)])).toEqual([])
   })
 
@@ -301,7 +301,7 @@ describe('swingGames', () => {
     expect(withGames([later, sooner]).map(s => s.game.game_date)).toEqual(['2026-09-03', '2026-09-05'])
   })
 
-  it('marks which club is the better seed, whoever is at home', () => {
+  it('marks which team is the better seed, whoever is at home', () => {
     const s = withGames([game('NY', 'LA', null, null)])[0]
     expect([s.higher.team.id, s.lower.team.id]).toEqual(['LA', 'NY'])
   })
@@ -323,9 +323,9 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
 
   /**
    * THE REAL TABLE ON Sep 3, 2026, and balanced the way a real season is: every pair meets five
-   * times, so every club plays fifteen and has thirteen behind it. That matters more than it
-   * looks. `computeStandings` sorts on win PERCENTAGE, so a fixture where clubs have played
-   * different numbers of games can put a 7-3 club above a 9-5 one, and these tests would then
+   * times, so every team plays fifteen and has thirteen behind it. That matters more than it
+   * looks. `computeStandings` sorts on win PERCENTAGE, so a fixture where teams have played
+   * different numbers of games can put a 7-3 team above a 9-5 one, and these tests would then
    * quietly ask the wrong question.
    *
    *   SF 9-4   LA 7-6   NY 6-7   BOS 4-9,   two to play each
@@ -351,12 +351,12 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
   // Los Angeles' ceiling is 9 and San Francisco's floor is 9, so the only way LA catch them is a
   // 9-6 tie, and SF hold that series 3-2 with nothing left in it. The top seed is banked, and
   // the site said "1 to lock".
-  it('clinches a seed a club can only be TIED for, when it holds the completed series', () => {
+  it('clinches a seed a team can only be TIED for, when it holds the completed series', () => {
     const games = season()
     expect(clinchedSeeds(seedsFor(games), games).get('SF')).toBe(1)
   })
 
-  it('leaves the same club unclinched while that series still has a game in it', () => {
+  it('leaves the same team unclinched while that series still has a game in it', () => {
     // Identical, except one San Francisco win over Los Angeles has not been played yet: the 3-2
     // lead in the only series that could separate them is no longer banked.
     const games = season()
@@ -366,9 +366,9 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
   })
 
   // The other direction, and why `bestPossible === worstPossible` cannot be trusted for this: it
-  // resolves ties AGAINST the club, so it closed Boston's range on fourth while Boston held the
+  // resolves ties AGAINST the team, so it closed Boston's range on fourth while Boston held the
   // only series that could separate them from third.
-  it('does not clinch a club that would WIN the tie it can still force', () => {
+  it('does not clinch a team that would WIN the tie it can still force', () => {
     const games = season()
     const seeds = seedsFor(games)
     expect(clinchedSeeds(seeds, games).has('BOS')).toBe(false)
@@ -379,7 +379,7 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
   })
 
   // With nothing left to play the order is simply the standings, tiebreaks already applied. The
-  // wins-only comparison could not see this on its own: two clubs can finish level on WINS and
+  // wins-only comparison could not see this on its own: two teams can finish level on WINS and
   // not be level at all, because 1-3 and 1-6 are two different seasons.
   it('clinches every seed once the season is over, even on equal wins', () => {
     const games = [
@@ -395,7 +395,7 @@ describe('clinchedSeeds and the head-to-head tiebreak', () => {
     expect(clinched.get('NY')).toBeLessThan(clinched.get('BOS')!)
   })
 
-  // The percentage rule, isolated. A club two wins clear on the raw count can still be BEHIND
+  // The percentage rule, isolated. A team two wins clear on the raw count can still be BEHIND
   // on the table, which is the order that decides a bracket.
   it('compares on percentage, not on raw wins', () => {
     const games = [

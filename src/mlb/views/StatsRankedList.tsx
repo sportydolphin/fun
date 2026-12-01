@@ -53,7 +53,7 @@ function RankText({ rank }: { rank: RankMark }) {
 
 function ListRow({ entry, club, onOpen, rank, value, context, first, total, bestFirst, highlighted, rowRef }: {
   entry: RankedEntry
-  /** A club's row (the Teams board): its logo where a face goes, and its page as the link. */
+  /** A team's row (the Teams board): its logo where a face goes, and its page as the link. */
   club?: boolean
   onOpen: () => void
   rank: RankMark
@@ -95,7 +95,7 @@ function ListRow({ entry, club, onOpen, rank, value, context, first, total, best
       {/* Line heights set, not inherited: MUI's 1.5 put 6px of air in each line, and a screen holds
           ten of these. */}
       <Box sx={{ minWidth: 0, flex: 1 }}>
-        {/* The club's logo after the name, where WPBL's list draws its badge. */}
+        {/* The team's logo after the name, where WPBL's list draws its badge. */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, minWidth: 0 }}>
           <Typography sx={NAME_SX}>{entry.playerName}</Typography>
           {!club && entry.teamId > 0 && <TeamLogo teamId={entry.teamId} abbr={entry.teamAbbr} size={16} />}
@@ -150,7 +150,7 @@ export function StatsRankedList({
   statDefs: StatDef[]
   group: ListGroup
   asc: boolean
-  /** The row picked out: a player, or on the clubs' list a club's id. */
+  /** The row picked out: a player, or on the teams' list a team's id. */
   highlightPlayerId?: number | null
   /** The league's figure for the ranked stat, printed beside its label as WPBL's list does. Null on a
    *  counting stat or a career board. */
@@ -159,11 +159,11 @@ export function StatsRankedList({
    *  switch to the grid. */
   footer?: (shown: number) => React.ReactNode
   onOpenPlayer: (id: number) => void
-  /** The Teams board's list: one row per club, each opening its club. `playerId` carries the club's
+  /** The Teams board's list: one row per team, each opening its team. `playerId` carries the team's
    *  id there, which is what the highlight and the row's key read. */
   clubs?: boolean
   onOpenTeam?: (id: number) => void
-  /** What a row is, for "Show all 30 clubs". */
+  /** What a row is, for "Show all 30 teams". */
   noun?: string
   /** The board drawn empty while its read is out: the real header, a first page of empty rows. */
   skeleton?: boolean
@@ -192,7 +192,7 @@ export function StatsRankedList({
           the ERA board the numbers ascend and nothing else says so. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.7, borderBottom: '1px solid', borderColor: 'divider' }}>
         <Typography sx={{ flex: 1, minWidth: 0, fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4), textTransform: 'uppercase', color: 'text.disabled' }}>
-          {clubs ? 'Club' : 'Player'}
+          {clubs ? 'Team' : 'Player'}
         </Typography>
         {league && (
           <Typography data-league-head="" sx={{ flexShrink: 0, fontSize: TYPE_SCALE.caption, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
@@ -334,7 +334,7 @@ export function SortBody({ statDefs, sortKey, asc, reversible, onPick, onDirecti
   )
 }
 
-/** A short choice of one, drawn as tiles: a position, a club. */
+/** A short choice of one, drawn as tiles: a position, a team. */
 export interface SheetChoice { title: string; options: { value: string; label: string }[]; value: string; onChange: (v: string) => void }
 
 export interface FilterBodyProps {
@@ -388,7 +388,7 @@ export function FilterBody({
       {choices?.map(c => (
         <SheetGroup key={c.title} title={c.title}>
           {c.options.length > 12 ? (
-            // Thirty clubs is a list, which the OS picker is better at than a wall of tiles.
+            // Thirty teams is a list, which the OS picker is better at than a wall of tiles.
             <Box component="select" aria-label={c.title} value={c.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => c.onChange(e.target.value)}
               sx={{
                 ...FOCUS_RING, width: '100%', minHeight: 52, px: 1.25, borderRadius: 2, fontSize: TYPE_SCALE.title, fontWeight: 700,
@@ -458,7 +458,7 @@ export function StatsSortFilterSheet({ tab, onTab, group, clubs = false, sort, f
   onClose: () => void
 }) {
   const eyebrow = tab === 'filter' ? 'Filter'
-    : clubs ? 'Rank clubs by' : group === 'pitching' ? 'Rank pitchers by' : group === 'fielding' ? 'Rank fielders by' : 'Rank hitters by'
+    : clubs ? 'Rank teams by' : group === 'pitching' ? 'Rank pitchers by' : group === 'fielding' ? 'Rank fielders by' : 'Rank hitters by'
   return (
     <MlbSheet sheet eyebrow={eyebrow} onClose={onClose} maxWidth={480} footer={<SheetDone onClose={onClose} />}>
       <Box sx={{ px: 2, py: 1.75, display: 'flex', flexDirection: 'column', gap: 2 }}>

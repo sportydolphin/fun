@@ -32,10 +32,10 @@ export const NOTIFICATION_TYPES = {
   GAME_START:      'game-start',
   MILESTONE:       'milestone',
   WPBL_GAME_START: 'wpbl-game-start',
-  // A club re-signed a player for next season. Push-only, sent by scripts/watch-wpbl-instagram.mjs
+  // A team re-signed a player for next season. Push-only, sent by scripts/watch-wpbl-instagram.mjs
   // the moment it records the move, to readers with user_preferences.notify_wpbl_resigns.
   WPBL_RESIGN:     'wpbl-resign',
-  // A trade between clubs, once it is recorded from /admin. Push-only, sent by the same watcher to
+  // A trade between teams, once it is recorded from /admin. Push-only, sent by the same watcher to
   // the same readers (the setting is "Roster moves"), one per trade.
   WPBL_TRADE:      'wpbl-trade',
   // Owner-only: a background pipeline broke. Push-only, sent by scripts/check-admin-health.mjs
@@ -90,14 +90,14 @@ export const NOTIFICATION_META = {
   [NOTIFICATION_TYPES.WPBL_RESIGN]: {
     label:      'WPBL roster moves',
     icon:       '✍️',
-    // The rosters page, where the player now sits among the club's re-signings and the count
+    // The rosters page, where the player now sits among the team's re-signings and the count
     // against its ten. The builder overrides nothing: the page is the context.
     defaultUrl: '/wpbl/rosters',
   },
   [NOTIFICATION_TYPES.WPBL_TRADE]: {
     label:      'WPBL trades',
     icon:       '🔁',
-    // The rosters page, where the player sits on the new club and the traded picks are listed.
+    // The rosters page, where the player sits on the new team and the traded picks are listed.
     defaultUrl: '/wpbl/rosters',
   },
   [NOTIFICATION_TYPES.ADMIN_HEALTH]: {
@@ -210,10 +210,10 @@ export function buildWpblGameStart({ gameId, matchup, minutesToStart }) {
 }
 
 /**
- * A club re-signed a player for next season.
+ * A team re-signed a player for next season.
  *
  * One per player: the id carries the player, so a second post about the same signing (the
- * league reposting the club's) replaces the first on the lock screen instead of stacking.
+ * league reposting the team's) replaces the first on the lock screen instead of stacking.
  *
  * @param {{ playerId: string, playerName: string, teamName: string, season: number }} args
  */
@@ -230,7 +230,7 @@ export function buildWpblResign({ playerId, playerName, teamName, season }) {
 }
 
 /**
- * A trade between clubs. One per trade: the id carries the trade, so a re-send replaces itself.
+ * A trade between teams. One per trade: the id carries the trade, so a re-send replaces itself.
  *
  * @param {{ tradeId: string, title: string, body: string }} args
  *   title: "Trade: Boston and New York". body: who got what, built by the watcher.
@@ -273,7 +273,7 @@ export function buildAdminHealthAlert({ key, title, body }) {
 
 /**
  * League news for the owner (scripts/watch-wpbl-news.mjs): the stats feed carrying a new season,
- * club or game, or the league adding a club or venue. Rides the admin-health type on purpose: it
+ * team or game, or the league adding a team or venue. Rides the admin-health type on purpose: it
  * is owner-only like those pages, so it needs no reader preference, bell entry or deep link.
  * The key keeps each run's push distinct, so one never replaces the last on the lock screen.
  */

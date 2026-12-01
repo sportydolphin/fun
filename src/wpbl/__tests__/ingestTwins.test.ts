@@ -18,7 +18,7 @@ describe('bestTwin', () => {
     expect(bestTwin([played, staged])?.gameId).toBe('zzzz')
   })
 
-  it('keeps the copy with clubs on it over a TBD placeholder', () => {
+  it('keeps the copy with teams on it over a TBD placeholder', () => {
     expect(bestTwin([copy('aaaa', { hasTeams: false }), copy('zzzz')])?.gameId).toBe('zzzz')
   })
 
@@ -58,7 +58,7 @@ describe('bestTwin', () => {
     expect(bestTwin([unplayedCentral, playedEastern])?.gameId).toBe('8alsgvzc90ypwphl')
   })
 
-  it('ranks played above clubs above the zone, so no two guesses can outvote evidence', () => {
+  it('ranks played above teams above the zone, so no two guesses can outvote evidence', () => {
     expect(twinRank(copy('x', { played: true, hasTeams: false, feedZone: 'America/New_York' })))
       .toBeGreaterThan(twinRank(copy('x', { hasTeams: true, feedZone: HUB_ZONE })))
     expect(twinRank(copy('x', { hasTeams: true, feedZone: 'America/New_York' })))

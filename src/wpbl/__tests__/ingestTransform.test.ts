@@ -33,7 +33,7 @@ describe('boxscoreRows', () => {
     }
     expect(out.plays.length).toBe(box.plays.length)
     // At-bats, sacrifice bunts and flies against each pitcher (`ab`, `sha`, `sfa`), summing to the
-    // club's own pitching totals. Pitcher BABIP needs `sh`: a bunt is not a ball in play.
+    // team's own pitching totals. Pitcher BABIP needs `sh`: a bunt is not a ball in play.
     for (const team of box.teams) {
       const mine = out.pitching.filter(r => r.team_id === team.id)
       expect(mine.length).toBeGreaterThan(0)

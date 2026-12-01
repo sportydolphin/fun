@@ -202,7 +202,7 @@ export const wpblAppOwnsPath = (pathname: string): boolean =>
 // and would give the schedule cards no href.
 //
 // So a game gets the same treatment a player got: one canonical path, readable, with the date and
-// both clubs in it, so a pasted link says what it is before anyone opens it. The recaps are also
+// both teams in it, so a pasted link says what it is before anyone opens it. The recaps are also
 // the section's most durable content once the feed stops.
 
 export const WPBL_GAMES_BASE = '/wpbl/games'
@@ -218,16 +218,16 @@ export interface WpblSluggableGame {
   away_team_id: string
 }
 
-/** Just enough of a club to name it in a URL. */
+/** Just enough of a team to name it in a URL. */
 export interface WpblSluggableTeam { id: string; name: string }
 
-/** Club nickname, slugged: 'Hunters' → 'hunters'. Falls back to the team id (which IS the
- *  abbreviation) so a game whose club is missing from `teams` still gets a stable slug
+/** Team nickname, slugged: 'Hunters' → 'hunters'. Falls back to the team id (which IS the
+ *  abbreviation) so a game whose team is missing from `teams` still gets a stable slug
  *  rather than a hole in the middle of one.
  *
- *  EXPORTED because it names two URL shapes rather than one: the club in a game slug
- *  ('...-heights-at-firebells') and the club's own page ('/wpbl/teams/firebells'). Two
- *  spellings of one club would be the shape of drift slug.ts exists to prevent, and would
+ *  EXPORTED because it names two URL shapes rather than one: the team in a game slug
+ *  ('...-heights-at-firebells') and the team's own page ('/wpbl/teams/firebells'). Two
+ *  spellings of one team would be the shape of drift slug.ts exists to prevent, and would
  *  show up as a team page that a game link cannot agree with. */
 export function teamSlug(teamId: string, teams: readonly WpblSluggableTeam[]): string {
   const t = teams.find(x => x.id === teamId)
@@ -244,7 +244,7 @@ function gameSlugBase(game: WpblSluggableGame, teams: readonly WpblSluggableTeam
 /**
  * The canonical slug for a game, which is its date and matchup unless that is ambiguous.
  *
- * Date plus an ordered pair of clubs separates every game the league has scheduled,
+ * Date plus an ordered pair of teams separates every game the league has scheduled,
  * including the postseason, where a best-of-five is five dates for one pairing. The one
  * shape it does NOT separate is a true doubleheader, which the league has not played and may
  * never; the rule is here because "unique by date and matchup" is a property of the current
@@ -373,19 +373,19 @@ export const isWpblPlayersIndex = (pathname: string) =>
 
 // ─── Team pages ───────────────────────────────────────────────────────────────
 //
-// Selecting a club on the Teams tab opens a whole page of content: results, team stats, lineup
+// Selecting a team on the Teams tab opens a whole page of content: results, team stats, lineup
 // history, pitching usage, both leader boards and the full roster. Without a URL it could not be
 // indexed, linked from a recap or the Discord bot, or sent to anyone as "the Firebells page", and
 // its cards would have no href to give.
 //
-// Four clubs is four more indexable pages, and each one is a hub: a roster of ~18 names is a
+// Four teams is four more indexable pages, and each one is a hub: a roster of ~18 names is a
 // crawl path to the player pages that are the section's retention event, which Googlebot can
 // otherwise only reach from a handful of links on Home and the players index.
 //
 // The slug is the nickname, the same one `teamSlug` already puts in every game URL, so
-// /wpbl/games/2026-08-30-heights-at-firebells and /wpbl/teams/firebells name the club the
-// same way. Unlike players and games there is no ambiguity rule here: there are four clubs,
-// their nicknames differ, and if the league ever adds a club that collides the fix belongs in
+// /wpbl/games/2026-08-30-heights-at-firebells and /wpbl/teams/firebells name the team the
+// same way. Unlike players and games there is no ambiguity rule here: there are four teams,
+// their nicknames differ, and if the league ever adds a team that collides the fix belongs in
 // slugifyName rather than in a disambiguation suffix nobody would ever see.
 
 export const WPBL_TEAMS_BASE = '/wpbl/teams'
@@ -400,13 +400,13 @@ export function wpblTeamSlugFromPath(pathname: string): string | null {
   const p = pathname.replace(/\/+$/, '')
   if (!p.startsWith(`${WPBL_TEAMS_BASE}/`)) return null
   const rest = p.slice(WPBL_TEAMS_BASE.length + 1)
-  // One segment only: /wpbl/teams/a/b is a typo, not a club. Cloudflare's `*` matches across
+  // One segment only: /wpbl/teams/a/b is a typo, not a team. Cloudflare's `*` matches across
   // slashes, so without this the wildcard in _redirects would make every such typo an
   // indexable page, which is the hole /wpbl/players/* was patched for.
   return rest && !rest.includes('/') ? decodeURIComponent(rest) : null
 }
 
-/** Resolve a slug back to a club, or null when it names none. */
+/** Resolve a slug back to a team, or null when it names none. */
 export function findWpblTeamBySlug<T extends WpblSluggableTeam>(
   slug: string,
   teams: readonly T[],
@@ -417,18 +417,18 @@ export function findWpblTeamBySlug<T extends WpblSluggableTeam>(
 
 // ─── Season series pages ──────────────────────────────────────────────────────
 //
-// One page per pairing of clubs, at /wpbl/series/firebells-vs-hunters: the record, every meeting,
-// the leaders in those games and the batter-vs-pitcher matchups between the two. Four clubs make
+// One page per pairing of teams, at /wpbl/series/firebells-vs-hunters: the record, every meeting,
+// the leaders in those games and the batter-vs-pitcher matchups between the two. Four teams make
 // six pairings, so unlike a player comparison these ARE in the sitemap: six durable pages a reader
 // can search for by name, not a doorway's worth of machine-made pairs.
 //
 // ONE URL PER PAIR, the two slugs in alphabetical order. The reversed spelling is a 301 in
 // _redirects rather than a second page, the same rule a comparison follows through its Function;
-// here the pairs can be written out, so no Function stands behind them, as with the club pages.
+// here the pairs can be written out, so no Function stands behind them, as with the team pages.
 
 export const WPBL_SERIES_BASE = `${WPBL_BASE}/series`
 
-/** The canonical path for a pairing, whichever order the clubs are passed in. */
+/** The canonical path for a pairing, whichever order the teams are passed in. */
 export function wpblSeriesPath(a: WpblSluggableTeam, b: WpblSluggableTeam, teams: readonly WpblSluggableTeam[]): string {
   const slugs = [teamSlug(a.id, teams), teamSlug(b.id, teams)].sort()
   return `${WPBL_SERIES_BASE}/${slugs[0]}${WPBL_COMPARE_JOIN}${slugs[1]}`
@@ -454,7 +454,7 @@ export function wpblSeriesSlugFromPath(pathname: string): string | null {
 
 export const isWpblSeriesPage = (pathname: string) => wpblSeriesSlugFromPath(pathname) !== null
 
-/** The two clubs a slug names, in the slug's order, or null unless it names two different clubs. */
+/** The two teams a slug names, in the slug's order, or null unless it names two different teams. */
 export function findWpblSeriesPair<T extends WpblSluggableTeam>(slug: string, teams: readonly T[]): [T, T] | null {
   const want = slug.toLowerCase()
   const i = want.indexOf(WPBL_COMPARE_JOIN)
@@ -647,7 +647,7 @@ export const isWpblDataPage = (pathname: string) =>
 
 // ─── The next season's rosters ─────────────────────────────────────────────────
 //
-// Each club's re-signings against its 2026 roster (RostersPage.tsx, offseason2027.ts), then the
+// Each team's re-signings against its 2026 roster (RostersPage.tsx, offseason2027.ts), then the
 // draft and free agency as the league runs them. A page and not a tab: it matters for a few weeks a
 // year, and the More menu and footer reach it. One path for every offseason, so a link shared now
 // still lands next November; the year is on the page.
@@ -748,7 +748,7 @@ export const isWpblPhotoSubmitPage = (pathname: string) =>
 
 // ─── The Reading page ──────────────────────────────────────────────────────────
 //
-// A seventh sibling: one writer's coverage of the league, every post, with a club filter. Its own
+// A seventh sibling: one writer's coverage of the league, every post, with a team filter. Its own
 // URL because the writing used to be a segment of a card on the league page with a modal archive
 // that had no address at all, which made it unshareable and invisible to search. See ReadingPage.tsx.
 export const WPBL_READING_PAGE = `${WPBL_BASE}/reading`

@@ -56,7 +56,7 @@ describe('combineStatLines', () => {
 })
 
 describe('combineEntries', () => {
-  it('joins on the player, takes the postseason club, and keeps players in only one half', () => {
+  it('joins on the player, takes the postseason team, and keeps players in only one half', () => {
     const out = combineEntries(
       [{ playerId: 1, teamId: 10, teamAbbr: 'AAA', stat: { homeRuns: 30 } }, { playerId: 2, teamId: 10, teamAbbr: 'AAA', stat: { homeRuns: 5 } }],
       [{ playerId: 1, teamId: 20, teamAbbr: 'BBB', stat: { homeRuns: 3 } }, { playerId: 3, teamId: 20, teamAbbr: 'BBB', stat: { homeRuns: 1 } }],
@@ -70,21 +70,21 @@ describe('combineEntries', () => {
 })
 
 // The regular-season rule takes one threshold from the busiest player, with a 30 PA floor. In the
-// postseason that bars everybody for the first week and every eliminated club for good.
+// postseason that bars everybody for the first week and every eliminated team for good.
 describe('the postseason qualifier', () => {
   const hitter = (teamId: number, gamesPlayed: number, plateAppearances: number) => ({ teamId, stat: { gamesPlayed, plateAppearances } })
 
-  it('is judged per club, at 3.1 PA a team game', () => {
+  it('is judged per team, at 3.1 PA a team game', () => {
     const pool = [
       hitter(1, 2, 8), hitter(1, 2, 5),              // a Wild Card loser: 2 games, bar 6
       hitter(2, 12, 50), hitter(2, 12, 30),          // a pennant winner: 12 games, bar 37
     ]
     expect(filterQualified(pool, 'hitting', 'post').map(e => e.stat.plateAppearances)).toEqual([8, 50])
-    // The regular-season rule takes its bar from the busiest player, and bars the first club entirely.
+    // The regular-season rule takes its bar from the busiest player, and bars the first team entirely.
     expect(filterQualified(pool, 'hitting').map(e => e.stat.plateAppearances)).toEqual([50])
   })
 
-  it('counts a club\'s games from its starts for pitchers, at an inning a game', () => {
+  it('counts a team\'s games from its starts for pitchers, at an inning a game', () => {
     const p = (teamId: number, gamesStarted: number, inningsPitched: string) => ({ teamId, stat: { gamesStarted, inningsPitched } })
     const pool = [p(1, 2, '12.0'), p(1, 1, '2.2'), p(1, 0, '3.0')]   // 3 games, bar 3 IP
     expect(filterQualified(pool, 'pitching', 'post').map(e => e.stat.inningsPitched)).toEqual(['12.0', '3.0'])

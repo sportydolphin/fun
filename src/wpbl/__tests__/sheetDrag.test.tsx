@@ -56,7 +56,7 @@ function drag(el: Element, card: HTMLElement, from: number, to: number, steps = 
 function setup() {
   const onClose = vi.fn()
   const view = render(
-    <ModalShell eyebrow="Club" onClose={onClose} sheet>
+    <ModalShell eyebrow="Team" onClose={onClose} sheet>
       {/* Stands in for the player card's pinned identity band: chrome by intent, permanently
           on screen, and NOT an ancestor of the pane it sits above. */}
       <div data-sheet-drag data-testid="band" style={{ height: '90px' }}>Band</div>

@@ -90,7 +90,7 @@ const SEED_CATEGORIES = [
  *
  * Not a substitute for the approval gate, which is what actually decides what ships. This is
  * only for whole subcategories that are reliably, categorically not photographs: the AAGPBL
- * logo category is twenty club wordmarks, and letting it through put twenty guaranteed
+ * logo category is twenty team wordmarks, and letting it through put twenty guaranteed
  * rejections into the review queue every week for no reason. Add to this only when a
  * category is wrong in its entirety, never to express taste about individual files.
  */
@@ -122,7 +122,7 @@ const ALLOWED_LICENCE = /^(pd(-|$)|cc0(-|$)|cc-by-\d|cc-by-sa-\d)/i
  * What a browser can display directly, and so what may be used as a fallback when a file has
  * no thumbnail (which happens for anything smaller than the size we asked for).
  *
- * SVG is excluded along with PDF and video: the seed categories' SVGs are club logos and a
+ * SVG is excluded along with PDF and video: the seed categories' SVGs are team logos and a
  * locator map, which are not what a photo gallery is for.
  */
 const WEB_NATIVE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])

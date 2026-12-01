@@ -256,7 +256,7 @@ export function aggregatePitchCodes<P extends LeaguePlayer>(
     const t: Tally<P> = {
       player,
       name: player?.name ?? name ?? 'Unknown',
-      // A play's own `team_id` is the BATTING side, so it is the batter's club and never the
+      // A play's own `team_id` is the BATTING side, so it is the batter's team and never the
       // pitcher's. The pitcher's comes from their roster row or stays null; guessing it from
       // the game's other team would need the schedule for a badge.
       teamId: player?.team_id ?? fallbackTeam,

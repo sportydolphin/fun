@@ -1,7 +1,7 @@
 name: WPBL season archive
 
 # Writes the public record of every WPBL season to archive/ (one wpbl-<year>/ per season, plus
-# wpbl/ for the clubs and players) and commits it when it changed.
+# wpbl/ for the teams and players) and commits it when it changed.
 #
 # WHY IT EXISTS. Until Sep 22, 2026 the WPBL tables are a cache: every row can be re-fetched
 # from the league's feed, and losing them costs a re-ingest. When the feed goes quiet there is

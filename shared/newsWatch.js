@@ -3,7 +3,7 @@
 //
 // WHY THIS EXISTS. Between seasons the league announces things in places the ingest never reads:
 // a WordPress post (the 2027 roster explainer, Nov 8, 2026), a new page (the 2027 draft
-// application, the same day), a player record whose status, club or headshot changes, a YouTube
+// application, the same day), a player record whose status, team or headshot changes, a YouTube
 // Short (2027 confirmed, Nov 7). Each was found by a person happening to look. The stats feed
 // itself will carry the 2027 season one day with no announcement at all. This watches every one.
 //
@@ -16,9 +16,9 @@
 
 /** Sources whose news goes to the phone. Everything else is a quiet Discord digest. */
 export const LOUD_SOURCES = new Set([
-  // The stats feed: a new season, club or game here means the ingest is about to change shape.
+  // The stats feed: a new season, team or game here means the ingest is about to change shape.
   'feed-season', 'feed-team', 'feed-game',
-  // The league's own club and venue records: a new club is expansion, a new venue is where the
+  // The league's own team and venue records: a new team is expansion, a new venue is where the
   // next season is played. Both are rare and both change what the site may say.
   'site-team', 'site-venue',
 ])
@@ -48,13 +48,13 @@ export function diffSource(prev, items, { seeded, misread }) {
 //
 // AN ACF FIELD HAS COME IN TWO SHAPES. It was `{ value: 'signed' }` until Nov 11, 2026 and the
 // plain `'signed'` since Nov 12, with nothing announced. The reader took `.value` and fell back to
-// "no status, no club", so the switch went out as 130 changes, was taken for the league clearing
+// "no status, no team", so the switch went out as 130 changes, was taken for the league clearing
 // every record, and the source was blind for ten days while reporting healthy. So: read both
 // shapes, and throw on anything else. A thrown read is a failed source, which goes red; a fallback
 // is a green run that has stopped watching.
 
 /** What the broken reader stored for every player. No reader writes it now (see playerItems). */
-export const MISREAD_PLAYER = 'no status, no club'
+export const MISREAD_PLAYER = 'no status, no team'
 
 /** An ACF field's value in either shape, or null when the league left it empty. */
 export function acfValue(raw) {
@@ -65,10 +65,10 @@ export function acfValue(raw) {
 }
 
 /**
- * One item per player record: status and club.
+ * One item per player record: status and team.
  *
  * @param {Array<any>} rows  wpbl_player records
- * @param {Map<string, string>} clubs  team post id -> club
+ * @param {Map<string, string>} teams  team post id -> team
  */
 export function playerItems(rows, clubs) {
   const read = rows.map(r => ({ r, status: acfValue(r.acf?.player_status), team: acfValue(r.acf?.team_post) }))
@@ -77,7 +77,7 @@ export function playerItems(rows, clubs) {
     if (read.length && read.every(p => p[field] === null)) throw new Error(`no player record has a ${field}: the field moved`)
   }
   return read.map(({ r, status, team }) => {
-    const club = team === null ? 'no club' : clubs.get(String(team)) ?? `club ${team}`
+    const club = team === null ? 'no team' : clubs.get(String(team)) ?? `team ${team}`
     // "status blank", never "no status": that spelling is MISREAD_PLAYER's and must not recur.
     const now = `${status ?? 'status blank'}, ${club}`
     return { key: String(r.id), fingerprint: now, title: decodeEntities(r.title?.rendered ?? r.id), url: r.link, note: now }
@@ -152,14 +152,14 @@ export function describe(source, kind, item) {
 
 export const SOURCE_LABELS = {
   'feed-season':      'feed season',
-  'feed-team':        'feed club',
+  'feed-team':        'feed team',
   'feed-game':        'feed game',
   'site-post':        'league post',
   'site-page':        'league page',
   'site-transaction': 'league transaction',
   'site-player':      'league player',
   'site-headshot':    'league headshot',
-  'site-team':        'league club',
+  'site-team':        'league team',
   'site-venue':       'league venue',
   'site-calendar':    'league calendar game',
   'site-game':        'league game page',
@@ -188,7 +188,7 @@ export function chunkLines(header, lines, cap = 1900) {
 
 /**
  * The phone's text: one push per run however many loud items, so a newly published season (one
- * season, four clubs, forty games at once) is one buzz, not forty-five.
+ * season, four teams, forty games at once) is one buzz, not forty-five.
  */
 export function pushSummary(loud) {
   if (loud.length === 0) return null

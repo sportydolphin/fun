@@ -5,7 +5,7 @@ import type { WpblGame, WpblGamePlay, WpblPlayer, WpblTeam, WpblVideo, WpblVideo
 // The clip-tag editor is the only thing that writes wpbl_video_tags from the browser, and every
 // write must be 'manual' (saveWpblVideoTag stamps it), because that is what the sync's matcher
 // promises never to touch. What is pinned here is the wiring: the queue holds the right clips, a
-// save sends the game, at-bat, players and club the reader chose, "From no game" sends an empty
+// save sends the game, at-bat, players and team the reader chose, "From no game" sends an empty
 // row, and handing a clip back deletes it.
 
 const short = (video_id: string, title: string, published_at: string): WpblVideo => ({
@@ -86,7 +86,7 @@ describe('AdminClips', () => {
     })
   })
 
-  it('pins the at-bat, and takes the batting club from it', async () => {
+  it('pins the at-bat, and takes the batting team from it', async () => {
     render(<AdminClips />)
     const edits = await screen.findAllByText('Edit tag')
     fireEvent.click(edits[1])   // the grand slam

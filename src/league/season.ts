@@ -31,7 +31,7 @@ export interface GameKeyed { game_id: string }
  *  DELIBERATELY FAILS OPEN. It excludes a game only on positive evidence that it is a playoff
  *  game, and counts anything it does not recognize. The alternative, counting only what it can
  *  positively identify as regular season, breaks catastrophically and silently the day the feed
- *  renames its game types: every game drops out and the standings render four clubs at 0-0
+ *  renames its game types: every game drops out and the standings render four teams at 0-0
  *  rather than showing an obviously wrong number. Wrong-by-a-few is recoverable; blank is not.
  *
  *  Two independent signals, because either one can be the one the feed gets wrong. It already

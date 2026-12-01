@@ -1,7 +1,7 @@
 // The league feed's contract: the shape `wpbl-ingest` reads, checked on every pass.
 //
 // WHY. Every feed failure that has reached the site so far arrived as a perfectly valid
-// response: a `/games` list cut short at 50 rows, a club under an id we had never seen, a status
+// response: a `/games` list cut short at 50 rows, a team under an id we had never seen, a status
 // string walked backwards. The ingest is written to keep going on odd input (`s()` turns a missing
 // field into '', `n()` turns it into 0), which is right for one bad row and wrong for a renamed
 // field, because a rename then reads as "every game has no completed_at" or "every game is a
@@ -89,7 +89,7 @@ const FeedPlayer = v.looseObject({
 
 const FeedTeam = v.looseObject({
   side: v.picklist(['away', 'home']),
-  // '' on a bracket game whose clubs are not decided yet.
+  // '' on a bracket game whose teams are not decided yet.
   id: v.string(),
   name: v.string(),
   // null before first pitch.

@@ -77,7 +77,7 @@ describe('recapThumb', () => {
 })
 
 describe('reading a headline', () => {
-  it('knows a club by its nickname and by its city, because they use both', () => {
+  it('knows a team by its nickname and by its city, because they use both', () => {
     expect(clubsNamed('Firebells hold off Hunters, take Game 1').sort()).toEqual(['BOS', 'SF'])
     expect(clubsNamed('Los Angeles rallies late for 8-6 win over Boston').sort()).toEqual(['BOS', 'LA'])
     expect(clubsNamed('Edwards Hits First Grand Slam in WPBL History')).toEqual([])
@@ -98,18 +98,18 @@ describe('reading a headline', () => {
 })
 
 describe('matchRecaps', () => {
-  it('places a recap naming both clubs', () => {
+  it('places a recap naming both teams', () => {
     const games = [game({ id: 'g1', game_date: '2026-09-09', home_team_id: 'SF', away_team_id: 'BOS' })]
     const posts = [post('Firebells hold off Hunters, take Game 1', '2026-09-10T03:02:00Z')]
     expect(matchRecaps(posts, games)).toEqual([
-      { gameId: 'g1', post: posts[0], how: 'both clubs' },
+      { gameId: 'g1', post: posts[0], how: 'both teams' },
     ])
   })
 
   // THE RULE THAT REPLACED "only one game was played that day", and the game it won back.
-  // Aug 8 had two games. "Hunters Erase Six-Run Deficit" names one club, and Boston played
+  // Aug 8 had two games. "Hunters Erase Six-Run Deficit" names one team, and Boston played
   // once, so the post cannot be about the other game however little else the headline says.
-  it('places a one-club headline when that club played once that day', () => {
+  it('places a one-team headline when that team played once that day', () => {
     const games = [
       game({ id: 'bosny', game_date: '2026-08-08', home_team_id: 'NY', away_team_id: 'BOS' }),
       game({ id: 'lasf', game_date: '2026-08-08', home_team_id: 'SF', away_team_id: 'LA' }),
@@ -119,11 +119,11 @@ describe('matchRecaps', () => {
       post('Firebells Bounce Back With 10-3 Win Over Queens', '2026-08-09T02:48:00Z'),
     ]
     const got = matchRecaps(posts, games)
-    expect(got.find(m => m.gameId === 'bosny')?.how).toBe('club played once')
-    expect(got.find(m => m.gameId === 'lasf')?.how).toBe('both clubs')
+    expect(got.find(m => m.gameId === 'bosny')?.how).toBe('team played once')
+    expect(got.find(m => m.gameId === 'lasf')?.how).toBe('both teams')
   })
 
-  // A headline naming a club that is not in this game is about another game, whatever else
+  // A headline naming a team that is not in this game is about another game, whatever else
   // it says. Without this, a two-game night hands one post to both.
   it('refuses a headline that also names somebody else', () => {
     const games = [
@@ -135,15 +135,15 @@ describe('matchRecaps', () => {
     expect(matchRecaps(posts, games)).toEqual([])
   })
 
-  // Aug 5: the headline is about a player and names no club at all. On a single-game night
+  // Aug 5: the headline is about a player and names no team at all. On a single-game night
   // there is nothing else it could be about.
-  it('places a club-less headline on a single-game night', () => {
+  it('places a teamless headline on a single-game night', () => {
     const games = [game({ id: 'g', game_date: '2026-08-05', home_team_id: 'LA', away_team_id: 'BOS' })]
     const posts = [post('Edwards Hits First Grand Slam in WPBL History', '2026-08-06T03:38:00Z')]
-    expect(matchRecaps(posts, games)[0].how).toBe('no club, sole game')
+    expect(matchRecaps(posts, games)[0].how).toBe('no team, sole game')
   })
 
-  it('will not guess a club-less headline when two games were played', () => {
+  it('will not guess a teamless headline when two games were played', () => {
     const games = [
       game({ id: 'a', game_date: '2026-08-08', home_team_id: 'NY', away_team_id: 'BOS' }),
       game({ id: 'b', game_date: '2026-08-08', home_team_id: 'SF', away_team_id: 'LA' }),
@@ -153,7 +153,7 @@ describe('matchRecaps', () => {
 
   // PHASE TWO, AND THE ORDER IS THE DESIGN. Aug 6's recap went up on the night of Aug 7, which
   // is also a game night. The tight same-night match is made for Aug 7 first, and only then is
-  // the leftover allowed to reach forward, on both clubs AND the exact score.
+  // the leftover allowed to reach forward, on both teams AND the exact score.
   it('reaches into the next night only for a game nothing else claimed', () => {
     const games = [
       game({ id: 'aug6', game_date: '2026-08-06', home_team_id: 'SF', away_team_id: 'NY', home_score: 8, away_score: 13 }),
@@ -164,12 +164,12 @@ describe('matchRecaps', () => {
       post('New York Uses 15 Hits to Beat San Francisco, 13-8', '2026-08-08T04:00:00Z'),
     ]
     const got = matchRecaps(posts, games)
-    expect(got.find(m => m.gameId === 'aug7')?.how).toBe('both clubs')
+    expect(got.find(m => m.gameId === 'aug7')?.how).toBe('both teams')
     expect(got.find(m => m.gameId === 'aug6')?.how).toBe('next night')
   })
 
   // The same evidence, minus the score, is not enough to move a recap across a day boundary.
-  it('will not reach into the next night on the clubs alone', () => {
+  it('will not reach into the next night on the teams alone', () => {
     const games = [game({ id: 'g', game_date: '2026-08-06', home_team_id: 'SF', away_team_id: 'NY', home_score: 8, away_score: 13 })]
     const posts = [post('New York beats San Francisco', '2026-08-08T04:00:00Z')]
     expect(matchRecaps(posts, games)).toEqual([])

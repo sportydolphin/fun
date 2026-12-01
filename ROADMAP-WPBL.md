@@ -294,13 +294,13 @@ and the reasoning; where the two disagree, `/admin` is the order.
   standings, the boards, slugs, the archive. 2027 breaks all of them on its first game. Build it
   this winter with the spring rehearsal (ops item 7) as its test.
   **Built Oct 13** (see the trap in CLAUDE.md): the season on screen (`SeasonContext.tsx`, the
-  newest year with a final), `?season=` and a year menu on Standings, Stats, Teams, club pages and
+  newest year with a final), `?season=` and a year menu on Standings, Stats, Teams, team pages and
   the series pages, every board and page cut to one year, Home and previews pinned to the current
   season, a Career option on the player card, one recap per year at `/wpbl/season/2026` (the bare
   URL is the latest finished one), year-aware titles and canonicals, the share and Discord cards
   and the run-environment job on the current season, and a dev switch that clones 2026 into a
   fake 2027. **Finished the same day:** the archive writes one `archive/wpbl-<year>/` per season
-  (rows filed by their game's year) and `archive/wpbl/` for the clubs, players and links; Compare
+  (rows filed by their game's year) and `archive/wpbl/` for the teams, players and links; Compare
   has the year menu, on the address like the series pages; the Home gallery card is "Gallery",
   since it samples every year; and the offseason skeleton ends on the next Opening Day, which the
   loaded Home remembers from the schedule (`offseasonCalendar.ts`), rather than running until
@@ -383,8 +383,8 @@ reason to come back more than once a month until spring. So the order is by that
    see the log).*
 6. ✅ **A Compare pair that unfurls as itself** (shipped Oct 11). A shared pair now carries both
    names, a season line for each by the player card's role rule (`wpblCompareCard` in
-   `ogCard.ts`), the alphabetical canonical as og:url, and club-pair art. The art is per pair of
-   CLUBS, not players: composing two faces per request needs image work the edge cannot do (the
+   `ogCard.ts`), the alphabetical canonical as og:url, and team-pair art. The art is per pair of
+   TEAMS, not players: composing two faces per request needs image work the edge cannot do (the
    zone's Cloudflare transforms are off, and a free Worker's CPU budget would not cover it), and
    drawing all 6,903 player pairs ahead of time is about 250 MB. So 16 files,
    `cards/compare-<a>-<b>.webp` in the link's order, drawn by `make-wpbl-share-cards.py pairs`.
@@ -527,7 +527,7 @@ rejects browser zoom because zoom reflows the wide grids into something other th
 reader had. Put every dimension in `rem` and the setting becomes browser zoom. So the fixed
 sizes are not one pile. They are three, and only the first belongs in `rem`:
 
-- **Boxes reserving room for a string or a number.** A rank column, a club-name column, a
+- **Boxes reserving room for a string or a number.** A rank column, a team-name column, a
   scoreboard chip. These MUST grow with the type or they clip, and growing them is not
   "scaling the layout", it is the box doing its job.
 - **Art and tap targets.** Badges, avatars, the dashed placeholder circle, a 24px close
@@ -572,7 +572,7 @@ holding type follow it.
 
    Sweep result, every leaf element checked for overflow at 1024 and 1440: Home, Schedule,
    Standings, Stats and the player page are clean through **150%**. Teams still truncates two
-   club names at 137.5%, and that one is correct: they are `flex` + `ellipsis` with no fixed
+   team names at 137.5%, and that one is correct: they are `flex` + `ellipsis` with no fixed
    width, so the container is the constraint and the ellipsis is the designed backstop.
 
    What stayed in px, deliberately: every dot, badge, avatar and icon square; the `minHeight: 48`
@@ -627,7 +627,7 @@ holding type follow it.
    section column (Schedule, Standings, Teams) is a READING column: it tracks the scale via
    `chromePx(720)`, because what a text column is measured against is its own type. Pinning it
    at a fixed screen width, which it was for one commit, made every row 12% wider than the
-   words in it: a club name on the left of a Teams card with its record marooned at the right,
+   words in it: a team name on the left of a Teams card with its record marooned at the right,
    a schedule row with a gulf between the matchup and the time. Home and the stats table BREAK
    OUT of that column and keep fixed widths (1260 and 1540) on purpose, because they have
    somewhere to put the extra room: another scoreboard chip, more stat columns.
@@ -683,7 +683,7 @@ mid-September.
 **Dates published Aug 24** and now carried on the bracket card AND the schedule tab
 (`POSTSEASON_SCHEDULE` in `derive/bracket.ts`): Semifinal A Sep 9, 11, 13* · Semifinal B
 Sep 10, 12, 14* · Championship Sep 16, 17, 19, 20*, 22*. They are a constant rather than rows,
-because a game row needs two clubs and the seeds are not set until Sep 6. The schedule prints
+because a game row needs two teams and the seeds are not set until Sep 6. The schedule prints
 them through `postseasonScheduleRows` (Sep 3, see the log), naming a seed until that seed is
 locked and standing down the day the feed publishes a real game on the date. **Home’s Scoreboard
 strip reads the same list** (Sep 5), so the section does not run out of season on Sep 7.
@@ -753,7 +753,7 @@ postseason game lands." That premise was wrong, and it had parked the whole item
 we do not control. A series needs no id: the postseason is the only part of the schedule
 `countsInStandings` rejects, and **within it an unordered pair of team ids identifies a series
 uniquely**, because the semifinals are 1v4 and 2v3, the championship is the two winners, and
-no two of those three pairings can be the same two clubs. Grouping postseason games by their
+no two of those three pairings can be the same two teams. Grouping postseason games by their
 team pair reconstructs every series record with no new field, whatever the feed calls them.
 
 **Done**: `derive/bracket.ts` (pairings from the standings order, series records from grouped
@@ -777,7 +777,7 @@ takes the series as an optional argument so the site card, the Discord embed and
 all say a championship was won on the night one is.
 
 **Still open**: nothing on this item that is not waiting on Sep 9. The clinched/eliminated state
-is carried by the bracket's flag and by Game Center's "Winner takes the series"; a club knocked
+is carried by the bracket's flag and by Game Center's "Winner takes the series"; a team knocked
 OUT is not named as such anywhere, which is a wording gap rather than a missing derive.
 
 **The one real dependency**, now isolated: the feed must mark postseason games at all, through
@@ -787,7 +787,7 @@ carries (see `season.ts`) rather than a new one. Confirm it the day the first se
 
 ### 1c. The seeding race 🎯: ✅ shipped Aug 20, 2026 · ❌ **removed Sep 8, 2026**
 
-Built to answer what the last games were FOR, since all four clubs qualify and the seed order
+Built to answer what the last games were FOR, since all four teams qualify and the seed order
 was the entire stake of them. That is a card with an expiry date written into its purpose, and
 the date was Sep 6: with the order settled it answers a question nobody has, and left alone it
 would have gone on answering it until spring. Taken off Standings, which is a table and a footer
@@ -796,7 +796,7 @@ now, and `SeedingRace.tsx` is deleted with it rather than left as 346 lines that
 `derive/seeding.ts` STAYS and is load-bearing: `derive/bracket.ts` builds the whole bracket out
 of `seedingRace`, and `seeding.test.ts` still covers it. Only the card is gone.
 
-All four clubs qualify, so a clinch tracker is pointless and stays parked. **Seeding is not
+All four teams qualify, so a clinch tracker is pointless and stays parked. **Seeding is not
 pointless**: the standings order sets the semifinals 1v4 and 2v3, and it is the only thing
 the remaining games decide. Nothing on the section said so, and Standings presented itself
 as a race for a title already conceded to everyone. Shipped as a card under the table: seed
@@ -811,7 +811,7 @@ was the expiry: the bracket (1b) is durable through Sep 22 and beyond, and a car
 subject is what the remaining REGULAR-season games decide is worth nothing after Sep 6. An
 experiment nobody can see is not being tested, it is just unread. The magic numbers were checked
 against the live table before the switch and the arithmetic holds: SF need 2 to lock first, LA
-and NY 2 apiece for second and third, BOS 5 to climb to third, which is every game both clubs
+and NY 2 apiece for second and third, BOS 5 to climb to third, which is every game both teams
 have left.
 
 ### 2. The inaugural-season archive 🔬🎯: *the only durable item on this list*
@@ -841,14 +841,14 @@ a box-score line or a play has a column in `wpbl_games` / `wpbl_batting_lines` /
 that is 30 games, 610 batting lines, 142 pitching lines, 469 fielding lines and 2,358 plays. The
 ingest has been snapshotting continuously since August; there is no separate capture pass to
 write. Three things in the feed are NOT mirrored and none is worth a column: the venue's postal
-address (one venue, all season), each club's and player's `profile_url` on the league's own site
+address (one venue, all season), each team's and player's `profile_url` on the league's own site
 (which dies with the site either way), and the `wins/losses/record/streak` fields on `/teams`,
 which the league publishes empty and we compute ourselves anyway.
 
 **SO EVERY HEADLINE FEATURE OF THIS ITEM IS RECOMPUTABLE FOREVER**, and none of it has to be
 built before Sep 22. Frozen leaderboards, single-season and single-game records, the complete
 game log, the Hall of Firsts, run expectancy, win probability, the MVP race, `excitement`, each
-club's arc: all of it derives from stored plays and stored box lines. Nothing reads live state
+team's arc: all of it derives from stored plays and stored box lines. Nothing reads live state
 that is not also written to the play log. The archive is a build-whenever job.
 
 **WHAT IS ACTUALLY AT RISK, in order.** Not the feed's own data. The things AROUND it, all of
@@ -918,7 +918,7 @@ in plate appearances (2.4 per team game, floor 6, so 36 PA at 15 games); it need
   to be drawn. This is the page's centerpiece and the thing most likely to be shared.
 - **Performance of the season, batting and pitching.** The single best game line of each kind,
   named, with a route into that game's box score.
-- **The most improbable win.** Lowest win probability a club held at any point in a game it went
+- **The most improbable win.** Lowest win probability a team held at any point in a game it went
   on to win. `derive/winProbability.ts` computes this per play already and `excitement` is
   computed on every game and drawn nowhere (see "What it does NOT have"), so this is a read of
   something that exists rather than a new model.
@@ -1180,12 +1180,12 @@ checked against the boards it opens. In the order worth doing:
 4. ✅ **"Today", "tonight", "live", "scores" alone** (Dec 1, v1.285.0) open that day's games, live first,
    then by first pitch, which a game still to come now shows ("Today · 7:05 PM"). With none, the next game
    day or Opening Day (WPBL from its schedule, MLB from its season calendar). The empty box leads with
-   "Live now" while a game is on, and a club alone on a game day shows its game. Also: Recent's × and
+   "Live now" while a game is on, and a team alone on a game day shows its game. Also: Recent's × and
    Shift+Delete take one entry out.
 5. ✅ **New names before any stats** (Dec 1, v1.283.0). A draft pick or signing recorded in
    `wpbl_roster_moves` with a name and no player row is found by name (`src/wpbl/searchNewcomers.ts`),
    after the players who have a row: "Rowan Castellano · Drafted · Rd 2 · NY". The row opens
-   `/wpbl/rosters` scrolled to their line on the club's card, outlined. A name a player row already
+   `/wpbl/rosters` scrolled to their line on the team's card, outlined. A name a player row already
    answers for is left out. Left for the draft itself: once the league's list is public, add its
    names to the corpus test and check them in the box.
 6. ✅ **The answer row checked against its board, nightly** (Nov 30). `scripts/check-search-answers.mjs`
@@ -1200,7 +1200,7 @@ checked against the boards it opens. In the order worth doing:
    waits out the miss like the examples, and the close still reports the text as missed.
 7. **A weekly misses digest** on `/admin`'s Search card, the unanswered phrasings grouped, read every
    week from April when stat questions start. It picks the next readers, not guesses made in winter.
-8. **Small open items:** plays named in words ("inside the park home run"), a club's per-game figures
+8. **Small open items:** plays named in words ("inside the park home run"), a team's per-game figures
    ("Hunters runs per game"), a player's own firsts ("Whitmore first hr").
 9. **MLB parity** (names in a question, preview cards, league line), only if `/admin` shows MLB
    search in use.
@@ -1212,7 +1212,7 @@ voice. Each adds weight to every keystroke for questions nobody has asked yet.
 ## Search: what's next (Oct 14, 2026) 🎯⚙️
 
 Site-wide, both sections. The box (`src/CommandPalette.tsx`, see ARCHITECTURE's "Search") now reads
-names with typos and nicknames, Find questions, rankings, a year, two players, a club and a part of
+names with typos and nicknames, Find questions, rankings, a year, two players, a team and a part of
 its page, and a game or a WPBL pairing (v1.158.0, log below). What is left, roughly in the order
 worth doing:
 
@@ -1246,16 +1246,16 @@ worth doing:
    reading sabermetrics only for wOBA and wRC+ and park factors only for OPS+ and ERA+. **MLB has no
    WAR**: "most war" there offers no row, because the site has no MLB WAR to rank. A career answers
    on MLB only the figures that need no league (K%, ISO and the like).
-5. ✅ **Live games first** (Oct 14, v1.162.0). A club typed alone ("Dodgers", "SF score") asks the
+5. ✅ **Live games first** (Oct 14, v1.162.0). A team typed alone ("Dodgers", "SF score") asks the
    section's game lookup for today, and a game under way leads as "SF 3 at NY 2 · Live · Bottom 6".
-6. ✅ **Clubs as the subject** (Oct 14, v1.162.0). "SF team ERA", "most runs by a team", "Dodgers hr"
+6. ✅ **Teams as the subject** (Oct 14, v1.162.0). "SF team ERA", "most runs by a team", "Dodgers hr"
    open the team stats board sorted on the stat (`parseTeamRankText`). MLB's Teams board has the
    plain columns only, so an advanced figure there offers no row.
 7. ✅ **The other section** (Oct 14, v1.162.0). A name the section on screen cannot find is looked
    up in the other one, after the section found nobody and only for a plain name
    (`src/otherSection.ts`).
 8. ✅ **A part of a player's page** (Oct 14). "Ohtani splits", "Whitmore game log" opens the card
-   scrolled there, through `lib/sectionScroll.ts` as a club page row does: the game log, splits,
+   scrolled there, through `lib/sectionScroll.ts` as a team page row does: the game log, splits,
    pitch mix, advanced, fielding and contract on MLB; the game log, pitch profile, matchups, hit
    locations and fielding on WPBL (`src/lib/playerParts.ts`). The scroll is held for three seconds
    while the card's blocks land, since the first one measured scrolled and was then pushed 470px
@@ -1274,7 +1274,7 @@ worth doing:
     ball", "first double play", "first triple play", read off every row with `runnerEvents` (the
     plate-appearance lines drop those rows), plus first single, sacrifice fly and bunt, bunt hit,
     infield hit, pinch hit, pinch-hit and leadoff home run, steal of home. A bare "firsts" lists the
-    headline kinds only. A passed ball and a double play name the club. A win, a save and a complete
+    headline kinds only. A passed ball and a double play name the team. A win, a save and a complete
     game have no single play to open. Next: a player's own firsts ("Whitmore first hr").
     ✅ Plate-appearance records (Nov 9, v1.216.0): "longest at-bat", "most fouls", "longest strikeout",
     "most pitches thrown to one batter", "most strikeouts in a row" and the rest (`parsePaRecord` in
@@ -1284,25 +1284,25 @@ worth doing:
     unless the playoffs are named. TrackMan records (fastest pitch, hardest hit, longest home run) wait
     for more than two games of TrackMan data.
 11. ✅ **Questions in Recent** (Oct 14). A ranking, a Find question or a glossary term run from the
-    box comes back in Recent, merged with the players and clubs by when each was opened
+    box comes back in Recent, merged with the players and teams by when each was opened
     (`src/lib/recentQuestions.ts`). On this device only: the sections' synced recents are typed as
-    a player or a club, and an older client drops anything else as it writes the list back.
+    a player or a team, and an older client drops anything else as it writes the list back.
 12. ✅ **Keyboard** (Oct 14, v1.162.0). Tab completes the lit row's name into the box, ready for
     " avg" after it; "?" lists everything the box understands.
 13. ✅ **Examples from use** (Nov 30, v1.273.0). Readers search for players: over the 45 days to
-    Nov 29, readers other than the owner made 116 picks. 86 were a player or club found by name,
+    Nov 29, readers other than the owner made 116 picks. 86 were a player or team found by name,
     3 were stat questions and 4 were example rows, and the 4 misses were typos. So the empty box
     leads with "Most searched" under Recent (`wpbl_most_searched`), and the 27 examples are cut to
     8 plus "?" for all. Look again in spring, when the season brings stat questions to read.
     Then (v1.274.0) a name alone shows the season on the first three player rows, and the typed
     letters are bold.
-    Then (v1.275.0) the empty box leads with the page it was opened on: a player, club or game.
-    Then (v1.280.0) the lit player or club has a card beside the list on a desktop
-    (`SearchPreviewPane`, `resolvePreview`): the season in figures, a club's place and last game. WPBL only.
-    Then (v1.281.0) every question row has one too: a ranking's top five, a club ranking's four clubs, a
+    Then (v1.275.0) the empty box leads with the page it was opened on: a player, team or game.
+    Then (v1.280.0) the lit player or team has a card beside the list on a desktop
+    (`SearchPreviewPane`, `resolvePreview`): the season in figures, a team's place and last game. WPBL only.
+    Then (v1.281.0) every question row has one too: a ranking's top five, a team ranking's four teams, a
     position ranking, a Find question's latest matches, and a first's or a record's play. WPBL only.
 14. ✅ **Measure the forgiving pass** (Oct 14). A pick of a row only the typo fallback found carries
-    `forgiving: true`, and the Search box card says how many player and club picks it saved
+    `forgiving: true`, and the Search box card says how many player and team picks it saved
     (migration `20261014194835`, not applied yet).
 15. ✅ **Cache MLB name lookups** (Oct 14). `searchPlayers` keeps each name's answer ten minutes,
     shares a call in flight, and keeps no failure.
@@ -1310,7 +1310,7 @@ worth doing:
 Two limits to keep in mind rather than fix. A player's name inside a Find question ("Whitmore 2
 hr") was dropped from the Find row until Nov 10 (v1.219.0), when search began reading names against
 the roster (step 2 below). MLB's search still drops it. And MLB has no regular-season page for a pairing of
-clubs, so "Cubs vs Cardinals" answers with their latest and next game only.
+teams, so "Cubs vs Cardinals" answers with their latest and next game only.
 
 ## Search: every stat at every grain (Nov 10, 2026) 🎯⚙️
 
@@ -1321,18 +1321,18 @@ team", ...) found 360 of 630 with no row; "most stolen bases in an inning" was t
    the record itself ("Record 4 · Heights, Sep 4"); the board's summary line gives the first and latest
    date. `src/wpbl/findAnswer.ts`, `finderAnswerText` and `finderSpanText` in `src/league/finder.ts`.
 2. ✅ **The runners by the inning** (v1.221.0). Steals, caught stealing, pickoffs, wild pitches, passed
-   balls and balks, read off every row's narrative (`runnerEvents`), on a pitcher's and a club's
+   balls and balks, read off every row's narrative (`runnerEvents`), on a pitcher's and a team's
    half-inning. Against the box scores: 115 of 116 steals, 21 of 22 caught, 93 of 93 wild pitches, 18
    of 24 balks.
 3. ✅ **New fields** (v1.221.0). Singles and extra-base hits at every grain, sacrifice flies and bunts
-   at a game, a season and a club's inning, times on base on a club's inning.
+   at a game, a season and a team's inning, times on base on a team's inning.
 4. ✅ **Records with no ranking** (v1.221.0). Fielding ("most errors in a game") and season counts the
    tables have no column for ("most singles", "most errors"), as Find, only where no ranking row
    answers. "Fewest" stays no record.
 
 Still unanswered after these, in the order worth doing:
 
-5. ✅ **A club's game as a grain** (v1.222.0). `club` beside the player's game, on every side and in
+5. ✅ **A team's game as a grain** (v1.222.0). `club` beside the player's game, on every side and in
    MLB: the side's lines summed per game in the engine, with `won` and a signed `margin`. "By a team",
    "teams with 15 hits", "shutouts", "no-hitters", "blowouts", "won by 10", "lost by 8", "errorless
    games"; "most runs by a team" with no game said stays the team stats ranking. 2026: 18 runs is the
@@ -1344,7 +1344,7 @@ Still unanswered after these, in the order worth doing:
    ("error by", "dropped", "muffed"), double plays, passed balls, steals allowed, and the position.
 8. ✅ **Pickoffs and pitches seen over a game or a season** (v1.222.0). `playTotals`, read only when a
    question asks for them (`finderNeedsPlays`). A runner is named in the log by name alone, so
-   `runnerResolver` matches the clause to the batters that club sent up in that game (every runner
+   `runnerResolver` matches the clause to the batters that team sent up in that game (every runner
    batted first): times picked off and steals of home are a player's too (6 of 6 pickoffs resolve).
    A pinch runner who never batted stays unnamed.
 8b. ✅ **A fielder by position** (v1.222.0). "error by ss" names a position, so `fieldingInningLines`
@@ -1353,7 +1353,7 @@ Still unanswered after these, in the order worth doing:
    scores, every error and double play it places is on the right fielder: 144 of 149 errors placed
    (none wrong), 170 of 174 double plays (one wrong). Putouts and assists are read off the same
    clauses (`outsIn`): 1,604 of 1,642 putouts and 636 of 667 assists on the right fielder, 7 credits
-   more than the box gives. A club's half in the field is a second switch on the grain (`byClub`,
+   more than the box gives. A team's half in the field is a second switch on the grain (`byClub`,
    `clubinning` in the address, "by a team" in search), and a position is asked in words ("errors at
    shortstop", "by a catcher", "at 2b").
 9. **Not answerable from the data**: intentional walks (11 recorded in 2026), left on base (never
@@ -1398,7 +1398,7 @@ changes on the site until there is one.
    offered first in the season menu and the phone's Filters sheet once there are two seasons, and
    read by every Stats board that ranks lines or players: Players and Teams (career totals),
    Leaders, Bests, Find and Charts. Not Overall, whose run values are fit to one season's league,
-   and not Standings, a club page or anything else, which read the pick as the current year and
+   and not Standings, a team page or anything else, which read the pick as the current year and
    name it in their menu. The stored seasons are one year each, so these boards sum the box-score
    lines; the rate bar scales with the games, so it is a career's. Find offers "Each season" or
    "Career" (Seasons, under + Add), shows a Year column on season rows, reads every season's play
@@ -1428,7 +1428,7 @@ Still open, in the order worth doing:
 1. **MLB parity**: the league line, standings, playoffs and lineup spot are WPBL's alone.
 2. **Columns the tables do not have**: BB/K, opponent average, blown saves, holds (none in the feed).
 3. **Pace** ("Whitmore on pace"), once 2027 games exist. ✅ Spans ("most hr in 5 games", Nov 20, v1.250.0).
-4. **"Hunters runs per game"** and other club per-game figures.
+4. **"Hunters runs per game"** and other team per-game figures.
 5. **Plays named in words** ("inside the park home run", "triple play" without "first").
 6. **Next game and yesterday** say nothing in the offseason; a row naming opening day once it is public.
 
@@ -1443,22 +1443,22 @@ ask about one player, so a name was dropped. Four pull requests, in this order (
 1. ✅ **One player in Find** (Nov 10, v1.218.0). `playerId` on the query (`by` in the address, since
    `player` opens a player), at a game, a season and a pitcher's inning; at a plate appearance it is
    the matchup's batter (Hitting) or pitcher (Pitching), and `finderPlayerAt` swaps one for the other
-   when the grain changes. Not at a club's half-inning, which is nobody's. A Player picker over the
-   clubs; a player with nothing asked is their game log in date order.
+   when the grain changes. Not at a team's half-inning, which is nobody's. A Player picker over the
+   teams; a player with nothing asked is their game log in date order.
 2. ✅ **Names in the search bar** (Nov 10, v1.219.0), with the matchup reading.
    `parsePlayerQuestion` in `src/league/playerQuestion.ts` finds roster names (whole, or the surname
-   when it is no question word or club word, a possessive only with its apostrophe), takes them out,
-   and hands the rest to the Find parser unchanged; a club-only rest is `parseClubScope`. The roster
+   when it is no question word or team word, a possessive only with its apostrophe), takes them out,
+   and hands the rest to the Find parser unchanged; a team-only rest is `parseClubScope`. The roster
    comes from the section through the search bridge (`resolvePlayerQuestion`), with who has hit and
    who has pitched off every season's lines, and the side a two-way player plays most for a
-   club-only question. In the palette a batter-vs-pitcher row leads the compare row, a player's
-   question leads Find, and the Find readings that would drop the name go. A player and a club is no
-   compare lookup any more ("hunters" found a player). "Sato vs hunters" / "at Boston" / "against LA": the player's games against the club in
+   team-only question. In the palette a batter-vs-pitcher row leads the compare row, a player's
+   question leads Find, and the Find readings that would drop the name go. A player and a team is no
+   compare lookup any more ("hunters" found a player). "Sato vs hunters" / "at Boston" / "against LA": the player's games against the team in
    date order, and a second row with their season against it. "Whitmore vs Sato" / "off" / "facing"
    with one batter and one pitcher: their plate appearances first, the side-by-side compare second.
    "Whitmore 2-hit games": the question narrowed to the player. WPBL only; MLB's search later.
 3. ✅ **"Most X" for every stat and grain** (Nov 10, v1.219.0). `parseRecordQuestion` in
-   finderParse.ts reads the club, place, year and grain ("in a game", "in an inning") off first, then
+   finderParse.ts reads the team, place, year and grain ("in a game", "in an inning") off first, then
    the stat as a ranking, on one side (the stat's lean, or the side a word like "allowed" names). The
    Bests card where one keeps it and nothing narrows it, else Find at that grain asking for at least
    one, ranked highest first, so the record is the first row. A player's own record goes through the
@@ -1471,11 +1471,11 @@ ask about one player, so a name was dropped. Four pull requests, in this order (
    plate-appearance grain and its records read "at bat" with or without "in an" (not after a number:
    "100 at bats" is a count), and the search bar's gate passes those words. A stat with an opponent or
    a place and no number is `parseScopedRank`: Find's season grain asking for at least one, beside
-   the club-total row, counts only (a rate against one club is a few dozen plate appearances).
+   the team-total row, counts only (a rate against one team is a few dozen plate appearances).
    "Home runs" is never read as "at home" any more, whichever reader takes the place first. The
    corpus is `src/__tests__/searchCorpus.test.ts`, every phrasing pinned to the row the palette puts
    first. One part of the plan was wrong and was left out: Hitting's row for "3 strikeouts in an
-   inning" is a club's half-inning with 3 strikeouts, which can happen, so it stays. Also fixed:
+   inning" is a team's half-inning with 3 strikeouts, which can happen, so it stays. Also fixed:
    switching Find to plate appearances drops a floor one trip cannot reach ("5+ strikeouts"), which
    had matched nothing and read as 0. Planned as: Grain words count wherever they sit ("most walks game", "strikeouts inning",
    "hr at bat"); "in", "at", "on", "vs" are optional where nothing hangs on them, kept where they
@@ -1542,17 +1542,17 @@ Shipped Nov 9, 2026 as v1.211.0 (#239). Follow-ups, in the order taken:
    6th", "before the 3rd", "extra innings" (past the league's regulation length, which the parser is
    now told). A count beside it is a pitcher's inning, an event with no number a plate appearance.
    Both play-log grains are in the layout sweep's routes (the play log was already recorded).
-8. ✅ **Club half-innings** (Nov 9). Hitting's inning grain is a club's turn at the plate
+8. ✅ **Team half-innings** (Nov 9). Hitting's inning grain is a team's turn at the plate
    (`teamInningLines`): the batting counts, two-out runs (`r2`), how far it trailed as the half began
-   (`trail`) and whether it took the lead (`tooklead`). Rows and tally are clubs, with the club's
-   mark where a portrait goes and "Club" over the column. Search: "5-run innings", "innings with 4+
+   (`trail`) and whether it took the lead (`tooklead`). Rows and tally are teams, with the team's
+   mark where a portrait goes and "Team" over the column. Search: "5-run innings", "innings with 4+
    runs", "two-out rallies", "comebacks", "go-ahead innings"; a run count reads on either side, the
-   club first. Database check (playoffs in): 26 innings of 5+ runs (the most, 10), 59 with 2+
+   team first. Database check (playoffs in): 26 innings of 5+ runs (the most, 10), 59 with 2+
    two-out runs; 23 comebacks in the regular season. The score is the log's running sum, so a game
    with missing plays can misread a lead from that point.
 9. ✅ **Runs of plays** (Nov 9, v1.213.0). Three plate-appearance fields, each set only on a run's
    last plate appearance so a run matches once and the board's own order lists the longest first:
-   `hrrow` (a club's home runs in a row within the half, both sides), `krow` and `retired` (the
+   `hrrow` (a team's home runs in a row within the half, both sides), `krow` and `retired` (the
    pitcher's, within the game, across innings). Retired is read off the outs, not the event: an out
    made and the batter not on (no hit, walk, HBP or fielder's choice), since infield flies and errors
    both arrive as `unknown`. Search: "back-to-back home runs", "b2b hr", "3 straight home runs", "5
@@ -1566,7 +1566,7 @@ Shipped Nov 9, 2026 as v1.211.0 (#239). Follow-ups, in the order taken:
     Hitting is who batters faced, a batter on Pitching who pitchers faced, both is the head-to-head.
     The cut comes before the count, so the tally's "of N" is trips in the matchup. A matchup with no
     stat asked is its log in date order. Pickers under Matchup list who came to the plate (and who
-    pitched to them) in the plays on screen, under the club each did it for most; `bat` and `pit` in
+    pitched to them) in the plays on screen, under the team each did it for most; `bat` and `pit` in
     the address, dropped with the grain. In the search bar since v1.219.0: "Whitmore vs Schroder"
     leads with their plate appearances, the side-by-side compare second.
 11. **TrackMan fields** where a game has them, **win probability per plate appearance**, and **feat
@@ -1602,7 +1602,7 @@ is 11.5.
 - **Clutch.** WPA divided by pLI, less WPA/LI (context-neutral wins): FanGraphs' Clutch. Needs
   `wpaLeaders` to also sum WPA/LI per play, which is one more field on the same walk. Two seasons of
   this league is still a small sample; label it as a record, not a skill.
-- **Bullpen use.** Per club, relievers ranked by gmLI: who a manager trusts. A small card on the team
+- **Bullpen use.** Per team, relievers ranked by gmLI: who a manager trusts. A small card on the team
   page, and the shape of a postseason preview.
 - **Compare.** pLI and gmLI on the two-player table; the boards it reads already carry them.
 - **Watch.** Rank clips by the LI of their play as well as by the swing: a strikeout that ended a
@@ -1631,20 +1631,20 @@ private: the engine runs in the browser for everyone, and only the selection dif
 
 - **Counted facts at every lens.** Each play yields facts (a home run, a 6-4-3 double play, a
   runner thrown out at home 7-2, a pinch-hit homer, an error at short), and each fact is counted at
-  every lens it has: the league ever, the postseason, the season, the club, the player's career and
+  every lens it has: the league ever, the postseason, the season, the team, the player's career and
   season, the pitcher it came against, the batter and pitcher pair, and the **crew**, the exact
   defenders in the chain ("first 6-4-3 double play from these three"). The first, second and third
   time at a lens are notes; so are round numbers (the 10th, the 100th).
 - **Records in a game, an inning, a plate appearance**: a player's hits, homers, walks, steals, a
-  pitcher's strikeouts and pitches, a club's runs and hits, the longest plate appearance. New,
+  pitcher's strikeouts and pitches, a team's runs and hits, the longest plate appearance. New,
   tied, or the nth time.
 - **Watches**: a no-hitter or a perfect game through each inning, a cycle one hit type away, extra
   innings.
 - **Streaks**: hitting, on-base and home run streaks across games, batters retired and strikeouts in
-  a row, homers in a row, a club's wins in a row. Game streaks are regular season only, as MLB keeps
+  a row, homers in a row, a team's wins in a row. Game streaks are regular season only, as MLB keeps
   them: the postseason neither extends one nor ends it.
-- **A club's own history**: its first win, its 10th, its 50th, its first postseason win.
-- **Situations**: "down 4 after 5 innings: clubs are 1–12", from every earlier line score.
+- **A team's own history**: its first win, its 10th, its 50th, its first postseason win.
+- **Situations**: "down 4 after 5 innings: teams are 1–12", from every earlier line score.
 - **Matchups**: the batter against this pitcher, before the trip.
 - **Leaders**: takes or ties the league lead in a counting stat.
 - **The final**: the score's first time (Scorigami), comebacks, margins, shutouts, no-hitters.
@@ -1672,7 +1672,7 @@ that is also a complete game shows once, as the complete-game shutout.
 
 ## Where new things go (decided Aug 27, 2026)
 
-The section has four nouns: games, clubs, players, and **the league itself**. The fourth has
+The section has four nouns: games, teams, players, and **the league itself**. The fourth has
 never had a home, which is why the media shelf sits on Home and the archive, the primer, the
 glossary and the map have nowhere to be. Two containers, decided rather than drifted into:
 
@@ -1837,7 +1837,7 @@ Tags as above: 🎯 casual · 🔬 serious fan · 🎮 fun/game · ⚙️ infra.
   Springfield ground. If that holds, "home" in this league means batting last and nothing else,
   which is context for every home/away number on the section. The record is consistent with it:
   the home side is 8-21 and scores fewer runs, 7.33 to 7.57. (Data audit, Aug 27.)
-- **The season in 30 seconds** 🎯. Each club's W-L path and run differential over time as one
+- **The season in 30 seconds** 🎯. Each team's W-L path and run differential over time as one
   chart, from 30 game rows. Makes a good share image.
 
 ### Visuals (Sep 13, 2026)
@@ -1872,11 +1872,11 @@ both are cheap, survive Sep 22 and make a share image.
   `/wpbl/season`, each with its line; the full grid of all 40 is what is left.*
 - **Who owns whom, as a web** 🔬. Batters and pitchers as nodes, edges weighted by plate
   appearances and colored by who won the matchup. A drawn form of the league-wide board still
-  open under "Who owns whom" above; four clubs make the web dense enough to read.
+  open under "Who owns whom" above; four teams make the web dense enough to read.
 
 **Postseason, while games are still being played**
 
-- ~~**When the runs come** 🎯. Runs by inning per club as a heatmap, regular season beside the
+- ~~**When the runs come** 🎯. Runs by inning per team as a heatmap, regular season beside the
   postseason. From the line scores.~~ ✅ *Shipped Sep 14, 2026 as Runs by inning on `/wpbl/season`
   (see the log).*
 - **Longest battles** 🎮. The season's longest at-bats drawn pitch by pitch, foul after foul, to the
@@ -1893,7 +1893,7 @@ both are cheap, survive Sep 22 and make a share image.
 ## Player charts (Oct 20, 2026) 🎯🔬
 
 Every player on two stats at once, the shape a table sorted by one column cannot show. MLB's
-`/mlb/charts` plots the 30 clubs; four clubs make a thin plot, so WPBL's dots are players. The
+`/mlb/charts` plots the 30 teams; four teams make a thin plot, so WPBL's dots are players. The
 frame is shared: [`src/ui/charts/`](src/ui/charts/) holds `ScatterPlot` (every dot a real link, a
 tap pins the card before a second tap opens the player, a viewBox about the width it is drawn at so
 the type stays readable on a phone), MLB's tooltip and `niceTicks` moved there from `src/mlb/`, and
@@ -1924,9 +1924,9 @@ and the Overall side came off the board in v1.191.0 (Oct 29, 2026); Hitting is t
   flyball pitchers and the age curve on the visuals menu below are the same frame.
 - **MLB's three team plots onto `ScatterPlot`**, which brings them the tap-to-pin and real links,
   and DraftValue's hand-drawn scatter with them.
-- **Not planned:** a club highlight. A season total carries no club, and a traded player's club is a
+- **Not planned:** a team highlight. A season total carries no team, and a traded player's team is a
   fact about a date (`src/wpbl/CLAUDE.md`), so coloring by `team_id` would put a traded player's whole
-  season on the club they finished with.
+  season on the team they finished with.
 
 ## Offseason visuals (Sep 24, 2026)
 
@@ -2022,23 +2022,23 @@ channel at all, made in the spring, not a build now.
 ### When the league announces a second season
 
 Each needs the real shape of 2027 (teams, cities, dates), so none starts on a guess. Reports say the
-four clubs move to their home cities and two expansion clubs join; none of it is confirmed.
+four teams move to their home cities and two expansion teams join; none of it is confirmed.
 
 - **The home-park era (build)** 🔬. Every 2026 game was in Springfield, so park factors and home
   and road splits have never existed for this league. Park factors from our own run-expectancy
   table, a page per venue, home and road splits on player and team pages, road trips and travel.
   Park factors need a regression to the mean that a 30-game season makes heavy; say so on the page.
-- **The press box (build)** 🔬. Game notes before every game, the pack a club hands broadcasters and
+- **The press box (build)** 🔬. Game notes before every game, the pack a team hands broadcasters and
   writers: streaks, matchups, milestones, quick facts, as a page and a printable file. Broadcasters
   and writers who use it link back, and links are the SEO brake (#3).
 - **Fantasy (to explore)** 🎮. A free season-long game scored by run value, so it rewards what the
-  site already measures. Only with enough players to draft from (six clubs is about 180). Different
+  site already measures. Only with enough players to draft from (six teams is about 180). Different
   from the pick'em, which picks games. The largest build here.
 - **Projections and a season simulator (started Nov 20, 2026)** 🔬. Owner-only on /admin →
-  Projections until the rosters fill out: returning production per club and player projections
+  Projections until the rosters fill out: returning production per team and player projections
   ([`derive/projections.ts`](src/wpbl/derive/projections.ts)). Next steps follow the rosters, in
   ROADMAP-PRIORITIES item 23: replacement level and team strength after the draft, projected
-  standings at 20 a club, the simulator and "sim this matchup" on the real schedule. Must say
+  standings at 20 a team, the simulator and "sim this matchup" on the real schedule. Must say
   plainly how noisy 30 games is.
 
 ---
@@ -2074,13 +2074,13 @@ competition they played.
   chrome). Contrast is measured per team rather than assumed, since a fixed white nav label
   fails WCAG AA on **seven of the eight** team/theme pairs.
   **Why it's parked, and the thing to solve first:** in a 30-game season, anything that
-  prioritizes your club takes more away than it gives, because every game is a big slice of the
+  prioritizes your team takes more away than it gives, because every game is a big slice of the
   whole. That is why the pick only ever *adds* color and never hides, reorders, or
   demotes the other three. That constraint leaves color doing all the work, and color
   alone didn't feel like enough to justify the ask. Two concrete problems to fix before
   unparking: **Heights blue (`#5bb2ec`) is nearly the league default (`#60a5fa`)**, so a
   quarter of the audience picks a team and sees almost nothing change; and a team page
-  still shows its *own* club's colors in the body while only the chrome follows your
+  still shows its *own* team's colors in the body while only the chrome follows your
   favorite, which is defensible but was never actually decided.
   The DB column (`user_preferences.wpbl_favorite_team_id`) **is already on main and applied
   to production**: it shipped alone because it had been applied before the feature was
@@ -2162,7 +2162,7 @@ reader can switch to 9 in Settings, and nothing that leaves the site does. **Pos
 finals best-of-5, so 7–11 games follow Sep 6 (up to 8 more for a finalist).
 
 **The published postseason schedule.** Every game 7:30 p.m. ET on ESPN+. An asterisk is
-if-necessary. **The league also designates a home club for the six semifinal games** and for none
+if-necessary. **The league also designates a home team for the six semifinal games** and for none
 of the championship's five, which is on `POSTSEASON_SCHEDULE` as a seat: higher seed bats last in
 games 1 and 3, lower seed in game 2. Every game is at the one hub venue, so that is a batting
 order and not a building. **The feed stores start times in Central** (`WPBL_TZ` in
@@ -2183,7 +2183,7 @@ Note the two dark days, Sep 15 and Sep 18, and that Championship G3 skips Friday
 that infers "the season is over" from a gap in the schedule has to survive a two-day one.
 
 **The Discord watch parties for all eleven are already up**, named for the slot rather than
-the clubs (`Semifinal A Game 1`), because an event is only worth having if it exists early
+the teams (`Semifinal A Game 1`), because an event is only worth having if it exists early
 enough to RSVP to and nobody knows the matchups yet. `wpbl-discord-postseason` renames each
 one as the bracket fills in, follows a first pitch that moves, and deletes the asterisked
 games a clinched series never plays. See [`docs/DISCORD.md`](docs/DISCORD.md).

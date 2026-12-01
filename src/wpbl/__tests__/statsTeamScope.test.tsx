@@ -7,7 +7,7 @@ import type { WpblGame, WpblTeam, WpblBattingLine } from '../types'
 // `sumBatting` and `sumPitching` take the schedule and the scope as REQUIRED arguments exactly
 // so a season total cannot quietly include the postseason, and they did their job. The two
 // numbers the teams branch works out for itself did not: the set of game ids came off the
-// unfiltered lines, so a club's G counted its playoff games and its LOB added their runners on,
+// unfiltered lines, so a team's G counted its playoff games and its LOB added their runners on,
 // on every scope including Regular season.
 //
 // Nothing about that reads as wrong at a glance, which is why it shipped: twenty filtered

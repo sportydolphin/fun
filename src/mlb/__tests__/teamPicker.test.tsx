@@ -10,7 +10,7 @@ import { TeamPickerSheet } from '../views/TeamPicker'
 describe('the team picker sheet', () => {
   beforeEach(() => { window.history.replaceState({ view: 'home' }, '', '/mlb') })
 
-  it('lists all thirty clubs by division and marks the ones still playing', () => {
+  it('lists all thirty teams by division and marks the ones still playing', () => {
     const { getAllByRole, getByText, getByLabelText } = render(
       <TeamPickerSheet onSelect={() => {}} onClose={() => {}} playing={new Set([144])} />,
     )

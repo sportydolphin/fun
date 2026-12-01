@@ -25,7 +25,7 @@ vi.mock('../awardVotes', () => ({
 // The derivation is covered in bracket.test.ts. What is worth pinning at this level is the
 // handful of things the DRAWING gets wrong on its own: a column of zeroes before a ball has
 // been thrown (which reads as a series played and finished nil-nil), a championship box that
-// vanishes and resizes the card the moment a semifinal ends, and whether a club here is
+// vanishes and resizes the card the moment a semifinal ends, and whether a team here is
 // actually tappable, which is the entire reason the card is on Home.
 //
 // Geometry is not tested here and cannot be: jsdom does no layout. The bracket's shape was
@@ -80,12 +80,12 @@ describe('PlayoffBracket', () => {
     expect(screen.getByText('Championship')).toBeTruthy()
   })
 
-  // Each row reads seed, then club, then (once there is one) the series win count, so the row's
+  // Each row reads seed, then team, then (once there is one) the series win count, so the row's
   // whole text is the precise assertion. Querying the figures individually is not: the seed
   // column and the win column both render bare digits, so getByText('1') matches the 1 seed as
   // readily as a one-nil lead.
-  // The two club rows of one series box. They stopped being buttons when the BOX became the
-  // target (it opens the series overview, and the club links moved in there), so this reads
+  // The two team rows of one series box. They stopped being buttons when the BOX became the
+  // target (it opens the series overview, and the team links moved in there), so this reads
   // them positionally instead: the box's children are the header, row, rule, row, meta.
   const rowsOf = (label: string) => {
     const box = screen.getByText(label).closest('div')!.parentElement!
@@ -93,9 +93,9 @@ describe('PlayoffBracket', () => {
   }
 
   it('shows the odds, and no win column, before a series has been played', () => {
-    // The failure this guards: a "0" beside each club on Aug 20, which reads as a series that
+    // The failure this guards: a "0" beside each team on Aug 20, which reads as a series that
     // has been played and finished nil-nil rather than one that has not started. The end of the
-    // row carries the club's chance instead until there is a real count to put there, and never
+    // row carries the team's chance instead until there is a real count to put there, and never
     // both: a count and a percentage in one column is something a reader has to be told how to
     // read.
     draw(season(), vi.fn())
@@ -112,7 +112,7 @@ describe('PlayoffBracket', () => {
   })
 
   it('carries the published dates for each series', () => {
-    // The feed has no postseason rows and cannot have any: a game row needs two clubs, and
+    // The feed has no postseason rows and cannot have any: a game row needs two teams, and
     // nobody knows who plays whom until the last regular-season game sets the seeds. So the
     // dates are a constant and the pairings stay derived.
     expect(seriesDateLine('semifinal', 'A')).toBe('Sep 9, 11, 13*')
@@ -167,19 +167,19 @@ describe('PlayoffBracket', () => {
 
   // Opening a team or player page is the section's retention event, and Home is the surface the
   // traffic says has no route to one. That route now runs through the series overview rather
-  // than off the club row: the box is one target, and the club is a labeled link inside it.
+  // than off the team row: the box is one target, and the team is a labeled link inside it.
   it('opens a series overview from its box', async () => {
     draw(season(), vi.fn())
     fireEvent.click(screen.getByRole('button', { name: 'Semifinal A overview' }))
     expect(await screen.findByText('Games')).toBeTruthy()
   })
 
-  it('opens a club from inside the overview', async () => {
+  it('opens a team from inside the overview', async () => {
     const onOpenTeam = vi.fn()
     draw(season(), onOpenTeam)
     fireEvent.click(screen.getByRole('button', { name: 'Semifinal A overview' }))
     await screen.findByText('Games')
-    // The tale of the tape inside the sheet carries its own club chips, so this is the first
+    // The tale of the tape inside the sheet carries its own team chips, so this is the first
     // of two deliberate routes to the same page rather than a duplicate to clean up.
     fireEvent.click(screen.getAllByRole('button', { name: 'SF SF team page' })[0])
     expect(onOpenTeam).toHaveBeenCalledWith(expect.objectContaining({ id: 'SF' }))
@@ -192,12 +192,12 @@ describe('PlayoffBracket', () => {
   })
 
   // The new, forward-looking half: a title-odds strip that ranks by probability, not record,
-  // and is itself a set of tappable clubs. Derivation is pinned in seriesOdds.test.ts; this is
-  // just that the strip reaches the screen and every club carries a percentage.
-  it('shows a title-odds strip with a chance for each club', () => {
+  // and is itself a set of tappable teams. Derivation is pinned in seriesOdds.test.ts; this is
+  // just that the strip reaches the screen and every team carries a percentage.
+  it('shows a title-odds strip with a chance for each team', () => {
     draw(season())
     expect(screen.getByText('Chance to win it all')).toBeTruthy()
-    // Four clubs listed, each with its own percentage cell (bracket rows carry no % text).
+    // Four teams listed, each with its own percentage cell (bracket rows carry no % text).
     expect(screen.getAllByText(/^\d+%$|^<1%$|^>99%$/).length).toBeGreaterThanOrEqual(4)
   })
 

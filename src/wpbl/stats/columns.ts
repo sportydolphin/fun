@@ -40,8 +40,8 @@ export const FLD_RANGE_COL: Col<WpblFieldingTotals> = {
   display: t => { const v = (t as { rngRuns?: number | null }).rngRuns; return v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}` },
 }
 
-// A club's row. DP is what the club turned rather than its fielders' credits added up. CS and CS% go:
-// they come per catcher from the stored seasons, and a catcher's club is a fact about a date.
+// A team's row. DP is what the team turned rather than its fielders' credits added up. CS and CS% go:
+// they come per catcher from the stored seasons, and a catcher's team is a fact about a date.
 export const FLD_TEAM_COLS: Col<WpblFieldingTotals>[] = FLD_COLS
   .filter(c => c.key !== 'cs' && c.key !== 'csPct')
   .map(c => (c.key === 'dp' ? { ...c, value: t => t.dpTurned ?? null, display: t => dash(t.dpTurned) } : c))
@@ -102,12 +102,12 @@ const OVR_NAMES: Record<string, string> = {
 
 /** What each column stands for on one side, with the basis-dependent ones spelled out. Shared by
  *  the Rank by sheet and the table's headings, so the two explain a column the same way. */
-// ─── A club's record, on the Teams board ───────────────────────────────────────
-// Four rows of batting lines with no record beside them answered every question about a club but
+// ─── A team's record, on the Teams board ───────────────────────────────────────
+// Four rows of batting lines with no record beside them answered every question about a team but
 // "how good is it" (Nov 7, 2026 audit). Leading, on every side and both views, since the record is
-// what a reader checks a club's numbers against. Keys that cannot collide with a pitcher's W and L.
+// what a reader checks a team's numbers against. Keys that cannot collide with a pitcher's W and L.
 
-/** A club's decided games in the slice the board shows, added to a team row's totals. */
+/** A team's decided games in the slice the board shows, added to a team row's totals. */
 export interface TeamRecord { w: number; l: number; rs: number; ra: number }
 const recordOf = (t: unknown): TeamRecord | undefined => (t as { record?: TeamRecord }).record
 /** A true minus, as the board's other signed figures draw it. */

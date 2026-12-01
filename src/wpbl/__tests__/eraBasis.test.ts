@@ -7,7 +7,7 @@ import type { WpblPitchingLine, WpblGame, WpblTeam, WpblPlayer } from '../types'
 
 // The WPBL plays seven innings and the league publishes ERA per SEVEN. It did not always: it
 // published per 9 until early September 2026, this site followed it there, and on Sep 3, 2026
-// its stat page was re-checked and had switched (all 38 pitchers and all 4 clubs matched per 7).
+// its stat page was re-checked and had switched (all 38 pitchers and all 4 teams matched per 7).
 // We follow the league either way and let a reader opt out, which puts two things at risk that
 // nothing else catches:
 //
@@ -82,7 +82,7 @@ describe('changing the basis moves no ranking', () => {
     { id: 'mid', name: 'Mira Mid', team_id: 'SF' },
     { id: 'bad', name: 'Bea Bad', team_id: 'BOS' },
   ] as WpblPlayer[]
-  // Finals with both clubs named, because the qualifying bar scales with team games played
+  // Finals with both teams named, because the qualifying bar scales with team games played
   // and an unplayed schedule leaves every strip empty for "the season is too young".
   const season: WpblGame[] = Array.from({ length: 6 }, (_, i) => ({
     id: `g${i}`, game_type: 'regular', counts_in_standings: true, status: 'final',
@@ -114,7 +114,7 @@ describe('changing the basis moves no ranking', () => {
     expect(seven.get('kbb')).toBe(nine.get('kbb'))
   })
 
-  it('reaches the four-club comparison too, ranks unmoved', () => {
+  it('reaches the four-team comparison too, ranks unmoved', () => {
     const nine = computeWpblTeamStats(teams, season, [], lines, 9)
     const seven = computeWpblTeamStats(teams, season, [], lines, 7)
     expect(seven.get('SF')!.era!.rank).toBe(nine.get('SF')!.era!.rank)

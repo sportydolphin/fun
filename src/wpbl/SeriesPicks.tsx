@@ -23,7 +23,7 @@ import type { WpblTeam } from './types'
 import { typePx } from '../ui/scale'
 
 /**
- * Call the postseason: one pick per series, club and series score.
+ * Call the postseason: one pick per series, team and series score.
  *
  * WHY IT IS A MODE BEHIND A BUTTON AND NOT CONTROLS ON THE CARD. Chips under every series box
  * would be twelve permanent controls inside a card whose job is to draw a bracket, asking the
@@ -32,9 +32,9 @@ import { typePx } from '../ui/scale'
  * would pay for all of it on every visit. So the card carries ONE control, and the picking
  * happens somewhere with room for it.
  *
- * WHY NOT A WIN COUNTER. Tapping a club to add a win is the shape of the data rather than the
+ * WHY NOT A WIN COUNTER. Tapping a team to add a win is the shape of the data rather than the
  * shape of the thought: a series prediction is one sentence, "Firebells in three", and a counter
- * makes the reader assemble it a game at a time with no obvious way back. Two taps, club then
+ * makes the reader assemble it a game at a time with no obvious way back. Two taps, team then
  * length, says it in the order people say it, and the second question only ever has two or three
  * answers because the first one has already been settled.
  *
@@ -54,7 +54,7 @@ import { typePx } from '../ui/scale'
  * needs to, because a category belongs to exactly one of the two.
  *
  * A SIGNED-OUT READER STILL SEES THE QUESTIONS. The gate is on answering, not on looking: the
- * sheet opens, the clubs and formats are all there, and the controls are replaced by the ask.
+ * sheet opens, the teams and formats are all there, and the controls are replaced by the ask.
  * Hiding the feature behind the wall would cost the sign-ups the wall is for. The ask is four
  * words and no justification: a reader who has to be argued into a sign-in is one who has
  * already decided, so a paragraph arguing for the account requirement buys nothing.
@@ -242,27 +242,27 @@ export function SeriesPickLine({ series, bracket, state }: {
   const right = !!result && result === picked
   const accentId = parsePickChoice(picked ?? '')?.teamId ?? null
 
-  // The color the row is drawn in, which is the club's while the pick is live and stops being
-  // the club's the moment the pick is settled or dead: a bust pick names a club that is not in
+  // The color the row is drawn in, which is the team's while the pick is live and stops being
+  // the team's the moment the pick is settled or dead: a bust pick names a team that is not in
   // the series any more, and a wrong pick should not still be wearing the shirt it got wrong.
   const accent = accentId ? wpblAccent(accentId, dark) : null
   const tone = bust ? null : result ? (right ? 'success' : null) : accent
 
   return (
     // `px: 1.25` and not 1, because this is the fourth row of a series box and the three above
-    // it (the header band, the club rows, the dates) all sit at 1.25. At 1 the receipt hangs 2px
+    // it (the header band, the team rows, the dates) all sit at 1.25. At 1 the receipt hangs 2px
     // out past a stack of otherwise flush edges, on both sides at once, which reads as the row
     // being pasted on rather than as part of the box.
     //
     // THE READER'S OWN CALL MUST NOT BE THE QUIETEST THING IN THE BOX. Set entirely at `caption`,
-    // the smallest size on the card, under two club names set at `heading`, every fact the league
+    // the smallest size on the card, under two team names set at `heading`, every fact the league
     // supplied would outrank the one fact the reader supplied. This is the only line in the bracket
     // that belongs to the person looking at it, and the whole reason the button above is worth
-    // pressing, so it gets three things. A tint in the club's own color, which is also what the
+    // pressing, so it gets three things. A tint in the team's own color, which is also what the
     // selected tile in the sheet looks like, so a pick is recognizable in both places. A rail down
     // the left edge, which is what actually separates it from the meta line above without spending
     // any height. And the sentence itself at `body`, one step up, which makes it the second-loudest
-    // thing in the box after the two clubs rather than the quietest.
+    // thing in the box after the two teams rather than the quietest.
     <Box sx={{
       px: 1.25, py: 0.6, borderTop: '1px solid', borderColor: 'divider',
       display: 'flex', alignItems: 'baseline', gap: 0.75, minWidth: 0,
@@ -271,7 +271,7 @@ export function SeriesPickLine({ series, bracket, state }: {
       // stays the same green as every other right thing on the site if the palette ever moves.
       bgcolor: tone === 'success' ? (t => alpha(t.palette.success.main, 0.13)) : tone ? `${tone}1f` : 'transparent',
       // A settled pick keeps the rail so the row still reads as the reader's, and takes its
-      // color from the outcome rather than from the club.
+      // color from the outcome rather than from the team.
       borderLeft: '3px solid',
       borderLeftColor: tone === 'success' ? 'success.main' : tone ? tone : 'transparent',
     }}>
@@ -426,7 +426,7 @@ export function PickemButton({ bracket, state, from, compact }: {
 // ─── the mode ──────────────────────────────────────────────────────────────────
 
 /** One tappable answer, with the crowd's share drawn behind it once that is allowed to be seen.
- *  One component for both questions, so a club and a length cannot drift into looking like two
+ *  One component for both questions, so a team and a length cannot drift into looking like two
  *  different kinds of control. */
 function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLabel, follows }: {
   label: string
@@ -438,23 +438,23 @@ function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLab
   badge?: WpblTeam
   ariaLabel: string
   /**
-   * This tile is the SECOND question, answered about a club chosen on the row above.
+   * This tile is the SECOND question, answered about a team chosen on the row above.
    *
-   * TWO CLUBS OVER TWO LENGTHS IS A GRID, AND THE COLUMNS WOULD LIE. A best-of-3 offers exactly
+   * TWO TEAMS OVER TWO LENGTHS IS A GRID, AND THE COLUMNS WOULD LIE. A best-of-3 offers exactly
    * two lengths, so a stretched length row lines up cell for cell under the two clubs: pick the
-   * club on the left and "in 3" lights up in the RIGHT-hand column, directly under the club that
+   * team on the left and "in 3" lights up in the RIGHT-hand column, directly under the team that
    * was just rejected. Read as a grid, which is how a 2x2 of identical tiles reads, that says
    * "Hunters in 3". Nothing in the group is wrong; the layout says something the answer does not,
    * and it happens to read correctly only for the best-of-5 final, where three tiles cannot line
    * up under two.
    *
    * So a length sizes to its own label instead of claiming a column, and it carries the chosen
-   * club's color whether or not it is the selected one. Two chips cannot line up cell for cell
+   * team's color whether or not it is the selected one. Two chips cannot line up cell for cell
    * under two stretched tiles, and the hue says whose they are without the label repeating the
-   * club four tiles running.
+   * team four tiles running.
    *
-   * SIDE STILL MEANS SOMETHING: the row hangs off the chosen club's edge (see `activeSide`), so
-   * the lengths are under the answer to the question above rather than under the club that was
+   * SIDE STILL MEANS SOMETHING: the row hangs off the chosen team's edge (see `activeSide`), so
+   * the lengths are under the answer to the question above rather than under the team that was
    * passed over. Pinning them left whatever was picked is only half a fix.
    */
   follows?: boolean
@@ -464,20 +464,20 @@ function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLab
       {...pressable(onClick)}
       // A single-choice group, so these are radios and not buttons: it is what a screen reader
       // needs to read the selection back, and it keeps them out of every getAllByRole('button')
-      // that walks a series box looking for its two club rows.
+      // that walks a series box looking for its two team rows.
       role={onClick ? 'radio' : undefined}
       aria-checked={onClick ? on : undefined}
       aria-label={ariaLabel}
       sx={{
         position: 'relative', overflow: 'hidden',
-        // A club claims its half of the row; a length is only as wide as it needs to be. The floor
+        // A team claims its half of the row; a length is only as wide as it needs to be. The floor
         // is in rem because it reserves room for a STRING ("in 5", with a share beside it), so it
         // has to grow with the reader's text size rather than clip at the Large setting.
         ...(follows ? { flex: '0 0 auto', minWidth: '6rem' } : { flex: 1, minWidth: 0 }),
         display: 'flex', alignItems: 'center', gap: 0.9,
         borderRadius: 2, border: '1px solid', px: 1, py: 0.85,
         cursor: onClick ? 'pointer' : 'default',
-        // A length is drawn in the club's hue even when it is not the selected one, which is the
+        // A length is drawn in the team's hue even when it is not the selected one, which is the
         // other half of what stops it reading as an answer about whatever sits above it. `59` is
         // roughly a third alpha: enough to bind the row together, weak enough that the selected
         // tile still wins the row.
@@ -485,9 +485,9 @@ function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLab
         bgcolor: on ? `${accent}38` : 'transparent',
         // THE SELECTION HAS TO DIFFER IN KIND, NOT IN INTENSITY, and that is the whole problem
         // this ring and the tick below are solving. A 1px accent border and a 12%-alpha wash are the
-        // club's accent turned up a bit, and the crowd's share is ALSO drawn in that accent, behind
-        // the label, at 14%. So an unpicked club that two thirds of voters chose would be a bigger
-        // block of its own color than the picked club beside it, and the one thing on screen that
+        // team's accent turned up a bit, and the crowd's share is ALSO drawn in that accent, behind
+        // the label, at 14%. So an unpicked team that two thirds of voters chose would be a bigger
+        // block of its own color than the picked team beside it, and the one thing on screen that
         // is supposed to say "this is your answer" would be the quieter of the two. Turning the wash
         // up further only makes a louder version of the same collision.
         //
@@ -517,7 +517,7 @@ function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLab
         color: follows ? accent : 'text.primary',
       }}>{label}</Typography>
       {/* THE ONE SIGNAL THAT IS NOT A COLOR, which is why it is here rather than a third shade
-      of the club's accent. Everything else marking a selection on this tile is that accent
+      of the team's accent. Everything else marking a selection on this tile is that accent
       at some strength, and the accent is already spoken for by the share bar behind it; a
       reader who cannot separate two strengths of the same hue, for whatever reason, would
       have nothing at all to go on. A tick is categorical. `aria-hidden` because `aria-checked`
@@ -544,9 +544,9 @@ function PickTile({ label, on, accent, share, showShare, onClick, badge, ariaLab
  *
  * THE SECOND STEP APPEARS WITH THE FIRST ANSWER, which is what turns one question of four or six
  * options into two questions of two or three. It also means a length is always read in the
- * chosen club's own color, directly under its name, so "in 3" never has to say whose.
+ * chosen team's own color, directly under its name, so "in 3" never has to say whose.
  *
- * A HALF-ANSWER IS NOT STORED. Choosing a club sets local state only; the row is written when
+ * A HALF-ANSWER IS NOT STORED. Choosing a team sets local state only; the row is written when
  * the length is chosen. The database holds sentences, not drafts, and a "Firebells in ?" in the
  * tally would be a pick nobody made.
  */
@@ -568,7 +568,7 @@ function SeriesQuestion({ series, bracket, state }: {
             question in the sheet that never said how long it runs. */}
         <SectionLabel>{`${series.label} · best of ${series.bestOf}`}</SectionLabel>
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', mt: 0.75, lineHeight: 1.4 }}>
-          Call both semifinals and this becomes the two clubs you sent through.
+          Call both semifinals and this becomes the two teams you sent through.
         </Typography>
       </Box>
     )
@@ -577,7 +577,7 @@ function SeriesQuestion({ series, bracket, state }: {
   const showShare = !!picked || !open
   const lengths = options.filter(o => o.teamId === activeTeam)
   const canPick = open && state.loaded && state.canPick
-  // Which end of the club row the answer is at, so the lengths can hang off the same edge. From
+  // Which end of the team row the answer is at, so the lengths can hang off the same edge. From
   // the LAST tile rather than from index 1, because the row is `teams.map` and the final's two
   // entrants come from a different function than a semifinal's.
   const activeSide = activeTeam && teams.length > 1 && teams[teams.length - 1].id === activeTeam
@@ -589,7 +589,7 @@ function SeriesQuestion({ series, bracket, state }: {
   const status = result ? (result === picked ? 'You got this one right.' : 'Decided.')
     : !open ? 'Under way, so this one is locked.'
       : !state.canPick ? 'Sign in above to call this one.'
-        : !activeTeam ? 'Pick a club.'
+        : !activeTeam ? 'Pick a team.'
           : draftTeam || !picked ? 'Now say how long.'
             : null
 
@@ -599,7 +599,7 @@ function SeriesQuestion({ series, bracket, state }: {
       <SectionLabel>{`${series.label} · best of ${series.bestOf}`}</SectionLabel>
       {bust && (
         <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'warning.main', mt: 0.4 }}>
-          The club you had is not in it. Call it again.
+          The team you had is not in it. Call it again.
         </Typography>
       )}
       <Box role={canPick ? 'radiogroup' : undefined} aria-label={`${series.label}: who wins`}
@@ -611,8 +611,8 @@ function SeriesQuestion({ series, bracket, state }: {
             label={t.name}
             on={activeTeam === t.id}
             accent={wpblAccent(t.id, dark)}
-            // A club's share is every way it could win, added up. The reader is choosing a club
-            // at this step, so the number beside it has to be about the club rather than about
+            // A team's share is every way it could win, added up. The reader is choosing a team
+            // at this step, so the number beside it has to be about the team rather than about
             // one of its scorelines.
             share={options.filter(o => o.teamId === t.id).reduce((n, o) => n + shares.share(o.choice), 0)}
             showShare={showShare}
@@ -623,10 +623,10 @@ function SeriesQuestion({ series, bracket, state }: {
       </Box>
 
       {activeTeam && lengths.length > 0 && (
-        // THE LENGTHS SIT ON THE CHOSEN CLUB'S SIDE. Pick the club on the right and they move
+        // THE LENGTHS SIT ON THE CHOSEN TEAM'S SIDE. Pick the team on the right and they move
         // right, so the second question is always under the answer to the first one and the row
         // points at its own subject. Left-aligned whatever was picked, the reader would have to take
-        // the association on trust every time they chose the club on the right.
+        // the association on trust every time they chose the team on the right.
         //
         // `flexWrap` because these do not stretch: three best-of-5 lengths at a 6rem floor want
         // 18rem plus gaps, which is more than a 320px phone has at the Large text setting.
@@ -655,13 +655,13 @@ function SeriesQuestion({ series, bracket, state }: {
 
       {/* WHAT TO DO NEXT, AND ONLY WHEN THERE IS SOMETHING TO SAY.
       A finished answer says nothing at all. A "Called." here would repeat the one state the
-      tiles already draw: the chosen club and the chosen length are both ringed, filled in
-      the club's color and ticked. A caption repeating that is a line of text under every
+      tiles already draw: the chosen team and the chosen length are both ringed, filled in
+      the team's color and ticked. A caption repeating that is a line of text under every
       answered question saying what the reader can see, and three of them is a third of the
       sheet.
 
       NOTHING ABOUT THE CROWD EITHER. A per-series headcount here would need, on the final, a
-      second sentence explaining that most of the people in its denominator had picked a club
+      second sentence explaining that most of the people in its denominator had picked a team
       that is not in this matchup, which is a paragraph of arithmetic under a control whose
       whole job is two taps. The sheet counts the votes once, at the top. */}
       {status && (
@@ -749,7 +749,7 @@ function PickemSheet({ bracket, state, onClose }: {
       eyebrow="Call the postseason"
       // A PHONE SHEET'S WIDTH IS NOT A DESKTOP DIALOG'S. Above `sm` this stops being a sheet and
       // becomes a centered card, and a raw 460px cap there holds type scaled up for the desktop:
-      // three questions in a column narrower than the bracket card's own middle third, with club
+      // three questions in a column narrower than the bracket card's own middle third, with team
       // names ellipsing inside tiles that have room to spare on either side of the dialog.
       // `chromePx` because a dialog's cap is structure, so it rides the desktop chrome scale and
       // not the reader's text size, which the type inside it is already riding.
@@ -764,13 +764,13 @@ function PickemSheet({ bracket, state, onClose }: {
       }
     >
       {/* THE TWO SEMIFINALS SIT SIDE BY SIDE ON A DESKTOP, and everything else spans. They are
-          the same question asked twice, of two independent pairs of clubs, so they are the one
+          the same question asked twice, of two independent pairs of teams, so they are the one
           pair of rows here that reads as well across as down. The final is not: it is asked
-          about the two clubs those answers send through, so it stays below both of them, in
+          about the two teams those answers send through, so it stays below both of them, in
           reading order, at full width, which is also what a best-of-5's three lengths want.
 
-          `md` AND NOT `sm`, even though `sm` is where this stops being a phone sheet. A club
-          tile is a badge and a full club name, and "San Francisco Firebells" does not fit in
+          `md` AND NOT `sm`, even though `sm` is where this stops being a phone sheet. A team
+          tile is a badge and a full team name, and "San Francisco Firebells" does not fit in
           half of a 600px dialog: the split has to wait for a width that can pay for it, which
           is also the width at which the cap below stops being the viewport. */}
       <Box sx={{
@@ -797,7 +797,7 @@ function PickemSheet({ bracket, state, onClose }: {
         )}
         {/* THE ONE PLACE THE WALL APPEARS, and it appears after the questions are visible
             rather than in front of them. A reader who is not signed in still reads the
-            clubs, the formats and the deadline; what they cannot do is answer. */}
+            teams, the formats and the deadline; what they cannot do is answer. */}
         {!state.canPick && (
           <Box
             {...pressable(state.signIn)}

@@ -7,7 +7,7 @@
  * 403 from a GitHub Actions runner. Seven scheduled runs, seven failures. Supabase's egress
  * is not challenged: probed with pg_net before any of this was written, all three answer 200,
  * the feed included at its full size. That last part is why this is a real fix rather than a
- * degraded one, since bodies are where players, clubs, the game link and the clip count all
+ * degraded one, since bodies are where players, teams, the game link and the clip count all
  * come from.
  *
  * The sync itself is src/wpbl/substackSync.ts, shared with the npm script so the matching

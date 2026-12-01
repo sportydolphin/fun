@@ -5,7 +5,7 @@ import { isBunt, isSacBunt } from './sacrifice'
  * One pitcher's work in one half-inning, built from the play log: the finder's third grain.
  *
  * WHY A LINE AND NOT A QUERY OVER PLAYS. The finder already knows how to filter, sort, tally and
- * cut lines by club, opponent, venue and season scope, and every one of those reads `game_id`,
+ * cut lines by team, opponent, venue and season scope, and every one of those reads `game_id`,
  * `player_id` and `team_id` off a row. Folding the plays into rows of that shape once means "three
  * strikeouts in an inning" runs through the same engine as "five strikeouts in a game", tally and
  * all, instead of a second engine that has to be kept in step with it.
@@ -42,7 +42,7 @@ export interface InningPitchingLine {
   game_id: string
   /** The pitcher. */
   player_id: string
-  /** The club IN THE FIELD, which is the pitcher's that day. A play names only the batting side. */
+  /** The team IN THE FIELD, which is the pitcher's that day. A play names only the batting side. */
   team_id: string | null
   inning: number
   half: 'top' | 'bottom'
@@ -106,8 +106,8 @@ const halfKey = (p: Pick<RunValuePlay, 'game_id' | 'inning' | 'half'>) => `${p.g
 /**
  * Every pitcher's half-innings in the plays handed in.
  *
- * `games` names the club in the field and says which half-inning ended a game and how. A play
- * whose game is missing is skipped: without it there is no club to file the line under, and the
+ * `games` names the team in the field and says which half-inning ended a game and how. A play
+ * whose game is missing is skipped: without it there is no team to file the line under, and the
  * finder would drop the line anyway, since it keeps only the games it holds.
  *
  * Order is not assumed: the rows are sorted by game and sequence on the way in, because every out
@@ -237,7 +237,7 @@ export interface PlateAppearanceLine {
   half: 'top' | 'bottom'
   batter_id: string | null
   pitcher_id: string | null
-  /** The batting club, and the club in the field. */
+  /** The batting team, and the team in the field. */
   batting_team: string | null
   fielding_team: string | null
   /** The feed's event, as a box score abbreviates it ("HR", "K", "BB"); null when it named none. */
@@ -270,7 +270,7 @@ export interface PlateAppearanceLine {
   /**
    * RUNS OF PLAYS, each counted ONCE, on the run's last plate appearance and zero everywhere else, so
    * "back-to-back home runs" matches a run of three once rather than twice, and the board's highest
-   * first order lists the longest run first. `hrrow`: the batting club's home runs in a row within the
+   * first order lists the longest run first. `hrrow`: the batting team's home runs in a row within the
    * half-inning (a solo one is 1). `krow` and `retired`: the pitcher's strikeouts and batters retired
    * in a row within the game, across innings.
    */
@@ -362,7 +362,7 @@ function rbiOnPlay(p: RunValuePlay, runs: number): number {
   return m ? Math.min(Number(m[1] ?? 1), runs) : 0
 }
 
-/** Every plate appearance in the plays handed in. `games` says which club is in the field and how a
+/** Every plate appearance in the plays handed in. `games` says which team is in the field and how a
  *  game ended (for the walk-off); a play whose game is missing is skipped, as above. */
 function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games: LeagueGame[]): PlateAppearanceLine[] {
   const gameById = new Map(games.map(g => [g.id, g]))
@@ -439,14 +439,14 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
 }
 
 /**
- * One club's half-inning at the plate: "innings with 5+ runs", "two-out rallies", comebacks.
+ * One team's half-inning at the plate: "innings with 5+ runs", "two-out rallies", comebacks.
  *
  * THE BATTING SIDE'S INNING, where `InningPitchingLine` is the fielding side's pitcher's. One line per
- * half-inning, whoever pitched it, filed under the club batting. It carries the batting line's own
+ * half-inning, whoever pitched it, filed under the team batting. It carries the batting line's own
  * property names (`r`, `h`, `hr`, `bb`, `so`, and `ab`/`sh` so a plate-appearance sum reads as on a
  * box-score line), so the finder's Hitting fields read it unchanged.
  *
- * THE SCORE IS THE LOG'S OWN RUNNING SUM, from the first play of the game. `trail` is how far the club
+ * THE SCORE IS THE LOG'S OWN RUNNING SUM, from the first play of the game. `trail` is how far the team
  * was behind as the half began, and `tooklead` whether it ended the half in front having started it
  * level or behind: a comeback is both. A game whose log is missing runs (runExpectancy.ts says how
  * that happens) runs its sum short from that point, so a lead read off it can be wrong there; the line
@@ -456,7 +456,7 @@ export interface TeamInningLine {
   /** `${game_id}|${inning}|${half}`. */
   id: string
   game_id: string
-  /** The club batting. */
+  /** The team batting. */
   team_id: string
   inning: number
   half: 'top' | 'bottom'
@@ -480,12 +480,12 @@ export interface TeamInningLine {
   r2: number
   /** Runs behind as the half began; zero when level or ahead. */
   trail: number
-  /** One when the club started the half level or behind and ended it in front. */
+  /** One when the team started the half level or behind and ended it in front. */
   tooklead: number
-  /** The score as the half began, the club's runs and its opponent's, off the same running sum as
+  /** The score as the half began, the team's runs and its opponent's, off the same running sum as
    *  `trail`; the score after is `start.us + r` to `start.them`, since only one side bats in a half. */
   start?: { us: number; them: number }
-  /** The club's runners: bases stolen (home among them), caught stealing and picked off (`runnerEvents`). */
+  /** The team's runners: bases stolen (home among them), caught stealing and picked off (`runnerEvents`). */
   sb: number
   sbh: number
   cs: number
@@ -502,7 +502,7 @@ export interface FielderSource {
   starts: { game_id: string; team_id: string | null; player_id: string; position: string | null; started: boolean }[]
   /** The player a name is, or null. Names are unique in the league (checked Nov 7, 2026). */
   byName: (name: string) => string | null
-  /** The club a player played for in a game, off that game's lines. */
+  /** The team a player played for in a game, off that game's lines. */
   teamOf: (gameId: string, playerId: string) => string | null
 }
 
@@ -523,19 +523,19 @@ export interface FielderSource {
  * leaves that play uncredited rather than guessed. Against 2026's box scores: see the tests.
  */
 export interface FieldingInningLine {
-  /** `${game_id}|${inning}|${half}|${player_id}`, or without the player for a club's. */
+  /** `${game_id}|${inning}|${half}|${player_id}`, or without the player for a team's. */
   id: string
   game_id: string
-  /** The fielder. On a club's line, unset: the engine files it under the club. */
+  /** The fielder. On a team's line, unset: the engine files it under the team. */
   player_id?: string
-  /** The club in the field. */
+  /** The team in the field. */
   team_id: string
   inning: number
   half: 'top' | 'bottom'
   /** The fielder's first play in the half: where Game Center opens. */
   sequence: number
   /** Where the fielder was playing at their first play of the half, as the position's number (1 to 9).
-   *  Zero on a club's line, which is every position. */
+   *  Zero on a team's line, which is every position. */
   pos: number
   po: number
   a: number
@@ -577,10 +577,10 @@ function outsIn(clause: string): { po: string[]; a: string[] } {
   return { po, a }
 }
 
-/** One pass over the plays: every fielder's half-innings, and every club's in the field. */
+/** One pass over the plays: every fielder's half-innings, and every team's in the field. */
 function buildFieldingPass(plays: RunValuePlay[], games: LeagueGame[], src: FielderSource): { fielders: FieldingInningLine[]; clubs: FieldingInningLine[] } {
   const gameById = new Map(games.map(g => [g.id, g]))
-  // Who is at each position, per club in each game, as of the play being read.
+  // Who is at each position, per team in each game, as of the play being read.
   const align = new Map<string, Map<string, string>>()
   const at = (game: string, team: string) => {
     const key = `${game}|${team}`
@@ -666,7 +666,7 @@ export function fieldingInningLines(plays: RunValuePlay[], games: LeagueGame[], 
   return fieldingPass(plays, games, src).fielders
 }
 
-/** Every club's half-innings in the field: each charge counted, placed on a fielder or not. */
+/** Every team's half-innings in the field: each charge counted, placed on a fielder or not. */
 export function clubFieldingInningLines(plays: RunValuePlay[], games: LeagueGame[], src: FielderSource): FieldingInningLine[] {
   return fieldingPass(plays, games, src).clubs
 }
@@ -677,7 +677,7 @@ const foldName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 /**
  * WHO A RUNNER'S CLAUSE IS ABOUT. The log names a runner only by name ("Hyeonah Kim out at second c to
  * ss, picked off"), never by id. But every runner reached base as a batter, and the log gives each
- * batter's name AND id, so the names a club sent to the plate in a game are the runners it can have,
+ * batter's name AND id, so the names a team sent to the plate in a game are the runners it can have,
  * and a clause is the runner whose name it starts with (the longest, so "Kim" never beats "Hyeonah
  * Kim"). A pinch runner who never batted is not among them and stays unnamed, which costs that one
  * play rather than guessing. On 2026's log every pickoff resolves (6 of 6).

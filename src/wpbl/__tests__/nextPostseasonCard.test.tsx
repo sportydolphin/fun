@@ -41,7 +41,7 @@ describe('the next game when the feed has none', () => {
     expect(screen.getByText(/Semifinal A · Game 1 of 3/)).toBeTruthy()
   })
 
-  it('draws both clubs once their seeds are settled', () => {
+  it('draws both teams once their seeds are settled', () => {
     draw([row()])
     expect(screen.getByText('San Francisco Firebells')).toBeTruthy()
     expect(screen.getByText('Boston Hunters')).toBeTruthy()
@@ -56,7 +56,7 @@ describe('the next game when the feed has none', () => {
   })
 
   // A pairing can close before the seeds inside it do: on Sep 5, 2026 New York and Los Angeles
-  // were certain to play each other and still arguing over 2 and 3. Both clubs get named, so
+  // were certain to play each other and still arguing over 2 and 3. Both teams get named, so
   // the card looks as settled as the other semifinal and the order it prints is a guess.
   it('says so when the pairing is settled and the seeding is not', () => {
     draw([row({ seedOrderTbd: true })])

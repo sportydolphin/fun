@@ -700,7 +700,7 @@ export function HealthGroup({ health, children }: { health: OpsHealth; children?
               : 'No payroll data. Run npm run payrolls'}
             value={<StatusPill {...(payroll ? payrollStatus(payroll.updated_at) : IDLE)} />}
           />
-          {/* Generic heartbeat jobs — the crons that had no health surface until they started
+          {/* Generic heartbeat jobs: the crons that had no health surface until they started
               writing cron_heartbeats. A job with no row yet reads "Not yet run", not green. */}
           {HEARTBEAT_CHECKS.map(c => {
             const b = heartbeats.find(x => x.job === c.job)

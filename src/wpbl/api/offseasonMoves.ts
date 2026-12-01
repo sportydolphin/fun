@@ -3,7 +3,7 @@ import type { WpblRosterMove } from '../types'
 import { safe, once, isFreshSlow, ownerWrite } from './core'
 
 // Roster moves (wpbl_roster_moves): the re-signings and trades, and later the draft and free agency, recorded
-// by hand from /admin. One small table, read whole: a season is at most a few dozen rows per club.
+// by hand from /admin. One small table, read whole: a season is at most a few dozen rows per team.
 
 let movesCache: { data: WpblRosterMove[]; at: number } | null = null
 

@@ -4,7 +4,7 @@
 // one whose games already led the stars on the box scores a reader opens from the same card.
 //
 // The CHAMPION'S player only. The league names no finals MVP, so this is ours, and a "Star of the
-// final" from the club that lost it reads as a mistake on a card headed by the champion.
+// final" from the team that lost it reads as a mistake on a card headed by the champion.
 //
 // Pure: lines in, one result out. No supabase, no React.
 

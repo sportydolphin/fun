@@ -200,7 +200,7 @@ function SituationPanel({ game, s, away, home, last, teams, batting, pitching, n
   }
 
   const accent = wpblAccent(s.battingTeam.id, dark)
-  // The club in the field is the other one, and therefore the pitcher's. Read off the half
+  // The team in the field is the other one, and therefore the pitcher's. Read off the half
   // rather than off the feed, whose situation names only the batting side.
   const fielding = s.battingTeam.id === away.id ? home : away
 
@@ -709,9 +709,9 @@ function LastPlay({ play, teams, names, onOpenPlayer }: {
  * batting line under this batter's face and links her name to somebody else's page.
  *
  * So the search runs twice. Across both rosters first, which answers almost every case. If that
- * is ambiguous it narrows to the club the feed says she is playing for, which is what makes a
+ * is ambiguous it narrows to the team the feed says she is playing for, which is what makes a
  * shared name resolvable in the case that actually occurs: a traded player is one person with
- * two roster rows, and only one of those clubs is batting this half-inning. Still ambiguous
+ * two roster rows, and only one of those teams is batting this half-inning. Still ambiguous
  * after that and it resolves to NOBODY, and the panel prints the name the feed sent with no
  * line and no link, which is what it was always going to print anyway.
  *
@@ -750,7 +750,7 @@ export function lineFor<T extends { player_id: string }>(
  * SF's Andréanne Leblanc was pitching and the only surface that knew it was the box score, which
  * had entered her line and was updating it pitch by pitch. So it is the box score or nothing.
  *
- * The current pitcher is the fielding club's line with the latest `created_at`. The ingest
+ * The current pitcher is the fielding team's line with the latest `created_at`. The ingest
  * upserts pitching lines on (game_id, player_id) rather than deleting and reinserting them, so a
  * line's `created_at` is when that pitcher FIRST appeared, and the last to appear is the one
  * throwing now. GameDetail fetches these with `select('*')` so `created_at` is present here;

@@ -25,7 +25,7 @@ describe('healthAlerts: ingest', () => {
     expect(keys({ ingest: freshIngest({ ok: false }) })).toContain('ingest-down')
   })
 
-  it('names the errors when a run failed on them (contract breaks, unmapped clubs)', () => {
+  it('names the errors when a run failed on them (contract breaks, unmapped teams)', () => {
     // The ingest sets ok:false on any summary error since Oct 2026, so a failed run is no longer
     // only an outage, and the page has to say which.
     const [alert] = healthAlerts({ ingest: freshIngest({

@@ -233,7 +233,7 @@ export function NotificationBell({ onNavigate }: { onNavigate: (url: string) => 
                       {timeAgo(n.createdAt)}
                     </Typography>
                   </Box>
-                  {/* A 0.8rem glyph with 2px of padding was a ~16px target — half the 32px
+                  {/* A 0.8rem glyph with 2px of padding was a ~16px target, half the 32px
                       a thumb needs, sitting right beside the row's own tap area, so dismissing
                       one reliably opened it instead. Now 32px square, with the icon still
                       small so the row doesn't look heavier. */}

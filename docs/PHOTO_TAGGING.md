@@ -56,8 +56,8 @@ its first tag). [`20261021000000_photo_tagging_open_by_default.sql`](../scripts/
   table. A blocked caller is told the call worked and nothing is stored, so there is nothing to
   rotate on. Blocking also rejects whatever that caller had waiting.
 - **The picker is a search box over the closed list, not MUI Autocomplete**, on the fan-award
-  ballot's pattern (`searchPlayers`, which also answers a jersey number: "#7"), with club chips that
-  list a roster, a "whole club" option for team photos and the reader's recent picks. The actions
+  ballot's pattern (`searchPlayers`, which also answers a jersey number: "#7"), with team chips that
+  list a roster, a "whole team" option for team photos and the reader's recent picks. The actions
   sit above the list so a long roster never pushes them away.
 - **The owner's side** is [`AdminPhotoTagging.tsx`](../src/wpbl/AdminPhotoTagging.tsx), mounted in
   `AdminPhotos.tsx`: an Open toggle on every photo (behind a confirm, since opening is publishing
@@ -106,7 +106,7 @@ so they can say who is in them", and every decision below follows from that.
 In, for the first version:
 
 - `/wpbl/photos/tag`: one photo at a time, pick who is in it from a closed list (the 118 players,
-  the figures, the clubs), submit, next. No sign-in.
+  the figures, the teams), submit, next. No sign-in.
 - Picks land as **suggestions, never tags.** The owner confirms each in `/admin`.
 - An owner gate, `open_for_tagging`: a screen, not a publish.
 - A report button on every photo in the queue.
@@ -227,9 +227,9 @@ next.
   the fold on a phone.
 - "Who's in this photo?": MUI Autocomplete rather than admin's `SubjectPicker`, which is not a
   real combobox and would fail axe on a public page. Each option shows the portrait, jersey number
-  and club, because a number and a cap are how a fan recognizes a player in a photo. Names go
+  and team, because a number and a cap are how a fan recognizes a player in a photo. Names go
   through `NameText`, so a long one shortens to "F. Last", never cut mid-name.
-- Club chips to narrow the list, and the reader's recent picks as one-tap chips.
+- Team chips to narrow the list, and the reader's recent picks as one-tap chips.
 - **Submit & next**, **Skip**, **I don't recognize anyone** (a skip, recorded only as an event),
   and **Report** behind a menu.
 - A progress line ("38 of 115 photos have a name") and a finished state pointing to the gallery.

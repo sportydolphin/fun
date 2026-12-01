@@ -5,7 +5,7 @@ import { TYPE_SCALE } from './card'
 import { chromePx } from './scale'
 
 /**
- * A club's logo in a ringed circle: the one badge both sections draw.
+ * A team's logo in a ringed circle: the one badge both sections draw.
  *
  * ONE DRAWING BECAUSE MLB HAD FIFTEEN. `LogoBubble`, two unrelated components both called
  * `TeamLogo`, and a dozen circles written inline (the schedule strip, the predictor, the live card,
@@ -19,7 +19,7 @@ import { chromePx } from './scale'
  * Its width follows the size, so a 16px badge in a table row and a 48px one in a game header are
  * the same drawing at two sizes rather than two drawings.
  *
- * `size` is chrome px, not type: it follows `--app-chrome`, and a club badge does not grow when a
+ * `size` is chrome px, not type: it follows `--app-chrome`, and a team badge does not grow when a
  * reader turns Large text on. A breakpoint object is allowed for the few that change size on a
  * phone; the ring takes the smallest.
  */
@@ -30,7 +30,7 @@ export function ClubBadge({
   size: number | Partial<Record<'xs' | 'sm' | 'md', number>>
   /** The logo. Absent, or failing to load, the badge shows `alt` instead. */
   src?: string
-  /** Also the fallback text, so keep it the club's abbreviation. */
+  /** Also the fallback text, so keep it the team's abbreviation. */
   alt: string
   bg: string
   ring: string | ((t: Theme) => string)
@@ -39,12 +39,12 @@ export function ClubBadge({
   /** `cover` for finished lockups that fill the circle, `contain` for knockouts on the fill. */
   fit?: 'contain' | 'cover'
   logoScale?: number
-  /** A per-club crop (MLB's `teamLogoCrop`). */
+  /** A per-team crop (MLB's `teamLogoCrop`). */
   logoTransform?: string
   fallbackInk?: string
   /** A selection ring outside the edge, in this color. */
   highlight?: string
-  /** The club is already named in text beside the badge, so a screen reader should not hear it
+  /** The team is already named in text beside the badge, so a screen reader should not hear it
    *  twice. */
   decorative?: boolean
 }) {
