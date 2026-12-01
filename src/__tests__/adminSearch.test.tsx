@@ -26,10 +26,21 @@ const log: SearchLog = {
 }
 
 const fetchSearchLog = vi.fn(async (..._a: unknown[]) => log)
+const wk = (q: string, week: string, browsers = 1) => ({
+  week, section: 'wpbl', q, events: browsers, browsers, last_at: `${week}T12:00:00Z`, first_at: `${week}T12:00:00Z`,
+})
+const misses = {
+  excluded_browsers: 3,
+  weeks: ['2026-11-30', '2026-11-23'],
+  misses: [wk('whitmore first hr', '2026-11-30', 2), wk('sato first hr', '2026-11-30'), wk('most walks in a game', '2026-11-30'), wk('triple play', '2026-11-23')],
+}
 vi.mock('../lib/analyticsAdmin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/analyticsAdmin')>()
-  return { ...actual, fetchSearchLog: (...a: unknown[]) => fetchSearchLog(...a) }
+  return { ...actual, fetchSearchLog: (...a: unknown[]) => fetchSearchLog(...a), fetchSearchMisses: async () => misses }
 })
+vi.mock('../wpbl/api', () => ({
+  fetchWpblAllPlayers: async () => [{ id: 1, name: 'Kelsie Whitmore' }, { id: 2, name: 'Ayami Sato' }],
+}))
 
 beforeEach(() => { fetchSearchLog.mockClear(); localStorage.clear() })
 
@@ -56,5 +67,15 @@ describe('AdminSearch', () => {
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Only browser aaa111' })[0])
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
+  })
+
+  it('groups a week of misses by phrasing, marks what reads now, and steps back a week', async () => {
+    render(<AdminSearch />)
+    expect(await screen.findByText('[player] first hr')).toBeInTheDocument()
+    expect(screen.getByText('Nov 30–Dec 6')).toBeInTheDocument()
+    expect(await screen.findByText(/^WPBL · New · Reads now · “most walks in a game”/, undefined, { timeout: 5000 })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Earlier week' }))
+    expect(await screen.findByText('triple play')).toBeInTheDocument()
+    expect(screen.queryByText('[player] first hr')).not.toBeInTheDocument()
   })
 })

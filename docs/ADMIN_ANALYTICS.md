@@ -18,6 +18,8 @@ tab?" doesn't mean opening the Supabase SQL editor.
 | SQL: the MLB card | [`20260928073655_admin_mlb_usage_rpc.sql`](../scripts/migrations/20260928073655_admin_mlb_usage_rpc.sql) |
 | SQL: the Search box card | [`20261014060457_add_admin_search_palette_rpc.sql`](../scripts/migrations/20261014060457_add_admin_search_palette_rpc.sql) + [`20261014183000_add_palette_missed_queries.sql`](../scripts/migrations/20261014183000_add_palette_missed_queries.sql) |
 | SQL: the Search tab | [`20261120091845_add_admin_search_log_rpc.sql`](../scripts/migrations/20261120091845_add_admin_search_log_rpc.sql) + [`20261120092204_admin_search_log_takes_a_section.sql`](../scripts/migrations/20261120092204_admin_search_log_takes_a_section.sql) |
+| SQL: the misses digest | [`20261130180000_add_admin_search_misses.sql`](../scripts/migrations/20261130180000_add_admin_search_misses.sql) |
+| The misses digest's grouping | [`src/lib/searchMissDigest.ts`](../src/lib/searchMissDigest.ts) and [`src/searchMissReads.ts`](../src/searchMissReads.ts), tested in [`searchMissDigest.test.ts`](../src/__tests__/searchMissDigest.test.ts) |
 | The Search tab | [`src/AdminSearch.tsx`](../src/AdminSearch.tsx), tested in [`adminSearch.test.tsx`](../src/__tests__/adminSearch.test.tsx) |
 | The search box and its events | [`src/CommandPalette.tsx`](../src/CommandPalette.tsx), opened from [`src/App.tsx`](../src/App.tsx) |
 | MLB Home card seen / used | [`src/mlb/components/TrackedCard.tsx`](../src/mlb/components/TrackedCard.tsx) |
@@ -50,6 +52,18 @@ it goes on this page. Don't start a second surface.
 **The Search tab** (Nov 20, 2026) is its own group, beside Audience, because the owner is about half
 of every search event and the Audience cards count them all. It reads `admin_search_log` alone, with
 its own range, section and "Exclude me" chips (on by default, remembered per browser).
+
+**The misses digest** (Nov 30, 2026) is the Search tab's first card, "Misses by week": one week of
+the text the box offered nothing for, from `admin_search_misses` (12 weeks, Monday to Sunday in the
+browser's zone, the same section and "Exclude me" chips). It is how the next readers get picked
+from April, when stat questions start. The browser groups the phrasings by shape: a roster name, a
+team, a year and a number each become a slot, so "Whitmore first hr" and "Sato first hr" are one
+row, "[player] first hr", counted by browsers. Text still being typed when the box closed ("can",
+"cana") folds into the phrasing it became ("canada"). **New** means no phrasing of that shape
+missed in any earlier week, before the window too (`first_at` is each text's first miss ever).
+**Reads now** means today's question readers answer it (`readsNow`, the readers the palette runs,
+in its order), so a miss answered by a reader built since is marked rather than built twice. It
+checks the question readers only: a name the box now finds is not marked.
 
 **Three groups, not one scroll** (Aug 20, 2026). The page had grown to seventeen stacked
 cards mixing three unrelated jobs, with the range and league filters at the top implying they
