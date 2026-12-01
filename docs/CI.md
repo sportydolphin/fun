@@ -313,11 +313,12 @@ from "/" or the tap to the field is printed but not judged: on the replay it mov
 runs to fail on.
 
 It runs on a production build, never the dev server, whose React is many times slower. CI's runner at
-1x is about a desktop at `--cpu 4`, so reproduce a CI number locally with:
+1x did about twice a fast desktop's work a key on its first run (Nov 30, 2026), so compare a local
+run at `--cpu 2`, not the `--cpu 4` the layout checks use:
 
 ```bash
 npx vite build && npx vite preview --port 4173
-npm run sweep -- --replay --search-speed --cpu 4 --base http://localhost:4173
+npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173
 ```
 
 A phrase with no rows fails too: an empty box is fast and proves nothing. A new reader the box runs
