@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         short: 'Keyboard: focus stays in sight',
-        full:  'Tabbing through a page no longer leaves the focused control under the pinned toolbar, a board’s control bar or the video on Watch. The date pickers, the game strip arrows, the award winners and the Watch cards show a focus ring, and the team search on Charts closes when focus leaves it. Closing a player opened from Players, a chart or the draft board puts focus back where it was.',
+        full:  'Tabbing through a page no longer leaves the focused control under the pinned toolbar, a board’s control bar or the video on Watch. The date pickers, the game strip arrows, the award winners the Watch cards and the search box’s field show a focus ring, and the team search on Charts closes when focus leaves it. Closing a player opened from Players, a chart or the draft board puts focus back where it was.',
       },
       {
         short: 'Zoomed in: Teams, team pages and Open data fit',

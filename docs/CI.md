@@ -20,7 +20,7 @@ checks that board filters survive a reload and Back ([below](#filters-survive-a-
 also in about a minute. `layout search-speed` types questions into the search box and fails over its
 speed budget ([below](#search-speed)). `layout seasons-1` to `seasons-8` sweep the pages a second season changes
 ([below](#a-second-season)). `layout firefox-1` to `firefox-8`, `zoom-1` and `zoom-2`, and
-`keyboard-1` and `keyboard-2` run the same pages in Firefox, zoomed in and by keyboard
+`keyboard-1` to `keyboard-8` run the same pages in Firefox, zoomed in and by keyboard
 ([below](#firefox-zoom-and-the-keyboard)). Four slices took about 9
 minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits; eight slices, and the
 loading-shift check at the default text size only, brought that down without shortening a wait.
@@ -380,7 +380,10 @@ Chrome window at four widths never sees:
   has no focus, so Chrome's pages run with focus emulation and Firefox's are brought forward.
 
 CI runs them as `layout firefox-1` to `firefox-8`, `layout zoom-1` and `zoom-2`, and `layout
-keyboard-1` and `keyboard-2`, all from the same fixture.
+keyboard-1` to `keyboard-8`, all from the same fixture. The keyboard pass is the slow one, about 9s a
+page load (up to 150 Tab stops, each screenshotted focused and blurred), so two slices ran past the
+job's 12 minutes. On Linux, CI passes the runner's Firefox by path (`SWEEP_FIREFOX`): the
+`moz-firefox` channel looks only at `/snap/bin/firefox`, and the runner's is not a snap.
 
 ## Looking at a page without the preview pane
 
