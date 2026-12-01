@@ -32,6 +32,9 @@ import { navigate } from '../../nav'
 import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season'
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
+
+/** Words after a name that ask for no more than the player's page. */
+const PAGE_WORDS_AFTER_NAME = /\s+(?:stats|statistics|numbers|profile|page|player page|card|bio|info)\s*$/i
 import { wpblPageContext } from '../searchContext'
 
 /** The empty result list, one array for good: the bridge compares by identity, and a fresh `[]`
@@ -402,14 +405,21 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       return { q: raw.toLowerCase(), players: p, teams: [] as WpblTeam[], forgiving: false }
     }
     // Folded on both sides: a plain lowercase let "Andreanne" miss "Andréanne" here while the
-    // Discord box (playerSearch.ts) and the compare resolver below already found her.
-    const q = foldName(raw)
+    // Discord box (playerSearch.ts) and the compare resolver below already found her. A word that
+    // only asks for the player's page ("yonetani stats", "whitmore profile") is the name alone: it
+    // found nothing until Dec 1, 2026 (search scorecard).
+    const q = foldName(raw.replace(PAGE_WORDS_AFTER_NAME, ''))
     if (q.length < 2) return null
     // Ranked, not roster order: the six rows shown are the six best, so "le" opens on Leblanc
     // rather than on whoever sorts first with an "le" somewhere inside.
     const n = matchNewcomers(raw, newcomers)
-    let p = rankHeaderMatches(raw, players, tieWeight)
-    let t = teams.filter(tm => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).includes(q))
+    let p = rankHeaderMatches(q, players, tieWeight)
+    // Every word on a word of the team's names, in any order: "la queens" is the city's letters and
+    // the nickname, which no single substring of "los angeles queens la" holds (it missed until
+    // Dec 1, 2026, search scorecard).
+    const teamWords = (tm: WpblTeam) => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).split(' ')
+    let t = teams.filter(tm => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).includes(q)
+      || (q.includes(' ') && q.split(' ').every(w => teamWords(tm).some(x => x.startsWith(w)))))
     // A slip ("Whitmor", "Firebels"): the forgiving pass, and only once the exact one found nothing,
     // so a correct spelling is never crowded by near misses (src/lib/fuzzyName.ts).
     // A draft pick found by name counts as found: the pass would add near misses beside the answer.

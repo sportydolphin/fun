@@ -53,3 +53,14 @@ describe('matchRanges', () => {
     expect(show('Kelsie Whitmore', 'zz')).toEqual([])
   })
 })
+
+describe('fuzzyMatches, fewest slips first', () => {
+  // Search scorecard, Dec 1, 2026: one swap and two changed letters tied, and the roster's order won.
+  const roster = ['Ayuri Shimano', 'Gigi Schiano', 'Madison Willan', 'Molly Paddison', 'Samaria Benítez', 'Denae Benites']
+  const top = (q: string) => fuzzyMatches(roster, q, n => [n])[0]
+  it('puts the name one swap away ahead of one two letters away', () => {
+    expect(top('scihano')).toBe('Gigi Schiano')
+    expect(top('padidson')).toBe('Molly Paddison')
+    expect(top('beintes')).toBe('Denae Benites')
+  })
+})

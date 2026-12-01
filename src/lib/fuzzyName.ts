@@ -50,13 +50,16 @@ export function editDistance(a: string, b: string, max: number): number {
 }
 let ROW: number[] = [], PREV: number[] = [], PREV2: number[] = []
 
-/** How well one typed word fits one word of a name: 3 for its start, 2 for a slip of the whole word,
- *  1 for a slip of its start (a name still being typed, with a slip in it), 0 for no fit. */
+/** How well one typed word fits one word of a name: 3 for its start, 2 for one slip of the whole
+ *  word and 1.5 for two, 1 for a slip of its start (a name still being typed, with a slip in it), 0
+ *  for no fit. The fewer slips win: "scihano" is one swap from Schiano and two letters from Shimano,
+ *  and until Dec 1, 2026 the two tied and the roster's order picked Shimano (search scorecard). */
 function wordFit(typed: string, word: string): number {
   if (word.startsWith(typed)) return 3
   const max = allowance(typed.length)
   if (!max) return 0
-  if (editDistance(typed, word, max) <= max) return 2
+  const d = editDistance(typed, word, max)
+  if (d <= max) return d <= 1 ? 2 : 1.5
   if (word.length > typed.length && editDistance(typed, word.slice(0, typed.length), max) <= max) return 1
   return 0
 }

@@ -65,6 +65,20 @@ describe('a ranking among one position or role', () => {
   })
 })
 
+// "highest fielding percentage" offered only the glossary (search scorecard, Dec 1, 2026).
+describe('fielding percentage, ranked', () => {
+  it('opens the fielding table on FPCT, either end', () => {
+    expect(positionRankSuggestions('wpbl', 'highest fielding percentage')[0]).toMatchObject({
+      title: 'Highest fielding percentage', href: '/wpbl/stats?board=players&side=fielding&sort=fpct&dir=desc',
+    })
+    expect(positionRankSuggestions('wpbl', 'worst fpct')[0]).toMatchObject({ title: 'Lowest fielding percentage' })
+  })
+  it('leaves a name or a section without the table alone', () => {
+    expect(positionRankSuggestions('wpbl', 'whitmore fielding percentage')).toEqual([])
+    expect(positionRankSuggestions('mlb', 'highest fielding percentage')).toEqual([])
+  })
+})
+
 describe('the position filter', () => {
   it('drops what it does not know', () => {
     expect(parsePositionFilter('ss')).toBe('SS')

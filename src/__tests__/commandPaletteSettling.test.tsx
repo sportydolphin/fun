@@ -47,6 +47,29 @@ describe('while the answers arrive', () => {
     expect(screen.queryByRole('option', { name: n => /^Standings/.test(n) && !/^Standings\s*Page$/.test(n) })).not.toBeInTheDocument()
   })
 
+  // Dec 1, 2026: 10.4% of the prefixes the scorecard typed showed No match, nearly all a word or two
+  // past text that had an answer. The answer stays up for those, and Enter opens it.
+  it('keeps the answer to the words so far when new words find nothing yet', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    await user.type(screen.getByRole('combobox'), 'standings qq')
+    await waitFor(() => expect(screen.getByRole('listbox')).toHaveAttribute('data-state', 'carried'), { timeout: 2000 })
+    expect(screen.getByRole('option', { name: /Standings/ })).toBeInTheDocument()
+    expect(screen.queryByText(/^No match$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'false')
+  })
+
+  // A record for the second finish led the ranking for the first (scorecard, Dec 1, 2026).
+  it('leads with the likeliest finish of a word, whatever group its row is in', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    await user.type(screen.getByRole('combobox'), 'stolen')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Most stolen bases/)
+    await user.clear(screen.getByRole('combobox'))
+    await user.type(screen.getByRole('combobox'), 'strike')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Most strikeouts/)
+  })
+
   // The first Find row answered Never after `wait`: quick, it moves under the rows that happened;
   // late (Nov 30, 2026: 800ms on a matchup), the reader has seen it, so it stays where it is.
   const neverFirst = (wait: number) => vi.fn(async (href: string) => {

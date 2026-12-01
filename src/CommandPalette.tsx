@@ -179,6 +179,8 @@ const ENTER_WAIT_MS = 1500
 const NEVER_MOVE_MS = 400
 /** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
 const PREVIEW_DELAY_MS = 40
+/** Typed text compared as words: case and runs of spaces aside. */
+const foldTyped = (t: string) => t.toLowerCase().replace(/\s+/g, ' ')
 /** A phone's card waits for a pause in the typing. Its one card is the top row's, which changes with
  *  nearly every letter of a name, so at the desktop's wait each mid-word top row was read (a board
  *  load, a play-log lookup) and thrown away a key later, on the slowest CPU the box runs on. A thumb
@@ -250,7 +252,7 @@ function sameQuestionOnItsWay(a: string, b: string): boolean {
  * to an earlier spelling of the same question (`sameQuestionOnItsWay`) now stays, marked `stale`,
  * until its successor lands; text that starts over drops it at once.
  */
-function useHeldLookup<T>(text: string, key: string | null, ask: () => Promise<T | null>, delay: number, scope: unknown): { value: T; stale: boolean } | null {
+function useHeldLookup<T>(text: string, key: string | null, ask: () => Promise<T | null>, delay: number, scope: unknown, waiting?: Map<string, boolean>, name?: string): { value: T; stale: boolean } | null {
   const [got, setGot] = useState<{ text: string; key: string; value: T | null; scope: unknown } | null>(null)
   const askRef = useRef(ask)
   askRef.current = ask
@@ -263,6 +265,10 @@ function useHeldLookup<T>(text: string, key: string | null, ask: () => Promise<T
     }, delay)
     return () => { live = false; clearTimeout(t) }
   }, [text, key, delay, scope])
+  // Out until this key's answer is in, null or not: the list is not final while it is (`busy`), and
+  // until Dec 1, 2026 a slow one ("most steals of home" for "stolen") landed after the list looked
+  // done, so the row a reader saw lead depended on how fast the play log read.
+  if (waiting && name) waiting.set(name, key != null && !(got && got.key === key && got.scope === scope))
   if (key == null || !got || got.scope !== scope || got.value == null) return null
   if (got.key === key) return { value: got.value, stale: false }
   return sameQuestionOnItsWay(got.text, text) ? { value: got.value, stale: true } : null
@@ -271,6 +277,31 @@ function useHeldLookup<T>(text: string, key: string | null, ask: () => Promise<T
 interface Group { label: string; items: Item[]; onClear?: () => void; /** Two columns from `sm` up. */ grid?: boolean }
 
 interface PageEntry { label: string; hint?: string; href: string }
+
+/**
+ * THE LIKELIEST FINISH LEADS. While the box finishes a word, each group reads every finish, and the
+ * groups' own order put a record for the second finish above the ranking for the first: "stolen" led
+ * with Most steals of home over Most stolen bases, "strike" with Most strikes thrown over Most
+ * strikeouts (scorecard, Dec 1, 2026). So the groups holding finished rows trade places among
+ * themselves by their likeliest finish, and the rows inside each by theirs; every other group keeps
+ * its slot, and ties keep the usual order.
+ */
+function byFinish(groups: Group[], completions: readonly string[]): Group[] {
+  const rankOf = (i: Item) => {
+    const r = i.completes ? completions.indexOf(i.completes) : -1
+    return r < 0 ? Infinity : r
+  }
+  const best = (g: Group) => Math.min(...g.items.map(rankOf))
+  const slots = groups.map((g, i) => ({ g, i, r: best(g) })).filter(x => x.r !== Infinity)
+  if (slots.length === 0) return groups
+  const order = [...slots].sort((a, b) => a.r - b.r || a.i - b.i)
+  const out = [...groups]
+  slots.forEach((x, k) => {
+    const g = order[k].g
+    out[x.i] = { ...g, items: g.items.map((item, j) => ({ item, j })).sort((a, b) => rankOf(a.item) - rankOf(b.item) || a.j - b.j).map(x => x.item) }
+  })
+  return out
+}
 
 const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
   wpbl: [
@@ -783,10 +814,12 @@ export default function CommandPalette({ open, onClose, section, results: result
   const firstFinish = useMemo(() => (resolveFirsts && !typedFirst
     ? completions.find(c => parseFirstText(c, sectionClubs(section))) ?? null : null), [resolveFirsts, typedFirst, completions, section])
   const firstAsk = useMemo(() => typedFirst ?? (firstFinish ? parseFirstText(firstFinish, sectionClubs(section)) : null), [typedFirst, firstFinish, section])
+  // Which held lookups are still out for this text, written by each one as it renders (`busy`).
+  const heldWaiting = useMemo(() => new Map<string, boolean>(), [])
   // A beat after the last key like every other lookup: each ask walks a season's play log, and
   // "first home run" read as a first at every letter from "first h" on.
   const firsts = useHeldLookup(text, firstAsk && resolveFirsts ? JSON.stringify(firstAsk) : null,
-    () => (firstAsk && resolveFirsts ? resolveFirsts(firstAsk) : Promise.resolve(null)), settle, resolveFirsts)
+    () => (firstAsk && resolveFirsts ? resolveFirsts(firstAsk) : Promise.resolve(null)), settle, resolveFirsts, heldWaiting, 'firsts')
   // Video, game records and streaks: the section reads the words, so every settled text is asked, and
   // text that is none of them comes back empty without a read.
   // "league lo" asks the league's LOB% on the way to typing it: the one finished question this
@@ -794,21 +827,21 @@ export default function CommandPalette({ open, onClose, section, results: result
   const moreAsked = !resolveMore || text.trim().length < 3 ? null
     : parseLeagueText(text) ? text : completions.find(c => parseLeagueText(c)) ?? text
   const more = useHeldLookup(text, moreAsked,
-    () => (moreAsked != null && resolveMore ? resolveMore(moreAsked) : Promise.resolve(null)), settle, resolveMore)
+    () => (moreAsked != null && resolveMore ? resolveMore(moreAsked) : Promise.resolve(null)), settle, resolveMore, heldWaiting, 'more')
 
   // A plate-appearance record, answered with its plays the same way.
   const paAsk = useMemo(() => (resolvePaRecord ? paRecordQuestion(section, text) : null), [text, section, resolvePaRecord])
   const paRecords = useHeldLookup(text, paAsk && resolvePaRecord ? JSON.stringify(paAsk) : null,
-    () => (paAsk && resolvePaRecord ? resolvePaRecord(paAsk) : Promise.resolve(null)), settle, resolvePaRecord)
+    () => (paAsk && resolvePaRecord ? resolvePaRecord(paAsk) : Promise.resolve(null)), settle, resolvePaRecord, heldWaiting, 'paRecords')
 
   const gameAsk = useMemo(() => (resolveGames ? parseGameQuery(text, sectionClubs(section)) : null), [text, section, resolveGames])
   const gameRows = useHeldLookup(text, gameAsk ? JSON.stringify(gameAsk) : null,
-    () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames)
+    () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames, heldWaiting, 'gameRows')
   // "today", "live", "scores": the day's games with no team named. Until Dec 2026 these offered the
   // Scores page at best and nothing for "live", the first thing a reader types once a season starts.
   const slateAsk = useMemo(() => (resolveSlate ? parseSlateQuery(text) : null), [text, resolveSlate])
   const slate = useHeldLookup(text, slateAsk ? JSON.stringify(slateAsk) : null,
-    () => (slateAsk && resolveSlate ? resolveSlate(slateAsk) : Promise.resolve(null)), settle, resolveSlate)
+    () => (slateAsk && resolveSlate ? resolveSlate(slateAsk) : Promise.resolve(null)), settle, resolveSlate, heldWaiting, 'slate')
 
   // A Find question naming players, read against the section's roster a beat after the last key. The
   // section reads the names out of the words, so the whole text is the question.
@@ -829,7 +862,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       if (rows.length) return rows
     }
     return own
-  }, settle, resolvePlayerQuestion)
+  }, settle, resolvePlayerQuestion, heldWaiting, 'playerQs')
 
   // Two teams read as a game question are not two players to compare: no lookup for them. Nor is a
   // player and a team ("Sato vs hunters"), which the player rows above answer: matched as a second
@@ -841,7 +874,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   }, [text, section, resolveCompare])
   // A beat after the last key, since MLB's answer is two network calls per try.
   const compare = useHeldLookup(text, comparePair ? JSON.stringify(comparePair) : null,
-    () => (comparePair && resolveCompare ? resolveCompare(comparePair.a, comparePair.b, comparePair.season) : Promise.resolve(null)), settle, resolveCompare)
+    () => (comparePair && resolveCompare ? resolveCompare(comparePair.a, comparePair.b, comparePair.season) : Promise.resolve(null)), settle, resolveCompare, heldWaiting, 'compare')
 
   // "Whitmore avg": the player rows answer it in their subtitles, ".312 AVG · 2026", so a quick
   // question needs no click. Asked of the section for the first few player rows, a beat after the
@@ -955,7 +988,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   const liveRows = useHeldLookup(text, liveClub ? JSON.stringify(liveClub) : null,
     () => (liveClub && resolveGames
       ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } }).then(rows => rows.filter(r => !r.note))
-      : Promise.resolve(null)), settle, resolveGames)
+      : Promise.resolve(null)), settle, resolveGames, heldWaiting, 'liveRows')
 
   // "Ohtani" on WPBL, "Whitmore" on MLB: one row into the other section, asked only once this one
   // has finished and found no player, and only for text that is a plain name (no stat, year or
@@ -1253,7 +1286,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     // questions follow. One word only: after more words the text is a question, and a name its letters
     // found is the guess. Only a player row counts: a team or page the letters match keeps its place.
     const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-'))
-    const found = [
+    let found = [
       { label: 'Live now', items: liveGames },
       { label: slateLabel, items: slateItems },
       ...(pagesFirst ? [pagesGroup] : []),
@@ -1278,6 +1311,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(pagesFirst ? [] : [pagesGroup]),
       { label: 'Actions', items: acts },
     ].filter(g => g.items.length)
+    if (finishing) found = byFinish(found, completions)
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     if (found.length || searching) return found
@@ -1388,11 +1422,23 @@ export default function CommandPalette({ open, onClose, section, results: result
     const t = setTimeout(() => setSettledText(text), MISS_SETTLE_MS)
     return () => clearTimeout(t)
   }, [text])
-  const lastAnswered = useRef<Group[]>([])
-  const holding = !!typedText && !answered && settledText !== text && lastAnswered.current.length > 0
-  const shown = holding ? lastAnswered.current : groups
-  useEffect(() => { if (answered && typedText) lastAnswered.current = groups }, [answered, typedText, groups])
-  useEffect(() => { if (!open) lastAnswered.current = [] }, [open])
+  const lastAnswered = useRef<{ text: string; groups: Group[] }>({ text: '', groups: [] })
+  const holding = !!typedText && !answered && settledText !== text && lastAnswered.current.groups.length > 0
+  // THE WORDS SO FAR KEEP THEIR ANSWER. Once settled, a miss whose text goes on from text that was
+  // answered ("whitmore facing schrod" after "whitmore", "lee home runs off sch" after "lee home
+  // runs") keeps that answer up rather than going blank: the scorecard's first run (Dec 1, 2026)
+  // found 10.4% of the prefixes readers pass through showed No match, and 92% of those had an answer
+  // a few keys before. It is the best reading of what is typed, so Enter opens it as it opens a
+  // closest reading; it is still no answer to this text, so the close reports a miss and Tab finishes
+  // nothing. A closest reading of the whole text wins over it.
+  // Only into new words, and from three letters: "standingsqq" is no question about the standings,
+  // and the answer to "z" says nothing about "zzyzx".
+  const carrying = !!typedText && !answered && !holding && lastAnswered.current.text.length >= 3
+    && !groups.some(g => g.items.some(i => i.closest))
+    && foldTyped(typedText).startsWith(`${foldTyped(lastAnswered.current.text)} `)
+  const shown = holding || carrying ? lastAnswered.current.groups : groups
+  useEffect(() => { if (answered && typedText) lastAnswered.current = { text: typedText, groups } }, [answered, typedText, groups])
+  useEffect(() => { if (!open) lastAnswered.current = { text: '', groups: [] } }, [open])
 
   const flat = useMemo(() => shown.flatMap(g => g.items), [shown])
   const current = Math.min(active, Math.max(0, flat.length - 1))
@@ -1462,7 +1508,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   // one: a tap lights the row it lands on a moment before it opens, and a card jumping there would
   // move the row under the finger. Only once something is typed: the empty box is Recent, a list to
   // pick from, not a search with a best answer.
-  const topKey = !wide && typedText && (answered || holding) && flat[0]?.kind !== 'example' ? previewKeyOf(flat[0] ?? null) : null
+  const topKey = !wide && typedText && (answered || holding || carrying) && flat[0]?.kind !== 'example' ? previewKeyOf(flat[0] ?? null) : null
   const previewKeys = useMemo(() => (previewing
     ? [...new Set([litItem, ...flat.slice(0, PREVIEW_AHEAD * 2)].map(previewKeyOf).filter((k): k is string => !!k))].slice(0, PREVIEW_AHEAD + 1)
     : topKey ? [topKey] : []), [previewing, flat, litItem, previewKeyOf, topKey])
@@ -1560,7 +1606,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     else if (e.key === 'Delete' && e.shiftKey && flat[current]?.onRemove) { e.preventDefault(); removeRow(flat[current]) }
     // Enter on a miss does nothing: the lit row is an example, and swapping the reader's text for it
     // would lose what they typed.
-    else if (e.key === 'Enter' && flat[current] && (answered || !typedText || (!holding && !!flat[current].closest))) {
+    else if (e.key === 'Enter' && flat[current] && (answered || !typedText || carrying || (!holding && !!flat[current].closest))) {
       e.preventDefault()
       if (flat[current].stale || behind) enterWhenFresh.current = performance.now()
       else activate(flat[current])
@@ -1592,13 +1638,14 @@ export default function CommandPalette({ open, onClose, section, results: result
     setOverflows(!!el && el.scrollWidth > el.clientWidth)
   }, [typing])
 
-  const empty = typedText && !answered && !searching && !holding && !flat.some(i => i.closest)
+  const empty = typedText && !answered && !searching && !holding && !carrying && !flat.some(i => i.closest)
   // BUSY UNTIL THE LIST IS THE ANSWER TO THIS TEXT: a lookup out, a row held from an earlier
   // spelling, or a miss not yet settled (an answered list is final at once). A screen reader waits
   // on it, and the search scorecard (scripts/search-score.mjs) reads the rows only once it clears;
   // without it the scorecard graded whatever a key ago left on screen.
-  const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale))
-  const listState = !typedText ? 'idle' : answered ? 'answered' : flat.some(i => i.closest) ? 'closest' : 'miss'
+  const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale)
+    || [...heldWaiting.values()].some(Boolean))
+  const listState = !typedText ? 'idle' : answered ? 'answered' : carrying ? 'carried' : flat.some(i => i.closest) ? 'closest' : 'miss'
   let index = -1
   // The same element from render to render, so React leaves it be.
   const closeButton = useMemo(() => (
@@ -1751,7 +1798,7 @@ export default function CommandPalette({ open, onClose, section, results: result
           <SearchPreviewPane
             // On a miss too, once the examples are up: the lit example's own words, as in the empty
             // box, rather than half a box left blank.
-            row={answered || !typedText || empty || litItem?.closest ? litItem : null}
+            row={answered || carrying || !typedText || empty || litItem?.closest ? litItem : null}
             preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
             loading={!!litPreviewKey && !(litPreviewKey in previews)}
             shape={litPreviewKey ? previewShape(litPreviewKey) : 'line'}

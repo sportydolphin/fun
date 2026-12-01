@@ -444,6 +444,13 @@ describe('parseGameQuery', () => {
     expect(q('Hunters sep 9 2025')?.when).toEqual({ date: '2025-09-09' })
   })
 
+  // "la queens" opened the Queens' last game, a meeting of the team with itself (Dec 1, 2026).
+  it('reads two names of one team as the team, which alone is no game', () => {
+    expect(q('sf firebells')).toBeNull()
+    expect(q('boston hunters')).toBeNull()
+    expect(q('boston hunters last game')).toEqual({ clubs: [['BOS']], when: 'last' })
+  })
+
   it('takes a day with no year as the latest one, never one still to come', () => {
     expect(q('SF dec 25')?.when).toEqual({ date: '2025-12-25' })
   })

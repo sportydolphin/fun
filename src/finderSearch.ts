@@ -510,7 +510,29 @@ export function teamRankSuggestions(section: FinderSection, text: string): TeamR
 /** "best catcher", "most hr by a shortstop", "top relievers": the players board, narrowed to the
  *  position or role (`pos=`, src/league/positionFilter.ts) and sorted on the stat when one was
  *  named. The same shape as a ranking row, so the palette draws it as one. */
+// FIELDING PERCENTAGE, RANKED. The rankings read the hitting, pitching and Overall tables, and
+// fielding is a side of its own on WPBL's Players board, so "highest fielding percentage" offered
+// only the glossary's definition (search scorecard, Dec 1, 2026). The other fielding counts already
+// answer as records ("most errors", "most putouts").
+const FPCT_WORDS = /(?<![a-z])(?:fielding\s+(?:percentage|pct|average|%)|fpct|fld%)(?![a-z])/
+const FPCT_LOW = /(?<![a-z])(?:lowest|worst|fewest|bottom)(?![a-z])/
+
+/** "highest fielding percentage", "fpct leaders", "worst fpct": WPBL's fielding table on FPCT. */
+function fieldingRankRow(section: FinderSection, text: string): Omit<LeaderSuggestion, 'parsed' | 'ask' | 'side' | 'span'> | null {
+  const t = text.toLowerCase()
+  if (section !== 'wpbl' || !FPCT_WORDS.test(t)) return null
+  // A name or a position beside it is another question: the player's row, or a position's ranking.
+  const rest = t.replace(FPCT_WORDS, ' ').replace(/(?<![a-z])(?:highest|best|top|lowest|worst|fewest|bottom|leaders?|league|wpbl|the|who|has|is|in|rank(?:ing|ings)?|by|players?)(?![a-z])/g, ' ').trim()
+  if (rest) return null
+  const low = FPCT_LOW.test(t)
+  const params = new URLSearchParams({ board: 'players', side: 'fielding', sort: 'fpct', dir: low ? 'asc' : 'desc' })
+  const href = `/wpbl/stats?${params}`
+  return { key: `fld-rank-${href}`, title: `${low ? 'Lowest' : 'Highest'} fielding percentage`, subtitle: 'Fielding · This season', href }
+}
+
 export function positionRankSuggestions(section: FinderSection, text: string): Omit<LeaderSuggestion, 'parsed' | 'ask' | 'side' | 'span'>[] {
+  const fpct = fieldingRankRow(section, text)
+  if (fpct) return [fpct]
   return parsePositionRank(text).flatMap(({ pos, leader: p }) => {
     const def = positionFilterDef(pos)
     const side = def.side

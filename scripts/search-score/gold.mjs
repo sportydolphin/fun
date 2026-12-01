@@ -65,7 +65,8 @@ function corpusQuestions() {
     const want = m[2].replace(/\\'/g, "'")
     const [, kind, rest] = want.match(/^(\w+): (.*)$/) ?? []
     if (!kind) continue
-    const title = rest.replace(/ \([^()]*\)$/, '')
+    // Every bracket at the end: the corpus adds the board's side, the box writes its own words there.
+    const title = rest.replace(/(?: \([^()]*\))+$/, '')
     // The corpus's kinds are its own groups; the box's rows carry the palette's PickKind.
     const pick = { record: '(record|first)', team: 'team_rank', leader: 'leader', find: '(finder|record|first|leader)', matchup: '(matchup|finder)' }[kind] ?? '\\w+'
     out.push({ q, expect: new RegExp(`^${pick} \\| ${esc(title)}`, 'i'), tag: `corpus: ${kind}` })
@@ -122,6 +123,11 @@ const HAND = [
   T('benites ops', /\| Denae Benites \|/, 'player stat'),
   T('sato era', /\| Ayami Sato \|/, 'player stat'),
   T('yonetani stats', /\| Natsuki Yonetani \|/, 'player stat'),
+  // The real data overrides the unit corpus's stand-in roster here. Caught stealing twice in a game
+  // never happened, so that row answers Never and goes under the season one; Schroder and Lee both
+  // pitch, so either order is a real meeting.
+  T('caught stealing twice', /^finder \| Caught stealing at least 2/i, 'corpus: find'),
+  T('schroder vs lee', /^(matchup|finder) \| (Jaida Lee vs Alli Schroder|Alli Schroder vs Jaida Lee)/i, 'corpus: matchup'),
   T('whitmore vs sato', /^(compare|matchup|finder) \| .*Whitmore vs .*Sato/i, 'compare'),
 
   // What readers typed and left with nothing (events, Oct 17 to Dec 1, 2026). Expected to fail until
@@ -138,10 +144,11 @@ const HAND = [
   T('highest fielding percentage', /fielding/i, 'miss: stat word'),
   T('whiff', /whiff/i, 'miss: half typed'),
   T('best whiff rate', /whiff/i, 'miss: stat word'),
-  T('canada', /Canada/i, 'miss: country'),
-  T('japan', /Japan/i, 'miss: country'),
-  T('usa', /United States|USA/i, 'miss: country'),
-  T('australia', /Australia/i, 'miss: country'),
+  // A country lists the players from it, a player row each (rosterQuery.ts), so a player leads.
+  T('canada', /^result \| .* \| \/wpbl\/players\//, 'country'),
+  T('japan', /^result \| .* \| \/wpbl\/players\//, 'country'),
+  T('usa', /^result \| .* \| \/wpbl\/players\//, 'country'),
+  T('australia', /^result \| .* \| \/wpbl\/players\//, 'country'),
   T('championship', /championship|final|playoff|postseason|Season recap/i, 'miss: concept'),
   T('august', /Aug/i, 'miss: date'),
   T('team era', /^team_rank \| .*ERA/i, 'miss: team stat'),

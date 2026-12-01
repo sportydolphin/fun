@@ -18,8 +18,13 @@ describe('parsePitchRateText', () => {
     expect(read("Whitmore's whiff rate")).toMatchObject({ key: 'whiffPct', who: 'whitmore' })
     expect(read('where does Sato rank in putaway rate')).toMatchObject({ key: 'putawayPct', who: 'sato' })
   })
+  // "highest contact" led with Send feedback (search scorecard, Dec 1, 2026); "contact" alone is that action's.
+  it('reads contact without "rate" beside another word', () => {
+    expect(read('highest contact')).toMatchObject({ key: 'contactPct', side: 'hitting', end: 'high' })
+    expect(read('whitmore contact')).toMatchObject({ key: 'contactPct', who: 'whitmore' })
+  })
   it('leaves other questions alone', () => {
-    for (const t of ['strike rate', 'strikeout rate', 'whitmore', 'most hr']) expect(parsePitchRateText(t), t).toBeNull()
+    for (const t of ['strike rate', 'strikeout rate', 'whitmore', 'most hr', 'contact']) expect(parsePitchRateText(t), t).toBeNull()
   })
 })
 

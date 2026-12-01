@@ -16,6 +16,8 @@
  *              and stayed leading: smoothness, as a number
  *   dead keys  prefixes of three letters or more that showed "No match": a reader stopping there
  *              sees a blank box
+ *   carried    prefixes that kept the answer to the words before them (`data-state="carried"`):
+ *              better than blank, still no answer to what is typed
  *   settle     time from the last key to the final list, median and 90th percentile
  *
  * `--check` compares with `search-score/baseline.json` and exits 1 when a summary figure falls or a
@@ -145,10 +147,11 @@ async function score(page, box, g) {
     for (let j = steps.length - 1; j >= 0 && steps[j].lead; j--) letters = steps[j].n
   }
   const dead = steps.filter(s => s.n >= 3 && s.state === 'miss').map(s => g.q.slice(0, s.n))
+  const carried = steps.filter(s => s.n >= 3 && s.state === 'carried').length
   return {
     q: g.q, tag: g.tag, expect: g.expect ? String(g.expect) : null,
     state: res.state, timedOut: res.timedOut, ms: res.ms,
-    top1, top3: inTop3(g, res), letters, prefixes: steps.filter(s => s.n >= 3).length, dead,
+    top1, top3: inTop3(g, res), letters, prefixes: steps.filter(s => s.n >= 3).length, dead, carried,
     got: res.rows.slice(0, 3).map(sig),
   }
 }
@@ -169,6 +172,7 @@ function summarize(results) {
     top3: pct(results.filter(r => r.top3).length, n),
     letters: FAST ? null : pct(lettersOf.reduce((a, r) => a + r.letters, 0), lettersOf.reduce((a, r) => a + r.q.length, 0)),
     deadKeys: FAST ? null : pct(dead, prefixes),
+    carried: FAST ? null : pct(results.reduce((a, r) => a + (r.carried ?? 0), 0), prefixes),
     settleMedian: quant(results.map(r => r.ms), 0.5),
     settleP90: quant(results.map(r => r.ms), 0.9),
     timedOut: results.filter(r => r.timedOut).length,
@@ -221,6 +225,7 @@ async function main() {
   if (!FAST) {
     console.log(`  letters    ${summary.letters}% of each question typed before its row leads`)
     console.log(`  dead keys  ${summary.deadKeys}% of prefixes show No match`)
+    console.log(`  carried    ${summary.carried}% of prefixes keep the answer to the words before them`)
   }
   console.log(`  settle     ${summary.settleMedian}ms median, ${summary.settleP90}ms p90${summary.timedOut ? ` · ${summary.timedOut} timed out` : ''}\n`)
   for (const [tag, t] of byTag(results)) console.log(`  ${String(t.top1).padStart(4)}/${String(t.n).padEnd(4)} ${tag}`)
