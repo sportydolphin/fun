@@ -9,8 +9,8 @@ import type { WpblBoard } from '../searchAnswers'
 const lines: { batting: WpblBattingLine[]; pitching: never[] } = { batting: [], pitching: [] }
 vi.mock('../api', () => ({ fetchWpblAllLines: async () => lines }))
 
-const { boardLinkAsk, wpblTeamCard } = await import('../searchBoardCards')
-const { HIT_COLS } = await import('../statColumns')
+const { boardLinkAsk, wpblTeamCard, wpblTeamPerGame } = await import('../searchBoardCards')
+const { HIT_COLS, PIT_COLS } = await import('../statColumns')
 
 describe('a board link, read as a question', () => {
   it('takes the board, side, sort, direction, year and position', () => {
@@ -50,5 +50,27 @@ describe('the team card', () => {
     const ask = boardLinkAsk('/wpbl/stats?board=teams&side=hitting&sort=hr')!
     const card = (await wpblTeamCard(ask, board, { teams, games, season: 2026 }, t => ({ fallbackText: t.abbr }), 'NY'))!
     expect(card.table!.rows.map(r => [r.place, r.value, !!r.mark])).toEqual([['1', '2', false], ['2', '1', true]])
+  })
+
+  it('gives one team’s count per game over its own games, and its place among the teams', async () => {
+    const two = [...games, game('g2', '2026-08-02')]
+    lines.batting = [bat('old', 'LA', 9), bat('g1', 'NY', 1), bat('g1', 'LA', 2), bat('g2', 'NY', 2), bat('g2', 'LA', 0), bat('semi', 'NY', 5)]
+    const rows = await wpblTeamPerGame({ side: 'hitting', column: 'hr', teamId: 'NY' }, board, { teams, games: two, season: 2026 })
+    // NY: 3 HR over 2 regular-season games, the semifinal left out; LA: 2 over 2.
+    expect(rows).toEqual([expect.objectContaining({
+      title: 'New York Heights HR per game', detail: '1.50 · 1st of 2 · 2026',
+      href: '/wpbl/stats?board=teams&side=hitting&sort=hr&season=2026',
+    })])
+    expect(await wpblTeamPerGame({ side: 'hitting', column: 'avg', teamId: 'NY' }, board, { teams, games: two, season: 2026 })).toEqual([])
+  })
+
+  it('ranks what a staff allowed fewest first, and names it as allowed', async () => {
+    const pit = (game_id: string, team_id: string, r: number) => ({ id: `${game_id}-${team_id}-p`, game_id, player_id: `q-${team_id}`, team_id, outs: 21, bf: 30, r, er: r, h: 0, bb: 0, so: 5, hr: 0 })
+    lines.batting = [bat('g1', 'NY', 0), bat('g1', 'LA', 0)]
+    ;(lines as unknown as { pitching: unknown[] }).pitching = [pit('g1', 'NY', 2), pit('g1', 'LA', 6)]
+    const pitBoard = { ...board, columns: { hitting: [], pitching: PIT_COLS, overall: [] } } as unknown as WpblBoard
+    const rows = await wpblTeamPerGame({ side: 'pitching', column: 'r', teamId: 'NY' }, pitBoard, { teams, games, season: 2026 })
+    expect(rows).toEqual([expect.objectContaining({ title: 'New York Heights R allowed per game', detail: '2.00 · 1st of 2 · 2026' })])
+    ;(lines as unknown as { pitching: unknown[] }).pitching = []
   })
 })

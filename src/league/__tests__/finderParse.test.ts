@@ -668,6 +668,15 @@ describe('parseLeagueText', () => {
       expect(parseLeagueText(t), t).toBeNull()
     expect(parseLeaderText('league batting average')).toEqual([])
   })
+  it("reads one team's count per game, and leaves a team's total to the team rankings", () => {
+    const clubs: FinderClubAlias[] = [{ id: 'BOS', names: ['BOS', 'Boston', 'Hunters', 'Boston Hunters'] }]
+    expect(parseLeagueText('Hunters runs per game', clubs)).toMatchObject({ alias: { hitting: 'r' }, kind: 'perGame', teamId: 'BOS' })
+    expect(parseLeagueText("the Hunters' runs allowed per game", clubs)).toMatchObject({ alias: { pitching: 'r' }, teamId: 'BOS' })
+    expect(parseLeagueText('boston hr per game 2026', clubs)).toMatchObject({ season: 2026, teamId: 'BOS' })
+    for (const t of ['hunters runs', 'hunters per game', 'total hunters runs'])
+      expect(parseLeagueText(t, clubs), t).toBeNull()
+    expect(parseLeagueText('runs per game', clubs)).not.toHaveProperty('teamId')
+  })
 })
 
 // The Nov 20, 2026 probe: columns the tables had that no word reached.

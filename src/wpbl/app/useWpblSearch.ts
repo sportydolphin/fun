@@ -685,8 +685,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // "league batting average", "total home runs", "runs per game" (parseLeagueText): the league's own
   // line off the same board the leader rows read, so a league ERA is on the reader's basis.
   const leagueAnswers = useCallback(async (text: string): Promise<PlayAnswer[]> => {
-    const [{ parseLeagueText }, { boardColumn }] = await Promise.all([loadFinderParse(), loadFinderSearch()])
-    const ask = parseLeagueText(text)
+    const [{ parseLeagueText }, { boardColumn }, { WPBL_FINDER_CLUBS }] = await Promise.all([loadFinderParse(), loadFinderSearch(), loadFinderLink()])
+    const ask = parseLeagueText(text, WPBL_FINDER_CLUBS)
     if (!ask) return []
     const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.season, games)
@@ -701,8 +701,17 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const lean = ask.alias?.lean === 'pitching' || (!ask.alias?.hitting && ask.alias?.pitching) ? 'pitching'
       : ask.alias?.overall && !ask.alias.hitting && !ask.alias.pitching ? 'overall' : ask.alias ? 'hitting' : null
     const board = await loadBoard(season, m.boardNeeds(columns), !!ask.post)
+    // "Hunters runs per game": the team's count over its games, off the Teams board's rows.
+    if (ask.teamId) {
+      const side = lean === 'pitching' ? 'pitching' : 'hitting'
+      const column = columns[side]
+      if (!column) return []
+      const cards = await loadSearchBoardCards()
+      const rows = await cards.wpblTeamPerGame({ side, column, teamId: ask.teamId, post: ask.post }, board, { teams, games, season })
+      return rows.map(r => ({ ...r, open: () => {} }))
+    }
     return m.wpblLeagueAnswers({ columns, lean, perGame: ask.kind === 'perGame', post: !!ask.post }, board).map(r => ({ ...r, open: () => {} }))
-  }, [games, loadBoard])
+  }, [games, teams, loadBoard])
   // THE CLIP OF A PLAY, as a row of its own under the play's row: a row is a link, and a second link
   // inside it would be one link in another. A clip read that fails costs the clips, not the answer.
   const withClips = useCallback(async (rows: PlayAnswer[]): Promise<PlayAnswer[]> => {

@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.292.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: a team per game, and rare plays by name',
+        full:  'Search answers a team’s count per game and where it ranks: “Hunters runs per game”, “Firebells HR per game”, “Hunters runs allowed per game”. A rare play typed alone opens the latest one: “walk-off”, “double play”, “pinch hit”.',
+      },
+    ],
+  },
+  {
     version: '1.291.0',
     date:    '2026-12-01',
     changes: [
