@@ -43,6 +43,17 @@ describe('the search box keys', () => {
     expect(screen.getByText('Live now')).toBeInTheDocument()
   })
 
+  // The lookup answers an off day with a note, which under a team's name alone led the box all winter.
+  it('leads with the team, not "No game", on a day the team does not play', async () => {
+    const user = userEvent.setup()
+    const resolveGames = vi.fn(async () => [{ title: 'No game', subtitle: 'SF · Nov 30, 2026', href: '/wpbl/schedule', note: true }])
+    box({ resolveGames, results: [row('team-SF', 'San Francisco Firebells')] })
+    await user.type(screen.getByRole('combobox'), 'Firebells')
+    await waitFor(() => expect(resolveGames).toHaveBeenCalled())
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('San Francisco Firebells')
+    expect(screen.queryByText('No game')).not.toBeInTheDocument()
+  })
+
   it('opens the games of the day for "live", a game under way first', async () => {
     const user = userEvent.setup()
     const resolveSlate = vi.fn(async () => [

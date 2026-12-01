@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblLiveLines, fetchWpblPlayerSeasons, fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
+  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblLiveLines, fetchWpblPlayerLines, fetchWpblPlayerMatchupPlays, fetchWpblPlayerSeasons, fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
 } from '../api'
 import { formatGameTime, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
@@ -305,8 +305,15 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         // Read before the query is cleared, which clears the year with it. A recent is never
         // opened on a year: none was typed for it.
         const season = source === 'result' ? querySeasonRef.current : null
-        setOpeningSeason(season != null ? { playerId: p.id, season } : null)
-        recordRecent({ type: 'player', id: p.id, name: p.name }); setSearchQuery(''); openPlayerRef.current(p, 'search')
+        recordRecent({ type: 'player', id: p.id, name: p.name }); setSearchQuery('')
+        // THE BOX CLOSES FIRST, THE CARD RENDERS BEHIND IT. Rendered in the pick's own task, the card
+        // held the box on screen, frozen and highlighted, for about 360ms on a phone at 4x (Nov 30,
+        // 2026). As a transition, the close paints at once and the card is built in slices behind it.
+        // The year and the player stay one batch, so the card still mounts on the year.
+        startTransition(() => {
+          setOpeningSeason(season != null ? { playerId: p.id, season } : null)
+          openPlayerRef.current(p, 'search')
+        })
       },
     }
   }, [teamById, positionIndex, recordRecent, setOpeningSeason, players, liveNotes])
@@ -581,6 +588,16 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // The desktop preview card for the lit player or team row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
   const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
+    // THE CARD'S OWN READS, STARTED NOW. This row is the one Enter or a tap opens, and the player card
+    // drew skeletons until these landed, reads it only started once it was on screen: on a phone at 4x
+    // the name showed 0.4s after the pick and the lines about 4s after (Nov 30, 2026). Read here, they
+    // are in the session caches the card seeds from, so it rises finished and renders once. Both are
+    // cached and deduped, so a row highlighted twice reads once.
+    const warmed = rowKey.startsWith('player-') ? players.find(p => `player-${p.id}` === rowKey) : undefined
+    if (warmed) {
+      void fetchWpblPlayerLines(warmed.id).catch(() => {})
+      void fetchWpblPlayerMatchupPlays(warmed).catch(() => {})
+    }
     const m = await loadSearchAnswers()
     const abbr = (id: string) => teamById.get(id)?.abbr ?? id
     if (rowKey.startsWith('team-')) {

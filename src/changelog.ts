@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.291.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Faster opens from search',
+        full:  'Picking a player or game in search closes the box at once, and a player’s card opens with their stats already in, without loading placeholders.',
+      },
+      {
+        short: 'Team names in search',
+        full:  'Typing a team’s name on a day it does not play leads with the team, not “No game”.',
+      },
+    ],
+  },
+  {
     version: '1.290.0',
     date:    '2026-12-01',
     changes: [

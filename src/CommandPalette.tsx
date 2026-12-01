@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
@@ -933,9 +933,12 @@ export default function CommandPalette({ open, onClose, section, results: result
     const clubs = sectionClubs(section)
     return resolveGames && !parseGameQuery(text, clubs) ? soleClub(text, clubs) : null
   }, [text, section, resolveGames])
+  // Games only, never the day's note: the lookup answers "Boston today" on an off day with "No game",
+  // which typed is an answer, but under a team's name alone it led the box every day of the winter
+  // ("hunters" opened Scores on "No game", Nov 30, 2026) instead of the team.
   const liveRows = useHeldLookup(text, liveClub ? JSON.stringify(liveClub) : null,
     () => (liveClub && resolveGames
-      ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } })
+      ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } }).then(rows => rows.filter(r => !r.note))
       : Promise.resolve(null)), settle, resolveGames)
 
   // "Ohtani" on WPBL, "Whitmore" on MLB: one row into the other section, asked only once this one
@@ -1488,7 +1491,11 @@ export default function CommandPalette({ open, onClose, section, results: result
 
   const activate = (item: Item) => {
     pick(item)
-    if (item.href && item.kind !== 'example') navigate(item.href)
+    // THE BOX CLOSES FIRST, THE PAGE RENDERS BEHIND IT. Navigated in the pick's own task, a game sheet
+    // was built before the close could paint, which held the box on screen frozen for about 370ms on
+    // a phone at 4x (Nov 30, 2026). As a transition, the close paints at once and the page is built in
+    // slices behind it; a page still loading keeps the one beneath on screen rather than a fallback.
+    if (item.href && item.kind !== 'example') { const to = item.href; startTransition(() => navigate(to)) }
   }
 
   // ENTER ON A HELD ROW WAITS FOR ITS OWN ANSWER. A row held from an earlier spelling ("whitmore vs
