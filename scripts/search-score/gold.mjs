@@ -161,6 +161,14 @@ const HAND = [
   T('basero', /baserunn/i, 'miss: half typed'),
   T('most fouls', /fouls/i, 'miss: stat word'),
 
+  // Plays that never happened in 2026 answer Never, not a closest reading or a player whose name
+  // looks like "last" (Dec 1, 2026).
+  T('triple play', /^first \| (First|Last) triple play/i, 'never'),
+  T('first triple play', /^first \| First triple play/i, 'never'),
+  T('last triple play', /^first \| Last triple play/i, 'never'),
+  T('first steal of home', /\| Steals of home/i, 'never'),
+  T('last steal of home', /\| Steals of home/i, 'never'),
+
   // Nothing to answer: the box must say so rather than guess.
   T('zzqx', null, 'nonsense'),
   T('asdfgh', null, 'nonsense'),

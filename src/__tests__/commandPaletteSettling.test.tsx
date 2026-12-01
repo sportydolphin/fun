@@ -59,6 +59,19 @@ describe('while the answers arrive', () => {
     expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'false')
   })
 
+  // "steals of home" and "triple play" read as the last one, and none happened in 2026: the box
+  // offered only a closest reading (scorecard, Dec 1, 2026).
+  it('answers a play that never happened with its Find question, or with Never', async () => {
+    const user = userEvent.setup()
+    const none = vi.fn(async () => null)
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolveFirsts={none} />)
+    await user.type(screen.getByRole('combobox'), 'steals of home')
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Steals of home/))
+    await user.clear(screen.getByRole('combobox'))
+    await user.type(screen.getByRole('combobox'), 'triple play')
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Last triple playNever/))
+  })
+
   // A record for the second finish led the ranking for the first (scorecard, Dec 1, 2026).
   it('leads with the likeliest finish of a word, whatever group its row is in', async () => {
     const user = userEvent.setup()

@@ -249,7 +249,8 @@ async function main() {
 
   if (flag('record')) {
     if (ONLY || TAG) throw new Error('--record takes every question: drop --only and --tag')
-    writeFileSync(BASELINE, JSON.stringify({ fast: FAST, summary, leading: results.filter(r => r.top1).map(r => r.q).sort() }, null, 2) + '\n')
+    const letters = Object.fromEntries(results.filter(r => r.letters != null).sort((a, b) => a.q.localeCompare(b.q)).map(r => [r.q, r.letters]))
+    writeFileSync(BASELINE, JSON.stringify({ fast: FAST, summary, leading: results.filter(r => r.top1).map(r => r.q).sort(), letters }, null, 2) + '\n')
     console.log(`Baseline written: ${BASELINE}`)
   }
   if (flag('check')) {
@@ -262,7 +263,17 @@ async function main() {
     // Higher is better for these; the letters and dead keys are lower-is-better. Settle times move
     // with the machine, so they are reported and never judged.
     for (const k of ['answered', 'top1', 'top3']) if (summary[k] < base.summary[k]) falls.push(`${k} ${base.summary[k]}% → ${summary[k]}%`)
-    if (!FAST && !base.fast) for (const k of ['letters', 'deadKeys']) if (summary[k] > base.summary[k] + 0.5) falls.push(`${k} ${base.summary[k]}% → ${summary[k]}%`)
+    if (!FAST && !base.fast && summary.deadKeys > base.summary.deadKeys + 0.5) falls.push(`deadKeys ${base.summary.deadKeys}% → ${summary.deadKeys}%`)
+    // LETTERS ON THE QUESTIONS THAT LED BOTH TIMES. The share over every leading question rises when
+    // a long question starts to lead, which is a gain: compared like for like, it moves only when
+    // the box gets slower to the same answers.
+    if (!FAST && !base.fast && base.letters) {
+      const both = results.filter(r => r.letters != null && base.letters[r.q] != null)
+      const len = both.reduce((a, r) => a + r.q.length, 0)
+      const was = pct(both.reduce((a, r) => a + base.letters[r.q], 0), len)
+      const now = pct(both.reduce((a, r) => a + r.letters, 0), len)
+      if (now > was + 0.5) falls.push(`letters ${was}% → ${now}% on the ${both.length} questions that led both times`)
+    }
     if (ONLY || TAG) falls.length = 0
     if (lost.length || falls.length) {
       console.log(`\nWorse than the baseline:`)

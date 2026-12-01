@@ -10,7 +10,7 @@ import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowP
 import { matchRanges } from './lib/fuzzyName'
 import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
-import { firstFindText, parseFirstText } from './league/firsts'
+import { firstFindText, occurrenceTitle, parseFirstText } from './league/firsts'
 import { isModified, linkTo, navigate } from './nav'
 import { track, EVENTS } from './lib/analytics'
 import { chromePx, typePx } from './ui/scale'
@@ -286,12 +286,15 @@ interface PageEntry { label: string; hint?: string; href: string }
  * themselves by their likeliest finish, and the rows inside each by theirs; every other group keeps
  * its slot, and ties keep the usual order.
  */
-function byFinish(groups: Group[], completions: readonly string[]): Group[] {
+function byFinish(groups: Group[], completions: readonly string[], shorter: ReadonlySet<string> = new Set()): Group[] {
   const rankOf = (i: Item) => {
     const r = i.completes ? completions.indexOf(i.completes) : -1
     return r < 0 ? Infinity : r
   }
-  const best = (g: Group) => Math.min(...g.items.map(rankOf))
+  // A group read off the typed text by a reader that skips the words it does not know answers a
+  // shorter question than the finish: "most fouls in a" was Most fouls on the Pitch by pitch board,
+  // above Most fouls in a plate appearance (scorecard, Dec 1, 2026). It goes after the finishes.
+  const best = (g: Group) => (shorter.has(g.label) ? completions.length : Math.min(...g.items.map(rankOf)))
   const slots = groups.map((g, i) => ({ g, i, r: best(g) })).filter(x => x.r !== Infinity)
   if (slots.length === 0) return groups
   const order = [...slots].sort((a, b) => a.r - b.r || a.i - b.i)
@@ -820,6 +823,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   // "first home run" read as a first at every letter from "first h" on.
   const firsts = useHeldLookup(text, firstAsk && resolveFirsts ? JSON.stringify(firstAsk) : null,
     () => (firstAsk && resolveFirsts ? resolveFirsts(firstAsk) : Promise.resolve(null)), settle, resolveFirsts, heldWaiting, 'firsts')
+  // Whether the first asked of this text has come back, an empty answer included, which leaves
+  // `firsts` null either way: a value of its own, so the rows below are read again when it lands.
+  const firstsIn = !heldWaiting.get('firsts')
   // Video, game records and streaks: the section reads the words, so every settled text is asked, and
   // text that is none of them comes back empty without a read.
   // "league lo" asks the league's LOB% on the way to typing it: the one finished question this
@@ -1204,10 +1210,22 @@ export default function CommandPalette({ open, onClose, section, results: result
     }))
     // A ranking is never also a line question ("top 10 ops" is not "an OPS of at least 10").
     // A team's first opens its play; beside it, the board of every one of them, the first at its top.
-    const firstFind = firstAsk ? firstFindText(firstAsk) : null
+    // A FIRST THAT NEVER HAPPENED IS NO FIRST. "steals of home" reads as the last one, and with none in
+    // the play log the lookup comes back empty, which left only a closest reading (scorecard, Dec 1,
+    // 2026). Once it is in and empty, the text is read as the Find question it also is, which answers
+    // Never.
+    const firstNone = !!firstAsk && firstsIn && !firsts?.value?.length
+    const firstFind = firstAsk && !firstNone ? firstFindText(firstAsk) : null
     const findReadings = firstFind ? finderSuggestions(section, firstFind.text).filter(s => s.parsed.side === firstFind.side).slice(0, 1)
-      : !leaders.length && !firstAsk && !paAsk
+      : !leaders.length && (!firstAsk || firstNone) && !paAsk
         ? typedOrFinished(t => (mightBeFinderQuestion(t) ? finderSuggestions(section, t) : []), 2) : []
+    // And with no Find question either ("triple play": the feed has no column for one), the answer
+    // itself: it has not happened. The league's own only; a team's or a player's first that never
+    // came is the name search's to say.
+    const neverFirst: Item[] = firstNone && !findReadings.length && firstAsk!.kinds.length === 1 && !firstAsk!.teamId && !firstAsk!.who
+      ? [{ key: `first-never-${firstAsk!.kinds[0]}`, kind: 'first', title: occurrenceTitle(firstAsk!.kinds[0], firstAsk!.which, {}, firstAsk!.phase),
+        answer: 'Never', subtitle: `${firstGroup} · Play-by-play`, icon: <Flag sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} }]
+      : []
     const finder: Item[] = findReadings.map(s => ({
       key: s.key, kind: 'finder', title: s.title, subtitle: `Find · ${s.subtitle}`, href: s.href,
       completes: (s as { completes?: string }).completes,
@@ -1297,10 +1315,14 @@ export default function CommandPalette({ open, onClose, section, results: result
       { label: 'Teams', items: clubPages },
       { label: 'Batter vs pitcher', items: matchupRows },
       { label: 'Compare', items: compared },
-      { label: firstGroup, items: firstRows },
-      ...moreGroups,
+      { label: firstGroup, items: [...firstRows, ...neverFirst] },
+      // After a plate appearance's record when the text reads as one: the reader behind these skips
+      // the words it does not know, so "most fouls in a" was the season's Most fouls, above Most
+      // fouls in a plate appearance (scorecard, Dec 1, 2026).
+      ...(paRows.length ? [] : moreGroups),
       ...(nameFirst ? [playersGroup] : []),
       { label: 'Records', items: records },
+      ...(paRows.length ? moreGroups : []),
       { label: 'Team stats', items: teamRanks },
       { label: 'Rankings', items: [...scopedRanks, ...leaders] },
       ...(oneQuestion ? [{ label: oneQuestion, items: ownRows }] : []),
@@ -1311,7 +1333,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(pagesFirst ? [] : [pagesGroup]),
       { label: 'Actions', items: acts },
     ].filter(g => g.items.length)
-    if (finishing) found = byFinish(found, completions)
+    if (finishing) found = byFinish(found, completions, new Set(moreGroups.map(g => g.label)))
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     if (found.length || searching) return found
@@ -1346,7 +1368,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
       { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an

@@ -1650,7 +1650,9 @@ export function nameWords(text: string): string | null {
 // crown" Bailey Brown, "home runs by month" a Montoya, "most hits in a week" Maud Werkman, and "team
 // ops" Team USA, and "where does Whitmore rank in hr" asked for a player called "does whitmore". No
 // WPBL player's name holds one of these words.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?)$/
+// "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
+// scorecard, Dec 1, 2026): the words that order the plays go too.
+const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|first|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 

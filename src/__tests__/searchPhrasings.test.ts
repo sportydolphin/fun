@@ -2,7 +2,7 @@
 // records, a ranking among one position or role, and the position filter both boards apply.
 
 import { describe, expect, it } from 'vitest'
-import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions } from '../finderSearch'
+import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, teamRankSuggestions } from '../finderSearch'
 import { matchesPositionFilter, parsePositionFilter } from '../league/positionFilter'
 
 const findTitles = (t: string) => finderSuggestions('wpbl', t).map(f => f.title)
@@ -62,6 +62,23 @@ describe('a ranking among one position or role', () => {
   })
   it('never reads doubles or triples as a base', () => {
     expect(positionRankSuggestions('mlb', 'most 2b')).toEqual([])
+  })
+})
+
+// "lob" and "most stranded runners" found nothing (search scorecard, Dec 1, 2026). Only the teams
+// have the figure: the feed leaves each player's LOB empty.
+describe('runners left on base', () => {
+  it('ranks the teams, either end', () => {
+    for (const t of ['lob', 'most stranded runners', 'runners left on base', 'stranded']) {
+      expect(teamRankSuggestions('wpbl', t)[0], t).toMatchObject({
+        title: 'Most runners left on base by a team', href: '/wpbl/stats?board=teams&side=hitting&sort=lob&dir=desc',
+      })
+    }
+    expect(teamRankSuggestions('wpbl', 'fewest lob')[0]).toMatchObject({ title: 'Fewest runners left on base by a team' })
+  })
+  it('leaves the strand rate to the pitchers', () => {
+    expect(teamRankSuggestions('wpbl', 'lob%')).toEqual([])
+    expect(teamRankSuggestions('wpbl', 'strand rate')).toEqual([])
   })
 })
 

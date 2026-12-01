@@ -480,7 +480,24 @@ function clubFullName(section: FinderSection, id: string): string | null {
 }
 
 /** "SF team ERA", "most runs by a team": the section's team stats board, sorted on the stat. */
+// RUNNERS LEFT ON BASE ARE A TEAM'S. The feed fills a game's `home_lob` and `away_lob` and leaves
+// each player's `lob` empty (StatsView's team-only LOB column), so "lob", "stranded" and "most
+// stranded runners", which found nothing until Dec 1, 2026 (search scorecard), rank the teams. A
+// pitcher's strand rate keeps its own words (LOB%, "strand rate").
+const LOB_WORDS = /^(?:(?:most|fewest|least|highest|lowest)\s+)?(?:lob|stranded(?:\s+runners)?|runners\s+(?:stranded|left\s+on(?:\s+base)?)|left\s+on\s+base|men\s+left\s+on(?:\s+base)?)(?:\s+by\s+(?:a\s+)?teams?)?$/
+
+function teamLobRow(section: FinderSection, text: string): TeamRankSuggestion | null {
+  const t = text.toLowerCase().replace(/\s+/g, ' ').trim()
+  if (section !== 'wpbl' || !LOB_WORDS.test(t)) return null
+  const fewest = /^(?:fewest|least|lowest) /.test(t)
+  const params = new URLSearchParams({ board: 'teams', side: 'hitting', sort: 'lob', dir: fewest ? 'asc' : 'desc' })
+  const href = `/wpbl/stats?${params}`
+  return { key: `team-rank-${href}-`, title: `${fewest ? 'Fewest' : 'Most'} runners left on base by a team`, subtitle: 'Team stats · Hitting · This season', href }
+}
+
 export function teamRankSuggestions(section: FinderSection, text: string): TeamRankSuggestion[] {
+  const lob = teamLobRow(section, text)
+  if (lob) return [lob]
   const rows = parseTeamRankText(text, sectionClubs(section)).flatMap(({ leader: p, clubIds }) => {
     const side = p.side as FinderSide
     const sort = BOARD_COLUMNS[section][side][p.field]
