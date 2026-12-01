@@ -1167,8 +1167,10 @@ checked against the boards it opens. In the order worth doing:
    (`warmQuestions`). The sweep types on a phone as well as a desktop. Tried and dropped: a CSS fade
    in place of MUI's (the focus the iPhone keyboard needs forces the same layout) and drawing the
    empty box's rows a render late (no change to the tap).
-2. **The preview card on a phone.** Desktop only today (`SearchPreviewPane`), and a phone is where
-   most of a season's reading happens.
+2. ✅ **The preview card on a phone** (Nov 30, v1.284.0). The top row grows its card's head
+   (`SearchPreviewStrip`): four figures, a ranking's top three, a play's words. Only the top row,
+   which is what Go opens: a phone has no pointer to light another, and the keyboard leaves room for
+   one card. No band, facts or clip, which the row and the page already carry.
 3. **A player in a game today.** A player row says "At bat · Bottom 6, 1-2" or "Pitching · 74 pitches"
    while their game is live, as a club row does already ("Live games first", item 5 above).
 4. **"Today", "tonight", "live", "scores" alone** open today's games, and name opening day in the
