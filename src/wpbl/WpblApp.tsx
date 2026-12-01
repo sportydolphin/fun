@@ -53,7 +53,13 @@ import { usePageSeo } from './app/usePageSeo'
 // of what the landing view would otherwise download and parse. GameDetail is the biggest single
 // file in the section (line score, box score, play-by-play, pitch data, recap tab) and it drags
 // Highlights, GamePreview and the live poller along with it.
-const GameDetailModal = lazy(() => import('./gameDetail/GameDetailModal'))
+//
+// THROUGH `lazyTab`, NOT A PLAIN React.lazy, for the reason the tabs below are. Warmed at idle, a
+// plain lazy still suspended on its first render, and React 19 holds a suspended reveal back about
+// 300ms: the first player picked from search left Home on screen with nothing moving for half a
+// second before the sheet rose, on a phone at 4x (Nov 30, 2026). Every first open in a session paid it.
+const GAME_DETAIL = lazyTab(() => import('./gameDetail/GameDetailModal'))
+const GameDetailModal = GAME_DETAIL.Tab
 /**
  * The same import, run while the section is idle.
  *
@@ -76,7 +82,8 @@ function usePreloadGameDetail(dataIn: boolean) {
     // chunk cost the first open a fetch, a Suspense tick and a parse before the sheet could move.
     // And the four tabs beside Home (TAB_LOADERS), for the same reason: a tap should find them here.
     const warm = () => {
-      void import('./gameDetail/GameDetailModal'); void import('./PlayerDetail')
+      GAME_DETAIL.preload().catch(() => { /* the lazy import reports it when the sheet opens */ })
+      PLAYER_DETAIL.preload().catch(() => { /* the same */ })
       for (const view of Object.keys(TAB_LOADERS)) preloadTab(view)
     }
     const hasRIC = typeof window.requestIdleCallback === 'function'
@@ -84,7 +91,8 @@ function usePreloadGameDetail(dataIn: boolean) {
     return () => { if (hasRIC) window.cancelIdleCallback(id as number); else window.clearTimeout(id as number) }
   }, [dataIn])
 }
-const PlayerDetailModal = lazy(() => import('./PlayerDetail'))
+const PLAYER_DETAIL = lazyTab(() => import('./PlayerDetail'))
+const PlayerDetailModal = PLAYER_DETAIL.Tab
 
 // THE FOUR TABS BESIDE HOME ARE CHUNKS OF THEIR OWN. Imported statically they were about half of
 // this chunk (Stats, the club page, Schedule, Standings: ~40 KB gzipped), all of it downloaded and
