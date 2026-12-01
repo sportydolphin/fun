@@ -175,6 +175,9 @@ type PaletteComponent = typeof import('./CommandPalette')['default']
 let loadedPalette: PaletteComponent | null = null
 const loadPalette = () => import('./CommandPalette').then(m => { loadedPalette = m.default; return m })
 const prefetchPalette = () => { loadPalette().catch(() => {}) }
+// A `?search=` link opens the box as the page lands, so its chunk is asked for now, alongside the
+// page's own, rather than after the section mounts and asks for the box (Dec 1, 2026).
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('search')) prefetchPalette()
 
 // Latch a dialog's "has ever been open" flag.
 //
