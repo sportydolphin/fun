@@ -2408,6 +2408,16 @@ export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuer
 // wRC+) completes from two, since that is how it is typed. Never a phrase of one or two letters:
 // "h" and "r" are only ever read whole.
 
+/** The named lines and runs of plays, each answered whole by the Find reader, and the commonest
+ *  rankings a lead word other than "most" starts. Each was a run of blank boxes on the way to being
+ *  typed ("imm" to "immaculat", "most con" to "most consecutive", "highes"; search scorecard, Dec 1,
+ *  2026). A test holds every phrase here to a row (searchPhrasings.test.ts). */
+export const NAMED_QUESTIONS = [
+  'immaculate innings', 'errorless games', 'perfect games', 'quality starts', 'complete games', 'no-hitters',
+  'shutouts', 'back-to-back home runs', 'consecutive hits', 'biggest innings', 'hitting streaks',
+  'highest batting average', 'highest ops', 'lowest era', 'fewest walks allowed', 'fewest strikeouts',
+] as const
+
 /** Words the questions are made of beyond the stats: where a record is set, and the kinds of
  *  player the ranking reader knows by name (`PLAYER_KINDS`). Each finishes to itself. */
 const QUESTION_WORDS = [
@@ -2419,6 +2429,7 @@ const QUESTION_WORDS = [
   // reader answers with the play. "first" alone offered only the examples (Nov 29, 2026).
   'first home run', 'first hit', 'first grand slam', 'first double', 'first triple', 'first walk',
   'first strikeout', 'first walk-off', 'first stolen base', 'first double play', 'first playoff home run',
+  ...NAMED_QUESTIONS,
 ]
 
 // A LEAD WORD IS NOT A QUESTION YET. "most" is followed by a stat nine times in ten, so finishing it to

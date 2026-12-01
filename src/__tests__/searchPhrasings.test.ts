@@ -4,6 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, teamRankSuggestions } from '../finderSearch'
 import { matchesPositionFilter, parsePositionFilter } from '../league/positionFilter'
+import { completeQuestion, NAMED_QUESTIONS } from '../league/finderParse'
+import { mightBeFinderQuestion } from '../finderGate'
 
 const findTitles = (t: string) => finderSuggestions('wpbl', t).map(f => f.title)
 
@@ -62,6 +64,25 @@ describe('a ranking among one position or role', () => {
   })
   it('never reads doubles or triples as a base', () => {
     expect(positionRankSuggestions('mlb', 'most 2b')).toEqual([])
+  })
+})
+
+// Blank boxes on the way to a question the box answers whole (search scorecard, Dec 1, 2026).
+describe('the named questions the box finishes', () => {
+  it('each answers whole, so a finish to it is never a dead end', () => {
+    for (const q of NAMED_QUESTIONS) {
+      const rows = [...leaderSuggestions('wpbl', q), ...recordSuggestions('wpbl', q), ...teamRankSuggestions('wpbl', q),
+        ...(mightBeFinderQuestion(q) ? finderSuggestions('wpbl', q) : [])]
+      expect(rows.length, q).toBeGreaterThan(0)
+    }
+  })
+  it('finishes them from their first letters', () => {
+    expect(completeQuestion('imm')).toContain('immaculate innings')
+    expect(completeQuestion('errorle')).toContain('errorless games')
+    expect(completeQuestion('back-t')).toContain('back-to-back home runs')
+    expect(completeQuestion('most con')).toContain('most consecutive hits')
+    expect(completeQuestion('highes')).toContain('highest batting average')
+    expect(completeQuestion('bigg')).toContain('biggest innings')
   })
 })
 
