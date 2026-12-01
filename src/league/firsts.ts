@@ -186,7 +186,7 @@ function parseRegular(text: string, clubs: readonly { id: string; names: string[
   // space after.
   const t = `${text.replace(/\?\s*$/, '').trim()} `
   const lead = t.match(ORDER_WORD)
-  if (!lead) return null
+  if (!lead) return namedPlay(t)
   const which = whichOf(lead[2], lead[3])
   if (which === null) return null
   // Before the order word: nothing, the question's own words, or the owner with its possessive ("Hunters'").
@@ -226,6 +226,26 @@ function parseRegular(text: string, clubs: readonly { id: string; names: string[
     return owner.length >= 2 ? { ...q, who: owners[0].replace(/['’]s?$/, '').trim() } : null
   }
   return bareOwner(pre, rest, post, season, which, clubs)
+}
+
+/**
+ * A rare play named alone: "triple play", "steal of home", "pickoff", "walk-off". The latest one,
+ * which is what a reader typing the name of a play that happens a few times a season wants, and
+ * "first triple play" is one word away. Only the kinds Find has no board for (no `find`): a bare
+ * "home runs" or "walks" is a stat, which the rankings and Find answer. Never an abbreviation alone
+ * ("sf" is a team, "dp" and "pb" are columns), so a single word must be five letters or more.
+ */
+function namedPlay(text: string): FirstQuestion | null {
+  let rest = ` ${text.toLowerCase().trim()}`
+  let season: number | null = null
+  const s = rest.match(SEASON_TAIL)
+  if (s) { season = Number(s[1]); rest = rest.slice(0, s.index) }
+  rest = rest.replace(TAIL, '').replace(/^\s*(?:the|a|an)\s+/, '').replace(/[\s?]+$/, '').trim()
+  if (!rest.includes(' ') && rest.replace(/[^a-z]/g, '').length < 5) return null
+  // A plural counts them ("double plays", "pickoffs"), which the rankings answer; one play is singular.
+  if (/s$/.test(rest) && FIRST_KINDS.some(k => k.words.test(rest.replace(/e?s$/, '')))) return null
+  const def = FIRST_KINDS.find(k => !k.find && k.words.test(rest))
+  return def ? { kinds: [def.kind], season, which: 'last' } : null
 }
 
 /**

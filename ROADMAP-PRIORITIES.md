@@ -270,7 +270,7 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
   sandbox over the frozen season files.
 - The rest of the engineering backlog's P3: prefetch on hover, `html2canvas` replaced, virtualized tables, `fast-check` tests for `derive/`.
 - MLB Draft board; Tracked on MLB, if ever.
-- Search: a player's own firsts. Spans ✅ (months and date ranges Nov 10, v1.226.0; extra innings,
+- ~~Search: a player's own firsts~~ ✅ (v1.234.0). Spans ✅ (months and date ranges Nov 10, v1.226.0; extra innings,
   doubleheaders and stretches Nov 20, v1.250.0; no series, which the WPBL regular season lacks). Firsts ✅ (Nov 9, v1.216.0; runners' plays Nov 10, v1.232.0).
 - The Visuals list, the data-mining backlog, portrait rights. *ROADMAP-WPBL.*
 - UI overhaul phases 4 (motion) and 5 (styling engine).

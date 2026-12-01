@@ -29,6 +29,19 @@ describe('parseFirstText', () => {
       expect(parseFirstText(t), t).toBeNull()
   })
 
+  it('reads a rare play named alone as the latest one', () => {
+    expect(parseFirstText('triple play')).toEqual({ kinds: ['tp'], season: null, which: 'last' })
+    expect(parseFirstText('the triple play?')).toEqual({ kinds: ['tp'], season: null, which: 'last' })
+    expect(parseFirstText('steal of home 2026')).toEqual({ kinds: ['sbh'], season: 2026, which: 'last' })
+    expect(parseFirstText('pickoff')!.kinds).toEqual(['pk'])
+    expect(parseFirstText('walk-off')!.kinds).toEqual(['walkoff'])
+  })
+
+  it('leaves a stat, a column and a team to their own readers', () => {
+    for (const t of ['home run', 'walks', 'doubles', 'dp', 'sf', 'pb', 'sac', 'gidp', 'double plays', 'pickoffs', 'walk-offs'])
+      expect(parseFirstText(t), t).toBeNull()
+  })
+
   it('reads a walk-off and a hit by pitch', () => {
     expect(parseFirstText('first walk-off')!.kinds).toEqual(['walkoff'])
     expect(parseFirstText('first walkoff hit')!.kinds).toEqual(['walkoff'])

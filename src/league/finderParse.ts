@@ -1724,6 +1724,8 @@ export interface LeagueStatAsk {
   season: number | null
   /** The playoffs' line ("league era in the playoffs"). */
   post?: boolean
+  /** One team's count per game ("Hunters runs per game"); absent for the league's. */
+  teamId?: string
 }
 
 // What makes a stat the league's: the word itself, a total, a count asked for, a per-game rate, or an
@@ -1741,8 +1743,16 @@ const LEAGUE_FILLER = /(?<![a-z])(?:the|a|an|of|in|on|by|for|what|whats|what's|i
  */
 const LEAGUE_OVERALL = new Set(['pli', 'gmli', 'ir', 'irsPct'])
 
-export function parseLeagueText(text: string): LeagueStatAsk | null {
+export function parseLeagueText(text: string, clubs: readonly FinderClubAlias[] = []): LeagueStatAsk | null {
   let rest = ` ${fixStatTypos(normalize(text))} `
+  // "Hunters runs per game": one team's count over its own games. Only per game: a team's total
+  // ("Hunters runs") is the Team stats board's (parseTeamRankText), which ranks it among the teams.
+  const club = clubs.length ? takeClubName(rest, clubs) : null
+  const teamId = club?.clubIds.length === 1 ? club.clubIds[0] : undefined
+  if (club?.clubIds.length) {
+    if (!teamId || !PER_GAME.test(rest)) return null
+    rest = club.rest
+  }
   const perGame = PER_GAME.test(rest)
   const cue = LEAGUE_CUE.test(rest) || perGame || AVERAGE_FIRST.test(rest)
   if (!cue) return null
@@ -1767,7 +1777,8 @@ export function parseLeagueText(text: string): LeagueStatAsk | null {
   // The Overall side's figures are runs against the average, which the league sums to zero, so only
   // the ones that are not answer "league ...": the leverage rates and inherited runners (Nov 2026).
   if (alias?.overall && !alias.hitting && !alias.pitching && !LEAGUE_OVERALL.has(alias.overall)) return null
-  return { alias, kind: perGame ? 'perGame' : 'league', season: year.season, ...(post ? { post } : {}) }
+  if (teamId && !alias) return null
+  return { alias, kind: perGame ? 'perGame' : 'league', season: year.season, ...(post ? { post } : {}), ...(teamId ? { teamId } : {}) }
 }
 
 /**
@@ -2162,17 +2173,9 @@ export function parsePositionRank(text: string): { pos: PositionFilter; leader: 
 
 const TEAM_SUBJECT = /(?<![a-z])(?:by|as|for|of)?\s*(?:a|the)?\s*(?:teams?|clubs?)(?![a-z])/g
 
-/**
- * "SF team ERA", "most runs by a team", "Dodgers hr": a ranking whose subject is the teams, for the
- * section's team stats board. Needs a word saying so ("team", or `club`, which a search still
- * reads) or a team's name, since a stat alone is a PLAYER ranking (parseLeaderText) and must stay one. The team, when named, is who
- * the reader is asking about; the board still ranks every team, which is how "SF team ERA" is
- * answered: by where SF sits. Never career, which no team board has.
- */
-export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[] }[] {
-  let rest = ` ${normalize(text)} `
-  let said = false
-  rest = rest.replace(TEAM_SUBJECT, () => { said = true; return ' ' })
+/** The first team named in `rest` (padded, normalized), taken out: its ids (two when a name is
+ *  shared), or none. A possessive and a leading "the" go with it. */
+function takeClubName(rest: string, clubs: readonly FinderClubAlias[]): { rest: string; clubIds: string[] } {
   let clubIds: string[] = []
   const byName = new Map<string, string[]>()
   for (const c of clubs) {
@@ -2188,6 +2191,23 @@ export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[
       return ' '
     })
   }
+  return { rest, clubIds }
+}
+
+/**
+ * "SF team ERA", "most runs by a team", "Dodgers hr": a ranking whose subject is the teams, for the
+ * section's team stats board. Needs a word saying so ("team", or `club`, which a search still
+ * reads) or a team's name, since a stat alone is a PLAYER ranking (parseLeaderText) and must stay one. The team, when named, is who
+ * the reader is asking about; the board still ranks every team, which is how "SF team ERA" is
+ * answered: by where SF sits. Never career, which no team board has.
+ */
+export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[] }[] {
+  let rest = ` ${normalize(text)} `
+  let said = false
+  rest = rest.replace(TEAM_SUBJECT, () => { said = true; return ' ' })
+  const took = takeClubName(rest, clubs)
+  rest = took.rest
+  const { clubIds } = took
   if (!said && !clubIds.length) return []
   return parseLeaderText(rest)
     .filter(p => !p.career && p.side !== 'overall')

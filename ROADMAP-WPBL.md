@@ -1203,8 +1203,13 @@ checked against the boards it opens. In the order worth doing:
    ("[player] first hr"), half-typed text folded into what it became, each shape marked New or
    Reads now (answered by a reader built since). Read every week from April, when stat questions
    start; it picks the next readers, not guesses made in winter.
-9. **Small open items:** plays named in words ("inside the park home run"), a team's per-game figures
-   ("Hunters runs per game"), a player's own firsts ("Whitmore first hr").
+9. ✅ **Small open items** (Dec 1, v1.292.0). A team's per-game figures ("Hunters runs per game",
+   "runs allowed per game"): the count over the team's own games off the Teams board's rows, with its
+   place among the teams (`wpblTeamPerGame`). A rare play typed alone ("walk-off", "steal of home",
+   "triple play") opens the latest one (`namedPlay` in `src/league/firsts.ts`), only for plays Find
+   has no board for. A player's own firsts ("Whitmore first hr") had answered since v1.234.0. Left
+   out: the inside-the-park home run, which the feed has never written (none of 2026's 75 home runs
+   says so), so there is no wording to read yet.
 10. **MLB parity** (names in a question, preview cards, league line), only if `/admin` shows MLB
    search in use.
 
@@ -1278,7 +1283,7 @@ worth doing:
     plate-appearance lines drop those rows), plus first single, sacrifice fly and bunt, bunt hit,
     infield hit, pinch hit, pinch-hit and leadoff home run, steal of home. A bare "firsts" lists the
     headline kinds only. A passed ball and a double play name the team. A win, a save and a complete
-    game have no single play to open. Next: a player's own firsts ("Whitmore first hr").
+    game have no single play to open. A player's own firsts ("Whitmore first hr") since v1.234.0.
     ✅ Plate-appearance records (Nov 9, v1.216.0): "longest at-bat", "most fouls", "longest strikeout",
     "most pitches thrown to one batter", "most strikeouts in a row" and the rest (`parsePaRecord` in
     `src/league/paRecords.ts`). The measure is read there; every other word goes to the Find parser as
@@ -1378,7 +1383,7 @@ score, per player and game, on every pull request and nightly (docs/PLAY_VALIDAT
 run found 52 plate appearances the readers dropped (0-0 trips with no pitch sequence), now counted, and
 that the box counts balks and passed balls once per runner moved.
 
-Still open, in the order worth doing: a player's own firsts; MLB's search
+Still open, in the order worth doing: MLB's search
 reading a name inside a question; near-misses on another side at a play-log grain (counted only where
 its lines are already in hand, so left out today).
 
@@ -1431,8 +1436,9 @@ Still open, in the order worth doing:
 1. **MLB parity**: the league line, standings, playoffs and lineup spot are WPBL's alone.
 2. **Columns the tables do not have**: BB/K, opponent average, blown saves, holds (none in the feed).
 3. **Pace** ("Whitmore on pace"), once 2027 games exist. ✅ Spans ("most hr in 5 games", Nov 20, v1.250.0).
-4. **"Hunters runs per game"** and other team per-game figures.
-5. **Plays named in words** ("inside the park home run", "triple play" without "first").
+4. ✅ **"Hunters runs per game"** and other team per-game figures (Dec 1, v1.292.0).
+5. ✅ **Plays named in words** ("triple play" without "first", Dec 1, v1.291.0). Not the inside-the-park
+   home run, which the feed has never written.
 6. **Next game and yesterday** say nothing in the offseason; a row naming opening day once it is public.
 
 ## Search: names, records for every stat, looser wording (Nov 10, 2026) 🎯⚙️
