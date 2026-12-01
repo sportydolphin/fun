@@ -65,7 +65,9 @@ if (TAG) gold = gold.filter(g => g.tag.startsWith(TAG))
 /** Waits in the page for a final list, and returns it with how long it took. */
 async function readFinal(page) {
   return page.evaluate(async ({ quiet, max }) => {
-    const t0 = performance.now()
+    // From the key, stamped in the page just before it was pressed (`pressKey`), not from this call,
+    // which starts only after the key's round trip and missed most of the wait.
+    const t0 = window.__scoreKeyAt ?? performance.now()
     let last = null
     let since = t0
     for (;;) {
@@ -113,14 +115,21 @@ async function openBox(page) {
   return box
 }
 
+/** Presses one key, stamping the moment so `readFinal` times the list from it. */
+async function pressKey(page, box, key) {
+  await page.evaluate(() => { window.__scoreKeyAt = performance.now() })
+  await box.press(key)
+}
+
 async function score(page, box, g) {
   await box.fill('')
   const steps = []
   if (FAST) {
-    await box.pressSequentially(g.q)
+    await box.pressSequentially(g.q.slice(0, -1))
+    await pressKey(page, box, g.q.slice(-1) === ' ' ? 'Space' : g.q.slice(-1))
   } else {
     for (let i = 0; i < g.q.length; i++) {
-      await box.press(g.q[i] === ' ' ? 'Space' : g.q[i])
+      await pressKey(page, box, g.q[i] === ' ' ? 'Space' : g.q[i])
       // Every prefix from two letters on, and the last; a one-letter box is the empty box's cousin.
       if (i + 1 < 2 || i + 1 === g.q.length) continue
       const res = await readFinal(page)

@@ -3,12 +3,12 @@
   "summary": {
     "questions": 572,
     "answered": 99.3,
-    "top1": 96.2,
+    "top1": 96.3,
     "top3": 97.6,
-    "letters": 63.5,
+    "letters": 63.6,
     "deadKeys": 10.4,
-    "settleMedian": 0,
-    "settleP90": 112,
+    "settleMedian": 8,
+    "settleP90": 117,
     "timedOut": 0
   },
   "leading": [
@@ -119,6 +119,7 @@
     "caitlin eynon",
     "casitllo",
     "castillo",
+    "caught stealing twice",
     "celicia wilken",
     "championship",
     "chloe atkinson",
