@@ -219,6 +219,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_recap_opened:      A('Opened an outside game recap', 'Reading & photos'),
   wpbl_author_opened:     A("Opened the writer's site", 'Reading & photos'),
   wpbl_fan_photo_opened:  A('Opened a fan photo', 'Reading & photos'),
+  wpbl_fan_photo_shared:  A('Shared a fan photo', 'Reading & photos'),
   wpbl_photo_tag_opened:    A('Opened photo tagging', 'Reading & photos'),
   wpbl_photo_tag_submitted: A('Named who is in a photo', 'Reading & photos'),
   wpbl_photo_tag_skipped:   A('Skipped a photo to tag', 'Reading & photos'),

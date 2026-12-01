@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Popover } from '@mui/material'
 import WpblPage from './WpblPage'
 import { ChipRow, FilterChip, filterChipSx } from '../ui/FilterChip'
@@ -13,6 +13,8 @@ import { fanPhotoTeamName, type FanPhotoIndex, type FanPhotoWithSubjects } from 
 import type { WpblPlayer, WpblPhoto } from './types'
 import { track, EVENTS } from '../lib/analytics'
 import { TYPE_SCALE } from '../ui/card'
+import { WPBL_PHOTOS_PAGE, wpblPhotoIdFromPath, wpblPhotoPath } from './routes'
+import { setDynamicSeo } from '../seo'
 
 // The /wpbl/photos gallery: every published fan photograph, filterable by who is in it, plus the
 // Wikimedia Commons archive of women's baseball history as one more category. A sibling
@@ -28,8 +30,36 @@ type SubjectFilter = { key: string; label: string; photos: FanPhotoWithSubjects[
 /** The archive's category key. Not a curator category, so it cannot collide with one. */
 const ARCHIVE = '__archive'
 
-export default function PhotosGalleryPage() {
+export default function PhotosGalleryPage({ path }: { path: string }) {
   const version = useFanPhotosVersion()
+  // The open photo IS the address (/wpbl/photos/<id>), so a photo can be linked, and Back closes it.
+  // A push and a popstate rather than `navigate`, which would also scroll the gallery to the top
+  // under the photo and lose the reader's place in it.
+  const openId = wpblPhotoIdFromPath(path)
+  const pushedOpen = useRef(false)
+  const setOpenId = useCallback((id: string | null) => {
+    if (id) {
+      const replace = wpblPhotoIdFromPath(window.location.pathname) !== null
+      if (replace) window.history.replaceState(window.history.state, '', wpblPhotoPath(id))
+      else { window.history.pushState({}, '', wpblPhotoPath(id)); pushedOpen.current = true }
+    } else if (pushedOpen.current) {
+      // Opened here: Back is the close, so the history holds no entry for a photo already shut.
+      pushedOpen.current = false
+      window.history.back()
+      return
+    } else {
+      // Arrived on a photo's link: closing it leaves the gallery, not the site.
+      window.history.replaceState(window.history.state, '', WPBL_PHOTOS_PAGE)
+    }
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }, [])
+  useEffect(() => {
+    // Back past a photo this page pushed: forget the push, so the next close does not go back twice.
+    const onPop = () => { if (!wpblPhotoIdFromPath(window.location.pathname)) pushedOpen.current = false }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  const route = useMemo(() => ({ id: openId, onChange: setOpenId }), [openId, setOpenId])
   const [index, setIndex] = useState<FanPhotoIndex | null>(null)
   const [players, setPlayers] = useState<WpblPlayer[]>([])
   const [loading, setLoading] = useState(true)
@@ -60,6 +90,22 @@ export default function PhotosGalleryPage() {
     for (const tid of photo.teamIds) names.push(fanPhotoTeamName(index?.teams.get(tid)))
     return names
   }, [nameById, index])
+
+  // A photo's own title in the tab and in what a search engine reads. The edge writes the same for an
+  // unfurler (functions/wpbl/index.ts), which never runs this.
+  const openPhoto = openId ? index?.photos.find(p => p.id === openId) ?? null : null
+  useEffect(() => {
+    if (!openPhoto) return
+    const names = resolveNames(openPhoto)
+    const label = openPhoto.caption ?? (names.length > 0 ? names.join(', ') : 'WPBL photo')
+    setDynamicSeo({ path: wpblPhotoPath(openPhoto.id), seo: {
+      title: `${label} | WPBL photos | sportydolphin.fun`,
+      description: openPhoto.credit
+        ? `A photo from the Women's Pro Baseball League by ${openPhoto.credit}.`
+        : "A photo from the Women's Pro Baseball League.",
+    } })
+    return () => setDynamicSeo(null)
+  }, [openPhoto, resolveNames])
 
   // Categories that actually hold a published photo, in the curator's order. '*' is all of them.
   // NO CHIP FOR THE UNCATEGORIZED FAN PHOTOS: they are what the gallery IS, and "All" already
@@ -157,7 +203,7 @@ export default function PhotosGalleryPage() {
           )}
           {showingArchive
             ? <Box sx={{ mt: 1 }}><ArchiveGrid photos={archive} /></Box>
-            : <FanPhotoGrid photos={shown} resolveNames={resolveNames} from="gallery" />}
+            : <FanPhotoGrid photos={shown} resolveNames={resolveNames} from="gallery" route={route} />}
         </>
       )}
     </WpblPage>

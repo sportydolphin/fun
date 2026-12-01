@@ -727,6 +727,25 @@ export const WPBL_PHOTOS_PAGE = `${WPBL_BASE}/photos`
 export const isWpblPhotosPage = (pathname: string) =>
   pathname.replace(/\/+$/, '') === WPBL_PHOTOS_PAGE
 
+// One photo, at /wpbl/photos/<uuid>: the gallery with that photo open. Before this a photo had no
+// address, so the one a fan was in could not be sent to them. The row's id rather than a slug,
+// since a caption is optional and a tag can change. A wildcard in _redirects, so
+// functions/wpbl/index.ts stands in front and 404s an id naming no published photo. Its exact
+// shape also keeps /tag and /submit, the gallery's two siblings, from ever reading as a photo.
+const PHOTO_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+export const wpblPhotoPath = (photoId: string) => `${WPBL_PHOTOS_PAGE}/${photoId}`
+
+/** The photo a pathname names, or null. One segment of a lowercase uuid, nothing else. */
+export function wpblPhotoIdFromPath(pathname: string): string | null {
+  const p = pathname.replace(/\/+$/, '')
+  if (!p.startsWith(`${WPBL_PHOTOS_PAGE}/`)) return null
+  const rest = p.slice(WPBL_PHOTOS_PAGE.length + 1)
+  return PHOTO_ID.test(rest) ? rest : null
+}
+
+export const isWpblPhotoPage = (pathname: string) => wpblPhotoIdFromPath(pathname) !== null
+
 // ─── Naming who is in a photo ───────────────────────────────────────────────────
 //
 // The public tagging queue (docs/PHOTO_TAGGING.md): unpublished fan photos the owner has opened, one
