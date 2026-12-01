@@ -46,7 +46,7 @@ import {
   isWpblMatchupsPage,
   isWpblReadingPage,
   isWpblWatchPage,
-  isWpblPhotosPage, isWpblPhotoTagPage, WPBL_PHOTO_TAG_PAGE, isWpblPhotoSubmitPage, WPBL_PHOTO_SUBMIT_PAGE,
+  isWpblPhotosPage, isWpblPhotoPage, wpblPhotoPath, wpblPhotoIdFromPath, isWpblPhotoTagPage, WPBL_PHOTO_TAG_PAGE, isWpblPhotoSubmitPage, WPBL_PHOTO_SUBMIT_PAGE,
   wpblTeamPath, wpblTeamSlugFromPath, findWpblTeamBySlug, teamSlug,
   wpblSeriesPath, wpblSeriesPaths, wpblSeriesSlugFromPath, findWpblSeriesPair, isWpblSeriesPage,
   WPBL_AWARDS_PATH, isWpblAwardsPage,
@@ -1005,6 +1005,28 @@ describe('/wpbl/photos, the fan photos gallery', () => {
 
   it('is linked from the site footer', () => {
     expectInFooter('WPBL_PHOTOS_PAGE')
+  })
+})
+
+describe('/wpbl/photos/<id>, one photo', () => {
+  const id = '6821dcf1-6da6-42d3-b375-622642f7471f'
+  it('reads a lowercase uuid and nothing else', () => {
+    expect(wpblPhotoPath(id)).toBe(`/wpbl/photos/${id}`)
+    expect(wpblPhotoIdFromPath(`/wpbl/photos/${id}/`)).toBe(id)
+    expect(wpblPhotoIdFromPath('/wpbl/photos/tag')).toBeNull()
+    expect(wpblPhotoIdFromPath('/wpbl/photos/submit')).toBeNull()
+    expect(wpblPhotoIdFromPath(`/wpbl/photos/${id}/x`)).toBeNull()
+    expect(wpblPhotoIdFromPath('/wpbl/photos')).toBeNull()
+    expect(isWpblPhotosPage(`/wpbl/photos/${id}`)).toBe(false)
+    expect(isWpblPhotoPage(`/wpbl/photos/${id}`)).toBe(true)
+    expect(wpblAppOwnsPath(`/wpbl/photos/${id}`)).toBe(false)
+  })
+
+  it('has a wildcard rewrite after its two named siblings', () => {
+    const wild = redirects.search(/^\/wpbl\/photos\/\*\s+\/\s+200\s*$/m)
+    expect(wild).toBeGreaterThan(-1)
+    expect(redirects.search(/^\/wpbl\/photos\/tag\s+\/\s+200/m)).toBeLessThan(wild)
+    expect(redirects.search(/^\/wpbl\/photos\/submit\s+\/\s+200/m)).toBeLessThan(wild)
   })
 })
 

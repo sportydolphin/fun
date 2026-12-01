@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.290.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'A link for every photo',
+        full:  'Each WPBL photo has its own link, and the photo view has a Copy link button (Share on a phone). Opening a photo in the gallery puts its link in the address bar.',
+      },
+      {
+        short: 'Home: the podcast, and a fuller Reading card',
+        full:  'Watch on Home leads its rows with the newest podcast episode. Reading shows as many posts as fit beside it. Gallery photos with nobody tagged show only their credit, now labeled Credit.',
+      },
+    ],
+  },
+  {
     version: '1.287.1',
     date:    '2026-12-01',
     changes: [

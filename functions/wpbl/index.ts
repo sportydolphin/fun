@@ -29,8 +29,9 @@ import {
   wpblGameSlug, wpblGameSlugFromPath, findWpblGameBySlug,
   wpblCompareSlugFromPath, findWpblComparePair, WPBL_COMPARE_BASE, wpblCompareCanonicalPath,
   wpblWatchVideoIdFromPath, wpblWatchVideoPath, WPBL_WATCH_PAGE,
+  wpblPhotoIdFromPath, wpblPhotoPath, WPBL_PHOTOS_PAGE, isWpblPhotoTagPage, isWpblPhotoSubmitPage,
 } from '../../src/wpbl/routes'
-import { wpblGameCard, wpblCompareCard, wpblVideoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCompareSide } from '../../src/wpbl/ogCard'
+import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCardPhoto, type WpblCompareSide } from '../../src/wpbl/ogCard'
 // The roster/schedule reads, SITE and Env live in shareEdge so this handler and the short-link
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
 // The tag rewrite is shared with the MLB section's function (src/lib/ogTags.ts).
@@ -118,6 +119,30 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     const game = findWpblGameBySlug(gameSlug, schedule.games, schedule.teams)
     if (!game) return notFound(context)
     return withGameCard(context, game, schedule)
+  }
+
+  // ── Photo pages ─────────────────────────────────────────────────────────────
+  //
+  // /wpbl/photos/<uuid>, the video pages' twin: a wildcard in public/_redirects, so anything else
+  // under /wpbl/photos/ that is not one of its two named siblings 404s here, and an id naming no
+  // published photo does too. RLS hands the anon key approved rows only, so an unpublished photo's
+  // id is a 404 like a typo.
+  const photoId = wpblPhotoIdFromPath(url.pathname)
+  if (photoId === null && url.pathname.replace(/\/+$/, '').startsWith(`${WPBL_PHOTOS_PAGE}/`)
+    && !isWpblPhotoTagPage(url.pathname) && !isWpblPhotoSubmitPage(url.pathname)) {
+    return notFound(context)
+  }
+  if (photoId !== null) {
+    let row: WpblCardPhoto | null
+    try {
+      row = await readPhotoEdge(photoId, env)
+    } catch {
+      return next()
+    }
+    if (!row) return notFound(context)
+    const page = await next()
+    if (!(page.headers.get('content-type') || '').includes('text/html')) return page
+    return rewriteOgTags(page, { ...wpblPhotoCard(row), url: `${SITE}${wpblPhotoPath(row.id)}`, ogType: 'article' })
   }
 
   // ── Video pages ─────────────────────────────────────────────────────────────
@@ -265,6 +290,19 @@ async function readWatchVideoEdge(videoId: string, env: Env): Promise<WpblCardVi
   })
   if (!res.ok) throw new Error(`postgrest ${res.status}`)
   return ((await res.json()) as WpblCardVideo[])[0] ?? null
+}
+
+/** One published photo's row, or null when none has this id. Throws when the database cannot say. */
+async function readPhotoEdge(photoId: string, env: Env): Promise<WpblCardPhoto | null> {
+  const base = env.VITE_SUPABASE_URL || env.SUPABASE_URL
+  const key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY
+  if (!base || !key) throw new Error('no supabase binding')
+  const res = await fetch(`${base.replace(/\/+$/, '')}/rest/v1/wpbl_fan_photos?select=id,full_url,width,height,caption,credit&approved=eq.true&id=eq.${encodeURIComponent(photoId)}&limit=1`, {
+    headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
+    signal: AbortSignal.timeout(DATA_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`postgrest ${res.status}`)
+  return ((await res.json()) as WpblCardPhoto[])[0] ?? null
 }
 
 /** Fetch the page, then rewrite its Open Graph tags to describe this video. */
