@@ -49,7 +49,7 @@ const answers: Record<Shows, (s: NavSection, q: string) => boolean> = {
 
 const SHOWS: Record<NavSection, Shows[]> = {
   wpbl: ['name', 'stat', 'player', 'player', 'matchup', 'compare', 'leader', 'position', 'scoped', 'scoped', 'scoped', 'scoped', 'team', 'league',
-    'record', 'find', 'pa_record', 'first', 'find', 'find', 'game', 'series', 'find', 'club', 'term', 'page', 'name'],
+    'record', 'find', 'pa_record', 'first', 'first', 'find', 'find', 'game', 'series', 'find', 'club', 'term', 'page', 'name'],
   mlb: ['name', 'stat', 'part', 'compare', 'leader', 'position', 'game', 'scoped', 'team', 'record', 'find', 'game', 'club', 'term', 'page', 'name'],
 }
 

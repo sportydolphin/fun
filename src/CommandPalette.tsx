@@ -349,6 +349,7 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents) },
     { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents) },
     { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag) },
+    { q: 'First playoff home run', what: 'Postseason firsts', icon: ic(Flag) },
     { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true },
     { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true },
     { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true },

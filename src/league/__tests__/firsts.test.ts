@@ -220,6 +220,23 @@ describe('lasts and milestones', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '101st', '111th'])
   })
 
+  // The postseason and each round of it are slices of their own: asked for by name, the only one read (Nov 30, 2026).
+  it('reads playoff, semifinal and championship words as that slice', () => {
+    expect(ask('first playoff home run')).toEqual({ kinds: ['hr'], season: null, phase: 'postseason' })
+    expect(ask('whitmore last postseason hr')).toEqual({ kinds: ['hr'], season: null, who: 'whitmore', which: 'last', phase: 'postseason' })
+    expect(ask('last hunters hit in the playoffs')).toEqual({ kinds: ['hit'], season: null, teamId: 'BOS', which: 'last', phase: 'postseason' })
+    expect(ask('first post-season strikeout of 2026')).toEqual({ kinds: ['so'], season: 2026, phase: 'postseason' })
+    expect(ask('first semifinal home run')).toEqual({ kinds: ['hr'], season: null, phase: 'semifinal' })
+    expect(ask('first hr of the semis')).toEqual({ kinds: ['hr'], season: null, phase: 'semifinal' })
+    expect(ask('last championship series hit')).toEqual({ kinds: ['hit'], season: null, which: 'last', phase: 'championship' })
+    expect(ask('whitmore first hit in the finals')).toEqual({ kinds: ['hit'], season: null, who: 'whitmore', phase: 'championship' })
+    expect(ask('playoff firsts')!.phase).toBe('postseason')
+    expect(ask('whitmore last hr')).toEqual({ kinds: ['hr'], season: null, who: 'whitmore', which: 'last' })
+    for (const t of ['playoff odds', 'playoffs', 'last playoff game', 'semifinals', 'finals']) expect(ask(t), t).toBeNull()
+    expect(occurrenceTitle('hr', 'last', { player: 'Kelsie Whitmore' }, 'postseason')).toBe("Kelsie Whitmore's last postseason home run")
+    expect(occurrenceTitle('double', undefined, { club: 'Hunters' }, 'championship')).toBe('First Hunters championship double')
+  })
+
   // A double steal is two stolen bases on one row, so the Nth can be the second runner on it.
   const games = [game('g1', '2026-06-01')]
   const plays = [

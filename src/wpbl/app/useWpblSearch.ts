@@ -66,6 +66,7 @@ const loadSearchLineup = loader(() => import('../searchLineup'))
 const loadSearchMoreAnswers = loader(() => import('../searchMoreAnswers'))
 const loadSearchPitchRates = loader(() => import('../searchPitchRates'))
 const loadSearchRoster = loader(() => import('../searchRoster'))
+const loadSeries = loader(() => import('../derive/series'))
 
 const NO_ROWS: SearchResultRow[] = []
 const NO_NOTES: ReadonlyMap<string, string> = new Map()
@@ -716,29 +717,52 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       owners = (whole.length ? whole : players.filter(p => foldName(p.name).split(' ').pop() === who)).slice(0, 3)
       if (!owners.length) return []
     }
-    const [{ fetchWpblPlayLog }, { plateAppearanceLines }, firsts, { WPBL_LEAGUE }, { parseFinderText }, link, { scopedGames }] = await Promise.all([
+    const [{ fetchWpblPlayLog }, { plateAppearanceLines }, firsts, { WPBL_LEAGUE }, { parseFinderText }, link, { scopedGames }, { postseasonRounds, pairKey }] = await Promise.all([
       loadPlays(), loadInningLines(), loadFirsts(), loadLeague(),
-      loadFinderParse(), loadFinderLink(), loadSeason(),
+      loadFinderParse(), loadFinderLink(), loadSeason(), loadSeries(),
     ])
     const { occurrences, occurrenceTitle, firstKind } = firsts
-    // Each season's lines built once, whichever owners and kinds ask for it.
-    const built = new Map<number, Promise<{ yearGames: WpblGame[]; plays: Awaited<ReturnType<typeof fetchWpblPlayLog>>; lines: ReturnType<typeof plateAppearanceLines> }>>()
-    const season = (year: number) => {
-      let b = built.get(year)
+    type Phase = NonNullable<FirstQuestion['phase']>
+    // Each season's lines built once per slice, whichever owners and kinds ask for it.
+    const built = new Map<string, Promise<{ yearGames: WpblGame[]; plays: Awaited<ReturnType<typeof fetchWpblPlayLog>>; lines: ReturnType<typeof plateAppearanceLines> }>>()
+    const season = (year: number, phase: Phase | undefined) => {
+      const at = `${year}-${phase ?? 'regular'}`
+      let b = built.get(at)
       if (!b) {
         // The season's regular-season games, as the Find answers read them. The postseason is a slice of
         // its own: counted in, the last Hunters double was a semifinal's, three days after the last one
-        // Find lists, and an Nth could land in October on a count the stats never reach.
-        const yearGames = scopedGames(seasonGames(games, year), 'regular')
-        b = fetchWpblPlayLog(year).then(plays => ({ yearGames, plays, lines: plateAppearanceLines(WPBL_LEAGUE, plays, yearGames) }))
-        built.set(year, b)
+        // Find lists, and an Nth could land in October on a count the stats never reach. Asked for by
+        // name ("first playoff home run"), the postseason or one round of it is the only slice read.
+        let yearGames = scopedGames(seasonGames(games, year), phase ? 'postseason' : 'regular')
+        if (phase && phase !== 'postseason') {
+          const rounds = postseasonRounds(yearGames)
+          yearGames = yearGames.filter(g => rounds.get(pairKey(g.home_team_id, g.away_team_id)) === phase)
+        }
+        const slice = yearGames
+        b = fetchWpblPlayLog(year).then(plays => ({ yearGames: slice, plays, lines: plateAppearanceLines(WPBL_LEAGUE, plays, slice) }))
+        built.set(at, b)
       }
       return b
+    }
+    const when = (g: WpblGame) => `${g.game_date} ${g.start_time ?? ''}`
+    // The one asked for in a slice: the seasons walked in order, an Nth's count carried across them.
+    const locate = async (kind: FirstQuestion['kinds'][number], owner: WpblPlayer | null, phase: Phase | undefined) => {
+      let need = typeof ask.which === 'number' ? ask.which : 1
+      for (const year of years) {
+        const { yearGames, plays, lines } = await season(year, phase)
+        const all = occurrences(lines, yearGames, kind, when, plays, { teamId: ask.teamId ?? null, playerId: owner?.id ?? null })
+        const hit = ask.which === 'last' ? all[all.length - 1] : all[need - 1]
+        const game = hit && yearGames.find(g => g.id === hit.game_id)
+        if (hit && game) return { found: hit, game, need }
+        need -= all.length
+      }
+      return { found: null, game: undefined, need }
     }
     // Every one of them on Find, for an Nth not reached yet: the board says how far there is to go.
     const listHref = (kind: FirstQuestion['kinds'][number], owner: WpblPlayer | null): string | null => {
       const def = firstKind(kind)
-      if (!def.find) return null
+      // Find's boards are the regular season's, so they cannot count toward a postseason Nth.
+      if (!def.find || ask.phase) return null
       const side = def.by === 'pitcher' ? 'pitching' : 'hitting'
       const read = parseFinderText(`${ask.teamId ?? ''} ${def.find}${ask.season ? ` ${ask.season}` : ''}`, link.WPBL_FINDER_CLUBS, link.WPBL_FINDER_SIDES, link.WPBL_FINDER_OPTS)
         .find(r => r.side === side)
@@ -748,43 +772,46 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     }
     const club = ask.teamId ? teamById.get(ask.teamId) : undefined
     const out: PlayAnswer[] = []
+    const titleOf = (kind: FirstQuestion['kinds'][number], owner: WpblPlayer | null, phase: Phase | undefined) => {
+      const named = occurrenceTitle(kind, ask.which, { club: club?.name, player: owner?.name }, phase)
+      return ask.season == null ? named : `${named} of ${ask.season}`
+    }
+    const keyOf = (kind: FirstQuestion['kinds'][number], owner: WpblPlayer | null, phase: Phase | undefined) =>
+      `first-${kind}-${ask.which ?? 'first'}-${ask.season ?? 'ever'}-${owner?.id ?? ask.teamId ?? 'league'}${phase ? `-${phase}` : ''}`
+    const row = (kind: FirstQuestion['kinds'][number], owner: WpblPlayer | null, phase: Phase | undefined,
+      found: ReturnType<typeof occurrences>[number], at: WpblGame): PlayAnswer => {
+      const { sequence } = found
+      // Whose it was, unless the title already says: a passed ball, a double play and a runner the
+      // log cannot place have only a club to name. A player's own says who it came against.
+      const opp = found.teamId == null ? null : found.teamId === at.home_team_id ? at.away_team_id : at.home_team_id
+      const who = owner ? (opp ? `vs ${teamById.get(opp)?.abbr ?? opp}` : undefined)
+        : playersById.get(found.playerId ?? '')?.name ?? teamById.get(found.teamId ?? '')?.name
+      return {
+        key: keyOf(kind, owner, phase), title: titleOf(kind, owner, phase),
+        detail: [who, firstDate(at.game_date)].filter(Boolean).join(' · '),
+        href: `${wpblGamePath(at, teams, games)}#play-${sequence}`,
+        open: () => requestPlay(at.id, sequence),
+        play: { gameId: at.id, sequence },
+      }
+    }
     for (const owner of owners) {
       for (const kind of ask.kinds) {
-        let need = typeof ask.which === 'number' ? ask.which : 1
-        let found: ReturnType<typeof occurrences>[number] | null = null
-        let game: WpblGame | undefined
-        for (const year of years) {
-          const { yearGames, plays, lines } = await season(year)
-          const all = occurrences(lines, yearGames, kind, g => `${g.game_date} ${g.start_time ?? ''}`, plays,
-            { teamId: ask.teamId ?? null, playerId: owner?.id ?? null })
-          const hit = ask.which === 'last' ? all[all.length - 1] : all[need - 1]
-          if (hit) { found = hit; game = yearGames.find(g => g.id === hit.game_id); break }
-          need -= all.length
+        const { found, game, need } = await locate(kind, owner, ask.phase)
+        // A PLAIN "LAST" CAN BE A PLAYOFF ONE. The regular season stays the answer, so it agrees with
+        // Find and the stats, but "Whitmore last hit" asked in October means the semifinal single, so
+        // a later postseason one leads, titled as one. Not on a bare ask, which already lists every kind.
+        if (ask.which === 'last' && !ask.phase && !ask.bare) {
+          const post = await locate(kind, owner, 'postseason')
+          if (post.found && post.game && (!game || when(post.game) > when(game))) out.push(row(kind, owner, 'postseason', post.found, post.game))
         }
-        const named = occurrenceTitle(kind, ask.which, { club: club?.name, player: owner?.name })
-        const title = ask.season == null ? named : `${named} of ${ask.season}`
-        const key = `first-${kind}-${ask.which ?? 'first'}-${ask.season ?? 'ever'}-${owner?.id ?? ask.teamId ?? 'league'}`
         if (!found || !game) {
           // AN NTH STILL TO COME is an answer too: how many so far, opening the list of them. Not on a
           // bare ask ("Hunters 100th"), which names every headline kind and would list each one's count.
           const href = typeof ask.which === 'number' && !ask.bare ? listHref(kind, owner) : null
-          if (href) out.push({ key, title, detail: `${(ask.which as number) - need} so far · ${need} to go`, href, open: () => {} })
+          if (href) out.push({ key: keyOf(kind, owner, ask.phase), title: titleOf(kind, owner, ask.phase), detail: `${(ask.which as number) - need} so far · ${need} to go`, href, open: () => {} })
           continue
         }
-        const { sequence } = found
-        const at = game
-        // Whose it was, unless the title already says: a passed ball, a double play and a runner the
-        // log cannot place have only a club to name. A player's own says who it came against.
-        const opp = found.teamId == null ? null : found.teamId === at.home_team_id ? at.away_team_id : at.home_team_id
-        const who = owner ? (opp ? `vs ${teamById.get(opp)?.abbr ?? opp}` : undefined)
-          : playersById.get(found.playerId ?? '')?.name ?? teamById.get(found.teamId ?? '')?.name
-        out.push({
-          key, title,
-          detail: [who, firstDate(at.game_date)].filter(Boolean).join(' · '),
-          href: `${wpblGamePath(at, teams, games)}#play-${sequence}`,
-          open: () => requestPlay(at.id, sequence),
-          play: { gameId: at.id, sequence },
-        })
+        out.push(row(kind, owner, ask.phase, found, game))
       }
     }
     return withClips(out)
