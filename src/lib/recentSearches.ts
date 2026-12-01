@@ -139,5 +139,7 @@ export function useRecents<T extends RecentLike>(store: RecentStore<T>, userId: 
 
   const record = useCallback((item: T) => commit(mergeRecentItem(store, itemsRef.current, item)), [store, commit])
   const clear = useCallback(() => commit([]), [commit])
-  return { items, record, clear }
+  /** One entry out, by its search row's key ("player-123", "team-sf"), the × on a Recent row. */
+  const remove = useCallback((rowKey: string) => commit(itemsRef.current.filter(x => `${x.type}-${x.id}` !== rowKey)), [commit])
+  return { items, record, clear, remove }
 }

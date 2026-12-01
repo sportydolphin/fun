@@ -64,6 +64,11 @@ export function recordRowPick(section: NavSection, key: string, now = Date.now()
   write(pKey(section), Object.fromEntries(kept))
 }
 
+/** One question out of Recent, the × on its row. */
+export function removeRecentQuestion(section: NavSection, href: string, scrollTo?: string): void {
+  write(qKey(section), getRecentQuestions(section).filter(x => !(x.href === href && (x.scrollTo ?? null) === (scrollTo ?? null))))
+}
+
 export function clearRecentQuestions(section: NavSection): void {
   try { localStorage.removeItem(qKey(section)); localStorage.removeItem(pKey(section)) } catch { /* nothing kept */ }
 }

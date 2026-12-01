@@ -305,7 +305,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
       // already in Recent, and the examples below them are cut to the headline few. The WAR leaders
       // stand in only when there is no Most searched list and no Recent, as they did before it.
       const recent: PaletteIdleGroup[] = bridge.recentRows.length
-        ? [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined }]
+        ? [{ label: 'Recent', kind: 'recent', rows: bridge.recentRows, onClear: bridge.clearRecentSearches ?? undefined, onRemove: bridge.removeRecentSearch ?? undefined }]
         : []
       // Against every recent, not the few the palette shows: CommandPalette is a lazy chunk, and
       // reading its cap here would pull it into the entry.
@@ -318,7 +318,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
     const recents = bridge.recentSearches
     if (!recents.length) return []
     return [{
-      label: 'Recent', kind: 'recent', onClear: bridge.clearRecentSearches ?? undefined,
+      label: 'Recent', kind: 'recent', onClear: bridge.clearRecentSearches ?? undefined, onRemove: bridge.removeRecentSearch ?? undefined,
       rows: recents.map(r => ({
         // The same key as the result row it was picked from, so the palette's pick times line up.
         key: `${r.type}-${r.id}`, title: r.name,
@@ -333,7 +333,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
   return (
     <CommandPalette open={open} onClose={onClose} section={section}
       results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
-      resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames}
+      resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames} resolveSlate={bridge.resolveSlate} liveNow={bridge.liveNowRows}
       resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} warmQuestions={bridge.warmQuestions} resolvePreview={bridge.resolvePreview} resolveBoardPreview={bridge.resolveBoardPreview} resolveFindPreview={bridge.resolveFindPreview} resolvePlayPreview={bridge.resolvePlayPreview} resolveLinkPreview={bridge.resolveLinkPreview} seasonCount={bridge.seasonCount}
       actions={actions} takeTypeahead={takeTypeahead} />
   )

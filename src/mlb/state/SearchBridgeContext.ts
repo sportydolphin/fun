@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { RecentSearchItem } from '../storage/recentSearches'
-import type { GameQuery, RankSide } from '../../league/finderParse'
+import type { GameQuery, RankSide, SlateQuery } from '../../league/finderParse'
 import type { FinderSide } from '../../league/finder'
 import type { PlayerPart } from '../../lib/playerParts'
 import type { FirstQuestion } from '../../league/firsts'
@@ -57,6 +57,8 @@ export interface CompareRow {
   title: string; subtitle: string; href: string
   /** A game under way right now, which the palette puts above everything else. */
   live?: boolean
+  /** Not a game but what the day holds instead: "Opening Day", "No games". */
+  note?: boolean
 }
 
 /** A ranking typed in the box, in the section's own stats-table terms: `sort` is the column key
@@ -112,6 +114,8 @@ export interface PlayerStatAsk {
   columns: Partial<Record<RankSide, string>>; lean: FinderSide | null; season: number | 'career' | null; post?: boolean
   /** No stat typed, only a name: the row's season line instead (WPBL's `wpblPlayerLine`). */
   line?: true
+  /** A day beside the name ("Whitmore today"): the player's line in that day's game instead. */
+  day?: SlateQuery
   /** A stat only the field records ("Bryant errors"): its field (`e`, `fpct`), or `line` for the
    *  fielding line itself ("Bryant fielding"). The boards rank no fielding, so it has no column. */
   fielding?: string
@@ -143,6 +147,8 @@ export interface SearchResultRow {
   /** Found only by the forgiving pass (lib/fuzzyName.ts): a slip the exact search missed. Carried
    *  onto the pick, so /admin can say how often that pass is the one that answered. */
   forgiving?: boolean
+  /** The player is in a game under way: "At bat · Bottom 6, 1-2", "Pitching · Top 3 · 41 pitches". */
+  live?: string
 }
 
 /** The card beside the list on a desktop for the lit player or club row: who it is and the season
@@ -198,11 +204,19 @@ export interface SearchBridgeState {
   recentSearches: RecentSearchItem[]
   handleSelectRecent: ((item: RecentSearchItem) => void) | null
   clearRecentSearches: (() => void) | null
+  /** The games under way now, for the empty box's first group. Each section keeps it current
+   *  itself (WPBL from its live poll, MLB from a schedule read once search has been used). */
+  liveNowRows: CompareRow[]
+  /** One recent out, by its row's key: the × on a Recent row. */
+  removeRecentSearch: ((rowKey: string) => void) | null
   /** Two names typed as "A vs B", resolved against the section's players. Null when either half
    *  names nobody, or before a section has registered. A promise because MLB's is a network call. */
   resolveCompare: ((a: string, b: string, season: number | null) => Promise<CompareRow | null>) | null
   /** "SF vs NY sep 9", "Dodgers last night": the games asked for, from the section's schedule. */
   resolveGames: ((q: GameQuery) => Promise<CompareRow[]>) | null
+  /** "today", "live", "scores": every game on that day, live ones first. With none, one `note` row
+   *  for what the day holds instead (the next games, or Opening Day). */
+  resolveSlate: ((q: SlateQuery) => Promise<CompareRow[]>) | null
   /** How many seasons the section has on record, or null when it does not say. WPBL's stats table
    *  ranks one season at a time, so "most hr all time" is that table only while there is one. */
   seasonCount: number | null
@@ -268,8 +282,11 @@ const DEFAULT: SearchBridgeState = {
   recentSearches: [],
   handleSelectRecent: null,
   clearRecentSearches: null,
+  removeRecentSearch: null,
+  liveNowRows: [],
   resolveCompare: null,
   resolveGames: null,
+  resolveSlate: null,
   resolveLeader: null,
   resolvePlayerStat: null,
   resolveFirsts: null,

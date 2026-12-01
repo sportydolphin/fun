@@ -170,7 +170,11 @@ flowchart LR
   ("Whitmore vs Ibarra") or a game ("SF vs NY sep 9"). Those last two need the section's own data,
   so the palette asks through the search bridge
   ([`SearchBridgeContext.ts`](src/mlb/state/SearchBridgeContext.ts): `resolveCompare`,
-  `resolveGames`), which WpblApp answers from what it holds and MlbStats from StatsAPI. The name
+  `resolveGames`), which WpblApp answers from what it holds and MlbStats from StatsAPI. A day alone
+  ("today", "live", "scores") is `resolveSlate` (`parseSlateQuery`), and the games under way ride on
+  the bridge as `liveNowRows` for the empty box. WPBL's player rows say where a player is in a live
+  game, and "Whitmore today" answers that game's line, both from
+  [`src/wpbl/searchLive.ts`](src/wpbl/searchLive.ts) over the live games' lines (`fetchWpblLiveLines`). The name
   search gets only the words left after any stat and year come out (`nameWords`), and the year
   goes beside it (`querySeason`) so a picked player opens on it; "career" or "all time" goes the
   same way and opens the career. A ranking with one ("most hr all time") is MLB's all-time board,

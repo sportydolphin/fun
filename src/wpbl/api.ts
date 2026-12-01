@@ -20,7 +20,7 @@ export {
 export {
   type WpblLinesResult, getCachedWpblAllLines, mergeBulkLines, getCachedWpblAllFielding,
   fetchWpblAllFielding, fetchWpblAllLines, type WpblScoreCardLines, fetchWpblScoreCardLines,
-  fetchWpblGameLines, fetchWpblLinesForGames
+  fetchWpblGameLines, fetchWpblLinesForGames, fetchWpblLiveLines
 } from './api/lines'
 export {
   getCachedWpblAllTracking, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations,

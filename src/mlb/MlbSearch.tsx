@@ -1,16 +1,19 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Player, Team } from './types'
 import { CURRENT_SEASON, TEAM_ABBR } from './constants'
-import { fetchClubGames, fetchPlayerDetails, peekPlayerDetails, searchPlayers, searchPlayersForgiving } from './api'
+import { fetchClubGames, fetchDayGames, fetchPlayerDetails, peekPlayerDetails, searchPlayers, searchPlayersForgiving, type ScheduleGameLite } from './api'
 import { mlbPageContext } from './searchContext'
 import { mlbLeaderPeek, mlbPlayerAnswer } from './searchAnswers'
-import { mlbComparePath, mlbGamePath, mlbPlayerIdFromPath, withMlbCompareSeason } from './routes'
+import { MLB_VIEW_PATHS, mlbComparePath, mlbGamePath, mlbPlayerIdFromPath, withMlbCompareSeason } from './routes'
+import { fetchNextOpeningDay, fetchSeasonPhase } from './seasonPhase'
 import { matchesClubNickname } from './clubNicknames'
 import { loadMlbPlayerIndex, mlbPlayerIndexReady, searchMlbPlayerIndex } from './playerIndex'
 import { onFirstSearchFocus, setSearchQuery, updateSearchBridge, useSearchBridgeQuery } from './state/SearchBridgeContext'
 import type { PlayerBridgeItem, TeamBridgeItem } from './state/SearchBridgeContext'
 import { fuzzyMatches } from '../lib/fuzzyName'
-import { gameRow } from '../lib/gameRow'
+import { gameRow, shortDay, type GameRowInput } from '../lib/gameRow'
+import { localeTime } from '../lib/dateFormat'
+import { useForegroundInterval } from '../lib/foregroundInterval'
 import { pickGames, todayIso } from '../league/finderParse'
 
 /** One array for good: the bridge compares by identity, so a fresh `[]` per keystroke would wake
@@ -38,6 +41,17 @@ interface MlbSearchProps {
  * WpblSearch (useWpblSearch.ts, Nov 6, 2026). Here only this re-renders, and the section hears
  * nothing until the reader picks a row.
  */
+
+/** How many of a day's games the "today" rows list before the row for the whole scoreboard. */
+const SLATE_ROWS = 6
+
+const rowInput = (g: ScheduleGameLite): GameRowInput => ({
+  away: TEAM_ABBR[g.awayId] ?? String(g.awayId), home: TEAM_ABBR[g.homeId] ?? String(g.homeId),
+  awayScore: g.awayScore, homeScore: g.homeScore, state: g.state, date: g.date, inning: g.inning,
+  time: g.state === 'scheduled' && g.start ? localeTime(new Date(g.start), [], { hour: 'numeric', minute: '2-digit' }) : null,
+  href: mlbGamePath(g.gamePk),
+})
+
 export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSelectPlayer, onSelectTeam }: MlbSearchProps) {
   const query = useSearchBridgeQuery()
   const [playerResults, setPlayerResults] = useState<Player[]>(NO_PLAYERS)
@@ -48,6 +62,29 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   // The season's player list, read when the search is first focused rather than on every visit:
   // most readers never search, and focus comes a few hundred ms before the first letter.
   useEffect(() => onFirstSearchFocus(() => { void loadMlbPlayerIndex(CURRENT_SEASON) }), [])
+
+  // THE GAMES UNDER WAY, for the empty box's "Live now". One read of today's schedule once search has
+  // been used, then a minute apart only while a game today is still to finish: in the winter, or once
+  // the day's finals are in, it reads once and stops. Published only when a row's words change.
+  const [searchUsed, setSearchUsed] = useState(false)
+  useEffect(() => onFirstSearchFocus(() => setSearchUsed(true)), [])
+  const [dayOpen, setDayOpen] = useState(true)
+  const liveSaid = useRef('')
+  const readLive = () => {
+    void fetchDayGames(todayIso()).then(day => {
+      setDayOpen(day.some(g => g.state !== 'final'))
+      const rows = day.filter(g => g.state === 'live').map(g => gameRow(rowInput(g)))
+      const said = JSON.stringify(rows)
+      if (said === liveSaid.current) return
+      liveSaid.current = said
+      updateSearchBridge({ liveNowRows: rows })
+    }, () => { /* the box simply has no Live now group */ })
+  }
+  useEffect(() => {
+    if (!searchActive) { liveSaid.current = ''; return }
+    if (searchUsed) readLive()
+  }, [searchActive, searchUsed])
+  useForegroundInterval(readLive, searchActive && searchUsed && dayOpen ? 60_000 : null)
 
   // Clubs and this season's players at once, from what is in hand; StatsAPI after a pause, for who
   // the season list lacks (a retired player, a prospect not yet up).
@@ -180,11 +217,31 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
           const pools = await Promise.all(pairs.map(([a, b]) => fetchClubGames(a, b, start, end)))
           const seen = new Set<number>()
           const all = pools.flat().filter(g => !seen.has(g.gamePk) && !!seen.add(g.gamePk))
-          return pickGames(all, when, today, g => g.date, g => g.state !== 'scheduled').map(g => gameRow({
-            away: TEAM_ABBR[g.awayId] ?? String(g.awayId), home: TEAM_ABBR[g.homeId] ?? String(g.homeId),
-            awayScore: g.awayScore, homeScore: g.homeScore, state: g.state, date: g.date, inning: g.inning,
-            href: mlbGamePath(g.gamePk),
-          }))
+          return pickGames(all, when, today, g => g.date, g => g.state !== 'scheduled').map(g => gameRow(rowInput(g)))
+        } catch { return [] }
+      },
+      // "today", "live", "scores": the day's slate, live games first, then by first pitch. Fifteen
+      // rows would bury everything under them, so the first few and a row for the whole scoreboard.
+      // With no games: Opening Day in the winter, since that is what "today" is asking.
+      resolveSlate: async q => {
+        const scores = `${MLB_VIEW_PATHS.scores}?date=${q.date}`
+        const none = { title: 'No games', subtitle: shortDay(q.date), href: scores, note: true }
+        try {
+          const all = await fetchDayGames(q.date)
+          if (all.length) {
+            const rank = (g: { state: string }) => (g.state === 'live' ? 0 : 1)
+            const rows = [...all].sort((a, b) => rank(a) - rank(b) || (a.start ?? '').localeCompare(b.start ?? ''))
+              .slice(0, SLATE_ROWS).map(g => gameRow(rowInput(g)))
+            return all.length > SLATE_ROWS
+              ? [...rows, { title: `All ${all.length} games`, subtitle: `Scores · ${shortDay(q.date)}`, href: scores, note: true }]
+              : rows
+          }
+          if (q.date < todayIso()) return [none]
+          const phase = await fetchSeasonPhase(CURRENT_SEASON)
+          const opener = phase === 'offseason' || phase === 'preseason' ? await fetchNextOpeningDay(CURRENT_SEASON) : null
+          return opener && opener > q.date
+            ? [{ title: 'Opening Day', subtitle: `${shortDay(opener)} · No games ${q.day}`, href: `${MLB_VIEW_PATHS.scores}?date=${opener}`, note: true }]
+            : [none]
         } catch { return [] }
       },
     })
@@ -195,7 +252,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   useEffect(() => {
     if (!searchActive) return
     return () => {
-      updateSearchBridge({ isRegistered: false, playerResults: [], teamResults: [], resultsForgiving: { players: false, teams: false }, searching: false, handleSelectPlayer: null, handleSelectTeam: null, recentSearches: [], handleSelectRecent: null, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveContext: null })
+      updateSearchBridge({ isRegistered: false, playerResults: [], teamResults: [], resultsForgiving: { players: false, teams: false }, searching: false, handleSelectPlayer: null, handleSelectTeam: null, recentSearches: [], handleSelectRecent: null, clearRecentSearches: null, removeRecentSearch: null, liveNowRows: [], resolveCompare: null, resolveGames: null, resolveSlate: null, resolveLeader: null, resolvePlayerStat: null, resolveContext: null })
       setSearchQuery('')
     }
   }, [searchActive])

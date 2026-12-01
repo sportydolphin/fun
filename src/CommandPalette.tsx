@@ -1,14 +1,14 @@
 import React, { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
-import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline } from '@mui/icons-material'
+import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
 import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
-import { clearRecentQuestions, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
+import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { matchRanges } from './lib/fuzzyName'
-import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, todayIso, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, parseFirstText } from './league/firsts'
 import { isModified, linkTo, navigate } from './nav'
@@ -66,6 +66,8 @@ export interface PaletteIdleGroup {
   kind: 'recent' | 'suggestion'
   rows: SearchResultRow[]
   onClear?: () => void
+  /** One row out of the list, by its key: Recent's × and Shift+Delete. */
+  onRemove?: (rowKey: string) => void
 }
 
 interface Item {
@@ -111,7 +113,12 @@ interface Item {
   /** The finished question a row answers when it came from completing what was typed
    *  (`completeQuestion`): Tab writes it into the box, so the reader learns the phrase. */
   completes?: string
+  /** Takes the row out of Recent: its ×, or Shift+Delete while it is lit. */
+  onRemove?: () => void
 }
+
+/** No game under way: one empty list, so the box's memo keeps its identity. */
+const NO_LIVE: CompareRow[] = []
 
 /** A term asked about in words ("what is lob") that the glossary has: an answer, not a guess. */
 const termAsked = (d: { asked: boolean; rows: unknown[] }) => d.asked && d.rows.length > 0
@@ -462,9 +469,11 @@ const tabLink = (href: string, open: () => void) => ({
   },
 })
 
+// A PLAYER IN A GAME UNDER WAY says so on the answer line ("At bat · Bottom 6, 1-2"), in Recent and
+// the suggestions as well as in the results: mid-game, where they are is the quick look a name is for.
 const rowItem = (kind: 'result' | 'recent' | 'suggestion') => (r: SearchResultRow): Item => ({
   key: `${kind}-${r.key}`, kind, title: r.title, subtitle: r.subtitle, avatar: r.avatar, onOpen: r.onSelect, tabHref: r.href,
-  forgiving: r.forgiving, rowKey: r.key,
+  forgiving: r.forgiving, rowKey: r.key, ...(r.live ? { answer: r.live } : {}),
 })
 
 /** A question from Recent, as a row: a link again, at the same scroll. */
@@ -582,6 +591,12 @@ const ROW_CSS = (t: Theme) => ({
   '.cmdk-top': { flexWrap: 'wrap', rowGap: 0, pb: 1.25 },
   '.cmdk-top > .cmdk-text': { flex: '1 1 0' },
   '.cmdk-card': { flexBasis: '100%', minWidth: 0, pl: `calc(32px + ${t.spacing(1.25)})` },
+  // Recent's ×: a thumb-sized target at the row's end, quiet until the row is under the pointer or lit.
+  '.cmdk-remove': {
+    ml: 'auto', flexShrink: 0, width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center',
+    justifyContent: 'center', color: 'text.secondary',
+    '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
+  },
   // The theme's face and line height, which Typography gave the label and the empty line: the page
   // around them has neither, and MLB's line height differs from WPBL's. (Not the field, which
   // inherits its face as the Box it replaced did.)
@@ -627,7 +642,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
   open: boolean
   onClose: () => void
   section: NavSection
@@ -642,6 +657,10 @@ export default function CommandPalette({ open, onClose, section, results: result
   resolveCompare?: SearchBridgeState['resolveCompare']
   /** The section's game lookup for "SF vs NY sep 9", from the search bridge. */
   resolveGames?: SearchBridgeState['resolveGames']
+  /** The section's whole day of games for "today", "live", "scores", from the search bridge. */
+  resolveSlate?: SearchBridgeState['resolveSlate']
+  /** The games under way now, the empty box's first group, from the search bridge. */
+  liveNow?: CompareRow[]
   /** Who leads a ranking row, from the search bridge. */
   resolveLeader?: SearchBridgeState['resolveLeader']
   /** The answer to a stat typed beside a name, for one player row, from the search bridge. */
@@ -765,6 +784,11 @@ export default function CommandPalette({ open, onClose, section, results: result
   const gameAsk = useMemo(() => (resolveGames ? parseGameQuery(text, sectionClubs(section)) : null), [text, section, resolveGames])
   const gameRows = useHeldLookup(text, gameAsk ? JSON.stringify(gameAsk) : null,
     () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames)
+  // "today", "live", "scores": the day's games with no club named. Until Dec 2026 these offered the
+  // Scores page at best and nothing for "live", the first thing a reader types once a season starts.
+  const slateAsk = useMemo(() => (resolveSlate ? parseSlateQuery(text) : null), [text, resolveSlate])
+  const slate = useHeldLookup(text, slateAsk ? JSON.stringify(slateAsk) : null,
+    () => (slateAsk && resolveSlate ? resolveSlate(slateAsk) : Promise.resolve(null)), settle, resolveSlate)
 
   // A Find question naming players, read against the section's roster a beat after the last key. The
   // section reads the names out of the words, so the whole text is the question.
@@ -808,6 +832,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     // "Bryant fielding", "Bryant errors": the fielding line, or the one figure, off the player's
     // fielding lines, since no board ranks fielding. On MLB a call per answered row, as its stat
     // answers already are.
+    // "Whitmore today", "Sato last night": that day's line, ahead of any stat typed beside it, which
+    // the line already carries. WPBL only, read off the box score it holds; MLB would be a call a row.
+    const day = section === 'wpbl' && nameWords(text) ? typedDay(text) : null
+    if (day) return { columns: {}, lean: null, season: null, day }
     const post = section === 'wpbl' && typedPostseason(text)
     const fieldingAsk = (fielding: string): PlayerStatAsk => ({ columns: {}, lean: null, season: typedSeason(text), fielding, ...(post ? { post } : {}) })
     // The stat as typed, never a finish: "Bryant fielding" finishes to "fielding percentage", and
@@ -895,13 +923,15 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A club playing RIGHT NOW: "Dodgers" offers their live game above everything else, with the score
   // and the inning. Asked of the section's own game lookup for today, only when the text is a club and
   // nothing more (a day or a second club is already a game question, answered by the rows above).
+  // And A CLUB PLAYING TODAY at all (Dec 2026): its game before first pitch ("Today · 7:05 PM") and
+  // after the final, in the Today group under any live game, so "Dodgers" on a game day is the game.
   const liveClub = useMemo(() => {
     const clubs = sectionClubs(section)
     return resolveGames && !parseGameQuery(text, clubs) ? soleClub(text, clubs) : null
   }, [text, section, resolveGames])
   const liveRows = useHeldLookup(text, liveClub ? JSON.stringify(liveClub) : null,
     () => (liveClub && resolveGames
-      ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } }).then(rows => rows.filter(r => r.live))
+      ? resolveGames({ clubs: [liveClub], when: { date: todayIso() } })
       : Promise.resolve(null)), settle, resolveGames)
 
   // "Ohtani" on WPBL, "Whitmore" on MLB: one row into the other section, asked only once this one
@@ -963,7 +993,9 @@ export default function CommandPalette({ open, onClose, section, results: result
       // Recent is the section's players and clubs and this device's questions, as one list.
       const sectionRecent = idle.find(g => g.label === 'Recent')
       const recent = mergeRecent(sectionRecent?.rows ?? [], recentQs, rowPicks, PALETTE_RECENTS)
-        .map(e => ('row' in e ? rowItem('recent')(e.row) : questionItem(e.question)))
+        .map((e): Item => ('row' in e
+          ? { ...rowItem('recent')(e.row), onRemove: sectionRecent?.onRemove ? () => sectionRecent.onRemove!(e.row.key) : undefined }
+          : { ...questionItem(e.question), onRemove: () => { removeRecentQuestion(section, e.question.href, e.question.scrollTo); setRecentQs(getRecentQuestions(section)) } }))
       const clearRecent = sectionRecent?.onClear || recentQs.length
         ? () => { sectionRecent?.onClear?.(); clearRecentQuestions(section); setRecentQs([]); setRowPicks({}) }
         : undefined
@@ -976,7 +1008,14 @@ export default function CommandPalette({ open, onClose, section, results: result
         : { key: `ctx-${r.key}`, kind: 'context' as const, title: r.title, subtitle: r.subtitle, href: r.href, avatar: r.avatar,
             icon: r.avatar ? undefined : CONTEXT_ICON[r.icon ?? 'part'],
             onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })
+      // A GAME UNDER WAY LEADS THE EMPTY BOX: mid-game, the score is the likeliest thing the box was
+      // opened for. Kept by the section from its own poll, so it is there the moment the box opens.
+      const live: Item[] = liveNow.map(r => ({
+        key: `live-${r.href}`, kind: 'game' as const, title: r.title, subtitle: r.subtitle, href: r.href,
+        icon: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
+      }))
       return [
+        { label: 'Live now', items: live },
         ...(context ? [{ label: context.label, items: pageItems }] : []),
         { label: 'Recent', items: recent, onClear: clearRecent },
         ...idle.filter(g => g !== sectionRecent).map(g => ({ label: g.label, items: g.rows.map(rowItem(g.kind)), onClear: g.onClear })),
@@ -991,15 +1030,22 @@ export default function CommandPalette({ open, onClose, section, results: result
     }
 
     const gameItem = (stale: boolean) => (r: CompareRow): Item => ({
-      key: `game-${r.href}`, kind: 'game' as const, title: r.title, subtitle: r.subtitle, href: r.href,
-      icon: <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale,
+      key: `game-${r.href}${r.note ? `-${r.title}` : ''}`, kind: 'game' as const, title: r.title, subtitle: r.subtitle, href: r.href,
+      icon: r.note ? <Event sx={{ fontSize: ICON_SIZE.md }} /> : <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale,
     })
     const asked = gameRows?.value ?? []
+    const day = slate?.value ?? []
     // Live games lead, whichever lookup found them: a reader typing a club mid-game wants the game.
     const liveGames: Item[] = [
       ...asked.filter(r => r.live).map(gameItem(!!gameRows?.stale)),
-      ...(liveRows?.value ?? []).map(gameItem(!!liveRows?.stale)),
+      ...(liveRows?.value ?? []).filter(r => r.live).map(gameItem(!!liveRows?.stale)),
+      ...day.filter(r => r.live).map(gameItem(!!slate?.stale)),
     ].filter((r, i, all) => all.findIndex(o => o.href === r.href) === i)
+    const slateItems: Item[] = [
+      ...day.filter(r => !r.live).map(gameItem(!!slate?.stale)),
+      ...(liveRows?.value ?? []).filter(r => !r.live).map(gameItem(!!liveRows?.stale)),
+    ]
+    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : 'Today'
     const games: Item[] = asked.filter(r => !r.live).map(gameItem(!!gameRows?.stale))
     const matchups: Item[] = matchupSuggestions(section, text).map(m => ({
       key: m.key, kind: 'matchup', title: m.title, subtitle: 'Season series · every meeting', href: m.href,
@@ -1158,7 +1204,16 @@ export default function CommandPalette({ open, onClose, section, results: result
     const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & clubs', items: results.slice(0, 8).map(r => {
       const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
       const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
-      return { ...rowItem('result')(r), answer: (k != null && answerByKey[k]) || undefined, pending: asked && !(k in answerByKey), quiet: lineAsk, highlight: r.forgiving ? undefined : (nameWords(text) ?? text) }
+      const answer = (k != null && answerByKey[k]) || undefined
+      const highlight = r.forgiving ? undefined : (nameWords(text) ?? text)
+      // Live outranks the season line a name alone asks for; a stat typed beside the name keeps the
+      // answer line, and where they are goes in front of the subtitle.
+      if (r.live) {
+        return lineAsk || !k
+          ? { ...rowItem('result')(r), answer: r.live, highlight }
+          : { ...rowItem('result')(r), answer, pending: asked && !(k in answerByKey), subtitle: [r.live, r.subtitle].filter(Boolean).join(' · '), highlight }
+      }
+      return { ...rowItem('result')(r), answer, pending: asked && !(k in answerByKey), quiet: lineAsk, highlight }
     }) }
     // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
     // as a finish, so while finishing, the players the letters match go first and the finished
@@ -1167,6 +1222,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-'))
     const found = [
       { label: 'Live now', items: liveGames },
+      { label: slateLabel, items: slateItems },
       ...(pagesFirst ? [pagesGroup] : []),
       { label: 'Rules', items: rules },
       ...(defined.asked ? [glossary] : []),
@@ -1191,7 +1247,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, context, section, searching, compare, gameRows, liveRows, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1415,9 +1471,16 @@ export default function CommandPalette({ open, onClose, section, results: result
     activateRef.current(item)
   }, [flat, current, answered, behind])
 
+  const removeRow = (item: Item) => {
+    track(EVENTS.COMMAND_PALETTE_RECENTS_CLEARED, { section, one: true })
+    item.onRemove?.()
+    inputRef.current?.focus()
+  }
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); choose((current + 1) % Math.max(1, flat.length)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); choose((current - 1 + flat.length) % Math.max(1, flat.length)) }
+    // Shift+Delete forgets the lit recent, as a browser's address bar does with a suggestion.
+    else if (e.key === 'Delete' && e.shiftKey && flat[current]?.onRemove) { e.preventDefault(); removeRow(flat[current]) }
     // Enter on a miss does nothing: the lit row is an example, and swapping the reader's text for it
     // would lose what they typed.
     else if (e.key === 'Enter' && flat[current] && (answered || !typedText)) {
@@ -1573,6 +1636,16 @@ export default function CommandPalette({ open, onClose, section, results: result
                       )}
                       {item.subtitle && <p className="cmdk-sub">{item.subtitle}</p>}
                     </div>
+                    {/* Out of the tab order and hidden from the reader, like the row's own focus: the
+                        list is one combobox, and a button inside an option is a control axe and screen
+                        readers reject. The keyboard way is Shift+Delete on the lit row. */}
+                    {item.onRemove && (
+                      <span className="cmdk-remove" aria-hidden title="Remove"
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); removeRow(item) }}>
+                        <Close sx={{ fontSize: ICON_SIZE.sm }} />
+                      </span>
+                    )}
+                    {/* After the ×, so on a phone the card wraps to a line of its own and the × keeps its place. */}
                     {card && (
                       <div className="cmdk-card">
                         <SearchPreviewStrip preview={previews[card] ?? null} loading={!(card in previews)} shape={previewShape(card)} />

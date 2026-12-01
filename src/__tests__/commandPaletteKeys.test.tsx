@@ -11,8 +11,8 @@ import type { SearchBridgeState, SearchResultRow } from '../mlb/state/SearchBrid
 vi.mock('../lib/analytics', async importOriginal => ({ ...await importOriginal<typeof import('../lib/analytics')>(), track: vi.fn() }))
 
 const row = (key: string, title: string): SearchResultRow => ({ key, title, subtitle: 'sub', avatar: { fallbackText: title[0] }, onSelect: vi.fn() })
-const box = (props: { results?: SearchResultRow[]; resolveGames?: SearchBridgeState['resolveGames'] } = {}) => render(
-  <CommandPalette open onClose={() => {}} section="wpbl" results={props.results ?? []} idle={[]} searching={false} resolveGames={props.resolveGames} />)
+const box = (props: { results?: SearchResultRow[]; resolveGames?: SearchBridgeState['resolveGames']; resolveSlate?: SearchBridgeState['resolveSlate'] } = {}) => render(
+  <CommandPalette open onClose={() => {}} section="wpbl" results={props.results ?? []} idle={[]} searching={false} resolveGames={props.resolveGames} resolveSlate={props.resolveSlate} />)
 
 describe('the search box keys', () => {
   afterEach(() => cleanup())
@@ -42,6 +42,54 @@ describe('the search box keys', () => {
     await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('SF 3 at NY 2Live · Bottom 6'))
     expect(screen.getByText('Live now')).toBeInTheDocument()
   })
+
+  it('opens the games of the day for "live", a game under way first', async () => {
+    const user = userEvent.setup()
+    const resolveSlate = vi.fn(async () => [
+      { title: 'SF 3 at NY 2', subtitle: 'Live · Bottom 6', href: '/wpbl/games/a', live: true },
+      { title: 'BOS at LA', subtitle: 'Scheduled · Jun 1, 2027', href: '/wpbl/games/b' },
+    ])
+    box({ resolveSlate })
+    await user.type(screen.getByRole('combobox'), 'live')
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('SF 3 at NY 2'))
+    expect(screen.getAllByRole('option')[1]).toHaveTextContent('BOS at LA')
+    expect(screen.getByText('Today')).toBeInTheDocument()
+    expect(resolveSlate).toHaveBeenCalledWith(expect.objectContaining({ day: 'today' }))
+  })
+
+  it('names Opening Day when "today" has no games', async () => {
+    const user = userEvent.setup()
+    const resolveSlate = vi.fn(async () => [{ title: 'Opening Day 2027', subtitle: 'Date not announced · No games today', href: '/wpbl/schedule', note: true }])
+    box({ resolveSlate })
+    await user.type(screen.getByRole('combobox'), 'today')
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('Opening Day 2027'))
+  })
+
+  it('leads the empty box with the games under way', () => {
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false}
+      liveNow={[{ title: 'SF 3 at NY 2', subtitle: 'Live · Bottom 6', href: '/wpbl/games/a', live: true }]} />)
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('SF 3 at NY 2Live · Bottom 6')
+    expect(screen.getByText('Live now')).toBeInTheDocument()
+  })
+
+  it('takes one recent out with its ×, or Shift+Delete on the lit row', async () => {
+    const user = userEvent.setup()
+    const onRemove = vi.fn()
+    const idle = [{ label: 'Recent', kind: 'recent' as const, rows: [row('player-1', 'Kelsie Whitmore'), row('player-2', 'Ayami Sato')], onRemove }]
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={idle} searching={false} />)
+    await user.click(screen.getByText('Ayami Sato').closest('[role=option]')!.querySelector('.cmdk-remove') as HTMLElement)
+    expect(onRemove).toHaveBeenLastCalledWith('player-2')
+    const lit = screen.getAllByRole('option').find(o => o.getAttribute('aria-selected') === 'true')!
+    await user.keyboard('{Shift>}{Delete}{/Shift}')
+    expect(onRemove).toHaveBeenLastCalledWith(lit.textContent?.includes('Whitmore') ? 'player-1' : 'player-2')
+  })
+
+  it('puts where a player is in a live game on the answer line of the row', async () => {
+    const user = userEvent.setup()
+    box({ results: [{ ...row('player-1', 'Kelsie Whitmore'), live: 'At bat · Bottom 6, 1-2' }] })
+    await user.type(screen.getByRole('combobox'), 'whit')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Kelsie WhitmoreAt bat · Bottom 6, 1-2sub')
+  })
 })
 
 describe('the live row pieces', () => {
@@ -49,6 +97,12 @@ describe('the live row pieces', () => {
     expect(gameRow({ away: 'SF', home: 'NY', awayScore: 3, homeScore: 2, state: 'live', date: '2026-09-09', href: '/g', inning: 'Bottom 6' }))
       .toEqual({ title: 'SF 3 at NY 2', subtitle: 'Live · Bottom 6', href: '/g', live: true })
     expect(gameRow({ away: 'SF', home: 'NY', awayScore: 3, homeScore: 2, state: 'final', date: '2026-09-09', href: '/g' }).live).toBeUndefined()
+  })
+  it('gives a game still to come today its first pitch', () => {
+    const at = { away: 'SF', home: 'NY', awayScore: null, homeScore: null, state: 'scheduled' as const, href: '/g', time: '7:05 PM', today: '2027-06-01' }
+    expect(gameRow({ ...at, date: '2027-06-01' }).subtitle).toBe('Today · 7:05 PM')
+    expect(gameRow({ ...at, date: '2027-06-03' }).subtitle).toBe('Scheduled · Jun 3, 2027 · 7:05 PM')
+    expect(gameRow({ ...at, state: 'final', awayScore: 6, homeScore: 4, date: '2027-06-01' }).subtitle).toBe('Final · Today')
   })
   it('reads a club and nothing more', () => {
     const clubs = [{ id: 'sf', names: ['SF', 'Firebells', 'San Francisco'] }]

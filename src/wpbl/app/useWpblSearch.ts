@@ -1,21 +1,22 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblPlayerSeasons, fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
+  fetchWpblAllFielding, fetchWpblAllLines, fetchWpblLiveLines, fetchWpblPlayerSeasons, fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
 } from '../api'
-import { wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
+import { formatGameTime, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
 import { useEraBasis } from '../EraBasisContext'
 import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
 import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus } from '../../mlb/state/SearchBridgeContext'
-import type { AnswerGroup, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
+import type { AnswerGroup, CompareRow, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
 import type { FirstQuestion } from '../../league/firsts'
 import type { PaRecordQuestion } from '../../league/paRecords'
 import { requestPlay } from '../entryUrl'
 import { useWpblRecents } from '../recentSearches'
 import { foldName, fuzzyMatches } from '../../lib/fuzzyName'
-import { gameRow } from '../../lib/gameRow'
-import type { GameQuery } from '../../league/finderParse'
+import { gameRow, shortDay } from '../../lib/gameRow'
+import type { GameQuery, SlateQuery } from '../../league/finderParse'
+import { playerDayAnswer, playerLiveNotes, slateGames } from '../searchLive'
 import { useAuth } from '../../AuthContext'
 import { jerseyQuery, jerseyOf, rankHeaderMatches } from '../playerSearch'
 import { readSearchIndex, saveSearchIndex } from '../searchIndex'
@@ -23,7 +24,7 @@ import { fetchWpblMostSearched } from '../mostSearched'
 import type { WpblTeam, WpblPlayer, WpblGame } from '../types'
 import { track, EVENTS } from '../../lib/analytics'
 import {
-  wpblGamePath, wpblComparePath, wpblPlayerPath, WPBL_ROSTERS_PAGE,
+  wpblGamePath, wpblComparePath, wpblPlayerPath, wpblPathFor, WPBL_ROSTERS_PAGE,
 } from '../routes'
 import { matchNewcomers, newcomerStandingLabel, newcomerSubtitle, newcomersFrom, rosterLinePart, type Newcomer } from '../searchNewcomers'
 import { requestSectionScroll } from '../../lib/sectionScroll'
@@ -67,6 +68,8 @@ const loadSearchPitchRates = loader(() => import('../searchPitchRates'))
 const loadSearchRoster = loader(() => import('../searchRoster'))
 
 const NO_ROWS: SearchResultRow[] = []
+const NO_NOTES: ReadonlyMap<string, string> = new Map()
+const NO_GAMES: CompareRow[] = []
 
 /** "May 30, 2026": the day a first happened, read as a calendar date, not a moment. */
 const firstDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
@@ -136,7 +139,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, resolveCompare: null, resolveGames: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, warmQuestions: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
+      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, removeRecentSearch: null, liveNowRows: [], resolveCompare: null, resolveGames: null, resolveSlate: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, warmQuestions: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
       setSearchQuery('')
     }
   }, [searchActive])
@@ -184,6 +187,25 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     window.addEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
     return () => { cancelled = true; window.removeEventListener(ROSTER_MOVES_CHANGED_EVENT, read) }
   }, [searchUsed])
+  // WHERE EACH PLAYER IS IN A GAME UNDER WAY, for their row ("At bat · Bottom 6, 1-2"). The lines of
+  // the live games only, read again each time a game moves (its feed stamp or last play), and only
+  // once the reader has searched: a visitor who never opens the box never pays for it. With no game
+  // under way the map is the one empty map, so the rows built from it keep their identity.
+  const liveGames = games.filter(g => g.status === 'live')
+  const liveKey = liveGames.map(g => `${g.id}@${g.source_updated_at ?? ''}@${g.last_play_at ?? ''}`).join('|')
+  const liveGamesRef = useRef(liveGames)
+  liveGamesRef.current = liveGames
+  const [liveNotes, setLiveNotes] = useState<ReadonlyMap<string, string>>(NO_NOTES)
+  useEffect(() => {
+    if (!searchUsed || !liveKey) { setLiveNotes(NO_NOTES); return }
+    let cancelled = false
+    void fetchWpblLiveLines(liveGamesRef.current.map(g => g.id)).then(lines => {
+      if (cancelled) return
+      const notes = playerLiveNotes(liveGamesRef.current, lines, players, teamById)
+      setLiveNotes(notes.size ? notes : NO_NOTES)
+    })
+    return () => { cancelled = true }
+  }, [liveKey, searchUsed, players, teamById])
   // Asked on the first focus, beside the positions: a visitor who never searches never asks. A
   // failed read keeps last visit's list rather than emptying the group.
   useEffect(() => {
@@ -237,7 +259,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // event, and a search box with nothing typed would otherwise be a dead end). Synced for a
   // signed-in reader; see recentSearches.ts for why this is not the MLB recents store.
   const { user } = useAuth()
-  const { items: recentSearches, record: recordRecent, clear: clearRecents } = useWpblRecents(user?.id ?? null)
+  const { items: recentSearches, record: recordRecent, clear: clearRecents, remove: removeRecent } = useWpblRecents(user?.id ?? null)
 
   // The row handlers reach these through refs, so the builders below keep one identity. Both
   // close over the view, so as dependencies they rebuilt the builders on every tab switch, which
@@ -276,6 +298,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         fit: 'cover', circle: true,
       },
       href: wpblPlayerPath(p, players),
+      ...(liveNotes.has(p.id) ? { live: liveNotes.get(p.id) } : {}),
       onSelect: () => {
         track(EVENTS.WPBL_SEARCH_PICKED, { type: 'player', id: p.id, source })
         // Read before the query is cleared, which clears the year with it. A recent is never
@@ -285,7 +308,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
         recordRecent({ type: 'player', id: p.id, name: p.name }); setSearchQuery(''); openPlayerRef.current(p, 'search')
       },
     }
-  }, [teamById, positionIndex, recordRecent, setOpeningSeason, players])
+  }, [teamById, positionIndex, recordRecent, setOpeningSeason, players, liveNotes])
 
   const buildTeamRow = useCallback((t: WpblTeam, source: 'result' | 'recent'): SearchResultRow => ({
     key: `team-${t.id}`,
@@ -452,24 +475,57 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   // The parser's own module, fetched here rather than imported: it and league/finder.ts were 135 KB
   // of the JavaScript every reader downloaded before Home could draw, for a search nobody had typed.
   // A GameQuery only exists once the palette's lazy parse has run, so this is already loaded.
+  const toGameRow = useCallback((g: WpblGame) => gameRow({
+    away: teamById.get(g.away_team_id)?.abbr ?? g.away_team_id,
+    home: teamById.get(g.home_team_id)?.abbr ?? g.home_team_id,
+    awayScore: g.away_score, homeScore: g.home_score, state: g.status, date: g.game_date,
+    inning: g.status === 'live' && g.live_state?.inning
+      ? `${g.live_state.half === 'top' ? 'Top' : g.live_state.half === 'bottom' ? 'Bottom' : 'Mid'} ${g.live_state.inning}`
+      : null,
+    time: g.status === 'scheduled' ? formatGameTime(g.game_date, g.start_time) : null,
+    href: wpblGamePath(g, teams, games),
+  }), [games, teams, teamById])
   const resolveGames = useCallback(async (q: GameQuery) => {
     const { pickGames, todayIso } = await loadFinderParse()
     const [first, second] = q.clubs
     const plays = (g: WpblGame, ids: string[]) => ids.includes(g.home_team_id) || ids.includes(g.away_team_id)
     const pool = games.filter(g => plays(g, first) && (!second || plays(g, second)))
-    return pickGames(pool, q.when, todayIso(), g => g.game_date, g => g.status !== 'scheduled').map(g => gameRow({
-      away: teamById.get(g.away_team_id)?.abbr ?? g.away_team_id,
-      home: teamById.get(g.home_team_id)?.abbr ?? g.home_team_id,
-      awayScore: g.away_score, homeScore: g.home_score, state: g.status, date: g.game_date,
-      inning: g.status === 'live' && g.live_state?.inning
-        ? `${g.live_state.half === 'top' ? 'Top' : g.live_state.half === 'bottom' ? 'Bottom' : 'Mid'} ${g.live_state.inning}`
-        : null,
-      href: wpblGamePath(g, teams, games),
-    }))
-  }, [games, teams, teamById])
+    const rows = pickGames(pool, q.when, todayIso(), g => g.game_date, g => g.status !== 'scheduled').map(toGameRow)
+    // "Boston today" on an off day: an answer, not a blank. Only for a day typed, so a club alone
+    // in the winter is the club and nothing else.
+    if (rows.length || !q.when || typeof q.when !== 'object' || second) return rows
+    const club = first.map(id => teamById.get(id)?.abbr ?? id).join('/')
+    return [{ title: 'No game', subtitle: `${club} · ${shortDay(q.when.date)}`, href: wpblPathFor('schedule'), note: true }]
+  }, [games, toGameRow, teamById])
   useEffect(() => {
     if (searchActive) updateSearchBridge({ resolveGames })
   }, [resolveGames, searchActive])
+
+  // "today", "live", "scores": the day's games, from the same schedule. The reader's own day, as the
+  // game rows above read it.
+  const resolveSlate = useCallback(async (q: SlateQuery) => {
+    const { todayIso } = await loadFinderParse()
+    const scores = wpblPathFor('schedule')
+    const { games: on, note } = slateGames(games, q.date, todayIso(), q.day)
+    if (note) return [{ title: note.title, subtitle: note.subtitle, href: scores, note: true }]
+    return on.map(toGameRow)
+  }, [games, toGameRow])
+  useEffect(() => {
+    if (searchActive) updateSearchBridge({ resolveSlate })
+  }, [resolveSlate, searchActive])
+
+  // The games under way, for the empty box. Published only when a row's words change, since the
+  // schedule's identity changes on every live poll and each publish re-renders the shell.
+  const liveNowSaid = useRef('')
+  useEffect(() => {
+    // Handing the box back clears the bridge, so the next owner's first word is always said.
+    if (!searchActive) { liveNowSaid.current = ''; return }
+    const liveNowRows = liveKey ? liveGamesRef.current.map(toGameRow) : NO_GAMES
+    const said = JSON.stringify(liveNowRows)
+    if (said === liveNowSaid.current) return
+    liveNowSaid.current = said
+    updateSearchBridge({ liveNowRows })
+  }, [liveKey, toGameRow, searchActive])
   // The page in view, as the empty box's first group (searchContext.ts).
   const resolveContext = useCallback((pathname: string) => wpblPageContext(pathname, {
     // The reader's own day, not UTC's: at 9pm in California UTC is already tomorrow, and tonight's
@@ -508,13 +564,19 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const resolvePlayerStat = useCallback(async (rowKey: string, ask: PlayerStatAsk) => {
     const player = players.find(p => `player-${p.id}` === rowKey)
     if (!player) return null
+    if (ask.day) {
+      const { todayIso } = await loadFinderParse()
+      const on = slateGames(games, ask.day.date, todayIso(), ask.day.day).games
+      const lines = await fetchWpblLiveLines(on.filter(g => g.status !== 'scheduled').map(g => g.id))
+      return playerDayAnswer(player, on, lines, teamById, ask.day.day, g => formatGameTime(g.game_date, g.start_time))
+    }
     const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.season, games)
     if (season === undefined) return null
     if (ask.fielding) return m.wpblFieldingAnswer(player, ask.fielding, await fetchWpblAllFielding(), games, season, !!ask.post)
     if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
-  }, [players, games, loadBoard])
+  }, [players, games, loadBoard, teamById])
   // The desktop preview card for the lit player or club row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
   const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
@@ -881,8 +943,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       const t = teams.find(tm => tm.id === r.id)
       return t ? [buildTeamRow(t, 'recent')] : []
     })
-    updateSearchBridge({ recentRows: rows, clearRecentSearches: clearRecents })
-  }, [recentSearches, players, teams, buildPlayerRow, buildTeamRow, clearRecents, searchActive])
+    updateSearchBridge({ recentRows: rows, clearRecentSearches: clearRecents, removeRecentSearch: removeRecent })
+  }, [recentSearches, players, teams, buildPlayerRow, buildTeamRow, clearRecents, removeRecent, searchActive])
 
   useEffect(() => {
     if (!searchActive) return
