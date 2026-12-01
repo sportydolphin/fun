@@ -36,14 +36,14 @@ describe('while the answers arrive', () => {
     await user.type(screen.getByRole('combobox'), 'standings')
     expect(screen.getByRole('option', { name: /Standings/ })).toBeInTheDocument()
     await user.type(screen.getByRole('combobox'), 'qq')
-    // Still the last answer, not the suggestions, and no "Nothing matches" yet.
+    // Still the last answer, not the suggestions, and no "No match" yet.
     expect(screen.getByRole('option', { name: /Standings/ })).toBeInTheDocument()
-    expect(screen.queryByText(/Nothing matches/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^No match$/)).not.toBeInTheDocument()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('combobox')).toHaveValue('standingsqq')
-    expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument()
-    // The page row is gone. The examples under "Nothing matches" include one typed "Standings", which
-    // is not the answer that was up, so it is told apart by its description.
+    expect(await screen.findByText(/^No match$/)).toBeInTheDocument()
+    // The page row is gone. An example typed "Standings" would not be the answer that was up, so
+    // one is told apart by its description.
     expect(screen.queryByRole('option', { name: n => /^Standings/.test(n) && !/^Standings\s*Page$/.test(n) })).not.toBeInTheDocument()
   })
 

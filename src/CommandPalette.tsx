@@ -652,8 +652,12 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
+  /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
+   *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
+   *  the page showing through the half-drawn box (Dec 1, 2026). A tap gets the fade. */
+  instant?: boolean
   onClose: () => void
   section: NavSection
   /** The section's own player and team rows for the current text, from the search bridge. */
@@ -999,6 +1003,12 @@ export default function CommandPalette({ open, onClose, section, results: result
       key: `ex-${ex.q}`, kind: 'example' as const, title: ex.q, subtitle: ex.what, icon: ex.icon,
       onOpen: () => { change(ex.q); inputRef.current?.focus() },
     }))
+    // The headline few, then "?" for the rest: the empty box and a miss both end on these.
+    const leadSuggestions: Item[] = [
+      ...suggestionItems.filter((_, i) => EXAMPLES[section][i].lead),
+      { key: 'ex-?', kind: 'example' as const, title: '?', subtitle: 'All examples', icon: ic(Search),
+        onOpen: () => { change('?'); inputRef.current?.focus() } },
+    ]
     // "?" is a question about the box itself: the whole of the Suggestions list, with nothing else around it.
     if (q === '?') return [{ label: 'What the search understands', grid: true, items: suggestionItems }]
 
@@ -1034,11 +1044,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         ...idle.filter(g => g !== sectionRecent).map(g => ({ label: g.label, items: g.rows.map(rowItem(g.kind)), onClear: g.onClear })),
         // The headline few, then "?" for the rest. Twenty-seven rows under the players pushed the
         // players a reader came for into a long manual nobody read (4 picks in 145 opens to Nov 29).
-        { label: 'Suggestions', grid: true, items: [
-          ...suggestionItems.filter((_, i) => EXAMPLES[section][i].lead),
-          { key: 'ex-?', kind: 'example' as const, title: '?', subtitle: 'All examples', icon: ic(Search),
-            onOpen: () => { change('?'); inputRef.current?.focus() } },
-        ] },
+        { label: 'Suggestions', grid: true, items: leadSuggestions },
       ].filter(g => g.items.length)
     }
 
@@ -1296,7 +1302,9 @@ export default function CommandPalette({ open, onClose, section, results: result
     }
     return [
       ...(closest.length ? [{ label: 'Closest', items: closest }] : []),
-      { label: 'Suggestions', grid: true, items: suggestionItems },
+      // The same few as the empty box, not all twenty: in two columns they filled the list to its
+      // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
+      { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
   }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
 
@@ -1599,7 +1607,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // renders (every key renders it about four times).
       className="cmdk-root"
       // Quicker than MUI's 225/195: the box answers a tap, and a long fade reads as lag.
-      transitionDuration={{ enter: 180, exit: 120 }}
+      transitionDuration={{ enter: instant ? 0 : 180, exit: 120 }}
       slotProps={PALETTE_SLOTS[previewing ? 'wide' : 'narrow']}
     >
       <PaletteStyles />
@@ -1637,7 +1645,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       <div className="cmdk-scroll">
         {empty && (
           <p className="cmdk-empty">
-            Nothing matches. A stat question needs a number and a stat, like “2 home runs”.
+            No match
           </p>
         )}
         <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" className="cmdk-list">
@@ -1726,7 +1734,9 @@ export default function CommandPalette({ open, onClose, section, results: result
       {previewing && (
         <div className="cmdk-side">
           <SearchPreviewPane
-            row={answered || !typedText || litItem?.closest ? litItem : null}
+            // On a miss too, once the examples are up: the lit example's own words, as in the empty
+            // box, rather than half a box left blank.
+            row={answered || !typedText || empty || litItem?.closest ? litItem : null}
             preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
             loading={!!litPreviewKey && !(litPreviewKey in previews)}
             shape={litPreviewKey ? previewShape(litPreviewKey) : 'line'}

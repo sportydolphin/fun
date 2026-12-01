@@ -175,6 +175,9 @@ type PaletteComponent = typeof import('./CommandPalette')['default']
 let loadedPalette: PaletteComponent | null = null
 const loadPalette = () => import('./CommandPalette').then(m => { loadedPalette = m.default; return m })
 const prefetchPalette = () => { loadPalette().catch(() => {}) }
+// A `?search=` link opens the box as the page lands, so its chunk is asked for now, alongside the
+// page's own, rather than after the section mounts and asks for the box (Dec 1, 2026).
+if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('search')) prefetchPalette()
 
 // Latch a dialog's "has ever been open" flag.
 //
@@ -207,8 +210,9 @@ type Route = '/' | '/mlb' | '/wpbl' | '/wpbl/api' | '/privacy' | '/terms' | '/de
  * the shell around the box, which a profile of typing on a throttled phone put above the search's
  * own work (Nov 30, 2026). Here only the box does.
  */
-const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions, takeTypeahead }: {
+const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions, takeTypeahead, instant }: {
   open: boolean
+  instant: boolean
   onClose: () => void
   section: 'wpbl' | 'mlb'
   actions: PaletteAction[]
@@ -335,7 +339,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
       results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
       resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames} resolveSlate={bridge.resolveSlate} liveNow={bridge.liveNowRows}
       resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} warmQuestions={bridge.warmQuestions} resolvePreview={bridge.resolvePreview} resolveBoardPreview={bridge.resolveBoardPreview} resolveFindPreview={bridge.resolveFindPreview} resolvePlayPreview={bridge.resolvePlayPreview} resolveLinkPreview={bridge.resolveLinkPreview} seasonCount={bridge.seasonCount}
-      actions={actions} takeTypeahead={takeTypeahead} />
+      actions={actions} takeTypeahead={takeTypeahead} instant={instant} />
   )
 })
 
@@ -773,6 +777,8 @@ function AppInner() {
   // that drove the same search bridge: two lists over one query, one of which had to be held shut
   // while the other typed. One box now does all of it, on every width.
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // Opened by a `?search=` link: the box comes up with no fade (CommandPalette's `instant`).
+  const [paletteFromUrl, setPaletteFromUrl] = useState(false)
   const paletteMounted = useOpenedOnce(paletteOpen)
   // A PHONE HAS NO HOVER, so the field's prefetch fired only on the tap itself, and the first open
   // waited on the network with nothing on screen. iOS also raises the keyboard only for a focus
@@ -831,6 +837,7 @@ function AppInner() {
     if (navSection === 'wpbl' && !keptWpbl.current) { keptWpbl.current = true; setKeptBump(n => n + 1) }
     if (navSection === 'mlb' && !keptMlb.current) { keptMlb.current = true; setKeptBump(n => n + 1) }
     track(EVENTS.COMMAND_PALETTE_OPENED, { section: searchSection, via })
+    setPaletteFromUrl(via === 'url')
     setPaletteOpen(true)
   }, [paletteOpen, searchSection, navSection])
   // A SEARCH IN THE ADDRESS: `?search=whitmore`, which the browser's own search for the site sends
@@ -1853,7 +1860,7 @@ function AppInner() {
       {paletteMounted && (
         <Suspense fallback={null}>
           <PaletteHost open={paletteOpen} onClose={closePalette} section={searchSection}
-            actions={paletteActions} takeTypeahead={takeTypeahead} />
+            actions={paletteActions} takeTypeahead={takeTypeahead} instant={paletteFromUrl} />
         </Suspense>
       )}
 

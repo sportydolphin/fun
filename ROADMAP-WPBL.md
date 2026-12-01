@@ -1267,8 +1267,8 @@ worth doing:
    pitch mix, advanced, fielding and contract on MLB; the game log, pitch profile, matchups, hit
    locations and fielding on WPBL (`src/lib/playerParts.ts`). The scroll is held for three seconds
    while the card's blocks land, since the first one measured scrolled and was then pushed 470px
-   down. Not done: on a phone, a two-way player's other role's tab is not switched to, so "Ohtani
-   pitch mix" there opens on whichever role is showing.
+   down. On a phone, "Ohtani pitch mix" turns to a two-way player's Pitching tab (Dec 1,
+   v1.293.1).
 9. **Spans and splits.** ✅ A month and a range of two dates (Nov 10, v1.226.0): "hr in august",
    "aug 1-15", "between aug 1 and 15", and the Find board's When row takes a month or the last 1 to 20
    games. ✅ Extra innings, a doubleheader and a stretch of N games (Nov 20, v1.250.0).
