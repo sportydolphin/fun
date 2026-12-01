@@ -250,7 +250,12 @@ flowchart LR
   players. A player's stat answer carries their place (`rankedRows`, the leader peek's own ranking).
   The playoffs are a cut (`post`, written as `games=post`, which the boards and `findAnswer` already
   read); the answers load the postseason board (`WpblBoardInput.scope`). MLB offers no playoff row,
-  since its tables keep no such slice.
+  since its tables keep no such slice. The listbox says when its rows are the answer to the text:
+  `aria-busy` while a lookup is out or a miss is settling, and `data-state` (`answered`, `carried`
+  when a miss keeps the answer to the words before it, `closest`, `miss`). Three checks read the box:
+  the speed budget (`npm run sweep -- --search-speed`), the nightly answer check
+  (`check-search-answers`) and the scorecard (`npm run search-score`, docs/CI.md), which types
+  [`scripts/search-score/gold.mjs`](scripts/search-score/gold.mjs) a key at a time against a baseline.
 - **WPBL tab pager:** [`src/wpbl/SwipeableViews.tsx`](src/wpbl/SwipeableViews.tsx),
   finger-tracking mobile swipe with keep-alive + idle neighbor pre-warming. Two scroll
   models via its `mode` prop: `window` for the section's own tabs (the page scrolls; each

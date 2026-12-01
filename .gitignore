@@ -58,3 +58,6 @@ social/**/*.png
 social/**/*.pdf
 social/**/*.ai
 social/**/*.eps
+
+# The search scorecard's reports (npm run search-score).
+test-results/

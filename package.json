@@ -73,7 +73,8 @@
     "field": "node scripts/run-ts.mjs scripts/show-field.ts",
     "notes": "node scripts/run-ts.mjs scripts/live-notes.ts",
     "event-audit": "node scripts/run-ts.mjs --env scripts/check-wpbl-event-counts.ts",
-    "check-answers": "node scripts/check-search-answers.mjs"
+    "check-answers": "node scripts/check-search-answers.mjs",
+    "search-score": "node scripts/search-score.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

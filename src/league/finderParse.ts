@@ -1650,7 +1650,9 @@ export function nameWords(text: string): string | null {
 // crown" Bailey Brown, "home runs by month" a Montoya, "most hits in a week" Maud Werkman, and "team
 // ops" Team USA, and "where does Whitmore rank in hr" asked for a player called "does whitmore". No
 // WPBL player's name holds one of these words.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?)$/
+// "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
+// scorecard, Dec 1, 2026): the words that order the plays go too.
+const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|first|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 
@@ -2298,7 +2300,10 @@ export function parseGameQuery(text: string, clubs: readonly FinderClubAlias[], 
   rest = rest.replace(GAME_ASK_WORDS, () => { gameWord = true; return ' ' })
 
   const found = clubMentions(rest, clubs)
-  const mentions = found.mentions
+  // Two names of one team ("la queens", "sf firebells") are the team said in full, not a game between
+  // it and itself, which opened the team's last game (search scorecard, Dec 1, 2026).
+  const sameTeam = found.mentions.length === 2 && found.mentions.every(m => m.length === 1 && m[0] === found.mentions[0][0])
+  const mentions = sameTeam ? found.mentions.slice(0, 1) : found.mentions
   if (!mentions.length || mentions.length > 2) return null
   if (mentions.length === 1 && !when && !gameWord) return null
   const left = found.rest.split(/[^a-z0-9]+/).filter(w => w && !FILLER.has(w) && !['@', 'and', 'v', 's'].includes(w))

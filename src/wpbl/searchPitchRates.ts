@@ -36,7 +36,9 @@ const RATES: readonly RateDef[] = [
   { key: 'whiffPct', label: 'whiff rate', lean: 'pitching', highGood: { pitching: true, hitting: false },
     words: /(?<![a-z])(?:whiff\s*(?:rate|%|pct|percentage)|whiffs?|swing[\s-]and[\s-]miss(?:\s+rate)?|miss\s+rate|swings?\s+missed)(?![a-z])/ },
   { key: 'contactPct', label: 'contact rate', lean: 'hitting', highGood: { pitching: false, hitting: true },
-    words: /(?<![a-z])contact\s*(?:rate|%|pct|percentage)(?![a-z])/ },
+    // Bare after a ranking word or a name: "highest contact" led with Send feedback until Dec 1, 2026
+    // (search scorecard). "contact" alone stays the feedback action's (parsePitchRateText).
+    words: /(?<![a-z])contact(?:\s*(?:rate|%|pct|percentage))?(?![a-z])/ },
   { key: 'swingPct', label: 'swing rate', lean: 'hitting', highGood: { pitching: true, hitting: true },
     words: /(?<![a-z])swing\s*(?:rate|%|pct|percentage)(?![a-z])/ },
   { key: 'calledPct', label: 'called strike rate', lean: 'pitching', highGood: { pitching: true, hitting: false },
@@ -66,6 +68,7 @@ const FILLER = /(?<![a-z])(?:the|a|an|in|of|on|for|by|is|has|who|whos|who's|whic
 /** The pitch-rate question in `text`, or null. */
 export function parsePitchRateText(text: string): PitchRateAsk | null {
   let t = ` ${text.toLowerCase().replace(/[?!.]+$/, '').replace(/\s+/g, ' ')} `
+  if (t.trim() === 'contact') return null
   const def = RATES.find(d => d.words.test(t))
   if (!def) return null
   t = t.replace(def.words, ' ')
