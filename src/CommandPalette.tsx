@@ -812,6 +812,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A NAME BEING TYPED IS NOT A QUESTION. "kelsie wh" is Kelsie Whitmore on the way, not her WHIP: when
   // the last word starts a word of a player the section found, after other words, nothing is
   // finished. A lone word keeps its finishes, which go after the players (`nameFirst` below).
+  const nameAndStat = useMemo(() => !/\s$/.test(text) && !!nameWords(text) && !!typedStat(text) && !typedPastStat(text), [text])
   const completions = useMemo(() => {
     const words = text.toLowerCase().trim().split(/\s+/)
     const last = words[words.length - 1] ?? ''
@@ -822,9 +823,9 @@ export default function CommandPalette({ open, onClose, section, results: result
     // strikeouts" was read as "sato strikeouts per inning" (Sato's most strikeouts in an inning) and
     // "whitmore home runs" as "... allowed", whose reading took "home" for at home (search scorecard,
     // Dec 1, 2026). Not a stat typed past ("whitmore walk-of"), which is a longer phrase on its way.
-    if (!/\s$/.test(text) && nameWords(text) && typedStat(text) && !typedPastStat(text)) return []
+    if (nameAndStat) return []
     return completeQuestion(text)
-  }, [text, results])
+  }, [text, results, nameAndStat])
   // "walk-of" on the way to "walk-offs": every reader sees "walk" and answers walks, so the typed
   // text's own rows are a misreading and the finish answers in their place (typedPastStat).
   const pastStat = useMemo(() => completions.length > 0 && typedPastStat(text), [completions, text])
@@ -877,7 +878,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   const playerQs = useHeldLookup(text, playerAsked, async () => {
     if (playerAsked == null || !resolvePlayerQuestion) return null
     const own = pastStat ? [] : await resolvePlayerQuestion(playerAsked)
-    if (own.length) return own
+    // A name and a whole stat ("whitmore home runs") is the player's row's, and the words before the
+    // stat are a different question ("whitmore home" is at home).
+    if (own.length || nameAndStat) return own
     const before = /\s$/.test(playerAsked) ? null : playerAsked.replace(/\s*\S+$/, '')
     const fallbacks = [...completions.slice(0, 2), ...(before && /\s/.test(before.trim()) ? [before] : [])]
     for (const c of fallbacks) {

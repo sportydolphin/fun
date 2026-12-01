@@ -72,6 +72,22 @@ describe('while the answers arrive', () => {
     await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Last triple playNever/))
   })
 
+  // "sato strikeouts" was asked as "sato strikeouts per inning", and "whitmore home runs" as
+  // "whitmore home", at home (scorecard, Dec 1, 2026): a name and a whole stat is asked as typed.
+  it('asks a name and a whole stat as typed, never a finish or the words before it', async () => {
+    const user = userEvent.setup()
+    const ask = vi.fn(async () => [] as PlayerQuestionRow[])
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolvePlayerQuestion={ask} />)
+    await user.type(screen.getByRole('combobox'), 'sato strikeouts')
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('sato strikeouts'))
+    await user.clear(screen.getByRole('combobox'))
+    await user.type(screen.getByRole('combobox'), 'whitmore home runs')
+    await waitFor(() => expect(ask).toHaveBeenCalledWith('whitmore home runs'))
+    await new Promise(r => setTimeout(r, 300))
+    expect(ask).not.toHaveBeenCalledWith('sato strikeouts per inning')
+    expect(ask).not.toHaveBeenCalledWith('whitmore home runs allowed')
+  })
+
   // A record for the second finish led the ranking for the first (scorecard, Dec 1, 2026).
   it('leads with the likeliest finish of a word, whatever group its row is in', async () => {
     const user = userEvent.setup()

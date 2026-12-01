@@ -90,7 +90,8 @@ export const PHRASINGS = [
   T('boston roster', /Boston Hunters|BOS/i, 'fan: team'),
   T('hunters roster', /Boston Hunters|BOS/i, 'fan: team'),
   T('queens schedule', /Los Angeles Queens|LA/i, 'fan: team'),
-  T('firebells record', /Firebells|SF/i, 'fan: team'),
+  // A team's record is the standings' (the team page's "record" part opens them).
+  T('firebells record', /Firebells|SF|standings/i, 'fan: team'),
   T('ny heights', /\| New York Heights \|/, 'fan: team'),
   T('new york heights', /\| New York Heights \|/, 'fan: team'),
   T('sf', /\| San Francisco Firebells \|/, 'fan: team'),
