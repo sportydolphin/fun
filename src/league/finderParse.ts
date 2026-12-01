@@ -2465,6 +2465,16 @@ const QUESTION_WORDS = [
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
 
+/** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
+const LEAD_FINISHES: Record<string, readonly string[]> = {
+  most: ['home runs', 'hits', 'strikeouts'],
+  highest: ['batting average', 'ops', 'obp'],
+  lowest: ['era', 'whip', 'batting average'],
+  fewest: ['walks allowed', 'strikeouts', 'errors'],
+  best: ['era', 'batting average', 'ops'],
+  longest: ['hitting streak', 'at-bat', 'scoreless outing'],
+}
+
 /** Every phrase a question can end on, in the order declared, with what it stands for: phrases
  *  that stand for one stat share a key, so a stat is offered once, under its first-declared name. */
 let VOCAB: { phrase: string; key: string }[] | null = null
@@ -2515,6 +2525,16 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
   const words = lower.trim().split(' ').filter(Boolean)
   if (!words.length) return null
   const list = vocab()
+  // A RANKING WORD AND A SPACE asks which stat: "most " and "who has the most " were blank boxes,
+  // a few keys from an answer (search scorecard, Dec 1, 2026). They finish to the stats asked most
+  // with that word, which is what the box would lead with a letter later anyway.
+  // The word alone too, typed in full: "most" is on the way to every ranking, and showed a player
+  // whose name it is a slip of until Dec 1, 2026, then nothing. Not "mos", which may be a name.
+  const leadWord = words[words.length - 1]
+  if (LEAD_FINISHES[leadWord]) {
+    const head = words.join(' ')
+    return { phrases: LEAD_FINISHES[leadWord].slice(0, limit).map(p => `${head} ${p}`), tail: '' }
+  }
   // EXACT FIRST, THEN ONE SLIP. A slip is a guess, so it is tried only once no tail of any length
   // starts a phrase as typed, and only against the stats: a question word ("in a game") is short
   // and common enough that a slip toward it is more often a different word. The tail is the stat
@@ -2529,12 +2549,17 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
       // One word: three letters alone, two after other words, and two alone for an abbreviation (checked
       // per phrase below). A word typed whole with a space after it needs three letters too.
       const word = words[words.length - 1]
-      if (k === 1 && (word.length < 2 || (trailing && word.length < 3))) continue
+      // One letter after a ranking word finishes too: "most s" is most strikeouts, stolen bases, saves.
+      const afterLead = !trailing && words.length > 1 && !!LEAD_FINISHES[words[words.length - 2]]
+      if (k === 1 && ((word.length < 2 && !afterLead) || (trailing && word.length < 3))) continue
       const byKey = new Map<string, string>()
       for (const { phrase, key } of list) {
         if (phrase === tail.trim()) continue
         if (slip ? key.startsWith('q:') || !oneSlipPrefix(phrase, tail) : !phrase.startsWith(tail)) continue
         if (key.startsWith('q:') && LEAD_ONLY.some(w => w.startsWith(tail.trim()))) continue
+        // A question phrase from three letters of its own: "valerie pe" is Perez on the way, not
+        // perfect games (scorecard, Dec 1, 2026). Stat words keep two, which their abbreviations need.
+        if (key.startsWith('q:') && k === 1 && head && word.length < 3) continue
         // Two letters alone only for an abbreviation: one word of five letters or fewer.
         if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
         if (!byKey.has(key)) byKey.set(key, phrase)

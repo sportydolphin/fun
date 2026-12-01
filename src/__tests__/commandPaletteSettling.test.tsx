@@ -77,7 +77,11 @@ describe('while the answers arrive', () => {
   it('asks a name and a whole stat as typed, never a finish or the words before it', async () => {
     const user = userEvent.setup()
     const ask = vi.fn(async () => [] as PlayerQuestionRow[])
-    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolvePlayerQuestion={ask} />)
+    const found = [
+      { key: 'player-1', title: 'Kelsie Whitmore', subtitle: 'P · SF', avatar: { fallbackText: 'K' }, onSelect: () => {} },
+      { key: 'player-2', title: 'Ayami Sato', subtitle: 'P · BOS', avatar: { fallbackText: 'A' }, onSelect: () => {} },
+    ]
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={found} idle={[]} searching={false} resolvePlayerQuestion={ask} />)
     await user.type(screen.getByRole('combobox'), 'sato strikeouts')
     await waitFor(() => expect(ask).toHaveBeenCalledWith('sato strikeouts'))
     await user.clear(screen.getByRole('combobox'))

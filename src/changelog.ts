@@ -35,6 +35,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         short: 'Search: steady answers, and a few more',
         full:  'The row that leads no longer depends on which lookup finishes first. A half-typed word leads with its likeliest finish ("stolen" is stolen bases), a swapped pair of letters finds the closer name, "la queens" is the team, "Yonetani stats" opens the player, "highest contact" is contact rate, "highest fielding percentage" opens the fielding table and "lob" ranks the teams. A play that never happened, such as a steal of home, says Never.',
       },
+      {
+        short: 'Search: the way fans type it',
+        full:  'Slang and slips find their answer: "most dingers", "walks drawn", "home rnus", "stanidngs", "the standings", "box scores", "o sullivan". A name and a stat, such as "Sato strikeouts", opens the player with the figure, a phrase the box answers whole, such as "immaculate innings" or "most consecutive hits", is offered from its first letters, and "most " offers the rankings asked most.',
+      },
     ],
   },
   {

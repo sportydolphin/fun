@@ -33,6 +33,10 @@ import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
 
+/** Words a question starts with, which are never a misspelled name. */
+const QUESTION_LEADS = new Set(['most', 'best', 'top', 'highest', 'lowest', 'fewest', 'least', 'worst', 'who', 'what',
+  'how', 'when', 'where', 'which', 'first', 'last', 'next', 'longest', 'biggest', 'team', 'teams'])
+
 /** Words after a name that ask for no more than the player's page. */
 const PAGE_WORDS_AFTER_NAME = /\s+(?:stats|statistics|numbers|profile|page|player page|card|bio|info)\s*$/i
 import { wpblPageContext } from '../searchContext'
@@ -427,7 +431,9 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     // A slip ("Whitmor", "Firebels"): the forgiving pass, and only once the exact one found nothing,
     // so a correct spelling is never crowded by near misses (src/lib/fuzzyName.ts).
     // A draft pick found by name counts as found: the pass would add near misses beside the answer.
-    const forgiving = !p.length && !t.length && !n.length && q.length >= 3
+    // Never for the words a question starts with: "most" was a slip of Montoya and led the box for
+    // every ranking on its way to being typed (search scorecard, Dec 1, 2026).
+    const forgiving = !p.length && !t.length && !n.length && q.length >= 3 && !q.split(' ').every(w => QUESTION_LEADS.has(w))
     if (forgiving) {
       p = fuzzyMatches(players, q, pl => [pl.name])
       t = fuzzyMatches(teams, q, tm => [`${tm.city} ${tm.name}`, tm.name, tm.city])

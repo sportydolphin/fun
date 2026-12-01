@@ -84,6 +84,15 @@ describe('the named questions the box finishes', () => {
     expect(completeQuestion('highes')).toContain('highest batting average')
     expect(completeQuestion('bigg')).toContain('biggest innings')
   })
+  it('finishes a ranking word and a space, and one letter after it', () => {
+    expect(completeQuestion('most ')).toEqual(['most home runs', 'most hits', 'most strikeouts'])
+    expect(completeQuestion('who has the most ')[0]).toBe('who has the most home runs')
+    expect(completeQuestion('most s')).toContain('most strikeouts')
+    expect(completeQuestion('lowest ')[0]).toBe('lowest era')
+    expect(completeQuestion('longest')[0]).toBe('longest hitting streak')
+    // Not "mos", which may be a name.
+    expect(completeQuestion('mos')).toEqual([])
+  })
 })
 
 // "lob" and "most stranded runners" found nothing (search scorecard, Dec 1, 2026). Only the teams

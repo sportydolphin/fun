@@ -179,6 +179,9 @@ const ENTER_WAIT_MS = 1500
 const NEVER_MOVE_MS = 400
 /** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
 const PREVIEW_DELAY_MS = 40
+/** A lone word a question starts with, never a name to look for in the other section. */
+const LEAD_WORDS_TYPED = /^(?:most|best|top|highest|lowest|fewest|least|worst|who|what|how|when|where|which|first|last|next|longest|biggest)$/i
+
 /** Typed text compared as words: case and runs of spaces aside. */
 const foldTyped = (t: string) => t.toLowerCase().replace(/\s+/g, ' ')
 /** A phone's card waits for a pause in the typing. Its one card is the top row's, which changes with
@@ -812,7 +815,16 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A NAME BEING TYPED IS NOT A QUESTION. "kelsie wh" is Kelsie Whitmore on the way, not her WHIP: when
   // the last word starts a word of a player the section found, after other words, nothing is
   // finished. A lone word keeps its finishes, which go after the players (`nameFirst` below).
-  const nameAndStat = useMemo(() => !/\s$/.test(text) && !!nameWords(text) && !!typedStat(text) && !typedPastStat(text), [text])
+  // The name must be a player the section found: "inherited run" and "most stolen ba" leave words
+  // nameWords takes for a name, and read as one they lost their finishes (scorecard, Dec 1, 2026).
+  const nameAndStat = useMemo(() => {
+    if (/\s$/.test(text) || !typedStat(text) || typedPastStat(text)) return false
+    const name = nameWords(text)
+    if (!name) return false
+    const words = name.toLowerCase().split(/\s+/)
+    return results.some(r => r.key.startsWith('player-')
+      && words.every(w => r.title.toLowerCase().split(/[\s-]+/).some(t => t.startsWith(w))))
+  }, [text, results])
   const completions = useMemo(() => {
     const words = text.toLowerCase().trim().split(/\s+/)
     const last = words[words.length - 1] ?? ''
@@ -1025,7 +1037,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   const [elsewhere, setElsewhere] = useState<{ text: string; row: OtherSectionRow } | null>(null)
   useEffect(() => {
     const name = text.trim()
-    if (ownPlayers || searching || name.length < 3 || /\d/.test(name) || nameWords(text) != null) return
+    // Nor a word a question starts with: "most" found MLB's Johnny Mostil (Dec 1, 2026).
+    if (ownPlayers || searching || name.length < 3 || /\d/.test(name) || nameWords(text) != null || LEAD_WORDS_TYPED.test(name)) return
     let live = true
     const t = setTimeout(() => {
       otherSectionPlayer(section, name).then(row => { if (live && row) setElsewhere({ text, row }) }).catch(() => {})

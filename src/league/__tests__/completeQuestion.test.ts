@@ -68,8 +68,11 @@ describe('completeQuestion', () => {
 
 // Nov 29, 2026: "most" put the WAR leaders under every ranking being typed, and "first" offered nothing.
 describe('lead words and firsts', () => {
-  it('leaves "most" for the stat after it, until a letter past it is typed', () => {
-    for (const typed of ['mos', 'most', 'most ']) expect(completeQuestion(typed), typed).toEqual([])
+  // "most" typed in full now offers the stats asked most (Dec 1, 2026: it was a blank box on the way
+  // to every ranking), never "most valuable player", which is still only for "most v".
+  it('finishes "most" to the stats asked most, and "most valuable player" only from "most v"', () => {
+    expect(completeQuestion('mos')).toEqual([])
+    for (const typed of ['most', 'most ']) expect(completeQuestion(typed), typed).toEqual(['most home runs', 'most hits', 'most strikeouts'])
     expect(completeQuestion('most v')).toEqual(['most valuable player'])
     expect(completeQuestion('most ho')[0]).toBe('most home runs')
   })
