@@ -135,10 +135,12 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
       third in best-of-three semifinals, and the winners meet in a best-of-five championship.
     </>,
   ]
-  // Loading reserves the champions' line, which every season from here on has, at the width the
-  // 2026 line sets in (within 1%), so it wraps where the real one will at every text size.
+  // Loading reserves the champions' line, which every season from here on has, as that line's own
+  // words, so it wraps where the real one will at every text size. The first champions never change.
+  // A stand-in only near its width broke on Nov 30, 2026: one word of it was reworded, the line came out
+  // 2% wider, and on a phone the ghost took a line the real sentence does not, so the page jumped 20px.
   if (loading) {
-    facts.push(<TextGhost>The first champions were the Winning City Team, who beat the Runners-up City Nickname 3–2 in the final.</TextGhost>)
+    facts.push(<TextGhost>The first champions were the Los Angeles Queens, who beat the San Francisco Firebells 3–2 in the final.</TextGhost>)
   } else if (champ) {
     facts.push(<>
       The first champions were the{' '}
