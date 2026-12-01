@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.286.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Closest match in search',
+        full:  'When search cannot read a question as typed, it offers the closest one it can, with the word it ignored, like “Most triples · Ignored: zzq”, above the examples.',
+      },
+      {
+        short: 'Live line on the search card',
+        full:  'On WPBL, the search card for a player in a game under way leads with where they are and their line so far.',
+      },
+    ],
+  },
+  {
     version: '1.285.0',
     date:    '2026-12-01',
     changes: [

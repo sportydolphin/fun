@@ -1175,8 +1175,8 @@ checked against the boards it opens. In the order worth doing:
    "Pitching · Top 3 · 41 pitches", "On 2nd · Bottom 6" or "Live · Bottom 5 · 1-for-3" while their game
    is live, in the results, Recent and Most searched (`playerLiveNotes` in `src/wpbl/searchLive.ts`, off
    the live games' box-score lines, read only after the first search). "Whitmore today" answers that
-   game's line (`playerDayAnswer`). WPBL only: MLB would be a call a row. Left: the live line in the
-   preview card.
+   game's line (`playerDayAnswer`). WPBL only: MLB would be a call a row. The preview card leads
+   with the line so far (`playerTodayLines`, Dec 1, v1.286.0).
 4. ✅ **"Today", "tonight", "live", "scores" alone** (Dec 1, v1.285.0) open that day's games, live first,
    then by first pitch, which a game still to come now shows ("Today · 7:05 PM"). With none, the next game
    day or Opening Day (WPBL from its schedule, MLB from its season calendar). The empty box leads with
@@ -1194,6 +1194,10 @@ checked against the boards it opens. In the order worth doing:
    and latest date with its summary line, a player's figure with the card's season row, a record with
    the holder's box-score line or, when tied, the Find board. All 21 agreed on its first run. Fails
    on a disagreement, which pages the owner.
+7. ✅ **A miss offers its closest reading** (Dec 1, v1.286.0). The misses readers left were mostly a
+   question with one word too many ("least qualified strikeouts"), so the text is read again with each
+   word left out, by the readers that answer at once, and a "Closest" group names the word ignored. It
+   waits out the miss like the examples, and the close still reports the text as missed.
 7. **A weekly misses digest** on `/admin`'s Search card, the unanswered phrasings grouped, read every
    week from April when stat questions start. It picks the next readers, not guesses made in winter.
 8. **Small open items:** plays named in words ("inside the park home run"), a club's per-game figures

@@ -115,6 +115,9 @@ interface Item {
   completes?: string
   /** Takes the row out of Recent: its ×, or Shift+Delete while it is lit. */
   onRemove?: () => void
+  /** A miss's closest reading, with the word it left out: offered, but the text still counts as
+   *  missed, so /admin keeps hearing what the box could not read. */
+  closest?: string
 }
 
 /** No game under way: one empty list, so the box's memo keeps its identity. */
@@ -1246,8 +1249,37 @@ export default function CommandPalette({ open, onClose, section, results: result
     ].filter(g => g.items.length)
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
-    return found.length || searching ? found : [{ label: 'Suggestions', grid: true, items: suggestionItems }]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished])
+    if (found.length || searching) return found
+    // AND ON THE CLOSEST READING FIRST (Dec 2026). The misses readers left were mostly a question the
+    // box reads with one word too many: "least qualified strikeouts", "triples in playoffs". So the
+    // text is read again with each word left out, by the readers that answer at once, and the rows
+    // say which word they ignored, as the Find board's own box does.
+    const words = text.trim().split(/\s+/)
+    const closest: Item[] = []
+    if (words.length >= 2 && words.length <= 6) {
+      const seen = new Set<string>()
+      for (let i = 0; i < words.length && closest.length < 3; i++) {
+        const t = words.filter((_, j) => j !== i).join(' ')
+        const ignored = `Ignored: ${words[i]}`
+        const near: Item[] = [
+          ...leaderSuggestions(section, t, { seasonCount }).map((r): Item => ({ key: r.key, kind: 'leader', title: r.title, subtitle: `${ignored} · ${r.side} stats`, href: r.href, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...teamRankSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'team_rank', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...recordSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'record', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, scrollTo: r.scrollTo, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })),
+          ...(mightBeFinderQuestion(t) ? finderSuggestions(section, t).slice(0, 1) : []).map((r): Item => ({ key: r.key, kind: 'finder', title: r.title, subtitle: `${ignored} · Find`, href: r.href, icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...definitionSuggestions(section, t).rows.map((r): Item => ({ key: r.key, kind: 'definition', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, scrollTo: r.scrollTo, icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => requestSectionScroll(r.scrollTo) })),
+        ]
+        for (const r of near) {
+          if (closest.length >= 3 || seen.has(r.key)) continue
+          seen.add(r.key)
+          closest.push({ ...r, key: `closest-${r.key}`, closest: words[i] })
+        }
+      }
+    }
+    return [
+      ...(closest.length ? [{ label: 'Closest', items: closest }] : []),
+      { label: 'Suggestions', grid: true, items: suggestionItems },
+    ]
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1310,7 +1342,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   // Rows that answer the text, as against the examples a miss falls back to.
   // "?" asks for the examples, so they are its answer.
   const typedText = text.trim()
-  const answered = typedText === '?' || groups.some(g => g.items.some(i => i.kind !== 'example'))
+  // A miss's closest readings are not answers: they wait out the miss like the examples (so a slower
+  // reader's row is not jumped by them), and the close still reports the text as missed.
+  const answered = typedText === '?' || groups.some(g => g.items.some(i => i.kind !== 'example' && !i.closest))
 
   // A MISS SHOWS THE EXAMPLES ONLY ONCE THE TEXT HAS SETTLED. Until then the rows from before the
   // miss stay up, so typing through a word no row reads yet ("most w" on the way to "most walks")
@@ -1436,6 +1470,8 @@ export default function CommandPalette({ open, onClose, section, results: result
       // Answered a question finished from what was typed (completeQuestion), so /admin can say how
       // often a reader takes a row before typing the whole phrase. Absent otherwise, like `forgiving`.
       ...(item.completes ? { completed: true } : {}),
+      // Taken from a miss's closest readings: the word it ignored is the reader's, so only the fact.
+      ...(item.closest ? { closest: true } : {}),
     })
     if (item.kind === 'example') { item.onOpen(); return }
     // Into Recent: a question by its link, a player or club by when it was opened.
@@ -1472,7 +1508,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   }, [flat, current, answered, behind])
 
   const removeRow = (item: Item) => {
-    track(EVENTS.COMMAND_PALETTE_RECENTS_CLEARED, { section, one: true })
+    track(EVENTS.COMMAND_PALETTE_RECENT_REMOVED, { section })
     item.onRemove?.()
     inputRef.current?.focus()
   }
@@ -1483,7 +1519,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     else if (e.key === 'Delete' && e.shiftKey && flat[current]?.onRemove) { e.preventDefault(); removeRow(flat[current]) }
     // Enter on a miss does nothing: the lit row is an example, and swapping the reader's text for it
     // would lose what they typed.
-    else if (e.key === 'Enter' && flat[current] && (answered || !typedText)) {
+    else if (e.key === 'Enter' && flat[current] && (answered || !typedText || (!holding && !!flat[current].closest))) {
       e.preventDefault()
       if (flat[current].stale || behind) enterWhenFresh.current = performance.now()
       else activate(flat[current])
@@ -1515,7 +1551,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     setOverflows(!!el && el.scrollWidth > el.clientWidth)
   }, [typing])
 
-  const empty = typedText && !answered && !searching && !holding
+  const empty = typedText && !answered && !searching && !holding && !flat.some(i => i.closest)
   let index = -1
   // The same element from render to render, so React leaves it be.
   const closeButton = useMemo(() => (
@@ -1662,7 +1698,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       {previewing && (
         <div className="cmdk-side">
           <SearchPreviewPane
-            row={answered || !typedText ? litItem : null}
+            row={answered || !typedText || litItem?.closest ? litItem : null}
             preview={litPreviewKey ? previews[litPreviewKey] ?? null : null}
             loading={!!litPreviewKey && !(litPreviewKey in previews)}
             shape={litPreviewKey ? previewShape(litPreviewKey) : 'line'}
