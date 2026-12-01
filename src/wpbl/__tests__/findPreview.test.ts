@@ -52,6 +52,13 @@ describe('the Find card', () => {
     ])
   })
 
+  it('names the game, not the player, on a question about one player', async () => {
+    lines.batting = [bat('g1', 'a', 3), bat('g2', 'a', 4), bat('g3', 'b', 3)]
+    const card = (await wpblFindPreview(`${href}&by=a`, ctx))!
+    expect(card.table!.name).toBe('Game')
+    expect(card.table!.rows.map(r => [r.place, r.title, r.avatar])).toEqual([['Jul 10', 'vs LA', undefined], ['Jun 5', 'vs LA', undefined]])
+  })
+
   it('is no card for a question that never happened', async () => {
     lines.batting = [bat('g1', 'a', 1)]
     expect(await wpblFindPreview(href, ctx)).toBeNull()

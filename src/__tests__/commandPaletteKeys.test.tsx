@@ -54,6 +54,19 @@ describe('the search box keys', () => {
     expect(screen.queryByText('No game')).not.toBeInTheDocument()
   })
 
+  it('puts one question asked at several grains under one heading, each row its grain', async () => {
+    const user = userEvent.setup()
+    const q = (grain: string) => ({ key: `pq-${grain}`, title: `Kelsie Whitmore vs Hunters (${grain})`, subtitle: 'Pitching lines', href: `/wpbl/stats?board=find&g=${grain}`, matchup: false })
+    const resolvePlayerQuestion = vi.fn(async () => [q('pitching games'), q('batting games')])
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolvePlayerQuestion={resolvePlayerQuestion} />)
+    await user.type(screen.getByRole('combobox'), 'whitmore vs hunters')
+    await waitFor(() => expect(screen.getByText('Kelsie Whitmore vs Hunters')).toBeInTheDocument())
+    const [first, second] = screen.getAllByRole('option')
+    expect(first).toHaveTextContent(/^Pitching games/)
+    expect(second).toHaveTextContent(/^Batting games/)
+    expect(first).toHaveAccessibleName('Kelsie Whitmore vs Hunters (pitching games), Find · Pitching lines')
+  })
+
   it('opens the games of the day for "live", a game under way first', async () => {
     const user = userEvent.setup()
     const resolveSlate = vi.fn(async () => [
