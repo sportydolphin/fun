@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Box, Typography, CircularProgress, InputBase, useTheme } from '@mui/material'
+import { Box, Typography, CircularProgress, IconButton, InputBase, useTheme } from '@mui/material'
+import { ChevronLeft, ChevronRight } from '@mui/icons-material'
 import { pressable } from './ui/interaction'
 import { typePx } from './ui/scale'
 import { TYPE_SCALE } from './ui/card'
 import { sessionId } from './lib/analytics'
 import {
-  fetchSearchLog, localTz, formatShare, formatCount, searchKindLabel, answerRate,
+  fetchSearchLog, fetchSearchMisses, localTz, formatShare, formatCount, searchKindLabel, answerRate,
   EMPTY_SEARCH_LOG, type SearchLog, type SearchLogRow, type SearchResult, type SearchSection,
 } from './lib/analyticsAdmin'
+import { EMPTY_MISS_DIGEST, digestWeek, weekLabel, type MissDigestData, type MissVocab } from './lib/searchMissDigest'
+import { fetchWpblAllPlayers } from './wpbl/api'
+import { WPBL_TEAMS } from './wpbl/constants'
+import type { RosterPlayer } from './league/playerQuestion'
 
 // /admin's Search tab: what people look for in the search box, and whether it answered.
 //
@@ -152,6 +157,80 @@ function DailyBars({ daily }: { daily: SearchLog['daily'] }) {
   )
 }
 
+const DIGEST_WEEKS = 12
+const TEAM_WORDS = Object.values(WPBL_TEAMS).flatMap(t => [t.city, t.name, t.abbr])
+
+/** The misses digest: each week's text that found nothing, grouped by phrasing (docs/ADMIN_ANALYTICS.md,
+ *  "The misses digest"). Read weekly from April, when the season brings stat questions, to pick the
+ *  next readers to build. */
+function MissDigest({ section, excludeMe, onFilter }: { section: SearchSection; excludeMe: boolean; onFilter: (q: string) => void }) {
+  const [data, setData] = useState<MissDigestData>(EMPTY_MISS_DIGEST)
+  const [roster, setRoster] = useState<RosterPlayer[]>([])
+  const [at, setAt] = useState(0)
+  const [reads, setReads] = useState<Map<string, boolean>>(new Map())
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    fetchSearchMisses(DIGEST_WEEKS, localTz(), excludeMe, section, [sessionId()]).then(d => { if (live) { setData(d); setAt(0) } }, () => {})
+    return () => { live = false }
+  }, [section, excludeMe])
+  useEffect(() => {
+    let live = true
+    // Every player reads as both sides: the digest asks only whether some reader answers.
+    fetchWpblAllPlayers().then(ps => { if (live) setRoster(ps.map(p => ({ id: String(p.id), name: p.name, hits: true, pitches: true }))) }, () => {})
+    return () => { live = false }
+  }, [])
+
+  const vocab = useMemo<MissVocab>(() => ({ players: roster.map(p => p.name), teams: TEAM_WORDS }), [roster])
+  const week = data.weeks[at] ?? null
+  const groups = useMemo(() => (week ? digestWeek(data, week, vocab) : []), [data, week, vocab])
+
+  // Run each phrasing through today's readers, so a miss answered since is marked rather than rebuilt.
+  useEffect(() => {
+    if (!groups.length) return
+    let live = true
+    import('./searchMissReads').then(({ readsNow }) => {
+      if (!live) return
+      const m = new Map<string, boolean>()
+      for (const g of groups) for (const p of g.phrasings) m.set(`${p.section} ${p.q}`, readsNow(p.section, p.q, roster))
+      setReads(m)
+    }, () => {})
+    return () => { live = false }
+  }, [groups, roster])
+
+  const shown = open ? groups : groups.slice(0, LIST_HEAD)
+  const max = Math.max(1, ...groups.map(g => g.browsers))
+  const step = (d: number) => { setAt(i => Math.min(Math.max(0, i + d), data.weeks.length - 1)); setOpen(false) }
+  const nav = week && (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
+      <IconButton size="small" aria-label="Earlier week" disabled={at >= data.weeks.length - 1} onClick={() => step(1)}><ChevronLeft fontSize="small" /></IconButton>
+      <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums', minWidth: '7.5em', textAlign: 'center' }}>{weekLabel(week)}</Box>
+      <IconButton size="small" aria-label="Later week" disabled={at === 0} onClick={() => step(-1)}><ChevronRight fontSize="small" /></IconButton>
+    </Box>
+  )
+  return (
+    <Card title="Misses by week" aside={nav || undefined}>
+      {groups.length === 0 ? <Empty /> : <>
+        {shown.map(g => {
+          const answered = g.phrasings.filter(p => reads.get(`${p.section} ${p.q}`)).length
+          const quoted = g.phrasings.slice(0, 3).map(p => `“${p.q}”`).join(', ') + (g.phrasings.length > 3 ? ` +${g.phrasings.length - 3}` : '')
+          const tags = [
+            section === 'all' ? (g.section === 'mlb' ? 'MLB' : 'WPBL') : null,
+            g.isNew ? 'New' : null,
+            answered === 0 ? null : answered === g.phrasings.length ? 'Reads now' : `Reads now ${answered} of ${g.phrasings.length}`,
+          ].filter(Boolean)
+          return (
+            <RankRow key={`${g.section}-${g.shape}`} label={g.shape} value={g.browsers} max={max} onClick={() => onFilter(g.phrasings[0].q)}
+              sub={[...tags, quoted].join(' · ')} />
+          )
+        })}
+        <More shown={LIST_HEAD} total={open ? 0 : groups.length} onMore={() => setOpen(true)} />
+      </>}
+    </Card>
+  )
+}
+
 /** One finished search in the log. */
 function LogRow({ r, onBrowser }: { r: SearchLogRow; onBrowser: (b: string) => void }) {
   const what = r.result === 'nothing'
@@ -268,6 +347,10 @@ export default function AdminSearch() {
             {k} <Box component="span" sx={{ fontWeight: 800, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{v}</Box>
           </Typography>
         ))}
+      </Box>
+
+      <Box sx={{ mb: 1.5 }}>
+        <MissDigest section={section} excludeMe={excludeMe} onFilter={filterTo} />
       </Box>
 
       <Box sx={{ mb: 1.5 }}>

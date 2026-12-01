@@ -1198,11 +1198,14 @@ checked against the boards it opens. In the order worth doing:
    question with one word too many ("least qualified strikeouts"), so the text is read again with each
    word left out, by the readers that answer at once, and a "Closest" group names the word ignored. It
    waits out the miss like the examples, and the close still reports the text as missed.
-7. **A weekly misses digest** on `/admin`'s Search card, the unanswered phrasings grouped, read every
-   week from April when stat questions start. It picks the next readers, not guesses made in winter.
-8. **Small open items:** plays named in words ("inside the park home run"), a team's per-game figures
+8. ✅ **A weekly misses digest** (Nov 30). "Misses by week", the first card on `/admin`'s Search
+   tab (`admin_search_misses`, `src/lib/searchMissDigest.ts`): a week's misses grouped by shape
+   ("[player] first hr"), half-typed text folded into what it became, each shape marked New or
+   Reads now (answered by a reader built since). Read every week from April, when stat questions
+   start; it picks the next readers, not guesses made in winter.
+9. **Small open items:** plays named in words ("inside the park home run"), a team's per-game figures
    ("Hunters runs per game"), a player's own firsts ("Whitmore first hr").
-9. **MLB parity** (names in a question, preview cards, league line), only if `/admin` shows MLB
+10. **MLB parity** (names in a question, preview cards, league line), only if `/admin` shows MLB
    search in use.
 
 Already done: a search as a link, `?search=` (Nov 30, `public/opensearch.xml`, read once by

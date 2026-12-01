@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { EMPTY_MISS_DIGEST, type MissDigestData } from './searchMissDigest'
 
 // Owner-only read side of the `events` table, for the /admin dashboard.
 //
@@ -897,6 +898,12 @@ export const EMPTY_SEARCH_LOG: SearchLog = {
 /** `meSessions` is this browser's own id: it is the owner's even on a visit that never signed in. */
 export function fetchSearchLog(days: number, tz: string, excludeMe: boolean, section: SearchSection, meSessions: string[] = [], lim = 500): Promise<SearchLog> {
   return callRpc('admin_search_log', { days_back: days, tz, exclude_me: excludeMe, me_sessions: meSessions, lim, sect: section }, EMPTY_SEARCH_LOG)
+}
+
+/** The weekly misses digest (`admin_search_misses`): each week's text that found nothing, with the
+ *  first week each phrasing ever missed. Grouped in the browser by `src/lib/searchMissDigest.ts`. */
+export function fetchSearchMisses(weeks: number, tz: string, excludeMe: boolean, section: SearchSection, meSessions: string[] = []): Promise<MissDigestData> {
+  return callRpc('admin_search_misses', { weeks_back: weeks, tz, exclude_me: excludeMe, me_sessions: meSessions, sect: section }, EMPTY_MISS_DIGEST)
 }
 
 /** What the palette's `kind` means, as the Search tab labels it. */
