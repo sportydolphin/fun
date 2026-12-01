@@ -135,7 +135,7 @@ async function score(page, box, g) {
       // Every prefix from two letters on, and the last; a one-letter box is the empty box's cousin.
       if (i + 1 < 2 || i + 1 === g.q.length) continue
       const res = await readFinal(page)
-      steps.push({ n: i + 1, state: res.state, lead: leads(g, res) })
+      steps.push({ n: i + 1, state: res.state, lead: leads(g, res), top: res.rows[0] ? sig(res.rows[0]) : null })
     }
   }
   const res = await readFinal(page)
@@ -152,6 +152,8 @@ async function score(page, box, g) {
     q: g.q, tag: g.tag, expect: g.expect ? String(g.expect) : null,
     state: res.state, timedOut: res.timedOut, ms: res.ms,
     top1, top3: inTop3(g, res), letters, prefixes: steps.filter(s => s.n >= 3).length, dead, carried,
+    // Every prefix's state and top row, for reading why a question got slower.
+    steps: steps.map(s => `${g.q.slice(0, s.n)} → ${s.state}${s.lead ? ' ✓' : ''} ${s.top ?? ''}`),
     got: res.rows.slice(0, 3).map(sig),
   }
 }
@@ -247,12 +249,6 @@ async function main() {
   writeFileSync(join(OUT, 'report.json'), JSON.stringify({ base: BASE, fast: FAST, at: new Date().toISOString(), summary, results }, null, 2))
   console.log(`\nFull report: ${join(OUT, 'report.json')}`)
 
-  if (flag('record')) {
-    if (ONLY || TAG) throw new Error('--record takes every question: drop --only and --tag')
-    const letters = Object.fromEntries(results.filter(r => r.letters != null).sort((a, b) => a.q.localeCompare(b.q)).map(r => [r.q, r.letters]))
-    writeFileSync(BASELINE, JSON.stringify({ fast: FAST, summary, leading: results.filter(r => r.top1).map(r => r.q).sort(), letters }, null, 2) + '\n')
-    console.log(`Baseline written: ${BASELINE}`)
-  }
   if (flag('check')) {
     if (!existsSync(BASELINE)) throw new Error('no baseline yet: run with --record')
     const base = JSON.parse(readFileSync(BASELINE, 'utf8'))
@@ -282,6 +278,13 @@ async function main() {
       process.exit(1)
     }
     console.log('\nNo worse than the baseline.')
+  }
+  // After the check, so `--check --record` records only a run that is no worse.
+  if (flag('record')) {
+    if (ONLY || TAG) throw new Error('--record takes every question: drop --only and --tag')
+    const letters = Object.fromEntries(results.filter(r => r.letters != null).sort((a, b) => a.q.localeCompare(b.q)).map(r => [r.q, r.letters]))
+    writeFileSync(BASELINE, JSON.stringify({ fast: FAST, summary, leading: results.filter(r => r.top1).map(r => r.q).sort(), letters }, null, 2) + '\n')
+    console.log(`Baseline written: ${BASELINE}`)
   }
 }
 

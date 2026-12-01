@@ -91,9 +91,11 @@ const add = (alias: StatAlias, ...phrases: string[]) => { for (const p of phrase
 
 add(both('h', 'h'), 'hits', 'hit', 'h')
 add(both('r', 'r'), 'runs', 'run', 'r')
-add(both('bb', 'bb'), 'walks', 'walk', 'bb', 'bases on balls', 'base on balls')
+add(both('bb', 'bb'), 'walks', 'walk', 'bb', 'bases on balls', 'base on balls', 'walks drawn')
 add(both('so', 'so', 'pitching'), 'strikeouts', 'strikeout', 'strike outs', 'k', 'ks', 'so', 'punchouts')
-add(both('hr', 'hr', 'hitting'), 'home runs', 'home run', 'homers', 'homer', 'hr', 'hrs', 'homeruns', 'homerun')
+add(both('hr', 'hr', 'hitting'), 'home runs', 'home run', 'homers', 'homer', 'hr', 'hrs', 'homeruns', 'homerun',
+  // How fans say it ("most dingers" found nothing, search scorecard, Dec 1, 2026).
+  'dingers', 'dinger', 'bombs', 'taters', 'long balls')
 add(both('hbp', 'hbp'), 'hbp', 'hit by pitch', 'hit by pitches')
 add({ hitting: 'ab' }, 'at bats', 'at bat', 'ab', 'abs')
 add({ hitting: 'tb' }, 'total bases', 'tb')
@@ -891,8 +893,32 @@ const STAT_WORDS = new Set(STAT_VOCAB)
 const NOT_TYPOS = new Set(['extras'])
 
 function fixStatTypos(text: string, keep: ReadonlySet<string> = new Set()): string {
-  return text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
+  const fixed = text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
+  // A SHORT WORD AFTER THE START OF A TWO-WORD STAT: "home rnus" is home runs. Short words are left
+  // alone above because they collide with names; after "home" the only question is which stat, so
+  // one slip (a swap counts as one) is read as the stat's second word (Dec 1, 2026).
+  if (!/[a-z]{4,} [a-z]{3,5}(?![a-z])/.test(fixed)) return fixed
+  const words = fixed.split(' ')
+  for (let i = 1; i < words.length; i++) {
+    const second = PAIR_SECONDS.get(words[i - 1])
+    const b = words[i]
+    if (!second || b.length < 3 || b.length > 5 || !/^[a-z]+$/.test(b) || second.includes(b)) continue
+    const fix = second.find(w => w.length === b.length && editDistance(b, w, 1) <= 1)
+    if (fix) words[i] = fix
+  }
+  return words.join(' ')
 }
+
+/** The second words of the two-word stat phrases, by their first ("home" to "runs" and "run"). */
+const PAIR_SECONDS: Map<string, string[]> = (() => {
+  const m = new Map<string, string[]>()
+  for (const p of Object.keys(STAT_ALIASES)) {
+    const w = p.split(' ')
+    if (w.length !== 2 || w[0].length < 4 || w[1].length < 3) continue
+    m.set(w[0], [...new Set([...(m.get(w[0]) ?? []), w[1]])])
+  }
+  return m
+})()
 
 /** The stat word `w` is a slip of, or `w`. Kept per word: every reader passes the question through
  *  here, and each pass measured every long word against the whole vocabulary, so a name typed into
@@ -1651,8 +1677,9 @@ export function nameWords(text: string): string | null {
 // ops" Team USA, and "where does Whitmore rank in hr" asked for a player called "does whitmore". No
 // WPBL player's name holds one of these words.
 // "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
-// scorecard, Dec 1, 2026): the words that order the plays go too.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|first|next|recent)$/
+// scorecard, Dec 1, 2026): the words that order the plays go too. Not "first", which "first round
+// picks" needs, to reach the draft round reading.
+const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 
@@ -2408,6 +2435,16 @@ export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuer
 // wRC+) completes from two, since that is how it is typed. Never a phrase of one or two letters:
 // "h" and "r" are only ever read whole.
 
+/** The named lines and runs of plays, each answered whole by the Find reader, and the commonest
+ *  rankings a lead word other than "most" starts. Each was a run of blank boxes on the way to being
+ *  typed ("imm" to "immaculat", "most con" to "most consecutive", "highes"; search scorecard, Dec 1,
+ *  2026). A test holds every phrase here to a row (searchPhrasings.test.ts). */
+export const NAMED_QUESTIONS = [
+  'immaculate innings', 'errorless games', 'perfect games', 'quality starts', 'complete games', 'no-hitters',
+  'shutouts', 'back-to-back home runs', 'consecutive hits', 'biggest innings', 'hitting streaks',
+  'highest batting average', 'highest ops', 'lowest era', 'fewest walks allowed', 'fewest strikeouts',
+] as const
+
 /** Words the questions are made of beyond the stats: where a record is set, and the kinds of
  *  player the ranking reader knows by name (`PLAYER_KINDS`). Each finishes to itself. */
 const QUESTION_WORDS = [
@@ -2419,6 +2456,7 @@ const QUESTION_WORDS = [
   // reader answers with the play. "first" alone offered only the examples (Nov 29, 2026).
   'first home run', 'first hit', 'first grand slam', 'first double', 'first triple', 'first walk',
   'first strikeout', 'first walk-off', 'first stolen base', 'first double play', 'first playoff home run',
+  ...NAMED_QUESTIONS,
 ]
 
 // A LEAD WORD IS NOT A QUESTION YET. "most" is followed by a stat nine times in ten, so finishing it to
@@ -2426,6 +2464,16 @@ const QUESTION_WORDS = [
 // "most f", "most 2" all showed Most WAR). A question word that starts with one finishes only once a
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
+
+/** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
+const LEAD_FINISHES: Record<string, readonly string[]> = {
+  most: ['home runs', 'hits', 'strikeouts'],
+  highest: ['batting average', 'ops', 'obp'],
+  lowest: ['era', 'whip', 'batting average'],
+  fewest: ['walks allowed', 'strikeouts', 'errors'],
+  best: ['era', 'batting average', 'ops'],
+  longest: ['hitting streak', 'at-bat', 'scoreless outing'],
+}
 
 /** Every phrase a question can end on, in the order declared, with what it stands for: phrases
  *  that stand for one stat share a key, so a stat is offered once, under its first-declared name. */
@@ -2477,6 +2525,16 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
   const words = lower.trim().split(' ').filter(Boolean)
   if (!words.length) return null
   const list = vocab()
+  // A RANKING WORD AND A SPACE asks which stat: "most " and "who has the most " were blank boxes,
+  // a few keys from an answer (search scorecard, Dec 1, 2026). They finish to the stats asked most
+  // with that word, which is what the box would lead with a letter later anyway.
+  // The word alone too, typed in full: "most" is on the way to every ranking, and showed a player
+  // whose name it is a slip of until Dec 1, 2026, then nothing. Not "mos", which may be a name.
+  const leadWord = words[words.length - 1]
+  if (LEAD_FINISHES[leadWord]) {
+    const head = words.join(' ')
+    return { phrases: LEAD_FINISHES[leadWord].slice(0, limit).map(p => `${head} ${p}`), tail: '' }
+  }
   // EXACT FIRST, THEN ONE SLIP. A slip is a guess, so it is tried only once no tail of any length
   // starts a phrase as typed, and only against the stats: a question word ("in a game") is short
   // and common enough that a slip toward it is more often a different word. The tail is the stat
@@ -2491,12 +2549,17 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
       // One word: three letters alone, two after other words, and two alone for an abbreviation (checked
       // per phrase below). A word typed whole with a space after it needs three letters too.
       const word = words[words.length - 1]
-      if (k === 1 && (word.length < 2 || (trailing && word.length < 3))) continue
+      // One letter after a ranking word finishes too: "most s" is most strikeouts, stolen bases, saves.
+      const afterLead = !trailing && words.length > 1 && !!LEAD_FINISHES[words[words.length - 2]]
+      if (k === 1 && ((word.length < 2 && !afterLead) || (trailing && word.length < 3))) continue
       const byKey = new Map<string, string>()
       for (const { phrase, key } of list) {
         if (phrase === tail.trim()) continue
         if (slip ? key.startsWith('q:') || !oneSlipPrefix(phrase, tail) : !phrase.startsWith(tail)) continue
         if (key.startsWith('q:') && LEAD_ONLY.some(w => w.startsWith(tail.trim()))) continue
+        // A question phrase from three letters of its own: "valerie pe" is Perez on the way, not
+        // perfect games (scorecard, Dec 1, 2026). Stat words keep two, which their abbreviations need.
+        if (key.startsWith('q:') && k === 1 && head && word.length < 3) continue
         // Two letters alone only for an abbreviation: one word of five letters or fewer.
         if (k === 1 && !head && !trailing && last.length === 2 && (phrase.includes(' ') || phrase.length > 5)) continue
         if (!byKey.has(key)) byKey.set(key, phrase)

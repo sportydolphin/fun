@@ -33,6 +33,10 @@ import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
 
+/** Words a question starts with, which are never a misspelled name. */
+const QUESTION_LEADS = new Set(['most', 'best', 'top', 'highest', 'lowest', 'fewest', 'least', 'worst', 'who', 'what',
+  'how', 'when', 'where', 'which', 'first', 'last', 'next', 'longest', 'biggest', 'team', 'teams'])
+
 /** Words after a name that ask for no more than the player's page. */
 const PAGE_WORDS_AFTER_NAME = /\s+(?:stats|statistics|numbers|profile|page|player page|card|bio|info)\s*$/i
 import { wpblPageContext } from '../searchContext'
@@ -414,6 +418,10 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     // rather than on whoever sorts first with an "le" somewhere inside.
     const n = matchNewcomers(raw, newcomers)
     let p = rankHeaderMatches(q, players, tieWeight)
+    // "o sullivan" is O'Sullivan with the apostrophe typed as a space, which folding leaves as two
+    // words (Dec 1, 2026, search scorecard): a lone letter is read joined to the word after it too.
+    const joined = q.replace(/(?<![a-z])([a-z]) (?=[a-z]{2})/g, '$1')
+    if (!p.length && joined !== q) p = rankHeaderMatches(joined, players, tieWeight)
     // Every word on a word of the team's names, in any order: "la queens" is the city's letters and
     // the nickname, which no single substring of "los angeles queens la" holds (it missed until
     // Dec 1, 2026, search scorecard).
@@ -423,7 +431,9 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     // A slip ("Whitmor", "Firebels"): the forgiving pass, and only once the exact one found nothing,
     // so a correct spelling is never crowded by near misses (src/lib/fuzzyName.ts).
     // A draft pick found by name counts as found: the pass would add near misses beside the answer.
-    const forgiving = !p.length && !t.length && !n.length && q.length >= 3
+    // Never for the words a question starts with: "most" was a slip of Montoya and led the box for
+    // every ranking on its way to being typed (search scorecard, Dec 1, 2026).
+    const forgiving = !p.length && !t.length && !n.length && q.length >= 3 && !q.split(' ').every(w => QUESTION_LEADS.has(w))
     if (forgiving) {
       p = fuzzyMatches(players, q, pl => [pl.name])
       t = fuzzyMatches(teams, q, tm => [`${tm.city} ${tm.name}`, tm.name, tm.city])
@@ -462,7 +472,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const newcomerRows = (matches && 'newcomers' in matches ? matches.newcomers ?? [] : []).slice(0, 4).map(buildNewcomerRow)
     const teamRows = (matches?.teams ?? []).slice(0, 4).map(t => buildTeamRow(t, 'result'))
     const forgiving = matches?.forgiving ?? false
-    updateSearchBridge({ resultRows: [...playerRows, ...newcomerRows, ...teamRows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
+    // A TEAM NAMED IN FULL LEADS: "la" is the Queens before Laura Hirai, whose name only starts with
+    // it (search scorecard, Dec 1, 2026). Typed as the abbreviation, the city, the nickname or all of
+    // it; letters that only start one keep the players first.
+    const q = matches?.q ?? ''
+    const teamNamed = (matches?.teams ?? []).some(t => [t.abbr, t.city, t.name, `${t.city} ${t.name}`].some(n => foldName(n) === q))
+    const rows = teamNamed ? [...teamRows, ...playerRows, ...newcomerRows] : [...playerRows, ...newcomerRows, ...teamRows]
+    updateSearchBridge({ resultRows: [...rows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
   }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
 
   // "Whitmore vs Ibarra" in the palette. The halves arrive lowercased with accents folded (the

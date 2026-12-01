@@ -1158,8 +1158,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    96.2%, top three 97.6%, **63.5% of each question typed before its row leads, and 10.4% of
    prefixes showing No match**. Those last two are the smoothness gap: "who has the most " and "Lee o"
    go blank, "whitmore f" drops Whitmore, "longest hitting stre" offers nothing.
-2. **Generated questions.** A few thousand fan phrasings, slang, abbreviations and typos, written
-   offline and reviewed before they join `gold.mjs`.
+2. **Generated questions.** Begun (Dec 1): 149 fan phrasings (`scripts/search-score/phrasings.mjs`:
+   slang, possessives, "who leads", abbreviations, typos), reviewed before they joined. They led at
+   86.5% on their first run, where the hand set was at 100%, and at 100% once their gaps were fixed
+   (item 8). Next: a few hundred more, the MLB section, and every reader miss from `events` each week.
 3. **Speed in Firefox and WebKit** in `--search-speed`, once the Firefox sweep (#392) is on main:
    input to paint per key, since only Chrome reports `TaskDuration`.
 4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
@@ -1168,13 +1170,15 @@ fallback the site's own engine then computes; every answer comes from the site's
 
 **Phase 1: never a blank box.** Ordered by the scorecard.
 
-6. **Every prefix answers.** Half done (Dec 1). The words so far keep their answer while new words
+6. **Every prefix answers.** Mostly done (Dec 1). The words so far keep their answer while new words
    form (`data-state="carried"`: "whitmore f" keeps Whitmore, Enter opens it, the close still logs a
-   miss), which took dead keys from 10.4% to 5.1%. Left: prefixes that never had an answer, mostly a
-   word the finisher does not know yet ("most con" for consecutive, "imm" for immaculate, "biggest",
-   "relievers", "back-t", "errorle", "fewe").
-7. **A harder question set.** The set is at 100% on top 1, so it no longer finds anything: it needs
-   the generated phrasings (item 2) before the next fixes are picked.
+   miss), and the phrases the box answers whole finish from their first letters (`NAMED_QUESTIONS`:
+   "imm", "most con", "highes", "back-t"), and a ranking word and a space offers the stats asked
+   with it ("most" is home runs, hits, strikeouts). Dead keys 10.4% to 5.0% over 703 questions, now
+   that "most" no longer counts a player whose name it is a slip of as its answer. Left: "relievers with",
+   "hr off w", "errors at sho", "drove in", "walked 5", "golden som": a clause still forming after
+   words that read as nothing yet.
+7. **A harder question set.** Item 2; the scorecard is only as good as what it asks.
 8. ✅ **What the first run found** (Dec 1). The list said it was final while a lookup was still out,
    so the row that led depended on how fast the play log read; held lookups now count as busy. The
    likeliest finish of a word leads whatever group its row is in ("stolen", "strike"); one swap beats
@@ -1183,7 +1187,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    percentage" opens the fielding table on FPCT; "lob" and "stranded" rank the teams (the feed leaves
    a player's LOB empty); a play that never happened answers Never ("steals of home", "triple play");
    "last" no longer reaches the typo pass. Countries already listed their players. Top 1 went from
-   96.3% to 100% of 577.
+   96.3% to 100% of 577. Then the fan phrasings: a name and a whole stat is asked as typed ("sato
+   strikeouts" was finished to "per inning"), page names forgive a slip and a word in front ("the
+   standings", "stanidngs"), "home rnus", "dingers", "walks drawn", "o sullivan", a team named in
+   full before players whose names start with it ("la").
 9. **Concepts as things**, still open: a month alone ("august"), "clutch" (WPA), the World Cup for a
    country.
 

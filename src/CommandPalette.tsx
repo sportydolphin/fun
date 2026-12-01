@@ -7,7 +7,7 @@ import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recor
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
-import { matchRanges } from './lib/fuzzyName'
+import { editDistance, matchRanges } from './lib/fuzzyName'
 import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, occurrenceTitle, parseFirstText } from './league/firsts'
@@ -179,6 +179,9 @@ const ENTER_WAIT_MS = 1500
 const NEVER_MOVE_MS = 400
 /** The preview card's wait after the lit row moves, and how many name rows it reads ahead. */
 const PREVIEW_DELAY_MS = 40
+/** A lone word a question starts with, never a name to look for in the other section. */
+const LEAD_WORDS_TYPED = /^(?:most|best|top|highest|lowest|fewest|least|worst|who|what|how|when|where|which|first|last|next|longest|biggest)$/i
+
 /** Typed text compared as words: case and runs of spaces aside. */
 const foldTyped = (t: string) => t.toLowerCase().replace(/\s+/g, ' ')
 /** A phone's card waits for a pause in the typing. Its one card is the top row's, which changes with
@@ -427,10 +430,10 @@ export const PALETTE_EXAMPLES = EXAMPLES
 // already; these are the words people use for what is on it ("wild card" is a standings question,
 // "trades" is roster moves). A label missing from a section simply has nothing to match there.
 const PAGE_WORDS: Record<string, string[]> = {
-  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today'],
+  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores'],
   'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back'],
   'Teams': ['clubs', 'rosters'],
-  'Stats': ['leaderboard', 'statistics', 'league leaders', 'leaders'],
+  'Stats': ['leaderboard', 'statistics', 'league leaders', 'leaders', 'stat leaders', 'stats leaders'],
   'Playoff odds': ['odds', 'chances', 'projections', 'magic number'],
   'Postseason bracket': ['bracket', 'playoffs', 'postseason', 'world series'],
   // WPBL's postseason lives here. Without "playoffs", the word fell through to MLB's bracket (Nov 2026).
@@ -457,13 +460,24 @@ const PAGE_WORDS: Record<string, string[]> = {
 
 /** How well a page's name answers the query: a name that starts with it beats a word in it or a
  *  word people use for it, which beat a mention in the hint. Zero is no match. */
-function pageScore(p: PageEntry, q: string): number {
+// Words in front of a page's name that name nothing: "the standings", "league standings", "wpbl
+// schedule" found no page until Dec 1, 2026 (search scorecard).
+const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current)\s+)+/
+
+function pageScore(p: PageEntry, typed: string): number {
+  const q = typed.replace(PAGE_FILLER, '') || typed
   const label = p.label.toLowerCase()
   if (label.startsWith(q)) return 3
   if (label.split(/\s+/).some(w => w.startsWith(q))) return 2
   // Three letters before a synonym answers, so "pi" on the way to a name does not offer Predictions.
   if (q.length >= 3 && PAGE_WORDS[p.label]?.some(w => w.startsWith(q) || q === w)) return 2
   if (p.hint?.toLowerCase().includes(q)) return 1
+  // A SLIP IN A PAGE'S NAME, from five letters: "stanidngs", "glosary", "scheudle". Below every match
+  // as typed, so a correct spelling never shares the list with a near miss.
+  // One slip in one word: two let "standingsqq" through as the standings.
+  if (q.length >= 5 && !q.includes(' ')) {
+    if ([label, ...(PAGE_WORDS[p.label] ?? [])].some(n => Math.abs(n.length - q.length) <= 1 && editDistance(q, n, 1) <= 1)) return 0.5
+  }
   return 0
 }
 
@@ -801,13 +815,29 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A NAME BEING TYPED IS NOT A QUESTION. "kelsie wh" is Kelsie Whitmore on the way, not her WHIP: when
   // the last word starts a word of a player the section found, after other words, nothing is
   // finished. A lone word keeps its finishes, which go after the players (`nameFirst` below).
+  // The name must be a player the section found: "inherited run" and "most stolen ba" leave words
+  // nameWords takes for a name, and read as one they lost their finishes (scorecard, Dec 1, 2026).
+  const nameAndStat = useMemo(() => {
+    if (/\s$/.test(text) || !typedStat(text) || typedPastStat(text)) return false
+    const name = nameWords(text)
+    if (!name) return false
+    const words = name.toLowerCase().split(/\s+/)
+    return results.some(r => r.key.startsWith('player-')
+      && words.every(w => r.title.toLowerCase().split(/[\s-]+/).some(t => t.startsWith(w))))
+  }, [text, results])
   const completions = useMemo(() => {
     const words = text.toLowerCase().trim().split(/\s+/)
     const last = words[words.length - 1] ?? ''
     const naming = words.length > 1 && !/\s$/.test(text) && results.some(r => r.key.startsWith('player-')
       && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last))
-    return naming ? [] : completeQuestion(text)
-  }, [text, results])
+    if (naming) return []
+    // A NAME AND A WHOLE STAT IS ASKED, not being typed: the player's row answers it. Finished, "sato
+    // strikeouts" was read as "sato strikeouts per inning" (Sato's most strikeouts in an inning) and
+    // "whitmore home runs" as "... allowed", whose reading took "home" for at home (search scorecard,
+    // Dec 1, 2026). Not a stat typed past ("whitmore walk-of"), which is a longer phrase on its way.
+    if (nameAndStat) return []
+    return completeQuestion(text)
+  }, [text, results, nameAndStat])
   // "walk-of" on the way to "walk-offs": every reader sees "walk" and answers walks, so the typed
   // text's own rows are a misreading and the finish answers in their place (typedPastStat).
   const pastStat = useMemo(() => completions.length > 0 && typedPastStat(text), [completions, text])
@@ -860,7 +890,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   const playerQs = useHeldLookup(text, playerAsked, async () => {
     if (playerAsked == null || !resolvePlayerQuestion) return null
     const own = pastStat ? [] : await resolvePlayerQuestion(playerAsked)
-    if (own.length) return own
+    // A name and a whole stat ("whitmore home runs") is the player's row's, and the words before the
+    // stat are a different question ("whitmore home" is at home).
+    if (own.length || nameAndStat) return own
     const before = /\s$/.test(playerAsked) ? null : playerAsked.replace(/\s*\S+$/, '')
     const fallbacks = [...completions.slice(0, 2), ...(before && /\s/.test(before.trim()) ? [before] : [])]
     for (const c of fallbacks) {
@@ -1005,7 +1037,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   const [elsewhere, setElsewhere] = useState<{ text: string; row: OtherSectionRow } | null>(null)
   useEffect(() => {
     const name = text.trim()
-    if (ownPlayers || searching || name.length < 3 || /\d/.test(name) || nameWords(text) != null) return
+    // Nor a word a question starts with: "most" found MLB's Johnny Mostil (Dec 1, 2026).
+    if (ownPlayers || searching || name.length < 3 || /\d/.test(name) || nameWords(text) != null || LEAD_WORDS_TYPED.test(name)) return
     let live = true
     const t = setTimeout(() => {
       otherSectionPlayer(section, name).then(row => { if (live && row) setElsewhere({ text, row }) }).catch(() => {})

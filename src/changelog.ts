@@ -24,6 +24,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.296.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: the way fans type it',
+        full:  'Slang and slips find their answer: "most dingers", "walks drawn", "home rnus", "stanidngs", "the standings", "box scores", "o sullivan". A name and a stat, such as "Sato strikeouts", opens the player with the figure, a phrase the box answers whole, such as "immaculate innings" or "most consecutive hits", is offered from its first letters, and "most " offers the rankings asked most.',
+      },
+    ],
+  },
+  {
     version: '1.295.0',
     date:    '2026-12-01',
     changes: [

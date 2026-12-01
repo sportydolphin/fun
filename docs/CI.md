@@ -346,9 +346,11 @@ into the real box on a production build with the real data, a key at a time, wai
 for the list to be final (the listbox's `aria-busy` and `data-state`, set in `CommandPalette.tsx`),
 and reports how many questions are answered, how many lead with the right row (top 1 and top 3),
 how much of each question is typed before its row leads ("letters"), the share of prefixes that
-show No match ("dead keys") and how long the list takes to settle. The questions are every player
-four ways, the unit corpus (`searchCorpus.test.ts`) read at run time, readers' logged misses and a
-hand-written rest; `gold.mjs` says where a new one goes.
+show No match ("dead keys"), the share that keep the answer to the words before them ("carried")
+and how long the list takes to settle. The questions are every player four ways, the unit corpus
+(`searchCorpus.test.ts`) read at run time, readers' logged misses, a hand-written rest and fan
+phrasings (`phrasings.mjs`); `gold.mjs` says where a new one goes. `--check` compares the letters
+on the questions that led both times, so a long question that starts to lead is not a fall.
 
 ```
 npm run build
@@ -356,7 +358,7 @@ npx vite preview --port 4199
 npm run search-score -- --base http://localhost:4199
 ```
 
-It needs a real `.env`: the placeholder settings have no players to find. About 12 minutes at six
+It needs a real `.env`: the placeholder settings have no players to find. About 13 minutes at six
 workers; `--fast` types the full text only (no letters, no dead keys) in about two, and `--only` or
 `--tag miss` narrows it. `--check` fails when a figure falls below
 [`scripts/search-score/baseline.json`](../scripts/search-score/baseline.json) or a question that led
