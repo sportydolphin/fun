@@ -1175,8 +1175,12 @@ checked against the boards it opens. In the order worth doing:
    offseason (also "the gaps a 268-phrasing probe found", item 6).
 5. **New names before any stats.** A draftee or new signing is found by name the day they are on a
    2027 roster, with no line yet. Checked in a test against the draft list once it is public.
-6. **The answer row checked against its board, nightly.** The corpus pins which row leads; nothing
-   checks that the figure in the row is the figure on the board it opens over the live data.
+6. ✅ **The answer row checked against its board, nightly** (Nov 30). `scripts/check-search-answers.mjs`
+   (`wpbl-search-answers.yml`, 08:40 UTC) types 21 questions into the live box, opens each answer
+   row's link and compares: a ranking's leader, value and ties with the sorted board, a Find count
+   and latest date with its summary line, a player's figure with the card's season row, a record with
+   the holder's box-score line or, when tied, the Find board. All 21 agreed on its first run. Fails
+   on a disagreement, which pages the owner.
 7. **A weekly misses digest** on `/admin`'s Search card, the unanswered phrasings grouped, read every
    week from April when stat questions start. It picks the next readers, not guesses made in winter.
 8. **Small open items:** plays named in words ("inside the park home run"), a club's per-game figures

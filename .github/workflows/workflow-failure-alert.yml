@@ -59,6 +59,7 @@ on:
       - WPBL Recap Links Sync
       - WPBL RetroWPBL Stats Check
       - WPBL RetroWPBL Sync
+      - WPBL Search Answers
       - WPBL roster fork check
       - WPBL Player Seasons
       - WPBL Run Environment

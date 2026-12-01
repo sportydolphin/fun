@@ -1,0 +1,44 @@
+name: WPBL Search Answers
+
+# Checks that each answer the search box gives matches the page it opens, on the live site
+# (scripts/check-search-answers.mjs): a ranking's leader against the board, a Find count against
+# its summary line, a player's figure against the card, a record against the box score.
+#
+# Nightly rather than per pull request: what can make the two disagree is as often the data (a
+# correction, a new final) as the code, and only the live site has both. It runs after the deploy
+# of any day's merges and after the night's ingest has settled.
+#
+# THIS JOB FAILS ON A FIGURE THAT DISAGREES, unlike the play-by-play validation: a wrong number in
+# the box is a bug a reader can see, there is no backlog of known ones, and workflow-failure-alert
+# pages the owner. A row it cannot find or wording it cannot read is printed and passes, since the
+# box's wording changes on purpose.
+
+on:
+  schedule:
+    # 08:40 UTC, after the play-by-play validation at 08:00: the small hours Central, every game of
+    # the previous day final and ingested.
+    - cron: '40 8 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: wpbl-search-answers
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Only playwright-core: the runner's own Chrome drives it (channel 'chrome'), as the sweep's does.
+      - name: Install checker dependencies
+        uses: ./.github/actions/script-deps
+        with:
+          packages: 'playwright-core'
+
+      - name: Check the search box's answers
+        run: node scripts/check-search-answers.mjs
