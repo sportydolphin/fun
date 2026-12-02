@@ -28,32 +28,25 @@
 
 import { createClient } from '@supabase/supabase-js'
 import ws from 'ws'
-import webpush from 'web-push'
 import { buildGameStart, DEFAULT_GAME_START_LEAD_MIN } from '../shared/notifications.js'
+import { requireVapid, sendToSubs, pruneVia, subsByUser, resolveUserId, userSubs } from './lib/push.mjs'
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 const SUPABASE_URL  = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ''
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-const VAPID_PUBLIC  = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('❌  Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before running')
   process.exit(1)
 }
-if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
-  console.error('❌  Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY before running')
-  process.exit(1)
-}
-
-webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
+requireVapid(' before running')
 
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: ws },
 })
+const prune = pruneVia(supabase)
 
 // A little grace so a game that just started (or a cron pass that lands a couple
 // minutes late) still fires rather than being silently skipped.
@@ -64,15 +57,6 @@ const START_GRACE_MIN = 3
 function todayStr() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/**
- * Turn a shared-catalog notification into a Web Push wire payload. Same shape as
- * send-reminders.mjs: `id` doubles as the push `tag`, and the catalog emoji
- * travels as `emoji` (sw.js keeps `icon` for the OS notification image).
- */
-function toPushPayload(n) {
-  return { id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id }
 }
 
 // Regular season plus every postseason round. `gameType=R` alone would have silenced this job for all of
@@ -113,54 +97,18 @@ async function fetchTeamGames(date) {
   return byTeam
 }
 
-async function sendToUser(subs, payload) {
-  let sent = 0
-  const body = JSON.stringify(payload)
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        body
-      )
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await supabase.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Send failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
-}
-
 // ─── Test mode ────────────────────────────────────────────────────────────────
 
-async function resolveUserId(idOrEmail) {
-  if (!idOrEmail.includes('@')) return idOrEmail
-  const { data, error } = await supabase.auth.admin.listUsers({ perPage: 1000 })
-  if (error) throw new Error(`listUsers failed: ${error.message}`)
-  const match = data?.users?.find(u => (u.email ?? '').toLowerCase() === idOrEmail.toLowerCase())
-  if (!match) throw new Error(`No user found with email ${idOrEmail}`)
-  return match.id
-}
-
 async function runTest(idOrEmail) {
-  const userId = await resolveUserId(idOrEmail)
-  const { data: subs, error } = await supabase
-    .from('push_subscriptions')
-    .select('endpoint, p256dh, auth')
-    .eq('user_id', userId)
-  if (error) throw new Error(error.message)
-  if (!subs || subs.length === 0) {
+  const userId = await resolveUserId(supabase, idOrEmail)
+  const subs = await userSubs(supabase, userId)
+  if (subs.length === 0) {
     console.log(`No subscriptions found for user ${userId}. Enable notifications in the app first.`)
     return
   }
-  const sent = await sendToUser(subs, toPushPayload(buildGameStart({
+  const sent = await sendToSubs(subs, buildGameStart({
     gamePk: 0, teamName: 'Reds', matchup: 'Cubs @ Reds', minutesToStart: 5,
-  })))
+  }), prune)
   console.log(`✅ Test game-start push sent to ${sent}/${subs.length} device(s).`)
 }
 
@@ -185,14 +133,10 @@ async function main() {
   if (subsErr) throw new Error(`Loading subscriptions failed: ${subsErr.message}`)
   if (!subsRows || subsRows.length === 0) { console.log('  No push subscriptions yet, exiting.'); return }
 
-  const subsByUser = new Map()
-  for (const row of subsRows) {
-    if (!subsByUser.has(row.user_id)) subsByUser.set(row.user_id, [])
-    subsByUser.get(row.user_id).push(row)
-  }
+  const subsOf = subsByUser(subsRows)
 
   // 2. Preferences for those users: who opted in, their team, their lead time.
-  const userIds = [...subsByUser.keys()]
+  const userIds = [...subsOf.keys()]
   const { data: prefRows, error: prefErr } = await supabase
     .from('user_preferences')
     .select('user_id, followed_team_id, notify_game_start, game_start_lead_min')
@@ -230,13 +174,12 @@ async function main() {
     if (minutesToStart > leadMin || minutesToStart < -START_GRACE_MIN) continue
     if (alreadySent.has(`${pref.user_id}:${game.gamePk}`)) continue
 
-    const payload = toPushPayload(buildGameStart({
+    const sent = await sendToSubs(subsOf.get(pref.user_id), buildGameStart({
       gamePk:         game.gamePk,
       teamName:       game.teamName,
       matchup:        game.matchup,
       minutesToStart,
-    }))
-    const sent = await sendToUser(subsByUser.get(pref.user_id), payload)
+    }), prune)
     if (sent > 0) {
       // Record before moving on so a mid-run crash can't double-send on retry.
       await supabase.from('game_start_sent').insert({

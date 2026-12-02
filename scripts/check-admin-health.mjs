@@ -36,18 +36,15 @@
 
 import { createClient } from '@supabase/supabase-js'
 import ws from 'ws'
-import webpush from 'web-push'
 import { healthAlerts, nearGameWindow, WORKFLOW_JOB_PREFIX, CRASH_WINDOW_MS } from '../shared/adminHealth.js'
 import { recordHeartbeat } from '../shared/heartbeat.js'
 import { buildAdminHealthAlert } from '../shared/notifications.js'
+import { requireVapid, sendToSubs, pruneVia } from './lib/push.mjs'
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 const SUPABASE_URL  = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ''
 const SERVICE_KEY   = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-const VAPID_PUBLIC  = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
 
 // The one place the owner is named in code is public.is_site_owner() (scripts/add_user_admin.sql);
 // this mirrors it. If the owner email ever changes, both move together.
@@ -77,22 +74,15 @@ if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('❌  Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before running')
   process.exit(1)
 }
-if (!DRY_RUN && (!VAPID_PUBLIC || !VAPID_PRIVATE)) {
-  console.error('❌  Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (or pass --dry-run)')
-  process.exit(1)
-}
-if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
+if (!DRY_RUN) requireVapid(' (or pass --dry-run)')
 
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: ws },
 })
+const prune = pruneVia(supabase)
 
-// ─── Push plumbing (same shape as send-wpbl-game-start.mjs) ─────────────────────
-
-function toPushPayload(n) {
-  return { id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id }
-}
+// ─── Push plumbing ──────────────────────────────────────────────────────────────
 
 /** The owner's push subscriptions, resolved from the same email is_site_owner() uses. */
 async function ownerSubscriptions() {
@@ -104,26 +94,6 @@ async function ownerSubscriptions() {
     .from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', owner.id)
   if (subErr) throw new Error(`Loading owner subscriptions failed: ${subErr.message}`)
   return subs ?? []
-}
-
-async function sendToOwner(subs, payload) {
-  let sent = 0
-  const body = JSON.stringify(payload)
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body)
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await supabase.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Send failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
 }
 
 /** Post one alert to the ops channel. Best-effort: a Discord outage must never cost the push,
@@ -219,7 +189,7 @@ async function runTest() {
   const n = buildAdminHealthAlert({
     key: 'test', title: 'Health alert test', body: 'This is a test of the admin health alert. If you can read it, paging works.',
   })
-  const sent = await sendToOwner(subs, toPushPayload(n))
+  const sent = await sendToSubs(subs, n, prune)
   const posted = await postToDiscord(n)
   console.log(`✅ Test health alert sent to ${sent}/${subs.length} device(s)${posted ? ' and Discord' : ''}.`)
 }
@@ -277,7 +247,7 @@ async function main() {
     if (DRY_RUN) { console.log(`🔔 Would page: ${a.title}: ${a.body}`); continue }
 
     const n = buildAdminHealthAlert(a)
-    const sent = await sendToOwner(subs, toPushPayload(n))
+    const sent = await sendToSubs(subs, n, prune)
     const posted = await postToDiscord(n)
     const iso = new Date().toISOString()
     const { error: upErr } = await supabase.from('admin_alert_state')

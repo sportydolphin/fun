@@ -90,8 +90,8 @@
  *   npm run sweep -- --experiments --routes wpbl/stats?board=runs
  *   npm run sweep -- --replay --shift --cpu 4      # CI's slower machine, to reproduce its timing
  *   npm run sweep -- --replay --shift --shots out  # save both frames of every case that shifts
- *   npm run sweep -- --replay --shift --shard 2/8  # the second of eight slices, as CI runs it
- *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout behavior`)
+ *   npm run sweep -- --replay --shift --shard 2/18 # the second of eighteen slices, as CI runs it
+ *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout extras`)
  *   npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173   # vite preview; about CI's speed
  *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
  *

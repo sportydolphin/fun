@@ -19,9 +19,9 @@
  * SUPABASE_DB_URL. For the push: VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.
  */
 import pg from 'pg'
-import webpush from 'web-push'
 import { accountUsage, alertKey, formatBytes, monthStart, sumOperations, R2_FREE_TIER } from '../shared/r2Usage.js'
 import { buildAdminHealthAlert } from '../shared/notifications.js'
+import { canPush, sendToSubs } from './lib/push.mjs'
 
 const OWNER_EMAIL = 'snichols246@gmail.com' // mirrors public.is_site_owner(), as check-admin-health does
 const HEARTBEAT_JOB = 'r2-storage-watch'
@@ -30,10 +30,6 @@ const DRY_RUN = process.argv.includes('--dry-run')
 const ACCOUNT = (process.env.CLOUDFLARE_ACCOUNT_ID ?? '').trim()
 const TOKEN = (process.env.CLOUDFLARE_ANALYTICS_TOKEN ?? '').trim()
 const DB_URL = process.env.SUPABASE_DB_URL ?? ''
-const VAPID_PUBLIC  = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
-if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
 
 // Missing Cloudflare credentials end the run green with a warning, not red: until the owner adds
 // the secrets (docs/FAN_UPLOADS.md, "The owner's setup") a daily red run would page through
@@ -130,28 +126,12 @@ async function readUsage(now) {
 // ─── Delivery ─────────────────────────────────────────────────────────────────
 
 async function pushToOwner(db, n) {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) { console.warn('  ⚠️  No VAPID keys, so no push.'); return 0 }
+  if (!canPush) { console.warn('  ⚠️  No VAPID keys, so no push.'); return 0 }
   const { rows: subs } = await db.query(
     `select s.endpoint, s.p256dh, s.auth from public.push_subscriptions s
        join auth.users u on u.id = s.user_id where lower(u.email) = lower($1)`, [OWNER_EMAIL])
   if (subs.length === 0) console.warn('  ⚠️  The owner has no push subscriptions.')
-  const body = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id })
-  let sent = 0
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body)
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await db.query('delete from public.push_subscriptions where endpoint = $1', [s.endpoint])
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Push failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
+  return sendToSubs(subs, n, endpoint => db.query('delete from public.push_subscriptions where endpoint = $1', [endpoint]))
 }
 
 const LABEL = { storage: 'Storage', classA: 'Writes (Class A)', classB: 'Reads (Class B)' }
