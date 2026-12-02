@@ -27,6 +27,14 @@ import type { CLSMetricWithAttribution, MetricWithAttribution } from 'web-vitals
 // (`cls_target`, `cls_label`), how big that one shift was, whether the page was still loading,
 // and the ROUTE the reader was on when it happened, which in a single-page app is often not the
 // one they landed on. `/admin`'s Page speed card ranks them.
+//
+// THE SEARCH BOX'S OWN RESPONSIVENESS, from real phones (Dec 2, 2026). The speed sweep times the box
+// on CI's machine; this is what readers' keys cost. Every interaction inside the box (`.cmdk-root`,
+// CommandPalette.tsx) is timed by the browser's Event Timing, input to the next paint, from the first
+// moment rather than once the library loads, since a reader may search before then. A visit that
+// typed in it reports its slowest one (`box_inp`) and how many took a frame or more (`box_slow`),
+// and the page's INP names its element (`inp_target`), "search box" when the box was the worst. Only
+// times and counts: never what was typed.
 
 type Device = 'phone' | 'tablet' | 'desktop'
 const device = (): Device => (window.innerWidth < 600 ? 'phone' : window.innerWidth < 900 ? 'tablet' : 'desktop')
@@ -85,8 +93,40 @@ export function labelOf(node: Node | null): string | undefined {
   return undefined
 }
 
+/** The search box's root, which every key, click and arrow in it lands inside. */
+export const SEARCH_BOX = '.cmdk-root'
+const inBox = (node: Node | null | undefined) => {
+  const el = node instanceof Element ? node : node?.parentElement ?? null
+  return !!el?.closest(SEARCH_BOX)
+}
+
+/** Each interaction in the search box, its slowest entry (a key's keydown, input and keyup are one
+ *  interaction), and the slowest of them all. Exported for its test. */
+export function boxTimer() {
+  const byId = new Map<number, number>()
+  return {
+    add(e: { interactionId?: number; duration: number; target?: Node | null }) {
+      if (!e.interactionId || !inBox(e.target)) return
+      byId.set(e.interactionId, Math.max(byId.get(e.interactionId) ?? 0, e.duration))
+    },
+    /** Null when the visit never used the box. */
+    read(): { box_inp: number; box_slow: number } | null {
+      if (byId.size === 0) return null
+      const d = [...byId.values()]
+      return { box_inp: Math.round(Math.max(...d)), box_slow: d.length }
+    },
+  }
+}
+
 export function startWebVitals(): void {
   if (!import.meta.env.PROD || typeof window === 'undefined') return
+  // The box's keys from the first moment: Event Timing reports only interactions of 16ms or more,
+  // so `box_slow` counts those, and a visit whose every key was faster reports none.
+  const box = boxTimer()
+  try {
+    new PerformanceObserver(list => { for (const e of list.getEntries()) box.add(e as PerformanceEventTiming & { interactionId?: number }) })
+      .observe({ type: 'event', durationThreshold: 16, buffered: true } as PerformanceObserverInit)
+  } catch { /* no Event Timing in this browser: no box figures, still the page's */ }
   // The route each shift happened on, keyed by its start time. Observed from the first moment so
   // a shift is stamped while the reader is still where it happened; the buffered ones from before
   // the library loaded can only be the landing route, which is what they get.
@@ -113,7 +153,11 @@ export function startWebVitals(): void {
         const route = routeAt.get(Math.round(a.largestShiftEntry.startTime))
         if (route) v.cls_route = route
       }
-      onLCP(put); onINP(put); onFCP(put); onTTFB(put)
+      onLCP(put); onFCP(put); onTTFB(put)
+      onINP(m => {
+        put(m)
+        if (m.attribution.interactionTarget) v.inp_target = m.attribution.interactionTarget
+      }, { generateTarget: el => (inBox(el) ? 'search box' : describeTarget(el)) })
       onCLS(putCls, { generateTarget: describeTarget })
       // Taken at load, not at send: by the time the page is hidden the reader may have navigated
       // in-app, and the load being described is the one that happened at this path.
@@ -123,7 +167,7 @@ export function startWebVitals(): void {
       const send = () => {
         if (sent || (v.fcp == null && v.lcp == null)) return
         sent = true
-        trackOnExit(EVENTS.WEB_VITALS, { ...v, ...at })
+        trackOnExit(EVENTS.WEB_VITALS, { ...v, ...box.read(), ...at })
       }
       // Registered after web-vitals' own listeners, so its final values land in `v` first.
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send() })

@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.303.2',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'Search: the result count, read aloud',
+        full:  'With a screen reader, the search box says how many results there are once the list settles, or that there are none.',
+      },
+    ],
+  },
+  {
     version: '1.303.1',
     date:    '2026-12-02',
     changes: [

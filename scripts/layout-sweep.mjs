@@ -71,10 +71,20 @@
  *    search box, a key at a time, and fails over SEARCH_BUDGET: the main-thread work each key costs,
  *    how long a key takes to reach the screen (the browser's Event Timing, input to next paint) and
  *    the longest task in between.
+ *    In Firefox and WebKit too (--browser firefox | webkit, Dec 2, 2026): there it judges input to
+ *    paint per key, from the browser's own Event Timing where it has one and from the frames where
+ *    it has not, and prints work and long tasks as dashes, which only Chrome reports.
  *    Every reader added to the box adds to every keystroke, and nothing else measures it: on Nov 30,
  *    2026 a key cost 185 to 527ms of work at 4x CPU, through the shell re-rendering around the box
  *    and the page animating under it, and nobody had noticed. Run it on a PRODUCTION build (vite build,
  *    then vite preview): the dev build's React is many times slower and measures React, not the box.
+ *
+ * 7. THE SEARCH BOX'S STATES (--search-states), in place of the checks above. Opens the box on WPBL
+ *    Home at 1440px and 375px and puts it in each state a reader meets: empty, answered, carried
+ *    (an answer to the words before), the closest reading, and no match. Each is checked in both
+ *    themes as a page is (overflow, outline contrast, axe), and fails if the list never reaches that
+ *    state, which is how a state that stops being reachable is caught. With --shots every state is
+ *    saved as a picture, for a person to look at.
  *
  * Usage:
  *   npm run dev                                   # in another terminal
@@ -98,7 +108,7 @@
  * Exits 1 when anything is reported. CI runs it on every pull request (the `layout` job).
  */
 
-import { chromium, firefox } from 'playwright-core'
+import { chromium, firefox, webkit } from 'playwright-core'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import zlib from 'node:zlib'
@@ -134,6 +144,12 @@ const CPU = Number(opt('cpu', '1'))
 // and GitHub's Ubuntu runners already carry Firefox, as they carry Chrome.
 const BROWSER = opt('browser', 'chrome')
 const FIREFOX = BROWSER === 'firefox'
+// WEBKIT, for the search speed pass alone (Dec 2, 2026): Safari's engine, which every iPhone browser
+// runs, typing into the box. Playwright's own build, which CI installs (`playwright-core install
+// webkit`); nothing else in this sweep has been checked in it.
+const WEBKIT = BROWSER === 'webkit'
+/** Only Chrome speaks the DevTools protocol: main-thread work, long tasks, CPU throttling. */
+const CHROME = !FIREFOX && !WEBKIT
 // A DESKTOP ZOOMED IN, AND A DESKTOP WITH A LARGER DEFAULT FONT (--zoom). Neither is a phone, and
 // both break layouts that take "narrow" to mean "touch": at 200% a 1280px window is 640 CSS px with a
 // mouse and no touch, and at 400% it is 320, the width WCAG's reflow rule (1.4.10) asks for. The
@@ -1164,6 +1180,20 @@ async function runSearchSpeed(browser, width) {
   await ctx.addInitScript(() => {
     window.__keys = []
     window.__long = []
+    // WITHOUT EVENT TIMING (an older WebKit) a key is timed from its keydown to the frame after it:
+    // the next animation frame, then a task, which runs once that frame has painted. Coarser than the
+    // browser's own figure and never under it, so a slow key cannot pass for a fast one.
+    if (!PerformanceObserver.supportedEntryTypes?.includes('event')) {
+      let id = 0
+      addEventListener('keydown', () => {
+        const t0 = performance.now(), key = ++id
+        requestAnimationFrame(() => setTimeout(() => {
+          const d = performance.now() - t0
+          if (d >= 16) window.__keys.push({ id: key, d })
+        }))
+      }, true)
+      return
+    }
     new PerformanceObserver(l => l.getEntries().forEach(e => e.interactionId && window.__keys.push({ id: e.interactionId, d: e.duration })))
       .observe({ type: 'event', durationThreshold: 16 })
     new PerformanceObserver(l => l.getEntries().forEach(e => window.__long.push(e.duration))).observe({ type: 'longtask' })
@@ -1183,7 +1213,9 @@ async function runSearchSpeed(browser, width) {
     await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
     // THE OPEN, from the tap to the field on screen, at the CPU given. Until Nov 30, 2026 React held
     // the box back about 300ms after the tap on every first open (App.tsx, `loadedPalette`).
-    const openCdp = await ctx.newCDPSession(page)
+    // FIREFOX AND WEBKIT HAVE NO DEVTOOLS PROTOCOL (and no CPU throttle, which the launch refuses),
+    // so these Chrome-only calls are skipped there.
+    const openCdp = CHROME ? await ctx.newCDPSession(page) : null
     if (CPU > 1) await openCdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
     await page.evaluate(() => {
       window.__openAt = performance.now()
@@ -1192,7 +1224,9 @@ async function runSearchSpeed(browser, width) {
       })
       mo.observe(document.body, { childList: true, subtree: true })
     })
-    if (phone) await page.locator('button[aria-label="Search"]').first().tap()
+    // Firefox emulates no touch (Playwright's `isMobile` and `hasTouch` are Chromium and WebKit's),
+    // so its phone pass clicks the icon.
+    if (phone) await page.locator('button[aria-label="Search"]').first()[FIREFOX ? 'click' : 'tap']()
     else await page.keyboard.press('/')
     const box = page.locator('[role="dialog"] input').first()
     await box.waitFor({ timeout: 15_000 })
@@ -1202,12 +1236,13 @@ async function runSearchSpeed(browser, width) {
     await box.pressSequentially(SEARCH_PHRASES[0], { delay: SEARCH_KEY_DELAY_MS })
     await page.waitForTimeout(1500)
     await box.fill('')
-    const cdp = await ctx.newCDPSession(page)
-    await cdp.send('Performance.enable')
+    const cdp = CHROME ? await ctx.newCDPSession(page) : null
+    if (cdp) await cdp.send('Performance.enable')
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
     // Chrome's running total of main-thread work, in seconds: everything the page did, scripts,
-    // style and layout, whether or not a key was waiting on it.
-    const busy = async () => (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value
+    // style and layout, whether or not a key was waiting on it. Firefox reports no such total, so
+    // there the pass judges what a reader feels, input to paint per key, and prints the work as a dash.
+    const busy = async () => (cdp ? (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value : 0)
     for (const phrase of SEARCH_PHRASES) {
       await page.waitForTimeout(500)
       await page.evaluate(() => { window.__keys = []; window.__long = [] })
@@ -1215,7 +1250,7 @@ async function runSearchSpeed(browser, width) {
       await box.pressSequentially(phrase, { delay: SEARCH_KEY_DELAY_MS })
       // The answers that wait for the typing to settle land in this, and their tasks count.
       await page.waitForTimeout(1500)
-      const work = ((await busy()) - from) * 1000 / phrase.length
+      const work = cdp ? ((await busy()) - from) * 1000 / phrase.length : null
       const { keys, long } = await page.evaluate(() => ({ keys: window.__keys, long: window.__long }))
       const perKey = {}
       for (const k of keys) perKey[k.id] = Math.max(perKey[k.id] ?? 0, k.d)
@@ -1223,7 +1258,8 @@ async function runSearchSpeed(browser, width) {
       const times = [...Object.values(perKey), ...Array(Math.max(0, phrase.length - Object.keys(perKey).length)).fill(0)]
         .sort((a, b) => a - b)
       rows.push({ phrase, width, work, p90: times[Math.min(times.length - 1, Math.floor(times.length * 0.9))], worst: times[times.length - 1] ?? 0,
-        longTask: Math.round(Math.max(0, ...long)), answered: await page.locator('[role="option"]').count() })
+        // Firefox and WebKit report no long tasks, so the column is a dash, not a 0 that reads as none.
+        longTask: !CHROME ? null : Math.round(Math.max(0, ...long)), answered: await page.locator('[role="option"]').count() })
       await box.fill('')
     }
   } catch (err) {
@@ -1265,7 +1301,7 @@ async function runSearchPicks(browser) {
       await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /CommandPalette/.test(e.name)), null, { timeout: 15_000 }).catch(() => {})
       await page.waitForTimeout(6000)
       await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
-      await page.locator('button[aria-label="Search"]').first().tap()
+      await page.locator('button[aria-label="Search"]').first()[FIREFOX ? 'click' : 'tap']()
       const box = page.locator('[role="dialog"] input').first()
       await box.waitFor({ timeout: 15_000 })
       await box.pressSequentially(pick.q, { delay: SEARCH_KEY_DELAY_MS })
@@ -1273,16 +1309,23 @@ async function runSearchPicks(browser) {
       await page.waitForTimeout(1500)
       await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
       const top = (await page.locator('[role="option"]').first().innerText().catch(() => '')).split('\n')[0]
-      const cdp = await ctx.newCDPSession(page)
-      if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+      if (CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: CPU })
       await page.evaluate(() => {
         const t0 = performance.now()
         const m = window.__pick = { paint: null, ready: null }
         let gone = false
         // Every interaction from here on is the Enter: the observer starts just before it. Not filtered on
         // startTime, which for an input sent through DevTools lands before `t0`.
-        new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) m.paint = Math.max(m.paint ?? 0, e.duration) }))
-          .observe({ type: 'event', durationThreshold: 16, buffered: false })
+        // Without Event Timing, the Enter's keydown to the frame after it, as the keys are timed above.
+        if (!PerformanceObserver.supportedEntryTypes?.includes('event')) {
+          addEventListener('keydown', () => {
+            const t = performance.now()
+            requestAnimationFrame(() => setTimeout(() => { m.paint = Math.max(m.paint ?? 0, performance.now() - t) }))
+          }, { capture: true, once: true })
+        } else {
+          new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.interactionId) m.paint = Math.max(m.paint ?? 0, e.duration) }))
+            .observe({ type: 'event', durationThreshold: 16, buffered: false })
+        }
         let lastTop = null
         const frame = () => {
           const now = performance.now() - t0
@@ -1333,7 +1376,7 @@ function reportSearchPicks(rows) {
 /** The --search-speed report. Returns the number of findings. */
 function reportSearchSpeed(rows) {
   const b = SEARCH_BUDGET
-  console.log(`\nSearch speed at ${CPU}x CPU, per key (budget: work ${b.work}ms, worst paint ${b.worst}ms, longest task ${b.longTask}ms)`)
+  console.log(`\nSearch speed in ${BROWSER} at ${CPU}x CPU, per key (budget: work ${b.work}ms, worst paint ${b.worst}ms, longest task ${b.longTask}ms)`)
   let problems = 0
   let width = null
   for (const r of rows) {
@@ -1347,11 +1390,11 @@ function reportSearchSpeed(rows) {
       console.log(`  ${'    '}  ${r.phrase.padEnd(30)} ${String(Math.round(r.open)).padStart(4)}ms to the field (shown, not judged)`)
       continue
     }
-    const over = [r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask > b.longTask && 'long task'].filter(Boolean)
+    const over = [r.work != null && r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask != null && r.longTask > b.longTask && 'long task'].filter(Boolean)
     // A phrase with no rows measured an empty box, which is fast and proves nothing.
     if (!r.answered) over.push('no rows')
     problems += over.length
-    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${String(Math.round(r.work)).padStart(4)}ms  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${String(r.longTask).padStart(4)}ms  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}`)
+    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${r.work == null ? '   —  ' : `${String(Math.round(r.work)).padStart(4)}ms`}  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${r.longTask == null ? '   —  ' : `${String(r.longTask).padStart(4)}ms`}  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}`)
   }
   return problems
 }
@@ -1373,6 +1416,74 @@ function reportSearchSpeed(rows) {
  * (`pressable`), so neither is repeated here. At 1440 and at 640, a desktop at 200% zoom.
  */
 const KEYBOARD = flag('keyboard')
+const SEARCH_STATES = flag('search-states')
+/** One text per state the box can be in, each checked to reach that state (`data-state`). */
+const BOX_STATES = [
+  { name: 'empty', q: '', state: 'idle' },
+  { name: 'answered', q: 'whitmore', state: 'answered' },
+  { name: 'carried', q: 'standings qq', state: 'carried' },
+  { name: 'closest', q: 'hr whip', state: 'closest' },
+  { name: 'miss', q: 'zzqx', state: 'miss' },
+]
+
+/** --search-states at one width. Returns one result per state, as a page case reports. */
+async function runSearchStates(browser, width) {
+  const phone = width < 768
+  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
+  await wireContext(ctx, '/wpbl')
+  const page = await ctx.newPage()
+  const out = []
+  try {
+    await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 1500)
+    await waitForContent(page)
+    if (phone) await page.locator('button[aria-label="Search"]').first().tap()
+    else await page.keyboard.press('/')
+    const box = page.locator('[role="dialog"] input').first()
+    await box.waitFor({ timeout: 15_000 })
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+    await page.addScriptTag({ content: AXE_SOURCE })
+    for (const st of BOX_STATES) {
+      const result = { route: `search box: ${st.name}`, width, text: 'default', issues: [], shifts: [] }
+      await box.fill('')
+      if (st.q) await box.pressSequentially(st.q, { delay: 20 })
+      // Final: nothing busy, and the state this text should reach, or a finding saying which it reached.
+      const reached = await page.waitForFunction(want => {
+        const ul = document.getElementById('cmdk-list')
+        return ul && ul.getAttribute('aria-busy') !== 'true' && (ul.dataset.state ?? 'idle') === want
+      }, st.state, { timeout: 12_000 }).then(() => true, () => false)
+      if (!reached) {
+        const got = await page.evaluate(() => document.getElementById('cmdk-list')?.dataset.state ?? 'none')
+        result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" ended ${got}, not ${st.state}`, where: 'search box' })
+      }
+      await page.waitForTimeout(600)
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await page.waitForTimeout(300)
+        const o = await page.evaluate(probeOverflow, false)
+        for (const i of o.issues) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
+        for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
+        const violations = await page.evaluate(async tags => {
+          const root = document.querySelector('.cmdk-root') ?? document
+          const r = await window.axe.run(root, { runOnly: { type: 'rule', values: tags }, resultTypes: ['violations'] })
+          return r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ html: n.html.slice(0, 80), summary: n.failureSummary?.split(String.fromCharCode(10)).slice(1).join(' ').slice(0, 120), target: n.target.join(' ') })) }))
+        }, AXE_RULES)
+        for (const v of violations) for (const n of v.nodes) result.issues.push({ kind: 'a11y', px: 0, text: `${scheme}: ${v.id} ${n.html}`, where: n.summary ?? n.target })
+        if (SHOTS) {
+          fs.mkdirSync(SHOTS, { recursive: true })
+          await page.screenshot({ path: `${SHOTS}/search-${st.name}-${width}-${scheme}.png` })
+        }
+      }
+      await page.emulateMedia({ colorScheme: 'light' })
+      out.push(result)
+    }
+  } catch (err) {
+    out.push({ route: 'search box', width, text: 'default', issues: [], shifts: [], error: String(err?.message ?? err).split('\n')[0] })
+  } finally {
+    await ctx.close()
+  }
+  return out
+}
 const KEY_WIDTHS = [1440, 640]
 const KEY_STOPS = Number(opt('stops', '150'))
 
@@ -1596,19 +1707,37 @@ async function main() {
   if (REPLAY || (RECORD && MERGE)) loadFixture()
   if (RECORD && !MERGE) fixture.recordedAt = Date.now()
 
-  if (!['chrome', 'firefox'].includes(BROWSER)) {
-    console.error(`--browser is chrome or firefox, not ${BROWSER}.`)
+  if (!['chrome', 'firefox', 'webkit'].includes(BROWSER)) {
+    console.error(`--browser is chrome, firefox or webkit, not ${BROWSER}.`)
+    process.exit(2)
+  }
+  if (WEBKIT && !SEARCH_SPEED) {
+    console.error('--browser webkit runs the search speed pass only: add --search-speed.')
     process.exit(2)
   }
   // A RECORDING IS CHROME'S: one fixture for both, so a Firefox replay asks exactly what Chrome
   // recorded, and CPU throttling is a Chrome DevTools call Firefox has no answer to.
-  if (FIREFOX && (RECORD || CPU > 1)) {
+  if (!CHROME && (RECORD || CPU > 1)) {
     console.error('Record and --cpu run in Chrome only; replay the recording with --browser firefox.')
     process.exit(2)
   }
-  let browser = FIREFOX
+  let browser = WEBKIT ? await webkit.launch() : FIREFOX
     ? await launchFirefox()
     : await chromium.launch(process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
+
+  if (SEARCH_STATES) {
+    const results = [...await runSearchStates(browser, 1440), ...await runSearchStates(browser, 375)]
+    await browser.close()
+    let problems = 0
+    for (const r of results) {
+      const n = r.issues.length + (r.error ? 1 : 0)
+      problems += n
+      console.log(`${n ? 'FAIL' : 'ok  '}  ${r.route.padEnd(28)} ${r.width}px${r.error ? `  ERROR ${r.error}` : ''}`)
+      for (const i of r.issues) console.log(`        ${i.kind}: ${i.text}${i.where ? ` (${i.where})` : ''}`)
+    }
+    console.log(problems ? `\n${problems} finding(s).` : `\nClean: ${results.length} box states, both themes.`)
+    process.exit(problems ? 1 : 0)
+  }
 
   if (SEARCH_SPEED) {
     const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]

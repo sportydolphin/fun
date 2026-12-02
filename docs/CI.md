@@ -343,6 +343,23 @@ gone and to the page it opens being ready: the sheet in place, its heading on sc
 in view. Over `PICK_BUDGET` fails. A slow `ready` is usually the page's own reads starting only once
 it is up, or a lazy sheet suspending; a slow `close` is the page being built in the pick's own task.
 
+**In Firefox and WebKit too** (Dec 2, 2026), two more steps of the same slice:
+`--browser firefox` (the runner's own, as the Firefox sweep finds it) and `--browser webkit`
+(Playwright's build, which the step installs; WebKit runs this pass and nothing else in the sweep).
+Neither has Chrome's DevTools protocol, so they judge input to paint per key, from the browser's own
+Event Timing, or from the keydown to the frame after it where a WebKit has none, and print work and
+long tasks as dashes. A phone there is clicked, not tapped, in Firefox, which emulates no touch. On
+the first local Firefox run every key painted within 32ms and both picks were ready in under 0.5s.
+WebKit is not installed on the owner's machine (the browser is a download), so it runs on CI.
+
+**The box's states** (Dec 2, 2026): `npm run sweep -- --replay --search-states --shots <dir>`, a
+step of the same slice, opens the box at 1440px and 375px and puts it in each state a reader meets
+(empty, answered, carried, the closest reading, no match: `BOX_STATES`). Each is checked in both
+themes as a page is (overflow, outline contrast, axe on the box) and fails when the list never
+reaches its state, so a state that stops being reachable is caught. Its 20 pictures are kept as the
+`search-box-states` artifact on every run. The box also says its result count to a screen reader
+(a polite `role="status"`, CommandPalette.tsx) once the list settles.
+
 A phrase with no rows fails too: an empty box is fast and proves nothing. A new reader the box runs
 on every key shows here first; profile it before raising the budget (the Nov 30, 2026 numbers are
 in `layout-sweep.mjs`). New reads the box makes record with
