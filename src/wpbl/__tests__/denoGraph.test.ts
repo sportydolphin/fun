@@ -81,3 +81,23 @@ describe('the wpbl-ingest import graph', () => {
     expect(graph.bare.filter(spec => !(spec in deno.imports))).toEqual([])
   })
 })
+
+// The Substack sync reaches into src/wpbl/ too (substackSync.ts, derive/articles.ts), so it fails
+// the same two silent ways.
+describe('the wpbl-substack-sync import graph', () => {
+  const graph = walk('supabase/functions/wpbl-substack-sync/index.ts')
+
+  it('reaches the modules it is supposed to', () => {
+    expect(graph.files.some(f => f.endsWith('derive/articles.ts'))).toBe(true)
+  })
+
+  it('carries a .ts on every runtime import', () => {
+    expect(graph.extensionless).toEqual([])
+  })
+
+  it('maps every bare import in its deno.json', () => {
+    const deno = JSON.parse(readFileSync('supabase/functions/wpbl-substack-sync/deno.json', 'utf8'))
+    expect(graph.bare).toContain('fast-xml-parser')
+    expect(graph.bare.filter(spec => !(spec in deno.imports))).toEqual([])
+  })
+})

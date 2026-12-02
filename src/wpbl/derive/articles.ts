@@ -16,6 +16,7 @@
 //
 // The sync that uses this is scripts/sync-wpbl-substack.ts.
 
+import { XMLParser } from 'fast-xml-parser'
 import type { WpblGame, WpblPlayer, WpblTeam } from '../types.ts'
 
 /** The profile endpoint rejects a `limit` above 50, so it is read a page at a time. */
@@ -341,10 +342,13 @@ export function countVideos(html: string): number {
 }
 
 // ─── RSS parsing ────────────────────────────────────────────────────────────────
-// Same reasoning as sync-wpbl-youtube.mjs: the feed is small, well-formed RSS with a fixed
-// shape, so scoped regexes beat adding an XML parser dependency. We read it for one reason
-// only: the article body, so names can be found in it. That body is never stored.
+// Read with fast-xml-parser, not regexes: a hand-rolled reader has to get CDATA, attributes on
+// a tag and entity order right by itself, and the YouTube one beside it decoded `&amp;` first, so
+// an escaped `&lt;` came out as a real `<`. We read the feed for one reason only: the article
+// body, so names can be found in it. That body is never stored.
 
+/** Entities in the body's HTML. The parser decodes the XML around it, but the body sits in
+ *  CDATA, which XML leaves as it is, so its HTML entities are still escaped. */
 function decodeEntities(s: string): string {
   return s
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -353,11 +357,6 @@ function decodeEntities(s: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
     // Ampersand last, so "&amp;lt;" doesn't decode twice into a tag.
     .replace(/&amp;/g, '&')
-}
-
-function tagText(block: string, tag: string): string {
-  const m = block.match(new RegExp(`<${tag}>(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</${tag}>`))
-  return m ? m[1] : ''
 }
 
 export interface FeedPost {
@@ -373,15 +372,20 @@ export interface FeedPost {
 
 /** Pull each item's link, title and de-tagged body out of the RSS feed. */
 export function parseFeed(xml: string): FeedPost[] {
+  // Made per call, not at module level: the client imports this file for its other helpers, and
+  // a top-level instance is a side effect that would keep the parser in the browser bundle.
+  // parseTagValue off keeps every value a string, so a title like "2026" is not read as a number.
+  const parser = new XMLParser({ htmlEntities: true, parseTagValue: false, isArray: name => name === 'item' })
+  const items: Record<string, unknown>[] = parser.parse(xml)?.rss?.channel?.item ?? []
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
   const out: FeedPost[] = []
-  for (const raw of xml.split('<item>').slice(1)) {
-    const block = raw.split('</item>')[0]
-    const link = decodeEntities(tagText(block, 'link')).trim()
+  for (const item of items) {
+    const link = str(item.link)
     if (!link) continue
-    const html = tagText(block, 'content:encoded')
+    const html = str(item['content:encoded'])
     out.push({
       link,
-      title: decodeEntities(tagText(block, 'title')).trim(),
+      title: str(item.title),
       // Strip markup, then collapse whitespace, so a name split across an <em> or a line
       // break still reads as "First Last" to the matcher below.
       text: decodeEntities(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim(),
