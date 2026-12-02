@@ -143,6 +143,10 @@ const HAND = [
   T('most stranded runners', /left on base|stranded|LOB/i, 'miss: stat word'),
   T('strand', /left on base|stranded|LOB/i, 'miss: half typed'),
   T('longest atbat', /Longest at-bat/i, 'miss: spelling'),
+  // Readers' misses reviewed Dec 2, 2026 (misses.mjs): run-together words and slang.
+  T('extrabase', /extra-base hits/i, 'miss: spelling'),
+  T('most atbats', /^leader \| Most at-bats/i, 'miss: spelling'),
+  T('salami', /^finder \| Grand slams/i, 'miss: slang'),
   T('best clutch hitter', /WPA|win probability|clutch/i, 'miss: concept'),
   T('highest contact', /contact/i, 'miss: stat word'),
   T('highest fielding percentage', /fielding/i, 'miss: stat word'),
