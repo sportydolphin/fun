@@ -11,6 +11,7 @@ import { safe, once, inflight, readOverlay, overlayGameId, asGame, isFresh, fetc
 import { lastGoodSchedule, fetchWpblSchedule } from './games'
 import { fetchWpblAllPlayers } from './players'
 import { inRosterSpelling } from '../feedNames'
+import { withDirections } from '../derive/spray'
 import { DETAIL_SELECT, withDetails, type DetailRow } from '../playDetails'
 
 // The play-by-play: the season's play log and its filtered views, one player's at-bats, one game's plays,
@@ -176,7 +177,8 @@ export function fetchWpblPlayLog(season: WpblPlayScope = null): Promise<WpblLogP
     ])
     let corrected = withDetails(applyPlayCorrections(out, corrections), details)
     if (season != null && read !== season) corrected = inSeason(corrected, lastGoodSchedule ?? await fetchWpblSchedule(), season)
-    corrected = inRosterSpelling(corrected, await roster)
+    const players = await roster
+    corrected = withDirections(inRosterSpelling(corrected, players), players)
     // A short read keeps the last good log, and leaves its clock alone so the next caller retries.
     if (corrected.length > 0 || !playLogCache.has(key)) playLogCache.set(key, { data: corrected, at: Date.now() })
     return corrected

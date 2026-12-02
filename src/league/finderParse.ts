@@ -125,6 +125,9 @@ add(both('fbs', 'fbs', 'hitting'), 'fly balls', 'flyballs')
 add(both('pus', 'pus', 'hitting'), 'pop ups', 'pop-ups', 'popups', 'pop flies')
 add(both('ftips', 'ftips', 'hitting'), 'foul tips')
 // Every throw to a base, made or not, where "pickoffs" are the runners out.
+// Where a batter's balls went, by the side they batted on (`withDirections`).
+add({ hitting: 'pulls' }, 'balls pulled', 'pulled balls', 'pull hits')
+add({ hitting: 'oppos' }, 'opposite field balls', 'balls to the opposite field', 'oppo balls')
 add({ pitching: 'pkt' }, 'pickoff throws', 'pickoff attempts', 'pickoff moves', 'pick off attempts', 'throws over')
 add({ hitting: 'gdp' }, 'gdp', 'gidp', 'grounded into double plays', 'grounded into a double play', 'grounded into double play',
   'double plays grounded into')
@@ -686,6 +689,13 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
   // ball singles". Only before an event, so "most ground balls" stays the count.
   { re: new RegExp(`(?<![a-z0-9])(ground[\\s-]?ball|grounder|line[\\s-]?drive|liner|fly[\\s-]?ball|pop[\\s-]?up)(?=\\s+${PA_EVENTS}(?![a-z]))`, 'g'),
     conditions: m => [{ field: BATTED_BALL_FLAG[m[1].replace(/[\s-]/g, '')], op: 'eq', value: 1 }] },
+  // Which way, said of a batted ball or an event: "pulled fly balls", "opposite field home runs",
+  // "oppo singles". The kind of batted ball after it is its flag, so "pulled fly balls" is one trip.
+  { re: new RegExp(`(?<![a-z0-9])(pulled|opposite[\\s-]+field|oppo|up[\\s-]+the[\\s-]+middle)(?:[\\s-]+(ground[\\s-]?balls?|grounders?|line[\\s-]?drives?|liners?|fly[\\s-]?balls?|pop[\\s-]?ups?))?(?=$|\\s)`, 'g'),
+    conditions: m => [
+      { field: m[1] === 'pulled' ? 'pull' : /middle/.test(m[1]) ? 'ctr' : 'oppo', op: 'eq', value: 1 },
+      ...(m[2] ? [{ field: BATTED_BALL_FLAG[m[2].replace(/[\s-]/g, '').replace(/s$/, '')], op: 'eq' as const, value: 1 }] : []),
+    ] },
   // "2-run homers", "solo shots": the runners on when it left, as a grand slam is the bases loaded.
   // Left to the stats, "2 run homer" was two runs scored and the homer went unused (Nov 10, 2026).
   { re: new RegExp(`(?<![a-z0-9])(?:(solo)|(one|two|three|four|[1-4])[\\s-]+runs?)\\s+(?:${HR_WORDS}|shots?|blasts?)(?![a-z])`, 'g'),
@@ -2520,7 +2530,9 @@ const QUESTION_WORDS = [
   // Each a run of blank boxes on the way to a question the readers answer whole (search scorecard,
   // Dec 1, 2026): "comeb", "leado", "two-o", "2-ou", "road a". The months finish after a word that
   // starts a span ("hr since augu"), where only the three-letter "aug" was read.
-  'comebacks', 'leadoff home runs', 'two-out rallies', '2-out runs', 'road batting average', 'road avg',
+  'comebacks', 'leadoff home runs', 'pulled fly balls', 'pulled home runs', 'opposite field hits',
+  'opposite field home runs', 'up the middle hits', 'line drive home runs', 'ground ball singles',
+  'two-out rallies', '2-out runs', 'road batting average', 'road avg',
   ...MONTHS_PLAYED,
   ...NAMED_QUESTIONS,
 ]
