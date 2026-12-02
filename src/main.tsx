@@ -11,6 +11,7 @@ import { startWebVitals } from './lib/webVitals'
 import { trackLanding } from './lib/landing'
 import { publishScrollbarWidth } from './lib/scrollbarWidth'
 import { loadWpbl } from './sectionLoad'
+import { loadWpblSearch } from './wpbl/app/searchLoad'
 import { wpblAppOwnsPath } from './wpbl/routes'
 import { defaultSectionPath } from './lib/defaultSection'
 import './styles.css'
@@ -57,11 +58,12 @@ if (rootEl) {
     // static bar is not interactive, so the wait is capped: past it, the fallback is the lesser harm.
     const opens = window.location.pathname === '/' ? defaultSectionPath() : window.location.pathname
     // On a `?search=` landing the search hook too, which left the section's chunk for its own: the
-    // box opens with words in it, and its answers belong on the first frame (WpblApp.tsx says why).
+    // box opens with words in it, and its answers belong on the first frame. Asked for beside the
+    // section's, never after it, or the two together outlast the wait (wpbl/app/searchLoad.ts).
     const searchLanding = new URLSearchParams(window.location.search).has('search')
     const sectionReady: Promise<unknown> = wpblAppOwnsPath(opens)
       ? Promise.race([
-        loadWpbl().then(m => (searchLanding ? m.loadWpblSearch() : undefined)).catch(() => { /* lazy() asks again and reports it */ }),
+        Promise.all([loadWpbl(), searchLanding ? loadWpblSearch() : undefined]).catch(() => { /* lazy() asks again and reports it */ }),
         new Promise(r => setTimeout(r, SECTION_WAIT_MS)),
       ])
       : Promise.resolve()

@@ -45,6 +45,7 @@ import { ModalChunkFallback, DetailPageSkeleton, TabSkeleton } from './app/Place
 import type { WpblSnap } from './app/snapshot'
 import { normalizeView, viewFromLocation, snapFromLocation, wpblUrlFor } from './app/snapshot'
 import type { OpeningSeason } from './app/useWpblSearch'
+import { loadWpblSearch, loadedWpblSearch } from './app/searchLoad'
 
 // THE SEARCH, OUT OF THE FIRST LOAD. Its hook and what only it reads (the answer builders, recents,
 // the newcomers, the live lines) were in the section's chunk, downloaded and parsed before any tab
@@ -52,18 +53,13 @@ import type { OpeningSeason } from './app/useWpblSearch'
 // null), and it is asked for on mount, not on focus, so it lands well before a first letter; until
 // then the box shows on its own (searchShown in App.tsx).
 //
-// EXCEPT A `?search=` LANDING, where the box opens with words in it on the first frame. Without the
-// hook it has no answers and no preview pane, and at 1440 the pane arriving widened the box and
-// moved everything in it 200px (the layout sweep, Dec 2, 2026). There main.tsx holds the first
-// render for this chunk too, and once it is in hand lazy() gets a thenable that answers at once, as
-// sectionLoad.ts does for the section, so the hook is there on the first frame as it used to be.
-type SearchModule = typeof import('./app/useWpblSearch')
-type SearchDefault = { default: SearchModule['WpblSearch'] }
-let searchModule: SearchModule | null = null
-/** Fetch the search hook's chunk (once). Exported for main.tsx. */
-export const loadWpblSearch = (): Promise<SearchModule> => import('./app/useWpblSearch').then(m => (searchModule = m))
+// EXCEPT A `?search=` LANDING, where the box opens with words in it on the first frame. There
+// main.tsx asks for this chunk beside the section's and holds the first render for both (searchLoad.ts
+// says why), and once it is in hand lazy() gets a thenable that answers at once, as sectionLoad.ts
+// does for the section, so the hook is there on the first frame as it used to be.
+type SearchDefault = { default: typeof import('./app/useWpblSearch')['WpblSearch'] }
 const WpblSearch = lazy((): Promise<SearchDefault> => {
-  const ready = searchModule
+  const ready = loadedWpblSearch()
   if (!ready) return loadWpblSearch().then(m => ({ default: m.WpblSearch }))
   return { then: (ok: (m: SearchDefault) => unknown) => { ok({ default: ready.WpblSearch }) } } as unknown as Promise<SearchDefault>
 })
