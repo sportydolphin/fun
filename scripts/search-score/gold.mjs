@@ -152,7 +152,8 @@ const HAND = [
   T('usa', /^result \| .* \| \/wpbl\/players\//, 'country'),
   T('australia', /^result \| .* \| \/wpbl\/players\//, 'country'),
   T('championship', /championship|final|playoff|postseason|Season recap/i, 'miss: concept'),
-  T('august', /Aug/i, 'miss: date'),
+  // That month's leaders. /Aug/ alone passed on MLB's Augusto Mendieta until Dec 1, 2026.
+  T('august', /^leader \| .*August/i, 'miss: date'),
   T('team era', /^team_rank \| .*ERA/i, 'miss: team stat'),
   T('most walks in an inning', /walks.*inning/i, 'miss: record'),
   T('most pitches in an inning', /pitches.*inning/i, 'miss: record'),

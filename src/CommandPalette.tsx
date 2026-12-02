@@ -3,7 +3,7 @@ import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery
 import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
-import { boardColumn, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
+import { boardColumn, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
@@ -451,6 +451,9 @@ const PAGE_WORDS: Record<string, string[]> = {
   'Photos': ['gallery', 'pictures'],
   'Reading': ['articles', 'news', 'writers'],
   'Data sources': ['sources', 'api', 'data', 'feeds'],
+  // Until the 2027 draft is entered, the rookies are this page's to name (Dec 1, 2026: "rookies"
+  // found nothing). Once picks are in, the name search lists them first.
+  '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
   'Fan awards': ['awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],
@@ -1143,7 +1146,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...day.filter(r => !r.live).map(gameItem(!!slate?.stale)),
       ...(liveRows?.value ?? []).filter(r => !r.live).map(gameItem(!!liveRows?.stale)),
     ]
-    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : 'Today'
+    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : slateAsk?.day === 'last' ? 'Latest' : 'Today'
     const games: Item[] = asked.filter(r => !r.live).map(gameItem(!!gameRows?.stale))
     const matchups: Item[] = matchupSuggestions(section, text).map(m => ({
       key: m.key, kind: 'matchup', title: m.title, subtitle: 'Season series · every meeting', href: m.href,
@@ -1237,11 +1240,14 @@ export default function CommandPalette({ open, onClose, section, results: result
     }))
     // The glossary's rules, asked in the words a reader uses for them ("qualified", "how many
     // innings"). A question about the league, answered by the page, so they go first.
-    const rules: Item[] = ruleSuggestions(section, text).map(s => ({
-      key: s.key, kind: 'definition', title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo,
+    const rules: Item[] = [...ruleSuggestions(section, text).map(s => ({
+      key: s.key, kind: 'definition' as const, title: s.title, subtitle: s.subtitle, href: s.href, scrollTo: s.scrollTo,
       icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => requestSectionScroll(s.scrollTo),
-    }))
+    })), ...unrecordedSuggestions(section, text).map(s => ({
+      key: s.key, kind: 'definition' as const, title: s.title, answer: 'Not in the league’s data', subtitle: 'Data sources', href: s.href,
+      icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, quiet: true,
+    }))]
     // A ranking is never also a line question ("top 10 ops" is not "an OPS of at least 10").
     // A team's first opens its play; beside it, the board of every one of them, the first at its top.
     // A FIRST THAT NEVER HAPPENED IS NO FIRST. "steals of home" reads as the last one, and with none in

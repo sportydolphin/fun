@@ -154,8 +154,7 @@ stashed, undecided.
      2027 season".*
    - ✅ search measured and smoothed (Dec 1, v1.295.0 to v1.297.0, #401 to #404): the scorecard
      (`npm run search-score`), 734 questions at 99.5% on the right row first, dead keys 10.4% to 3.3%.
-     Next, in order: the question openers before a stat ("who has the", "who leads the") and the four
-     known gaps; the weekly misses into the question set, and MLB questions; speed in Firefox and
+     The question openers and the four known gaps followed (v1.298.0). Next, in order: the weekly misses into the question set, and MLB questions; speed in Firefox and
      WebKit, field INP, snapshots and screen-reader checks; then the reading as chips and the answer in
      the box. *ROADMAP-WPBL, "Search: the best on any stats site".*
    - ~~the feed rehearsal~~ ✅ built Nov 6 as `npm run rehearse`: the whole feed through the ingest's

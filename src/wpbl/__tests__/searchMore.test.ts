@@ -61,6 +61,14 @@ describe('a game\'s records', () => {
     expect(gameRecord({ measure: 'loss', teamId: 'BOS', season: null }, games)!.games.map(g => g.id)).toEqual(['c'])
     expect(gameRecord({ measure: 'lowest', season: null }, games)).toMatchObject({ value: 5 })
   })
+
+  // "extra inning games" found nothing (search scorecard, Dec 1, 2026): every game past regulation.
+  it('lists every extra-inning game, latest first, and reads the words for them', () => {
+    expect(parseGameRecord('extra inning games', CLUBS)).toEqual({ measure: 'extra', season: null })
+    expect(parseGameRecord('hunters games that went to extras', CLUBS)).toEqual({ measure: 'extra', teamId: 'BOS', season: null })
+    const more = [...games, game('d', '2026-08-04', 'BOS', 'LA', 4, 3, { innings: 8 })]
+    expect(gameRecord({ measure: 'extra', season: null }, more)).toEqual({ games: [more[4], more[1]], value: 2 })
+  })
 })
 
 describe('streaks', () => {
