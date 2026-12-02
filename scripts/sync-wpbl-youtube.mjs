@@ -44,8 +44,9 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { XMLParser } from 'fast-xml-parser'
 import { pathToFileURL } from 'node:url'
-import { buildClipContext, gameStartMs, tagClip } from './wpbl-clip-tags.mjs'
+import { buildClipContext, clipGameStartMs, tagClip } from './wpbl-clip-tags.mjs'
 
 // Run only when invoked directly. Imported (by the tests, which exercise the Short probe's
 // reading of a response without touching YouTube) this file must define and not do.
@@ -114,33 +115,30 @@ const supabase = SUPABASE_URL && SUPABASE_KEY
   : null
 
 // ─── XML feed parsing ─────────────────────────────────────────────────────────
-// The feed is small, well-formed Atom with a fixed shape, so a couple of scoped regexes
-// beat pulling in an XML parser dependency (the sibling scripts keep their dep list to
-// @supabase/supabase-js + ws for the same reason). We only read four fields per <entry>.
+// fast-xml-parser, not regexes. The regex reader this replaced decoded `&amp;` before `&lt;`, so
+// a title with an escaped "&lt;" in it was stored with a real "<"; it also missed hex entities
+// and broke on any attribute added to <entry>. We only read four fields per <entry>.
 
-function decodeXml(s) {
-  return s
-    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
-}
-
-function parseEntries(xml) {
+export function parseEntries(xml) {
+  // parseTagValue off keeps a numeric-looking title or id a string.
+  const parser = new XMLParser({
+    ignoreAttributes: false, attributeNamePrefix: '', htmlEntities: true, parseTagValue: false,
+    isArray: name => name === 'entry',
+  })
+  const str = v => (typeof v === 'string' ? v.trim() : '')
   const entries = []
-  const blocks = xml.split(/<entry>/).slice(1)
-  for (const raw of blocks) {
-    const block = raw.split(/<\/entry>/)[0]
-    const videoId = block.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1]
-    const title = block.match(/<title>([\s\S]*?)<\/title>/)?.[1]
-    const published = block.match(/<published>([^<]+)<\/published>/)?.[1]
-    const thumb = block.match(/<media:thumbnail[^>]*\burl="([^"]+)"/)?.[1]
+  for (const e of parser.parse(xml)?.feed?.entry ?? []) {
+    const videoId = str(e['yt:videoId'])
+    const title = str(e.title)
+    const published = str(e.published)
+    const thumb = str(e['media:group']?.['media:thumbnail']?.url)
     if (!videoId || !title || !published) continue
     entries.push({
-      videoId: videoId.trim(),
-      title: decodeXml(title.trim()),
+      videoId,
+      title,
       published,
       // Prefer the feed's thumbnail; fall back to the deterministic poster URL.
-      thumbnail: thumb ? decodeXml(thumb) : `https://i.ytimg.com/vi/${videoId.trim()}/hqdefault.jpg`,
+      thumbnail: thumb || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
     })
   }
   return entries
@@ -612,7 +610,7 @@ async function tagClips({ all }) {
   const oldest = Math.min(...shorts.map(v => Date.parse(v.published_at)))
   const games = (await readAll('Loading games', () => supabase.from('wpbl_games')
     .select('id, game_date, start_time, home_team_id, away_team_id, status').order('id')))
-    .filter(g => all || gameStartMs(g.game_date, g.start_time) >= oldest - CLIP_GAME_LOOKBACK_MS)
+    .filter(g => all || clipGameStartMs(g.game_date, g.start_time) >= oldest - CLIP_GAME_LOOKBACK_MS)
   const gameIds = games.map(g => g.id)
   const [players, teams] = await Promise.all([
     readAll('Loading players', () => supabase.from('wpbl_players').select('id, name').order('id')),
