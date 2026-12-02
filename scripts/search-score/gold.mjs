@@ -15,7 +15,8 @@
  *     run also types the last twelve weeks of misses live (misses.mjs), unreviewed and apart; one is
  *     copied here, with its row, once that row is decided;
  *   - the hand-written rest: teams, pages, games, the glossary;
- *   - fan phrasings (`phrasings.mjs`): the same questions in slang, abbreviations and typos.
+ *   - fan phrasings (`phrasings.mjs`): the same questions in slang, abbreviations and typos;
+ *   - MLB's (`mlb.mjs`), asked in MLB's box.
  *
  * Never loosen an expectation to make a run pass. A wrong expectation is fixed with a note why.
  */
@@ -24,6 +25,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { PHRASINGS } from './phrasings.mjs'
+import { MLB_QUESTIONS } from './mlb.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -186,8 +188,8 @@ const HAND = [
 /** Every question, de-duplicated by text (the first expectation wins). */
 export function goldQuestions() {
   const seen = new Set()
-  return [...HAND, ...corpusQuestions(), ...playerQuestions(), ...PHRASINGS].filter(g => {
-    const k = g.q.toLowerCase()
+  return [...HAND, ...corpusQuestions(), ...playerQuestions(), ...PHRASINGS, ...MLB_QUESTIONS].filter(g => {
+    const k = `${g.section ?? 'wpbl'}|${g.q.toLowerCase()}`
     if (seen.has(k)) return false
     seen.add(k)
     return true

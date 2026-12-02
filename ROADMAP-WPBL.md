@@ -1241,7 +1241,13 @@ fallback the site's own engine then computes; every answer comes from the site's
    ✅ **The Phase 0 tools** (Dec 2): speed in Firefox and WebKit, the box timed on real devices,
    its states checked and pictured in both themes, and its result count said to a screen reader
    (Phase 0, items 3 to 5).
-   **Next:** MLB questions.
+   ✅ **MLB questions** (Dec 2, v1.303.3). 71 of them in MLB's own box (`mlb.mjs`): the first run led
+   with the right row 73% of the time, and 18 of 29 team nicknames opened a player ("dodgers" was
+   John Dodge). A team named whole now leads: 94% right row first, 100% in the top three, no dead
+   keys. **Open:** a surname two players share ("freeman", "acuna", "henderson", "guerrero") opens the
+   shorter name; it needs a playing-time read on the box's first focus to rank by. MLB settles in
+   about 384ms against WPBL's 113 (StatsAPI's search).
+   **Next:** recommendations and their measures.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.303.3',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'MLB search: a team by its nickname',
+        full:  '"Dodgers", "Cubs", "Reds" and the rest open the team first, not a player whose name starts the same way.',
+      },
+    ],
+  },
+  {
     version: '1.303.2',
     date:    '2026-12-02',
     changes: [

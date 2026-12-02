@@ -396,6 +396,14 @@ there no longer does; `--record` rewrites the baseline, which a pull request tha
 does on purpose. Not in CI yet: CI's builds have no data. The report lands in
 `test-results/search-score/report.json`.
 
+**MLB's box too** (Dec 2, 2026): `scripts/search-score/mlb.mjs` asks MLB's questions in the box on
+`/mlb` (`section: 'mlb'`, named `mlb: …` in the report and the baseline, since "most home runs" is
+asked in both): players by full name and surname, every team by its nickname, leaders, pages, a
+player's stat and a Find question. The first run had 18 of 29 nicknames opening a player ("dodgers"
+was John Dodge); a team named whole now leads (App.tsx). Its list settles in about 384ms against
+WPBL's 113, since MLB's player search waits on StatsAPI. Open: a bare surname two players share
+("freeman", "acuna") opens the shorter name, since the box knows no one's playing time.
+
 **Readers' misses join every run** (Dec 2, 2026, `scripts/search-score/misses.mjs`): the last
 twelve weeks of what readers typed into the WPBL box and left with nothing, read live through
 `SUPABASE_DB_URL` (the same `admin_search_misses` /admin's digest reads, asked as the owner) and
