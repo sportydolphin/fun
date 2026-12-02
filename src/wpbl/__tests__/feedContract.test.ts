@@ -93,4 +93,13 @@ describe('Deno runs the version the tests ran', () => {
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/)
     expect(deno.imports.valibot).toBe(`npm:valibot@${pinned}`)
   })
+
+  it('the Substack sync pins fast-xml-parser to the exact version in package.json', () => {
+    // derive/articles.ts reads the feed with it in Node and under Deno alike; same reasoning.
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+    const deno = JSON.parse(readFileSync('supabase/functions/wpbl-substack-sync/deno.json', 'utf8'))
+    const pinned = pkg.devDependencies?.['fast-xml-parser'] ?? pkg.dependencies?.['fast-xml-parser']
+    expect(pinned).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(deno.imports['fast-xml-parser']).toBe(`npm:fast-xml-parser@${pinned}`)
+  })
 })
