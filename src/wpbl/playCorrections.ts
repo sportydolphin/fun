@@ -5,7 +5,8 @@ import type { WpblCorrectionSource } from './types'
 //
 // Values arrive as text because one table serves fields of several types; see the migration
 // for why that beats a jsonb blob. Casting happens here, once, rather than at each call site.
-const CORRECTABLE_NUMBER = new Set(['runs_scored'])
+// The pitch counts arrive with the pitch sequence from RetroWPBL (scripts/resolve-wpbl-retro.mjs).
+const CORRECTABLE_NUMBER = new Set(['runs_scored', 'balls', 'strikes', 'fouls'])
 const CORRECTABLE_BOOLEAN = new Set(['is_hit', 'is_scoring_play'])
 
 function castCorrection(field: string, value: string | null): unknown {
@@ -26,9 +27,10 @@ export interface WpblPlayCorrection {
 }
 
 /** Best evidence first, matching the order docs/PLAY_VALIDATION.md sets out: somebody watched
- *  it, then a rule concluded it, then a second transcription agreed, then the league's own box
+ *  it, then RetroWPBL's video-checked account (the final layer over the feed since Dec 1, 2026),
+ *  then a rule concluded it, then a second transcription filled a gap, then the league's own box
  *  score contradicted its own play log. */
-const SOURCE_RANK: readonly WpblCorrectionSource[] = ['video', 'derived', 'external', 'league']
+const SOURCE_RANK: readonly WpblCorrectionSource[] = ['video', 'retrowpbl', 'derived', 'external', 'league']
 const strongestSource = (all: WpblCorrectionSource[]): WpblCorrectionSource =>
   all.reduce((best, s) => (SOURCE_RANK.indexOf(s) < SOURCE_RANK.indexOf(best) ? s : best), all[0])
 

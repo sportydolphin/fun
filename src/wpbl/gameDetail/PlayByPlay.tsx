@@ -37,6 +37,7 @@ const PITCH_CODES: Record<string, { label: string; color: string }> = {
   B: { label: 'Ball',            color: '#16a34a' }, // green
   K: { label: 'Called strike',   color: '#dc2626' }, // red
   S: { label: 'Swinging strike', color: '#dc2626' }, // red
+  T: { label: 'Foul tip',        color: '#dc2626' }, // red: a strike, like S
   F: { label: 'Foul',            color: '#d97706' }, // amber
   H: { label: 'Hit by pitch',    color: '#9333ea' }, // purple
   P: { label: 'In play',         color: '#2563eb' }, // blue

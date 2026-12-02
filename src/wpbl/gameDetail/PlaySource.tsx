@@ -39,6 +39,7 @@ export function SourceMark({ source }: { source: WpblCorrectionSource }) {
  *  that reads either way ("transcribed by RetroWPBL") plus the clause each needs. */
 const SOURCE_WORDS: Readonly<Record<WpblCorrectionSource, string>> = {
   video:    'corrected against video',
+  retrowpbl: 'scored by RetroWPBL from video',
   derived:  'reconstructed from the rest of the inning',
   external: 'transcribed by RetroWPBL',
   league:   "corrected against the league's own box score",
@@ -74,6 +75,14 @@ export function SourceNote({ plays }: { plays: WpblGamePlay[] }) {
         <Typography key={source} sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', lineHeight: 1.5 }}>
           <Box component="span" aria-hidden sx={{ verticalAlign: 'super', fontSize: TYPE_SCALE.caption }}>&dagger;</Box>
           {` ${n} play${n === 1 ? '' : 's'} ${SOURCE_WORDS[source]}${SOURCE_WHY[source]?.(n) ?? ''}.`}
+          {source === 'retrowpbl' && (
+            <>
+              {' Source: '}
+              <Box component="a" href="https://github.com/exu6jh/RetroWPBL" target="_blank" rel="noopener noreferrer"
+                sx={{ color: 'inherit', textDecoration: 'underline' }}>RetroWPBL</Box>
+              {'.'}
+            </>
+          )}
           {source === 'external' && (
             <>
               {' '}
