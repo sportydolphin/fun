@@ -21,6 +21,14 @@
  * NOT wpbl_games, which is the feed's mirror: wpbl-ingest rewrites that row every two
  * minutes and would erase anything else written into it, slowly and with no trace.
  *
+ * And since Dec 1, 2026, every record of every matched game into wpbl_retro_records, and their
+ * player ids matched to ours into wpbl_retro_players. The owner made RetroWPBL the final layer
+ * over the league feed that day, and a final layer is resolved from its source, so the source
+ * is kept. Stored, never rendered: see the migration that added both tables.
+ *
+ * PLAYOFFS INCLUDED. The postseason lives in its own folder upstream and was never read until
+ * the same day, so the ten 2026 playoff games had no details row.
+ *
  * THE SOURCE LAGS, AND THAT IS NORMAL. One person transcribing by hand covers fewer games
  * than the league plays: 11 against our 16 finals on the day this shipped. A game with no
  * row is "not written up yet". The job therefore never deletes, never warns about a missing
@@ -44,7 +52,7 @@
 
 import pg from 'pg'
 import { pathToFileURL } from 'node:url'
-import { fetchEventFiles, fetchSeasonFiles } from './check-wpbl-retro-stats.mjs'
+import { fetchAllEventFiles, fetchSeasonFiles } from './check-wpbl-retro-stats.mjs'
 
 const args = new Set(process.argv.slice(2))
 const DRY_RUN = args.has('--dry-run')
@@ -80,12 +88,8 @@ const int = (v) => {
 /**
  * Split one event file into its games' `info` blocks.
  *
- * Deliberately reads ONLY the `id` and `info` lines and ignores every `start`, `play` and
- * `sub` record, which are 273 lines a game. We already hold the play-by-play in far more
- * depth from the feed, and mirroring a second copy of it would create two sources of truth
- * for the same at-bats with no way for a reader to know which one they were looking at.
- * The independent transcription is worth reading as a CHECK on ours (see the validator), and
- * that is a different job from this one.
+ * Reads only the `id`, `info` and umpire-change lines, because that is all the details row
+ * needs. Every record, plays included, is stored separately by `parseRecords`.
  *
  * Exported, and this file is imported by its test rather than reimplemented in it: the parser
  * IS the job, and a copy living in the test would keep passing while this drifted.
@@ -226,6 +230,154 @@ export function parseNames(umpiresCsvs, biofileCsv) {
   return out
 }
 
+// ─── Every record, for wpbl_retro_records ────────────────────────────────────
+
+/**
+ * One line of an event file into its cells, honoring double quotes.
+ *
+ * Quotes matter in two places: a `start` or `sub` record names the player
+ * (`start,yonen201,"Natsuki Yonetani",0,1,9`), and a `com` record is the transcriber's prose,
+ * which has commas in it (`com,"$Off the very top of the wall, past the dive"`). Splitting on
+ * every comma would put half a sentence into the team column.
+ */
+export function splitCsv(line) {
+  const cells = []
+  let cur = '', quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (c === '"') {
+      // A doubled quote inside a quoted cell is a literal quote.
+      if (quoted && line[i + 1] === '"') { cur += '"'; i++ } else quoted = !quoted
+    } else if (c === ',' && !quoted) { cells.push(cur); cur = '' } else cur += c
+  }
+  cells.push(cur)
+  return cells
+}
+
+/**
+ * Every record of every game in one event file, in file order, for wpbl_retro_records.
+ *
+ * `idx` counts from 0 at the `id` line, so a game's records come back in the order they were
+ * written, which is the only order Retrosheet has: two `play` records for one batter in a row
+ * are one plate appearance with a stolen base in the middle of it.
+ */
+export function parseRecords(text) {
+  const games = []
+  let g = null
+  for (const rawLine of text.split(/\r?\n/)) {
+    const raw = rawLine.trim()
+    if (!raw) continue
+    const cells = splitCsv(raw)
+    const kind = cells[0].trim()
+    if (kind === 'id') {
+      if (g) games.push(g)
+      g = { id: (cells[1] ?? '').trim(), info: {}, records: [] }
+    }
+    if (!g) continue
+    const rec = { idx: g.records.length, kind, inning: null, side: null, retroPlayerId: null,
+      count: null, pitches: null, event: null, raw }
+    if (kind === 'play') {
+      rec.inning = toInt(cells[1])
+      rec.side = toInt(cells[2])
+      rec.retroPlayerId = (cells[3] ?? '').trim() || null
+      rec.count = (cells[4] ?? '').trim() || null
+      rec.pitches = (cells[5] ?? '').trim()
+      // An event never holds a quote, but a play may put commas inside its parentheses, so the
+      // event is everything from the seventh cell on, as parseGames reads it.
+      rec.event = cells.slice(6).join(',').trim()
+    } else if (kind === 'start' || kind === 'sub') {
+      rec.retroPlayerId = (cells[1] ?? '').trim() || null
+      // start,id,"name",team,order,position: 0 is the visitors.
+      rec.name = (cells[2] ?? '').trim()
+      rec.team = toInt(cells[3])
+    } else if (kind === 'info') {
+      g.info[(cells[1] ?? '').trim()] = cells.slice(2).join(',').trim()
+    }
+    g.records.push(rec)
+  }
+  if (g) games.push(g)
+  return games
+}
+
+function toInt(v) {
+  const n = Number.parseInt(String(v ?? '').trim(), 10)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Accents off, case folded, anything but letters and single spaces gone. */
+export const normPerson = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Their player ids to ours, from who appears on each game's box score.
+ *
+ * `games` are parseRecords games with `gameId` and `home`/`away` (our team ids) set by the
+ * caller; `ourLines` is every box-score line as { game_id, team_id, player_id, name }.
+ *
+ * ONE APPEARANCE, ONE CANDIDATE LIST. A `start` or `sub` record names a person on one team in
+ * one game, and the box score for that team in that game is a list of about fifteen people.
+ * Matching against fifteen is safe where matching against the league's hundred is not: two
+ * players named Kim on different teams cannot be confused for each other. Within the list, the
+ * same name after accents and case, or failing that the only person with that surname
+ * (Addie Frank is the league's Adelaide Frank). Nothing looser: the league's play text also
+ * misspells people, but this reads its box score, which does not.
+ *
+ * EVERY GAME MUST AGREE. An id that matches one player in one game and another player in
+ * another has no match at all, and is returned with `conflict` set for the run log. An
+ * appearance with nobody to match (a defensive substitute who never batted, pitched or fielded
+ * a ball) is skipped, not counted against the id.
+ */
+export function matchPlayers(games, ourLines) {
+  const byGameTeam = new Map()
+  for (const l of ourLines) {
+    const k = `${l.game_id}|${l.team_id}`
+    const m = byGameTeam.get(k) ?? byGameTeam.set(k, new Map()).get(k)
+    m.set(l.player_id, l.name)
+  }
+  const out = new Map()
+  for (const g of games) {
+    for (const r of g.records) {
+      if ((r.kind !== 'start' && r.kind !== 'sub') || !r.retroPlayerId) continue
+      const e = out.get(r.retroPlayerId)
+        ?? out.set(r.retroPlayerId, { retroName: r.name, players: new Map(), via: new Set(), games: 0 }).get(r.retroPlayerId)
+      const team = r.team === 1 ? g.home : r.team === 0 ? g.away : null
+      const cands = [...(byGameTeam.get(`${g.gameId}|${team}`) ?? new Map())]
+      const want = normPerson(r.name)
+      let hit = cands.filter(([, n]) => normPerson(n) === want), via = 'exact'
+      if (hit.length !== 1) {
+        const last = want.split(' ').at(-1)
+        hit = cands.filter(([, n]) => normPerson(n).split(' ').at(-1) === last)
+        via = 'surname'
+      }
+      if (hit.length !== 1) continue
+      e.players.set(hit[0][0], (e.players.get(hit[0][0]) ?? 0) + 1)
+      e.via.add(via)
+      e.games++
+    }
+  }
+  return new Map([...out].map(([id, e]) => {
+    const one = e.players.size === 1 ? [...e.players.keys()][0] : null
+    return [id, {
+      retroName: e.retroName,
+      playerId: one,
+      matchedBy: one ? (e.via.has('surname') ? 'surname' : 'exact') : null,
+      games: one ? e.games : 0,
+      conflict: e.players.size > 1 ? [...e.players.keys()] : null,
+    }]
+  }))
+}
+
+// Everyone on a box score, game by game: batting, pitching and fielding lines, so a pitcher who
+// never batted and a defensive replacement who only fielded are both there to be matched.
+const BOX_PEOPLE_SQL = `
+  select l.game_id, l.team_id, l.player_id, p.name
+  from (
+    select game_id, team_id, player_id from public.wpbl_batting_lines
+    union select game_id, team_id, player_id from public.wpbl_pitching_lines
+    union select game_id, team_id, player_id from public.wpbl_fielding_lines
+  ) l
+  join public.wpbl_players p on p.id = l.player_id`
+
 const fetchText = async (url) => {
   const res = await fetch(url, { headers: { 'user-agent': 'sportydolphin.fun retro sync' } })
   if (!res.ok) throw new Error(`${url} → ${res.status}`)
@@ -250,12 +402,13 @@ async function main() {
     process.exit(1)
   }
 
-  // Every season's files (fetchSeasonFiles): naming 2026's alone would never sync a later game.
+  // Every season's files (fetchSeasonFiles), and the playoffs with them: naming 2026's regular
+  // season alone would never sync a later game, and left the 2026 postseason out for months.
   const [umpires, bioCsv, commit, events] = await Promise.all([
     fetchSeasonFiles('umpires', (y) => `UMPIRES${y}.txt`),
     fetchText(`${RAW}/biodata/biofile.csv`),
     headCommit(),
-    fetchEventFiles(),
+    fetchAllEventFiles(),
   ])
   const files = events.texts
   const names = parseNames(umpires.texts, bioCsv)
@@ -279,7 +432,7 @@ async function main() {
   await db.connect()
   try {
     const { rows: schedule } = await db.query(
-      `select id, game_date::text as game_date, home_team_id from public.wpbl_games`)
+      `select id, game_date::text as game_date, home_team_id, away_team_id from public.wpbl_games`)
     const byKey = new Map(schedule.map((g) => [`${g.game_date}|${g.home_team_id}`, g.id]))
 
     let written = 0
@@ -312,6 +465,63 @@ async function main() {
           d.crew.map(named).filter(Boolean),
           d.temp_f, d.wind_dir, d.sky, d.precip, d.field_cond, d.park_id, d.park_name,
           commit])
+    }
+
+    // ─── Every record, and who each of their player ids is ──────────────────
+    const recordGames = files.flatMap(parseRecords)
+    const homeAway = new Map(schedule.map((g) => [g.id, g]))
+    const matched = []
+    for (const g of recordGames) {
+      const date = (g.info.date ?? '').replace(/\//g, '-')
+      const gameId = byKey.get(`${date}|${TEAM_CODES[g.info.hometeam] ?? ''}`)
+      if (!gameId) continue
+      const s = homeAway.get(gameId)
+      matched.push({ ...g, gameId, home: s.home_team_id, away: s.away_team_id })
+    }
+    const { rows: ourLines } = await db.query(BOX_PEOPLE_SQL)
+    const players = matchPlayers(matched, ourLines)
+    const unmapped = [...players].filter(([, p]) => !p.playerId)
+    const recordCount = matched.reduce((n, g) => n + g.records.length, 0)
+    console.log(`${DRY_RUN ? 'would store' : 'stored'} ${recordCount} record(s) from ${matched.length} game(s);`
+      + ` ${players.size - unmapped.length} of ${players.size} player id(s) matched`)
+    for (const [id, p] of unmapped) {
+      console.log(`  ⚠ ${id} (${p.retroName}) ${p.conflict ? `matches ${p.conflict.length} different players` : 'matches nobody on a box score'}`)
+    }
+
+    if (!DRY_RUN) {
+      // One transaction, so a failure halfway leaves yesterday's records rather than half of today's.
+      await db.query('begin')
+      try {
+        for (const g of matched) {
+          await db.query('delete from public.wpbl_retro_records where retro_game_id = $1', [g.id])
+          const r = g.records
+          await db.query(
+            `insert into public.wpbl_retro_records (retro_game_id, idx, game_id, kind, inning, side,
+               retro_player_id, count, pitches, event, raw, source_commit)
+             select $1, x.idx, $2, x.kind, x.inning, x.side, x.pid, x.count, x.pitches, x.event, x.raw, $3
+             from unnest($4::int[], $5::text[], $6::int[], $7::smallint[], $8::text[], $9::text[],
+                         $10::text[], $11::text[], $12::text[])
+               as x(idx, kind, inning, side, pid, count, pitches, event, raw)`,
+            [g.id, g.gameId, commit, r.map(x => x.idx), r.map(x => x.kind), r.map(x => x.inning),
+              r.map(x => x.side), r.map(x => x.retroPlayerId), r.map(x => x.count),
+              r.map(x => x.pitches), r.map(x => x.event), r.map(x => x.raw)])
+        }
+        for (const [id, p] of players) {
+          // A row set by hand is the owner's ruling, and no sync overwrites it.
+          await db.query(
+            `insert into public.wpbl_retro_players (retro_id, player_id, retro_name, matched_by, games, updated_at)
+             values ($1, $2, $3, $4, $5, now())
+             on conflict (retro_id) do update set
+               player_id = excluded.player_id, retro_name = excluded.retro_name,
+               matched_by = excluded.matched_by, games = excluded.games, updated_at = now()
+             where public.wpbl_retro_players.matched_by is distinct from 'manual'`,
+            [id, p.playerId, p.retroName, p.matchedBy, p.games])
+        }
+        await db.query('commit')
+      } catch (err) {
+        await db.query('rollback')
+        throw err
+      }
     }
 
     const { rows: [{ finals }] } = await db.query(
