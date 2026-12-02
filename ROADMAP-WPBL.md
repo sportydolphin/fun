@@ -1178,13 +1178,17 @@ fallback the site's own engine then computes; every answer comes from the site's
    with it ("most" is home runs, hits, strikeouts), and a miss carries the answer of the longest
    answered text it goes on from, not only the last ("hr off w" keeps "hr"). Dead keys 10.4% to 2.6%
    on the 703 questions, 3.3% on 734 with the second batch.
-   **Next:** the openers before a stat ("who has the", "who leads the", "top"), which no reader
-   answers yet, then a clause still forming after words that read as nothing ("relievers with",
-   "drove in", "walked 5", "golden som").
-7. **The known gaps the fan set holds** (Dec 1): "last game" with no team (the last game day's
-   games), "extra inning games" with nothing asked of them (Find needs a game question with no stat),
-   "rookies" (every 2026 player was one; 2027's newcomers once they play), "inside the park home run"
-   (the feed has never said one).
+   ✅ The openings before a stat (Dec 1, v1.298.0): "who", "who has the", "who leads the le", "top"
+   finish to the rankings asked most with them (`OPENERS` in finderParse.ts); "golden som" finishes,
+   and a month alone ("august") offers its leaders. All 738 questions lead; dead keys 1.8%.
+   **Next:** a clause still forming after words that read as nothing ("relievers with", "drove in",
+   "walked 5").
+7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
+   day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
+   latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
+   2027 rosters until the draft is entered, then lists the picks and signings; "inside the park home
+   run" says the league's data does not record one (`unrecordedSuggestions`, the row for anything
+   the feed never says).
 8. ✅ **What the first run found** (Dec 1). The list said it was final while a lookup was still out,
    so the row that led depended on how fast the play log read; held lookups now count as busy. The
    likeliest finish of a word leads whatever group its row is in ("stolen", "strike"); one swap beats

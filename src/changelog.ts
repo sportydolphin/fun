@@ -33,7 +33,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       },
       {
         short: 'Search: last games, extra innings, rookies',
-        full:  '"Last game" opens the latest day games were played. "Extra-inning games" lists every game that went past seven innings, latest first. "Rookies" opens the 2027 rosters until the draft, then lists the picks and signings. An inside-the-park home run says the league’s data does not record one.',
+        full:  '"Last game" opens the latest day games were played. "Extra-inning games" lists every game that went past seven innings, latest first. "Rookies" opens the 2027 rosters until the draft, then lists the picks and signings. An inside-the-park home run says the league’s data does not record one, and a month alone, such as "August", offers that month’s leaders.',
       },
     ],
   },

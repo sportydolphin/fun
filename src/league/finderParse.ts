@@ -2470,6 +2470,9 @@ const QUESTION_WORDS = [
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
 
+/** The months a season is played in, for a month typed alone. */
+const MONTH_NAMES = ['april', 'may', 'june', 'july', 'august', 'september', 'october'] as const
+
 /** The openings a ranking is asked with, longest first so "who has the" finds "who has the most",
  *  each with the stats it is asked about most. */
 const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
@@ -2554,6 +2557,12 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
       ?? OPENERS.find(o => o.text === typedAll.trim())
     if (opener) return { phrases: opener.stats.slice(0, limit).map(st => `${opener.text} ${st}`), tail: '' }
   }
+  // A MONTH ALONE asks for that month's leaders: "august" found only an MLB player named Augusto
+  // (search scorecard, Dec 1, 2026). From four letters, or the whole of a short name ("may").
+  const month = lower.trim()
+  const monthName = month.length >= 3 && !month.includes(' ')
+    ? MONTH_NAMES.find(m => (month.length >= 4 && m.startsWith(month)) || m === month) : undefined
+  if (monthName) return { phrases: ['home runs', 'hits', 'strikeouts'].slice(0, limit).map(st => `most ${st} in ${monthName}`), tail: '' }
   // The word alone too, typed in full: "most" is on the way to every ranking, and showed a player
   // whose name it is a slip of until Dec 1, 2026, then nothing. Not "mos", which may be a name.
   const leadWord = words[words.length - 1]

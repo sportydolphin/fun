@@ -2,7 +2,7 @@
 // records, a ranking among one position or role, and the position filter both boards apply.
 
 import { describe, expect, it } from 'vitest'
-import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, teamRankSuggestions } from '../finderSearch'
+import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, teamRankSuggestions } from '../finderSearch'
 import { matchesPositionFilter, parsePositionFilter } from '../league/positionFilter'
 import { completeQuestion, NAMED_QUESTIONS } from '../league/finderParse'
 import { mightBeFinderQuestion } from '../finderGate'
@@ -94,6 +94,12 @@ describe('the named questions the box finishes', () => {
     for (const c of [...completeQuestion('who'), ...completeQuestion('top'), ...completeQuestion('who leads')]) {
       expect(leaderSuggestions('wpbl', c).length, c).toBeGreaterThan(0)
     }
+  })
+  it('finishes a month alone to its leaders', () => {
+    expect(completeQuestion('august')).toEqual(['most home runs in august', 'most hits in august', 'most strikeouts in august'])
+    expect(completeQuestion('sept')[0]).toBe('most home runs in september')
+    for (const c of completeQuestion('july')) expect(scopedRankSuggestions('wpbl', c).length, c).toBeGreaterThan(0)
+    expect(completeQuestion('ma')).not.toContain('most home runs in may')
   })
   it('finishes a ranking word and a space, and one letter after it', () => {
     expect(completeQuestion('most ')).toEqual(['most home runs', 'most hits', 'most strikeouts'])
