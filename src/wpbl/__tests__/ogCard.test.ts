@@ -33,7 +33,8 @@ describe('wpblPlayerCard', () => {
   it('titles the card with the player, their position, and their team', () => {
     const card = wpblPlayerCard(hitter, HEIGHTS, [bat({ ab: 4, h: 2 })], [], GAMES)
     expect(card.ogTitle).toBe('Denae Benites · C · New York Heights')
-    expect(card.title).toBe('Denae Benites: WPBL stats | sportydolphin.fun')
+    expect(card.title).toBe('Denae Benites Stats 2026 | WPBL | sportydolphin.fun')
+    expect(card.subject).toBe('C · New York Heights')
   })
 
   it('separates a two-way position code from the team with a middot, not a comma', () => {

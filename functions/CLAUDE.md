@@ -102,5 +102,10 @@
   only, ignores the `twitter:card` hint asking for a square thumbnail, and center-crops
   whatever it gets to one 1.91:1 band. A video's card is the one exception: its own 1280x720 YouTube
   poster, which that crop barely touches (`wpblVideoCard`). **Search Console is verified**, and Googlebot renders the JS completely,
-  so pre-rendering is settled as not needed. The remaining constraint is not code: near-zero
+  but rendering is a deferred second pass, and until it happens every page's first HTML was
+  index.html's generic fallback. So player pages, game pages and the players index also get
+  their first pass filled in at the edge ([`src/wpbl/edgePage.ts`](../src/wpbl/edgePage.ts),
+  `rewriteEdgeBody`): the `<h1>`, a self-referencing canonical, the player's season line and
+  plain links, and Person JSON-LD. A canonical is safe there and never in index.html, because
+  the function knows which page it is serving. The other constraint is not code: near-zero
   inbound links, worked from [`docs/BACKLINKS.md`](../docs/BACKLINKS.md).

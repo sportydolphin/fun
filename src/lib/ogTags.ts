@@ -64,6 +64,41 @@ export function rewriteOgTags(page: Response, tags: OgTags): Response {
     .transform(page)
 }
 
+/** What an edge-filled page carries besides its preview tags. See src/wpbl/edgePage.ts for why. */
+export interface EdgeBody {
+  /** Absolute URL for a <link rel="canonical">. index.html must never carry one, since it is served
+   *  for every route; here the function knows which page it is serving, so the tag can be right. */
+  canonical?: string
+  /** A complete <script type="application/ld+json"> element, appended to <head>. */
+  jsonLdScript?: string
+  /** Text for the fallback's <h1>, which index.html sets to the site's name on every page. */
+  h1?: string
+  /** Markup inserted right after that <h1>. The rest of the fallback (the boot status line the
+   *  inline script writes to, the policy links) stays as it is. */
+  afterH1?: string
+}
+
+/** The page with its first-pass content filled in. Same contract as rewriteOgTags: no HTMLRewriter,
+ *  no change. */
+export function rewriteEdgeBody(page: Response, body: EdgeBody): Response {
+  if (typeof HTMLRewriter === 'undefined') return page
+  let rw = new HTMLRewriter()
+  if (body.canonical || body.jsonLdScript) {
+    const head = (body.canonical ? `<link rel="canonical" href="${body.canonical.replace(/"/g, '&quot;')}" />` : '')
+      + (body.jsonLdScript ?? '')
+    rw = rw.on('head', { element(el) { el.append(head, { html: true }) } })
+  }
+  if (body.h1 || body.afterH1) {
+    rw = rw.on('#app > main > h1', {
+      element(el) {
+        if (body.h1) el.setInnerContent(body.h1)
+        if (body.afterH1) el.after(body.afterH1, { html: true })
+      },
+    })
+  }
+  return rw.transform(page)
+}
+
 // Minimal shapes for the one Workers global this touches, so the repo does not take on
 // @cloudflare/workers-types for it.
 declare class HTMLRewriter {
@@ -73,5 +108,7 @@ declare class HTMLRewriter {
 interface HtmlElement {
   getAttribute(name: string): string | null
   setAttribute(name: string, value: string): void
-  setInnerContent(content: string): void
+  setInnerContent(content: string, options?: { html: boolean }): void
+  append(content: string, options?: { html: boolean }): void
+  after(content: string, options?: { html: boolean }): void
 }
