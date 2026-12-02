@@ -66,8 +66,8 @@ import { createClient } from '@supabase/supabase-js'
 import ws from 'ws'
 import { pathToFileURL } from 'node:url'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
-import webpush from 'web-push'
 import { buildWpblResign, buildWpblTrade } from '../shared/notifications.js'
+import { canPush, sendToSubs, pruneVia } from './lib/push.mjs'
 // The league's own 2026 rosters and the window, from the module the rosters page draws with.
 // Imported, not copied: a re-signing the watcher records and the page then ignores (a player
 // it thinks is on another team) would be a row on the site that shows nowhere. Node 24 strips
@@ -98,9 +98,6 @@ const MENTION = (process.env.DISCORD_RESIGN_MENTION ?? '').trim()
 // The highlights channel, beside the YouTube game reels. Unset: no posts there, and the rest of
 // the run is unaffected.
 const HIGHLIGHTS_WEBHOOK = (process.env.DISCORD_HIGHLIGHTS_WEBHOOK_URL ?? '').trim()
-const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
 
 // Pinned rather than "latest": Meta retires a version two years after release and changes
 // field behavior between them, and a silent change in what business_discovery returns is the
@@ -585,12 +582,11 @@ async function pushResigns(moves, nameOf) {
 async function sendPush(notifications, what) {
   if (!notifications.length) return 0
   if (DRY_RUN) return null
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
+  if (!canPush) {
     console.warn(`⚠️   No VAPID keys, so no ${what} push.`)
     return null
   }
   try {
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
     const { data: prefs, error: prefErr } = await supabase.from('user_preferences')
       .select('user_id').eq('notify_wpbl_resigns', true)
     if (prefErr) throw new Error(prefErr.message)
@@ -599,25 +595,9 @@ async function sendPush(notifications, what) {
     const { data: subs, error: subErr } = await supabase.from('push_subscriptions')
       .select('endpoint, p256dh, auth').in('user_id', users)
     if (subErr) throw new Error(subErr.message)
+    const prune = pruneVia(supabase)
     let sent = 0
-    for (const n of notifications) {
-      // The wire shape every sender uses: `id` doubles as the tag, the emoji travels apart from
-      // `icon`, which sw.js keeps for the notification image.
-      const body = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id })
-      for (const s of subs ?? []) {
-        try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body)
-          sent++
-        } catch (err) {
-          const code = err?.statusCode
-          if (code === 404 || code === 410) {
-            await supabase.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-          } else {
-            console.warn(`   Push failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-          }
-        }
-      }
-    }
+    for (const n of notifications) sent += await sendToSubs(subs ?? [], n, prune)
     console.log(`Pushed ${notifications.length} ${what}(s) to ${sent} device(s) for ${users.length} reader(s).`)
     return sent
   } catch (err) {

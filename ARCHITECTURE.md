@@ -753,7 +753,7 @@ sequenceDiagram
 **Not scheduled, listed here so the workflow folder has no strangers:** `ci.yml` runs on every pull
 request and every commit on `main` (type-check, lint, tests, build) and holds no secrets. Its `check`
 job is required to merge into `main` (`.github/rulesets/`), and so is its `layout` job, which passes
-only when every `layout` slice does: `layout 1/8` to `8/8` each run `npm run sweep` over an eighth of the routes
+only when every `layout` slice does: `layout 1/18` to `18/18` each run every `npm run sweep` pass over an eighteenth of the routes, and `layout extras` the passes that name their own,
 against the dev server (each slice skips its steps and passes when a pull request touches no UI, per
 the `changes` job), served from a recorded snapshot of the data
 (`scripts/fixtures/layout-sweep/`, one file per read), and fails on any finding not already in

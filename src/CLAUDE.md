@@ -18,7 +18,7 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   reports itself visible, so anything scheduled on one (a scroll, a measurement) never happens
   there: check those in Playwright's Chrome, as the sweep does. `npm run sweep -- --shift` does exactly this against the
   dev server ([`scripts/layout-sweep.mjs`](../scripts/layout-sweep.mjs)); `--routes` narrows it.
-  **CI runs it on every pull request** (the `layout` check, eight parallel slices, skipped for a pull request that touches no UI) from a recorded
+  **CI runs it on every pull request** (the `layout` check, nineteen parallel slices, skipped for a pull request that touches no UI) from a recorded
   snapshot of the data, with the clock frozen at the moment it was taken. A query the snapshot
   lacks fails the job and prints the routes to record, so a change to what a page fetches comes with
   `npm run sweep:record -- --merge --routes <those>` (or the "Sweep: record" workflow on the branch)
@@ -96,7 +96,7 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   it: the only check that works is opening the page and looking for a box whose content is
   wider than it is, at more than one text scale, which `npm run sweep` does at four widths and
   both text sizes. **Anything behind the experiments flag is exempt from that check by
-  construction, so it is swept separately**, with `--experiments`, by the `layout experiments`
+  construction, so it is swept separately**, with `--experiments`, by the `layout extras`
   slice in CI. That slice names its routes: put a new flagged surface behind the flag and its route goes
   in that list, or it is checked by nothing. The seeding race sat out the whole rebuild for
   exactly this reason and carried four of these bugs into September. As of Sep 14, 2026 the
