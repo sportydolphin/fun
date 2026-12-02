@@ -215,6 +215,12 @@ flowchart LR
   `finderNeedsPlays`), which MLB's board is never offered (`plays={false}`). A runner the log names only
   by name is matched to the batters that team sent up in that game (`runnerResolver`), which is how a
   player's times picked off and steals of home are counted.
+  **RetroWPBL's fields** (Dec 2, 2026): the play log carries `wpbl_play_details` on the row that ends
+  each plate appearance (`withDetails` in `src/wpbl/api/plays.ts`, read beside the log's pages and
+  scoped to the season the same way, edge tier `slow`), so a plate appearance has its batted ball
+  (`gb`, `ld`, `fb`, `pu`), foul tips (the pitch letter `T`), pitcher's throws to a base, pitches
+  with a runner going and automatic balls and strikes, and a game or season sums them (`gbs`,
+  `pkt`, and on). A plate appearance RetroWPBL did not cover reads as none, never as a guess.
   **Cuts** (Nov 10, 2026): a span (`from`/`to`, `MMDD` within the board's season), the last N games
   of the team or player asked (`last`), and the other player's arm (`hand`, off the roster's `bats` and
   `throws`, a switch hitter standing opposite the pitcher's arm) ride inside `q` as `from.0801~last.10~hand.l`

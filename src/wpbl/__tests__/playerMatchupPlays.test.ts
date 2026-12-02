@@ -37,6 +37,8 @@ function builder(table: string) {
   } = {}
   const run = () => {
     if (table === 'wpbl_play_corrections') return db.corrections
+    // RetroWPBL's details, read beside the log; none here, so every play reads as uncovered.
+    if (table === 'wpbl_play_details') return []
     if (table === 'wpbl_games') return db.games
     // The roster the reads spell names against (rosterSpelling.test.ts); none needed here.
     if (table === 'wpbl_players') return []

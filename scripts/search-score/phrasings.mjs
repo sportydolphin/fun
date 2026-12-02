@@ -229,4 +229,15 @@ export const PHRASINGS = [
   T('10 batters in an inning', /^(finder|record) \| .*plate appearances at least 10/i, 'audit: find'),
   T('most consecutive batters retired', /^(record|finder|leader) \| .*retired/i, 'audit: find'),
   T('catcher interference', /^(finder|leader|record) \| .*interference/i, 'audit: find'),
+  // RetroWPBL's fields (Dec 2, 2026): how the ball left the bat, foul tips, throws to a base.
+  T('most ground balls', /^(record|finder) \| Most ground balls/i, 'retrowpbl'),
+  T('most grounders', /^(record|finder) \| Most ground balls/i, 'retrowpbl'),
+  T('most line drives', /^(record|finder) \| Most line drives/i, 'retrowpbl'),
+  T('most fly balls', /^(record|finder) \| Most fly balls/i, 'retrowpbl'),
+  T('pitchers with the most ground balls', /^(record|finder) \| Most ground balls/i, 'retrowpbl'),
+  T('most pop ups', /^(record|finder) \| Most pop-ups/i, 'retrowpbl'),
+  T('most foul tips', /^(record|finder) \| Most foul tips/i, 'retrowpbl'),
+  T('most pickoff attempts', /^(record|finder) \| Most pickoff throws/i, 'retrowpbl'),
+  T('line drive home runs', /^finder \| Line drive and Home run/i, 'retrowpbl'),
+  T('ground ball singles', /^finder \| Ground ball and Single/i, 'retrowpbl'),
 ]

@@ -117,6 +117,15 @@ add({ hitting: 'bunts' }, 'bunts', 'bunt attempts', 'times bunted')
 add({ hitting: 'bunth' }, 'bunt hits', 'bunt hit', 'bunt singles')
 add({ hitting: 'ifhs' }, 'infield hits', 'infield hit', 'infield singles')
 add({ hitting: 'phh' }, 'pinch hits', 'pinch-hits')
+// RetroWPBL's (PlayDetails): how the ball left the bat and the foul tips, a batter's own or those
+// against a pitcher, counted off the plate appearances. The singulars are PA_PHRASES' flags.
+add(both('gbs', 'gbs', 'hitting'), 'ground balls', 'groundballs', 'grounders')
+add(both('lds', 'lds', 'hitting'), 'line drives', 'linedrives', 'liners')
+add(both('fbs', 'fbs', 'hitting'), 'fly balls', 'flyballs')
+add(both('pus', 'pus', 'hitting'), 'pop ups', 'pop-ups', 'popups', 'pop flies')
+add(both('ftips', 'ftips', 'hitting'), 'foul tips')
+// Every throw to a base, made or not, where "pickoffs" are the runners out.
+add({ pitching: 'pkt' }, 'pickoff throws', 'pickoff attempts', 'pickoff moves', 'pick off attempts', 'throws over')
 add({ hitting: 'gdp' }, 'gdp', 'gidp', 'grounded into double plays', 'grounded into a double play', 'grounded into double play',
   'double plays grounded into')
 // A batter grounds into one and a fielder turns one: the batter's by default, the fielder's on a
@@ -594,6 +603,7 @@ const STEALS_OF_HOME = /(?<![a-z0-9])(?:(\d+|one|two|three)\s+)?(?:steals?\s+of\
 // asking something else.
 const PA_WORDS_TO_N: Record<string, number> = { no: 0, none: 0, zero: 0, one: 1, two: 2 }
 const outsCount = (raw: string) => (raw in PA_WORDS_TO_N ? PA_WORDS_TO_N[raw] : Number(raw))
+const BATTED_BALL_FLAG: Record<string, string> = { groundball: 'gb', grounder: 'gb', linedrive: 'ld', liner: 'ld', flyball: 'fb', popup: 'pu' }
 const PA_EVENTS = '(?:walks?|strikeouts?|ks?|home runs?|homers?|hrs?|hits?|singles?|doubles?|triples?)'
 // RUNS OF PLAYS: "back-to-back home runs", "5 straight strikeouts", "retired 10 in a row". Each is a
 // field on the plate appearance that ends the run (inningLines.ts, `markRuns`), so saying one settles
@@ -665,6 +675,10 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
     conditions: () => [{ field: 'ifh', op: 'eq', value: 1 }] },
   { re: /(?<![0-9]\s?)(?<![0-9]\+\s?)(?<![a-z0-9])(?<!sac\s)(?<!sacrifice\s)bunts?(?![a-z])/g,
     conditions: () => [{ field: 'bunt', op: 'eq', value: 1 }] },
+  // How the ball left the bat, RetroWPBL's call, said of an event: "line drive home runs", "ground
+  // ball singles". Only before an event, so "most ground balls" stays the count.
+  { re: new RegExp(`(?<![a-z0-9])(ground[\\s-]?ball|grounder|line[\\s-]?drive|liner|fly[\\s-]?ball|pop[\\s-]?up)(?=\\s+${PA_EVENTS}(?![a-z]))`, 'g'),
+    conditions: m => [{ field: BATTED_BALL_FLAG[m[1].replace(/[\s-]/g, '')], op: 'eq', value: 1 }] },
   // "2-run homers", "solo shots": the runners on when it left, as a grand slam is the bases loaded.
   // Left to the stats, "2 run homer" was two runs scored and the homer went unused (Nov 10, 2026).
   { re: new RegExp(`(?<![a-z0-9])(?:(solo)|(one|two|three|four|[1-4])[\\s-]+runs?)\\s+(?:${HR_WORDS}|shots?|blasts?)(?![a-z])`, 'g'),
@@ -910,8 +924,8 @@ const STAT_VOCAB: string[] = (() => {
 const STAT_WORDS = new Set(STAT_VOCAB)
 
 // Words one slip from a stat word that are words of their own: "extras" is extra innings, not a
-// misspelled "extra" (base hits).
-const NOT_TYPOS = new Set(['extras'])
+// misspelled "extra" (base hits), and "around" ("batted around") is not "ground" (balls).
+const NOT_TYPOS = new Set(['extras', 'around'])
 
 function fixStatTypos(text: string, keep: ReadonlySet<string> = new Set()): string {
   const fixed = text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
@@ -2567,6 +2581,9 @@ const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
   { text: 'who leads the league in', stats: ['home runs', 'hits', 'batting average'] },
   { text: 'who leads in', stats: ['home runs', 'hits', 'batting average'] },
   { text: 'top', stats: ['home runs', 'hits', 'strikeouts'] },
+  // A role first: every prefix of "pitchers with the most ground balls" showed no match (Dec 2, 2026).
+  { text: 'pitchers with the most', stats: ['strikeouts', 'wins', 'saves'] },
+  { text: 'hitters with the most', stats: ['home runs', 'hits', 'rbi'] },
 ]
 
 /** The stats each ranking word is asked with most, in that order, for "most " and its kin. */

@@ -1,5 +1,5 @@
 import { ipToOuts, outsToIp } from './innings'
-import type { FieldingInningLine, InningPitchingLine, PlateAppearanceLine, TeamInningLine } from './inningLines'
+import type { FieldingInningLine, InningPitchingLine, PlateAppearanceLine, PlayTotals, TeamInningLine } from './inningLines'
 import { ordinal, shortDate } from '../lib/format'
 import { scopedLines, type SeasonScope } from './season'
 import type { BattingGameLine, FieldingGameLine, LeagueGame, LeaguePlayer, PitchingGameLine } from './types'
@@ -467,9 +467,11 @@ const POS_FIELD: Field<{ pos: number }> = { key: 'pos', label: 'Position', unit:
 // And what the log says of how the trip began or how the ball was hit: leading off the half, a pinch
 // hitter's, a bunt, an infield hit. `hitrow` is the batter's own hits in a row, across games.
 const HIT_PA_KEYS = new Set(['inn', 'paouts', 'on', 'risp', 'walkoff', 'balls', 'scount', 'pitches', 'fouls', 'runs', 'rbi',
-  'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'bb', 'so', 'hbp', 'hrrow', 'leadoff', 'ph', 'bunt', 'ifh', 'hitrow'])
+  'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'bb', 'so', 'hbp', 'hrrow', 'leadoff', 'ph', 'bunt', 'ifh', 'hitrow',
+  'gb', 'ld', 'fb', 'pu', 'ftip', 'going', 'autob', 'autos'])
 const PIT_PA_KEYS = new Set(['inn', 'paouts', 'on', 'risp', 'walkoff', 'balls', 'scount', 'pitches', 'strikes', 'fouls', 'runs',
-  'h', 'hr', 'bb', 'so', 'hbp', 'hrrow', 'krow', 'retired', 'leadoff', 'ph', 'bunt', 'ifh'])
+  'h', 'hr', 'bb', 'so', 'hbp', 'hrrow', 'krow', 'retired', 'leadoff', 'ph', 'bunt', 'ifh',
+  'gb', 'ld', 'fb', 'pu', 'ftip', 'going', 'autob', 'autos', 'pkt'])
 
 type FineLine = InningPitchingLine & PlateAppearanceLine & TeamInningLine
 const INN_FIELD: Field<FineLine> = { key: 'inn', label: 'Inning', unit: 'INN', value: l => l.inning, fineOnly: true, display: ordinal }
@@ -490,6 +492,27 @@ const PA_FIELDS: Field<FineLine>[] = [
   { key: 'bunt', label: 'Bunt', unit: 'BUNT', value: l => l.bunt ?? 0, fineOnly: true },
   { key: 'ifh', label: 'Infield hit', unit: 'IFH', value: l => l.ifh ?? 0, fineOnly: true },
   { key: 'hitrow', label: 'Hits in a row', unit: 'H ROW', value: l => l.hitrow ?? 0, fineOnly: true },
+  // RetroWPBL's, from the video (`PlayDetails`): how the ball left the bat, the foul tips, a runner
+  // going, and the balls and strikes called without a pitch. A plate appearance it did not cover
+  // reads 0, so "not a ground ball" also matches those few (under 1% in 2026).
+  { key: 'gb', label: 'Ground ball', unit: 'GB', value: l => l.gb ?? 0, fineOnly: true },
+  { key: 'ld', label: 'Line drive', unit: 'LD', value: l => l.ld ?? 0, fineOnly: true },
+  { key: 'fb', label: 'Fly ball', unit: 'FB', value: l => l.fb ?? 0, fineOnly: true },
+  { key: 'pu', label: 'Pop-up', unit: 'PU', value: l => l.pu ?? 0, fineOnly: true },
+  { key: 'ftip', label: 'Foul tips', unit: 'FT', value: l => l.ftip ?? 0, fineOnly: true },
+  { key: 'going', label: 'Pitches with a runner going', unit: 'GO', value: l => l.going ?? 0, fineOnly: true },
+  { key: 'autob', label: 'Automatic balls', unit: 'AB', value: l => l.autob ?? 0, fineOnly: true },
+  { key: 'autos', label: 'Automatic strikes', unit: 'AS', value: l => l.autos ?? 0, fineOnly: true },
+]
+// The same four kinds of batted ball and the foul tips counted over a game or a season, off the
+// plate appearances (`PlayTotals`): a batter's own, or those against a pitcher.
+type BattedBallTotals = { gbs?: number; lds?: number; fbs?: number; pus?: number; ftips?: number }
+const BATTED_BALL_TOTALS: Field<FineLine>[] = [
+  { key: 'gbs', label: 'Ground balls', unit: 'GB', value: l => (l as BattedBallTotals).gbs ?? 0, playOnly: true },
+  { key: 'lds', label: 'Line drives', unit: 'LD', value: l => (l as BattedBallTotals).lds ?? 0, playOnly: true },
+  { key: 'fbs', label: 'Fly balls', unit: 'FB', value: l => (l as BattedBallTotals).fbs ?? 0, playOnly: true },
+  { key: 'pus', label: 'Pop-ups', unit: 'PU', value: l => (l as BattedBallTotals).pus ?? 0, playOnly: true },
+  { key: 'ftips', label: 'Foul tips', unit: 'FT', value: l => (l as BattedBallTotals).ftips ?? 0, playOnly: true },
 ]
 const PIT_FINE_FIELDS: Field<FineLine>[] = [
   INN_FIELD,
@@ -499,6 +522,9 @@ const PIT_FINE_FIELDS: Field<FineLine>[] = [
   { key: 'sb', label: 'Stolen bases allowed', unit: 'SB', value: l => l.sb, fineOnly: true },
   { key: 'cs', label: 'Caught stealing', unit: 'CS', value: l => l.cs, fineOnly: true },
   { key: 'pk', label: 'Pickoffs', unit: 'PK', value: l => l.pk ?? 0, playOnly: true },
+  // RetroWPBL's: every throw to a base, made or not, where `pk` is the runners actually out.
+  { key: 'pkt', label: 'Pickoff throws', unit: 'PKT', value: l => (l as { pkt?: number }).pkt ?? 0, playOnly: true },
+  ...BATTED_BALL_TOTALS,
   { key: 'pb', label: 'Passed balls', unit: 'PB', value: l => l.pb, fineOnly: true },
   ...PA_FIELDS,
 ]
@@ -517,6 +543,7 @@ const HIT_FINE_FIELDS: Field<FineLine>[] = [
   { key: 'bunth', label: 'Bunt hits', unit: 'BH', value: l => (l as { bunth?: number }).bunth ?? 0, playOnly: true },
   { key: 'ifhs', label: 'Infield hits', unit: 'IFH', value: l => (l as { ifhs?: number }).ifhs ?? 0, playOnly: true },
   { key: 'phh', label: 'Pinch hits', unit: 'PH', value: l => (l as { phh?: number }).phh ?? 0, playOnly: true },
+  ...BATTED_BALL_TOTALS,
   { key: 'r2', label: 'Two-out runs', unit: 'R2', value: l => l.r2, fineOnly: true },
   { key: 'trail', label: 'Trailing by', unit: 'DN', value: l => l.trail, fineOnly: true },
   { key: 'tooklead', label: 'Took the lead', unit: 'LEAD', value: l => l.tooklead, fineOnly: true },
@@ -596,12 +623,12 @@ export function finderFields(side: FinderBoardSide, per: FinderPer = 'game', pla
 const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
   hitting: [
     ['Situation', ['inn', 'paouts', 'on', 'risp', 'walkoff', 'trail', 'tooklead', 'leadoff', 'ph', 'phh']],
-    ['Batted ball', ['bunt', 'ifh', 'bunts', 'bunth', 'ifhs']],
-    ['Count', ['balls', 'scount', 'pitches', 'fouls']],
+    ['Batted ball', ['gb', 'ld', 'fb', 'pu', 'gbs', 'lds', 'fbs', 'pus', 'bunt', 'ifh', 'bunts', 'bunth', 'ifhs']],
+    ['Count', ['balls', 'scount', 'pitches', 'fouls', 'ftip', 'ftips', 'autob', 'autos']],
     ['Hits', ['h', 'tb', 'hr', '1b', '2b', '3b', 'xbh']],
     ['Runs', ['rbi', 'r', 'runs', 'r2']],
     ['On base', ['ob', 'bb', 'hbp', 'so']],
-    ['Running', ['sb', 'sbh', 'cs', 'pk', 'gdp']],
+    ['Running', ['sb', 'sbh', 'cs', 'pk', 'gdp', 'going']],
     ['Sacrifices', ['sf', 'sh']],
     ['Playing time', ['g', 'pa', 'ab']],
     ['Rates', ['avg', 'obp', 'slg', 'ops']],
@@ -610,14 +637,14 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
   ],
   pitching: [
     ['Situation', ['inn', 'paouts', 'on', 'risp', 'walkoff', 'leadoff', 'ph']],
-    ['Batted ball', ['bunt', 'ifh']],
-    ['Count', ['balls', 'scount', 'fouls']],
+    ['Batted ball', ['gb', 'ld', 'fb', 'pu', 'gbs', 'lds', 'fbs', 'pus', 'bunt', 'ifh']],
+    ['Count', ['balls', 'scount', 'fouls', 'ftip', 'ftips', 'autob', 'autos']],
     ['Workload', ['ip', 'outs', 'g', 'gs', 'cg', 'bf', 'pitches', 'strikes']],
     ['Decisions', ['w', 'l', 'sv', 'hld']],
     ['Strikeouts and walks', ['so', 'bb', 'hbp', 'wp', 'bk']],
     ['Allowed', ['h', 'r', 'er', 'hr', 'baserunners', 'runs']],
     ['Rates', ['era', 'whip']],
-    ['Runners', ['sb', 'cs', 'pk', 'pb']],
+    ['Runners', ['sb', 'cs', 'pk', 'pkt', 'pb', 'going']],
     ['In a row', ['krow', 'retired', 'hrrow']],
     ['Result', ['won', 'margin']],
   ],
@@ -659,7 +686,7 @@ export function finderLowerBetter(side: FinderBoardSide, key: string): boolean {
 // THE MOST ONE PLATE APPEARANCE CAN HOLD of a field it shares with a game: one of any event, four
 // total bases, four runs. "Strikeouts at least 5" carried from single games to plate appearances
 // matched nothing and showed 0, which read as an answer (Nov 10, 2026).
-const PA_MAX: Record<string, number> = { h: 1, '2b': 1, '3b': 1, hr: 1, bb: 1, so: 1, hbp: 1, tb: 4, runs: 4, rbi: 4, leadoff: 1, ph: 1, bunt: 1, ifh: 1 }
+const PA_MAX: Record<string, number> = { h: 1, '2b': 1, '3b': 1, hr: 1, bb: 1, so: 1, hbp: 1, tb: 4, runs: 4, rbi: 4, leadoff: 1, ph: 1, bunt: 1, ifh: 1, gb: 1, ld: 1, fb: 1, pu: 1 }
 
 /** The conditions another grain can still ask: going back to single games drops every rate, and a
  *  plate appearance drops a floor no single trip to the plate can reach. */
@@ -899,7 +926,8 @@ export interface FinderOptions {
   clubFieldInnings?: FieldingInningLine[]
   /** A player's play-log counts in each game (`playTotals`), keyed `${game_id}|${player_id}`: what a
    *  game or a season knows of pickoffs and pitches seen. Without them those fields match nothing. */
-  playTotals?: Map<string, { pk: number; pitches: number; pko: number; sbh: number; bunts?: number; bunth?: number; ifh?: number; phh?: number }>
+  playTotals?: Map<string, { pk: number; pitches: number; pko: number; sbh: number; bunts?: number; bunth?: number; ifh?: number; phh?: number }
+    & Partial<Pick<PlayTotals, 'gbs' | 'lds' | 'fbs' | 'pus' | 'ftips' | 'gba' | 'lda' | 'fba' | 'pua' | 'ftipa' | 'pkt'>>>
 }
 
 /** The play-only fields of a side, for a game or a season that has the play totals. */
@@ -1616,7 +1644,11 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     const totals = opts.playTotals
     const solo = soloPitchers(pitching)
     const lines = totals
-      ? pitching.map(l => ({ ...decided(l, solo), pk: totals.get(`${l.game_id}|${l.player_id}`)?.pk ?? 0 }))
+      ? pitching.map(l => {
+        const t = totals.get(`${l.game_id}|${l.player_id}`)
+        return { ...decided(l, solo), pk: t?.pk ?? 0, pkt: t?.pkt ?? 0,
+          gbs: t?.gba ?? 0, lds: t?.lda ?? 0, fbs: t?.fba ?? 0, pus: t?.pua ?? 0, ftips: t?.ftipa ?? 0 }
+      })
       : pitching.map(l => decided(l, solo))
     return collect(lines, [...PIT_FIELDS, ...seasonFields, ...(totals ? playFields(side) : [])] as Field<DecidedPitching>[],
       season ? pitSeasonDetail(era) as (l: DecidedPitching) => string : pitDetail,
@@ -1669,7 +1701,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
   const withTotals = totals
     ? batting.map(l => {
       const t = totals.get(`${l.game_id}|${l.player_id}`)
-      return { ...l, pitches: t?.pitches ?? 0, pk: t?.pko ?? 0, sbh: t?.sbh ?? 0, bunts: t?.bunts ?? 0, bunth: t?.bunth ?? 0, ifhs: t?.ifh ?? 0, phh: t?.phh ?? 0 }
+      return { ...l, pitches: t?.pitches ?? 0, pk: t?.pko ?? 0, sbh: t?.sbh ?? 0, bunts: t?.bunts ?? 0, bunth: t?.bunth ?? 0, ifhs: t?.ifh ?? 0, phh: t?.phh ?? 0,
+        gbs: t?.gbs ?? 0, lds: t?.lds ?? 0, fbs: t?.fbs ?? 0, pus: t?.pus ?? 0, ftips: t?.ftips ?? 0 }
     })
     : batting
   // The streaks run over every line handed in, before any cut: a streak through a game against
@@ -1933,6 +1966,10 @@ export function describeFinderConditions(
     ph: v => (v === 1 ? 'Pinch hitter' : 'Not a pinch hitter'),
     bunt: v => (v === 1 ? 'Bunt' : 'Not a bunt'),
     ifh: v => (v === 1 ? 'Infield hit' : 'Not an infield hit'),
+    gb: v => (v === 1 ? 'Ground ball' : 'Not a ground ball'),
+    ld: v => (v === 1 ? 'Line drive' : 'Not a line drive'),
+    fb: v => (v === 1 ? 'Fly ball' : 'Not a fly ball'),
+    pu: v => (v === 1 ? 'Pop-up' : 'Not a pop-up'),
   } : {}
   // Which inning, at either play-log grain: "7th inning", "7th inning or later", "Through the 3rd".
   const innWords: Record<FinderOp, (v: number) => string> = {

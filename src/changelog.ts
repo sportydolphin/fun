@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.301.0',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'WPBL Find: ground balls, line drives, fly balls and pop-ups',
+        full:  'How each ball left the bat, from RetroWPBL’s video-checked scoring, can be asked on Find for a plate appearance, a game or a season. So can foul tips, a pitcher’s pickoff throws, pitches with a runner going, and automatic balls and strikes.',
+      },
+      {
+        short: 'Search: batted balls and pickoff throws',
+        full:  '"Most ground balls", "most line drives", "pitchers with the most fly balls", "most foul tips" and "most pickoff attempts" rank the season. "Line drive home runs" and "ground ball singles" find the plate appearances. "Pitchers with the most" offers finished questions as it is typed.',
+      },
+    ],
+  },
+  {
     version: '1.300.2',
     date:    '2026-12-01',
     changes: [
