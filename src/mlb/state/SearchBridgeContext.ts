@@ -330,6 +330,15 @@ export function setSearchQuery(q: string, season: number | 'career' | null = nul
   _notify()
 }
 
+/** A section handing the toolbar search back (it unmounted, or went behind the other section):
+ *  everything it published cleared, and the typed words with it. Each section used to list the
+ *  fields to clear by hand, and a field one of them started publishing stayed on the bar after it
+ *  left until someone remembered to add it there too. */
+export function releaseSearchBridge(): void {
+  _state = { ...DEFAULT }
+  _notify()
+}
+
 export function useSearchBridge(): SearchBridgeState {
   return useSyncExternalStore(_subscribe, _snapshot)
 }

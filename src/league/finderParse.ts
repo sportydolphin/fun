@@ -1,5 +1,5 @@
 import { FINDER_STRETCH_MAX, finderFields, finderStretchBar, finderLowerBetter, parseFinderValue, PA_CUT_KEYS, PA_SEASON_KEYS, SITUATION_KEYS } from './finder'
-import type { FinderBoardSide, FinderCondition, FinderOp, FinderPer, FinderSide, FinderVenue } from './finder'
+import type { FinderBoardSide, FinderCondition, FinderOp, FinderPer, FinderQuery, FinderSide, FinderVenue } from './finder'
 import { editDistance } from '../lib/fuzzyName'
 import type { PlayerPart } from '../lib/playerParts'
 import { positionFilterDef, type PositionFilter } from './positionFilter'
@@ -44,7 +44,12 @@ export interface FinderClubAlias {
   names: string[]
 }
 
-export interface ParsedFinder {
+/** A span of the season, the last N games, the other player's hand, extra-inning games, a
+ *  doubleheader's, or a stretch of N straight games, when said: the query's own fields, so the parse
+ *  and the engine cannot disagree about their shape. */
+type ParsedCuts = Pick<FinderQuery, 'from' | 'to' | 'last' | 'hand' | 'extra' | 'dh' | 'stretch'>
+
+export interface ParsedFinder extends ParsedCuts {
   side: FinderBoardSide
   per: FinderPer
   conditions: FinderCondition[]
@@ -59,15 +64,6 @@ export interface ParsedFinder {
   ignored: string[]
   /** A year typed with the question ("3 hr games 2025"), or null for the board's own season. */
   season: number | null
-  /** A span of the season, the last N games, or the other player's hand (`FinderQuery`), when said. */
-  from?: string | null
-  to?: string | null
-  last?: number | null
-  hand?: 'L' | 'R' | null
-  /** Extra-inning games, a doubleheader's, or a stretch of N straight games (`FinderQuery`), when said. */
-  extra?: boolean | null
-  dh?: 'any' | 1 | 2 | null
-  stretch?: number | null
   /** The stat was said with no number ("Hunters doubles"), and read as at least one. */
   bare?: boolean
   /** The postseason was asked for ("triples in the playoffs"): the board's Playoffs slice. */

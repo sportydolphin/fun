@@ -7,7 +7,7 @@ import type { WpblBoard } from '../searchAnswers'
 import { useEraBasis } from '../EraBasisContext'
 import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
-import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus } from '../../mlb/state/SearchBridgeContext'
+import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus, releaseSearchBridge } from '../../mlb/state/SearchBridgeContext'
 import type { AnswerGroup, CompareRow, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
 import type { FirstQuestion } from '../../league/firsts'
 import type { PaRecordQuestion } from '../../league/paRecords'
@@ -147,8 +147,7 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (!searchActive) return
     updateSearchBridge({ isRegistered: true, source: 'wpbl' })
     return () => {
-      updateSearchBridge({ isRegistered: false, source: null, resultRows: [], recentRows: [], suggestedRows: [], popularRows: [], searching: false, clearRecentSearches: null, removeRecentSearch: null, liveNowRows: [], resolveCompare: null, resolveGames: null, resolveSlate: null, resolveLeader: null, resolvePlayerStat: null, resolveFirsts: null, resolveMore: null, resolvePaRecord: null, resolvePlayerQuestion: null, resolveFindAnswer: null, warmQuestions: null, resolveContext: null, resolvePreview: null, resolveBoardPreview: null, resolveFindPreview: null, resolvePlayPreview: null, resolveLinkPreview: null, seasonCount: null, resultsForgiving: { players: false, teams: false } })
-      setSearchQuery('')
+      releaseSearchBridge()
     }
   }, [searchActive])
 

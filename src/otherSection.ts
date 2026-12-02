@@ -6,7 +6,7 @@
 // and the reverse. The answer is a link, like every other question row, so the shell's navigate()
 // does the section switch.
 
-import { TEAM_ABBR } from './mlb/constants'
+import { TEAM_ABBR } from './mlb/shellConstants'
 import { mlbPlayerPath } from './mlb/routes'
 import { wpblPlayerPath } from './wpbl/routes'
 import type { NavSection } from './sectionNav'

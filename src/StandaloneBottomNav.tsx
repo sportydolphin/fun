@@ -16,7 +16,7 @@ import { navigate } from './nav'
 import { WPBL_NAV, wpblPathFor } from './wpbl/routes'
 import { WPBL_MORE_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE, type MlbNavKey } from './mlb/routes'
-import { ACCENT_TEXT } from './mlb/constants'
+import { ACCENT_TEXT } from './mlb/shellConstants'
 import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
 
 const mlbTabHref = (key: MlbNavKey): string => key === 'stats' ? MLB_VIEW_PATHS.leaderboard : MLB_VIEW_PATHS[key]

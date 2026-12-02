@@ -3,7 +3,7 @@ import { Box, Typography, Dialog, DialogTitle, DialogContent, DialogActions, But
 import { APP_VERSION } from './version'
 import type { ChangelogChange, ChangelogEntry } from './version'
 import { CHANGELOG, loadOlderChangelog } from './changelog'
-import { ACCENT } from './mlb/constants'
+import { ACCENT } from './mlb/shellConstants'
 import { useIsAdmin } from './lib/admin'
 import { TYPE_SCALE } from './ui/card'
 

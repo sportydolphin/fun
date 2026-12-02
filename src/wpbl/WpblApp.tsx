@@ -44,7 +44,14 @@ import { AppErrorBoundary } from '../AppErrorBoundary'
 import { ModalChunkFallback, DetailPageSkeleton, TabSkeleton } from './app/Placeholders'
 import type { WpblSnap } from './app/snapshot'
 import { normalizeView, viewFromLocation, snapFromLocation, wpblUrlFor } from './app/snapshot'
-import { WpblSearch, type OpeningSeason } from './app/useWpblSearch'
+import type { OpeningSeason } from './app/useWpblSearch'
+
+// THE SEARCH, OUT OF THE FIRST LOAD. Its hook and what only it reads (the answer builders, recents,
+// the newcomers, the live lines) were in the section's chunk, downloaded and parsed before any tab
+// could draw, by every reader whether they search or not. It draws nothing (WpblSearch returns
+// null), so a lazy one has no loading frame to shift; it is asked for on mount, not on focus, so it
+// lands well before a first letter, and until then the box shows on its own (searchShown in App.tsx).
+const WpblSearch = lazy(() => import('./app/useWpblSearch').then(m => ({ default: m.WpblSearch })))
 import { usePageSeo } from './app/usePageSeo'
 
 // The two detail modals, split out of the section's chunk.
@@ -921,8 +928,10 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // team's list would mint a bare slug for a name someone on another team also holds. See
     // LinkContext.tsx.
     <WpblLinkProvider roster={players} schedule={games} teams={teams}>
-    <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
-      openPlayer={openPlayer} selectTeam={selectTeam} setOpeningSeason={setOpeningSeason} />
+    <Suspense fallback={null}>
+      <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
+        openPlayer={openPlayer} selectTeam={selectTeam} setOpeningSeason={setOpeningSeason} />
+    </Suspense>
     <WpblSeasonProvider picked={pickedSeason} onPick={pickSeason} schedule={games}>
     {/* While a player or game modal is open it IS the page, so the tab underneath stops
         rendering an <h1> and the modal supplies it. See PageHeading.tsx. */}
