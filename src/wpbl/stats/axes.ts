@@ -85,13 +85,13 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
     standard: ['g', 'pa', 'ab', 'r', 'h', '2b', '3b', 'hr', 'rbi', 'sb', 'cs', 'bb', 'so',
       'avg', 'obp', 'slg', 'ops', 'tb', 'gdp', 'hbp', 'sh', 'sf', 'ibb', 'lob'],
     advanced: ['pa', 'bbPct', 'kPct', 'avg', 'obp', 'slg', 'ops', 'opsPlus', 'iso', 'xbh', 'babip',
-      'sbPct', 'woba', 'wrcPlus'],
+      'gbPct', 'ldPct', 'fbPct', 'puPct', 'sbPct', 'woba', 'wrcPlus'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
       'bk', 'wp', 'bf', 'p', 'whip', 'k9'],
     advanced: ['ip', 'bf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whip',
-      'babip', 'lobPct', 'eraPlus', 'era', 'fip'],
+      'babip', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'eraPlus', 'era', 'fip'],
   },
   // One view: eleven columns fit any desktop, and there is nothing advanced to compute from a line
   // with no position and no innings on it. The empty list is what hides the view switch.

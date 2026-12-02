@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.302.0',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'WPBL Stats: GB%, LD%, FB% and PU%',
+        full:  'The Advanced view on Hitting and Pitching shows each player’s share of ground balls, line drives, fly balls and pop-ups, from RetroWPBL’s video-checked scoring of every ball in play.',
+      },
+      {
+        short: 'Search: ground ball rate and the rest',
+        full:  '"Highest ground ball rate", "gb%", "lowest line drive rate allowed" and "highest fly ball rate" rank the new columns, for batters and pitchers.',
+      },
+    ],
+  },
+  {
     version: '1.301.0',
     date:    '2026-12-02',
     changes: [

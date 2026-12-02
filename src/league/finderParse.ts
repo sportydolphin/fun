@@ -225,6 +225,12 @@ addRank({ overall: 'pitWar' }, 'pit war', 'pitching war', 'pitcher war')
 // shows and no word reached (the Nov 28, 2026 audit of every column against this list). No bare
 // "ir", "is", "rep" or "lg", which are words, initials or the start of a name, and no bare "range",
 // which a question about dates uses.
+// RetroWPBL's batted-ball shares (Dec 2, 2026). "Ground ball rate" and "gb%", never the bare plural,
+// which is the count ("most ground balls", STAT_ALIASES).
+addRank(both('gbPct', 'gbPct'), 'gb%', 'gb pct', 'ground ball rate', 'ground ball percentage', 'ground ball pct', 'groundball rate', 'groundball percentage')
+addRank(both('ldPct', 'ldPct'), 'ld%', 'ld pct', 'line drive rate', 'line drive percentage', 'line drive pct')
+addRank(both('fbPct', 'fbPct'), 'fb%', 'fb pct', 'fly ball rate', 'fly ball percentage', 'fly ball pct', 'flyball rate', 'flyball percentage')
+addRank(both('puPct', 'puPct'), 'pu%', 'pu pct', 'pop up rate', 'pop up percentage', 'popup rate', 'popup percentage', 'infield fly rate', 'iffb%')
 addRank({ pitching: 'lobPct' }, 'lob%', 'lob pct', 'lob percentage', 'strand rate', 'strand percentage', 'left on base percentage', 'left on base pct')
 addRank({ overall: 'ir' }, 'inherited runners', 'inherited runner', 'ir total')
 addRank({ overall: 'irsPct' }, 'ir-s%', 'irs%', 'ir s%', 'is%', 'inherited runners scored', 'inherited runner scored', 'inherited runners scoring', 'inherited runs scored', 'inherited runners scored percentage', 'inherited score rate')
@@ -258,7 +264,8 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   ibb: { label: 'intentional walks', rate: false }, pli: { label: 'leverage (pLI)', rate: true }, gmli: { label: 'gmLI', rate: true },
   bsr: { label: 'baserunning runs', rate: false }, fld: { label: 'fielding runs', rate: false },
   batWar: { label: 'position player WAR', rate: false }, pitWar: { label: 'pitching WAR', rate: false },
-  lobPct: { label: 'LOB%', rate: true }, ir: { label: 'inherited runners', rate: false },
+  lobPct: { label: 'LOB%', rate: true },
+  gbPct: { label: 'GB%', rate: true }, ldPct: { label: 'LD%', rate: true }, fbPct: { label: 'FB%', rate: true }, puPct: { label: 'PU%', rate: true }, ir: { label: 'inherited runners', rate: false },
   irsPct: { label: 'IR-S%', rate: true, lowerBetter: ['overall'] },
   bat: { label: 'batting runs', rate: false }, pit: { label: 'pitching runs', rate: false },
   pos: { label: 'positional adjustment', rate: false }, rng: { label: 'range runs', rate: false },

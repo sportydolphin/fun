@@ -353,11 +353,13 @@ const SAME = (keys: string) => Object.fromEntries(keys.split(' ').map(k => [k, k
 // The season figures (OPS+, wRC+, FIP...) have the same column key in both tables. WAR is WPBL's
 // alone: the site computes it from the league's own plays, and has no MLB WAR to rank.
 const HIT_ADVANCED = 'opsPlus wrcPlus woba iso babip kPct bbPct'
+// RetroWPBL's batted-ball shares, which only WPBL's tables have.
+const BATTED_SHARES = 'gbPct ldPct fbPct puPct'
 const PIT_ADVANCED = 'eraPlus fip kbb kPct bbPct babip'
 const BOARD_COLUMNS: Record<FinderSection, Record<RankSide, Record<string, string>>> = {
   wpbl: {
-    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct ${HIT_ADVANCED}`),
-    pitching: { ...SAME(`era whip w l sv so ip h r er bb hr hbp wp bk bf gs g kbbPct strikePct k9 hr9 lobPct ${PIT_ADVANCED}`), pitches: 'p' },
+    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct ${HIT_ADVANCED} ${BATTED_SHARES}`),
+    pitching: { ...SAME(`era whip w l sv so ip h r er bb hr hbp wp bk bf gs g kbbPct strikePct k9 hr9 lobPct ${PIT_ADVANCED} ${BATTED_SHARES}`), pitches: 'p' },
     // Every Overall column: WAR, its parts, and the leverage and inherited-runner figures beside it.
     overall: SAME('war wpa pli gmli ir irsPct bsr fld batWar pitWar bat pit pos rng err dp ofArm cArm cBlk gdp lgAdj rep'),
   },

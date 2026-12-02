@@ -34,6 +34,7 @@ import {
   buildPlayerSeasonRows, LEAGUE_ROW, PLAYER_SEASONS_VERSION, type WpblPlayerSeasonRow,
 } from '../src/wpbl/derive/playerSeasons'
 import { applyPlayCorrections, CORRECTION_SELECT, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
+import { DETAIL_SELECT, withDetails, type DetailRow } from '../src/wpbl/playDetails'
 import { cleanSchedule } from '../src/wpbl/gameOver'
 import { seasonOf } from '../src/wpbl/season'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../src/wpbl/types'
@@ -95,13 +96,15 @@ async function main() {
 
   // The orders are the browser's: lines by id, plays by (game, sequence), the schedule sorted by
   // cleanSchedule. WAR's float sums follow the order of their inputs (see cleanSchedule).
-  const [rawGames, players, batting, pitching, plays, corrections] = await Promise.all([
+  const [rawGames, players, batting, pitching, plays, corrections, details] = await Promise.all([
     readAll<WpblGame>('wpbl_games', '*', ['game_date', 'id']),
     readAll<WpblPlayer>('wpbl_players', '*', ['id']),
     readAll<WpblBattingLine>('wpbl_batting_lines', '*', ['id']),
     readAll<WpblPitchingLine>('wpbl_pitching_lines', '*', ['id']),
     readAll<WpblRunValuePlay>('wpbl_game_plays', `${RUN_VALUE_PLAY_SELECT},is_hit`, ['game_id', 'sequence']),
     readAll<WpblPlayCorrection>('wpbl_play_corrections', CORRECTION_SELECT, ['game_id', 'sequence', 'field']),
+    // RetroWPBL's batted-ball calls, laid on exactly as the browser lays them (playDetails.ts).
+    readAll<DetailRow>('wpbl_play_details', DETAIL_SELECT, ['game_id', 'sequence']),
   ])
   const schedule = cleanSchedule(rawGames)
 
@@ -113,7 +116,7 @@ async function main() {
     return
   }
 
-  const corrected = applyPlayCorrections(plays, corrections)
+  const corrected = withDetails(applyPlayCorrections(plays, corrections), details)
   const years = [...new Set(schedule.map(seasonOf).filter((y): y is number => y != null))].sort()
   const rows: WpblPlayerSeasonRow[] = []
   for (const season of years) {
