@@ -56,9 +56,9 @@
 import { randomInt } from 'node:crypto'
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { discordBot } from './lib/discord.mjs'
 
 const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN ?? '').trim()
-const API = 'https://discord.com/api/v10'
 
 // ─── Args ───────────────────────────────────────────────────────────────────
 
@@ -93,28 +93,11 @@ if (!BOT_TOKEN) {
 // ─── Discord REST ───────────────────────────────────────────────────────────
 
 /**
- * One GET, with the one retry that actually matters here: 429. Walking a few hundred
- * reactors is enough calls to hit the bucket limit, and Discord tells us exactly how long
- * to wait, so honor it rather than failing the freeze halfway through.
+ * One GET. Walking a few hundred reactors is enough calls to hit the bucket limit, so this
+ * allows more 429 waits than the default rather than failing the freeze halfway through.
  */
-async function discord(path, { allow404 = false } = {}) {
-  for (;;) {
-    const res = await fetch(`${API}${path}`, { headers: { authorization: `Bot ${BOT_TOKEN}` } })
-    if (res.status === 429) {
-      const retry = Number(res.headers.get('retry-after') ?? 1)
-      await new Promise((r) => setTimeout(r, (retry + 0.1) * 1000))
-      continue
-    }
-    if (res.status === 404 && allow404) return null
-    if (!res.ok) {
-      // Discord's errors are specific and worth reading verbatim: 401 = bad token,
-      // 403 = the bot can't see that channel, 10004/10008 = it isn't in the server or
-      // the message id is wrong.
-      throw new Error(`GET ${path} → ${res.status}: ${await res.text()}`)
-    }
-    return res.json()
-  }
-}
+const bot = discordBot(BOT_TOKEN, { attempts: 10 })
+const discord = (path, { allow404 = false } = {}) => bot(path, {}, { allow404 })
 
 /** Custom emoji are addressed as name:id; unicode just needs percent-encoding. */
 const emojiPath = (e) => encodeURIComponent(e.replace(/^:|:$/g, ''))

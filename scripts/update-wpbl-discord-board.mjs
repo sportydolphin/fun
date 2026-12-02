@@ -39,6 +39,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import ws from 'ws'
+import { discordWebhook } from './lib/discord.mjs'
 // The board and the postseason event sync have to agree on how a bracket slot is named in
 // wpbl-event-urls.json, so the format is defined once, there, and imported here.
 import { postseasonSlotKey } from './sync-wpbl-discord-postseason.mjs'
@@ -301,29 +302,10 @@ function buildBoardContent(games, teamNames, now) {
 
 // ─── Discord webhook I/O ────────────────────────────────────────────────────
 
-async function createMessage(payload) {
-  // ?wait=true makes Discord return the created message (so we learn its id).
-  const res = await fetch(`${WEBHOOK_URL}?wait=true`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (!res.ok) throw new Error(`Create failed (${res.status}): ${await res.text()}`)
-  return res.json()
-}
-
-// Returns { gone: true } if Discord no longer has the message (deleted by hand, or the
-// stored id is stale) so the caller can transparently recreate it. Other failures throw.
-async function editMessage(id, payload) {
-  const res = await fetch(`${WEBHOOK_URL}/messages/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-  if (res.status === 404) return { gone: true }
-  if (!res.ok) throw new Error(`Edit failed (${res.status}): ${await res.text()}`)
-  return { gone: false }
-}
+const createMessage = payload => discordWebhook(WEBHOOK_URL).create(payload)
+// { gone: true } when Discord no longer has the message (deleted by hand, or the stored id is
+// stale), so the caller can transparently recreate it. Other failures throw.
+const editMessage = (id, payload) => discordWebhook(WEBHOOK_URL).edit(id, payload)
 
 // ─── Message-id persistence (Supabase) ──────────────────────────────────────
 // The board owns exactly one Discord message; its id lives in wpbl_discord_board_state
