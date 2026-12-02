@@ -84,6 +84,17 @@ describe('the named questions the box finishes', () => {
     expect(completeQuestion('highes')).toContain('highest batting average')
     expect(completeQuestion('bigg')).toContain('biggest innings')
   })
+  // The commonest dead keys left after #404 (Dec 1, 2026): the opening of a ranking before its stat.
+  it('finishes the opening of a question to the rankings asked most with it', () => {
+    expect(completeQuestion('who')[0]).toBe('who has the most home runs')
+    expect(completeQuestion('who has t')[0]).toBe('who has the most home runs')
+    expect(completeQuestion('who has the b')[0]).toBe('who has the best era')
+    expect(completeQuestion('who leads the le')[0]).toBe('who leads the league in home runs')
+    expect(completeQuestion('top')[0]).toBe('top home runs')
+    for (const c of [...completeQuestion('who'), ...completeQuestion('top'), ...completeQuestion('who leads')]) {
+      expect(leaderSuggestions('wpbl', c).length, c).toBeGreaterThan(0)
+    }
+  })
   it('finishes a ranking word and a space, and one letter after it', () => {
     expect(completeQuestion('most ')).toEqual(['most home runs', 'most hits', 'most strikeouts'])
     expect(completeQuestion('who has the most ')[0]).toBe('who has the most home runs')

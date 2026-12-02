@@ -2377,7 +2377,7 @@ export interface SlateQuery {
   /** 'YYYY-MM-DD' in the reader's zone. */
   date: string
   /** How the day was said, which is what the group is called. */
-  day: 'today' | 'yesterday' | 'tomorrow'
+  day: 'today' | 'yesterday' | 'tomorrow' | 'last'
 }
 
 const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
@@ -2385,6 +2385,10 @@ const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
   tonight: { day: 'today', shift: 0 }, tonights: { day: 'today', shift: 0 },
   yesterday: { day: 'yesterday', shift: -1 }, yesterdays: { day: 'yesterday', shift: -1 },
   tomorrow: { day: 'tomorrow', shift: 1 }, tomorrows: { day: 'tomorrow', shift: 1 },
+  // The latest day games were played, whatever day that was: "last game" and "latest scores" with no
+  // team found nothing in the winter (search scorecard, Dec 1, 2026). The date is yesterday's for a
+  // league that plays every day; a section with a schedule in hand finds the real one.
+  last: { day: 'last', shift: -1 }, latest: { day: 'last', shift: -1 }, recent: { day: 'last', shift: -1 },
 }
 /** The words that make the text a question about the day's games, any one of them enough. */
 const SLATE_ASK = new Set(['live', 'scores', 'score', 'scoreboard', 'games', 'game', 'results', 'playing', 'now'])
@@ -2443,6 +2447,7 @@ export const NAMED_QUESTIONS = [
   'immaculate innings', 'errorless games', 'perfect games', 'quality starts', 'complete games', 'no-hitters',
   'shutouts', 'back-to-back home runs', 'consecutive hits', 'biggest innings', 'hitting streaks',
   'highest batting average', 'highest ops', 'lowest era', 'fewest walks allowed', 'fewest strikeouts',
+  'golden sombrero',
 ] as const
 
 /** Words the questions are made of beyond the stats: where a record is set, and the kinds of
@@ -2464,6 +2469,17 @@ const QUESTION_WORDS = [
 // "most f", "most 2" all showed Most WAR). A question word that starts with one finishes only once a
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
+
+/** The openings a ranking is asked with, longest first so "who has the" finds "who has the most",
+ *  each with the stats it is asked about most. */
+const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
+  { text: 'who has the most', stats: ['home runs', 'hits', 'strikeouts'] },
+  { text: 'who has the highest', stats: ['batting average', 'ops', 'obp'] },
+  { text: 'who has the best', stats: ['era', 'batting average', 'ops'] },
+  { text: 'who leads the league in', stats: ['home runs', 'hits', 'batting average'] },
+  { text: 'who leads in', stats: ['home runs', 'hits', 'batting average'] },
+  { text: 'top', stats: ['home runs', 'hits', 'strikeouts'] },
+]
 
 /** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
 const LEAD_FINISHES: Record<string, readonly string[]> = {
@@ -2528,6 +2544,16 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
   // A RANKING WORD AND A SPACE asks which stat: "most " and "who has the most " were blank boxes,
   // a few keys from an answer (search scorecard, Dec 1, 2026). They finish to the stats asked most
   // with that word, which is what the box would lead with a letter later anyway.
+  // A QUESTION'S OPENING, BEFORE ITS STAT: "who", "who has the", "who leads the le", "top". Each was a
+  // run of blank boxes on the way to a ranking the box answers (search scorecard, Dec 1, 2026: the most
+  // common dead keys left), so the opening is finished to the rankings asked most with it. From three
+  // letters, and only while the text is still on the way to one opening's words.
+  const typedAll = lower.replace(/\s+$/, trailing ? ' ' : '')
+  if (typedAll.trim().length >= 3) {
+    const opener = OPENERS.find(o => o.text.startsWith(typedAll) && o.text !== typedAll.trim())
+      ?? OPENERS.find(o => o.text === typedAll.trim())
+    if (opener) return { phrases: opener.stats.slice(0, limit).map(st => `${opener.text} ${st}`), tail: '' }
+  }
   // The word alone too, typed in full: "most" is on the way to every ranking, and showed a player
   // whose name it is a slip of until Dec 1, 2026, then nothing. Not "mos", which may be a name.
   const leadWord = words[words.length - 1]

@@ -408,6 +408,11 @@ describe('parseSlateQuery', () => {
   const NOW = new Date(2026, 9, 14) // Oct 14, 2026
   const q = (t: string) => parseSlateQuery(t, NOW)
 
+  it('reads "last game" and "latest scores" as the latest day played', () => {
+    for (const t of ['last game', 'latest scores', 'recent games', 'last games']) expect(q(t)?.day, t).toBe('last')
+    expect(q('last triple play')).toBeNull()
+  })
+
   it("reads a day or a word for the games alone as that day's games", () => {
     for (const t of ['today', 'tonight', 'live', 'scores', 'Live scores', 'games today', "today's games", "what's on tonight", 'who is playing', 'scoreboard']) {
       expect(q(t), t).toEqual({ date: '2026-10-14', day: 'today' })
@@ -426,8 +431,10 @@ describe('parseSlateQuery', () => {
     expect(nameWords('today')).toBeNull()
   })
 
+  // "last game" was here until Dec 1, 2026, left to a reader that never answered it with no team
+  // named (search scorecard); it is the latest day played now, above.
   it('leaves anything more to the other readers', () => {
-    for (const t of ['', 'the', 'live ab', 'Firebells today', 'last game', 'whitmore', 'today yesterday', 'most hr today']) {
+    for (const t of ['', 'the', 'live ab', 'Firebells today', 'whitmore', 'today yesterday', 'most hr today']) {
       expect(q(t), t).toBeNull()
     }
   })

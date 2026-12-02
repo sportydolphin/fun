@@ -31,6 +31,12 @@ export function slateGames(games: readonly WpblGame[], date: string, today: stri
   { games: WpblGame[]; note: SlateNote | null } {
   // A game under way is today's whatever day it is listed on: one that started late in the league's
   // zone is still on after midnight in the reader's.
+  // "last game": the latest day a game was played or is under way, not a fixed date.
+  if (dayWord === 'last') {
+    const played = games.filter(g => (g.status === 'final' || g.status === 'live') && g.game_date <= today)
+    const latest = played.reduce<string | null>((m, g) => (m == null || g.game_date > m ? g.game_date : m), null)
+    if (latest) date = latest
+  }
   const on = games.filter(g => g.game_date === date || (date === today && g.status === 'live'))
   if (on.length) {
     const rank = (g: WpblGame) => (g.status === 'live' ? 0 : 1)

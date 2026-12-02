@@ -24,6 +24,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.298.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: a question’s opening finishes',
+        full:  '"Who has the", "who leads the league in" and "top" offer the rankings asked most with them while the rest is typed, instead of a blank box.',
+      },
+      {
+        short: 'Search: last games, extra innings, rookies',
+        full:  '"Last game" opens the latest day games were played. "Extra-inning games" lists every game that went past seven innings, latest first. "Rookies" opens the 2027 rosters until the draft, then lists the picks and signings. An inside-the-park home run says the league’s data does not record one.',
+      },
+    ],
+  },
+  {
     version: '1.297.0',
     date:    '2026-12-01',
     changes: [

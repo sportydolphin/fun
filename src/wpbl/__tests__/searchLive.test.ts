@@ -75,6 +75,14 @@ describe('playerTodayLines', () => {
 })
 
 describe('slateGames', () => {
+  // "last game" with no team found nothing in the winter (Dec 1, 2026): it is the latest day played.
+  it('reads "last" as the latest day a game was played', () => {
+    const season = [sched('2026-09-20', 'final'), sched('2026-09-22', 'final'), sched('2026-09-22', 'final'), sched('2027-05-29')]
+    const out = slateGames(season, '2026-11-30', '2026-12-01', 'last')
+    expect(out.games.map(g => g.game_date)).toEqual(['2026-09-22', '2026-09-22'])
+    expect(out.note).toBeNull()
+  })
+
   const sched = (date: string, status: WpblGame['status'] = 'final', start = '19:00') => game({ id: `${date}-${start}`, game_date: date, status, start_time: start, live_state: null })
 
   it('lists the day, a game under way first', () => {

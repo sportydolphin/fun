@@ -306,6 +306,17 @@ function gameRows(ask: NonNullable<ReturnType<typeof parseGameRecord>>, ctx: Mor
   const title = [ask.teamId ? `${name(ask.teamId)} ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label,
     ask.oppId && `vs ${name(ask.oppId)}`, ask.season && `of ${ask.season}`].filter(Boolean).join(' ')
   const tied = found.games.length
+  // Extra innings is every such game, latest first: each row its own innings, the first the count.
+  if (ask.measure === 'extra') {
+    return found.games.slice(0, MAX_TIED).map((g, i) => ({
+      key: `game-extra-${g.id}`,
+      title,
+      detail: [scoreLine(g, ctx.teams), `${g.innings ?? (g.home_line?.length || g.away_line?.length)} innings`, day(g.game_date),
+        i === 0 ? `${tied} game${tied === 1 ? '' : 's'}` : null].filter(Boolean).join(' · '),
+      href: wpblGamePath(g, ctx.teams, ctx.games),
+      open: noop,
+    }))
+  }
   return found.games.slice(0, MAX_TIED).map((g, i) => {
     const what = ask.measure === 'longest' || ask.measure === 'shortest' ? `${found.value} innings`
       : ask.measure === 'highest' || ask.measure === 'lowest' ? `${found.value} runs` : `by ${found.value}`
