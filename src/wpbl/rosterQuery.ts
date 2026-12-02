@@ -75,6 +75,26 @@ function daysToBirthday(birth: string, today: string): number {
 export function parseRosterQuery(text: string, today: string = new Date().toISOString().slice(0, 10)): RosterQuery | null {
   const t = text.toLowerCase().replace(/[?.!]+$/, '').replace(/\s+/g, ' ').trim()
     .replace(/^(?:who are |who is |who's |who was |show me |all |list )?(?:the |all )?/, '')
+  return readRosterQuery(onTheWay(t), today)
+}
+
+// ON THE WAY TO ONE. "younges", "switch h" and "austr" were blank boxes a key or two from the list
+// they were typing (search scorecard, Dec 1, 2026). From six letters for the lists and five for a
+// country, so "young", "switc" and "aust" stay the names they may be.
+const ON_THE_WAY = ['youngest players', 'oldest players', 'switch hitters']
+function onTheWay(t: string): string {
+  if (t.length >= 6) {
+    const list = ON_THE_WAY.find(w => w.startsWith(t))
+    if (list) return list
+  }
+  if (t.length >= 5 && !t.includes(' ')) {
+    const country = [...COUNTRY_WORDS].find(c => c.length > t.length && c.startsWith(t) && !c.includes(' '))
+    if (country) return country
+  }
+  return t
+}
+
+function readRosterQuery(t: string, today: string): RosterQuery | null {
   const age = t.match(/^(youngest|oldest)(?: (?:players?|in the (?:league|wpbl)|wpbl players?|on the roster))?$/)
   if (age) {
     return { keep: p => !!p.birth_date, order: age[1] === 'youngest' ? 'youngest' : 'oldest', note: 'age' }
