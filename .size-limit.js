@@ -28,8 +28,10 @@ export default [
   // a search few of them typed. `npm run analyze` lists what is in this load, largest first.
   // Lowered from 387 kB on Dec 1, 2026, to about 4% over the 366.7 kB measured once the search hook
   // and MLB's constants table left the first load (docs/LOADING.md), so the 17 kB they freed is not
-  // quietly spent by the next import.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '381 kB' },
+  // quietly spent by the next import. Lowered to 375 kB on Dec 2, 2026, about 4% over the 360.6 kB
+  // measured once Popper (MUI's Tooltip, now src/ui/lazyTooltip.ts) and the player card's tables
+  // (src/ui/cardBase.tsx) left it, for the same reason.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '375 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -42,6 +44,10 @@ export default [
   // projections tab took it 470 B over: the same kind of owner-only lazy chunk, readers unchanged.
   // Raised to 1240 kB on Nov 30, when the search box's page group took it 775 B over, after three
   // search releases that day had used the rest: the palette's lazy chunk and each section's, so the
-  // first load stayed at 377 kB of its 387.
-  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1240 kB' },
+  // first load stayed at 377 kB of its 387. Raised to 1250 kB on Dec 2, 2026, when taking Tooltip
+  // out of the first load took it 3.1 kB over: no new code, but the MUI internals Tooltip shares with
+  // lazy components (Transition, useSlot, useTimeout) left the shared chunk for small ones of their
+  // own, which compress worse and carry import glue (+7 kB in all). Readers fetch them only on the
+  // paths that use them, and the first load fell 6.8 kB.
+  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1250 kB' },
 ]

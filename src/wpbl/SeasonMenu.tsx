@@ -1,5 +1,5 @@
 import { Box, type SxProps, type Theme } from '@mui/material'
-import { SeasonPicker } from '../ui/playerCard'
+import { SeasonPicker } from '../ui/cardBase'
 import { useWpblSeason } from './SeasonContext'
 
 /**
