@@ -582,7 +582,11 @@ export interface LayoutShiftRow {
 /** `over` counts every load past 0.1, `named` the ones that carry an element (none before
  *  Oct 11, 2026). */
 export interface LayoutShifts { over: number; named: number; rows: LayoutShiftRow[] }
-export interface WebVitals { rows: WebVitalsRow[]; shifts?: LayoutShifts }
+/** The visits that used the search box (Dec 2, 2026), by device and over all of them (`device`
+ *  null): the p75 of each visit's slowest box interaction, the share at or under 200ms, and the
+ *  share whose page INP was the box. */
+export interface SearchBoxSpeedRow { device: string | null; visits: number; inp_p75: number | null; good: number | null; page_inp_box: number | null }
+export interface WebVitals { rows: WebVitalsRow[]; shifts?: LayoutShifts; box?: SearchBoxSpeedRow[] }
 export const EMPTY_WEB_VITALS: WebVitals = { rows: [] }
 
 /** Google's own lines: at or under the first is "good", over the second is "poor". The same ones

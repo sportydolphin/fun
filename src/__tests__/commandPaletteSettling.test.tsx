@@ -213,3 +213,17 @@ describe('a page typed by its name', () => {
     await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent(/P \| MIL/))
   })
 })
+
+// Dec 2, 2026: the result count is said once the list is final, for a reader who cannot see it.
+describe('what a screen reader hears', () => {
+  it('says how many results there are, or that there are none, once the list settles', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    const status = screen.getByRole('status')
+    await user.type(screen.getByRole('combobox'), 'standings')
+    await waitFor(() => expect(status.textContent).toMatch(/^\d+ results?$/), { timeout: 2000 })
+    await user.clear(screen.getByRole('combobox'))
+    await user.type(screen.getByRole('combobox'), 'zzqx')
+    await waitFor(() => expect(status).toHaveTextContent(/^No results$/), { timeout: 3000 })
+  })
+})

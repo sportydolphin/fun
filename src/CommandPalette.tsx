@@ -17,6 +17,7 @@ import { chromePx, typePx } from './ui/scale'
 import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
 import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
+import { VISUALLY_HIDDEN } from './ui/heading'
 import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } from './SearchPreviewPane'
 import { WPBL_NAV, WPBL_AWARDS_PATH, wpblPathFor } from './wpbl/routes'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
@@ -1753,6 +1754,22 @@ export default function CommandPalette({ open, onClose, section, results: result
   const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale)
     || [...heldWaiting.values()].some(Boolean))
   const listState = !typedText ? 'idle' : answered ? 'answered' : carrying ? 'carried' : flat.some(i => i.closest) ? 'closest' : 'miss'
+  // WHAT A SCREEN READER HEARS AFTER A KEY (Dec 2, 2026). The lit row is read through the
+  // combobox's active descendant, but nothing said how many rows there were or that there were none:
+  // a blind reader typed into silence. Said once the list is final (`busy` clear) and has held for a
+  // moment, so typing a word is one announcement and not one per letter.
+  const rows = flat.filter(i => !i.closest).length
+  const words = !typedText ? ''
+    : listState === 'answered' ? (rows === 1 ? '1 result' : `${rows} results`)
+    : listState === 'carried' ? `${rows === 1 ? '1 result' : `${rows} results`} for the earlier words`
+    : listState === 'closest' ? 'No results. Closest reading listed'
+    : 'No results'
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    if (busy) return
+    const t = setTimeout(() => setSaid(words), 450)
+    return () => clearTimeout(t)
+  }, [busy, words])
   let index = -1
   // The same element from render to render, so React leaves it be.
   const closeButton = useMemo(() => (
@@ -1814,6 +1831,7 @@ export default function CommandPalette({ open, onClose, section, results: result
             No match
           </p>
         )}
+        <p role="status" aria-live="polite" aria-atomic="true" data-testid="cmdk-said" style={VISUALLY_HIDDEN}>{said}</p>
         <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" aria-busy={busy} data-state={listState} className="cmdk-list">
           {shown.map(g => (
             <React.Fragment key={g.label}>

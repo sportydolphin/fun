@@ -28,7 +28,7 @@ import {
   todayPace, formatMultiple, groupSources, rollingMean,
 } from './lib/analyticsAdmin'
 import type { Audience, Briefing, TrafficSources } from './lib/analyticsAdmin'
-import type { LayoutShifts, VitalKey, VitalRating, WebVitalsRow } from './lib/analyticsAdmin'
+import type { LayoutShifts, SearchBoxSpeedRow, VitalKey, VitalRating, WebVitalsRow } from './lib/analyticsAdmin'
 import type { AnalyticsBundle, LeagueFilter, DayPoint, PaletteStats } from './lib/analyticsAdmin'
 import { typePx } from './ui/scale'
 
@@ -455,7 +455,27 @@ function ShiftRows({ shifts }: { shifts: LayoutShifts }) {
   )
 }
 
-function PageSpeedCard({ rows, shifts }: { rows: WebVitalsRow[]; shifts?: LayoutShifts }) {
+/** The search box on real devices: each visit's slowest interaction in it, read as INP is. */
+function SearchBoxRows({ box }: { box: SearchBoxSpeedRow[] }) {
+  if (!box.some(r => r.visits > 0)) return null
+  const rows = [...box].sort((a, b) => (a.device == null ? -1 : b.device == null ? 1 : DEVICE_ORDER.indexOf(a.device) - DEVICE_ORDER.indexOf(b.device)))
+  return (
+    <>
+      <GroupLabel>Search box</GroupLabel>
+      {rows.map(r => (
+        <MetricRow key={`box${r.device ?? 'all'}`} label={r.device == null ? 'All devices' : prettyId(r.device)}
+          value={<VitalValue k="inp" v={r.inp_p75} />}
+          sub={<>
+            {plural(r.visits, 'visit')}
+            {r.good != null && <> · {Math.round(r.good * 100)}% good</>}
+            {r.page_inp_box != null && <> · page INP {Math.round(r.page_inp_box * 100)}%</>}
+          </>} />
+      ))}
+    </>
+  )
+}
+
+function PageSpeedCard({ rows, shifts, box }: { rows: WebVitalsRow[]; shifts?: LayoutShifts; box?: SearchBoxSpeedRow[] }) {
   const all = rows.find(r => r.device == null && r.section == null)
   const devices = rows.filter(r => r.device != null && r.section == null)
     .sort((a, b) => DEVICE_ORDER.indexOf(a.device ?? '') - DEVICE_ORDER.indexOf(b.device ?? ''))
@@ -489,6 +509,7 @@ function PageSpeedCard({ rows, shifts }: { rows: WebVitalsRow[]; shifts?: Layout
                 value={<VitalValue k="lcp" v={r.lcp_p75} />} sub={vitalsLine(r)} />
             ))}
             {shifts && <ShiftRows shifts={shifts} />}
+            {box && <SearchBoxRows box={box} />}
           </>
         )}
       </Box>
@@ -1592,7 +1613,7 @@ export default function AdminPage() {
 
       <SectionHead id="site" />
       <SectionGrid>
-      <PageSpeedCard rows={vitals.rows} shifts={vitals.shifts} />
+      <PageSpeedCard rows={vitals.rows} shifts={vitals.shifts} box={vitals.box} />
 
       {/* ── growth & notifications ─────────────────────────────────────── */}
       <Fold title="Accounts & notifications"

@@ -1163,11 +1163,18 @@ fallback the site's own engine then computes; every answer comes from the site's
    86.5% on their first run, where the hand set was at 100%, and at 100% once their gaps were fixed
    (item 8). A second batch of 31 (Dec 1) found the gaps in item 6. Next: a few hundred more, the MLB
    section, and every reader miss from `events` each week.
-3. **Speed in Firefox and WebKit** in `--search-speed`, once the Firefox sweep (#392) is on main:
-   input to paint per key, since only Chrome reports `TaskDuration`.
-4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
-5. **Snapshots and announcements**: the box's states in both themes and both widths, and the result
-   count and lit row read out by a screen reader.
+3. ✅ **Speed in Firefox and WebKit** (Dec 2). `--search-speed --browser firefox | webkit`, two steps
+   of CI's extras slice: input to paint per key from Event Timing (or the frame after a keydown where
+   a WebKit has none), work and long tasks dashed, since only Chrome reports them. Firefox locally:
+   every key within 32ms, both picks ready in under 0.5s.
+4. ✅ **Field data** (Dec 2). Each visit that used the box reports its slowest interaction in it
+   (`box_inp`, Event Timing from the first moment) and the page INP names its element
+   (`inp_target`, "search box"), in `webVitals.ts`; `/admin`'s Page speed card shows them by device
+   (migration 20261202183559). Times and counts only.
+5. ✅ **Snapshots and announcements** (Dec 2). `--search-states` puts the box in its five states at
+   both widths and in both themes, checks each as a page is and keeps the pictures (CI artifact
+   `search-box-states`). The result count is said to a screen reader once the list settles ("12
+   results", "No results"); the lit row already was, through the combobox's active descendant.
 
 **Phase 1: never a blank box.** Ordered by the scorecard.
 
@@ -1231,8 +1238,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    together, read and finished as the stat) and "salami" (the grand slams).
    **Open:** the other misses are a doubled paste ("whitmorewhitmore"), names not in the league, and
    abbreviations with no clear reading ("pa/ip", "lbprc"); each waits for a second reader.
-   **Next:** the Phase 0 tools (speed in Firefox and WebKit, field INP, screenshots of every box state,
-   screen-reader announcements), then MLB questions.
+   ✅ **The Phase 0 tools** (Dec 2): speed in Firefox and WebKit, the box timed on real devices,
+   its states checked and pictured in both themes, and its result count said to a screen reader
+   (Phase 0, items 3 to 5).
+   **Next:** MLB questions.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
