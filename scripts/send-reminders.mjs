@@ -30,32 +30,25 @@
 
 import { createClient } from '@supabase/supabase-js'
 import ws from 'ws'
-import webpush from 'web-push'
 import { buildPicksReady } from '../shared/notifications.js'
+import { requireVapid, sendToSubs, pruneVia, subsByUser, resolveUserId, userSubs } from './lib/push.mjs'
 
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 const SUPABASE_URL   = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ''
 const SERVICE_KEY    = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
-const VAPID_PUBLIC   = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE  = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT  = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('❌  Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY before running')
   process.exit(1)
 }
-if (!VAPID_PUBLIC || !VAPID_PRIVATE) {
-  console.error('❌  Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY before running')
-  process.exit(1)
-}
-
-webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
+requireVapid(' before running')
 
 const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
   realtime: { transport: ws },
 })
+const prune = pruneVia(supabase)
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -85,76 +78,23 @@ async function fetchPreviewGamePks(date) {
   return pks
 }
 
-/**
- * Turn a shared-catalog notification into a Web Push wire payload.
- *
- * `id` doubles as the push `tag`, so a resend replaces the previous banner and
- * the in-site bell recognizes it as the same notification. The catalog's emoji
- * travels as `emoji`: `icon` is reserved for the OS notification image, which
- * sw.js defaults to /icon-192.png.
- */
-function toPushPayload(n) {
-  return { id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id }
-}
-
-/**
- * Send one payload to all of a user's subscriptions. Prunes any that the push
- * service reports as gone (404/410). Returns the number of successful sends.
- */
-async function sendToUser(subs, payload) {
-  let sent = 0
-  const body = JSON.stringify(payload)
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        body
-      )
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await supabase.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Send failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
-}
-
 // ─── Test mode ──────────────────────────────────────────────────────────────
 
-/** Accepts a user id or an email; returns the user id. */
-async function resolveUserId(idOrEmail) {
-  if (!idOrEmail.includes('@')) return idOrEmail
-  const { data, error } = await supabase.auth.admin.listUsers({ perPage: 1000 })
-  if (error) throw new Error(`listUsers failed: ${error.message}`)
-  const match = data?.users?.find(u => (u.email ?? '').toLowerCase() === idOrEmail.toLowerCase())
-  if (!match) throw new Error(`No user found with email ${idOrEmail}`)
-  return match.id
-}
-
 async function runTest(idOrEmail) {
-  const userId = await resolveUserId(idOrEmail)
-  const { data: subs, error } = await supabase
-    .from('push_subscriptions')
-    .select('endpoint, p256dh, auth')
-    .eq('user_id', userId)
-  if (error) throw new Error(error.message)
-  if (!subs || subs.length === 0) {
+  const userId = await resolveUserId(supabase, idOrEmail)
+  const subs = await userSubs(supabase, userId)
+  if (subs.length === 0) {
     console.log(`No subscriptions found for user ${userId}. Enable notifications in the app first.`)
     return
   }
-  const sent = await sendToUser(subs, toPushPayload({
+  const sent = await sendToSubs(subs, {
     id:    'mlb-test',
     type:  'test',
     icon:  '⚾',
     title: 'Test notification',
     body:  'Push notifications are working. You’re all set!',
     url:   '/mlb?view=home',
-  }))
+  }, prune)
   console.log(`✅ Test sent to ${sent}/${subs.length} device(s).`)
 }
 
@@ -190,12 +130,8 @@ async function main() {
     console.log('  No push subscriptions yet, exiting.')
     return
   }
-  const subsByUser = new Map()
-  for (const row of subsRows) {
-    if (!subsByUser.has(row.user_id)) subsByUser.set(row.user_id, [])
-    subsByUser.get(row.user_id).push(row)
-  }
-  console.log(`  ${subsByUser.size} subscribed user(s), ${subsRows.length} device(s)`)
+  const subsOf = subsByUser(subsRows)
+  console.log(`  ${subsOf.size} subscribed user(s), ${subsRows.length} device(s)`)
 
   // 2b. Consent. A push subscription is a device registration, not a request to hear about
   // predictions: anything that needs to deliver a push creates one, including the WPBL
@@ -204,21 +140,21 @@ async function main() {
   const { data: prefRows, error: prefErr } = await supabase
     .from('user_preferences')
     .select('user_id, notify_pick_reminders')
-    .in('user_id', [...subsByUser.keys()])
+    .in('user_id', [...subsOf.keys()])
   if (prefErr) throw new Error(`Loading notification preferences failed: ${prefErr.message}`)
   const optedIn = new Set((prefRows ?? []).filter(p => p.notify_pick_reminders).map(p => p.user_id))
   // Absent row = never opted in. Default off, deliberately: silence is not consent.
-  for (const userId of [...subsByUser.keys()]) {
-    if (!optedIn.has(userId)) subsByUser.delete(userId)
+  for (const userId of [...subsOf.keys()]) {
+    if (!optedIn.has(userId)) subsOf.delete(userId)
   }
-  console.log(`  ${subsByUser.size} opted into pick reminders`)
-  if (subsByUser.size === 0) {
+  console.log(`  ${subsOf.size} opted into pick reminders`)
+  if (subsOf.size === 0) {
     console.log('  Nobody opted in, exiting.')
     return
   }
 
   // 3. Today's picks for exactly those users, so we can compute who's behind.
-  const userIds = [...subsByUser.keys()]
+  const userIds = [...subsOf.keys()]
   const { data: predRows, error: predErr } = await supabase
     .from('game_predictions')
     .select('user_id, game_pk')
@@ -234,7 +170,7 @@ async function main() {
 
   // 4. Nudge each user with at least one unpicked open game.
   let notified = 0
-  for (const [userId, subs] of subsByUser) {
+  for (const [userId, subs] of subsOf) {
     const picked = pickedByUser.get(userId) ?? new Set()
     let remaining = 0
     for (const pk of previewSet) if (!picked.has(pk)) remaining++
@@ -242,8 +178,7 @@ async function main() {
 
     // Same builder the in-site bell uses, so the push and the bell entry are
     // the same notification rather than two near-duplicates.
-    const payload = toPushPayload(buildPicksReady({ date, remaining, total: previewSet.size }))
-    const sent = await sendToUser(subs, payload)
+    const sent = await sendToSubs(subs, buildPicksReady({ date, remaining, total: previewSet.size }), prune)
     if (sent > 0) notified++
   }
 

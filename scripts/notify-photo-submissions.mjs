@@ -26,19 +26,14 @@
  * Credentials: SUPABASE_DB_URL; VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.
  */
 import pg from 'pg'
-import webpush from 'web-push'
 import { buildPhotosWaiting, buildPhotoDecided } from '../shared/notifications.js'
+import { canPush, sendToSubs } from './lib/push.mjs'
 
 const OWNER_EMAIL = 'snichols246@gmail.com' // mirrors public.is_site_owner(), as check-admin-health does
 const HEARTBEAT_JOB = 'wpbl-photo-submissions'
 const DRY_RUN = process.argv.includes('--dry-run')
 
 const DB_URL = process.env.SUPABASE_DB_URL ?? ''
-const VAPID_PUBLIC  = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
-const CAN_PUSH = Boolean(VAPID_PUBLIC && VAPID_PRIVATE)
-if (CAN_PUSH) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
 
 if (!DB_URL) {
   console.error('❌  Set SUPABASE_DB_URL (the connection string npm run migrate uses).')
@@ -46,26 +41,9 @@ if (!DB_URL) {
 }
 const db = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } })
 
-/** Push one payload to these subscriptions; returns how many took it. Prunes expired ones. */
-async function push(subs, n) {
-  const body = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id })
-  let sent = 0
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body)
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await db.query('delete from public.push_subscriptions where endpoint = $1', [s.endpoint])
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Push failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
-}
+/** Push one notification to these subscriptions; returns how many took it. Prunes expired ones. */
+const push = (subs, n) =>
+  sendToSubs(subs, n, endpoint => db.query('delete from public.push_subscriptions where endpoint = $1', [endpoint]))
 
 async function recordHeartbeat(ok, detail) {
   try {
@@ -102,7 +80,7 @@ async function notifyOwner() {
   const { rows: subs } = await db.query(
     `select s.endpoint, s.p256dh, s.auth from public.push_subscriptions s
        join auth.users u on u.id = s.user_id where lower(u.email) = lower($1)`, [OWNER_EMAIL])
-  if (subs.length > 0 && !CAN_PUSH) throw new Error('no VAPID keys, so nothing was sent; marking nothing')
+  if (subs.length > 0 && !canPush) throw new Error('no VAPID keys, so nothing was sent; marking nothing')
   const sent = subs.length > 0 ? await push(subs, payload) : 0
   await db.query(`update public.wpbl_photo_submissions set owner_notified_at = now() where id = any($1::uuid[])`,
     [fresh.map(r => r.id)])
@@ -132,7 +110,7 @@ async function notifyFans() {
     if (DRY_RUN) continue
     const { rows: subs } = await db.query(
       'select endpoint, p256dh, auth from public.push_subscriptions where user_id = $1', [userId])
-    if (subs.length > 0 && !CAN_PUSH) throw new Error('no VAPID keys, so nothing was sent; marking nothing')
+    if (subs.length > 0 && !canPush) throw new Error('no VAPID keys, so nothing was sent; marking nothing')
     if (subs.length > 0 && (await push(subs, payload)) > 0) pushed++
     await db.query(`update public.wpbl_photo_submissions set fan_notified_at = now() where id = any($1::uuid[])`,
       [list.map(r => r.id)])
