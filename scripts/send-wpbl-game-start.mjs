@@ -30,6 +30,7 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { gameStartMs } from '../shared/gameTime.js'
 import ws from 'ws'
 import { buildWpblGameStart } from '../shared/notifications.js'
 import { recordHeartbeat } from '../shared/heartbeat.js'
@@ -56,10 +57,6 @@ const prune = pruneVia(supabase)
 // minutes late) still fires rather than being silently skipped.
 const START_GRACE_MIN = 3
 const DEFAULT_LEAD_MIN = 30
-// The single hub venue sits in U.S. Central time; game start_time is a flat wall
-// clock there (mirrors src/wpbl/constants.ts formatGameTime / gameStartMs).
-const WPBL_TZ = 'America/Chicago'
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function todayStr() {
@@ -67,11 +64,6 @@ function todayStr() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/**
- * The true UTC instant (epoch ms) of a WPBL game's first pitch. Treats the stored
- * "H:MM AM/PM" wall clock as Central, DST-safe (identical math to the client's
- * gameStartMs). Null if there's no valid start time.
- */
 // A GAME MOVED ON THE DAY. Both sources of a start time are plans made in advance: the feed
 // leaves a scheduled row alone, and wpbl_site_games is a nightly mirror. A rain delay reaches
 // neither before the game it delayed, and this is the surface where that costs something, since
@@ -80,21 +72,6 @@ function todayStr() {
 const DELAYED_STARTS = {
   // Semifinal B game 1: rain, pushed from 6:00 PM to 7:30 PM Central.
   '2026-09-10|LA@NY': '7:30 PM',
-}
-
-function gameStartMs(gameDate, startTime) {
-  if (!startTime) return null
-  const m = String(startTime).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const min = parseInt(m[2], 10)
-  const [y, mo, d] = gameDate.split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
 }
 
 /** teamId → "City Name" (e.g. "Boston Hunters"), for the push matchup line. */

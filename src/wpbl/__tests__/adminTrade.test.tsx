@@ -54,5 +54,8 @@ describe('the admin trade form', () => {
       kind: 'traded', player_id: null, player_name: null, from_team_id: 'NY', team_id: 'BOS',
       draft_round: 6, pick_team_id: 'NY', source_url: 'https://example.com/trade',
     })
-  })
+  // Four MUI selects opened and closed in jsdom: under a second when run alone, past the default
+  // 5s when the pre-push hook runs it beside a hundred other files, which blocked pushes that
+  // never touched this form.
+  }, 30_000)
 })

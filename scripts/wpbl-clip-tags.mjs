@@ -25,11 +25,11 @@
  * on NAME_STOPWORDS. A surname two players share ("Kim", "Hastings") is kept only if exactly one
  * of them played in the game the clip is pinned to.
  *
- * TIMES. A game's start is its stored wall clock read as Central (the same rule as gameStartMs in
- * src/wpbl/constants.ts, which this cannot import: that module pulls in Vite assets).
+ * TIMES. A game's start is its stored wall clock read as Central, by shared/gameTime.js.
  */
 
-const WPBL_TZ = 'America/Chicago'
+import { gameStartMs } from '../shared/gameTime.js'
+
 const HOUR = 3600 * 1000
 
 // How long after first pitch a clip can still be about that game, when the title names an event
@@ -56,21 +56,11 @@ const NAME_STOPWORDS = new Set([
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5 }
 
-export function gameStartMs(gameDate, startTime) {
-  const [y, mo, d] = String(gameDate).split('-').map(Number)
-  const m = String(startTime ?? '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  // No usable time: noon Central, early enough that no clip of the game falls before it.
-  let h = 12, min = 0
-  if (m) {
-    h = parseInt(m[1], 10) % 12
-    if (/pm/i.test(m[3])) h += 12
-    min = parseInt(m[2], 10)
-  }
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
+/** First pitch, or noon Central when the game has no usable time: early enough that no clip of
+ *  the game falls before it. Never null, unlike gameStartMs, because a game with no time still
+ *  has clips to match. */
+export function clipGameStartMs(gameDate, startTime) {
+  return gameStartMs(gameDate, startTime) ?? gameStartMs(gameDate, '12:00 PM')
 }
 
 const fold = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘`]/g, "'")
@@ -193,7 +183,7 @@ function findTeam(title, teamWords) {
 export function buildClipContext({ players, teams, games, lines, plays }) {
   const gameList = games
     .filter(g => g.status === 'final' || g.status === 'live')
-    .map(g => ({ ...g, startMs: gameStartMs(g.game_date, g.start_time) }))
+    .map(g => ({ ...g, startMs: clipGameStartMs(g.game_date, g.start_time) }))
   const gameById = new Map(gameList.map(g => [g.id, g]))
   const appearances = new Map()   // player id -> Map(game id -> team id)
   for (const l of lines) {
