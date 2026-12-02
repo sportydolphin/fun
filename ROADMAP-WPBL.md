@@ -1221,7 +1221,18 @@ fallback the site's own engine then computes; every answer comes from the site's
    which agree with it: 34 balls pulled for Benites on both). Switch hitters are left out: the
    roster says only "S", and RetroWPBL's per-PA side for them is Chadwick's guess from the pitcher's
    hand. RetroWPBL's own locations (6% of plays) are not used yet.
-   **Next:** the weekly reader misses into the scorecard (step 4).
+   ✅ **Readers' misses in every scorecard run** (Dec 2). `scripts/search-score/misses.mjs` reads
+   the last twelve weeks of `admin_search_misses` live, as the owner, and the run types each one
+   that is not already a reviewed question. Never committed: the repository is public and the text
+   is readers'. Scored apart from the figures and the baseline, as answered or not, until a row is
+   reviewed into `gold.mjs`; the first run answered 24 of 41. The scorecard also types a letter no key
+   makes ("é") as text, which threw before.
+   Three of the misses answered the same day (v1.303.1): "extrabase" and "most atbats" (words run
+   together, read and finished as the stat) and "salami" (the grand slams).
+   **Open:** the other misses are a doubled paste ("whitmorewhitmore"), names not in the league, and
+   abbreviations with no clear reading ("pa/ip", "lbprc"); each waits for a second reader.
+   **Next:** the Phase 0 tools (speed in Firefox and WebKit, field INP, screenshots of every box state,
+   screen-reader announcements), then MLB questions.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

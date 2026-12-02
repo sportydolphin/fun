@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.303.1',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'Search: "extrabase", "atbats" and "salami"',
+        full:  'Words typed run together ("extrabase", "most atbats") read as the stat, and finish as they are typed. "Salami" finds the grand slams.',
+      },
+    ],
+  },
+  {
     version: '1.303.0',
     date:    '2026-12-02',
     changes: [

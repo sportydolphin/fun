@@ -379,6 +379,16 @@ there no longer does; `--record` rewrites the baseline, which a pull request tha
 does on purpose. Not in CI yet: CI's builds have no data. The report lands in
 `test-results/search-score/report.json`.
 
+**Readers' misses join every run** (Dec 2, 2026, `scripts/search-score/misses.mjs`): the last
+twelve weeks of what readers typed into the WPBL box and left with nothing, read live through
+`SUPABASE_DB_URL` (the same `admin_search_misses` /admin's digest reads, asked as the owner) and
+**never written down**, since the repository is public. Each is typed a key at a time like the rest,
+but has no row to lead until one is reviewed into `gold.mjs`, so it is scored apart: the run prints
+"readers' misses  24 of 41 answered now", and `--misses` lists the unanswered ones in your
+terminal. They are never in the figures, the baseline or the report file. Without the database URL
+the run says so and scores the rest. A miss is reviewed into `gold.mjs` with the row that should
+lead, and from then on it counts like any other question.
+
 ## Filters survive a reload and Back
 
 `npm run sweep -- --replay --behavior` (a step of the `layout extras` slice) opens every stats board in

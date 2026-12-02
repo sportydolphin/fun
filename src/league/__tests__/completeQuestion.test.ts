@@ -127,3 +127,12 @@ describe('a clause still forming', () => {
     expect(completeQuestion('hr since augu')).toEqual(['hr since august'])
   })
 })
+
+// Readers' misses (Dec 2, 2026): words run together or hyphenated still finish.
+describe('run-together stat words', () => {
+  it('finishes "extrabase" and "extra-base" as extra-base hits', () => {
+    expect(completeQuestion('extrabase')).toEqual(['extra base hits'])
+    expect(completeQuestion('extra-base')).toEqual(['extra base hits'])
+    expect(completeQuestion('most extrabase h')).toEqual(['most extra base hits'])
+  })
+})
