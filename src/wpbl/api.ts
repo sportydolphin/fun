@@ -48,11 +48,11 @@ export {
   fetchR2StorageSnapshots, type R2StorageSnapshot
 } from './api/photos'
 export {
-  photoTagKey, fetchPhotosToTag, suggestPhotoTags, reportPhoto,
+  fetchPhotosToTag, suggestPhotoTags, reportPhoto,
   fetchPhotoTagReview, setOpenForTagging, decideSuggestions, discardSuggester, blockSuggester,
   unblockSuggester, resolvePhotoReports,
   type PhotoToTag, type TagSubject, type TagAnswer, type ReportReason,
-  type PhotoTagSuggestion, type PhotoReport, type PhotoTagBlock, type PhotoTagReview,
+  type PhotoTagSuggestion, type PhotoReport, type PhotoTagReview,
 } from './api/photoTagging'
 export {
   fetchPendingPhotoSubmissions, fetchSubmissionRender, approvePhotoSubmission, rejectPhotoSubmission,

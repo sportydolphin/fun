@@ -72,17 +72,11 @@ import { useBoardLayout } from './useBoardLayout'
 // Rate-stat qualifiers come from stats.ts (`wpblQualifiers`) and scale with the season, so
 // every board that gates on them agrees about who qualifies.
 
-
-
 // Whether this page-load has already logged an arrival at Stats. Module scope rather than a
 // ref inside the component, because the tab's pane can unmount on the way out (on desktop only
 // the active tab is rendered): a component-scoped flag would be born false on every visit, call
 // every arrival 'open' and leave the two names measuring nothing.
 let statsOpened = false
-
-// warmStatsReads lives in ./warmReads, so WpblApp can start these reads without importing this tab.
-export { warmStatsReads } from './warmReads'
-
 
 // How much of the list a phone gets before it asks. Ten is a leaderboard; thirty-four is a
 // directory, and the difference matters more than the rows do: everything UNDER an uncapped list
@@ -98,7 +92,6 @@ const FULL_TABLE_KEY = 'wpbl_stats_full_table'
 function readFullTable(): boolean {
   try { return localStorage.getItem(FULL_TABLE_KEY) === '1' } catch { return false }
 }
-
 
 /** What the table should be showing, when it's opened from somewhere else (a "Full stats"
  *  link). `token` increments on every such jump: see the effect below. */

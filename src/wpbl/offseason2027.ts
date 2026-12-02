@@ -424,9 +424,6 @@ export function parseRosterFilter(v: string | null | undefined): RosterFilter | 
   return /^[a-z]{2,4}$/.test(t) ? { kind: 'club', teamId: t.toUpperCase() } : null
 }
 
-export const sameRosterFilter = (a: RosterFilter | null, b: RosterFilter | null): boolean =>
-  (a ? rosterFilterParam(a) : null) === (b ? rosterFilterParam(b) : null)
-
 /** Whether a player with `status` (undefined: none) passes. A team means the players it holds for
  *  next season, never its 2026 players still waiting: an unplaced status carries the 2026 team. */
 export function matchesRosterFilter(f: RosterFilter, status: RosterStatus | undefined): boolean {

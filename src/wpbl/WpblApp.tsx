@@ -44,7 +44,25 @@ import { AppErrorBoundary } from '../AppErrorBoundary'
 import { ModalChunkFallback, DetailPageSkeleton, TabSkeleton } from './app/Placeholders'
 import type { WpblSnap } from './app/snapshot'
 import { normalizeView, viewFromLocation, snapFromLocation, wpblUrlFor } from './app/snapshot'
-import { WpblSearch, type OpeningSeason } from './app/useWpblSearch'
+import type { OpeningSeason } from './app/useWpblSearch'
+import { loadWpblSearch, loadedWpblSearch } from './app/searchLoad'
+
+// THE SEARCH, OUT OF THE FIRST LOAD. Its hook and what only it reads (the answer builders, recents,
+// the newcomers, the live lines) were in the section's chunk, downloaded and parsed before any tab
+// could draw, by every reader whether they search or not. It draws nothing itself (WpblSearch returns
+// null), and it is asked for on mount, not on focus, so it lands well before a first letter; until
+// then the box shows on its own (searchShown in App.tsx).
+//
+// EXCEPT A `?search=` LANDING, where the box opens with words in it on the first frame. There
+// main.tsx asks for this chunk beside the section's and holds the first render for both (searchLoad.ts
+// says why), and once it is in hand lazy() gets a thenable that answers at once, as sectionLoad.ts
+// does for the section, so the hook is there on the first frame as it used to be.
+type SearchDefault = { default: typeof import('./app/useWpblSearch')['WpblSearch'] }
+const WpblSearch = lazy((): Promise<SearchDefault> => {
+  const ready = loadedWpblSearch()
+  if (!ready) return loadWpblSearch().then(m => ({ default: m.WpblSearch }))
+  return { then: (ok: (m: SearchDefault) => unknown) => { ok({ default: ready.WpblSearch }) } } as unknown as Promise<SearchDefault>
+})
 import { usePageSeo } from './app/usePageSeo'
 
 // The two detail modals, split out of the section's chunk.
@@ -921,8 +939,10 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // team's list would mint a bare slug for a name someone on another team also holds. See
     // LinkContext.tsx.
     <WpblLinkProvider roster={players} schedule={games} teams={teams}>
-    <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
-      openPlayer={openPlayer} selectTeam={selectTeam} setOpeningSeason={setOpeningSeason} />
+    <Suspense fallback={null}>
+      <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
+        openPlayer={openPlayer} selectTeam={selectTeam} setOpeningSeason={setOpeningSeason} />
+    </Suspense>
     <WpblSeasonProvider picked={pickedSeason} onPick={pickSeason} schedule={games}>
     {/* While a player or game modal is open it IS the page, so the tab underneath stops
         rendering an <h1> and the modal supplies it. See PageHeading.tsx. */}

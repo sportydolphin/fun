@@ -13,7 +13,7 @@ import { requestSectionScroll } from './lib/sectionScroll'
 import { answerSearchOpen } from './lib/searchOpen'
 import { MLB_PLAYER_PARTS, PLAYER_PART_LABEL, ROLE_PARTS, WPBL_PLAYER_PARTS, playerPartKey, requestPartFromAddress } from './lib/playerParts'
 import type { PaletteAction, PaletteIdleGroup } from './CommandPalette'
-import { HEADSHOT, TEAM_BG, TEAM_ABBR, ACCENT } from './mlb/constants'
+import { HEADSHOT, TEAM_BG, TEAM_ABBR, ACCENT } from './mlb/shellConstants'
 import { useTheme } from './ThemeContext'
 import { isInsideDeviceFrame } from './mlb/dev/devDevice'
 import { mlbPlayerPath, isMlbPath, isMlbSection, isMlbGlossaryPage, isMlbComparePage, isMlbPostseasonPage, MLB_PATH_EVENT } from './mlb/routes'
@@ -178,6 +178,8 @@ const prefetchPalette = () => { loadPalette().catch(() => {}) }
 // A `?search=` link opens the box as the page lands, so its chunk is asked for now, alongside the
 // page's own, rather than after the section mounts and asks for the box (Dec 1, 2026).
 if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('search')) prefetchPalette()
+// How long a `?search=` link waits for a section to take the search before the box opens anyway.
+const SEARCH_URL_WAIT_MS = 5000
 
 // Latch a dialog's "has ever been open" flag.
 //
@@ -845,16 +847,28 @@ function AppInner() {
   // shared link is the page and not the search again, and handed to the box as if typed. Not `q`,
   // which is the Find board's question.
   const searchInUrl = useRef(new URLSearchParams(window.location.search).get('search')?.trim().slice(0, 100) || null)
+  // NOT BEFORE THE SECTION HAS TAKEN THE SEARCH. The box shows as soon as the address is a section's
+  // (`searchShown`), but its answers, and at 1440 its preview pane, come from the section registering
+  // with the bridge. Opened before that, the box drew the bare examples at one width and then widened
+  // by the pane when the section arrived, moving everything in it 200px; the layout sweep caught it on
+  // a slow runner once the WPBL search hook loaded on its own (Dec 2, 2026). The cap opens it anyway
+  // if no section ever registers, a failed load, rather than swallowing the search.
+  const [searchUrlWaitOver, setSearchUrlWaitOver] = useState(false)
+  useEffect(() => {
+    if (!searchInUrl.current) return
+    const t = setTimeout(() => setSearchUrlWaitOver(true), SEARCH_URL_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [])
   useEffect(() => {
     const term = searchInUrl.current
-    if (!term || !searchShown) return
+    if (!term || !searchShown || !(bridgeRegistered || searchUrlWaitOver)) return
     searchInUrl.current = null
     const u = new URL(window.location.href)
     u.searchParams.delete('search')
     window.history.replaceState(window.history.state, '', `${u.pathname}${u.search}${u.hash}`)
     openPalette('url')
     typeahead.current.text = term
-  }, [searchShown, openPalette])
+  }, [searchShown, bridgeRegistered, searchUrlWaitOver, openPalette])
   // A sheet's own search button (lib/searchOpen.ts): on a phone the player and game sheets cover
   // the toolbar, so the box is asked for from inside them. Only while a section answers a search.
   useEffect(() => (searchShown ? answerSearchOpen(() => openPalette('sheet')) : undefined), [searchShown, openPalette])
