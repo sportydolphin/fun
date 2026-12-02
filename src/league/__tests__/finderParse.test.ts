@@ -798,3 +798,12 @@ describe('the strand, inherited-runner and WAR-part columns, by name', () => {
     expect(parseLeagueText('league batting runs')).toBeNull()
   })
 })
+
+// Dec 1, 2026: "hr off whit" searched names for "off whit", which no player holds.
+describe('nameWords after "off"', () => {
+  it('leaves the word that names the other side out of the name', () => {
+    expect(nameWords('hr off whit')).toBe('whit')
+    expect(nameWords('lee hr off whitmore')).toBe('lee whitmore')
+    expect(nameWords('hr facing sato')).toBe('sato')
+  })
+})

@@ -60,7 +60,9 @@ function wordFit(typed: string, word: string): number {
   if (!max) return 0
   const d = editDistance(typed, word, max)
   if (d <= max) return d <= 1 ? 2 : 1.5
-  if (word.length > typed.length && editDistance(typed, word.slice(0, typed.length), max) <= max) return 1
+  // The start may be a letter longer or shorter than the typed word: "mcul" left a letter out of
+  // McCullough's "mccu" and matched no start of the same length (search scorecard, Dec 1, 2026).
+  if (word.length > typed.length && [0, 1, -1].some(d => editDistance(typed, word.slice(0, typed.length + d), max) <= max)) return 1
   return 0
 }
 
