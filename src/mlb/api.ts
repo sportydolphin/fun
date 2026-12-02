@@ -10,6 +10,7 @@ import type { GameScope } from './lib/gameScope'
 import { cachedJson, cachedRead, FRESH_LONG_MS } from './lib/readCache'
 import { MLB_QUALIFY_IP_PER_GAME, MLB_QUALIFY_PA_PER_GAME } from './qualify'
 import { pickMoves, moveWindowDays } from './lib/rosterMoves'
+import { rankTeamStats } from '../league/teamRanks'
 
 // Public API surface split across sibling modules, re-exported here so existing
 // `from '../api'` imports across the app keep resolving unchanged.
@@ -1086,31 +1087,7 @@ async function computeTeamSeasonStats(): Promise<Map<number, TeamSeasonStats>> {
     k9:   n => n.toFixed(1),
   }
 
-  const out = new Map<number, TeamSeasonStats>()
-  for (const def of TEAM_STAT_DEFS) {
-    const values = raw.get(def.key)
-    if (!values) continue
-    // Sort best-first, then walk assigning ranks; equal values share a rank.
-    const sorted = [...values].sort((a, b) => def.better === 'high' ? b[1] - a[1] : a[1] - b[1])
-    // League range for the bar scale: best and worst are the sorted ends.
-    const best  = sorted[0][1]
-    const worst = sorted[sorted.length - 1][1]
-    const span  = Math.abs(best - worst)
-    let rank = 0
-    let prev: number | null = null
-    sorted.forEach(([teamId, value], i) => {
-      if (prev === null || value !== prev) rank = i + 1
-      prev = value
-      const entry = out.get(teamId) ?? {}
-      entry[def.key] = {
-        display: fmt[def.key](value),
-        rank,
-        pct: span === 0 ? 1 : Math.abs(value - worst) / span,
-      }
-      out.set(teamId, entry)
-    })
-  }
-  return out
+  return rankTeamStats(raw, TEAM_STAT_DEFS, fmt)
 }
 
 // ─── Playoff odds ─────────────────────────────────────────────────────────────

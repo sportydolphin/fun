@@ -27,6 +27,12 @@ tighten or extend what is there.
   were in it.
 - **The search parser** (`league/finderParse.ts`, `league/finder.ts`), the glossaries (only the two
   rules pages build their FAQ markup from them), and the owner's winners poster.
+- **WPBL's search hook** (`wpbl/app/useWpblSearch.ts` and what only it reads), loaded by `WpblApp`
+  as it mounts rather than inside its chunk: 13 kB brotli off the first load (Dec 1, 2026). It draws
+  nothing, so there is no loading frame to shift, and the box shows before it lands.
+- **MLB's constants table.** The shell's handful of MLB values (the accent, team ids, abbreviations,
+  colors, the headshot URL) live in `mlb/shellConstants.ts`; importing them from `mlb/constants.ts`
+  put that whole 24 KB file in the entry chunk (3.6 kB brotli, Dec 1, 2026).
 - **The font's unused OpenType features and weights under 300.** [`scripts/subset-inter.mjs`](../scripts/subset-inter.mjs)
   (`npm run subset-font`) says which features stay; a new `font-feature-settings` needs adding there.
   **A changed font file needs a new name.** `/fonts/*` is cached `immutable` for a year, so Cloudflare

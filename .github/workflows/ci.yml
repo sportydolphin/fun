@@ -196,15 +196,16 @@ jobs:
   # job reports `skipped`, which fails the `layout` test below; a job whose steps all skip reports
   # success, so `layout` still goes green and the pull request still merges.
   #
-  # 24 minutes is about twice the slowest slice: before the slices were merged the slowest single
-  # pass ran 9.2 minutes, and a slice now runs a little under two of those (Dec 2026). Shard 6/8
-  # once hung for 14 minutes before it failed and needed a rerun, so this is not a margin for a
-  # hang: raise it with the slices, never to cover one.
+  # 30 minutes is about twice the slowest slice: the first run of eighteen took 9.4 to 16 minutes a
+  # slice (sportydolphin/fun#407, Dec 1, 2026), and which slice is slowest is the runner, not its
+  # routes (docs/CI.md). 24, set from an estimate before that run, left half a slow day's margin.
+  # Shard 6/8 once hung for 14 minutes before it failed and needed a rerun, so this is not a margin
+  # for a hang: raise it with the slices, never to cover one.
   layout-shard:
     name: layout ${{ matrix.shard }}${{ matrix.shard != 'extras' && '/18' || '' }}
     needs: changes
     runs-on: ubuntu-latest
-    timeout-minutes: 24
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

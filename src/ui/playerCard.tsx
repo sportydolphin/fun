@@ -643,69 +643,6 @@ export function RoleHeading({ title, caption, part, first = false }: {
   )
 }
 
-const FORM_INK = { label: 'rgba(255,255,255,0.72)', opp: 'rgba(255,255,255,0.75)', value: '#fff' }
-
-/**
- * The last few games, in the band's own empty middle.
- *
- * WHY HERE. The band is a row of portrait then bio, and the bio is the flexible part, so on a
- * wide card its box is far wider than its longest line: the largest uncommitted area on the page,
- * where the team's wash is strongest. This costs no height at all, which matters: the desktop card
- * already runs close to the viewport's height, so anything that grew the page would be paid for
- * out of the reading list at the bottom.
- *
- * WHAT IT IS FOR. Season totals answer "how good", and this answers "lately", which is the
- * question the totals cannot reach and the one a game log answers only if you read it. It is
- * also the honest thing to show a player the rest of the card cannot say much about: a 6 AB
- * hitter has no percentile and a rate stat that is mostly noise, but "1-3, 2-4, 0-2" is simply
- * what happened.
- *
- * CHRONOLOGICAL, oldest at the left, which is the one place in this file that disagrees with
- * the game log's newest-first order and does so on purpose. A form line is read as a shape
- * over time and time runs left to right; the log is a lookup table, where the row anyone wants
- * is last night's and it belongs at the top. Different jobs, different orders.
- */
-export function FormStrip({ title, games, ink = FORM_INK }: {
-  title: string
-  games: { opp: string; value: string }[]
-  /** The band's text colors. WPBL's defaults are measured against its wash (see BAND_WASH in
-   *  PlayerDetail); MLB passes the per-team whites `teamPalette` already solved for contrast. */
-  ink?: { label: string; opp: string; value: string }
-}) {
-  if (games.length === 0) return null
-  return (
-    // `md` and up. Below it the band is barely wide enough for the name.
-    // WIDTH IS A BUDGET SHARED WITH THE NAME, and this side loses. Only the bio flexes, so a wide
-    // strip squeezes it until the meta line ("#20 · C · B/T R/R · 23 yrs") wraps and grows the band.
-    // A block that claims to cost no height has to actually cost none, so the cells carry the
-    // squeezed spelling (see `oppLabel().short`), the gap is one step tighter, and `maxWidth` caps
-    // the whole thing well short of what five cells could ask for.
-    // The cap is in rem for the same reason the budget exists: it is measured against the bio line
-    // beside it, and that line is type. In px it would stop scaling when the reader enlarges the
-    // text, so the cells would overflow their own box while the bio grows.
-    <Box sx={{ display: { xs: 'none', md: 'block' }, flexShrink: 0, minWidth: 0, px: 1.5, maxWidth: '12.5rem' }}>
-      {/* 0.72 white, the dimmest thing on the band and so the case its wash is budgeted against.
-          These sit 74% to 96% along it, which is its strongest end, and still clear 4.5:1 on all
-          four teams with about a fifth of a step to spare. See BAND_WASH. */}
-      <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: ink.label, mb: 0.6 }}>
-        {title}
-      </Typography>
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        {games.map((g, i) => (
-          <Box key={i} sx={{ textAlign: 'center', minWidth: 0 }}>
-            <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, color: ink.opp, whiteSpace: 'nowrap' }}>
-              {g.opp}
-            </Typography>
-            <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, color: ink.value, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', lineHeight: 1.2 }}>
-              {g.value}
-            </Typography>
-          </Box>
-        ))}
-      </Box>
-    </Box>
-  )
-}
-
 /**
  * The other half of a player who is mostly one thing: a hitter's mop-up inning, a pitcher's
  * stray at-bats. Below the cameo thresholds this does not earn a tab (see `twoWay`), so it

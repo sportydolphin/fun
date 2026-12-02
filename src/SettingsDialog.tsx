@@ -7,7 +7,7 @@ import {
   PaletteOutlined, BarChartOutlined, ScienceOutlined, DeleteOutlineOutlined,
 } from '@mui/icons-material'
 import { Team } from './mlb/types'
-import { TEAM_BG } from './mlb/constants'
+import { TEAM_BG } from './mlb/shellConstants'
 import { fetchAllTeams } from './mlb/api'
 import { supabase } from './lib/supabase'
 import {

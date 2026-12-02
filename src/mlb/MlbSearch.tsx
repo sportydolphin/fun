@@ -8,7 +8,7 @@ import { MLB_VIEW_PATHS, mlbComparePath, mlbGamePath, mlbPlayerIdFromPath, withM
 import { fetchNextOpeningDay, fetchSeasonPhase } from './seasonPhase'
 import { matchesClubNickname } from './clubNicknames'
 import { loadMlbPlayerIndex, mlbPlayerIndexReady, searchMlbPlayerIndex } from './playerIndex'
-import { onFirstSearchFocus, setSearchQuery, updateSearchBridge, useSearchBridgeQuery } from './state/SearchBridgeContext'
+import { onFirstSearchFocus, releaseSearchBridge, updateSearchBridge, useSearchBridgeQuery } from './state/SearchBridgeContext'
 import type { PlayerBridgeItem, TeamBridgeItem } from './state/SearchBridgeContext'
 import { fuzzyMatches } from '../lib/fuzzyName'
 import { gameRow, shortDay, type GameRowInput } from '../lib/gameRow'
@@ -252,8 +252,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
   useEffect(() => {
     if (!searchActive) return
     return () => {
-      updateSearchBridge({ isRegistered: false, playerResults: [], teamResults: [], resultsForgiving: { players: false, teams: false }, searching: false, handleSelectPlayer: null, handleSelectTeam: null, recentSearches: [], handleSelectRecent: null, clearRecentSearches: null, removeRecentSearch: null, liveNowRows: [], resolveCompare: null, resolveGames: null, resolveSlate: null, resolveLeader: null, resolvePlayerStat: null, resolveContext: null })
-      setSearchQuery('')
+      releaseSearchBridge()
     }
   }, [searchActive])
 
