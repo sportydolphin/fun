@@ -26,7 +26,10 @@ export default [
   // had 32 kB of room, and the search parser (league/finderParse.ts and league/finder.ts, about
   // 30 kB brotlied) sat in that room for weeks without failing anything, loaded by every reader for
   // a search few of them typed. `npm run analyze` lists what is in this load, largest first.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '387 kB' },
+  // Lowered from 387 kB on Dec 1, 2026, to about 4% over the 366.7 kB measured once the search hook
+  // and MLB's constants table left the first load (docs/LOADING.md), so the 17 kB they freed is not
+  // quietly spent by the next import.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '381 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).

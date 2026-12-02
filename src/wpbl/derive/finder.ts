@@ -11,7 +11,7 @@ export {
   EMPTY_FINDER_QUERY, decodeFinderByClub, decodeFinderCuts, decodeFinderPer, decodeFinderQuery, describeFinderConditions, describeFinderQuery, encodeFinderQuery, finderFields,
   parseFinderValue, finderColumns, finderPitcherApplies, finderPlayerApplies, validFinderSort,
 } from '../../league/finder'
-export type { FinderBoardSide, FinderQuery, FinderSide, FinderSort, FinderVenue } from '../../league/finder'
+export type { FinderBoardSide, FinderQuery, FinderSort, FinderVenue } from '../../league/finder'
 
 /** `runFinder` with WPBL's seven innings. */
 export function runWpblFinder<P extends LeaguePlayer, G extends LeagueGame>(

@@ -3,6 +3,7 @@ import type { WpblPlayer, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, W
 import { countsInStandings, scopedLines, isPostseasonGame,
   type WpblSeasonGame, type SeasonScope } from './season'
 import { caughtIn } from './derive/catching'
+import { rankTeamStats } from '../league/teamRanks'
 
 // EVERY aggregate here takes the schedule, and it is not optional.
 //
@@ -369,25 +370,13 @@ export function plateAppearances(t: Pick<WpblBattingTotals, 'ab' | 'bb' | 'hbp' 
   return t.ab + t.bb + t.hbp + t.sf + t.sh
 }
 
-/** Did this line, or these totals, represent an actual trip to the plate?
- *
- *  A pitcher is listed in the box score of every game they pitch, with an all-zero batting
- *  line, and a position player can enter a game only to run or field. Those rows are
- *  appearances, not games batted, so a surface that sums them straight reads "8 G, 0 PA" for
- *  someone who never came up, or draws a full batting card of dashes for two pitchers. Filter
- *  batting lines through this before summing them into a batting line a reader will see. One
- *  definition so the player page and the compare card cannot disagree about who batted. */
-export function hasPlateAppearance(l: Pick<WpblBattingTotals, 'ab' | 'bb' | 'hbp' | 'sf' | 'sh'>): boolean {
-  return plateAppearances(l) > 0
-}
-
 /** Is this batting line a game the player played as a batter or fielder?
  *
  *  Every line with a plate appearance, plus a defensive sub or a pinch runner who never came up.
  *  Only a pitcher's empty line is left out: the box score lists a pitcher in every game they pitch,
  *  and those 136 rows (Nov 2026) are pitching games, not batting ones.
  *
- *  `hasPlateAppearance` alone was the player page's filter until Nov 2, 2026, and it dropped the
+ *  A plate-appearance filter alone was the player page's filter until Nov 2, 2026, and it dropped the
  *  other 22 empty lines with them: three runs scored by pinch runners and defensive subs, and the
  *  games themselves, so a page read 7 G where Home and the Stats table read 9. */
 export function isBattingGame(l: Pick<WpblBattingLine, 'ab' | 'bb' | 'hbp' | 'sf' | 'sh' | 'position'>): boolean {
@@ -710,27 +699,5 @@ export function computeWpblTeamStats(
     k9: n => n.toFixed(1),
   }
 
-  const out = new Map<string, WpblTeamSeasonStats>()
-  for (const def of WPBL_TEAM_STAT_DEFS) {
-    const values = raw.get(def.key)
-    if (!values) continue
-    const sorted = [...values].sort((a, b) => def.better === 'high' ? b[1] - a[1] : a[1] - b[1])
-    const best = sorted[0][1]
-    const worst = sorted[sorted.length - 1][1]
-    const span = Math.abs(best - worst)
-    let rank = 0
-    let prev: number | null = null
-    sorted.forEach(([teamId, value], i) => {
-      if (prev === null || value !== prev) rank = i + 1
-      prev = value
-      const entry = out.get(teamId) ?? {}
-      entry[def.key] = {
-        display: fmt[def.key](value),
-        rank,
-        pct: span === 0 ? 1 : Math.abs(value - worst) / span,
-      }
-      out.set(teamId, entry)
-    })
-  }
-  return out
+  return rankTeamStats(raw, WPBL_TEAM_STAT_DEFS, fmt)
 }

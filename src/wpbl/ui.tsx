@@ -24,7 +24,7 @@ import { nameStages, nameAtStage, useLineNameFit } from '../ui/names'
 import { TYPE_SCALE, CARD_BORDER, edge } from '../ui/card'
 import { ClubBadge } from '../ui/ClubBadge'
 export { TYPE_SCALE, MICRO_TEXT, CARD_BORDER, CARD_FILL, CARD_INK, INNER_BORDER, SectionCard } from '../ui/card'
-export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING, INSET_FOCUS_RING, FOCUS_WITHIN_RING } from '../ui/interaction'
+export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING, INSET_FOCUS_RING } from '../ui/interaction'
 export { ModalShell, usePhoneLayout, AfterShellEnters } from '../ui/ModalShell'
 
 // ─── Name shortening ────────────────────────────────────────────────────────────
