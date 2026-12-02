@@ -39,6 +39,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
+import { gameStartMs } from '../shared/gameTime.js'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
@@ -58,7 +59,6 @@ if (!SUPABASE_URL || !SUPABASE_KEY) {
 const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN ?? '').trim()
 const GUILD_ID = (process.env.DISCORD_GUILD_ID ?? '').trim()
 
-const WPBL_TZ = 'America/Chicago'
 // Accept a game as "the same" event if first pitch is within this many minutes of the
 // event's start time. Watch parties are scheduled at first pitch, so this is generous.
 const MATCH_TOLERANCE_MIN = 20
@@ -69,21 +69,6 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 })
 
 // Same first-pitch math as the board + reminder scripts.
-function gameStartMs(gameDate, startTime) {
-  if (!startTime) return null
-  const m = String(startTime).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const min = parseInt(m[2], 10)
-  const [y, mo, d] = gameDate.split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
-}
-
 function readEventUrls() {
   const raw = readFileSync(join(HERE, 'wpbl-discord-events.txt'), 'utf8')
   return raw.split(/\r?\n/)

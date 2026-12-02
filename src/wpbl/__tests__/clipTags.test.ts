@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 // The plain .mjs matcher the sync runs, imported rather than reimplemented, so a copy here cannot
 // pass while the script drifts (the same reason videoChannels.test.ts imports the sync).
 import {
-  buildClipContext, tagClip, parseEvent, findPlayers, buildNameIndex, gameStartMs,
+  buildClipContext, tagClip, parseEvent, findPlayers, buildNameIndex, clipGameStartMs,
 } from '../../../scripts/wpbl-clip-tags.mjs'
 import { inningLabel, clipLabel } from '../Watch'
 import type { WpblGame, WpblTeam, WpblVideoTag } from '../types'
@@ -54,9 +54,14 @@ const plays = [
 const ctx = buildClipContext({ players, teams, games, lines, plays })
 const clip = (title: string, published_at: string) => tagClip({ video_id: 'v', title, published_at }, ctx)
 
-describe('gameStartMs', () => {
+describe('clipGameStartMs', () => {
   it('reads the stored wall clock as Central', () => {
-    expect(new Date(gameStartMs('2026-09-16', '6:00 PM')).toISOString()).toBe('2026-09-16T23:00:00.000Z')
+    expect(new Date(clipGameStartMs('2026-09-16', '6:00 PM')).toISOString()).toBe('2026-09-16T23:00:00.000Z')
+  })
+
+  it('falls back to noon Central with no usable time', () => {
+    expect(new Date(clipGameStartMs('2026-09-16', null)).toISOString()).toBe('2026-09-16T17:00:00.000Z')
+    expect(new Date(clipGameStartMs('2026-09-16', 'TBD')).toISOString()).toBe('2026-09-16T17:00:00.000Z')
   })
 })
 
