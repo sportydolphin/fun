@@ -42,12 +42,12 @@
  */
 
 import pg from 'pg'
-import webpush from 'web-push'
 import {
   diffSource, isLoud, isNextSeasonDate, decodeEntities, describe, chunkLines, pushSummary,
   playerItems, headshotIds, headshotItems, MISREAD_PLAYER, FAILURES_BEFORE_RED,
 } from '../shared/newsWatch.js'
 import { buildLeagueNewsAlert } from '../shared/notifications.js'
+import { canPush, sendToSubs } from './lib/push.mjs'
 
 const FEED = 'https://stats.womensprobaseballleague.com/v1'
 const SITE = 'https://www.womensprobaseballleague.com'
@@ -77,10 +77,6 @@ const TEST    = args.includes('--test')
 
 const DB_URL = process.env.SUPABASE_DB_URL ?? ''
 const DISCORD_WEBHOOK = (process.env.DISCORD_ALERTS_WEBHOOK_URL ?? '').trim()
-const VAPID_PUBLIC  = process.env.VAPID_PUBLIC_KEY ?? process.env.VITE_VAPID_PUBLIC_KEY ?? ''
-const VAPID_PRIVATE = process.env.VAPID_PRIVATE_KEY ?? ''
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@sportydolphin.fun'
-if (VAPID_PUBLIC && VAPID_PRIVATE) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE)
 
 if (!DB_URL) {
   console.error('❌  Set SUPABASE_DB_URL (the connection string npm run migrate uses).')
@@ -316,26 +312,10 @@ async function ownerSubscriptions() {
 
 /** Push to every owner device; returns how many took it. Prunes the expired ones, as the senders do. */
 async function pushToOwner(n) {
-  if (!VAPID_PUBLIC || !VAPID_PRIVATE) { console.warn('  ⚠️  No VAPID keys, so no push.'); return 0 }
+  if (!canPush) { console.warn('  ⚠️  No VAPID keys, so no push.'); return 0 }
   const subs = await ownerSubscriptions()
   if (subs.length === 0) console.warn('  ⚠️  The owner has no push subscriptions.')
-  const body = JSON.stringify({ id: n.id, type: n.type, title: n.title, body: n.body, url: n.url, emoji: n.icon, tag: n.tag ?? n.id })
-  let sent = 0
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body)
-      sent++
-    } catch (err) {
-      const code = err?.statusCode
-      if (code === 404 || code === 410) {
-        await db.query('delete from public.push_subscriptions where endpoint = $1', [s.endpoint])
-        console.log(`  🧹 Pruned expired subscription (${code})`)
-      } else {
-        console.warn(`  ⚠️  Push failed (${code ?? 'no status'}): ${err?.body ?? err?.message ?? err}`)
-      }
-    }
-  }
-  return sent
+  return sendToSubs(subs, n, endpoint => db.query('delete from public.push_subscriptions where endpoint = $1', [endpoint]))
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
