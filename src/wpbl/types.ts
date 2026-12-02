@@ -488,7 +488,7 @@ export interface WpblPitchEvent { sequence: number; code: string; type: string; 
 /** How we know a correction. `video` is the strongest and slowest, `derived` is a rule in the
  *  validator concluding it, `external` is a second transcription agreeing, `league` is the
  *  league's own box score contradicting its own play log. See docs/PLAY_VALIDATION.md. */
-export type WpblCorrectionSource = 'video' | 'derived' | 'external' | 'league'
+export type WpblCorrectionSource = 'video' | 'retrowpbl' | 'derived' | 'external' | 'league'
 
 export interface WpblGamePlay {
   id: string

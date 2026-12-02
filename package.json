@@ -59,6 +59,7 @@
     "photo-notify": "node --env-file=.env scripts/notify-photo-submissions.mjs",
     "tracking-watch": "node --env-file=.env scripts/watch-wpbl-tracking.mjs",
     "retro-sync": "node --env-file=.env scripts/sync-wpbl-retro.mjs",
+    "retro-resolve": "node --env-file=.env scripts/resolve-wpbl-retro.mjs",
     "mentions-watch": "node --env-file=.env scripts/watch-wpbl-mentions.mjs",
     "instagram-watch": "node --env-file=.env scripts/watch-wpbl-instagram.mjs",
     "bluesky-recaps": "node scripts/run-ts.mjs --env scripts/post-wpbl-bluesky-recaps.ts",

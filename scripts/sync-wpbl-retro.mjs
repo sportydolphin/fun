@@ -52,7 +52,8 @@
 
 import pg from 'pg'
 import { pathToFileURL } from 'node:url'
-import { fetchAllEventFiles, fetchSeasonFiles } from './check-wpbl-retro-stats.mjs'
+import { fetchSeasonFiles } from './check-wpbl-retro-stats.mjs'
+import { fetchChadwickInputs, runCwevent, CHADWICK_VERSION } from './chadwick.mjs'
 
 const args = new Set(process.argv.slice(2))
 const DRY_RUN = args.has('--dry-run')
@@ -304,6 +305,20 @@ function toInt(v) {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * The games where cwevent returned a different number of events than the game has plays
+ * (`play` records other than NP), as "GAMEID 80/646". Empty when every game is whole.
+ */
+export function cweventShortfall(recordGames, events) {
+  const got = new Map()
+  for (const e of events) got.set(e.GAME_ID, (got.get(e.GAME_ID) ?? 0) + 1)
+  return recordGames.map(g => {
+    const want = g.records.filter(r => r.kind === 'play' && !/^NP(?![A-Z0-9])/.test(r.event ?? '')).length
+    const have = got.get(g.id) ?? 0
+    return have === want ? null : `${g.id} ${have}/${want}`
+  }).filter(Boolean)
+}
+
 /** Accents off, case folded, anything but letters and single spaces gone. */
 export const normPerson = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim()
@@ -404,13 +419,24 @@ async function main() {
 
   // Every season's files (fetchSeasonFiles), and the playoffs with them: naming 2026's regular
   // season alone would never sync a later game, and left the 2026 postseason out for months.
-  const [umpires, bioCsv, commit, events] = await Promise.all([
+  const [umpires, bioCsv, commit, inputs] = await Promise.all([
     fetchSeasonFiles('umpires', (y) => `UMPIRES${y}.txt`),
     fetchText(`${RAW}/biodata/biofile.csv`),
     headCommit(),
-    fetchAllEventFiles(),
+    fetchChadwickInputs(),
   ])
-  const files = events.texts
+  const files = Object.values(inputs).flatMap(f => Object.entries(f)
+    .filter(([n]) => /\.EV[A-Z]$/i.test(n)).map(([, t]) => t))
+
+  // Their plays as Chadwick reads them (see chadwick.mjs). Run before anything is written, so a
+  // missing or failing Chadwick stops the run with yesterday's rows intact.
+  const cwEvents = []
+  for (const [year, f] of Object.entries(inputs)) cwEvents.push(...await runCwevent(f, Number(year)))
+  // EVERY PLAY, OR THE RUN FAILS. cwevent writes one event per `play` record except a substitution
+  // (NP), and a build that reads a file wrong stops early without an error: the Windows build read
+  // one game of each file on Dec 1, 2026 and exited 0. Checked game by game against the records.
+  const short = cweventShortfall(files.flatMap(parseRecords), cwEvents)
+  if (short.length) throw new Error(`Chadwick read fewer plays than the files hold: ${short.join(', ')}`)
   const names = parseNames(umpires.texts, bioCsv)
   // NEVER FALLS BACK TO THE ID. An id is not a name, and the first version of this shipped
   // "herpe701" onto a game page because it treated one as an acceptable substitute. An
@@ -482,7 +508,8 @@ async function main() {
     const players = matchPlayers(matched, ourLines)
     const unmapped = [...players].filter(([, p]) => !p.playerId)
     const recordCount = matched.reduce((n, g) => n + g.records.length, 0)
-    console.log(`${DRY_RUN ? 'would store' : 'stored'} ${recordCount} record(s) from ${matched.length} game(s);`
+    console.log(`${DRY_RUN ? 'would store' : 'stored'} ${recordCount} record(s) and ${cwEvents.length} Chadwick event(s)`
+      + ` from ${matched.length} game(s);`
       + ` ${players.size - unmapped.length} of ${players.size} player id(s) matched`)
     for (const [id, p] of unmapped) {
       console.log(`  ⚠ ${id} (${p.retroName}) ${p.conflict ? `matches ${p.conflict.length} different players` : 'matches nobody on a box score'}`)
@@ -505,6 +532,25 @@ async function main() {
             [g.id, g.gameId, commit, r.map(x => x.idx), r.map(x => x.kind), r.map(x => x.inning),
               r.map(x => x.side), r.map(x => x.retroPlayerId), r.map(x => x.count),
               r.map(x => x.pitches), r.map(x => x.event), r.map(x => x.raw)])
+        }
+        const cwByGame = new Map()
+        for (const e of cwEvents) (cwByGame.get(e.GAME_ID) ?? cwByGame.set(e.GAME_ID, []).get(e.GAME_ID)).push(e)
+        for (const g of matched) {
+          const ev = cwByGame.get(g.id) ?? []
+          await db.query('delete from public.wpbl_retro_events where retro_game_id = $1', [g.id])
+          if (!ev.length) continue
+          await db.query(
+            `insert into public.wpbl_retro_events (retro_game_id, event_id, game_id, inning, side, bat_id,
+               pit_id, event_cd, bat_event, fields, chadwick, source_commit)
+             select $1, x.event_id, $2, x.inning, x.side, x.bat_id, x.pit_id, x.event_cd, x.bat_event,
+                    x.fields, $3, $4
+             from unnest($5::int[], $6::int[], $7::smallint[], $8::text[], $9::text[], $10::int[],
+                         $11::boolean[], $12::jsonb[])
+               as x(event_id, inning, side, bat_id, pit_id, event_cd, bat_event, fields)`,
+            [g.id, g.gameId, CHADWICK_VERSION, commit,
+              ev.map(e => Number(e.EVENT_ID)), ev.map(e => Number(e.INN_CT)), ev.map(e => Number(e.BAT_HOME_ID)),
+              ev.map(e => e.BAT_ID), ev.map(e => e.PIT_ID || null), ev.map(e => Number(e.EVENT_CD)),
+              ev.map(e => e.BAT_EVENT_FL === 'T'), ev.map(e => JSON.stringify(e))])
         }
         for (const [id, p] of players) {
           // A row set by hand is the owner's ruling, and no sync overwrites it.

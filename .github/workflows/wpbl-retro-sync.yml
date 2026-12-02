@@ -24,7 +24,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -38,6 +38,21 @@ jobs:
         uses: ./.github/actions/script-deps
         with:
           packages: 'pg'
+
+      # Chadwick's cwevent is how the sync reads RetroWPBL's plays (scripts/chadwick.mjs). Built from
+      # the pinned release, checked against its hash, and linked statically so the binary needs
+      # nothing beside it. Keep the version in step with CHADWICK_VERSION there.
+      - name: Build Chadwick 0.11.0
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/chadwick.tar.gz"             https://github.com/chadwickbureau/chadwick/releases/download/v0.11.0/chadwick-0.11.0.tar.gz
+          echo "c80d24dfd37707719c3e81883417a57339c4d60865e39ae73aebdbbfe2190259  $RUNNER_TEMP/chadwick.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/chadwick.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/chadwick-0.11.0"
+          ./configure --prefix="$RUNNER_TEMP/chadwick" --disable-shared > /dev/null
+          make -j"$(nproc)" > /dev/null
+          make install > /dev/null
+          "$RUNNER_TEMP/chadwick/bin/cwevent" -h | head -1
+          echo "CHADWICK_BIN=$RUNNER_TEMP/chadwick/bin" >> "$GITHUB_ENV"
 
       - name: Sync transcribed game details
         env:
@@ -57,4 +72,17 @@ jobs:
             node scripts/sync-wpbl-retro.mjs --dry-run
           else
             node scripts/sync-wpbl-retro.mjs
+          fi
+
+      # RetroWPBL is the final layer over the league feed (owner's decision, Dec 1, 2026): lay its
+      # account of every plate appearance over ours, from the events the step above just stored.
+      - name: Resolve RetroWPBL over the league feed
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          DRY_RUN:         ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            node scripts/resolve-wpbl-retro.mjs --dry-run
+          else
+            node scripts/resolve-wpbl-retro.mjs
           fi

@@ -100,13 +100,11 @@ const BASE_WORD = { 1: 'first', 2: 'second', 3: 'third', H: 'home' }
 
 /** Split an event into its primary, its modifiers and its advancement. */
 export function splitEvent(eventRaw) {
-  let ev = String(eventRaw ?? '').replace(/[!?#]/g, '').trim()
-  // `K+SB2` is a strikeout AND a steal on one pitch. Both halves are real here, unlike in the
-  // batting audit, which only ever wanted the batter's.
-  const plus = ev.indexOf('+')
-  const extra = plus > -1 ? ev.slice(plus + 1) : ''
-  if (plus > -1) ev = ev.slice(0, plus)
+  const ev = String(eventRaw ?? '').replace(/[!?#]/g, '').trim()
 
+  // The advancement is everything after the first full stop outside parentheses, and it belongs to
+  // the WHOLE event: in `W+WP.3-H(RBI)` the run scored on the wild pitch during the walk. Until
+  // Dec 1, 2026 the `+` was cut first, which threw the advancement away with it.
   let depth = 0, dot = -1
   for (let i = 0; i < ev.length; i++) {
     const ch = ev[i]
@@ -115,7 +113,15 @@ export function splitEvent(eventRaw) {
     else if (ch === '.' && depth === 0) { dot = i; break }
   }
   const advance = dot > -1 ? ev.slice(dot + 1) : ''
-  const head = dot > -1 ? ev.slice(0, dot) : ev
+  let head = dot > -1 ? ev.slice(0, dot) : ev
+
+  // `K+SB2` is a strikeout AND a steal on one pitch, and only a strikeout or a walk takes a second
+  // event that way. Anywhere else a `+` is part of a modifier: `G5+` is a hard ground ball to
+  // third, and splitting there read `S5/G5+.3-H(RBI)` as a single with nobody scoring.
+  let extra = ''
+  const combined = head.match(/^(K\d*|W|IW|I)\+(.*)$/)
+  if (combined) { head = combined[1]; extra = combined[2] }
+
   const [primary, ...mods] = head.split('/')
   return { primary: primary.trim(), mods, advance, extra }
 }
@@ -125,7 +131,10 @@ export function advances(advance) {
   return String(advance ?? '').split(';').map(c => c.trim()).filter(Boolean).map(clause => {
     const m = clause.match(/^([B123])([-X])([123H])/)
     if (!m) return null
-    return { from: m[1], to: m[3], out: m[2] === 'X', rbi: /\(RBI\)/.test(clause) }
+    // An X with an error in its parentheses is a runner put out but for the error, so safe:
+    // `1XH(96E2)` is the runner from first scoring on the catcher's error.
+    const out = m[2] === 'X' && !/\(\d*E\d/.test(clause)
+    return { from: m[1], to: m[3], out, rbi: /\(RBI\)/.test(clause) }
   }).filter(Boolean)
 }
 

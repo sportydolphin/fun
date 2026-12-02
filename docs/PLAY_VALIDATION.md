@@ -273,12 +273,15 @@ its mind and the correction is stale.
 
 Correctable fields are constrained by a check constraint: `batter_id`, `batter_name`,
 `pitcher_id`, `pitcher_name`, `event_type`, `runs_scored`, `is_hit`, `is_scoring_play`,
-`narrative`. An open string would invite corrections to fields the overlay does not apply, which
+`narrative`, and since Dec 1, 2026 `pitch_sequence`, `balls`, `strikes`, `fouls` (always corrected
+together: the feed's counts follow from its letters on every row). An open string would invite corrections to fields the overlay does not apply, which
 would then look applied and would not be. Values are text regardless of the column's real type;
 the overlay casts on the way out.
 
-`source` records how we know: `video` (strongest and slowest), `derived` (a rule in the validator
-concluded it), `external` (a second transcription agreed), or `league`.
+`source` records how we know: `video` (strongest and slowest), `retrowpbl` (RetroWPBL's
+video-checked account, the final layer over the feed since Dec 1, 2026, written and owned by
+`scripts/resolve-wpbl-retro.mjs`), `derived` (a rule in the validator concluded it), `external` (a
+second transcription filled a play the league left empty), or `league`.
 
 **`source` reaches the reader.** `applyPlayCorrections` stamps it onto the play as
 `corrected_source` (strongest first, when one play carries corrections from several), and the
