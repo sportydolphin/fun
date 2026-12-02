@@ -51,6 +51,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { discordWebhook } from './lib/discord.mjs'
 // supabase-js builds a realtime client even though nothing here subscribes, and Node < 22
 // has no global WebSocket, so it needs `ws` handed to it or it throws at construction.
 // Same line, same reason, as the sibling Discord/reminder scripts.
@@ -115,26 +116,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
 // ─── Discord ────────────────────────────────────────────────────────────────
 
-async function discord(path, init) {
-  const res = await fetch(`${WEBHOOK_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-  })
-  if (res.status === 429) {
-    const retryMs = Math.min(10_000, Number((await res.clone().json().catch(() => ({}))).retry_after ?? 1) * 1000)
-    console.warn(`⚠️   Rate limited, waiting ${retryMs}ms`)
-    await sleep(retryMs)
-    return discord(path, init)
-  }
-  return res
-}
-
-/** `?wait=true` makes Discord return the created message, which is how we learn its id. */
-async function createMessage(payload) {
-  const res = await discord('?wait=true', { method: 'POST', body: JSON.stringify(payload) })
-  if (!res.ok) throw new Error(`Post failed (${res.status}): ${await res.text()}`)
-  return await res.json()
-}
+const createMessage = payload => discordWebhook(WEBHOOK_URL).create(payload)
 
 // ─── Streams ────────────────────────────────────────────────────────────────
 //
