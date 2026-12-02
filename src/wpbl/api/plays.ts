@@ -11,6 +11,7 @@ import { safe, once, inflight, readOverlay, overlayGameId, asGame, isFresh, fetc
 import { lastGoodSchedule, fetchWpblSchedule } from './games'
 import { fetchWpblAllPlayers } from './players'
 import { inRosterSpelling } from '../feedNames'
+import type { PlayDetails } from '../../league/types'
 
 // The play-by-play: the season's play log and its filtered views, one player's at-bats, one game's plays,
 // and the corrections laid over all of them.
@@ -158,7 +159,7 @@ export function fetchWpblPlayLog(season: WpblPlayScope = null): Promise<WpblLogP
     const roster = fetchWpblAllPlayers()
     // The corrections read runs BESIDE the pages, not after them: it is independent of them and
     // used to add a whole round trip to the end of the section's slowest read.
-    const [out, corrections] = await Promise.all([
+    const [out, corrections, details] = await Promise.all([
       fetchAllPaged<WpblLogPlay>('fetchWpblPlayLog', (from, to) => {
         const rows = supabase.from('wpbl_game_plays')
           .select(read == null ? PLAY_LOG_SELECT : `${PLAY_LOG_SELECT},wpbl_games!inner()`)
@@ -171,8 +172,9 @@ export function fetchWpblPlayLog(season: WpblPlayScope = null): Promise<WpblLogP
           PromiseLike<{ data: WpblLogPlay[] | null; error: unknown }>
       }, PLAY_LOG_WAVE),
       fetchAllPlayCorrections(),
+      fetchPlayDetails(read),
     ])
-    let corrected = applyPlayCorrections(out, corrections)
+    let corrected = withDetails(applyPlayCorrections(out, corrections), details)
     if (season != null && read !== season) corrected = inSeason(corrected, lastGoodSchedule ?? await fetchWpblSchedule(), season)
     corrected = inRosterSpelling(corrected, await roster)
     // A short read keeps the last good log, and leaves its clock alone so the next caller retries.
@@ -363,12 +365,56 @@ function fetchPlayCorrections(gameId: string): Promise<WpblPlayCorrection[]> {
     [] as WpblPlayCorrection[])
 }
 
-/** Every correction in the league. The table holds one row per corrected field and is expected
- *  to stay in the dozens, so the season-wide reads take the lot rather than paging it. */
+/** Every correction in the league, paged. It was one bare read while the table held dozens of rows;
+ *  RetroWPBL's resolver took it to 769 on Dec 1, 2026, and PostgREST stops at 1000 without a word,
+ *  so a season or two more would have dropped the newest corrections in silence. */
 function fetchAllPlayCorrections(): Promise<WpblPlayCorrection[]> {
-  return safe('fetchAllPlayCorrections', () =>
-    supabase.from('wpbl_play_corrections').select(CORRECTION_SELECT),
-    [] as WpblPlayCorrection[])
+  return fetchAllPaged<WpblPlayCorrection>('fetchAllPlayCorrections', (from, to) =>
+    supabase.from('wpbl_play_corrections').select(CORRECTION_SELECT)
+      .order('game_id', { ascending: true }).order('sequence', { ascending: true }).order('field', { ascending: true })
+      .range(from, to) as unknown as PromiseLike<{ data: WpblPlayCorrection[] | null; error: unknown }>)
+}
+
+// ─── RetroWPBL's details ──────────────────────────────────────────────────────
+//
+// What the video-checked transcription records that the feed has no column for (wpbl_play_details,
+// written by scripts/resolve-wpbl-retro.mjs): how each ball left the bat, throws to a base, a runner
+// going, and balls and strikes called without a pitch. One row per plate appearance, keyed on the
+// row that ends it, so it joins the log on (game_id, sequence) like the corrections. Read beside the
+// pages, not after them, and scoped to the season by the same embedded join, so it adds no round trip.
+const DETAIL_SELECT = 'game_id,sequence,batted_ball,pickoffs_1b,pickoffs_2b,pickoffs_3b,runner_going,auto_balls,auto_strikes'
+type DetailRow = { game_id: string; sequence: number; batted_ball: PlayDetails['battedBall'];
+  pickoffs_1b: number; pickoffs_2b: number; pickoffs_3b: number; runner_going: number; auto_balls: number; auto_strikes: number }
+
+function fetchPlayDetails(season: number | null): Promise<DetailRow[]> {
+  return fetchAllPaged<DetailRow>('fetchPlayDetails', (from, to) => {
+    const rows = supabase.from('wpbl_play_details')
+      .select(season == null ? DETAIL_SELECT : `${DETAIL_SELECT},wpbl_games!inner()`)
+    const scoped = season == null ? rows
+      : rows.gte('wpbl_games.game_date', `${season}-01-01`).lt('wpbl_games.game_date', `${season + 1}-01-01`)
+    return scoped.order('game_id', { ascending: true }).order('sequence', { ascending: true })
+      .range(from, to) as unknown as PromiseLike<{ data: DetailRow[] | null; error: unknown }>
+  }, DETAIL_WAVE)
+}
+
+/** Three pages covers 2026's 2,898 plate appearances in one round trip. */
+const DETAIL_WAVE = 3
+
+/** Each play with its details, where RetroWPBL has the plate appearance; the rest unchanged. A
+ *  failed read leaves every play without them, which reads as "none", never as a wrong count. */
+export function withDetails<P extends { game_id: string; sequence: number }>(plays: P[], rows: DetailRow[]): (P & { details?: PlayDetails })[] {
+  if (rows.length === 0) return plays
+  const byKey = new Map(rows.map(r => [`${r.game_id}|${r.sequence}`, r]))
+  return plays.map(p => {
+    const r = byKey.get(`${p.game_id}|${p.sequence}`)
+    if (!r) return p
+    return { ...p, details: {
+      battedBall: r.batted_ball,
+      // The pitcher's throws only: a catcher's throw behind a runner is no pitcher's pickoff move.
+      pickoffThrows: r.pickoffs_1b + r.pickoffs_2b + r.pickoffs_3b,
+      runnerGoing: r.runner_going, autoBalls: r.auto_balls, autoStrikes: r.auto_strikes,
+    } }
+  })
 }
 
 // The official-feed play-by-play for one game, in order, with our corrections laid over it.

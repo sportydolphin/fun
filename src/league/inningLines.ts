@@ -1,4 +1,4 @@
-import type { League, LeagueGame, RunValuePlay } from './types'
+import type { League, LeagueGame, PlayDetails, RunValuePlay } from './types'
 import { isBunt, isSacBunt } from './sacrifice'
 
 /**
@@ -292,6 +292,19 @@ export interface PlateAppearanceLine {
   /** The batter's own hits in a row, across games, on the last of the run (`markHitRuns`). A walk, a
    *  hit batter or a sacrifice neither extends the run nor ends it, the way the record book counts. */
   hitrow?: number
+  /** RETROWPBL'S, off `RunValuePlay.details` (optional for the same reason). How the ball left the bat,
+   *  one of the four as a 0 or a 1: ground ball, line drive, fly ball, pop-up. Foul tips in the plate
+   *  appearance, from the pitch letters (`T`, which only a corrected sequence has). The pitcher's
+   *  throws to a base, pitches with a runner going, and the balls and strikes called without a pitch. */
+  gb?: number
+  ld?: number
+  fb?: number
+  pu?: number
+  ftip?: number
+  pkt?: number
+  going?: number
+  autob?: number
+  autos?: number
 }
 
 /**
@@ -353,6 +366,15 @@ function markHitRuns(lines: PlateAppearanceLine[], gameById: ReadonlyMap<string,
   }
 }
 
+/** The plate appearance's RetroWPBL fields (`PlateAppearanceLine.gb` and on), all zero without them. */
+function detailFlags(d: PlayDetails | null | undefined, ftip: number) {
+  const bb = d?.battedBall ?? null
+  return {
+    gb: bb === 'G' ? 1 : 0, ld: bb === 'L' ? 1 : 0, fb: bb === 'F' ? 1 : 0, pu: bb === 'P' ? 1 : 0, ftip,
+    pkt: d?.pickoffThrows ?? 0, going: d?.runnerGoing ?? 0, autob: d?.autoBalls ?? 0, autos: d?.autoStrikes ?? 0,
+  }
+}
+
 // THE SCORER'S OWN WORD, read off the narrative: "singled to left field, 2 RBI", "walked, RBI".
 // Not the runs on the play, which credit a batter with every run an error, a wild pitch or a double
 // play let in: summed per batter that way, 2026 read 586 RBI against the box scores' 552.
@@ -395,8 +417,11 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
     ledOff.add(halfKey(p))
     const g = gameById.get(p.game_id)!
     const seq = p.pitch_sequence ?? ''
-    let balls = 0, scount = 0, strikes = 0, fouls = 0
+    let balls = 0, scount = 0, strikes = 0, fouls = 0, ftip = 0
     for (let j = 0; j < seq.length; j++) {
+      // A foul tip is a swinging strike to the count (`PITCH_CODES`); its own letter is the only
+      // place it can still be told apart.
+      if (seq[j] === 'T') ftip++
       const kind = league.pitchCodes[seq[j]]
       if (kind === 'foul') fouls++
       if (kind && kind !== 'ball' && kind !== 'hbp') strikes++
@@ -428,6 +453,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       ifh: ev === 'single' && (INFIELD_SINGLE.test(text) || isBunt(p)) ? 1 : 0,
       sf: ev === 'sacrifice' ? 1 : 0, sh: isSacBunt(p) ? 1 : 0,
       hitrow: 0,
+      ...detailFlags(p.details, ftip),
     })
   }
   markHitRuns(out, gameById)
@@ -719,6 +745,20 @@ export interface PlayTotals {
   bunth: number
   ifh: number
   phh: number
+  /** RetroWPBL's, summed off the plate appearances (`PlateAppearanceLine.gb` and on): a batter's ground
+   *  balls, line drives, fly balls, pop-ups and foul tips, and the same against a pitcher (`gba` and
+   *  on), with the pitcher's throws to a base. Two sets, because a player can bat and pitch in one game. */
+  gbs: number
+  lds: number
+  fbs: number
+  pus: number
+  ftips: number
+  gba: number
+  lda: number
+  fba: number
+  pua: number
+  ftipa: number
+  pkt: number
 }
 
 /**
@@ -733,7 +773,11 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
   const at = (game: string, player: string) => {
     const key = `${game}|${player}`
     let t = out.get(key)
-    if (!t) { t = { pk: 0, pitches: 0, pko: 0, sbh: 0, bunts: 0, bunth: 0, ifh: 0, phh: 0 }; out.set(key, t) }
+    if (!t) {
+      t = { pk: 0, pitches: 0, pko: 0, sbh: 0, bunts: 0, bunth: 0, ifh: 0, phh: 0,
+        gbs: 0, lds: 0, fbs: 0, pus: 0, ftips: 0, gba: 0, lda: 0, fba: 0, pua: 0, ftipa: 0, pkt: 0 }
+      out.set(key, t)
+    }
     return t
   }
   const gameIds = new Set(games.map(g => g.id))
@@ -749,8 +793,22 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
     }
   }
   for (const l of plateAppearanceLines(league, plays, games)) {
+    if (l.pitcher_id) {
+      const t = at(l.game_id, l.pitcher_id)
+      t.gba += l.gb ?? 0
+      t.lda += l.ld ?? 0
+      t.fba += l.fb ?? 0
+      t.pua += l.pu ?? 0
+      t.ftipa += l.ftip ?? 0
+      t.pkt += l.pkt ?? 0
+    }
     if (!l.batter_id) continue
     const t = at(l.game_id, l.batter_id)
+    t.gbs += l.gb ?? 0
+    t.lds += l.ld ?? 0
+    t.fbs += l.fb ?? 0
+    t.pus += l.pu ?? 0
+    t.ftips += l.ftip ?? 0
     t.pitches += l.pitches
     const bunt = l.bunt ?? 0, hit = l.h > 0 ? 1 : 0
     t.bunts += bunt

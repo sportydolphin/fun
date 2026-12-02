@@ -263,6 +263,23 @@ describe('the Stats and Find audit', () => {
   })
 })
 
+// RetroWPBL's fields (Dec 2, 2026): how the ball left the bat, foul tips and throws to a base.
+describe('RetroWPBL fields', () => {
+  const rec = (t: string) => recordSuggestions('wpbl', t)[0]
+  it('ranks a season of each kind of batted ball, a batter’s or against a pitcher', () => {
+    expect(rec('most ground balls')?.href).toContain('side=hitting&q=season~gbs.gte.1')
+    expect(rec('most grounders')?.title).toBe('Most ground balls')
+    expect(rec('most line drives')?.href).toContain('q=season~lds.gte.1')
+    expect(rec('pitchers with the most fly balls')?.href).toContain('side=pitching&q=season~fbs.gte.1')
+    expect(rec('most foul tips')?.href).toContain('q=season~ftips.gte.1')
+    expect(rec('most pickoff attempts')?.title).toBe('Most pickoff throws')
+  })
+  it('reads a kind of batted ball said of an event as one plate appearance', () => {
+    expect(finderSuggestions('wpbl', 'line drive home runs')[0]?.href).toContain('q=pa~ld.eq.1~hr.gte.1')
+    expect(finderSuggestions('wpbl', 'ground ball singles')[0]?.title).toBe('Ground ball and Single')
+  })
+})
+
 // Every Stats column ranks by a word a reader types (Stats audit, Dec 1, 2026). A column added to the
 // tables without one fails here: add its words to the aliases in league/finderParse.ts.
 describe('every Stats column is searchable', () => {

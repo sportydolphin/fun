@@ -356,3 +356,26 @@ describe('playTotals', () => {
     expect(totals.get('g1|p1')).toMatchObject({ pk: 1 })
   })
 })
+
+// RetroWPBL's details ride on the row that ends the plate appearance; a batter's and a pitcher's
+// totals are kept apart, since one player can bat and pitch in the same game.
+describe('RetroWPBL details', () => {
+  const details = (over: Partial<NonNullable<RunValuePlay['details']>> = {}) => ({
+    battedBall: null, pickoffThrows: 0, runnerGoing: 0, autoBalls: 0, autoStrikes: 0, ...over,
+  })
+  it('flags the batted ball, counts foul tips, and sums both sides', () => {
+    const plays = [
+      play({ batter_id: 'x', event_type: 'single', pitch_sequence: 'TBP', details: details({ battedBall: 'L', pickoffThrows: 2, runnerGoing: 1 }) }),
+      play({ batter_id: 'x', event_type: 'groundout', outs: 0, pitch_sequence: 'P', details: details({ battedBall: 'G' }) }),
+      play({ batter_id: 'y', event_type: 'flyout', outs: 1, pitch_sequence: 'P' }),
+    ]
+    const pas = plateAppearanceLines(WPBL_LEAGUE, plays, [game()])
+    expect(pas[0]).toMatchObject({ ld: 1, gb: 0, ftip: 1, pkt: 2, going: 1, strikes: 2 })
+    expect(pas[1]).toMatchObject({ gb: 1, ld: 0 })
+    // No details: none of each, not a guess from the event.
+    expect(pas[2]).toMatchObject({ gb: 0, ld: 0, fb: 0, pu: 0 })
+    const totals = playTotals(WPBL_LEAGUE, plays, [game()])
+    expect(totals.get('g1|x')).toMatchObject({ lds: 1, gbs: 1, ftips: 1, gba: 0 })
+    expect(totals.get('g1|p1')).toMatchObject({ lda: 1, gba: 1, fba: 0, ftipa: 1, pkt: 2, lds: 0 })
+  })
+})

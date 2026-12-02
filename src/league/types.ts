@@ -141,6 +141,23 @@ export interface RunValuePlay extends PitchPlay {
    *  through `League.runsOnPlay`, never directly. */
   runs_scored: number | null
   narrative: string | null
+  /** What a video-checked transcription adds to the plate appearance this row ends, where a league
+   *  has one (WPBL's RetroWPBL, `wpbl_play_details`). Absent on a row it did not cover, which every
+   *  count built on it reads as none and every rate leaves out of its denominator. */
+  details?: PlayDetails | null
+}
+
+/** The facts about a plate appearance the league's own feed has no column for. */
+export interface PlayDetails {
+  /** Ground ball, fly ball, line drive or pop-up, on a ball in play the scorer classified. */
+  battedBall: 'G' | 'F' | 'L' | 'P' | null
+  /** Throws to a base by the pitcher during the plate appearance, made or not. */
+  pickoffThrows: number
+  /** Pitches thrown with a runner going. */
+  runnerGoing: number
+  /** Balls and strikes the umpire called without a pitch (pitch-clock violations and the like). */
+  autoBalls: number
+  autoStrikes: number
 }
 
 /** What one pitch was, whatever letter a league spells it with. */
