@@ -14,18 +14,22 @@ squash-merged, and Cloudflare deploys whatever lands. The ruleset requires two c
 | `check` | `check` | `npm ci`, typecheck, lint, the tests, the production build, the bundle budgets (`npm run size`, [below](#bundle-budgets)), then the code the build never sees (below) | about 3 min |
 | `layout` | `layout` | nothing itself: passes only if every `layout` slice did | seconds |
 
-`layout 1/8` to `layout 8/8` are the layout sweep split by route, run in parallel, `layout
-experiments` sweeps the flag-gated routes beside them in about a minute, and `layout behavior`
-checks that board filters survive a reload and Back ([below](#filters-survive-a-reload-and-back)),
-also in about a minute. `layout search-speed` types questions into the search box and fails over its
-speed budget ([below](#search-speed)). `layout seasons-1` to `seasons-8` sweep the pages a second season changes
-([below](#a-second-season)). `layout firefox-1` to `firefox-8`, `zoom-1` to `zoom-4`, and
-`keyboard-1` to `keyboard-8` run the same pages in Firefox, zoomed in and by keyboard
-([below](#firefox-zoom-and-the-keyboard)). Four slices took about 9
-minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits; eight slices, and the
-loading-shift check at the default text size only, brought that down without shortening a wait.
-A slice takes 2 to 6 minutes, and the slowest one sets the pull request's time: 4m22s to 5m44s
-over three runs on Oct 14, 2026. **Which slice is slowest is the runner, not its routes**, so do not
+`layout 1/18` to `layout 18/18` are the layout sweep split by route, run in parallel, and each
+runs every pass over its routes in turn, one step per pass: the default sweep, the pages a second
+season changes ([below](#a-second-season)), then the same pages in Firefox, zoomed in and by keyboard
+([below](#firefox-zoom-and-the-keyboard)). `layout extras` runs the passes that name their own
+routes: the flag-gated routes, board filters surviving a reload and Back
+([below](#filters-survive-a-reload-and-back)), `npm run shot`, and search speed on a production
+build ([below](#search-speed)). A step after a failed one still runs, so one red pass does not
+hide the others.
+
+**Nineteen slices, because a public repository runs 20 jobs at once.** Until Dec 2026 each pass
+had slices of its own, 39 in all, so half of every run's slices queued behind the other half: on
+Dec 1, 2026 a sweep whose slowest slice took 9 minutes took 17 to 28. Nineteen and `check` fit in
+one wave, pay the setup (`npm ci`, the dev server) 19 times rather than 39, and let four passes
+share the routes the dev server has already transformed. Raise the count only while `check`, the
+slices and `changes` still fit in 20; past that, the wave splits again. Four slices took about 9
+minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits, which stay as they are. **Which slice is slowest is the runner, not its routes**, so do not
 rebalance the slices by route. The same routes took 2m54s and 5m44s on two runs, every route costs
 between about 80 and 150 seconds, and a route's cost on one run barely predicts its cost on the next
 (correlation 0.31 across 45 routes). The `layout` job exists because a matrix reports one check per slice under its own
@@ -37,9 +41,15 @@ you rename the check the ruleset waits for**, so every pull request waits foreve
 files, and if every one is under `docs/`, `scripts/`, `.github/` or `supabase/`, or ends in `.md`,
 each slice skips its steps and reports success, so `layout` goes green with `check` in about 3
 minutes. Four paths in those folders always sweep: `scripts/layout-sweep.mjs`,
-`scripts/shot.mjs` (the behavior slice runs it), `scripts/fixtures/`, and `.github/workflows/ci.yml`. Anything else, a new top-level folder included,
-counts as UI until the list says otherwise. A renamed file counts under its old name too, and a push
-to `main` always sweeps. The slices skip their steps rather than the whole job on purpose: a skipped
+`scripts/shot.mjs` (the extras slice runs it), `scripts/fixtures/`, and `.github/workflows/ci.yml`. Anything else, a new top-level folder included,
+counts as UI until the list says otherwise. A renamed file counts under its old name too.
+
+**A push to `main` that a merged pull request made sweeps only if that pull request's sweep saw other
+code.** A pull request's run checks its branch merged onto `main` as it stood when the run began, so
+when the merge's parent had landed before the pull request's last passing run, the squash commit is
+the tree that run swept, and a second sweep could only repeat it (80 of 200 runs in Nov 2026 were
+such pushes). Otherwise, and on every push no pull request made (the scheduled jobs), it sweeps.
+`changes` prints the times it compared. The slices skip their steps rather than the whole job on purpose: a skipped
 job fails the `layout` test, and a required check that never reports leaves the pull request waiting.
 
 **The lockfile.** Every workflow runs Node 24 with npm 11, `.nvmrc` says 24, and `devEngines` in
@@ -271,8 +281,8 @@ Flags worth knowing:
 | `--record --merge` | add what the named routes fetch to the fixture, at its own clock |
 | `--baseline` | fail only on findings not in the baseline file |
 | `--routes a,b` | only these routes (leading slash optional, for Git Bash) |
-| `--shard i/n` | every n-th route from the i-th (CI runs `1/8` to `8/8`) |
-| `--experiments` | with the experiments flag on; CI sweeps the flagged routes this way in the `layout experiments` slice |
+| `--shard i/n` | every n-th route from the i-th (CI runs `1/18` to `18/18`) |
+| `--experiments` | with the experiments flag on; CI sweeps the flagged routes this way in the `layout extras` slice |
 | `--cpu 4` | slow Chrome down to CI's speed |
 | `--shots dir` | save the before and after frame of every case that shifts |
 | `--behavior` | the filter check below, in place of the layout checks |
@@ -301,7 +311,7 @@ recap, the ones with a season menu on the default year, on `season=2026` and on 
 Home: it picks its season or offseason shape by the calendar, and the fixture's clock is the
 offseason while the fake 2027 has played games, a mix no reader meets. All
 the checks run, the wrapped-row one included, so a control the wider "All seasons" pill pushes onto
-a second line fails it. CI runs it as `layout seasons-1` to `seasons-8`. Its reads are in the same
+a second line fails it. CI runs it as a step of each `layout` slice. Its reads are in the same
 fixture; a page that starts reading something new for 2027 records with
 
 ```bash
@@ -310,7 +320,7 @@ npm run sweep -- --seasons --record --merge --text default
 
 ## Search speed
 
-`npm run sweep -- --replay --search-speed --base <a vite preview>` (the `layout search-speed`
+`npm run sweep -- --replay --search-speed --base <a vite preview>` (a step of the `layout extras`
 slice) opens WPBL Home at 1440px and again as a phone at 375px, opens the search box ("/" on a
 desktop, a tap on the icon on a phone), types `SEARCH_PHRASES` into it a key at a time, and fails a
 phrase over `SEARCH_BUDGET`: the main-thread work per key (Chrome's `TaskDuration`, script, style,
@@ -371,7 +381,7 @@ does on purpose. Not in CI yet: CI's builds have no data. The report lands in
 
 ## Filters survive a reload and Back
 
-`npm run sweep -- --replay --behavior` (the `layout behavior` slice) opens every stats board in
+`npm run sweep -- --replay --behavior` (a step of the `layout extras` slice) opens every stats board in
 `BEHAVIOR_BOARDS` at 1440px, changes its filters, and checks they all hold after a reload, after
 following a link elsewhere in the app and going Back, and after leaving the page and going Back.
 A board's state is every pressed control and every select's value, plus the address with its
@@ -410,10 +420,9 @@ Chrome window at four widths never sees:
   into the dialog, and Escape must close it and return focus to the control. A page not in front
   has no focus, so Chrome's pages run with focus emulation and Firefox's are brought forward.
 
-CI runs them as `layout firefox-1` to `firefox-8`, `layout zoom-1` to `zoom-4`, and `layout
-keyboard-1` to `keyboard-8`, all from the same fixture. The keyboard pass is the slow one, about 9s a
-page load (up to 150 Tab stops, each screenshotted focused and blurred), so two slices ran past the
-job's 12 minutes; the zoom pass took 9 and 12 minutes in two slices and now runs in four. On Linux, CI passes the runner's Firefox by path (`SWEEP_FIREFOX`): the
+CI runs each as a step of every `layout` slice, all from the same fixture. The keyboard pass is
+the slow one per page, about 9s a page load (up to 150 Tab stops, each screenshotted focused and
+blurred). On Linux, CI passes the runner's Firefox by path (`SWEEP_FIREFOX`): the
 `moz-firefox` channel looks only at `/snap/bin/firefox`, and the runner's is not a snap.
 
 ## Looking at a page without the preview pane
@@ -428,7 +437,7 @@ npm run shot -- /mlb/standings 1440 --theme dark --full
 ```
 
 `--theme light|dark`, `--full` (the whole page), `--text large`, `--out <file>`, `--base <url>`.
-The `layout behavior` slice runs two of these against the placeholder database and keeps them as
+The `layout extras` slice runs two of these against the placeholder database and keeps them as
 the `page-shots` artifact.
 
 ## When the layout job fails and your machine is clean

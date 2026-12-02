@@ -72,7 +72,7 @@ jobs:
       # .ts ones (the same esbuild call their npm scripts make, so a bad import fails here).
       - name: Cron scripts
         run: |
-          for f in scripts/*.mjs; do node --check "$f" || exit 1; done
+          for f in scripts/*.mjs scripts/lib/*.mjs; do node --check "$f" || exit 1; done
           npx esbuild "scripts/*.ts" --bundle --platform=node --format=esm --packages=external --outdir=node_modules/.cache/scripts-check --log-level=warning
 
       # wpbl-ingest loads the recap engine from src/ under Deno, which resolves imports literally:
@@ -106,12 +106,21 @@ jobs:
   # on a page. Everything not listed as safe counts as UI, so a new folder is swept until someone
   # decides otherwise; the sweep itself, its fixtures and this file are always swept. Read from the
   # API rather than a deep clone, and a renamed file counts under both names, so moving a page
-  # into docs/ is still a change to src/. A push to `main` always sweeps. `scripts/shot.mjs` counts
-  # as the sweep, since the behavior slice runs it.
+  # into docs/ is still a change to src/. `scripts/shot.mjs` counts as the sweep, since the extras
+  # slice runs it.
+  #
+  # A PUSH TO `main` FROM A MERGED PULL REQUEST SWEEPS ONLY IF THE PULL REQUEST'S SWEEP SAW
+  # DIFFERENT CODE. A pull request's run checks its branch merged onto `main` as it stood when the
+  # run started; if that `main` is the merge's parent, the squash commit is the same tree, and a
+  # second sweep could only repeat the answer (80 of 200 runs in Nov 2026 were these, every one a
+  # full sweep queued in front of open pull requests). So the push sweeps unless the parent
+  # landed before the pull request's last passing run began. A push no pull request made (the
+  # scheduled jobs that commit to `main`) always sweeps.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       pull-requests: read
     outputs:
@@ -121,8 +130,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          if [ "${{ github.event_name }}" != pull_request ]; then echo sweep=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "${{ github.event_name }}" != pull_request ]; then
+            sweep=true
+            head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "map(select(.merged_at and .merge_commit_sha == \"$SHA\"))[0].head.sha // empty" || true)
+            parent=$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[0].sha' || true)
+            if [ -n "$head" ] && [ -n "$parent" ]; then
+              # When the parent reached `main`: its own push run. ISO times compare as strings.
+              landed=$(gh api "repos/$REPO/actions/runs?head_sha=$parent&event=push" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml") | .created_at] | min // empty' || true)
+              tested=$(gh api "repos/$REPO/actions/runs?head_sha=$head&event=pull_request&status=success" --jq '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml") | .created_at] | max // empty' || true)
+              echo "pull request head $head, parent $parent landed $landed, last passing run $tested"
+              if [ -n "$landed" ] && [ -n "$tested" ] && [[ "$tested" > "$landed" ]]; then sweep=false; fi
+            fi
+            echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"; exit 0
+          fi
           gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
           cat files.txt
@@ -142,56 +165,59 @@ jobs:
   # the skeleton check needs ?devSlow, which only exists in a dev build; with every response served
   # from scripts/fixtures/, because this job holds no key and must not read the real database.
   #
-  # EIGHT SLICES IN PARALLEL, by route (--shard). On one runner this was the slowest check on every
-  # pull request, about 13 minutes against 4 for `check`. Four slices still took about 9 minutes
-  # each (Oct 14, 2026), nearly all of it the sweep's fixed waits, which stay as they are because
-  # they are what catch loading phases on this slower runner (docs/CI.md). Setup is about 25
-  # seconds a slice, so halving the routes per slice nearly halves the wall clock.
+  # EIGHTEEN SLICES BY ROUTE, EACH RUNNING EVERY PASS ON ITS ROUTES, plus one for the passes that
+  # name their own routes. Until Dec 2026 each pass had slices of its own, 39 jobs in all, and a
+  # public repository runs 20 jobs at a time: half of every pull request's slices waited for the
+  # first half to finish, so a sweep whose slowest slice took 9 minutes took 17 to 28 (two runs on
+  # Dec 1, 2026, with 40 and 21 jobs queued over 2 minutes). Nineteen slices and `check` fit in
+  # one wave. It also pays the setup (checkout, `npm ci`, the dev server) 19 times rather than 39,
+  # about a minute each, and the default, Firefox, zoom and keyboard passes share their routes
+  # (`--shard i/18` picks the same ones from the same list), so the dev server transforms each
+  # route once for four passes. The fixed waits in the sweep stay as they are: they are what catch
+  # loading phases on this slower runner (docs/CI.md).
   #
-  # The experiments sweep is its own slice rather than a second step in the first. As a step it ran
-  # after shard 1's own sweep, already the longest of the slices, and added its 35 seconds to the
-  # slowest path through every pull request; alone it finishes well before any of them.
+  # Each pass is its own step, and a step after a failed one still runs (`success() || failure()`,
+  # which is `always()` short of a canceled run), so one red pass does not hide the others until
+  # the rerun.
   #
-  # The behavior slice is the sweep's --behavior pass: on every stats board, set the filters,
-  # reload, leave and come Back, and fail if one was lost (sportydolphin/fun#201 fixed WPBL's after
-  # a reload dropped them, with nothing failing). Its own slice for the same reason as experiments:
-  # about a minute, alone. It also takes two `npm run shot` pictures, so the command that replaces
-  # the preview pane is known to work on Linux, and keeps them as an artifact to look at.
+  # THE PASSES. The default one sweeps every page; --seasons sweeps the pages a season menu changes
+  # against the dev fake 2027, on the default year, on 2026 and on every season, since the league
+  # has one season until spring 2027 and the two-season layouts would otherwise first be looked at
+  # by a reader; Firefox, zoom and keyboard are docs/CI.md, "Firefox, zoom and the keyboard".
   #
-  # The eight seasons slices sweep every page with a season menu against the dev fake 2027 (--seasons):
-  # each Stats board, Standings, the teams and a series, on the default year, on 2026 and on every
-  # season. The league has one season until spring 2027, so without them the two-season layouts (the
-  # menu, "All seasons", a Year column, years on dates) would first be looked at by a reader. Eight,
-  # because each case first loads the schedule page to build the fake year, so a seasons case costs
-  # more than a regular one: two slices ran past the 12-minute limit, and six ran 8 to 12 minutes,
-  # the slowest finishing four seconds after the limit (Nov 21, 2026).
+  # THE EXTRAS SLICE. The experiments sweep names its routes. The behavior pass is the sweep's
+  # --behavior: on every stats board, set the filters, reload, leave and come Back, and fail if one
+  # was lost (sportydolphin/fun#201 fixed WPBL's after a reload dropped them, with nothing failing).
+  # It also takes two `npm run shot` pictures, so the command that replaces the preview pane is
+  # known to work on Linux, and keeps them as an artifact. Search speed runs last, on a production
+  # build, with the dev server stopped so it measures the search box alone.
   #
-  # SKIPPED STEP BY STEP, NOT AS A JOB, when `changes` says the pull request touches no UI. A
-  # skipped job reports `skipped`, which fails the `layout` test below; a job whose steps all skip
-  # reports success, so `layout` still goes green and the pull request still merges.
+  # SKIPPED STEP BY STEP, NOT AS A JOB, when `changes` says there is nothing to sweep. A skipped
+  # job reports `skipped`, which fails the `layout` test below; a job whose steps all skip reports
+  # success, so `layout` still goes green and the pull request still merges.
   #
-  # 12 minutes is about twice the slowest slice (5.4 in early November 2026). Shard 6/8 once hung
-  # for 14 minutes before it failed and needed a rerun; at 25 a stall held the pull request for
-  # longer than the whole sweep takes. Raise it with the slices, never to cover a hang.
+  # 24 minutes is about twice the slowest slice: before the slices were merged the slowest single
+  # pass ran 9.2 minutes, and a slice now runs a little under two of those (Dec 2026). Shard 6/8
+  # once hung for 14 minutes before it failed and needed a rerun, so this is not a margin for a
+  # hang: raise it with the slices, never to cover one.
   layout-shard:
-    name: layout ${{ matrix.shard }}${{ !contains(matrix.shard, '-') && matrix.shard != 'experiments' && matrix.shard != 'behavior' && '/8' || '' }}
+    name: layout ${{ matrix.shard }}${{ matrix.shard != 'extras' && '/18' || '' }}
     needs: changes
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 24
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, experiments, behavior, search-speed, seasons-1, seasons-2, seasons-3, seasons-4, seasons-5, seasons-6, seasons-7, seasons-8,
-          firefox-1, firefox-2, firefox-3, firefox-4, firefox-5, firefox-6, firefox-7, firefox-8, zoom-1, zoom-2, zoom-3, zoom-4,
-          keyboard-1, keyboard-2, keyboard-3, keyboard-4, keyboard-5, keyboard-6, keyboard-7, keyboard-8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, extras]
     env:
       SWEEP: ${{ needs.changes.outputs.sweep }}
+      SHARD: ${{ matrix.shard }}
       VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
       VITE_SUPABASE_ANON_KEY: 'sweep-anon-key'
       VITE_VAPID_PUBLIC_KEY: 'sweep-vapid-key'
     steps:
       - if: ${{ env.SWEEP != 'true' }}
-        run: echo "No UI change in this pull request, so no sweep (the changes job lists why)."
+        run: echo "Nothing to sweep (the changes job lists why)."
 
       - if: ${{ env.SWEEP == 'true' }}
         uses: actions/checkout@v7
@@ -205,88 +231,81 @@ jobs:
         run: npm ci
 
       - name: Start the dev server
-        if: ${{ env.SWEEP == 'true' && matrix.shard != 'search-speed' }}
+        id: server
+        if: ${{ env.SWEEP == 'true' }}
         run: |
           nohup npx vite --port 5173 --strictPort > vite.log 2>&1 &
           for i in $(seq 60); do curl -sf http://localhost:5173/ > /dev/null && exit 0; sleep 1; done
           cat vite.log; exit 1
 
       - name: Sweep
-        if: ${{ env.SWEEP == 'true' && !contains(matrix.shard, '-') && matrix.shard != 'experiments' && matrix.shard != 'behavior' }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --shard ${{ matrix.shard }}/8
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --shard "$SHARD/18"
 
       - name: Sweep with a second season
-        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'seasons') }}
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --seasons --shard "${SHARD#seasons-}/8"
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --seasons --shard "$SHARD/18"
 
-      # The one place a flag-gated layout gets looked at. Name the routes that draw something
-      # behind the flag; as of this writing that is the steal card on Run value, and nothing else.
-      - name: Sweep with experiments on
-        if: ${{ env.SWEEP == 'true' && matrix.shard == 'experiments' }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --routes /wpbl/stats?board=runs
-
-      # FIREFOX, ZOOM AND THE KEYBOARD (docs/CI.md, "Firefox, zoom and the keyboard"). Firefox is the
-      # runner's own, driven over WebDriver BiDi; no loading-shift check there, since its timing is
-      # Chrome's and the skeletons are the same markup in both.
+      # Firefox is the runner's own, driven over WebDriver BiDi; no loading-shift check there, since
+      # its timing is Chrome's and the skeletons are the same markup in both.
       - name: Sweep in Firefox
-        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'firefox') }}
-        env:
-          SHARD: ${{ matrix.shard }}
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         # BY PATH: Playwright's moz-firefox channel looks only at /snap/bin/firefox on Linux, and the
         # runner's Firefox is not a snap, so every slice failed to launch (Dec 1, 2026).
         run: |
           export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
           echo "$SWEEP_FIREFOX"; firefox --version
-          npm run sweep -- --replay --baseline --browser firefox --shard "${SHARD#firefox-}/8"
+          npm run sweep -- --replay --baseline --browser firefox --shard "$SHARD/18"
 
       - name: Sweep zoomed in
-        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'zoom') }}
-        env:
-          SHARD: ${{ matrix.shard }}
-        # Four slices: two took 9 and 12 minutes against the job's 12 (Dec 1, 2026).
-        run: npm run sweep -- --replay --baseline --zoom --shard "${SHARD#zoom-}/4"
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
+        run: npm run sweep -- --replay --baseline --zoom --shard "$SHARD/18"
 
       - name: Every page by keyboard
-        if: ${{ env.SWEEP == 'true' && startsWith(matrix.shard, 'keyboard') }}
-        env:
-          SHARD: ${{ matrix.shard }}
-        # Eight slices: each case tabs up to 150 stops and screenshots each twice, about 9s a page
-        # load locally, so two slices of 80 loads ran past the job's 12 minutes (Dec 1, 2026).
-        run: npm run sweep -- --replay --keyboard --shard "${SHARD#keyboard-}/8"
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
+        run: npm run sweep -- --replay --keyboard --shard "$SHARD/18"
+
+      # The one place a flag-gated layout gets looked at. Name the routes that draw something
+      # behind the flag; as of this writing that is the steal card on Run value, and nothing else.
+      - name: Sweep with experiments on
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --routes /wpbl/stats?board=runs
 
       - name: Filters survive a reload and Back
-        if: ${{ env.SWEEP == 'true' && matrix.shard == 'behavior' }}
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
         run: npm run sweep -- --replay --behavior
-
-      # On a PRODUCTION build: the dev server's React is many times slower and would measure React,
-      # not the search box. At 1x: the runner is already about half a fast desktop's speed.
-      - name: Start a production build
-        if: ${{ env.SWEEP == 'true' && matrix.shard == 'search-speed' }}
-        run: |
-          npx vite build
-          nohup npx vite preview --port 4173 --strictPort > vite.log 2>&1 &
-          for i in $(seq 60); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
-          cat vite.log; exit 1
-
-      - name: Search speed
-        if: ${{ env.SWEEP == 'true' && matrix.shard == 'search-speed' }}
-        run: npm run sweep -- --replay --search-speed --base http://localhost:4173
 
       # Against the placeholder database, so the pages are empty states: this proves the command,
       # not the pages. The pictures are the artifact `page-shots`.
       - name: Shot
-        if: ${{ env.SWEEP == 'true' && matrix.shard == 'behavior' }}
+        id: shot
+        if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
         run: |
           npm run shot -- /wpbl/stats 375
           npm run shot -- /mlb/standings 1440 --theme dark
-      - if: ${{ env.SWEEP == 'true' && matrix.shard == 'behavior' && always() }}
+      - if: ${{ (success() || failure()) && steps.shot.outcome != 'skipped' && matrix.shard == 'extras' }}
         uses: actions/upload-artifact@v7
         with:
           name: page-shots
           path: shots
           if-no-files-found: error
+
+      # On a PRODUCTION build: the dev server's React is many times slower and would measure React,
+      # not the search box. At 1x: the runner is already about half a fast desktop's speed. The dev
+      # server stops first, so nothing else on the runner is working while the keys are timed.
+      - name: Start a production build
+        id: preview
+        if: ${{ (success() || failure()) && env.SWEEP == 'true' && matrix.shard == 'extras' }}
+        run: |
+          pkill -f 'vite --port 5173' || true
+          npx vite build
+          nohup npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      - name: Search speed
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        run: npm run sweep -- --replay --search-speed --base http://localhost:4173
 
       # Both frames of every case that shifted. A shift that hangs on timing can happen on this
       # runner and on no desktop (the awards results did, Oct 2026), and the log line alone could
@@ -299,7 +318,7 @@ jobs:
           if-no-files-found: ignore
 
       - if: failure()
-        run: cat vite.log
+        run: cat vite.log preview.log 2>/dev/null || true
 
   # THE CHECK THE RULESET REQUIRES. It names `layout`, and a matrix job reports one check per
   # slice under a different name, so this job carries the name and passes only if every slice did.
