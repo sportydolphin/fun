@@ -34,6 +34,7 @@
  *   npm run search-score -- --base https://sportydolphin.fun   (main's box, without the busy signal:
  *                                                               slower and less exact)
  *   npm run search-score -- --misses                      # list the readers' misses still unanswered
+ *   npm run search-score -- --chips                       # change a chip, check the box (chips.mjs)
  *
  * READERS' MISSES join every run on their own (search-score/misses.mjs): the last twelve weeks of
  * what readers typed and left with nothing, read live from the database and never written down.
@@ -50,6 +51,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { goldQuestions } from './search-score/gold.mjs'
 import { readerMisses } from './search-score/misses.mjs'
+import { CHIP_CASES } from './search-score/chips.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -213,8 +215,72 @@ function byTag(results) {
   return [...tags].sort((a, b) => a[0].localeCompare(b[0]))
 }
 
+/**
+ * --chips: each CHIP_CASES question typed, one chip changed from its menu, and the box after it
+ * checked against the same words typed fresh (chips.mjs says why). Exits 1 on any failure.
+ */
+async function chipsPass(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const page = await ctx.newPage()
+  let section = null
+  let box = null
+  const fails = []
+  const times = []
+  const opens = []
+  for (const c of CHIP_CASES) {
+    const want = c.section ?? 'wpbl'
+    if (section !== want) { box = await openBox(page, section = want) }
+    await box.fill('')
+    await box.pressSequentially(c.q)
+    await readFinal(page)
+    const why = await (async () => {
+      const chip = page.locator(`[data-testid="cmdk-chips"] [data-chip="${c.chip}"]`)
+      // The chips come once the list is final, a render after it.
+      await chip.waitFor({ timeout: 3000 }).catch(() => {})
+      if (!(await chip.count())) return `no ${c.chip} chip (chips: ${(await page.locator('[data-testid="cmdk-chips"]').innerText().catch(() => 'none')).replace(/\n/g, ' · ')})`
+      // The menu checks each choice's words before it opens, which is the wait a reader has here.
+      const t0 = Date.now()
+      await chip.click()
+      const menu = page.locator('.MuiPopover-paper, .MuiDrawer-paper').first()
+      if (!(await menu.waitFor({ timeout: 5000 }).then(() => true, () => false))) return 'the chip opened no menu'
+      opens.push(Date.now() - t0)
+      // Past the menu's grow-in, which moves its choices under the pointer.
+      await page.waitForTimeout(400)
+      const choice = c.pick === 'Remove' ? menu.getByText('Remove', { exact: true }) : menu.getByRole('button', { name: c.pick, exact: true })
+      if (!(await choice.count())) return `no "${c.pick}" in the menu: ${(await menu.innerText()).replace(/\n+/g, ' · ').slice(0, 200)}`
+      await page.evaluate(() => { window.__scoreKeyAt = performance.now() })
+      await choice.first().click()
+      const after = await readFinal(page)
+      times.push(after.ms)
+      const text = await box.inputValue()
+      if (after.state !== 'answered' || !after.rows[0]) return `"${text}" was not answered (${after.state})`
+      const got = sig(after.rows[0])
+      if (c.want && !c.want.test(got)) return `"${text}" led with ${got}`
+      await box.fill('')
+      await box.pressSequentially(text)
+      const typed = await readFinal(page)
+      const fresh = typed.rows[0] ? sig(typed.rows[0]) : '(nothing)'
+      if (fresh !== got) return `"${text}" led with ${got} after the pick, ${fresh} typed`
+      return null
+    })().catch(e => String(e).slice(0, 200))
+    console.log(`  ${why ? 'FAIL' : 'ok  '}  ${c.section === 'mlb' ? 'mlb: ' : ''}${c.q} · ${c.chip} → ${c.pick}${why ? `\n        ${why}` : ''}`)
+    if (why) fails.push(c)
+    // A menu a failed case left open closes; the box stays for the next question.
+    if (await page.locator('.MuiPopover-paper, .MuiDrawer-paper').count()) await page.keyboard.press('Escape').catch(() => {})
+    if (!(await box.isVisible().catch(() => false))) section = null
+  }
+  await ctx.close()
+  console.log(`\nChips: ${CHIP_CASES.length - fails.length} of ${CHIP_CASES.length} · a menu open in ${quant(opens, 0.5)}ms median, ${Math.max(0, ...opens)}ms slowest · after a pick, settled in ${quant(times, 0.5)}ms median, ${quant(times, 0.9)}ms p90`)
+  return fails.length
+}
+
 async function main() {
   const browser = await chromium.launch(process.env.SCORE_CHROME ? { executablePath: process.env.SCORE_CHROME } : { channel: 'chrome' })
+  if (flag('chips')) {
+    const failed = await chipsPass(browser)
+    await browser.close()
+    process.exit(failed ? 1 : 0)
+  }
   // Each section's questions together, so a worker reopens the box only when the section changes.
   const queue = [...gold].sort((a, b) => (a.section === 'mlb') - (b.section === 'mlb'))
   const results = []

@@ -154,9 +154,11 @@ stashed, undecided.
      2027 season".*
    - ✅ search measured and smoothed (Dec 1, v1.295.0 to v1.297.0, #401 to #404): the scorecard
      (`npm run search-score`), 734 questions at 99.5% on the right row first, dead keys 10.4% to 3.3%.
-     The question openers and the four known gaps followed (v1.298.0). Next, in order: the weekly misses into the question set, and MLB questions; speed in Firefox and
-     WebKit, field INP, snapshots and screen-reader checks; then the reading as chips and the answer in
-     the box. *ROADMAP-WPBL, "Search: the best on any stats site".*
+     The question openers and the four known gaps followed (v1.298.0). Then the weekly misses into
+     the question set, MLB questions, speed in Firefox and WebKit, field INP, snapshots and
+     screen-reader checks (Dec 2, #423 to #425), related questions (v1.304.0) and the reading as chips
+     (v1.305.0). Next: the answer in the box, then comparisons and lists. *ROADMAP-WPBL, "Search: the
+     best on any stats site".*
    - ~~the feed rehearsal~~ ✅ built Nov 6 as `npm run rehearse`: the whole feed through the ingest's
      own transforms, diffed with `archive/` and no database writes. 2026 matches row for row; TrackMan's
      `/activity` now wants an API key. Run it again when the feed wakes;

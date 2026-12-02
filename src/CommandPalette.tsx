@@ -19,6 +19,9 @@ import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
 import { VISUALLY_HIDDEN } from './ui/heading'
 import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } from './SearchPreviewPane'
+import { CHIPS_SX, QuestionChipsBar, type ChipPick } from './ui/searchChipsBar'
+import { boxTopHref, type ChipReading } from './searchChips'
+import { CURRENT_SEASON } from './mlb/constants'
 import { WPBL_NAV, WPBL_AWARDS_PATH, wpblPathFor } from './wpbl/routes'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE } from './mlb/routes'
@@ -125,6 +128,9 @@ interface Item {
   /** A closest reading's ranking, for its board card: the typed text's own rankings are in
    *  `leaderAsks`, which the closest readings (read only on a miss) are not. */
   leaderAsk?: LeaderAsk
+  /** The stat question the row answers, as the parser read it: the chips under the field say it,
+   *  piece by piece (src/searchChips.ts). */
+  reading?: ChipReading
   /** What the row shows when its group's label already says the rest: "Pitching games" under
    *  "Kelsie Whitmore vs Hunters". `title` stays whole for Recent, /admin and a screen reader. */
   shortTitle?: string
@@ -695,7 +701,7 @@ const ROW_CSS = (t: Theme) => ({
 
 /** The stylesheet above, once per mount of the box; a theme change still redraws it (context). */
 const PaletteStyles = React.memo(function PaletteStyles() {
-  return <GlobalStyles styles={(t: Theme) => t.unstable_sx({ ...PALETTE_SX, ...ROW_CSS(t), ...STRIP_SX })} />
+  return <GlobalStyles styles={(t: Theme) => t.unstable_sx({ ...PALETTE_SX, ...ROW_CSS(t), ...STRIP_SX, ...CHIPS_SX })} />
 })
 
 // The paper's opening: A SHORT DROP INTO PLACE above a phone. Not on a phone: the keyboard rises in
@@ -725,7 +731,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -770,6 +776,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   resolveLinkPreview?: SearchBridgeState['resolveLinkPreview']
   /** How many seasons the section has on record, from the search bridge. */
   seasonCount?: number | null
+  /** Which, newest first, for the season chip. MLB's are the calendar's. */
+  seasons?: readonly number[] | null
   /** The site's own actions (theme, settings, feedback), from the shell. */
   actions?: PaletteAction[]
   /** What was typed between the key that opened the box and the box being there to take it (the
@@ -800,6 +808,7 @@ export default function CommandPalette({ open, onClose, section, results: result
 
   // Read at close, which runs from an effect cleanup, after this render's values are gone.
   const pickedRef = useRef(false)
+  const chipEdits = useRef(0)
   const closeState = useRef<{ typed: number; shown: number; q?: string }>({ typed: 0, shown: 0 })
 
   // A fresh box on every open. On the way out: the shared query cleared, or the next section to
@@ -817,6 +826,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     }
     setRecentQs(getRecentQuestions(section)); setRowPicks(getRowPicks(section))
     pickedRef.current = false
+    chipEdits.current = 0
     return () => {
       if (!pickedRef.current) {
         track(EVENTS.COMMAND_PALETTE_DISMISSED, { section, ...closeState.current })
@@ -1200,7 +1210,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const leaders: Item[] = paAsk ? [] : [...positionRanks, ...leaderRows.map(s => {
       const p = peek[s.key] ?? undefined
       return {
-        key: s.key, kind: 'leader', title: s.title, href: s.href, completes: s.completes,
+        key: s.key, kind: 'leader', title: s.title, href: s.href, completes: s.completes, reading: { kind: 'leader', p: s.parsed },
         // The answer on its line, then which table it opens and which year. The year the leader was
         // read for wins over the guess made before it.
         answer: p ? peekText(p) : undefined, pending: !!resolveLeader && !(s.key in peek),
@@ -1299,7 +1309,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       : []
     const finder: Item[] = findReadings.map(s => ({
       key: s.key, kind: 'finder', title: s.title, subtitle: `Find · ${s.subtitle}`, href: s.href,
-      completes: (s as { completes?: string }).completes,
+      completes: (s as { completes?: string }).completes, reading: { kind: 'find', p: s.parsed },
       icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => {
         track(EVENTS.SEARCH_FINDER_PICKED, {
@@ -1315,6 +1325,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const named = playerQs?.value ?? []
     const playerItem = (r: PlayerQuestionRow): Item => ({
       key: r.key, kind: 'finder', title: r.title, subtitle: `Find · ${r.subtitle}`, href: r.href,
+      ...(r.reading ? { reading: { kind: 'find' as const, p: r.reading } } : {}),
       icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: playerQs!.stale,
     })
     const matchupRows = named.filter(r => r.matchup).map(playerItem)
@@ -1692,6 +1703,8 @@ export default function CommandPalette({ open, onClose, section, results: result
       // Taken from a miss's closest readings: the word it ignored is the reader's, so only the fact.
       ...(item.closest ? { closest: true } : {}),
       ...(item.related ? { related: true } : {}),
+      // Asked by changing the chips under the field, and how many times, before this pick.
+      ...(chipEdits.current ? { chips: chipEdits.current } : {}),
     })
     if (item.kind === 'example') { item.onOpen(); return }
     // Into Recent: a question by its link, a player or team by when it was opened.
@@ -1751,6 +1764,13 @@ export default function CommandPalette({ open, onClose, section, results: result
     // TAB COMPLETES: the lit row's name goes into the box, so "whit" Tab is "Kelsie Whitmore" and the
     // reader can go on to type " avg" or " game log" after it. Only while something is typed, and
     // never Shift+Tab, so the key still leaves the box when there is nothing to complete.
+    // A STAT QUESTION ASKED IN FULL TABS TO ITS CHIPS: its row's title is the board's statement of it
+    // ("Home runs at least 2"), which written into the box would only say the question again worse,
+    // and the chips are the way to change it without the mouse.
+    else if (e.key === 'Tab' && !e.shiftKey && chipReading && flat[current]?.reading && !flat[current].completes) {
+      const chip = document.querySelector<HTMLElement>('.cmdk-chip')
+      if (chip) { e.preventDefault(); chip.focus() }
+    }
     else if (e.key === 'Tab' && !e.shiftKey && !behind && text.trim() && answered && flat[current] && flat[current].title.toLowerCase() !== text.trim().toLowerCase()) {
       e.preventDefault()
       // A row a finished question answers writes the question, "inher" Tab is "inherited runners";
@@ -1782,6 +1802,42 @@ export default function CommandPalette({ open, onClose, section, results: result
   // without it the scorecard graded whatever a key ago left on screen.
   const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale)
     || [...heldWaiting.values()].some(Boolean))
+
+  // THE QUESTION AS CHIPS (src/searchChips.ts): the lit row's reading, once the list is the answer to
+  // this text, and held through the keys after it, so the bar does not blink out and back on every
+  // letter. Kept by its words, since the rows are rebuilt each render.
+  // Only a row that answers the words as typed: one answering a finish of them ("s" lights "Most
+  // strikeouts") would put chips on a question nobody has asked yet, and blink them in and out under
+  // the letters of a name.
+  const litReading = (!litItem?.completes && litItem?.reading) || null
+  const litReadingKey = litReading ? JSON.stringify(litReading) : ''
+  const [chipReading, setChipReading] = useState<{ key: string; reading: ChipReading } | null>(null)
+  useEffect(() => {
+    if (!typedText) { setChipReading(null); return }
+    if (busy) return
+    setChipReading(was => (was?.key === litReadingKey ? was : litReading ? { key: litReadingKey, reading: litReading } : null))
+    // litReading is litReadingKey's object; the key says when it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, typedText, litReadingKey])
+  // MLB's are the calendar's ten latest, which its Find and tables both read; WPBL's come with its data.
+  const chipSeasons = useMemo(() => (section === 'mlb' ? Array.from({ length: 10 }, (_, i) => CURRENT_SEASON - i) : seasons ?? []), [seasons, section])
+  // The row the box would lead with for a chip's new words: the section's player questions too, which
+  // only it can read.
+  const chipTop = useCallback(async (t: string) => {
+    const named = resolvePlayerQuestion && t.trim().split(/\s+/).length >= 2 ? await resolvePlayerQuestion(t) : []
+    return boxTopHref(section, t, named, seasonCount ?? undefined)
+  }, [section, resolvePlayerQuestion, seasonCount])
+  const onChipPick = (p: ChipPick) => {
+    chipEdits.current += 1
+    change(p.text)
+    // Back to the field, at the end of the new words, so typing goes on from them. After the menu
+    // is gone: while it is still there its focus trap takes focus straight back, and then it unmounts.
+    setTimeout(() => {
+      const el = inputRef.current
+      el?.focus()
+      el?.setSelectionRange(p.text.length, p.text.length)
+    })
+  }
   const listState = !typedText ? 'idle' : answered ? 'answered' : carrying ? 'carried' : flat.some(i => i.closest) ? 'closest' : 'miss'
   // WHAT A SCREEN READER HEARS AFTER A KEY (Dec 2, 2026). The lit row is read through the
   // combobox's active descendant, but nothing said how many rows there were or that there were none:
@@ -1853,6 +1909,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         </div>
         {closeButton}
       </div>
+      {chipReading && <QuestionChipsBar section={section} reading={chipReading.reading} seasons={chipSeasons} top={chipTop} onPick={onChipPick} />}
       <div className="cmdk-body">
       <div className="cmdk-scroll">
         {empty && (

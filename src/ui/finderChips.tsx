@@ -45,13 +45,18 @@ const fieldSx = {
  * where a popover would cover the chip it came from and leave no room for a list. Not a
  * SwipeableDrawer, whose cancelable touch listener makes the list inside it scroll late (src/CLAUDE.md).
  */
-export function ChipSurface({ anchor, open, onClose, title, count, children }: {
+export function ChipSurface({ anchor, open, onClose, title, count, zIndex, keepFocus = false, children }: {
   anchor: HTMLElement | null
   open: boolean
   onClose: () => void
   title: string
   /** The answer as it stands, "23 games", said as the edits land. */
   count?: string
+  /** Over a surface that is itself above MUI's modals: the search box sits at 1900. */
+  zIndex?: number
+  /** Leave focus where the pick put it, rather than handing it back to the chip on close: the
+   *  search box's chips send it to the field. */
+  keepFocus?: boolean
   children: React.ReactNode
 }) {
   const theme = useTheme()
@@ -68,7 +73,7 @@ export function ChipSurface({ anchor, open, onClose, title, count, children }: {
   const paper = { bgcolor: 'background.raised', border: '1px solid', borderColor: 'outline' } as const
   if (phone) {
     return (
-      <Drawer anchor="bottom" open={open} onClose={onClose}
+      <Drawer anchor="bottom" open={open} onClose={onClose} sx={zIndex ? { zIndex } : undefined} disableRestoreFocus={keepFocus}
         slotProps={{ paper: { 'aria-label': title, sx: {
           ...paper, borderBottom: 'none', borderTopLeftRadius: 16, borderTopRightRadius: 16,
           maxHeight: '85vh', pb: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
@@ -78,7 +83,7 @@ export function ChipSurface({ anchor, open, onClose, title, count, children }: {
     )
   }
   return (
-    <Popover open={open && !!anchor} anchorEl={anchor} onClose={onClose}
+    <Popover open={open && !!anchor} anchorEl={anchor} onClose={onClose} sx={zIndex ? { zIndex } : undefined} disableRestoreFocus={keepFocus}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} transformOrigin={{ vertical: 'top', horizontal: 'left' }}
       slotProps={{ paper: { 'aria-label': title, sx: {
         ...paper, mt: 0.75, p: 2, borderRadius: 2,

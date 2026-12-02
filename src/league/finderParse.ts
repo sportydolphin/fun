@@ -754,7 +754,7 @@ const INN_PHRASES: { re: RegExp; condition: (m: string[], regulation: number) =>
       return { field: 'inn', op: later ? 'gte' : earlier ? 'lte' : 'eq', value: v }
     } },
 ]
-const EVENT_LEAN: Record<string, FinderBoardSide> = { so: 'pitching', hr: 'hitting', hrrow: 'hitting', h: 'hitting', '2b': 'hitting', '3b': 'hitting', bb: 'hitting', hbp: 'hitting',
+const EVENT_LEAN: Record<string, FinderBoardSide> = { so: 'pitching', hr: 'hitting', hrrow: 'hitting', h: 'hitting', '2b': 'hitting', '3b': 'hitting', xbh: 'hitting', bb: 'hitting', hbp: 'hitting',
   leadoff: 'hitting', ph: 'hitting', bunt: 'hitting', ifh: 'hitting', hitrow: 'hitting', '1b': 'hitting', runs: 'hitting', rbi: 'hitting' }
 // The events a plate appearance can be, as words with no number beside them.
 const PA_EVENT_WORDS: { re: RegExp; field: string }[] = [
@@ -765,6 +765,9 @@ const PA_EVENT_WORDS: { re: RegExp; field: string }[] = [
   { re: /(?<![a-z])doubles?(?![a-z])/g, field: '2b' },
   { re: /(?<![a-z])triples?(?![a-z])/g, field: '3b' },
   { re: /(?<![a-z])singles?(?![a-z])/g, field: '1b' },
+  // BEFORE "hit": "extra base hits with risp" was every hit with a runner in scoring position, and
+  // "xbh with risp" every plate appearance with one, both answered as if asked (Dec 2, 2026).
+  { re: /(?<![a-z])(?:extra[\s-]?base hits?|xbhs?)(?![a-z])/g, field: 'xbh' },
   { re: /(?<![a-z])hits?(?![a-z])/g, field: 'h' },
   // A plate appearance's RBI are the scorer's ("two-out rbi"), never the runs on the play: an error or a
   // double play scores runs nobody drove in (`PlateAppearanceLine.rbi`).
@@ -1527,7 +1530,10 @@ export function parseFinderText(
     // summed from those, and the plate appearances themselves, where each condition is one a single
     // trip to the plate can meet. A game or an inning mixes arms, so it is no reading.
     if (cuts.hand) {
-      const paOk = plays && conditions.every(c => c.op === 'lte' || c.value <= 1)
+      // Where the trip began is no count: "hr vs lhp in the 7th or later" is an inning of 7, not seven
+      // home runs. Counted, it ruled the plate appearance out and left the question no reading at all,
+      // which the search chips found on Dec 2, 2026 adding an inning to "hr vs lhp".
+      const paOk = plays && conditions.every(c => SITUATION_KEYS.has(c.field) || c.op === 'lte' || c.value <= 1)
       grains = [
         ...(side === 'hitting' && !paHint && !inningHint && !clubHint ? [{ per: 'season' as FinderPer, bonus: 1 }] : []),
         ...(paOk && !inningHint && !clubHint ? [{ per: 'pa' as FinderPer, bonus: paHint ? 2 : 0 }] : []),

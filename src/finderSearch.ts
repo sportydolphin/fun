@@ -284,8 +284,12 @@ export function playerQuestionRows(
     return { key: `player-q-${href}`, title, subtitle: bits.join(' · '), href, matchup: q.kind === 'matchup', q }
   })
   // One player's question read at two grains, or on both sides: the grain, or the side and the grain.
+  // The reading rides along with its players' names, for the box's chips (src/searchChips.ts).
   return distinctTitles(rows, r => [GRAIN_NOUN[r.q.per], `${sideWord(r.q.side)} ${GRAIN_NOUN[r.q.per]}`], (t, q) => `${t} (${q})`)
-    .map(({ q: _q, ...row }) => row)
+    .map(({ q, ...row }) => {
+      const ids = [q.playerId, q.batterId, q.pitcherId].filter((x): x is string => !!x)
+      return { ...row, reading: { ...q, names: Object.fromEntries(ids.map(id => [id, name(id)])) } }
+    })
 }
 
 /** Every reading of `text` as a question for this section's Find board, best first. */
@@ -375,6 +379,12 @@ export function boardColumn(section: FinderSection, side: RankSide, field: strin
   return BOARD_COLUMNS[section][side][field] ?? null
 }
 
+/** Every finder field the section's table ranks on one side, in the table's order: a ranking's
+ *  stat chip offers these and nothing else, since any other field would be a ranking with no row. */
+export function boardFields(section: FinderSection, side: RankSide): string[] {
+  return Object.keys(BOARD_COLUMNS[section][side])
+}
+
 const RATES = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip'])
 
 /**
@@ -420,33 +430,38 @@ export function leaderTitle(p: ParsedLeader): string {
 }
 
 /** A ranking typed as words, as rows linking to the section's stats table sorted on that stat. */
+/** The stats table a ranking opens, or null where the section has no honest board for it. */
+export function leaderHref(section: FinderSection, p: ParsedLeader, opts: LeaderOptions = {}): string | null {
+  const sort = BOARD_COLUMNS[section][p.side][p.field]
+  if (!sort) return null
+  // MLB's tables read no postseason slice off the address, so a playoff ranking there is no row.
+  if (p.post && section === 'mlb') return null
+  if (p.career && section === 'mlb') {
+    const order = p.dir ?? (rankLowerBetter(p.side, p.field) ? 'asc' : 'desc')
+    if (p.side === 'overall' || !MLB_CAREER_RANKABLE[p.side][p.field]?.orders.includes(order)) return null
+    return mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, allTime: true }, CURRENT_SEASON)
+  }
+  if (p.career) {
+    // WPBL's table is one season at a time, which is the league's whole history only until a
+    // second season is on record. Past that, no row rather than one season called "all time".
+    if (opts.seasonCount !== 1) return null
+    const params = new URLSearchParams({ board: 'players', side: p.side, sort })
+    if (p.dir) params.set('dir', p.dir)
+    return `/wpbl/stats?${params}`
+  }
+  if (section === 'mlb') return mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, season: p.season }, CURRENT_SEASON)
+  const params = new URLSearchParams({ board: 'players', side: p.side, sort })
+  if (p.dir) params.set('dir', p.dir)
+  if (p.season) params.set('season', String(p.season))
+  if (p.post) params.set('games', 'post')
+  return `/wpbl/stats?${params}`
+}
+
 export function leaderSuggestions(section: FinderSection, text: string, opts: LeaderOptions = {}): LeaderSuggestion[] {
   const rows = parseLeaderText(text).flatMap(p => {
     const sort = BOARD_COLUMNS[section][p.side][p.field]
-    if (!sort) return []
-    let href: string
-    // MLB's tables read no postseason slice off the address, so a playoff ranking there is no row.
-    if (p.post && section === 'mlb') return []
-    if (p.career && section === 'mlb') {
-      const order = p.dir ?? (rankLowerBetter(p.side, p.field) ? 'asc' : 'desc')
-      if (p.side === 'overall' || !MLB_CAREER_RANKABLE[p.side][p.field]?.orders.includes(order)) return []
-      href = mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, allTime: true }, CURRENT_SEASON)
-    } else if (p.career) {
-      // WPBL's table is one season at a time, which is the league's whole history only until a
-      // second season is on record. Past that, no row rather than one season called "all time".
-      if (opts.seasonCount !== 1) return []
-      const params = new URLSearchParams({ board: 'players', side: p.side, sort })
-      if (p.dir) params.set('dir', p.dir)
-      href = `/wpbl/stats?${params}`
-    } else if (section === 'mlb') {
-      href = mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, season: p.season }, CURRENT_SEASON)
-    } else {
-      const params = new URLSearchParams({ board: 'players', side: p.side, sort })
-      if (p.dir) params.set('dir', p.dir)
-      if (p.season) params.set('season', String(p.season))
-      if (p.post) params.set('games', 'post')
-      href = `/wpbl/stats?${params}`
-    }
+    const href = leaderHref(section, p, opts)
+    if (!href || !sort) return []
     // The year by number wherever the shell knows it: MLB's is the calendar's, and WPBL's arrives
     // with the leader (LeaderPeek.season), which is the newest season with a final.
     const span = p.career ? (section === 'mlb' ? 'All time' : 'All time, one season so far')
