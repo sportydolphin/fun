@@ -1163,8 +1163,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    86.5% on their first run, where the hand set was at 100%, and at 100% once their gaps were fixed
    (item 8). A second batch of 31 (Dec 1) found the gaps in item 6. Next: a few hundred more, the MLB
    section, and every reader miss from `events` each week.
-3. **Speed in Firefox and WebKit** in `--search-speed`, once the Firefox sweep (#392) is on main:
-   input to paint per key, since only Chrome reports `TaskDuration`.
+3. ✅ **Speed in Firefox and WebKit** (Dec 2). `--search-speed --browser firefox | webkit`, two steps
+   of CI's extras slice: input to paint per key from Event Timing (or the frame after a keydown where
+   a WebKit has none), work and long tasks dashed, since only Chrome reports them. Firefox locally:
+   every key within 32ms, both picks ready in under 0.5s.
 4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
 5. **Snapshots and announcements**: the box's states in both themes and both widths, and the result
    count and lit row read out by a screen reader.

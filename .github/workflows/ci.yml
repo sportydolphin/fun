@@ -308,6 +308,21 @@ jobs:
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
         run: npm run sweep -- --replay --search-speed --base http://localhost:4173
 
+      # The same keys in the other two engines (Dec 2, 2026): input to paint, since only Chrome reports
+      # main-thread work. Firefox is the runner's own, found by path as in "Sweep in Firefox"; WebKit
+      # is Playwright's build, installed here with the libraries it needs.
+      - name: Search speed in Firefox
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        run: |
+          export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
+          npm run sweep -- --replay --search-speed --browser firefox --base http://localhost:4173
+
+      - name: Search speed in WebKit
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        run: |
+          npx playwright-core install --with-deps webkit
+          npm run sweep -- --replay --search-speed --browser webkit --base http://localhost:4173
+
       # Both frames of every case that shifted. A shift that hangs on timing can happen on this
       # runner and on no desktop (the awards results did, Oct 2026), and the log line alone could
       # not tell a real jump from the sweep misreading one.
