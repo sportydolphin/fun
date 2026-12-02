@@ -341,6 +341,8 @@ export default function AdminSearch() {
           ['Typo fixes', String(t.forgiving)],
           // Taken before the phrase was whole: the box finished the stat ("inh" Tab "inherited runners").
           ['Finished phrases', String(t.completed ?? 0)],
+          // Taken from the Related group under an answer: the same question at another grain.
+          ['Related', String(t.related ?? 0)],
           ['Opened, nothing typed', String(Math.max(0, t.opened - t.searches))],
         ].map(([k, v]) => (
           <Typography key={k} sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>

@@ -227,3 +227,23 @@ describe('what a screen reader hears', () => {
     await waitFor(() => expect(status).toHaveTextContent(/^No results$/), { timeout: 3000 })
   })
 })
+
+// Dec 2, 2026: under a stat answer, the same question at the other grains.
+describe('related questions', () => {
+  it('offers the single-game record and the team ranking under a season ranking', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    await user.type(screen.getByRole('combobox'), 'most home runs')
+    await waitFor(() => expect(screen.getByText('Related')).toBeInTheDocument(), { timeout: 2000 })
+    const related = screen.getAllByRole('option').filter(o => o.hasAttribute('data-related'))
+    expect(related.map(o => o.textContent)).toEqual([expect.stringMatching(/^Most home runs in a game/), expect.stringMatching(/^Most home runs by a team/)])
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Most home runs/)
+  })
+  it('offers nothing related under a name', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    await user.type(screen.getByRole('combobox'), 'standings')
+    await waitFor(() => expect(screen.getByRole('option', { name: /Standings/ })).toBeInTheDocument())
+    expect(screen.queryByText('Related')).not.toBeInTheDocument()
+  })
+})
