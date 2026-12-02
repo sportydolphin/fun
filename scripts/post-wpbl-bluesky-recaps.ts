@@ -47,6 +47,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { blueskySession, createPost, uploadBlob } from './lib/bluesky.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import { Resvg } from '@resvg/resvg-js'
@@ -141,35 +142,15 @@ async function renderCard(svg: string): Promise<Buffer> {
 
 // ─── Bluesky ────────────────────────────────────────────────────────────────
 
-interface Session { jwt: string; did: string }
+type Session = { jwt: string; did: string }
 
-async function login(): Promise<Session> {
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier: BSKY_ID, password: BSKY_PASSWORD }),
-  })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the session (${res.status}) ${body?.error ?? ''}: ${body?.message ?? ''}`)
-  return { jwt: body.accessJwt, did: body.did }
-}
+const login = (): Promise<Session> => blueskySession({ identifier: BSKY_ID, password: BSKY_PASSWORD })
 
-/** The card, uploaded as a blob and referenced by the post. Blobs expire if nothing references
- *  them, so this must be followed by the post that uses it. */
-async function uploadCard(session: Session, png: Buffer): Promise<unknown> {
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
-    method: 'POST',
-    headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${session.jwt}` },
-    body: png,
-  })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the image (${res.status}): ${body?.message ?? ''}`)
-  return body.blob
-}
+/** The card, uploaded as a blob and referenced by the post. */
+const uploadCard = (session: Session, png: Buffer): Promise<unknown> => uploadBlob(session, png, 'image/png')
 
-async function publish(session: Session, post: { text: string; alt: string; url: string }, blob: unknown) {
-  const record = {
-    $type: 'app.bsky.feed.post',
+function publish(session: Session, post: { text: string; alt: string; url: string }, blob: unknown): Promise<{ uri: string; cid: string }> {
+  return createPost(session, {
     text: post.text,
     createdAt: new Date().toISOString(),
     langs: ['en'],
@@ -180,15 +161,7 @@ async function publish(session: Session, post: { text: string; alt: string; url:
       // no description is the whole game hidden from anybody using a screen reader.
       images: [{ alt: post.alt, image: blob, aspectRatio: { width: 1200, height: 600 } }],
     },
-  }
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.jwt}` },
-    body: JSON.stringify({ repo: session.did, collection: 'app.bsky.feed.post', record }),
   })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the post (${res.status}): ${body?.message ?? JSON.stringify(body)}`)
-  return { uri: body.uri as string, cid: body.cid as string }
 }
 
 // ─── Data ───────────────────────────────────────────────────────────────────
