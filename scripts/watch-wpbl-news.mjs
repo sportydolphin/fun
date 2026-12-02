@@ -42,12 +42,17 @@
  */
 
 import pg from 'pg'
+import { XMLParser } from 'fast-xml-parser'
 import {
   diffSource, isLoud, isNextSeasonDate, decodeEntities, describe, chunkLines, pushSummary,
   playerItems, headshotIds, headshotItems, MISREAD_PLAYER, FAILURES_BEFORE_RED,
 } from '../shared/newsWatch.js'
 import { buildLeagueNewsAlert } from '../shared/notifications.js'
 import { canPush, sendToSubs } from './lib/push.mjs'
+
+// Google News RSS. A parser rather than regexes because Google wraps some titles in CDATA and
+// escapes others, and a reader has to get both right; parseTagValue off keeps every value a string.
+const rssParser = new XMLParser({ htmlEntities: true, parseTagValue: false, isArray: name => name === 'item' })
 
 const FEED = 'https://stats.womensprobaseballleague.com/v1'
 const SITE = 'https://www.womensprobaseballleague.com'
@@ -225,9 +230,8 @@ const SOURCES = {
     for (const q of NEWS_QUERIES) {
       const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`
       const { text } = await fetchText(url, { accept: 'application/rss+xml' })
-      for (const m of text.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-        const tag = t => decodeEntities((m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`))?.[1] ?? '')
-          .replace(/^<!\[CDATA\[|\]\]>$/g, ''))
+      for (const item of rssParser.parse(text)?.rss?.channel?.item ?? []) {
+        const tag = t => (typeof item[t] === 'string' ? item[t].trim() : '')
         const link = tag('link')
         const title = tag('title')
         const when = Date.parse(tag('pubDate'))
