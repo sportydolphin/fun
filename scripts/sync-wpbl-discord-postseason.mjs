@@ -48,6 +48,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
+import { gameStartMs } from '../shared/gameTime.js'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -78,25 +79,9 @@ const RETIME_THRESHOLD_MS = 15 * 60 * 1000
 // How far either side of the bracket's own events a game still counts as postseason.
 const WINDOW_PAD_MS = 36 * 60 * 60 * 1000
 
-const WPBL_TZ = 'America/Chicago'
 const EVENT_STATUS_SCHEDULED = 1
 
 // ─── Pure helpers ────────────────────────────────────────────────────────────
-
-/** True UTC instant of first pitch: the feed's "H:MM AM/PM" is a flat Central wall clock. */
-export function gameStartMs(gameDate, startTime) {
-  if (!startTime || !gameDate) return null
-  const m = String(startTime).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const [y, mo, d] = String(gameDate).split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, parseInt(m[2], 10))
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
-}
 
 /** { roundKey, game } for an event named like a bracket slot, else null. */
 export function parseSlot(name) {
