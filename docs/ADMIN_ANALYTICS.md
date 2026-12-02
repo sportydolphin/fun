@@ -258,7 +258,7 @@ last two rows, which say what they take instead.
 | `admin_audience(days_back, tz, league, passive)` | the range's browsers, new (first seen in it) and engaged, against the previous window; `history_from`; and `cohorts`, each complete week's new browsers, how many came back within 7 days and how many did something on day one |
 | `admin_traffic_sources(days_back, tz, passive)` | `landed` rows by referrer host × `utm` × installed app, and by landing route: loads, browsers, new browsers, and browsers engaged within 30 minutes; `since` |
 | `admin_daily_trend(section)` | `events_daily`'s all-events rows for one league (or `all`): events, browsers, users per UTC day. **Takes no window**: it is the whole history |
-| `admin_web_vitals(days_back, tz)` | real page loads: p75 LCP / INP / CLS / FCP / TTFB and the share under Google's "good" line, by device and section with rollups (null = all); and `shifts`, the elements that were the largest layout shift of loads over CLS 0.1, by route, ranked by how many such loads each one was |
+| `admin_web_vitals(days_back, tz)` | real page loads: p75 LCP / INP / CLS / FCP / TTFB and the share under Google's "good" line, by device and section with rollups (null = all); and `shifts`, the elements that were the largest layout shift of loads over CLS 0.1, by route, ranked by how many such loads each one was; and `box`, the search box's slowest interaction per visit (p75, share under 200ms, share whose page INP was the box) by device |
 | `admin_user_roster(days_back, tz)` | one row per account: identity + auth.users email/provider/last sign-in, windowed activity and its WPBL/MLB split, favorite team, notification opt-ins, push devices, game reminders, series picks, feedback count, roles, MLB pick record |
 | `admin_set_user_role(target, want, granted, why)` | grant or revoke a `user_roles` row |
 | `admin_wpbl_award_votes()` | one row per fan-award and pick'em vote: category, choice, a stable HASH of the voter key, and when it was cast. **Takes no arguments and returns rows rather than `jsonb`**, unlike everything above it: it is a poll, not a window, and the table is one row per person per question. **It never returns the voter key.** Since Sep 10, 2026 a key is a user id, and knowing one is the whole of what lets a caller rewrite that person's ballot through `wpbl_cast_award_vote`, so a panel holding them would make every screenshot a set of credentials |
@@ -349,6 +349,12 @@ it is one card and one question.
   event's `path`, which is wherever the page was left, nor the landing page: field CLS is the worst
   burst across the visit and in a single-page app that is usually a later page. Detail routes
   collapse to `:id` so a player page is one row rather than one per player.
+  **Since Dec 2, 2026 it also times the search box** when the visit used it: `box_inp` (the
+  slowest interaction inside `.cmdk-root`, input to next paint by Event Timing, observed from the
+  first moment) and `box_slow` (how many took 16ms or more, the browser's reporting floor), and
+  `inp_target` names the page INP's element, "search box" when it was the box. Times and counts
+  only, never what was typed. `admin_web_vitals` returns them as `box`, the Page speed card's
+  "Search box" rows.
 
 Break one of these and the dashboard keeps rendering. It just lies.
 

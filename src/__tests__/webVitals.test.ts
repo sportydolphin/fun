@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
-import { describeTarget, labelOf, routeOf } from '../lib/webVitals'
+import { boxTimer, describeTarget, labelOf, routeOf } from '../lib/webVitals'
 
 // The layout-shift attribution /admin ranks. Each of these is a grouping key in
 // admin_web_vitals, so a value that changes between builds or between players splits one
@@ -40,5 +40,22 @@ describe('layout shift attribution', () => {
     expect(labelOf(document.getElementById('row'))).toBe('Wild card race')
     document.body.innerHTML = '<div><p id="lone">no heading</p></div>'
     expect(labelOf(document.getElementById('lone'))).toBeUndefined()
+  })
+})
+
+// The search box's field figures (Dec 2, 2026): a key is one interaction however many events it
+// fires, and only interactions inside the box count.
+describe('the search box timer', () => {
+  it('keeps each interaction in the box at its slowest event, and the slowest of them', () => {
+    document.body.innerHTML = '<div class="cmdk-root"><input id="q"></div><button id="other"></button>'
+    const input = document.getElementById('q'), other = document.getElementById('other')
+    const t = boxTimer()
+    expect(t.read()).toBeNull()
+    t.add({ interactionId: 1, duration: 24, target: input })
+    t.add({ interactionId: 1, duration: 40, target: input })
+    t.add({ interactionId: 2, duration: 32, target: input })
+    t.add({ interactionId: 3, duration: 400, target: other })
+    t.add({ duration: 90, target: input })
+    expect(t.read()).toEqual({ box_inp: 40, box_slow: 2 })
   })
 })

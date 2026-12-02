@@ -1167,7 +1167,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    of CI's extras slice: input to paint per key from Event Timing (or the frame after a keydown where
    a WebKit has none), work and long tasks dashed, since only Chrome reports them. Firefox locally:
    every key within 32ms, both picks ready in under 0.5s.
-4. **Field data.** INP tagged for the box in `webVitals.ts`, so real phones are measured too.
+4. ✅ **Field data** (Dec 2). Each visit that used the box reports its slowest interaction in it
+   (`box_inp`, Event Timing from the first moment) and the page INP names its element
+   (`inp_target`, "search box"), in `webVitals.ts`; `/admin`'s Page speed card shows them by device
+   (migration 20261202183559). Times and counts only.
 5. **Snapshots and announcements**: the box's states in both themes and both widths, and the result
    count and lit row read out by a screen reader.
 
