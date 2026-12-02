@@ -42,6 +42,9 @@ jobs:
       - name: Sync transcribed game details
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Lists the postseason folder through GitHub's API, which allows an unauthenticated
+          # caller 60 requests an hour per address, and runners share addresses.
+          GITHUB_TOKEN:    ${{ github.token }}
           DRY_RUN:         ${{ inputs.dry_run }}
         # A scheduled run has no `inputs`, so DRY_RUN is empty there and the real sync runs.
         # Only an explicit "true" from the Actions tab holds the write back.

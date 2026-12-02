@@ -2,8 +2,11 @@
 /**
  * fill-wpbl-play-gaps.mjs: write the plays the league published EMPTY, from RetroWPBL.
  *
- * WHAT THIS IS ALLOWED TO TOUCH, AND WHY THE LINE IS EXACTLY THERE. `sync-wpbl-retro` mirrors
- * only their `info` records, deliberately: a second copy of the play-by-play would be a second
+ * WHAT THIS IS ALLOWED TO TOUCH, AND WHY THE LINE IS EXACTLY THERE. Written Sep 9, 2026, while
+ * the rule was that RetroWPBL's plays are a check and never a source. On Dec 1, 2026 the owner
+ * made RetroWPBL the final layer over the feed, which this narrow fill predates; the reasoning
+ * below is kept as the record of why it was safe then. At the time, `sync-wpbl-retro` read
+ * only their `info` records, because a second copy of the play-by-play would be a second
  * truth with no way for a reader to tell which one they were reading. `check-wpbl-retro-stats`
  * says the same thing from the other side, that its output is a disagreement to go and look at
  * and never a correction to apply. Both rules hold, and neither is about the case this job
@@ -62,7 +65,7 @@
 
 import pg from 'pg'
 import { pathToFileURL } from 'node:url'
-import { fetchEventFiles, parseGames } from './check-wpbl-retro-stats.mjs'
+import { fetchAllEventFiles, parseGames } from './check-wpbl-retro-stats.mjs'
 
 const DRY_RUN = process.argv.includes('--dry-run')
 const gameIx = process.argv.indexOf('--game')
@@ -534,8 +537,9 @@ async function main() {
     process.exit(2)
   }
 
-  // Every season's files (see fetchEventFiles): naming 2026's alone would never fill a later game.
-  const { texts: files } = await fetchEventFiles()
+  // Every season's files, playoffs included (fetchAllEventFiles): naming 2026's alone would never
+  // fill a later game.
+  const { texts: files } = await fetchAllEventFiles()
   const theirGames = files.flatMap(parseGames)
   const byKey = new Map()
   for (const g of theirGames) {

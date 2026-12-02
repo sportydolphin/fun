@@ -55,6 +55,9 @@ jobs:
       - name: Compare our batting lines with RetroWPBL
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Lists the postseason folder through GitHub's API, which allows an unauthenticated
+          # caller 60 requests an hour per address, and runners share addresses.
+          GITHUB_TOKEN:    ${{ github.token }}
         run: |
           status=0
           node scripts/check-wpbl-retro-stats.mjs --baseline scripts/wpbl-retro-stats-baseline.json || status=$?
