@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  sprayZone, sprayProfile, spraySide, pullProfile, isBattedBall,
+  sprayZone, sprayProfile, spraySide, pullProfile, isBattedBall, withDirections,
 } from '../derive/spray'
 import type { WpblSprayPlay } from '../types'
 
@@ -163,5 +163,20 @@ describe('pull and opposite field', () => {
     const plays = [play('X singled to left field (0-0).'), play('X singled to rf (0-0).')]
     expect(pullProfile(plays, 'R')).toMatchObject({ pull: 1, oppo: 1, total: 2, pullPct: 50 })
     expect(pullProfile(plays, 'S')).toMatchObject({ pull: 0, oppo: 0, total: 0, pullPct: null })
+  })
+})
+
+describe('withDirections', () => {
+  const play = (over: Partial<{ batter_id: string; event_type: string; narrative: string }>) =>
+    ({ batter_id: 'r', event_type: 'flyout', narrative: 'Ana Ruiz flied out to lf (1-0 BP)', ...over })
+  const roster = [{ id: 'r', bats: 'R' }, { id: 'l', bats: 'L' }, { id: 's', bats: 'S' }]
+  it('sides a batted ball by the roster, and leaves a switch hitter unsided', () => {
+    const [r, l, s, walk] = withDirections([
+      play({}), play({ batter_id: 'l' }), play({ batter_id: 's' }), play({ event_type: 'walk', narrative: 'Ana Ruiz walked' }),
+    ], roster)
+    expect(r.direction).toBe('pull')
+    expect(l.direction).toBe('oppo')
+    expect(s.direction).toBeUndefined()
+    expect(walk.direction).toBeUndefined()
   })
 })

@@ -1214,8 +1214,14 @@ fallback the site's own engine then computes; every answer comes from the site's
    counted in `derive/battedBalls.ts`), the lines path counts the same plays the same way, and
    playerSeasons.test.ts holds every cell of both to one figure. The season stamp now covers
    `wpbl_play_details` (migration 20261202151609).
-   **Next:** direction, answered only for the kinds of batted ball the feed's text and RetroWPBL's
-   locations place nearly all of.
+   ✅ **Direction** (Dec 2, v1.303.0). Measured first: the play text places 100% of line drives,
+   99.6% of fly balls, 99.4% of pop-ups and 98.7% of ground balls, so every kind is answered.
+   Find asks pulled, up the middle and opposite field at the plate appearance and counts them over
+   a game or season (`withDirections` in derive/spray.ts, the spray chart's own zones and sides,
+   which agree with it: 34 balls pulled for Benites on both). Switch hitters are left out: the
+   roster says only "S", and RetroWPBL's per-PA side for them is Chadwick's guess from the pitcher's
+   hand. RetroWPBL's own locations (6% of plays) are not used yet.
+   **Next:** the weekly reader misses into the scorecard (step 4).
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

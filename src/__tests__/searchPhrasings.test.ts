@@ -278,6 +278,12 @@ describe('RetroWPBL fields', () => {
     expect(finderSuggestions('wpbl', 'line drive home runs')[0]?.href).toContain('q=pa~ld.eq.1~hr.gte.1')
     expect(finderSuggestions('wpbl', 'ground ball singles')[0]?.title).toBe('Ground ball and Single')
   })
+  it('reads which way a ball went, with its kind or an event', () => {
+    expect(finderSuggestions('wpbl', 'pulled fly balls')[0]?.href).toContain('q=pa~pull.eq.1~fb.eq.1')
+    expect(finderSuggestions('wpbl', 'opposite field home runs')[0]?.href).toContain('q=pa~oppo.eq.1~hr.gte.1')
+    expect(finderSuggestions('wpbl', 'up the middle hits')[0]?.title).toBe('Up the middle and Hit')
+    expect(rec('most balls pulled')?.href).toContain('q=season~pulls.gte.1')
+  })
 })
 
 // Every Stats column ranks by a word a reader types (Stats audit, Dec 1, 2026). A column added to the
