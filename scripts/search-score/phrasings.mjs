@@ -212,4 +212,21 @@ export const PHRASINGS = [
   T('what does whip mean', /WHIP/, 'fan: glossary'),
   T('what is war', /WAR/, 'fan: glossary'),
   T('babip', /BABIP/i, 'fan: glossary'),
+  // The Stats and Find audit (Dec 1, 2026): every Stats column and Find field asked the way the
+  // glossary or a reader names it. The column probe found these five ranked nothing or the wrong
+  // column; the Find probe found the rest offered nothing, or a reading at the wrong grain.
+  L('highest on-base plus slugging', '(OPS|on-base plus slugging)', 'audit: stats'),
+  L('most extra-base hits', '(extra-base hits|XBH)', 'audit: stats'),
+  L('most at-bats', '(at-bats|AB)', 'audit: stats'),
+  L('most double plays grounded into', '(grounded into|GDP|double plays)', 'audit: stats'),
+  L('most games', 'games played', 'audit: stats'),
+  T('most complete games', /^(leader|finder|record) \| Most complete games/i, 'audit: find'),
+  // Find titles the count before the event: "Strikes in the count exactly 2 and Home run".
+  T('hr with 2 strikes', /^(finder|leader) \| Strikes in the count exactly 2 and Home run/i, 'audit: find'),
+  T('most fouls in an at bat', /^(record|finder|leader) \| .*fouls/i, 'audit: find'),
+  T('longest at bat', /^(record|finder|leader) \| .*(pitches|plate appearance|at-bat)/i, 'audit: find'),
+  T('batted around', /^(finder|record) \| .*(plate appearances at least 9|batted around)/i, 'audit: find'),
+  T('10 batters in an inning', /^(finder|record) \| .*plate appearances at least 10/i, 'audit: find'),
+  T('most consecutive batters retired', /^(record|finder|leader) \| .*retired/i, 'audit: find'),
+  T('catcher interference', /^(finder|leader|record) \| .*interference/i, 'audit: find'),
 ]

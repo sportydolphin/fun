@@ -1190,6 +1190,15 @@ fallback the site's own engine then computes; every answer comes from the site's
    found ("hr off whit" is home runs off Whitmore), and a slip in a word still being typed is
    forgiven ("mcul", "stanid", "scheu", "glosa") (Dec 1, v1.300.1).
    **Next:** the weekly reader misses into the scorecard, then MLB questions.
+   ✅ **The Stats and Find audit** (Dec 1, v1.300.2). Every Stats column asked by its glossary name
+   and the way a reader types it: 84 of 87 ranked the right column, and the five gaps are fixed
+   ("on-base plus slugging", "extra-base hits", "at-bats", "double plays grounded into", and "most
+   gdp" titled as the WAR runs of the same key). A test now holds every column to a phrasing
+   (searchPhrasings.test.ts). Every Find field at every grain: the misses were situations asked as
+   counts, plus "most complete games", "hr with 2 strikes", "batted around", "10 batters in an
+   inning" and "catcher's interference", all fixed; 12 audit questions joined the scorecard.
+   **Open:** games at one position over a season ("most games at catcher"), which Find has no
+   field for, since position is an inning's.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
