@@ -33,6 +33,13 @@
  *   npm run search-score -- --check | --record
  *   npm run search-score -- --base https://sportydolphin.fun   (main's box, without the busy signal:
  *                                                               slower and less exact)
+ *   npm run search-score -- --misses                      # list the readers' misses still unanswered
+ *
+ * READERS' MISSES join every run on their own (search-score/misses.mjs): the last twelve weeks of
+ * what readers typed and left with nothing, read live from the database and never written down.
+ * They have no row to lead until one is reviewed into gold.mjs, so they are scored only as answered
+ * or not, apart from the figures above and from the baseline, and the report file never holds their
+ * text: it prints how many the box answers now, and `--misses` lists the rest in this terminal.
  *
  * Analytics skips automated browsers (src/lib/analytics.ts), so nothing here reaches the misses log.
  */
@@ -42,6 +49,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { goldQuestions } from './search-score/gold.mjs'
+import { readerMisses } from './search-score/misses.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
@@ -61,8 +69,16 @@ const QUIET_MS = 350
 const MAX_WAIT_MS = 12_000
 
 let gold = goldQuestions()
+// Each reader's miss not already a reviewed question, with no row to expect (`expect: undefined`).
+const READER = 'reader miss'
+const misses = await readerMisses().catch(e => { console.log(`Readers' misses not read: ${String(e.message ?? e).slice(0, 160)}`); return null })
+if (misses) {
+  const asked = new Set(gold.map(g => g.q.toLowerCase()))
+  for (const m of misses) if (!asked.has(m.q)) gold.push({ q: m.q, expect: undefined, tag: READER })
+} else console.log("Readers' misses not read: SUPABASE_DB_URL is not in .env.")
 if (ONLY) gold = gold.filter(g => ONLY.has(g.q.toLowerCase()))
 if (TAG) gold = gold.filter(g => g.tag.startsWith(TAG))
+const reviewed = r => r.tag !== READER
 
 /** Waits in the page for a final list, and returns it with how long it took. */
 async function readFinal(page) {
@@ -98,10 +114,10 @@ async function readFinal(page) {
 }
 
 const sig = r => `${r.kind} | ${r.title} | ${r.href}`
-const leads = (g, res) => g.expect === null
+const leads = (g, res) => g.expect === undefined ? false : g.expect === null
   ? res.state !== 'answered'
   : res.state === 'answered' && !!res.rows[0] && g.expect.test(sig(res.rows[0]))
-const inTop3 = (g, res) => g.expect === null
+const inTop3 = (g, res) => g.expect === undefined ? false : g.expect === null
   ? res.state !== 'answered'
   : res.state === 'answered' && res.rows.slice(0, 3).some(r => g.expect.test(sig(r)))
 
@@ -120,7 +136,10 @@ async function openBox(page) {
 /** Presses one key, stamping the moment so `readFinal` times the list from it. */
 async function pressKey(page, box, key) {
   await page.evaluate(() => { window.__scoreKeyAt = performance.now() })
-  await box.press(key)
+  // A letter no key on the keyboard types ("é" in a name a reader typed with its accent) goes in as
+  // text: `press` knows only key names, and threw on it.
+  if (key.length === 1 && /[^\x20-\x7e]/.test(key)) await page.keyboard.insertText(key)
+  else await box.press(key)
 }
 
 async function score(page, box, g) {
@@ -218,6 +237,9 @@ async function main() {
 
   const order = new Map(gold.map((g, i) => [g.q, i]))
   results.sort((a, b) => order.get(a.q) - order.get(b.q))
+  // The readers' misses, apart: never in the figures, the baseline or the report file.
+  const readers = results.filter(r => !reviewed(r))
+  results.splice(0, results.length, ...results.filter(reviewed))
   const summary = summarize(results)
 
   console.log(`\nSearch scorecard · ${BASE} · ${summary.questions} questions${FAST ? ' · full text only' : ''} · ${Math.round((Date.now() - started) / 1000)}s\n`)
@@ -231,6 +253,11 @@ async function main() {
   }
   console.log(`  settle     ${summary.settleMedian}ms median, ${summary.settleP90}ms p90${summary.timedOut ? ` · ${summary.timedOut} timed out` : ''}\n`)
   for (const [tag, t] of byTag(results)) console.log(`  ${String(t.top1).padStart(4)}/${String(t.n).padEnd(4)} ${tag}`)
+  if (readers.length) {
+    const answered = readers.filter(r => r.state === 'answered')
+    console.log(`\n  readers' misses  ${answered.length} of ${readers.length} answered now (the last twelve weeks, not yet reviewed into gold.mjs)`)
+    if (flag('misses')) for (const r of readers.filter(r => r.state !== 'answered')) console.log(`    "${r.q}" ${r.state}`)
+  }
 
   const wrong = results.filter(r => !r.top1)
   if (wrong.length) {

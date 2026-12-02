@@ -11,7 +11,9 @@
  *   - `src/__tests__/searchCorpus.test.ts`, read at run time, so the corpus pinned in unit tests is
  *     also checked against the real box and the real data;
  *   - what readers typed and left with nothing (the `events` misses, Dec 1, 2026), with the row that
- *     should have answered: these are expected to fail until the box learns them;
+ *     should have answered: these are expected to fail until the box learns them. Since Dec 2 every
+ *     run also types the last twelve weeks of misses live (misses.mjs), unreviewed and apart; one is
+ *     copied here, with its row, once that row is decided;
  *   - the hand-written rest: teams, pages, games, the glossary;
  *   - fan phrasings (`phrasings.mjs`): the same questions in slang, abbreviations and typos.
  *
