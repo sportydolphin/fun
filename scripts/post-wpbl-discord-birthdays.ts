@@ -41,6 +41,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { discordWebhook } from './lib/discord.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import { birthdaysOn, buildBirthdayMessage } from '../src/wpbl/derive/discordBirthdays'
@@ -112,26 +113,7 @@ function todayIso(): string {
 
 // ─── Discord ────────────────────────────────────────────────────────────────
 
-async function discord(path: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(`${WEBHOOK_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-  })
-  if (res.status === 429) {
-    const retryMs = Math.min(10_000, Number((await res.clone().json().catch(() => ({}))).retry_after ?? 1) * 1000)
-    console.warn(`⚠️   Rate limited, waiting ${retryMs}ms`)
-    await new Promise(r => setTimeout(r, retryMs))
-    return discord(path, init)
-  }
-  return res
-}
-
-/** `?wait=true` makes Discord return the created message, which is how we learn its id. */
-async function createMessage(payload: unknown): Promise<{ id: string }> {
-  const res = await discord('?wait=true', { method: 'POST', body: JSON.stringify(payload) })
-  if (!res.ok) throw new Error(`Post failed (${res.status}): ${await res.text()}`)
-  return await res.json() as { id: string }
-}
+const createMessage = (payload: unknown): Promise<{ id: string }> => discordWebhook(WEBHOOK_URL).create(payload)
 
 // ─── Main ───────────────────────────────────────────────────────────────────
 
