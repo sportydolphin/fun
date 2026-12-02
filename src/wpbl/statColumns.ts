@@ -36,6 +36,13 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   // its own, then the luck check on the average.
   { key: 'iso', label: 'ISO', value: t => t.iso, display: t => fmtRate(t.iso), rate: true },
   { key: 'babip', label: 'BABIP', value: t => t.babip, display: t => fmtRate(t.babip), rate: true },
+  // How the balls in play left the bat, RetroWPBL's call from video (`BattedBalls` in stats.ts), each
+  // over the balls it classified. A dash wherever the counts are not on hand: a total built
+  // from the box-score lines alone has none, and 0% would be a claim.
+  { key: 'gbPct', label: 'GB%', value: t => t.gbPct, display: t => fmtPct(t.gbPct), rate: true },
+  { key: 'ldPct', label: 'LD%', value: t => t.ldPct, display: t => fmtPct(t.ldPct), rate: true },
+  { key: 'fbPct', label: 'FB%', value: t => t.fbPct, display: t => fmtPct(t.fbPct), rate: true },
+  { key: 'puPct', label: 'PU%', value: t => t.puPct, display: t => fmtPct(t.puPct), rate: true },
   { key: 'hr',  label: 'HR',  value: t => t.hr },
   { key: 'rbi', label: 'RBI', value: t => t.rbi },
   { key: 'r',   label: 'R',   value: t => t.r },
@@ -104,6 +111,13 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   // who did not score, with home runs taken out since they strand nobody. The other half of the gap
   // between ERA and FIP, beside BABIP, which is the first. Runs, not earned runs, as FanGraphs.
   { key: 'lobPct', label: 'LOB%', value: lobPct, display: t => fmtPct(lobPct(t)), rate: true },
+  // How the balls in play left the bat, RetroWPBL's call from video (`BattedBalls` in stats.ts), each
+  // over the balls it classified against the pitcher. A dash wherever the counts are not on hand: a total built
+  // from the box-score lines alone has none, and 0% would be a claim.
+  { key: 'gbPct', label: 'GB%', value: t => t.gbPct, display: t => fmtPct(t.gbPct), rate: true },
+  { key: 'ldPct', label: 'LD%', value: t => t.ldPct, display: t => fmtPct(t.ldPct), rate: true },
+  { key: 'fbPct', label: 'FB%', value: t => t.fbPct, display: t => fmtPct(t.fbPct), rate: true },
+  { key: 'puPct', label: 'PU%', value: t => t.puPct, display: t => fmtPct(t.puPct), rate: true },
   { key: 'bf',   label: 'BF',   value: t => t.bf },
   { key: 'p',    label: 'P',    value: t => t.pitches },
   { key: 'gs',   label: 'GS',   value: t => t.gs },

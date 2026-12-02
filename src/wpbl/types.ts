@@ -1,6 +1,8 @@
 // Row shapes for the WPBL section: mirror scripts/create_wpbl.sql. Unlike the MLB
 // side (StatsAPI-shaped), these are our own Supabase tables, so the types are ours.
 
+import type { PlayDetails } from '../league/types'
+
 export type WpblGameStatus = 'scheduled' | 'live' | 'final'
 
 export interface WpblTeam {
@@ -574,7 +576,10 @@ export type WpblRunValuePlay = Pick<WpblGamePlay,
   | 'batter_id' | 'batter_name' | 'pitcher_id' | 'pitcher_name'
   | 'outs' | 'first_base' | 'second_base' | 'third_base'
   | 'event_type' | 'runs_scored' | 'narrative' | 'pitch_sequence'
->
+> & {
+  /** RetroWPBL's details on the row that ends a plate appearance (wpbl_play_details, `withDetails`). */
+  details?: PlayDetails | null
+}
 
 // What a spray chart needs, and nothing else. Outs as well as hits: a flyout is the single
 // best-covered category there is for direction (219 of 219 name one), so a chart of hits alone

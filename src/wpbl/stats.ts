@@ -96,6 +96,37 @@ export interface WpblBattingTotals {
    * Always null here; see the note in `sumBatting`.
    */
   lob: number | null
+  /** How the balls in play left the bat (`BattedBalls`), and each kind's share of them. */
+  batted?: BattedBalls
+  gbPct: number | null
+  ldPct: number | null
+  fbPct: number | null
+  puPct: number | null
+}
+
+// ─── Batted balls ──────────────────────────────────────────────────────────────
+// RETROWPBL'S, NOT THE BOX SCORE'S. No line carries how a ball left the bat; RetroWPBL's scorer
+// called every ball in play from video (wpbl_play_details), so these are counted off the play log
+// by the job that stores each season (derive/playerSeasons.ts) and ride on the stored counts.
+// A total built from the lines alone has none, and its shares are null, which the board prints as
+// a dash: a share it cannot back is never shown as 0%. The denominator is the balls RetroWPBL
+// classified, so the four always add to 100%.
+
+/** Ground balls, line drives, fly balls and pop-ups. */
+export const BATTED_BALL_KEYS = ['gb', 'ld', 'fb', 'pu'] as const
+export type BattedBalls = Record<typeof BATTED_BALL_KEYS[number], number>
+
+/** Each kind's share of the classified balls in play; all null without the counts or with none. */
+export function battedBallShares(b: BattedBalls | undefined): { gbPct: number | null; ldPct: number | null; fbPct: number | null; puPct: number | null } {
+  const n = b ? b.gb + b.ld + b.fb + b.pu : 0
+  if (!b || n === 0) return { gbPct: null, ldPct: null, fbPct: null, puPct: null }
+  return { gbPct: b.gb / n, ldPct: b.ld / n, fbPct: b.fb / n, puPct: b.pu / n }
+}
+
+/** Two sets of counts added; either missing leaves the other (a player with no postseason row). */
+export function addBattedBalls(a: BattedBalls | undefined, b: BattedBalls | undefined): BattedBalls | undefined {
+  if (!a || !b) return a ?? b
+  return { gb: a.gb + b.gb, ld: a.ld + b.ld, fb: a.fb + b.fb, pu: a.pu + b.pu }
 }
 
 export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblBattingTotals {
@@ -107,7 +138,7 @@ export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], sc
  *  stored season rows (derive/playerSeasons.ts) keep only these and still print the same rates:
  *  the same function builds the rates on both paths. */
 export const BATTING_COUNT_KEYS = ['g', 'ab', 'r', 'h', 'doubles', 'triples', 'hr', 'rbi', 'bb', 'so', 'sb', 'hbp', 'cs', 'sf', 'sh', 'gdp', 'ibb'] as const
-export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]>
+export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]> & { batted?: BattedBalls }
 
 /** The arithmetic alone, on lines already known to be in scope. Internal, so the grouping
  *  helpers below can filter once for the whole league instead of once per player. */
@@ -144,7 +175,7 @@ export function battingFromCounts(c: WpblBattingCounts): WpblBattingTotals {
   // populated one wouldn't add up to the team's LOB: individual LOB charges the same stranded
   // runner to every batter who came up while that runner was aboard, so the sum overcounts.
   // The team number lives on wpbl_games (home_lob/away_lob); StatsView fills it in there.
-  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null }
+  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null, ...battedBallShares(t.batted) }
 }
 
 // ─── Fielding ──────────────────────────────────────────────────────────────────
@@ -279,6 +310,12 @@ export interface WpblPitchingTotals {
    *  sacrifice bunts are not. Until Nov 23, 2026 the line had no `sh`, every bunt counted, and the
    *  league read .368 here against .371 on Hitting for the same balls. */
   babip: number | null
+  /** Batted balls against (`BattedBalls`, RetroWPBL's), and each kind's share. */
+  batted?: BattedBalls
+  gbPct: number | null
+  ldPct: number | null
+  fbPct: number | null
+  puPct: number | null
 }
 
 export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblPitchingTotals {
@@ -287,7 +324,7 @@ export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], 
 
 /** The counting half of a pitching line; see `BATTING_COUNT_KEYS`. */
 export const PITCHING_COUNT_KEYS = ['g', 'outs', 'h', 'r', 'er', 'bb', 'so', 'hr', 'w', 'l', 's', 'bf', 'pitches', 'strikes', 'gs', 'hbp', 'wp', 'bk', 'sh'] as const
-export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]>
+export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]> & { batted?: BattedBalls }
 
 /** The arithmetic alone; see `sumBattingRaw`. */
 function sumPitchingRaw(lines: WpblPitchingLine[]): WpblPitchingTotals {
@@ -323,7 +360,7 @@ export function pitchingFromCounts(c: WpblPitchingCounts): WpblPitchingTotals {
   const hr9 = perInnings(t.hr, t.outs, ERA_BASIS_CANONICAL)
   const bip = t.bf - t.bb - t.hbp - t.so - t.hr - t.sh
   const babip = bip > 0 ? (t.h - t.hr) / bip : null
-  return { ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip }
+  return { ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, ...battedBallShares(t.batted) }
 }
 
 // ─── FIP ───────────────────────────────────────────────────────────────────────

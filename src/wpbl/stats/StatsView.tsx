@@ -44,6 +44,7 @@ import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
 import { axesOf, VIEW_ORDER, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
+import { battedBallsBy, withBattedBalls } from '../derive/battedBalls'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
 import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, useShortStatsPage } from './layout'
@@ -528,7 +529,10 @@ export default function WpblStatsView({
   // asked while the stored seasons may yet answer both.
   // Never over every season: the run values are fit to one season's league, so Overall does not
   // take that pick, and Fielding's play-log columns (range, throw-outs) dash there.
-  const needPlays = !everySeason && !rvPlays && storedSettled && !storedCurrent && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding')
+  // The Advanced view's batted-ball shares (GB%, LD%, FB%, PU%) are counted off the plays too, so on
+  // the lines path it reads them as well; the stored rows carry the counts.
+  const needPlays = !everySeason && !rvPlays && storedSettled && !storedCurrent
+    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view === 'advanced')
   useEffect(() => {
     if (!needPlays) return
     let cancelled = false
@@ -573,15 +577,24 @@ export default function WpblStatsView({
 
   // Every player's season on the slice showing, and the league's line over it: the stored rows when
   // current, else summed from the lines. The same totals either way (derive/playerSeasons.ts).
+  // RetroWPBL's batted balls on the lines path, counted as the job counts them (derive/battedBalls.ts);
+  // null until the plays land, which leaves the shares dashed rather than at 0%.
+  const batted = useMemo(
+    () => (stored || !rvPlays?.length ? null : battedBallsBy(rvPlays, games, scope)),
+    [stored, rvPlays, games, scope])
   const batSeasons = useMemo(
-    () => (stored ? stored.batting(scope) : aggregateBatting(players, lines.batting, games, scope)),
-    [stored, players, lines.batting, games, scope])
+    () => (stored ? stored.batting(scope) : aggregateBatting(players, lines.batting, games, scope)
+      .map(s => (batted ? { ...s, totals: withBattedBalls(s.totals, batted.batting.get(s.player.id)) } : s))),
+    [stored, players, lines.batting, games, scope, batted])
   const pitSeasons = useMemo(
-    () => (stored ? stored.pitching(scope) : aggregatePitching(players, lines.pitching, games, scope)),
-    [stored, players, lines.pitching, games, scope])
-  const league = useMemo(
-    () => (stored ? stored.league(scope) : leagueLine(lines.batting, lines.pitching, games, scope)),
-    [stored, lines.batting, lines.pitching, games, scope])
+    () => (stored ? stored.pitching(scope) : aggregatePitching(players, lines.pitching, games, scope)
+      .map(s => (batted ? { ...s, totals: withBattedBalls(s.totals, batted.pitching.get(s.player.id)) } : s))),
+    [stored, players, lines.pitching, games, scope, batted])
+  const league = useMemo(() => {
+    if (stored) return stored.league(scope)
+    const l = leagueLine(lines.batting, lines.pitching, games, scope)
+    return batted ? { batting: withBattedBalls(l.batting, batted.league), pitching: withBattedBalls(l.pitching, batted.league) } : l
+  }, [stored, lines.batting, lines.pitching, games, scope, batted])
   // The Charts board plots the regular season whatever slice the tables show: a dot's place is a
   // season rate, and a playoff series is four teams' best arms against each other. From the stored
   // rows when current, like everything above, so the board reads nothing the tables have not.
