@@ -1181,8 +1181,13 @@ fallback the site's own engine then computes; every answer comes from the site's
    ✅ The openings before a stat (Dec 1, v1.298.0): "who", "who has the", "who leads the le", "top"
    finish to the rankings asked most with them (`OPENERS` in finderParse.ts); "golden som" finishes,
    and a month alone ("august") offers its leaders. All 738 questions lead; dead keys 1.8%.
-   **Next:** a clause still forming after words that read as nothing ("relievers with", "drove in",
-   "walked 5").
+   ✅ Clauses still forming (Dec 1, v1.300.0): "drove in", "walked 5", "relievers with", "100",
+   "4-for" finish to the Find question they lead to (`CLAUSES` in finderParse.ts, a count in range
+   only, so "2026" is never pitches); "comeb", "two-o", "road a", "hr since augu", "younges",
+   "switch h", "austr", "inside the p" finish; a space after an answered text keeps the answer.
+   Dead keys 1.9% to 0.9%.
+   **Next:** a name or team after "off" ("hr off whit", "hr off bost"), and a slip in a prefix
+   ("mcul", "stanid", "scheu", "glosa").
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
