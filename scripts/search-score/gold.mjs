@@ -11,7 +11,9 @@
  *   - `src/__tests__/searchCorpus.test.ts`, read at run time, so the corpus pinned in unit tests is
  *     also checked against the real box and the real data;
  *   - what readers typed and left with nothing (the `events` misses, Dec 1, 2026), with the row that
- *     should have answered: these are expected to fail until the box learns them;
+ *     should have answered: these are expected to fail until the box learns them. Since Dec 2 every
+ *     run also types the last twelve weeks of misses live (misses.mjs), unreviewed and apart; one is
+ *     copied here, with its row, once that row is decided;
  *   - the hand-written rest: teams, pages, games, the glossary;
  *   - fan phrasings (`phrasings.mjs`): the same questions in slang, abbreviations and typos.
  *
@@ -141,6 +143,10 @@ const HAND = [
   T('most stranded runners', /left on base|stranded|LOB/i, 'miss: stat word'),
   T('strand', /left on base|stranded|LOB/i, 'miss: half typed'),
   T('longest atbat', /Longest at-bat/i, 'miss: spelling'),
+  // Readers' misses reviewed Dec 2, 2026 (misses.mjs): run-together words and slang.
+  T('extrabase', /extra-base hits/i, 'miss: spelling'),
+  T('most atbats', /^leader \| Most at-bats/i, 'miss: spelling'),
+  T('salami', /^finder \| Grand slams/i, 'miss: slang'),
   T('best clutch hitter', /WPA|win probability|clutch/i, 'miss: concept'),
   T('highest contact', /contact/i, 'miss: stat word'),
   T('highest fielding percentage', /fielding/i, 'miss: stat word'),

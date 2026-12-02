@@ -704,7 +704,8 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
   // A first-pitch swing is an 0-0 count, said either way ("first pitch home runs", "on the first pitch").
   { re: new RegExp(`(?<![a-z0-9])(?:on\\s+(?:the\\s+)?first[\\s-]+pitch|first[\\s-]+pitch(?=\\s+${PA_EVENTS}(?![a-z])))(?![a-z])`, 'g'),
     conditions: () => [{ field: 'balls', op: 'eq', value: 0 }, { field: 'scount', op: 'eq', value: 0 }] },
-  { re: /(?<![a-z0-9])grand\s+slams?(?![a-z])/g,
+  // "Salami", "grand salami": the slang a reader typed and found nothing for (Dec 2, 2026).
+  { re: /(?<![a-z0-9])(?:grand\s+slams?|(?:grand\s+)?salamis?)(?![a-z])/g,
     conditions: () => [{ field: 'hr', op: 'gte', value: 1 }, { field: 'on', op: 'eq', value: 3 }] },
   { re: /(?<![a-z0-9])(?:with\s+(?:the\s+)?)?bases[\s-]+(?:loaded|full)(?![a-z])/g,
     conditions: () => [{ field: 'on', op: 'eq', value: 3 }] },
@@ -895,7 +896,8 @@ function normalizeText(text: string): string {
     // "Catcher's interference", the Find field's own name, read as a catcher (Find audit, Dec 1, 2026).
     .replace(/catcher['’]s interference/g, 'catchers interference')
     // "at-bats" and "extra-base hits", spelled as the glossary spells them, ranked nothing (Stats audit, Dec 1, 2026).
-    .replace(/(?<![a-z])(at|extra)-(?=bats?(?![a-z])|base(?![a-z]))/g, '$1 ')
+    // Run together too ("atbats", "extrabase"): two readers' misses (Dec 2, 2026).
+    .replace(/(?<![a-z])(at|extra)-?(?=bats?(?![a-z])|base(?![a-z]))/g, '$1 ')
     .replace(/(?<![a-z0-9])multi[- ]?(?=hit|homer|hr|home run|rbi|steal|sb|strikeout|k|walk|double|run)/g, '2 ')
     // "double digit hr", "triple-digit strikeouts": the floor the phrase names.
     .replace(/(?<![a-z0-9])double[- ]?digits?(?![a-z])/g, '10+')
@@ -2758,7 +2760,15 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
  * typed, on five letters or more: "basero" is "baserunning".
  */
 export function completeQuestion(text: string, limit = 3): string[] {
-  return finishTail(text, limit)?.phrases ?? []
+  const out = finishTail(text, limit)?.phrases
+  if (out?.length) return out
+  // "extrabase", "atbat", "extra-base": the words run together or hyphenated, as `normalize` reads
+  // them. A reader stopping at "extrabase" saw a blank box (readers' misses, Dec 2, 2026).
+  // On the way there too: "extrab" is "extra b", which finishes as "extra base hits".
+  const spaced = text
+    .replace(/(?<![a-z])extra-?(?=b(?:a(?:se?)?)?(?:\s|$))/g, 'extra ')
+    .replace(/(?<![a-z])at-?(?=b(?:a(?:ts?)?)?(?:\s|$))/g, 'at ')
+  return spaced !== text ? finishTail(spaced, limit)?.phrases ?? [] : []
 }
 
 // A STAT TYPED PAST. "walk-of" is "walk-offs" on the way, and every reader saw "walk" first and

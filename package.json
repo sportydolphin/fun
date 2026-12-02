@@ -75,7 +75,7 @@
     "notes": "node scripts/run-ts.mjs scripts/live-notes.ts",
     "event-audit": "node scripts/run-ts.mjs --env scripts/check-wpbl-event-counts.ts",
     "check-answers": "node scripts/check-search-answers.mjs",
-    "search-score": "node scripts/search-score.mjs"
+    "search-score": "node --env-file-if-exists=.env scripts/search-score.mjs"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
