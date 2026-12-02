@@ -24,6 +24,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.299.0',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Play-by-play: RetroWPBL’s video-checked account',
+        full:  'Where RetroWPBL’s review of the game video differs from the league’s play-by-play, RetroWPBL’s account is shown: 291 pitch sequences, the batter or pitcher on 8 plays, and 3 plays the league scored differently. Changed plays carry a dagger and the source.',
+      },
+      {
+        short: 'Foul tips',
+        full:  'A foul tip is its own pitch, T, counted as a swinging strike on the pitch boards.',
+      },
+      {
+        short: 'Game details for the 2026 postseason',
+        full:  'First pitch, game length, umpires and weather for all ten playoff games.',
+      },
+    ],
+  },
+  {
     version: '1.298.0',
     date:    '2026-12-01',
     changes: [

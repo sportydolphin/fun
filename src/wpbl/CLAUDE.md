@@ -212,3 +212,13 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   anyone. It refuses a category past its close (`AWARDS_CLOSE_AT` in [`awards.ts`](awards.ts), repeated in
   `wpbl_award_vote_closed`, pinned by `awards.test.ts`), because Home names the winners off the live tally.
   **A new ballot's ids and a new pick'em year go in that function**, or nothing closes them.
+
+- **RetroWPBL is the final layer over the feed, and Retrosheet is read by Chadwick, never by hand.**
+  Since Dec 1, 2026 [`scripts/resolve-wpbl-retro.mjs`](../../scripts/resolve-wpbl-retro.mjs) writes
+  RetroWPBL's video-checked account over the league's as `wpbl_play_corrections` rows with source
+  `retrowpbl` (pitch sequences with foul tips as `T`, batters, pitchers, scoring) and owns those rows:
+  it rewrites and removes them, so a hand fix goes in as `video`, which it never touches. Their plays
+  come from `wpbl_retro_events`, Chadwick's `cwevent` fields stored by the sync. A reader of the
+  event text written here got `G5+`, `1XH(96E2)` and `54(1)` wrong on its first day; read the
+  Chadwick fields (`RUN1_DEST_ID`, `BAT_SAFE_ERR_FL`, `BATTEDBALL_CD`) instead. The raw tables have
+  no public read on purpose: surfaces read the resolved play log, never RetroWPBL directly.

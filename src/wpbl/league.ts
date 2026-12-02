@@ -34,6 +34,11 @@ export const PITCH_CODES: Readonly<Record<string, PitchKind>> = {
   F: 'foul',      // swung, contacted, foul
   P: 'inplay',    // put in play; always the last pitch of the sequence. Labeled "pitchout"
   H: 'hbp',       // hit by pitch; also terminal
+  // A foul tip, a seventh letter the feed never writes: it has no code for one and files them as S
+  // or F. It arrives from RetroWPBL's video-checked pitch sequences, laid over the feed's since
+  // Dec 1, 2026 (scripts/resolve-wpbl-retro.mjs). A swinging strike, as MLB_PITCH_CODES has it and
+  // Savant counts it: a strike at any count, and a whiff.
+  T: 'swinging',
 }
 
 export const WPBL_LEAGUE: League = {
