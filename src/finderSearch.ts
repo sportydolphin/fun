@@ -407,13 +407,14 @@ export interface LeaderOptions {
 export function leaderTitle(p: ParsedLeader): string {
   const desc = p.dir ? p.dir === 'desc' : !rankLowerBetter(p.side, p.field)
   // A season figure keeps its own spelling: "Highest wRC+", "Most WAR".
-  const own = rankField(p.field)
+  const own = rankField(p.field, p.side)
   if (own) return `${own.rate ? (desc ? 'Highest' : 'Lowest') : (desc ? 'Most' : 'Fewest')} ${own.label}`
   const side = p.side === 'overall' ? 'hitting' : p.side
   const label = finderFields(side, 'season').find(f => f.key === p.field)?.label ?? p.field
   const word = RATES.has(p.field) ? (desc ? 'Highest' : 'Lowest') : (desc ? 'Most' : 'Fewest')
-  // "Most home runs", but "Lowest ERA": an initialism keeps its capitals.
-  return `${word} ${label === label.toUpperCase() ? label : label.toLowerCase()}`
+  // "Most home runs", but "Lowest ERA": an initialism keeps its capitals, inside a label too ("Most
+  // grounded into DP", which read "dp" until Dec 1, 2026).
+  return `${word} ${label.split(' ').map(w => (/[A-Z]/.test(w) && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ')}`
 }
 
 /** A ranking typed as words, as rows linking to the section's stats table sorted on that stat. */

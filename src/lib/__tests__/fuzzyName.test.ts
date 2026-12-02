@@ -64,3 +64,13 @@ describe('fuzzyMatches, fewest slips first', () => {
     expect(top('beintes')).toBe('Denae Benites')
   })
 })
+
+// Dec 1, 2026: "mcul" left a letter out of McCullough and matched no start of the same length.
+describe('a slip in a name still being typed', () => {
+  it('fits a start one letter longer or shorter than the typed word', () => {
+    for (const typed of ['mcul', 'mcull', 'mcullo']) expect(fuzzyNameScore('Arwen McCullough', typed), typed).toBeGreaterThan(0)
+  })
+  it('still needs four letters', () => {
+    expect(fuzzyNameScore('Arwen McCullough', 'mcu')).toBe(0)
+  })
+})

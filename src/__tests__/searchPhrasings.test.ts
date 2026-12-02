@@ -230,3 +230,75 @@ describe('what the league never records, on the way', () => {
     for (const typed of ['ins', 'insider', 'inside out']) expect(unrecordedSuggestions('wpbl', typed), typed).toEqual([])
   })
 })
+
+// Dec 1, 2026: the Stats and Find audit asked every column and field the way the glossary or a reader
+// names it. These ranked nothing, the wrong stat or the wrong grain.
+describe('the Stats and Find audit', () => {
+  const lead = (t: string) => leaderSuggestions('wpbl', t)[0]?.title
+  const find = (t: string) => finderSuggestions('wpbl', t)[0]?.title
+  it('ranks each column by the glossary name and the hyphenated spelling', () => {
+    expect(lead('highest on-base plus slugging')).toBe('Highest OPS')
+    expect(lead('most extra-base hits')).toBe('Most extra-base hits')
+    expect(lead('most at-bats')).toBe('Most at-bats')
+    expect(lead('most double plays grounded into')).toBe('Most grounded into DP')
+  })
+  it('titles a batter\'s GDP as the count it ranks, not the WAR runs of the same key', () => {
+    expect(lead('most gdp')).toBe('Most grounded into DP')
+    expect(lead('most double play runs')).toBe('Most double play runs')
+  })
+  it('ranks complete games over a season rather than reading "games" as one game', () => {
+    expect(recordSuggestions('wpbl', 'most complete games')[0]?.title).toBe('Most complete games')
+  })
+  it('reads two strikes as the count, and a half that batted around', () => {
+    expect(find('hr with 2 strikes')).toBe('Strikes in the count exactly 2 and Home run')
+    expect(find('two strike hits')).toBe('Strikes in the count exactly 2 and Hit')
+    expect(find('5 strikes')).toBe('Strikes thrown at least 5')
+    expect(find('batted around')).toBe('Plate appearances at least 9')
+    expect(find('10 batters in an inning')).toBe('Plate appearances at least 10')
+    expect(find('10 batters faced in an inning')).toBe('Batters faced at least 10')
+  })
+  it('reads catcher interference as the stat, not a catcher', () => {
+    expect(recordSuggestions('wpbl', "catcher's interference")[0]?.title).toBe('Most catcher’s interference')
+    expect(recordSuggestions('wpbl', 'catcher interference')[0]?.title).toBe('Most catcher’s interference')
+  })
+})
+
+// Every Stats column ranks by a word a reader types (Stats audit, Dec 1, 2026). A column added to the
+// tables without one fails here: add its words to the aliases in league/finderParse.ts.
+describe('every Stats column is searchable', () => {
+  const ASKED: [side: string, sort: string, typed: string][] = [
+    ['hitting', 'avg', 'highest batting average'], ['hitting', 'obp', 'highest obp'], ['hitting', 'slg', 'highest slugging'],
+    ['hitting', 'ops', 'highest ops'], ['hitting', 'iso', 'highest isolated power'], ['hitting', 'babip', 'highest babip'],
+    ['hitting', 'hr', 'most home runs'], ['hitting', 'rbi', 'most rbi'], ['hitting', 'r', 'most runs'], ['hitting', 'h', 'most hits'],
+    ['hitting', 'sb', 'most stolen bases'], ['hitting', 'cs', 'most caught stealing'], ['hitting', 'sbPct', 'best stolen base percentage'],
+    ['hitting', '2b', 'most doubles'], ['hitting', '3b', 'most triples'], ['hitting', 'xbh', 'most extra-base hits'],
+    ['hitting', 'tb', 'most total bases'], ['hitting', 'bb', 'most walks'], ['hitting', 'so', 'most strikeouts by a batter'],
+    ['hitting', 'bbPct', 'highest walk rate'], ['hitting', 'kPct', 'lowest strikeout rate by a batter'],
+    ['hitting', 'ibb', 'most intentional walks'], ['hitting', 'hbp', 'most hit by pitch'], ['hitting', 'gdp', 'most gidp'],
+    ['hitting', 'sf', 'most sacrifice flies'], ['hitting', 'sh', 'most sacrifice bunts'], ['hitting', 'pa', 'most plate appearances'],
+    ['hitting', 'ab', 'most at-bats'], ['hitting', 'g', 'most games played'], ['hitting', 'opsPlus', 'highest ops+'],
+    ['hitting', 'woba', 'highest woba'], ['hitting', 'wrcPlus', 'highest wrc+'],
+    ['pitching', 'era', 'lowest era'], ['pitching', 'whip', 'lowest whip'], ['pitching', 'w', 'most wins'], ['pitching', 'l', 'most losses'],
+    ['pitching', 'sv', 'most saves'], ['pitching', 'so', 'most strikeouts'], ['pitching', 'ip', 'most innings pitched'],
+    ['pitching', 'h', 'most hits allowed'], ['pitching', 'r', 'most runs allowed'], ['pitching', 'er', 'most earned runs'],
+    ['pitching', 'bb', 'most walks allowed'], ['pitching', 'hr', 'most home runs allowed'], ['pitching', 'hbp', 'most hit batters'],
+    ['pitching', 'wp', 'most wild pitches'], ['pitching', 'bk', 'most balks'], ['pitching', 'kbb', 'highest k/bb'],
+    ['pitching', 'kPct', 'highest strikeout rate'], ['pitching', 'bbPct', 'lowest bb% by a pitcher'], ['pitching', 'kbbPct', 'highest k-bb%'],
+    ['pitching', 'strikePct', 'highest strike percentage'], ['pitching', 'babip', 'lowest babip allowed'], ['pitching', 'lobPct', 'highest lob%'],
+    ['pitching', 'bf', 'most batters faced'], ['pitching', 'p', 'most pitches thrown'], ['pitching', 'gs', 'most starts'],
+    ['pitching', 'g', 'most appearances'], ['pitching', 'k9', 'highest k/7'], ['pitching', 'hr9', 'lowest hr/7'],
+    ['pitching', 'eraPlus', 'highest era+'], ['pitching', 'fip', 'lowest fip'],
+    ['overall', 'war', 'most war'], ['overall', 'batWar', 'most position player war'], ['overall', 'pitWar', 'most pitching war'],
+    ['overall', 'bat', 'most batting runs'], ['overall', 'bsr', 'best baserunning'], ['overall', 'fld', 'most fielding runs'],
+    ['overall', 'pos', 'most positional adjustment'], ['overall', 'pit', 'most pitching runs'], ['overall', 'wpa', 'most wpa'],
+    ['overall', 'pli', 'highest pli'], ['overall', 'ir', 'most inherited runners'], ['overall', 'irsPct', 'lowest inherited runners scored'],
+    ['overall', 'gmli', 'highest gmli'], ['overall', 'rng', 'best range'], ['overall', 'err', 'most error runs'],
+    ['overall', 'dp', 'most double play runs'], ['overall', 'ofArm', 'best outfield arms'], ['overall', 'cArm', 'best throwing catchers'],
+    ['overall', 'cBlk', 'best blocking catcher'], ['overall', 'lgAdj', 'league adjustment'], ['overall', 'rep', 'replacement runs'],
+  ]
+  it.each(ASKED)('%s %s: "%s"', (side, sort, typed) => {
+    const href = leaderSuggestions('wpbl', typed)[0]?.href ?? ''
+    expect(new URLSearchParams(href.split('?')[1]).get('sort'), href).toBe(sort)
+    expect(new URLSearchParams(href.split('?')[1]).get('side'), href).toBe(side)
+  })
+})

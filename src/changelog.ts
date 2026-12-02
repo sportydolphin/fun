@@ -25,6 +25,30 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.300.2',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: every Stats column by name',
+        full:  '"On-base plus slugging", "extra-base hits", "at-bats" and "double plays grounded into" rank their columns. "Most GDP" is titled as the count it ranks, not double play runs.',
+      },
+      {
+        short: 'Search: Find questions',
+        full:  '"Most complete games" ranks pitchers by the season. "HR with 2 strikes", "batted around", "10 batters in an inning" and "catcher’s interference" each read as asked.',
+      },
+    ],
+  },
+  {
+    version: '1.300.1',
+    date:    '2026-12-01',
+    changes: [
+      {
+        short: 'Search: names after "off", and slips in a word being typed',
+        full:  '"Hr off whit" offers home runs off Kelsie Whitmore, and "hr off bost" home runs against Boston, before the name is typed in full. "Mcul" finds Arwen McCullough, and "stanid", "scheu" and "glosa" find their pages.',
+      },
+    ],
+  },
+  {
     version: '1.300.0',
     date:    '2026-12-01',
     changes: [
