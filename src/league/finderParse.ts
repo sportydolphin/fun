@@ -1679,7 +1679,9 @@ export function nameWords(text: string): string | null {
 // "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
 // scorecard, Dec 1, 2026): the words that order the plays go too. Not "first", which "first round
 // picks" needs, to reach the draft round reading.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
+// "hr off whit" searched "off whit", which no name holds, so the box had no row to finish the name
+// from (search scorecard, Dec 1, 2026): the words before the other side of a question go too.
+const NOT_NAMES = /^(?:off|facing|against|versus|vs|per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 

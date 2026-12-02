@@ -1186,8 +1186,10 @@ fallback the site's own engine then computes; every answer comes from the site's
    only, so "2026" is never pitches); "comeb", "two-o", "road a", "hr since augu", "younges",
    "switch h", "austr", "inside the p" finish; a space after an answered text keeps the answer.
    Dead keys 1.9% to 0.9%.
-   **Next:** a name or team after "off" ("hr off whit", "hr off bost"), and a slip in a prefix
-   ("mcul", "stanid", "scheu", "glosa").
+   ✅ A name or team after "off", "vs" or "facing" finishes from the players and teams the name search
+   found ("hr off whit" is home runs off Whitmore), and a slip in a word still being typed is
+   forgiven ("mcul", "stanid", "scheu", "glosa") (Dec 1, v1.300.1).
+   **Next:** the weekly reader misses into the scorecard, then MLB questions.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
