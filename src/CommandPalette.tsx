@@ -142,6 +142,9 @@ const NO_LIVE: CompareRow[] = []
 /** A term asked about in words ("what is lob") that the glossary has: an answer, not a guess. */
 const termAsked = (d: { asked: boolean; rows: unknown[] }) => d.asked && d.rows.length > 0
 
+/** The pause after the list settles before the question's chips change, so they never move the
+ *  list between two keys of one word. */
+const CHIPS_AFTER_MS = 300
 /** How many recents show before anything is typed, players, teams and questions together: few,
  *  so the example questions below them stay in view on a phone. */
 const PALETTE_RECENTS = 3
@@ -1812,10 +1815,14 @@ export default function CommandPalette({ open, onClose, section, results: result
   const litReading = (!litItem?.completes && litItem?.reading) || null
   const litReadingKey = litReading ? JSON.stringify(litReading) : ''
   const [chipReading, setChipReading] = useState<{ key: string; reading: ChipReading } | null>(null)
+  // AFTER A PAUSE, not between keys: "most hr" on the way to "most hr in a game" is a ranking for one
+  // settled list, and the bar arriving and leaving there moved the list under the next letter (a
+  // 264ms paint in CI's WebKit, Dec 2, 2026). Gone at once when the box is emptied.
   useEffect(() => {
     if (!typedText) { setChipReading(null); return }
     if (busy) return
-    setChipReading(was => (was?.key === litReadingKey ? was : litReading ? { key: litReadingKey, reading: litReading } : null))
+    const t = setTimeout(() => setChipReading(was => (was?.key === litReadingKey ? was : litReading ? { key: litReadingKey, reading: litReading } : null)), CHIPS_AFTER_MS)
+    return () => clearTimeout(t)
     // litReading is litReadingKey's object; the key says when it changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, typedText, litReadingKey])

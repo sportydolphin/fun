@@ -1460,7 +1460,8 @@ async function runSearchStates(browser, width) {
         const got = await page.evaluate(() => document.getElementById('cmdk-list')?.dataset.state ?? 'none')
         result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" ended ${got}, not ${st.state}`, where: 'search box' })
       }
-      if (st.chips && !(await page.locator('[data-testid="cmdk-chips"]').isVisible())) {
+      // The chips come a pause after the list settles (CHIPS_AFTER_MS in CommandPalette.tsx).
+      if (st.chips && !(await page.locator('[data-testid="cmdk-chips"]').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
         result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" showed no chips`, where: 'search box' })
       }
       if (st.menu) {
