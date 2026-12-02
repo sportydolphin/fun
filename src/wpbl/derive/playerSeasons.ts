@@ -21,7 +21,7 @@
 // client or a Vite asset.
 import {
   aggregateBatting, aggregatePitching, battingFromCounts, pitchingFromCounts, seasonClubs, sumBatting, sumPitching,
-  BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS,
+  addBattedBalls, BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS, type BattedBalls,
   type FipWeights, type WpblBatSeason, type WpblBattingCounts, type WpblBattingTotals, type WpblPitSeason,
   type WpblPitchingCounts, type WpblPitchingTotals,
 } from '../stats'
@@ -31,12 +31,13 @@ import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { fipWeights, wobaWeights, type WobaWeights } from './linearWeights'
 import { teamDoublePlays } from './fielding'
 import { gamesInSeason, inSeason, type SeasonScope } from '../season'
+import { battedBallsBy } from './battedBalls'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
 /** Bumped whenever what a row means changes (a count added, the WAR engine reworked). A reader
  *  only trusts rows written by the version it was built with, so a deploy that changes the shape
  *  falls back to the lines until the job has rewritten every row, rather than misreading them. */
-export const PLAYER_SEASONS_VERSION = 6
+export const PLAYER_SEASONS_VERSION = 7
 
 /** The `player_id` of the row holding the whole league's line and the season's weights. */
 export const LEAGUE_ROW = 'league'
@@ -86,12 +87,18 @@ function pick<K extends string>(t: Record<K, number>, keys: readonly K[]): Recor
   return out
 }
 
-function add<K extends string>(a: Record<K, number> | null, b: Record<K, number> | null, keys: readonly K[]): Record<K, number> | null {
+/** A stored count object: the box score's counts, and RetroWPBL's batted balls where the job had them. */
+type Counts = Record<string, number> & { batted?: BattedBalls }
+
+function add(a: Counts | null, b: Counts | null, keys: readonly string[]): Counts | null {
   if (!a || !b) return a ?? b
-  const out = {} as Record<K, number>
+  const out = {} as Counts
   for (const k of keys) out[k] = a[k] + b[k]
+  const batted = addBattedBalls(a.batted, b.batted)
+  if (batted) out.batted = batted
   return out
 }
+
 
 export interface PlayerSeasonInput {
   season: number
@@ -122,10 +129,16 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
   const out: Omit<WpblPlayerSeasonRow, 'season_rows'>[] = []
   for (const scope of STORED_SCOPES) {
     const regular = scope === 'regular'
+    // RetroWPBL's batted balls ride on the counts (derive/battedBalls.ts). A player with none still has
+    // them, all zero: the job read the details, and none is a fact.
+    const batted = battedBallsBy(plays, games, scope)
+    const none = { gb: 0, ld: 0, fb: 0, pu: 0 }
+    const bat = <T extends object>(c: T, id: string) => ({ ...c, batted: (id === LEAGUE_ROW ? batted.league : batted.batting.get(id)) ?? none })
+    const pit = <T extends object>(c: T, id: string) => ({ ...c, batted: (id === LEAGUE_ROW ? batted.league : batted.pitching.get(id)) ?? none })
     out.push({
       ...base, scope, player_id: LEAGUE_ROW,
-      batting: pick(sumBatting(batting, games, scope), BATTING_COUNT_KEYS),
-      pitching: pick(sumPitching(pitching, games, scope), PITCHING_COUNT_KEYS),
+      batting: bat(pick(sumBatting(batting, games, scope), BATTING_COUNT_KEYS), LEAGUE_ROW),
+      pitching: pit(pick(sumPitching(pitching, games, scope), PITCHING_COUNT_KEYS), LEAGUE_ROW),
       value: null, position: null,
       weights: {
         ...(regular ? { ...weights, clubs } : { woba: null, fip: null }),
@@ -138,8 +151,8 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
       if (!r) rows.set(id, r = { ...base, scope, player_id: id, batting: null, pitching: null, value: null, position: null, weights: null })
       return r
     }
-    for (const s of aggregateBatting(i.players, batting, games, scope)) row(s.player.id).batting = pick(s.totals, BATTING_COUNT_KEYS)
-    for (const s of aggregatePitching(i.players, pitching, games, scope)) row(s.player.id).pitching = pick(s.totals, PITCHING_COUNT_KEYS)
+    for (const s of aggregateBatting(i.players, batting, games, scope)) row(s.player.id).batting = bat(pick(s.totals, BATTING_COUNT_KEYS), s.player.id)
+    for (const s of aggregatePitching(i.players, pitching, games, scope)) row(s.player.id).pitching = pit(pick(s.totals, PITCHING_COUNT_KEYS), s.player.id)
     if (regular) {
       for (const s of value) row(s.player.id).value = s.totals
       for (const [id, p] of positions) if (rows.has(id)) row(id).position = p
@@ -186,10 +199,10 @@ export function viewPlayerSeasons(rows: WpblPlayerSeasonRow[], players: WpblPlay
   const leagueOf = (scope: StoredScope) => of(scope).find(r => r.player_id === LEAGUE_ROW)!
   // "Both" is regular plus postseason, a player at a time: every count adds.
   const counts = (scope: SeasonScope, field: 'batting' | 'pitching') => {
-    const merged = new Map<string, Record<string, number>>()
+    const merged = new Map<string, Counts>()
     for (const s of scope === 'all' ? STORED_SCOPES : [scope]) {
       for (const r of of(s)) {
-        const c = r[field] as Record<string, number> | null
+        const c = r[field] as unknown as Counts | null
         if (!c) continue
         const keys = field === 'batting' ? BATTING_COUNT_KEYS : PITCHING_COUNT_KEYS
         merged.set(r.player_id, add(merged.get(r.player_id) ?? null, c, keys)!)
@@ -202,7 +215,7 @@ export function viewPlayerSeasons(rows: WpblPlayerSeasonRow[], players: WpblPlay
     if (!memo.has(key)) memo.set(key, build())
     return memo.get(key) as T
   }
-  const seasons = <T>(scope: SeasonScope, field: 'batting' | 'pitching', build: (c: Record<string, number>) => T) =>
+  const seasons = <T>(scope: SeasonScope, field: 'batting' | 'pitching', build: (c: Counts) => T) =>
     [...counts(scope, field)].flatMap(([id, c]) => {
       const player = id === LEAGUE_ROW ? undefined : byId.get(id)
       return player ? [{ player, totals: build(c) }] : []
@@ -210,14 +223,14 @@ export function viewPlayerSeasons(rows: WpblPlayerSeasonRow[], players: WpblPlay
   const regular = of('regular')
   const league = leagueOf('regular')
   return {
-    batting: scope => cached(`b:${scope}`, () => seasons(scope, 'batting', c => battingFromCounts(c as WpblBattingCounts))),
-    pitching: scope => cached(`p:${scope}`, () => seasons(scope, 'pitching', c => pitchingFromCounts(c as WpblPitchingCounts))),
+    batting: scope => cached(`b:${scope}`, () => seasons(scope, 'batting', c => battingFromCounts(c as unknown as WpblBattingCounts))),
+    pitching: scope => cached(`p:${scope}`, () => seasons(scope, 'pitching', c => pitchingFromCounts(c as unknown as WpblPitchingCounts))),
     league: scope => cached(`l:${scope}`, () => {
       const c = (field: 'batting' | 'pitching') => (scope === 'all'
-        ? add(leagueOf('regular')[field] as Record<string, number>, leagueOf('postseason')[field] as Record<string, number>,
+        ? add(leagueOf('regular')[field] as unknown as Counts, leagueOf('postseason')[field] as unknown as Counts,
           field === 'batting' ? BATTING_COUNT_KEYS : PITCHING_COUNT_KEYS)
-        : leagueOf(scope)[field] as Record<string, number>)!
-      return { batting: battingFromCounts(c('batting') as WpblBattingCounts), pitching: pitchingFromCounts(c('pitching') as WpblPitchingCounts) }
+        : leagueOf(scope)[field] as unknown as Counts)!
+      return { batting: battingFromCounts(c('batting') as unknown as WpblBattingCounts), pitching: pitchingFromCounts(c('pitching') as unknown as WpblPitchingCounts) }
     }),
     value: regular.flatMap(r => {
       const player = r.value ? byId.get(r.player_id) : undefined

@@ -1208,9 +1208,14 @@ fallback the site's own engine then computes; every answer comes from the site's
    scorecard, and "pitchers with the most" now finishes as it is typed. Checked against the
    database: the Find boards match its regular-season counts. The play corrections read is paged
    now (769 rows, against PostgREST's silent 1000).
-   **Next:** GB%, LD%, FB% and PU% on the Stats boards for hitters and pitchers, then direction,
-   answered only for the kinds of batted ball the feed's text and RetroWPBL's locations place nearly
-   all of.
+   ✅ **GB%, LD%, FB% and PU% on the Stats boards** (Dec 2, v1.302.0). The Advanced view on Hitting
+   and Pitching, over the balls RetroWPBL classified, and ranked by search ("highest ground ball
+   rate", "gb%"). The stored season rows carry each player's batted balls (PLAYER_SEASONS_VERSION 7,
+   counted in `derive/battedBalls.ts`), the lines path counts the same plays the same way, and
+   playerSeasons.test.ts holds every cell of both to one figure. The season stamp now covers
+   `wpbl_play_details` (migration 20261202151609).
+   **Next:** direction, answered only for the kinds of batted ball the feed's text and RetroWPBL's
+   locations place nearly all of.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

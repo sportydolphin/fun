@@ -22,6 +22,8 @@ vi.mock('../api', () => api)
 
 import { cleanSchedule } from '../gameOver'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
+import { withDetails, type DetailRow } from '../playDetails'
+import { battedBallsBy, withBattedBalls } from '../derive/battedBalls'
 import { currentSeason, gamesInSeason, inSeason, type SeasonScope } from '../season'
 import { aggregateBatting, aggregatePitching, seasonClubs, type EraBasis } from '../stats'
 import { leagueLine } from '../statColumns'
@@ -53,10 +55,13 @@ const lines = {
   batting: read<WpblBattingLine>(rest('wpbl_batting_lines?select=id%2Cgame_id%2Cplayer_id%2Cteam_id%2Cbatting_order')),
   pitching: read<WpblPitchingLine>(rest('wpbl_pitching_lines?select=id%2Cgame_id%2Cplayer_id%2Cteam_id%2Couts%2Cbf')),
 }
-const corrections = read<WpblPlayCorrection>(k => k.trim() === 'GET supabase/rest/v1/wpbl_play_corrections?select=game_id%2Csequence%2Cfield%2Cnew_value%2Csource')
-// Every season's log, as the job reads it.
-const plays = applyPlayCorrections(
-  read<WpblRunValuePlay>(k => rest('wpbl_game_plays?select=game_id%2Csequence%2Cinning')(k) && !k.includes('inner')), corrections)
+// Paged since Dec 2, 2026, so the read is the ordered one.
+const corrections = read<WpblPlayCorrection>(rest('wpbl_play_corrections?select=game_id%2Csequence%2Cfield%2Cnew_value%2Csource&order='))
+// RetroWPBL's details, the season's read (the snapshot is one season).
+const details = read<DetailRow>(rest('wpbl_play_details?select='))
+// Every season's log, as the job reads it, with the details laid on as both paths lay them.
+const plays = withDetails(applyPlayCorrections(
+  read<WpblRunValuePlay>(k => rest('wpbl_game_plays?select=game_id%2Csequence%2Cinning')(k) && !k.includes('inner')), corrections), details)
 const season = currentSeason(schedule)!
 
 const STAMP = 'fixture'
@@ -83,6 +88,9 @@ describe('the snapshot', () => {
     expect(inSeason(lines.batting, schedule, season).length).toBeGreaterThan(900)
     expect(inSeason(plays, schedule, season).length).toBeGreaterThan(3000)
     expect(corrections.length).toBeGreaterThan(0)
+    // Nearly every plate appearance has RetroWPBL's details, so the GB% cells compared below are
+    // real shares, not two matching dashes.
+    expect(plays.filter(p => p.details?.battedBall).length).toBeGreaterThan(2000)
   })
 })
 
@@ -106,9 +114,11 @@ describe('stored player seasons', () => {
         })
       }
     }
-    // The weighted columns are real numbers here, not two matching dashes.
+    // The weighted columns are real numbers here, not two matching dashes; so are the batted balls.
     const wrc = fromStore.columns.hitting.find(c => c.key === 'wrcPlus')!
     expect([...fromStore.batting.values()].some(t => wrc.value(t) != null)).toBe(true)
+    const gb = fromStore.columns.pitching.find(c => c.key === 'gbPct')!
+    expect([...fromStore.pitching.values()].some(t => gb.value(t) != null)).toBe(true)
   })
 
   it('name the same leader for every ranking, in both directions', () => {
@@ -139,9 +149,14 @@ describe('stored player seasons', () => {
     const byId = <T extends { player: WpblPlayer; totals: unknown }>(xs: T[]) =>
       Object.fromEntries(xs.map(x => [x.player.id, x.totals]))
     for (const scope of ['regular', 'postseason', 'all'] as SeasonScope[]) {
-      expect(byId(view.batting(scope))).toEqual(byId(aggregateBatting(players, cut.batting, games, scope)))
-      expect(byId(view.pitching(scope))).toEqual(byId(aggregatePitching(players, cut.pitching, games, scope)))
-      expect(view.league(scope)).toEqual(leagueLine(cut.batting, cut.pitching, games, scope))
+      // The lines' totals with the plays' batted balls on, as StatsView builds them on the lines path.
+      const b = battedBallsBy(inSeason(plays, schedule, season), games, scope)
+      expect(byId(view.batting(scope))).toEqual(byId(aggregateBatting(players, cut.batting, games, scope)
+        .map(s => ({ ...s, totals: withBattedBalls(s.totals, b.batting.get(s.player.id)) }))))
+      expect(byId(view.pitching(scope))).toEqual(byId(aggregatePitching(players, cut.pitching, games, scope)
+        .map(s => ({ ...s, totals: withBattedBalls(s.totals, b.pitching.get(s.player.id)) }))))
+      const l = leagueLine(cut.batting, cut.pitching, games, scope)
+      expect(view.league(scope)).toEqual({ batting: withBattedBalls(l.batting, b.league), pitching: withBattedBalls(l.pitching, b.league) })
     }
     expect(view.batting('postseason').length).toBeGreaterThan(0)
     expect(view.positions).toEqual(buildPositionIndex(cut.batting, games))

@@ -240,4 +240,10 @@ export const PHRASINGS = [
   T('most pickoff attempts', /^(record|finder) \| Most pickoff throws/i, 'retrowpbl'),
   T('line drive home runs', /^finder \| Line drive and Home run/i, 'retrowpbl'),
   T('ground ball singles', /^finder \| Ground ball and Single/i, 'retrowpbl'),
+  // The batted-ball shares on the Stats boards (Dec 2, 2026).
+  T('highest ground ball rate', /^leader \| Highest GB%/i, 'retrowpbl'),
+  T('gb%', /^leader \| Highest GB%/i, 'retrowpbl'),
+  T('highest line drive rate', /^leader \| Highest LD%/i, 'retrowpbl'),
+  T('pitchers with the highest fly ball rate', /^leader \| Highest FB%/i, 'retrowpbl'),
+  T('lowest line drive rate allowed', /^leader \| Lowest LD%/i, 'retrowpbl'),
 ]

@@ -42,6 +42,7 @@ export default [
   // projections tab took it 470 B over: the same kind of owner-only lazy chunk, readers unchanged.
   // Raised to 1240 kB on Nov 30, when the search box's page group took it 775 B over, after three
   // search releases that day had used the rest: the palette's lazy chunk and each section's, so the
-  // first load stayed at 377 kB of its 387.
-  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1240 kB' },
+  // first load stayed at 377 kB of its 387. Raised to 1280 kB on Dec 2, when the Stats boards' batted-ball
+  // columns took it 237 B over: the Stats tab's and the search box's lazy chunks, first load 368 kB of 381.
+  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1280 kB' },
 ]
