@@ -1176,13 +1176,15 @@ fallback the site's own engine then computes; every answer comes from the site's
    miss), and the phrases the box answers whole finish from their first letters (`NAMED_QUESTIONS`:
    "imm", "most con", "highes", "back-t"), and a ranking word and a space offers the stats asked
    with it ("most" is home runs, hits, strikeouts), and a miss carries the answer of the longest
-   answered text it goes on from, not only the last ("hr off w" keeps "hr"). Dead keys 10.4% to 2.6% on the 703 questions, 3.3% on 734 with the second batch.
-   Left: "who has the" and "who leads the" before the stat, "relievers with", "drove in", "walked 5".
-   Known gaps the fan set holds: "last game" with no team, "extra inning games" with nothing asked of
-   them, "rookies" (every 2026 player was one), "inside the park home run" (the feed never says). Left: "relievers with",
-   "hr off w", "errors at sho", "drove in", "walked 5", "golden som": a clause still forming after
-   words that read as nothing yet.
-7. **A harder question set.** Item 2; the scorecard is only as good as what it asks.
+   answered text it goes on from, not only the last ("hr off w" keeps "hr"). Dead keys 10.4% to 2.6%
+   on the 703 questions, 3.3% on 734 with the second batch.
+   **Next:** the openers before a stat ("who has the", "who leads the", "top"), which no reader
+   answers yet, then a clause still forming after words that read as nothing ("relievers with",
+   "drove in", "walked 5", "golden som").
+7. **The known gaps the fan set holds** (Dec 1): "last game" with no team (the last game day's
+   games), "extra inning games" with nothing asked of them (Find needs a game question with no stat),
+   "rookies" (every 2026 player was one; 2027's newcomers once they play), "inside the park home run"
+   (the feed has never said one).
 8. ✅ **What the first run found** (Dec 1). The list said it was final while a lookup was still out,
    so the row that led depended on how fast the play log read; held lookups now count as busy. The
    likeliest finish of a word leads whatever group its row is in ("stolen", "strike"); one swap beats
