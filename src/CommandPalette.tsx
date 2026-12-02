@@ -1509,7 +1509,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       if (k.length >= 3 && typed.startsWith(`${k} `) && (!best || k.length > best.length)) best = k
     }
     return best ? answeredTexts.current.get(best)! : null
-  }, [typedText, answered, holding, groups])
+  }, [text, typedText, answered, holding, groups])
   const carrying = !!carried
   const shown = holding ? lastAnswered.current.groups : carried ?? groups
   useEffect(() => {
