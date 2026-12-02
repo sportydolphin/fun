@@ -2450,6 +2450,10 @@ export const NAMED_QUESTIONS = [
   'golden sombrero',
 ] as const
 
+/** The months a season is played in, for a month typed alone. */
+const MONTH_NAMES = ['april', 'may', 'june', 'july', 'august', 'september', 'october'] as const
+const MONTHS_PLAYED: readonly string[] = MONTH_NAMES
+
 /** Words the questions are made of beyond the stats: where a record is set, and the kinds of
  *  player the ranking reader knows by name (`PLAYER_KINDS`). Each finishes to itself. */
 const QUESTION_WORDS = [
@@ -2461,8 +2465,60 @@ const QUESTION_WORDS = [
   // reader answers with the play. "first" alone offered only the examples (Nov 29, 2026).
   'first home run', 'first hit', 'first grand slam', 'first double', 'first triple', 'first walk',
   'first strikeout', 'first walk-off', 'first stolen base', 'first double play', 'first playoff home run',
+  // Each a run of blank boxes on the way to a question the readers answer whole (search scorecard,
+  // Dec 1, 2026): "comeb", "leado", "two-o", "2-ou", "road a". The months finish after a word that
+  // starts a span ("hr since augu"), where only the three-letter "aug" was read.
+  'comebacks', 'leadoff home runs', 'two-out rallies', '2-out runs', 'road batting average', 'road avg',
+  ...MONTHS_PLAYED,
   ...NAMED_QUESTIONS,
 ]
+
+// A CLAUSE STILL FORMING. "drove in", "walked 5", "relievers with" and "100" read as nothing until
+// the number and its noun arrive, and each was a run of blank boxes on the way to a Find question
+// the box answers whole (search scorecard, Dec 1, 2026: "relievers with 3 ks" was blank for eight
+// keys). Each clause finishes with the number typed, or before one is typed, with `n`, a count worth
+// asking about. A clause that starts with its number fits only numbers in its range, so a season
+// ("2026") or a jersey is never read as a count of pitches.
+const CLAUSES: readonly { text: string; n?: number; min?: number; max?: number }[] = [
+  { text: 'drove in # runs', n: 4 },
+  { text: 'walked # batters', n: 4 },
+  { text: 'struck out # batters', n: 8 },
+  { text: 'relievers with # strikeouts', n: 3 },
+  { text: 'starters with # strikeouts', n: 8 },
+  { text: 'allowed # runs', n: 5 },
+  { text: 'stole # bases', n: 2 },
+  { text: '#-for-#', min: 1, max: 6 },
+  // ".300 hitters" typed without its point: a batting average, read as one by the Find parser.
+  { text: '# hitters', min: 150, max: 450 },
+  { text: '# pitches', min: 50, max: 200 },
+  { text: '# at bats', min: 20, max: 600 },
+  { text: '# plate appearances', min: 20, max: 700 },
+]
+
+/** The clauses `tail` is on the way to, finished. Four letters at least before a number is typed:
+ *  "dro" is too little to say which. */
+function clauseFinishes(tail: string): string[] {
+  const out: string[] = []
+  for (const c of CLAUSES) {
+    const slot = c.text.indexOf('#')
+    const before = c.text.slice(0, slot)
+    let num: string
+    if (tail.length <= before.length) {
+      if (c.n == null || tail.replace(/ /g, '').length < 4 || !before.startsWith(tail)) continue
+      num = String(c.n)
+    } else {
+      if (!tail.startsWith(before)) continue
+      const m = tail.slice(before.length).match(/^\d+/)
+      if (!m) continue
+      const v = Number(m[0])
+      if ((c.min != null && v < c.min) || (c.max != null && v > c.max)) continue
+      num = m[0]
+    }
+    const full = c.text.replace(/#/g, num)
+    if (full.startsWith(tail) && full !== tail.trim() && tail.trim().length >= 3) out.push(full)
+  }
+  return out
+}
 
 // A LEAD WORD IS NOT A QUESTION YET. "most" is followed by a stat nine times in ten, so finishing it to
 // "most valuable player" put the WAR leaders under every "most" being typed (Nov 29, 2026: "most",
@@ -2470,8 +2526,6 @@ const QUESTION_WORDS = [
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
 
-/** The months a season is played in, for a month typed alone. */
-const MONTH_NAMES = ['april', 'may', 'june', 'july', 'august', 'september', 'october'] as const
 
 /** The openings a ranking is asked with, longest first so "who has the" finds "who has the most",
  *  each with the stats it is asked about most. */
@@ -2574,7 +2628,18 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
   // starts a phrase as typed, and only against the stats: a question word ("in a game") is short
   // and common enough that a slip toward it is more often a different word. The tail is the stat
   // part of the text, so a name before it is never what gets corrected.
+  // The longest clause the text is on the way to. It leads a stat finished from fewer of the typed
+  // words ("whitmore drove in" is RBI before "drove infield hits"; "relievers wi" is relievers with
+  // strikeouts before their wild pitches, which stay beside it), follows one read from as many, and
+  // comes before any slip, which is a guess where a clause is the words as typed.
+  let clause: { k: number; phrases: string[] } | null = null
+  for (let k = Math.min(5, words.length); k >= 1 && !clause; k--) {
+    const head = words.slice(0, -k).join(' ')
+    const found = clauseFinishes(words.slice(-k).join(' ') + (trailing ? ' ' : ''))
+    if (found.length) clause = { k, phrases: found.map(p => (head ? `${head} ${p}` : p)) }
+  }
   for (const slip of [false, true]) {
+    if (slip && clause) return { phrases: clause.phrases.slice(0, limit), tail: '' }
     for (let k = Math.min(4, words.length); k >= 1; k--) {
       const head = words.slice(0, -k).join(' ')
       const tail = words.slice(-k).join(' ') + (trailing ? ' ' : '')
@@ -2607,7 +2672,12 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
         .sort((a, b) => a.word - b.word || a.i - b.i)
         .slice(0, limit)
         .map(x => x.p)
-      return { phrases: phrases.map(p => (head ? `${head} ${p}` : p)), tail: slip ? '' : tail }
+      const finished = phrases.map(p => (head ? `${head} ${p}` : p))
+      if (clause && !slip) {
+        const merged = clause.k > k ? [...clause.phrases, ...finished] : [...finished, ...clause.phrases]
+        return { phrases: [...new Set(merged)].slice(0, limit), tail }
+      }
+      return { phrases: finished, tail: slip ? '' : tail }
     }
   }
   return null

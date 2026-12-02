@@ -96,3 +96,34 @@ describe('typedPastStat', () => {
       expect(typedPastStat(typed), typed).toBe(false)
   })
 })
+
+// Dec 1, 2026: "relievers with", "drove in", "walked 5" and "100" were runs of blank boxes on the way
+// to Find questions the box answers whole (search scorecard).
+describe('a clause still forming', () => {
+  it('finishes a clause with the number typed, or a count worth asking before one is', () => {
+    expect(completeQuestion('relievers with 3')).toEqual(['relievers with 3 strikeouts'])
+    expect(completeQuestion('relievers ')).toEqual(['relievers with 3 strikeouts'])
+    expect(completeQuestion('drove in ')).toEqual(['drove in 4 runs'])
+    expect(completeQuestion('walked 5 b')).toEqual(['walked 5 batters'])
+    expect(completeQuestion('4-f')).toEqual(['4-for-4'])
+    expect(completeQuestion('300')[0]).toBe('300 hitters')
+    expect(completeQuestion('100 p')).toEqual(['100 pitches', '100 plate appearances'])
+  })
+
+  it('reads a number as a count only in its range, and never from three letters before one', () => {
+    for (const typed of ['2026', '9-f', 'dro', '5 hitters']) expect(completeQuestion(typed), typed).toEqual([])
+  })
+
+  it('leads with the clause over a stat finished from fewer of the words, and keeps the stat beside it', () => {
+    expect(completeQuestion('whitmore drove in')[0]).toBe('whitmore drove in 4 runs')
+    expect(completeQuestion('relievers wi')).toEqual(['relievers with 3 strikeouts', 'relievers wild pitches', 'relievers wins'])
+    expect(completeQuestion('most ho')[0]).toBe('most home runs')
+  })
+
+  it('finishes the phrases and months a question ends on', () => {
+    expect(completeQuestion('two-o')).toEqual(['two-out rallies'])
+    expect(completeQuestion('comeb')).toEqual(['comebacks'])
+    expect(completeQuestion('road a')).toEqual(['road avg'])
+    expect(completeQuestion('hr since augu')).toEqual(['hr since august'])
+  })
+})

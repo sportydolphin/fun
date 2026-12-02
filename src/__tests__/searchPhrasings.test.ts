@@ -2,7 +2,7 @@
 // records, a ranking among one position or role, and the position filter both boards apply.
 
 import { describe, expect, it } from 'vitest'
-import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, teamRankSuggestions } from '../finderSearch'
+import { finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, teamRankSuggestions, unrecordedSuggestions } from '../finderSearch'
 import { matchesPositionFilter, parsePositionFilter } from '../league/positionFilter'
 import { completeQuestion, NAMED_QUESTIONS } from '../league/finderParse'
 import { mightBeFinderQuestion } from '../finderGate'
@@ -219,5 +219,14 @@ describe('the postseason, asked for', () => {
   })
   it('reads "batting 9th" as the lineup, never the 9th inning', () => {
     expect(finderSuggestions('wpbl', 'batting 9th')).toEqual([])
+  })
+})
+
+// Dec 1, 2026: "insi" to "inside the par" were ten blank boxes in a row.
+describe('what the league never records, on the way', () => {
+  it('answers from four letters of the whole question, and not from three or a different word', () => {
+    for (const typed of ['insi', 'inside the p', 'inside the park home run'])
+      expect(unrecordedSuggestions('wpbl', typed).map(r => r.title), typed).toEqual(['Inside-the-park home runs'])
+    for (const typed of ['ins', 'insider', 'inside out']) expect(unrecordedSuggestions('wpbl', typed), typed).toEqual([])
   })
 })

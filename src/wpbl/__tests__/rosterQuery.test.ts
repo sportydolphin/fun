@@ -83,3 +83,16 @@ describe('roster questions', () => {
     expect(parsePlayerFact('age')).toBeNull()
   })
 })
+
+// Dec 1, 2026: "younges", "switch h" and "austr" were blank boxes a key from their list.
+describe('a roster question on the way', () => {
+  it('reads the lists from six letters and a country from five', () => {
+    expect(parseRosterQuery('younges')?.note).toBe('age')
+    expect(parseRosterQuery('switch h')?.note).toBe('bats')
+    expect(parseRosterQuery('austr')?.note).toBe('hometown')
+  })
+
+  it('leaves shorter letters to the names they may be', () => {
+    for (const typed of ['young', 'switc', 'aust']) expect(parseRosterQuery(typed), typed).toBeNull()
+  })
+})

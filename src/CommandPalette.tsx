@@ -1501,13 +1501,15 @@ export default function CommandPalette({ open, onClose, section, results: result
   const answeredTexts = useRef(new Map<string, Group[]>())
   const carried = useMemo(() => {
     if (!typedText || answered || holding || groups.some(g => g.items.some(i => i.closest))) return null
-    const typed = foldTyped(typedText)
+    // The space after an answered text counts as the start of a new word: "100 at " went blank after
+    // "100 at" answered (scorecard, Dec 1, 2026), since a finish reads nothing past whole words.
+    const typed = foldTyped(text).replace(/^ /, '')
     let best: string | null = null
     for (const k of answeredTexts.current.keys()) {
       if (k.length >= 3 && typed.startsWith(`${k} `) && (!best || k.length > best.length)) best = k
     }
     return best ? answeredTexts.current.get(best)! : null
-  }, [typedText, answered, holding, groups])
+  }, [text, typedText, answered, holding, groups])
   const carrying = !!carried
   const shown = holding ? lastAnswered.current.groups : carried ?? groups
   useEffect(() => {
