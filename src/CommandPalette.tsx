@@ -119,6 +119,9 @@ interface Item {
   /** A miss's closest reading, with the word it left out: offered, but the text still counts as
    *  missed, so /admin keeps hearing what the box could not read. */
   closest?: string
+  /** Offered under a stat answer as the same question at another grain (`Related`). Reported on
+   *  the pick, so /admin can count picks from a related question. */
+  related?: boolean
   /** A closest reading's ranking, for its board card: the typed text's own rankings are in
    *  `leaderAsks`, which the closest readings (read only on a miss) are not. */
   leaderAsk?: LeaderAsk
@@ -145,6 +148,9 @@ const ANSWERED_FIND_ROWS = 4
  *  name their play already, and its "N tied" row's link asks a wider question than its title. */
 // THE CLIP UNDER A PLAY: the section's own row (`clip-` key), drawn as video under the play it shows.
 const isClip = (r: PlayAnswer) => r.key.startsWith('clip-')
+/** The rows a related question is offered under: an answer to a stat question. */
+const RELATED_FROM = new Set<string>(['leader', 'record', 'team_rank'])
+
 const clipItem = (r: PlayAnswer, kind: PickKind): Item => ({
   key: r.key, kind, title: r.title, answer: r.detail, subtitle: 'Video', href: r.href, onOpen: r.open,
   icon: <PlayCircleOutlined sx={{ fontSize: ICON_SIZE.md }} />,
@@ -1399,6 +1405,28 @@ export default function CommandPalette({ open, onClose, section, results: result
       { label: 'Actions', items: acts },
     ].filter(g => g.items.length)
     if (finishing) found = byFinish(found, completions, new Set(moreGroups.map(g => g.label)))
+    // RELATED QUESTIONS (Dec 2, 2026): under a stat answer, the same question at the other grains, a
+    // season, one game and a team's, read by the readers that answer at once and offered only when
+    // they answer, below the answer that leads. "Most home runs" offers the single-game record and
+    // the team ranking; "most strikeouts in a game", the season leaders. Never while a phrase is
+    // being finished, when the lead is a guess.
+    const lead = found[0]?.items[0]
+    if (lead && !finishing && RELATED_FROM.has(lead.kind)) {
+      const listed = new Set(found.flatMap(g => g.items.map(i => i.href ?? i.key)))
+      const base = text.trim().replace(/\s+(?:in\s+(?:a|one)\s+(?:game|season)|by\s+(?:a\s+)?team)$/i, '')
+      const related: Item[] = []
+      for (const t of [base, `${base} in a game`, `${base} by team`]) {
+        if (related.length >= 3 || foldTyped(t) === foldTyped(text)) continue
+        const rows: Item[] = [
+          ...leaderSuggestions(section, t, { seasonCount }).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'leader', title: r.title, subtitle: `${r.side} stats`, href: r.href, leaderAsk: r.ask, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...recordSuggestions(section, t).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'record', title: r.title, subtitle: r.subtitle, href: r.href, scrollTo: r.scrollTo, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })),
+          ...teamRankSuggestions(section, t).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'team_rank', title: r.title, subtitle: r.subtitle, href: r.href, icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+        ]
+        const r = rows.find(i => !listed.has(i.href ?? i.key))
+        if (r) { related.push({ ...r, related: true }); listed.add(r.href ?? r.key) }
+      }
+      if (related.length) found = [found[0], { label: 'Related', items: related }, ...found.slice(1)]
+    }
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     if (found.length || searching) return found
@@ -1663,6 +1691,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(item.completes ? { completed: true } : {}),
       // Taken from a miss's closest readings: the word it ignored is the reader's, so only the fact.
       ...(item.closest ? { closest: true } : {}),
+      ...(item.related ? { related: true } : {}),
     })
     if (item.kind === 'example') { item.onOpen(); return }
     // Into Recent: a question by its link, a player or team by when it was opened.
@@ -1870,6 +1899,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                     data-kind={item.kind}
                     data-title={item.shortTitle ? item.title : undefined}
                     data-closest={item.closest ? '' : undefined}
+                    data-related={item.related ? '' : undefined}
                     aria-label={item.shortTitle ? [item.title, item.subtitle].filter(Boolean).join(', ') : undefined}
                     className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
                     tabIndex={-1}

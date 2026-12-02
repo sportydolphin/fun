@@ -883,6 +883,8 @@ export interface SearchLog {
     picked: number; closed: number; nothing: number; top_row: number; forgiving: number
     /** Absent until 20261129140000 runs. */
     completed?: number
+    /** Picks from the Related group. Absent until 20261202200231 runs. */
+    related?: number
     avg_rank: number | null; avg_typed: number | null
   }
   daily: Array<{ day: string; picked: number; closed: number; nothing: number }>
