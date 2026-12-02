@@ -17,11 +17,9 @@
  * did not. That is the only check here that can catch an error the league itself made, which is
  * the class §8 of docs/PLAY_VALIDATION.md says nothing else can see.
  *
- * WHAT IT DOES NOT DO IS STORE ANY OF IT. `sync-wpbl-retro` deliberately mirrors only the `info`
- * records, because a second copy of the play-by-play would be a second truth with no way for a
- * reader to know which one they were looking at. This script holds their plays for as long as it
- * takes to add them up and then throws them away: it writes nothing, and its output is a
- * disagreement to go and look at, never a correction to apply.
+ * IT WRITES NOTHING. Since Dec 1, 2026 RetroWPBL is the final layer over the league feed and
+ * `sync-wpbl-retro` stores every record they write, but this check stays read-only: its output is
+ * a disagreement between our box-score lines and theirs, for a person to look at.
  *
  * THE STAT SET IS DELIBERATELY NARROW. Plate appearances, at-bats, hits, doubles, triples, home
  * runs, walks, strikeouts and hit-by-pitch: everything whose Retrosheet event maps to it without
@@ -98,8 +96,48 @@ export async function fetchSeasonFiles(dir, nameFor, { now = new Date(), get = f
   return { texts, pending }
 }
 
-/** Every season's event files. See `fetchSeasonFiles`. */
+/** Every season's regular-season event files. See `fetchSeasonFiles`. */
 export const fetchEventFiles = (opts) => fetchSeasonFiles('events', eventFilesFor, opts)
+
+export const REPO_API = 'https://api.github.com/repos/exu6jh/RetroWPBL'
+
+/** The names in one folder of their repository, through GitHub's contents API. */
+export async function listRepoDir(path) {
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': 'sportydolphin.fun retro' }
+  // Unauthenticated calls share 60 an hour per address, and GitHub's runners share addresses.
+  if (process.env.GITHUB_TOKEN) headers.authorization = `Bearer ${process.env.GITHUB_TOKEN}`
+  const res = await fetch(`${REPO_API}/contents/${path}`, { headers })
+  if (!res.ok) throw Object.assign(new Error(`${path} listing → ${res.status}`), { status: res.status })
+  return (await res.json()).map(f => f.name)
+}
+
+/**
+ * Every season's postseason event files (`2026SEM1.EVE`, `2026FIN.EVE`).
+ *
+ * LISTED, NOT NAMED. Until Dec 1, 2026 nothing here read the postseason folder at all, so the
+ * ten 2026 playoff games had no first pitch, crew or weather and were never checked. The
+ * regular season has one file per team and its names follow from the team list; a postseason
+ * has one file per round, and how many rounds a season has is the league's decision, so the
+ * names are read from the folder rather than guessed. A round that exists upstream and is
+ * missing here would be silent, which is the failure this avoids.
+ */
+export async function fetchPostseasonFiles({ now = new Date(), get = fetchText, list = listRepoDir } = {}) {
+  const seasons = retroSeasons(now).map(String)
+  const names = (await list('alldata/postseason'))
+    .filter(n => /\.EVE$/i.test(n) && seasons.some(y => n.startsWith(y)))
+    .sort()
+  const texts = await Promise.all(names.map(n => get(`${RAW}/postseason/${n}`)))
+  return { texts, names }
+}
+
+/**
+ * Regular season and postseason together, which is what every game-by-game job wants: a playoff
+ * game is matched to ours on (date, home team) exactly like any other.
+ */
+export async function fetchAllEventFiles(opts) {
+  const [regular, post] = await Promise.all([fetchEventFiles(opts), fetchPostseasonFiles(opts)])
+  return { texts: [...regular.texts, ...post.texts], pending: regular.pending }
+}
 
 const JSON_OUT = process.argv.includes('--json')
 const UPDATE_BASELINE = process.argv.includes('--update-baseline')
@@ -375,7 +413,7 @@ async function main() {
     process.exit(2)
   }
 
-  const { texts: files, pending } = await fetchEventFiles()
+  const { texts: files, pending } = await fetchAllEventFiles()
   const theirGames = files.flatMap(parseGames)
   // One id-to-name table over every game in every file: a player keeps one id, and the game that
   // happens to name them is not always the game they appear in.
