@@ -1247,7 +1247,13 @@ fallback the site's own engine then computes; every answer comes from the site's
    keys. **Open:** a surname two players share ("freeman", "acuna", "henderson", "guerrero") opens the
    shorter name; it needs a playing-time read on the box's first focus to rank by. MLB settles in
    about 384ms against WPBL's 113 (StatsAPI's search).
-   **Next:** recommendations and their measures.
+   ✅ **Related questions** (Dec 2, v1.304.0). Under a stat answer, a "Related" group: the same
+   question for a season, one game and a team, read by the instant readers and offered only when
+   they answer ("most home runs" offers the single-game record, already answered, and the team
+   ranking). A pick from it carries `related: true`, counted on /admin (migration 20261202200231).
+   The measures the brief asked for were already there: picks per open (the Search box card),
+   picks by kind including suggestions, and letters typed before a pick ("Avg typed").
+   **Next:** Phase 2, the question as editable chips and the answer in the box.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

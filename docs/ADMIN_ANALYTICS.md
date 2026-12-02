@@ -297,6 +297,9 @@ them are load-bearing:
   "inherited runners") carries `completed: true`, absent otherwise. Since Nov 29, 2026
   (`20261129140000`) `admin_search_palette` counts it per kind as `picks[].completed`, and
   `admin_search_log` in `totals.completed` and on each log row.
+- **`related: true` on `command_palette_picked`** (Dec 2, 2026): a row from the Related group,
+  the same question at another grain offered under a stat answer. Counted by `admin_search_log`
+  in `totals.related` (the Search tab's "Related") and on each log row (`20261202200231`).
 - **`closest: true` on `command_palette_picked`** (Dec 1, 2026): a row from a miss's "Closest"
   group, the text read again with one word left out. The text still counts as missed: a close after
   it reports `q` as before, so `missed` keeps listing what the box could not read as typed. One

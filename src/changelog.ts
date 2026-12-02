@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.304.0',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'Search: related questions',
+        full:  'Under a stat answer, the search box offers the same question for one game and for a team: "most home runs" offers the single-game record and the team ranking, each with its answer.',
+      },
+    ],
+  },
+  {
     version: '1.303.3',
     date:    '2026-12-02',
     changes: [
