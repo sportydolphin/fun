@@ -44,6 +44,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { blueskySession, createPost } from './lib/bluesky.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import { buildGameStartPost } from '../src/wpbl/derive/blueskyGameStart'
@@ -137,35 +138,17 @@ function scheduleDays(): string[] {
 
 // ─── Bluesky ────────────────────────────────────────────────────────────────
 
-interface Session { jwt: string; did: string }
+type Session = { jwt: string; did: string }
 
-async function login(): Promise<Session> {
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier: BSKY_ID, password: BSKY_PASSWORD }),
-  })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the session (${res.status}) ${body?.error ?? ''}: ${body?.message ?? ''}`)
-  return { jwt: body.accessJwt, did: body.did }
-}
+const login = (): Promise<Session> => blueskySession({ identifier: BSKY_ID, password: BSKY_PASSWORD })
 
-async function publish(session: Session, post: { text: string; url: string }) {
-  const record = {
-    $type: 'app.bsky.feed.post',
+function publish(session: Session, post: { text: string; url: string }): Promise<{ uri: string; cid: string }> {
+  return createPost(session, {
     text: post.text,
     createdAt: new Date().toISOString(),
     langs: ['en'],
     facets: [...linkFacets(post.text, post.url), ...tagFacets(post.text, 'wpbl')],
-  }
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.jwt}` },
-    body: JSON.stringify({ repo: session.did, collection: 'app.bsky.feed.post', record }),
   })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the post (${res.status}): ${body?.message ?? JSON.stringify(body)}`)
-  return { uri: body.uri as string, cid: body.cid as string }
 }
 
 // ─── Data ───────────────────────────────────────────────────────────────────
