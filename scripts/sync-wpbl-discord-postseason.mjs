@@ -50,6 +50,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { discordBot } from './lib/discord.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -378,32 +379,17 @@ async function main() {
     realtime: { transport: ws },
   })
 
+  const bot = discordBot(BOT_TOKEN, { userAgent: 'wpbl-postseason-sync/1.0' })
   async function discord(path, init = {}) {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const res = await fetch(`https://discord.com/api/v10${path}`, {
-        ...init,
-        headers: {
-          Authorization: `Bot ${BOT_TOKEN}`,
-          'Content-Type': 'application/json',
-          'User-Agent': 'wpbl-postseason-sync/1.0',
-          ...(init.headers ?? {}),
-        },
-      })
-      if (res.status === 429) {
-        const retryAfter = Number((await res.json().catch(() => ({}))).retry_after ?? 1)
-        await new Promise(r => setTimeout(r, Math.ceil(retryAfter * 1000) + 250))
-        continue
-      }
-      if (!res.ok) {
-        // A 403 here is almost always the one setup step that is invisible from the code:
-        // LISTING a guild's scheduled events needs nothing special, so a token that can
-        // read the whole bracket fine still cannot rename or delete any of it.
-        const hint = res.status === 403 ? ' (does the bot role have Manage Events?)' : ''
-        throw new Error(`${init.method ?? 'GET'} ${path} → ${res.status}${hint}: ${await res.text()}`)
-      }
-      return res.status === 204 ? null : res.json()
+    try {
+      return await bot(path, init)
+    } catch (err) {
+      // A 403 here is almost always the one setup step that is invisible from the code:
+      // LISTING a guild's scheduled events needs nothing special, so a token that can
+      // read the whole bracket fine still cannot rename or delete any of it.
+      if (err.status === 403) err.message += ' (does the bot role have Manage Events?)'
+      throw err
     }
-    throw new Error(`${init.method ?? 'GET'} ${path} → rate limited four times running`)
   }
 
   /**

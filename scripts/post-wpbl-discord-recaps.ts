@@ -37,6 +37,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { discordWebhook } from './lib/discord.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import { buildRecap, leagueRecapContext } from '../src/wpbl/derive/recap'
@@ -102,36 +103,10 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 // ─── Discord ────────────────────────────────────────────────────────────────
 
-async function discord(path: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(`${WEBHOOK_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
-  })
-  if (res.status === 429) {
-    // Webhook buckets are per-channel; one wait and one retry is plenty for a job that
-    // sends single digits of messages.
-    const retryMs = Math.min(10_000, Number((await res.clone().json().catch(() => ({}))).retry_after ?? 1) * 1000)
-    console.warn(`⚠️  Rate limited, waiting ${retryMs}ms`)
-    await sleep(retryMs)
-    return discord(path, init)
-  }
-  return res
-}
-
-/** `?wait=true` makes Discord return the created message, which is how we learn its id. */
-async function createMessage(payload: unknown): Promise<{ id: string }> {
-  const res = await discord('?wait=true', { method: 'POST', body: JSON.stringify(payload) })
-  if (!res.ok) throw new Error(`Post failed (${res.status}): ${await res.text()}`)
-  return await res.json()
-}
-
-/** Returns gone=true when the message has been deleted in Discord, so we can repost. */
-async function editMessage(id: string, payload: unknown): Promise<{ gone: boolean }> {
-  const res = await discord(`/messages/${id}`, { method: 'PATCH', body: JSON.stringify(payload) })
-  if (res.status === 404) return { gone: true }
-  if (!res.ok) throw new Error(`Edit failed (${res.status}): ${await res.text()}`)
-  return { gone: false }
-}
+const webhook = discordWebhook(WEBHOOK_URL)
+const createMessage = (payload: unknown): Promise<{ id: string }> => webhook.create(payload)
+/** `{ gone: true }` when the message was deleted in Discord, so we can repost. */
+const editMessage = (id: string, payload: unknown): Promise<{ gone: boolean }> => webhook.edit(id, payload)
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
