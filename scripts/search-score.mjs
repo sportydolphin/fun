@@ -79,6 +79,8 @@ if (misses) {
 if (ONLY) gold = gold.filter(g => ONLY.has(g.q.toLowerCase()))
 if (TAG) gold = gold.filter(g => g.tag.startsWith(TAG))
 const reviewed = r => r.tag !== READER
+/** The name a question goes by in the report and the baseline. */
+const idOf = g => (g.section === 'mlb' ? `mlb: ${g.q}` : g.q)
 
 /** Waits in the page for a final list, and returns it with how long it took. */
 async function readFinal(page) {
@@ -121,14 +123,15 @@ const inTop3 = (g, res) => g.expect === undefined ? false : g.expect === null
   ? res.state !== 'answered'
   : res.state === 'answered' && res.rows.slice(0, 3).some(r => g.expect.test(sig(r)))
 
-async function openBox(page) {
-  await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+/** The box opened on a section's home. MLB's questions are asked in MLB's box (Dec 2, 2026). */
+async function openBox(page, section = 'wpbl') {
+  await page.goto(`${BASE}/${section}`, { waitUntil: 'domcontentloaded' })
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {})
   await page.keyboard.press('/')
   const box = page.locator('[role="dialog"] input').first()
   await box.waitFor({ timeout: 20_000 })
   // One question first, so the lazy readers and the roster are in before anything is timed.
-  await box.pressSequentially('whitmore')
+  await box.pressSequentially(section === 'mlb' ? 'ohtani' : 'whitmore')
   await readFinal(page)
   return box
 }
@@ -168,7 +171,7 @@ async function score(page, box, g) {
   const dead = steps.filter(s => s.n >= 3 && s.state === 'miss').map(s => g.q.slice(0, s.n))
   const carried = steps.filter(s => s.n >= 3 && s.state === 'carried').length
   return {
-    q: g.q, tag: g.tag, expect: g.expect ? String(g.expect) : null,
+    q: idOf(g), tag: g.tag, expect: g.expect ? String(g.expect) : null,
     state: res.state, timedOut: res.timedOut, ms: res.ms,
     top1, top3: inTop3(g, res), letters, prefixes: steps.filter(s => s.n >= 3).length, dead, carried,
     // Every prefix's state and top row, for reading why a question got slower.
@@ -212,21 +215,24 @@ function byTag(results) {
 
 async function main() {
   const browser = await chromium.launch(process.env.SCORE_CHROME ? { executablePath: process.env.SCORE_CHROME } : { channel: 'chrome' })
-  const queue = [...gold]
+  // Each section's questions together, so a worker reopens the box only when the section changes.
+  const queue = [...gold].sort((a, b) => (a.section === 'mlb') - (b.section === 'mlb'))
   const results = []
   const started = Date.now()
   let done = 0
   await Promise.all(Array.from({ length: Math.min(WORKERS, queue.length) }, async () => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const page = await ctx.newPage()
-    let box = await openBox(page)
+    let section = 'wpbl'
+    let box = await openBox(page, section)
     while (queue.length) {
       const g = queue.shift()
       try {
+        if ((g.section ?? 'wpbl') !== section) box = await openBox(page, section = g.section ?? 'wpbl')
         results.push(await score(page, box, g))
       } catch (e) {
-        results.push({ q: g.q, tag: g.tag, expect: String(g.expect), state: 'error', error: String(e).slice(0, 200), top1: false, top3: false, letters: null, prefixes: 0, dead: [], ms: MAX_WAIT_MS, got: [] })
-        box = await openBox(page).catch(() => box)
+        results.push({ q: idOf(g), tag: g.tag, expect: String(g.expect), state: 'error', error: String(e).slice(0, 200), top1: false, top3: false, letters: null, prefixes: 0, dead: [], ms: MAX_WAIT_MS, got: [] })
+        box = await openBox(page, section).catch(() => box)
       }
       done += 1
       if (done % 25 === 0) process.stderr.write(`  ${done}/${gold.length} in ${Math.round((Date.now() - started) / 1000)}s\n`)
@@ -235,7 +241,7 @@ async function main() {
   }))
   await browser.close()
 
-  const order = new Map(gold.map((g, i) => [g.q, i]))
+  const order = new Map(gold.map((g, i) => [idOf(g), i]))
   results.sort((a, b) => order.get(a.q) - order.get(b.q))
   // The readers' misses, apart: never in the figures, the baseline or the report file.
   const readers = results.filter(r => !reviewed(r))

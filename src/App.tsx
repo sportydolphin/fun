@@ -264,8 +264,16 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
     if (bridge.source === 'wpbl') {
       return bridge.resultRows.map(r => (r.key.startsWith('player-') ? forgiven(atPart(r), true) : forgiven(r, false)))
     }
-    return [
-      ...bridge.playerResults.slice(0, 6).map(p => {
+    // A TEAM NAMED WHOLE LEADS. Players came first always, so "dodgers" opened John Dodge, "cubs" Cub
+    // Stricker and "reds" Red Schoendienst, each a forgiving match on a first or last name, with the
+    // team the reader typed below them (the MLB scorecard, Dec 2, 2026: 18 of 29 nicknames).
+    const said = foldTeamWords(bridge.query)
+    // The whole name, the abbreviation, the nickname at its end ("red sox") or the city at its start.
+    const teamNamed = said.length >= 3 && bridge.teamResults.some(t => {
+      const name = foldTeamWords(t.name)
+      return name === said || foldTeamWords(t.abbreviation) === said || name.endsWith(` ${said}`) || name.startsWith(`${said} `)
+    })
+    const players = bridge.playerResults.slice(0, 6).map(p => {
         const pos = p.primaryPosition?.abbreviation ?? p.primaryPosition?.name ?? ''
         const teamAbbr = p.currentTeam?.id != null ? TEAM_ABBR[p.currentTeam.id as number] : undefined
         return forgiven(atPart({
@@ -275,8 +283,8 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
           href: mlbPlayerPath(p),
           onSelect: () => bridge.handleSelectPlayer?.(p, bridge.querySeason),
         }), true)
-      }),
-      ...bridge.teamResults.slice(0, 3).map(t => {
+      })
+    const teams = bridge.teamResults.slice(0, 3).map(t => {
         const divShort = t.division?.name?.replace(/American League |National League /, '') ?? ''
         const leagueShort = t.league?.name?.includes('American') ? 'AL' : t.league?.name?.includes('National') ? 'NL' : ''
         return forgiven({
@@ -284,8 +292,8 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
           avatar: mlbTeamAvatar(t.id),
           onSelect: () => bridge.handleSelectTeam?.(t),
         }, false)
-      }),
-    ]
+      })
+    return teamNamed ? [...teams, ...players] : [...players, ...teams]
   }, [open, querySearchable, bridge])
 
   // What the palette shows before anything is typed: the section's recents, whole. The palette
@@ -1964,6 +1972,9 @@ function AccountMenuRow({ icon: Icon, label, onPress, danger, ariaLabel }: {
     </Box>
   )
 }
+
+/** A team's name as a reader types it: lower case, no accents or punctuation, one space. */
+const foldTeamWords = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim()
 
 export default function App() {
   return (
