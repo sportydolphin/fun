@@ -15,6 +15,7 @@
 // that never counted it. `standingsFinals` is the one definition, the same the standings use.
 
 import { FIRST_KINDS, firstKind, type FirstKind } from '../league/firsts'
+import { REGULATION_INNINGS } from './innings'
 import { standingsFinals } from './season'
 import type { WpblBattingLine, WpblGame, WpblVideo, WpblVideoTag } from './types'
 import type { PlateAppearanceLine } from '../league/inningLines'
@@ -155,11 +156,15 @@ export function clipsByPlay(videos: readonly WpblVideo[], tags: ReadonlyMap<stri
 
 // ─── A game's records ──────────────────────────────────────────────────────────
 
-export type GameMeasure = 'longest' | 'shortest' | 'highest' | 'lowest' | 'win' | 'loss'
+export type GameMeasure = 'longest' | 'shortest' | 'highest' | 'lowest' | 'win' | 'loss' | 'extra'
 
 export interface GameRecordAsk { measure: GameMeasure; teamId?: string; oppId?: string; season: number | null }
 
 const GAME_MEASURES: { measure: GameMeasure; re: RegExp; label: string }[] = [
+  // Every game that went past regulation, not a record: "extra inning games" with nothing asked of
+  // them found nothing, since Find needs a stat or a team for a game question (search scorecard,
+  // Dec 1, 2026). Before "longest", which would take "extra inning games" for nothing.
+  { measure: 'extra', label: 'Extra-inning games', re: /(?<![a-z])(?:extra[\s-]+innings?\s+games?|extras\s+games?|games?\s+(?:that\s+)?went\s+(?:to\s+)?(?:extra(?:[\s-]+innings?)?|extras))(?![a-z])/ },
   { measure: 'longest', label: 'Longest game', re: /(?<![a-z])(?:longest\s+games?|most\s+innings\s+in\s+a\s+game)(?![a-z])/ },
   { measure: 'shortest', label: 'Shortest game', re: /(?<![a-z])(?:shortest\s+games?|fewest\s+innings\s+in\s+a\s+game)(?![a-z])/ },
   { measure: 'highest', label: 'Highest-scoring game', re: /(?<![a-z])(?:(?:highest|most)[\s-]+scoring\s+games?|most\s+(?:combined|total)\s+runs(?:\s+in\s+a\s+game)?|slugfests?)(?![a-z])/ },
@@ -202,6 +207,10 @@ export function gameRecord(ask: GameRecordAsk, games: readonly WpblGame[]): { ga
       case 'lowest': return -(g.home_score! + g.away_score!)
       default: return Math.abs(g.home_score! - g.away_score!)
     }
+  }
+  if (ask.measure === 'extra') {
+    const extra = pool.filter(g => (inningsOf(g) ?? 0) > REGULATION_INNINGS).sort((a, b) => b.game_date.localeCompare(a.game_date))
+    return extra.length ? { games: extra, value: extra.length } : null
   }
   let best: number | null = null
   for (const g of pool) { const v = value(g); if (v != null && (best == null || v > best)) best = v }

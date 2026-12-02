@@ -180,11 +180,12 @@ export const PHRASINGS = [
   T('best pitcher', /^leader \|/i, 'fan: leader'),
   T('hunters last game', /^game \|/i, 'fan: games'),
   T('queens last game', /^game \|/i, 'fan: games'),
-  T('last game', /game/i, 'fan: games'),
+  T('last game', /^game \|/i, 'fan: games'),
   T('firebells vs heights', /^(game|club_page) \|/i, 'fan: games'),
   T('who won the championship', /championship|recap|season|final/i, 'fan: page'),
   T('who is in first place', /standings/i, 'fan: page'),
-  T('rookies', /^result \| .* \| \/wpbl\/players\//, 'fan: roster'),
+  // The 2027 draft picks and signings once entered; until then the 2027 rosters page.
+  T('rookies', /\/wpbl\/(rosters|players\/)/, 'fan: roster'),
   T('switch hitters', /^result \| .* \| \/wpbl\/players\//, 'fan: roster'),
   T('left handed pitchers', /^result \| .* \| \/wpbl\/players\//, 'fan: roster'),
   T('whitmore birthday', /\| Kelsie Whitmore \|/, 'fan: roster'),
@@ -195,10 +196,16 @@ export const PHRASINGS = [
   T('most hits in a game this season', /^(record|first) \| Most hits in a game/i, 'fan: record'),
   T('most strikeouts in an inning', /strikeouts in an inning/i, 'fan: record'),
   T('longest hitting streak', /hitting streak/i, 'fan: record'),
-  T('extra inning games', /extra|inning/i, 'fan: plays'),
+  T('extra inning games', /^first \| Extra-inning games/i, 'fan: plays'),
   T('walk off home runs', /walk-off home run/i, 'fan: plays'),
-  T('inside the park home run', /home run/i, 'fan: plays'),
+  T('inside the park home run', /^definition \| Inside-the-park home runs/i, 'fan: plays'),
   T('stolen bases by a catcher', /stolen bases/i, 'fan: plays'),
+
+  // A question's opening, typed in full and on its way (Dec 1, 2026).
+  L('who has the most rbi', '(RBI|runs batted in)', 'fan: opener'),
+  L('who has the best era', 'ERA', 'fan: opener'),
+  L('who leads in home runs', 'home runs', 'fan: opener'),
+  L('top home runs', 'home runs', 'fan: opener'),
 
   // Definitions.
   T('what is ops', /OPS/, 'fan: glossary'),

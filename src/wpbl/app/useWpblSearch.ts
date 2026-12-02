@@ -415,6 +415,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (q.length < 2) return null
     // Ranked, not roster order: the six rows shown are the six best, so "le" opens on Leblanc
     // rather than on whoever sorts first with an "le" somewhere inside.
+    // "rookies", "newcomers": every 2027 draft pick and signing with no WPBL line yet, each new to the
+    // league. Every 2026 player was a rookie once, so the word found nothing (search scorecard, Dec 1,
+    // 2026); the new names are what it asks for now.
+    const rookies = newcomers.filter(x => x.standing === 'drafted' || x.standing === 'signed')
+    if (/^(?:20\d\d\s+)?(?:rookies?|newcomers?|new\s+players|first[\s-]year\s+players)$/i.test(raw) && rookies.length) {
+      return { q: raw.toLowerCase(), players: [] as WpblPlayer[], teams: [] as WpblTeam[], forgiving: false, newcomers: rookies }
+    }
     const n = matchNewcomers(raw, newcomers)
     let p = rankHeaderMatches(q, players, tieWeight)
     // "o sullivan" is O'Sullivan with the apostrophe typed as a space, which folding leaves as two

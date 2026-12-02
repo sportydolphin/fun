@@ -18,7 +18,7 @@ import { CURRENT_SEASON, HITTING_STAT_DEFS, PITCHING_STAT_DEFS, TEAM_ABBR } from
 import { MLB_GLOSSARY_PAGE, mlbClubById, mlbTeamPath, mlbUrlFor } from './mlb/routes'
 import { WPBL_FINDER_CLUBS, WPBL_FINDER_OPTS, WPBL_FINDER_SIDES, wpblFinderHref } from './wpbl/finderLink'
 import { WPBL_TEAMS } from './wpbl/constants'
-import { WPBL_GLOSSARY_PAGE, wpblSeriesPath, wpblTeamPath } from './wpbl/routes'
+import { WPBL_GLOSSARY_PAGE, WPBL_SOURCES_PAGE, wpblSeriesPath, wpblTeamPath } from './wpbl/routes'
 import { askedTerms, glossaryTermKey, ruleScrollKey } from './league/glossary'
 import { asksForMost, inningRecord, paRankFinder, recordFinder, scopedRankFinder } from './league/finderAsk'
 import { parsePaRecord, type PaRecordQuestion } from './league/paRecords'
@@ -874,6 +874,20 @@ const RULE_WORDS: Record<string, RegExp> = {
 }
 
 /** The section's rules the text asks about, as rows that open the glossary at the rule. */
+// WHAT THE LEAGUE'S DATA NEVER SAYS, said as such rather than missed or guessed: an inside-the-park
+// home run is a home run in the feed with nothing to tell it apart (search scorecard, Dec 1, 2026:
+// the question offered nothing). The row opens Data sources, which says what the feed holds.
+const UNRECORDED: readonly { key: string; title: string; re: RegExp }[] = [
+  { key: 'itp-hr', title: 'Inside-the-park home runs', re: /(?<![a-z])inside[\s-]+the[\s-]+park(?:[\s-]+(?:home\s*runs?|homers?|hrs?))?(?![a-z])/ },
+]
+
+/** A question about something the WPBL's feed never records, as a row that says so. */
+export function unrecordedSuggestions(section: FinderSection, text: string): { key: string; title: string; href: string }[] {
+  if (section !== 'wpbl') return []
+  const t = text.toLowerCase()
+  return UNRECORDED.filter(u => u.re.test(t)).map(u => ({ key: `unrecorded-${u.key}`, title: u.title, href: WPBL_SOURCES_PAGE }))
+}
+
 export function ruleSuggestions(section: FinderSection, text: string): DefinitionSuggestion[] {
   const t = ` ${text.toLowerCase().replace(/[?!.,]/g, ' ').replace(/\s+/g, ' ')} `
   if (t.trim().length < 4) return []
