@@ -79,6 +79,13 @@
  *    and the page animating under it, and nobody had noticed. Run it on a PRODUCTION build (vite build,
  *    then vite preview): the dev build's React is many times slower and measures React, not the box.
  *
+ * 7. THE SEARCH BOX'S STATES (--search-states), in place of the checks above. Opens the box on WPBL
+ *    Home at 1440px and 375px and puts it in each state a reader meets: empty, answered, carried
+ *    (an answer to the words before), the closest reading, and no match. Each is checked in both
+ *    themes as a page is (overflow, outline contrast, axe), and fails if the list never reaches that
+ *    state, which is how a state that stops being reachable is caught. With --shots every state is
+ *    saved as a picture, for a person to look at.
+ *
  * Usage:
  *   npm run dev                                   # in another terminal
  *   npm run sweep                                 # overflow, every page, every size
@@ -1409,6 +1416,74 @@ function reportSearchSpeed(rows) {
  * (`pressable`), so neither is repeated here. At 1440 and at 640, a desktop at 200% zoom.
  */
 const KEYBOARD = flag('keyboard')
+const SEARCH_STATES = flag('search-states')
+/** One text per state the box can be in, each checked to reach that state (`data-state`). */
+const BOX_STATES = [
+  { name: 'empty', q: '', state: 'idle' },
+  { name: 'answered', q: 'whitmore', state: 'answered' },
+  { name: 'carried', q: 'standings qq', state: 'carried' },
+  { name: 'closest', q: 'hr whip', state: 'closest' },
+  { name: 'miss', q: 'zzqx', state: 'miss' },
+]
+
+/** --search-states at one width. Returns one result per state, as a page case reports. */
+async function runSearchStates(browser, width) {
+  const phone = width < 768
+  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
+  await wireContext(ctx, '/wpbl')
+  const page = await ctx.newPage()
+  const out = []
+  try {
+    await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 1500)
+    await waitForContent(page)
+    if (phone) await page.locator('button[aria-label="Search"]').first().tap()
+    else await page.keyboard.press('/')
+    const box = page.locator('[role="dialog"] input').first()
+    await box.waitFor({ timeout: 15_000 })
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+    await page.addScriptTag({ content: AXE_SOURCE })
+    for (const st of BOX_STATES) {
+      const result = { route: `search box: ${st.name}`, width, text: 'default', issues: [], shifts: [] }
+      await box.fill('')
+      if (st.q) await box.pressSequentially(st.q, { delay: 20 })
+      // Final: nothing busy, and the state this text should reach, or a finding saying which it reached.
+      const reached = await page.waitForFunction(want => {
+        const ul = document.getElementById('cmdk-list')
+        return ul && ul.getAttribute('aria-busy') !== 'true' && (ul.dataset.state ?? 'idle') === want
+      }, st.state, { timeout: 12_000 }).then(() => true, () => false)
+      if (!reached) {
+        const got = await page.evaluate(() => document.getElementById('cmdk-list')?.dataset.state ?? 'none')
+        result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" ended ${got}, not ${st.state}`, where: 'search box' })
+      }
+      await page.waitForTimeout(600)
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme })
+        await page.waitForTimeout(300)
+        const o = await page.evaluate(probeOverflow, false)
+        for (const i of o.issues) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
+        for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
+        const violations = await page.evaluate(async tags => {
+          const root = document.querySelector('.cmdk-root') ?? document
+          const r = await window.axe.run(root, { runOnly: { type: 'rule', values: tags }, resultTypes: ['violations'] })
+          return r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ html: n.html.slice(0, 80), summary: n.failureSummary?.split(String.fromCharCode(10)).slice(1).join(' ').slice(0, 120), target: n.target.join(' ') })) }))
+        }, AXE_RULES)
+        for (const v of violations) for (const n of v.nodes) result.issues.push({ kind: 'a11y', px: 0, text: `${scheme}: ${v.id} ${n.html}`, where: n.summary ?? n.target })
+        if (SHOTS) {
+          fs.mkdirSync(SHOTS, { recursive: true })
+          await page.screenshot({ path: `${SHOTS}/search-${st.name}-${width}-${scheme}.png` })
+        }
+      }
+      await page.emulateMedia({ colorScheme: 'light' })
+      out.push(result)
+    }
+  } catch (err) {
+    out.push({ route: 'search box', width, text: 'default', issues: [], shifts: [], error: String(err?.message ?? err).split('\n')[0] })
+  } finally {
+    await ctx.close()
+  }
+  return out
+}
 const KEY_WIDTHS = [1440, 640]
 const KEY_STOPS = Number(opt('stops', '150'))
 
@@ -1649,6 +1724,20 @@ async function main() {
   let browser = WEBKIT ? await webkit.launch() : FIREFOX
     ? await launchFirefox()
     : await chromium.launch(process.env.SWEEP_CHROME ? { executablePath: process.env.SWEEP_CHROME } : { channel: 'chrome' })
+
+  if (SEARCH_STATES) {
+    const results = [...await runSearchStates(browser, 1440), ...await runSearchStates(browser, 375)]
+    await browser.close()
+    let problems = 0
+    for (const r of results) {
+      const n = r.issues.length + (r.error ? 1 : 0)
+      problems += n
+      console.log(`${n ? 'FAIL' : 'ok  '}  ${r.route.padEnd(28)} ${r.width}px${r.error ? `  ERROR ${r.error}` : ''}`)
+      for (const i of r.issues) console.log(`        ${i.kind}: ${i.text}${i.where ? ` (${i.where})` : ''}`)
+    }
+    console.log(problems ? `\n${problems} finding(s).` : `\nClean: ${results.length} box states, both themes.`)
+    process.exit(problems ? 1 : 0)
+  }
 
   if (SEARCH_SPEED) {
     const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]
