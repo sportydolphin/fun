@@ -145,6 +145,10 @@ export interface RunValuePlay extends PitchPlay {
    *  has one (WPBL's RetroWPBL, `wpbl_play_details`). Absent on a row it did not cover, which every
    *  count built on it reads as none and every rate leaves out of its denominator. */
   details?: PlayDetails | null
+  /** Where the batter hit the ball, from the side they batted on: pulled, up the middle or the other
+   *  way. Set by a league that can say it (WPBL's `withDirections`, from the play's text and the
+   *  roster); absent where it cannot, which every count reads as none. */
+  direction?: 'pull' | 'center' | 'oppo' | null
 }
 
 /** The facts about a plate appearance the league's own feed has no column for. */

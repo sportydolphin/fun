@@ -246,4 +246,8 @@ export const PHRASINGS = [
   T('highest line drive rate', /^leader \| Highest LD%/i, 'retrowpbl'),
   T('pitchers with the highest fly ball rate', /^leader \| Highest FB%/i, 'retrowpbl'),
   T('lowest line drive rate allowed', /^leader \| Lowest LD%/i, 'retrowpbl'),
+  // Direction (Dec 2, 2026).
+  T('pulled fly balls', /^finder \| Pulled and Fly ball/i, 'retrowpbl'),
+  T('opposite field home runs', /^finder \| Opposite field and Home run/i, 'retrowpbl'),
+  T('most balls pulled', /^(record|finder) \| Most balls pulled/i, 'retrowpbl'),
 ]

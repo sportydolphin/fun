@@ -305,6 +305,10 @@ export interface PlateAppearanceLine {
   going?: number
   autob?: number
   autos?: number
+  /** Pulled, up the middle or the other way (`RunValuePlay.direction`), each a 0 or a 1. */
+  pull?: number
+  ctr?: number
+  oppo?: number
 }
 
 /**
@@ -454,6 +458,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       sf: ev === 'sacrifice' ? 1 : 0, sh: isSacBunt(p) ? 1 : 0,
       hitrow: 0,
       ...detailFlags(p.details, ftip),
+      pull: p.direction === 'pull' ? 1 : 0, ctr: p.direction === 'center' ? 1 : 0, oppo: p.direction === 'oppo' ? 1 : 0,
     })
   }
   markHitRuns(out, gameById)
@@ -759,6 +764,10 @@ export interface PlayTotals {
   pua: number
   ftipa: number
   pkt: number
+  /** A batter's balls pulled, up the middle and the other way (`PlateAppearanceLine.pull`). */
+  pulls: number
+  ctrs: number
+  oppos: number
 }
 
 /**
@@ -775,7 +784,7 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
     let t = out.get(key)
     if (!t) {
       t = { pk: 0, pitches: 0, pko: 0, sbh: 0, bunts: 0, bunth: 0, ifh: 0, phh: 0,
-        gbs: 0, lds: 0, fbs: 0, pus: 0, ftips: 0, gba: 0, lda: 0, fba: 0, pua: 0, ftipa: 0, pkt: 0 }
+        gbs: 0, lds: 0, fbs: 0, pus: 0, ftips: 0, gba: 0, lda: 0, fba: 0, pua: 0, ftipa: 0, pkt: 0, pulls: 0, ctrs: 0, oppos: 0 }
       out.set(key, t)
     }
     return t
@@ -809,6 +818,9 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
     t.fbs += l.fb ?? 0
     t.pus += l.pu ?? 0
     t.ftips += l.ftip ?? 0
+    t.pulls += l.pull ?? 0
+    t.ctrs += l.ctr ?? 0
+    t.oppos += l.oppo ?? 0
     t.pitches += l.pitches
     const bunt = l.bunt ?? 0, hit = l.h > 0 ? 1 : 0
     t.bunts += bunt

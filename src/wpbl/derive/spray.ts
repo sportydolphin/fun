@@ -1,4 +1,4 @@
-import type { WpblSprayPlay } from '../types'
+import type { WpblPlayer, WpblSprayPlay } from '../types'
 
 // ─── Where the ball went ──────────────────────────────────────────────────────
 //
@@ -6,7 +6,8 @@ import type { WpblSprayPlay } from '../types'
 // the play, not on the box-score line, and the one source that would carry one (TrackMan) is
 // 766 rows from two games in early August. What there IS, in the play's own narrative, is the
 // scorer's English: "singled to left field", "flied out to rf", "homered down the lf line",
-// "grounded out p to ss to 1b". That is a DIRECTION, and 742 plays carry one.
+// "grounded out p to ss to 1b". That is a DIRECTION. 742 plays carried one when this was written;
+// by Dec 2, 2026, with the scoring corrected, 98.7% of ground balls do and the rest nearly all.
 //
 // SO THIS IS ZONES, NEVER COORDINATES, and the chart that draws it has to say so. Eleven
 // regions is the whole resolution available, and a renderer that scatters dots inside them
@@ -260,4 +261,26 @@ export function pullProfile(plays: readonly WpblSprayPlay[], bats: string | null
   }
   const total = pull + center + oppo
   return { pull, center, oppo, total, pullPct: total ? (pull / total) * 100 : null }
+}
+
+/**
+ * Each batted ball's direction (`RunValuePlay.direction`), for Find and search: its zone from the
+ * text, sided by the batter's roster handedness. A switch hitter's is left off, for the reason
+ * `spraySide` gives: RetroWPBL records a side for every plate appearance, but for a switch hitter
+ * Chadwick fills it in from the pitcher's hand, which is the same guess. So "pulled" leaves them out
+ * (155 of 2,094 balls in play in 2026) rather than counting them as one side.
+ *
+ * Coverage measured Dec 2, 2026 against RetroWPBL's calls: a direction on 100% of line drives, 99.6%
+ * of fly balls, 99.4% of pop-ups and 98.7% of ground balls.
+ */
+export function withDirections<P extends { batter_id: string | null; event_type: string | null; narrative: string | null }>(
+  plays: P[], players: readonly Pick<WpblPlayer, 'id' | 'bats'>[],
+): (P & { direction?: SpraySide })[] {
+  const bats = new Map(players.map(p => [p.id, p.bats]))
+  return plays.map(p => {
+    if (!isBattedBall(p.event_type) || !p.batter_id) return p
+    const zone = sprayZone(p.narrative)
+    const side = zone ? spraySide(zone, bats.get(p.batter_id)) : null
+    return side ? { ...p, direction: side } : p
+  })
 }

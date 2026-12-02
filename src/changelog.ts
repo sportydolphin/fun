@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.303.0',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'WPBL Find: pulled, up the middle, opposite field',
+        full:  'Find can ask which way a batted ball went from the side the batter stood on, for a plate appearance, a game or a season. Switch hitters are left out, since the side they batted from is not recorded.',
+      },
+      {
+        short: 'Search: pulled fly balls',
+        full:  '"Pulled fly balls", "opposite field home runs", "up the middle hits" and "most balls pulled" each read as asked.',
+      },
+    ],
+  },
+  {
     version: '1.302.0',
     date:    '2026-12-02',
     changes: [

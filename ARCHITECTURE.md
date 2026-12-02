@@ -226,6 +226,10 @@ flowchart LR
   stored season rows (`batted` on the counts, version 7) and the lines path alike; the season job
   reads `wpbl_play_details` through the same join (`src/wpbl/playDetails.ts`), and the stamp view
   covers its columns, never `resolved_at`, which every resolver run rewrites.
+  **Direction** (Dec 2, 2026): the play log also carries each batted ball's direction from the
+  batter's side (`withDirections` in `src/wpbl/derive/spray.ts`, the spray chart's zones sided by
+  the roster's `bats`), so Find asks `pull`, `ctr` and `oppo` and sums `pulls`, `ctrs` and
+  `oppos`. A switch hitter's is left off: neither the feed nor RetroWPBL records their side.
   **Cuts** (Nov 10, 2026): a span (`from`/`to`, `MMDD` within the board's season), the last N games
   of the team or player asked (`last`), and the other player's arm (`hand`, off the roster's `bats` and
   `throws`, a switch hitter standing opposite the pitcher's arm) ride inside `q` as `from.0801~last.10~hand.l`
