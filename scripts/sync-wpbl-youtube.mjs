@@ -46,7 +46,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { XMLParser } from 'fast-xml-parser'
 import { pathToFileURL } from 'node:url'
-import { buildClipContext, gameStartMs, tagClip } from './wpbl-clip-tags.mjs'
+import { buildClipContext, clipGameStartMs, tagClip } from './wpbl-clip-tags.mjs'
 
 // Run only when invoked directly. Imported (by the tests, which exercise the Short probe's
 // reading of a response without touching YouTube) this file must define and not do.
@@ -610,7 +610,7 @@ async function tagClips({ all }) {
   const oldest = Math.min(...shorts.map(v => Date.parse(v.published_at)))
   const games = (await readAll('Loading games', () => supabase.from('wpbl_games')
     .select('id, game_date, start_time, home_team_id, away_team_id, status').order('id')))
-    .filter(g => all || gameStartMs(g.game_date, g.start_time) >= oldest - CLIP_GAME_LOOKBACK_MS)
+    .filter(g => all || clipGameStartMs(g.game_date, g.start_time) >= oldest - CLIP_GAME_LOOKBACK_MS)
   const gameIds = games.map(g => g.id)
   const [players, teams] = await Promise.all([
     readAll('Loading players', () => supabase.from('wpbl_players').select('id, name').order('id')),
