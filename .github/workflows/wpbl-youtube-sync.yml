@@ -62,7 +62,7 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/script-deps
         with:
-          packages: '@supabase/supabase-js ws'
+          packages: '@supabase/supabase-js ws fast-xml-parser'
 
       - name: Sync WPBL YouTube highlights
         env:

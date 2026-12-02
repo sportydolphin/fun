@@ -466,6 +466,9 @@ const PAGE_WORDS: Record<string, string[]> = {
 // Words in front of a page's name that name nothing: "the standings", "league standings", "wpbl
 // schedule" found no page until Dec 1, 2026 (search scorecard).
 // And the question a page answers asked as one: "who won the championship", "who is in first place".
+/** The words a name or team follows as the other side of a question: "hr off whitmore". */
+const SPLIT_WORDS: ReadonlySet<string> = new Set(['off', 'vs', 'versus', 'against', 'facing'])
+
 const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current|who\s+won|who\s+is\s+in|whos\s+in|who's\s+in|who\s+is|whos|who's)\s+)+/
 
 function pageScore(p: PageEntry, typed: string): number {
@@ -479,8 +482,13 @@ function pageScore(p: PageEntry, typed: string): number {
   // A SLIP IN A PAGE'S NAME, from five letters: "stanidngs", "glosary", "scheudle". Below every match
   // as typed, so a correct spelling never shares the list with a near miss.
   // One slip in one word: two let "standingsqq" through as the standings.
+  // And in the start of one still being typed: "stanid", "stadi", "scheu", "glosa" were blank boxes on
+  // the way to the slips above (scorecard, Dec 1, 2026). The start may be a letter longer or shorter
+  // than what was typed, for a letter left out or doubled. Only a name longer than the text, so
+  // "standingsqq" stays no page.
   if (q.length >= 5 && !q.includes(' ')) {
-    if ([label, ...(PAGE_WORDS[p.label] ?? [])].some(n => Math.abs(n.length - q.length) <= 1 && editDistance(q, n, 1) <= 1)) return 0.5
+    if ([label, ...(PAGE_WORDS[p.label] ?? [])].some(n => (Math.abs(n.length - q.length) <= 1 && editDistance(q, n, 1) <= 1)
+      || (n.length > q.length && [-1, 0, 1].some(d => editDistance(q, n.slice(0, q.length + d), 1) <= 1)))) return 0.5
   }
   return 0
 }
@@ -823,6 +831,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   // nameWords takes for a name, and read as one they lost their finishes (scorecard, Dec 1, 2026).
   const nameAndStat = useMemo(() => {
     if (/\s$/.test(text) || !typedStat(text) || typedPastStat(text)) return false
+    // A name after "off" is the other side of the question, finished below ("hr off whit").
+    if (text.toLowerCase().trim().split(/\s+/).slice(-3, -1).some(w => SPLIT_WORDS.has(w))) return false
     const name = nameWords(text)
     if (!name) return false
     const words = name.toLowerCase().split(/\s+/)
@@ -834,6 +844,17 @@ export default function CommandPalette({ open, onClose, section, results: result
     const last = words[words.length - 1] ?? ''
     const naming = words.length > 1 && !/\s$/.test(text) && results.some(r => r.key.startsWith('player-')
       && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last))
+    // A NAME BEING TYPED AFTER "OFF" IS THE QUESTION'S SUBJECT: "hr off whit" and "hr off bost" were
+    // blank for every letter of the name (search scorecard, Dec 1, 2026), since nothing reads a name
+    // half typed. The word is finished as the players and teams the name search found, so the
+    // readers answer "hr off whitmore" and "hr off boston" on the way.
+    if (words.slice(-3, -1).some(w => SPLIT_WORDS.has(w)) && !/\s$/.test(text)) {
+      const head = words.slice(0, -1).join(' ')
+      const finished = results.filter(r => r.key.startsWith('player-') || r.key.startsWith('team-'))
+        .map(r => r.title.toLowerCase().split(/[\s-]+/).find(w => w.startsWith(last) && w !== last))
+        .filter((w): w is string => !!w)
+      if (finished.length) return [...new Set(finished)].slice(0, 2).map(w => `${head} ${w}`)
+    }
     if (naming) return []
     // A NAME AND A WHOLE STAT IS ASKED, not being typed: the player's row answers it. Finished, "sato
     // strikeouts" was read as "sato strikeouts per inning" (Sato's most strikeouts in an inning) and
@@ -1059,7 +1080,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     // "whitmore avg". And a half-typed word is no name: "most hits in a ga" found Gabrielle Haas
     // from "ga" until the finish "most hits in a game" said the whole text is a question.
     const typed = nameWords(v)
-    const finished = completeQuestion(v, 1)[0]
+    // After "off" the word is the other side's name: "hr off whi" searched "hr off whip", found no
+    // one, and the box had nothing to finish Whitmore from (scorecard, Dec 1, 2026).
+    const otherSide = v.toLowerCase().trim().split(/\s+/).slice(-3, -1).some(w => SPLIT_WORDS.has(w))
+    const finished = otherSide ? undefined : completeQuestion(v, 1)[0]
     // A lone word is searched as typed: "ste" is Stephanie as much as steals.
     const names = !finished || !/\s/.test(v.trim()) ? typed ?? v
       : typed && nameWords(finished) === typed ? typed
@@ -1501,13 +1525,15 @@ export default function CommandPalette({ open, onClose, section, results: result
   const answeredTexts = useRef(new Map<string, Group[]>())
   const carried = useMemo(() => {
     if (!typedText || answered || holding || groups.some(g => g.items.some(i => i.closest))) return null
-    const typed = foldTyped(typedText)
+    // The space after an answered text counts as the start of a new word: "100 at " went blank after
+    // "100 at" answered (scorecard, Dec 1, 2026), since a finish reads nothing past whole words.
+    const typed = foldTyped(text).replace(/^ /, '')
     let best: string | null = null
     for (const k of answeredTexts.current.keys()) {
       if (k.length >= 3 && typed.startsWith(`${k} `) && (!best || k.length > best.length)) best = k
     }
     return best ? answeredTexts.current.get(best)! : null
-  }, [typedText, answered, holding, groups])
+  }, [text, typedText, answered, holding, groups])
   const carrying = !!carried
   const shown = holding ? lastAnswered.current.groups : carried ?? groups
   useEffect(() => {

@@ -60,6 +60,8 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_game_details: 'live',
   wpbl_game_plays: 'live',
   wpbl_play_corrections: 'live',
+  // Written by the RetroWPBL resolver once a day (wpbl-retro-sync.yml), never by a game in progress.
+  wpbl_play_details: 'slow',
   wpbl_batting_lines: 'live',
   wpbl_pitching_lines: 'live',
   wpbl_fielding_lines: 'live',

@@ -407,13 +407,14 @@ export interface LeaderOptions {
 export function leaderTitle(p: ParsedLeader): string {
   const desc = p.dir ? p.dir === 'desc' : !rankLowerBetter(p.side, p.field)
   // A season figure keeps its own spelling: "Highest wRC+", "Most WAR".
-  const own = rankField(p.field)
+  const own = rankField(p.field, p.side)
   if (own) return `${own.rate ? (desc ? 'Highest' : 'Lowest') : (desc ? 'Most' : 'Fewest')} ${own.label}`
   const side = p.side === 'overall' ? 'hitting' : p.side
   const label = finderFields(side, 'season').find(f => f.key === p.field)?.label ?? p.field
   const word = RATES.has(p.field) ? (desc ? 'Highest' : 'Lowest') : (desc ? 'Most' : 'Fewest')
-  // "Most home runs", but "Lowest ERA": an initialism keeps its capitals.
-  return `${word} ${label === label.toUpperCase() ? label : label.toLowerCase()}`
+  // "Most home runs", but "Lowest ERA": an initialism keeps its capitals, inside a label too ("Most
+  // grounded into DP", which read "dp" until Dec 1, 2026).
+  return `${word} ${label.split(' ').map(w => (/[A-Z]/.test(w) && w === w.toUpperCase() ? w : w.toLowerCase())).join(' ')}`
 }
 
 /** A ranking typed as words, as rows linking to the section's stats table sorted on that stat. */
@@ -877,15 +878,19 @@ const RULE_WORDS: Record<string, RegExp> = {
 // WHAT THE LEAGUE'S DATA NEVER SAYS, said as such rather than missed or guessed: an inside-the-park
 // home run is a home run in the feed with nothing to tell it apart (search scorecard, Dec 1, 2026:
 // the question offered nothing). The row opens Data sources, which says what the feed holds.
-const UNRECORDED: readonly { key: string; title: string; re: RegExp }[] = [
-  { key: 'itp-hr', title: 'Inside-the-park home runs', re: /(?<![a-z])inside[\s-]+the[\s-]+park(?:[\s-]+(?:home\s*runs?|homers?|hrs?))?(?![a-z])/ },
+// ON THE WAY: the whole text a prefix of `typed`, from four letters, answers too. "insi" to "inside the
+// par" were ten blank boxes in a row (search scorecard, Dec 1, 2026), the most of any question.
+const UNRECORDED: readonly { key: string; title: string; re: RegExp; typed: string }[] = [
+  { key: 'itp-hr', title: 'Inside-the-park home runs', re: /(?<![a-z])inside[\s-]+the[\s-]+park(?:[\s-]+(?:home\s*runs?|homers?|hrs?))?(?![a-z])/, typed: 'inside the park home run' },
 ]
 
 /** A question about something the WPBL's feed never records, as a row that says so. */
 export function unrecordedSuggestions(section: FinderSection, text: string): { key: string; title: string; href: string }[] {
   if (section !== 'wpbl') return []
   const t = text.toLowerCase()
-  return UNRECORDED.filter(u => u.re.test(t)).map(u => ({ key: `unrecorded-${u.key}`, title: u.title, href: WPBL_SOURCES_PAGE }))
+  const lead = t.replace(/\s+/g, ' ').replace(/^ /, '')
+  return UNRECORDED.filter(u => u.re.test(t) || (lead.trim().length >= 4 && u.typed.startsWith(lead)))
+    .map(u => ({ key: `unrecorded-${u.key}`, title: u.title, href: WPBL_SOURCES_PAGE }))
 }
 
 export function ruleSuggestions(section: FinderSection, text: string): DefinitionSuggestion[] {

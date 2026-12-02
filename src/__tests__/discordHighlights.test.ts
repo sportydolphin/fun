@@ -5,7 +5,36 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   STREAMS, streamOf, buildMessage,
 } from '../../scripts/post-wpbl-discord-highlights.mjs'
-import { probeIsShort } from '../../scripts/sync-wpbl-youtube.mjs'
+import { probeIsShort, parseEntries } from '../../scripts/sync-wpbl-youtube.mjs'
+
+describe('parseEntries (the channel RSS feed)', () => {
+  const feed = (title: string, thumb = '') => `<?xml version="1.0"?>
+    <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+      <entry>
+        <yt:videoId>abc123</yt:videoId>
+        <title>${title}</title>
+        <published>2026-08-09T19:00:00+00:00</published>
+        <media:group>${thumb}</media:group>
+      </entry>
+    </feed>`
+
+  it('reads the id, title, date and thumbnail', () => {
+    const [e] = parseEntries(feed('WPBL Highlights: Boston @ New York', '<media:thumbnail url="https://i1.ytimg.com/vi/abc123/hqdefault.jpg" width="480"/>'))
+    expect(e).toEqual({
+      videoId: 'abc123', title: 'WPBL Highlights: Boston @ New York',
+      published: '2026-08-09T19:00:00+00:00', thumbnail: 'https://i1.ytimg.com/vi/abc123/hqdefault.jpg',
+    })
+  })
+
+  // The regex reader this replaced decoded `&amp;` first, so "&amp;lt;" became a real "<".
+  it('decodes each entity once', () => {
+    expect(parseEntries(feed('Q&amp;A: 3 &amp;lt; 4 &#x2019;'))[0].title).toBe('Q&A: 3 &lt; 4 ’')
+  })
+
+  it('falls back to the poster URL with no thumbnail', () => {
+    expect(parseEntries(feed('Clip'))[0].thumbnail).toBe('https://i.ytimg.com/vi/abc123/hqdefault.jpg')
+  })
+})
 
 // The league publishes game reels and Shorts to one YouTube channel. This job posts the reels;
 // the Shorts reach Discord through the league's Instagram instead. The failure that matters is

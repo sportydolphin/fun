@@ -1181,8 +1181,36 @@ fallback the site's own engine then computes; every answer comes from the site's
    ✅ The openings before a stat (Dec 1, v1.298.0): "who", "who has the", "who leads the le", "top"
    finish to the rankings asked most with them (`OPENERS` in finderParse.ts); "golden som" finishes,
    and a month alone ("august") offers its leaders. All 738 questions lead; dead keys 1.8%.
-   **Next:** a clause still forming after words that read as nothing ("relievers with", "drove in",
-   "walked 5").
+   ✅ Clauses still forming (Dec 1, v1.300.0): "drove in", "walked 5", "relievers with", "100",
+   "4-for" finish to the Find question they lead to (`CLAUSES` in finderParse.ts, a count in range
+   only, so "2026" is never pitches); "comeb", "two-o", "road a", "hr since augu", "younges",
+   "switch h", "austr", "inside the p" finish; a space after an answered text keeps the answer.
+   Dead keys 1.9% to 0.9%.
+   ✅ A name or team after "off", "vs" or "facing" finishes from the players and teams the name search
+   found ("hr off whit" is home runs off Whitmore), and a slip in a word still being typed is
+   forgiven ("mcul", "stanid", "scheu", "glosa") (Dec 1, v1.300.1).
+   **Next:** the weekly reader misses into the scorecard, then MLB questions.
+   ✅ **The Stats and Find audit** (Dec 1, v1.300.2). Every Stats column asked by its glossary name
+   and the way a reader types it: 84 of 87 ranked the right column, and the five gaps are fixed
+   ("on-base plus slugging", "extra-base hits", "at-bats", "double plays grounded into", and "most
+   gdp" titled as the WAR runs of the same key). A test now holds every column to a phrasing
+   (searchPhrasings.test.ts). Every Find field at every grain: the misses were situations asked as
+   counts, plus "most complete games", "hr with 2 strikes", "batted around", "10 batters in an
+   inning" and "catcher's interference", all fixed; 12 audit questions joined the scorecard.
+   **Open:** games at one position over a season ("most games at catcher"), which Find has no
+   field for, since position is an inning's.
+   ✅ **RetroWPBL's fields in Find and search** (Dec 2, v1.301.0). The play log reads
+   `wpbl_play_details`, which covers every ball in play in 2026 but a handful: Find asks the batted
+   ball (ground ball, line drive, fly ball, pop-up), foul tips, pitches with a runner going and
+   automatic balls and strikes at the plate appearance, and a batter's or pitcher's season and game
+   totals of each, with a pitcher's pickoff throws. Search ranks them ("most ground balls", "most
+   pickoff attempts") and reads them on an event ("line drive home runs"); 10 questions joined the
+   scorecard, and "pitchers with the most" now finishes as it is typed. Checked against the
+   database: the Find boards match its regular-season counts. The play corrections read is paged
+   now (769 rows, against PostgREST's silent 1000).
+   **Next:** GB%, LD%, FB% and PU% on the Stats boards for hitters and pitchers, then direction,
+   answered only for the kinds of batted ball the feed's text and RetroWPBL's locations place nearly
+   all of.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the

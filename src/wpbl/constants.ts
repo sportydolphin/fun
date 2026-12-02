@@ -4,6 +4,7 @@ import laLogo from './logos/la.webp'
 import nyLogo from './logos/ny.webp'
 import sfLogo from './logos/sf.webp'
 import { localeDate, localeTime } from '../lib/dateFormat'
+import { WPBL_TZ, gameStartMs } from '../../shared/gameTime'
 
 // Section accent: deliberately the SAME blue as the MLB app's ACCENT (see
 // src/mlb/constants.ts; keep the two in sync). The leagues share one nav-slider / UI
@@ -170,23 +171,13 @@ export function wpblFullName(team: Pick<WpblTeam, 'city' | 'name'>): string {
 // re-render it in the VIEWER's local zone (a 5:00 PM Central game shows as "6:00 PM"
 // on the east coast). Pass withZone to append the zone abbreviation ("6:00 PM EDT")
 // where it helps disambiguate. Returns the original string if it isn't "H:MM AM/PM".
-export const WPBL_TZ = 'America/Chicago'
+// The zone and the math live in shared/gameTime.js, the one copy every cron script uses too.
+export { WPBL_TZ, gameStartMs }
 export function formatGameTime(gameDate: string, startTime: string | null | undefined, withZone = false): string | null {
   if (!startTime) return null
-  const m = startTime.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return startTime
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const min = parseInt(m[2], 10)
-  const [y, mo, d] = gameDate.split('-').map(Number)
-  // Treat the wall clock as UTC, then correct by Central's offset at that instant so
-  // the result is the true UTC instant of the game (DST-safe, no hardcoded offset).
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  const real = new Date(naive + offset)
-  return localeTime(real, [], { hour: 'numeric', minute: '2-digit', ...(withZone ? { timeZoneName: 'short' } : {}) })
+  const ms = gameStartMs(gameDate, startTime)
+  if (ms === null) return startTime
+  return localeTime(new Date(ms), [], { hour: 'numeric', minute: '2-digit', ...(withZone ? { timeZoneName: 'short' } : {}) })
 }
 
 // Whole days from today to a game's date: negative in the past, 0 today. Compared on the
@@ -220,24 +211,6 @@ export function relativeDayShort(gameDate: string): string {
   if (diff === 0) return 'Today'
   if (diff === -1) return 'Yesterday'
   return localeDate(date, [], { month: 'short', day: 'numeric' })
-}
-
-// The true UTC instant (epoch ms) of a game's first pitch, treating the stored wall
-// clock as Central (same DST-safe math as formatGameTime). Null if there's no valid
-// start time. Used for the home-page countdown.
-export function gameStartMs(gameDate: string, startTime: string | null | undefined): number | null {
-  if (!startTime) return null
-  const m = startTime.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const min = parseInt(m[2], 10)
-  const [y, mo, d] = gameDate.split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
 }
 
 // Roster sort key: defensive position order (pitchers first, then around the diamond,

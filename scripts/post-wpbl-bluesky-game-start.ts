@@ -43,7 +43,9 @@
  * so any other key reads it as empty, which this job would take to mean nothing has been posted.
  */
 import { createClient } from '@supabase/supabase-js'
+import { WPBL_TZ, gameStartMs } from '../shared/gameTime.js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
+import { blueskySession, createPost } from './lib/bluesky.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import { buildGameStartPost } from '../src/wpbl/derive/blueskyGameStart'
@@ -73,9 +75,7 @@ const LEAD_MIN = 30
 // lie in public, so it is closed unposted instead.
 const GRACE_MIN = 10
 
-// The single hub venue sits in U.S. Central time; game start_time is a flat wall clock there
-// (mirrors src/wpbl/constants.ts gameStartMs and the .mjs push sender).
-const WPBL_TZ = 'America/Chicago'
+// WPBL_TZ's abbreviation, as the post prints it.
 const TZ_LABEL = 'CT'
 
 // One game at a time, with a gap. A doubleheader is the busiest this ever gets.
@@ -105,27 +105,6 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 // ─── Time ─────────────────────────────────────────────────────────────────────
 
-/**
- * The true UTC instant (epoch ms) of a game's first pitch: the stored "H:MM AM/PM" wall clock
- * read as Central, DST-safe. Identical math to the client's gameStartMs and the push sender's,
- * replicated rather than imported because constants.ts pulls the team logos in as Vite assets and
- * this is a plain Node bundle. Null when there is no valid start time.
- */
-function gameStartMs(gameDate: string, startTime: string | null): number | null {
-  if (!startTime) return null
-  const m = String(startTime).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const min = parseInt(m[2], 10)
-  const [y, mo, d] = gameDate.split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, min)
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
-}
-
 /** Central yesterday, today and tomorrow, as the YYYY-MM-DD dates game_date holds. A late-night
  *  game is still in the lingering half of the window after Central midnight, and an early one is
  *  in the lead window the evening before, so both neighbors are in range. */
@@ -137,35 +116,17 @@ function scheduleDays(): string[] {
 
 // ─── Bluesky ────────────────────────────────────────────────────────────────
 
-interface Session { jwt: string; did: string }
+type Session = { jwt: string; did: string }
 
-async function login(): Promise<Session> {
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.server.createSession', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier: BSKY_ID, password: BSKY_PASSWORD }),
-  })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the session (${res.status}) ${body?.error ?? ''}: ${body?.message ?? ''}`)
-  return { jwt: body.accessJwt, did: body.did }
-}
+const login = (): Promise<Session> => blueskySession({ identifier: BSKY_ID, password: BSKY_PASSWORD })
 
-async function publish(session: Session, post: { text: string; url: string }) {
-  const record = {
-    $type: 'app.bsky.feed.post',
+function publish(session: Session, post: { text: string; url: string }): Promise<{ uri: string; cid: string }> {
+  return createPost(session, {
     text: post.text,
     createdAt: new Date().toISOString(),
     langs: ['en'],
     facets: [...linkFacets(post.text, post.url), ...tagFacets(post.text, 'wpbl')],
-  }
-  const res = await fetch('https://bsky.social/xrpc/com.atproto.repo.createRecord', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.jwt}` },
-    body: JSON.stringify({ repo: session.did, collection: 'app.bsky.feed.post', record }),
   })
-  const body = await res.json().catch(() => null) as any
-  if (!res.ok) throw new Error(`Bluesky refused the post (${res.status}): ${body?.message ?? JSON.stringify(body)}`)
-  return { uri: body.uri as string, cid: body.cid as string }
 }
 
 // ─── Data ───────────────────────────────────────────────────────────────────

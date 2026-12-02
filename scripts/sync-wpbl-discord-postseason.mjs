@@ -48,8 +48,10 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs'
+import { gameStartMs } from '../shared/gameTime.js'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join } from 'node:path'
+import { discordBot } from './lib/discord.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
@@ -78,25 +80,9 @@ const RETIME_THRESHOLD_MS = 15 * 60 * 1000
 // How far either side of the bracket's own events a game still counts as postseason.
 const WINDOW_PAD_MS = 36 * 60 * 60 * 1000
 
-const WPBL_TZ = 'America/Chicago'
 const EVENT_STATUS_SCHEDULED = 1
 
 // ─── Pure helpers ────────────────────────────────────────────────────────────
-
-/** True UTC instant of first pitch: the feed's "H:MM AM/PM" is a flat Central wall clock. */
-export function gameStartMs(gameDate, startTime) {
-  if (!startTime || !gameDate) return null
-  const m = String(startTime).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i)
-  if (!m) return null
-  let h = parseInt(m[1], 10) % 12
-  if (/pm/i.test(m[3])) h += 12
-  const [y, mo, d] = String(gameDate).split('-').map(Number)
-  const naive = Date.UTC(y, mo - 1, d, h, parseInt(m[2], 10))
-  const ref = new Date(naive)
-  const offset = new Date(ref.toLocaleString('en-US', { timeZone: 'UTC' })).getTime()
-    - new Date(ref.toLocaleString('en-US', { timeZone: WPBL_TZ })).getTime()
-  return naive + offset
-}
 
 /** { roundKey, game } for an event named like a bracket slot, else null. */
 export function parseSlot(name) {
@@ -378,32 +364,17 @@ async function main() {
     realtime: { transport: ws },
   })
 
+  const bot = discordBot(BOT_TOKEN, { userAgent: 'wpbl-postseason-sync/1.0' })
   async function discord(path, init = {}) {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const res = await fetch(`https://discord.com/api/v10${path}`, {
-        ...init,
-        headers: {
-          Authorization: `Bot ${BOT_TOKEN}`,
-          'Content-Type': 'application/json',
-          'User-Agent': 'wpbl-postseason-sync/1.0',
-          ...(init.headers ?? {}),
-        },
-      })
-      if (res.status === 429) {
-        const retryAfter = Number((await res.json().catch(() => ({}))).retry_after ?? 1)
-        await new Promise(r => setTimeout(r, Math.ceil(retryAfter * 1000) + 250))
-        continue
-      }
-      if (!res.ok) {
-        // A 403 here is almost always the one setup step that is invisible from the code:
-        // LISTING a guild's scheduled events needs nothing special, so a token that can
-        // read the whole bracket fine still cannot rename or delete any of it.
-        const hint = res.status === 403 ? ' (does the bot role have Manage Events?)' : ''
-        throw new Error(`${init.method ?? 'GET'} ${path} → ${res.status}${hint}: ${await res.text()}`)
-      }
-      return res.status === 204 ? null : res.json()
+    try {
+      return await bot(path, init)
+    } catch (err) {
+      // A 403 here is almost always the one setup step that is invisible from the code:
+      // LISTING a guild's scheduled events needs nothing special, so a token that can
+      // read the whole bracket fine still cannot rename or delete any of it.
+      if (err.status === 403) err.message += ' (does the bot role have Manage Events?)'
+      throw err
     }
-    throw new Error(`${init.method ?? 'GET'} ${path} → rate limited four times running`)
   }
 
   /**

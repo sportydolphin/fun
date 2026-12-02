@@ -117,7 +117,17 @@ add({ hitting: 'bunts' }, 'bunts', 'bunt attempts', 'times bunted')
 add({ hitting: 'bunth' }, 'bunt hits', 'bunt hit', 'bunt singles')
 add({ hitting: 'ifhs' }, 'infield hits', 'infield hit', 'infield singles')
 add({ hitting: 'phh' }, 'pinch hits', 'pinch-hits')
-add({ hitting: 'gdp' }, 'gdp', 'gidp', 'grounded into double plays')
+// RetroWPBL's (PlayDetails): how the ball left the bat and the foul tips, a batter's own or those
+// against a pitcher, counted off the plate appearances. The singulars are PA_PHRASES' flags.
+add(both('gbs', 'gbs', 'hitting'), 'ground balls', 'groundballs', 'grounders')
+add(both('lds', 'lds', 'hitting'), 'line drives', 'linedrives', 'liners')
+add(both('fbs', 'fbs', 'hitting'), 'fly balls', 'flyballs')
+add(both('pus', 'pus', 'hitting'), 'pop ups', 'pop-ups', 'popups', 'pop flies')
+add(both('ftips', 'ftips', 'hitting'), 'foul tips')
+// Every throw to a base, made or not, where "pickoffs" are the runners out.
+add({ pitching: 'pkt' }, 'pickoff throws', 'pickoff attempts', 'pickoff moves', 'pick off attempts', 'throws over')
+add({ hitting: 'gdp' }, 'gdp', 'gidp', 'grounded into double plays', 'grounded into a double play', 'grounded into double play',
+  'double plays grounded into')
 // A batter grounds into one and a fielder turns one: the batter's by default, the fielder's on a
 // Fielding side when a word says so ("turned", "fielders").
 add({ hitting: 'gdp', fielding: 'dp', lean: 'hitting' }, 'double plays', 'double play', 'dp', 'dps')
@@ -147,16 +157,19 @@ add({ hitting: 'avg' }, 'avg', 'average', 'batting average', 'ba', 'batting avg'
 add({ hitting: 'obp' }, 'obp', 'on base percentage', 'on base pct')
 add({ hitting: 'ob' }, 'on base')
 add({ hitting: 'slg' }, 'slg', 'slugging', 'slugging percentage', 'slugging pct', 'slg pct')
-add({ hitting: 'ops' }, 'ops')
+// 'on base plus slugging': the glossary's name for it, which ranked nothing (Stats audit, Dec 1, 2026).
+add({ hitting: 'ops' }, 'ops', 'on base plus slugging')
 add({ pitching: 'era' }, 'era', 'earned run average')
 add({ pitching: 'whip' }, 'whip')
 add({ pitching: 'w' }, 'wins', 'win', 'victories', 'victory')
 add({ pitching: 'l' }, 'losses', 'loss')
 add({ pitching: 'sv' }, 'saves', 'save', 'sv', 'svs')
 add({ pitching: 'hld' }, 'holds', 'hold', 'hld')
-add({ pitching: 'gs' }, 'games started', 'starts', 'start', 'gs')
 add({ pitching: 'cg' }, 'complete games', 'complete game', 'cg', 'cgs')
+// Games played before games started: "most games" finishes in the order declared, and led with starts
+// (Stats audit, Dec 1, 2026), where a pitcher's games are "appearances".
 add({ hitting: 'g' }, 'games played', 'gp')
+add({ pitching: 'gs' }, 'games started', 'starts', 'start', 'gs')
 add({ pitching: 'g' }, 'appearances', 'games pitched', 'outings pitched')
 // The glove. No bare "a" or "e", which are words and initials before they are stats.
 add({ fielding: 'tc' }, 'total chances', 'chances', 'tc')
@@ -229,7 +242,10 @@ addRank({ overall: 'lgAdj' }, 'league adjustment')
 addRank({ overall: 'rep' }, 'replacement runs', 'replacement level runs')
 
 /** How a season figure is named and which end is the good one, where the finder does not know it. */
-const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: RankSide[] }> = {
+// `sides`: the only sides whose column the label names. Overall's GDP is the double play runs WAR
+// gives a batter; the Hitting column of that key counts them, and "most gdp" was titled "Most double
+// play runs (batting)" over a board of counts (Stats audit, Dec 1, 2026).
+const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: RankSide[]; sides?: RankSide[] }> = {
   opsPlus: { label: 'OPS+', rate: true }, wrcPlus: { label: 'wRC+', rate: true }, woba: { label: 'wOBA', rate: true },
   iso: { label: 'ISO', rate: true }, babip: { label: 'BABIP', rate: true, lowerBetter: ['pitching'] },
   kPct: { label: 'K%', rate: true, lowerBetter: ['hitting'] }, bbPct: { label: 'BB%', rate: true, lowerBetter: ['pitching'] },
@@ -248,21 +264,22 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   pos: { label: 'positional adjustment', rate: false }, rng: { label: 'range runs', rate: false },
   err: { label: 'error runs', rate: false }, dp: { label: 'double play runs', rate: false },
   ofArm: { label: 'outfield arm runs', rate: false }, cArm: { label: 'catcher arm runs', rate: false },
-  cBlk: { label: 'catcher blocking runs', rate: false }, gdp: { label: 'double play runs (batting)', rate: false },
+  cBlk: { label: 'catcher blocking runs', rate: false }, gdp: { label: 'double play runs (batting)', rate: false, sides: ['overall'] },
   lgAdj: { label: 'league adjustment', rate: false }, rep: { label: 'replacement runs', rate: false },
 }
 
 /** Whether a ranked column's good end is the low one, for the box-score stats and these alike. */
 export function rankLowerBetter(side: RankSide, field: string): boolean {
-  const meta = RANK_FIELDS[field]
+  const meta = rankField(field, side) && RANK_FIELDS[field]
   if (meta) return !!meta.lowerBetter?.includes(side)
   return side === 'overall' ? false : finderLowerBetter(side, field)
 }
 
 /** A season figure's own name and whether it is a rate ("wRC+", not "Wrc+"), or null for a stat the
  *  finder already names. */
-export function rankField(field: string): { label: string; rate: boolean } | null {
-  return RANK_FIELDS[field] ?? null
+export function rankField(field: string, side?: RankSide): { label: string; rate: boolean } | null {
+  const meta = RANK_FIELDS[field]
+  return meta && (!side || !meta.sides || meta.sides.includes(side)) ? meta : null
 }
 
 const aliasOf = (phrase: string): StatAlias => STAT_ALIASES[phrase] ?? RANK_ALIASES[phrase]
@@ -334,6 +351,9 @@ const TWO_OUT_RUNS = /(?<![a-z0-9])(?:(?:two|2)[\s-]+outs?[\s-]+runs?(?:\s+score
 // "two-out rallies", "comebacks", "go-ahead innings". Taken before the plate-appearance phrases, which
 // would read the "2 out" of a two-out rally as the outs of one at-bat. A count of runs reads on either
 // side (a team's big inning is a pitcher's bad one); a comeback or a rally is the team's alone.
+/** "10 batters", "sent 10 to the plate": the plate appearances of a half, read only once an inning is
+ *  said, since alone they are a pitcher's batters faced. */
+const BATTERS_IN_INNING = /(?<![a-z0-9])(?:sent\s+)?(\d+)\+?\s+(?:batters|hitters)(?:\s+to\s+the\s+plate)?(?![a-z])(?!\s+faced)/g
 const TEAM_INNING_PHRASES: { re: RegExp; conditions: (m: string[]) => FinderCondition[] }[] = [
   // "Two out runs" asked of one half-inning is the innings a team scored in with two out.
   { re: TWO_OUT_RUNS, conditions: () => [{ field: 'r2', op: 'gte', value: 1 }] },
@@ -345,6 +365,10 @@ const TEAM_INNING_PHRASES: { re: RegExp; conditions: (m: string[]) => FinderCond
     conditions: () => [{ field: 'tooklead', op: 'eq', value: 1 }] },
   { re: /(?<![a-z0-9])(\d+)\+?[\s-]+runs?\s+(?:innings?|frames?)(?![a-z])/g,
     conditions: m => [{ field: 'r', op: 'gte', value: Number(m[1]) }] },
+  // "Batted around" is the whole order up in one half, nine or more; "10 batters in an inning" and "sent
+  // 10 to the plate" count them. Each offered nothing (Find audit, Dec 1, 2026).
+  { re: /(?<![a-z0-9])bat(?:ted|ting|s)?\s+around(?![a-z])/g,
+    conditions: () => [{ field: 'pa', op: 'gte', value: 9 }] },
   { re: /(?<![a-z0-9])(?:innings?|frames?)\s+(?:with|of|where)(?![a-z])/g,
     conditions: () => [] },
 ]
@@ -557,7 +581,9 @@ export function saysCut(text: string): boolean {
   return !!(c.from || c.to || c.last || c.hand || c.post || c.extra || c.dh || c.stretch)
 }
 
-const FIELD_POSITION_WORDS = /(?<![a-z0-9])(?:(?:at|playing|by\s+(?:a|an|the)|from\s+(?:a|the)|among)\s+)?(catchers?|first\s+base(?:m[ae]n)?|second\s+base(?:m[ae]n)?|third\s+base(?:m[ae]n)?|shortstops?|left\s+field(?:ers?)?|center\s+field(?:ers?)?|right\s+field(?:ers?)?|(?<=(?:at|playing)\s+)(?:c|1b|2b|3b|ss|lf|cf|rf))(?![a-z0-9])/g
+// Not the catcher of "catcher interference", a stat of its own, which read as every inning at catcher
+// (Find audit, Dec 1, 2026).
+const FIELD_POSITION_WORDS = /(?<![a-z0-9])(?:(?:at|playing|by\s+(?:a|an|the)|from\s+(?:a|the)|among)\s+)?(catchers?|first\s+base(?:m[ae]n)?|second\s+base(?:m[ae]n)?|third\s+base(?:m[ae]n)?|shortstops?|left\s+field(?:ers?)?|center\s+field(?:ers?)?|right\s+field(?:ers?)?|(?<=(?:at|playing)\s+)(?:c|1b|2b|3b|ss|lf|cf|rf))(?![a-z0-9])(?!(?:'s|’s)?\s+interference)/g
 const fieldPositionNumber = (word: string): number => {
   const w = word.replace(/\s+/g, ' ')
   const table: [RegExp, number][] = [[/^(catcher|c$)/, 2], [/^(first|1b)/, 3], [/^(second|2b)/, 4], [/^(third|3b)/, 5],
@@ -577,6 +603,7 @@ const STEALS_OF_HOME = /(?<![a-z0-9])(?:(\d+|one|two|three)\s+)?(?:steals?\s+of\
 // asking something else.
 const PA_WORDS_TO_N: Record<string, number> = { no: 0, none: 0, zero: 0, one: 1, two: 2 }
 const outsCount = (raw: string) => (raw in PA_WORDS_TO_N ? PA_WORDS_TO_N[raw] : Number(raw))
+const BATTED_BALL_FLAG: Record<string, string> = { groundball: 'gb', grounder: 'gb', linedrive: 'ld', liner: 'ld', flyball: 'fb', popup: 'pu' }
 const PA_EVENTS = '(?:walks?|strikeouts?|ks?|home runs?|homers?|hrs?|hits?|singles?|doubles?|triples?)'
 // RUNS OF PLAYS: "back-to-back home runs", "5 straight strikeouts", "retired 10 in a row". Each is a
 // field on the plate appearance that ends the run (inningLines.ts, `markRuns`), so saying one settles
@@ -626,6 +653,10 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
     conditions: () => [{ field: 'balls', op: 'eq', value: 3 }, { field: 'scount', op: 'eq', value: 2 }] },
   { re: /(?<![a-z0-9.])(?:(?:on|in|with)\s+(?:an?\s+)?)?([0-3])-([0-2])(?:\s+counts?)?(?![a-z0-9.-])/g,
     conditions: m => [{ field: 'balls', op: 'eq', value: Number(m[1]) }, { field: 'scount', op: 'eq', value: Number(m[2]) }] },
+  // "With 2 strikes", "two-strike hits": the strikes alone, any balls. Left to the stats, "hr with 2
+  // strikes" was a pitcher's game with 2 strikes thrown (Find audit, Dec 1, 2026).
+  { re: new RegExp(`(?<![a-z0-9])(?:with\\s+(two|2)\\s+strikes|(two|2)[\\s-]+strike(?=\\s+${PA_EVENTS}(?![a-z])))(?![a-z])`, 'g'),
+    conditions: () => [{ field: 'scount', op: 'eq', value: 2 }] },
   // HOW THE TRIP BEGAN OR HOW THE BALL WAS HIT, each a flag on the plate appearance from the log's
   // words (inningLines.ts). Leading off the game is the first inning's; a leadoff anything else is any
   // half's. The plural "pinch hits" and "bunt hits" are hits; "pinch hitters" and "bunts" are every one.
@@ -644,6 +675,10 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
     conditions: () => [{ field: 'ifh', op: 'eq', value: 1 }] },
   { re: /(?<![0-9]\s?)(?<![0-9]\+\s?)(?<![a-z0-9])(?<!sac\s)(?<!sacrifice\s)bunts?(?![a-z])/g,
     conditions: () => [{ field: 'bunt', op: 'eq', value: 1 }] },
+  // How the ball left the bat, RetroWPBL's call, said of an event: "line drive home runs", "ground
+  // ball singles". Only before an event, so "most ground balls" stays the count.
+  { re: new RegExp(`(?<![a-z0-9])(ground[\\s-]?ball|grounder|line[\\s-]?drive|liner|fly[\\s-]?ball|pop[\\s-]?up)(?=\\s+${PA_EVENTS}(?![a-z]))`, 'g'),
+    conditions: m => [{ field: BATTED_BALL_FLAG[m[1].replace(/[\s-]/g, '')], op: 'eq', value: 1 }] },
   // "2-run homers", "solo shots": the runners on when it left, as a grand slam is the bases loaded.
   // Left to the stats, "2 run homer" was two runs scored and the homer went unused (Nov 10, 2026).
   { re: new RegExp(`(?<![a-z0-9])(?:(solo)|(one|two|three|four|[1-4])[\\s-]+runs?)\\s+(?:${HR_WORDS}|shots?|blasts?)(?![a-z])`, 'g'),
@@ -840,6 +875,10 @@ function normalizeText(text: string): string {
     .replace(/≥/g, '>=').replace(/≤/g, '<=')
     .replace(/[,;!?]/g, ' ')
     .replace(/on-base/g, 'on base')
+    // "Catcher's interference", the Find field's own name, read as a catcher (Find audit, Dec 1, 2026).
+    .replace(/catcher['’]s interference/g, 'catchers interference')
+    // "at-bats" and "extra-base hits", spelled as the glossary spells them, ranked nothing (Stats audit, Dec 1, 2026).
+    .replace(/(?<![a-z])(at|extra)-(?=bats?(?![a-z])|base(?![a-z]))/g, '$1 ')
     .replace(/(?<![a-z0-9])multi[- ]?(?=hit|homer|hr|home run|rbi|steal|sb|strikeout|k|walk|double|run)/g, '2 ')
     // "double digit hr", "triple-digit strikeouts": the floor the phrase names.
     .replace(/(?<![a-z0-9])double[- ]?digits?(?![a-z])/g, '10+')
@@ -885,8 +924,8 @@ const STAT_VOCAB: string[] = (() => {
 const STAT_WORDS = new Set(STAT_VOCAB)
 
 // Words one slip from a stat word that are words of their own: "extras" is extra innings, not a
-// misspelled "extra" (base hits).
-const NOT_TYPOS = new Set(['extras'])
+// misspelled "extra" (base hits), and "around" ("batted around") is not "ground" (balls).
+const NOT_TYPOS = new Set(['extras', 'around'])
 
 function fixStatTypos(text: string, keep: ReadonlySet<string> = new Set()): string {
   const fixed = text.replace(/[a-z]{6,}/g, w => (keep.has(w) ? w : statWordFor(w)))
@@ -1165,6 +1204,12 @@ export function parseFinderText(
       inningHint = true
       feats.push(...conditions(args.slice(0, -2) as string[]))
       return ' '.repeat((args[0] as string).length)
+    })
+  }
+  if (inningHint) {
+    rest = rest.replace(BATTERS_IN_INNING, (m: string, n: string) => {
+      feats.push({ field: 'pa', op: 'gte', value: Number(n) })
+      return ' '.repeat(m.length)
     })
   }
   let paHint = false
@@ -1675,7 +1720,9 @@ export function nameWords(text: string): string | null {
 // "last triple play" left "last", which the typo pass took for Hastings and del Castillo (search
 // scorecard, Dec 1, 2026): the words that order the plays go too. Not "first", which "first round
 // picks" needs, to reach the draft round reading.
-const NOT_NAMES = /^(?:per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
+// "hr off whit" searched "off whit", which no name holds, so the box had no row to finish the name
+// from (search scorecard, Dec 1, 2026): the words before the other side of a question go too.
+const NOT_NAMES = /^(?:off|facing|against|versus|vs|per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 
@@ -1913,7 +1960,9 @@ export function parseRecordText(text: string): { side: RankSide; field: string }
 // An inning said as a record's span: "in an inning", "in one frame", "in a half inning".
 const INNING_SPAN = /(?<![a-z])(?:in\s+(?:an|one|a single|a)\s+(?:half[\s-]+)?(?:inning|frame)|per\s+inning)(?![a-z])/g
 const BARE_INNING_SPAN = /(?<![0-9.]\s?)(?<![a-z])(?:in\s+)?(?:innings?|frames?)(?!\s+pitched)(?![a-z])/g
-const BARE_GAME_SPAN = /(?<![a-z])(?:in\s+)?(?:games?|outings?|nights?)(?!\s+(?:played|started|log))(?![a-z])/g
+// Not the "games" of "complete games", a count of its own: "most complete games" read as the most in
+// one game, which Find has no field for, and offered no ranking (Stats audit, Dec 1, 2026).
+const BARE_GAME_SPAN = /(?<![a-z])(?<!complete )(?:in\s+)?(?:games?|outings?|nights?)(?!\s+(?:played|started|log))(?![a-z])/g
 
 /** A record asked of any stat, at a grain, narrowed by team, place and year (`parseRecordQuestion`). */
 export interface ParsedRecord {
@@ -2446,6 +2495,10 @@ export const NAMED_QUESTIONS = [
   'golden sombrero',
 ] as const
 
+/** The months a season is played in, for a month typed alone. */
+const MONTH_NAMES = ['april', 'may', 'june', 'july', 'august', 'september', 'october'] as const
+const MONTHS_PLAYED: readonly string[] = MONTH_NAMES
+
 /** Words the questions are made of beyond the stats: where a record is set, and the kinds of
  *  player the ranking reader knows by name (`PLAYER_KINDS`). Each finishes to itself. */
 const QUESTION_WORDS = [
@@ -2457,8 +2510,60 @@ const QUESTION_WORDS = [
   // reader answers with the play. "first" alone offered only the examples (Nov 29, 2026).
   'first home run', 'first hit', 'first grand slam', 'first double', 'first triple', 'first walk',
   'first strikeout', 'first walk-off', 'first stolen base', 'first double play', 'first playoff home run',
+  // Each a run of blank boxes on the way to a question the readers answer whole (search scorecard,
+  // Dec 1, 2026): "comeb", "leado", "two-o", "2-ou", "road a". The months finish after a word that
+  // starts a span ("hr since augu"), where only the three-letter "aug" was read.
+  'comebacks', 'leadoff home runs', 'two-out rallies', '2-out runs', 'road batting average', 'road avg',
+  ...MONTHS_PLAYED,
   ...NAMED_QUESTIONS,
 ]
+
+// A CLAUSE STILL FORMING. "drove in", "walked 5", "relievers with" and "100" read as nothing until
+// the number and its noun arrive, and each was a run of blank boxes on the way to a Find question
+// the box answers whole (search scorecard, Dec 1, 2026: "relievers with 3 ks" was blank for eight
+// keys). Each clause finishes with the number typed, or before one is typed, with `n`, a count worth
+// asking about. A clause that starts with its number fits only numbers in its range, so a season
+// ("2026") or a jersey is never read as a count of pitches.
+const CLAUSES: readonly { text: string; n?: number; min?: number; max?: number }[] = [
+  { text: 'drove in # runs', n: 4 },
+  { text: 'walked # batters', n: 4 },
+  { text: 'struck out # batters', n: 8 },
+  { text: 'relievers with # strikeouts', n: 3 },
+  { text: 'starters with # strikeouts', n: 8 },
+  { text: 'allowed # runs', n: 5 },
+  { text: 'stole # bases', n: 2 },
+  { text: '#-for-#', min: 1, max: 6 },
+  // ".300 hitters" typed without its point: a batting average, read as one by the Find parser.
+  { text: '# hitters', min: 150, max: 450 },
+  { text: '# pitches', min: 50, max: 200 },
+  { text: '# at bats', min: 20, max: 600 },
+  { text: '# plate appearances', min: 20, max: 700 },
+]
+
+/** The clauses `tail` is on the way to, finished. Four letters at least before a number is typed:
+ *  "dro" is too little to say which. */
+function clauseFinishes(tail: string): string[] {
+  const out: string[] = []
+  for (const c of CLAUSES) {
+    const slot = c.text.indexOf('#')
+    const before = c.text.slice(0, slot)
+    let num: string
+    if (tail.length <= before.length) {
+      if (c.n == null || tail.replace(/ /g, '').length < 4 || !before.startsWith(tail)) continue
+      num = String(c.n)
+    } else {
+      if (!tail.startsWith(before)) continue
+      const m = tail.slice(before.length).match(/^\d+/)
+      if (!m) continue
+      const v = Number(m[0])
+      if ((c.min != null && v < c.min) || (c.max != null && v > c.max)) continue
+      num = m[0]
+    }
+    const full = c.text.replace(/#/g, num)
+    if (full.startsWith(tail) && full !== tail.trim() && tail.trim().length >= 3) out.push(full)
+  }
+  return out
+}
 
 // A LEAD WORD IS NOT A QUESTION YET. "most" is followed by a stat nine times in ten, so finishing it to
 // "most valuable player" put the WAR leaders under every "most" being typed (Nov 29, 2026: "most",
@@ -2466,8 +2571,6 @@ const QUESTION_WORDS = [
 // letter past it is typed ("most v"), and not while the word itself is ("mos").
 const LEAD_ONLY = ['most']
 
-/** The months a season is played in, for a month typed alone. */
-const MONTH_NAMES = ['april', 'may', 'june', 'july', 'august', 'september', 'october'] as const
 
 /** The openings a ranking is asked with, longest first so "who has the" finds "who has the most",
  *  each with the stats it is asked about most. */
@@ -2478,6 +2581,9 @@ const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
   { text: 'who leads the league in', stats: ['home runs', 'hits', 'batting average'] },
   { text: 'who leads in', stats: ['home runs', 'hits', 'batting average'] },
   { text: 'top', stats: ['home runs', 'hits', 'strikeouts'] },
+  // A role first: every prefix of "pitchers with the most ground balls" showed no match (Dec 2, 2026).
+  { text: 'pitchers with the most', stats: ['strikeouts', 'wins', 'saves'] },
+  { text: 'hitters with the most', stats: ['home runs', 'hits', 'rbi'] },
 ]
 
 /** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
@@ -2570,7 +2676,18 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
   // starts a phrase as typed, and only against the stats: a question word ("in a game") is short
   // and common enough that a slip toward it is more often a different word. The tail is the stat
   // part of the text, so a name before it is never what gets corrected.
+  // The longest clause the text is on the way to. It leads a stat finished from fewer of the typed
+  // words ("whitmore drove in" is RBI before "drove infield hits"; "relievers wi" is relievers with
+  // strikeouts before their wild pitches, which stay beside it), follows one read from as many, and
+  // comes before any slip, which is a guess where a clause is the words as typed.
+  let clause: { k: number; phrases: string[] } | null = null
+  for (let k = Math.min(5, words.length); k >= 1 && !clause; k--) {
+    const head = words.slice(0, -k).join(' ')
+    const found = clauseFinishes(words.slice(-k).join(' ') + (trailing ? ' ' : ''))
+    if (found.length) clause = { k, phrases: found.map(p => (head ? `${head} ${p}` : p)) }
+  }
   for (const slip of [false, true]) {
+    if (slip && clause) return { phrases: clause.phrases.slice(0, limit), tail: '' }
     for (let k = Math.min(4, words.length); k >= 1; k--) {
       const head = words.slice(0, -k).join(' ')
       const tail = words.slice(-k).join(' ') + (trailing ? ' ' : '')
@@ -2603,7 +2720,12 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
         .sort((a, b) => a.word - b.word || a.i - b.i)
         .slice(0, limit)
         .map(x => x.p)
-      return { phrases: phrases.map(p => (head ? `${head} ${p}` : p)), tail: slip ? '' : tail }
+      const finished = phrases.map(p => (head ? `${head} ${p}` : p))
+      if (clause && !slip) {
+        const merged = clause.k > k ? [...clause.phrases, ...finished] : [...finished, ...clause.phrases]
+        return { phrases: [...new Set(merged)].slice(0, limit), tail }
+      }
+      return { phrases: finished, tail: slip ? '' : tail }
     }
   }
   return null
