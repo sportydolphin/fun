@@ -22,7 +22,9 @@
  * signatures with the public key and never calls the Discord API.
  */
 
-const APP_ID = (process.env.DISCORD_APP_ID ?? '').trim()
+import { discordBot } from './lib/discord.mjs'
+
+const APP_ID =(process.env.DISCORD_APP_ID ?? '').trim()
 const BOT_TOKEN = (process.env.DISCORD_BOT_TOKEN ?? '').trim()
 const GUILD_ID = (process.env.DISCORD_GUILD_ID ?? '').trim()
 
@@ -36,7 +38,7 @@ if (!APP_ID || !BOT_TOKEN) {
 }
 
 const scope = GUILD_ID ? `guilds/${GUILD_ID}` : ''
-const URL = `https://discord.com/api/v10/applications/${APP_ID}/${scope ? `${scope}/` : ''}commands`
+const COMMANDS_PATH = `/applications/${APP_ID}/${scope ? `${scope}/` : ''}commands`
 
 // Option types, from Discord's API: 1 = SUB_COMMAND, 3 = STRING, 4 = INTEGER.
 //
@@ -110,20 +112,10 @@ const COMMANDS = [
   },
 ]
 
-async function discord(method, body) {
-  const res = await fetch(URL, {
-    method,
-    headers: { authorization: `Bot ${BOT_TOKEN}`, 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  })
-  const text = await res.text()
-  if (!res.ok) {
-    // Discord's errors here are specific and worth reading verbatim: a bad token is 401,
-    // an app id that isn't yours is 403, and a malformed option is a 400 naming the field.
-    throw new Error(`${method} ${res.status}: ${text}`)
-  }
-  return text ? JSON.parse(text) : null
-}
+// Discord's errors here are specific and worth reading verbatim: a bad token is 401, an app id
+// that isn't yours is 403, and a malformed option is a 400 naming the field.
+const bot = discordBot(BOT_TOKEN)
+const discord = (method, body) => bot(COMMANDS_PATH, { method, ...(body ? { body: JSON.stringify(body) } : {}) })
 
 async function main() {
   console.log(`${GUILD_ID ? `Guild ${GUILD_ID}` : 'Global'} · app ${APP_ID}`)
