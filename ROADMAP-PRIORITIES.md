@@ -157,7 +157,7 @@ stashed, undecided.
      The question openers and the four known gaps followed (v1.298.0). Then the weekly misses into
      the question set, MLB questions, speed in Firefox and WebKit, field INP, snapshots and
      screen-reader checks (Dec 2, #423 to #425), related questions (v1.304.0) and the reading as chips
-     (v1.305.0). Next: the answer in the box, then comparisons and lists. *ROADMAP-WPBL, "Search: the
+     (v1.305.0), and the answer in the box (v1.306.0). Next: comparisons and lists. *ROADMAP-WPBL, "Search: the
      best on any stats site".*
    - ~~the feed rehearsal~~ ✅ built Nov 6 as `npm run rehearse`: the whole feed through the ingest's
      own transforms, diffed with `archive/` and no database writes. 2026 matches row for row; TrackMan's
