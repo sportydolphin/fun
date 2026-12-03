@@ -210,7 +210,6 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   command_palette_dismissed: A('Closed the search without a pick', 'Search & sharing'),
   command_palette_recents_cleared: A('Cleared recent searches', 'Search & sharing'),
   command_palette_recent_removed: A('Removed one recent search', 'Search & sharing'),
-  command_palette_link_copied: A('Copied a search result link', 'Search & sharing'),
   search_finder_picked:      A('Opened a typed stat question on Find', 'Search & sharing'),
   wpbl_share_copied:      A('Copied a share link', 'Search & sharing'),
   wpbl_share_opened:      A('Arrived from a share link', 'Search & sharing'),

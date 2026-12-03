@@ -96,9 +96,7 @@ function readAnswer(kind, text) {
   }
   if (kind === 'player') {
     const m = t.match(/^([\d.,]+) ([A-Za-z+%/]+) · (\d{4})/)
-    // "· T-1st of 31": the player's place on the board the stat ranks, and how many it ranks.
-    const p = t.match(/ · (T-)?(\d+)(?:st|nd|rd|th) of (\d+)$/)
-    return m ? { value: num(m[1]), stat: m[2], year: m[3], ...(p ? { place: `${p[1] ?? ''}${p[2]}`, of: Number(p[3]) } : {}) } : null
+    return m ? { value: num(m[1]), stat: m[2], year: m[3] } : null
   }
   if (kind === 'record') {
     const tied = t.match(/^Record ([\d.,]+) · (\d+) tied$/)
@@ -201,40 +199,6 @@ async function readPage(page, kind, row, ans) {
   return { reason: 'unknown kind' }
 }
 
-// The board a player's stat ranks on, by the label the answer prints: the side, then the other side
-// for a stat both record (a two-way player's home runs may be the ones allowed).
-const PLACE_BOARD = {
-  AVG: ['hitting'], OBP: ['hitting'], SLG: ['hitting'], OPS: ['hitting'], RBI: ['hitting'], R: ['hitting'], SB: ['hitting'],
-  HR: ['hitting', 'pitching'], H: ['hitting', 'pitching'], BB: ['hitting', 'pitching'], SO: ['pitching', 'hitting'],
-  ERA: ['pitching'], WHIP: ['pitching'], W: ['pitching'], SV: ['pitching'], IP: ['pitching'],
-}
-
-/**
- * The player's place on the stats board the answer's place is on: the players board sorted on the
- * stat for that year, every row shown ("Show all"), the player's rank cell ("T- 1") and how many rows
- * the board ranks. The box reads the same qualified pool, so the two must agree.
- */
-async function readPlace(page, ans, name) {
-  const surname = fold(name).split(' ').pop()
-  for (const side of PLACE_BOARD[ans.stat.toUpperCase()] ?? []) {
-    await page.goto(`${BASE}/wpbl/stats?board=players&side=${side}&sort=${ans.stat.toLowerCase()}&season=${ans.year}`, { waitUntil: 'domcontentloaded' })
-    await settled(page)
-    const all = page.getByRole('button', { name: /^Show all \d+ players/ })
-    if (await all.count()) { await all.first().click(); await settled(page) }
-    const got = await page.evaluate(surname => {
-      const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-      const table = [...document.querySelectorAll('table')].find(t => t.querySelector('thead th[aria-sort]'))
-      if (!table) return null
-      const rows = [...table.querySelectorAll('tbody tr')]
-      const mine = rows.find(r => fold(r.cells[0]?.innerText ?? '').includes(surname))
-      const rank = mine?.cells[0].innerText.replace(/\s+/g, ' ').match(/^(T-)? ?(\d+)/)
-      return mine && rank ? { place: `${rank[1] ?? ''}${rank[2]}`, of: rows.length } : null
-    }, surname)
-    if (got) return got
-  }
-  return { reason: `no ${ans.stat} board for ${ans.year} lists ${name}` }
-}
-
 /** What disagrees between the answer and the page, as sentences; empty when they agree. */
 function compare(kind, ans, got) {
   const out = []
@@ -276,11 +240,6 @@ async function main() {
       const got = await readPage(page, kind, row, ans)
       if (got.reason) { unread++; console.log(`  ?     ${q}: "${row.answer}", but ${got.reason} at ${row.href}`); continue }
       const diffs = compare(kind, ans, got)
-      if (kind === 'player' && ans.place) {
-        const at = await readPlace(page, ans, row.title)
-        if (at.reason) diffs.push(`the box places ${row.title} ${ans.place} of ${ans.of}, but ${at.reason}`)
-        else if (at.place !== ans.place || at.of !== ans.of) diffs.push(`the box places ${row.title} ${ans.place} of ${ans.of}, the board ${at.place} of ${at.of}`)
-      }
       if (diffs.length) wrong++
       line = `  ${diffs.length ? 'WRONG' : 'ok   '} ${q}: "${row.answer}"${diffs.length ? `\n          ${diffs.join('; ')}\n          ${BASE}${row.href}` : ''}`
     } catch (err) {

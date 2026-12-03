@@ -24,7 +24,7 @@ import CommandPalette from '../CommandPalette'
 import { nameWords, typedStat } from '../league/finderParse'
 import { leaderSuggestions, peekText } from '../finderSearch'
 import { getRecentQuestions } from '../lib/recentQuestions'
-import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeaderTop, wpblLeagueAnswers, wpblPlayerAnswer, wpblPlayerLine, wpblPlayerSeries, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
+import { boardNeeds, buildWpblBoard, wpblLeaderPeek, wpblLeaderTop, wpblLeagueAnswers, wpblPlayerAnswer, wpblPlayerLine, type WpblBoard, type WpblLines } from '../wpbl/searchAnswers'
 import { mlbLeaderPeek, mlbPlayerAnswer } from '../mlb/searchAnswers'
 import { fetchAllTimeLeaderboardData, fetchLeaderboardData } from '../mlb/api'
 import { fetchParkFactors, fetchSeasonSabermetrics } from '../mlb/apiSeasonStats'
@@ -131,36 +131,6 @@ describe('WPBL: the season line on a player row', () => {
 
   it('says nothing for a player with no line in the span', () => {
     expect(wpblPlayerLine(player('p9', 'New Signing'), board(2026))).toBeNull()
-  })
-})
-
-// Dec 3, 2026: the season behind a stat, as a line beside the figure in the search box.
-describe('WPBL: the season game by game', () => {
-  const four = [game('s1', '2026-06-01'), game('s2', '2026-06-02'), game('s3', '2026-06-03'), game('s4', '2026-06-04'),
-    { ...game('s5', '2026-09-20'), counts_in_standings: false, game_type: 'postseason' } as WpblGame]
-  const ls: WpblLines = {
-    // Out of date order on purpose: the line is the season's order, not the rows'.
-    batting: [bat('p1', 's3', { ab: 4, h: 0 }), bat('p1', 's1', { ab: 4, h: 2, hr: 1 }), bat('p1', 's2', { ab: 2, h: 2, hr: 2 }),
-      bat('p1', 's4', { ab: 4, h: 1, hr: 1 }), bat('p1', 's5', { ab: 4, h: 4, hr: 3 })],
-    pitching: [],
-  }
-  const b = buildWpblBoard({ season: 2026, schedule: four, players, teams, lines: ls, env: null, plays: null, fmtEra, eraBasis: 7 })
-
-  it('climbs as a total for a count, and ends on the figure the row shows', () => {
-    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'hr' }), b)).toBe('4 HR · 2026')
-    expect(wpblPlayerSeries(players[0], ask({ hitting: 'hr' }), b, ls, four, 2026)).toEqual([1, 3, 3, 4])
-  })
-
-  it('runs as the rate stood after each game', () => {
-    const avg = wpblPlayerSeries(players[0], ask({ hitting: 'avg' }), b, ls, four, 2026)!
-    expect(avg.map(v => v.toFixed(3))).toEqual(['0.500', '0.667', '0.400', '0.357'])
-  })
-
-  it('draws no line under three games, for WAR, or one that would not end on the figure', () => {
-    expect(wpblPlayerSeries(players[0], ask({ hitting: 'hr' }), board(2026), lines, games, 2026)).toBeNull()
-    expect(wpblPlayerSeries(players[0], ask({ overall: 'war' }), b, ls, four, 2026)).toBeNull()
-    // The board says one thing (four), the lines another (a game short): no line rather than a wrong one.
-    expect(wpblPlayerSeries(players[0], ask({ hitting: 'hr' }), b, { ...ls, batting: ls.batting.filter(l => l.game_id !== 's2') }, four, 2026)).toBeNull()
   })
 })
 
@@ -436,8 +406,8 @@ describe('the palette', () => {
 // nothing, or the leaders.
 describe('WPBL: a place on the board, and the league line', () => {
   it("says where the player sits, tied, and not under the bar", () => {
-    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'avg' }), board(2026), players)).toBe('.429 AVG · 2026 · 1st of 2')
-    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'hr' }), board(2026), players)).toBe('2 HR · 2026 · T-1st of 2')
+    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'avg' }), board(2026), players)).toBe('.429 AVG · 2026 · 1st')
+    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'hr' }), board(2026), players)).toBe('2 HR · 2026 · T-1st')
     expect(wpblPlayerAnswer(players[2], ask({ hitting: 'avg' }), board(2026), players)).toBe('1.000 AVG · 2026')
   })
 

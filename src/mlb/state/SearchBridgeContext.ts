@@ -237,9 +237,6 @@ export interface SearchBridgeState {
   /** The answer to a stat typed beside a name, for one player row (its `key`): ".312 AVG · 2026".
    *  Null when the player has no such number in the span. */
   resolvePlayerStat: ((rowKey: string, ask: PlayerStatAsk) => Promise<string | null>) | null
-  /** The same stat's season game by game, for the row's sparkline (WPBL's `wpblPlayerSeries`): null
-   *  where the lines cannot draw a line that ends on the row's figure. */
-  resolvePlayerSeries: ((rowKey: string, ask: PlayerStatAsk) => Promise<number[] | null>) | null
   /** "first home run", "firsts": each first asked, from the section's play log. Null where the
    *  section has no play log (MLB). */
   resolveFirsts: ((ask: FirstQuestion) => Promise<PlayAnswer[]>) | null
@@ -305,7 +302,6 @@ const DEFAULT: SearchBridgeState = {
   resolveSlate: null,
   resolveLeader: null,
   resolvePlayerStat: null,
-  resolvePlayerSeries: null,
   resolveFirsts: null,
   resolveMore: null,
   resolvePaRecord: null,

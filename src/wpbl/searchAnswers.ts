@@ -230,8 +230,7 @@ function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: Rank
     .sort((a, b) => compareRows(a.v, b.v, asc, a.sample, b.sample, a.name, b.name))
 }
 
-/** "1st of 72", "T-3rd of 72": a place on the board, tied when another row prints the same figure,
- *  and how many the board ranks, so a place reads against its field ("3rd" of 4 is not 3rd of 72). */
+/** "1st", "T-3rd": a place on the board, tied when another row prints the same figure. */
 function placeText(ranked: Ranked[], col: Col<Totals>, id: string): string | null {
   const at = ranked.findIndex(r => r.id === id)
   if (at < 0) return null
@@ -241,7 +240,7 @@ function placeText(ranked: Ranked[], col: Col<Totals>, id: string): string | nul
   const n = first + 1
   const ten = n % 100
   const suffix = ten >= 11 && ten <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th'
-  return `${tied ? 'T-' : ''}${n}${suffix} of ${ranked.length}`
+  return `${tied ? 'T-' : ''}${n}${suffix}`
 }
 
 /**
@@ -252,15 +251,6 @@ function placeText(ranked: Ranked[], col: Col<Totals>, id: string): string | nul
  * is the table's rule too. Asked for in the Nov 20, 2026 probe ("where does Whitmore rank in HR").
  */
 export function wpblPlayerAnswer(player: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard, players: readonly WpblPlayer[] = []): string | null {
-  const read = answerColumn(player, ask, board)
-  if (!read) return null
-  const { side, col, value } = read
-  const place = players.length ? placeText(rankedRows(board, players, side, col, null), col, player.id) : null
-  return [`${value} ${col.label}`, board.span, place].filter(Boolean).join(' · ')
-}
-
-/** The side and column a player's stat question reads, and the figure, or null with none. */
-function answerColumn(player: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard): { side: RankSide; col: Col<Totals>; value: string } | null {
   const own = { hitting: board.batting.get(player.id), pitching: board.pitching.get(player.id), overall: board.value?.get(player.id) }
   // A side the player barely plays is not theirs: "sato hr" read Ayami Sato's two plate appearances
   // as "0 HR" (Nov 30, 2026), when a pitcher's home runs are the ones allowed. The word's lean only
@@ -275,45 +265,8 @@ function answerColumn(player: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard):
   if (!col) return null
   const value = cell(col, own[side]!)
   if (value === '—') return null
-  return { side, col, value }
-}
-
-/**
- * THE SEASON GAME BY GAME, for the sparkline beside a player's stat in the search box: the same
- * column over the player's lines up to each game, so a count climbs as a total and a rate runs as
- * the rate stood after that night. Through the board's own column, ERA basis and league line
- * included. NULL RATHER THAN A LINE THE FIGURE DOES NOT END ON: when the last point does not print
- * the figure the row shows (the stored season and the lines disagree, a column the lines alone
- * cannot fill, WAR, which is the season's and not a sum of nights), and under three games, which is
- * no line. Regular season or playoffs as the board was built.
- */
-export function wpblPlayerSeries(player: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard, lines: WpblLines,
-  schedule: WpblGame[], season: number | null, scope: SeasonScope = 'regular'): number[] | null {
-  const read = answerColumn(player, ask, board)
-  if (!read || read.side === 'overall') return null
-  const { side, col, value } = read
-  const games = (season == null ? schedule : gamesInSeason(schedule, season))
-    .filter(g => g.status === 'final' && (scope === 'regular' ? countsInStandings(g) : !countsInStandings(g)))
-  const order = new Map([...games].sort((a, b) => a.game_date.localeCompare(b.game_date) || a.id.localeCompare(b.id)).map((g, i) => [g.id, i]))
-  const mine = (side === 'hitting' ? lines.batting : lines.pitching)
-    .filter(l => l.player_id === player.id && order.has(l.game_id))
-    .sort((a, b) => order.get(a.game_id)! - order.get(b.game_id)!)
-  if (mine.length < 3) return null
-  const out: number[] = []
-  let last: Totals | null = null
-  for (let i = 1; i <= mine.length; i++) {
-    const prefix = mine.slice(0, i)
-    const totals = side === 'hitting'
-      ? aggregateBatting([player], prefix as WpblBattingLine[], games, scope)[0]?.totals
-      : aggregatePitching([player], prefix as WpblPitchingLine[], games, scope)[0]?.totals
-    if (!totals) continue
-    last = totals
-    const v = col.value(totals)
-    // A rate with nothing under it yet (no at-bat in the first game) starts the line later.
-    if (v == null) { if (out.length) out.push(out[out.length - 1]); continue }
-    out.push(v)
-  }
-  return out.length >= 3 && last && cell(col, last) === value ? out : null
+  const place = players.length ? placeText(rankedRows(board, players, side, col, null), col, player.id) : null
+  return [`${value} ${col.label}`, board.span, place].filter(Boolean).join(' · ')
 }
 
 /** Batters faced, or the outs and the batters who reached where a line does not carry it. */
