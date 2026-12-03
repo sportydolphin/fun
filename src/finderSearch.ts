@@ -12,7 +12,7 @@
 
 import { describeFinderConditions, describeFinderCuts, describeFinderQuery, finderCutsOf, finderFields, hasFinderCut, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
 import { parseLineupSpot } from './league/lineupSpot'
-import { bareStatText, parseClubPage, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
+import { bareStatText, parseClubPage, parseListAsk, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
 import { MLB_FINDER_CLUBS, mlbFinderHref } from './mlb/finderLink'
 import { CURRENT_SEASON, HITTING_STAT_DEFS, PITCHING_STAT_DEFS, TEAM_ABBR } from './mlb/constants'
 import { MLB_GLOSSARY_PAGE, mlbClubById, mlbTeamPath, mlbUrlFor } from './mlb/routes'
@@ -372,6 +372,38 @@ const BOARD_COLUMNS: Record<FinderSection, Record<RankSide, Record<string, strin
     pitching: { ...SAME(`era g gs sv ip h r er hr bb hbp bk wp bf whip ${PIT_ADVANCED}`), so: 'k', pitches: 'p', w: 'wl' },
     overall: {},
   },
+}
+
+/** A list of players past a figure ("Hunters players over .300"): its row, and what the section
+ *  answers it from, the board's column and the team. WPBL's alone: its board filters a team. */
+export interface ListSuggestion {
+  key: string
+  title: string
+  subtitle: string
+  href: string
+  ask: { side: FinderSide; sort: string; op: ListAsk['op']; value: string; teamId: string | null; noun: string; season: number | null }
+}
+
+const LIST_SYMBOL: Record<ListAsk['op'], string> = { gt: '>', gte: '≥', lt: '<', lte: '≤' }
+
+/** "Hunters players over .300": the board for the team sorted on the stat, the passing rows first. */
+export function listSuggestions(section: FinderSection, text: string): ListSuggestion[] {
+  if (section !== 'wpbl') return []
+  const p = parseListAsk(text, WPBL_FINDER_CLUBS)
+  const sort = p ? boardColumn(section, p.side, p.field) : null
+  if (!p || !sort) return []
+  const params = new URLSearchParams({ board: 'players', side: p.side, sort, dir: p.op === 'lt' || p.op === 'lte' ? 'asc' : 'desc' })
+  if (p.teamId) params.set('team', p.teamId.toLowerCase())
+  if (p.season) params.set('season', String(p.season))
+  const href = `/wpbl/stats?${params}`
+  const label = rankField(p.field, p.side)?.label ?? finderFields(p.side, 'season').find(f => f.key === p.field)?.unit ?? p.field
+  const who = `${p.teamId ? `${WPBL_TEAMS[p.teamId]?.name ?? p.teamId} ` : ''}${p.noun}`
+  return [{
+    key: `list-${href}-${p.op}-${p.value}`,
+    title: `${who.charAt(0).toUpperCase()}${who.slice(1)}, ${label} ${LIST_SYMBOL[p.op]} ${p.value}`,
+    subtitle: [p.side === 'pitching' ? 'Pitching stats' : 'Hitting stats', p.season ? String(p.season) : 'This season'].join(' · '),
+    href, ask: { side: p.side, sort, op: p.op, value: p.value, teamId: p.teamId, noun: p.noun, season: p.season },
+  }]
 }
 
 /** The section's stats-table column for a finder field, or null where the table has none. */

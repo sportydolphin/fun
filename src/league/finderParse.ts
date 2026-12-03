@@ -1778,6 +1778,111 @@ export function parseCompareText(text: string): { a: string; b: string; season: 
   return { a, b, season: year.season }
 }
 
+// "Who has more", "fewer", "higher": which way the comparison asks. "Who has" alone is filler.
+const COMPARATIVE = /(?<![a-z])(?:who(?:'s| has| had| have)?\s+(?:got\s+)?)?(more|most|fewer|less|least|higher|highest|lower|lowest|better|best|worse|worst)(?![a-z])/g
+const WHO_HAS = /(?<![a-z])who(?:'s| has| had| have)?(?:\s+got)?(?![a-z])/g
+
+/**
+ * TWO PLAYERS AND ONE STAT, compared: "Whitmore or Sato more HR", "who has more hr whitmore or sato",
+ * "Whitmore vs Sato avg 2026". The answer is both figures from the stats board, side by side. Until
+ * Dec 3, 2026 "whitmore or sato more hr" read as a matchup, Whitmore's home runs batting against Sato,
+ * which answered a question nobody asked. "Or", or a word that compares ("more", "higher"), says it;
+ * "Whitmore vs Schroder hr" with neither stays the matchup it reads as. One stat, of two letters or
+ * more; the names are the section's to find, as in `parseCompareText`.
+ */
+export function parseStatCompare(text: string): { a: string; b: string; stat: StatAlias; season: number | null; order: 'more' | 'fewer' | null } | null {
+  const year = takeYear(` ${fixStatTypos(normalize(text))} `)
+  let rest = year.rest
+  let order: 'more' | 'fewer' | null = null
+  rest = rest.replace(COMPARATIVE, (_m: string, w: string) => {
+    order = /^(?:fewer|less|least|lower|lowest)$/.test(w) ? 'fewer' : /^(?:worse|worst)$/.test(w) ? null : 'more'
+    return ' '
+  }).replace(WHO_HAS, ' ')
+  const compares = order != null || / or /.test(rest)
+  const stats: string[] = []
+  rest = rest.replace(STAT_ANY, (m: string, p: string) => {
+    if (p.length < 2) return m
+    stats.push(p)
+    return ' '
+  })
+  if (stats.length !== 1 || !compares) return null
+  const parts = rest.split(/\s(?:or|vs\.?|versus|v\.?|and)\s/)
+  if (parts.length !== 2) return null
+  const [a, b] = parts.map(p => p.trim().replace(/\s+/g, ' '))
+  if (a.length < 2 || b.length < 2 || /\d/.test(`${a} ${b}`)) return null
+  return { a, b, stat: aliasOf(stats[0]), season: year.season, order }
+}
+
+/** Every player over or under a figure on one stat, for a team or the league ("Hunters players over
+ *  .300"): the board's own pool, filtered. */
+export interface ListAsk {
+  teamId: string | null
+  side: FinderSide
+  /** The stat's field, as `ParsedLeader.field`. */
+  field: string
+  op: 'gt' | 'gte' | 'lt' | 'lte'
+  /** As typed, ".300", "10", "3.00": compared with the figure as the board prints it. */
+  value: string
+  /** "players", "hitters", "pitchers": the word the reader used, for the row's title. */
+  noun: string
+  season: number | null
+}
+
+const LIST_NOUN = /(?<![a-z])(players?|hitters?|batters?|pitchers?|starters?|relievers?)(?![a-z])/
+const LIST_VALUE = '(\\.\\d{3}|\\d+(?:\\.\\d+)?)'
+const LIST_OPS: { re: RegExp; op: ListAsk['op'] }[] = [
+  { re: new RegExp(`(?<![a-z])(?:over|above|more than|better than|greater than|higher than)\\s+${LIST_VALUE}(?![\\d.])`), op: 'gt' },
+  { re: new RegExp(`(?<![a-z])(?:under|below|less than|fewer than|lower than)\\s+${LIST_VALUE}(?![\\d.])`), op: 'lt' },
+  { re: new RegExp(`(?<![a-z])at least\\s+${LIST_VALUE}(?![\\d.])`), op: 'gte' },
+  { re: new RegExp(`(?<![a-z])at most\\s+${LIST_VALUE}(?![\\d.])`), op: 'lte' },
+  { re: new RegExp(`(?<![\\w.])${LIST_VALUE}(?:\\s*\\+|\\s+or\\s+(?:better|more|higher|above))(?![a-z])`), op: 'gte' },
+  { re: new RegExp(`(?<![\\w.])${LIST_VALUE}\\s+or\\s+(?:fewer|less|lower|under|below)(?![a-z])`), op: 'lte' },
+]
+const LIST_FILLER = new Set(['with', 'who', 'that', 'have', 'has', 'had', 'are', 'is', 'were', 'was', 'hitting', 'batting', 'an', 'a', 'the', 'in', 'on', 'of', 'all', 'every', 'any', 'which', 'season', 'this', 'year', 'and', 'for'])
+
+/**
+ * "Hunters players over .300", "pitchers under 3.00 era", "hitters with 10+ hr 2026": every player on
+ * the stats board past a figure on one stat, for one team or the league. A bare three-place decimal
+ * (".300") is a batting average, the one stat people say that way without naming it. Needs a team or
+ * a word for the players, so "over .300" alone, or a name ("Whitmore over .300"), is not read: any
+ * word left over makes it no list. Which players are in the pool, and on what team, is the board's.
+ */
+export function parseListAsk(text: string, clubs: readonly FinderClubAlias[] = []): ListAsk | null {
+  const year = takeYear(` ${normalize(text)} `)
+  let rest = year.rest
+  let teamId: string | null = null
+  // One team, and every name it goes by: "la queens" is the team twice.
+  for (const c of clubs) {
+    const names = [...c.names].sort((x, y) => y.length - x.length)
+      .map(n => new RegExp(`(?<![a-z])${normalize(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`, 'g'))
+    if (teamId || !names.some(re => re.test(rest))) continue
+    teamId = c.id
+    for (const re of names) rest = rest.replace(re, ' ')
+  }
+  const nounM = rest.match(LIST_NOUN)
+  const noun = nounM?.[1] ?? null
+  if (noun) rest = rest.replace(LIST_NOUN, ' ')
+  if (!teamId && !noun) return null
+  let op: ListAsk['op'] | null = null
+  let value: string | null = null
+  for (const o of LIST_OPS) {
+    const m = rest.match(o.re)
+    if (m) { op = o.op; value = m[1]; rest = rest.replace(o.re, ' '); break }
+  }
+  if (!op || !value) return null
+  const stats: string[] = []
+  rest = rest.replace(STAT_ANY, (m: string, p: string) => { if (p.length < 2) return m; stats.push(p); return ' ' })
+  if (stats.length > 1 || rest.split(/\s+/).some(w => w && !LIST_FILLER.has(w))) return null
+  const pitchers = !!noun && /^(?:pitchers?|starters?|relievers?)$/.test(noun)
+  const alias: StatAlias | null = stats.length ? aliasOf(stats[0]) : /^\.\d{3}$/.test(value) && !pitchers ? { hitting: 'avg' } : null
+  if (!alias) return null
+  const side: FinderSide = pitchers ? 'pitching' : noun && /^(?:hitters?|batters?)$/.test(noun) ? 'hitting'
+    : alias.hitting && alias.pitching ? alias.lean ?? 'hitting' : alias.pitching ? 'pitching' : 'hitting'
+  const field = alias[side]
+  if (!field) return null
+  return { teamId, side, field, op, value, noun: noun ? (noun.endsWith('s') ? noun : `${noun}s`) : 'players', season: year.season }
+}
+
 /** The part of the card a player row should open at ("Ohtani splits"), or null. Only beside a
  *  name: a part word alone is not a player to open. A stat only the field records ("Bryant
  *  errors", "Bryant fielding percentage") is the fielding part too: the number the reader asked

@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.307.0',
+    date:    '2026-12-03',
+    changes: [
+      {
+        short: 'Search: two players on one stat',
+        full:  '"Whitmore or Sato more HR" answers with both figures from the stats board, side by side, on the same side for both. It used to read as Whitmore batting against Sato.',
+      },
+      {
+        short: 'Search: players past a figure',
+        full:  '"Hunters players over .300", "pitchers under 3.00 ERA" and "Queens hitters with 10+ HR" say how many of the qualified players pass and who leads them, and open the stats board for that team, sorted on the stat.',
+      },
+    ],
+  },
+  {
     version: '1.306.0',
     date:    '2026-12-03',
     changes: [

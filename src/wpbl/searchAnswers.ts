@@ -316,6 +316,61 @@ export function wpblPlayerSeries(player: WpblPlayer, ask: PlayerStatAsk, board: 
   return out.length >= 3 && last && cell(col, last) === value ? out : null
 }
 
+/**
+ * "Kelsie Whitmore 11 HR · Ayami Sato 2 HR · 2026": two players on one stat, from the board, both on
+ * ONE side: the word's lean when both have a line there, else the side both have. Never Whitmore's
+ * home runs hit beside Sato's allowed, which would compare two different stats. The better figure
+ * first, or the one asked for ("fewer"). A player with no line on that side is said in words, not
+ * as a 0 the data does not hold. Null when neither has one.
+ */
+export function wpblCompareAnswer(a: WpblPlayer, b: WpblPlayer, ask: PlayerStatAsk, board: WpblBoard, order: 'more' | 'fewer' | null = null): string | null {
+  const own = (p: WpblPlayer) => ({ hitting: board.batting.get(p.id), pitching: board.pitching.get(p.id), overall: board.value?.get(p.id) })
+  const ta = own(a), tb = own(b)
+  const sides = (['hitting', 'pitching', 'overall'] as const).filter(s => ask.columns[s])
+  const both = sides.filter(s => ta[s] && tb[s])
+  const side = (ask.lean && both.includes(ask.lean) ? ask.lean : both[0]) ?? (ask.lean && sides.includes(ask.lean) ? ask.lean : sides[0])
+  if (!side) return null
+  const col = column(board, side, ask.columns[side]!)
+  if (!col) return null
+  const read = (p: WpblPlayer, t: Totals | undefined) => {
+    const shown = t ? cell(col, t) : '—'
+    return { p, shown, v: t && shown !== '—' ? col.value(t) : null }
+  }
+  const rows = [read(a, ta[side]), read(b, tb[side])]
+  if (rows.every(r => r.v == null)) return null
+  const asc = order === 'fewer' ? true : order === 'more' ? false : !!col.lowerBetter
+  rows.sort((x, y) => (x.v == null ? 1 : y.v == null ? -1 : asc ? x.v - y.v : y.v - x.v))
+  const word = side === 'pitching' ? 'pitching' : side === 'hitting' ? 'batting' : 'WAR'
+  return [...rows.map(r => (r.v == null ? `${r.p.name}: no ${word} line` : `${r.p.name} ${r.shown} ${col.label}`)), board.span].join(' · ')
+}
+
+/**
+ * "Hunters players over .300": how many of the board's own pool pass the figure, of how many, and
+ * who leads them ("4 of 9 players · Denae Benites leads with .552"), or "None of 9 players". The pool
+ * is the one the board lists for the team (`team=`, the player's team, as its filter reads it) under
+ * its qualifying bar, and the figure is compared as the board prints it, so the count is the rows a
+ * reader would count on the page. Null when the board has no such column.
+ */
+export function wpblListAnswer(ask: { side: 'hitting' | 'pitching'; sort: string; op: 'gt' | 'gte' | 'lt' | 'lte'; value: string; teamId: string | null; noun: string },
+  players: readonly WpblPlayer[], board: WpblBoard): string | null {
+  const col = column(board, ask.side, ask.sort)
+  if (!col) return null
+  const down = ask.op === 'lt' || ask.op === 'lte'
+  const pool = rankedRows(board, players, ask.side, col, down ? 'asc' : 'desc', ask.teamId ? p => p.team_id === ask.teamId : undefined)
+  const want = Number(ask.value.replace(/^\./, '0.'))
+  const printed = (r: Ranked) => Number(cell(col, r.totals).replace(/,/g, '').replace(/^\./, '0.').replace(/^-\./, '-0.'))
+  const pass = pool.filter(r => {
+    const v = printed(r)
+    return ask.op === 'gt' ? v > want : ask.op === 'gte' ? v >= want : ask.op === 'lt' ? v < want : v <= want
+  })
+  const of = `of ${pool.length} ${ask.noun}`
+  if (!pass.length) return `None ${of}`
+  const top = pass[0]
+  const tied = pass.filter(r => cell(col, r.totals) === cell(col, top.totals)).length - 1
+  const lead = tied ? `${top.name} and ${tied} more lead with` : `${top.name} leads with`
+  return `${pass.length} ${of} · ${lead} ${cell(col, top.totals)}`
+}
+
 /** Batters faced, or the outs and the batters who reached where a line does not carry it. */
 const battersFaced = (t: WpblPitchingTotals | undefined) => (t ? t.bf || t.outs + t.h + t.bb : 0)
 
