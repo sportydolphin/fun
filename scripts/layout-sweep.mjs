@@ -1424,6 +1424,10 @@ const BOX_STATES = [
   { name: 'carried', q: 'standings qq', state: 'carried' },
   { name: 'closest', q: 'hr whip', state: 'closest' },
   { name: 'miss', q: 'zzqx', state: 'miss' },
+  // The question as chips (src/searchChips.ts), and one chip's menu open over the box: a popover on a
+  // desktop, a sheet on a phone. Last, since the menu is left open.
+  { name: 'chips', q: 'whitmore hr vs lhp 7th inning or later', state: 'answered', chips: true },
+  { name: 'chip menu', q: 'whitmore hr vs lhp 7th inning or later', state: 'answered', chips: true, menu: 'inning' },
 ]
 
 /** --search-states at one width. Returns one result per state, as a page case reports. */
@@ -1456,6 +1460,15 @@ async function runSearchStates(browser, width) {
         const got = await page.evaluate(() => document.getElementById('cmdk-list')?.dataset.state ?? 'none')
         result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" ended ${got}, not ${st.state}`, where: 'search box' })
       }
+      // The chips come a pause after the list settles (CHIPS_AFTER_MS in CommandPalette.tsx).
+      if (st.chips && !(await page.locator('[data-testid="cmdk-chips"]').waitFor({ timeout: 3000 }).then(() => true, () => false))) {
+        result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" showed no chips`, where: 'search box' })
+      }
+      if (st.menu) {
+        await page.locator(`[data-chip="${st.menu}"]`).click()
+        const shown = await page.locator('.MuiPopover-paper, .MuiDrawer-paper').first().waitFor({ timeout: 5000 }).then(() => true, () => false)
+        if (!shown) result.issues.push({ kind: 'state', px: 0, text: `the ${st.menu} chip opened no menu`, where: 'search box' })
+      }
       await page.waitForTimeout(600)
       for (const scheme of ['light', 'dark']) {
         await page.emulateMedia({ colorScheme: scheme })
@@ -1463,15 +1476,16 @@ async function runSearchStates(browser, width) {
         const o = await page.evaluate(probeOverflow, false)
         for (const i of o.issues) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
         for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
-        const violations = await page.evaluate(async tags => {
-          const root = document.querySelector('.cmdk-root') ?? document
+        const violations = await page.evaluate(async ([tags, menu]) => {
+          // A chip's menu is portaled out of the box, so it is checked on its own.
+          const root = (menu && document.querySelector('.MuiPopover-root, .MuiDrawer-root')) || document.querySelector('.cmdk-root') || document
           const r = await window.axe.run(root, { runOnly: { type: 'rule', values: tags }, resultTypes: ['violations'] })
           return r.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ html: n.html.slice(0, 80), summary: n.failureSummary?.split(String.fromCharCode(10)).slice(1).join(' ').slice(0, 120), target: n.target.join(' ') })) }))
-        }, AXE_RULES)
+        }, [AXE_RULES, !!st.menu])
         for (const v of violations) for (const n of v.nodes) result.issues.push({ kind: 'a11y', px: 0, text: `${scheme}: ${v.id} ${n.html}`, where: n.summary ?? n.target })
         if (SHOTS) {
           fs.mkdirSync(SHOTS, { recursive: true })
-          await page.screenshot({ path: `${SHOTS}/search-${st.name}-${width}-${scheme}.png` })
+          await page.screenshot({ path: `${SHOTS}/search-${st.name.replace(/ /g, '-')}-${width}-${scheme}.png` })
         }
       }
       await page.emulateMedia({ colorScheme: 'light' })

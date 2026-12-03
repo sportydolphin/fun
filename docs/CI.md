@@ -354,9 +354,10 @@ WebKit is not installed on the owner's machine (the browser is a download), so i
 
 **The box's states** (Dec 2, 2026): `npm run sweep -- --replay --search-states --shots <dir>`, a
 step of the same slice, opens the box at 1440px and 375px and puts it in each state a reader meets
-(empty, answered, carried, the closest reading, no match: `BOX_STATES`). Each is checked in both
+(empty, answered, carried, the closest reading, no match, the question as chips and a chip's menu
+open: `BOX_STATES`). Each is checked in both
 themes as a page is (overflow, outline contrast, axe on the box) and fails when the list never
-reaches its state, so a state that stops being reachable is caught. Its 20 pictures are kept as the
+reaches its state, so a state that stops being reachable is caught. Its 28 pictures are kept as the
 `search-box-states` artifact on every run. The box also says its result count to a screen reader
 (a polite `role="status"`, CommandPalette.tsx) once the list settles.
 
@@ -387,6 +388,10 @@ npm run build
 npx vite preview --port 4199
 npm run search-score -- --base http://localhost:4199
 ```
+
+`--chips` runs `search-score/chips.mjs` instead: each question typed, one chip changed from its menu,
+and the box after it checked against the same words typed fresh, so a chip never writes a question
+the box answers differently from typing it.
 
 It needs a real `.env`: the placeholder settings have no players to find. About 13 minutes at six
 workers; `--fast` types the full text only (no letters, no dead keys) in about two, and `--only` or

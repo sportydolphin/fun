@@ -1253,7 +1253,23 @@ fallback the site's own engine then computes; every answer comes from the site's
    ranking). A pick from it carries `related: true`, counted on /admin (migration 20261202200231).
    The measures the brief asked for were already there: picks per open (the Search box card),
    picks by kind including suggestions, and letters typed before a pick ("Avg typed").
-   **Next:** Phase 2, the question as editable chips and the answer in the box.
+   ✅ **The question as chips** (Dec 2, v1.305.0). When the lit row answers a stat question, its reading
+   shows under the field as chips ("Kelsie Whitmore · HR · 2026 · vs LHP · 7th+ · Plate appearances"),
+   each a menu of Find's own choices, with a + for an opponent, an arm, an inning or a place. A pick
+   rewrites the words in the box and the box answers them, so nothing answers apart from typing
+   (`src/searchChips.ts`). Built from the parser's readings (rankings, Find questions, a named
+   player's question), never parsed again: a choice is offered only once the parser reads its words
+   back as that question, so 115 of 797 choices over the test questions are left out rather than
+   answered as something else (`searchChips.test.ts` holds the ceiling). `--chips` in the scorecard
+   changes 14 chips in the real box and checks the words typed fresh lead with the same row; the
+   box-state pass pictures the chips and a chip's menu. Building them found two wrong answers, fixed:
+   "extra base hits with risp" asked for every hit (and "xbh with risp" for every plate appearance),
+   and a pitcher's hand beside an inning or a count ("hr vs lhp in the 7th or later") found nothing.
+   A pick is counted on the pick that follows (`chips: n` on `command_palette_picked`).
+   **Open:** chips for a player's stat on a name row ("Whitmore hr"), a ranking against a team and a
+   team ranking; a season of a small count has no words ("2 hr seasons" reads as games, the parser's
+   choice), so the grain chip cannot offer it.
+   **Next:** Phase 2, the answer in the box.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
@@ -1277,8 +1293,8 @@ fallback the site's own engine then computes; every answer comes from the site's
 
 **Phase 2: more power.**
 
-10. **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
-   is changed without retyping it.
+10. ✅ **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
+   is changed without retyping it (Dec 2, v1.305.0; the log under item 6).
 11. **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link.
 12. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
 13. **The open items** from the sections below: all time and career scope, pace, MLB parity.
