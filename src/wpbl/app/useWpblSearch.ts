@@ -577,10 +577,11 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (searchActive) updateSearchBridge({ resolveContext })
   }, [resolveContext, searchActive])
   // For "most hr all time", which the one-season stats table answers only while there is one.
-  const seasonCount = useMemo(() => seasonsOnRecord(games).length, [games])
+  const seasons = useMemo(() => seasonsOnRecord(games), [games])
+  const seasonCount = seasons.length
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ seasonCount })
-  }, [seasonCount, searchActive])
+    if (searchActive) updateSearchBridge({ seasonCount, seasons })
+  }, [seasonCount, seasons, searchActive])
 
   // "Whitmore avg", "Whitmore war" and "highest wrc+": the answer in the player row and the leader
   // in the ranking row, from the stats table's own columns (src/wpbl/searchAnswers.ts). Imported on

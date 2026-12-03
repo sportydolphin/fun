@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.305.0',
+    date:    '2026-12-02',
+    changes: [
+      {
+        short: 'Search: the question as chips',
+        full:  'A stat question typed into the search box shows how it was read, piece by piece, under the field: the player, the stat, the year, the opponent, the pitcher\'s hand, the inning. Tap one to change it from a list, or tap + to add one, and the box asks the new question with no retyping.',
+      },
+      {
+        short: 'Search: extra-base hits in a situation',
+        full:  '"Extra base hits with risp" and "xbh with risp" now ask for extra-base hits. The first asked for every hit, and the second for every plate appearance with a runner in scoring position.',
+      },
+      {
+        short: 'Search: the pitcher\'s hand with an inning or a count',
+        full:  '"Home runs vs LHP in the 7th or later" and "hits vs RHP on a 0-2 count" now find those plate appearances. Before, a hand beside an inning or a count found nothing.',
+      },
+    ],
+  },
+  {
     version: '1.304.0',
     date:    '2026-12-02',
     changes: [

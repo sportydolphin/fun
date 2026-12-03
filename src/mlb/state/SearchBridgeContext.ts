@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RecentSearchItem } from '../storage/recentSearches'
-import type { GameQuery, RankSide, SlateQuery } from '../../league/finderParse'
+import type { GameQuery, ParsedFinder, RankSide, SlateQuery } from '../../league/finderParse'
+import type { PlayerQuestion } from '../../league/playerQuestion'
 import type { FinderSide } from '../../league/finder'
 import type { PlayerPart } from '../../lib/playerParts'
 import type { FirstQuestion } from '../../league/firsts'
@@ -78,9 +79,18 @@ export interface LeaderPeek {
  *  stands for the rest of a shared record, which opens the Find board instead of a play. */
 /** A Find question that names players ("Sato vs hunters", "Whitmore off Schroder"), as a row. A
  *  matchup is a batter against a pitcher; the rest are one player's question. */
+/** A Find question as the box's chips hold it (src/searchChips.ts): the parser's reading, and for a
+ *  named player's question the players and their names (`PlayerQuestion`, read against the roster). */
+export type FindReading = Omit<ParsedFinder, 'ignored'> & Partial<Pick<PlayerQuestion, 'kind' | 'playerId' | 'batterId' | 'pitcherId' | 'record' | 'rank'>> & {
+  /** Player id to the name the question can be typed with ("Kelsie Whitmore"). */
+  names?: Record<string, string>
+}
+
 export interface PlayerQuestionRow {
   key: string; title: string; subtitle: string; href: string
   matchup: boolean
+  /** The question as the parser read it, with the players' names, for the box's chips. */
+  reading?: FindReading
 }
 
 /** A Find row's answer ("7 times · last Sep 2"), and the one night or play it names, if it names one,
@@ -220,6 +230,8 @@ export interface SearchBridgeState {
   /** How many seasons the section has on record, or null when it does not say. WPBL's stats table
    *  ranks one season at a time, so "most hr all time" is that table only while there is one. */
   seasonCount: number | null
+  /** The section's seasons on record, newest first, for the search box's season chip. */
+  seasons: readonly number[] | null
   /** The leader of a ranking row, for the row to say who leads and by what. */
   resolveLeader: ((ask: LeaderAsk) => Promise<LeaderPeek | null>) | null
   /** The answer to a stat typed beside a name, for one player row (its `key`): ".312 AVG · 2026".
@@ -267,6 +279,7 @@ const DEFAULT: SearchBridgeState = {
   querySeason: null,
   queryPart: null,
   seasonCount: null,
+  seasons: null,
   playerResults: [],
   teamResults: [],
   resultsForgiving: { players: false, teams: false },
