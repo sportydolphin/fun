@@ -1269,7 +1269,16 @@ fallback the site's own engine then computes; every answer comes from the site's
    **Open:** chips for a player's stat on a name row ("Whitmore hr"), a ranking against a team and a
    team ranking; a season of a small count has no words ("2 hr seasons" reads as games, the parser's
    choice), so the grain chip cannot offer it.
-   **Next:** Phase 2, the answer in the box.
+   ✅ **The answer in the box** (Dec 3, v1.306.0). A player's stat says its place and of how many
+   ("11 HR · 2026 · T-1st of 31"), from the one ranking the leader row and the board share, and the
+   nightly `check-answers` now opens that board, shows every row and checks both. Beside it, the season
+   game by game (`wpblPlayerSeries`): the board's own column over the player's lines to each night, a
+   total for a count and the running rate for a rate, drawn only when its last point prints the
+   row's figure, and not for WAR or under three games. The figure waits for its line, so the answer
+   lands once. The lit row's link copies from a button or Ctrl+C (`command_palette_link_copied`).
+   **Open:** a player under the qualifying bar has no place and says nothing about why; MLB's stat
+   answers have no line yet (a call a row there).
+   **Next:** Phase 2, comparisons and lists.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
@@ -1295,7 +1304,8 @@ fallback the site's own engine then computes; every answer comes from the site's
 
 10. ✅ **The reading as chips**: "Whitmore · HR · 2026 · vs LHP · 7th+", each one a menu, so a question
    is changed without retyping it (Dec 2, v1.305.0; the log under item 6).
-11. **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link.
+11. ✅ **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link
+   (Dec 3, v1.306.0; the log under item 6).
 12. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
 13. **The open items** from the sections below: all time and career scope, pace, MLB parity.
 
