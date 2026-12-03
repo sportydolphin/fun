@@ -1660,7 +1660,11 @@ export function parseLeaderText(text: string): ParsedLeader[] {
   // "Most hr in a game" is a single-game record (parseRecordText), not the season board: answering
   // it with the season's home run leaders reads as a right answer to a question nobody asked.
   if (SINGLE_GAME.test(rest)) return []
+  // "In any season" and "in a season ever" are the best single season over every year, a record
+  // (parseRecordQuestion), not the career totals "ever" alone asks for.
+  if (/(?<![a-z])any\s+(?:season|year|game|inning)(?![a-z])/.test(rest)) return []
   const span = takeCareer(rest)
+  if (span.career && /(?<![a-z])(?:in\s+(?:a|one)\s+(?:single\s+)?season|single[\s-]+season)(?![a-z])/.test(span.rest)) return []
   const year = takeYear(span.rest)
   rest = year.rest
   let post = false
@@ -2107,7 +2111,12 @@ export interface ParsedRecord {
   oppId: string | null
   venue: FinderVenue
   season: number | null
+  /** "Ever", "all time", "in any season": every season on record, each game or season its own row. */
+  every?: boolean
 }
+
+// "In any season", "in any game": the grain, over every season. Read as "in a season" plus "ever".
+const ANY_GRAIN = /(?<![a-z])(in\s+)?any\s+(season|year|game|inning)(?![a-z])/g
 
 /**
  * "most walks in a game", "most strikeouts in an inning vs Boston", "most hits in a game at home
@@ -2127,7 +2136,14 @@ export function bareStatText(text: string): boolean {
 
 export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlias[], { season: seasons = false, plays = false }: { season?: boolean; plays?: boolean } = {}): ParsedRecord[] {
   const clubWords = new Set(clubs.flatMap(c => c.names.flatMap(n => normalize(n).split(' '))))
-  const year = takeYear(` ${fixStatTypos(normalize(text), clubWords)} `)
+  // A RECORD EVER is the same record over every season: "most hr in a game ever" read "ever" as a
+  // word too many, and answered only from the box's Closest group (Dec 3, 2026). A year beside it
+  // is the narrower ask, and wins.
+  let anyGrain = false
+  const typed = fixStatTypos(normalize(text), clubWords).replace(ANY_GRAIN, (_m, _in, g: string) => { anyGrain = true; return `in a ${g}` })
+  const span = takeCareer(` ${typed} `)
+  const year = takeYear(span.rest)
+  const every = (span.career || anyGrain) && year.season == null
   // A stretch of games or a kind of game is a cut a record carries no room for: "most hr in 5 games"
   // read here was "most hr in a game" with a 5 left over. The ranking reads them (`parseScopedRank`).
   const kind = takeCuts(year.rest).cuts
@@ -2152,12 +2168,13 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
   if (byClub && !per) return []
   if (seasons && !per) {
     rest = rest.replace(SEASON_SPAN, m => { per = 'season'; return ' '.repeat(m.length) })
-    if (!per && /(?<![a-z])(most|highest|greatest|top|leaders?|leading)(?![a-z])/.test(rest)) per = 'season'
+    // Not with "ever" and no season said: "most hr ever" is the career ranking's, not a season's best.
+    if (!per && !every && /(?<![a-z])(most|highest|greatest|top|leaders?|leading)(?![a-z])/.test(rest)) per = 'season'
     // A stat typed bare, as a ranking is ("pickoffs", "double plays turned"): the season's most, which
     // is how a bare stat with a column already reads. Long phrases only, so a stat's letters on the
     // way to a name ("so", "ab") are never one. Both offered nothing until Nov 20, 2026.
     // The whole text, so a team or a year beside it ("hunters doubles") stays the readers' who know them.
-    if (!per && bareStatText(text)) per = 'season'
+    if (!per && !every && bareStatText(text)) per = 'season'
   }
   if (!per) return []
   const grain: 'game' | 'inning' | 'season' | 'club' = per
@@ -2183,6 +2200,7 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
     .flatMap(p => clubbed.teamIds.flatMap(teamId => clubbed.oppIds.flatMap(oppId => (teamId && teamId === oppId ? [] : [{
       side: p.side, field: p.field, per: grain, teamId, oppId, venue: clubbed.venue, season: year.season,
       ...(byClub && grain === 'inning' && p.side === 'fielding' ? { byClub: true } : {}),
+      ...(every ? { every: true } : {}),
     }]))))
 }
 

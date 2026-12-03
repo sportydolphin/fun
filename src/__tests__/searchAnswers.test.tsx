@@ -30,7 +30,7 @@ import { fetchAllTimeLeaderboardData, fetchLeaderboardData } from '../mlb/api'
 import { fetchParkFactors, fetchSeasonSabermetrics } from '../mlb/apiSeasonStats'
 import type { WpblValueTotals } from '../wpbl/derive/playerValue'
 import type { SearchBridgeState, SearchResultRow } from '../mlb/state/SearchBridgeContext'
-import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTeam } from '../wpbl/types'
+import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from '../wpbl/types'
 
 describe('typedStat', () => {
   it('reads one stat beside a name', () => {
@@ -173,6 +173,22 @@ describe('WPBL: the answer in the player row', () => {
   it('answers a typed year, or the career', () => {
     expect(wpblPlayerAnswer(players[0], ask({ hitting: 'hr' }, 2025), board(2025))).toBe('5 HR · 2025')
     expect(wpblPlayerAnswer(players[0], ask({ hitting: 'hr' }, 'career'), board(null))).toBe('7 HR · career')
+  })
+
+  // Dec 3, 2026: a career over two seasons is the table's "All seasons", which reads no play log.
+  it('reads no play log over every season, as the All seasons table does not', () => {
+    const plays = [{ game_id: 'g1' }] as unknown as WpblRunValuePlay[]
+    const every = buildWpblBoard({ season: null, schedule: games, players, teams, lines, env: null, plays, fmtEra, eraBasis: 7 })
+    expect(every.every).toBe(true)
+    expect(every.value).toBeNull()
+    expect(every.weights).toEqual({ woba: null, fip: null })
+    expect(wpblPlayerAnswer(players[0], ask({ hitting: 'wrcPlus' }, 'career'), every)).toBeNull()
+    expect(board(2026).every).toBe(false)
+  })
+
+  it('opens a career league figure on All seasons', () => {
+    const [a] = wpblLeagueAnswers({ columns: { hitting: 'avg' }, lean: 'hitting', perGame: false }, board(null))
+    expect(a.href).toBe('/wpbl/stats?board=teams&side=hitting&sort=avg&season=all')
   })
 
   it('reads a two-sided word on the side the player has lines on, and on its lean for a two-way player', () => {

@@ -1289,7 +1289,19 @@ fallback the site's own engine then computes; every answer comes from the site's
    joined the scorecard.
    **Open:** lists on MLB (its board has no team filter in the address); a list of teams ("teams over
    .500"); a stat compare between two teams.
-   **Next:** Phase 2, item 13: all time and career scope, pace, MLB parity.
+   ✅ **All time and records ever** (Dec 3, v1.308.0). From the second season, "most hr all time"
+   and "career era leaders" open the table's All seasons (`season=all`), and the career board the
+   box answers from reads no play log over every season, as that table does not (`every` on
+   `WpblBoard`): Overall, wOBA, wRC+, FIP and the batted-ball shares, which it dashes, offer no row.
+   A career league figure opens All seasons too. "Most hr in a game ever", "most strikeouts in a game
+   all time", "most hr in any season" and "in a season ever" read as Find over every season, one row a
+   game or a season (`every` on `ParsedRecord`); before this "ever" was a word the box ignored. "Most
+   hr ever" alone stays the career ranking. Checked by tests only: there is no second season to open.
+   **Not done, and why:** pace ("Whitmore on pace") waits for 2027 games, since every 2026 pace is
+   the final total. MLB parity (league line, standings, playoffs, lineup spot) waits on use: 15 MLB
+   picks in the last 60 days against WPBL's 305, which is the condition item 10 of "ready for the
+   2027 season" set. A career count with no table column ("most singles ever") is no row; Find's
+   `career.1` could answer it.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
@@ -1319,7 +1331,8 @@ fallback the site's own engine then computes; every answer comes from the site's
    (Dec 3, v1.306.0; the log under item 6).
 12. ✅ **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300" (Dec 3,
    v1.307.0; the log under item 6).
-13. **The open items** from the sections below: all time and career scope, pace, MLB parity.
+13. ✅ **The open items** from the sections below: all time and career scope (Dec 3, v1.308.0; the log
+   under item 6). Pace waits for 2027 games and MLB parity for MLB search to be used.
 
 **Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is
 instant; 50ms of work a key at 4x CPU in all three engines.
@@ -1596,8 +1609,8 @@ changes on the site until there is one.
    (`finderQualify.ts`).
 3. ✅ **Bests over every season** (Nov 21): the record book all-time, every date with its year
    (`GameYearContext` in `src/ui/gameLine.tsx`, which Find's dates use too).
-4. **Search**: "all time", "career", "ever" and "in any season" open that scope; "in 2026" picks the
-   year. A player's own career line in the answer row.
+4. ✅ **Search** (Dec 3, v1.308.0): "all time", "career", "ever" and "in any season" open that scope;
+   "in 2026" picks the year. A player's own career line in the answer row.
 5. **Overall over every season**: WAR and run value summed per season and then added, rather than
    one model fit across years. Fielding's play-log columns (range, throw-outs) dash over every
    season until then.
