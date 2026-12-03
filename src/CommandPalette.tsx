@@ -716,8 +716,10 @@ const ROW_CSS = (t: Theme) => ({
   '.cmdk-answer.cmdk-quiet': { fontWeight: 400, color: 'text.secondary' },
   // Ornament, so raw px: the line sits in the answer's own line height, after the figure.
   // Beside the figure where there is room, under it where there is not (a phone): the figure itself
-  // never breaks. It arrives with the answer, so either way nothing moves after.
-  '.cmdk-answer:has(> .cmdk-spark)': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
+  // never breaks. It arrives with the answer, so either way nothing moves after. A class on the
+  // line, not `:has()`: this sheet stays on the page, and a `:has()` in it is weighed on every
+  // change to the page in WebKit and Firefox, where a pick's page got slower to ready (Dec 3, 2026).
+  '.cmdk-answer.cmdk-with-line': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
   '.cmdk-spark': { flex: 'none', width: 48, height: 14, overflow: 'visible' },
   '.cmdk-sub': { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 },
 })
@@ -2070,7 +2072,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                           "Never" stays in the secondary ink, the quieter answer. Held open while it is
                           being asked. */}
                       {(item.answer || item.pending) && (
-                        <p className={item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}>
+                        <p className={`${item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}${item.spark ? ' cmdk-with-line' : ''}`}>
                           {item.answer ?? ' '}
                           {item.spark && <Sparkline values={item.spark} />}
                         </p>
