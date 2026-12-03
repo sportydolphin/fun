@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.306.0',
+    date:    '2026-12-03',
+    changes: [
+      {
+        short: 'Search: the answer, ranked and drawn',
+        full:  'A player\'s stat in the search box says where it ranks and of how many ("11 HR · 2026 · T-1st of 31"), the same board the stats table ranks, and draws the season beside it game by game.',
+      },
+      {
+        short: 'Search: copy a result\'s link',
+        full:  'The highlighted result in the search box has a link button, and Ctrl+C with nothing selected copies the same link.',
+      },
+    ],
+  },
+  {
     version: '1.305.0',
     date:    '2026-12-02',
     changes: [

@@ -1421,6 +1421,8 @@ const SEARCH_STATES = flag('search-states')
 const BOX_STATES = [
   { name: 'empty', q: '', state: 'idle' },
   { name: 'answered', q: 'whitmore', state: 'answered' },
+  // A player's stat: the figure, its place of how many, the season as a line, and the link button.
+  { name: 'stat answer', q: 'whitmore hr', state: 'answered' },
   { name: 'carried', q: 'standings qq', state: 'carried' },
   { name: 'closest', q: 'hr whip', state: 'closest' },
   { name: 'miss', q: 'zzqx', state: 'miss' },

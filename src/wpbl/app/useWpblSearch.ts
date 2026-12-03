@@ -618,6 +618,16 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (ask.line) return m.wpblPlayerLine(player, await loadBoard(season, m.boardNeeds({}), !!ask.post))
     return m.wpblPlayerAnswer(player, ask, await loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), players)
   }, [players, games, loadBoard, teamById])
+  // The sparkline beside a player's stat: the same board, and every line, cut to the player's games.
+  const resolvePlayerSeries = useCallback(async (rowKey: string, ask: PlayerStatAsk) => {
+    const player = players.find(p => `player-${p.id}` === rowKey)
+    if (!player || ask.day || ask.fielding || ask.line) return null
+    const m = await loadSearchAnswers()
+    const season = m.askedSeason(ask.season, games)
+    if (season === undefined) return null
+    const [board, lines] = await Promise.all([loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), fetchWpblAllLines()])
+    return m.wpblPlayerSeries(player, ask, board, lines, games, season, ask.post ? 'postseason' : 'regular')
+  }, [players, games, loadBoard])
   // The desktop preview card for the lit player or team row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
   const resolvePreview = useCallback(async (rowKey: string): Promise<SearchPreview | null> => {
@@ -995,8 +1005,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       : undefined)
   }, [games, players, teams, eraBasis, teamById])
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
-  }, [resolvePlayerStat, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
+    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolvePlayerSeries, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
+  }, [resolvePlayerStat, resolvePlayerSeries, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
 
   // The header search is on screen on every page in the section and was entirely unmeasured.
   // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of

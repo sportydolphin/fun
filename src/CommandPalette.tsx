@@ -1,6 +1,6 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
-import { ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
+import { Link as LinkIcon, ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
 import { boardColumn, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
@@ -131,6 +131,8 @@ interface Item {
   /** The stat question the row answers, as the parser read it: the chips under the field say it,
    *  piece by piece (src/searchChips.ts). */
   reading?: ChipReading
+  /** A player's stat game by game (`resolvePlayerSeries`), drawn beside the answer. */
+  spark?: number[]
   /** What the row shows when its group's label already says the rest: "Pitching games" under
    *  "Kelsie Whitmore vs Hunters". `title` stays whole for Recent, /admin and a screen reader. */
   shortTitle?: string
@@ -569,6 +571,19 @@ const questionItem = (q: RecentQuestion): Item => ({
   onOpen: () => { if (q.scrollTo) requestSectionScroll(q.scrollTo) },
 })
 
+/** A season as a line, in the answer's ink: no axes and no numbers, since the figure beside it is
+ *  the number. Hidden from a screen reader, which hears the figure. */
+function Sparkline({ values }: { values: number[] }) {
+  const lo = Math.min(...values), hi = Math.max(...values)
+  const span = hi - lo || 1
+  const points = values.map((v, i) => `${((i / (values.length - 1)) * 48).toFixed(1)},${(13 - ((v - lo) / span) * 12).toFixed(1)}`).join(' ')
+  return (
+    <svg className="cmdk-spark" viewBox="0 0 48 14" aria-hidden focusable="false" data-testid="cmdk-spark">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** A row's title with the typed letters bold, as most search boxes show them. Weight only, in the
  *  title's own ink: a tint would need its own contrast check in both themes. */
 function Highlighted({ text, query }: { text: string; query: string }) {
@@ -699,6 +714,11 @@ const ROW_CSS = (t: Theme) => ({
   '.cmdk-title mark': { bgcolor: 'transparent', color: 'inherit', fontWeight: 700 },
   '.cmdk-answer': { fontSize: TYPE_SCALE.meta, lineHeight: 1.3, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: ACCENT_EDGE },
   '.cmdk-answer.cmdk-quiet': { fontWeight: 400, color: 'text.secondary' },
+  // Ornament, so raw px: the line sits in the answer's own line height, after the figure.
+  // Beside the figure where there is room, under it where there is not (a phone): the figure itself
+  // never breaks. It arrives with the answer, so either way nothing moves after.
+  '.cmdk-answer:has(> .cmdk-spark)': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
+  '.cmdk-spark': { flex: 'none', width: 48, height: 14, overflow: 'visible' },
   '.cmdk-sub': { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 },
 })
 
@@ -734,7 +754,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -761,6 +781,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   resolveLeader?: SearchBridgeState['resolveLeader']
   /** The answer to a stat typed beside a name, for one player row, from the search bridge. */
   resolvePlayerStat?: SearchBridgeState['resolvePlayerStat']
+  resolvePlayerSeries?: SearchBridgeState['resolvePlayerSeries']
   /** "first home run", "firsts": the play each happened on, from the search bridge (WPBL only). */
   resolveFirsts?: SearchBridgeState['resolveFirsts']
   /** "Hunters highlights", "longest game", "Hunters streak": groups the section reads off the text. */
@@ -1004,6 +1025,14 @@ export default function CommandPalette({ open, onClose, section, results: result
     return resolvePlayerStat(rowKey, JSON.parse(ask) as PlayerStatAsk)
   } : null), [resolvePlayerStat])
   const answerByKey = useKeyedAnswers(answerKeys, askPlayerStat, settle, resolvePlayerStat)
+  // THE SEASON BEHIND A STAT, as a line beside it: the same rows and question, asked of the section
+  // once the figure is there to end on. A season line (a name alone) has none.
+  const seriesKeys = useMemo(() => (lineAsk ? [] : answerKeys.filter(k => answerByKey[k])), [lineAsk, answerKeys, answerByKey])
+  const askSeries = useMemo(() => (resolvePlayerSeries ? (k: string) => {
+    const [ask, rowKey] = k.split(KEY_SEP)
+    return resolvePlayerSeries(rowKey, JSON.parse(ask) as PlayerStatAsk)
+  } : null), [resolvePlayerSeries])
+  const seriesByKey = useKeyedAnswers(seriesKeys, askSeries, 0, resolvePlayerSeries)
 
   // "Most home runs": the ranking row says who leads and with what, from the board it links to. The
   // row's key is its board's link, which names the whole ranking, so the peek is kept by it.
@@ -1382,7 +1411,12 @@ export default function CommandPalette({ open, onClose, section, results: result
           ? { ...rowItem('result')(r), answer: r.live, highlight }
           : { ...rowItem('result')(r), answer, pending: asked && !(k in answerByKey), subtitle: [r.live, r.subtitle].filter(Boolean).join(' · '), highlight }
       }
-      return { ...rowItem('result')(r), answer, pending: asked && !(k in answerByKey), quiet: lineAsk, highlight }
+      // THE FIGURE WAITS FOR ITS LINE, a beat at most (the same board, read already), so the answer
+      // lands once and whole: drawn as the line arrived, the line then wrapped it on a phone and the
+      // rows under it moved.
+      const held = k != null && !!resolvePlayerSeries && seriesKeys.includes(k) && !(k in seriesByKey)
+      return { ...rowItem('result')(r), answer: held ? undefined : answer, pending: asked && (!(k in answerByKey) || held), quiet: lineAsk, highlight,
+        spark: (k != null && seriesByKey[k]) || undefined }
     }) }
     // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
     // as a finish, so while finishing, the players the letters match go first and the finished
@@ -1475,7 +1509,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
       { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1747,6 +1781,23 @@ export default function CommandPalette({ open, onClose, section, results: result
     activateRef.current(item)
   }, [flat, current, answered, behind])
 
+  // Said once to a screen reader through the status line, and to everyone as the button's title.
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+  const copyLink = (item: Item) => {
+    // A player or team row's page is its new-tab address (`tabHref`): a pick there runs the section's own open.
+    const href = item.href ?? item.tabHref
+    if (!href || !navigator.clipboard) return
+    void navigator.clipboard.writeText(new URL(href, location.origin).href).then(() => {
+      setCopied(true)
+      track(EVENTS.COMMAND_PALETTE_LINK_COPIED, { section, kind: item.kind })
+    }).catch(() => {})
+  }
+
   const removeRow = (item: Item) => {
     track(EVENTS.COMMAND_PALETTE_RECENT_REMOVED, { section })
     item.onRemove?.()
@@ -1757,6 +1808,13 @@ export default function CommandPalette({ open, onClose, section, results: result
     else if (e.key === 'ArrowUp') { e.preventDefault(); choose((current - 1 + flat.length) % Math.max(1, flat.length)) }
     // Shift+Delete forgets the lit recent, as a browser's address bar does with a suggestion.
     else if (e.key === 'Delete' && e.shiftKey && flat[current]?.onRemove) { e.preventDefault(); removeRow(flat[current]) }
+    // Ctrl+C with nothing selected in the field copies the lit row's link; with letters selected it
+    // copies them, as a field does.
+    else if ((e.ctrlKey || e.metaKey) && e.key === 'c' && (flat[current]?.href || flat[current]?.tabHref) && flat[current].kind !== 'example'
+      && e.currentTarget instanceof HTMLInputElement && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+      e.preventDefault()
+      copyLink(flat[current])
+    }
     // Enter on a miss does nothing: the lit row is an example, and swapping the reader's text for it
     // would lose what they typed.
     else if (e.key === 'Enter' && flat[current] && (answered || !typedText || carrying || (!holding && !!flat[current].closest))) {
@@ -1924,7 +1982,7 @@ export default function CommandPalette({ open, onClose, section, results: result
             No match
           </p>
         )}
-        <p role="status" aria-live="polite" aria-atomic="true" data-testid="cmdk-said" style={VISUALLY_HIDDEN}>{said}</p>
+        <p role="status" aria-live="polite" aria-atomic="true" data-testid="cmdk-said" style={VISUALLY_HIDDEN}>{copied ? 'Link copied' : said}</p>
         <ul ref={listRef} id="cmdk-list" role="listbox" aria-label="Results" aria-busy={busy} data-state={listState} className="cmdk-list">
           {shown.map(g => (
             <React.Fragment key={g.label}>
@@ -1985,6 +2043,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                       {(item.answer || item.pending) && (
                         <p className={item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}>
                           {item.answer ?? ' '}
+                          {item.spark && <Sparkline values={item.spark} />}
                         </p>
                       )}
                       {item.subtitle && <p className="cmdk-sub">{item.subtitle}</p>}
@@ -1992,6 +2051,15 @@ export default function CommandPalette({ open, onClose, section, results: result
                     {/* Out of the tab order and hidden from the reader, like the row's own focus: the
                         list is one combobox, and a button inside an option is a control axe and screen
                         readers reject. The keyboard way is Shift+Delete on the lit row. */}
+                    {/* THE LIT ROW'S LINK, to paste anywhere: the question it answers, as the page it opens.
+                        Hidden from the reader and out of the tab order for the same reason as the
+                        remove button below; the keyboard way is Ctrl+C with nothing selected. */}
+                    {selected && link && !item.onRemove && (
+                      <span className="cmdk-remove cmdk-copy" aria-hidden title="Copy link (Ctrl+C)"
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); copyLink(item) }}>
+                        <LinkIcon sx={{ fontSize: ICON_SIZE.sm }} />
+                      </span>
+                    )}
                     {item.onRemove && (
                       <span className="cmdk-remove" aria-hidden title="Remove"
                         onClick={e => { e.preventDefault(); e.stopPropagation(); removeRow(item) }}>
