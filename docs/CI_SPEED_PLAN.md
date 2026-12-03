@@ -35,6 +35,11 @@ run's length, since its steps run one after another.
    the rerun of the second gave 16ms; names that show nothing new swing too ("hunters" 40 to 112ms).
    Each costs a 20-minute rerun. Judge WebKit on the slowest key of two tries, or on p90 rather than
    the single worst key, once a few runs show what its steady numbers are. Not a looser budget.
+   The player pick drifts the same way (Dec 3). "whitmore" was ready in 937 to 1,037ms on #427,
+   1,205 to 1,470ms on #428 and 1,528 to 1,782ms on #429, against a budget of 1,500. A probe that
+   day (#430, `main` with #428 reverted) was ready in 1,734ms, with "sato", "kelsie whitmor" and
+   "first grand slam" over on keys too, so the rise was the runners, not the pull requests. Locally
+   in WebKit, before #428 and on #429 alike: 980 to 1,139ms. Probe before changing code.
 
 Not worth it: running a slice's five passes side by side on one runner (the shift and speed checks
 are timing checks, and load makes them flaky); paid larger runners.
