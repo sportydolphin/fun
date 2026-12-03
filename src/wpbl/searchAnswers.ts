@@ -19,7 +19,7 @@
 
 import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
 import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
-import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, standingsFinals, type SeasonScope } from './season'
+import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
 import { battedBallsBy, withBattedBalls } from './derive/battedBalls'
@@ -40,6 +40,8 @@ type Totals = WpblBattingTotals | WpblPitchingTotals | WpblValueTotals
 export interface WpblBoard {
   /** "2026", or "career" for every season. */
   span: string
+  /** A career over more than one season, which the table shows as "All seasons" (`season=all`). */
+  every: boolean
   /** Every player's regular-season totals, by player id. */
   batting: Map<string, WpblBattingTotals>
   pitching: Map<string, WpblPitchingTotals>
@@ -83,9 +85,13 @@ export function buildWpblBoard(i: WpblBoardInput): WpblBoard {
     : { batting: inSeason(ls.batting, i.schedule, i.season), pitching: inSeason(ls.pitching, i.schedule, i.season) }
   const lines = cut(i.lines)
   const games = i.season == null ? i.schedule : gamesInSeason(i.schedule, i.season)
-  const plays = i.plays && i.season != null ? inSeason(i.plays, i.schedule, i.season) : i.plays
+  // EVERY SEASON IS THE TABLE'S "ALL SEASONS", which reads no play log (StatsView's `needPlays`): no
+  // run values, so wOBA, wRC+ and FIP dash, no batted-ball shares and no WAR. Read here, they would
+  // answer a figure the board the row opens never shows.
+  const every = everySeason(i.season, i.schedule)
+  const plays = every ? null : i.plays && i.season != null ? inSeason(i.plays, i.schedule, i.season) : i.plays
   // As StatsView picks them: the stored row when it describes this schedule, else the plays.
-  const current = runEnvironmentCurrent(i.env, games)
+  const current = !every && runEnvironmentCurrent(i.env, games)
   const values = !current && plays?.length ? playRunValues(plays, games, buildRunExpectancy(plays, games)) : null
   const wWeights = current ? i.env!.woba_weights : values ? wobaWeights(values) : null
   const fWeights = current ? i.env!.fip_weights : values ? fipWeights(values) : null
@@ -133,6 +139,7 @@ function board(
   const ctx = { league: d.league, wWeights: d.wWeights, fWeights: d.fWeights, fmtEra: i.fmtEra, eraBasis: i.eraBasis }
   return {
     span: `${i.season == null ? 'career' : String(i.season)}${i.scope === 'postseason' ? ' playoffs' : ''}`,
+    every: everySeason(i.season, games),
     batting: d.batting, pitching: d.pitching, value: d.value,
     weights: { woba: d.wWeights, fip: d.fWeights },
     columns: {
@@ -158,6 +165,11 @@ export function storedSpan(season: number | null, schedule: WpblGame[]): number 
   return years.size === 1 && only != null ? only : null
 }
 
+/** A career span over more than one season on record: the stats table's "All seasons". */
+function everySeason(season: number | null, schedule: WpblGame[]): boolean {
+  return season == null && seasonsOnRecord(schedule).length > 1
+}
+
 /** What a question needs read, by the columns it names. */
 export function boardNeeds(sides: Partial<Record<RankSide, string>>): { weights: boolean; plays: boolean } {
   return {
@@ -171,6 +183,8 @@ export async function loadWpblBoard(base: Omit<WpblBoardInput, 'lines' | 'env' |
   const year = storedSpan(base.season, base.schedule)
   const stored = year == null ? null : await fetchWpblPlayerSeasons(year).catch(() => null)
   if (stored?.current) return storedWpblBoard(base, viewPlayerSeasons(stored.rows, base.players))
+  // Nothing from the play log over every season, which buildWpblBoard would leave unread anyway.
+  if (everySeason(base.season, base.schedule)) need = { weights: false, plays: false }
   const [lines, env] = await Promise.all([
     fetchWpblAllLines(),
     need.weights ? fetchWpblRunEnvironment().catch(() => null) : Promise.resolve(null),
@@ -484,6 +498,7 @@ export function wpblLeagueAnswers(ask: { columns: Partial<Record<LeagueSide, str
   const hrefFor = (side: LeagueSide, sort?: string) => {
     const params = new URLSearchParams({ board: side === 'overall' ? 'players' : 'teams', side, ...(sort ? { sort } : {}) })
     if (year !== 'career') params.set('season', year)
+    else if (board.every) params.set('season', 'all')
     if (ask.post) params.set('games', 'post')
     return `/wpbl/stats?${params}`
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MLB_CAREER_RANKABLE, clubPageSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions } from '../finderSearch'
+import { MLB_CAREER_RANKABLE, clubPageSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, recordSuggestions } from '../finderSearch'
 import { CAREER_SORTS } from '../mlb/api'
 import { gameRow } from '../lib/gameRow'
 
@@ -52,12 +52,57 @@ describe('all-time rankings', () => {
     }
   })
 
-  it('answers WPBL with its one table only while the league has one season', () => {
+  it('answers WPBL with its one table while the league has one season', () => {
     const [r] = leaderSuggestions('wpbl', 'most hr all time', { seasonCount: 1 })
     expect(r.href).toBe('/wpbl/stats?board=players&side=hitting&sort=hr&dir=desc')
     expect(r.subtitle).toBe('Hitting · All time, one season so far')
-    expect(leaderSuggestions('wpbl', 'most hr all time', { seasonCount: 2 })).toEqual([])
     expect(leaderSuggestions('wpbl', 'most hr all time')).toEqual([])
+  })
+
+  // Dec 3, 2026: from the second season, the table's "All seasons".
+  it('opens WPBL\'s All seasons table from the second season', () => {
+    const [r] = leaderSuggestions('wpbl', 'most hr all time', { seasonCount: 2 })
+    expect(r.href).toBe('/wpbl/stats?board=players&side=hitting&sort=hr&dir=desc&season=all')
+    expect(r.subtitle).toBe('Hitting · All time')
+    expect(leaderSuggestions('wpbl', 'career era leaders', { seasonCount: 2 })[0].href)
+      .toBe('/wpbl/stats?board=players&side=pitching&sort=era&season=all')
+    expect(leaderSuggestions('wpbl', 'highest ops+ ever', { seasonCount: 2 })[0].href)
+      .toBe('/wpbl/stats?board=players&side=hitting&sort=opsPlus&dir=desc&season=all')
+  })
+
+  it('offers no row for what All seasons dashes: Overall and the play log\'s columns', () => {
+    for (const q of ['most war all time', 'highest wrc+ all time', 'career woba leaders', 'lowest fip ever', 'highest ground ball rate all time']) {
+      expect(leaderSuggestions('wpbl', q, { seasonCount: 2 }), q).toEqual([])
+    }
+    // The same questions for one season still answer.
+    expect(leaderSuggestions('wpbl', 'highest wrc+', { seasonCount: 2 })).toHaveLength(1)
+  })
+})
+
+// Dec 3, 2026: "most hr in a game ever" answered only by ignoring "ever".
+describe('a record ever', () => {
+  const rows = (q: string, section: 'wpbl' | 'mlb' = 'wpbl') => recordSuggestions(section, q).map(r => [r.title, r.href])
+
+  it('asks Find over every season, each game its own row', () => {
+    expect(rows('most hr in a game ever')).toEqual([['Most home runs in a game ever', '/wpbl/stats?board=find&side=hitting&q=hr.gte.1&season=all']])
+    expect(rows('most strikeouts in a game all time')[0][1]).toBe('/wpbl/stats?board=find&side=pitching&q=so.gte.1&season=all')
+    expect(rows('most hits in any game')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=h.gte.1&season=all')
+    expect(rows('most hr in an inning ever')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=inning~hr.gte.1&season=all')
+  })
+
+  it('reads the best season ever as a record, and "ever" alone as the career', () => {
+    for (const q of ['most hr in a season ever', 'most hr in any season']) {
+      expect(rows(q), q).toEqual([['Most home runs in a season ever', '/wpbl/stats?board=find&side=hitting&q=season~hr.gte.1&season=all']])
+      expect(leaderSuggestions('wpbl', q, { seasonCount: 2 }), q).toEqual([])
+    }
+    expect(rows('most hr ever')).toEqual([])
+    expect(leaderSuggestions('wpbl', 'most hr ever', { seasonCount: 2 })[0].href).toContain('season=all')
+  })
+
+  it('lets a year typed beside it win, and offers MLB nothing', () => {
+    expect(rows('most walks in a game 2026 ever')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=bb.gte.1&season=2026')
+    expect(rows('most hr in a game ever', 'mlb')).toEqual([])
+    expect(rows('most hr in a game', 'mlb')).toHaveLength(1)
   })
 })
 

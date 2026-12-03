@@ -406,6 +406,15 @@ export function listSuggestions(section: FinderSection, text: string): ListSugge
   }]
 }
 
+/** WPBL's columns the stats table fills from the play log, which it never reads over every season:
+ *  wOBA, wRC+ and FIP need one season's run values, and the batted-ball shares RetroWPBL's plays. */
+const PLAY_LOG_COLUMNS = new Set(['woba', 'wrcPlus', 'fip', ...BATTED_SHARES.split(' ')])
+
+/** Whether WPBL's "All seasons" table can rank this column (a hitting or pitching one). */
+export function wpblCareerRankable(sort: string): boolean {
+  return !PLAY_LOG_COLUMNS.has(sort)
+}
+
 /** The section's stats-table column for a finder field, or null where the table has none. */
 export function boardColumn(section: FinderSection, side: RankSide, field: string): string | null {
   return BOARD_COLUMNS[section][side][field] ?? null
@@ -474,11 +483,18 @@ export function leaderHref(section: FinderSection, p: ParsedLeader, opts: Leader
     return mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, allTime: true }, CURRENT_SEASON)
   }
   if (p.career) {
-    // WPBL's table is one season at a time, which is the league's whole history only until a
-    // second season is on record. Past that, no row rather than one season called "all time".
-    if (opts.seasonCount !== 1) return null
+    if (!opts.seasonCount) return null
     const params = new URLSearchParams({ board: 'players', side: p.side, sort })
     if (p.dir) params.set('dir', p.dir)
+    // FROM THE SECOND SEASON, THE TABLE'S "ALL SEASONS" (`season=all`), which sums the box-score lines
+    // and so has no Overall board and dashes every column it fills from the play log (StatsView's
+    // `boardTakesAll` and `needPlays`). Those offer no row, rather than a figure the board it opens
+    // shows as a dash. With one season the season's own table is the whole history.
+    if (opts.seasonCount > 1) {
+      if (p.side === 'overall' || !wpblCareerRankable(sort)) return null
+      params.set('season', 'all')
+    }
+    if (p.post) params.set('games', 'post')
     return `/wpbl/stats?${params}`
   }
   if (section === 'mlb') return mlbUrlFor({ view: 'stats', lb: p.side as FinderSide, sort, dir: p.dir, season: p.season }, CURRENT_SEASON)
@@ -496,7 +512,7 @@ export function leaderSuggestions(section: FinderSection, text: string, opts: Le
     if (!href || !sort) return []
     // The year by number wherever the shell knows it: MLB's is the calendar's, and WPBL's arrives
     // with the leader (LeaderPeek.season), which is the newest season with a final.
-    const span = p.career ? (section === 'mlb' ? 'All time' : 'All time, one season so far')
+    const span = p.career ? (section === 'mlb' || (opts.seasonCount ?? 0) > 1 ? 'All time' : 'All time, one season so far')
       : `${p.season ?? (section === 'mlb' ? CURRENT_SEASON : 'This season')}${p.post ? ' playoffs' : ''}`
     const sideLabel = p.side === 'pitching' ? 'Pitching' : p.side === 'overall' ? 'Overall' : 'Hitting'
     const subtitle = [sideLabel, span].join(' · ')
@@ -688,6 +704,8 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     .filter(r => r.per !== 'inning' || innings)
     // MLB stores no fielding lines, so its Find has no Fielding side.
     .filter(r => r.side !== 'fielding' || section === 'wpbl')
+    // MLB's Find and Bests are one season at a time, so a record ever is no row there.
+    .filter(r => !r.every || section === 'wpbl')
   const found: (RecordSuggestion & { who?: string })[] = [...outings, ...read.flatMap(r => {
     // FIND BEFORE BESTS. A record asked for is a night, and the Find reading answers in the row
     // ("Record 3 · Kelsie Whitmore, Aug 3") and opens that night's box score when one game holds it
@@ -699,17 +717,20 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     if (bests && (!field || section === 'mlb')) return bestsRow(r.side as FinderSide, board)
     if (!field) return []
     const parsed = recordFinder(r)
-    const href = section === 'mlb' ? mlbFinderHref({ ...parsed, side: r.side === 'pitching' ? 'pitching' : 'hitting' }) : wpblFinderHref(parsed)
+    // Every season on Find (`season=all`), each game or season still its own row. With one season on
+    // record the board shows that season, which is the whole history.
+    const href = section === 'mlb' ? mlbFinderHref({ ...parsed, side: r.side === 'pitching' ? 'pitching' : 'hitting' })
+      : wpblFinderHref({ ...parsed, season: r.every ? 'all' : parsed.season })
     if (seen.has(href)) return []
     seen.add(href)
     const where = [r.teamId && `for ${clubLabel(section, r.teamId)}`, r.oppId && `vs ${clubLabel(section, r.oppId)}`,
-      r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null, r.season && String(r.season)].filter(Boolean)
+      r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null, r.season && String(r.season), r.every && 'ever'].filter(Boolean)
     const club = r.per === 'club' || (r.per === 'inning' && (r.side === 'hitting' || !!r.byClub))
     return [{
       who: whose(r),
       key: `record-${href}`,
       // The record book's own name for it where Bests keeps one ("Most RBI in a game", "Longest outing").
-      title: bests ? board!.label : [`Most ${field.label.toLowerCase()}${r.per === 'season' ? '' : ` in ${r.per === 'inning' ? 'an inning' : 'a game'}`}${r.per === 'club' || r.byClub ? ' by a team' : ''}`, ...where].join(' '),
+      title: bests ? `${board!.label}${r.every ? ' ever' : ''}` : [`Most ${field.label.toLowerCase()}${r.per === 'season' ? (r.every ? ' in a season' : '') : ` in ${r.per === 'inning' ? 'an inning' : 'a game'}`}${r.per === 'club' || r.byClub ? ' by a team' : ''}`, ...where].join(' '),
       subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.side === 'fielding' ? 'Fielding' : club ? 'Teams' : 'Batting'}, ${r.per === 'inning' ? 'single innings' : r.per === 'season' ? 'season totals' : r.per === 'club' ? 'team games' : 'single games'}`,
       href,
     }]

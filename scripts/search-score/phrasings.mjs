@@ -194,6 +194,11 @@ export const PHRASINGS = [
   T('whitmore 2026', /\| Kelsie Whitmore \|/, 'fan: player stat'),
   T('whitmore career', /Whitmore/i, 'fan: player stat'),
   T('most hits in a game this season', /^(record|first) \| Most hits in a game/i, 'fan: record'),
+  // Records ever (Dec 3, 2026): "ever" was a word the box ignored.
+  T('most hr in a game ever', /^(record|first) \| Most home runs in a game ever/i, 'fan: record'),
+  T('most strikeouts in a game all time', /^(record|first) \| Most strikeouts in a game ever/i, 'fan: record'),
+  T('most hits in any game', /^(record|first) \| Most hits in a game ever/i, 'fan: record'),
+  T('most hr in any season', /^(record|first) \| Most home runs in a season ever/i, 'fan: record'),
   T('most strikeouts in an inning', /strikeouts in an inning/i, 'fan: record'),
   T('longest hitting streak', /hitting streak/i, 'fan: record'),
   T('extra inning games', /^first \| Extra-inning games/i, 'fan: plays'),

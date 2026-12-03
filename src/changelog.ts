@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.308.0',
+    date:    '2026-12-03',
+    changes: [
+      {
+        short: 'Search: records ever',
+        full:  '"Most hr in a game ever", "most strikeouts in a game all time" and "most hr in any season" open Find over every season, with each game or season its own row. "Ever" used to be a word the box ignored.',
+      },
+      {
+        short: 'Search: all time from the second season',
+        full:  'Once a second season is played, "most hr all time" and "career era leaders" open the stats table on All seasons, and a career figure in the box is counted the same way. Overall, wOBA, wRC+, FIP and the batted-ball rates, which that table leaves blank, offer no row.',
+      },
+    ],
+  },
+  {
     version: '1.307.0',
     date:    '2026-12-03',
     changes: [
