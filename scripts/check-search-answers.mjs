@@ -39,7 +39,9 @@ const ONLY = opt('only', '') ? new Set(opt('only', '').split(',').map(s => s.tri
 //   find:   the Find board, whose summary line counts the matches and gives the latest date;
 //   player: the player's card, whose season row holds the figure;
 //   record: the box score of the game, at the record holder's line, or for a record several share,
-//           the Find board sorted on the stat, read as a ranking is.
+//           the Find board sorted on the stat, read as a ranking is;
+//   list:   a Stats board for a team or the league sorted on the stat, every row shown, whose rows
+//           past the figure are counted (`op` and `value` say which, as the question does).
 const QUESTIONS = [
   { q: 'most hr', kind: 'rank' },
   { q: 'most rbi', kind: 'rank' },
@@ -62,6 +64,9 @@ const QUESTIONS = [
   { q: 'most rbi in a game', kind: 'record' },
   { q: 'most strikeouts in a game', kind: 'record' },
   { q: 'most walks in a game', kind: 'record' },
+  { q: 'hunters players over .300', kind: 'list', op: 'gt', value: 0.3 },
+  { q: 'pitchers under 3.00 era', kind: 'list', op: 'lt', value: 3 },
+  { q: 'queens hitters with 10+ hr', kind: 'list', op: 'gte', value: 10 },
 ].filter(x => !ONLY || ONLY.has(x.q))
 
 // Which row is which kind, by where it goes.
@@ -70,6 +75,7 @@ const ROW_HREF = {
   find: /\/wpbl\/stats\?.*board=find/,
   player: /\/wpbl\/players\/[^/?#]+/,
   record: /\/wpbl\/games\/.*#line-|\/wpbl\/stats\?.*board=find/,
+  list: /\/wpbl\/stats\?(?=.*board=players)(?=.*sort=)(?=.*dir=)/,
 }
 
 const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)'
@@ -99,6 +105,10 @@ function readAnswer(kind, text) {
     // "· T-1st of 31": the player's place on the board the stat ranks, and how many it ranks.
     const p = t.match(/ · (T-)?(\d+)(?:st|nd|rd|th) of (\d+)$/)
     return m ? { value: num(m[1]), stat: m[2], year: m[3], ...(p ? { place: `${p[1] ?? ''}${p[2]}`, of: Number(p[3]) } : {}) } : null
+  }
+  if (kind === 'list') {
+    const m = t.match(/^(None|\d+) of (\d+) [a-z]+(?: · (.+?) (?:and \d+ more lead|leads) with ([\d.,]+))?$/)
+    return m ? { count: m[1] === 'None' ? 0 : Number(m[1]), of: Number(m[2]), leader: m[3] ?? null, value: num(m[4]) } : null
   }
   if (kind === 'record') {
     const tied = t.match(/^Record ([\d.,]+) · (\d+) tied$/)
@@ -159,6 +169,23 @@ async function readPage(page, kind, row, ans) {
         tied: rows.filter(tr => value(tr) === first).length,
       }
     }).then(r => (r.reason ? r : { ...r, value: num(r.value) }))
+  }
+  if (kind === 'list') {
+    const all = page.getByRole('button', { name: /^Show all \d+ players/ })
+    if (await all.count()) { await all.first().click(); await settled(page) }
+    return page.evaluate(() => {
+      const table = [...document.querySelectorAll('table')].find(t => t.querySelector('thead th[aria-sort]'))
+      if (!table) return { reason: 'no sorted table' }
+      const heads = [...table.querySelectorAll('thead tr')].find(tr => tr.querySelector('th[aria-sort]'))
+      const col = [...heads.cells].findIndex(c => c.hasAttribute('aria-sort'))
+      const rows = [...table.querySelectorAll('tbody tr')].filter(tr => tr.cells.length > col)
+      return { values: rows.map(tr => tr.cells[col].innerText.trim().split(/\s+/)[0]), firstRow: rows[0]?.cells[0].innerText.replace(/\s+/g, ' ').trim() ?? '' }
+    }).then(r => {
+      if (r.reason) return r
+      const vs = r.values.map(num)
+      const pass = vs.filter(v => (row.op === 'gt' ? v > row.value : row.op === 'gte' ? v >= row.value : row.op === 'lt' ? v < row.value : v <= row.value))
+      return { count: pass.length, of: vs.length, firstRow: r.firstRow, first: vs[0] }
+    })
   }
   if (kind === 'find') {
     const text = await page.evaluate(() => (document.querySelector('main') ?? document.body).innerText.replace(/\s+/g, ' '))
@@ -247,6 +274,11 @@ function compare(kind, ans, got) {
     if (ans.count !== got.count) out.push(`the box counts ${ans.count}, the board ${got.count}`)
     if (ans.last && got.last && ans.last !== got.last) out.push(`the box says last ${ans.last}, the board ${got.last}`)
   }
+  if (kind === 'list') {
+    if (ans.count !== got.count) out.push(`the box counts ${ans.count}, the board ${got.count}`)
+    if (ans.of !== got.of) out.push(`the box counts ${ans.of} in the pool, the board ${got.of}`)
+    if (ans.leader && !fold(got.firstRow).includes(fold(ans.leader))) out.push(`the box names ${ans.leader}, the board's first row is "${got.firstRow}"`)
+  }
   if (kind === 'player' && ans.value !== got.value) out.push(`the box says ${ans.value} ${ans.stat}, the card ${got.value}`)
   if (kind === 'record' && ans.tied) {
     if (ans.value !== got.value) out.push(`the box says ${ans.value}, the board's first row has ${got.value}`)
@@ -263,7 +295,7 @@ async function main() {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
   const page = await ctx.newPage()
   let wrong = 0, unread = 0
-  for (const { q, kind } of QUESTIONS) {
+  for (const { q, kind, op, value } of QUESTIONS) {
     let line
     try {
       const row = await askBox(page, q, kind)
@@ -273,7 +305,7 @@ async function main() {
       await page.goto(`${BASE}${row.href}`, { waitUntil: 'domcontentloaded' })
       await settled(page)
       if (kind === 'player' || kind === 'record') await page.waitForTimeout(1500)
-      const got = await readPage(page, kind, row, ans)
+      const got = await readPage(page, kind, kind === 'list' ? { ...row, op, value } : row, ans)
       if (got.reason) { unread++; console.log(`  ?     ${q}: "${row.answer}", but ${got.reason} at ${row.href}`); continue }
       const diffs = compare(kind, ans, got)
       if (kind === 'player' && ans.place) {

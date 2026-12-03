@@ -108,6 +108,16 @@ const HAND = [
   // The postseason is told on the season recap; there is no playoffs page of its own.
   T('playoffs', /playoff|postseason|Season recap/i, 'page'),
 
+  // Two players on one stat, and lists past a figure (Phase 2, Dec 3, 2026). "Whitmore or Sato more
+  // hr" read as a batter against a pitcher before; the compare row with both figures leads now.
+  T('whitmore or sato more hr', /^compare \| Kelsie Whitmore vs Ayami Sato \|/, 'compare: a stat'),
+  T('who has more hr whitmore or sato', /^compare \| Kelsie Whitmore vs Ayami Sato \|/, 'compare: a stat'),
+  T('benites or whitmore higher ops', /^compare \| Denae Benites vs Kelsie Whitmore \|/, 'compare: a stat'),
+  T('hunters players over .300', /^leader \| Hunters players, AVG > \.300 \|/, 'list'),
+  T('pitchers under 3.00 era', /^leader \| Pitchers, ERA < 3\.00 \|/, 'list'),
+  T('queens hitters with 10+ hr', /^leader \| Queens hitters, HR ≥ 10 \|/, 'list'),
+  T('firebells pitchers with at least 20 strikeouts', /^leader \| Firebells pitchers, (SO|K) ≥ 20 \|/, 'list'),
+
   // Leaders, the questions the nightly answer check opens too.
   T('most hr', /^leader \| Most home runs/i, 'leader'),
   T('most rbi', /^leader \| Most (RBI|runs batted in)/i, 'leader'),

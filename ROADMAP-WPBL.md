@@ -1278,7 +1278,18 @@ fallback the site's own engine then computes; every answer comes from the site's
    lands once. The lit row's link copies from a button or Ctrl+C (`command_palette_link_copied`).
    **Open:** a player under the qualifying bar has no place and says nothing about why; MLB's stat
    answers have no line yet (a call a row there).
-   **Next:** Phase 2, comparisons and lists.
+   ✅ **Comparisons and lists** (Dec 3, v1.307.0). "Whitmore or Sato more HR" (`parseStatCompare`):
+   both figures off the board on one side for both, the better first or the way asked ("fewer"), and a
+   player with no line on that side said in words. "Or", or a word that compares, makes it one, so
+   "Whitmore vs Schroder hr" stays the matchup; before this "whitmore or sato more hr" was read as
+   Whitmore's home runs off Sato. "Hunters players over .300" (`parseListAsk`): the board's own
+   qualified pool for the team (the player's team, as its filter reads it), counted past the figure
+   as the board prints it ("2 of 8 players · Lexi Hastings leads with .400"), opening that board sorted
+   so the passing rows lead. The nightly `check-answers` counts the rows on that board; 7 questions
+   joined the scorecard.
+   **Open:** lists on MLB (its board has no team filter in the address); a list of teams ("teams over
+   .500"); a stat compare between two teams.
+   **Next:** Phase 2, item 13: all time and career scope, pace, MLB parity.
 7. ✅ **The known gaps the fan set held** (Dec 1, v1.298.0). "last game" with no team is the latest
    day played (`day: 'last'` on the slate); "extra inning games" lists every game past regulation,
    latest first (the game records reader, since Find needs a stat or a team); "rookies" opens the
@@ -1306,7 +1317,8 @@ fallback the site's own engine then computes; every answer comes from the site's
    is changed without retyping it (Dec 2, v1.305.0; the log under item 6).
 11. ✅ **The answer in the box**: the figure, its rank and a sparkline or small table, with a share link
    (Dec 3, v1.306.0; the log under item 6).
-12. **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300".
+12. ✅ **Comparisons and lists**: "Whitmore or Sato more HR", "Hunters players over .300" (Dec 3,
+   v1.307.0; the log under item 6).
 13. **The open items** from the sections below: all time and career scope, pace, MLB parity.
 
 **Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { RecentSearchItem } from '../storage/recentSearches'
 import type { GameQuery, ParsedFinder, RankSide, SlateQuery } from '../../league/finderParse'
 import type { PlayerQuestion } from '../../league/playerQuestion'
+import type { ListSuggestion } from '../../finderSearch'
 import type { FinderSide } from '../../league/finder'
 import type { PlayerPart } from '../../lib/playerParts'
 import type { FirstQuestion } from '../../league/firsts'
@@ -54,8 +55,13 @@ export interface PaletteContextRow {
 }
 
 /** A row the section works out for the palette from typed text: a pair's compare page, a game. */
+/** The stat two compared players are asked about, and which way ("who has more"). */
+export interface CompareStat { ask: PlayerStatAsk; order: 'more' | 'fewer' | null }
+
 export interface CompareRow {
   title: string; subtitle: string; href: string
+  /** Two players on one stat ("Whitmore or Sato more HR"): both figures, from the board. */
+  answer?: string
   /** A game under way right now, which the palette puts above everything else. */
   live?: boolean
   /** Not a game but what the day holds instead: "Opening Day", "No games". */
@@ -221,7 +227,7 @@ export interface SearchBridgeState {
   removeRecentSearch: ((rowKey: string) => void) | null
   /** Two names typed as "A vs B", resolved against the section's players. Null when either half
    *  names nobody, or before a section has registered. A promise because MLB's is a network call. */
-  resolveCompare: ((a: string, b: string, season: number | null) => Promise<CompareRow | null>) | null
+  resolveCompare: ((a: string, b: string, season: number | null, stat?: CompareStat) => Promise<CompareRow | null>) | null
   /** "SF vs NY sep 9", "Dodgers last night": the games asked for, from the section's schedule. */
   resolveGames: ((q: GameQuery) => Promise<CompareRow[]>) | null
   /** "today", "live", "scores": every game on that day, live ones first. With none, one `note` row
@@ -240,6 +246,8 @@ export interface SearchBridgeState {
   /** The same stat's season game by game, for the row's sparkline (WPBL's `wpblPlayerSeries`): null
    *  where the lines cannot draw a line that ends on the row's figure. */
   resolvePlayerSeries: ((rowKey: string, ask: PlayerStatAsk) => Promise<number[] | null>) | null
+  /** "Hunters players over .300": how many of the board's pool pass, and who leads them. */
+  resolveList: ((ask: ListSuggestion['ask']) => Promise<string | null>) | null
   /** "first home run", "firsts": each first asked, from the section's play log. Null where the
    *  section has no play log (MLB). */
   resolveFirsts: ((ask: FirstQuestion) => Promise<PlayAnswer[]>) | null
@@ -306,6 +314,7 @@ const DEFAULT: SearchBridgeState = {
   resolveLeader: null,
   resolvePlayerStat: null,
   resolvePlayerSeries: null,
+  resolveList: null,
   resolveFirsts: null,
   resolveMore: null,
   resolvePaRecord: null,

@@ -8,7 +8,8 @@ import { useEraBasis } from '../EraBasisContext'
 import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
 import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus, releaseSearchBridge } from '../../mlb/state/SearchBridgeContext'
-import type { AnswerGroup, CompareRow, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
+import type { ListSuggestion } from '../../finderSearch'
+import type { AnswerGroup, CompareRow, CompareStat, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
 import type { FirstQuestion } from '../../league/firsts'
 import type { PaRecordQuestion } from '../../league/paRecords'
 import { requestPlay } from '../entryUrl'
@@ -487,11 +488,31 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     updateSearchBridge({ resultRows: [...rows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
   }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
 
+  // "Whitmore avg", "Whitmore war" and "highest wrc+": the answer in the player row and the leader
+  // in the ranking row, from the stats table's own columns (src/wpbl/searchAnswers.ts). Imported on
+  // the first ask, so the column builders and the WAR engine stay out of this chunk. A board is
+  // built once per span and per what it had to read, and kept until the data under it changes.
+  const { fmtEra, basis: eraBasis } = useEraBasis()
+  const loadBoard = useMemo(() => {
+    const boards = new Map<string, Promise<WpblBoard>>()
+    return (season: number | null, need: { weights: boolean; plays: boolean }, post = false) => {
+      const key = `${season}|${need.weights}|${need.plays}|${post}`
+      let board = boards.get(key)
+      if (!board) {
+        const scope = post ? 'postseason' as const : 'regular' as const
+        board = loadSearchAnswers().then(m => m.loadWpblBoard({ season, schedule: games, players, teams, fmtEra, eraBasis, scope }, need))
+        boards.set(key, board)
+        board.catch(() => { if (boards.get(key) === board) boards.delete(key) })
+      }
+      return board
+    }
+  }, [games, players, teams, fmtEra, eraBasis])
+
   // "Whitmore vs Ibarra" in the palette. The halves arrive lowercased with accents folded (the
   // parser's normalize), so the names are folded the same way before matching. Best match first:
   // the whole name, then the start of one, then anywhere in it, which is how a surname alone finds
   // its player.
-  const resolveCompare = useCallback(async (a: string, b: string, season: number | null) => {
+  const resolveCompare = useCallback(async (a: string, b: string, season: number | null, stat?: CompareStat) => {
     const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     const pick = (q: string) => {
       const ms = players.filter(pl => fold(pl.name).includes(q))
@@ -501,12 +522,20 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     const pa = pick(a), pb = pick(b)
     if (!pa || !pb || pa.id === pb.id) return null
     const path = wpblComparePath(pa, pb, players)
+    // One stat asked of the two: both figures off the board the stats table ranks.
+    let answer: string | undefined
+    if (stat) {
+      const m = await loadSearchAnswers()
+      const span = m.askedSeason(stat.ask.season, games)
+      if (span !== undefined) answer = m.wpblCompareAnswer(pa, pb, stat.ask, await loadBoard(span, m.boardNeeds(stat.ask.columns), !!stat.ask.post), stat.order) ?? undefined
+    }
     return {
       title: `${pa.name} vs ${pb.name}`,
       subtitle: season ? `${season} seasons side by side` : 'Seasons side by side',
       href: season ? `${path}?season=${season}` : path,
+      ...(answer ? { answer } : {}),
     }
-  }, [players])
+  }, [players, games, loadBoard])
   useEffect(() => {
     if (searchActive) updateSearchBridge({ resolveCompare })
   }, [resolveCompare, searchActive])
@@ -583,25 +612,6 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (searchActive) updateSearchBridge({ seasonCount, seasons })
   }, [seasonCount, seasons, searchActive])
 
-  // "Whitmore avg", "Whitmore war" and "highest wrc+": the answer in the player row and the leader
-  // in the ranking row, from the stats table's own columns (src/wpbl/searchAnswers.ts). Imported on
-  // the first ask, so the column builders and the WAR engine stay out of this chunk. A board is
-  // built once per span and per what it had to read, and kept until the data under it changes.
-  const { fmtEra, basis: eraBasis } = useEraBasis()
-  const loadBoard = useMemo(() => {
-    const boards = new Map<string, Promise<WpblBoard>>()
-    return (season: number | null, need: { weights: boolean; plays: boolean }, post = false) => {
-      const key = `${season}|${need.weights}|${need.plays}|${post}`
-      let board = boards.get(key)
-      if (!board) {
-        const scope = post ? 'postseason' as const : 'regular' as const
-        board = loadSearchAnswers().then(m => m.loadWpblBoard({ season, schedule: games, players, teams, fmtEra, eraBasis, scope }, need))
-        boards.set(key, board)
-        board.catch(() => { if (boards.get(key) === board) boards.delete(key) })
-      }
-      return board
-    }
-  }, [games, players, teams, fmtEra, eraBasis])
   const resolvePlayerStat = useCallback(async (rowKey: string, ask: PlayerStatAsk) => {
     const player = players.find(p => `player-${p.id}` === rowKey)
     if (!player) return null
@@ -627,6 +637,13 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
     if (season === undefined) return null
     const [board, lines] = await Promise.all([loadBoard(season, m.boardNeeds(ask.columns), !!ask.post), fetchWpblAllLines()])
     return m.wpblPlayerSeries(player, ask, board, lines, games, season, ask.post ? 'postseason' : 'regular')
+  }, [players, games, loadBoard])
+  // "Hunters players over .300": the board for the year, its pool for the team, filtered.
+  const resolveList = useCallback(async (ask: ListSuggestion['ask']) => {
+    const m = await loadSearchAnswers()
+    const season = m.askedSeason(ask.season, games)
+    if (season === undefined) return null
+    return m.wpblListAnswer(ask, players, await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort })))
   }, [players, games, loadBoard])
   // The desktop preview card for the lit player or team row (CommandPalette's side pane). A player's
   // card reads the same board as the row's season line, so the two never disagree.
@@ -1005,8 +1022,8 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
       : undefined)
   }, [games, players, teams, eraBasis, teamById])
   useEffect(() => {
-    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolvePlayerSeries, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
-  }, [resolvePlayerStat, resolvePlayerSeries, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
+    if (searchActive) updateSearchBridge({ resolvePlayerStat, resolvePlayerSeries, resolveList, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
+  }, [resolvePlayerStat, resolvePlayerSeries, resolveList, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
 
   // The header search is on screen on every page in the section and was entirely unmeasured.
   // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of

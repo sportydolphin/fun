@@ -1,14 +1,14 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
 import { Link as LinkIcon, ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
-import { setSearchQuery, type CompareRow, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
+import { setSearchQuery, type CompareRow, type CompareStat, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
-import { boardColumn, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
+import { boardColumn, listSuggestions, type ListSuggestion, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { editDistance, matchRanges } from './lib/fuzzyName'
-import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, occurrenceTitle, parseFirstText } from './league/firsts'
 import { isModified, linkTo, navigate } from './nav'
@@ -716,8 +716,10 @@ const ROW_CSS = (t: Theme) => ({
   '.cmdk-answer.cmdk-quiet': { fontWeight: 400, color: 'text.secondary' },
   // Ornament, so raw px: the line sits in the answer's own line height, after the figure.
   // Beside the figure where there is room, under it where there is not (a phone): the figure itself
-  // never breaks. It arrives with the answer, so either way nothing moves after.
-  '.cmdk-answer:has(> .cmdk-spark)': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
+  // never breaks. It arrives with the answer, so either way nothing moves after. A class on the
+  // line, not `:has()`: this sheet stays on the page, and a `:has()` in it is weighed on every
+  // change to the page in WebKit and Firefox, where a pick's page got slower to ready (Dec 3, 2026).
+  '.cmdk-answer.cmdk-with-line': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
   '.cmdk-spark': { flex: 'none', width: 48, height: 14, overflow: 'visible' },
   '.cmdk-sub': { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 },
 })
@@ -754,7 +756,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -782,6 +784,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   /** The answer to a stat typed beside a name, for one player row, from the search bridge. */
   resolvePlayerStat?: SearchBridgeState['resolvePlayerStat']
   resolvePlayerSeries?: SearchBridgeState['resolvePlayerSeries']
+  resolveList?: SearchBridgeState['resolveList']
   /** "first home run", "firsts": the play each happened on, from the search bridge (WPBL only). */
   resolveFirsts?: SearchBridgeState['resolveFirsts']
   /** "Hunters highlights", "longest game", "Hunters streak": groups the section reads off the text. */
@@ -971,14 +974,26 @@ export default function CommandPalette({ open, onClose, section, results: result
   // Two teams read as a game question are not two players to compare: no lookup for them. Nor is a
   // player and a team ("Sato vs hunters"), which the player rows above answer: matched as a second
   // name, the team's word found whoever's name was nearest it.
-  const comparePair = useMemo(() => {
+  const comparePair = useMemo((): { a: string; b: string; season: number | null; stat?: CompareStat } | null => {
     const clubs = sectionClubs(section)
-    const pair = resolveCompare && !parseGameQuery(text, clubs) ? parseCompareText(text) : null
+    if (!resolveCompare || parseGameQuery(text, clubs)) return null
+    // Two names and one stat ("Whitmore or Sato more HR"): the stat goes with them, in the board's
+    // columns, as a name and a stat does on a player row.
+    const statPair = parseStatCompare(text)
+    const columns: PlayerStatAsk['columns'] = {}
+    if (statPair) for (const side of ['hitting', 'pitching', 'overall'] as const) {
+      const col = statPair.stat[side] ? boardColumn(section, side, statPair.stat[side]!) : null
+      if (col) columns[side] = col
+    }
+    const pair = parseCompareText(text) ?? (statPair && Object.keys(columns).length ? {
+      a: statPair.a, b: statPair.b, season: statPair.season,
+      stat: { ask: { columns, lean: statPair.stat.lean ?? null, season: statPair.season }, order: statPair.order },
+    } : null)
     return pair && !soleClub(pair.a, clubs) && !soleClub(pair.b, clubs) ? pair : null
   }, [text, section, resolveCompare])
   // A beat after the last key, since MLB's answer is two network calls per try.
   const compare = useHeldLookup(text, comparePair ? JSON.stringify(comparePair) : null,
-    () => (comparePair && resolveCompare ? resolveCompare(comparePair.a, comparePair.b, comparePair.season) : Promise.resolve(null)), settle, resolveCompare, heldWaiting, 'compare')
+    () => (comparePair && resolveCompare ? (comparePair.stat ? resolveCompare(comparePair.a, comparePair.b, comparePair.season, comparePair.stat) : resolveCompare(comparePair.a, comparePair.b, comparePair.season)) : Promise.resolve(null)), settle, resolveCompare, heldWaiting, 'compare')
 
   // "Whitmore avg": the player rows answer it in their subtitles, ".312 AVG · 2026", so a quick
   // question needs no click. Asked of the section for the first few player rows, a beat after the
@@ -1084,6 +1099,15 @@ export default function CommandPalette({ open, onClose, section, results: result
     return ask ? resolveLeader(ask) : Promise.resolve(null)
   } : null), [resolveLeader])
   const peek = useKeyedAnswers<LeaderPeek>(leaderRows.map(r => r.key), askLeader, settle, resolveLeader)
+  // "Hunters players over .300": a list off the board, answered with how many and who leads.
+  const listRows = useMemo(() => (resolveList ? listSuggestions(section, text) : []), [section, text, resolveList])
+  const listAsks = useRef(new Map<string, ListSuggestion['ask']>())
+  listAsks.current = new Map(listRows.map(r => [r.key, r.ask]))
+  const askList = useMemo(() => (resolveList ? (k: string) => {
+    const ask = listAsks.current.get(k)
+    return ask ? resolveList(ask) : Promise.resolve(null)
+  } : null), [resolveList])
+  const listAnswers = useKeyedAnswers(listRows.map(r => r.key), askList, settle, resolveList)
 
   // A team playing RIGHT NOW: "Dodgers" offers their live game above everything else, with the score
   // and the inning. Asked of the section's own game lookup for today, only when the text is a team and
@@ -1226,7 +1250,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
     const compared: Item[] = compare ? [{
-      key: `compare-${compare.value.href}`, kind: 'compare', title: compare.value.title,
+      key: `compare-${compare.value.href}`, kind: 'compare', title: compare.value.title, answer: compare.value.answer,
       subtitle: `Compare · ${compare.value.subtitle}`, href: compare.value.href,
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: compare.stale,
     }] : []
@@ -1239,7 +1263,12 @@ export default function CommandPalette({ open, onClose, section, results: result
       key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href, completes: s.completes,
       icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
     }))
-    const leaders: Item[] = paAsk ? [] : [...positionRanks, ...leaderRows.map(s => {
+    const lists: Item[] = listRows.map(s => ({
+      key: s.key, kind: 'leader', title: s.title, subtitle: s.subtitle, href: s.href,
+      answer: listAnswers[s.key] ?? undefined, pending: !(s.key in listAnswers),
+      icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {},
+    }))
+    const leaders: Item[] = paAsk ? [] : [...lists, ...positionRanks, ...leaderRows.map(s => {
       const p = peek[s.key] ?? undefined
       return {
         key: s.key, kind: 'leader', title: s.title, href: s.href, completes: s.completes, reading: { kind: 'leader', p: s.parsed },
@@ -1360,7 +1389,9 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(r.reading ? { reading: { kind: 'find' as const, p: r.reading } } : {}),
       icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: playerQs!.stale,
     })
-    const matchupRows = named.filter(r => r.matchup).map(playerItem)
+    // Two players compared on a stat are not a batter against a pitcher: "whitmore or sato more hr"
+    // read as Whitmore's home runs off Sato (Dec 3, 2026).
+    const matchupRows = comparePair?.stat ? [] : named.filter(r => r.matchup).map(playerItem)
     // ONE QUESTION AT SEVERAL GRAINS gets one heading. "Whitmore vs Hunters" read as four rows that
     // each began "Kelsie Whitmore vs Hunters (", and only the end told them apart (Dec 2026). When
     // every one of a player's rows is the same question, the question heads their group and each
@@ -1509,7 +1540,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
       { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, comparePair?.stat, listRows, listAnswers, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -2041,7 +2072,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                           "Never" stays in the secondary ink, the quieter answer. Held open while it is
                           being asked. */}
                       {(item.answer || item.pending) && (
-                        <p className={item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}>
+                        <p className={`${item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}${item.spark ? ' cmdk-with-line' : ''}`}>
                           {item.answer ?? ' '}
                           {item.spark && <Sparkline values={item.spark} />}
                         </p>
