@@ -781,6 +781,15 @@ async function wireContext(ctx, route) {
         body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8884"/></svg>` })
     }
     const hit = fixture.responses[requestKey(req)] ?? bodyless(req)
+    // A NAME SEARCH FOR PART OF A TYPED PHRASE is the box's debounce firing in a pause between two
+    // keys, so whether it happens is the runner's timing: on Dec 4, 2026 Firefox paused long enough
+    // inside "first grand slam" to ask StatsAPI for "first grand", which no recording had, and the
+    // run failed on a read the next key replaces anyway. It gets an empty answer and is not a miss.
+    // A whole phrase still has to be in the fixture.
+    const names = !hit && new URL(req.url()).searchParams.get('names')
+    if (names && [...SEARCH_PHRASES, ...SEARCH_PICKS.map(p => p.q)].some(p => p !== names && p.startsWith(names))) {
+      return handle.fulfill({ status: 200, contentType: 'application/json', body: '{"people":[]}' })
+    }
     if (!hit) {
       const miss = `${req.method()} ${req.url()}`
       fixture.misses.set(miss, (fixture.misses.get(miss) ?? new Set()).add(route))
