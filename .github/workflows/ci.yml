@@ -116,6 +116,14 @@ jobs:
   # full sweep queued in front of open pull requests). So the push sweeps unless the parent
   # landed before the pull request's last passing run began. A push no pull request made (the
   # scheduled jobs that commit to `main`) always sweeps.
+  #
+  # SEARCH SPEED ONLY WHEN SEARCH CHANGED. Its three engines took about 10 of `layout extras`' 17
+  # minutes (Dec 3, 2026), the longest job in the run, on every pull request, most of which never
+  # touch the box. `search` is true for the box, its readers (any file under src/ named for search,
+  # finder, palette or glossary), the shell that hosts it, the sweep and its fixtures, and the
+  # dependencies and build config, which move every key's cost at once. A reader's helper with
+  # another name (statColumns.ts, firsts.ts) is missed on its pull request and caught by the push to
+  # `main`, which always measures when it sweeps.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -125,6 +133,7 @@ jobs:
       pull-requests: read
     outputs:
       sweep: ${{ steps.files.outputs.sweep }}
+      search: ${{ steps.files.outputs.search }}
     steps:
       - id: files
         env:
@@ -144,21 +153,27 @@ jobs:
               echo "pull request head $head, parent $parent landed $landed, last passing run $tested"
               if [ -n "$landed" ] && [ -n "$tested" ] && [[ "$tested" > "$landed" ]]; then sweep=false; fi
             fi
-            echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"; exit 0
+            echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"
+            echo "search=$sweep" | tee -a "$GITHUB_OUTPUT"; exit 0
           fi
           gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
           cat files.txt
           # An empty list (an API hiccup, or a pull request with no diff) sweeps rather than guesses.
           sweep=$([ -s files.txt ] && echo false || echo true)
+          search=$sweep
           while read -r f; do
             case "$f" in
               scripts/layout-sweep.mjs | scripts/shot.mjs | scripts/fixtures/* | .github/workflows/ci.yml) sweep=true ;;
               docs/* | *.md | scripts/* | .github/* | supabase/*) ;;
               *) sweep=true ;;
             esac
+            case "$f" in
+              src/*[Ss]earch* | src/*[Ff]inder* | src/*Palette* | src/*[Gg]lossary* | src/App.tsx |               scripts/layout-sweep.mjs | scripts/fixtures/* | .github/workflows/ci.yml |               package.json | package-lock.json | vite.config.js) search=true ;;
+            esac
           done < files.txt
           echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"
+          echo "search=$search" | tee -a "$GITHUB_OUTPUT"
 
   # The layout checks CLAUDE.md used to ask a person to do: overflow at four widths and both text
   # sizes, and what moves on screen when a skeleton is replaced (default text only). Against the dev server, because
@@ -190,7 +205,8 @@ jobs:
   # was lost (sportydolphin/fun#201 fixed WPBL's after a reload dropped them, with nothing failing).
   # It also takes two `npm run shot` pictures, so the command that replaces the preview pane is
   # known to work on Linux, and keeps them as an artifact. Search speed runs last, on a production
-  # build, with the dev server stopped so it measures the search box alone.
+  # build, with the dev server stopped so it measures the search box alone, and only when `changes`
+  # says search changed; the box's states run on every sweep.
   #
   # SKIPPED STEP BY STEP, NOT AS A JOB, when `changes` says there is nothing to sweep. A skipped
   # job reports `skipped`, which fails the `layout` test below; a job whose steps all skip reports
@@ -212,6 +228,7 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, extras]
     env:
       SWEEP: ${{ needs.changes.outputs.sweep }}
+      SEARCH: ${{ needs.changes.outputs.search }}
       SHARD: ${{ matrix.shard }}
       VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
       VITE_SUPABASE_ANON_KEY: 'sweep-anon-key'
@@ -230,6 +247,15 @@ jobs:
 
       - if: ${{ env.SWEEP == 'true' }}
         run: npm ci
+
+      # Vite's pre-bundled dependencies, which every slice's cold dev server otherwise builds before
+      # its first page. Vite checks the lockfile and its config against the cache itself and rebuilds
+      # a stale one, so the key only has to change often enough to keep the cache small.
+      - if: ${{ env.SWEEP == 'true' }}
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.vite
+          key: vite-deps-${{ hashFiles('package-lock.json', 'vite.config.js') }}
 
       - name: Start the dev server
         id: server
@@ -305,20 +331,20 @@ jobs:
           cat preview.log; exit 1
 
       - name: Search speed
-        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: npm run sweep -- --replay --search-speed --base http://localhost:4173
 
       # The same keys in the other two engines (Dec 2, 2026): input to paint, since only Chrome reports
       # main-thread work. Firefox is the runner's own, found by path as in "Sweep in Firefox"; WebKit
       # is Playwright's build, installed here with the libraries it needs.
       - name: Search speed in Firefox
-        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
           npm run sweep -- --replay --search-speed --browser firefox --base http://localhost:4173
 
       - name: Search speed in WebKit
-        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
+        if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           npx playwright-core install --with-deps webkit
           npm run sweep -- --replay --search-speed --browser webkit --base http://localhost:4173

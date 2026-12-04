@@ -12,7 +12,26 @@ run's length, since its steps run one after another.
 | Search speed (Chrome) | 2.8 |
 | Experiments, shot, box states | about 2 |
 
-## In order
+## Measured again, Dec 3 (#428 to #431)
+
+Runs took 16 to 18 minutes, not 23. The WebKit install is now 31 seconds of its 3.5-minute step
+(apt had the libraries or was quick), so step 1 has nothing left to win. `layout extras` was 17 to
+18 minutes against 13 to 16 for the slowest route slice:
+
+| `layout extras` step | Minutes |
+|---|---|
+| Filters survive a reload and Back | 4.7 to 5.8 |
+| Search speed in WebKit (install 0.5) | 3.3 to 3.7 |
+| Search speed in Firefox | 3.2 to 3.4 |
+| Search speed (Chrome) | 2.8 |
+| Experiments, shot, box states | about 2.5 |
+
+What shipped (Dec 4): step 3, and step 5's Vite cache. On a pull request that leaves search alone,
+extras drops to about 7.5 minutes and the run to the slowest route slice. Step 2 is held: on a
+search pull request it would trade 17 minutes of extras for one more minute on every route slice
+(17 slices for 18), about a minute saved. Step 1 is dropped. Re-time after a few runs.
+
+## In order (Dec 2)
 
 1. **WebKit without the install.** Run that step in Playwright's container image, which has the
    browsers and their libraries, or cache them across runs. Expected: 5 to 7 minutes off extras.
