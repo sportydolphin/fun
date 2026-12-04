@@ -4,7 +4,7 @@
 // and the page are answered by the sections' own searches and the page list, not by a parser here.
 
 import { describe, expect, it } from 'vitest'
-import { PALETTE_EXAMPLES } from '../CommandPalette'
+import { PALETTE_EXAMPLES, exampleCard } from '../CommandPalette'
 import { clubPageSuggestions, definitionSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, playerQuestionRows, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, sectionClubs, teamRankSuggestions } from '../finderSearch'
 import { mightBeFinderQuestion } from '../finderGate'
 import { parseCompareText, parseGameQuery, parseLeagueText, typedPart, typedStat } from '../league/finderParse'
@@ -59,6 +59,19 @@ describe('the empty search box examples', () => {
       const examples = PALETTE_EXAMPLES[section]
       expect(examples.map(e => e.q)).toHaveLength(SHOWS[section].length)
       examples.forEach((e, i) => expect(answers[SHOWS[section][i]](section, e.q), `${e.q} as ${SHOWS[section][i]}`).toBe(true))
+    })
+  }
+
+  // A lit example shows the answer it gives (Dec 4, 2026). A parser change that stopped one reading
+  // would quietly put the row's own words back in the card. WPBL only: MLB has no cards yet.
+  for (const section of ['wpbl'] as const) {
+    it(`each ${section} example with a card has one to read`, () => {
+      const carded = PALETTE_EXAMPLES[section].filter(e => e.card)
+      expect(carded.length).toBeGreaterThan(3)
+      for (const e of carded) {
+        const c = exampleCard(section, e, 1)
+        expect(c.leaderAsk ?? c.previewOf, `${e.q} as ${e.card}`).toBeTruthy()
+      }
     })
   }
 })
