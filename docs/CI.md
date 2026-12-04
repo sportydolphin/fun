@@ -21,7 +21,9 @@ season changes ([below](#a-second-season)), then the same pages in Firefox, zoom
 routes: the flag-gated routes, board filters surviving a reload and Back
 ([below](#filters-survive-a-reload-and-back)), `npm run shot`, and search speed on a production
 build ([below](#search-speed)). A step after a failed one still runs, so one red pass does not
-hide the others.
+hide the others. **Each pass has ten minutes** (`timeout-minutes` on its step, about twice the
+slowest, Dec 4, 2026): a pass that hangs fails alone and the slice goes on to the next, where the
+hang once held the whole job until its thirty-minute limit.
 
 **Nineteen slices, because a public repository runs 20 jobs at once.** Until Dec 2026 each pass
 had slices of its own, 39 in all, so half of every run's slices queued behind the other half: on
@@ -355,6 +357,13 @@ Then, on the phone only, it picks a player and a game (`SEARCH_PICKS`) and times
 gone and to the page it opens being ready: the sheet in place, its heading on screen, nothing loading
 in view. Over `PICK_BUDGET` fails. A slow `ready` is usually the page's own reads starting only once
 it is up, or a lazy sheet suspending; a slow `close` is the page being built in the pick's own task.
+
+**One more try for what comes in over** (Dec 4, 2026). A phrase or a pick over its budget is
+measured again on a fresh page in the same run, and fails only if it is over both times; the report
+prints the first try beside the second. GitHub's runners are shared machines, and on Dec 2 to 4
+WebKit failed one key a run, a different key each time, at 264 to 384ms against 16 to 24ms on the
+rerun of the same build, which cost a 20-minute rerun each. A slow build is slow on both tries, so
+this hides noise and not a regression. "No rows" is not a timing and is never retried.
 
 **In Firefox and WebKit too** (Dec 2, 2026), two more steps of the same slice:
 `--browser firefox` (the runner's own, as the Firefox sweep finds it) and `--browser webkit`

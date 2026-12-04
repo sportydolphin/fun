@@ -781,6 +781,15 @@ async function wireContext(ctx, route) {
         body: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#8884"/></svg>` })
     }
     const hit = fixture.responses[requestKey(req)] ?? bodyless(req)
+    // A NAME SEARCH FOR PART OF A TYPED PHRASE is the box's debounce firing in a pause between two
+    // keys, so whether it happens is the runner's timing: on Dec 4, 2026 Firefox paused long enough
+    // inside "first grand slam" to ask StatsAPI for "first grand", which no recording had, and the
+    // run failed on a read the next key replaces anyway. It gets an empty answer and is not a miss.
+    // A whole phrase still has to be in the fixture.
+    const names = !hit && new URL(req.url()).searchParams.get('names')
+    if (names && [...SEARCH_PHRASES, ...SEARCH_PICKS.map(p => p.q)].some(p => p !== names && p.startsWith(names))) {
+      return handle.fulfill({ status: 200, contentType: 'application/json', body: '{"people":[]}' })
+    }
     if (!hit) {
       const miss = `${req.method()} ${req.url()}`
       fixture.misses.set(miss, (fixture.misses.get(miss) ?? new Set()).add(route))
@@ -1176,7 +1185,7 @@ function reportBehavior(results) {
 
 /** The --search-speed pass at one width: the box opened on WPBL Home, then every phrase typed into
  *  it. A phone opens it from the toolbar's icon with a tap, as a reader does. */
-async function runSearchSpeed(browser, width) {
+async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
   const phone = width < 768
   const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
   await wireContext(ctx, '/wpbl')
@@ -1259,7 +1268,7 @@ async function runSearchSpeed(browser, width) {
     // style and layout, whether or not a key was waiting on it. Firefox reports no such total, so
     // there the pass judges what a reader feels, input to paint per key, and prints the work as a dash.
     const busy = async () => (cdp ? (await cdp.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value : 0)
-    for (const phrase of SEARCH_PHRASES) {
+    for (const phrase of phrases) {
       await page.waitForTimeout(500)
       await page.evaluate(() => { window.__keys = []; window.__long = [] })
       const from = await busy()
@@ -1302,9 +1311,9 @@ const SEARCH_PICKS = [
 // skeletons for seconds.
 const PICK_BUDGET = { paint: 200, ready: 1500 }
 
-async function runSearchPicks(browser) {
+async function runSearchPicks(browser, picks = SEARCH_PICKS) {
   const rows = []
-  for (const pick of SEARCH_PICKS) {
+  for (const pick of picks) {
     const ctx = await browser.newContext({ viewport: { width: 375, height: HEIGHT[375] }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
     await wireContext(ctx, '/wpbl')
     const page = await ctx.newPage()
@@ -1374,6 +1383,57 @@ async function runSearchPicks(browser) {
   return rows
 }
 
+/** What a pick is over its budget on. */
+function pickOver(r) {
+  const b = PICK_BUDGET
+  return [r.paint > b.paint ? 'paint' : null, r.ready == null || r.ready > b.ready ? 'ready' : null].filter(Boolean)
+}
+
+/** What a phrase's keys are over the budget on; "no rows" is not a timing, so a retry cannot clear it. */
+function speedOver(r) {
+  const b = SEARCH_BUDGET
+  const over = [r.work != null && r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask != null && r.longTask > b.longTask && 'long task'].filter(Boolean)
+  // A phrase with no rows measured an empty box, which is fast and proves nothing.
+  if (!r.answered) over.push('no rows')
+  return over
+}
+
+/** The first try of a row a retry replaced, as the report prints it. */
+function firstTry(r, fields) {
+  if (!r.firstTry) return ''
+  const ms = v => (v == null ? 'never' : `${Math.round(v)}ms`)
+  // Work is Chrome's alone, so it is left out where it is null; a pick that was never ready says so.
+  return `  first try: ${fields.filter(k => k === 'ready' || r.firstTry[k] != null).map(k => `${k} ${ms(r.firstTry[k])}`).join(', ')}`
+}
+
+/**
+ * ONE MORE TRY FOR WHAT CAME IN OVER, and a finding only if it is over both times. GitHub's runners
+ * are shared machines: on Dec 2 to 4, 2026 WebKit's desktop pass failed on one key a run, a
+ * different key each time ("most hr in a game" 264ms, "whitmore 2 hit games" 304, 320 and 384ms),
+ * and the rerun of the same build gave 16 to 24ms. Each of those failures cost a 20-minute rerun of
+ * the whole job. A slow build is slow on every try, so the retry hides noise and not a regression;
+ * the budgets stay where they are. The retry reloads the page for only the phrases that were over.
+ */
+async function retrySlow(browser, rows, picks) {
+  const slow = rows.filter(r => r.open == null && !r.error && speedOver(r).some(o => o !== 'no rows'))
+  for (const width of new Set(slow.map(r => r.width))) {
+    const again = await runSearchSpeed(browser, width, slow.filter(r => r.width === width).map(r => r.phrase))
+    for (const a of again) {
+      if (a.open != null || a.error) continue
+      const i = rows.findIndex(r => r.width === width && r.phrase === a.phrase)
+      rows[i] = { ...a, firstTry: rows[i] }
+    }
+  }
+  const slowPicks = picks.filter(p => !p.error && pickOver(p).length)
+  if (slowPicks.length) {
+    for (const a of await runSearchPicks(browser, slowPicks.map(({ q, kind }) => ({ q, kind })))) {
+      if (a.error) continue
+      const i = picks.findIndex(p => p.q === a.q)
+      picks[i] = { ...a, firstTry: picks[i] }
+    }
+  }
+}
+
 /** The pick half of --search-speed. Returns the number of findings. */
 function reportSearchPicks(rows) {
   const b = PICK_BUDGET
@@ -1381,10 +1441,10 @@ function reportSearchPicks(rows) {
   let problems = 0
   for (const r of rows) {
     if (r.error) { console.log(`  ERROR ${r.q}: ${r.error}`); problems++; continue }
-    const over = [r.paint > b.paint ? 'paint' : null, r.ready == null || r.ready > b.ready ? 'ready' : null].filter(Boolean)
+    const over = pickOver(r)
     problems += over.length
     const ms = v => (v == null ? '   never' : `${String(Math.round(v)).padStart(5)}ms`)
-    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.kind.padEnd(7)} "${r.q}" → ${r.top || '(no row)'}: paint ${ms(r.paint)}  ready ${ms(r.ready)}${over.length ? `  (${over.join(', ')})` : ''}`)
+    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.kind.padEnd(7)} "${r.q}" → ${r.top || '(no row)'}: paint ${ms(r.paint)}  ready ${ms(r.ready)}${over.length ? `  (${over.join(', ')})` : ''}${firstTry(r, ['paint', 'ready'])}`)
   }
   return problems
 }
@@ -1406,11 +1466,9 @@ function reportSearchSpeed(rows) {
       console.log(`  ${'    '}  ${r.phrase.padEnd(30)} ${String(Math.round(r.open)).padStart(4)}ms to the field (shown, not judged)`)
       continue
     }
-    const over = [r.work != null && r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask != null && r.longTask > b.longTask && 'long task'].filter(Boolean)
-    // A phrase with no rows measured an empty box, which is fast and proves nothing.
-    if (!r.answered) over.push('no rows')
+    const over = speedOver(r)
     problems += over.length
-    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${r.work == null ? '   —  ' : `${String(Math.round(r.work)).padStart(4)}ms`}  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${r.longTask == null ? '   —  ' : `${String(r.longTask).padStart(4)}ms`}  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}`)
+    console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${r.work == null ? '   —  ' : `${String(Math.round(r.work)).padStart(4)}ms`}  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${r.longTask == null ? '   —  ' : `${String(r.longTask).padStart(4)}ms`}  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}${firstTry(r, ['worst', 'work'])}`)
   }
   return problems
 }
@@ -1773,6 +1831,7 @@ async function main() {
   if (SEARCH_SPEED) {
     const rows = [...await runSearchSpeed(browser, 1440), ...await runSearchSpeed(browser, 375)]
     const picks = await runSearchPicks(browser)
+    await retrySlow(browser, rows, picks)
     await browser.close()
     if (RECORD) saveFixture()
     const problems = reportSearchSpeed(rows) + reportSearchPicks(picks) + reportMisses()
