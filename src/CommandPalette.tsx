@@ -181,6 +181,9 @@ const QUESTION_ICON: Record<RecentQuestion['kind'], React.ReactNode> = {
  *  so it waits for the reader to pause; WPBL's are computed in the browser in a few milliseconds
  *  from data already in hand, and a quarter second there was most of the wait for every row. */
 const SETTLE_MS: Record<NavSection, number> = { wpbl: 80, mlb: 250 }
+/** The sections whose rows have preview cards (useWpblSearch's resolve*Preview). MLB has none yet;
+ *  a section added here gets the wide box from the first frame. */
+const PREVIEW_SECTIONS: ReadonlySet<NavSection> = new Set(['wpbl'])
 /** How long a lit row must have been on screen before a row arriving above it may no longer take
  *  the highlight. Under it, the reader cannot have seen the first one: the list is still settling. */
 const LIT_HOLD_MS = 300
@@ -1700,7 +1703,10 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A player or team row's card is asked by its row key; a ranking row's by its board link, which
   // names the whole ranking (season and slice included), with BOARD_PREVIEW in front.
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
-  const previewing = wide && !!(resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview)
+  // BY SECTION, NOT BY WHICH READERS HAVE ARRIVED. WPBL's search is a lazy chunk that hands its
+  // card readers over once it loads, so a box opened before then drew 600px wide and jumped to 920px
+  // on the first answer (Dec 4, 2026 audit). Until they arrive the card shows what the row says of itself.
+  const previewing = wide && PREVIEW_SECTIONS.has(section)
   const litItem = flat[current] ?? null
   // A closest reading's ranking card: the ask rides on the row (`leaderAsk`).
   const closestAsksRef = useRef(new Map<string, LeaderAsk>())
