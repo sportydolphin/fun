@@ -96,6 +96,8 @@ Outside the repository, one paid option and one free one:
   organization would mean reconnecting Cloudflare Pages, the deploy key, the ruleset and the
   secrets; not worth it at one pull request at a time.
 
-If queuing is still the cost after this, sweep only the routes a change can reach (Vite's module
-graph), knowing shared UI reaches every route.
+Sweeping only what a change can reach shipped by section, not by route (Dec 4, 2026, docs/CI.md
+"What a pull request sweeps"): 40 of 200 pull requests sweep less, and the rest reach the shell or
+search, which every route loads. Narrowing further to single pages would need a map from each route
+to the modules it loads, kept by hand; measure the section split's saving before building it.
 

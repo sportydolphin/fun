@@ -770,8 +770,8 @@ sequenceDiagram
 request and every commit on `main` (type-check, lint, tests, build) and holds no secrets. Its `check`
 job is required to merge into `main` (`.github/rulesets/`), and so is its `layout` job, which passes
 only when every `layout` slice does: `layout 1/18` to `18/18` each run every `npm run sweep` pass over an eighteenth of the routes, and `layout extras` the passes that name their own,
-against the dev server (each slice skips its steps and passes when a pull request touches no UI, per
-the `changes` job), served from a recorded snapshot of the data
+against the dev server (the `changes` job runs `scripts/sweep-scope.mjs` over the changed files and narrows the
+slices to one section, or to one that skips every step when no swept page can change), served from a recorded snapshot of the data
 (`scripts/fixtures/layout-sweep/`, one file per read), and fails on any finding not already in
 `scripts/fixtures/layout-sweep-baseline.json`, which is empty. The whole of it is in
 [docs/CI.md](docs/CI.md).
