@@ -385,7 +385,12 @@ interface Example {
   /** The reader whose answer is the lit example's card (exampleCard). Named, not guessed: "Road ERA"
    *  also reads as the plain ERA leaderboard, which is not what it answers. */
   card?: ExampleCard
+  /** Its heading in the full list ("?"). */
+  group: ExampleGroup
 }
+/** The full list's headings, in the order they show. */
+const EXAMPLE_GROUPS = ['Players', 'Rankings', 'Records', 'Games and plays', 'Teams', 'Terms and pages'] as const
+type ExampleGroup = typeof EXAMPLE_GROUPS[number]
 type ExampleCard = 'leader' | 'team' | 'position' | 'scoped' | 'find'
 
 const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
@@ -405,52 +410,52 @@ const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 // now names its kind in a label, grouped players, rankings, records, plays, games and teams, the site.
 const EXAMPLES: Record<NavSection, Example[]> = {
   wpbl: [
-    { q: 'Whitmore', what: 'Player', icon: ic(Person) },
-    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true },
-    { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person) },
-    { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person) },
-    { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows) },
-    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true },
-    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, card: 'leader' },
-    { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard), card: 'position' },
-    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), card: 'scoped' },
-    { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard), card: 'scoped' },
-    { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard), card: 'scoped' },
-    { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard), card: 'scoped' },
-    { q: 'SF team ERA', what: 'Team rankings', icon: ic(Groups), card: 'team' },
-    { q: 'League OBP', what: 'League average', icon: ic(Leaderboard) },
-    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
-    { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents), card: 'find' },
-    { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents) },
-    { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag) },
-    { q: 'First playoff home run', what: 'Postseason firsts', icon: ic(Flag) },
-    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true, card: 'find' },
-    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true, card: 'find' },
-    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
-    { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows) },
-    { q: 'Queens last 10', what: 'Team record', icon: ic(Groups), card: 'find' },
-    { q: 'SF roster', what: 'Team page', icon: ic(Groups) },
-    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true },
-    { q: 'Standings', what: 'Page', icon: ic(Article) },
-    { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore) },
+    { q: 'Whitmore', what: 'Player', icon: ic(Person), group: 'Players' },
+    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true, group: 'Players' },
+    { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person), group: 'Players' },
+    { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person), group: 'Players' },
+    { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows), group: 'Players' },
+    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
+    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, card: 'leader', group: 'Rankings' },
+    { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard), card: 'position', group: 'Rankings' },
+    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'SF team ERA', what: 'Team rankings', icon: ic(Groups), card: 'team', group: 'Rankings' },
+    { q: 'League OBP', what: 'League average', icon: ic(Leaderboard), group: 'Rankings' },
+    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true, group: 'Records' },
+    { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents), card: 'find', group: 'Records' },
+    { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents), group: 'Records' },
+    { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag), group: 'Records' },
+    { q: 'First playoff home run', what: 'Postseason firsts', icon: ic(Flag), group: 'Records' },
+    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true, card: 'find', group: 'Games and plays' },
+    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true, card: 'find', group: 'Games and plays' },
+    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true, group: 'Games and plays' },
+    { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows), group: 'Games and plays' },
+    { q: 'Queens last 10', what: 'Team record', icon: ic(Groups), card: 'find', group: 'Teams' },
+    { q: 'SF roster', what: 'Team page', icon: ic(Groups), group: 'Teams' },
+    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true, group: 'Terms and pages' },
+    { q: 'Standings', what: 'Page', icon: ic(Article), group: 'Terms and pages' },
+    { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore), group: 'Players' },
   ],
   mlb: [
-    { q: 'Ohtani', what: 'Player', icon: ic(Person) },
-    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person), lead: true },
-    { q: 'Ohtani splits', what: 'Player page', icon: ic(Person) },
-    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows), lead: true },
-    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard), lead: true },
-    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true },
-    { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows) },
-    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
-    { q: 'Dodgers team ERA', what: 'Team rankings', icon: ic(Groups) },
-    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
-    { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch) },
-    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
-    { q: 'Dodgers roster', what: 'Team page', icon: ic(Groups), lead: true },
-    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true },
-    { q: 'Playoff odds', what: 'Page', icon: ic(Article) },
-    { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore) },
+    { q: 'Ohtani', what: 'Player', icon: ic(Person), group: 'Players' },
+    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person), lead: true, group: 'Players' },
+    { q: 'Ohtani splits', what: 'Player page', icon: ic(Person), group: 'Players' },
+    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
+    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, group: 'Rankings' },
+    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true, group: 'Rankings' },
+    { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows), group: 'Games and plays' },
+    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), group: 'Rankings' },
+    { q: 'Dodgers team ERA', what: 'Team rankings', icon: ic(Groups), group: 'Rankings' },
+    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true, group: 'Records' },
+    { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), group: 'Games and plays' },
+    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true, group: 'Games and plays' },
+    { q: 'Dodgers roster', what: 'Team page', icon: ic(Groups), lead: true, group: 'Teams' },
+    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true, group: 'Terms and pages' },
+    { q: 'Playoff odds', what: 'Page', icon: ic(Article), group: 'Terms and pages' },
+    { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore), group: 'Players' },
   ],
 }
 
@@ -1224,7 +1229,11 @@ export default function CommandPalette({ open, onClose, section, results: result
         onOpen: () => { change('?'); inputRef.current?.focus() } },
     ]
     // "?" is a question about the box itself: the whole of the Suggestions list, with nothing else around it.
-    if (q === '?') return [{ label: 'What the search understands', grid: true, items: suggestionItems }]
+    // Under headings: one grid of 28 rows read as a wall, with nothing to scan by (Dec 4, 2026 audit).
+    if (q === '?') {
+      return EXAMPLE_GROUPS.map(label => ({ label, grid: true, items: suggestionItems.filter((_, i) => EXAMPLES[section][i].group === label) }))
+        .filter(g => g.items.length)
+    }
 
     if (!q) {
       // Recent is the section's players and teams and this device's questions, as one list.

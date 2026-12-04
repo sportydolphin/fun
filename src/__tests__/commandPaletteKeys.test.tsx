@@ -30,7 +30,7 @@ describe('the search box keys', () => {
     const user = userEvent.setup()
     box()
     await user.type(screen.getByRole('combobox'), '?')
-    expect(screen.getByText('What the search understands')).toBeInTheDocument()
+    for (const heading of ['Players', 'Rankings', 'Records', 'Games and plays', 'Teams', 'Terms and pages']) expect(screen.getByRole('group', { name: heading })).toBeInTheDocument()
     expect(screen.getAllByRole('option')).toHaveLength(PALETTE_EXAMPLES.wpbl.length)
   })
 
