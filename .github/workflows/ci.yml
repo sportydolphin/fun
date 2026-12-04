@@ -108,13 +108,17 @@ jobs:
         continue-on-error: true
         run: npm run knip
 
-  # WHETHER A PULL REQUEST CAN CHANGE A LAYOUT. The sweep is most of the wait on every pull request,
-  # and one that edits only docs, cron scripts, other workflows or the database cannot move a box
-  # on a page. Everything not listed as safe counts as UI, so a new folder is swept until someone
-  # decides otherwise; the sweep itself, its fixtures and this file are always swept. Read from the
-  # API rather than a deep clone, and a renamed file counts under both names, so moving a page
-  # into docs/ is still a change to src/. `scripts/shot.mjs` counts as the sweep, since the extras
-  # slice runs it.
+  # WHICH PAGES A PULL REQUEST CAN CHANGE. The sweep is most of the wait on every pull request, and
+  # most pull requests cannot move a box on most pages. scripts/sweep-scope.mjs reads the changed
+  # files against the import graph and answers `none` (docs, tests, cron scripts, the database,
+  # the changelog), `wpbl` or `mlb` (code only that section's routes load), or `all` (the shell,
+  # both sections, or anything it cannot place, so a new folder is swept until someone decides
+  # otherwise). The sweep itself, its fixtures and this file are always `all`. Of 200 merged pull
+  # requests (Dec 4, 2026), 24 would have swept nothing and 16 WPBL alone; before, every one that
+  # touched src/ swept all 18 slices. The file list is read from the API rather than a deep clone,
+  # and a renamed file counts under both names, so moving a page into docs/ is still a change to
+  # src/. A narrowed sweep runs fewer slices of about the same size (`slices`, below), which frees
+  # job slots for the next pull request rather than making this one faster.
   #
   # A PUSH TO `main` FROM A MERGED PULL REQUEST SWEEPS ONLY IF THE PULL REQUEST'S SWEEP SAW
   # DIFFERENT CODE. A pull request's run checks its branch merged onto `main` as it stood when the
@@ -141,8 +145,15 @@ jobs:
     outputs:
       sweep: ${{ steps.files.outputs.sweep }}
       search: ${{ steps.files.outputs.search }}
+      section: ${{ steps.files.outputs.section }}
+      slices: ${{ steps.files.outputs.slices }}
+      shards: ${{ steps.files.outputs.shards }}
       draft: ${{ github.event.pull_request.draft == true }}
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - id: files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,6 +161,19 @@ jobs:
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
+          # The slices for a scope, each about four routes as the full sweep's eighteen are: WPBL has
+          # 43 of the 67 routes, MLB 24. `none` is one slice whose steps all skip, so `layout` passes.
+          slices() {
+            case "$1" in
+              all) n=18 ;; wpbl) n=12 ;; mlb) n=7 ;;
+              *) echo "sweep=false" | tee -a "$GITHUB_OUTPUT"; echo "section=none" >> "$GITHUB_OUTPUT"
+                 echo "slices=1" >> "$GITHUB_OUTPUT"; echo 'shards=["none"]' >> "$GITHUB_OUTPUT"; return ;;
+            esac
+            echo "sweep=true" | tee -a "$GITHUB_OUTPUT"
+            echo "section=$1" | tee -a "$GITHUB_OUTPUT"
+            echo "slices=$n" | tee -a "$GITHUB_OUTPUT"
+            echo "shards=$(seq -s, 1 "$n" | sed 's/.*/[&,"extras"]/')" | tee -a "$GITHUB_OUTPUT"
+          }
           if [ "${{ github.event_name }}" != pull_request ]; then
             sweep=true
             head=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "map(select(.merged_at and .merge_commit_sha == \"$SHA\"))[0].head.sha // empty" || true)
@@ -161,32 +185,27 @@ jobs:
               echo "pull request head $head, parent $parent landed $landed, last passing run $tested"
               if [ -n "$landed" ] && [ -n "$tested" ] && [[ "$tested" > "$landed" ]]; then sweep=false; fi
             fi
-            echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"
-            echo "search=$sweep" | tee -a "$GITHUB_OUTPUT"; exit 0
+            echo "search=$sweep" | tee -a "$GITHUB_OUTPUT"
+            if [ "$sweep" = true ]; then slices all; else slices none; fi; exit 0
           fi
           if [ "${{ github.event.pull_request.draft }}" = true ]; then
             echo "Draft: no sweep until it is marked ready."
-            echo "sweep=false" | tee -a "$GITHUB_OUTPUT"
-            echo "search=false" | tee -a "$GITHUB_OUTPUT"; exit 0
+            echo "search=false" | tee -a "$GITHUB_OUTPUT"
+            slices none; exit 0
           fi
           gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
-          cat files.txt
-          # An empty list (an API hiccup, or a pull request with no diff) sweeps rather than guesses.
-          sweep=$([ -s files.txt ] && echo false || echo true)
-          search=$sweep
+          # An empty list (an API hiccup, or a pull request with no diff) sweeps everything; the
+          # script says so rather than guessing, and lists what placed each file.
+          section=$(node scripts/sweep-scope.mjs files.txt | tee /dev/stderr | sed -n 's/^section=//p')
+          search=$([ -s files.txt ] && echo false || echo true)
           while read -r f; do
-            case "$f" in
-              scripts/layout-sweep.mjs | scripts/shot.mjs | scripts/fixtures/* | .github/workflows/ci.yml) sweep=true ;;
-              docs/* | *.md | scripts/* | .github/* | supabase/*) ;;
-              *) sweep=true ;;
-            esac
             case "$f" in
               src/*[Ss]earch* | src/*[Ff]inder* | src/*Palette* | src/*[Gg]lossary* | src/App.tsx |               scripts/layout-sweep.mjs | scripts/fixtures/* | .github/workflows/ci.yml |               package.json | package-lock.json | vite.config.js) search=true ;;
             esac
           done < files.txt
-          echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"
           echo "search=$search" | tee -a "$GITHUB_OUTPUT"
+          slices "${section:-all}"
 
   # The layout checks CLAUDE.md used to ask a person to do: overflow at four widths and both text
   # sizes, and what moves on screen when a skeleton is replaced (default text only). Against the dev server, because
@@ -194,7 +213,9 @@ jobs:
   # from scripts/fixtures/, because this job holds no key and must not read the real database.
   #
   # EIGHTEEN SLICES BY ROUTE, EACH RUNNING EVERY PASS ON ITS ROUTES, plus one for the passes that
-  # name their own routes. Until Dec 2026 each pass had slices of its own, 39 jobs in all, and a
+  # name their own routes. Twelve when `changes` narrows the sweep to WPBL, seven for MLB, and one
+  # that skips every step when there is nothing to sweep; each pass takes `--section` and drops the
+  # other section's routes before it slices. Until Dec 2026 each pass had slices of its own, 39 jobs in all, and a
   # public repository runs 20 jobs at a time: half of every pull request's slices waited for the
   # first half to finish, so a sweep whose slowest slice took 9 minutes took 17 to 28 (two runs on
   # Dec 1, 2026, with 40 and 21 jobs queued over 2 minutes). Nineteen slices and `check` fit in
@@ -231,16 +252,18 @@ jobs:
   # Shard 6/8 once hung for 14 minutes before it failed and needed a rerun, so this is not a margin
   # for a hang: raise it with the slices, never to cover one.
   layout-shard:
-    name: layout ${{ matrix.shard }}${{ matrix.shard != 'extras' && '/18' || '' }}
+    name: layout ${{ matrix.shard }}${{ !contains(fromJSON('["extras","none"]'), matrix.shard) && format('/{0}', needs.changes.outputs.slices) || '' }}
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, extras]
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     env:
       SWEEP: ${{ needs.changes.outputs.sweep }}
+      SECTION: ${{ needs.changes.outputs.section }}
+      SLICES: ${{ needs.changes.outputs.slices }}
       SEARCH: ${{ needs.changes.outputs.search }}
       SHARD: ${{ matrix.shard }}
       VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
@@ -286,12 +309,12 @@ jobs:
       - name: Sweep
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --shard "$SHARD/18"
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --section "$SECTION" --shard "$SHARD/$SLICES"
 
       - name: Sweep with a second season
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --seasons --shard "$SHARD/18"
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --seasons --section "$SECTION" --shard "$SHARD/$SLICES"
 
       # Firefox is the runner's own, driven over WebDriver BiDi; no loading-shift check there, since
       # its timing is Chrome's and the skeletons are the same markup in both.
@@ -303,29 +326,29 @@ jobs:
         run: |
           export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
           echo "$SWEEP_FIREFOX"; firefox --version
-          npm run sweep -- --replay --baseline --browser firefox --shard "$SHARD/18"
+          npm run sweep -- --replay --baseline --browser firefox --section "$SECTION" --shard "$SHARD/$SLICES"
 
       - name: Sweep zoomed in
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
-        run: npm run sweep -- --replay --baseline --zoom --shard "$SHARD/18"
+        run: npm run sweep -- --replay --baseline --zoom --section "$SECTION" --shard "$SHARD/$SLICES"
 
       - name: Every page by keyboard
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
-        run: npm run sweep -- --replay --keyboard --shard "$SHARD/18"
+        run: npm run sweep -- --replay --keyboard --section "$SECTION" --shard "$SHARD/$SLICES"
 
       # The one place a flag-gated layout gets looked at. Name the routes that draw something
       # behind the flag; as of this writing that is the steal card on Run value, and nothing else.
       - name: Sweep with experiments on
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
-        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --routes /wpbl/stats?board=runs
+        run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --section "$SECTION" --routes /wpbl/stats?board=runs
 
       - name: Filters survive a reload and Back
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
-        run: npm run sweep -- --replay --behavior
+        run: npm run sweep -- --replay --behavior --section "$SECTION"
 
       # Against the placeholder database, so the pages are empty states: this proves the command,
       # not the pages. The pictures are the artifact `page-shots`.

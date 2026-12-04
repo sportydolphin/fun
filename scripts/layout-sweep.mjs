@@ -101,6 +101,7 @@
  *   npm run sweep -- --replay --shift --cpu 4      # CI's slower machine, to reproduce its timing
  *   npm run sweep -- --replay --shift --shots out  # save both frames of every case that shifts
  *   npm run sweep -- --replay --shift --shard 2/18 # the second of eighteen slices, as CI runs it
+ *   npm run sweep -- --replay --shift --section wpbl --shard 2/12   # WPBL's routes only, as CI runs a WPBL-only change
  *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout extras`)
  *   npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173   # vite preview; about CI's speed
  *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
@@ -317,11 +318,20 @@ const SEASON_ROUTES = [
 // The fake 2027's map is built from the schedule and remembered in this key; a stub turns the
 // overlay on, and a first load of a page that reads the schedule fills it in (runCase).
 const SEASONS_KEY = 'sd:dev-second-season'
+// --section wpbl|mlb: only that section's routes, from whichever list the pass sweeps. CI's
+// `changes` job picks it (scripts/sweep-scope.mjs) when a pull request reaches one section's code
+// alone, so a WPBL roster fix does not sweep MLB's 24 routes. The push to `main` sweeps all.
+const SECTION = opt('section', 'all')
+if (!['all', 'wpbl', 'mlb'].includes(SECTION)) {
+  console.error(`--section is all, wpbl or mlb, not ${SECTION}.`)
+  process.exit(2)
+}
 // The leading slash is optional because Git Bash rewrites an argument that starts with one into a
 // Windows path (/wpbl becomes C:/Program Files/Git/wpbl) before node ever sees it.
-const ALL_ROUTES = opt('routes', '')
+const ALL_ROUTES = (opt('routes', '')
   ? opt('routes', '').split(',').map(r => (r.startsWith('/') ? r : `/${r}`))
   : BEHAVIOR ? BEHAVIOR_BOARDS.map(b => b.route) : SEASONS ? SEASON_ROUTES : DEFAULT_ROUTES
+).filter(r => SECTION === 'all' || r === `/${SECTION}` || r.startsWith(`/${SECTION}/`) || r.startsWith(`/${SECTION}?`))
 // Every record runs the behavior pass as well, on the boards among its routes (all of them on a
 // full record). A full record replaces the fixture, and without this it would drop the reads only a
 // changed filter makes; a merge of one board's route records what its filters read along with it,
@@ -351,6 +361,12 @@ const AXE_SOURCE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-c
 const AXE_RULES = ['color-contrast', 'link-in-text-block', 'button-name', 'aria-command-name', 'link-name', 'image-alt', 'input-button-name', 'label', 'select-name']
 
 const ROUTES = ALL_ROUTES.filter((_, k) => k % +SHARD[2] === +SHARD[1] - 1)
+// A narrowed section can leave a pass nothing in this slice (MLB has no second-season pages, and
+// the experiments route is WPBL's). That is a pass with nothing to do, not a mistake in the call.
+if (SECTION !== 'all' && !ROUTES.length && !SEARCH_SPEED && !flag('search-states')) {
+  console.log(`Nothing to sweep: no ${SECTION} routes in this pass's slice ${SHARD[1]}/${SHARD[2]}.`)
+  process.exit(0)
+}
 
 // ─── In-page probes (run inside the browser, so plain DOM only) ──────────────
 

@@ -39,12 +39,27 @@ name, and the ruleset can only require a fixed name. It runs under `always()`: a
 failed is otherwise skipped, and a skipped required check counts as passing. **Rename a job and
 you rename the check the ruleset waits for**, so every pull request waits forever.
 
-**A pull request that touches no UI skips the sweep.** The `changes` job lists the pull request's
-files, and if every one is under `docs/`, `scripts/`, `.github/` or `supabase/`, or ends in `.md`,
-each slice skips its steps and reports success, so `layout` goes green with `check` in about 3
-minutes. Four paths in those folders always sweep: `scripts/layout-sweep.mjs`,
-`scripts/shot.mjs` (the extras slice runs it), `scripts/fixtures/`, and `.github/workflows/ci.yml`. Anything else, a new top-level folder included,
-counts as UI until the list says otherwise. A renamed file counts under its old name too.
+**What a pull request sweeps: nothing, one section, or everything** (Dec 4, 2026). The `changes`
+job lists the pull request's files and [`scripts/sweep-scope.mjs`](../scripts/sweep-scope.mjs)
+places each one against the import graph of `src/` and `shared/`:
+
+| Scope | When | Slices |
+|---|---|---|
+| none | every file is docs, `scripts/`, `.github/`, `supabase/`, a test, the changelog or `version.ts`, a Pages Function or `_redirects`, or code only `/admin` and the legal pages load | one, whose steps all skip |
+| `wpbl` | code that only WPBL's routes load (a page `App.tsx` routes to, or `WpblApp` and below) | 12 and extras, `--section wpbl` |
+| `mlb` | code that only MLB's routes load (`MlbStats`, the views `lazyViews.ts` routes to) | 7 and extras, `--section mlb` |
+| all | the shell (`main.tsx` and what it imports statically), both sections, or anything the script cannot place | 18 and extras |
+
+Code a section's folder holds is not that section's when the shell loads it from outside a router:
+MLB's player search runs in WPBL's search box and the portraits draw in its previews, so both sweep
+everything. A new folder counts as everything until the script says otherwise, and so do the sweep
+itself (`scripts/layout-sweep.mjs`, `scripts/shot.mjs`, `scripts/fixtures/`), the scope script and
+`ci.yml`. A renamed file counts under its old name too. Of 200 merged pull requests, 24 would have
+swept nothing and 16 WPBL alone. A narrowed sweep keeps each slice about four routes, so it is no
+faster on its own; what it saves is job slots, which the next pull request's sweep was queued for.
+The script fails toward sweeping, and what it cannot see (an import with a computed path, which the
+app does not use) is caught by the push to `main`, which always sweeps everything when it sweeps.
+`changes` prints the scope each file got.
 
 **A draft pull request runs `check` and no sweep** (Dec 4, 2026). The sweep takes 19 of the
 account's 20 job slots, so a draft opened early for its preview link held them all. Its `layout`
@@ -289,7 +304,8 @@ Flags worth knowing:
 | `--record --merge` | add what the named routes fetch to the fixture, at its own clock |
 | `--baseline` | fail only on findings not in the baseline file |
 | `--routes a,b` | only these routes (leading slash optional, for Git Bash) |
-| `--shard i/n` | every n-th route from the i-th (CI runs `1/18` to `18/18`) |
+| `--shard i/n` | every n-th route from the i-th (CI runs `1/18` to `18/18`, fewer for one section) |
+| `--section wpbl` | only that section's routes, from whichever list the pass sweeps; a slice left with none exits clean |
 | `--experiments` | with the experiments flag on; CI sweeps the flagged routes this way in the `layout extras` slice |
 | `--cpu 4` | slow Chrome down to CI's speed |
 | `--shots dir` | save the before and after frame of every case that shifts |
