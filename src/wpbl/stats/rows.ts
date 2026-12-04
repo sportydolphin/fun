@@ -16,11 +16,27 @@ import { matchesPositionFilter, type PositionFilter } from '../../league/positio
 import { matchesRosterFilter, type RosterFilter, type RosterStatus } from '../offseason2027'
 import type { Side, Totals, Mode } from './axes'
 import type { Row } from './shared'
+import { FIELD_POSITIONS, type FieldPosition } from '../derive/fielding'
+
+// The ledger's positions each filter covers. DH fields nowhere, so a DH filter reads zero innings,
+// which is the truth about the role.
+const FILTER_POSITIONS: Record<PositionFilter, readonly FieldPosition[]> = {
+  C: ['c'], '1B': ['1b'], '2B': ['2b'], '3B': ['3b'], SS: ['ss'], IF: ['1b', '2b', '3b', 'ss'],
+  OF: ['lf', 'cf', 'rf'], DH: [], P: ['p'], SP: ['p'], RP: ['p'],
+}
+
+/** Outs played at the positions a filter names, or at every position without one. With a filter
+ *  on, Inn is the playing time at that position, so "Catcher" sorted by Inn ranks the catching. */
+export function outsAt(outs: Partial<Record<FieldPosition, number>> | undefined, pos: PositionFilter | null): number {
+  if (!outs) return 0
+  const at = pos ? FILTER_POSITIONS[pos] : FIELD_POSITIONS
+  return at.reduce((n, p) => n + (outs[p] ?? 0), 0)
+}
 
 /** The table's rows, sorted: one per player on Players (any side), one per team on Teams. */
 export function buildRows({ mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams,
   teamById, teamId, qualified, qual, activeCol, sortAsc, onOpenPlayer, onOpenTeam, playerLink, lobByGameTeam,
-  games, scope, positionIndex, pos, teamDp, armCs, roster = null, rosterStatuses = null }: {
+  games, scope, positionIndex, pos, teamDp, armCs, fieldOutsBy = null, roster = null, rosterStatuses = null }: {
   mode: Mode
   side: Side
   players: WpblPlayer[]
@@ -48,6 +64,8 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   teamDp: Map<string, number> | null
   /** Runners thrown out per catcher, regular season, null until they are to hand. */
   armCs: Map<string, number> | null
+  /** Outs played at each position per player, regular season, null until they are to hand. */
+  fieldOutsBy?: Map<string, Partial<Record<FieldPosition, number>>> | null
   /** The 2027 roster filter and every player's status. A filter with no statuses yet lists nobody:
    *  StatsView draws the board's loading state until they land, so that is never on screen. */
   roster?: RosterFilter | null
@@ -85,6 +103,9 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         // Null until the play log or the stored seasons say, so the cell dashes. A team that has
         // turned none reads 0 once either has: the map only holds teams that turned one.
         totals.dpTurned = teamDp ? teamDp.get(team.id) ?? 0 : null
+        // A team's innings in the field are its innings pitched: every out recorded on defense.
+        totals.fieldOuts = scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope)
+          .reduce((n, l) => n + (l.outs ?? 0), 0)
         return {
           key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
           totals: withRecord(totals, team.id) as Totals, qualified: true,
@@ -151,7 +172,8 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         const sba = steals().byPlayer.get(s.player.id)
         // Throw-outs come from the WAR engine, which is regular season only.
         const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
-        const totals = { ...s.totals, catching: sba == null ? null : { sba, cs } }
+        const fieldOuts = scope === 'regular' && fieldOutsBy ? outsAt(fieldOutsBy.get(s.player.id), pos) : null
+        const totals = { ...s.totals, catching: sba == null ? null : { sba, cs }, fieldOuts }
         return { player: s.player, totals: totals as Totals, qualified: s.totals.g >= qual.minG }
       })
       : pitSeasons.map(s => ({ player: s.player, totals: s.totals as Totals, qualified: s.totals.outs >= qual.minOuts }))

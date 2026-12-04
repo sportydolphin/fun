@@ -1,5 +1,6 @@
 import type { RunnerEvent } from './baserunning.ts'
 import { countsInStandings, type SeasonGame } from '../../league/season.ts'
+import { sheetMatcher } from '../../lib/fuzzyName.ts'
 
 /**
  * Runs a catcher saved, or gave away, on steal attempts.
@@ -88,12 +89,13 @@ export function catcherIndex(
     }
     for (const [k, ids] of multi) {
       const gameId = k.slice(0, k.indexOf('|'))
-      const byName = new Map([...ids].map(id => [nameOf.get(id), id]))
+      // Spelled as the log spells it ("Emi Saki"), so matched the way `defenseIndex` matches.
+      const byName = sheetMatcher([...ids].flatMap(id => nameOf.has(id) ? [[nameOf.get(id)!, id] as const] : []))
       const switches: { seq: number; id: string }[] = []
       for (const p of rows.get(gameId) ?? []) {
         // The row is the fielding team's, but sits in the other team's half, so it is matched to
         // this team by the name being one of this team's candidates rather than by the row's team.
-        const id = byName.get(TO_CATCHER.exec(p.narrative!)![1].trim())
+        const id = byName(TO_CATCHER.exec(p.narrative!)![1].trim())
         if (id) switches.push({ seq: p.sequence, id })
       }
       const named = new Set(switches.map(s => s.id))

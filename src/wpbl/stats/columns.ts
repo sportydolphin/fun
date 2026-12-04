@@ -2,6 +2,7 @@ import { caughtStealingPct, fmtPct, fmtRate, type WpblFieldingTotals,
 } from '../stats'
 import type { EraBasis } from '../stats'
 import type { Col } from '../statColumns'
+import { outsToIp } from '../../league/innings'
 import type { Side } from './axes'
 
 // HIT_COLS and PIT_COLS live in statColumns.ts, where the search's answers read them too.
@@ -29,6 +30,9 @@ export const FLD_COLS: Col<WpblFieldingTotals>[] = [
   { key: 'cs',  label: 'CS',  value: t => t.catching?.cs ?? null, display: t => dash(t.catching?.cs) },
   { key: 'csPct', label: 'CS%', value: t => caughtStealingPct(t.catching), display: t => fmtPct(caughtStealingPct(t.catching)), rate: true },
   { key: 'g',   label: 'G',   value: t => t.g },
+  // Innings in the field, a third of the outs played there. On the IP scale ("12.2"), the way MLB
+  // prints a fielder's Inn, so a third of an inning never reads as a decimal.
+  { key: 'inn', label: 'Inn', value: t => t.fieldOuts ?? null, display: t => (t.fieldOuts == null ? '—' : outsToIp(t.fieldOuts)) },
 ]
 
 // The Leaders board's Range Runs card on the Fielding side: the WAR engine's range figure, which
@@ -82,6 +86,7 @@ const FLD_NAMES: Record<string, string> = {
   dp: 'Double plays turned', pb: 'Passed balls', sba: 'Stolen bases allowed while catching',
   cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate',
   g: 'Games played, in any role',
+  inn: 'Innings in the field, at the position filtered to',
 }
 
 const OVR_NAMES: Record<string, string> = {
