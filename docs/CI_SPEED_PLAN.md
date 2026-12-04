@@ -49,7 +49,9 @@ search pull request it would trade 17 minutes of extras for one more minute on e
    each slice starts a cold dev server (perhaps 30 seconds a slice); rerun a flaky job with
    `gh run rerun --failed` rather than pushing again, which reruns all twenty.
 
-6. **WebKit's desktop search speed is noisy on the runner.** On #427 it failed twice on one key each,
+6. **Done Dec 4, 2026: a slow phrase or pick is measured twice** (docs/CI.md, "Search speed"),
+   and each sweep step has ten minutes, so a pass that hangs costs ten minutes, not the job's thirty.
+   **WebKit's desktop search speed is noisy on the runner.** On #427 it failed twice on one key each,
    a different phrase each time ("most hr in a game" 264ms, then "whitmore 2 hit games" 304ms), and
    the rerun of the second gave 16ms; names that show nothing new swing too ("hunters" 40 to 112ms).
    Each costs a 20-minute rerun. Judge WebKit on the slowest key of two tries, or on p90 rather than
