@@ -56,6 +56,13 @@ Violating these creates real problems. Treat them as hard constraints.
   push to `main` is refused (the ruleset in [`.github/rulesets/`](.github/rulesets/)); only the
   scheduled jobs that commit generated files may push there. The pull request's title and body
   become the commit, so they follow the commit-message rule below. Commit and push only when asked.
+- **One pull request per change a reader would notice, and one in CI at a time.** A run takes all 20
+  of the account's job slots for about 17 minutes, so a second pull request waits behind the first
+  and every push restarts the run. Fold a change's own polish and fixes into its branch before it is
+  ready; run the tests, typecheck and the affected sweep locally first; open it as a draft
+  (`--draft`, no sweep) and `gh pr ready` it once; never push to a pull request whose CI is running
+  unless that run is already lost; rerun a flake with `gh run rerun --failed`. Separate pull
+  requests only for changes that could need reverting apart. [docs/CI_SPEED_PLAN.md](docs/CI_SPEED_PLAN.md).
 - **Comments and commit messages explain why, not what.** The diff already says what
   changed. Say what forced it, and what breaks if someone undoes it.
 - **Schema changes go through the migration runner.** New schema in

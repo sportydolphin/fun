@@ -44,6 +44,12 @@ minutes. Four paths in those folders always sweep: `scripts/layout-sweep.mjs`,
 `scripts/shot.mjs` (the extras slice runs it), `scripts/fixtures/`, and `.github/workflows/ci.yml`. Anything else, a new top-level folder included,
 counts as UI until the list says otherwise. A renamed file counts under its old name too.
 
+**A draft pull request runs `check` and no sweep** (Dec 4, 2026). The sweep takes 19 of the
+account's 20 job slots, so a draft opened early for its preview link held them all. Its `layout`
+check fails with "A draft is not swept" rather than passing on nothing; marking the pull request
+ready starts the sweep. Open a pull request as a draft (`gh pr create --draft`) while it is still
+changing, and mark it ready (`gh pr ready`) once, when it is done.
+
 **A push to `main` that a merged pull request made sweeps only if that pull request's sweep saw other
 code.** A pull request's run checks its branch merged onto `main` as it stood when the run began, so
 when the merge's parent had landed before the pull request's last passing run, the squash commit is
