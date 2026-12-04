@@ -33,6 +33,17 @@ tighten or extend what is there.
 - **MLB's constants table.** The shell's handful of MLB values (the accent, team ids, abbreviations,
   colors, the headshot URL) live in `mlb/shellConstants.ts`; importing them from `mlb/constants.ts`
   put that whole 24 KB file in the entry chunk (3.6 kB brotli, Dec 1, 2026).
+- **Popper, through MUI's Tooltip.** The toolbar bell's label and every `TapTip` (stat headers,
+  `InfoDot`) take Tooltip from [`src/ui/lazyTooltip.ts`](../src/ui/lazyTooltip.ts), which loads it
+  when the browser is idle or on the first hover, focus or tap; the anchor draws at once either way.
+  A static `Tooltip` import anywhere the first load reaches puts Popper back (Dec 2, 2026).
+- **The player card's tables.** Home's section heads and every tab's season menu draw from
+  [`src/ui/cardBase.tsx`](../src/ui/cardBase.tsx) (the type scale, `SectionHead`, `ShowMoreButton`,
+  `SeasonPicker`); importing them from `ui/playerCard.tsx` loaded the whole card. Together with
+  Popper, 6.8 kB brotli (Dec 2, 2026).
+- **Not worth splitting: `mlb/routes.ts`** (about 4 kB brotli). The shell needs nearly all of it at
+  once: `isMlbPath` runs every path parser, and the section switch's `href` is built from
+  `mlbUrlFor` as the toolbar renders.
 - **The font's unused OpenType features and weights under 300.** [`scripts/subset-inter.mjs`](../scripts/subset-inter.mjs)
   (`npm run subset-font`) says which features stay; a new `font-feature-settings` needs adding there.
   **A changed font file needs a new name.** `/fonts/*` is cached `immutable` for a year, so Cloudflare

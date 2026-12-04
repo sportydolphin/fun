@@ -1014,8 +1014,7 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
       // is neither, and a probe that runs mid-fade reports outlines that do not exist.
       await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
       for (const scheme of ['light', 'dark']) {
-        await page.emulateMedia({ colorScheme: scheme })
-        await page.waitForTimeout(300)
+        await showScheme(page, scheme)
         for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
         if (scheme === 'light') await page.addScriptTag({ content: AXE_SOURCE })
         const violations = await page.evaluate(async tags => {
@@ -1040,6 +1039,23 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
     await ctx.close()
   }
   return result
+}
+
+/**
+ * The page in one scheme, measured only once the app has drawn it. A fixed 300ms was too short for
+ * a heavy page on CI's runner: on `?season=all` at 375px the dark pass read the light theme's
+ * bottom-bar border (rgba(0, 0, 0, 0.44), 1.06:1) and its #1565c0 link, outlines and contrast that
+ * never exist (Dec 2026, on pull requests that touched neither). Measured there, the switch took
+ * 570 to 930ms at 4x CPU and up to 2.7s at 8x, so most dark passes on a heavy page were the light
+ * theme measured twice, and only a pass caught halfway failed. ThemeContext sets
+ * `data-theme` in an effect, so once it reads the scheme the new theme is committed; two frames
+ * then let it paint. A page without the attribute falls back to the old wait.
+ */
+async function showScheme(page, scheme) {
+  await page.emulateMedia({ colorScheme: scheme })
+  await page.waitForFunction(s => document.documentElement.dataset.theme === s, scheme, { timeout: 10_000 })
+    .catch(() => page.waitForTimeout(300))
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
 }
 
 /** A board's state as a reader sees it: every pressed control and every select's value, in the
@@ -1473,8 +1489,7 @@ async function runSearchStates(browser, width) {
       }
       await page.waitForTimeout(600)
       for (const scheme of ['light', 'dark']) {
-        await page.emulateMedia({ colorScheme: scheme })
-        await page.waitForTimeout(300)
+        await showScheme(page, scheme)
         const o = await page.evaluate(probeOverflow, false)
         for (const i of o.issues) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
         for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })

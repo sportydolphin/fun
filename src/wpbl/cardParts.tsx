@@ -1,8 +1,8 @@
 import { useDark } from '../ui/useDark'
 import { wpblAccentFg } from './constants'
-// The heading and show-more live in src/ui/playerCard.tsx since Oct 2026, shared with MLB's player
-// page; re-exported so nothing in the section changed its imports.
-export { SectionHead, ShowMoreButton, SECTION_CAPTION_SX } from '../ui/playerCard'
+// The heading and show-more are shared with MLB's player page since Oct 2026 and live in
+// src/ui/cardBase.tsx, apart from the card, because Home uses them too (Dec 2, 2026).
+export { SectionHead, ShowMoreButton, SECTION_CAPTION_SX } from '../ui/cardBase'
 
 // The three pieces every block on the player card shares: its heading, its show-more control,
 // and the color a good number is drawn in.

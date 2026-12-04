@@ -5,11 +5,12 @@
 // touching this file: register a source and it shows up here.
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Badge, Box, ClickAwayListener, IconButton, Paper, Tooltip, Typography } from '@mui/material'
+import { Badge, Box, ClickAwayListener, IconButton, Paper, Typography } from '@mui/material'
 // Filled variant, matching the rest of the toolbar (Brightness4/7, Search,
 // Close, AccountCircle). The `…None`/`…Outlined` glyphs are a lighter stroke
 // weight and read as a different icon set sitting next to them.
 import { Notifications, Close } from '@mui/icons-material'
+import { useLazyTooltip } from './ui/lazyTooltip'
 import { useAuth } from './AuthContext'
 import { pressable, FOCUS_RING } from './wpbl/ui'
 import {
@@ -50,6 +51,7 @@ export function NotificationBell({ onNavigate }: { onNavigate: (url: string) => 
   const { user } = useAuth()
   const { items, unread } = useNotifications()
   const [open, setOpen] = useState(false)
+  const Tooltip = useLazyTooltip()
 
   // Where the panel hangs from on a phone. The dropdown is anchored to the bell, which sits
   // in the middle of the toolbar: fine on desktop, but a fixed 300px panel whose right edge
@@ -117,6 +119,30 @@ export function NotificationBell({ onNavigate }: { onNavigate: (url: string) => 
     onNavigate(n.url)
   }
 
+  // The hover label loads after the page (lazyTooltip.ts), so the toolbar keeps Popper out of the
+  // first load. The button is the same element either way.
+  const button = (
+    <IconButton
+      size="small"
+      aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+      aria-expanded={open}
+      onClick={() => {
+        setOpen(o => !o)
+        // Opening the panel is the "I've seen these" signal.
+        if (!open && unread > 0) markAllRead()
+      }}
+      sx={{ color: 'text.secondary' }}
+    >
+      <Badge
+        badgeContent={unread}
+        max={9}
+        sx={{ '& .MuiBadge-badge': { bgcolor: '#ef4444', color: '#fff', fontSize: TYPE_SCALE.caption, minWidth: 15, height: 15 } }}
+      >
+        <Notifications />
+      </Badge>
+    </IconButton>
+  )
+
   return (
     <ClickAwayListener onClickAway={() => setOpen(false)}>
       <Box ref={anchorRef} sx={{ position: 'relative' }}>
@@ -124,27 +150,7 @@ export function NotificationBell({ onNavigate }: { onNavigate: (url: string) => 
             of the panel's own header and eats the click meant for Clear all, which lands
             directly under it. A label for a control the reader has already operated is noise
             anyway. */}
-        <Tooltip title={open ? '' : 'Notifications'}>
-          <IconButton
-            size="small"
-            aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(o => !o)
-              // Opening the panel is the "I've seen these" signal.
-              if (!open && unread > 0) markAllRead()
-            }}
-            sx={{ color: 'text.secondary' }}
-          >
-            <Badge
-              badgeContent={unread}
-              max={9}
-              sx={{ '& .MuiBadge-badge': { bgcolor: '#ef4444', color: '#fff', fontSize: TYPE_SCALE.caption, minWidth: 15, height: 15 } }}
-            >
-              <Notifications />
-            </Badge>
-          </IconButton>
-        </Tooltip>
+        {Tooltip ? <Tooltip title={open ? '' : 'Notifications'}>{button}</Tooltip> : button}
 
         {open && (
           <Paper elevation={8} role="dialog" aria-labelledby="notification-panel-title" sx={{

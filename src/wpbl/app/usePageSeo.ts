@@ -6,7 +6,7 @@ import {
   wpblGamePath,
   type WpblView,
 } from '../routes'
-import { wpblGameCard } from '../ogCard'
+import { wpblGameCard, wpblPlayerTitle } from '../ogCard'
 import { setDynamicSeo, wpblSeasonSeo, WPBL_ROUTES_SEASON } from '../../seo'
 import { currentSeason, seasonsOnRecord } from '../season'
 import { SEASON_VIEWS } from './snapshot'
@@ -53,7 +53,7 @@ export function usePageSeo({ active, detailPlayer, detailGame, players, games, t
       setDynamicSeo({
         path: wpblPlayerPath(detailPlayer, players),
         seo: {
-          title: `${detailPlayer.name} Stats ${yearWord}| WPBL | sportydolphin.fun`,
+          title: wpblPlayerTitle(detailPlayer.name, seasonNow),
           description:
             `${detailPlayer.name} of the ${club}: ${yearWord}Women's Pro Baseball League batting and pitching stats, game log, and season splits.`,
         },

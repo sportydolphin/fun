@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import type { GlossaryRule } from './league/glossary'
 import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath } from './wpbl/routes'
+import { EDGE_JSONLD_ID } from './wpbl/edgePage'
 import { MLB_CLUBS, MLB_TEAMS_BASE, MLB_VIEW_PATHS, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, mlbGamePkFromPath, mlbSeriesFromPath, mlbPostseasonSeasonFromPath } from './mlb/routes'
 
 const SITE = 'https://sportydolphin.fun'
@@ -566,6 +567,11 @@ export function useSeo(path: string) {
       if (!existing) document.head.appendChild(el)
     }
     document.getElementById(LD_ID)?.remove()
+    // The player page's Person markup comes from the edge (src/wpbl/edgePage.ts), in its own block
+    // so the line above leaves it alone while the reader stays on that page. Once they move
+    // anywhere else it describes the wrong page.
+    const edgeLd = document.getElementById(EDGE_JSONLD_ID)
+    if (edgeLd && edgeLd.dataset.path !== base) edgeLd.remove()
     if (seo.jsonLd) write(seo.jsonLd)
     // A route left before its markup arrives must not have it written over the next one.
     let current = true

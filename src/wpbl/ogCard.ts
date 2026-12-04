@@ -35,6 +35,7 @@ export interface WpblCardPlayer { id: string; name: string; position: string | n
 export interface WpblPlayerCard {
   title: string          // <title>: the browser tab and the search result
   ogTitle: string        // the unfurl's bold first line
+  subject: string        // "CF · Boston Hunters": the position and team, for the edge-rendered page
   description: string
   cardPath: string       // /cards/<slug>.webp, published by the build; may not exist
 }
@@ -50,11 +51,19 @@ export function wpblPlayerCard(
   // player ("RHP, UTL"), and "RHP, UTL, San Francisco Firebells" reads as one long list.
   const subject = [displayPosition(player.position, batting, games).label, teamName].filter(Boolean).join(' · ')
   return {
-    title: `${player.name}: WPBL stats | sportydolphin.fun`,
+    title: wpblPlayerTitle(player.name, cardSeason(games)),
     ogTitle: `${player.name} · ${subject}`,
+    subject,
     description: describeSeason(player, teamName, batting, pitching, games),
     cardPath: `/cards/${slugifyName(player.name)}.webp`,
   }
+}
+
+/** A player page's <title>, in one place for the edge and the app. They used to differ, so the HTML
+ *  Google read first and the page it rendered afterwards disagreed about what the page was called,
+ *  and "Lexi Hastings stats" matched neither as well as it matches this. */
+export function wpblPlayerTitle(name: string, season: number | null): string {
+  return `${name} Stats ${season != null ? `${season} ` : ''}| WPBL | sportydolphin.fun`
 }
 
 // The season line, told the way the player page tells it: lead with the skill the player is

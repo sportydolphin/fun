@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Box, Tooltip, useMediaQuery } from '@mui/material'
+import { Box, useMediaQuery } from '@mui/material'
 import type { Theme, SxProps } from '@mui/material'
 import { useShellZ } from './ModalShell'
+import { loadTooltip, useLazyTooltip } from './lazyTooltip'
 
 // Shared by both sections since Oct 2026, when the MLB player page took WPBL's stat tables, whose
 // every column header is one of these. src/wpbl/ui.tsx re-exports it, so WPBL's imports did not move.
@@ -47,6 +48,8 @@ export function TapTip({ title, children, sx, component, popperZIndex, ariaLabel
   tipSx?: SxProps<Theme>
 }) {
   const canHover = useMediaQuery('(hover: hover)')
+  // Loaded after the page (lazyTooltip.ts): the anchor draws at once and looks the same either way.
+  const Tooltip = useLazyTooltip()
   const [open, setOpen] = useState(false)
   const anchorRef = useRef<HTMLElement>(null)
   // What `open` was when the finger landed, read by the click that follows. React state is
@@ -102,6 +105,34 @@ export function TapTip({ title, children, sx, component, popperZIndex, ariaLabel
     }
   }, [canHover, open, closeAfterMs])
 
+  // Before the tooltip has loaded: a hover, focus or tap fetches it, and the open it asked for shows
+  // once it lands. The anchor also carries the name MUI's Tooltip gives a string title, so a screen
+  // reader hears the same thing either side of the load.
+  const beforeLoad = Tooltip ? {} : {
+    onPointerEnter: () => { void loadTooltip(); if (canHover) setOpen(true) },
+    onPointerLeave: canHover ? () => setOpen(false) : undefined,
+    onFocus: canHover ? () => { void loadTooltip(); setOpen(true) } : undefined,
+    onBlur: canHover ? () => setOpen(false) : undefined,
+    ...(typeof title === 'string' && !ariaLabel ? { 'aria-label': title } : {}),
+  }
+  // The tap is the touch stand-in for hover, on a device with no keyboard; with a pointer the
+  // tooltip opens on hover and focus, and an `ariaLabel` anchor is a focusable button.
+  const anchor = (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+    <Box
+      ref={anchorRef}
+      component={component}
+      {...beforeLoad}
+      onPointerDown={canHover ? undefined : () => { openAtPress.current = open; void loadTooltip() }}
+      onClick={canHover ? undefined : () => setOpen(!openAtPress.current)}
+      {...(ariaLabel ? { role: 'button', tabIndex: 0, 'aria-label': ariaLabel } : {})}
+      sx={{ cursor: 'help', ...sx }}
+    >
+      {children}
+    </Box>
+  )
+  if (!Tooltip) return anchor
+
   return (
     <Tooltip
       title={title} arrow slotProps={slotProps}
@@ -121,19 +152,7 @@ export function TapTip({ title, children, sx, component, popperZIndex, ariaLabel
       disableHoverListener={!canHover}
       disableFocusListener={!canHover}
     >
-      {/* The tap is the touch stand-in for hover, on a device with no keyboard; with a pointer the
-          tooltip opens on hover and focus, and an `ariaLabel` anchor is a focusable button. */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events */}
-      <Box
-        ref={anchorRef}
-        component={component}
-        onPointerDown={canHover ? undefined : () => { openAtPress.current = open }}
-        onClick={canHover ? undefined : () => setOpen(!openAtPress.current)}
-        {...(ariaLabel ? { role: 'button', tabIndex: 0, 'aria-label': ariaLabel } : {})}
-        sx={{ cursor: 'help', ...sx }}
-      >
-        {children}
-      </Box>
+      {anchor}
     </Tooltip>
   )
 }

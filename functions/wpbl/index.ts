@@ -30,12 +30,14 @@ import {
   wpblCompareSlugFromPath, findWpblComparePair, WPBL_COMPARE_BASE, wpblCompareCanonicalPath,
   wpblWatchVideoIdFromPath, wpblWatchVideoPath, WPBL_WATCH_PAGE,
   wpblPhotoIdFromPath, wpblPhotoPath, WPBL_PHOTOS_PAGE, isWpblPhotoTagPage, isWpblPhotoSubmitPage,
+  wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
+import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, jsonLdScript, type EdgeLink } from '../../src/wpbl/edgePage'
 import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCardPhoto, type WpblCompareSide } from '../../src/wpbl/ogCard'
 // The roster/schedule reads, SITE and Env live in shareEdge so this handler and the short-link
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
 // The tag rewrite is shared with the MLB section's function (src/lib/ogTags.ts).
-import { rewriteOgTags } from '../../src/lib/ogTags'
+import { rewriteOgTags, rewriteEdgeBody } from '../../src/lib/ogTags'
 import { readRosterEdge, readScheduleEdge, SITE, DATA_TIMEOUT_MS, type Env } from '../../src/wpbl/shareEdge'
 
 interface Ctx {
@@ -242,6 +244,20 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     return withCard(context, player.id, url)
   }
 
+  // The players index: the one page that links every player page, so it says so in its first
+  // HTML too. Without this the links exist only once the app has rendered, and a crawler that
+  // has not rendered yet sees no path from here to any player.
+  if (isWpblPlayersIndex(url.pathname) && !legacyPlayerId) {
+    let links: EdgeLink[] | null = null
+    try {
+      const roster = await readRosterEdge(env)
+      links = roster.map(p => ({ name: p.name, path: `${WPBL_PLAYERS_INDEX}/${wpblPlayerSlug(p, roster)}` }))
+    } catch { /* the page stands without the list */ }
+    const page = await next()
+    if (!links || !(page.headers.get('content-type') || '').includes('text/html')) return page
+    return rewriteEdgeBody(page, { canonical: `${SITE}${WPBL_PLAYERS_INDEX}`, h1: 'WPBL players', afterH1: wpblPlayersIndexHtml(links) })
+  }
+
   if (legacyPlayerId && UUID_RE.test(legacyPlayerId)) {
     // Hand the old URL's ranking signal to the new one. Best-effort: if the roster read
     // fails we simply serve the page as before rather than bouncing the reader nowhere.
@@ -326,11 +342,12 @@ async function withGameCard(
   if (!(page.headers.get('content-type') || '').includes('text/html')) return page
 
   const card = wpblGameCard(game, schedule.teams)
-  return rewriteOgTags(page, {
+  const canonical = `${SITE}/wpbl/games/${wpblGameSlug(game, schedule.teams, schedule.games)}`
+  return rewriteEdgeBody(rewriteOgTags(page, {
     ...card,
     // Canonical, not the URL as requested: a trailing slash or an old ?game= spelling must
     // not become the identity an unfurler or a crawler records for this page.
-    url: `${SITE}/wpbl/games/${wpblGameSlug(game, schedule.teams, schedule.games)}`,
+    url: canonical,
     // No per-game art, so index.html's default cover stays in place untouched. That is a
     // deliberate omission rather than a gap to fill later: a face is what people share, a
     // box score is not, and a generated image per game would be 41 of them a season for a
@@ -338,7 +355,7 @@ async function withGameCard(
     image: null,
     imageAlt: '',
     ogType: 'article',
-  })
+  }), { canonical, h1: card.ogTitle })
 }
 
 /** Fetch the page, then rewrite its Open Graph tags to describe this pair. Any failure in the
@@ -379,7 +396,17 @@ async function withCard(context: Ctx, playerId: string, url: URL): Promise<Respo
   } catch {
     card = null // stale id, database hiccup, timeout: the static card is a fine fallback
   }
-  return card ? rewriteOgTags(page, { ...card, ogType: 'profile' }) : page
+  if (!card) return page
+  const profile = {
+    name: card.name, subject: card.subject, description: card.description, url: card.url,
+    teamName: card.teamName, teamPath: card.teamPath, image: card.image, teammates: card.teammates,
+  }
+  return rewriteEdgeBody(rewriteOgTags(page, { ...card, ogType: 'profile' }), {
+    canonical: card.url,
+    jsonLdScript: jsonLdScript(wpblPlayerJsonLd(profile, SITE), new URL(card.url).pathname),
+    h1: card.name,
+    afterH1: wpblPlayerFallbackHtml(profile),
+  })
 }
 
 /** The site's real 404 page, with a real 404 status. */
@@ -401,7 +428,10 @@ async function notFound(context: Ctx): Promise<Response> {
 
 interface PlayerRow { id: string; name: string; position: string | null; team_id: string | null }
 interface TeamRow { id: string; city: string; name: string }
-interface Resolved extends WpblPlayerCard { url: string; image: string | null; imageAlt: string }
+interface Resolved extends WpblPlayerCard {
+  url: string; image: string | null; imageAlt: string
+  name: string; teamName: string; teamPath: string | null; teammates: EdgeLink[]
+}
 
 
 /** The two players' rows, teams and lines in one round of parallel reads: a pair costs the same
@@ -508,6 +538,15 @@ async function resolvePlayer(playerId: string, env: Env, url: URL): Promise<Reso
     url: `${SITE}/wpbl/players/${wpblPlayerSlug(player, roster)}`,
     image: await cardUrl(card.cardPath, env, url),
     imageAlt: `${player.name}, ${teamName}`,
+    name: player.name,
+    teamName,
+    teamPath: team ? wpblTeamPath(team, teams) : null,
+    // The current roster, which is what "teammates" means on a page read today.
+    teammates: team
+      ? roster.filter(p => p.team_id === team.id && p.id !== player.id)
+        .map(p => ({ name: p.name, path: `${WPBL_PLAYERS_INDEX}/${wpblPlayerSlug(p, roster)}` }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+      : [],
   }
 }
 

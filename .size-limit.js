@@ -28,8 +28,10 @@ export default [
   // a search few of them typed. `npm run analyze` lists what is in this load, largest first.
   // Lowered from 387 kB on Dec 1, 2026, to about 4% over the 366.7 kB measured once the search hook
   // and MLB's constants table left the first load (docs/LOADING.md), so the 17 kB they freed is not
-  // quietly spent by the next import.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '381 kB' },
+  // quietly spent by the next import. Lowered to 375 kB on Dec 2, 2026, about 4% over the 360.6 kB
+  // measured once Popper (MUI's Tooltip, now src/ui/lazyTooltip.ts) and the player card's tables
+  // (src/ui/cardBase.tsx) left it, for the same reason.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '375 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -44,5 +46,9 @@ export default [
   // search releases that day had used the rest: the palette's lazy chunk and each section's, so the
   // first load stayed at 377 kB of its 387. Raised to 1280 kB on Dec 2, when the Stats boards' batted-ball
   // columns took it 237 B over: the Stats tab's and the search box's lazy chunks, first load 368 kB of 381.
+  // Taking Tooltip out of the first load the same day added about 7 kB of its own: no new code, but the
+  // MUI internals Tooltip shares with lazy components (Transition, useSlot, useTimeout) left the shared
+  // chunk for small ones of their own, which compress worse and carry import glue. Readers fetch them
+  // only on the paths that use them, and the first load fell 6.8 kB.
   { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1280 kB' },
 ]
