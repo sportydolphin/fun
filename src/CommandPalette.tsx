@@ -667,7 +667,12 @@ const PALETTE_SX = {
     // landed, and its footer moved by up to 596px while a page loaded under it (Nov 30, 2026
     // sweep, `?search=` routes). A fixed height keeps the input, the footer and the preview card
     // still; the list scrolls inside it.
-    height: { xs: 'min(75vh, calc(100dvh - 24px))', sm: `min(${chromePx(560)}, 75vh)` },
+    // EXCEPT ON A PHONE, which has no footer or card to keep still: the box ends at its last row, up
+    // to the same cap. Held at full height, one answer floated at the top of a tall empty card with
+    // the page dimmed behind it (Dec 4, 2026 audit). Only the bottom edge moves; the field and the
+    // rows stay where they are.
+    height: { xs: 'auto', sm: `min(${chromePx(560)}, 75vh)` },
+    maxHeight: { xs: 'min(75vh, calc(100dvh - 24px))', sm: 'none' },
     borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column',
     width: `min(${chromePx(600)}, calc(100vw - 32px))`,
   },
