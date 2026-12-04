@@ -278,17 +278,25 @@ jobs:
           for i in $(seq 60); do curl -sf http://localhost:5173/ > /dev/null && exit 0; sleep 1; done
           cat vite.log; exit 1
 
+      # TEN MINUTES A PASS, about twice the slowest (Sweep in Firefox, 4.8 on Dec 4, 2026). On #421
+      # the first pass printed "Clean: 32 page loads." and then never exited, and the job sat 27
+      # minutes until its own limit (Dec 4); the cause is not known. A pass over its limit fails, so
+      # the check still goes red, but the passes after it still run: a hang costs ten minutes and the
+      # rest of the slice is still checked, not the job's thirty and nothing after the hang.
       - name: Sweep
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --shard "$SHARD/18"
 
       - name: Sweep with a second season
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --seasons --shard "$SHARD/18"
 
       # Firefox is the runner's own, driven over WebDriver BiDi; no loading-shift check there, since
       # its timing is Chrome's and the skeletons are the same markup in both.
       - name: Sweep in Firefox
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         # BY PATH: Playwright's moz-firefox channel looks only at /snap/bin/firefox on Linux, and the
         # runner's Firefox is not a snap, so every slice failed to launch (Dec 1, 2026).
@@ -298,20 +306,24 @@ jobs:
           npm run sweep -- --replay --baseline --browser firefox --shard "$SHARD/18"
 
       - name: Sweep zoomed in
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         run: npm run sweep -- --replay --baseline --zoom --shard "$SHARD/18"
 
       - name: Every page by keyboard
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard != 'extras' }}
         run: npm run sweep -- --replay --keyboard --shard "$SHARD/18"
 
       # The one place a flag-gated layout gets looked at. Name the routes that draw something
       # behind the flag; as of this writing that is the steal card on Run value, and nothing else.
       - name: Sweep with experiments on
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
         run: npm run sweep -- --replay --shift --baseline --shots sweep-shots --experiments --routes /wpbl/stats?board=runs
 
       - name: Filters survive a reload and Back
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.server.outcome == 'success' && matrix.shard == 'extras' }}
         run: npm run sweep -- --replay --behavior
 
@@ -344,6 +356,7 @@ jobs:
           cat preview.log; exit 1
 
       - name: Search speed
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: npm run sweep -- --replay --search-speed --base http://localhost:4173
 
@@ -351,12 +364,14 @@ jobs:
       # main-thread work. Firefox is the runner's own, found by path as in "Sweep in Firefox"; WebKit
       # is Playwright's build, installed here with the libraries it needs.
       - name: Search speed in Firefox
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
           npm run sweep -- --replay --search-speed --browser firefox --base http://localhost:4173
 
       - name: Search speed in WebKit
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           npx playwright-core install --with-deps webkit
@@ -365,6 +380,7 @@ jobs:
       # Every state the box can be in, at both widths and in both themes, checked as a page is; the
       # pictures are kept on every run, pass or fail, for a person to look over.
       - name: Search box states
+        timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' }}
         run: npm run sweep -- --replay --search-states --shots search-shots --base http://localhost:4173
 
