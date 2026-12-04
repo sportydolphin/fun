@@ -105,8 +105,10 @@
  *   npm run sweep -- --replay --behavior          # filters survive a reload and Back (CI's `layout extras`)
  *   npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173   # vite preview; about CI's speed
  *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
+ *   npm run sweep -- --replay --search-speed --timing-advisory --speed-report over.md   # a pull request's run
  *
- * Exits 1 when anything is reported. CI runs it on every pull request (the `layout` job).
+ * Exits 1 when anything is reported, except --search-speed timings under --timing-advisory. CI runs
+ * it on every pull request (the `layout` job).
  */
 
 import { chromium, firefox, webkit } from 'playwright-core'
@@ -269,6 +271,16 @@ const BEHAVIOR_BOARDS = [
 ]
 const BEHAVIOR = flag('behavior')
 const SEARCH_SPEED = flag('search-speed')
+// TIMING IS REPORTED, NOT FAILED, on a pull request (--timing-advisory, Dec 4, 2026). Of 47 red CI
+// attempts on Dec 2 to 4, 25 were a search-speed step, 17 of them nothing else, on keys that came in
+// at 16 to 24ms on the rerun of the same build; a pull request waited 20 minutes for each rerun. With
+// the flag, keys over their budget on both tries exit 0 and land in the job summary and in
+// --speed-report's file (which ci.yml posts on the pull request); a phrase with no rows, a pick never
+// ready, an error or a fixture miss still exits 1, since none of those is the runner. The nightly
+// run on `main` (search-speed.yml) leaves the flag off, so a real regression still goes red, within
+// a day and without holding anyone's pull request.
+const TIMING_ADVISORY = flag('timing-advisory')
+const SPEED_REPORT = opt('speed-report', '')
 // What readers type: names first, since they are most of the picks (ROADMAP-WPBL, "Search: what's
 // next" item 13), one with a slip in it (the forgiving pass), then the question shapes that run the
 // most readers: a ranking, a record, a player's question, a situation, a first.
@@ -1450,29 +1462,37 @@ async function retrySlow(browser, rows, picks) {
   }
 }
 
-/** The pick half of --search-speed. Returns the number of findings. */
-function reportSearchPicks(rows) {
+/**
+ * The pick half of --search-speed. Returns { timing, broken }: budgets over on both tries, and what
+ * no runner explains (an error, a page never ready). `table` collects the summary's rows.
+ */
+function reportSearchPicks(rows, table) {
   const b = PICK_BUDGET
   console.log(`\nSearch picks at ${CPU}x CPU, phone (budget: Enter to paint ${b.paint}ms, page ready ${b.ready}ms)`)
-  let problems = 0
+  let timing = 0
+  let broken = 0
   for (const r of rows) {
-    if (r.error) { console.log(`  ERROR ${r.q}: ${r.error}`); problems++; continue }
+    if (r.error) { console.log(`  ERROR ${r.q}: ${r.error}`); broken++; table.push({ over: true, what: `pick "${r.q}"`, numbers: `error: ${r.error}` }); continue }
     const over = pickOver(r)
-    problems += over.length
+    if (r.ready == null) broken++
+    timing += over.length - (r.ready == null ? 1 : 0)
+    const msd = v => (v == null ? 'never' : `${Math.round(v)}ms`)
+    table.push({ over: over.length > 0, what: `pick ${r.kind} "${r.q}"`, numbers: `paint ${msd(r.paint)}, ready ${msd(r.ready)}${r.firstTry ? ` (first try ${msd(r.firstTry.paint)}, ${msd(r.firstTry.ready)})` : ''}`, why: over.join(', ') })
     const ms = v => (v == null ? '   never' : `${String(Math.round(v)).padStart(5)}ms`)
     console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.kind.padEnd(7)} "${r.q}" → ${r.top || '(no row)'}: paint ${ms(r.paint)}  ready ${ms(r.ready)}${over.length ? `  (${over.join(', ')})` : ''}${firstTry(r, ['paint', 'ready'])}`)
   }
-  return problems
+  return { timing, broken }
 }
 
-/** The --search-speed report. Returns the number of findings. */
-function reportSearchSpeed(rows) {
+/** The --search-speed report, as reportSearchPicks: { timing, broken }, rows into `table`. */
+function reportSearchSpeed(rows, table) {
   const b = SEARCH_BUDGET
   console.log(`\nSearch speed in ${BROWSER} at ${CPU}x CPU, per key (budget: work ${b.work}ms, worst paint ${b.worst}ms, longest task ${b.longTask}ms)`)
-  let problems = 0
+  let timing = 0
+  let broken = 0
   let width = null
   for (const r of rows) {
-    if (r.error) { console.log(`  ERROR ${r.error}`); problems++; continue }
+    if (r.error) { console.log(`  ERROR ${r.error}`); broken++; table.push({ over: true, what: `${r.width}px`, numbers: `error: ${r.error}` }); continue }
     if (r.width !== width) { width = r.width; console.log(`\n  ${width < 768 ? 'Phone' : 'Desktop'}, ${width}px`) }
     // OPEN: "/" or the tap to the field on screen, after the preload. Shown, not judged: on live data
     // it is steady (146 to 154ms on a desktop, 265 to 364ms on a phone at 4x, Nov 30, 2026), but on
@@ -1483,10 +1503,30 @@ function reportSearchSpeed(rows) {
       continue
     }
     const over = speedOver(r)
-    problems += over.length
+    const noRows = over.includes('no rows')
+    if (noRows) broken++
+    timing += over.length - (noRows ? 1 : 0)
+    const key = v => (v == null ? '—' : `${Math.round(v)}ms`)
+    const was = r.firstTry ? ` (first try: worst ${key(r.firstTry.worst)}, work ${key(r.firstTry.work)})` : ''
+    table.push({ over: over.length > 0, what: `"${r.phrase}" at ${r.width}px`, numbers: `work ${key(r.work)}, p90 ${key(r.p90)}, worst ${key(r.worst)}, longest task ${key(r.longTask)}, ${r.answered} rows${was}`, why: over.join(', ') })
     console.log(`  ${over.length ? 'OVER' : 'ok  '}  ${r.phrase.padEnd(30)} work ${r.work == null ? '   —  ' : `${String(Math.round(r.work)).padStart(4)}ms`}  p90 ${String(Math.round(r.p90)).padStart(4)}ms  worst ${String(Math.round(r.worst)).padStart(4)}ms  longest task ${r.longTask == null ? '   —  ' : `${String(r.longTask).padStart(4)}ms`}  ${r.answered} rows${over.length ? `  (${over.join(', ')})` : ''}${firstTry(r, ['worst', 'work'])}`)
   }
-  return problems
+  return { timing, broken }
+}
+
+/**
+ * The --search-speed table as Markdown: every key into the job summary (GITHUB_STEP_SUMMARY, on CI),
+ * and the ones over budget into --speed-report's file, which ci.yml posts on the pull request. A
+ * clean engine adds nothing to that file, so an empty file means every engine was within budget.
+ */
+function writeSpeedMarkdown(table, { timing, broken }) {
+  const cell = t => String(t ?? '').replace(/\|/g, '\\|')
+  const head = `### Search speed in ${BROWSER} at ${CPU}x CPU`
+  const state = broken ? `${broken} finding(s) that are not timing, and ${timing} over budget` : timing ? `${timing} over budget on both tries` : 'every key within budget'
+  const rows = list => ['| | Key | Measured | Over on |', '|---|---|---|---|', ...list.map(r => `| ${r.over ? 'OVER' : 'ok'} | ${cell(r.what)} | ${cell(r.numbers)} | ${cell(r.why)} |`)].join('\n')
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${head}\n\n${state}.\n\n${rows(table)}\n\n`)
+  const over = table.filter(r => r.over)
+  if (SPEED_REPORT && over.length) fs.appendFileSync(SPEED_REPORT, `${head}: ${state}\n\n${rows(over)}\n\n`)
 }
 
 // ─── Keyboard ─────────────────────────────────────────────────────────────────
@@ -1850,8 +1890,21 @@ async function main() {
     await retrySlow(browser, rows, picks)
     await browser.close()
     if (RECORD) saveFixture()
-    const problems = reportSearchSpeed(rows) + reportSearchPicks(picks) + reportMisses()
+    const table = []
+    const keys = reportSearchSpeed(rows, table)
+    const pickFound = reportSearchPicks(picks, table)
+    const found = { timing: keys.timing + pickFound.timing, broken: keys.broken + pickFound.broken }
+    const misses = reportMisses()
+    if (misses) table.push({ over: true, what: 'fixture', numbers: `${misses} read(s) not in the fixture` })
+    found.broken += misses
+    writeSpeedMarkdown(table, found)
+    const problems = found.timing + found.broken
     console.log(problems ? `\n${problems} finding(s).` : '\nClean: every key within the budget.')
+    if (!found.broken && found.timing && TIMING_ADVISORY) {
+      // A GitHub annotation, so the run's page says so without opening the log.
+      console.log(`::warning title=Search speed in ${BROWSER}::${found.timing} key(s) over budget on both tries; reported, not failed (--timing-advisory). The nightly run on main is the one that fails.`)
+      process.exit(0)
+    }
     process.exit(problems ? 1 : 0)
   }
 

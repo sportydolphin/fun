@@ -62,6 +62,17 @@ search pull request it would trade 17 minutes of extras for one more minute on e
    "first grand slam" over on keys too, so the rise was the runners, not the pull requests. Locally
    in WebKit, before #428 and on #429 alike: 980 to 1,139ms. Probe before changing code.
 
+7. **Done Dec 4, 2026: timing stops holding merges.** The retry in item 6 was not enough: on
+   #439 WebKit's "sato" (208ms) and "kelsie whitmor" (216ms) were over on both tries, on a pull
+   request whose only search change was an unused function. Of 47 red attempts in the 60 pull
+   request runs of Dec 2 to 4, 25 were search speed (17 nothing else) and 10 the canceled-run
+   `layout` red; 10 were another sweep pass and 2 `check`. A pull request now reports its keys (job
+   summary and one comment, `--timing-advisory`) and `search-speed.yml` fails on them nightly on
+   `main`, with the same budgets and the same two tries. The summary job runs under `success() || failure()`,
+   so a canceled run is no longer a second red `layout`. docs/CI.md, "Search speed" and "The gate".
+   Next if reruns persist: "Every page by keyboard" on slice 10 failed 5 times in those runs, and
+   "Sweep with a second season" 14; whether those are noise or findings was not checked.
+
 Not worth it: running a slice's five passes side by side on one runner (the shift and speed checks
 are timing checks, and load makes them flaky); paid larger runners.
 
