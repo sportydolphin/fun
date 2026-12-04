@@ -1449,7 +1449,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     const grains = own.length >= 2 ? own.map(r => r.title.match(/^(.+) \((.+)\)$/)) : []
     const oneQuestion = grains.length && grains.every(m => m && m[1] === grains[0]![1]) ? grains[0]![1] : null
     const ownRows = own.map((r, i) => (oneQuestion ? { ...playerItem(r), shortTitle: grains[i]![2].charAt(0).toUpperCase() + grains[i]![2].slice(1) } : playerItem(r)))
-    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
+    // And while the section is still looking: a word Find left out may be a name the roster has not
+    // brought yet. "whitmore 2 hit games" on a first visit offered every player's 2-hit games, "not
+    // used: whitmore", until the roster landed (Dec 4, 2026 layout sweep).
+    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
     const seen = new Set<string>()
     const dated = datedScores(section, q)
     const pages: Item[] = [...(dated ? [dated] : []), ...sectionPages(section)]

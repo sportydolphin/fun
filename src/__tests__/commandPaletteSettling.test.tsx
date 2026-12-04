@@ -60,6 +60,14 @@ describe('while the answers arrive', () => {
     expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true')
   })
 
+  it('offers no Find reading that leaves out a word while the section is still looking', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching />)
+    await user.type(screen.getByRole('combobox'), 'whitmore 2 hit games')
+    await sleep(600)
+    expect(screen.queryByText(/not used:/)).not.toBeInTheDocument()
+  })
+
   // Dec 1, 2026: 10.4% of the prefixes the scorecard typed showed No match, nearly all a word or two
   // past text that had an answer. The answer stays up for those, and Enter opens it.
   it('keeps the answer to the words so far when new words find nothing yet', async () => {
