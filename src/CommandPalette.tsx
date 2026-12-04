@@ -117,6 +117,8 @@ interface Item {
   /** The finished question a row answers when it came from completing what was typed
    *  (`completeQuestion`): Tab writes it into the box, so the reader learns the phrase. */
   completes?: string
+  /** Across both columns of a grid group, for the row that ends it. */
+  span?: true
   /** Takes the row out of Recent: its ×, or Shift+Delete while it is lit. */
   onRemove?: () => void
   /** A miss's closest reading, with the word it left out: offered, but the text still counts as
@@ -670,6 +672,7 @@ const PALETTE_SX = {
   },
   '.cmdk-clear': { cursor: 'pointer', '&:hover': { color: 'error.main' } },
   '.cmdk-grid': { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } },
+  '.cmdk-span': { gridColumn: '1 / -1' },
   '.cmdk-contents': { display: 'contents' },
 } as const
 
@@ -1188,7 +1191,9 @@ export default function CommandPalette({ open, onClose, section, results: result
     // The headline few, then "?" for the rest: the empty box and a miss both end on these.
     const leadSuggestions: Item[] = [
       ...suggestionItems.filter((_, i) => EXAMPLES[section][i].lead),
-      { key: 'ex-?', kind: 'example' as const, title: '?', subtitle: 'All examples', icon: ic(Search),
+      // A ROW OF ITS OWN ACROSS BOTH COLUMNS. Titled "?" in one cell of the grid, it read as a stray
+      // glyph left over at the end (Dec 4, 2026 audit). Its key stays 'ex-?' for the pick counts.
+      { key: 'ex-?', kind: 'example' as const, title: 'All examples', icon: ic(Search), span: true,
         onOpen: () => { change('?'); inputRef.current?.focus() } },
     ]
     // "?" is a question about the box itself: the whole of the Suggestions list, with nothing else around it.
@@ -2060,7 +2065,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                     data-closest={item.closest ? '' : undefined}
                     data-related={item.related ? '' : undefined}
                     aria-label={item.shortTitle ? [item.title, item.subtitle].filter(Boolean).join(', ') : undefined}
-                    className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
+                    className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}${item.span ? ' cmdk-span' : ''}`}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
                     {...(link ? { href: link.href, onClick: link.onClick } : { onClick: () => pick(item) })}
