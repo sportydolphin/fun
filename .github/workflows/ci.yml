@@ -18,11 +18,18 @@ name: CI
 # Pull requests, and `main` itself: the scheduled jobs that commit generated files straight to
 # `main` (allowed by the ruleset) still get checked after the fact. A branch with no pull request
 # runs nothing, which is what keeps one change from running twice.
+#
+# A DRAFT PULL REQUEST RUNS `check` AND NO SWEEP. The account runs 20 jobs at once and a sweep is 19
+# of them, so a draft opened for its preview link used to hold every slot for 17 minutes while
+# another pull request's sweep waited. Marking it ready (`ready_for_review`, listed below because
+# the default triggers leave it out) starts the sweep. `layout` fails on a draft rather than passing
+# with nothing swept, so its check can never be the green that lets the pull request merge.
 
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -134,6 +141,7 @@ jobs:
     outputs:
       sweep: ${{ steps.files.outputs.sweep }}
       search: ${{ steps.files.outputs.search }}
+      draft: ${{ github.event.pull_request.draft == true }}
     steps:
       - id: files
         env:
@@ -155,6 +163,11 @@ jobs:
             fi
             echo "sweep=$sweep" | tee -a "$GITHUB_OUTPUT"
             echo "search=$sweep" | tee -a "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "${{ github.event.pull_request.draft }}" = true ]; then
+            echo "Draft: no sweep until it is marked ready."
+            echo "sweep=false" | tee -a "$GITHUB_OUTPUT"
+            echo "search=false" | tee -a "$GITHUB_OUTPUT"; exit 0
           fi
           gh api --paginate "repos/${{ github.repository }}/pulls/$PR/files" \
             --jq '.[] | .filename, (.previous_filename // empty)' > files.txt
@@ -380,8 +393,10 @@ jobs:
   # `always()` because a job whose needs failed is otherwise SKIPPED, and a skipped required check
   # counts as passing.
   layout:
-    needs: layout-shard
+    needs: [changes, layout-shard]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
+      - if: ${{ needs.changes.outputs.draft == 'true' }}
+        run: echo "A draft is not swept; mark it ready to run the sweep."; exit 1
       - run: test "${{ needs.layout-shard.result }}" = success
