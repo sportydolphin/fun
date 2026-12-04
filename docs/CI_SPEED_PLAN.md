@@ -64,3 +64,36 @@ Not worth it: running a slice's five passes side by side on one runner (the shif
 are timing checks, and load makes them flaky); paid larger runners.
 
 Measure 1 and 2 on one pull request before trusting the numbers above.
+
+## How changes flow (Dec 4, 2026)
+
+The run is long, but the cost that adds up is queuing: on Dec 2 to 3 nine search pull requests ran
+one after another, each 17 minutes, several of them fixes to the one before. The account runs 20
+jobs at once and a run is 20, so a second pull request in CI waits a whole run.
+
+1. **One pull request per change a reader would notice.** Its polish, follow-up fixes and fixture
+   updates go on its branch before it is ready, not into the next pull request. Split only what
+   could need reverting apart. Not bigger for its own sake: a large diff is harder to review and
+   one red check holds all of it.
+2. **Local checks first.** The tests, typecheck, lint and the sweep for the routes a change touches
+   (`npm run sweep -- --routes ...`), so CI confirms rather than discovers.
+3. **Draft until done.** `gh pr create --draft` runs `check` and no sweep (ci.yml); `gh pr ready`
+   starts the sweep once. A preview link no longer costs the 20 slots.
+4. **No pushes into a running CI.** The run in progress is canceled and starts over. Batch fixes
+   and push once, unless the run is already failing.
+5. **One pull request in CI at a time.** The next one waits as a draft or a local branch.
+6. **Flakes rerun, not repush:** `gh run rerun <run> --failed`.
+
+Outside the repository, one paid option and one free one:
+
+- **GitHub Pro** ($4 a month) raises the limit to 40 jobs at once (Team 60), so two pull requests
+  run side by side instead of one queuing behind the other. It does not make one run faster.
+  The owner's call.
+- **A merge queue** batches pull requests and tests them together, but GitHub offers it only in
+  repositories owned by an organization (a free one counts). Moving the repository to an
+  organization would mean reconnecting Cloudflare Pages, the deploy key, the ruleset and the
+  secrets; not worth it at one pull request at a time.
+
+If queuing is still the cost after this, sweep only the routes a change can reach (Vite's module
+graph), knowing shared UI reaches every route.
+
