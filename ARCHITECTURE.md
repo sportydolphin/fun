@@ -230,7 +230,9 @@ flowchart LR
   replays each team-game's defense from the box score's starting positions and the log's
   substitution rows, matching the log's spellings to the sheet loosely (`sheetMatcher` in
   `src/lib/fuzzyName.ts`); `details.fielders` (`wpbl_play_details.fielders`, written by the resolver
-  only for a team-game whose RetroWPBL lineup is consistent) answers over it. Against RetroWPBL's
+  only for a team-game whose RetroWPBL lineup is consistent) answers over it. Only the season job reads that column
+  (`DETAIL_SELECT_WITH_FIELDERS`): it is about 1 MB a season, and in the browser's play log it put
+  the search box over its WebKit speed bar, so a page computing fielding itself uses the replay. Against RetroWPBL's
   2026 the replay alone agrees on 99.4% of fielder-plays. Every out is credited to the nine on the
   field, which is WAR's fielding playing time and the Fielding board's Inn (`fieldOuts` on the stored
   value row, version 8).

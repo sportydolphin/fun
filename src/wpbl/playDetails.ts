@@ -9,7 +9,17 @@
 // stored GB% and one built in the browser come from the same join.
 import type { PlayDetails, PlayFielders } from '../league/types'
 
-export const DETAIL_SELECT = 'game_id,sequence,batted_ball,pickoffs_1b,pickoffs_2b,pickoffs_3b,runner_going,auto_balls,auto_strikes,fielders'
+export const DETAIL_SELECT = 'game_id,sequence,batted_ball,pickoffs_1b,pickoffs_2b,pickoffs_3b,runner_going,auto_balls,auto_strikes'
+/**
+ * The same, with RetroWPBL's defense on each plate appearance, for the season job alone.
+ *
+ * NOT IN THE BROWSER'S PLAY LOG. Eight player ids a plate appearance came to about 1 MB of JSON a
+ * season, a third again on top of the log, on every page that reads it (Dec 4, 2026: the search
+ * box's speed check in WebKit went over on three tries running). Only WAR's fielding and Inn read
+ * it, and the boards take both from the stored rows; a page that computes them itself, before the
+ * job has run, falls back to the feed's replay (`defenseIndex`), which agrees on 99.4%.
+ */
+export const DETAIL_SELECT_WITH_FIELDERS = `${DETAIL_SELECT},fielders`
 export type DetailRow = { game_id: string; sequence: number; batted_ball: PlayDetails['battedBall'];
   pickoffs_1b: number; pickoffs_2b: number; pickoffs_3b: number; runner_going: number; auto_balls: number; auto_strikes: number
   fielders?: PlayFielders | null }
