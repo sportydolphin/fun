@@ -571,6 +571,11 @@ export default function WpblStatsView({
   const armCs = useMemo(
     () => (valueSeasons && valueSeasons.length > 0 ? new Map(valueSeasons.map(s => [s.player.id, s.totals.armCs])) : null),
     [valueSeasons])
+  // Inn: a stored row from before version 8 carries no `fieldOuts`, and is never read (the version
+  // check), so an empty map here means the plays are to hand and nobody played the field.
+  const fieldOutsBy = useMemo(
+    () => (valueSeasons && valueSeasons.length > 0 ? new Map(valueSeasons.map(s => [s.player.id, s.totals.fieldOuts ?? {}])) : null),
+    [valueSeasons])
   const teamDp = useMemo(
     () => (side !== 'fielding' ? null : stored ? stored.teamDp(scope) : rvPlays?.length ? teamDoublePlays(rvPlays, games, scope) : null),
     [side, stored, rvPlays, games, scope])
@@ -893,8 +898,8 @@ export default function WpblStatsView({
   const builtRows = useMemo<Row[]>(() => buildRows({
     mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId,
     qualified, qual, activeCol, sortAsc, onOpenPlayer: openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope,
-    positionIndex, pos: posOn, teamDp, armCs, roster: rosterOn, rosterStatuses: rosterMap,
-  }), [mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, rosterOn, rosterMap])
+    positionIndex, pos: posOn, teamDp, armCs, fieldOutsBy, roster: rosterOn, rosterStatuses: rosterMap,
+  }), [mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
   // THE LIST DROPS A ROW WITH NO NUMBER FOR ITS ONE STAT. It shows that stat alone, so a pitcher
   // with no WAR was a name beside a dash, and with ten of them the board's tail was a column of
   // dashes. The table keeps them: there the row has fifteen other columns to read.

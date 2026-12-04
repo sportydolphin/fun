@@ -226,6 +226,14 @@ flowchart LR
   stored season rows (`batted` on the counts, version 7) and the lines path alike; the season job
   reads `wpbl_play_details` through the same join (`src/wpbl/playDetails.ts`), and the stamp view
   covers its columns, never `resolved_at`, which every resolver run rewrites.
+  **Who stood where** (Dec 4, 2026): `defenseIndex` in [`derive/fielding.ts`](src/wpbl/derive/fielding.ts)
+  replays each team-game's defense from the box score's starting positions and the log's
+  substitution rows, matching the log's spellings to the sheet loosely (`sheetMatcher` in
+  `src/lib/fuzzyName.ts`); `details.fielders` (`wpbl_play_details.fielders`, written by the resolver
+  only for a team-game whose RetroWPBL lineup is consistent) answers over it. Against RetroWPBL's
+  2026 the replay alone agrees on 99.4% of fielder-plays. Every out is credited to the nine on the
+  field, which is WAR's fielding playing time and the Fielding board's Inn (`fieldOuts` on the stored
+  value row, version 8).
   **Direction** (Dec 2, 2026): the play log also carries each batted ball's direction from the
   batter's side (`withDirections` in `src/wpbl/derive/spray.ts`, the spray chart's zones sided by
   the roster's `bats`), so Find asks `pull`, `ctr` and `oppo` and sums `pulls`, `ctrs` and
@@ -490,7 +498,7 @@ flowchart TB
         t_fanphoto["wpbl_fan_photos + wpbl_photo_subjects<br/>+ wpbl_photo_figures + wpbl_photo_categories<br/>+ wpbl_photo_contributors<br/>(fan photos tagged by subject; approved-only; contributors owner-only)"]
         t_gdet["wpbl_game_details<br/>(RetroWPBL: first pitch, length, crew, weather)"]
         t_retro["wpbl_retro_records + wpbl_retro_players + wpbl_retro_events<br/>(RetroWPBL event files as written, their ids to ours,<br/>and Chadwick's cwevent fields; service-only, never rendered)"]
-        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes)"]
+        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes,<br/>the defense behind the pitcher)"]
         t_trackwatch["wpbl_tracking_watch<br/>(TrackMan watermark, one row)"]
         t_runenv["wpbl_run_environment<br/>(priced wOBA/FIP weights, one row)"]
         t_pseasons["wpbl_player_seasons<br/>(every player's season totals + WAR, per year and slice)<br/>+ wpbl_player_season_stamp (VIEW: inputs' fingerprint)"]

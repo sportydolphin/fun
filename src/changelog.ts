@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.310.0',
+    date:    '2026-12-04',
+    changes: [
+      {
+        short: 'WPBL Stats: innings in the field',
+        full:  'The Fielding table has Inn, each player\'s innings in the field. With a position picked, it is the innings at that position, so Catcher sorted by Inn ranks who caught the most.',
+      },
+      {
+        short: 'WPBL fielding: who stood where, more often right',
+        full:  'Substitutions spelled differently in the play-by-play than in the box score ("Val Perez", "Emi Saki") are now followed, and RetroWPBL\'s lineups settle the rest where they have the game. Fielding runs and WAR move a little for the players this touched.',
+      },
+    ],
+  },
+  {
     version: '1.309.0',
     date:    '2026-12-04',
     changes: [

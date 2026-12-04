@@ -77,6 +77,74 @@ describe('defenseIndex', () => {
   it('answers only for the team whose sheet the name is on', () => {
     expect(at('g', 'BOS', 'ss', 13)).toBe(null)
   })
+
+  // Each of these left a position blank for the rest of a 2026 game, measured against RetroWPBL.
+  it('finds a name the play log spells differently from the box score', () => {
+    const ps = [{ id: 'v', name: 'Valerie Pérez' }, { id: 's', name: 'Emi Saiki' }, { id: 'k1', name: 'Rakyung Kim' },
+      { id: 'k2', name: 'Hyeonah Kim' }]
+    const ls = [
+      { game_id: 'g', team_id: 'NY', player_id: 'v', position: '3b/ss' },
+      { game_id: 'g', team_id: 'NY', player_id: 's', position: 'ss/p' },
+      { game_id: 'g', team_id: 'NY', player_id: 'k1', position: 'lf' },
+      { game_id: 'g', team_id: 'NY', player_id: 'k2', position: 'c' },
+    ]
+    const f = defenseIndex(ls, [
+      { game_id: 'g', sequence: 4, narrative: 'Val Perez to ss.' },
+      { game_id: 'g', sequence: 5, narrative: 'Emi Saki to p.' },
+      { game_id: 'g', sequence: 6, narrative: 'Kim to 1b.' },
+    ], ps)
+    expect(f('g', 'NY', 'ss', 3)).toBe('s')
+    expect(f('g', 'NY', 'ss', 6)).toBe('v')
+    expect(f('g', 'NY', '3b', 6)).toBe(null)
+    // One word two players share is nobody.
+    expect(f('g', 'NY', 'lf', 7)).toBe('k1')
+  })
+
+  it('reads "to POS for Y" as entering, whatever position the line begins with', () => {
+    // Madison Willan, Aug 15: in at second for a pinch hitter, later to short. Her line reads "ss",
+    // and she is no second starting shortstop.
+    const ps = [{ id: 'i', name: 'Keira Izumi' }, { id: 'w', name: 'Madison Willan' }, { id: 'r', name: 'Jacqui Reynolds' }]
+    const ls = [
+      { game_id: 'g', team_id: 'NY', player_id: 'i', position: 'ss/p' },
+      { game_id: 'g', team_id: 'NY', player_id: 'w', position: 'ss' },
+      { game_id: 'g', team_id: 'NY', player_id: 'r', position: 'ph' },
+    ]
+    const f = defenseIndex(ls, [
+      { game_id: 'g', sequence: 50, narrative: 'Jacqui Reynolds pinch hit for Someone Else.' },
+      { game_id: 'g', sequence: 55, narrative: 'Madison Willan to 2b for Jacqui Reynolds.' },
+      { game_id: 'g', sequence: 84, narrative: 'Madison Willan to ss.' },
+      { game_id: 'g', sequence: 87, narrative: 'Keira Izumi to p.' },
+    ], ps)
+    expect(f('g', 'NY', 'ss', 10)).toBe('i')
+    expect(f('g', 'NY', '2b', 60)).toBe('w')
+    expect(f('g', 'NY', 'ss', 90)).toBe('w')
+  })
+
+  it('keeps a starter who was batted for before a row of their own', () => {
+    // Aug 1: "Villareal pinch hit for Amira Hondras", then Hondras pinch hitting back. She started.
+    const ps = [{ id: 'h', name: 'Amira Hondras' }, { id: 'v', name: 'Isabella Villarreal' }]
+    const ls = [
+      { game_id: 'g', team_id: 'LA', player_id: 'h', position: '2b' },
+      { game_id: 'g', team_id: 'LA', player_id: 'v', position: 'ph' },
+    ]
+    const f = defenseIndex(ls, [
+      { game_id: 'g', sequence: 92, narrative: 'Isabella Villareal pinch hit for Amira Hondras.' },
+      { game_id: 'g', sequence: 93, narrative: 'Amira Hondras pinch hit for Isabella Villareal.' },
+    ], ps)
+    expect(f('g', 'LA', '2b', 10)).toBe('h')
+  })
+
+  it("takes RetroWPBL's defense over the replay, and its nearest row across a play with no change", () => {
+    const retro = { team: 'SF', c: 'e', '1b': 'x', '2b': 'x', '3b': 'x', ss: 'Z', lf: 'x', cf: 'x', rf: 'x' }
+    const f = defenseIndex(lines, [
+      ...plays,
+      { game_id: 'g', sequence: 6, narrative: 'Ann Short grounded out (0-0).', details: { fielders: retro } },
+    ], players)
+    expect(f('g', 'SF', 'ss', 6)).toBe('Z')
+    expect(f('g', 'SF', 'ss', 8)).toBe('Z')     // a steal at 8: nothing changed since 6
+    expect(f('g', 'SF', 'ss', 13)).toBe('c')    // rows at 10 to 12 changed the defense: the replay
+    expect(f('g', 'BOS', 'ss', 6)).toBe(null)
+  })
 })
 
 describe('fieldingLedger', () => {

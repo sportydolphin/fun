@@ -3,7 +3,7 @@ import { winProbModel, wpaLeaders } from './winProbability'
 import { leverageLines, leverageModel } from './leverage'
 import { baserunningEvents, baserunningLeaders, runnerIds } from './baserunning'
 import { catcherArmLeaders, catcherIndex } from './catching'
-import { defenseIndex, fieldingLedger } from './fielding'
+import { defenseIndex, fieldingLedger, type FieldPosition } from './fielding'
 import { warSeason, type WarSeason } from './war'
 import { inheritedRunners } from './inherited'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
@@ -63,6 +63,9 @@ export interface WpblValueTotals {
    *  Optional because stored rows written before version 6 do not carry them. */
   ir?: number
   irs?: number
+  /** Outs the defense recorded with them at each position, from the fielding ledger: the playing
+   *  time in the field, innings being a third of it. Optional because rows before version 8 lack it. */
+  fieldOuts?: Partial<Record<FieldPosition, number>>
 }
 
 export interface PlayerValueSeason<P> { player: P; totals: WpblValueTotals }
@@ -161,6 +164,12 @@ export function playerValueSeasons(
   }
   for (const a of arm) {
     const r = row(a.playerId); if (r) { r.armAtt += a.attempts; r.armCs += a.cs }
+  }
+  for (const c of ledger.cells) {
+    if (c.outs <= 0) continue
+    const r = row(c.playerId); if (!r) continue
+    const f = (r.fieldOuts ??= {})
+    f[c.pos] = (f[c.pos] ?? 0) + c.outs
   }
 
   return {

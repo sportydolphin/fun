@@ -162,7 +162,13 @@ export interface PlayDetails {
   /** Balls and strikes the umpire called without a pitch (pitch-clock violations and the like). */
   autoBalls: number
   autoStrikes: number
+  /** The defense behind the pitcher when the plate appearance ended, by position, with the fielding
+   *  team; absent where the source has no lineup it can stand behind. */
+  fielders?: PlayFielders
 }
+
+/** Who stood at each position behind the pitcher, for one team at one play. */
+export type PlayFielders = { team: string } & Record<'c' | '1b' | '2b' | '3b' | 'ss' | 'lf' | 'cf' | 'rf', string>
 
 /** What one pitch was, whatever letter a league spells it with. */
 export type PitchKind = 'ball' | 'called' | 'swinging' | 'foul' | 'inplay' | 'hbp'

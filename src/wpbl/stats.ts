@@ -189,6 +189,10 @@ export interface WpblFieldingTotals {
   catching?: CatcherRunningGame | null
   /** Double plays a TEAM turned, on a team row. `dp` there would count each fielder on the play. */
   dpTurned?: number | null
+  /** Outs played in the field, from the WAR engine's fielding ledger: at the position the board's
+   *  filter names, or everywhere without one. Regular season only, like that engine; null where it
+   *  is not to hand. Only the Fielding board fills it in. */
+  fieldOuts?: number | null
 }
 
 export interface CatcherRunningGame {

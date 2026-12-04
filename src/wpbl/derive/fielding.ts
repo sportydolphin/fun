@@ -5,6 +5,8 @@ import type { RunnerEvent } from './baserunning.ts'
 import { isPlateAppearance, PITCH_CODES } from '../league.ts'
 import { scopedLines, type SeasonScope, type WpblSeasonGame } from '../season.ts'
 import type { WpblRunValuePlay } from '../types'
+import { sheetMatcher } from '../../lib/fuzzyName'
+import type { PlayFielders } from '../../league/types'
 
 /**
  * The defensive half of WAR, as a ledger: every player's season at every position, in raw runs.
@@ -59,14 +61,14 @@ const isFieldPos = (t: string): t is FieldPosition => (FIELD_POSITIONS as readon
 // A play that merely ends "to 1b" ("grounded out ss to 1b") also matches, but what precedes it is
 // then a sentence rather than a name on the sheet, and it is dropped where the name is looked up.
 // DH is read too, though nobody fields there: a fielder moving to it leaves their position empty.
-const TO_POSITION = /^\s*(.+?) to (p|c|1b|2b|3b|ss|lf|cf|rf|dh)(?: for .+?)?\.?\s*$/
-const PINCH = /^\s*(.+?) pinch (?:hit|ran) for .+?\.?\s*$/
+const TO_POSITION = /^\s*(.+?) to (p|c|1b|2b|3b|ss|lf|cf|rf|dh)( for .+?)?\.?\s*$/
+const PINCH = /^\s*(.+?) pinch (?:hit|ran) (for .+?)\.?\s*$/
 
 export type FielderAt = (gameId: string, teamId: string, pos: FieldPosition, sequence: number) => string | null
 
 /** A box-score line with its position and a play with its narrative, as this module reads them. */
 type Line = CatcherSourceLine
-type Play = Pick<WpblRunValuePlay, 'game_id' | 'sequence' | 'narrative'>
+type Play = Pick<WpblRunValuePlay, 'game_id' | 'sequence' | 'narrative'> & { details?: { fielders?: PlayFielders } }
 
 /**
  * Who played each position for a team at each play.
@@ -80,6 +82,13 @@ type Play = Pick<WpblRunValuePlay, 'game_id' | 'sequence' | 'narrative'>
  * Every "X to POS" row after that puts X at POS from the next play on, and takes X off wherever
  * they were. The row sits in the other team's half (a team changes its defense while the other
  * one bats), so it is matched to a team by the name being on that team's sheet that game.
+ *
+ * RETROWPBL OVER THE FEED. Where a play carries RetroWPBL's defense (`details.fielders`), that
+ * answers; the replay above answers everywhere else. The feed comes first because RetroWPBL
+ * arrives days after a game and readers want the figures that night. Against RetroWPBL's 2026,
+ * the replay agrees on 99.4% of fielder-plays and leaves 0.15% unknown; the rest are 8 games
+ * where the box score and RetroWPBL disagree about who stood where, and RetroWPBL is the one
+ * reviewed against video.
  */
 export function defenseIndex(
   lines: readonly Line[],
@@ -87,24 +96,34 @@ export function defenseIndex(
   players: readonly { id: string; name: string }[],
 ): FielderAt {
   const nameOf = new Map(players.map(p => [p.id, p.name.trim()]))
-  // Per game: name to [team, id], from that game's box score.
-  const sheet = new Map<string, Map<string, { team: string; id: string; first: string }>>()
+  // Per game: each name on that game's box score, with the player's team, id and first position.
+  type Who = { team: string; id: string; first: string }
+  const entries = new Map<string, Map<string, Who>>()
   for (const l of lines) {
     if (!l.team_id) continue
     const name = nameOf.get(l.player_id)
     if (!name) continue
-    const m = sheet.get(l.game_id) ?? new Map()
+    const m = entries.get(l.game_id) ?? new Map<string, Who>()
     // A name on both sheets (it has happened once, a traded player) cannot be told apart by name.
     m.set(name, m.has(name) ? { team: '', id: '', first: '' } : {
       team: l.team_id, id: l.player_id, first: (l.position ?? '').toLowerCase().split('/')[0].trim(),
     })
-    sheet.set(l.game_id, m)
+    entries.set(l.game_id, m)
   }
+  const sheet = new Map([...entries].map(([g, m]) => [g, { all: m, find: sheetMatcher([...m]) }]))
 
   // Per game, in order: who moved where, and each player's first row.
   type Move = { seq: number; team: string; id: string; pos: FieldPosition | 'dh' }
   const moves = new Map<string, Move[]>()
-  const firstRow = new Map<string, { pos: string | null }>()  // `${game}|${id}`
+  // `entered`: the first row brought them into the game (a pinch row, or "to POS for Y"), so they
+  // did not start, whatever their box-score position begins with. A bare "to POS" moves someone
+  // already playing. Until Dec 4, 2026 only the position was compared, so Madison Willan, in "to 2b
+  // for Jacqui Reynolds" and later "to ss", was read as a second starting shortstop and the
+  // position went blank for the whole game.
+  // `out` before any row of their own: someone was sent in for them, so they were playing. Aug 1
+  // has "Isabella Villareal pinch hit for Amira Hondras" and then Hondras pinch hitting back, and
+  // Hondras, who started at second, would otherwise read as having entered on that row.
+  const firstRow = new Map<string, { pos: string | null; entered: boolean; out?: true }>()  // `${game}|${id}`
   const sorted = [...plays].sort((a, b) => (a.game_id < b.game_id ? -1 : a.game_id > b.game_id ? 1 : a.sequence - b.sequence))
   for (const p of sorted) {
     if (!p.narrative) continue
@@ -112,10 +131,15 @@ export function defenseIndex(
     if (!m) continue
     const to = TO_POSITION.exec(p.narrative)
     const pinch = to ? null : PINCH.exec(p.narrative)
-    const who = m.get(((to ?? pinch)?.[1] ?? '').trim())
+    const written = ((to ?? pinch)?.[1] ?? '').trim()
+    const replaced = (to?.[3] ?? pinch?.[2] ?? '').replace(/^\s*for\s+/, '').trim()
+    const gone = replaced ? m.find(replaced) : null
+    if (gone?.id && !firstRow.has(`${p.game_id}|${gone.id}`)) firstRow.set(`${p.game_id}|${gone.id}`, { pos: null, entered: false, out: true })
+    // "grounded out ss to 1b" matches TO_POSITION too; a sentence is no name, exact or fuzzy.
+    const who = written ? m.find(written) : null
     if (!who || !who.id) continue
     const k = `${p.game_id}|${who.id}`
-    if (!firstRow.has(k)) firstRow.set(k, { pos: to ? to[2] : null })
+    if (!firstRow.has(k)) firstRow.set(k, { pos: to ? to[2] : null, entered: !!pinch || !!to?.[3] })
     if (to) {
       const arr = moves.get(p.game_id) ?? []
       arr.push({ seq: p.sequence, team: who.team, id: who.id, pos: to[2] as FieldPosition | 'dh' })
@@ -125,12 +149,12 @@ export function defenseIndex(
 
   // The starting defense per team-game.
   const start = new Map<string, Map<FieldPosition, string | null>>()
-  for (const [gameId, m] of sheet) {
+  for (const [gameId, { all: m }] of sheet) {
     for (const who of m.values()) {
       if (!who.id || !isFieldPos(who.first)) continue
       const first = firstRow.get(`${gameId}|${who.id}`)
-      // Entered at this position, by a pinch row before it or a row putting them here.
-      if (first && (first.pos === null || first.pos === who.first)) continue
+      // Entered the game, or their first row put them at the very position their line begins with.
+      if (first && !first.out && (first.entered || first.pos === null || first.pos === who.first)) continue
       const k = `${gameId}|${who.team}`
       const d = start.get(k) ?? new Map<FieldPosition, string | null>()
       d.set(who.first, d.has(who.first) ? null : who.id)
@@ -138,8 +162,39 @@ export function defenseIndex(
     }
   }
 
+  // RetroWPBL's defense, per team-game in order, where the resolver wrote one.
+  const retro = new Map<string, { seq: number; f: PlayFielders }[]>()
+  for (const p of sorted) {
+    const f = p.details?.fielders
+    if (!f) continue
+    const k = `${p.game_id}|${f.team}`
+    const arr = retro.get(k) ?? []
+    arr.push({ seq: p.sequence, f }); retro.set(k, arr)
+  }
+  // Whether the team changed its defense between two plays: a move at `seq` applies after it.
+  const movedBetween = (gameId: string, teamId: string, from: number, to: number) =>
+    (moves.get(gameId) ?? []).some(mv => mv.team === teamId && mv.seq >= from && mv.seq < to)
+  /** RetroWPBL's fielder at this play: its own row, or the nearest row of the same team-game with
+   *  no defensive change between, so a stolen base or a wild pitch between two plate appearances
+   *  is credited to the defense on the field for both. */
+  const retroAt = (gameId: string, teamId: string, pos: Exclude<FieldPosition, 'p'>, sequence: number): string | null => {
+    const arr = retro.get(`${gameId}|${teamId}`)
+    if (!arr) return null
+    let i = arr.findIndex(s => s.seq >= sequence)
+    if (i === -1) i = arr.length
+    if (arr[i]?.seq === sequence) return arr[i].f[pos]
+    const prev = arr[i - 1], next = arr[i]
+    if (prev && !movedBetween(gameId, teamId, prev.seq, sequence)) return prev.f[pos]
+    if (next && !movedBetween(gameId, teamId, sequence, next.seq)) return next.f[pos]
+    return null
+  }
+
   const catcher = catcherIndex(lines, plays, players)
   return (gameId, teamId, pos, sequence) => {
+    if (pos !== 'p') {
+      const r = retroAt(gameId, teamId, pos, sequence)
+      if (r) return r
+    }
     if (pos === 'c') return catcher(gameId, teamId, sequence)
     let at = start.get(`${gameId}|${teamId}`)?.get(pos) ?? null
     for (const mv of moves.get(gameId) ?? []) {

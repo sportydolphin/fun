@@ -134,3 +134,36 @@ export function matchRanges(name: string, query: string): [number, number][] {
     return m
   }, [])
 }
+
+/**
+ * A name as the play log writes it, found on one game's sheet. The log and the box score spell
+ * people differently: "Samaria Benitez" for Samaria Benítez, "Val Perez" for Valerie Perez, "Emi
+ * Saki" for Emi Saiki, "Suzu Naraski" for Suzu Narasaki. Matched exactly, these dropped a third of
+ * 2026's substitutions, and every one left a position blank for the rest of the game (Dec 4, 2026,
+ * measured against RetroWPBL's fielders).
+ *
+ * Exact after folding accents and case first; then a fuzzy fit, every word of the written name to a
+ * different word of one sheet name, with as many words on each side, and only if one name fits best.
+ * A sheet is about two dozen people, so a slip cannot reach someone else, and "Kim" alone, which two
+ * players share, fits neither.
+ */
+export function sheetMatcher<T>(entries: readonly (readonly [string, T])[]): (written: string) => T | null {
+  const exact = new Map<string, T | null>()
+  for (const [name, v] of entries) {
+    const k = foldName(name)
+    exact.set(k, exact.has(k) ? null : v)
+  }
+  return (written) => {
+    const k = foldName(written)
+    if (!k) return null
+    if (exact.has(k)) return exact.get(k) ?? null
+    const words = k.split(' ').length
+    let best = 0, hit: T | null = null, tie = false
+    for (const [name, v] of entries) {
+      if (foldName(name).split(' ').length !== words) continue
+      const s = fuzzyNameScore(name, written)
+      if (s > best) { best = s; hit = v; tie = false } else if (s > 0 && s === best) tie = true
+    }
+    return tie ? null : hit
+  }
+}

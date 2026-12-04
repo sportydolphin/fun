@@ -20,7 +20,8 @@
  *     contradiction) where RetroWPBL says something else, since RetroWPBL outranks both. A row a
  *     person wrote ('video') or the validator concluded ('derived') is never touched; where it
  *     disagrees, the run says so.
- *   wpbl_play_details: what the feed has no column for, per plate appearance.
+ *   wpbl_play_details: what the feed has no column for, per plate appearance, including the
+ *     defense behind the pitcher (`fielders`) where RetroWPBL's lineup for that team-game holds up.
  *
  * WHAT IT NEVER DOES.
  *   Write an account that cannot have happened. A pitch sequence that walks a batter on the fifth
@@ -506,6 +507,45 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
   return { set, details, status, notes }
 }
 
+// ─── The defense ──────────────────────────────────────────────────────────────
+
+/** Chadwick's fielder columns, by the site's position codes. The pitcher is the play's own. */
+export const FIELDER_FIELDS = { c: 'POS2_FLD_ID', '1b': 'POS3_FLD_ID', '2b': 'POS4_FLD_ID', '3b': 'POS5_FLD_ID',
+  ss: 'POS6_FLD_ID', lf: 'POS7_FLD_ID', cf: 'POS8_FLD_ID', rf: 'POS9_FLD_ID' }
+
+/** The eight fielders behind the pitcher at one event, as our player ids, or null if any is missing. */
+export function retroFielders(e, playerOf) {
+  const out = {}
+  for (const [pos, k] of Object.entries(FIELDER_FIELDS)) {
+    const id = e[k] ? playerOf(e[k]) : null
+    if (!id) return null
+    out[pos] = id
+  }
+  return out
+}
+
+/**
+ * Whether RetroWPBL's defense for one side of one game can be used, or why not.
+ *
+ * All or nothing per team-game. Their lineup can contradict itself: Sep 9 starts Lexi Hastings and
+ * Raine Padgham both in center field and nobody at shortstop, where the league's box score has
+ * Padgham at short. One bad `start` record makes every event of the game wrong at two positions, not
+ * only the empty one, so the whole team-game falls back to the feed's replay rather than keeping the
+ * events that merely look complete.
+ *
+ * `side` is Chadwick's BAT_HOME_ID of the batting team: 0 means the home team is in the field.
+ */
+export function defenseCheck(events, side, playerOf) {
+  for (const e of events) {
+    if (String(e.BAT_HOME_ID) !== String(side)) continue
+    const f = retroFielders(e, playerOf)
+    if (!f) return { ok: false, reason: `event ${e.EVENT_ID} (${e.EVENT_TX}) has a position nobody is at` }
+    const ids = [...Object.values(f), e.PIT_ID ? playerOf(e.PIT_ID) : null]
+    if (new Set(ids).size !== ids.length) return { ok: false, reason: `event ${e.EVENT_ID} (${e.EVENT_TX}) has one player at two positions` }
+  }
+  return { ok: true }
+}
+
 // ─── Run ──────────────────────────────────────────────────────────────────────
 
 const RESOLVED_FIELDS = ['batter_id', 'batter_name', 'pitcher_id', 'pitcher_name', 'event_type',
@@ -534,6 +574,8 @@ async function main() {
        where g.status = 'final'`)).rows
     const corrections = (await db.query(
       'select id, game_id, sequence, field, new_value, source from public.wpbl_play_corrections')).rows
+    const games = new Map((await db.query('select id, home_team_id, away_team_id from public.wpbl_games')).rows
+      .map(g => [g.id, g]))
     if (!events.length) throw new Error('wpbl_retro_events is empty: run `npm run retro-sync` first')
 
     const players = new Map(map.map(r => [r.retro_id, r.player_id]))
@@ -574,8 +616,18 @@ async function main() {
     const tally = { pas: 0, same: 0, resolved: 0, kept: 0, fields: {} }
     let orphanPickoffs = 0
 
+    const defenseSkipped = []
     for (const [retroId, { gameId, list }] of evByGame) {
       const theirs = theirPlateAppearances(list)
+      // The defense, per side: BAT_HOME_ID 1 means the visitors are in the field.
+      const g = games.get(gameId)
+      const defense = {}
+      for (const side of ['0', '1']) {
+        const check = defenseCheck(list, side, playerOf)
+        const team = side === '1' ? g?.away_team_id : g?.home_team_id
+        defense[side] = check.ok && team ? team : null
+        if (!check.ok) defenseSkipped.push(`${retroId} ${side === '1' ? 'visitors' : 'home team'}: ${check.reason}`)
+      }
       orphanPickoffs += theirs.orphanPickoffs
       const ourHalves = ourPlateAppearances(ourByGame.get(gameId) ?? [])
       for (const k of new Set([...ourHalves.keys(), ...theirs.halves.keys()])) {
@@ -588,8 +640,11 @@ async function main() {
           tally.pas++; tally[r.status]++
           if (r.status === 'kept') kept.push(`${where}, ${nameOf(playerOf(e.BAT_ID))}: ${r.notes.join('; ')}`)
           else for (const n of r.notes) notes.push(`${where}: ${n}`)
+          const team = defense[String(e.BAT_HOME_ID)]
+          const fielders = team ? retroFielders(e, playerOf) : null
           detailRows.push({ game_id: gameId, sequence: o.sequence, retro_game_id: retroId,
-            retro_event_id: Number(e.EVENT_ID), status: r.status, ...r.details })
+            retro_event_id: Number(e.EVENT_ID), status: r.status, ...r.details,
+            fielders: fielders ? JSON.stringify({ team, ...fielders }) : null })
           for (const [field, value] of Object.entries(r.set)) {
             const key = keyOf(gameId, o.sequence, field)
             const other = existing.get(key)
@@ -624,6 +679,7 @@ async function main() {
     list("kept ours, because RetroWPBL's cannot have happened:", kept)
     list('disagreement(s) with a correction a person or the validator made (left alone):', conflicts)
     list('note(s):', notes)
+    list("team-game(s) whose RetroWPBL defense contradicts itself, left to the feed's replay:", defenseSkipped)
     if (orphanPickoffs) console.log(`\n${orphanPickoffs} pickoff throw(s) came in a PA the half-inning ended first, so on no PA's row.`)
     if (VERBOSE) for (const w of [...want.values()].sort((a, b) => a.game_id.localeCompare(b.game_id) || a.sequence - b.sequence)) {
       console.log(`  ${w.game_id.slice(0, 8)} #${w.sequence} ${w.field}: ${w.old_value} -> ${w.new_value}`)
@@ -647,9 +703,10 @@ async function main() {
       }
       await db.query('delete from public.wpbl_play_details')
       const cols = ['game_id', 'sequence', 'retro_game_id', 'retro_event_id', 'status', 'batted_ball', 'bunt', 'location',
-        'pickoffs_1b', 'pickoffs_2b', 'pickoffs_3b', 'catcher_pickoffs', 'runner_going', 'auto_balls', 'auto_strikes', 'no_pitches']
+        'pickoffs_1b', 'pickoffs_2b', 'pickoffs_3b', 'catcher_pickoffs', 'runner_going', 'auto_balls', 'auto_strikes', 'no_pitches',
+        'fielders']
       const types = ['uuid', 'int', 'text', 'int', 'text', 'text', 'boolean', 'text',
-        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint']
+        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'jsonb']
       await db.query(
         `insert into public.wpbl_play_details (${cols.join(', ')})
          select * from unnest(${cols.map((_, i) => `$${i + 1}::${types[i]}[]`).join(', ')})`,
