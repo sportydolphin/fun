@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.309.0',
+    date:    '2026-12-04',
+    changes: [
+      {
+        short: 'Search: no false miss on a first visit',
+        full:  'On a first visit, a player typed in the first second or so no longer shows "No match" while the roster loads. The box waits for it, then answers.',
+      },
+      {
+        short: 'Search: examples show their answer',
+        full:  'Lit on a desktop, a ranking or Find example shows the board or answer it gives beside the list. "?" lists every example under headings: players, rankings, records, games and plays, teams, terms and pages.',
+      },
+      {
+        short: 'Search: steadier box',
+        full:  'The box opens at its full width on a desktop rather than widening on the first answer. On a phone it ends at its last row.',
+      },
+    ],
+  },
+  {
     version: '1.308.0',
     date:    '2026-12-03',
     changes: [

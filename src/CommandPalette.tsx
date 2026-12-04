@@ -117,6 +117,10 @@ interface Item {
   /** The finished question a row answers when it came from completing what was typed
    *  (`completeQuestion`): Tab writes it into the box, so the reader learns the phrase. */
   completes?: string
+  /** The preview card's key, given outright: an example's answer (exampleCard). */
+  previewOf?: string
+  /** Across both columns of a grid group, for the row that ends it. */
+  span?: true
   /** Takes the row out of Recent: its ×, or Shift+Delete while it is lit. */
   onRemove?: () => void
   /** A miss's closest reading, with the word it left out: offered, but the text still counts as
@@ -181,6 +185,9 @@ const QUESTION_ICON: Record<RecentQuestion['kind'], React.ReactNode> = {
  *  so it waits for the reader to pause; WPBL's are computed in the browser in a few milliseconds
  *  from data already in hand, and a quarter second there was most of the wait for every row. */
 const SETTLE_MS: Record<NavSection, number> = { wpbl: 80, mlb: 250 }
+/** The sections whose rows have preview cards (useWpblSearch's resolve*Preview). MLB has none yet;
+ *  a section added here gets the wide box from the first frame. */
+const PREVIEW_SECTIONS: ReadonlySet<NavSection> = new Set(['wpbl'])
 /** How long a lit row must have been on screen before a row arriving above it may no longer take
  *  the highlight. Under it, the reader cannot have seen the first one: the list is still settling. */
 const LIT_HOLD_MS = 300
@@ -373,7 +380,18 @@ const MORE_PAGES: Record<NavSection, PageEntry[]> = {
 
 /** One thing the box can do, shown before anything is typed: what to type, and what it gets.
  *  `lead` marks the few the empty box shows; "?" and a miss show them all. */
-interface Example { q: string; what: string; icon: React.ReactNode; lead?: true }
+interface Example {
+  q: string; what: string; icon: React.ReactNode; lead?: true
+  /** The reader whose answer is the lit example's card (exampleCard). Named, not guessed: "Road ERA"
+   *  also reads as the plain ERA leaderboard, which is not what it answers. */
+  card?: ExampleCard
+  /** Its heading in the full list ("?"). */
+  group: ExampleGroup
+}
+/** The full list's headings, in the order they show. */
+const EXAMPLE_GROUPS = ['Players', 'Rankings', 'Records', 'Games and plays', 'Teams', 'Terms and pages'] as const
+type ExampleGroup = typeof EXAMPLE_GROUPS[number]
+type ExampleCard = 'leader' | 'team' | 'position' | 'scoped' | 'find'
 
 const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 
@@ -392,57 +410,74 @@ const ic = (Icon: typeof Search) => <Icon sx={{ fontSize: ICON_SIZE.md }} />
 // now names its kind in a label, grouped players, rankings, records, plays, games and teams, the site.
 const EXAMPLES: Record<NavSection, Example[]> = {
   wpbl: [
-    { q: 'Whitmore', what: 'Player', icon: ic(Person) },
-    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true },
-    { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person) },
-    { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person) },
-    { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows) },
-    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true },
-    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true },
-    { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard) },
-    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
-    { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard) },
-    { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard) },
-    { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard) },
-    { q: 'SF team ERA', what: 'Team rankings', icon: ic(Groups) },
-    { q: 'League OBP', what: 'League average', icon: ic(Leaderboard) },
-    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
-    { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents) },
-    { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents) },
-    { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag) },
-    { q: 'First playoff home run', what: 'Postseason firsts', icon: ic(Flag) },
-    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true },
-    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true },
-    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
-    { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows) },
-    { q: 'Queens last 10', what: 'Team record', icon: ic(Groups) },
-    { q: 'SF roster', what: 'Team page', icon: ic(Groups) },
-    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true },
-    { q: 'Standings', what: 'Page', icon: ic(Article) },
-    { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore) },
+    { q: 'Whitmore', what: 'Player', icon: ic(Person), group: 'Players' },
+    { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true, group: 'Players' },
+    { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person), group: 'Players' },
+    { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person), group: 'Players' },
+    { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows), group: 'Players' },
+    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
+    { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, card: 'leader', group: 'Rankings' },
+    { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard), card: 'position', group: 'Rankings' },
+    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Avg with RISP', what: 'By situation', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Most 2 out RBI', what: 'RBI by situation', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'Most grand slams', what: 'By kind of play', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
+    { q: 'SF team ERA', what: 'Team rankings', icon: ic(Groups), card: 'team', group: 'Rankings' },
+    { q: 'League OBP', what: 'League average', icon: ic(Leaderboard), group: 'Rankings' },
+    { q: 'Most hits in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true, group: 'Records' },
+    { q: 'Most runs in an inning', what: 'Inning record', icon: ic(EmojiEvents), card: 'find', group: 'Records' },
+    { q: 'Longest at-bat', what: 'At-bat record', icon: ic(EmojiEvents), group: 'Records' },
+    { q: 'Hunters 100th hit', what: 'Firsts and milestones', icon: ic(Flag), group: 'Records' },
+    { q: 'First playoff home run', what: 'Postseason firsts', icon: ic(Flag), group: 'Records' },
+    { q: '5 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), lead: true, card: 'find', group: 'Games and plays' },
+    { q: 'Walk-off home runs', what: 'Every play', icon: ic(ManageSearch), lead: true, card: 'find', group: 'Games and plays' },
+    { q: 'Firebells last game', what: 'Game', icon: ic(SportsBaseball), lead: true, group: 'Games and plays' },
+    { q: 'Firebells vs Hunters', what: 'Season series', icon: ic(CompareArrows), group: 'Games and plays' },
+    { q: 'Queens last 10', what: 'Team record', icon: ic(Groups), card: 'find', group: 'Teams' },
+    { q: 'SF roster', what: 'Team page', icon: ic(Groups), group: 'Teams' },
+    { q: 'What is FIP', what: 'Definition', icon: ic(MenuBook), lead: true, group: 'Terms and pages' },
+    { q: 'Standings', what: 'Page', icon: ic(Article), group: 'Terms and pages' },
+    { q: 'Ohtani', what: 'MLB player', icon: ic(TravelExplore), group: 'Players' },
   ],
   mlb: [
-    { q: 'Ohtani', what: 'Player', icon: ic(Person) },
-    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person), lead: true },
-    { q: 'Ohtani splits', what: 'Player page', icon: ic(Person) },
-    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows), lead: true },
-    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard), lead: true },
-    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true },
-    { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows) },
-    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard) },
-    { q: 'Dodgers team ERA', what: 'Team rankings', icon: ic(Groups) },
-    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true },
-    { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch) },
-    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true },
-    { q: 'Dodgers roster', what: 'Team page', icon: ic(Groups), lead: true },
-    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true },
-    { q: 'Playoff odds', what: 'Page', icon: ic(Article) },
-    { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore) },
+    { q: 'Ohtani', what: 'Player', icon: ic(Person), group: 'Players' },
+    { q: 'Ohtani HR', what: 'Player stat', icon: ic(Person), lead: true, group: 'Players' },
+    { q: 'Ohtani splits', what: 'Player page', icon: ic(Person), group: 'Players' },
+    { q: 'Ohtani vs Betts', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
+    { q: 'Most home runs', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, group: 'Rankings' },
+    { q: 'Best shortstop', what: 'By position', icon: ic(Leaderboard), lead: true, group: 'Rankings' },
+    { q: 'Dodgers vs Giants', what: 'Head to head', icon: ic(CompareArrows), group: 'Games and plays' },
+    { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), group: 'Rankings' },
+    { q: 'Dodgers team ERA', what: 'Team rankings', icon: ic(Groups), group: 'Rankings' },
+    { q: 'Most strikeouts in a game', what: 'Single-game record', icon: ic(EmojiEvents), lead: true, group: 'Records' },
+    { q: '10 strikeouts no walks', what: 'Game lines', icon: ic(ManageSearch), group: 'Games and plays' },
+    { q: 'Dodgers last game', what: 'Game', icon: ic(SportsBaseball), lead: true, group: 'Games and plays' },
+    { q: 'Dodgers roster', what: 'Team page', icon: ic(Groups), lead: true, group: 'Teams' },
+    { q: 'What is wRC+', what: 'Definition', icon: ic(MenuBook), lead: true, group: 'Terms and pages' },
+    { q: 'Playoff odds', what: 'Page', icon: ic(Article), group: 'Terms and pages' },
+    { q: 'Kelsie Whitmore', what: 'WPBL player', icon: ic(TravelExplore), group: 'Players' },
   ],
 }
 
 /** For the test that keeps every example answering. */
 export const PALETTE_EXAMPLES = EXAMPLES
+
+/** AN EXAMPLE'S OWN ANSWER IN THE CARD. Lit, an example showed its words again beside the list, half
+ *  the box saying what the row already said (Dec 4, 2026 audit). The rankings and the Find questions
+ *  are read at once from the words, so their card is the answer the pick will show. A name's answer
+ *  waits on the roster search, so those rows keep their own words. Pinned in commandPaletteExamples. */
+export function exampleCard(section: NavSection, ex: Example, seasonCount: number | null): Pick<Item, 'leaderAsk' | 'previewOf'> {
+  const link = (r: { href: string; title: string } | undefined) => (r ? { previewOf: `${LINK_PREVIEW}${r.href}${KEY_SEP}${r.title}` } : {})
+  const find = (r: { key: string; href: string } | undefined) => (r && findAnswerable(r) ? { previewOf: `${FIND_PREVIEW}${r.href}` } : {})
+  switch (ex.card) {
+    case 'leader': { const r = leaderSuggestions(section, ex.q, { seasonCount })[0]; return r ? { leaderAsk: r.ask } : {} }
+    case 'team': return link(teamRankSuggestions(section, ex.q)[0])
+    case 'position': return link(positionRankSuggestions(section, ex.q)[0])
+    case 'scoped': return find(scopedRankSuggestions(section, ex.q)[0])
+    case 'find': return find(mightBeFinderQuestion(ex.q) ? finderSuggestions(section, ex.q)[0] : undefined)
+    default: return {}
+  }
+}
 
 // What else a reader calls a page, by its label in either section. A page's own name is matched
 // already; these are the words people use for what is on it ("wild card" is a standings question,
@@ -632,7 +667,12 @@ const PALETTE_SX = {
     // landed, and its footer moved by up to 596px while a page loaded under it (Nov 30, 2026
     // sweep, `?search=` routes). A fixed height keeps the input, the footer and the preview card
     // still; the list scrolls inside it.
-    height: { xs: 'min(75vh, calc(100dvh - 24px))', sm: `min(${chromePx(560)}, 75vh)` },
+    // EXCEPT ON A PHONE, which has no footer or card to keep still: the box ends at its last row, up
+    // to the same cap. Held at full height, one answer floated at the top of a tall empty card with
+    // the page dimmed behind it (Dec 4, 2026 audit). Only the bottom edge moves; the field and the
+    // rows stay where they are.
+    height: { xs: 'auto', sm: `min(${chromePx(560)}, 75vh)` },
+    maxHeight: { xs: 'min(75vh, calc(100dvh - 24px))', sm: 'none' },
     borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column',
     width: `min(${chromePx(600)}, calc(100vw - 32px))`,
   },
@@ -667,6 +707,7 @@ const PALETTE_SX = {
   },
   '.cmdk-clear': { cursor: 'pointer', '&:hover': { color: 'error.main' } },
   '.cmdk-grid': { display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } },
+  '.cmdk-span': { gridColumn: '1 / -1' },
   '.cmdk-contents': { display: 'contents' },
 } as const
 
@@ -1101,6 +1142,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   const peek = useKeyedAnswers<LeaderPeek>(leaderRows.map(r => r.key), askLeader, settle, resolveLeader)
   // "Hunters players over .300": a list off the board, answered with how many and who leads.
   const listRows = useMemo(() => (resolveList ? listSuggestions(section, text) : []), [section, text, resolveList])
+  // Read once a section, not per key: the list is rebuilt on every keystroke.
+  const exampleCards = useMemo(() => new Map(EXAMPLES[section].map(ex => [ex.q, exampleCard(section, ex, seasonCount)])), [section, seasonCount])
   const listAsks = useRef(new Map<string, ListSuggestion['ask']>())
   listAsks.current = new Map(listRows.map(r => [r.key, r.ask]))
   const askList = useMemo(() => (resolveList ? (k: string) => {
@@ -1179,17 +1222,23 @@ export default function CommandPalette({ open, onClose, section, results: result
     })
 
     const suggestionItems: Item[] = EXAMPLES[section].map(ex => ({
-      key: `ex-${ex.q}`, kind: 'example' as const, title: ex.q, subtitle: ex.what, icon: ex.icon,
+      key: `ex-${ex.q}`, kind: 'example' as const, title: ex.q, subtitle: ex.what, icon: ex.icon, ...exampleCards.get(ex.q),
       onOpen: () => { change(ex.q); inputRef.current?.focus() },
     }))
     // The headline few, then "?" for the rest: the empty box and a miss both end on these.
     const leadSuggestions: Item[] = [
       ...suggestionItems.filter((_, i) => EXAMPLES[section][i].lead),
-      { key: 'ex-?', kind: 'example' as const, title: '?', subtitle: 'All examples', icon: ic(Search),
+      // A ROW OF ITS OWN ACROSS BOTH COLUMNS. Titled "?" in one cell of the grid, it read as a stray
+      // glyph left over at the end (Dec 4, 2026 audit). Its key stays 'ex-?' for the pick counts.
+      { key: 'ex-?', kind: 'example' as const, title: 'All examples', icon: ic(Search), span: true,
         onOpen: () => { change('?'); inputRef.current?.focus() } },
     ]
     // "?" is a question about the box itself: the whole of the Suggestions list, with nothing else around it.
-    if (q === '?') return [{ label: 'What the search understands', grid: true, items: suggestionItems }]
+    // Under headings: one grid of 28 rows read as a wall, with nothing to scan by (Dec 4, 2026 audit).
+    if (q === '?') {
+      return EXAMPLE_GROUPS.map(label => ({ label, grid: true, items: suggestionItems.filter((_, i) => EXAMPLES[section][i].group === label) }))
+        .filter(g => g.items.length)
+    }
 
     if (!q) {
       // Recent is the section's players and teams and this device's questions, as one list.
@@ -1400,7 +1449,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     const grains = own.length >= 2 ? own.map(r => r.title.match(/^(.+) \((.+)\)$/)) : []
     const oneQuestion = grains.length && grains.every(m => m && m[1] === grains[0]![1]) ? grains[0]![1] : null
     const ownRows = own.map((r, i) => (oneQuestion ? { ...playerItem(r), shortTitle: grains[i]![2].charAt(0).toUpperCase() + grains[i]![2].slice(1) } : playerItem(r)))
-    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
+    // And while the section is still looking: a word Find left out may be a name the roster has not
+    // brought yet. "whitmore 2 hit games" on a first visit offered every player's 2-hit games, "not
+    // used: whitmore", until the roster landed (Dec 4, 2026 layout sweep).
+    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
     const seen = new Set<string>()
     const dated = datedScores(section, q)
     const pages: Item[] = [...(dated ? [dated] : []), ...sectionPages(section)]
@@ -1540,7 +1592,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
       { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, comparePair?.stat, listRows, listAnswers, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount])
+  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, comparePair?.stat, listRows, listAnswers, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount, exampleCards])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an
@@ -1700,13 +1752,17 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A player or team row's card is asked by its row key; a ranking row's by its board link, which
   // names the whole ranking (season and slice included), with BOARD_PREVIEW in front.
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
-  const previewing = wide && !!(resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview)
+  // BY SECTION, NOT BY WHICH READERS HAVE ARRIVED. WPBL's search is a lazy chunk that hands its
+  // card readers over once it loads, so a box opened before then drew 600px wide and jumped to 920px
+  // on the first answer (Dec 4, 2026 audit). Until they arrive the card shows what the row says of itself.
+  const previewing = wide && PREVIEW_SECTIONS.has(section)
   const litItem = flat[current] ?? null
   // A closest reading's ranking card: the ask rides on the row (`leaderAsk`).
   const closestAsksRef = useRef(new Map<string, LeaderAsk>())
   closestAsksRef.current = new Map(flat.flatMap(i => (i.leaderAsk ? [[i.key, i.leaderAsk] as const] : [])))
   const previewKeyOf = useCallback((i: Item | null): string | null => {
     if (!i) return null
+    if (i.previewOf) return i.previewOf
     if (i.rowKey) return resolvePreview ? i.rowKey : null
     if (i.play) return resolvePlayPreview ? `${PLAY_PREVIEW}${i.play.gameId}${KEY_SEP}${i.play.sequence}` : null
     if (resolveBoardPreview && (leaderAsks.has(i.key) || i.leaderAsk)) return `${BOARD_PREVIEW}${i.key}`
@@ -1725,7 +1781,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   // pick from, not a search with a best answer.
   const topKey = !wide && typedText && (answered || holding || carrying) && flat[0]?.kind !== 'example' ? previewKeyOf(flat[0] ?? null) : null
   const previewKeys = useMemo(() => (previewing
-    ? [...new Set([litItem, ...flat.slice(0, PREVIEW_AHEAD * 2)].map(previewKeyOf).filter((k): k is string => !!k))].slice(0, PREVIEW_AHEAD + 1)
+    // An example's card only once it is lit: read ahead, every open of the empty box would read
+    // the boards behind its first few examples for a reader who came for a name.
+    ? [...new Set([litItem, ...flat.slice(0, PREVIEW_AHEAD * 2).filter(i => i.kind !== 'example')].map(previewKeyOf).filter((k): k is string => !!k))].slice(0, PREVIEW_AHEAD + 1)
     : topKey ? [topKey] : []), [previewing, flat, litItem, previewKeyOf, topKey])
   const askPreview = useMemo(() => (resolvePreview || resolveBoardPreview || resolveFindPreview || resolvePlayPreview || resolveLinkPreview ? (k: string) => {
     if (k.startsWith(LINK_PREVIEW)) {
@@ -2054,7 +2112,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                     data-closest={item.closest ? '' : undefined}
                     data-related={item.related ? '' : undefined}
                     aria-label={item.shortTitle ? [item.title, item.subtitle].filter(Boolean).join(', ') : undefined}
-                    className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}`}
+                    className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}${item.span ? ' cmdk-span' : ''}`}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
                     {...(link ? { href: link.href, onClick: link.onClick } : { onClick: () => pick(item) })}

@@ -86,7 +86,7 @@ describe('the search box', () => {
     expect(shown[shown.length - 1]).toHaveTextContent('All examples')
     await user.click(shown[shown.length - 1])
     expect(input()).toHaveValue('?')
-    expect(within(screen.getByRole('group', { name: 'What the search understands' })).getAllByRole('option').length).toBeGreaterThan(20)
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').length).toBeGreaterThan(20)
   })
 
   // Nov 30, 2026: the page the box was opened on leads the empty box.

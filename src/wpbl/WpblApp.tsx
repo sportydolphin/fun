@@ -306,6 +306,9 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   const [teams, setTeams] = useState<WpblTeam[]>(() => getCachedWpblTeams() ?? [])
   const [feedGames, setFeedGames] = useState<WpblGame[]>(() => getCachedWpblSchedule() ?? [])
   const [players, setPlayers] = useState<WpblPlayer[]>([])
+  // Whether the roster read below has finished, either way. Until it has, an empty roster is "not
+  // yet" rather than "nobody", and the search says it is still looking instead of "No match".
+  const [playersRead, setPlayersRead] = useState(false)
   // The league's own website calendar, mirrored nightly. It answers two questions the stats
   // feed answers worse: for a postseason game the feed has not published yet, which team bats
   // last, and for one it HAS published, when the game actually starts (see
@@ -683,7 +686,9 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   usePreloadGameDetail(!loading)
 
   // Full roster of every player, loaded once: the pool the header search filters over.
-  useEffect(() => { fetchWpblAllPlayers().then(setPlayers).catch(() => {}) }, [])
+  useEffect(() => {
+    fetchWpblAllPlayers().then(setPlayers).catch(() => {}).finally(() => setPlayersRead(true))
+  }, [])
 
   // Warm the datasets the landing view will ask for, in parallel with the teams/schedule
   // read above rather than after it.
@@ -940,7 +945,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // LinkContext.tsx.
     <WpblLinkProvider roster={players} schedule={games} teams={teams}>
     <Suspense fallback={null}>
-      <WpblSearch searchActive={searchActive} players={players} teams={teams} games={games}
+      <WpblSearch searchActive={searchActive} players={players} playersRead={playersRead} teams={teams} games={games}
         openPlayer={openPlayer} selectTeam={selectTeam} setOpeningSeason={setOpeningSeason} />
     </Suspense>
     <WpblSeasonProvider picked={pickedSeason} onPick={pickSeason} schedule={games}>
