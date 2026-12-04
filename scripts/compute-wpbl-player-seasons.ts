@@ -130,12 +130,17 @@ async function main() {
   }
 
   // JSON cannot carry NaN or Infinity: either would arrive as null and print as a dash, silently.
-  for (const r of rows) {
-    for (const part of [r.batting, r.pitching, r.value] as (Record<string, number> | null)[]) {
-      for (const [k, v] of Object.entries(part ?? {})) {
-        if (!Number.isFinite(v)) throw new Error(`${r.season} ${r.scope} ${r.player_id}: ${k} is ${v}, refusing to write`)
-      }
+  // Walks into nested counts: since version 7 the counts carry RetroWPBL's batted balls as an
+  // object (`batted`), and a flat check read that object as a non-number and failed every run.
+  const assertFinite = (r: WpblPlayerSeasonRow, path: string, v: unknown): void => {
+    if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) assertFinite(r, path ? `${path}.${k}` : k, x)
+    } else if (!Number.isFinite(v)) {
+      throw new Error(`${r.season} ${r.scope} ${r.player_id}: ${path} is ${String(v)}, refusing to write`)
     }
+  }
+  for (const r of rows) {
+    for (const part of [r.batting, r.pitching, r.value]) assertFinite(r, '', part ?? {})
   }
 
   console.log(`${schedule.length} games, ${batting.length} batting and ${pitching.length} pitching lines, `
