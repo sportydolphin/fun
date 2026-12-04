@@ -1,6 +1,10 @@
 name: WPBL News Watch
 
 on:
+  # PG_CRON DRIVES THIS (wpbl_nudge_news_watch, every 3 hours). GitHub ran this schedule once a
+  # day on Dec 3, 2026; the cron line below is the backstop for an expired dispatch token.
+  repository_dispatch:
+    types: [wpbl-news-watch]
   schedule:
     # Every 3 hours, year-round. Between seasons the league announces things in posts, pages,
     # player records and Shorts that no other job reads, and the stats feed will carry the next

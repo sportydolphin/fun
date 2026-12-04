@@ -41,6 +41,10 @@ name: WPBL Mention Watch
 # X every hour is a job everybody learns to ignore.
 
 on:
+  # PG_CRON DRIVES THIS (wpbl_nudge_mention_watch, hourly). GitHub ran this schedule once a day
+  # on Dec 3, 2026; the cron line below is the backstop for an expired dispatch token.
+  repository_dispatch:
+    types: [wpbl-mention-watch]
   schedule:
     # Year-round: see the header for why this stopped being gated to the season.
     - cron: '17 * * * *'
