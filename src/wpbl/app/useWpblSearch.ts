@@ -105,6 +105,8 @@ export type OpeningSeason = { playerId: string; season: number | 'career' } | nu
 interface WpblSearchProps {
   searchActive: boolean
   players: WpblPlayer[]
+  /** The roster read has finished, found or failed: an empty roster before then is still loading. */
+  playersRead: boolean
   teams: WpblTeam[]
   games: WpblGame[]
   openPlayer: (p: WpblPlayer, from?: string) => void
@@ -126,7 +128,7 @@ export const WpblSearch = memo(function WpblSearch(props: WpblSearchProps) {
 
 /** The section's half of the toolbar search: it registers as the owner while on screen, and answers
  *  the query with players, teams, games, comparisons and stat answers. */
-function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, games, openPlayer, selectTeam, setOpeningSeason }: WpblSearchProps) {
+function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams: liveTeams, games, openPlayer, selectTeam, setOpeningSeason }: WpblSearchProps) {
   // Toolbar search bridge: WpblApp owns the shared header search while /wpbl is on screen.
   // The two fields this reads, not the whole bridge: this hook publishes resultRows to the bridge
   // itself, so a whole-bridge subscription woke it (and, before WpblSearch, all of WpblApp with
@@ -159,6 +161,16 @@ function useWpblSearch({ searchActive, players: livePlayers, teams: liveTeams, g
   const teams = liveTeams.length ? liveTeams : cached.teams
 
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
+
+  // STILL LOOKING, NOT "NO MATCH". On a first visit there is no stored roster, and for the second or
+  // so the read takes the box had no players at all: "whit" said No match and the empty box's own
+  // lead example, "Whitmore avg", answered "Ignored: whitmore" with the league's batting average
+  // (Dec 4, 2026). The palette holds its miss and its closest readings while a section is searching.
+  // A failed read ends it too, so the box never waits on a roster that is not coming.
+  const rosterPending = !players.length && !playersRead
+  useEffect(() => {
+    if (searchActive) updateSearchBridge({ searching: rosterPending })
+  }, [searchActive, rosterPending])
 
   // Where each player has actually been playing this season, for the header search rows. Its own effect
   // rather than the landing-view warm-up below, because search works from every tab and that
