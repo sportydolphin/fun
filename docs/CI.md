@@ -329,6 +329,13 @@ that fails first, because it holds steady between runs where paint times move by
 from "/" or the tap to the field is printed but not judged: on the replay it moves too much between
 runs to fail on.
 
+**Only when search changed** (Dec 4, 2026). The `changes` job sets `search` for a pull request
+that touches a file under `src/` named for search, finder, palette or glossary, `src/App.tsx`, the
+sweep or its fixtures, `package.json`, the lockfile or `vite.config.js`; otherwise the three speed
+steps skip and the box's states still run. They took about 10 of `layout extras`' 17 minutes, the
+longest job in the run. A push to `main` always measures when it sweeps, which catches a reader's
+helper whose name the list misses. To measure a pull request the list skips, touch a file it names.
+
 It runs on a production build, never the dev server, whose React is many times slower. CI's runner at
 1x did about twice a fast desktop's work a key on its first run (Nov 30, 2026), so compare a local
 run at `--cpu 2`, not the `--cpu 4` the layout checks use:
