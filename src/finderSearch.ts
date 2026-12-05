@@ -362,7 +362,7 @@ const BATTED_SHARES = 'gbPct ldPct fbPct puPct'
 const PIT_ADVANCED = 'eraPlus fip kbb kPct bbPct babip'
 const BOARD_COLUMNS: Record<FinderSection, Record<RankSide, Record<string, string>>> = {
   wpbl: {
-    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct ${HIT_ADVANCED} ${BATTED_SHARES}`),
+    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct r3Pct ${HIT_ADVANCED} ${BATTED_SHARES}`),
     pitching: { ...SAME(`era whip w l sv so ip h r er bb hr hbp wp bk bf gs g kbbPct strikePct cswPct k9 hr9 lobPct hld bs sd md cleanPct loOnPct threeBallPct sbPctA ${PIT_ADVANCED} ${BATTED_SHARES}`), pitches: 'p' },
     // Every Overall column: WAR, its parts, and the leverage and inherited-runner figures beside it.
     overall: SAME('war wpa pli gmli ir irsPct bsr fld batWar pitWar bat pit pos rng err dp ofArm cArm cBlk gdp lgAdj rep'),

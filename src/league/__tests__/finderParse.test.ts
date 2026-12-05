@@ -807,3 +807,13 @@ describe('nameWords after "off"', () => {
     expect(nameWords('hr facing sato')).toBe('sato')
   })
 })
+
+// Dec 2026: the Hitting table's Situational view. RISP AVG and RISP OPS are left to Find's RISP filter.
+describe("R3% and the Situational views' digit labels, by name", () => {
+  it('reads each as its column', () => {
+    for (const q of ['r3%', 'r3 pct', 'runner on third rate']) expect(parseLeaderText(q), q).toMatchObject([{ side: 'hitting', field: 'r3Pct' }])
+    // The digit labels from the Pitching table's Situational view, which read nothing until then.
+    for (const q of ['3-ball%', '3 ball rate']) expect(parseLeaderText(q), q).toMatchObject([{ side: 'pitching', field: 'threeBallPct' }])
+    for (const q of ['1-2-3%', '1-2-3 inning rate']) expect(parseLeaderText(q), q).toMatchObject([{ side: 'pitching', field: 'cleanPct' }])
+  })
+})

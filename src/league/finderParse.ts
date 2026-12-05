@@ -246,10 +246,13 @@ addRank({ overall: 'irsPct' }, 'ir-s%', 'irs%', 'ir s%', 'is%', 'inherited runne
 addRank({ pitching: 'bs' }, 'blown saves', 'blown save')
 addRank({ pitching: 'sd' }, 'shutdowns', 'shutdown appearances')
 addRank({ pitching: 'md' }, 'meltdowns', 'meltdown appearances')
-addRank({ pitching: 'cleanPct' }, '1-2-3 inning rate', '1-2-3 inning percentage', 'clean inning rate')
+addRank({ pitching: 'cleanPct' }, 'clean inning rate')
 addRank({ pitching: 'loOnPct' }, 'leadoff obp', 'lo obp', 'leadoff on base percentage', 'leadoff on base rate')
-addRank({ pitching: 'threeBallPct' }, '3-ball%', 'three ball rate', 'three ball count rate', '3 ball rate')
+addRank({ pitching: 'threeBallPct' }, 'three ball rate', 'three ball count rate')
 addRank({ pitching: 'sbPctA' }, 'sb% against', 'stolen base percentage against', 'steal success against')
+// The Hitting table's Situational view (Dec 2026). "Risp ops" and "two out rbi" already reach Find,
+// which reads the same plate appearances, so only R3% gets a word here.
+addRank({ hitting: 'r3Pct' }, 'rthreepct')
 addRank({ overall: 'bat' }, 'batting runs', 'bat runs', 'wraa', 'runs above average batting')
 addRank({ overall: 'pit' }, 'pitching runs', 'pit runs')
 addRank({ overall: 'pos' }, 'positional adjustment', 'position adjustment', 'pos adj', 'positional runs')
@@ -288,6 +291,7 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   loOnPct: { label: 'leadoff OBP', rate: true, lowerBetter: ['pitching'] },
   threeBallPct: { label: 'three ball rate', rate: true, lowerBetter: ['pitching'] },
   sbPctA: { label: 'SB% against', rate: true, lowerBetter: ['pitching'] },
+  r3Pct: { label: 'R3%', rate: true },
   bat: { label: 'batting runs', rate: false }, pit: { label: 'pitching runs', rate: false },
   pos: { label: 'positional adjustment', rate: false }, rng: { label: 'range runs', rate: false },
   err: { label: 'error runs', rate: false }, dp: { label: 'double play runs', rate: false },
@@ -924,6 +928,12 @@ function normalizeText(text: string): string {
     .replace(/(?<![a-z0-9])double[- ]?digits?(?![a-z])/g, '10+')
     .replace(/(?<![a-z0-9])triple[- ]?digits?(?![a-z])/g, '100+')
     .replace(/(?<![a-z0-9])sub-(?=[\d.])/g, 'sub ')
+    // Column labels with a digit in them ("r3%", "3-ball%", "1-2-3%"), rewritten to the words their
+    // columns answer to, for the reason "k/9" is below: a digit makes the ranking reader stand down.
+    // "Third" is a number word to the count reader, so the spelled-out form becomes one token too.
+    .replace(/(?<![a-z0-9])(?:r3|runners?\s+on\s+third)\s*(?:%|pct|percentage|rate)(?![a-z0-9])/g, ' rthreepct ')
+    .replace(/(?<![a-z0-9])3[- ]?ball\s*(?:%|pct|percentage|rate)(?![a-z0-9])/g, ' three ball rate ')
+    .replace(/(?<![a-z0-9])1-2-3\s*(?:%|pct|(?:inning\s+)?(?:rate|percentage))(?![a-z0-9])/g, ' clean inning rate ')
     .replace(/(\d)-(?=[a-z])/g, '$1 ')
     // "most k's" found nothing (Nov 10, 2026): the apostrophe left "k" and "s" apart. Only after a
     // stat's letters, so a name keeps its own ("O'Neil").
@@ -2772,9 +2782,9 @@ function vocab(): { phrase: string; key: string }[] {
   const out: { phrase: string; key: string }[] = []
   const seen = new Set<string>()
   const push = (phrase: string, key: string) => {
-    // The rewritten spellings ("kpernine") are normalize's, never typed, and a phrase that ends on a
+    // The rewritten spellings ("kpernine", "rthreepct") are normalize's, never typed, and a phrase that ends on a
     // preposition ("stolen bases off") is the start of a split, which reads as a finish nobody wants.
-    if (phrase.length < 3 || /pernine/.test(phrase) || / (?:off|of|by|vs|against|to|for|with)$/.test(phrase) || seen.has(phrase)) return
+    if (phrase.length < 3 || /pernine|rthreepct/.test(phrase) || / (?:off|of|by|vs|against|to|for|with)$/.test(phrase) || seen.has(phrase)) return
     seen.add(phrase)
     out.push({ phrase, key })
   }

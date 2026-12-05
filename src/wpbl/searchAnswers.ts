@@ -539,7 +539,7 @@ export function wpblLeagueAnswers(ask: { columns: Partial<Record<LeagueSide, str
 }
 
 // Figures that are already a rate, so a per-game form of them means nothing.
-export const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct', 'cswPct', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct'])
+export const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct', 'cswPct', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'cleanPct', 'loOnPct', 'threeBallPct', 'sbPctA', 'r3Pct'])
 
 type LeagueSide = 'hitting' | 'pitching' | 'overall'
 

@@ -123,6 +123,16 @@ export const STAT_TERMS: GlossaryTerms = {
   PKT: { full: 'Pickoff throws', plain: 'Throws to a base with a runner on, made or not.' },
   CERA: { full: 'Catcher ERA', plain: 'The ERA of the innings a catcher caught: earned runs while they were behind the plate, per full game caught. A fact about the staff as much as the catcher.' },
   FIP: { full: 'Fielding independent pitching', plain: 'An ERA built from strikeouts, walks, hit batters and home runs, the outcomes no fielder touches, weighted for this league and scaled to league ERA. A FIP well below the ERA suggests bad luck or poor defense.' },
+  // The Hitting table's Situational view and the Teams board's DER (Dec 2026), from the play log
+  // (derive/situational.ts, stats/rows.ts).
+  'RISP PA': { full: 'Plate appearances with runners in scoring position', plain: 'Trips to the plate with a runner on second or third.' },
+  'RISP AVG': { full: 'Batting average with runners in scoring position', plain: 'Hits over at-bats with a runner on second or third.' },
+  'RISP OPS': { full: 'OPS with runners in scoring position', plain: 'On-base plus slugging with a runner on second or third.' },
+  R3: { full: 'Runner on third, less than two outs', plain: 'Plate appearances with a runner on third and nobody or one out.' },
+  'R3 In': { full: 'Runner on third brought in', plain: 'Of those plate appearances, the ones in which the runner on third scored on the play.' },
+  'R3%': { full: 'Runner on third brought in rate', plain: 'R3 In over R3.' },
+  '2-out RBI': { full: 'Two-out runs batted in', plain: 'RBI on plate appearances that began with two outs.' },
+  DER: { full: 'Defensive efficiency ratio', plain: 'The share of balls in play a team turned into outs: 1 − (H − HR + E) / (BF − BB − SO − HBP − HR). Higher is better.' },
 }
 
 /**
