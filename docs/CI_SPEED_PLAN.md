@@ -112,3 +112,10 @@ Sweeping only what a change can reach shipped by section, not by route (Dec 4, 2
 search, which every route loads. Narrowing further to single pages would need a map from each route
 to the modules it loads, kept by hand; measure the section split's saving before building it.
 
+
+**Firefox and WebKit search speed left pull requests** (Dec 5, 2026). After timing became a report
+on pull requests (#440), the two engines still took 7.5 of `layout extras`' 19 minutes, the longest
+job, on every pull request that touches search. They now run only in the nightly
+`search-speed.yml`, which is the run that fails on timing anyway. The day before, one pull request
+(#439) took 98 minutes because its `layout extras` failed three times on WebKit timing noise; that
+is the failure #440 stopped, and this is the time that remained.
