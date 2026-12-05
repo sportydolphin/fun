@@ -868,8 +868,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {/* One color key per page: a two-way player's second pitch mix is a scroll below the
             first, under the same key, so printing it again only repeated it. */}
         {pane.profile(first || !pitchProfiles?.[roles[0]])}
-        {pane.extras}
-        {pane.chart}
+        {/* The two charts side by side: each is drawn at 400 to 560px, so stacked in a 1,050px
+            column each left half the width empty and the pair took two screens. */}
+        <DesktopPair>
+          {pane.extras}
+          {pane.chart}
+        </DesktopPair>
       </Box>
     )
   }
@@ -1159,10 +1163,13 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                   shift in October 2026. Drawn after, they arrive below everything already there. */}
               {!deskSkeleton && (
                 <SectionLevelContext.Provider value={2}>
-                  <FanPhotoPlayerStrip playerId={player.id} players={players} />
-                  <Box sx={{ mt: 1 }}>
+                  {/* Side by side for the same reason as the charts: three 162px photo cards were a
+                      row with 600px of nothing beside it. Each draws nothing when it has nothing,
+                      and the other then takes the width. */}
+                  <DesktopPair>
+                    <FanPhotoPlayerStrip playerId={player.id} players={players} />
                     <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} jumpLabel="Reading" accent={color} wide />
-                  </Box>
+                  </DesktopPair>
                 </SectionLevelContext.Provider>
               )}
             </Box>
@@ -1245,5 +1252,19 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 }
 
 const sectionSx = CARD_SECTION_SX
+
+/**
+ * Two blocks side by side on the desktop page, or one across the width when only one draws: the
+ * grid's `auto-fit` folds the empty track away, so a player with a chart and no spray (or photos
+ * and no reading) loses nothing. Each block keeps its own top margin, which the grid lines up.
+ * Only for blocks drawn narrower than the column: a table wants the width and stays out of here.
+ */
+function DesktopPair({ children }: { children: React.ReactNode }) {
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${chromePx(360)}), 1fr))`, columnGap: 4, alignItems: 'start' }}>
+      {children}
+    </Box>
+  )
+}
 /** Plate appearances before a pitcher's batting cameo prints a slash line. */
 const CAMEO_RATES_PA = 5
