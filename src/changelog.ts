@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.315.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL: a player link opens as a page on a phone',
+        full:  "A shared or bookmarked player link opens the player's own page rather than a sheet over Home. A player opened from a list on the site is still a sheet over that list.",
+      },
+      {
+        short: 'Player pages: a row of sections',
+        full:  'On a desktop, a row under the header lists the sections of a WPBL or MLB player page and jumps to the one picked. Every section title is a heading for screen readers.',
+      },
+      {
+        short: 'WPBL player pages: charts side by side',
+        full:  'On a desktop, Hit locations sits beside OBP vs SLG and the gallery beside the reading list, so the page is shorter.',
+      },
+    ],
+  },
+  {
     version: '1.314.1',
     date:    '2026-12-05',
     changes: [

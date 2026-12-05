@@ -497,10 +497,12 @@ const WRITTEN_ABOUT_INITIAL = 3
  *
  *  Renders nothing when nobody has written about this player, which is the common case and
  *  should stay silent rather than showing an empty shell. */
-export function WrittenAbout({ articles, title, limit = 8, from = 'player', accent }: {
+export function WrittenAbout({ articles, title, jumpLabel, limit = 8, from = 'player', accent }: {
   articles: WpblArticle[]
   /** e.g. "Written about Denae Benites". */
   title?: string
+  /** The jump bar's shorter name for it, on a player page. */
+  jumpLabel?: string
   /** The most the list will ever show, expanded. */
   limit?: number
   /** Which surface this list is on, for the click-through breakdown. */
@@ -521,7 +523,7 @@ export function WrittenAbout({ articles, title, limit = 8, from = 'player', acce
     <Box sx={{ mt: title ? 2 : 0 }}>
       {/* The player card's heading and show-more button (cardParts), so the last block on the
           card is drawn in the same hand as every block above it. */}
-      {title && <SectionHead title={title} sx={{ mb: 0.5 }} />}
+      {title && <SectionHead title={title} jumpLabel={jumpLabel} sx={{ mb: 0.5 }} />}
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {shown.map(a => (
           <Box component="li" key={a.post_id} sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>

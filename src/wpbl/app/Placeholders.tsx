@@ -54,9 +54,10 @@ export function ModalChunkFallback() {
 export function DetailPageSkeleton({ width }: { width: string }) {
   return (
     <Box aria-hidden ref={(el: HTMLElement | null) => { el?.setAttribute('inert', '') }}
-      sx={{ width, ml: `calc((100% - ${width}) / 2)` }}>
+      // The column's width on a phone, edge to edge, as the player page it stands in for draws there.
+      sx={{ width: { xs: '100%', md: width }, ml: { xs: 0, md: `calc((100% - ${width}) / 2)` } }}>
       <DetailPageBar onBack={() => {}} eyebrow={<Skeleton width="10rem" />} />
-      <Skeleton variant="rounded" sx={{ height: chromePx(480), borderRadius: 3 }} />
+      <Skeleton variant="rounded" sx={{ height: chromePx(480), borderRadius: { xs: 0, md: 3 }, mx: { xs: -2, md: 0 } }} />
     </Box>
   )
 }

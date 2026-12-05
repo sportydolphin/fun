@@ -122,7 +122,7 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
 
   return (
     <Box aria-busy={placeholder || undefined}>
-      <RoleHeading title="World Cup" first={first} caption={
+      <RoleHeading title="World Cup" kind="page" first={first} caption={
         <>Source:{' '}<Box component="a" href="https://www.wbsc.org" target="_blank" rel="noopener" sx={SOURCE_LINK_SX}>WBSC</Box></>
       } />
       {/* Stored on the league's basis, as every ERA on the site, so the reader's setting rescales it. */}

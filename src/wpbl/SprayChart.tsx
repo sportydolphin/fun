@@ -246,9 +246,11 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
       every zone's share on the page twice, a few inches apart, beside the wedges already printing
       it; the field is the one place those figures are read.
 
-      It stacks below `md`, where the card is a sheet and there is no width to share. */}
+      It stacks below `md`, where the card is a sheet and there is no width to share. Above it,
+      the figures WRAP under the picture where the two do not fit side by side (the player page's
+      half-width chart cell): kept on the row, they squeezed a 400px field to 222px. */}
       <Box sx={{
-        display: 'flex', flexDirection: { xs: 'column', md: 'row' },
+        display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flexWrap: { md: 'wrap' },
         alignItems: { md: 'center' }, gap: { xs: 1, md: 2.5 },
       }}>
       <Box

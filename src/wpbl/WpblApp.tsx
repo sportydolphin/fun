@@ -217,9 +217,15 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   const playerAsPanel = useMediaQuery(useMuiTheme().breakpoints.up('md'))
   // The full Game Center is a desktop layout; on a phone the same entry is the sheet.
   const showGamePage = gamePage && !!detailGame && playerAsPanel
-  // The player's full page, the same way. The game page wins if both are somehow set: a player over
-  // it is the panel beside it, which is the arrangement every route into that state means.
-  const showPlayerPage = playerPage && !!detailPlayer && playerAsPanel && !showGamePage
+  // The player's full page. The game page wins if both are somehow set: a player over it is the
+  // panel beside it, which is the arrangement every route into that state means.
+  //
+  // ON A PHONE TOO, unlike the game, since Dec 2026. `playerPage` is only ever set by arriving at the
+  // player's address (a shared link, a link from a search engine, a refresh) or by Expand, so a player opened
+  // from a list on this site is still the sheet over that list. A shared link drew the same sheet
+  // over Home, which the reader never asked for: Home's top 180px stayed on screen above the
+  // player, and MLB's player link on the same phone was a page.
+  const showPlayerPage = playerPage && !!detailPlayer && !showGamePage
   // A cold landing on a player's or a game's address, until the roster or the schedule resolves it
   // (the two effects that read pendingPlayerSlug and pendingGameSlug clear it). Without it the page
   // drew Home's skeleton at Home's width until then, and swapped to the page a second or two later
@@ -228,7 +234,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     window.history.state?.wpbl ? null
       : wpblGameSlugFromPath(window.location.pathname) ? 'game'
         : wpblPlayerSlugFromPath(window.location.pathname) ? 'player' : null)
-  const landingAsPage = landingPage != null && playerAsPanel && !showGamePage && !showPlayerPage
+  const landingAsPage = landingPage != null && (playerAsPanel || landingPage === 'player') && !showGamePage && !showPlayerPage
   // The fan-award tally, started now for a player's address rather than when the card mounts. The
   // card draws the awards a player won as a row in its band, from this tally once it has landed;
   // asked for only at mount it landed after the band had drawn and grew it by a row. The roster

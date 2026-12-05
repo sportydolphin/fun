@@ -14,7 +14,9 @@ import { SectionHead, useRankInk } from './cardParts'
 import {
   StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable, BLOCK_GAP,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, type BandFact, BATTING_BEST, PITCHING_BEST, LOG_PREVIEW, CARD_SECTION_SX, type StatCardEnv,
+  SectionLevelContext,
 } from '../ui/playerCard'
+import { SectionJumpBar } from '../ui/SectionJumpBar'
 import SwipeableViews from './SwipeableViews'
 import { WrittenAbout } from './Reading'
 import { aboutPlayerFirst } from './derive/articles'
@@ -103,9 +105,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   /** A back control in the panel's header, for a player opened from the Game Center panel. */
   onBack?: () => void
   backLabel?: string
-  /** `page` draws the player as a full desktop page instead of a modal: the desktop layout below
-   *  (every role in full, no role tabs), under the same bar the full Game Center has. The caller only
-   *  asks for it on a desktop. */
+  /** `page` draws the player as a full page in the section's flow instead of a modal, under the same
+   *  bar the full Game Center has. On a desktop that is the desktop layout below (every role in full,
+   *  no role tabs); on a phone it is the phone's panes, scrolled by the window rather than a sheet. */
   layout?: 'modal' | 'page'
   /** Offer the side panel's "Expand" to the full page. Shown only while this IS the side panel. */
   onExpand?: () => void
@@ -288,6 +290,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // halfway down a game log at whatever depth the last one was read to. Every scroller in the
   // shell's body, since on the phone layout each role pane scrolls on its own.
   const contentRef = useRef<HTMLDivElement>(null)
+  /** The desktop page's column, whose headings the jump bar lists. */
+  const pageRef = useRef<HTMLDivElement>(null)
   const scrolledFor = useRef(player.id)
   useEffect(() => {
     if (scrolledFor.current === player.id) return
@@ -864,8 +868,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {/* One color key per page: a two-way player's second pitch mix is a scroll below the
             first, under the same key, so printing it again only repeated it. */}
         {pane.profile(first || !pitchProfiles?.[roles[0]])}
-        {pane.extras}
-        {pane.chart}
+        {/* The two charts side by side: each is drawn at 400 to 560px, so stacked in a 1,050px
+            column each left half the width empty and the pair took two screens. */}
+        <DesktopPair>
+          {pane.extras}
+          {pane.chart}
+        </DesktopPair>
       </Box>
     )
   }
@@ -949,7 +957,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // empty from the first frame rather than arriving late.
   const worldCup = useWorldCupEvents(player.id)
   const worldCupSection = (first = false) => <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
-  const bandPinned = wide || noStats
+  // A phone page pins it too, in the sense that matters here: drawn once, over the role pills,
+  // rather than once per pane. The window scrolls a page, so nothing about it stays on screen, and
+  // the pills then sit under the player they switch rather than above the band.
+  const asPage = layout === 'page'
+  const bandPinned = wide || noStats || asPage
   useBandObserver(bandEls, setBandHidden, bandPinned, player.id, twoWay, pitcherFirst, loading)
 
 
@@ -960,6 +972,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // full pane padding plus the optical space a large numeral carries above its digits would put
       // the widest gap on the card between the control and the numbers it controls.
       <Box key={r} sx={{ px: 2, pt: showTabs ? 1 : 2, pb: 2 }}>
+        {/* Its blocks are the page's second level on a phone, where no role heading sits over them:
+            the pager names the role. See SectionLevelContext. */}
+        <SectionLevelContext.Provider value={2}>
         {/* "Sato era": the pane is the role's section on a phone, and the pager names it. */}
         {!loading && <PartAnchor part={r === 'pitching' ? 'pitching' : 'batting'} />}
         {/* The band bleeds to the pane's edges (it was full-width when pinned). The scope toggle
@@ -995,6 +1010,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           <FanPhotoPlayerStrip playerId={player.id} players={players} />
           <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
         </AfterShellEnters>
+        </SectionLevelContext.Provider>
       </Box>
     )
   })
@@ -1120,14 +1136,20 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             /* THE DESKTOP PAGE. One scroller holding every role in full, rather than a pager
                holding one of them. See desktopRoleBlock for what each role is made of and why
                the tabs come off up here. */
-            <Box sx={{ minHeight: 0, overflowY: 'auto', px: 2, pt: 2, pb: 2 }}>
+            /* On the page the window scrolls, and a box that scrolls itself (even one never tall
+               enough to) would hold the jump bar's `sticky` to itself instead of the window. */
+            <Box ref={pageRef} sx={{ minHeight: 0, overflowY: asPage ? 'visible' : 'auto', px: 2, pt: asPage ? 0 : 2, pb: 2 }}>
+              {asPage && <SectionJumpBar rootRef={pageRef} accent={color} />}
               {/* The first role's section starts at the top, over the season picker that re-slices it,
                   so "Whitmore avg" on a hitter's card does not scroll the picker away. */}
               {/* Not on the loading card, whose one role is a guess from the listed position: a
                   two-way "CF/P" drew Pitching here, and a link to the player's pitching stopped at the top. */}
               {!deskSkeleton && <PartAnchor part={roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
               {desktopCaption}
-              {roles.map((r, i) => desktopRoleBlock(r, i === 0))}
+              {/* A role's blocks sit under its h2; the player's own sections below are h2s of their own. */}
+              <SectionLevelContext.Provider value={3}>
+                {roles.map((r, i) => desktopRoleBlock(r, i === 0))}
+              </SectionLevelContext.Provider>
               {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo. */}
               {!deskSkeleton && hasFielding && !hasBatting && !hasPitching && (
                 <>
@@ -1140,17 +1162,22 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                   blocks then pushed them down by up to 2,800px: most of a cold player page's layout
                   shift in October 2026. Drawn after, they arrive below everything already there. */}
               {!deskSkeleton && (
-                <>
-                  <FanPhotoPlayerStrip playerId={player.id} players={players} />
-                  <Box sx={{ mt: 1 }}>
-                    <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
-                  </Box>
-                </>
+                <SectionLevelContext.Provider value={2}>
+                  {/* Side by side for the same reason as the charts: three 162px photo cards were a
+                      row with 600px of nothing beside it. Each draws nothing when it has nothing,
+                      and the other then takes the width. */}
+                  <DesktopPair>
+                    <FanPhotoPlayerStrip playerId={player.id} players={players} />
+                    <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} jumpLabel="Reading" accent={color} wide />
+                  </DesktopPair>
+                </SectionLevelContext.Provider>
               )}
             </Box>
           ) : (
             <SwipeableViews
-              mode="pane"
+              // A page's panes are scrolled by the window, as the section's own tabs are; the sheet's
+              // each scroll themselves inside its fixed height.
+              mode={asPage ? 'window' : 'pane'}
               index={roleIndex}
               onIndexChange={i => selectRole(roles[i], 'swipe')}
               panels={panels}
@@ -1166,10 +1193,19 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // Same card, same body, framed the way the full Game Center is (see DetailPageBar), at the width
   // the desktop dialog was measured at. The header names the team in full: a page has the room the
   // panel does not, and the band below already carries the name.
-  if (layout === 'page') return (
-    <Box component="article" sx={{ width: PLAYER_PAGE_W, ml: `calc((100% - ${PLAYER_PAGE_W}) / 2)`, pb: 4 }}>
-      <DetailPageBar onBack={onClose} eyebrow={team ? wpblFullName(team) : 'Player'} actions={actions} />
-      <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, borderRadius: 3, overflow: 'hidden' }}>
+  //
+  // ON A PHONE the card runs edge to edge, as the band does in the sheet: the section's 16px gutter
+  // around a bordered card would put the team's colors in a box inside the screen. PLAYER_PAGE_W is
+  // the viewport less 24px there, wider than the column it sits in, so the width is the column's.
+  if (asPage) return (
+    <Box component="article" sx={{ width: { xs: '100%', md: PLAYER_PAGE_W }, ml: { xs: 0, md: `calc((100% - ${PLAYER_PAGE_W}) / 2)` }, pb: 4 }}>
+      <DetailPageBar onBack={onClose} eyebrow={team ? clubEyebrow : 'Player'} actions={actions} />
+      <Box sx={{
+        // `clip`, not `hidden`: both round the corners, but `hidden` makes the card a scroll box,
+        // and the jump bar's `sticky` would stick to it (which never scrolls) instead of the window.
+        bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, overflow: 'clip',
+        borderRadius: { xs: 0, md: 3 }, mx: { xs: -2, md: 0 }, borderLeft: { xs: 'none', md: undefined }, borderRight: { xs: 'none', md: undefined },
+      }}>
         {body}
       </Box>
     </Box>
@@ -1216,5 +1252,19 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 }
 
 const sectionSx = CARD_SECTION_SX
+
+/**
+ * Two blocks side by side on the desktop page, or one across the width when only one draws: the
+ * grid's `auto-fit` folds the empty track away, so a player with a chart and no spray (or photos
+ * and no reading) loses nothing. Each block keeps its own top margin, which the grid lines up.
+ * Only for blocks drawn narrower than the column: a table wants the width and stays out of here.
+ */
+function DesktopPair({ children }: { children: React.ReactNode }) {
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${chromePx(360)}), 1fr))`, columnGap: 4, alignItems: 'start' }}>
+      {children}
+    </Box>
+  )
+}
 /** Plate appearances before a pitcher's batting cameo prints a slash line. */
 const CAMEO_RATES_PA = 5
