@@ -162,7 +162,10 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{
             fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.2,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            // Wraps rather than ending in an ellipsis: on a 375px phone at Large text "San
+            // Francisco Firebells" was 4px too wide and read "San Francisco Fireb…". A team's
+            // name is never cut, any more than a player's; balanced so it breaks between words.
+            textWrap: 'balance',
           }}>
             {wpblFullName(row.team)}
           </Typography>
