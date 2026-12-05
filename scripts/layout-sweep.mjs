@@ -1417,10 +1417,23 @@ function pickOver(r) {
   return [r.paint > b.paint ? 'paint' : null, r.ready == null || r.ready > b.ready ? 'ready' : null].filter(Boolean)
 }
 
+/**
+ * WEBKIT'S DESKTOP TIMINGS ARE SHOWN, NOT JUDGED (Dec 5, 2026). The first nightly run failed on
+ * "kelsie whitmor" at 1440px, 216ms of paint against 200, while that key painted in 16ms at 375px in
+ * the same run. At 1440px WebKit on GitHub's runners sits at the budget on keys that cost nothing:
+ * "sato" and "most hr in a game" came in at exactly 200ms, and Dec 2 to 4 saw 264 to 384ms on keys a
+ * rerun measured at 16 to 24ms (retrySlow). WebKit reports no work or long tasks, so paint is all it
+ * is judged on, and there paint measures the runner. Judged, the nightly would page the owner most
+ * mornings and a real regression would read as one more. Its phone pass is still judged, and Chrome
+ * and Firefox still judge 1440px, so a box that got slower still goes red. A phrase with no rows is
+ * still a finding: that is not timing.
+ */
+const timingJudged = r => !(WEBKIT && r.width >= 768)
+
 /** What a phrase's keys are over the budget on; "no rows" is not a timing, so a retry cannot clear it. */
 function speedOver(r) {
   const b = SEARCH_BUDGET
-  const over = [r.work != null && r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask != null && r.longTask > b.longTask && 'long task'].filter(Boolean)
+  const over = !timingJudged(r) ? [] : [r.work != null && r.work > b.work && 'work', r.worst > b.worst && 'worst', r.longTask != null && r.longTask > b.longTask && 'long task'].filter(Boolean)
   // A phrase with no rows measured an empty box, which is fast and proves nothing.
   if (!r.answered) over.push('no rows')
   return over
@@ -1493,7 +1506,7 @@ function reportSearchSpeed(rows, table) {
   let width = null
   for (const r of rows) {
     if (r.error) { console.log(`  ERROR ${r.error}`); broken++; table.push({ over: true, what: `${r.width}px`, numbers: `error: ${r.error}` }); continue }
-    if (r.width !== width) { width = r.width; console.log(`\n  ${width < 768 ? 'Phone' : 'Desktop'}, ${width}px`) }
+    if (r.width !== width) { width = r.width; console.log(`\n  ${width < 768 ? 'Phone' : 'Desktop'}, ${width}px${timingJudged(r) ? '' : ` (${BROWSER}: shown, not judged)`}`) }
     // OPEN: "/" or the tap to the field on screen, after the preload. Shown, not judged: on live data
     // it is steady (146 to 154ms on a desktop, 265 to 364ms on a phone at 4x, Nov 30, 2026), but on
     // the replay CI runs it moved from 184 to 367ms and from 502 to 1,925ms between runs of one build.
