@@ -21,7 +21,7 @@
 // client or a Vite asset.
 import {
   aggregateBatting, aggregatePitching, battingFromCounts, pitchingFromCounts, seasonClubs, sumBatting, sumPitching,
-  addBattedBalls, addInherited, addMound, addPitchMix, BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS, type BattedBalls, type Inherited, type Mound, type PitchMix,
+  addBattedBalls, addInherited, addMound, addPitchMix, addSitu, BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS, type BattedBalls, type Inherited, type Mound, type PitchMix, type Situ,
   type FipWeights, type WpblBatSeason, type WpblBattingCounts, type WpblBattingTotals, type WpblPitSeason,
   type WpblPitchingCounts, type WpblPitchingTotals,
 } from '../stats'
@@ -37,7 +37,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunVa
 /** Bumped whenever what a row means changes (a count added, the WAR engine reworked). A reader
  *  only trusts rows written by the version it was built with, so a deploy that changes the shape
  *  falls back to the lines until the job has rewritten every row, rather than misreading them. */
-export const PLAYER_SEASONS_VERSION = 10
+export const PLAYER_SEASONS_VERSION = 11
 
 /** The `player_id` of the row holding the whole league's line and the season's weights. */
 export const LEAGUE_ROW = 'league'
@@ -88,8 +88,9 @@ function pick<K extends string>(t: Record<K, number>, keys: readonly K[]): Recor
 }
 
 /** A stored count object: the box score's counts, and what the job counted off the play log
- *  (derive/playCounts.ts): batted balls, the pitch mix, and a pitcher's inherited runners and mound counts. */
-type Counts = Record<string, number> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited; mound?: Mound }
+ *  (derive/playCounts.ts): batted balls, the pitch mix, a pitcher's inherited runners and mound counts,
+ *  and a batter's plate appearances with runners on. */
+type Counts = Record<string, number> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited; mound?: Mound; situ?: Situ }
 
 function add(a: Counts | null, b: Counts | null, keys: readonly string[]): Counts | null {
   if (!a || !b) return a ?? b
@@ -103,6 +104,8 @@ function add(a: Counts | null, b: Counts | null, keys: readonly string[]): Count
   if (inherited) out.inherited = inherited
   const mound = addMound(a.mound, b.mound)
   if (mound) out.mound = mound
+  const situ = addSitu(a.situ, b.situ)
+  if (situ) out.situ = situ
   return out
 }
 

@@ -107,6 +107,15 @@ export interface WpblBattingTotals {
   pPerPa: number | null
   swingPct: number | null
   whiffPct: number | null
+  /** At the plate with runners on (`Situ`), and the columns on it. */
+  situ?: Situ
+  rispPa: number | null
+  rispAvg: number | null
+  rispOps: number | null
+  r3: number | null
+  r3s: number | null
+  r3Pct: number | null
+  rbi2: number | null
 }
 
 // ─── Batted balls ──────────────────────────────────────────────────────────────
@@ -232,6 +241,43 @@ export function moundRates(m: Mound | undefined): MoundRates {
   }
 }
 
+// ─── With runners on ──────────────────────────────────────────────────────────
+// A batter's (and a team's) plate appearances in the spots that score runs, off the play log
+// (derive/situational.ts). Counts, so they add across games and ride on the stored seasons.
+
+/**
+ * `rpa` plate appearances with a runner on second or third, and the line in them (`rab`, `rh`,
+ * `rtb`, `rbb`, `rhbp`, `rsf`); `r3` plate appearances with a runner on third and fewer than two
+ * out, `r3s` those on which that runner scored; `rbi2` runs driven in with two out.
+ */
+export const SITU_KEYS = ['rpa', 'rab', 'rh', 'rtb', 'rbb', 'rhbp', 'rsf', 'r3', 'r3s', 'rbi2'] as const
+export type Situ = Record<typeof SITU_KEYS[number], number>
+export const NO_SITU: Situ = { rpa: 0, rab: 0, rh: 0, rtb: 0, rbb: 0, rhbp: 0, rsf: 0, r3: 0, r3s: 0, rbi2: 0 }
+
+export function addSitu(a: Situ | undefined, b: Situ | undefined): Situ | undefined {
+  if (!a || !b) return a ?? b
+  const out = {} as Situ
+  for (const k of SITU_KEYS) out[k] = a[k] + b[k]
+  return out
+}
+
+export interface SituRates {
+  rispPa: number | null; rispAvg: number | null; rispOps: number | null
+  r3: number | null; r3s: number | null; r3Pct: number | null; rbi2: number | null
+}
+
+/** The columns on the counts; all null without them, so a line-only total prints dashes. AVG, OBP
+ *  and SLG by the site's own definitions (src/league/rates.ts), so .300 with RISP means what .300 does. */
+export function situRates(c: Situ | undefined): SituRates {
+  if (!c) return { rispPa: null, rispAvg: null, rispOps: null, r3: null, r3s: null, r3Pct: null, rbi2: null }
+  const line = { ab: c.rab, h: c.rh, bb: c.rbb, hbp: c.rhbp, sf: c.rsf }
+  const obp = obpOf(line), slg = slgOf({ tb: c.rtb, ab: c.rab })
+  return {
+    rispPa: c.rpa, rispAvg: avgOf(line), rispOps: obp != null && slg != null ? obp + slg : null,
+    r3: c.r3, r3s: c.r3s, r3Pct: c.r3 > 0 ? c.r3s / c.r3 : null, rbi2: c.rbi2,
+  }
+}
+
 export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblBattingTotals {
   return sumBattingRaw(scopedLines(lines, games, scope))
 }
@@ -241,7 +287,7 @@ export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], sc
  *  stored season rows (derive/playerSeasons.ts) keep only these and still print the same rates:
  *  the same function builds the rates on both paths. */
 export const BATTING_COUNT_KEYS = ['g', 'ab', 'r', 'h', 'doubles', 'triples', 'hr', 'rbi', 'bb', 'so', 'sb', 'hbp', 'cs', 'sf', 'sh', 'gdp', 'ibb'] as const
-export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix }
+export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix; situ?: Situ }
 
 /** The arithmetic alone, on lines already known to be in scope. Internal, so the grouping
  *  helpers below can filter once for the whole league instead of once per player. */
@@ -284,7 +330,7 @@ export function battingFromCounts(c: WpblBattingCounts): WpblBattingTotals {
   // populated one wouldn't add up to the team's LOB: individual LOB charges the same stranded
   // runner to every batter who came up while that runner was aboard, so the sum overcounts.
   // The team number lives on wpbl_games (home_lob/away_lob); StatsView fills it in there.
-  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null, ...battedBallShares(t.batted), ...battingMix(t.mix) }
+  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null, ...battedBallShares(t.batted), ...battingMix(t.mix), ...situRates(t.situ) }
 }
 
 // ─── Fielding ──────────────────────────────────────────────────────────────────
@@ -298,6 +344,9 @@ export interface WpblFieldingTotals {
   catching?: CatcherRunningGame | null
   /** Double plays a TEAM turned, on a team row. `dp` there would count each fielder on the play. */
   dpTurned?: number | null
+  /** Defensive efficiency on a TEAM row: the share of balls in play the defense turned into outs,
+   *  1 − (H − HR + E) / (BF − BB − SO − HBP − HR), Baseball Prospectus' form with errors charged. */
+  der?: number | null
   /** Outs played in the field, from the WAR engine's fielding ledger: at the position the board's
    *  filter names, or everywhere without one. Regular season only, like that engine; null where it
    *  is not to hand. Only the Fielding board fills it in. */

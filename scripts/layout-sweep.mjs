@@ -255,7 +255,9 @@ const DEFAULT_ROUTES = [
 // Every board here has filters a reader sets and expects to find again; the side tabs (Hitting,
 // Pitching) are in the steps too, since a reload that lands on the wrong side loses the rest with it.
 const BEHAVIOR_BOARDS = [
-  { route: '/wpbl/stats?board=players&side=hitting', steps: ['Playoffs', { select: 'Team', value: 'LA' }, '✓ Qualified'] },
+  // The scope is a select here: with Situational beside Standard and Advanced (v1.313.0) the 1440 bar
+  // folds Regular, Playoffs and Both into one, as useRowFit does whenever the row is full.
+  { route: '/wpbl/stats?board=players&side=hitting', steps: [{ select: 'Season slice', value: 'postseason' }, { select: 'Team', value: 'LA' }, '✓ Qualified'] },
   // The teams as chips here: the row measures itself (useRowFit in ControlBar), and with the Position
   // menu naming positions ("Designated hitter", not "Designated hitters") the chips fit beside it at
   // 1440 again. If this says there is no control "NY", the row got wider and the teams are a select:

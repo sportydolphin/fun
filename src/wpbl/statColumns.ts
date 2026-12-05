@@ -49,6 +49,16 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   { key: 'pPerPa', label: 'P/PA', value: t => t.pPerPa, display: t => fmtTwo(t.pPerPa), rate: true },
   { key: 'swingPct', label: 'Swing%', value: t => t.swingPct, display: t => fmtPct(t.swingPct), rate: true },
   { key: 'whiffPct', label: 'Whiff%', value: t => t.whiffPct, display: t => fmtPct(t.whiffPct), rate: true, lowerBetter: true },
+  // With runners on, off the play log (`Situ` in stats.ts), for the Situational view. The rates are
+  // thin: in 2026 the most plate appearances anyone had with a runner in scoring position was 34,
+  // and with a runner on third and fewer than two out, 10. So the view carries the counts beside them.
+  { key: 'rispPa', label: 'RISP PA', value: t => t.rispPa, display: t => count(t.rispPa) },
+  { key: 'rispAvg', label: 'RISP AVG', value: t => t.rispAvg, display: t => fmtRate(t.rispAvg), rate: true },
+  { key: 'rispOps', label: 'RISP OPS', value: t => t.rispOps, display: t => fmtRate(t.rispOps), rate: true },
+  { key: 'r3', label: 'R3', value: t => t.r3, display: t => count(t.r3) },
+  { key: 'r3s', label: 'R3 In', value: t => t.r3s, display: t => count(t.r3s) },
+  { key: 'r3Pct', label: 'R3%', value: t => t.r3Pct, display: t => fmtPct(t.r3Pct), rate: true },
+  { key: 'rbi2', label: '2-out RBI', value: t => t.rbi2, display: t => count(t.rbi2) },
   { key: 'hr',  label: 'HR',  value: t => t.hr },
   { key: 'rbi', label: 'RBI', value: t => t.rbi },
   { key: 'r',   label: 'R',   value: t => t.r },

@@ -3,9 +3,9 @@ import { inView, orderForView, parseView, viewFor, viewsFor } from '../stats/axe
 import { PIT_COLS } from '../statColumns'
 
 describe('the season table views', () => {
-  it('gives Pitching Relief and Situational, and every other side two views or one', () => {
+  it('gives Pitching Relief and Situational, Hitting Situational, and Fielding one view', () => {
     expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational'])
-    expect(viewsFor('hitting')).toEqual(['standard', 'advanced'])
+    expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational'])
     expect(viewsFor('fielding')).toEqual(['standard'])
   })
 
@@ -15,6 +15,7 @@ describe('the season table views', () => {
     expect(viewFor('pitching', 'era', 'relief')).toBe('relief')
     // A side without the view falls back rather than drawing an empty table.
     expect(viewFor('hitting', 'avg', 'relief')).toBe('standard')
+    expect(viewFor('hitting', 'r3Pct', 'standard')).toBe('situational')
   })
 
   it('names every new pitching column in a view, so none is appended to Standard', () => {

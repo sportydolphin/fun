@@ -6,6 +6,7 @@ import {
   aggregateBatting, aggregatePitching, aggregateFielding, catcherSteals, sumBatting, sumPitching, sumFielding,
   wpblQualifiers, plateAppearances,
   type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals,
+  NO_SITU, situRates, type Situ,
 } from '../stats'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 import { decidedFinals, scopedGames, scopedLines, type SeasonScope } from '../season'
@@ -36,7 +37,7 @@ export function outsAt(outs: Partial<Record<FieldPosition, number>> | undefined,
 /** The table's rows, sorted: one per player on Players (any side), one per team on Teams. */
 export function buildRows({ mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams,
   teamById, teamId, qualified, qual, activeCol, sortAsc, onOpenPlayer, onOpenTeam, playerLink, lobByGameTeam,
-  games, scope, positionIndex, pos, teamDp, armCs, fieldOutsBy = null, roster = null, rosterStatuses = null }: {
+  games, scope, positionIndex, pos, teamDp, armCs, fieldOutsBy = null, roster = null, rosterStatuses = null, teamSitu = null }: {
   mode: Mode
   side: Side
   players: WpblPlayer[]
@@ -70,6 +71,8 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
    *  StatsView draws the board's loading state until they land, so that is never on screen. */
   roster?: RosterFilter | null
   rosterStatuses?: ReadonlyMap<string, RosterStatus> | null
+  /** Each team's plate appearances with runners on (derive/situational.ts), null until the plays land. */
+  teamSitu?: Map<string, Situ> | null
 }): Row[] {
   const onRoster = (id: string) => !roster || (!!rosterStatuses && matchesRosterFilter(roster, rosterStatuses.get(id)))
   let built: Row[]
@@ -104,8 +107,11 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         // turned none reads 0 once either has: the map only holds teams that turned one.
         totals.dpTurned = teamDp ? teamDp.get(team.id) ?? 0 : null
         // A team's innings in the field are its innings pitched: every out recorded on defense.
-        totals.fieldOuts = scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope)
-          .reduce((n, l) => n + (l.outs ?? 0), 0)
+        const pit = sumPitching(scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope), games, scope)
+        totals.fieldOuts = pit.outs
+        // Balls in play from the team's pitching lines, the errors from its fielding lines.
+        const bip = pit.bf - pit.bb - pit.so - pit.hbp - pit.hr
+        totals.der = bip > 0 ? 1 - (pit.h - pit.hr + totals.e) / bip : null
         return {
           key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
           totals: withRecord(totals, team.id) as Totals, qualified: true,
@@ -143,6 +149,11 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
           if (v != null) { lob += v; any = true }
         }
         ;(totals as WpblBattingTotals).lob = any ? lob : null
+        // A team that batted in none of the chances still has the plays read, so zeros, not dashes.
+        if (teamSitu) {
+          const c = teamSitu.get(team.id) ?? NO_SITU
+          Object.assign(totals, { situ: c, ...situRates(c) })
+        }
       }
       return {
         key: team.id, team, label: wpblFullName(team), shortLabel: team.name,

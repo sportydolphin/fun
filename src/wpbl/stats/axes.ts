@@ -92,6 +92,8 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
       'avg', 'obp', 'slg', 'ops', 'tb', 'gdp', 'hbp', 'sh', 'sf', 'ibb', 'lob'],
     advanced: ['pa', 'bbPct', 'kPct', 'avg', 'obp', 'slg', 'ops', 'opsPlus', 'iso', 'xbh', 'babip',
       'gbPct', 'ldPct', 'fbPct', 'puPct', 'pPerPa', 'swingPct', 'whiffPct', 'sbPct', 'woba', 'wrcPlus'],
+    // LOB is a team column (the Teams board's), and drops out of a player's view with no gap.
+    situational: ['pa', 'rispPa', 'rispAvg', 'rispOps', 'r3', 'r3s', 'r3Pct', 'rbi', 'rbi2', 'gdp', 'lob'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
@@ -105,7 +107,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
   // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
   fielding: {
-    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'pb', 'sba', 'cs', 'csPct', 'cera'],
+    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'der', 'pb', 'sba', 'cs', 'csPct', 'cera'],
     advanced: [],
   },
 }
@@ -119,7 +121,11 @@ export const viewOptions = (side: Side) => viewsFor(side).map(v => ({ value: v, 
 /** A `cols=` value read back: a view's name, or Standard for anything else. */
 /** Where a view opens when the sort is not in it: the side's headline where the view has it, or
  *  this. Situational has no ERA, and a sort the view cannot show bounces the reader back out. */
-export const VIEW_HEAD: Partial<Record<View, string>> = { situational: 'loOnPct' }
+const VIEW_HEAD: Partial<Record<Side, Partial<Record<View, string>>>> = {
+  hitting: { situational: 'rispOps' },
+  pitching: { situational: 'loOnPct' },
+}
+export const viewHead = (side: Side, view: View): string | undefined => VIEW_HEAD[side]?.[view]
 export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'
 // THE SIDE OF THE GAME IS ONE SWITCH, on every board, in the same place, with all three sides in it.
 // Fielding was a board in the tab row until Oct 2026 while Hitting and Pitching were this switch,
@@ -192,7 +198,7 @@ const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
   hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TEAM_RECORD_SORTS },
   pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...TEAM_RECORD_SORTS },
-  fielding: { ...TEAM_RECORD_SORTS },
+  fielding: { der: false, ...TEAM_RECORD_SORTS },
   overall: {},
 }
 // The column each side opens on. ONE NAME, read by the cold load, the side switch and the view

@@ -87,7 +87,7 @@ const handDefs = (side: SplitSide): Def[] => side === 'batting'
 
 const SITUATION: Def[] = [
   { key: 'empty', label: 'Bases empty', test: l => l.on === 0 },
-  { key: 'on', label: 'Men on', test: l => l.on > 0 },
+  { key: 'on', label: 'Runners on', test: l => l.on > 0 },
   { key: 'risp', label: 'RISP', test: l => l.risp > 0 },
   { key: 'two', label: 'Two outs', test: l => l.paouts === 2 },
   { key: 'tworisp', label: 'Two outs, RISP', test: l => l.paouts === 2 && l.risp > 0 },

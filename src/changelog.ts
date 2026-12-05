@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.313.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL Stats: Situational hitting',
+        full:  "Hitting has a Situational view: RISP PA, RISP AVG and RISP OPS, R3 and R3 In (a runner on third with less than two outs, and how often that runner scored), 2-out RBI and LOB. The Teams board has it too.",
+      },
+      {
+        short: 'WPBL Stats: DER',
+        full:  "The Teams board's Fielding side has DER, the share of balls in play each defense turned into outs.",
+      },
+      {
+        short: 'WPBL player pages: RBI',
+        full:  "A hitter's page lists who they drove in and who drove them in, under Splits. The Splits row for runners on base reads Runners on.",
+      },
+    ],
+  },
+  {
     version: '1.312.0',
     date:    '2026-12-04',
     changes: [

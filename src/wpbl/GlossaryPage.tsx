@@ -39,7 +39,7 @@ const GROUPS: { key: string; label: string; keys: string[] }[] = [
   {
     key: 'batting', label: 'Batting',
     keys: ['AVG', 'OBP', 'SLG', 'OPS', 'OPS+', 'wOBA', 'wRC+', 'ISO', 'BABIP', 'PA', 'AB', 'H', '2B', '3B', 'XBH', 'HR', 'R',
-      'RBI', 'BB', 'IBB', 'SO', 'K%', 'BB%', 'P/PA', 'Swing%', 'Contact%', 'Whiff%', 'SwStr%', 'CStr%', 'SB', 'CS', 'SB%', 'BsR', 'WPA', 'pLI', 'LI', 'TB', 'HBP', 'GDP', 'SF', 'SH', 'LOB'],
+      'RBI', 'BB', 'IBB', 'SO', 'K%', 'BB%', 'P/PA', 'Swing%', 'Contact%', 'Whiff%', 'SwStr%', 'CStr%', 'SB', 'CS', 'SB%', 'BsR', 'WPA', 'pLI', 'LI', 'TB', 'HBP', 'GDP', 'SF', 'SH', 'LOB', 'RISP PA', 'RISP AVG', 'RISP OPS', 'R3', 'R3 In', 'R3%', '2-out RBI'],
   },
   {
     key: 'pitching', label: 'Pitching',
@@ -48,7 +48,7 @@ const GROUPS: { key: string; label: string; keys: string[] }[] = [
   },
   {
     key: 'fielding', label: 'Fielding',
-    keys: ['FPCT', 'TC', 'PO', 'A', 'E', 'DP', 'PB', 'SBA', 'CS%', 'CERA', 'G', 'POS', 'OPP'],
+    keys: ['FPCT', 'DER', 'TC', 'PO', 'A', 'E', 'DP', 'PB', 'SBA', 'CS%', 'CERA', 'G', 'POS', 'OPP'],
   },
   {
     key: 'overall', label: 'Overall',
