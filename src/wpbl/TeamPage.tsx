@@ -1,11 +1,14 @@
 import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useState } from 'react'
 import { edge } from '../ui/card'
-import { Box, Typography, CircularProgress, useMediaQuery } from '@mui/material'
+import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { ChevronLeft, GridViewRounded } from '@mui/icons-material'
 import { fetchWpblRoster, fetchWpblAllPlayers, fetchWpblAllLines, fetchWpblLineupHistory, fetchWpblPitchingUsage, fetchWpblAllPitchPlays, computeStandings, getCachedWpblRoster, getCachedWpblLineupHistory, getCachedWpblPitchingUsage } from './api'
 import { wpblAccent, wpblFullName, formatGameTime, positionRank } from './constants'
-import { buildPositionIndex, displayPositionFromIndex } from './positions'
+import { buildPositionIndex, displayPositionFromIndex, leadsWithPitching } from './positions'
+import { buildBracket } from './derive/bracket'
+import { isPostseasonGame } from './season'
+import type { GridGameInfo } from './GameGrid'
 import { SectionCard, SectionLabel, CardLink, TeamBadge, PlayerPortrait, FittedName, ModalShell, pressable, FOCUS_RING, CARD_BORDER, CARD_FILL, INNER_BORDER, TAPPABLE, hoverOnly } from './ui'
 import {
   aggregateBatting, aggregatePitching, sumBatting, sumPitching, fmtRate, fmtTwo,
@@ -28,7 +31,8 @@ import { typePx } from '../ui/scale'
 import { useWpblSeason } from './SeasonContext'
 import { SeasonMenu } from './SeasonMenu'
 import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
-import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
+import { ICON_SIZE, TYPE_SCALE, TextGhost } from '../ui/card'
+import { chromePx } from '../ui/scale'
 import { ordinal } from '../lib/format'
 
 // A team's page: header + record, results, season batting/pitching totals, top hitters /
@@ -46,6 +50,40 @@ const isPitcherPos = (pos: string | null | undefined) => /P$/i.test((pos ?? '').
 // three kinds of fixed size in ROADMAP-WPBL item 0, phase 2.
 const SCORE_COL_W = '4.5rem'
 
+/** A postseason game's round, short: it shares a Results row with the opponent's name, which
+ *  "Championship" cut to "Que…" at a desktop's two-column width, and sits over a 2.75rem grid column. */
+const ROUND_SHORT = { championship: 'Final', semifinal: 'Semi', postseason: 'Post' } as const
+
+/**
+ * The roster's grid: one column, or two once the card can give each a whole row.
+ *
+ * A CONTAINER QUERY IN REM, NOT A VIEWPORT QUERY IN PX. A row is a position, a face, a name and
+ * three numbers, nearly all of it type, so the room a row needs grows with the reader's text size
+ * while the viewport does not. Split at a fixed 900px, Large text on a desktop left each column
+ * too narrow for "J. Leguizamon" even at its last stage, and six names ended in an ellipsis. 42rem
+ * is two rows of about 20.5rem ("J. Leguizamon", measured) and the gap between them, so it moves with the type.
+ */
+const ROSTER_GRID_SX = {
+  display: 'grid',
+  // Without an explicit width the grid sizes to its content and leaves the right of the card
+  // empty instead of splitting it in two.
+  width: '100%',
+  gridTemplateColumns: '1fr',
+  columnGap: 2.5,
+  // Grid items default to min-width:auto, so a row refuses to shrink below its content and
+  // overflows its track; the name's own minWidth:0 doesn't help, because the constraint is on
+  // the row, not on the text inside it.
+  '& > *': { minWidth: 0 },
+  '& > :first-of-type': { borderTop: 'none' },
+  '@container roster (min-width: 42rem)': {
+    // minmax(0, 1fr), not 1fr: a bare 1fr floors at the track's min-content width, so a long
+    // name widens its own column and the two end up uneven.
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+    // The first row of the SECOND column has no rule above it either.
+    '& > :nth-of-type(2)': { borderTop: 'none' },
+  },
+} as const
+
 // A block of centered stat tiles (value over a small caps label), laid out on a fixed
 // four-column grid.
 //
@@ -56,7 +94,7 @@ const SCORE_COL_W = '4.5rem'
 //
 // Four columns is also the honest grouping for these stats: the four slash-line rates read
 // as one row, the four counting stats as another.
-function StatTiles({ items }: { items: { label: string; value: string }[] }) {
+function StatTiles({ items, ghost }: { items: { label: string; value: string }[]; ghost?: boolean }) {
   return (
     <Box sx={{
       display: 'grid',
@@ -66,7 +104,7 @@ function StatTiles({ items }: { items: { label: string; value: string }[] }) {
     }}>
       {items.map(it => (
         <Box key={it.label} sx={{ textAlign: 'center', minWidth: 0 }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{it.value}</Typography>
+          <Typography sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{ghost ? <TextGhost>{it.value}</TextGhost> : it.value}</Typography>
           <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.4), color: 'text.disabled' }}>{it.label}</Typography>
         </Box>
       ))}
@@ -104,8 +142,11 @@ export function scheduleWindow<T>(played: T[], upcoming: T[]): T[] {
 
 // One game in the Results card and in the full-schedule modal, which is why it lives out
 // here rather than inline: the two must not drift apart.
-function ScheduleRow({ game, teamId, teamById, onOpenGame }: {
+function ScheduleRow({ game, teamId, teamById, onOpenGame, tag }: {
   game: WpblGame
+  /** The round, on a postseason game. Without it the final series read as five more meetings of
+   *  a regular season the record above says ended at fifteen games. */
+  tag?: string
   teamId: string
   teamById: Map<string, WpblTeam>
   onOpenGame: (g: WpblGame) => void
@@ -133,6 +174,11 @@ function ScheduleRow({ game, teamId, teamById, onOpenGame }: {
       <Typography sx={{ flex: 1, minWidth: 0, fontSize: TYPE_SCALE.body, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
         {opp ? opp.name : '—'}
       </Typography>
+      {tag && (
+        <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.4), color: 'text.secondary', flexShrink: 0 }}>
+          {tag}
+        </Typography>
+      )}
       {/* Fixed widths, not intrinsic ones. The score column varies between three and five
           characters ("1–6" vs "6–11"), and with the group simply right-aligned that difference
           would push the W/L letter left on every wider score, so the column of W's and L's would
@@ -164,7 +210,7 @@ function LeaderList({ label, note, rows, accent, teamId, onOpenPlayer }: {
    *  beside OPS and ERA and not beside home runs: a reader who cannot find a .900 hitter on
    *  this board deserves to be told why rather than left to think the page is wrong. */
   note?: string
-  rows: { player: WpblPlayer; value: string }[]
+  rows: { player: WpblPlayer; value: string; rank: number }[]
   accent: string
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
@@ -176,15 +222,34 @@ function LeaderList({ label, note, rows, accent, teamId, onOpenPlayer }: {
         {label}
         {note && <Box component="span" sx={{ ml: 0.75, fontWeight: 600, letterSpacing: typePx(0.3), textTransform: 'none' }}>{note}</Box>}
       </Typography>
-      {rows.map((r, i) => (
+      {rows.map(r => (
         <Box key={r.player.id} {...playerLink(r.player, onOpenPlayer)} sx={{
           display: 'flex', alignItems: 'center', gap: 0.75, py: 0.4, cursor: 'pointer',
           borderRadius: 1, ...TAPPABLE, ...FOCUS_RING,
         }}>
-          <Typography sx={{ width: '0.875rem', fontSize: TYPE_SCALE.meta, fontWeight: 800, color: i === 0 ? accent : 'text.disabled' }}>{i + 1}</Typography>
+          <Typography sx={{ width: '0.875rem', fontSize: TYPE_SCALE.meta, fontWeight: 800, color: r.rank === 1 ? accent : 'text.disabled' }}>{r.rank}</Typography>
           <PlayerPortrait name={r.player.name} teamId={teamId} size={20} />
-          <FittedName name={r.player.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.body, fontWeight: i === 0 ? 700 : 600 }} />
+          <FittedName name={r.player.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.body, fontWeight: r.rank === 1 ? 700 : 600 }} />
           <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, fontVariantNumeric: 'tabular-nums', minWidth: '2.5rem', textAlign: 'right' }}>{r.value}</Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+/** A leader list before the lines arrive: the label, then three rows the shape of real ones. */
+function LeaderListGhost({ label }: { label: string }) {
+  return (
+    <Box sx={{ mb: 1.25, '&:last-of-type': { mb: 0 } }} aria-hidden>
+      <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.8), color: 'text.disabled', mb: 0.4 }}>
+        {label}
+      </Typography>
+      {[1, 2, 3].map(i => (
+        <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, py: 0.4 }}>
+          <Typography sx={{ width: '0.875rem', fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'text.disabled' }}>{i}</Typography>
+          <Skeleton variant="circular" width={chromePx(20)} height={chromePx(20)} sx={{ flexShrink: 0 }} />
+          <Typography sx={{ flex: 1, minWidth: 0, fontSize: TYPE_SCALE.body, fontWeight: 600 }}><TextGhost>Firstname Last</TextGhost></Typography>
+          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, minWidth: '2.5rem', textAlign: 'right' }}><TextGhost>.000</TextGhost></Typography>
         </Box>
       ))}
     </Box>
@@ -429,11 +494,37 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
 
   // Record + standing from the shared derivation.
+  const standingRows = useMemo(() => computeStandings(teams, games), [teams, games])
   const standing = useMemo(() => {
-    const rows = computeStandings(teams, games)
-    const i = rows.findIndex(r => r.team.id === team.id)
-    return i === -1 ? null : { row: rows[i], rank: i + 1 }
-  }, [teams, games, team.id])
+    const i = standingRows.findIndex(r => r.team.id === team.id)
+    return i === -1 ? null : { row: standingRows[i], rank: i + 1 }
+  }, [standingRows, team.id])
+
+  // The postseason, from the same bracket Standings draws. The record above stops at the regular
+  // season, as it must, so without this the page never said how the year ended.
+  const bracket = useMemo(() => buildBracket(standingRows, games), [standingRows, games])
+  const postseasonText = useMemo(() => {
+    if (!bracket?.started) return null
+    const mine = [bracket.championship, ...bracket.semifinals].find(x =>
+      x.played > 0 && (x.home.team?.id === team.id || x.away.team?.id === team.id))
+    if (!mine) return null
+    const us = mine.home.team?.id === team.id ? mine.home : mine.away
+    const them = us === mine.home ? mine.away : mine.home
+    const round = mine.round === 'championship' ? 'championship' : 'semifinal'
+    const score = `${us.wins}–${them.wins}`
+    if (mine.status === 'done') return `${mine.winner?.id === team.id ? 'Won' : 'Lost'} ${round} ${score}`
+    return `${round === 'championship' ? 'Championship' : 'Semifinal'} ${score}`
+  }, [bracket, team.id])
+  // Each postseason game's round. The two finalists meet only in the championship, so a
+  // postseason game between them is a title game and any other is a semifinal.
+  const roundOf = useMemo(() => {
+    const finalists = new Set([bracket?.championship.home.team?.id, bracket?.championship.away.team?.id])
+    return (g: WpblGame): 'championship' | 'semifinal' | 'postseason' | null => {
+      if (!isPostseasonGame(g)) return null
+      if (!bracket) return 'postseason'
+      return finalists.has(g.home_team_id) && finalists.has(g.away_team_id) ? 'championship' : 'semifinal'
+    }
+  }, [bracket])
 
   // This team's games, chronological (date then start time).
   const schedule = useMemo(() => {
@@ -545,11 +636,24 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     [visibleRoster, narrow, rosterAll],
   )
 
-  const top = <T,>(list: { player: WpblPlayer; totals: T }[], val: (t: T) => number | null, disp: (t: T) => string, tie: (t: T) => number, n = 3) =>
-    list.filter(x => val(x.totals) != null)
+  /**
+   * The top three, and anyone level with the third, up to five. A tie is ranked as one: three
+   * players on 13 RBI behind the leader all read 2. Cutting at exactly three let the tiebreak
+   * (at-bats) drop a player off the board with the same number as the one above, which read as
+   * the page not knowing about them.
+   */
+  const top = <T,>(list: { player: WpblPlayer; totals: T }[], val: (t: T) => number | null, disp: (t: T) => string, tie: (t: T) => number, n = 3, cap = 5) => {
+    const sorted = list.filter(x => val(x.totals) != null)
       .sort((a, b) => (val(b.totals) as number) - (val(a.totals) as number) || tie(b.totals) - tie(a.totals))
-      .slice(0, n)
-      .map(x => ({ player: x.player, value: disp(x.totals) }))
+    const edge = sorted.length > n ? val(sorted[n - 1].totals) : null
+    return sorted
+      .filter((x, i) => i < n || (i < cap && val(x.totals) === edge))
+      .map(x => ({
+        player: x.player,
+        value: disp(x.totals),
+        rank: 1 + sorted.filter(y => (val(y.totals) as number) > (val(x.totals) as number)).length,
+      }))
+  }
 
   /**
    * The same qualifying bar the league boards use, applied to the two RATE lists here.
@@ -619,11 +723,30 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
   const visibleSchedule = useMemo(
     () => scheduleWindow(playedGames, upcomingGames), [playedGames, upcomingGames])
   const hiddenCount = schedule.length - visibleSchedule.length
+  const roundTag = (g: WpblGame) => { const r = roundOf(g); return r ? ROUND_SHORT[r] : undefined }
+  const gridInfo = useMemo(() => new Map<string, GridGameInfo>(schedule.map(g => {
+    const r = roundOf(g)
+    return [g.id, { game: g, home: g.home_team_id === team.id, tag: r ? ROUND_SHORT[r] : undefined }]
+  })), [schedule, roundOf, team.id])
+  // The modal's sections: the regular season played, the postseason, and what is still to come.
+  const regularPlayed = useMemo(() => playedGames.filter(g => !isPostseasonGame(g)), [playedGames])
+  const postseasonGames = useMemo(() => schedule.filter(isPostseasonGame), [schedule])
+  const regularUpcoming = useMemo(() => upcomingGames.filter(g => !isPostseasonGame(g)), [upcomingGames])
+
+  // Stand-in rows for the two grids while their reads are out, one per game already played, so
+  // each card draws at its loaded size. The player counts are a typical team's: the lineup grid
+  // ran fourteen to sixteen rows in 2026 and the pitching grid eight to ten.
+  const ghostLineups = useMemo<WpblLineupHistoryRow[]>(() => ghostRows(playedGames, team.id, 15).map(r => ({
+    ...r, opp_starter_name: 'Starter', opp_starter_throws: 'R', lineup_spot: 1, position: 'CF', started: true, slot_shared: false,
+  })), [playedGames, team.id])
+  const ghostUsage = useMemo<WpblPitchingUsageRow[]>(() => ghostRows(playedGames, team.id, 9).map(r => ({
+    ...r, started: false, outs: 3, pitches: 20, bf: 4, er: 0, so: 0, bb: 0, decision: null, days_rest: null,
+  })), [playedGames, team.id])
 
   const loading = roster == null || lines == null
   const played = schedule.some(g => g.status === 'final')
   const recordText = standing
-    ? `${standing.row.wins}–${standing.row.losses}${played ? `  ·  ${ordinal(standing.rank)} place` : ''}`
+    ? `${standing.row.wins}–${standing.row.losses}${played ? `  ·  ${ordinal(standing.rank)} place` : ''}${postseasonText ? `  ·  ${postseasonText}` : ''}`
     : 'Inaugural season'
 
   return (
@@ -778,9 +901,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
        </Box>
       </Box>
 
-      {loading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}><CircularProgress /></Box>
-      ) : (
+      {/* NO SPINNER. Until Dec 2026 this whole column was one spinner until the roster and the
+          lines landed, and then every card arrived at once and pushed the footer a screen down.
+          Each card now draws itself empty at its loaded size (src/CLAUDE.md, loading states):
+          Results needs nothing fetched, and the rest draw their real titles over gray bars. */}
+      {(
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {/* Results, team totals and leaders are all narrow-content cards: on a phone they
               stack, but on a wide screen a single 720px column leaves each one mostly empty
@@ -808,7 +933,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           >
             <Box sx={{ display: 'flex', flexDirection: 'column' }}>
               {visibleSchedule.map(g => (
-                <ScheduleRow key={g.id} game={g} teamId={team.id} teamById={teamById} onOpenGame={onOpenGame} />
+                <ScheduleRow key={g.id} game={g} teamId={team.id} teamById={teamById} onOpenGame={onOpenGame} tag={roundTag(g)} />
               ))}
               {visibleSchedule.length === 0 && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No games scheduled.</Typography>}
             </Box>
@@ -825,7 +950,16 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                 onClick={() => onOpenStats('hitting', undefined, { mode: 'teams' })} />
             ) : undefined}
           >
-            {teamBat && teamBat.g > 0 ? (
+            {loading && played ? (
+              <>
+                <SectionLabel>Batting</SectionLabel>
+                <StatTiles ghost items={['AVG', 'OBP', 'SLG', 'OPS', 'R', 'HR', 'RBI', 'SB'].map((label, i) => ({ label, value: i < 4 ? '.000' : '00' }))} />
+                <Box sx={{ mt: 1.75 }}>
+                  <SectionLabel>Pitching</SectionLabel>
+                  <StatTiles ghost items={['ERA', 'WHIP', kLabel, 'K/BB', 'IP', 'SO', 'BB', 'HR'].map((label, i) => ({ label, value: i < 4 ? '0.00' : '00' }))} />
+                </Box>
+              </>
+            ) : teamBat && teamBat.g > 0 ? (
               <>
                 <SectionLabel>Batting</SectionLabel>
                 <StatTiles items={[
@@ -870,15 +1004,17 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
               leader cards rather than three scrolls below them. */}
 
           {/* How the manager has actually been filling out the card */}
-          {roster && lineups.length > 0 && (
-            <LineupHistory rows={lineups} roster={league} onOpenPlayer={onOpenPlayer}
+          {(roster ? lineups.length > 0 : ghostLineups.length > 0) && (
+            <LineupHistory rows={roster ? lineups : ghostLineups} ghost={!roster} roster={league} onOpenPlayer={onOpenPlayer}
+              gameInfo={gridInfo} onOpenGame={onOpenGame}
               collapsed={!openGrids.lineups}
               onToggleCollapse={() => setOpenGrids(o => ({ ...o, lineups: !o.lineups }))} />
           )}
 
           {/* Who's been worked, and who's available */}
-          {roster && usage.length > 0 && (
-            <PitchingUsage rows={usage} roster={league} onOpenPlayer={onOpenPlayer}
+          {(roster ? usage.length > 0 : ghostUsage.length > 0) && (
+            <PitchingUsage rows={roster ? usage : ghostUsage} ghost={!roster} roster={league} onOpenPlayer={onOpenPlayer}
+              gameInfo={gridInfo} onOpenGame={onOpenGame}
               collapsed={!openGrids.usage}
               onToggleCollapse={() => setOpenGrids(o => ({ ...o, usage: !o.usage }))} />
           )}
@@ -893,12 +1029,22 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
               single very tall column, awkward on a phone and alone in one grid column on a wide
               screen. Two cards fill the row and read better besides: nobody scans hitting and
               pitching leaders in one pass. */}
-          {hitLeaders.some(b => b.rows.length) && (
+          {loading && played && (
+            <>
+              <SectionCard id={sectionAnchorId('leaders')} title="Hitting leaders" subtitle="Season">
+                {['OPS', 'Home runs', 'RBI'].map(l => <LeaderListGhost key={l} label={l} />)}
+              </SectionCard>
+              <SectionCard title="Pitching leaders" subtitle="Season">
+                {['ERA', 'Strikeouts', 'Innings'].map(l => <LeaderListGhost key={l} label={l} />)}
+              </SectionCard>
+            </>
+          )}
+          {!loading && hitLeaders.some(b => b.rows.length) && (
             <SectionCard id={sectionAnchorId('leaders')} title="Hitting leaders" subtitle="Season">
               {hitLeaders.map(b => <LeaderList key={b.label} label={b.label} note={'note' in b ? b.note : undefined} rows={b.rows} accent={accent} teamId={team.id} onOpenPlayer={onOpenPlayer} />)}
             </SectionCard>
           )}
-          {pitLeaders.some(b => b.rows.length) && (
+          {!loading && pitLeaders.some(b => b.rows.length) && (
             <SectionCard title="Pitching leaders" subtitle="Season">
               {pitLeaders.map(b => <LeaderList key={b.label} label={b.label} note={'note' in b ? b.note : undefined} rows={b.rows} accent={accent} teamId={team.id} onOpenPlayer={onOpenPlayer} />)}
             </SectionCard>
@@ -910,7 +1056,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           <SectionCard
             id={sectionAnchorId('roster')}
             title="Roster"
-            subtitle={rosterRows.length < visibleRoster.length
+            subtitle={loading ? <TextGhost>00 players</TextGhost> : rosterRows.length < visibleRoster.length
               ? `${rosterRows.length} of ${visibleRoster.length} players`
               : `${visibleRoster.length} players`}
             action={onOpenStats ? (
@@ -925,42 +1071,34 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                 onClick={() => onOpenStats('hitting', undefined, { mode: 'players', teamId: team.id, qualified: false })} />
             ) : undefined}
           >
-            {visibleRoster.length === 0 ? (
-              <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>Roster coming soon.</Typography>
+            <Box sx={{ containerType: 'inline-size', containerName: 'roster' }}>
+            {loading ? (
+              <RosterGhost rows={narrow ? ROSTER_WINDOW : 16} more={narrow} />
+            ) : visibleRoster.length === 0 ? (
+              <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No roster</Typography>
             ) : (
               // Two columns on a wide screen. A roster row is a position, a face, a name and three numbers,
               // so across a full-width card most of the row is empty while the card runs well over a
               // thousand pixels tall. The nth-of-type rule clears the top border on the first row of the
               // SECOND column too; without it that row gets a stray rule above it.
-              <Box sx={{
-                display: 'grid',
-                // Without an explicit width the grid sizes to its content and leaves the
-                // right of the card empty instead of splitting it in two.
-                width: '100%',
-                gridTemplateColumns: '1fr',
-                columnGap: 2.5,
-                // Grid items default to min-width:auto, so a row refuses to shrink below its content and
-                // overflows its track; the name's own minWidth:0 doesn't help, because the constraint is on
-                // the row, not on the text inside it.
-                '& > *': { minWidth: 0 },
-                '& > :first-of-type': { borderTop: 'none' },
-                // Both the column count and the second column's border reset live in ONE
-                // media block on purpose. Writing `gridTemplateColumns: { xs, md }` next to a
-                // literal '@media (min-width:900px)' key silently drops the md value: MUI
-                // expands the responsive object into a media block with the same key, the two
-                // collide on merge, and the literal one wins, leaving a one-column grid with
-                // no error anywhere.
-                '@media (min-width:900px)': {
-                  // minmax(0, 1fr), not 1fr: a bare 1fr floors at the track's min-content
-                  // width, so a long name widens its own column and the two end up uneven.
-                  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-                  '& > :nth-of-type(2)': { borderTop: 'none' },
-                },
-              }}>
+              <Box sx={ROSTER_GRID_SX}>
                 {rosterRows.map(p => {
                   const pit = pitByPid.get(p.id)
                   const bat = batByPid.get(p.id)
-                  const pitcher = isPitcherPos(p.position) || (pit != null && pit.outs > 0 && (bat == null || bat.ab === 0))
+                  // The same rule as the player's own page (`leadsWithPitching`), on the same
+                  // evidence as the label beside it. This read the filed position alone, so Kelsie
+                  // Whitmore, filed RHP and labeled CF from the box score, showed the league's
+                  // home run leader as a 5.25 ERA, and Rosi del Castillo, filed CF and labeled P,
+                  // showed a batting average. A label the box score moved to the mound leads with
+                  // the pitching for the same reason.
+                  const shown = displayPositionFromIndex(p, positionIndex)
+                  const pa = bat ? plateAppearances(bat) : 0
+                  const hasPitching = pit != null && pit.outs > 0
+                  const pitcher = (!hasPitching && pa === 0) ? isPitcherPos(p.position)
+                    : (shown.overridden && isPitcherPos(shown.label) && hasPitching) || leadsWithPitching({
+                      position: p.position, played: shown.overridden ? shown.label : null,
+                      hasBatting: pa > 0, hasPitching, gs: pit?.gs ?? 0, bf: pit?.bf ?? 0, pa,
+                    })
                   const stats = pitcher ? pitcherStats(pit, fmtEra) : batterStats(bat)
                   return (
                     <Box key={p.id} {...playerLink(p, onOpenPlayer)} sx={{
@@ -980,7 +1118,10 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                       <FittedName name={p.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.title, fontWeight: 600 }} />
                       <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1.5 }, flexShrink: 0 }}>
                         {stats.map(s => (
-                          <Box key={s.label} sx={{ textAlign: 'right', minWidth: '2.125rem' }}>
+                          // No floor on a phone: the widest value (".500", "12.1") is narrower than
+                          // 2.125rem, and the three floors were the room "R. del Castillo" lacked at
+                          // Large text.
+                          <Box key={s.label} sx={{ textAlign: 'right', minWidth: { xs: 0, sm: '2.125rem' } }}>
                             <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{s.value}</Typography>
                             <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.3), color: 'text.disabled' }}>{s.label}</Typography>
                           </Box>
@@ -991,11 +1132,12 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                 })}
               </Box>
             )}
+            </Box>
             {/* The rest of the roster, in place. Not a modal, unlike Results: this is the last
                 section on the page, so there is nothing below it to be pushed out from under
                 the reader, and a modal would put ten player links behind a control Googlebot
                 does not press. */}
-            {rosterRows.length < visibleRoster.length && (
+            {!loading && rosterRows.length < visibleRoster.length && (
               <Box
                 role="button"
                 tabIndex={0}
@@ -1026,30 +1168,25 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           maxWidth={560}
         >
           <Box sx={{ px: 2, pb: 2 }}>
-            {playedGames.length > 0 && (
-              <Box sx={{ pt: 1.5 }}>
-                <SectionLabel>{`Played · ${playedGames.length}`}</SectionLabel>
-                {playedGames.map(g => (
+            {/* Three runs, not two: the postseason gets its own, or the final series reads as five
+                more games of a season the record says is over. */}
+            {[
+              { label: 'Played', list: regularPlayed },
+              { label: 'Postseason', list: postseasonGames },
+              { label: 'Upcoming', list: regularUpcoming },
+            ].filter(x => x.list.length > 0).map((x, i) => (
+              <Box key={x.label} sx={{ pt: i > 0 ? 2.5 : 1.5 }}>
+                <SectionLabel>{`${x.label} · ${x.list.length}`}</SectionLabel>
+                {x.list.map(g => (
                   <ScheduleRow
-                    key={g.id} game={g} teamId={team.id} teamById={teamById}
+                    key={g.id} game={g} teamId={team.id} teamById={teamById} tag={roundTag(g)}
                     // Close first: leaving the modal stacked over the game center would
                     // trap the reader behind two layers of back.
                     onOpenGame={g2 => { setScheduleOpen(false); onOpenGame(g2) }}
                   />
                 ))}
               </Box>
-            )}
-            {upcomingGames.length > 0 && (
-              <Box sx={{ pt: playedGames.length > 0 ? 2.5 : 1.5 }}>
-                <SectionLabel>{`Upcoming · ${upcomingGames.length}`}</SectionLabel>
-                {upcomingGames.map(g => (
-                  <ScheduleRow
-                    key={g.id} game={g} teamId={team.id} teamById={teamById}
-                    onOpenGame={g2 => { setScheduleOpen(false); onOpenGame(g2) }}
-                  />
-                ))}
-              </Box>
-            )}
+            ))}
           </Box>
         </ModalShell>
       )}
@@ -1074,3 +1211,41 @@ function pitcherStats(t: WpblPitchingTotals | undefined, fmtEra: (v: number | nu
   ]
 }
 
+/** The roster before it arrives: rows built like the real ones, every figure a gray bar. `more`
+ *  draws the "Show all" bar a phone gets under its first ten. */
+function RosterGhost({ rows, more }: { rows: number; more: boolean }) {
+  return (
+    <Box aria-hidden>
+      <Box sx={ROSTER_GRID_SX}>
+        {Array.from({ length: rows }, (_, i) => (
+          <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.25 }, py: 0.9, borderTop: '1px solid', borderColor: 'divider' }}>
+            <Typography sx={{ width: '2rem', textAlign: 'center', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.15 }}><TextGhost>CF</TextGhost></Typography>
+            <Skeleton variant="circular" width={chromePx(34)} height={chromePx(34)} sx={{ flexShrink: 0 }} />
+            <Typography sx={{ flex: 1, minWidth: 0, fontSize: TYPE_SCALE.title, fontWeight: 600 }}><TextGhost>Firstname Last</TextGhost></Typography>
+            <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1.5 }, flexShrink: 0 }}>
+              {['AVG', 'HR', 'RBI'].map(l => (
+                <Box key={l} sx={{ textAlign: 'right', minWidth: { xs: 0, sm: '2.125rem' } }}>
+                  <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.1 }}><TextGhost>.000</TextGhost></Typography>
+                  <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.3), color: 'text.disabled' }}>{l}</Typography>
+                </Box>
+              ))}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      {more && (
+        <Box sx={{ mt: 1, py: 0.9, borderRadius: 1, textAlign: 'center', border: '1px solid', borderColor: INNER_BORDER }}>
+          <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}><TextGhost>Show all 00</TextGhost></Typography>
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+/** One stand-in row per player per game played, for a grid drawn before its rows arrive. */
+function ghostRows(games: WpblGame[], teamId: string, players: number) {
+  return games.flatMap(g => Array.from({ length: players }, (_, i) => ({
+    game_id: g.id, team_id: teamId, player_id: `ghost-${i}`, game_date: g.game_date, game_status: g.status,
+    opponent_team_id: g.home_team_id === teamId ? g.away_team_id : g.home_team_id,
+  })))
+}

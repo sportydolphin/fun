@@ -25,6 +25,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.314.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL team pages: the right stats on the roster',
+        full:  "A two-way player's roster row shows the side of the game their position label says. Kelsie Whitmore, listed CF, shows a batting line rather than an ERA.",
+      },
+      {
+        short: 'WPBL team pages: the postseason',
+        full:  "The header names how the postseason ended (Lost championship 2–3). Postseason games are tagged Semi or Final in Results, in the Lineup history and Pitching usage columns, and in their own section of the full schedule.",
+      },
+      {
+        short: 'WPBL team pages: home and away in the grids',
+        full:  "Lineup history and Pitching usage columns read @ for road games, and each column's header opens its game.",
+      },
+      {
+        short: 'WPBL team pages: ties on the leader lists',
+        full:  "A player level with third place is listed, up to five, and tied players share a rank.",
+      },
+      {
+        short: 'WPBL team pages: no spinner',
+        full:  "The page draws its cards empty while it loads, so nothing moves when the numbers arrive.",
+      },
+    ],
+  },
+  {
     version: '1.313.0',
     date:    '2026-12-05',
     changes: [
