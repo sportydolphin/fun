@@ -42,6 +42,8 @@ import {
   BAND_WASH, BAND_WASH_FLOOR, SENTENCE_W, CARD_RANK_BAR,
 } from './player/pieces'
 import { createBandStore, BandAwareEyebrow, useBandObserver } from './player/bandStore'
+import { rbiPairs } from './derive/rbiPairs'
+import { DroveInTable, rbiPairsOf } from './player/DroveIn'
 import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog } from './player/usePlayerReads'
 import { SplitsTable } from './player/Splits'
 import { playerSplits } from './derive/splits'
@@ -272,6 +274,14 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       pitching: playerSplits('pitching', mine.filter(l => l.pitcher_id === player.id), handOf, [], catcherOf),
     }
   }, [playLog, games, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Who this hitter drove in and who drove them in, off the same play log as the splits. The
+  // league's pairs are built whole because "driven in by" is everyone else's RBI.
+  const rbiPairsMine = useMemo(() => {
+    if (!playLog || playLog === 'failed') return null
+    const byId = new Map(players.map(p => [p.id, p.name]))
+    return rbiPairsOf(rbiPairs(thisSeason(playLog), games, players, scope), player.id, id => byId.get(id))
+  }, [playLog, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different player also resets the scroll position (see usePlayerLines for the rest): the next
   // player opens at their name, not
@@ -600,7 +610,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} anchored={!twoWay} />,
     /** Under the profile: the line against every pitcher faced. */
     matchups: <MatchupTable player={player} side="batting" lines={matchups?.vsPitchers ?? []} players={players} scope={scope} accent={color} />,
-    splits: splits === 'failed' ? null : <SplitsTable side="batting" groups={splits?.batting ?? null} accent={color} />,
+    splits: splits === 'failed' ? null : (
+      <>
+        <SplitsTable side="batting" groups={splits?.batting ?? null} accent={color} />
+        {(bt.r > 0 || bt.rbi > 0) && <DroveInTable pairs={rbiPairsMine} />}
+      </>
+    ),
     line: (scopeControl?: React.ReactNode, caption = true) => (
       <>
         {caption && lineCaption('batting', scopeControl)}
