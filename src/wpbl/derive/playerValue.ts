@@ -6,6 +6,9 @@ import { catcherArmLeaders, catcherIndex } from './catching'
 import { defenseIndex, fieldingLedger, type FieldPosition } from './fielding'
 import { warSeason, type WarSeason } from './war'
 import { inheritedRunners } from './inherited'
+import { runsOnPlay } from './playByPlay'
+import { countsInStandings } from '../../league/season'
+import { ERA_BASIS_CANONICAL } from '../stats'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
 /**
@@ -66,14 +69,27 @@ export interface WpblValueTotals {
   /** Outs the defense recorded with them at each position, from the fielding ledger: the playing
    *  time in the field, innings being a third of it. Optional because rows before version 8 lack it. */
   fieldOuts?: Partial<Record<FieldPosition, number>>
+  /** Earned runs scored while they were catching, for CERA over their outs at c (`fieldOuts.c`).
+   *  Optional because rows before version 10 lack it. */
+  cEr?: number
 }
+
+/** Catcher ERA on the league's basis: earned runs while catching per `ERA_BASIS_CANONICAL` innings
+ *  caught. Null without innings behind the plate, or on a row written before the count existed. */
+export function catcherEra(t: Pick<WpblValueTotals, 'cEr' | 'fieldOuts'>): number | null {
+  const outs = t.fieldOuts?.c ?? 0
+  return outs > 0 && t.cEr != null ? (t.cEr * 3 * ERA_BASIS_CANONICAL) / outs : null
+}
+
+/** A runner the play log scores as unearned, one per runner: "Ann Lee scored, unearned." */
+const UNEARNED = /scored[^;]*\bunearned\b/g
 
 export interface PlayerValueSeason<P> { player: P; totals: WpblValueTotals }
 
 const empty = (): WpblValueTotals => ({
   pa: 0, outs: 0, bat: 0, bsr: 0, gdp: 0, rng: 0, err: 0, dp: 0, ofArm: 0, cArm: 0, cBlk: 0, fld: 0,
   pos: 0, lgAdj: 0, rep: 0, pit: 0, batWar: 0, pitWar: 0, war: 0, wpa: 0, armAtt: 0, armCs: 0,
-  liPa: 0, liSum: 0, reliefApps: 0, gmliSum: 0, ir: 0, irs: 0,
+  liPa: 0, liSum: 0, reliefApps: 0, gmliSum: 0, ir: 0, irs: 0, cEr: 0,
 })
 
 /** The zero row, for a league line the Overall side has no rates to put in. */
@@ -92,6 +108,8 @@ export function leagueValueTotals(rows: Iterable<WpblValueTotals>): WpblValueTot
     lg.pa += t.pa; lg.outs += t.outs
     lg.liPa += t.liPa; lg.liSum += t.liSum; lg.reliefApps += t.reliefApps; lg.gmliSum += t.gmliSum
     lg.ir! += t.ir ?? 0; lg.irs! += t.irs ?? 0
+    lg.cEr! += t.cEr ?? 0
+    if (t.fieldOuts?.c) lg.fieldOuts = { c: (lg.fieldOuts?.c ?? 0) + t.fieldOuts.c }
   }
   return lg
 }
@@ -116,7 +134,8 @@ export function playerValueSeasons(
   const model = winProbModel(plays, games)
   const runner = baserunningEvents(plays, rvGames, table, idOf)
   const arm = catcherArmLeaders(runner, games, catcherIndex(lines.batting, plays, players), players)
-  const ledger = fieldingLedger(values, table, defenseIndex(lines.batting, plays, players), runner)
+  const fielderAt = defenseIndex(lines.batting, plays, players)
+  const ledger = fieldingLedger(values, table, fielderAt, runner)
   const baserunning = baserunningLeaders(runner, players)
 
   const war = warSeason({
@@ -170,6 +189,21 @@ export function playerValueSeasons(
     const r = row(c.playerId); if (!r) continue
     const f = (r.fieldOuts ??= {})
     f[c.pos] = (f[c.pos] ?? 0) + c.outs
+  }
+
+  // Catcher ERA: the earned runs of every play, to whoever the defense index puts behind the plate,
+  // the same index that gives them their innings there, so the two halves of the ratio agree. A run
+  // is earned unless the play log tags its runner "unearned": over 2026's finals that comes to 491
+  // earned runs against the box scores' 485.
+  const gameById = new Map(games.map(g => [g.id, g]))
+  for (const p of plays) {
+    const g = gameById.get(p.game_id)
+    if (!g || g.status !== 'final' || !countsInStandings(g) || !p.team_id) continue
+    const er = runsOnPlay(p) - (p.narrative?.match(UNEARNED) ?? []).length
+    if (er <= 0) continue
+    const c = fielderAt(g.id, p.team_id === g.home_team_id ? g.away_team_id : g.home_team_id, 'c', p.sequence)
+    const r = row(c)
+    if (r) r.cEr = (r.cEr ?? 0) + er
   }
 
   return {

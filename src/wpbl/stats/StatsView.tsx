@@ -11,7 +11,7 @@ import {
   fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons,
 } from '../api'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
-import { playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
+import { catcherEra, playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
 import { runEnvironmentCurrent } from '../derive/runEnvironment'
 import { storedSeasonClubs, viewPlayerSeasons } from '../derive/playerSeasons'
 import { wobaWeights, fipWeights } from '../derive/linearWeights'
@@ -42,7 +42,7 @@ import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
 import { axesOf, VIEW_HEAD, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
-import { FLD_COLS, FLD_TEAM_COLS, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
+import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
 import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentGames } from '../derive/recent'
@@ -679,8 +679,8 @@ export default function WpblStatsView({
     () => pitchingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }),
     [league, wWeights, fWeights, fmtEra, eraBasis])
 
-  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? (mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
-    [side, mode, hitCols, pitCols])
+  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? withEraBasis(mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS, fmtEra) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
+    [side, mode, hitCols, pitCols, fmtEra])
   // A team's record leads the Teams board on every side (TEAM_RECORD_COLS), and sorts like any column.
   const cols = useMemo(() => (mode === 'teams' ? [...TEAM_RECORD_COLS as Col<Totals>[], ...sideCols] : sideCols), [mode, sideCols])
   const activeCol = cols.find(c => c.key === sortKey) ?? cols[0]
@@ -972,6 +972,7 @@ export default function WpblStatsView({
         catching: {
           sba: [...catcherSteals(fielding ?? [], lines.batting, games, scope).byTeam.values()].reduce((a, b) => a + b, 0),
           cs: scope === 'regular' && armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
+          cera: scope === 'regular' && valueSeasons ? catcherEra(leagueValueTotals(valueSeasons.map(s => s.totals))) : null,
         },
       }
       // Every Overall run figure is against the average, so the league's is zero; only the rates
@@ -1056,6 +1057,7 @@ export default function WpblStatsView({
   // chip or its qualifier, which the board applies per card (rates only; see LeadersBoard.tsx).
   const leaderSeasons = useMemo(() => source !== 'leaders' ? { batting: [], pitching: [], fielding: [] } : (() => {
     const steals = side === 'fielding' ? catcherSteals(fielding ?? [], lines.batting, games, scope) : null
+    const valueBy = valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
     return {
     batting: batSeasons,
     pitching: pitSeasons,
@@ -1066,10 +1068,11 @@ export default function WpblStatsView({
       const sba = steals.byPlayer.get(s.player.id)
       const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
       const rngRuns = scope === 'regular' ? rngBy?.get(s.player.id) ?? null : null
-      return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs }, rngRuns } }
+      const v = scope === 'regular' ? valueBy?.get(s.player.id) : undefined
+      return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, rngRuns } }
     }) : [],
     }
-  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy])
+  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy, valueSeasons])
   // "See all" on a card: the Players table sorted by that stat, showing the population the card
   // ranked, so its top five are the table's top five. A rate card ranked qualifiers and a counting
   // card ranked everyone.

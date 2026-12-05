@@ -1,4 +1,4 @@
-import type { WpblValueTotals, PlayerValueSeason } from '../derive/playerValue'
+import { catcherEra, type WpblValueTotals, type PlayerValueSeason } from '../derive/playerValue'
 import { compareRows, overallSample } from '../leaderOrder'
 import { wpblFullName } from '../constants'
 import { buildPositionIndex, displayPositionFromIndex } from '../positions'
@@ -165,6 +165,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
       link: playerLink(s.player, onOpenPlayer),
     }))
   } else {
+    const valueBy = side === 'fielding' && valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
     const seasons = side === 'hitting'
       ? batSeasons.map(s => ({ player: s.player, totals: s.totals as Totals, qualified: plateAppearances(s.totals) >= qual.minPa }))
       : side === 'fielding'
@@ -173,7 +174,8 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         // Throw-outs come from the WAR engine, which is regular season only.
         const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
         const fieldOuts = scope === 'regular' && fieldOutsBy ? outsAt(fieldOutsBy.get(s.player.id), pos) : null
-        const totals = { ...s.totals, catching: sba == null ? null : { sba, cs }, fieldOuts }
+        const v = scope === 'regular' ? valueBy?.get(s.player.id) : undefined
+        const totals = { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, fieldOuts }
         return { player: s.player, totals: totals as Totals, qualified: s.totals.g >= qual.minG }
       })
       : pitSeasons.map(s => ({ player: s.player, totals: s.totals as Totals, qualified: s.totals.outs >= qual.minOuts }))

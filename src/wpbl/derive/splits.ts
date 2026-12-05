@@ -133,6 +133,9 @@ export function playerSplits(
   pas: readonly PlateAppearanceLine[],
   handOf: (id: string | null, key: 'bats' | 'throws') => string | null,
   spotLines: readonly SpotLine[] = [],
+  /** For a pitcher: who caught each plate appearance (`catcherIndex`), for the Catcher group, one
+   *  row per catcher, most plate appearances first. Left off where the catcher cannot be told. */
+  catcherOf?: (l: PlateAppearanceLine) => { id: string; name: string } | null,
 ): SplitGroup[] {
   const groups: { key: string; label: string; defs: Def[] }[] = [
     { key: 'hand', label: 'Platoon', defs: handDefs(side) },
@@ -170,6 +173,19 @@ export function playerSplits(
     const rows = [...spots.entries()].filter(([, s]) => s.pa > 0).sort(([a], [b]) => a - b)
       .map(([n, line]) => ({ key: `spot${n}`, label: `Batting ${ordinal(n)}`, line }))
     if (rows.length > 0) out.push({ key: 'spot', label: 'Lineup', rows })
+  }
+  if (side === 'pitching' && catcherOf) {
+    const by = new Map<string, { name: string; line: SplitLine }>()
+    for (const l of pas) {
+      const c = catcherOf(l)
+      if (!c) continue
+      let r = by.get(c.id)
+      if (!r) by.set(c.id, r = { name: c.name, line: empty() })
+      addPa(r.line, l)
+    }
+    const rows = [...by.entries()].sort(([, a], [, b]) => b.line.pa - a.line.pa)
+      .map(([id, r]) => ({ key: `c:${id}`, label: r.name, line: r.line }))
+    if (rows.length > 0) out.push({ key: 'catcher', label: 'Catcher', rows })
   }
   return out
 }

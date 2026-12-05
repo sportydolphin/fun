@@ -62,4 +62,12 @@ describe('playerSplits', () => {
   it('has no lineup group for a pitcher', () => {
     expect(playerSplits('pitching', [], handOf).map(g => g.key)).toEqual(['hand', 'situation', 'count', 'inning'])
   })
+
+  it('gives a pitcher a Catcher group, one row per catcher, most plate appearances first', () => {
+    const lines = [pa({ sequence: 1, h: 1, tb: 1 }), pa({ sequence: 2 }), pa({ sequence: 3, so: 1 }), pa({ sequence: 4 })]
+    const catcherOf = (l: { sequence: number }) => (l.sequence === 4 ? null : l.sequence === 1 ? { id: 'c2', name: 'Dee Ray' } : { id: 'c1', name: 'Ann Lee' })
+    const g = playerSplits('pitching', lines, handOf, [], catcherOf).find(x => x.key === 'catcher')!
+    expect(g.rows.map(r => [r.label, r.line.pa])).toEqual([['Ann Lee', 2], ['Dee Ray', 1]])
+    expect(playerSplits('batting', lines, handOf, [], catcherOf).some(x => x.key === 'catcher')).toBe(false)
+  })
 })

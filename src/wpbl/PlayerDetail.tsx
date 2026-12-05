@@ -45,6 +45,7 @@ import { createBandStore, BandAwareEyebrow, useBandObserver } from './player/ban
 import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog } from './player/usePlayerReads'
 import { SplitsTable } from './player/Splits'
 import { playerSplits } from './derive/splits'
+import { catcherIndex } from './derive/catching'
 import { plateAppearanceLines } from '../league/inningLines'
 import { WPBL_LEAGUE } from './league'
 import { usePlayerSeason } from './player/usePlayerSeason'
@@ -256,11 +257,21 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     const mine = scopedLines(thisSeason(plateAppearanceLines(WPBL_LEAGUE, playLog, games)), games, scope)
     const byId = new Map(players.map(p => [p.id, p]))
     const handOf = (id: string | null, key: 'bats' | 'throws') => (id ? byId.get(id)?.[key] ?? null : null)
+    // Who caught each of a pitcher's plate appearances, from the box score's catchers and the play
+    // log's switches, the index the catcher's arm and CERA are credited by. Needs the whole league's
+    // lines, so the Catcher group waits for them rather than reading every catcher as unknown.
+    const pitchedHere = mine.some(l => l.pitcher_id === player.id)
+    const catcherAt = pitchedHere && leagueLines ? catcherIndex(thisSeason(leagueLines.batting), playLog, players) : null
+    const catcherOf = catcherAt ? (l: { game_id: string; fielding_team: string | null; sequence: number }) => {
+      const id = l.fielding_team ? catcherAt(l.game_id, l.fielding_team, l.sequence) : null
+      const who = id ? byId.get(id) : null
+      return who ? { id: who.id, name: who.name } : null
+    } : undefined
     return {
       batting: playerSplits('batting', mine.filter(l => l.batter_id === player.id), handOf, scopedLines(batting, games, scope)),
-      pitching: playerSplits('pitching', mine.filter(l => l.pitcher_id === player.id), handOf),
+      pitching: playerSplits('pitching', mine.filter(l => l.pitcher_id === player.id), handOf, [], catcherOf),
     }
-  }, [playLog, games, season, career, scope, players, player.id, batting]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playLog, games, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different player also resets the scroll position (see usePlayerLines for the rest): the next
   // player opens at their name, not

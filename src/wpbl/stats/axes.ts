@@ -102,10 +102,10 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
       'sbA', 'csA', 'sbPctA', 'pko', 'po'],
   },
-  // One view: twelve columns fit any desktop. Inn comes from the play log rather than the line, and
+  // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
   fielding: {
-    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'pb', 'sba', 'cs', 'csPct'],
+    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'pb', 'sba', 'cs', 'csPct', 'cera'],
     advanced: [],
   },
 }

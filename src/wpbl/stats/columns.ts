@@ -1,4 +1,4 @@
-import { caughtStealingPct, fmtPct, fmtRate, type WpblFieldingTotals,
+import { caughtStealingPct, fmtPct, fmtRate, fmtTwo, type WpblFieldingTotals,
 } from '../stats'
 import type { EraBasis } from '../stats'
 import { pythagenpat } from '../derive/seriesOdds'
@@ -30,6 +30,9 @@ export const FLD_COLS: Col<WpblFieldingTotals>[] = [
   { key: 'sba', label: 'SBA', value: t => t.catching?.sba ?? null, display: t => dash(t.catching?.sba), lowerBetter: true },
   { key: 'cs',  label: 'CS',  value: t => t.catching?.cs ?? null, display: t => dash(t.catching?.cs) },
   { key: 'csPct', label: 'CS%', value: t => caughtStealingPct(t.catching), display: t => fmtPct(caughtStealingPct(t.catching)), rate: true },
+  // Catcher ERA, the earned runs of the innings they caught (derive/playerValue.ts). Stored on the
+  // league's basis; the board swaps in the reader's (`withEraBasis`).
+  { key: 'cera', label: 'CERA', value: t => t.catching?.cera ?? null, display: t => fmtTwo(t.catching?.cera ?? null), rate: true, lowerBetter: true },
   { key: 'g',   label: 'G',   value: t => t.g },
   // Innings in the field, a third of the outs played there. On the IP scale ("12.2"), the way MLB
   // prints a fielder's Inn, so a third of an inning never reads as a decimal.
@@ -45,11 +48,15 @@ export const FLD_RANGE_COL: Col<WpblFieldingTotals> = {
   display: t => { const v = (t as { rngRuns?: number | null }).rngRuns; return v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}` },
 }
 
-// A team's row. DP is what the team turned rather than its fielders' credits added up. CS and CS% go:
+// A team's row. DP is what the team turned rather than its fielders' credits added up. CS, CS% and CERA go:
 // they come per catcher from the stored seasons, and a catcher's team is a fact about a date.
 export const FLD_TEAM_COLS: Col<WpblFieldingTotals>[] = FLD_COLS
-  .filter(c => c.key !== 'cs' && c.key !== 'csPct')
+  .filter(c => c.key !== 'cs' && c.key !== 'csPct' && c.key !== 'cera')
   .map(c => (c.key === 'dp' ? { ...c, value: t => t.dpTurned ?? null, display: t => dash(t.dpTurned) } : c))
+
+/** The fielding columns with CERA shown on the reader's ERA basis. */
+export const withEraBasis = (cols: Col<WpblFieldingTotals>[], fmtEra: (v: number | null) => string): Col<WpblFieldingTotals>[] =>
+  cols.map(c => (c.key === 'cera' ? { ...c, display: t => fmtEra(t.catching?.cera ?? null) } : c))
 
 // The Overall side's columns (OVR_COLS) live in statColumns.ts too.
 
@@ -102,6 +109,7 @@ const FLD_NAMES: Record<string, string> = {
   cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate',
   g: 'Games played, in any role',
   inn: 'Innings in the field, at the position filtered to',
+  cera: 'Catcher ERA: the ERA of the innings caught',
 }
 
 const OVR_NAMES: Record<string, string> = {

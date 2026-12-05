@@ -64,3 +64,12 @@ describe('moundCounts', () => {
     expect(m.pitching.has('hs')).toBe(false)
   })
 })
+
+describe('catcherEra', () => {
+  it('is earned runs per seven innings caught, and nothing without innings behind the plate', async () => {
+    const { catcherEra } = await import('../derive/playerValue')
+    expect(catcherEra({ cEr: 7, fieldOuts: { c: 21 } })).toBe(7)
+    expect(catcherEra({ cEr: 3, fieldOuts: { ss: 30 } })).toBeNull()
+    expect(catcherEra({ fieldOuts: { c: 21 } })).toBeNull()
+  })
+})

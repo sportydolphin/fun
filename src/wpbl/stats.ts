@@ -309,6 +309,8 @@ export interface CatcherRunningGame {
   sba: number
   /** Runners thrown out, from the play log. Null where it is not to hand or not measured. */
   cs: number | null
+  /** Catcher ERA (`catcherEra` in derive/playerValue.ts), regular season only like the throw-outs. */
+  cera?: number | null
 }
 
 /** Caught-stealing rate over steals allowed plus throw-outs. Null before an attempt or a play log. */
