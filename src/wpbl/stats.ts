@@ -141,18 +141,34 @@ export function addBattedBalls(a: BattedBalls | undefined, b: BattedBalls | unde
 // batter saw, so like the batted balls these ride on the stored counts, and a total built from the
 // lines alone has none and prints a dash.
 
-/** Plate appearances with a sequence, pitches in them, swings, swings missed, and called strikes. */
-export const PITCH_MIX_KEYS = ['pa', 'n', 'swing', 'whiff', 'called'] as const
+/** Plate appearances with a sequence, pitches in them, swings, swings missed, and called strikes;
+ *  then, per plate appearance, a first-pitch strike (`fps`), a two-strike count reached (`two`) and
+ *  struck out from (`twoK`), and a three-ball count reached (`three`). The last four came in with
+ *  PLAYER_SEASONS_VERSION 10; a mix stored before then has none and its rates print a dash. */
+export const PITCH_MIX_KEYS = ['pa', 'n', 'swing', 'whiff', 'called', 'fps', 'two', 'twoK', 'three'] as const
 export type PitchMix = Record<typeof PITCH_MIX_KEYS[number], number>
 
-/** The rates on a pitch mix; all null without one. CSW% is called plus swinging strikes over pitches. */
-export function pitchMixRates(m: PitchMix | undefined): { pPerPa: number | null; swingPct: number | null; whiffPct: number | null; cswPct: number | null } {
-  if (!m) return { pPerPa: null, swingPct: null, whiffPct: null, cswPct: null }
+export interface PitchMixRates {
+  pPerPa: number | null; swingPct: number | null; whiffPct: number | null; cswPct: number | null
+  fStrikePct: number | null; putAwayPct: number | null; threeBallPct: number | null
+}
+
+/** The rates on a pitch mix; all null without one. CSW% is called plus swinging strikes over pitches.
+ *  F-Strike% and Putaway% are the Pitch by pitch board's (`firstPitchStrike`, `reachedTwoStrikes` in
+ *  league/pitches.ts): first-pitch strikes over plate appearances, and strikeouts over the plate
+ *  appearances that reached two strikes. 3-ball% is the share that reached a three-ball count. */
+export function pitchMixRates(m: PitchMix | undefined): PitchMixRates {
+  if (!m) return { pPerPa: null, swingPct: null, whiffPct: null, cswPct: null, fStrikePct: null, putAwayPct: null, threeBallPct: null }
+  // `fps` absent is a mix stored before the count existed: no figure, never 0%.
+  const later = m.fps != null && m.pa > 0
   return {
     pPerPa: m.pa > 0 ? m.n / m.pa : null,
     swingPct: m.n > 0 ? m.swing / m.n : null,
     whiffPct: m.swing > 0 ? m.whiff / m.swing : null,
     cswPct: m.n > 0 ? (m.called + m.whiff) / m.n : null,
+    fStrikePct: later ? m.fps / m.pa : null,
+    putAwayPct: later && m.two > 0 ? m.twoK / m.two : null,
+    threeBallPct: later ? m.three / m.pa : null,
   }
 }
 
@@ -173,7 +189,47 @@ export function inheritedRates(i: Inherited | undefined): { ir: number | null; i
 /** Two pitch mixes added; either missing leaves the other. */
 export function addPitchMix(a: PitchMix | undefined, b: PitchMix | undefined): PitchMix | undefined {
   if (!a || !b) return a ?? b
-  return { pa: a.pa + b.pa, n: a.n + b.n, swing: a.swing + b.swing, whiff: a.whiff + b.whiff, called: a.called + b.called }
+  const out = {} as PitchMix
+  for (const k of PITCH_MIX_KEYS) out[k] = (a[k] ?? 0) + (b[k] ?? 0)
+  return out
+}
+
+// ─── The mound ─────────────────────────────────────────────────────────────────
+// A pitcher's counts that only the play log can give, by inning and by appearance rather than by
+// pitch (derive/mound.ts): how innings went, the running game against them, and the relief roles.
+// Ride on the stored counts like the pitch mix, so a total built from the lines alone prints dashes.
+
+/**
+ * `inn` innings the pitcher began (faced the half's first batter), `clean` of those that went
+ * three up, three down, `lo` / `loOn` leadoff batters faced and reached; `sb` / `cs` / `po` steals,
+ * caught stealing and runners picked off with the pitcher on the mound, `pko` pickoff throws
+ * (RetroWPBL's); `hld` / `bs` holds and blown saves, `sd` / `md` shutdowns and meltdowns.
+ */
+export const MOUND_KEYS = ['inn', 'clean', 'lo', 'loOn', 'sb', 'cs', 'po', 'pko', 'hld', 'bs', 'sd', 'md'] as const
+export type Mound = Record<typeof MOUND_KEYS[number], number>
+export const NO_MOUND: Mound = { inn: 0, clean: 0, lo: 0, loOn: 0, sb: 0, cs: 0, po: 0, pko: 0, hld: 0, bs: 0, sd: 0, md: 0 }
+
+export function addMound(a: Mound | undefined, b: Mound | undefined): Mound | undefined {
+  if (!a || !b) return a ?? b
+  const out = {} as Mound
+  for (const k of MOUND_KEYS) out[k] = a[k] + b[k]
+  return out
+}
+
+export interface MoundRates {
+  inn123: number | null; cleanPct: number | null; loOnPct: number | null
+  sbA: number | null; csA: number | null; sbPctA: number | null; po: number | null; pko: number | null
+  hld: number | null; bs: number | null; sd: number | null; md: number | null
+}
+
+/** The columns on the mound counts; all null without them, so a line-only total prints dashes. */
+export function moundRates(m: Mound | undefined): MoundRates {
+  if (!m) return { inn123: null, cleanPct: null, loOnPct: null, sbA: null, csA: null, sbPctA: null, po: null, pko: null, hld: null, bs: null, sd: null, md: null }
+  return {
+    inn123: m.clean, cleanPct: m.inn > 0 ? m.clean / m.inn : null, loOnPct: m.lo > 0 ? m.loOn / m.lo : null,
+    sbA: m.sb, csA: m.cs, sbPctA: m.sb + m.cs > 0 ? m.sb / (m.sb + m.cs) : null, po: m.po, pko: m.pko,
+    hld: m.hld, bs: m.bs, sd: m.sd, md: m.md,
+  }
 }
 
 export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblBattingTotals {
@@ -253,6 +309,8 @@ export interface CatcherRunningGame {
   sba: number
   /** Runners thrown out, from the play log. Null where it is not to hand or not measured. */
   cs: number | null
+  /** Catcher ERA (`catcherEra` in derive/playerValue.ts), regular season only like the throw-outs. */
+  cera?: number | null
 }
 
 /** Caught-stealing rate over steals allowed plus throw-outs. Null before an attempt or a play log. */
@@ -379,10 +437,27 @@ export interface WpblPitchingTotals {
   mix?: PitchMix
   whiffPct: number | null
   cswPct: number | null
+  fStrikePct: number | null
+  putAwayPct: number | null
+  threeBallPct: number | null
   /** Inherited runners (`Inherited`), and the rates built on them. */
   inherited?: Inherited
   ir: number | null
   irsPct: number | null
+  /** Innings, the running game and relief roles off the play log (`Mound`), and the columns on them. */
+  mound?: Mound
+  inn123: number | null
+  cleanPct: number | null
+  loOnPct: number | null
+  sbA: number | null
+  csA: number | null
+  sbPctA: number | null
+  po: number | null
+  pko: number | null
+  hld: number | null
+  bs: number | null
+  sd: number | null
+  md: number | null
 }
 
 export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblPitchingTotals {
@@ -391,7 +466,7 @@ export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], 
 
 /** The counting half of a pitching line; see `BATTING_COUNT_KEYS`. */
 export const PITCHING_COUNT_KEYS = ['g', 'outs', 'h', 'r', 'er', 'bb', 'so', 'hr', 'w', 'l', 's', 'bf', 'pitches', 'strikes', 'gs', 'hbp', 'wp', 'bk', 'sh'] as const
-export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited }
+export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited; mound?: Mound }
 
 /** The arithmetic alone; see `sumBattingRaw`. */
 function sumPitchingRaw(lines: WpblPitchingLine[]): WpblPitchingTotals {
@@ -428,8 +503,11 @@ export function pitchingFromCounts(c: WpblPitchingCounts): WpblPitchingTotals {
   const bip = t.bf - t.bb - t.hbp - t.so - t.hr - t.sh
   const babip = bip > 0 ? (t.h - t.hr) / bip : null
   const pPerBf = t.bf > 0 && t.pitches > 0 ? t.pitches / t.bf : null
-  const { whiffPct, cswPct } = pitchMixRates(t.mix)
-  return { ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, pPerBf, whiffPct, cswPct, ...inheritedRates(t.inherited), ...battedBallShares(t.batted) }
+  const { whiffPct, cswPct, fStrikePct, putAwayPct, threeBallPct } = pitchMixRates(t.mix)
+  return {
+    ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, pPerBf, whiffPct, cswPct, fStrikePct, putAwayPct, threeBallPct,
+    ...inheritedRates(t.inherited), ...moundRates(t.mound), ...battedBallShares(t.batted),
+  }
 }
 
 // ─── FIP ───────────────────────────────────────────────────────────────────────

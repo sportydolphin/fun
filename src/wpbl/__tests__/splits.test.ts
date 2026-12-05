@@ -60,6 +60,25 @@ describe('playerSplits', () => {
   })
 
   it('has no lineup group for a pitcher', () => {
-    expect(playerSplits('pitching', [], handOf).map(g => g.key)).toEqual(['hand', 'situation', 'count', 'inning'])
+    expect(playerSplits('pitching', [], handOf).map(g => g.key)).toEqual(['hand', 'situation', 'count', 'inning', 'tto', 'pitches'])
+    expect(playerSplits('batting', [], handOf).some(g => g.key === 'tto')).toBe(false)
+  })
+
+  it('files a pitcher by the times through the order and the pitches thrown before each batter', () => {
+    // Two batters, three times each, ten pitches a plate appearance; game two starts the count again.
+    const lines = [1, 2, 3, 4, 5, 6].map(n => pa({ id: `g|${n}`, sequence: n, batter_id: n % 2 ? 'b' : 's', pitches: 10 }))
+    lines.push(pa({ id: 'g2|1', game_id: 'g2', sequence: 1, pitches: 10 }))
+    const g = playerSplits('pitching', lines, handOf)
+    expect(['tto1', 'tto2', 'tto3'].map(k => row(g, 'tto', k).pa)).toEqual([3, 2, 2])
+    // Begun at 0, 10, 20 (1-25), 30, 40 (26-50), 50 (51-75), and game two's 0.
+    expect(['pc1', 'pc2', 'pc3', 'pc4'].map(k => row(g, 'pitches', k).pa)).toEqual([4, 2, 1, 0])
+  })
+
+  it('gives a pitcher a Catcher group, one row per catcher, most plate appearances first', () => {
+    const lines = [pa({ sequence: 1, h: 1, tb: 1 }), pa({ sequence: 2 }), pa({ sequence: 3, so: 1 }), pa({ sequence: 4 })]
+    const catcherOf = (l: { sequence: number }) => (l.sequence === 4 ? null : l.sequence === 1 ? { id: 'c2', name: 'Dee Ray' } : { id: 'c1', name: 'Ann Lee' })
+    const g = playerSplits('pitching', lines, handOf, [], catcherOf).find(x => x.key === 'catcher')!
+    expect(g.rows.map(r => [r.label, r.line.pa])).toEqual([['Ann Lee', 2], ['Dee Ray', 1]])
+    expect(playerSplits('batting', lines, handOf, [], catcherOf).some(x => x.key === 'catcher')).toBe(false)
   })
 })

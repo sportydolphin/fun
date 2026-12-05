@@ -453,6 +453,42 @@ export function wpaLeaders<P extends { id: string }>(
    *  is half of every steal and this cannot tell the halves apart. */
   runnerId?: (gameId: string, teamId: string, name: string) => string | null,
 ): WpaLine<P>[] {
+  return wpaRows(model, plays, games, players, side, runnerId, false)
+}
+
+export interface WpaGameLine<P> extends WpaLine<P> {
+  gameId: string
+  /** The other team in that game, off the schedule. */
+  opponentId: string | null
+}
+
+/**
+ * Wins added in ONE game: the same plays and the same credit as `wpaLeaders`, kept apart by game,
+ * best first. A pitcher's best outing and a hitter's best day, priced by the scoreboard, which is
+ * why it sits on the Run value board and not on Bests: Bests reads the box scores alone, and no
+ * line in a box score can tell a three-run homer in a tie game from one in a rout.
+ */
+export function wpaGames<P extends { id: string }>(
+  model: WinProbModel,
+  plays: WpblRunValuePlay[],
+  games: RunValueGame[],
+  players: P[],
+  side: 'hitting' | 'pitching',
+  runnerId?: (gameId: string, teamId: string, name: string) => string | null,
+): WpaGameLine<P>[] {
+  return wpaRows(model, plays, games, players, side, runnerId, true) as WpaGameLine<P>[]
+}
+
+function wpaRows<P extends { id: string }>(
+  model: WinProbModel,
+  plays: WpblRunValuePlay[],
+  games: RunValueGame[],
+  players: P[],
+  side: 'hitting' | 'pitching',
+  runnerId: ((gameId: string, teamId: string, name: string) => string | null) | undefined,
+  perGame: boolean,
+): WpaLine<P>[] {
+  let game: RunValueGame | null = null
   const byGame = new Map<string, WpblRunValuePlay[]>()
   for (const p of plays) {
     const arr = byGame.get(p.game_id)
@@ -461,9 +497,19 @@ export function wpaLeaders<P extends { id: string }>(
   const byId = new Map(players.map(p => [p.id, p]))
   const rows = new Map<string, WpaLine<P>>()
   const credit = (id: string | null, name: string, teamId: string | null, wpa: number, pa: boolean) => {
-    const key = id ?? `name:${name.toLowerCase()}`
+    const who = id ?? `name:${name.toLowerCase()}`
+    const key = perGame && game ? `${game.id}|${who}` : who
     let row = rows.get(key)
-    if (!row) rows.set(key, row = { player: id ? byId.get(id) ?? null : null, name, teamId, pa: 0, wpa: 0 })
+    if (!row) {
+      row = { player: id ? byId.get(id) ?? null : null, name, teamId, pa: 0, wpa: 0 }
+      if (perGame && game) {
+        Object.assign(row, {
+          gameId: game.id,
+          opponentId: teamId === game.home_team_id ? game.away_team_id : game.home_team_id,
+        })
+      }
+      rows.set(key, row)
+    }
     if (pa) row.pa++
     row.wpa += wpa
   }
@@ -472,6 +518,7 @@ export function wpaLeaders<P extends { id: string }>(
     if (g.status !== 'final' || !countsInStandings(g)) continue
     const gp = byGame.get(g.id)
     if (!gp || gp.length === 0) continue
+    game = g
     for (const pt of gameWinProb(model, gp, g).points) {
       const p = pt.play
       // `swing` is from the home side; turn it to the batting side's, then to the pitcher's.

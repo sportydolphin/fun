@@ -230,7 +230,10 @@ flowchart LR
   lays the batted balls, the pitch mix ([`derive/pitchMix.ts`](src/wpbl/derive/pitchMix.ts): P/PA,
   Swing%, Whiff%, CSW%, off `readSequence`) and inherited runners (IR, IRS%) on a season for the job
   (`mix` and `inherited` on the counts, version 9), StatsView's lines path and `searchAnswers.ts`
-  alike. The Players and Leaders boards' Last 5 / Last 10 games (`?games=last5`,
+  alike. Version 10 adds `mound` ([`derive/mound.ts`](src/wpbl/derive/mound.ts)): innings begun,
+  1-2-3 innings, leadoff reached, steals and pickoffs against, and the relief roles (holds, blown
+  saves, shutdowns, meltdowns) behind the Pitching table's Relief and Situational views; and `cEr` on
+  the WAR rows, the earned runs behind each catcher's CERA (`catcherEra` in `derive/playerValue.ts`). The Players and Leaders boards' Last 5 / Last 10 games (`?games=last5`,
   [`derive/recent.ts`](src/wpbl/derive/recent.ts)) always take the lines path, with `keep` cutting the
   counts to each player's own games.
   **Who stood where** (Dec 4, 2026): `defenseIndex` in [`derive/fielding.ts`](src/wpbl/derive/fielding.ts)

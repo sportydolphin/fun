@@ -1,6 +1,6 @@
 import type { RunValueGame } from './runExpectancy'
 import { buildRunExpectancy, playRunValues } from './runExpectancy'
-import { winProbModel, wpaLeaders, type WpaLine } from './winProbability'
+import { winProbModel, wpaGames, wpaLeaders, type WpaGameLine, type WpaLine } from './winProbability'
 import { baserunningEvents, baserunningLeaders, runnerIds, type BaserunningLine, type BaserunningRuns } from './baserunning'
 import { centeredBaserunning, doublePlayRuns } from './war'
 import { leverageLines, leverageModel, type LeverageLine } from './leverage'
@@ -28,6 +28,10 @@ import type { WpblBattingLine, WpblGame, WpblPlayer, WpblRunValuePlay } from '..
 export interface SeasonValueBoards<P> {
   wpaHitting: WpaLine<P>[]
   wpaPitching: WpaLine<P>[]
+  /** Wins added in one game, best first: the Run value board's Best games. Optional so a board
+   *  built by hand reads as before. */
+  gamesHitting?: WpaGameLine<P>[]
+  gamesPitching?: WpaGameLine<P>[]
   /** BsR, best first. Hitting only: a pitcher's side of a steal is shared with the catcher. */
   bases: BaserunningRuns<P>[]
   /** pLI and gmLI by player id, from the same win model. Optional so a board built by hand reads
@@ -50,6 +54,8 @@ export function seasonValueBoards(
   return {
     wpaHitting: wpaLeaders(model, plays, rv, players, 'hitting', idOf),
     wpaPitching: wpaLeaders(model, plays, rv, players, 'pitching'),
+    gamesHitting: wpaGames(model, plays, rv, players, 'hitting', idOf).slice(0, 10),
+    gamesPitching: wpaGames(model, plays, rv, players, 'pitching').slice(0, 10),
     bases: centeredBaserunning(
       baserunningLeaders(baserunningEvents(plays, rv, table, idOf), players), players, batting, games,
       doublePlayRuns(playRunValues(plays, rv, table), table)),

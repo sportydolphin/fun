@@ -1,6 +1,6 @@
 // Everything a season total counts off the play log rather than the box score, in one pass per
 // slice: RetroWPBL's batted balls (battedBalls.ts), the pitch mix (pitchMix.ts) and, for pitchers,
-// inherited runners (inherited.ts).
+// inherited runners (inherited.ts) and the mound counts (mound.ts: innings, the running game, relief roles).
 //
 // ONE PLACE FOR EVERY PATH. The job that stores each season (derive/playerSeasons.ts) and the two
 // readers that build a season from the lines when the stored rows are stale (StatsView and
@@ -9,11 +9,12 @@
 // and not the others is the bug this file exists to prevent.
 //
 // No runtime imports beyond pure modules, for the job's bundle.
-import type { BattedBalls, Inherited, PitchMix, WpblBattingTotals, WpblPitchingTotals } from '../stats'
-import { inheritedRates } from '../stats'
+import type { BattedBalls, Inherited, Mound, PitchMix, WpblBattingTotals, WpblPitchingTotals } from '../stats'
+import { inheritedRates, moundRates, NO_MOUND } from '../stats'
 import { battedBallsBy, withBattedBalls, type BattedBallsBy } from './battedBalls'
 import { NO_PITCH_MIX, pitchMixBy, withPitchMix, type PitchMixBy } from './pitchMix'
 import { inheritedRunners } from './inherited'
+import { moundCounts } from './mound'
 import type { SeasonScope } from '../season'
 import type { WpblGame, WpblRunValuePlay } from '../types'
 
@@ -23,6 +24,9 @@ export interface PlayCountsBy {
   /** A reliever's inherited runners by player id; nobody is absent rather than zero. */
   inherited: Map<string, Inherited>
   leagueInherited: Inherited
+  /** A pitcher's mound counts by player id (mound.ts), and the league's. */
+  mound: Map<string, Mound>
+  leagueMound: Mound
 }
 
 export const NO_BATTED: BattedBalls = { gb: 0, ld: 0, fb: 0, pu: 0 }
@@ -42,7 +46,9 @@ export function playCountsBy(
     inherited.set(id, { ir: l.ir, is: l.is })
     leagueInherited.ir += l.ir; leagueInherited.is += l.is
   }
-  if (!keep) return { batted: battedBallsBy(plays, games, scope), mix: pitchMixBy(plays, games, scope), inherited, leagueInherited }
+  const mc = moundCounts(plays, games, scope, keepPitcher || undefined)
+  const mound = mc.pitching, leagueMound = mc.league
+  if (!keep) return { batted: battedBallsBy(plays, games, scope), mix: pitchMixBy(plays, games, scope), inherited, leagueInherited, mound, leagueMound }
   // A row is the batter's and the pitcher's at once, and each side keeps its own games, so each side
   // counts its own rows. The league's line is the batters' (the boards print the season's anyway).
   const bat = plays.filter(p => p.batter_id && keep.batting.get(p.batter_id)?.has(p.game_id))
@@ -52,18 +58,22 @@ export function playCountsBy(
   return {
     batted: { batting: b.batting, pitching: bp.pitching, league: b.league },
     mix: { batting: m.batting, pitching: mp.pitching, league: m.league },
-    inherited, leagueInherited,
+    inherited, leagueInherited, mound, leagueMound,
   }
 }
 
 /** The counts as stored on a row: a player with none in the slice still gets zeros, since the plays
  *  were read and none is a fact. `id` null is the league's row. */
 export function playCountsOf(c: PlayCountsBy, side: 'batting' | 'pitching', id: string | null):
-  { batted: BattedBalls; mix: PitchMix; inherited?: Inherited } {
+  { batted: BattedBalls; mix: PitchMix; inherited?: Inherited; mound?: Mound } {
   const batted = (id ? c.batted[side].get(id) : c.batted.league) ?? NO_BATTED
   const mix = (id ? c.mix[side].get(id) : c.mix.league) ?? NO_PITCH_MIX
   if (side === 'batting') return { batted, mix }
-  return { batted, mix, inherited: (id ? c.inherited.get(id) : c.leagueInherited) ?? NO_INHERITED }
+  return {
+    batted, mix,
+    inherited: (id ? c.inherited.get(id) : c.leagueInherited) ?? NO_INHERITED,
+    mound: (id ? c.mound.get(id) : c.leagueMound) ?? NO_MOUND,
+  }
 }
 
 /** A total with every play-log count laid on, and the rates built on them. */
@@ -72,5 +82,7 @@ export function withPlayCounts<T extends WpblBattingTotals | WpblPitchingTotals>
 ): T {
   const k = playCountsOf(c, side, id)
   const out = withPitchMix(withBattedBalls(t, k.batted), k.mix)
-  return k.inherited ? { ...out, inherited: k.inherited, ...inheritedRates(k.inherited) } : out
+  return k.inherited
+    ? { ...out, inherited: k.inherited, ...inheritedRates(k.inherited), mound: k.mound, ...moundRates(k.mound) }
+    : out
 }

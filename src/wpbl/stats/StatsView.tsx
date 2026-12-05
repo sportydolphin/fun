@@ -11,7 +11,7 @@ import {
   fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons,
 } from '../api'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
-import { playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
+import { catcherEra, playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
 import { runEnvironmentCurrent } from '../derive/runEnvironment'
 import { storedSeasonClubs, viewPlayerSeasons } from '../derive/playerSeasons'
 import { wobaWeights, fipWeights } from '../derive/linearWeights'
@@ -41,8 +41,8 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, VIEW_ORDER, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
-import { FLD_COLS, FLD_TEAM_COLS, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
+import { axesOf, VIEW_HEAD, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
+import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
 import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentGames } from '../derive/recent'
@@ -395,9 +395,9 @@ export default function WpblStatsView({
   const [sortKey, setSortKey] = useState(() => defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).key)
   const [sortAsc, setSortAsc] = useState(
     () => fromUrl.sortAsc ?? defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).asc)
-  // On the address as `cols=advanced`, and it follows the sort as well: a link sorted by wRC+
-  // opens on Advanced because that is the only view with wRC+ in it.
-  const [view, setView] = useState<View>(() => viewFor(side, sortKey, fromUrl.advanced ? 'advanced' : 'standard'))
+  // On the address as `cols=advanced` (or `relief`, `situational`), and it follows the sort as well:
+  // a link sorted by wRC+ opens on Advanced because that is the only view with wRC+ in it.
+  const [view, setView] = useState<View>(() => viewFor(side, sortKey, fromUrl.view ?? 'standard'))
   // Whatever moved the sort (the Rank by sheet, a link, a side switch), the sorted column has to
   // be on screen, or the board is ranked by a number nobody can see.
   useEffect(() => { setView(v => viewFor(side, sortKey, v)) }, [side, sortKey])
@@ -407,7 +407,8 @@ export default function WpblStatsView({
     if (v === view) return
     setView(v)
     if (!inView(side, v, sortKey)) {
-      const next = defaultSort(side)
+      const head = defaultSort(side)
+      const next = inView(side, v, head.key) || !VIEW_HEAD[v] ? head : defaultSort(side, VIEW_HEAD[v])
       setSortKey(next.key); setSortAsc(next.asc)
     }
   }
@@ -546,7 +547,7 @@ export default function WpblStatsView({
   // The Advanced view's batted-ball shares (GB%, LD%, FB%, PU%) are counted off the plays too, so on
   // the lines path it reads them as well; the stored rows carry the counts.
   const needPlays = !everySeason && !rvPlays && storedSettled && (!storedCurrent || recentN != null)
-    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view === 'advanced'
+    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view !== 'standard'
       || (source === 'charts' && side === 'pitching'))
   useEffect(() => {
     if (!needPlays) return
@@ -678,8 +679,8 @@ export default function WpblStatsView({
     () => pitchingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }),
     [league, wWeights, fWeights, fmtEra, eraBasis])
 
-  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? (mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
-    [side, mode, hitCols, pitCols])
+  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? withEraBasis(mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS, fmtEra) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
+    [side, mode, hitCols, pitCols, fmtEra])
   // A team's record leads the Teams board on every side (TEAM_RECORD_COLS), and sorts like any column.
   const cols = useMemo(() => (mode === 'teams' ? [...TEAM_RECORD_COLS as Col<Totals>[], ...sideCols] : sideCols), [mode, sideCols])
   const activeCol = cols.find(c => c.key === sortKey) ?? cols[0]
@@ -711,7 +712,7 @@ export default function WpblStatsView({
     // A team's pitching W and L are its record again, so W-L stands for them.
     ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, view, sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
     : orderForView(side, view, cols)
-  const hasViews = VIEW_ORDER[side].advanced.length > 0
+  const hasViews = viewsFor(side).length > 1
   const scrollCols = pinActive ? viewCols.filter(c => c.key !== activeCol.key) : viewCols
 
   // Flipping sides re-sorts on that side's headline stat. Safe to do even while the tracked
@@ -899,7 +900,7 @@ export default function WpblStatsView({
     // Only when it differs from how the board opens: Qualified is the default once the bar is live.
     set('who', source === 'season' && !qualified && qual.active ? 'all' : charting && chartsEveryone ? 'all' : null)
     // Standard is the default, and a sort on an Advanced column says Advanced already.
-    set('cols', source === 'season' && hasViews && view === 'advanced' && viewFor(side, sortKey, 'standard') !== 'advanced' ? 'advanced' : null)
+    set('cols', source === 'season' && hasViews && view !== 'standard' && viewFor(side, sortKey, 'standard') !== view ? view : null)
     const str = q.toString()
     const url = str ? `${window.location.pathname}?${str}` : window.location.pathname
     if (url === window.location.pathname + window.location.search) return
@@ -971,6 +972,7 @@ export default function WpblStatsView({
         catching: {
           sba: [...catcherSteals(fielding ?? [], lines.batting, games, scope).byTeam.values()].reduce((a, b) => a + b, 0),
           cs: scope === 'regular' && armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
+          cera: scope === 'regular' && valueSeasons ? catcherEra(leagueValueTotals(valueSeasons.map(s => s.totals))) : null,
         },
       }
       // Every Overall run figure is against the average, so the league's is zero; only the rates
@@ -1055,6 +1057,7 @@ export default function WpblStatsView({
   // chip or its qualifier, which the board applies per card (rates only; see LeadersBoard.tsx).
   const leaderSeasons = useMemo(() => source !== 'leaders' ? { batting: [], pitching: [], fielding: [] } : (() => {
     const steals = side === 'fielding' ? catcherSteals(fielding ?? [], lines.batting, games, scope) : null
+    const valueBy = valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
     return {
     batting: batSeasons,
     pitching: pitSeasons,
@@ -1065,10 +1068,11 @@ export default function WpblStatsView({
       const sba = steals.byPlayer.get(s.player.id)
       const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
       const rngRuns = scope === 'regular' ? rngBy?.get(s.player.id) ?? null : null
-      return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs }, rngRuns } }
+      const v = scope === 'regular' ? valueBy?.get(s.player.id) : undefined
+      return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, rngRuns } }
     }) : [],
     }
-  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy])
+  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy, valueSeasons])
   // "See all" on a card: the Players table sorted by that stat, showing the population the card
   // ranked, so its top five are the table's top five. A rate card ranked qualifiers and a counting
   // card ranked everyone.
@@ -1251,7 +1255,7 @@ export default function WpblStatsView({
   }
 
   const boardFooter = (
-    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} view={view}
+    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} view={view}
       switchView={switchView} isNarrow={isNarrow} source={source} toggleFullTable={toggleFullTable}
       fullTable={fullTable} onExport={source === 'season' ? exportBoard : undefined} />
   )

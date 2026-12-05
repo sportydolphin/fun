@@ -1628,7 +1628,8 @@ two-way players. ARCHITECTURE's Search entry names the modules.
 Still open, in the order worth doing:
 
 1. **MLB parity**: the league line, standings, playoffs and lineup spot are WPBL's alone.
-2. **Columns the tables do not have**: BB/K, opponent average, blown saves, holds (none in the feed).
+2. **Columns the tables do not have**: BB/K, opponent average. ✅ Holds and blown saves, derived from
+   the play log (Dec 4, v1.312.0, the Pitching table's Relief view).
 3. **Pace** ("Whitmore on pace"), once 2027 games exist. ✅ Spans ("most hr in 5 games", Nov 20, v1.250.0).
 4. ✅ **"Hunters runs per game"** and other team per-game figures (Dec 1, v1.292.0).
 5. ✅ **Plays named in words** ("triple play" without "first", Dec 1, v1.291.0). Not the inside-the-park

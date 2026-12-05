@@ -80,6 +80,9 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   { key: 'g',   label: 'G',   value: t => t.g },
 ]
 
+/** A play-log count: a dash where the counts are not on hand, never a claimed zero. */
+const count = (v: number | null) => (v == null ? '—' : String(v))
+
 function lobPct(t: WpblPitchingTotals): number | null {
   const on = t.h + t.bb + t.hbp
   const denom = on - 1.4 * t.hr
@@ -135,6 +138,26 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   // relievers is, in a league that used 2.9 pitchers a team a game in 2026.
   { key: 'ir', label: 'IR', value: t => t.ir, display: t => (t.ir == null ? '—' : String(t.ir)) },
   { key: 'irsPct', label: 'IR-S%', value: t => t.irsPct, display: t => fmtPct(t.irsPct), rate: true, lowerBetter: true },
+  // The pitch mix's per-plate-appearance counts (derive/pitchMix.ts), the Pitch by pitch board's own
+  // F-Strike% and Putaway%, and the share of batters taken to three balls: 24% of plate appearances
+  // with a sequence in 2026, which makes it the command column this league needs.
+  { key: 'fStrikePct', label: 'F-Strike%', value: t => t.fStrikePct, display: t => fmtPct(t.fStrikePct), rate: true },
+  { key: 'putAwayPct', label: 'Putaway%', value: t => t.putAwayPct, display: t => fmtPct(t.putAwayPct), rate: true },
+  { key: 'threeBallPct', label: '3-ball%', value: t => t.threeBallPct, display: t => fmtPct(t.threeBallPct), rate: true, lowerBetter: true },
+  // The mound counts (derive/mound.ts). Innings the pitcher began: 1-2-3 innings and the leadoff
+  // batter's on-base rate. Then the running game with them on the mound, and the relief roles.
+  { key: 'inn123', label: '1-2-3', value: t => t.inn123, display: t => count(t.inn123) },
+  { key: 'cleanPct', label: '1-2-3%', value: t => t.cleanPct, display: t => fmtPct(t.cleanPct), rate: true },
+  { key: 'loOnPct', label: 'LO OBP', value: t => t.loOnPct, display: t => fmtRate(t.loOnPct), rate: true, lowerBetter: true },
+  { key: 'sbA', label: 'SB', value: t => t.sbA, display: t => count(t.sbA), lowerBetter: true },
+  { key: 'csA', label: 'CS', value: t => t.csA, display: t => count(t.csA) },
+  { key: 'sbPctA', label: 'SB%', value: t => t.sbPctA, display: t => fmtPct(t.sbPctA), rate: true, lowerBetter: true },
+  { key: 'pko', label: 'PKT', value: t => t.pko, display: t => count(t.pko) },
+  { key: 'po', label: 'PK', value: t => t.po, display: t => count(t.po) },
+  { key: 'hld', label: 'HLD', value: t => t.hld, display: t => count(t.hld) },
+  { key: 'bs', label: 'BS', value: t => t.bs, display: t => count(t.bs), lowerBetter: true },
+  { key: 'sd', label: 'SD', value: t => t.sd, display: t => count(t.sd) },
+  { key: 'md', label: 'MD', value: t => t.md, display: t => count(t.md), lowerBetter: true },
   { key: 'bf',   label: 'BF',   value: t => t.bf },
   { key: 'p',    label: 'P',    value: t => t.pitches },
   { key: 'gs',   label: 'GS',   value: t => t.gs },

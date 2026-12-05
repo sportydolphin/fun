@@ -1,4 +1,4 @@
-import { caughtStealingPct, fmtPct, fmtRate, type WpblFieldingTotals,
+import { caughtStealingPct, fmtPct, fmtRate, fmtTwo, type WpblFieldingTotals,
 } from '../stats'
 import type { EraBasis } from '../stats'
 import { pythagenpat } from '../derive/seriesOdds'
@@ -30,6 +30,9 @@ export const FLD_COLS: Col<WpblFieldingTotals>[] = [
   { key: 'sba', label: 'SBA', value: t => t.catching?.sba ?? null, display: t => dash(t.catching?.sba), lowerBetter: true },
   { key: 'cs',  label: 'CS',  value: t => t.catching?.cs ?? null, display: t => dash(t.catching?.cs) },
   { key: 'csPct', label: 'CS%', value: t => caughtStealingPct(t.catching), display: t => fmtPct(caughtStealingPct(t.catching)), rate: true },
+  // Catcher ERA, the earned runs of the innings they caught (derive/playerValue.ts). Stored on the
+  // league's basis; the board swaps in the reader's (`withEraBasis`).
+  { key: 'cera', label: 'CERA', value: t => t.catching?.cera ?? null, display: t => fmtTwo(t.catching?.cera ?? null), rate: true, lowerBetter: true },
   { key: 'g',   label: 'G',   value: t => t.g },
   // Innings in the field, a third of the outs played there. On the IP scale ("12.2"), the way MLB
   // prints a fielder's Inn, so a third of an inning never reads as a decimal.
@@ -45,11 +48,15 @@ export const FLD_RANGE_COL: Col<WpblFieldingTotals> = {
   display: t => { const v = (t as { rngRuns?: number | null }).rngRuns; return v == null ? '—' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}` },
 }
 
-// A team's row. DP is what the team turned rather than its fielders' credits added up. CS and CS% go:
+// A team's row. DP is what the team turned rather than its fielders' credits added up. CS, CS% and CERA go:
 // they come per catcher from the stored seasons, and a catcher's team is a fact about a date.
 export const FLD_TEAM_COLS: Col<WpblFieldingTotals>[] = FLD_COLS
-  .filter(c => c.key !== 'cs' && c.key !== 'csPct')
+  .filter(c => c.key !== 'cs' && c.key !== 'csPct' && c.key !== 'cera')
   .map(c => (c.key === 'dp' ? { ...c, value: t => t.dpTurned ?? null, display: t => dash(t.dpTurned) } : c))
+
+/** The fielding columns with CERA shown on the reader's ERA basis. */
+export const withEraBasis = (cols: Col<WpblFieldingTotals>[], fmtEra: (v: number | null) => string): Col<WpblFieldingTotals>[] =>
+  cols.map(c => (c.key === 'cera' ? { ...c, display: t => fmtEra(t.catching?.cera ?? null) } : c))
 
 // The Overall side's columns (OVR_COLS) live in statColumns.ts too.
 
@@ -86,6 +93,15 @@ const PIT_NAMES: Record<string, string> = {
   pPerBf: 'Pitches per batter faced', whiffPct: 'Swings that missed',
   cswPct: 'Called and swinging strikes per pitch',
   ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored',
+  fStrikePct: 'First pitches that were strikes', putAwayPct: 'Two-strike counts that ended in a strikeout',
+  threeBallPct: 'Batters taken to a three-ball count',
+  inn123: 'Innings begun that went three up, three down', cleanPct: 'Share of innings begun that went three up, three down',
+  loOnPct: 'On-base percentage of the leadoff batters faced',
+  sbA: 'Stolen bases with this pitcher on the mound', csA: 'Caught stealing with this pitcher on the mound, pickoffs included',
+  sbPctA: 'Stolen base success rate against', pko: 'Pickoff throws', po: 'Runners picked off',
+  hld: 'Holds: entered with a save chance, got an out, left with the lead, did not finish',
+  bs: 'Blown saves: entered with a save chance and the lead was lost',
+  sd: 'Shutdowns: relief outings that added 0.06 wins or more', md: 'Meltdowns: relief outings that cost 0.06 wins or more',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
@@ -93,6 +109,7 @@ const FLD_NAMES: Record<string, string> = {
   cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate',
   g: 'Games played, in any role',
   inn: 'Innings in the field, at the position filtered to',
+  cera: 'Catcher ERA: the ERA of the innings caught',
 }
 
 const OVR_NAMES: Record<string, string> = {
