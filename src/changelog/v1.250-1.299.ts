@@ -582,7 +582,7 @@ export const ENTRIES: ChangelogEntry[] = [
     changes: [
       {
         short: 'WPBL player pages: splits',
-        full:  'A Splits table under each player’s matchups: against lefties and righties, bases empty, men on, RISP and two outs, by the count, by the inning and by lineup spot. Pitchers get the same, against left- and right-handed batters. It follows the season and the Regular / Playoffs choice.',
+        full:  'A Splits table under each player’s matchups: against lefties and righties, bases empty, runners on, RISP and two outs, by the count, by the inning and by lineup spot. Pitchers get the same, against left- and right-handed batters. It follows the season and the Regular / Playoffs choice.',
       },
     ],
   },
