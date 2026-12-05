@@ -378,10 +378,17 @@ jobs:
           for i in $(seq 60); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
           cat preview.log; exit 1
 
+      # REPORTED, NOT FAILED (Dec 4, 2026). A key over budget on both tries no longer turns `layout`
+      # red: it goes to the job summary and to search-speed.md, which `search speed report` posts on
+      # the pull request. Of 47 red attempts on Dec 2 to 4, 25 were these steps, and the reruns of
+      # the same builds came in at a tenth of the time; each held a pull request 20 minutes. A
+      # phrase with no rows, a pick never ready or a fixture miss still fails here, and the nightly
+      # run on `main` (search-speed.yml) fails on timing, so a real regression is red within a day.
+      # Do not drop --timing-advisory to "make it strict again" without reading docs/CI.md first.
       - name: Search speed
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
-        run: npm run sweep -- --replay --search-speed --base http://localhost:4173
+        run: npm run sweep -- --replay --search-speed --timing-advisory --speed-report search-speed.md --base http://localhost:4173
 
       # The same keys in the other two engines (Dec 2, 2026): input to paint, since only Chrome reports
       # main-thread work. Firefox is the runner's own, found by path as in "Sweep in Firefox"; WebKit
@@ -391,14 +398,24 @@ jobs:
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
-          npm run sweep -- --replay --search-speed --browser firefox --base http://localhost:4173
+          npm run sweep -- --replay --search-speed --timing-advisory --speed-report search-speed.md --browser firefox --base http://localhost:4173
 
       - name: Search speed in WebKit
         timeout-minutes: 10
         if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
         run: |
           npx playwright-core install --with-deps webkit
-          npm run sweep -- --replay --search-speed --browser webkit --base http://localhost:4173
+          npm run sweep -- --replay --search-speed --timing-advisory --speed-report search-speed.md --browser webkit --base http://localhost:4173
+
+      # What the comment job posts. Uploaded empty too: an empty file says every engine was within
+      # budget, which is what updates an earlier comment to say so.
+      - if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
+        run: touch search-speed.md
+      - if: ${{ (success() || failure()) && steps.preview.outcome == 'success' && env.SEARCH == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: search-speed
+          path: search-speed.md
 
       # Every state the box can be in, at both widths and in both themes, checked as a page is; the
       # pictures are kept on every run, pass or fail, for a person to look over.
@@ -427,13 +444,57 @@ jobs:
       - if: failure()
         run: cat vite.log preview.log 2>/dev/null || true
 
+  # THE KEYS OVER BUDGET, ON THE PULL REQUEST: one comment, edited on each run rather than added to,
+  # found by the marker on its first line. Its own job so that only this one holds a token that can
+  # write, and never the slices that run the pull request's code. Not required, and it never fails
+  # the run: a fork's token cannot comment, and a missing artifact (the WebKit install failed) is
+  # the step above's red to show, not this one's.
+  search-speed-report:
+    name: search speed report
+    needs: [changes, layout-shard]
+    if: ${{ (success() || failure()) && github.event_name == 'pull_request' && needs.changes.outputs.search == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: search-speed
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          marker='<!-- search-speed -->'
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | tail -n1)
+          if [ -s search-speed.md ]; then
+            { echo "$marker"; echo "**Search speed: keys over budget on both tries** at ${SHA:0:7} ([run]($RUN)). Reported, not failed: the nightly run on \`main\` is the one that fails (docs/CI.md, \"Search speed\")."; echo; cat search-speed.md; } > body.md
+          elif [ -n "$id" ]; then
+            { echo "$marker"; echo "**Search speed:** every key within budget at ${SHA:0:7} ([run]($RUN))."; } > body.md
+          else
+            echo "Every key within budget, and no earlier comment to update."; exit 0
+          fi
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md > /dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md > /dev/null; fi
+
   # THE CHECK THE RULESET REQUIRES. It names `layout`, and a matrix job reports one check per
   # slice under a different name, so this job carries the name and passes only if every slice did.
-  # `always()` because a job whose needs failed is otherwise SKIPPED, and a skipped required check
-  # counts as passing.
+  # `success() || failure()`, which is `always()` short of a canceled run, because a job whose needs
+  # failed is otherwise SKIPPED, and a skipped required check counts as passing.
+  #
+  # NOT `always()`, which it was until Dec 4, 2026: a canceled run (a draft marked ready, a push on
+  # top) then ran this job after the cancel and printed `test "cancelled" = success`, a red `layout`
+  # on 10 of 75 attempts in a run of pull requests, beside the real one. Now the job is canceled
+  # with its run, and a canceled check is neither red nor passing. Never make it pass on a canceled
+  # run: on a draft marked ready the canceled run's `layout` lands after the new run has started,
+  # on the same commit, and a green there could merge a pull request nothing has swept.
   layout:
     needs: [changes, layout-shard]
-    if: ${{ always() }}
+    if: ${{ success() || failure() }}
     runs-on: ubuntu-latest
     steps:
       - if: ${{ needs.changes.outputs.draft == 'true' }}

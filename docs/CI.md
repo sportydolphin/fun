@@ -35,8 +35,13 @@ minutes each on Oct 14, 2026, nearly all of it the sweep's fixed waits, which st
 rebalance the slices by route. The same routes took 2m54s and 5m44s on two runs, every route costs
 between about 80 and 150 seconds, and a route's cost on one run barely predicts its cost on the next
 (correlation 0.31 across 45 routes). The `layout` job exists because a matrix reports one check per slice under its own
-name, and the ruleset can only require a fixed name. It runs under `always()`: a job whose needs
-failed is otherwise skipped, and a skipped required check counts as passing. **Rename a job and
+name, and the ruleset can only require a fixed name. It runs under `success() || failure()`, which is `always()` short of a canceled run: a job whose needs
+failed is otherwise skipped, and a skipped required check counts as passing. Not `always()`, which
+it was until Dec 4, 2026: a canceled run (a draft marked ready, a push on top of a run) then ran it
+after the cancel and printed `test "cancelled" = success`, a red `layout` beside the live run's on
+10 of 75 attempts. Now it is canceled with its run, which is neither red nor passing. Never let it
+pass on a canceled run: the canceled run's `layout` lands on the same commit after the new run has
+started, and a green there could merge a pull request nothing has swept. **Rename a job and
 you rename the check the ruleset waits for**, so every pull request waits forever.
 
 **What a pull request sweeps: nothing, one section, or everything** (Dec 4, 2026). The `changes`
@@ -345,13 +350,27 @@ npm run sweep -- --seasons --record --merge --text default
 ## Search speed
 
 `npm run sweep -- --replay --search-speed --base <a vite preview>` (a step of the `layout extras`
-slice) opens WPBL Home at 1440px and again as a phone at 375px, opens the search box ("/" on a
+slice, and the nightly `search-speed.yml`) opens WPBL Home at 1440px and again as a phone at 375px, opens the search box ("/" on a
 desktop, a tap on the icon on a phone), types `SEARCH_PHRASES` into it a key at a time, and fails a
 phrase over `SEARCH_BUDGET`: the main-thread work per key (Chrome's `TaskDuration`, script, style,
 layout and paint), the slowest key's input-to-paint time, and the longest task. Work is the measure
 that fails first, because it holds steady between runs where paint times move by a frame. The time
 from "/" or the tap to the field is printed but not judged: on the replay it moves too much between
 runs to fail on.
+
+**Reported on a pull request, failed at night** (Dec 4, 2026). On a pull request the three engines
+run with `--timing-advisory`: a key over budget on both tries does not fail the step or `layout`.
+Every key goes into the job summary, the ones over into `search-speed.md`, and the `search speed
+report` job posts that as one comment on the pull request, edited on each run (it says so when a
+later run is back within budget). What no runner explains still fails there: a phrase with no rows,
+a pick never ready, an error, a read missing from the fixture. Every night at 09:20 UTC
+`search-speed.yml` runs the same three engines on `main` without the flag, judged the same way (over
+on both tries), and a red run pages the owner through `workflow-failure-alert`. The 60 pull request
+runs of Dec 2 to 4 had 47 red attempts: 25 a search-speed step (17 of them nothing else, nearly all
+WebKit, which measured the same keys at a tenth of the time on the rerun), 10 the canceled-run red
+(above, "The gate"), 10 another sweep pass, 2 `check`. Each search-speed one held a pull request 20
+minutes for a rerun. Budgets are unchanged; a key over in the comment is still worth a look before
+merging, and the nightly run is where it becomes a failure.
 
 **Only when search changed** (Dec 4, 2026). The `changes` job sets `search` for a pull request
 that touches a file under `src/` named for search, finder, palette or glossary, `src/App.tsx`, the

@@ -1,0 +1,73 @@
+name: Search Speed Nightly
+
+# The search box's speed budget, on `main`, every night, in Chrome, Firefox and WebKit. THIS IS THE
+# RUN THAT FAILS ON TIMING (docs/CI.md, "Search speed").
+#
+# Until Dec 4, 2026 a pull request's `layout` check failed on any key over budget. GitHub's runners
+# are shared machines, and on Dec 2 to 4 that was 25 of 47 red attempts, nearly all WebKit, on keys
+# the rerun of the same build measured at a tenth of the time; each held a pull request 20 minutes.
+# A pull request now reports its keys (ci.yml, --timing-advisory) and this run judges them: a key is
+# a finding only when it is over on both of its two tries, as on a pull request, and any finding
+# fails the run, which workflow-failure-alert pages to the owner. A regression that merged on a noisy
+# day is red here by the next morning, and the comment on its pull request names the keys.
+#
+# It holds no key: the production build reads placeholder Supabase settings and the sweep replays
+# scripts/fixtures/, as CI's sweep does. Three engines take about 10 minutes on one runner, at night,
+# when no pull request is waiting for the account's 20 job slots.
+
+on:
+  schedule:
+    # 09:20 UTC: after the night's other jobs, and before anyone opens a pull request.
+    - cron: '20 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: search-speed-nightly
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VITE_SUPABASE_URL: 'http://127.0.0.1:54321'
+      VITE_SUPABASE_ANON_KEY: 'sweep-anon-key'
+      VITE_VAPID_PUBLIC_KEY: 'sweep-vapid-key'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+
+      # A production build: the dev server's React is many times slower and would measure React.
+      - name: Start a production build
+        run: |
+          npx vite build
+          nohup npx vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
+          cat preview.log; exit 1
+
+      # No --timing-advisory: a key over budget on both tries fails this step. Each engine runs
+      # whatever the one before it did, so one red engine does not hide the others.
+      - name: Search speed
+        timeout-minutes: 10
+        run: npm run sweep -- --replay --search-speed --base http://localhost:4173
+
+      - name: Search speed in Firefox
+        timeout-minutes: 10
+        if: ${{ success() || failure() }}
+        run: |
+          export SWEEP_FIREFOX="$(readlink -f "$(command -v firefox)")"
+          npm run sweep -- --replay --search-speed --browser firefox --base http://localhost:4173
+
+      - name: Search speed in WebKit
+        timeout-minutes: 10
+        if: ${{ success() || failure() }}
+        run: |
+          npx playwright-core install --with-deps webkit
+          npm run sweep -- --replay --search-speed --browser webkit --base http://localhost:4173
+
+      - if: failure()
+        run: cat preview.log 2>/dev/null || true
