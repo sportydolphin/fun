@@ -411,6 +411,12 @@ long tasks as dashes. A phone there is clicked, not tapped, in Firefox, which em
 the first local Firefox run every key painted within 32ms and both picks were ready in under 0.5s.
 WebKit is not installed on the owner's machine (the browser is a download), so it runs on CI.
 
+**WebKit's desktop is shown, not judged** (Dec 5, 2026). The nightly's first run failed on one
+WebKit key at 1440px, 216ms of paint against 200, which painted in 16ms at 375px in the same run;
+two more keys came in at exactly 200ms. With no work or long tasks to read, WebKit is judged on
+paint alone, and at 1440px on a shared runner that measures the runner. WebKit's phone pass is
+still judged, and Chrome and Firefox still judge 1440px. A phrase with no rows still fails.
+
 **The box's states** (Dec 2, 2026): `npm run sweep -- --replay --search-states --shots <dir>`, a
 step of the same slice, opens the box at 1440px and 375px and puts it in each state a reader meets
 (empty, answered, a player's stat with its place and line, carried, the closest reading, no match,

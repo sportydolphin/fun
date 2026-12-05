@@ -10,6 +10,8 @@ name: Search Speed Nightly
 # a finding only when it is over on both of its two tries, as on a pull request, and any finding
 # fails the run, which workflow-failure-alert pages to the owner. A regression that merged on a noisy
 # day is red here by the next morning, and the comment on its pull request names the keys.
+# WebKit's 1440px keys are shown, not judged (layout-sweep.mjs, timingJudged): on its first run
+# here they measured the runner, not the box.
 #
 # It holds no key: the production build reads placeholder Supabase settings and the sweep replays
 # scripts/fixtures/, as CI's sweep does. Three engines take about 10 minutes on one runner, at night,
