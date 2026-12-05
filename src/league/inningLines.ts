@@ -36,7 +36,8 @@ import { isBunt, isSacBunt } from './sacrifice'
  * NO CLAIM ABOUT WHETHER THE INNING IS OVER. Lines are built for every game handed in; the finder
  * keeps finals only, as it does for game lines.
  */
-export interface InningPitchingLine {
+/** What the pitches were (`pitchTally`), optional so a line built by hand reads as none. */
+export interface InningPitchingLine extends Partial<PitchTally> {
   /** `${game_id}|${inning}|${half}|${pitcher_id}`: unique, and stable across reads. */
   id: string
   game_id: string
@@ -74,6 +75,52 @@ export interface InningPitchingLine {
 }
 
 const HITS = new Set(['single', 'double', 'triple', 'home_run'])
+
+/**
+ * WHAT A SEQUENCE'S PITCHES WERE, AND THE COUNTS IT WENT THROUGH, off the league's own letters
+ * (`League.pitchCodes`), never the letters by hand: the feed labels two of its codes wrong, and a foul
+ * tip (`T`) is a swinging strike. "Most swinging strikes" read the pitch-rate board until Dec 2026 and
+ * named the best SwStr%, not a count; these are the counts, at every grain the finder has.
+ *
+ * A swing is a swinging strike, a foul or a ball put in play. A strikeout is looking when its last pitch
+ * was a called strike and swinging otherwise (a two-strike foul bunt is a swing). The counts are the
+ * ones the at-bat REACHED, after each pitch, the foul rule applied (a foul is a strike only below two):
+ * a full count, 3-0 and 0-2 are each a 0 or a 1, and a swing at 3-0 is a pitch swung at with the count
+ * 3-0 before it. Two-strike fouls are every foul with two strikes on, which is what keeps an at-bat alive.
+ */
+export const PITCH_TALLY_KEYS = ['swstr', 'cstr', 'swings', 'fouls', 'klook', 'kswing', 'fullc', 'c30', 'c02', 'fps', 'fpk', 'sw30', 'foul2'] as const
+export type PitchTallyKey = typeof PITCH_TALLY_KEYS[number]
+export type PitchTally = Record<PitchTallyKey, number>
+export const emptyPitchTally = (): PitchTally => Object.fromEntries(PITCH_TALLY_KEYS.map(k => [k, 0])) as PitchTally
+export function addPitchTally(into: Partial<PitchTally>, from: PitchTally): void {
+  for (const k of PITCH_TALLY_KEYS) into[k] = (into[k] ?? 0) + from[k]
+}
+export function pitchTally(league: League, seq: string, event: string | null): PitchTally {
+  const t = emptyPitchTally()
+  let balls = 0, strikes = 0
+  let last: string | undefined
+  for (let j = 0; j < seq.length; j++) {
+    const kind = league.pitchCodes[seq[j]]
+    last = kind
+    const swung = kind === 'swinging' || kind === 'foul' || kind === 'inplay'
+    if (j === 0) { t.fps = swung ? 1 : 0; t.fpk = kind && kind !== 'ball' && kind !== 'hbp' ? 1 : 0 }
+    if (swung) t.swings++
+    if (swung && balls === 3 && strikes === 0) t.sw30 = 1
+    if (kind === 'swinging') t.swstr++
+    else if (kind === 'called') t.cstr++
+    else if (kind === 'foul') { t.fouls++; if (strikes === 2) t.foul2++ }
+    if (kind === 'ball') balls++
+    else if (kind === 'called' || kind === 'swinging' || (kind === 'foul' && strikes < 2)) strikes++
+    if (balls === 3 && strikes === 2) t.fullc = 1
+    if (balls === 3 && strikes === 0) t.c30 = 1
+    if (balls === 0 && strikes === 2) t.c02 = 1
+  }
+  if (event === 'strikeout' && last) {
+    if (last === 'called') t.klook = 1
+    else t.kswing = 1
+  }
+  return t
+}
 
 /**
  * THE RUNNERS' PLAYS. A steal, a caught stealing, a pickoff, a wild pitch, a passed ball and a balk are
@@ -205,6 +252,7 @@ function buildInningPitchingLines(league: League, plays: RunValuePlay[], games: 
       line.pitches++
       if (kind && kind !== 'ball' && kind !== 'hbp') line.strikes++
     }
+    addPitchTally(line, pitchTally(league, seq, ev))
   }
   return [...lines.values()]
 }
@@ -228,7 +276,8 @@ function buildInningPitchingLines(league: League, plays: RunValuePlay[], games: 
  * The bottom of a game's last inning is only played while the home side is not ahead, so any home
  * win whose last run came there came on that play.
  */
-export interface PlateAppearanceLine {
+/** What the pitches were and the counts it reached (`pitchTally`); optional, as below. */
+export interface PlateAppearanceLine extends Partial<PitchTally> {
   /** `${game_id}|${sequence}`. */
   id: string
   game_id: string
@@ -434,6 +483,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       else if (kind === 'called' || kind === 'swinging' || (kind === 'foul' && scount < 2)) scount++
     }
     const ev = p.event_type ?? ''
+    const tally = pitchTally(league, seq, p.event_type)
     const runs = league.runsOnPlay(p)
     const homeWon = g.home_score != null && g.away_score != null && g.home_score > g.away_score
     outsMade.push(Math.max(0, outsAfterRow(sorted, i, lastHalf, g) - p.outs))
@@ -445,6 +495,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       event: EVENT_CODE[ev] ?? null,
       paouts: p.outs, on: onBase(p.first_base) + onBase(p.second_base) + onBase(p.third_base),
       risp: onBase(p.second_base) || onBase(p.third_base),
+      ...tally,
       balls: Math.min(balls, 3), scount: Math.min(scount, 2), pitches: seq.length, strikes, fouls,
       h: HITS.has(ev) ? 1 : 0, doubles: ev === 'double' ? 1 : 0, triples: ev === 'triple' ? 1 : 0,
       hr: ev === 'home_run' ? 1 : 0, tb: BASES[ev] ?? 0,
@@ -768,6 +819,9 @@ export interface PlayTotals {
   pulls: number
   ctrs: number
   oppos: number
+  /** What the pitches were and the counts reached (`pitchTally`): a batter's own, and against a pitcher. */
+  tally: PitchTally
+  tallyA: PitchTally
 }
 
 /**
@@ -777,6 +831,9 @@ export interface PlayTotals {
  * is not counted twice), and a runner's pickoffs and steals of home (`runnerResolver`). Keyed
  * `${game_id}|${player_id}`.
  */
+const paTally = (l: PlateAppearanceLine): PitchTally =>
+  Object.fromEntries(PITCH_TALLY_KEYS.map(k => [k, l[k] ?? 0])) as PitchTally
+
 function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGame[]): Map<string, PlayTotals> {
   const out = new Map<string, PlayTotals>()
   const at = (game: string, player: string) => {
@@ -784,7 +841,8 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
     let t = out.get(key)
     if (!t) {
       t = { pk: 0, pitches: 0, pko: 0, sbh: 0, bunts: 0, bunth: 0, ifh: 0, phh: 0,
-        gbs: 0, lds: 0, fbs: 0, pus: 0, ftips: 0, gba: 0, lda: 0, fba: 0, pua: 0, ftipa: 0, pkt: 0, pulls: 0, ctrs: 0, oppos: 0 }
+        gbs: 0, lds: 0, fbs: 0, pus: 0, ftips: 0, gba: 0, lda: 0, fba: 0, pua: 0, ftipa: 0, pkt: 0, pulls: 0, ctrs: 0, oppos: 0,
+        tally: emptyPitchTally(), tallyA: emptyPitchTally() }
       out.set(key, t)
     }
     return t
@@ -810,6 +868,7 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
       t.pua += l.pu ?? 0
       t.ftipa += l.ftip ?? 0
       t.pkt += l.pkt ?? 0
+      addPitchTally(t.tallyA, paTally(l))
     }
     if (!l.batter_id) continue
     const t = at(l.game_id, l.batter_id)
@@ -822,6 +881,7 @@ function buildPlayTotals(league: League, plays: RunValuePlay[], games: LeagueGam
     t.ctrs += l.ctr ?? 0
     t.oppos += l.oppo ?? 0
     t.pitches += l.pitches
+    addPitchTally(t.tally, paTally(l))
     const bunt = l.bunt ?? 0, hit = l.h > 0 ? 1 : 0
     t.bunts += bunt
     t.bunth += bunt && hit

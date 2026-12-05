@@ -286,6 +286,48 @@ describe('RetroWPBL fields', () => {
   })
 })
 
+// What the pitches were, counted (Dec 2026): "most swinging strikes" named the best SwStr% until then.
+describe('pitch outcome counts', () => {
+  const rec = (t: string) => recordSuggestions('wpbl', t)[0]
+  it('ranks a season of each, the strikes a pitcher’s first', () => {
+    expect(rec('most swinging strikes')?.href).toContain('side=pitching&q=season~swstr.gte.1')
+    expect(rec('most whiffs')?.href).toContain('side=pitching&q=season~swstr.gte.1')
+    expect(rec('most called strikes')?.href).toContain('side=pitching&q=season~cstr.gte.1')
+    expect(rec('most swinging strikes by a batter')?.href).toContain('side=hitting&q=season~swstr.gte.1')
+    expect(rec('hitters with the most called strikes')?.href).toContain('side=hitting&q=season~cstr.gte.1')
+    expect(rec('most swings')?.href).toContain('side=hitting&q=season~swings.gte.1')
+    expect(rec('most fouls')?.href).toContain('side=hitting&q=season~fouls.gte.1')
+    expect(rec('most fouls allowed')?.href).toContain('side=pitching&q=season~fouls.gte.1')
+    expect(rec('most swings against')?.href).toContain('side=pitching&q=season~swings.gte.1')
+  })
+  it('asks the smaller grains', () => {
+    expect(rec('most swinging strikes in a game')?.href).toContain('side=pitching&q=swstr.gte.1')
+    expect(finderSuggestions('wpbl', '5 swinging strikes in an inning')[0]?.href).toContain('q=inning~swstr.gte.5')
+    expect(finderSuggestions('wpbl', '8 fouls in an at bat')[0]?.href).toContain('q=pa~fouls.gte.8')
+  })
+  it('reads how a strikeout ended and the counts an at-bat reached', () => {
+    expect(rec('most strikeouts looking')?.href).toContain('side=pitching&q=season~klook.gte.1')
+    expect(rec('most backwards ks')?.href).toContain('q=season~klook.gte.1')
+    expect(rec('most strikeouts swinging by a batter')?.href).toContain('side=hitting&q=season~kswing.gte.1')
+    expect(rec('most full counts')?.href).toContain('side=hitting&q=season~fullc.gte.1')
+    expect(rec('most 3-0 counts')?.href).toContain('q=season~c30.gte.1')
+    expect(rec('most 0-2 counts')?.href).toContain('side=pitching&q=season~c02.gte.1')
+    expect(rec('swung 3-0')?.href).toContain('q=season~sw30.gte.1')
+    expect(rec('most two strike fouls')?.href).toContain('q=season~foul2.gte.1')
+    expect(rec('most first pitch swings')?.href).toContain('q=season~fps.gte.1')
+    expect(rec('most first-pitch strikes')?.href).toContain('side=pitching&q=season~fpk.gte.1')
+    expect(rec('most strikeouts looking by a team in a game')?.href).toContain('q=club~klook.gte.1')
+    expect(finderSuggestions('wpbl', '3 strikeouts looking in a game')[0]?.href).toContain('side=pitching&q=klook.gte.3')
+    // A count said as a situation is still one: the at-bats that ended there.
+    expect(finderSuggestions('wpbl', 'home runs on a full count')[0]?.href).toContain('q=pa~balls.eq.3~scount.eq.2~hr.gte.1')
+    expect(finderSuggestions('wpbl', 'home runs on 3-0')[0]?.href).toContain('q=pa~balls.eq.3~scount.eq.0~hr.gte.1')
+  })
+  it('asks a team’s game', () => {
+    expect(rec('most swinging strikes by a team in a game')?.href).toContain('side=pitching&q=club~swstr.gte.1')
+    expect(rec('most fouls by a team in a game')?.href).toContain('side=hitting&q=club~fouls.gte.1')
+  })
+})
+
 // Every Stats column ranks by a word a reader types (Stats audit, Dec 1, 2026). A column added to the
 // tables without one fails here: add its words to the aliases in league/finderParse.ts.
 describe('every Stats column is searchable', () => {

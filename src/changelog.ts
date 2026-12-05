@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.316.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL search: strikeouts looking and swinging, and the counts an at-bat reached',
+        full:  'Search and Find count strikeouts looking and swinging, full counts, 3-0 and 0-2 counts, first-pitch swings and strikes, 3-0 swings and two-strike fouls ("most strikeouts looking", "Whitmore full counts", "most 3-0 swings by a team"). "On a full count" still finds the at-bats that ended there.',
+      },
+      {
+        short: 'WPBL search: swinging strikes, called strikes, swings and fouls',
+        full:  'Search counts swinging strikes, called strikes, swings and fouls for a season, a game, an inning or one at-bat, by a player or by a team ("most swinging strikes", "most whiffs in a game", "Whitmore called strikes", "most swinging strikes by a team", "Queens fouls"). A pitcher leads unless a word says batter. Find has the four as fields at every grain, a team\'s game included. The rates ("swinging strike rate", "whiff rate") still open the Pitches board.',
+      },
+    ],
+  },
+  {
     version: '1.315.0',
     date:    '2026-12-05',
     changes: [

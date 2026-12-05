@@ -124,6 +124,30 @@ add(both('lds', 'lds', 'hitting'), 'line drives', 'linedrives', 'liners')
 add(both('fbs', 'fbs', 'hitting'), 'fly balls', 'flyballs')
 add(both('pus', 'pus', 'hitting'), 'pop ups', 'pop-ups', 'popups', 'pop flies')
 add(both('ftips', 'ftips', 'hitting'), 'foul tips')
+// What the pitches were, a batter's own or those against a pitcher (`pitchOutcomes`), at every grain.
+// The strikes lean to the pitcher, who is credited with them ("most swinging strikes" is the pitcher
+// who got the most); swings and fouls to the batter, who made them. A rate word ("swinging strike
+// rate", "whiff rate") still reaches the Pitches board (searchPitchRates.ts).
+add(both('swstr', 'swstr', 'pitching'), 'swinging strikes', 'swinging strike', 'whiffs', 'swings and misses', 'swing and misses',
+  'swinging strikes induced', 'whiffs induced')
+add(both('cstr', 'cstr', 'pitching'), 'called strikes', 'called strike', 'strikes looking', 'taken strikes')
+add(both('swings', 'swings', 'hitting'), 'swings', 'swings taken')
+add({ pitching: 'swings' }, 'swings against', 'swings induced')
+add(both('fouls', 'fouls', 'hitting'), 'fouls', 'foul balls', 'pitches fouled off')
+add({ pitching: 'fouls' }, 'fouls allowed', 'fouls against')
+// How a strikeout ended, the pitcher's first, and the counts an at-bat reached. The ones with a number
+// in them arrive as one token (normalizeText).
+add(both('klook', 'klook', 'pitching'), 'strikeouts looking', 'strikeout looking', 'called strikeouts',
+  'called third strikes', 'ks looking', 'backwards ks', 'backward ks', 'struck out looking')
+add(both('kswing', 'kswing', 'pitching'), 'strikeouts swinging', 'strikeout swinging', 'swinging strikeouts', 'ks swinging',
+  'struck out swinging')
+add(both('fullc', 'fullc', 'hitting'), 'full counts')
+add(both('c30', 'c30', 'hitting'), 'threeohcounts')
+add(both('c02', 'c02', 'pitching'), 'ohtwocounts')
+add(both('fps', 'fps', 'hitting'), 'firstpitchswings')
+add(both('fpk', 'fpk', 'pitching'), 'firstpitchstrikes')
+add(both('sw30', 'sw30', 'hitting'), 'threeohswings')
+add(both('foul2', 'foul2', 'hitting'), 'twostrikefouls')
 // Every throw to a base, made or not, where "pickoffs" are the runners out.
 // Where a batter's balls went, by the side they batted on (`withDirections`).
 add({ hitting: 'pulls' }, 'balls pulled', 'pulled balls', 'pull hits')
@@ -681,7 +705,8 @@ const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondit
   // "An 8-pitch walk": the count is taken and the event is left for the event words.
   { re: new RegExp(`(?<![a-z0-9])(?:an?\\s+)?(\\d+)\\+?\\s+pitch(?=\\s+${PA_EVENTS}(?![a-z]))`, 'g'),
     conditions: m => [{ field: 'pitches', op: 'gte', value: Number(m[1]) }] },
-  { re: /(?<![a-z0-9])(?:(?:on|in|with)\s+(?:an?\s+)?)?full\s+counts?(?![a-z])/g,
+  // The bare plural is the count an at-bat reached ("most full counts"), the stat alias's.
+  { re: /(?<![a-z0-9])(?:(?:on|in|with)\s+(?:an?\s+)?full\s+counts?|full\s+count)(?![a-z])/g,
     conditions: () => [{ field: 'balls', op: 'eq', value: 3 }, { field: 'scount', op: 'eq', value: 2 }] },
   { re: /(?<![a-z0-9.])(?:(?:on|in|with)\s+(?:an?\s+)?)?([0-3])-([0-2])(?:\s+counts?)?(?![a-z0-9.-])/g,
     conditions: m => [{ field: 'balls', op: 'eq', value: Number(m[1]) }, { field: 'scount', op: 'eq', value: Number(m[2]) }] },
@@ -928,6 +953,14 @@ function normalizeText(text: string): string {
     .replace(/(?<![a-z0-9])double[- ]?digits?(?![a-z])/g, '10+')
     .replace(/(?<![a-z0-9])triple[- ]?digits?(?![a-z])/g, '100+')
     .replace(/(?<![a-z0-9])sub-(?=[\d.])/g, 'sub ')
+    // The counts an at-bat reached and the pitches thrown in them, made one token each (Dec 2026): a
+    // digit or "two" left in is a number to the count reader, and "3-0" or "two strike" a situation to
+    // the plate-appearance reader, so "most 3-0 counts" listed at-bats that ended 3-0.
+    .replace(/(?<![a-z0-9])(?:3-0\s+swings|swung\s+(?:on\s+)?3-0|swings\s+(?:on|at)\s+3-0)(?![a-z0-9-])/g, ' threeohswings ')
+    .replace(/(?<![a-z0-9])3-0\s+counts(?![a-z])/g, ' threeohcounts ')
+    .replace(/(?<![a-z0-9])0-2\s+counts(?![a-z])/g, ' ohtwocounts ')
+    .replace(/(?<![a-z0-9])(?:(?:two|2)[\s-]+strike\s+fouls|fouls\s+with\s+(?:two|2)\s+strikes)(?![a-z])/g, ' twostrikefouls ')
+    .replace(/(?<![a-z0-9])first[\s-]+pitch\s+(swings|strikes)(?![a-z])/g, ' firstpitch$1 ')
     // Column labels with a digit in them ("r3%", "3-ball%", "1-2-3%"), rewritten to the words their
     // columns answer to, for the reason "k/9" is below: a digit makes the ranking reader stand down.
     // "Third" is a number word to the count reader, so the spelled-out form becomes one token too.
@@ -2782,9 +2815,9 @@ function vocab(): { phrase: string; key: string }[] {
   const out: { phrase: string; key: string }[] = []
   const seen = new Set<string>()
   const push = (phrase: string, key: string) => {
-    // The rewritten spellings ("kpernine", "rthreepct") are normalize's, never typed, and a phrase that ends on a
+    // The rewritten spellings ("kpernine", "rthreepct", "threeohcounts") are normalize's, never typed, and a phrase that ends on a
     // preposition ("stolen bases off") is the start of a split, which reads as a finish nobody wants.
-    if (phrase.length < 3 || /pernine|rthreepct/.test(phrase) || / (?:off|of|by|vs|against|to|for|with)$/.test(phrase) || seen.has(phrase)) return
+    if (phrase.length < 3 || /pernine|rthreepct|threeoh|ohtwo|twostrikefouls|firstpitchs/.test(phrase) || / (?:off|of|by|vs|against|to|for|with)$/.test(phrase) || seen.has(phrase)) return
     seen.add(phrase)
     out.push({ phrase, key })
   }
