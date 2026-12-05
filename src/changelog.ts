@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.314.1',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL: a darker Live label in light mode',
+        full:  "The Live label on Scores and in a team page's Results is the theme's red, which is easier to read on white.",
+      },
+      {
+        short: 'WPBL Teams: full team names on a phone',
+        full:  'A long team name wraps onto a second line at large text sizes rather than being cut off.',
+      },
+    ],
+  },
+  {
     version: '1.314.0',
     date:    '2026-12-05',
     changes: [

@@ -192,7 +192,7 @@ function ScheduleRow({ game, teamId, teamById, onOpenGame, tag }: {
           <Typography sx={{ flex: 1, fontSize: TYPE_SCALE.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>{us}–{them}</Typography>
         </Box>
       ) : (
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: live ? '#ef4444' : 'text.secondary', flexShrink: 0, width: SCORE_COL_W, textAlign: 'right' }}>
+        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: live ? 'error.main' : 'text.secondary', flexShrink: 0, width: SCORE_COL_W, textAlign: 'right' }}>
           {live ? '● Live' : formatGameTime(game.game_date, game.start_time) || 'TBD'}
         </Typography>
       )}
@@ -935,7 +935,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
               {visibleSchedule.map(g => (
                 <ScheduleRow key={g.id} game={g} teamId={team.id} teamById={teamById} onOpenGame={onOpenGame} tag={roundTag(g)} />
               ))}
-              {visibleSchedule.length === 0 && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No games scheduled.</Typography>}
+              {visibleSchedule.length === 0 && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No games</Typography>}
             </Box>
           </SectionCard>
 
@@ -1114,7 +1114,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                       <Typography sx={{ width: '2rem', textAlign: 'center', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.15, color: accent }}>
                         {displayPositionFromIndex(p, positionIndex).label || '—'}
                       </Typography>
-                      <PlayerPortrait name={p.name} teamId={p.team_id} size={34} />
+                      <PlayerPortrait name={p.name} teamId={team.id} size={34} />
                       <FittedName name={p.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.title, fontWeight: 600 }} />
                       <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1.5 }, flexShrink: 0 }}>
                         {stats.map(s => (
