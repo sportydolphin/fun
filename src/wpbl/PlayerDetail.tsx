@@ -48,6 +48,7 @@ import { playerSplits } from './derive/splits'
 import { plateAppearanceLines } from '../league/inningLines'
 import { WPBL_LEAGUE } from './league'
 import { usePlayerSeason } from './player/usePlayerSeason'
+import { LeagueChart } from './player/LeagueChart'
 import { useWpblRosterMoves, rosterFact } from './useRosterMoves'
 import { getStoredWpblRosterMoves } from './api'
 import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
@@ -233,8 +234,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const matchups = useMemo(
     () => (matchupPlays ? playerMatchups(new Set(playerPlayIds(player)), thisSeason(matchupPlays), games, scope) : null),
     [matchupPlays, player, games, season, career, scope, players]) // eslint-disable-line react-hooks/exhaustive-deps
-  // Her balls in play, for the spray chart, off the same plays: every one she hit is a plate
-  // appearance she took part in. It used to be a read of the whole league's batted balls, which a
+  // The player's balls in play, for the spray chart, off the same plays: every one hit is a plate
+  // appearance the player took part in. It used to be a read of the whole league's batted balls, which a
   // player page opened cold paid for in full to draw one player's chart.
   //
   // Matched on the id, never the name: the league mints a new player_id per team, so a traded
@@ -283,6 +284,22 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     pitcherFirst, battingCameo, pitchingCameo, twoWay, battingMeta, pitchingMeta,
   } = usePlayerSeason({ player, players, teams, games, seasonGames, season, career, scope, batting, pitching, fielding, leagueLines, eraBasis, thisSeason })
   const ink = useRankInk()
+  // The league's lines for the year on screen, for the chart against the league. Never over a career:
+  // a career has no league to sit in (see `career`).
+  const seasonLeagueLines = useMemo(
+    () => (leagueLines && !career ? { batting: thisSeason(leagueLines.batting), pitching: thisSeason(leagueLines.pitching) } : null),
+    [leagueLines, games, season, career]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Drawn off the player's own lines, which are in before the league's, so the frame holds its place
+  // from the first paint rather than arriving under the reader.
+  const leagueChart = (r: 'batting' | 'pitching') => {
+    if (career || (r === 'batting' ? scopedLines(batting, games, 'regular') : scopedLines(pitching, games, 'regular')).length === 0) return null
+    return (
+      <Box sx={{ mt: BLOCK_GAP }}>
+        <LeagueChart role={r} player={player} players={players} teams={teams} seasonGames={seasonGames}
+          lines={seasonLeagueLines} color={color} />
+      </Box>
+    )
+  }
   // What the shared card parts need from this section: its stat definitions as tooltips, its rank
   // blue, and the bar a rank has to clear to be printed (see CARD_RANK_BAR).
   const cardEnv = useMemo<StatCardEnv>(
@@ -290,7 +307,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     [eraBasis, ink])
 
 
-  // The control only exists for a genuine two-way player. Everyone else gets her own numbers
+  // The control only exists for a genuine two-way player. Everyone else gets their own numbers
   // with no chrome: a lone pill that cannot be switched away from is worse than no pill.
   //
   // The reader's pick, or null for the primary role. DERIVED rather than copied into state by an
@@ -382,13 +399,13 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     () => aboutPlayerFirst(articles.filter(a => a.player_ids.includes(player.id)), player.name ?? ''),
     [articles, player.id, player.name])
 
-  // The position she has actually been playing, which is not always the one on the roster.
+  // The position actually played this season, which is not always the one on the roster.
   const pos = displayPosition(player.position, batting, games)
   // THE META LINE IN WORDS. It was "#3 · CF · listed RHP · B/T R/R · 28 yrs", five codes in a row,
   // and "listed RHP" read as a note about our data rather than a fact about the player. What that
   // phrase was protecting is kept: a two-way player whose filed position is the mound says so as a
   // second position ("Center field / Pitcher"), and anyone else the season has moved still names
-  // the listing, so a reader who knows her as the team's catcher does not wonder whether we lost her.
+  // the listing, so a reader who knows them as the team's catcher does not wonder whether we lost them.
   const played = positionName(pos.label)
   const filed = pos.overridden ? positionName(pos.official) : null
   const posText = !played ? null
@@ -563,14 +580,14 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const logTotals = scope !== 'regular'
 
   // Each pane in two halves, because a desktop dialog puts them side by side: `season` is what
-  // is true about her year, `log` is the record of the games it came out of. On anything
+  // is true about their year, `log` is the record of the games it came out of. On anything
   // narrower they simply stack in this order and nothing about the reading changes.
 
   const battingPane = {
     hasLog: battingLog.length > 0,
     /** Between the season line and the log: how the season was hit, from every pitch seen. */
     profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} anchored={!twoWay} />,
-    /** Under the profile: her line against every pitcher she has faced. */
+    /** Under the profile: the line against every pitcher faced. */
     matchups: <MatchupTable player={player} side="batting" lines={matchups?.vsPitchers ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : <SplitsTable side="batting" groups={splits?.batting ?? null} accent={color} />,
     line: (scopeControl?: React.ReactNode, caption = true) => (
@@ -609,6 +626,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         rows={newestFirst(battingLog).map(l => ({ ...logRow(l.game_id, l.team_id), cells: [gamePosition(l.position), l.ab, l.r, l.h, l.doubles, l.triples, l.hr, l.rbi, l.sb, l.bb, l.so, l.tb] }))}
       />
     ),
+    chart: leagueChart('batting'),
     /** What follows the pitch profile. */
     extras: myBattedBalls.length > 0
       ? (
@@ -626,7 +644,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
     /** Between the season line and the log: how the season was pitched, from every pitch thrown. */
     profile: (legend = true) => <PitchProfileBlock side="pitching" profile={pitchProfiles?.pitching} legend={legend} />,
-    /** Under the profile: what every batter she has faced did against her. */
+    /** Under the profile: what every batter faced did against this pitcher. */
     matchups: <MatchupTable player={player} side="pitching" lines={matchups?.vsBatters ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : <SplitsTable side="pitching" groups={splits?.pitching ?? null} accent={color} />,
     line: (scopeControl?: React.ReactNode, caption = true) => (
@@ -673,6 +691,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // games of the season and stopped, so for nearly every pitcher this plot was a handful of
     // pitches from one outing (13 pitches, 1 of 9 games), collapsed because it could not be
     // trusted and still taking a row to say so. The pitch profile above reads every game.
+    chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
       ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} /></Box>
       : null,
@@ -703,6 +722,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       profile: () => null,
       matchups: null,
       splits: null,
+      chart: null,
       extras: null,
       season: null,
       // The loaded summary over the totals so far, every figure a bar: the same columns, the same
@@ -804,7 +824,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             one line saying the player also pitched. Capped to a reading measure, because both are
             sentences and a sentence set across 1050px is not read. */}
         <Box sx={{ maxWidth: chromePx(SENTENCE_W) }}>{pane.season}</Box>
-        {/* WHAT SHE DID, THEN HOW: the games, her record against each opponent, then the pitch
+        {/* WHAT THEY DID, THEN HOW: the games, the record against each opponent, then the pitch
             profile and the charts, which explain the numbers above them. */}
         {pane.log}
         {/* THE CLIPS UNDER THE FIRST ROLE'S GAME LOG, the phone's place for them too. They sat between
@@ -819,6 +839,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             first, under the same key, so printing it again only repeated it. */}
         {pane.profile(first || !pitchProfiles?.[roles[0]])}
         {pane.extras}
+        {pane.chart}
       </Box>
     )
   }
@@ -936,6 +957,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {pane.splits}
           {pane.profile()}
           {pane.extras}
+          {pane.chart}
           {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo,
               which has no season table to put it under. */}
           {hasFielding && !hasBatting && !hasPitching && <FieldingLine ft={ft} />}
@@ -1076,7 +1098,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
               {/* The first role's section starts at the top, over the season picker that re-slices it,
                   so "Whitmore avg" on a hitter's card does not scroll the picker away. */}
               {/* Not on the loading card, whose one role is a guess from the listed position: a
-                  two-way "CF/P" drew Pitching here, and a link to her pitching stopped at the top. */}
+                  two-way "CF/P" drew Pitching here, and a link to the player's pitching stopped at the top. */}
               {!deskSkeleton && <PartAnchor part={roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
               {desktopCaption}
               {roles.map((r, i) => desktopRoleBlock(r, i === 0))}

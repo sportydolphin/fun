@@ -1,6 +1,7 @@
 import { type FinderVenue,
 } from '../derive/finder'
 import type { Side, Source, Mode } from './axes'
+import { parseRecent, type RecentGames } from '../derive/recent'
 import { sideOn, sideOfSort } from './axes'
 
 // ─── the view in the address bar ──────────────────────────────────────────────
@@ -95,6 +96,8 @@ export function axesFromQuery(): {
    *  habit works in both sections. `team` is the Find board's team on Find and the filter
    *  everywhere else; the two never share a board. */
   games?: 'postseason' | 'all'
+  /** Each player's last N games (`games=last5`), on the boards that take it (derive/recent.ts). */
+  recent?: RecentGames | null
   team?: string | null
   everyone?: boolean
   /** Advanced rather than Standard columns on Players and Teams. `cols`, because `view` is the
@@ -140,6 +143,7 @@ export function axesFromQuery(): {
     // A position or role on the players board ("best catcher" in the search).
     pos: q.get('pos'),
     games: q.get('games') === 'post' ? 'postseason' : q.get('games') === 'all' ? 'all' : undefined,
+    recent: parseRecent(q.get('games')),
     team: board?.source === 'find' ? null : q.get('team'),
     everyone: q.get('who') === 'all',
     advanced: q.get('cols') === 'advanced',

@@ -2115,15 +2115,15 @@ and the Overall side came off the board in v1.191.0 (Oct 29, 2026); Hitting is t
 
 **Next, in order:**
 
-- **A player's dot on their own page.** The OBP-SLG or ERA-FIP chart with that player highlighted
-  and everyone else gray, under the stat table.
 - **One headline chart on `/wpbl/season`**, OBP against SLG, linking to the board.
 - **Share images.** Two-way players first (Kelsie Whitmore sits alone in the top right), through
   `npm run visual` using `scale.ts`. Recheck every number against the full season first.
-- **More pairs, each a chip on the board once there are more than two a side:** K% against BB%
-  (hitters); pitches per PA against OBP; wOBA against RE24 (who did more with men on); RE24 against
-  WPA (when it mattered); OPS against left-handers and right-handers (platoon); batting runs against
-  baserunning and fielding runs; whiff rate against strike rate (pitchers). Groundball against
+- **Shipped Dec 4, 2026 (v1.311.0):** a player's dot on their own page (OBP vs SLG, K% vs BB%,
+  `src/wpbl/player/LeagueChart.tsx`), and Strike% vs Whiff% on the board. K% vs BB% was already there.
+- **More pairs, each a chip on the board once there are more than two a side:** pitches per PA
+  against OBP; RE24 against WPA (when it mattered); OPS against left-handers and right-handers
+  (platoon); batting runs against baserunning and fielding runs. wOBA against RE24 was weighed and
+  dropped: over a 15-game season it is mostly noise. Groundball against
   flyball pitchers and the age curve on the visuals menu below are the same frame.
 - **MLB's three team plots onto `ScatterPlot`**, which brings them the tap-to-pin and real links,
   and DraftValue's hand-drawn scatter with them.

@@ -203,3 +203,26 @@ export function pitcherStrikeoutWalkChart(seasons: WpblPitSeason[], league: Wpbl
     ]),
   }
 }
+
+/** Strikes thrown (x) against swings missed (y): command against stuff. In 2026 the two pulled
+ *  apart (r = −0.42 over the 26 pitchers with 40 batters faced), so a dot's corner says something
+ *  neither column does alone. Strike% is the box score's; Whiff% is the play log's pitch mix, so a
+ *  pitcher with no sequences read yet has no dot rather than one at zero. */
+export function pitcherStrikeWhiffChart(seasons: WpblPitSeason[], league: WpblPitchingTotals, minOuts: number): ChartData {
+  const points: ChartDatum[] = []
+  for (const { player, totals: t } of seasons) {
+    if (t.strikePct == null || t.whiffPct == null) continue
+    points.push({
+      player, x: t.strikePct, y: t.whiffPct, weight: t.pitches,
+      sample: `${t.pitches} pitches · ${ipText(t.outs)}`, qualified: t.outs >= minOuts,
+    })
+  }
+  return {
+    points,
+    avg: league.strikePct != null && league.whiffPct != null ? { x: league.strikePct, y: league.whiffPct } : null,
+    notable: notableFrom(points, [
+      { score: p => p.x + p.y, n: 3 },
+      { score: p => -(p.x + p.y), n: 1 },
+    ]),
+  }
+}

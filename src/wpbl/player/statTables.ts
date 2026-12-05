@@ -228,7 +228,7 @@ export function wpblDisciplineCols(role: Role, profiles: Record<Role, PitchProfi
 
 /**
  * THE FIELDING TABLE's columns, in the season tables' dialect. PB, DP and SBA only when there are
- * any: a catcher's columns on a left fielder's line would be a row of zeros about a job she never had.
+ * any: a catcher's columns on a left fielder's line would be a row of zeros about a job they never had.
  * The loading state (`totals` null) reserves the four every fielder has.
  */
 export function wpblFieldingCols(totals: WpblFieldingTotals | null): StatCol[] {

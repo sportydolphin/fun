@@ -1,6 +1,6 @@
 import React from 'react'
 import { Box } from '@mui/material'
-import { pressable, hoverOnly, FOCUS_RING } from './interaction'
+import { pressable, hoverOnly, FOCUS_RING, FOCUS_WITHIN_RING } from './interaction'
 import { CARD_BORDER, ACCENT_EDGE, TYPE_SCALE } from './card'
 import { chromePx } from './scale'
 import { TapTip } from './TapTip'
@@ -135,7 +135,9 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
   const pad = { py: 0.4, pl: 1, pr: 2.25 } as const
   return (
     <Box title={disabled ? hint : undefined} sx={{
-      ...filterChipSx(active), position: 'relative', p: 0, '&:focus-within': { borderColor: ACCENT_EDGE },
+      // The ring as well as the edge: an active select's edge is already the accent, so the edge alone
+      // drew it focused the same as blurred, and the keyboard sweep could not see where focus was.
+      ...filterChipSx(active), position: 'relative', p: 0, '&:focus-within': { borderColor: ACCENT_EDGE }, ...FOCUS_WITHIN_RING,
       ...(disabled ? { cursor: 'not-allowed', bgcolor: 'transparent', borderColor: 'text.disabled', color: 'text.disabled' } : {}),
     }}>
       {fitChoice && (

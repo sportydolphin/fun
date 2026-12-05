@@ -44,7 +44,8 @@ import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
 import { axesOf, VIEW_ORDER, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
-import { battedBallsBy, withBattedBalls } from '../derive/battedBalls'
+import { playCountsBy, withPlayCounts } from '../derive/playCounts'
+import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentGames } from '../derive/recent'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
 import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, useShortStatsPage } from './layout'
@@ -319,6 +320,19 @@ export default function WpblStatsView({
    * The playoffs are worth having, as a slice a reader asks for.
    */
   const [scope, setScope] = useState<SeasonScope>(() => fromUrl.games ?? 'regular')
+  // EACH PLAYER'S LAST N GAMES (derive/recent.ts), a further cut of the regular season. Held apart
+  // from `scope` because only the Players and Leaders boards on Hitting and Pitching take it; every
+  // other board keeps the regular season under it, and the chip says so by going dim.
+  const [recent, setRecent] = useState<RecentGames | null>(() => fromUrl.recent ?? null)
+  const recentOkHere = mode === 'players' && (side === 'hitting' || side === 'pitching') && (source === 'season' || source === 'leaders')
+  const recentN = recent != null && recentOkHere ? recent : null
+  /** The one control's value and its setter: a cut, or a season slice. */
+  const slice: SeasonScope | `last${RecentGames}` = recentN != null ? `last${recentN}` : scope
+  const pickSlice = (v: string) => {
+    const n = v === 'last5' ? 5 : v === 'last10' ? 10 : null
+    setRecent(n)
+    setScope(n != null ? 'regular' : v as SeasonScope)
+  }
 
   /** Only offer the switch once there is a postseason to switch to. */
   const hasPostseason = useMemo(
@@ -330,7 +344,7 @@ export default function WpblStatsView({
   // postseason, and a `?games=post` link would be reset to the regular season on its way in.
   useEffect(() => { if (games.length && !hasPostseason && scope !== 'regular') setScope('regular') }, [games.length, hasPostseason, scope])
 
-  const qual = useMemo(() => wpblQualifiers(teams, games, scope), [teams, games, scope])
+  const qual = useMemo(() => (recentN != null ? recentQualifiers(recentN) : wpblQualifiers(teams, games, scope)), [teams, games, scope, recentN])
   // Games that have actually been played, which is what the tracked count has to be a share
   // of: measured against the 30-game schedule instead, the bar could never be cleared in April.
   const showTracked = useMemo(
@@ -444,7 +458,7 @@ export default function WpblStatsView({
     // players the jump was made to show.
     setRosterCut(null)
     // The card's ranks are regular-season ranks, so the board they open is too.
-    if (focus.playerId) setScope('regular')
+    if (focus.playerId) { setScope('regular'); setRecent(null) }
     linkLogged.current = true
     logBoard('link', { side: axes.side, source: axes.source, mode: focus.mode })
     if (axes.source !== 'season') return // the tracked boards and draft have nothing to sort
@@ -482,7 +496,7 @@ export default function WpblStatsView({
   // THE BOX-SCORE LINES, ONLY WHEN SOMETHING NEEDS THEM: a board the stored seasons do not cover
   // (Teams, Fielding, Bests, Find, the Analysis boards), or stored seasons that are not current.
   const boardNeedsLines = side === 'fielding' || (source === 'season' && mode === 'teams')
-    || (source !== 'season' && source !== 'leaders' && source !== 'charts')
+    || (source !== 'season' && source !== 'leaders' && source !== 'charts') || recentN != null
   const wantLines = boardNeedsLines || (storedSettled && !storedCurrent)
   useEffect(() => {
     if (!wantLines) return
@@ -531,8 +545,9 @@ export default function WpblStatsView({
   // take that pick, and Fielding's play-log columns (range, throw-outs) dash there.
   // The Advanced view's batted-ball shares (GB%, LD%, FB%, PU%) are counted off the plays too, so on
   // the lines path it reads them as well; the stored rows carry the counts.
-  const needPlays = !everySeason && !rvPlays && storedSettled && !storedCurrent
-    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view === 'advanced')
+  const needPlays = !everySeason && !rvPlays && storedSettled && (!storedCurrent || recentN != null)
+    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view === 'advanced'
+      || (source === 'charts' && side === 'pitching'))
   useEffect(() => {
     if (!needPlays) return
     let cancelled = false
@@ -582,36 +597,64 @@ export default function WpblStatsView({
 
   // Every player's season on the slice showing, and the league's line over it: the stored rows when
   // current, else summed from the lines. The same totals either way (derive/playerSeasons.ts).
-  // RetroWPBL's batted balls on the lines path, counted as the job counts them (derive/battedBalls.ts);
-  // null until the plays land, which leaves the shares dashed rather than at 0%.
-  const batted = useMemo(
-    () => (stored || !rvPlays?.length ? null : battedBallsBy(rvPlays, games, scope)),
+  // What the job counts off the play log (batted balls, the pitch mix, inherited runners), laid on
+  // here the way the job lays it on (derive/playCounts.ts); null until the plays land, which leaves
+  // those columns dashed rather than at 0%.
+  const counts = useMemo(
+    () => (stored || !rvPlays?.length ? null : playCountsBy(rvPlays, games, scope)),
     [stored, rvPlays, games, scope])
+  // A last-N cut: each player's own last N games, from the lines and the plays whatever the stored rows say.
+  const recentKeep = useMemo(() => (recentN == null ? null : {
+    batting: recentGameIds(lines.batting, games, recentN), pitching: recentGameIds(lines.pitching, games, recentN),
+  }), [recentN, lines, games])
+  const recentCounts = useMemo(
+    () => (recentKeep && rvPlays?.length ? playCountsBy(rvPlays, games, 'regular', recentKeep) : null),
+    [recentKeep, rvPlays, games])
+  const recentSeasons = useMemo(() => {
+    if (!recentKeep) return null
+    const lay = <T extends { totals: WpblBattingTotals | WpblPitchingTotals; player: WpblPlayer }>(s: T, side: 'batting' | 'pitching'): T =>
+      (recentCounts ? { ...s, totals: withPlayCounts(s.totals, recentCounts, side, s.player.id) } : s)
+    return {
+      batting: aggregateBatting(players, recentLines(lines.batting, recentKeep.batting), games, 'regular').map(s => lay(s, 'batting')),
+      pitching: aggregatePitching(players, recentLines(lines.pitching, recentKeep.pitching), games, 'regular').map(s => lay(s, 'pitching')),
+    }
+  }, [recentKeep, recentCounts, players, lines, games])
   const batSeasons = useMemo(
-    () => (stored ? stored.batting(scope) : aggregateBatting(players, lines.batting, games, scope)
-      .map(s => (batted ? { ...s, totals: withBattedBalls(s.totals, batted.batting.get(s.player.id)) } : s))),
-    [stored, players, lines.batting, games, scope, batted])
+    () => (recentSeasons ? recentSeasons.batting : stored ? stored.batting(scope) : aggregateBatting(players, lines.batting, games, scope)
+      .map(s => (counts ? { ...s, totals: withPlayCounts(s.totals, counts, 'batting', s.player.id) } : s))),
+    [recentSeasons, stored, players, lines.batting, games, scope, counts])
   const pitSeasons = useMemo(
-    () => (stored ? stored.pitching(scope) : aggregatePitching(players, lines.pitching, games, scope)
-      .map(s => (batted ? { ...s, totals: withBattedBalls(s.totals, batted.pitching.get(s.player.id)) } : s))),
-    [stored, players, lines.pitching, games, scope, batted])
+    () => (recentSeasons ? recentSeasons.pitching : stored ? stored.pitching(scope) : aggregatePitching(players, lines.pitching, games, scope)
+      .map(s => (counts ? { ...s, totals: withPlayCounts(s.totals, counts, 'pitching', s.player.id) } : s))),
+    [recentSeasons, stored, players, lines.pitching, games, scope, counts])
   const league = useMemo(() => {
     if (stored) return stored.league(scope)
     const l = leagueLine(lines.batting, lines.pitching, games, scope)
-    return batted ? { batting: withBattedBalls(l.batting, batted.league), pitching: withBattedBalls(l.pitching, batted.league) } : l
-  }, [stored, lines.batting, lines.pitching, games, scope, batted])
+    return counts
+      ? { batting: withPlayCounts(l.batting, counts, 'batting', null), pitching: withPlayCounts(l.pitching, counts, 'pitching', null) }
+      : l
+  }, [stored, lines.batting, lines.pitching, games, scope, counts])
   // The Charts board plots the regular season whatever slice the tables show: a dot's place is a
   // season rate, and a playoff series is four teams' best arms against each other. From the stored
   // rows when current, like everything above, so the board reads nothing the tables have not.
+  // On the lines path the play-log counts (Whiff% for Strike% vs Whiff%) are laid on as the tables
+  // lay them, over the regular season; until the plays land those dots are simply not drawn.
+  const chartCounts = useMemo(
+    () => (source !== 'charts' || stored || !rvPlays?.length ? null : playCountsBy(rvPlays, games, 'regular')),
+    [source, stored, rvPlays, games])
   const chartInputs = useMemo<ChartInputs | null>(() => {
     if (source !== 'charts' || (!stored && !linesIn)) return null
+    if (stored) return { batting: stored.batting('regular'), pitching: stored.pitching('regular'), league: stored.league('regular'), fWeights }
+    const lay = <T extends WpblBattingTotals | WpblPitchingTotals>(t: T, side: 'batting' | 'pitching', id: string | null) =>
+      (chartCounts ? withPlayCounts(t, chartCounts, side, id) : t)
+    const league = leagueLine(lines.batting, lines.pitching, games, 'regular')
     return {
-      batting: stored ? stored.batting('regular') : aggregateBatting(players, lines.batting, games, 'regular'),
-      pitching: stored ? stored.pitching('regular') : aggregatePitching(players, lines.pitching, games, 'regular'),
-      league: stored ? stored.league('regular') : leagueLine(lines.batting, lines.pitching, games, 'regular'),
+      batting: aggregateBatting(players, lines.batting, games, 'regular').map(s => ({ ...s, totals: lay(s.totals, 'batting', s.player.id) })),
+      pitching: aggregatePitching(players, lines.pitching, games, 'regular').map(s => ({ ...s, totals: lay(s.totals, 'pitching', s.player.id) })),
+      league: { batting: lay(league.batting, 'batting', null), pitching: lay(league.pitching, 'pitching', null) },
       fWeights,
     }
-  }, [source, stored, linesIn, players, lines, games, fWeights])
+  }, [source, stored, linesIn, players, lines, games, fWeights, chartCounts])
 
   // The hitting and pitching columns, the league-relative ones included (OPS+, wOBA, wRC+, ERA+,
   // FIP and the reader's K and HR rates), are built in statColumns.ts, where the search box builds
@@ -850,7 +893,7 @@ export default function WpblStatsView({
     // THE FILTERS, which a reload used to drop: a link to Boston's playoff pitchers opened on the
     // whole league's regular season. Named as MLB's address names them. `team` is Find's own
     // param on Find (above), so the filter only writes it on the other boards.
-    set('games', scope === 'postseason' ? 'post' : scope === 'all' ? 'all' : null)
+    set('games', recentN != null ? recentParam(recentN) : scope === 'postseason' ? 'post' : scope === 'all' ? 'all' : null)
     const charting = source === 'charts'
     if (!finding) set('team', charting ? chartsClub?.toLowerCase() ?? null : teamId ? teamId.toLowerCase() : null)
     // Only when it differs from how the board opens: Qualified is the default once the bar is live.
@@ -861,7 +904,7 @@ export default function WpblStatsView({
     const url = str ? `${window.location.pathname}?${str}` : window.location.pathname
     if (url === window.location.pathname + window.location.search) return
     window.history.replaceState(window.history.state, '', url)
-  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews])
+  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, recentN, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews])
 
   const bestAsc = activeCol.lowerBetter ?? false
   const bestFirst = sortAsc === bestAsc
@@ -1037,8 +1080,10 @@ export default function WpblStatsView({
     setQualified(col?.rate ? qual.active : false)
     setSortKey(key); setSortAsc(defaultSort(side, key).asc)
   }
+  // The slice and the cut the cards were ranked on, so a link opened in a new tab lands on the same games.
+  const gamesParam = recentN != null ? recentParam(recentN) : scope === 'postseason' ? 'post' : scope === 'all' ? 'all' : null
   const seeAllHref = (key: string) =>
-    `${STATS_PATH}?board=players${side !== defaultSide('season') ? `&side=${side}` : ''}&sort=${key}`
+    `${STATS_PATH}?board=players${side !== defaultSide('season') ? `&side=${side}` : ''}&sort=${key}${gamesParam ? `&games=${gamesParam}` : ''}`
 
   // Anything the reader has changed away from how the board opens. Drives the dot on the
   // Filters pill: `qualified` defaults to `qual.active`, so "on" is not the same as "set".
@@ -1053,13 +1098,13 @@ export default function WpblStatsView({
   // Overall has neither a qualifier nor a season slice, so neither can be "set" there.
   const overall = side === 'overall'
   const filtersSet = season !== current || (source === 'season'
-    ? teamId !== null || posOn !== null || rosterOn !== null || (!overall && (qualified !== qual.active || scope !== 'regular'))
-    : !overall && scope !== 'regular')
+    ? teamId !== null || posOn !== null || rosterOn !== null || recentN != null || (!overall && (qualified !== qual.active || scope !== 'regular'))
+    : (!overall && scope !== 'regular') || recentN != null)
   // Whether the phone's sheet has a Filter tab: the team and the qualifying bar on Players, the
   // year once there is more than one, and the season slice wherever it does something (see the
   // chips below) once there is a postseason.
   const canFilter = (source === 'season' && mode === 'players') || multiSeason
-    || ((source === 'leaders' || source === 'season' || source === 'bests' || source === 'find') && hasPostseason && !overall)
+    || ((source === 'leaders' || source === 'season' || source === 'bests' || source === 'find') && hasPostseason && !overall) || recentOkHere
   // FIND'S FILTERS GO IN ITS QUESTION CARD ON A PHONE. The bar held nothing else on Find there (its
   // side switch is the card's), so the trigger stood alone on a row of its own above the card.
   const findFilters = isNarrow && source === 'find' && canFilter
@@ -1150,7 +1195,7 @@ export default function WpblStatsView({
   // shut: a board counting the playoffs looks exactly like one counting the season, for the
   // reader most likely to have set it by accident. The pill's dot says only that SOMETHING is
   // not the default; this is the line that says what.
-  const scopeWord = everySeason
+  const scopeWord = recentN != null ? `Last ${recentN} games` : everySeason
     ? (scope === 'postseason' ? 'All playoffs' : scope === 'all' ? 'All seasons + playoffs' : 'All seasons')
     : overall ? `${season ?? ''} season`.trim()
     : scope === 'postseason' ? `${season ?? ''} playoffs`.trim()
@@ -1169,7 +1214,7 @@ export default function WpblStatsView({
   const phoneTable = isNarrow && source === 'season' && !listView
   const footWords = phoneTable
     ? [teamWord, rosterWord, qualified !== qual.active ? qualWord : null, fadedWord,
-        scope !== 'regular' && !overall ? scopeWord : null, eraWord]
+        (scope !== 'regular' || recentN != null) && !overall ? scopeWord : null, eraWord]
     : [capped ? `${visibleRows.length} of ${rows.length} ${noun}` : `${rows.length} ${noun}`,
         teamWord, rosterWord, qualWord, fadedWord, scopeWord, eraWord]
   // Labels only: "sort by any column heading" closed this line until Oct 21, 2026, an instruction
@@ -1193,7 +1238,7 @@ export default function WpblStatsView({
       ...viewCols.map(c => ({ label: c.label, cell: ({ r }: { r: Row }) => cellText(c, r.totals) })),
     ]
     const indexed = rows.map((r, i) => ({ r, i }))
-    const parts = ['wpbl', everySeason ? 'all-seasons' : season, scope === 'regular' || overall ? null : scope, side, mode,
+    const parts = ['wpbl', everySeason ? 'all-seasons' : season, recentN != null ? recentParam(recentN) : scope === 'regular' || overall ? null : scope, side, mode,
       hasViews ? view : null, teamId, posOn, rosterOn ? `2027-${rosterFilterParam(rosterOn)}` : null]
     let how: string
     if (kind === 'copy') {
@@ -1272,7 +1317,7 @@ export default function WpblStatsView({
         barRef={barRef} barStuck={barStuck} mode={mode} side={side} pickSide={pickSide} hasViews={hasViews}
         view={view} switchView={switchView} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
         activeCol={activeCol} filtersSet={filtersSet} hasPostseason={hasPostseason} overall={overall}
-        scope={scope} setScope={setScope} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
+        scope={slice} setScope={pickSlice} recentOk={recentOkHere} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
         qualified={qualified} toggleQualified={toggleQualified} pos={posOn} posChoices={posChoices} filterPos={filterPos}
         roster={rosterControl}
         allSeasons={boardTakesAll} multiSeason={multiSeason} />
@@ -1291,7 +1336,7 @@ export default function WpblStatsView({
           the same `side` as the table, so switching Hitting/Pitching above carries straight
           through instead of being asked again inside them. */}
       {source === 'leaders' ? (
-        <LeadersPane side={side} valueSeasons={valueSeasons} fielding={fielding} linesIn={linesIn}
+        <LeadersPane side={side} valueSeasons={valueSeasons} fielding={fielding} linesIn={linesIn} waiting={recentN != null && !linesIn}
           leaderSeasons={leaderSeasons} hitCols={hitCols} pitCols={pitCols} qual={qual}
           onOpenPlayer={openPlayer} seeAll={seeAll} seeAllHref={seeAllHref} />
       ) : source !== 'season' ? (
@@ -1340,7 +1385,8 @@ export default function WpblStatsView({
             <FilterBody teams={teamChips} teamId={teamId} onTeam={filterTeam} pos={posOn} posChoices={posChoices} onPos={filterPos}
               roster={rosterControl}
               qualified={qualified} onQualified={toggleQualified}
-              scope={hasPostseason && !overall ? scope : null} onScope={setScope}
+              scope={(hasPostseason || recentOkHere) && !overall ? slice : null} onScope={pickSlice}
+              hasPostseason={hasPostseason} recentOk={recentOkHere}
               season={multiSeason ? (everySeason ? 'all' : season) : null} seasons={seasons} onSeason={pickSeason}
               offerAll={boardTakesAll}
               showWho={source === 'season' && mode === 'players'} showQualified={!overall}

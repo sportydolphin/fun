@@ -63,8 +63,8 @@ export function usePlayerAwards(playerId: string): WpblAward[] {
 }
 
 export function usePlayerMatchupPlays(player: WpblPlayer) {
-  // Every plate appearance she took part in, for the matchup tables: her own narrow read, or her
-  // slice of the league log when another page already has it (see fetchWpblPlayerMatchupPlays).
+  // Every plate appearance the player took part in, for the matchup tables: their own narrow read,
+  // or their slice of the league log when another page already has it (see fetchWpblPlayerMatchupPlays).
   // Starts beside the player's own lines rather than after them, so the tables land with the
   // rest of the card instead of pushing the game log down a second later.
   const [matchupPlays, setMatchupPlays] = useState(() => getCachedWpblPlayerMatchupPlays(player))
@@ -173,8 +173,8 @@ export function usePlayerLines(player: WpblPlayer, onSwap: () => void) {
       })
     })
     // Pitch-location tracking keys on the feed id; empty for non-pitchers / unmapped players.
-    // Every id she has held, not just the current one, so a trade does not erase the half of
-    // her season she threw under the old team's id.
+    // Every id the player has held, not just the current one, so a trade does not erase the half of
+    // their season thrown under the old team's id.
     fetchWpblPitcherLocations(feedKey).then(locs => { if (!cancelled) lateUpdate(() => setPitchLocs(prev => (sameRows(prev, locs) ? prev : locs))) })
     return () => { cancelled = true }
   }, [player.id, feedKey])

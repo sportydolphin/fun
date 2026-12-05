@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { sumBatting, sumPitching, type WpblBatSeason, type WpblPitSeason } from '../stats'
-import { averagePowerChart, eraFipChart, obpSlgChart, pitcherStrikeoutWalkChart, walkStrikeoutChart } from '../derive/charts'
+import { averagePowerChart, eraFipChart, obpSlgChart, pitcherStrikeoutWalkChart, pitcherStrikeWhiffChart, walkStrikeoutChart } from '../derive/charts'
+import { withPitchMix } from '../derive/pitchMix'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer } from '../types'
 
 // The Charts board's points. What they must get right: the playing-time bar is plate appearances
@@ -117,5 +118,25 @@ describe('pitcherStrikeoutWalkChart', () => {
     const c = pitcherStrikeoutWalkChart(lines, lines[0].totals, 9)
     expect(c.points.map(p => p.player.id)).toEqual(['a'])
     expect(c.points[0]).toMatchObject({ x: 0.2, y: 0.1, qualified: true })
+  })
+})
+
+describe('pitcherStrikeWhiffChart', () => {
+  const pit = (id: string, o: Partial<WpblPitchingLine>, mix?: { swing: number; whiff: number }): WpblPitSeason => {
+    const t = sumPitching([{
+      id, game_id: G, player_id: id, team_id: 'SF',
+      outs: 30, bf: 50, h: 10, r: 5, er: 5, bb: 5, so: 10, hr: 1, hbp: 0, pitches: 200, strikes: 130, decision: null, ...o,
+    } as WpblPitchingLine], games)
+    return { player: player(id), totals: mix ? withPitchMix(t, { pa: 50, n: 200, swing: mix.swing, whiff: mix.whiff, called: 30 }) : t }
+  }
+
+  it('is strikes over pitches against misses over swings, sized by pitches', () => {
+    const c = pitcherStrikeWhiffChart([pit('a', {}, { swing: 100, whiff: 20 })], pit('lg', {}, { swing: 100, whiff: 20 }).totals, 9)
+    expect(c.points[0]).toMatchObject({ x: 0.65, y: 0.2, weight: 200, qualified: true })
+    expect(c.avg).toEqual({ x: 0.65, y: 0.2 })
+  })
+
+  it("draws no dot without the play log's pitch mix, rather than one at zero", () => {
+    expect(pitcherStrikeWhiffChart([pit('a', {})], pit('lg', {}).totals, 9).points).toEqual([])
   })
 })

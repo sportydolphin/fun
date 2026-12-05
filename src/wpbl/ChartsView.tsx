@@ -3,7 +3,7 @@ import { Box, Typography, useMediaQuery, useTheme, type Theme } from '@mui/mater
 import { fetchWpblAllLines, fetchWpblAllPitchPlays, getCachedWpblAllLines, getCachedWpblAllPitchPlays } from './api'
 import { aggregatePitchCodes, pitchQualifiers } from './derive/pitches'
 import {
-  averagePowerChart, eraFipChart, obpSlgChart, pitcherStrikeoutWalkChart, swingContactChart, walkStrikeoutChart, type ChartData,
+  averagePowerChart, eraFipChart, obpSlgChart, pitcherStrikeoutWalkChart, pitcherStrikeWhiffChart, swingContactChart, walkStrikeoutChart, type ChartData,
 } from './derive/charts'
 import { fip, fipConstant, fmtRate, fmtTwo, scaleToBasis, sumBatting, sumPitching, wpblQualifiers, type FipWeights, type WpblBatSeason, type WpblPitSeason, type WpblBattingTotals, type WpblPitchingTotals } from './stats'
 import { useEraBasis } from './EraBasisContext'
@@ -125,6 +125,7 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
   const walkK = useMemo(() => walkStrikeoutChart(batting, league.batting, qual.minPa), [batting, league.batting, qual.minPa])
   const avgIso = useMemo(() => averagePowerChart(batting, league.batting, qual.minPa), [batting, league.batting, qual.minPa])
   const pitKbb = useMemo(() => pitcherStrikeoutWalkChart(pitching, league.pitching, qual.minOuts), [pitching, league.pitching, qual.minOuts])
+  const strWhiff = useMemo(() => pitcherStrikeWhiffChart(pitching, league.pitching, qual.minOuts), [pitching, league.pitching, qual.minOuts])
   const fipC = useMemo(() => fipConstant(league.pitching, fWeights), [league.pitching, fWeights])
 
   const specs: ChartSpec[] = side === 'hitting' ? [
@@ -203,6 +204,16 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
       size: 'BF',
       extra: { name: 'K−BB%', value: (x, y) => (x - y < 0 ? '−' : '') + pct1(Math.abs(x - y)) },
       club: t => both(t.pitching.kPct, t.pitching.bbPct),
+    },
+    {
+      key: 'str-whiff', title: 'Strike% vs Whiff%',
+      info: 'One dot per pitcher, sized by pitches. Strike%: strikes over pitches, from the box score. Whiff%: swings and misses over swings, from the play-by-play. Dashed lines: league average.',
+      data: strWhiff,
+      x: { label: 'Strike%', name: 'Strike%', fmt: pct1, tick: pctTick, floor: 0, ceil: 1 },
+      y: { label: 'Whiff%', name: 'Whiff%', fmt: pct1, tick: pctTick, floor: 0, ceil: 1 },
+      guides: (_x, _y, avg) => ({ avg: avg ? { ...avg, label: 'League avg' } : undefined }),
+      empty: 'No data',
+      size: 'Pitches',
     },
   ]
 

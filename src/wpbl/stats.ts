@@ -102,6 +102,11 @@ export interface WpblBattingTotals {
   ldPct: number | null
   fbPct: number | null
   puPct: number | null
+  /** What the batter saw, pitch by pitch (`PitchMix`), and the rates built on it. */
+  mix?: PitchMix
+  pPerPa: number | null
+  swingPct: number | null
+  whiffPct: number | null
 }
 
 // ─── Batted balls ──────────────────────────────────────────────────────────────
@@ -129,6 +134,48 @@ export function addBattedBalls(a: BattedBalls | undefined, b: BattedBalls | unde
   return { gb: a.gb + b.gb, ld: a.ld + b.ld, fb: a.fb + b.fb, pu: a.pu + b.pu }
 }
 
+// ─── Pitch mix ─────────────────────────────────────────────────────────────────
+// OFF THE PLAY LOG'S PITCH SEQUENCES, the same letters the Pitch by pitch board reads
+// (derive/pitchMix.ts counts them with that board's own decoder), so Whiff% in the Players table and
+// on that board are one division of the same integers. No box-score line says how many pitches a
+// batter saw, so like the batted balls these ride on the stored counts, and a total built from the
+// lines alone has none and prints a dash.
+
+/** Plate appearances with a sequence, pitches in them, swings, swings missed, and called strikes. */
+export const PITCH_MIX_KEYS = ['pa', 'n', 'swing', 'whiff', 'called'] as const
+export type PitchMix = Record<typeof PITCH_MIX_KEYS[number], number>
+
+/** The rates on a pitch mix; all null without one. CSW% is called plus swinging strikes over pitches. */
+export function pitchMixRates(m: PitchMix | undefined): { pPerPa: number | null; swingPct: number | null; whiffPct: number | null; cswPct: number | null } {
+  if (!m) return { pPerPa: null, swingPct: null, whiffPct: null, cswPct: null }
+  return {
+    pPerPa: m.pa > 0 ? m.n / m.pa : null,
+    swingPct: m.n > 0 ? m.swing / m.n : null,
+    whiffPct: m.swing > 0 ? m.whiff / m.swing : null,
+    cswPct: m.n > 0 ? (m.called + m.whiff) / m.n : null,
+  }
+}
+
+/** Runners on base when a reliever came in, and how many of them scored on the reliever's watch
+ *  (derive/inherited.ts). Off the play log like the pitch mix, so it rides on the stored counts. */
+export interface Inherited { ir: number; is: number }
+
+export function addInherited(a: Inherited | undefined, b: Inherited | undefined): Inherited | undefined {
+  if (!a || !b) return a ?? b
+  return { ir: a.ir + b.ir, is: a.is + b.is }
+}
+
+/** IR, and the share who scored; null without the counts, and IR-S% null with none inherited. */
+export function inheritedRates(i: Inherited | undefined): { ir: number | null; irsPct: number | null } {
+  return { ir: i ? i.ir : null, irsPct: i && i.ir > 0 ? i.is / i.ir : null }
+}
+
+/** Two pitch mixes added; either missing leaves the other. */
+export function addPitchMix(a: PitchMix | undefined, b: PitchMix | undefined): PitchMix | undefined {
+  if (!a || !b) return a ?? b
+  return { pa: a.pa + b.pa, n: a.n + b.n, swing: a.swing + b.swing, whiff: a.whiff + b.whiff, called: a.called + b.called }
+}
+
 export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblBattingTotals {
   return sumBattingRaw(scopedLines(lines, games, scope))
 }
@@ -138,7 +185,7 @@ export function sumBatting(lines: WpblBattingLine[], games: WpblSeasonGame[], sc
  *  stored season rows (derive/playerSeasons.ts) keep only these and still print the same rates:
  *  the same function builds the rates on both paths. */
 export const BATTING_COUNT_KEYS = ['g', 'ab', 'r', 'h', 'doubles', 'triples', 'hr', 'rbi', 'bb', 'so', 'sb', 'hbp', 'cs', 'sf', 'sh', 'gdp', 'ibb'] as const
-export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]> & { batted?: BattedBalls }
+export type WpblBattingCounts = Pick<WpblBattingTotals, typeof BATTING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix }
 
 /** The arithmetic alone, on lines already known to be in scope. Internal, so the grouping
  *  helpers below can filter once for the whole league instead of once per player. */
@@ -150,6 +197,12 @@ function sumBattingRaw(lines: WpblBattingLine[]): WpblBattingTotals {
     t.sf += l.sf; t.sh += l.sh; t.gdp += l.gdp ?? 0; t.ibb += l.ibb ?? 0
   }
   return battingFromCounts(t)
+}
+
+/** A batter's pitch-mix rates. CSW% is a pitcher's stat and stays off the batting total. */
+function battingMix(m: PitchMix | undefined): { pPerPa: number | null; swingPct: number | null; whiffPct: number | null } {
+  const { pPerPa, swingPct, whiffPct } = pitchMixRates(m)
+  return { pPerPa, swingPct, whiffPct }
 }
 
 /** The rates from the counts. Every batting total on the site is built here. */
@@ -175,7 +228,7 @@ export function battingFromCounts(c: WpblBattingCounts): WpblBattingTotals {
   // populated one wouldn't add up to the team's LOB: individual LOB charges the same stranded
   // runner to every batter who came up while that runner was aboard, so the sum overcounts.
   // The team number lives on wpbl_games (home_lob/away_lob); StatsView fills it in there.
-  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null, ...battedBallShares(t.batted) }
+  return { ...t, tb, xbh: t.doubles + t.triples + t.hr, avg, obp, slg, ops, iso, babip, kPct, bbPct, sbPct, lob: null, ...battedBallShares(t.batted), ...battingMix(t.mix) }
 }
 
 // ─── Fielding ──────────────────────────────────────────────────────────────────
@@ -320,6 +373,16 @@ export interface WpblPitchingTotals {
   ldPct: number | null
   fbPct: number | null
   puPct: number | null
+  /** Pitches per batter faced, from the box score's own pitch count, so it needs no play log. */
+  pPerBf: number | null
+  /** What batters did against these pitches (`PitchMix`), and the rates built on it. */
+  mix?: PitchMix
+  whiffPct: number | null
+  cswPct: number | null
+  /** Inherited runners (`Inherited`), and the rates built on them. */
+  inherited?: Inherited
+  ir: number | null
+  irsPct: number | null
 }
 
 export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], scope: SeasonScope = 'regular'): WpblPitchingTotals {
@@ -328,7 +391,7 @@ export function sumPitching(lines: WpblPitchingLine[], games: WpblSeasonGame[], 
 
 /** The counting half of a pitching line; see `BATTING_COUNT_KEYS`. */
 export const PITCHING_COUNT_KEYS = ['g', 'outs', 'h', 'r', 'er', 'bb', 'so', 'hr', 'w', 'l', 's', 'bf', 'pitches', 'strikes', 'gs', 'hbp', 'wp', 'bk', 'sh'] as const
-export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]> & { batted?: BattedBalls }
+export type WpblPitchingCounts = Pick<WpblPitchingTotals, typeof PITCHING_COUNT_KEYS[number]> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited }
 
 /** The arithmetic alone; see `sumBattingRaw`. */
 function sumPitchingRaw(lines: WpblPitchingLine[]): WpblPitchingTotals {
@@ -364,7 +427,9 @@ export function pitchingFromCounts(c: WpblPitchingCounts): WpblPitchingTotals {
   const hr9 = perInnings(t.hr, t.outs, ERA_BASIS_CANONICAL)
   const bip = t.bf - t.bb - t.hbp - t.so - t.hr - t.sh
   const babip = bip > 0 ? (t.h - t.hr) / bip : null
-  return { ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, ...battedBallShares(t.batted) }
+  const pPerBf = t.bf > 0 && t.pitches > 0 ? t.pitches / t.bf : null
+  const { whiffPct, cswPct } = pitchMixRates(t.mix)
+  return { ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, pPerBf, whiffPct, cswPct, ...inheritedRates(t.inherited), ...battedBallShares(t.batted) }
 }
 
 // ─── FIP ───────────────────────────────────────────────────────────────────────

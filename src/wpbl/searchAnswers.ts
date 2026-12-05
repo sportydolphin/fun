@@ -22,7 +22,7 @@ import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, sumFiel
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
-import { battedBallsBy, withBattedBalls } from './derive/battedBalls'
+import { playCountsBy, withPlayCounts } from './derive/playCounts'
 import { compareRows, overallSample } from './leaderOrder'
 import type { WobaWeights } from './derive/linearWeights'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
@@ -99,18 +99,19 @@ export function buildWpblBoard(i: WpblBoardInput): WpblBoard {
   const value = plays?.length && scope === 'regular'
     ? new Map(playerValueSeasons(plays, games, i.players, lines).seasons.map(s => [s.player.id, s.totals]))
     : null
-  // RetroWPBL's batted balls, from the same plays and the same count as the stored rows; without
-  // the plays the shares stay null, which ranks nobody rather than everybody at 0%.
-  const batted = plays?.length ? battedBallsBy(plays, games, scope) : null
+  // Batted balls, the pitch mix and inherited runners, from the same plays and the same count as the
+  // stored rows (derive/playCounts.ts); without the plays they stay null, which ranks nobody rather
+  // than everybody at 0%.
+  const counts = plays?.length ? playCountsBy(plays, games, scope) : null
+  const both = <T extends WpblBattingTotals | WpblPitchingTotals>(t: T, side: 'batting' | 'pitching', id: string | null): T =>
+    (counts ? withPlayCounts(t, counts, side, id) : t)
   const league = leagueLine(lines.batting, lines.pitching, games, scope)
   return board(i, games, {
     batting: new Map(aggregateBatting(i.players, lines.batting, games, scope)
-      .map(s => [s.player.id, batted ? withBattedBalls(s.totals, batted.batting.get(s.player.id)) : s.totals])),
+      .map(s => [s.player.id, both(s.totals, 'batting', s.player.id)])),
     pitching: new Map(aggregatePitching(i.players, lines.pitching, games, scope)
-      .map(s => [s.player.id, batted ? withBattedBalls(s.totals, batted.pitching.get(s.player.id)) : s.totals])),
-    league: batted
-      ? { batting: withBattedBalls(league.batting, batted.league), pitching: withBattedBalls(league.pitching, batted.league) }
-      : league,
+      .map(s => [s.player.id, both(s.totals, 'pitching', s.player.id)])),
+    league: { batting: both(league.batting, 'batting', null), pitching: both(league.pitching, 'pitching', null) },
     wWeights, fWeights, value,
   })
 }
@@ -538,7 +539,7 @@ export function wpblLeagueAnswers(ask: { columns: Partial<Record<LeagueSide, str
 }
 
 // Figures that are already a rate, so a per-game form of them means nothing.
-export const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct'])
+export const RATE_COLUMNS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'k9', 'bb9', 'hr9', 'kbb', 'babip', 'iso', 'woba', 'wrcPlus', 'opsPlus', 'eraPlus', 'fip', 'kPct', 'bbPct', 'sbPct', 'kbbPct', 'strikePct', 'cswPct', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct'])
 
 type LeagueSide = 'hitting' | 'pitching' | 'overall'
 

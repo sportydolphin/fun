@@ -1,4 +1,4 @@
-import { countsInStandings } from '../../league/season'
+import { scopedGames, type SeasonScope } from '../../league/season'
 import type { WpblGame, WpblRunValuePlay } from '../types'
 
 /**
@@ -21,7 +21,7 @@ import type { WpblGame, WpblRunValuePlay } from '../types'
  * once per reliever who inherited them, as Baseball-Reference does.
  *
  * A pinch runner takes over the runner's place ("A pinch ran for B."), so the name is followed
- * across it. Regular season only, like every season total.
+ * across it. Regular season unless a slice is asked for, like every season total.
  */
 export interface InheritedLine { ir: number; is: number }
 
@@ -31,8 +31,13 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function inheritedRunners(
   plays: readonly WpblRunValuePlay[],
   games: readonly WpblGame[],
+  scope: SeasonScope = 'regular',
+  /** Count a reliever's runners only in the games this keeps (the boards' last N games). The walk
+   *  still reads every play, since a pitching change is only seen against the rows before it. */
+  keep?: (pitcherId: string, gameId: string) => boolean,
 ): Map<string, InheritedLine> {
-  const regular = new Set(games.filter(g => countsInStandings(g)).map(g => g.id))
+  // The games kept rather than the lines cut (`scopedLines`), since the walk below needs each game whole.
+  const regular = new Set(scopedGames([...games], scope).map(g => g.id))
   const out = new Map<string, InheritedLine>()
   const sorted = plays
     .filter(p => regular.has(p.game_id))
@@ -54,6 +59,7 @@ export function inheritedRunners(
       pitcher = who
       owed = new Set([p.first_base, p.second_base, p.third_base].map(n => (n ?? '').trim()).filter(Boolean))
       reliever = p.pitcher_id ?? null
+      if (reliever && keep && !keep(reliever, p.game_id)) reliever = null
       if (reliever && owed.size) {
         const l = out.get(reliever) ?? { ir: 0, is: 0 }
         l.ir += owed.size

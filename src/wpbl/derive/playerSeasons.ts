@@ -21,7 +21,7 @@
 // client or a Vite asset.
 import {
   aggregateBatting, aggregatePitching, battingFromCounts, pitchingFromCounts, seasonClubs, sumBatting, sumPitching,
-  addBattedBalls, BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS, type BattedBalls,
+  addBattedBalls, addInherited, addPitchMix, BATTING_COUNT_KEYS, PITCHING_COUNT_KEYS, type BattedBalls, type Inherited, type PitchMix,
   type FipWeights, type WpblBatSeason, type WpblBattingCounts, type WpblBattingTotals, type WpblPitSeason,
   type WpblPitchingCounts, type WpblPitchingTotals,
 } from '../stats'
@@ -31,13 +31,13 @@ import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { fipWeights, wobaWeights, type WobaWeights } from './linearWeights'
 import { teamDoublePlays } from './fielding'
 import { gamesInSeason, inSeason, type SeasonScope } from '../season'
-import { battedBallsBy } from './battedBalls'
+import { playCountsBy, playCountsOf } from './playCounts'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
 /** Bumped whenever what a row means changes (a count added, the WAR engine reworked). A reader
  *  only trusts rows written by the version it was built with, so a deploy that changes the shape
  *  falls back to the lines until the job has rewritten every row, rather than misreading them. */
-export const PLAYER_SEASONS_VERSION = 8
+export const PLAYER_SEASONS_VERSION = 9
 
 /** The `player_id` of the row holding the whole league's line and the season's weights. */
 export const LEAGUE_ROW = 'league'
@@ -87,8 +87,9 @@ function pick<K extends string>(t: Record<K, number>, keys: readonly K[]): Recor
   return out
 }
 
-/** A stored count object: the box score's counts, and RetroWPBL's batted balls where the job had them. */
-type Counts = Record<string, number> & { batted?: BattedBalls }
+/** A stored count object: the box score's counts, and what the job counted off the play log
+ *  (derive/playCounts.ts): batted balls, the pitch mix, and a pitcher's inherited runners. */
+type Counts = Record<string, number> & { batted?: BattedBalls; mix?: PitchMix; inherited?: Inherited }
 
 function add(a: Counts | null, b: Counts | null, keys: readonly string[]): Counts | null {
   if (!a || !b) return a ?? b
@@ -96,6 +97,10 @@ function add(a: Counts | null, b: Counts | null, keys: readonly string[]): Count
   for (const k of keys) out[k] = a[k] + b[k]
   const batted = addBattedBalls(a.batted, b.batted)
   if (batted) out.batted = batted
+  const mix = addPitchMix(a.mix, b.mix)
+  if (mix) out.mix = mix
+  const inherited = addInherited(a.inherited, b.inherited)
+  if (inherited) out.inherited = inherited
   return out
 }
 
@@ -129,12 +134,11 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
   const out: Omit<WpblPlayerSeasonRow, 'season_rows'>[] = []
   for (const scope of STORED_SCOPES) {
     const regular = scope === 'regular'
-    // RetroWPBL's batted balls ride on the counts (derive/battedBalls.ts). A player with none still has
-    // them, all zero: the job read the details, and none is a fact.
-    const batted = battedBallsBy(plays, games, scope)
-    const none = { gb: 0, ld: 0, fb: 0, pu: 0 }
-    const bat = <T extends object>(c: T, id: string) => ({ ...c, batted: (id === LEAGUE_ROW ? batted.league : batted.batting.get(id)) ?? none })
-    const pit = <T extends object>(c: T, id: string) => ({ ...c, batted: (id === LEAGUE_ROW ? batted.league : batted.pitching.get(id)) ?? none })
+    // What the job counts off the play log rides on the counts (derive/playCounts.ts). A player with
+    // none still has them, all zero: the job read the plays, and none is a fact.
+    const counts = playCountsBy(plays, games, scope)
+    const bat = <T extends object>(c: T, id: string) => ({ ...c, ...playCountsOf(counts, 'batting', id === LEAGUE_ROW ? null : id) })
+    const pit = <T extends object>(c: T, id: string) => ({ ...c, ...playCountsOf(counts, 'pitching', id === LEAGUE_ROW ? null : id) })
     out.push({
       ...base, scope, player_id: LEAGUE_ROW,
       batting: bat(pick(sumBatting(batting, games, scope), BATTING_COUNT_KEYS), LEAGUE_ROW),
