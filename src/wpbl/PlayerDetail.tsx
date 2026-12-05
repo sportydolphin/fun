@@ -103,9 +103,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   /** A back control in the panel's header, for a player opened from the Game Center panel. */
   onBack?: () => void
   backLabel?: string
-  /** `page` draws the player as a full desktop page instead of a modal: the desktop layout below
-   *  (every role in full, no role tabs), under the same bar the full Game Center has. The caller only
-   *  asks for it on a desktop. */
+  /** `page` draws the player as a full page in the section's flow instead of a modal, under the same
+   *  bar the full Game Center has. On a desktop that is the desktop layout below (every role in full,
+   *  no role tabs); on a phone it is the phone's panes, scrolled by the window rather than a sheet. */
   layout?: 'modal' | 'page'
   /** Offer the side panel's "Expand" to the full page. Shown only while this IS the side panel. */
   onExpand?: () => void
@@ -949,7 +949,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // empty from the first frame rather than arriving late.
   const worldCup = useWorldCupEvents(player.id)
   const worldCupSection = (first = false) => <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
-  const bandPinned = wide || noStats
+  // A phone page pins it too, in the sense that matters here: drawn once, over the role pills,
+  // rather than once per pane. The window scrolls a page, so nothing about it stays on screen, and
+  // the pills then sit under the player they switch rather than above the band.
+  const asPage = layout === 'page'
+  const bandPinned = wide || noStats || asPage
   useBandObserver(bandEls, setBandHidden, bandPinned, player.id, twoWay, pitcherFirst, loading)
 
 
@@ -1150,7 +1154,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             </Box>
           ) : (
             <SwipeableViews
-              mode="pane"
+              // A page's panes are scrolled by the window, as the section's own tabs are; the sheet's
+              // each scroll themselves inside its fixed height.
+              mode={asPage ? 'window' : 'pane'}
               index={roleIndex}
               onIndexChange={i => selectRole(roles[i], 'swipe')}
               panels={panels}
@@ -1166,10 +1172,17 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // Same card, same body, framed the way the full Game Center is (see DetailPageBar), at the width
   // the desktop dialog was measured at. The header names the team in full: a page has the room the
   // panel does not, and the band below already carries the name.
-  if (layout === 'page') return (
-    <Box component="article" sx={{ width: PLAYER_PAGE_W, ml: `calc((100% - ${PLAYER_PAGE_W}) / 2)`, pb: 4 }}>
-      <DetailPageBar onBack={onClose} eyebrow={team ? wpblFullName(team) : 'Player'} actions={actions} />
-      <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, borderRadius: 3, overflow: 'hidden' }}>
+  //
+  // ON A PHONE the card runs edge to edge, as the band does in the sheet: the section's 16px gutter
+  // around a bordered card would put the team's colors in a box inside the screen. PLAYER_PAGE_W is
+  // the viewport less 24px there, wider than the column it sits in, so the width is the column's.
+  if (asPage) return (
+    <Box component="article" sx={{ width: { xs: '100%', md: PLAYER_PAGE_W }, ml: { xs: 0, md: `calc((100% - ${PLAYER_PAGE_W}) / 2)` }, pb: 4 }}>
+      <DetailPageBar onBack={onClose} eyebrow={team ? clubEyebrow : 'Player'} actions={actions} />
+      <Box sx={{
+        bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, overflow: 'hidden',
+        borderRadius: { xs: 0, md: 3 }, mx: { xs: -2, md: 0 }, borderLeft: { xs: 'none', md: undefined }, borderRight: { xs: 'none', md: undefined },
+      }}>
         {body}
       </Box>
     </Box>
