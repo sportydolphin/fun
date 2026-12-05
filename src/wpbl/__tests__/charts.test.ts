@@ -127,7 +127,7 @@ describe('pitcherStrikeWhiffChart', () => {
       id, game_id: G, player_id: id, team_id: 'SF',
       outs: 30, bf: 50, h: 10, r: 5, er: 5, bb: 5, so: 10, hr: 1, hbp: 0, pitches: 200, strikes: 130, decision: null, ...o,
     } as WpblPitchingLine], games)
-    return { player: player(id), totals: mix ? withPitchMix(t, { pa: 50, n: 200, swing: mix.swing, whiff: mix.whiff, called: 30 }) : t }
+    return { player: player(id), totals: mix ? withPitchMix(t, { pa: 50, n: 200, swing: mix.swing, whiff: mix.whiff, called: 30, fps: 0, two: 0, twoK: 0, three: 0 }) : t }
   }
 
   it('is strikes over pitches against misses over swings, sized by pitches', () => {

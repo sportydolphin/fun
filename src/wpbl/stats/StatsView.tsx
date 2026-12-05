@@ -41,7 +41,7 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, VIEW_ORDER, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
+import { axesOf, VIEW_HEAD, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
@@ -395,9 +395,9 @@ export default function WpblStatsView({
   const [sortKey, setSortKey] = useState(() => defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).key)
   const [sortAsc, setSortAsc] = useState(
     () => fromUrl.sortAsc ?? defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).asc)
-  // On the address as `cols=advanced`, and it follows the sort as well: a link sorted by wRC+
-  // opens on Advanced because that is the only view with wRC+ in it.
-  const [view, setView] = useState<View>(() => viewFor(side, sortKey, fromUrl.advanced ? 'advanced' : 'standard'))
+  // On the address as `cols=advanced` (or `relief`, `situational`), and it follows the sort as well:
+  // a link sorted by wRC+ opens on Advanced because that is the only view with wRC+ in it.
+  const [view, setView] = useState<View>(() => viewFor(side, sortKey, fromUrl.view ?? 'standard'))
   // Whatever moved the sort (the Rank by sheet, a link, a side switch), the sorted column has to
   // be on screen, or the board is ranked by a number nobody can see.
   useEffect(() => { setView(v => viewFor(side, sortKey, v)) }, [side, sortKey])
@@ -407,7 +407,8 @@ export default function WpblStatsView({
     if (v === view) return
     setView(v)
     if (!inView(side, v, sortKey)) {
-      const next = defaultSort(side)
+      const head = defaultSort(side)
+      const next = inView(side, v, head.key) || !VIEW_HEAD[v] ? head : defaultSort(side, VIEW_HEAD[v])
       setSortKey(next.key); setSortAsc(next.asc)
     }
   }
@@ -546,7 +547,7 @@ export default function WpblStatsView({
   // The Advanced view's batted-ball shares (GB%, LD%, FB%, PU%) are counted off the plays too, so on
   // the lines path it reads them as well; the stored rows carry the counts.
   const needPlays = !everySeason && !rvPlays && storedSettled && (!storedCurrent || recentN != null)
-    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view === 'advanced'
+    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view !== 'standard'
       || (source === 'charts' && side === 'pitching'))
   useEffect(() => {
     if (!needPlays) return
@@ -711,7 +712,7 @@ export default function WpblStatsView({
     // A team's pitching W and L are its record again, so W-L stands for them.
     ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, view, sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
     : orderForView(side, view, cols)
-  const hasViews = VIEW_ORDER[side].advanced.length > 0
+  const hasViews = viewsFor(side).length > 1
   const scrollCols = pinActive ? viewCols.filter(c => c.key !== activeCol.key) : viewCols
 
   // Flipping sides re-sorts on that side's headline stat. Safe to do even while the tracked
@@ -899,7 +900,7 @@ export default function WpblStatsView({
     // Only when it differs from how the board opens: Qualified is the default once the bar is live.
     set('who', source === 'season' && !qualified && qual.active ? 'all' : charting && chartsEveryone ? 'all' : null)
     // Standard is the default, and a sort on an Advanced column says Advanced already.
-    set('cols', source === 'season' && hasViews && view === 'advanced' && viewFor(side, sortKey, 'standard') !== 'advanced' ? 'advanced' : null)
+    set('cols', source === 'season' && hasViews && view !== 'standard' && viewFor(side, sortKey, 'standard') !== view ? view : null)
     const str = q.toString()
     const url = str ? `${window.location.pathname}?${str}` : window.location.pathname
     if (url === window.location.pathname + window.location.search) return
@@ -1251,7 +1252,7 @@ export default function WpblStatsView({
   }
 
   const boardFooter = (
-    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} view={view}
+    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} view={view}
       switchView={switchView} isNarrow={isNarrow} source={source} toggleFullTable={toggleFullTable}
       fullTable={fullTable} onExport={source === 'season' ? exportBoard : undefined} />
   )

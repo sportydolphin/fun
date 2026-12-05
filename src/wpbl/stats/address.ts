@@ -1,8 +1,8 @@
 import { type FinderVenue,
 } from '../derive/finder'
-import type { Side, Source, Mode } from './axes'
+import type { Side, Source, Mode, View } from './axes'
 import { parseRecent, type RecentGames } from '../derive/recent'
-import { sideOn, sideOfSort } from './axes'
+import { parseView, sideOn, sideOfSort } from './axes'
 
 // ─── the view in the address bar ──────────────────────────────────────────────
 
@@ -103,6 +103,8 @@ export function axesFromQuery(): {
   /** Advanced rather than Standard columns on Players and Teams. `cols`, because `view` is the
    *  section's legacy tab param (`?view=tracking`), and MLB spells it the same. */
   advanced?: boolean
+  /** The season table's view (`cols=`), Standard when the address names none. */
+  view?: View
   /** The 2027 roster filter's value, as `parseRosterFilter` reads it. */
   roster?: string | null
 } {
@@ -147,6 +149,7 @@ export function axesFromQuery(): {
     team: board?.source === 'find' ? null : q.get('team'),
     everyone: q.get('who') === 'all',
     advanced: q.get('cols') === 'advanced',
+    view: parseView(q.get('cols')),
     roster: q.get('roster'),
   }
 }

@@ -72,8 +72,14 @@ export function axesOf(g: Group): { side?: Side; source: Source } {
 //
 // A key in NEITHER list is appended to Standard, so a column added later shows up somewhere
 // rather than silently nowhere.
-export type View = 'standard' | 'advanced'
-export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
+//
+// PITCHING HAS TWO MORE, Relief and Situational (Dec 2026), Baseball-Reference's pitching tabs of
+// those names in one word each. The play log's mound counts (derive/mound.ts) brought fifteen columns
+// to a side whose Advanced view already held twenty-four, and a reliever's line (SV, HLD, BS, SD, MD,
+// IR) read beside a starter's K% is a column of dashes for half the rows either way.
+export type View = 'standard' | 'advanced' | 'relief' | 'situational'
+type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[] }
+export const VIEW_ORDER: Record<Side, ViewOrder> = {
   // FanGraphs' order: playing time, then the runs a player made (batting, the bases, the glove, the
   // position, pitching), then WAR last, the one-number answer, with wins added after it as the
   // second opinion. Advanced takes the glove apart and shows the two adjustments every row carries.
@@ -92,6 +98,9 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
       'bk', 'wp', 'bf', 'p', 'whip', 'k9'],
     advanced: ['ip', 'bf', 'pPerBf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whiffPct', 'cswPct', 'whip',
       'babip', 'lobPct', 'ir', 'irsPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'eraPlus', 'era', 'fip'],
+    relief: ['g', 'gs', 'ip', 'sv', 'hld', 'bs', 'sd', 'md', 'ir', 'irsPct', 'era', 'whip'],
+    situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
+      'sbA', 'csA', 'sbPctA', 'pko', 'po'],
   },
   // One view: twelve columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
@@ -100,7 +109,18 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
     advanced: [],
   },
 }
-export const VIEW_OPTIONS = [{ value: 'standard', label: 'Standard' }, { value: 'advanced', label: 'Advanced' }]
+const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational' }
+const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational']
+/** The views a side has, in switch order: Standard always, and each other one that names columns. */
+export function viewsFor(side: Side): View[] {
+  return ALL_VIEWS.filter(v => v === 'standard' || (VIEW_ORDER[side][v]?.length ?? 0) > 0)
+}
+export const viewOptions = (side: Side) => viewsFor(side).map(v => ({ value: v, label: VIEW_LABELS[v] }))
+/** A `cols=` value read back: a view's name, or Standard for anything else. */
+/** Where a view opens when the sort is not in it: the side's headline where the view has it, or
+ *  this. Situational has no ERA, and a sort the view cannot show bounces the reader back out. */
+export const VIEW_HEAD: Partial<Record<View, string>> = { situational: 'loOnPct' }
+export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'
 // THE SIDE OF THE GAME IS ONE SWITCH, on every board, in the same place, with all three sides in it.
 // Fielding was a board in the tab row until Oct 2026 while Hitting and Pitching were this switch,
 // so the three answers to one question lived in two places, and opening Fielding made the switch
@@ -139,22 +159,23 @@ export function sideOfSort(key: string): Side | undefined {
   }
   return undefined
 }
+const viewCols = (side: Side, view: View): readonly string[] => VIEW_ORDER[side][view] ?? []
+const namedAnywhere = (side: Side, key: string) => viewsFor(side).some(v => viewCols(side, v).includes(key))
 export function inView(side: Side, view: View, key: string): boolean {
-  const order = VIEW_ORDER[side]
-  if (!order.standard.includes(key) && !order.advanced.includes(key)) return view === 'standard'
-  return order[view].includes(key)
+  if (!namedAnywhere(side, key)) return view === 'standard'
+  return viewCols(side, view).includes(key)
 }
-/** A view's columns in its own order, plus (on Standard) anything neither list names. */
+/** A view's columns in its own order, plus (on Standard) anything no list names. */
 export function orderForView<C extends { key: string }>(side: Side, view: View, cols: C[]): C[] {
   const byKey = new Map(cols.map(c => [c.key, c]))
-  const named = VIEW_ORDER[side][view].map(k => byKey.get(k)).filter((c): c is C => !!c)
-  if (view === 'advanced') return named
-  const known = new Set([...VIEW_ORDER[side].standard, ...VIEW_ORDER[side].advanced])
-  return [...named, ...cols.filter(c => !known.has(c.key))]
+  const named = viewCols(side, view).map(k => byKey.get(k)).filter((c): c is C => !!c)
+  if (view !== 'standard') return named
+  return [...named, ...cols.filter(c => !namedAnywhere(side, c.key))]
 }
-/** The view a sort column lives in, preferring the one already showing. */
+/** The view a sort column lives in, preferring the one already showing, then the switch's order. */
 export function viewFor(side: Side, key: string, current: View): View {
-  return inView(side, current, key) ? current : current === 'standard' ? 'advanced' : 'standard'
+  if (viewsFor(side).includes(current) && inView(side, current, key)) return current
+  return viewsFor(side).find(v => inView(side, v, key)) ?? 'standard'
 }
 
 // Resolve a requested column into the sort state the table should adopt. Direction comes from

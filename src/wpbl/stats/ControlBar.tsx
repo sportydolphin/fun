@@ -11,7 +11,7 @@ import type { Col } from '../statColumns'
 import { PageTabs } from '../../ui/PageTabs'
 import { FilterChip, FilterSelect } from '../../ui/FilterChip'
 import type { Side, Totals, Source, Mode, View } from './axes'
-import { VIEW_OPTIONS, SIDES, sideOn } from './axes'
+import { viewOptions, SIDES, sideOn } from './axes'
 import { boardTabOptions } from './boardTabs'
 import { PINNED_CHROME, fullBleedStickySx } from './layout'
 import type { RosterControl } from './shared'
@@ -236,7 +236,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
           /* Dense once both selects and the side switch have given way (slot 3), before the filters
               fold into their sheet (slot 4). */
           <Box ref={slotRef(3)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-            <PillGroup options={VIEW_OPTIONS} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
+            <PillGroup options={viewOptions(side)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
           </Box>
         )}
 

@@ -86,6 +86,15 @@ const PIT_NAMES: Record<string, string> = {
   pPerBf: 'Pitches per batter faced', whiffPct: 'Swings that missed',
   cswPct: 'Called and swinging strikes per pitch',
   ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored',
+  fStrikePct: 'First pitches that were strikes', putAwayPct: 'Two-strike counts that ended in a strikeout',
+  threeBallPct: 'Batters taken to a three-ball count',
+  inn123: 'Innings begun that went three up, three down', cleanPct: 'Share of innings begun that went three up, three down',
+  loOnPct: 'On-base percentage of the leadoff batters faced',
+  sbA: 'Stolen bases with this pitcher on the mound', csA: 'Caught stealing with this pitcher on the mound, pickoffs included',
+  sbPctA: 'Stolen base success rate against', pko: 'Pickoff throws', po: 'Runners picked off',
+  hld: 'Holds: entered with a save chance, got an out, left with the lead, did not finish',
+  bs: 'Blown saves: entered with a save chance and the lead was lost',
+  sd: 'Shutdowns: relief outings that added 0.06 wins or more', md: 'Meltdowns: relief outings that cost 0.06 wins or more',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
