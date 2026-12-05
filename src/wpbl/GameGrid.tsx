@@ -4,6 +4,7 @@ import { pressable, FOCUS_RING, wpblNameStages, tappableIf, CARD_INK } from './u
 import type { Theme } from '@mui/material'
 import { typePx } from '../ui/scale'
 import { TYPE_SCALE } from '../ui/card'
+import { UNSTYLED_LINK } from '../nav'
 
 /**
  * The scrolling game-by-game grid shared by the lineup-history and pitching-usage cards:
@@ -33,6 +34,13 @@ export function useGridGames(): number {
  *  Shared so a flag always looks like a flag, and so nothing else in these cards is orange. */
 export const GRID_FLAG = 'var(--wpbl-flag)'
 
+/** A cell of a grid drawn before its rows arrive: the text keeps its box and loses its ink, under
+ *  the same gray bar `TextGhost` draws, so the loading card is the loaded one drawn empty. */
+export const GHOST_CELL = {
+  bgcolor: 'action.hover', borderRadius: 1,
+  '&, & *': { color: 'transparent !important' },
+} as const
+
 export interface GameGridColumn {
   id: string
   /** Top line of the header, e.g. "Sa 8/15", always from formatGameColumn. */
@@ -43,6 +51,21 @@ export interface GameGridColumn {
   /** Optional third line, e.g. the opposing starter and hand, "Castillo L". */
   sub2?: string
   sub2Color?: string
+  /** A short line ABOVE the date for a game that is not an ordinary one: "Semi", "Final". Once any
+   *  column has one, every column reserves the line, so the dates stay on one row. */
+  tag?: string
+  /** The game's link props (`useWpblGameLink`). The header is the one place a column names its
+   *  game, and as plain text it was the only way across these grids that led nowhere. */
+  link?: object
+}
+
+/** What the team page knows about a grid's game that the grid's rows do not: which side of the
+ *  field the team was on (the rows carry only the opponent, so every column read "vs", road games
+ *  included) and, for a postseason game, its round. */
+export interface GridGameInfo {
+  game: import('./types').WpblGame
+  home: boolean
+  tag?: string
 }
 
 export interface GameGridRow {
@@ -105,6 +128,7 @@ export default function GameGrid({ columns, rows, renderCell, colWidthRem, nameW
   // identical value as 8rem: 16x apart inside one component, rendering the column as a sliver
   // showing one letter per name while the track reserves room for the full width.
   const NAME_W_CSS = { xs: `${NAME_W.xs}rem`, sm: `${NAME_W.sm}rem` }
+  const anyTag = columns.some(c => c.tag)
 
   // One sizing rule for both viewports. The track's `minWidth` is the phone's fixed layout,
   // so on a narrow screen there is no free space and `flexGrow` does nothing: columns stay
@@ -202,9 +226,18 @@ export default function GameGrid({ columns, rows, renderCell, colWidthRem, nameW
             borderRight: '1px solid', borderColor: 'divider',
           }} />
           {columns.map(c => (
-            <Box key={c.id} sx={{
+            <Box key={c.id} {...c.link} sx={{
               ...colSize, textAlign: 'center', pb: 0.5, overflow: 'hidden',
+              ...(c.link ? { ...UNSTYLED_LINK, display: 'block', borderRadius: 1, cursor: 'pointer', ...tappableIf(c.link), ...FOCUS_RING } : {}),
             }}>
+              {anyTag && (
+                <Typography sx={{
+                  fontSize: TYPE_SCALE.nano, fontWeight: 800, lineHeight: 1.3, letterSpacing: typePx(0.3),
+                  textTransform: 'uppercase', color: 'text.secondary', whiteSpace: 'nowrap',
+                }}>
+                  {c.tag ?? ' '}
+                </Typography>
+              )}
               <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, lineHeight: 1.2 }}>
                 {c.title}
               </Typography>

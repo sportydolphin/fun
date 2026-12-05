@@ -356,7 +356,7 @@ describe('formatSpecStat', () => {
   it('prints each stat the way its own board does', () => {
     expect(formatSpecStat('power', 0.192)).toBe('.192')   // ISO, leading zero dropped
     expect(formatSpecStat('contact', 0.111)).toBe('11.1%')
-    expect(formatSpecStat('arms', 6.2394)).toBe('6.24')
+    expect(formatSpecStat('arms', 6.2394)).toBe('6.2')
     expect(formatSpecStat('glove', 1.3077)).toBe('1.31')
   })
 })

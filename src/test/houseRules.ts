@@ -95,10 +95,15 @@ function proseFragments(source: string): Fragment[] {
 // text, the glyph quoted on its own ("—", `>—<`), or a whole Markdown table cell. Anything else is
 // punctuation, and the rule is to rewrite the sentence (a colon, a full stop, a comma pair), never
 // to swap the character.
+// The HTML entity spells the same glyph and reaches the reader the same way: a JSX footer on the
+// team page carried `&mdash;` as punctuation for months because this looked only for the character.
+// A line that is the entity alone is a whole JSX text, the "no value" glyph.
 function emDash(f: Fragment): boolean {
-  if (!f.text.includes('—')) return false
-  if (f.kind === 'string' && f.text.trim() === '—') return false
-  return f.text
+  const text = f.text.replace(/&mdash;|&#8212;/g, '—')
+  if (!text.includes('—')) return false
+  if (text.trim() === '—') return false
+  if (f.kind === 'string' && text.trim() === '—') return false
+  return text
     .replace(/'—'|"—"|`—`/g, '')
     .replace(/>—</g, '')
     .replace(/\|\s*—\s*(?=\|)/g, '|')

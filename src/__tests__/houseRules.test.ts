@@ -61,3 +61,22 @@ describe(`the ${C} rule`, () => {
     expect(lines('c.md', `A ${C} page.\nThe \`${C}\` token.\n`)).toEqual([1])
   })
 })
+
+describe('the em dash rule', () => {
+  const dashLines = (name: string, text: string) => {
+    const file = join(dir, name)
+    writeFileSync(file, text)
+    return houseRuleFindings([file]).filter(f => f.rule === 'em-dash').map(f => f.line)
+  }
+
+  it('reads the HTML entity as the character it spells', () => {
+    expect(dashLines('dash.tsx', [
+      'const a = <p>',
+      '  the starter and their hand &mdash; relievers are not shown',
+      '</p>',
+      'const b = <span>',
+      '  &mdash;',
+      '</span>',
+    ].join('\n'))).toEqual([2])
+  })
+})

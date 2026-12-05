@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
 import { SectionCard } from './ui'
-import GameGrid, { formatGameColumn, useGridGames, GRID_FLAG } from './GameGrid'
+import GameGrid, { formatGameColumn, useGridGames, GRID_FLAG, GHOST_CELL, type GridGameInfo } from './GameGrid'
+import { useWpblGameLink } from './LinkContext'
 import { buildLineupGrid } from './derive/lineupGrid'
-import type { WpblLineupHistoryRow, WpblPlayer } from './types'
+import type { WpblGame, WpblLineupHistoryRow, WpblPlayer } from './types'
 import { TYPE_SCALE } from '../ui/card'
 
 /**
@@ -21,7 +22,7 @@ import { TYPE_SCALE } from '../ui/card'
  */
 
 export default function LineupHistory({
-  rows, roster, onOpenPlayer, collapsed, onToggleCollapse,
+  rows, roster, onOpenPlayer, collapsed, onToggleCollapse, gameInfo, onOpenGame, ghost,
 }: {
   rows: WpblLineupHistoryRow[]
   roster: WpblPlayer[]
@@ -31,8 +32,15 @@ export default function LineupHistory({
    *  by the caller so the reader's choice survives a re-render; see SectionCard. */
   collapsed?: boolean
   onToggleCollapse?: () => void
+  /** Each game's side of the field and round, from the schedule: the rows know only the opponent. */
+  gameInfo?: Map<string, GridGameInfo>
+  onOpenGame?: (g: WpblGame) => void
+  /** Drawn from stand-in rows while the real ones load: the same grid, every name and cell a
+   *  blank bar, so the card takes its loaded size before there is anything in it. */
+  ghost?: boolean
 }) {
   const gridGames = useGridGames()
+  const gameLink = useWpblGameLink()
   const playerById = useMemo(() => new Map(roster.map(p => [p.id, p])), [roster])
   const { games, players, cells } = useMemo(() => buildLineupGrid(rows, gridGames), [rows, gridGames])
 
@@ -64,7 +72,9 @@ export default function LineupHistory({
           // Line 2 is the opponent in both grids, so the same slot always answers the same
           // question. It used to hold the pitcher here, which meant this card was the one
           // place on the team page that never told you who they played.
-          sub: g.opp ? `vs ${g.opp}` : undefined,
+          sub: g.opp ? `${gameInfo?.get(g.id)?.home === false ? '@' : 'vs'} ${g.opp}` : undefined,
+          tag: gameInfo?.get(g.id)?.tag,
+          link: gameInfo?.get(g.id) && onOpenGame && !ghost ? gameLink(gameInfo.get(g.id)!.game, onOpenGame) : undefined,
           // The starter, by name and hand together on one line: a bare "vs L" reads as if
           // it might describe the whole staff, and a name can only be one person, which is
           // the whole point of the column.
@@ -73,15 +83,15 @@ export default function LineupHistory({
             : g.hand ? `${g.hand}HP` : undefined,
           // A lefty start is the usual reason a card looks different, so it's the one
           // header worth coloring.
-          sub2Color: g.hand === 'L' ? GRID_FLAG : undefined,
+          sub2Color: ghost ? 'transparent' : g.hand === 'L' ? GRID_FLAG : undefined,
         }))}
         rows={players.map(pid => {
           const player = playerById.get(pid)
           return {
             id: pid,
             // Full name: GameGrid fits it to the column itself (see GridName).
-            label: player ? player.name : '—',
-            onClick: player ? () => onOpenPlayer(player) : undefined,
+            label: ghost ? '' : player ? player.name : '—',
+            onClick: player && !ghost ? () => onOpenPlayer(player) : undefined,
           }
         })}
         renderCell={(pid, gid) => {
@@ -89,6 +99,7 @@ export default function LineupHistory({
           if (!c) return null
           return (
             <Typography sx={{
+              ...(ghost ? GHOST_CELL : {}),
               fontSize: TYPE_SCALE.micro, lineHeight: 1.2, textAlign: 'center',
               fontVariantNumeric: 'tabular-nums',
               // A start is stated plainly; a substitute appearance is lighter and italic, so
@@ -106,9 +117,7 @@ export default function LineupHistory({
         }}
       />
       <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', pt: 1, lineHeight: 1.5 }}>
-        Position and lineup spot per game, oldest to newest. <b>Bold</b> started; <i>italic</i> entered
-        as a substitute. Under each date is the opponent, then the pitcher who <i>started</i> for
-        them and their throwing hand &mdash; relievers who followed aren't shown here.
+        <b>Bold</b>: started. <i>Italic</i>: substitute. Third line: opposing starter and hand.
       </Typography>
     </SectionCard>
   )

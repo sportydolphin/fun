@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
 import { SectionCard } from './ui'
-import GameGrid, { formatGameColumn, useGridGames, GRID_FLAG } from './GameGrid'
+import GameGrid, { formatGameColumn, useGridGames, GRID_FLAG, GHOST_CELL, type GridGameInfo } from './GameGrid'
+import { useWpblGameLink } from './LinkContext'
 import { buildUsageGrid, outsToIpShort } from './derive/pitchingUsage'
-import type { WpblPitchingUsageRow, WpblPlayer } from './types'
-import { TYPE_SCALE } from '../ui/card'
+import type { WpblGame, WpblPitchingUsageRow, WpblPlayer } from './types'
+import { TYPE_SCALE, TextGhost } from '../ui/card'
 
 /**
  * Bullpen usage: who has been worked, and who should be available tonight.
@@ -21,7 +22,7 @@ import { TYPE_SCALE } from '../ui/card'
  */
 
 export default function PitchingUsage({
-  rows, roster, onOpenPlayer, collapsed, onToggleCollapse,
+  rows, roster, onOpenPlayer, collapsed, onToggleCollapse, gameInfo, onOpenGame, ghost,
 }: {
   rows: WpblPitchingUsageRow[]
   roster: WpblPlayer[]
@@ -31,8 +32,15 @@ export default function PitchingUsage({
    *  by the caller so the reader's choice survives a re-render; see SectionCard. */
   collapsed?: boolean
   onToggleCollapse?: () => void
+  /** Each game's side of the field and round, from the schedule: the rows know only the opponent. */
+  gameInfo?: Map<string, GridGameInfo>
+  onOpenGame?: (g: WpblGame) => void
+  /** Drawn from stand-in rows while the real ones load: the same grid, every name and cell a
+   *  blank bar, so the card takes its loaded size before there is anything in it. */
+  ghost?: boolean
 }) {
   const gridGames = useGridGames()
+  const gameLink = useWpblGameLink()
   const playerById = useMemo(() => new Map(roster.map(p => [p.id, p])), [roster])
   const { games, pitchers, cells, windowPitches } = useMemo(
     () => buildUsageGrid(rows, gridGames), [rows, gridGames])
@@ -74,7 +82,9 @@ export default function PitchingUsage({
         columns={games.map(g => ({
           id: g.id,
           title: formatGameColumn(g.date),
-          sub: g.opp ? `vs ${g.opp}` : undefined,
+          sub: g.opp ? `${gameInfo?.get(g.id)?.home === false ? '@' : 'vs'} ${g.opp}` : undefined,
+          tag: gameInfo?.get(g.id)?.tag,
+          link: gameInfo?.get(g.id) && onOpenGame && !ghost ? gameLink(gameInfo.get(g.id)!.game, onOpenGame) : undefined,
         }))}
         rows={pitchers.map(pid => {
           const player = playerById.get(pid)
@@ -82,11 +92,11 @@ export default function PitchingUsage({
           return {
             id: pid,
             // Full name: GameGrid fits it to the column itself (see GridName).
-            label: player ? player.name : '—',
+            label: ghost ? '' : player ? player.name : '—',
             // Her total across the window, pinned beside the name so it stays visible while
             // the game columns scroll.
-            meta: String(total),
-            onClick: player ? () => onOpenPlayer(player) : undefined,
+            meta: ghost ? '' : String(total),
+            onClick: player && !ghost ? () => onOpenPlayer(player) : undefined,
           }
         })}
         renderCell={(pid, gid) => {
@@ -96,7 +106,7 @@ export default function PitchingUsage({
           // surfacing; anything longer is ordinary rest and shouldn't shout.
           const backToBack = c.daysRest != null && c.daysRest <= 1
           return (
-            <Box sx={{ textAlign: 'center', lineHeight: 1.15 }}>
+            <Box sx={{ textAlign: 'center', lineHeight: 1.15, ...(ghost ? GHOST_CELL : {}) }}>
               <Typography sx={{
                 fontSize: TYPE_SCALE.meta, fontWeight: c.started ? 800 : 600,
                 fontVariantNumeric: 'tabular-nums',
@@ -119,10 +129,9 @@ export default function PitchingUsage({
         }}
       />
       <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', pt: 1, lineHeight: 1.5 }}>
-        Pitches thrown over innings pitched, oldest to newest. The number beside each name is their
-        total across these {games.length} games ({totalPitches} staff-wide). <b>Bold</b> started;
-        <Box component="span" sx={{ color: GRID_FLAG, fontWeight: 900 }}> *</Box> came back on
-        one day of rest or less.
+        <b>Bold</b>: started.{' '}
+        <Box component="span" sx={{ color: GRID_FLAG, fontWeight: 900 }}>*</Box>: one day of rest or less.
+        Beside each name: total pitches ({ghost ? <TextGhost>0,000</TextGhost> : totalPitches.toLocaleString('en-US')} for the staff).
       </Typography>
     </SectionCard>
   )

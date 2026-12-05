@@ -351,7 +351,9 @@ export function formatSpecStat(key: TeamSpecKey, value: number): string {
     case 'contact':
     case 'eye':
     case 'speed':   return `${(value * 100).toFixed(1)}%`
-    case 'arms':    return value.toFixed(2)
+    // One decimal, as every K/7 on the site prints it: the team page showed this beside its own
+    // K/7 tile, 4.50 over 4.5 for the same number.
+    case 'arms':    return value.toFixed(1)
     case 'glove':   return value.toFixed(2)
   }
 }
