@@ -80,6 +80,10 @@ const HIT_NAMES: Record<string, string> = {
   pa: 'Plate appearances', ab: 'At-bats', g: 'Games', lob: 'Runners left on base',
   pPerPa: 'Pitches seen per plate appearance', swingPct: 'Share of pitches swung at',
   whiffPct: 'Swings that missed',
+  rispPa: 'Plate appearances with a runner in scoring position', rispAvg: 'Batting average with runners in scoring position',
+  rispOps: 'OPS with runners in scoring position', r3: 'Runner on third, fewer than two out',
+  r3s: 'Runner on third, fewer than two out: scored', r3Pct: 'Runner on third, fewer than two out: share scored',
+  rbi2: 'RBI with two out',
 }
 const PIT_NAMES: Record<string, string> = {
   era: 'Earned run average', whip: 'Walks + hits per inning', eraPlus: 'ERA vs the league',

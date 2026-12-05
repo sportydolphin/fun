@@ -92,6 +92,8 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
       'avg', 'obp', 'slg', 'ops', 'tb', 'gdp', 'hbp', 'sh', 'sf', 'ibb', 'lob'],
     advanced: ['pa', 'bbPct', 'kPct', 'avg', 'obp', 'slg', 'ops', 'opsPlus', 'iso', 'xbh', 'babip',
       'gbPct', 'ldPct', 'fbPct', 'puPct', 'pPerPa', 'swingPct', 'whiffPct', 'sbPct', 'woba', 'wrcPlus'],
+    // LOB is a team column (the Teams board's), and drops out of a player's view with no gap.
+    situational: ['pa', 'rispPa', 'rispAvg', 'rispOps', 'r3', 'r3s', 'r3Pct', 'rbi', 'rbi2', 'gdp', 'lob'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
@@ -119,7 +121,11 @@ export const viewOptions = (side: Side) => viewsFor(side).map(v => ({ value: v, 
 /** A `cols=` value read back: a view's name, or Standard for anything else. */
 /** Where a view opens when the sort is not in it: the side's headline where the view has it, or
  *  this. Situational has no ERA, and a sort the view cannot show bounces the reader back out. */
-export const VIEW_HEAD: Partial<Record<View, string>> = { situational: 'loOnPct' }
+const VIEW_HEAD: Partial<Record<Side, Partial<Record<View, string>>>> = {
+  hitting: { situational: 'rispOps' },
+  pitching: { situational: 'loOnPct' },
+}
+export const viewHead = (side: Side, view: View): string | undefined => VIEW_HEAD[side]?.[view]
 export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'
 // THE SIDE OF THE GAME IS ONE SWITCH, on every board, in the same place, with all three sides in it.
 // Fielding was a board in the tab row until Oct 2026 while Hitting and Pitching were this switch,

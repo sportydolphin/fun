@@ -41,10 +41,11 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, VIEW_HEAD, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
+import { axesOf, viewHead, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
+import { situationalCounts } from '../derive/situational'
 import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentGames } from '../derive/recent'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
@@ -392,9 +393,12 @@ export default function WpblStatsView({
   }), [chartsEveryone, chartsClub])
   // `defaultSort` validates the key it is handed and falls back to the board's own default, so
   // a stale or hand-edited ?sort= lands on a sensible column rather than an empty sort.
-  const [sortKey, setSortKey] = useState(() => defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).key)
-  const [sortAsc, setSortAsc] = useState(
-    () => fromUrl.sortAsc ?? defaultSort(side, fromUrl.sortKey ?? focus?.sortKey).asc)
+  // A link that names a view and no sort (`?cols=situational`) opens on that view's own headline:
+  // the side's would not be in it, and the board would fall back to Standard to show it.
+  const openSort = fromUrl.sortKey ?? focus?.sortKey
+    ?? (fromUrl.view && !inView(side, fromUrl.view, defaultSort(side).key) ? viewHead(side, fromUrl.view) : undefined)
+  const [sortKey, setSortKey] = useState(() => defaultSort(side, openSort).key)
+  const [sortAsc, setSortAsc] = useState(() => fromUrl.sortAsc ?? defaultSort(side, openSort).asc)
   // On the address as `cols=advanced` (or `relief`, `situational`), and it follows the sort as well:
   // a link sorted by wRC+ opens on Advanced because that is the only view with wRC+ in it.
   const [view, setView] = useState<View>(() => viewFor(side, sortKey, fromUrl.view ?? 'standard'))
@@ -408,7 +412,8 @@ export default function WpblStatsView({
     setView(v)
     if (!inView(side, v, sortKey)) {
       const head = defaultSort(side)
-      const next = inView(side, v, head.key) || !VIEW_HEAD[v] ? head : defaultSort(side, VIEW_HEAD[v])
+      const to = viewHead(side, v)
+      const next = inView(side, v, head.key) || !to ? head : defaultSort(side, to)
       setSortKey(next.key); setSortAsc(next.asc)
     }
   }
@@ -546,9 +551,12 @@ export default function WpblStatsView({
   // take that pick, and Fielding's play-log columns (range, throw-outs) dash there.
   // The Advanced view's batted-ball shares (GB%, LD%, FB%, PU%) are counted off the plays too, so on
   // the lines path it reads them as well; the stored rows carry the counts.
-  const needPlays = !everySeason && !rvPlays && storedSettled && (!storedCurrent || recentN != null)
+  // A team's Situational row is the one play-log count no stored row carries (the rows are players'),
+  // so the Teams board reads the plays for it whatever the stored seasons say.
+  const teamPlays = source === 'season' && mode === 'teams' && view === 'situational'
+  const needPlays = !everySeason && !rvPlays && storedSettled && (teamPlays || ((!storedCurrent || recentN != null)
     && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view !== 'standard'
-      || (source === 'charts' && side === 'pitching'))
+      || (source === 'charts' && side === 'pitching'))))
   useEffect(() => {
     if (!needPlays) return
     let cancelled = false
@@ -604,6 +612,10 @@ export default function WpblStatsView({
   const counts = useMemo(
     () => (stored || !rvPlays?.length ? null : playCountsBy(rvPlays, games, scope)),
     [stored, rvPlays, games, scope])
+  // Each team's plate appearances with runners on, for the Teams board's Situational view.
+  const teamSitu = useMemo(
+    () => (teamPlays && side === 'hitting' && rvPlays?.length ? situationalCounts(rvPlays, games, scope).team : null),
+    [teamPlays, side, rvPlays, games, scope])
   // A last-N cut: each player's own last N games, from the lines and the plays whatever the stored rows say.
   const recentKeep = useMemo(() => (recentN == null ? null : {
     batting: recentGameIds(lines.batting, games, recentN), pitching: recentGameIds(lines.pitching, games, recentN),
@@ -942,8 +954,8 @@ export default function WpblStatsView({
   const builtRows = useMemo<Row[]>(() => buildRows({
     mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId,
     qualified, qual, activeCol, sortAsc, onOpenPlayer: openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope,
-    positionIndex, pos: posOn, teamDp, armCs, fieldOutsBy, roster: rosterOn, rosterStatuses: rosterMap,
-  }), [mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
+    positionIndex, pos: posOn, teamDp, armCs, fieldOutsBy, roster: rosterOn, rosterStatuses: rosterMap, teamSitu,
+  }), [teamSitu, mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
   // THE LIST DROPS A ROW WITH NO NUMBER FOR ITS ONE STAT. It shows that stat alone, so a pitcher
   // with no WAR was a name beside a dash, and with ten of them the board's tail was a column of
   // dashes. The table keeps them: there the row has fifteen other columns to read.
