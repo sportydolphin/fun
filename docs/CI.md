@@ -358,24 +358,26 @@ that fails first, because it holds steady between runs where paint times move by
 from "/" or the tap to the field is printed but not judged: on the replay it moves too much between
 runs to fail on.
 
-**Reported on a pull request, failed at night** (Dec 4, 2026). On a pull request the three engines
-run with `--timing-advisory`: a key over budget on both tries does not fail the step or `layout`.
+**Reported on a pull request, failed at night** (Dec 4, 2026). On a pull request Chrome runs
+with `--timing-advisory`: a key over budget on both tries does not fail the step or `layout`.
 Every key goes into the job summary, the ones over into `search-speed.md`, and the `search speed
 report` job posts that as one comment on the pull request, edited on each run (it says so when a
 later run is back within budget). What no runner explains still fails there: a phrase with no rows,
 a pick never ready, an error, a read missing from the fixture. Every night at 09:20 UTC
-`search-speed.yml` runs the same three engines on `main` without the flag, judged the same way (over
+`search-speed.yml` runs Chrome, Firefox and WebKit on `main` without the flag, judged the same way (over
 on both tries), and a red run pages the owner through `workflow-failure-alert`. The 60 pull request
 runs of Dec 2 to 4 had 47 red attempts: 25 a search-speed step (17 of them nothing else, nearly all
 WebKit, which measured the same keys at a tenth of the time on the rerun), 10 the canceled-run red
 (above, "The gate"), 10 another sweep pass, 2 `check`. Each search-speed one held a pull request 20
-minutes for a rerun. Budgets are unchanged; a key over in the comment is still worth a look before
+minutes for a rerun. Firefox and WebKit left pull requests on Dec 5, 2026: as a report that
+never failed, they were 7.5 of `layout extras`' 19 minutes, the longest job in the run, so every
+search pull request waited on them; they run only at night now. Budgets are unchanged; a key over in the comment is still worth a look before
 merging, and the nightly run is where it becomes a failure.
 
 **Only when search changed** (Dec 4, 2026). The `changes` job sets `search` for a pull request
 that touches a file under `src/` named for search, finder, palette or glossary, `src/App.tsx`, the
-sweep or its fixtures, `package.json`, the lockfile or `vite.config.js`; otherwise the three speed
-steps skip and the box's states still run. They took about 10 of `layout extras`' 17 minutes, the
+sweep or its fixtures, `package.json`, the lockfile or `vite.config.js`; otherwise the speed
+step skips and the box's states still run. They took about 10 of `layout extras`' 17 minutes, the
 longest job in the run. A push to `main` always measures when it sweeps, which catches a reader's
 helper whose name the list misses. To measure a pull request the list skips, touch a file it names.
 
