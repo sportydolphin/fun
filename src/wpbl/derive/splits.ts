@@ -68,7 +68,12 @@ export function splitRates(s: SplitLine): { avg: number | null; obp: number | nu
   return { avg, obp, slg, ops: obp != null && slg != null ? obp + slg : null }
 }
 
-interface Def { key: string; label: string; test: (l: PlateAppearanceLine, stood: string | null) => boolean }
+interface Def {
+  key: string
+  label: string
+  /** `at` is the pitcher's place in their own game, given for a pitcher's splits only. */
+  test: (l: PlateAppearanceLine, stood: string | null, at?: MoundAt) => boolean
+}
 
 const handDefs = (side: SplitSide): Def[] => side === 'batting'
   ? [
@@ -120,6 +125,53 @@ export interface SpotLine {
   sh: number
 }
 
+/** Where a pitcher stood in their own game when a plate appearance began. */
+interface MoundAt { faced: number; thrown: number }
+
+/**
+ * Times through the order, as the times this pitcher had faced this batter in the game, this one
+ * included; and pitches thrown before it began. Both are read off the pitcher's own plate
+ * appearances, which are every plate appearance they pitched in, so nothing else is needed. A
+ * plate appearance with no pitch sequence adds nothing to the count, so a log that lost one reads
+ * low rather than inventing pitches.
+ */
+function mound(pas: readonly PlateAppearanceLine[]): Map<string, MoundAt> {
+  const byGame = new Map<string, PlateAppearanceLine[]>()
+  for (const l of pas) {
+    let a = byGame.get(l.game_id)
+    if (!a) byGame.set(l.game_id, a = [])
+    a.push(l)
+  }
+  const out = new Map<string, MoundAt>()
+  for (const a of byGame.values()) {
+    a.sort((x, y) => x.sequence - y.sequence)
+    const seen = new Map<string, number>()
+    let thrown = 0
+    for (const l of a) {
+      const who = l.batter_id ?? `?${l.sequence}`
+      const faced = (seen.get(who) ?? 0) + 1
+      seen.set(who, faced)
+      out.set(l.id, { faced, thrown })
+      thrown += l.pitches
+    }
+  }
+  return out
+}
+
+// In 25s, stopping at 76+: with starters averaging three and a half innings, a bucket past 100
+// would hold a handful of plate appearances all season.
+const TIMES_THROUGH: Def[] = [
+  { key: 'tto1', label: '1st time', test: (_l, _h, m) => m?.faced === 1 },
+  { key: 'tto2', label: '2nd time', test: (_l, _h, m) => m?.faced === 2 },
+  { key: 'tto3', label: '3rd time+', test: (_l, _h, m) => (m?.faced ?? 0) >= 3 },
+]
+const PITCH_COUNT: Def[] = [
+  { key: 'pc1', label: 'Pitches 1–25', test: (_l, _h, m) => m != null && m.thrown < 25 },
+  { key: 'pc2', label: 'Pitches 26–50', test: (_l, _h, m) => m != null && m.thrown >= 25 && m.thrown < 50 },
+  { key: 'pc3', label: 'Pitches 51–75', test: (_l, _h, m) => m != null && m.thrown >= 50 && m.thrown < 75 },
+  { key: 'pc4', label: 'Pitches 76+', test: (_l, _h, m) => m != null && m.thrown >= 75 },
+]
+
 /**
  * The split groups for one player's plate appearances.
  *
@@ -143,9 +195,13 @@ export function playerSplits(
     { key: 'count', label: 'Count', defs: COUNT },
     { key: 'inning', label: 'Inning', defs: INNING },
   ]
+  if (side === 'pitching') {
+    groups.push({ key: 'tto', label: 'Times through', defs: TIMES_THROUGH }, { key: 'pitches', label: 'Pitch count', defs: PITCH_COUNT })
+  }
   const out: SplitGroup[] = groups.map(g => ({
     key: g.key, label: g.label, rows: g.defs.map(d => ({ key: d.key, label: d.label, line: empty() })),
   }))
+  const at = side === 'pitching' ? mound(pas) : null
   for (const l of pas) {
     const arm = handOf(l.pitcher_id, 'throws')
     let other: string | null
@@ -155,7 +211,7 @@ export function playerSplits(
       other = bats === 'S' ? (arm === 'L' ? 'R' : arm === 'R' ? 'L' : null) : bats
     }
     groups.forEach((g, gi) => g.defs.forEach((d, di) => {
-      if (d.test(l, other)) addPa(out[gi].rows[di].line, l)
+      if (d.test(l, other, at?.get(l.id))) addPa(out[gi].rows[di].line, l)
     }))
   }
   if (side === 'batting') {
