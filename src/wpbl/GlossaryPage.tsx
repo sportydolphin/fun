@@ -44,7 +44,7 @@ const GROUPS: { key: string; label: string; keys: string[] }[] = [
   {
     key: 'pitching', label: 'Pitching',
     keys: ['ERA', 'ERA+', 'FIP', 'WHIP', 'W-L', 'SV', 'IP', 'ER', 'BF', 'GS', 'K/7', 'K/9', 'HR/7',
-      'HR/9', 'K/BB', 'K%', 'BB%', 'K-BB%', 'Strike%', 'F-Strike%', 'SwStr%', 'Putaway%', 'BABIP', 'LOB%', 'WPA', 'pLI', 'gmLI', 'IR', 'IR-S%', 'WP', 'BK', 'P', 'DEC'],
+      'HR/9', 'K/BB', 'K%', 'BB%', 'K-BB%', 'Strike%', 'F-Strike%', 'P/PA', 'Whiff%', 'CSW%', 'SwStr%', 'Putaway%', 'BABIP', 'LOB%', 'WPA', 'pLI', 'gmLI', 'IR', 'IR-S%', 'WP', 'BK', 'P', 'DEC'],
   },
   {
     key: 'fielding', label: 'Fielding',

@@ -55,8 +55,10 @@ const LEADER_FLD_COLS = [...FLD_COLS, FLD_RANGE_COL]
 
 /** The Leaders board on whichever side is showing, or that side's skeleton until its read lands. */
 export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeasons, hitCols, pitCols, qual,
-  onOpenPlayer, seeAll, seeAllHref }: {
+  onOpenPlayer, seeAll, seeAllHref, waiting = false }: {
   side: Side
+  /** The hitting and pitching cards wait on the lines (a last-N cut, which the stored seasons cannot answer). */
+  waiting?: boolean
   valueSeasons: PlayerValueSeason<WpblPlayer>[] | null
   fielding: WpblFieldingLine[] | null
   linesIn: boolean
@@ -86,6 +88,8 @@ export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeaso
             <LeadersBoard side="fielding" cols={LEADER_FLD_COLS} seasons={leaderSeasons.fielding} qual={qual}
               onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
           )
+        ) : waiting ? (
+          <LeadersBoardSkeleton side={side} />
         ) : side === 'hitting' ? (
           <LeadersBoard side="hitting" cols={hitCols} seasons={leaderSeasons.batting} qual={qual}
             onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />

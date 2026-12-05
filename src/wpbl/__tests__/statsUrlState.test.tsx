@@ -111,6 +111,22 @@ describe('the stats view in the address bar', () => {
     expect(url()).toBe('/wpbl/stats?board=players&games=post')
   })
 
+  // A last-N link keeps its cut on the boards that take it, and a board that cannot take it does not
+  // write it back: the address says what the board shows.
+  it('keeps a last 5 games link on Players, and writes none on Teams', async () => {
+    at('/wpbl/stats?board=players&games=last5')
+    draw()
+    await screen.findByText('Hitting')
+    expect(url()).toBe('/wpbl/stats?board=players&games=last5')
+  })
+
+  it('writes no last-N cut on a board that cannot take it', async () => {
+    at('/wpbl/stats?board=teams&games=last10')
+    draw()
+    await screen.findByText('Hitting')
+    expect(url()).toBe('/wpbl/stats?board=teams')
+  })
+
   it('opens on Leaders at a bare address', async () => {
     draw()
     // This harness has no games, so every card is empty, and only the Leaders board says this.

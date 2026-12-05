@@ -25,6 +25,36 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.311.0',
+    date:    '2026-12-04',
+    changes: [
+      {
+        short: 'WPBL Stats: pitch-by-pitch columns',
+        full:  'Advanced has P/PA, Swing% and Whiff% for hitters, and P/PA, Whiff% and CSW% for pitchers, all from the play-by-play. CSW% is called strikes and whiffs over pitches.',
+      },
+      {
+        short: 'WPBL Stats: inherited runners',
+        full:  'Pitching Advanced has IR and IRS%: runners on base when a reliever came in, and the share of them who scored.',
+      },
+      {
+        short: 'WPBL Stats: last 5 and last 10 games',
+        full:  'The season menu on Players and Leaders has Last 5 games and Last 10 games: each player\'s own latest games, with the rate-title bar scaled to match.',
+      },
+      {
+        short: 'WPBL Stats: expected record',
+        full:  'The Teams board has Pyth W-L, the record a team\'s runs scored and allowed predict, and W − Pyth, how far the real record is from it.',
+      },
+      {
+        short: 'WPBL Charts: Strike% vs Whiff%',
+        full:  'A new pitcher chart: strikes over pitches against swings and misses over swings.',
+      },
+      {
+        short: 'WPBL players: against the league',
+        full:  'Each player page has a chart with the player in color and the qualified regulars in gray: OBP vs SLG for hitters, K% vs BB% for pitchers.',
+      },
+    ],
+  },
+  {
     version: '1.310.0',
     date:    '2026-12-04',
     changes: [

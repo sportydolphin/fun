@@ -104,6 +104,7 @@ export const STAT_TERMS: GlossaryTerms = {
   'Contact%': { full: 'Contact rate', plain: 'Share of swings that hit the ball, foul or fair.' },
   'Whiff%': { full: 'Whiff rate', plain: 'Share of swings that miss. For a pitcher, higher is better.' },
   'SwStr%': { full: 'Swinging strike rate', plain: 'Swings and misses over all pitches, not just swings. For a pitcher, higher is better.' },
+  'CSW%': { full: 'Called strikes plus whiffs', plain: 'Called and swinging strikes over every pitch: the strikes a pitcher got without the ball in play. Higher is better.' },
   'CStr%': { full: 'Called strike rate', plain: 'Strikes taken without a swing, over every pitch. For a hitter, a high one means watching hittable pitches go by.' },
   // The same stat as STR%, which is the Stats column's shorter label. One row on the glossary page.
   'Strike%': { full: 'Strike rate', plain: 'Strikes over pitches thrown: called, swinging, fouls and balls in play.', also: ['STR%'] },

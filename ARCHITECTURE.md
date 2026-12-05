@@ -226,6 +226,13 @@ flowchart LR
   stored season rows (`batted` on the counts, version 7) and the lines path alike; the season job
   reads `wpbl_play_details` through the same join (`src/wpbl/playDetails.ts`), and the stamp view
   covers its columns, never `resolved_at`, which every resolver run rewrites.
+  **Every play-log count in one place** (Dec 4, 2026): [`derive/playCounts.ts`](src/wpbl/derive/playCounts.ts)
+  lays the batted balls, the pitch mix ([`derive/pitchMix.ts`](src/wpbl/derive/pitchMix.ts): P/PA,
+  Swing%, Whiff%, CSW%, off `readSequence`) and inherited runners (IR, IRS%) on a season for the job
+  (`mix` and `inherited` on the counts, version 9), StatsView's lines path and `searchAnswers.ts`
+  alike. The Players and Leaders boards' Last 5 / Last 10 games (`?games=last5`,
+  [`derive/recent.ts`](src/wpbl/derive/recent.ts)) always take the lines path, with `keep` cutting the
+  counts to each player's own games.
   **Who stood where** (Dec 4, 2026): `defenseIndex` in [`derive/fielding.ts`](src/wpbl/derive/fielding.ts)
   replays each team-game's defense from the box score's starting positions and the log's
   substitution rows, matching the log's spellings to the sheet loosely (`sheetMatcher` in

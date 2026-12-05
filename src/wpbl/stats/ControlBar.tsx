@@ -19,7 +19,7 @@ import type { RosterControl } from './shared'
 /** Which board, which side, and how to cut it: the board rows and the pinned control bar under them. */
 export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, analysisBoards, source, isNarrow,
   stuckMarkRef, barRef, barStuck, mode, side, pickSide, hasViews, view, switchView, canFilter, sheetOpen,
-  setSheetOpen, activeCol, filtersSet, hasPostseason, overall, scope, setScope, teamId, teamChips, filterTeam,
+  setSheetOpen, activeCol, filtersSet, hasPostseason, overall, scope, setScope, recentOk = false, teamId, teamChips, filterTeam,
   qualified, toggleQualified, pos, posChoices, filterPos, roster = null, allSeasons = false, multiSeason = false }: {
   newBoards?: ReadonlySet<string>
   activeBoard: string
@@ -44,8 +44,11 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   filtersSet: boolean
   hasPostseason: boolean
   overall: boolean
-  scope: SeasonScope
-  setScope: (s: SeasonScope) => void
+  /** The season slice, or a last-N cut (`last5`), as one control. */
+  scope: SeasonScope | `last${number}`
+  setScope: (s: string) => void
+  /** The board on screen takes a last-N cut (Players and Leaders, hitting and pitching). */
+  recentOk?: boolean
   teamId: string | null
   teamChips: WpblTeam[]
   filterTeam: (id: string | null) => void
@@ -79,6 +82,29 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   const takesSlice = source === 'leaders' || source === 'season' || source === 'bests' || source === 'find'
   const scopeOff = !takesSlice || overall
   const scopeHint = !takesSlice ? 'Leaders, Players, Teams, Bests and Find only' : overall ? 'Regular season only' : undefined
+  // A last-N cut is a cut of the regular season, so the season chips read Regular season under it.
+  const recent = scope.startsWith('last') ? scope : null
+  const seasonSlice = recent ? 'regular' : scope
+  // THE LAST-N CUT IS THE REGULAR SEASON CHIP'S MENU, where the board takes one: a cut of the regular
+  // season, and the same width as the chip it replaces. Two more chips, or a select of its own, made
+  // the Players row too wide at 1440, and it folded the slice, the teams and then every filter.
+  const recentOptions = [{ value: 'last5', label: 'Last 5 games' }, { value: 'last10', label: 'Last 10 games' }]
+  const regularMenu = (
+    <FilterSelect
+      value={recent ?? 'regular'}
+      // Closed, "Season" beside Playoffs and Both, which is what it is there and the room the menu's
+      // caret needs; "Regular season" in the list, and closed when there are no playoffs beside it.
+      options={[{ value: 'regular', label: 'Regular season', shown: hasPostseason ? 'Season' : undefined }, ...recentOptions]}
+      onChange={v => setScope(v)}
+      active={seasonSlice === 'regular'}
+      ariaLabel="Regular season games"
+      fitChoice
+    />
+  )
+  // Drawn wherever the row can take a cut, so the Players and Leaders rows do not lose a control
+  // between a side that takes the cut and one that does not; the playoff chips once there are playoffs.
+  const drawSlice = hasPostseason || (source === 'season' && mode === 'players') || source === 'leaders'
+  const shownScopes = SCOPES.filter(([k]) => hasPostseason || k === 'regular')
   /* ROW ONE: WHICH BOARD. One row of underline tabs, because that is what they are:
       tapping one replaces the screen. Drawn differently from the team filter and the
       qualified toggle on purpose, so a different page and a filter on this one never
@@ -269,22 +295,23 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             take the slice: removed instead, the desktop bar reflowed every time the side or the board
             changed (Nov 7, 2026 audit). Overall is the regular season's, so that chip stays lit. */}
         {/* A select when the row is short of room, after the teams have already given way. */}
-        {hasPostseason && !isNarrow && (
+        {drawSlice && !isNarrow && (
           <Box ref={slotRef(1)} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
-            {fits[1] ? SCOPES.map(([k, label]) => (
+            {fits[1] ? shownScopes.map(([k, label]) => k === 'regular' && recentOk ? <Box key={k} sx={{ display: 'contents' }}>{regularMenu}</Box> : (
               /* "Both" rather than "All", which is what this option is: the team filter sitting
                   immediately to its right already has an "All" chip, and two chips reading All
                   side by side in one row is a coin toss about which one a tap changes. */
-              <Chip key={k} active={takesSlice && (overall ? k === 'regular' : scope === k)} onClick={() => setScope(k)}
+              <Chip key={k} active={takesSlice && (overall ? k === 'regular' : seasonSlice === k)} onClick={() => setScope(k)}
                 disabled={scopeOff} hint={scopeHint}>
                 {label}
               </Chip>
             )) : (
               <FilterSelect
-                value={overall || !takesSlice ? 'regular' : scope}
-                options={SCOPES.map(([value, label]) => ({ value, label }))}
-                onChange={v => setScope(v as SeasonScope)}
-                active={!scopeOff && scope !== 'regular'}
+                value={overall || !takesSlice ? 'regular' : recentOk && recent ? recent : seasonSlice}
+                options={[shownScopes[0], ...(recentOk ? recentOptions.map(o => [o.value, o.label] as const) : []), ...shownScopes.slice(1)]
+                  .map(([value, label]) => ({ value, label }))}
+                onChange={v => setScope(v)}
+                active={!scopeOff && seasonSlice !== 'regular'}
                 disabled={scopeOff}
                 hint={scopeHint}
                 ariaLabel="Season slice"

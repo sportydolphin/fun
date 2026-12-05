@@ -198,8 +198,8 @@ export function FieldingLine({ ft, positions, bare = false }: {
 }
 
 /**
- * Her line against each opponent she has faced from one side of the plate: pitchers when she
- * bats, batters when she pitches. What four teams make possible and a thirty-team league does
+ * A player's line against each opponent faced from one side of the plate: pitchers when
+ * batting, batters when pitching. What four teams make possible and a thirty-team league does
  * not, since the same hitter sees the same pitcher across a whole season.
  *
  * DRAWN AS THE GAME LOG IS, in its own header, cell and zebra styles, because it sits directly

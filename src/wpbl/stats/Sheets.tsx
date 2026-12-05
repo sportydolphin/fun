@@ -206,7 +206,7 @@ export function StatsSheet({ tab, onTab, side, sort, filter, filtersSet, onClose
 //
 // Rows rather than tiles: there are only seven, and a team wants its badge and its whole name
 // rather than three letters.
-export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, roster = null, qualified, onQualified, scope, onScope, season, seasons, onSeason, offerAll = false, showWho, showQualified = true, bar }: {
+export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, roster = null, qualified, onQualified, scope, onScope, hasPostseason = true, recentOk = false, season, seasons, onSeason, offerAll = false, showWho, showQualified = true, bar }: {
   teams: WpblTeam[]
   teamId: string | null
   onTeam: (id: string | null) => void
@@ -220,8 +220,11 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
   onQualified: () => void
   /** Null when no postseason game has finished, which is when the choice does not exist yet
    *  rather than when it is set to the regular season. */
-  scope: SeasonScope | null
-  onScope: (s: SeasonScope) => void
+  scope: SeasonScope | `last${number}` | null
+  onScope: (s: string) => void
+  /** Whether Playoffs and Both are offered, and the last-N cuts (StatsView's `recentOkHere`). */
+  hasPostseason?: boolean
+  recentOk?: boolean
   /** Null with one season on record, when there is no year to choose; `'all'` for every season. */
   season: number | 'all' | null
   seasons: number[]
@@ -255,10 +258,12 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
         <SheetGroup title="Games">
           <Box sx={rows}>
             <OptionRow label="Regular season" on={scope === 'regular'} onClick={() => onScope('regular')} />
-            <OptionRow label="Playoffs" on={scope === 'postseason'} onClick={() => onScope('postseason')} />
+            {recentOk && <OptionRow label="Last 5 games" on={scope === 'last5'} onClick={() => onScope('last5')} />}
+            {recentOk && <OptionRow label="Last 10 games" on={scope === 'last10'} onClick={() => onScope('last10')} />}
+            {hasPostseason && <OptionRow label="Playoffs" on={scope === 'postseason'} onClick={() => onScope('postseason')} />}
             {/* "Both" rather than "All": the team group below opens on "All teams", and two
                 rows reading All in one sheet is a coin toss about which one a tap changes. */}
-            <OptionRow label="Both" on={scope === 'all'} onClick={() => onScope('all')} />
+            {hasPostseason && <OptionRow label="Both" on={scope === 'all'} onClick={() => onScope('all')} />}
           </Box>
         </SheetGroup>
       )}

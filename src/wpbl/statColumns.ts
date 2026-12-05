@@ -43,6 +43,12 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   { key: 'ldPct', label: 'LD%', value: t => t.ldPct, display: t => fmtPct(t.ldPct), rate: true },
   { key: 'fbPct', label: 'FB%', value: t => t.fbPct, display: t => fmtPct(t.fbPct), rate: true },
   { key: 'puPct', label: 'PU%', value: t => t.puPct, display: t => fmtPct(t.puPct), rate: true },
+  // What the hitter did with the pitches, off the play log's sequences (`PitchMix` in stats.ts), the
+  // Pitch by pitch board's counts. Qualified hitters ran 2.88 to 4.52 pitches a trip and 2% to 24%
+  // whiffs in the 2026 regular season, a spread the slash line cannot show. A dash where the plays are not on hand.
+  { key: 'pPerPa', label: 'P/PA', value: t => t.pPerPa, display: t => fmtTwo(t.pPerPa), rate: true },
+  { key: 'swingPct', label: 'Swing%', value: t => t.swingPct, display: t => fmtPct(t.swingPct), rate: true },
+  { key: 'whiffPct', label: 'Whiff%', value: t => t.whiffPct, display: t => fmtPct(t.whiffPct), rate: true, lowerBetter: true },
   { key: 'hr',  label: 'HR',  value: t => t.hr },
   { key: 'rbi', label: 'RBI', value: t => t.rbi },
   { key: 'r',   label: 'R',   value: t => t.r },
@@ -118,6 +124,17 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'ldPct', label: 'LD%', value: t => t.ldPct, display: t => fmtPct(t.ldPct), rate: true },
   { key: 'fbPct', label: 'FB%', value: t => t.fbPct, display: t => fmtPct(t.fbPct), rate: true },
   { key: 'puPct', label: 'PU%', value: t => t.puPct, display: t => fmtPct(t.puPct), rate: true },
+  // Pitches per batter from the box score's own count. Whiff% and CSW% from the play log's
+  // sequences, as on the hitting side: the misses a pitcher drew, and the strikes they took without a
+  // ball in play (called plus swinging), the best single read of stuff and command together.
+  { key: 'pPerBf', label: 'P/PA', value: t => t.pPerBf, display: t => fmtTwo(t.pPerBf), rate: true, lowerBetter: true },
+  { key: 'whiffPct', label: 'Whiff%', value: t => t.whiffPct, display: t => fmtPct(t.whiffPct), rate: true },
+  { key: 'cswPct', label: 'CSW%', value: t => t.cswPct, display: t => fmtPct(t.cswPct), rate: true },
+  // Inherited runners, a reliever's half of the runs ERA charges to someone else (derive/inherited.ts).
+  // Overall has them too; here they sit with the rest of a pitcher's line, where a reader looking at
+  // relievers is, in a league that used 2.9 pitchers a team a game in 2026.
+  { key: 'ir', label: 'IR', value: t => t.ir, display: t => (t.ir == null ? '—' : String(t.ir)) },
+  { key: 'irsPct', label: 'IR-S%', value: t => t.irsPct, display: t => fmtPct(t.irsPct), rate: true, lowerBetter: true },
   { key: 'bf',   label: 'BF',   value: t => t.bf },
   { key: 'p',    label: 'P',    value: t => t.pitches },
   { key: 'gs',   label: 'GS',   value: t => t.gs },

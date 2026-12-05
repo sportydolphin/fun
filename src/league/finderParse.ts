@@ -213,6 +213,9 @@ addRank({ overall: 'wpa' }, 'wpa', 'win probability added')
 // spelling as one word); BB/9 is BB%, which the table keeps in its place on purpose (stats.ts, `hr9`).
 addRank({ hitting: 'sbPct' }, 'sb%', 'sb pct', 'stolen base percentage', 'stolen base pct', 'stolen base success rate', 'sb success rate', 'steal success rate', 'steal percentage', 'success rate stealing')
 addRank({ pitching: 'strikePct' }, 'strike%', 'str%', 'strike pct', 'strike percentage', 'strike rate', 'strikes thrown percentage')
+// CSW% (Dec 2026), a Pitching table column the Pitch by pitch board does not have, so its words rank
+// the table. Whiff%, Swing% and P/PA keep reaching that board (searchPitchRates.ts).
+addRank({ pitching: 'cswPct' }, 'csw%', 'csw', 'csw pct', 'csw rate', 'called strikes plus whiffs', 'called plus swinging strike rate')
 addRank({ pitching: 'kbbPct' }, 'k-bb%', 'k bb%', 'k minus bb', 'k-bb')
 addRank({ pitching: 'k9' }, 'kpernine', 'strikeouts per inning')
 addRank({ pitching: 'hr9' }, 'hrpernine')
@@ -267,7 +270,7 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   ibb: { label: 'intentional walks', rate: false }, pli: { label: 'leverage (pLI)', rate: true }, gmli: { label: 'gmLI', rate: true },
   bsr: { label: 'baserunning runs', rate: false }, fld: { label: 'fielding runs', rate: false },
   batWar: { label: 'position player WAR', rate: false }, pitWar: { label: 'pitching WAR', rate: false },
-  lobPct: { label: 'LOB%', rate: true },
+  lobPct: { label: 'LOB%', rate: true }, cswPct: { label: 'CSW%', rate: true },
   gbPct: { label: 'GB%', rate: true }, ldPct: { label: 'LD%', rate: true }, fbPct: { label: 'FB%', rate: true }, puPct: { label: 'PU%', rate: true }, ir: { label: 'inherited runners', rate: false },
   irsPct: { label: 'IR-S%', rate: true, lowerBetter: ['overall'] },
   bat: { label: 'batting runs', rate: false }, pit: { label: 'pitching runs', rate: false },

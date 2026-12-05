@@ -23,7 +23,8 @@ vi.mock('../api', () => api)
 import { cleanSchedule } from '../gameOver'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
 import { withDetails, type DetailRow } from '../playDetails'
-import { battedBallsBy, withBattedBalls } from '../derive/battedBalls'
+import { playCountsBy, withPlayCounts } from '../derive/playCounts'
+import { aggregatePitchCodes } from '../derive/pitches'
 import { currentSeason, gamesInSeason, inSeason, type SeasonScope } from '../season'
 import { aggregateBatting, aggregatePitching, seasonClubs, type EraBasis } from '../stats'
 import { leagueLine } from '../statColumns'
@@ -119,6 +120,11 @@ describe('stored player seasons', () => {
     expect([...fromStore.batting.values()].some(t => wrc.value(t) != null)).toBe(true)
     const gb = fromStore.columns.pitching.find(c => c.key === 'gbPct')!
     expect([...fromStore.pitching.values()].some(t => gb.value(t) != null)).toBe(true)
+    // And the pitch mix: P/PA, Swing%, Whiff% and CSW% are real on both paths.
+    for (const [side, key] of [['hitting', 'pPerPa'], ['hitting', 'whiffPct'], ['pitching', 'cswPct']] as const) {
+      const col = fromStore.columns[side].find(c => c.key === key)!
+      expect([...(side === 'hitting' ? fromStore.batting : fromStore.pitching).values()].some(t => col.value(t) != null), key).toBe(true)
+    }
   })
 
   it('name the same leader for every ranking, in both directions', () => {
@@ -149,17 +155,60 @@ describe('stored player seasons', () => {
     const byId = <T extends { player: WpblPlayer; totals: unknown }>(xs: T[]) =>
       Object.fromEntries(xs.map(x => [x.player.id, x.totals]))
     for (const scope of ['regular', 'postseason', 'all'] as SeasonScope[]) {
-      // The lines' totals with the plays' batted balls on, as StatsView builds them on the lines path.
-      const b = battedBallsBy(inSeason(plays, schedule, season), games, scope)
+      // The lines' totals with the plays' counts on, as StatsView builds them on the lines path.
+      const c = playCountsBy(inSeason(plays, schedule, season), games, scope)
       expect(byId(view.batting(scope))).toEqual(byId(aggregateBatting(players, cut.batting, games, scope)
-        .map(s => ({ ...s, totals: withBattedBalls(s.totals, b.batting.get(s.player.id)) }))))
+        .map(s => ({ ...s, totals: withPlayCounts(s.totals, c, 'batting', s.player.id) }))))
       expect(byId(view.pitching(scope))).toEqual(byId(aggregatePitching(players, cut.pitching, games, scope)
-        .map(s => ({ ...s, totals: withBattedBalls(s.totals, b.pitching.get(s.player.id)) }))))
+        .map(s => ({ ...s, totals: withPlayCounts(s.totals, c, 'pitching', s.player.id) }))))
       const l = leagueLine(cut.batting, cut.pitching, games, scope)
-      expect(view.league(scope)).toEqual({ batting: withBattedBalls(l.batting, b.league), pitching: withBattedBalls(l.pitching, b.league) })
+      expect(view.league(scope)).toEqual({
+        batting: withPlayCounts(l.batting, c, 'batting', null),
+        pitching: withPlayCounts(l.pitching, c, 'pitching', null),
+      })
     }
     expect(view.batting('postseason').length).toBeGreaterThan(0)
     expect(view.positions).toEqual(buildPositionIndex(cut.batting, games))
+  })
+})
+
+// The table's Whiff% and the Pitch by pitch board's are one division of the same integers.
+describe('the pitch mix', () => {
+  it('matches the Pitch by pitch board for every player with a sequence', () => {
+    const games = gamesInSeason(schedule, season)
+    const board = aggregatePitchCodes(inSeason(plays, schedule, season), players, games, 'regular')
+    const bat = new Map(view.batting('regular').map(s => [s.player.id, s.totals]))
+    const pit = new Map(view.pitching('regular').map(s => [s.player.id, s.totals]))
+    let checked = 0
+    for (const p of board.batters) {
+      const t = p.player && bat.get(p.player.id)
+      if (!t) continue
+      expect([p.name, t.whiffPct, t.swingPct]).toEqual([p.name, p.whiffPct, p.swingPct])
+      expect(t.pPerPa).toBeCloseTo(p.pitches / p.pa, 12)
+      checked++
+    }
+    for (const p of board.pitchers) {
+      const t = p.player && pit.get(p.player.id)
+      if (!t) continue
+      expect([p.name, t.whiffPct]).toEqual([p.name, p.whiffPct])
+      checked++
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+})
+
+// IR on Pitching and IR on Overall are the same walk of the same plays (derive/inherited.ts).
+describe('inherited runners', () => {
+  it('match the Overall side for every pitcher, and are real', () => {
+    const overall = new Map(view.value.map(v => [v.player.id, v.totals]))
+    let inherited = 0
+    for (const s of view.pitching('regular')) {
+      const o = overall.get(s.player.id)
+      expect([s.player.name, s.totals.ir]).toEqual([s.player.name, o?.ir ?? 0])
+      expect([s.player.name, s.totals.irsPct]).toEqual([s.player.name, o?.ir ? (o.irs ?? 0) / o.ir : null])
+      inherited += s.totals.ir ?? 0
+    }
+    expect(inherited).toBeGreaterThan(50)
   })
 })
 

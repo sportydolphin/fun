@@ -1,6 +1,7 @@
 import { caughtStealingPct, fmtPct, fmtRate, type WpblFieldingTotals,
 } from '../stats'
 import type { EraBasis } from '../stats'
+import { pythagenpat } from '../derive/seriesOdds'
 import type { Col } from '../statColumns'
 import { outsToIp } from '../../league/innings'
 import type { Side } from './axes'
@@ -70,6 +71,8 @@ const HIT_NAMES: Record<string, string> = {
   tb: 'Total bases', bb: 'Walks', so: 'Strikeouts', hbp: 'Hit by pitch',
   gdp: 'Grounded into a double play', sf: 'Sacrifice flies', sh: 'Sacrifice bunts',
   pa: 'Plate appearances', ab: 'At-bats', g: 'Games', lob: 'Runners left on base',
+  pPerPa: 'Pitches seen per plate appearance', swingPct: 'Share of pitches swung at',
+  whiffPct: 'Swings that missed',
 }
 const PIT_NAMES: Record<string, string> = {
   era: 'Earned run average', whip: 'Walks + hits per inning', eraPlus: 'ERA vs the league',
@@ -80,6 +83,9 @@ const PIT_NAMES: Record<string, string> = {
   kbbPct: 'Strikeout rate minus walk rate', babip: 'Average allowed on balls in play',
   lobPct: 'Runners stranded', fip: 'Fielding independent pitching', strikePct: 'Share of pitches thrown for strikes',
   bf: 'Batters faced', p: 'Pitches thrown', gs: 'Games started', g: 'Games',
+  pPerBf: 'Pitches per batter faced', whiffPct: 'Swings that missed',
+  cswPct: 'Called and swinging strikes per pitch',
+  ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
@@ -118,6 +124,14 @@ const recordOf = (t: unknown): TeamRecord | undefined => (t as { record?: TeamRe
 /** A true minus, as the board's other signed figures draw it. */
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
+/** The wins a team's runs scored and allowed are worth over its decided games, by Pythagenpat, the
+ *  same expectation the series odds start from (derive/seriesOdds.ts). Pythagenpat rather than a
+ *  fixed exponent because this league scores about 15 runs a game, close to twice MLB. Null before a decided game. */
+export function expectedWins(r: TeamRecord | undefined): number | null {
+  const g = r ? r.w + r.l : 0
+  return r && g > 0 ? pythagenpat(r.rs, r.ra, g) * g : null
+}
+
 export const TEAM_RECORD_COLS: Col<unknown>[] = [
   {
     key: 'teamWl', label: 'W-L',
@@ -132,10 +146,34 @@ export const TEAM_RECORD_COLS: Col<unknown>[] = [
     value: t => { const r = recordOf(t); return r ? r.rs - r.ra : null },
     display: t => { const r = recordOf(t); return r ? signed(r.rs - r.ra) : '—' },
   },
+  // The record the runs say the team earned, and how far the real one is from it. In 2026 LA went
+  // 8–7 while outscored 112–122, runs worth 6.8 wins: the record and the run differential
+  // disagree, and these say by how much. Whole games on W-L, as Baseball-Reference prints it.
+  {
+    key: 'teamPyth', label: 'Pyth W-L',
+    value: t => { const r = recordOf(t), x = expectedWins(r); return r && x != null ? x / (r.w + r.l) : null },
+    display: t => {
+      const r = recordOf(t), x = expectedWins(r)
+      if (!r || x == null) return '—'
+      const w = Math.round(x)
+      return `${w}–${r.w + r.l - w}`
+    },
+  },
+  {
+    key: 'teamLuck', label: 'W − Pyth',
+    value: t => { const r = recordOf(t), x = expectedWins(r); return r && x != null ? r.w - x : null },
+    display: t => {
+      const r = recordOf(t), x = expectedWins(r)
+      if (!r || x == null) return '—'
+      const d = Math.round((r.w - x) * 10) / 10
+      return d > 0 ? `+${d.toFixed(1)}` : d < 0 ? `−${(-d).toFixed(1)}` : '0.0'
+    },
+  },
 ]
 export const TEAM_RECORD_KEYS = new Set(TEAM_RECORD_COLS.map(c => c.key))
 const TEAM_RECORD_NAMES: Record<string, string> = {
   teamWl: 'Wins and losses', teamRs: 'Runs scored', teamRa: 'Runs allowed', teamDiff: 'Run differential',
+  teamPyth: 'Expected record from runs scored and allowed (Pythagenpat)', teamLuck: 'Wins above the expected record',
 }
 
 export function statNames(side: Side, eraBasis: EraBasis): Record<string, string> {

@@ -85,13 +85,13 @@ export const VIEW_ORDER: Record<Side, Record<View, readonly string[]>> = {
     standard: ['g', 'pa', 'ab', 'r', 'h', '2b', '3b', 'hr', 'rbi', 'sb', 'cs', 'bb', 'so',
       'avg', 'obp', 'slg', 'ops', 'tb', 'gdp', 'hbp', 'sh', 'sf', 'ibb', 'lob'],
     advanced: ['pa', 'bbPct', 'kPct', 'avg', 'obp', 'slg', 'ops', 'opsPlus', 'iso', 'xbh', 'babip',
-      'gbPct', 'ldPct', 'fbPct', 'puPct', 'sbPct', 'woba', 'wrcPlus'],
+      'gbPct', 'ldPct', 'fbPct', 'puPct', 'pPerPa', 'swingPct', 'whiffPct', 'sbPct', 'woba', 'wrcPlus'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
       'bk', 'wp', 'bf', 'p', 'whip', 'k9'],
-    advanced: ['ip', 'bf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whip',
-      'babip', 'lobPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'eraPlus', 'era', 'fip'],
+    advanced: ['ip', 'bf', 'pPerBf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whiffPct', 'cswPct', 'whip',
+      'babip', 'lobPct', 'ir', 'irsPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'eraPlus', 'era', 'fip'],
   },
   // One view: twelve columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
@@ -167,7 +167,7 @@ export function viewFor(side: Side, key: string, current: View): View {
 // "unknown" and landed on ERA. Each maps to its `lowerBetter`. A key added to hitCols / pitCols
 // and not here still renders and sorts on click, it just cannot be linked to.
 // A team's record (TEAM_RECORD_COLS), which leads the Teams board on every side but Overall.
-const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false }
+const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
   hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TEAM_RECORD_SORTS },
   pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...TEAM_RECORD_SORTS },
