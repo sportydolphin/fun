@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.312.0',
+    date:    '2026-12-04',
+    changes: [
+      {
+        short: 'WPBL Stats: Relief and Situational views',
+        full:  'Pitching has two more views beside Standard and Advanced. Relief: holds, blown saves, shutdowns and meltdowns. Situational: 1-2-3 innings, leadoff OBP, first-pitch strikes, putaways, three-ball counts, and steals, pickoffs and pickoff throws against.',
+      },
+      {
+        short: 'WPBL Stats: catcher ERA',
+        full:  'The Fielding board has CERA, the ERA of the innings each catcher caught.',
+      },
+      {
+        short: 'WPBL Run value: Best games',
+        full:  'The Run value board ranks single games by wins added, for hitters and pitchers.',
+      },
+      {
+        short: 'WPBL players: more pitching splits',
+        full:  "A pitcher's splits add Times through the order, Pitch count, and Catcher.",
+      },
+    ],
+  },
+  {
     version: '1.311.0',
     date:    '2026-12-04',
     changes: [

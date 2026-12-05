@@ -240,6 +240,16 @@ addRank(both('puPct', 'puPct'), 'pu%', 'pu pct', 'pop up rate', 'pop up percenta
 addRank({ pitching: 'lobPct' }, 'lob%', 'lob pct', 'lob percentage', 'strand rate', 'strand percentage', 'left on base percentage', 'left on base pct')
 addRank({ overall: 'ir' }, 'inherited runners', 'inherited runner', 'ir total')
 addRank({ overall: 'irsPct' }, 'ir-s%', 'irs%', 'ir s%', 'is%', 'inherited runners scored', 'inherited runner scored', 'inherited runners scoring', 'inherited runs scored', 'inherited runners scored percentage', 'inherited score rate')
+// The Pitching table's Relief and Situational views (Dec 2026). "1-2-3 innings", "pickoffs" and
+// "pickoff throws" already count plays in Find, and "first pitch strike rate" and "putaway rate"
+// reach the Pitch by pitch board, so only the figures nothing else answered get words here.
+addRank({ pitching: 'bs' }, 'blown saves', 'blown save')
+addRank({ pitching: 'sd' }, 'shutdowns', 'shutdown appearances')
+addRank({ pitching: 'md' }, 'meltdowns', 'meltdown appearances')
+addRank({ pitching: 'cleanPct' }, '1-2-3 inning rate', '1-2-3 inning percentage', 'clean inning rate')
+addRank({ pitching: 'loOnPct' }, 'leadoff obp', 'lo obp', 'leadoff on base percentage', 'leadoff on base rate')
+addRank({ pitching: 'threeBallPct' }, '3-ball%', 'three ball rate', 'three ball count rate', '3 ball rate')
+addRank({ pitching: 'sbPctA' }, 'sb% against', 'stolen base percentage against', 'steal success against')
 addRank({ overall: 'bat' }, 'batting runs', 'bat runs', 'wraa', 'runs above average batting')
 addRank({ overall: 'pit' }, 'pitching runs', 'pit runs')
 addRank({ overall: 'pos' }, 'positional adjustment', 'position adjustment', 'pos adj', 'positional runs')
@@ -273,6 +283,11 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   lobPct: { label: 'LOB%', rate: true }, cswPct: { label: 'CSW%', rate: true },
   gbPct: { label: 'GB%', rate: true }, ldPct: { label: 'LD%', rate: true }, fbPct: { label: 'FB%', rate: true }, puPct: { label: 'PU%', rate: true }, ir: { label: 'inherited runners', rate: false },
   irsPct: { label: 'IR-S%', rate: true, lowerBetter: ['overall'] },
+  bs: { label: 'blown saves', rate: false, lowerBetter: ['pitching'] }, sd: { label: 'shutdowns', rate: false },
+  md: { label: 'meltdowns', rate: false, lowerBetter: ['pitching'] }, cleanPct: { label: 'clean inning rate', rate: true },
+  loOnPct: { label: 'leadoff OBP', rate: true, lowerBetter: ['pitching'] },
+  threeBallPct: { label: 'three ball rate', rate: true, lowerBetter: ['pitching'] },
+  sbPctA: { label: 'SB% against', rate: true, lowerBetter: ['pitching'] },
   bat: { label: 'batting runs', rate: false }, pit: { label: 'pitching runs', rate: false },
   pos: { label: 'positional adjustment', rate: false }, rng: { label: 'range runs', rate: false },
   err: { label: 'error runs', rate: false }, dp: { label: 'double play runs', rate: false },

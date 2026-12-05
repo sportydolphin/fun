@@ -110,6 +110,18 @@ export const STAT_TERMS: GlossaryTerms = {
   'Strike%': { full: 'Strike rate', plain: 'Strikes over pitches thrown: called, swinging, fouls and balls in play.', also: ['STR%'] },
   'F-Strike%': { full: 'First-pitch strike rate', plain: 'Share of batters whose first pitch was a strike.' },
   'Putaway%': { full: 'Two-strike putaway rate', plain: 'Strikeouts over plate appearances that reached two strikes.' },
+  // The Pitching table's Relief and Situational views (Dec 2026), from the play log (derive/mound.ts).
+  HLD: { full: 'Holds', plain: 'A reliever who comes in with a save chance, gets an out, and leaves with the lead, without finishing the game.' },
+  BS: { full: 'Blown saves', plain: 'A save chance in which the lead was lost, tied or gone, while the reliever pitched. Lower is better.' },
+  SD: { full: 'Shutdowns', plain: 'Relief appearances that added at least 0.06 wins (WPA). FanGraphs’ line.' },
+  MD: { full: 'Meltdowns', plain: 'Relief appearances that cost at least 0.06 wins (WPA). Lower is better.' },
+  '1-2-3': { full: '1-2-3 innings', plain: 'Innings the pitcher began with three up, three down, nobody on and no run.' },
+  '1-2-3%': { full: '1-2-3 inning rate', plain: 'Share of the innings a pitcher began that went 1-2-3.' },
+  'LO OBP': { full: 'Leadoff on-base percentage', plain: 'How often the first batter of an inning the pitcher began reached on a hit, walk or hit by pitch. Lower is better.' },
+  '3-ball%': { full: 'Three-ball rate', plain: 'Share of batters faced who reached a three-ball count. Lower is better.' },
+  PK: { full: 'Pickoffs', plain: 'Runners the pitcher picked off.' },
+  PKT: { full: 'Pickoff throws', plain: 'Throws to a base with a runner on, made or not.' },
+  CERA: { full: 'Catcher ERA', plain: 'The ERA of the innings a catcher caught: earned runs while they were behind the plate, per full game caught. A fact about the staff as much as the catcher.' },
   FIP: { full: 'Fielding independent pitching', plain: 'An ERA built from strikeouts, walks, hit batters and home runs, the outcomes no fielder touches, weighted for this league and scaled to league ERA. A FIP well below the ERA suggests bad luck or poor defense.' },
 }
 

@@ -154,7 +154,7 @@ export interface PitchMixRates {
 }
 
 /** The rates on a pitch mix; all null without one. CSW% is called plus swinging strikes over pitches.
- *  F-Str% and Put-away% are the Pitch by pitch board's (`firstPitchStrike`, `reachedTwoStrikes` in
+ *  F-Strike% and Putaway% are the Pitch by pitch board's (`firstPitchStrike`, `reachedTwoStrikes` in
  *  league/pitches.ts): first-pitch strikes over plate appearances, and strikeouts over the plate
  *  appearances that reached two strikes. 3-ball% is the share that reached a three-ball count. */
 export function pitchMixRates(m: PitchMix | undefined): PitchMixRates {

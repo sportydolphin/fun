@@ -139,10 +139,10 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'ir', label: 'IR', value: t => t.ir, display: t => (t.ir == null ? '—' : String(t.ir)) },
   { key: 'irsPct', label: 'IR-S%', value: t => t.irsPct, display: t => fmtPct(t.irsPct), rate: true, lowerBetter: true },
   // The pitch mix's per-plate-appearance counts (derive/pitchMix.ts), the Pitch by pitch board's own
-  // F-Strike% and Put-away%, and the share of batters taken to three balls: 24% of plate appearances
+  // F-Strike% and Putaway%, and the share of batters taken to three balls: 24% of plate appearances
   // with a sequence in 2026, which makes it the command column this league needs.
-  { key: 'fStrikePct', label: 'F-Str%', value: t => t.fStrikePct, display: t => fmtPct(t.fStrikePct), rate: true },
-  { key: 'putAwayPct', label: 'Put-away%', value: t => t.putAwayPct, display: t => fmtPct(t.putAwayPct), rate: true },
+  { key: 'fStrikePct', label: 'F-Strike%', value: t => t.fStrikePct, display: t => fmtPct(t.fStrikePct), rate: true },
+  { key: 'putAwayPct', label: 'Putaway%', value: t => t.putAwayPct, display: t => fmtPct(t.putAwayPct), rate: true },
   { key: 'threeBallPct', label: '3-ball%', value: t => t.threeBallPct, display: t => fmtPct(t.threeBallPct), rate: true, lowerBetter: true },
   // The mound counts (derive/mound.ts). Innings the pitcher began: 1-2-3 innings and the leadoff
   // batter's on-base rate. Then the running game with them on the mound, and the relief roles.
@@ -152,8 +152,8 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'sbA', label: 'SB', value: t => t.sbA, display: t => count(t.sbA), lowerBetter: true },
   { key: 'csA', label: 'CS', value: t => t.csA, display: t => count(t.csA) },
   { key: 'sbPctA', label: 'SB%', value: t => t.sbPctA, display: t => fmtPct(t.sbPctA), rate: true, lowerBetter: true },
-  { key: 'pko', label: 'PKO', value: t => t.pko, display: t => count(t.pko) },
-  { key: 'po', label: 'PO', value: t => t.po, display: t => count(t.po) },
+  { key: 'pko', label: 'PKT', value: t => t.pko, display: t => count(t.pko) },
+  { key: 'po', label: 'PK', value: t => t.po, display: t => count(t.po) },
   { key: 'hld', label: 'HLD', value: t => t.hld, display: t => count(t.hld) },
   { key: 'bs', label: 'BS', value: t => t.bs, display: t => count(t.bs), lowerBetter: true },
   { key: 'sd', label: 'SD', value: t => t.sd, display: t => count(t.sd) },

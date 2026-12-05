@@ -21,8 +21,15 @@ describe('leaderSuggestions', () => {
     expect(leaderSuggestions('wpbl', 'lowest era')[0].title).toBe('Lowest ERA')
   })
 
+  it("ranks the Pitching table's Relief and Situational columns", () => {
+    expect(leaderSuggestions('wpbl', 'most holds')[0].href).toBe('/wpbl/stats?board=players&side=pitching&sort=hld&dir=desc')
+    expect(leaderSuggestions('wpbl', 'most blown saves')[0].href).toContain('sort=bs&dir=desc')
+    expect(leaderSuggestions('wpbl', 'leadoff obp')[0].title).toBe('Lowest leadoff OBP')
+    expect(leaderSuggestions('wpbl', 'most shutdowns')[0].title).toBe('Most shutdowns')
+  })
+
   it('offers no row for a stat the table has no column for', () => {
-    expect(leaderSuggestions('wpbl', 'most holds')).toEqual([])
+    expect(leaderSuggestions('mlb', 'most holds')).toEqual([])
   })
 })
 
