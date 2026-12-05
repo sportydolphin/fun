@@ -22,7 +22,7 @@ import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
 import { useRequestedSection } from '../lib/sectionScroll'
 import { UNSTYLED_LINK, type linkTo } from '../nav'
 import { ordinal } from '../lib/format'
-import { CARD_TYPE, CARD_SECTION_SX, SECTION_CAPTION_SX, PART_SCROLL_SX, SectionHead, ShowMoreButton } from './cardBase'
+import { CARD_TYPE, CARD_SECTION_SX, SECTION_CAPTION_SX, PART_SCROLL_SX, SectionHead, SectionLabel, ShowMoreButton } from './cardBase'
 
 /** What a league supplies to the card parts. */
 export interface StatCardEnv {
@@ -77,7 +77,7 @@ export const TIP_Z = 1700
 // The section heading and show-more live in sectionHead.tsx, so Home can use them without this file.
 // The type scale, the section heading, show-more and the season picker live in cardBase.tsx, so the
 // first load can draw them without the rest of this file.
-export { CARD_TYPE, CARD_SECTION_SX, PartAnchor, SectionHead, SeasonPicker } from './cardBase'
+export { CARD_TYPE, CARD_SECTION_SX, PartAnchor, SectionHead, SectionLabel, SectionLevelContext, SeasonPicker } from './cardBase'
 const TYPE = CARD_TYPE
 const sectionSx = CARD_SECTION_SX
 
@@ -448,8 +448,11 @@ function RankText({ onRank, label, rank }: { onRank?: () => void; label: string;
  * stay what they were, the names of the blocks inside. Both sections' cards draw it, so a two-way
  * page reads the same on either side of the site.
  */
-export function RoleHeading({ title, caption, part, first = false }: {
+export function RoleHeading({ title, caption, part, first = false, kind = 'role' }: {
   title: string
+  /** For the jump bar (SectionJumpBar): a role's section, or a section of the page's own drawn at a
+   *  role's size (the World Cup). Two roles make the bar list the roles rather than their blocks. */
+  kind?: 'role' | 'page'
   /** On the right: the sample the section's numbers come from ("64 PA"). */
   caption?: React.ReactNode
   /** The part of the card this heads, so the search can open the card scrolled to it. */
@@ -458,7 +461,7 @@ export function RoleHeading({ title, caption, part, first = false }: {
   first?: boolean
 }) {
   return (
-    <Box id={part ? playerPartAnchor(part) : undefined} sx={{
+    <Box id={part ? playerPartAnchor(part) : undefined} data-jump={title} data-jump-kind={kind} sx={{
       display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1.5,
       mb: 1.5, ...(first ? { mt: 1 } : { mt: 4, pt: BLOCK_GAP, borderTop: '1px solid', borderColor: 'divider' }),
       ...PART_SCROLL_SX,
@@ -707,7 +710,7 @@ export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], st
   })
   return (
     <Box ref={sectionRef} id={part ? playerPartAnchor(part) : undefined} sx={{ mt: BLOCK_GAP, ...(part ? PART_SCROLL_SX : null) }}>
-      {caption != null ? <SectionHead title={title} caption={caption} /> : <Typography sx={sectionSx}>{title}</Typography>}
+      {caption != null ? <SectionHead title={title} caption={caption} /> : <SectionLabel sx={sectionSx}>{title}</SectionLabel>}
       {/* Capped and self-scrolling, with the header pinned to the top of it and the season row
           pinned to the bottom. This is the one block on the page that grows on its own: a row a
           game, and about forty by the end of a season, against a rail that stays put whatever

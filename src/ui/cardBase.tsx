@@ -15,7 +15,7 @@
 // meant "better than the league". Each was reasonable on its own; together they made a card of
 // correct numbers read as confused.
 
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import { Box, Typography } from '@mui/material'
 import { ExpandMore } from '@mui/icons-material'
 import { TAPPABLE, hoverOnly } from './interaction'
@@ -45,25 +45,58 @@ export function PartAnchor({ part }: { part: PlayerPart }) {
 }
 
 /**
+ * THE HEADING LEVEL A SECTION LABEL TAKES, set by the page that draws it.
+ *
+ * A player page's blocks were all `<p>` until Dec 2026: the name was the h1 and the role the h2,
+ * and Game log, Splits, Pitch mix and the rest were invisible to a screen reader's heading list
+ * and to the jump bar (SectionJumpBar). The label is shared with Home, Reading, the rosters and a
+ * dozen other pages whose outlines it would rewrite, so it is a heading only where a page says
+ * which level: `3` inside a role's section, `2` for the player's own sections under them (the
+ * photos, the reading). Unset, it stays a paragraph, as before.
+ */
+export const SectionLevelContext = createContext<2 | 3 | null>(null)
+
+/** The tag and the jump-bar marks for a section label under the current level. `kind` is what the
+ *  jump bar reads: a block inside a role, or a section of the page's own. */
+export function useSectionHeading(label: React.ReactNode, jumpLabel?: string) {
+  const level = useContext(SectionLevelContext)
+  if (level == null) return { component: 'p' as const, mark: {} }
+  const text = jumpLabel ?? (typeof label === 'string' ? label : undefined)
+  return {
+    component: (level === 2 ? 'h2' : 'h3') as 'h2' | 'h3',
+    mark: text ? { 'data-jump': text, 'data-jump-kind': level === 2 ? 'page' : 'block' } : {},
+  }
+}
+
+/** A section's plain label with no caption row, on the same terms as SectionHead's. */
+export function SectionLabel({ children, sx, jumpLabel }: { children: React.ReactNode; sx?: object; jumpLabel?: string }) {
+  const heading = useSectionHeading(children, jumpLabel)
+  return <Typography component={heading.component} {...heading.mark} sx={sx}>{children}</Typography>
+}
+
+/**
  * A section heading: the label on the left and, optionally, a caption on the right.
  *
  * The caption wraps under the label rather than squeezing it when a phone has no room for both,
  * which is what `flexWrap` buys; a label is never ellipsized, since it is the only thing saying
  * what the numbers under it are.
  */
-export function SectionHead({ title, caption, sx, part }: {
+export function SectionHead({ title, caption, sx, part, jumpLabel }: {
   title: React.ReactNode
   caption?: React.ReactNode
   sx?: object
   /** The part of the card this heads, so the search can open the card scrolled to it. */
   part?: PlayerPart
+  /** The jump bar's name for a title that is not a plain string, or too long for a chip. */
+  jumpLabel?: string
 }) {
+  const heading = useSectionHeading(title, jumpLabel)
   return (
-    <Box id={part ? playerPartAnchor(part) : undefined} sx={{
+    <Box id={part ? playerPartAnchor(part) : undefined} {...heading.mark} sx={{
       display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
       flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.25, mb: 1, ...(part ? PART_SCROLL_SX : null), ...sx,
     }}>
-      <Typography sx={SECTION_LABEL_SX}>{title}</Typography>
+      <Typography component={heading.component} sx={SECTION_LABEL_SX}>{title}</Typography>
       {caption != null && <Typography sx={{ ...SECTION_CAPTION_SX, textAlign: 'right' }}>{caption}</Typography>}
     </Box>
   )

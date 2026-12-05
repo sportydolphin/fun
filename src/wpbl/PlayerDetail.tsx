@@ -14,7 +14,9 @@ import { SectionHead, useRankInk } from './cardParts'
 import {
   StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable, BLOCK_GAP,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, type BandFact, BATTING_BEST, PITCHING_BEST, LOG_PREVIEW, CARD_SECTION_SX, type StatCardEnv,
+  SectionLevelContext,
 } from '../ui/playerCard'
+import { SectionJumpBar } from '../ui/SectionJumpBar'
 import SwipeableViews from './SwipeableViews'
 import { WrittenAbout } from './Reading'
 import { aboutPlayerFirst } from './derive/articles'
@@ -288,6 +290,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // halfway down a game log at whatever depth the last one was read to. Every scroller in the
   // shell's body, since on the phone layout each role pane scrolls on its own.
   const contentRef = useRef<HTMLDivElement>(null)
+  /** The desktop page's column, whose headings the jump bar lists. */
+  const pageRef = useRef<HTMLDivElement>(null)
   const scrolledFor = useRef(player.id)
   useEffect(() => {
     if (scrolledFor.current === player.id) return
@@ -964,6 +968,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // full pane padding plus the optical space a large numeral carries above its digits would put
       // the widest gap on the card between the control and the numbers it controls.
       <Box key={r} sx={{ px: 2, pt: showTabs ? 1 : 2, pb: 2 }}>
+        {/* Its blocks are the page's second level on a phone, where no role heading sits over them:
+            the pager names the role. See SectionLevelContext. */}
+        <SectionLevelContext.Provider value={2}>
         {/* "Sato era": the pane is the role's section on a phone, and the pager names it. */}
         {!loading && <PartAnchor part={r === 'pitching' ? 'pitching' : 'batting'} />}
         {/* The band bleeds to the pane's edges (it was full-width when pinned). The scope toggle
@@ -999,6 +1006,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           <FanPhotoPlayerStrip playerId={player.id} players={players} />
           <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
         </AfterShellEnters>
+        </SectionLevelContext.Provider>
       </Box>
     )
   })
@@ -1124,14 +1132,20 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             /* THE DESKTOP PAGE. One scroller holding every role in full, rather than a pager
                holding one of them. See desktopRoleBlock for what each role is made of and why
                the tabs come off up here. */
-            <Box sx={{ minHeight: 0, overflowY: 'auto', px: 2, pt: 2, pb: 2 }}>
+            /* On the page the window scrolls, and a box that scrolls itself (even one never tall
+               enough to) would hold the jump bar's `sticky` to itself instead of the window. */
+            <Box ref={pageRef} sx={{ minHeight: 0, overflowY: asPage ? 'visible' : 'auto', px: 2, pt: asPage ? 0 : 2, pb: 2 }}>
+              {asPage && <SectionJumpBar rootRef={pageRef} accent={color} />}
               {/* The first role's section starts at the top, over the season picker that re-slices it,
                   so "Whitmore avg" on a hitter's card does not scroll the picker away. */}
               {/* Not on the loading card, whose one role is a guess from the listed position: a
                   two-way "CF/P" drew Pitching here, and a link to the player's pitching stopped at the top. */}
               {!deskSkeleton && <PartAnchor part={roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
               {desktopCaption}
-              {roles.map((r, i) => desktopRoleBlock(r, i === 0))}
+              {/* A role's blocks sit under its h2; the player's own sections below are h2s of their own. */}
+              <SectionLevelContext.Provider value={3}>
+                {roles.map((r, i) => desktopRoleBlock(r, i === 0))}
+              </SectionLevelContext.Provider>
               {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo. */}
               {!deskSkeleton && hasFielding && !hasBatting && !hasPitching && (
                 <>
@@ -1144,12 +1158,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                   blocks then pushed them down by up to 2,800px: most of a cold player page's layout
                   shift in October 2026. Drawn after, they arrive below everything already there. */}
               {!deskSkeleton && (
-                <>
+                <SectionLevelContext.Provider value={2}>
                   <FanPhotoPlayerStrip playerId={player.id} players={players} />
                   <Box sx={{ mt: 1 }}>
-                    <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
+                    <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} jumpLabel="Reading" accent={color} wide />
                   </Box>
-                </>
+                </SectionLevelContext.Provider>
               )}
             </Box>
           ) : (
@@ -1180,7 +1194,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     <Box component="article" sx={{ width: { xs: '100%', md: PLAYER_PAGE_W }, ml: { xs: 0, md: `calc((100% - ${PLAYER_PAGE_W}) / 2)` }, pb: 4 }}>
       <DetailPageBar onBack={onClose} eyebrow={team ? clubEyebrow : 'Player'} actions={actions} />
       <Box sx={{
-        bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, overflow: 'hidden',
+        // `clip`, not `hidden`: both round the corners, but `hidden` makes the card a scroll box,
+        // and the jump bar's `sticky` would stick to it (which never scrolls) instead of the window.
+        bgcolor: 'background.paper', border: '1px solid', borderColor: CARD_BORDER, overflow: 'clip',
         borderRadius: { xs: 0, md: 3 }, mx: { xs: -2, md: 0 }, borderLeft: { xs: 'none', md: undefined }, borderRight: { xs: 'none', md: undefined },
       }}>
         {body}

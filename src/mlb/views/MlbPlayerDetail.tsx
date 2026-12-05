@@ -21,8 +21,9 @@ import { CompareArrows, EmojiEvents, Star, StarBorder } from '@mui/icons-materia
 import {
   CARD_TYPE as TYPE, StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, SectionHead, BATTING_BEST, PITCHING_BEST, BLOCK_GAP,
-  StatTip, type StatCol, type StatRank, type StatCardEnv,
+  StatTip, type StatCol, type StatRank, type StatCardEnv, SectionLevelContext,
 } from '../../ui/playerCard'
+import { SectionJumpBar } from '../../ui/SectionJumpBar'
 import { DetailPageBar } from '../../ui/DetailPageBar'
 import { ModalShell } from '../../ui/ModalShell'
 import { ExpandButton } from '../../ui/ExpandButton'
@@ -408,6 +409,8 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
 
   // Back to the top of the card on a new season, which is a different page in all but address.
   const topRef = useRef<HTMLDivElement>(null)
+  /** The card's body, whose headings the desktop page's jump bar lists. */
+  const bodyRef = useRef<HTMLDivElement>(null)
   const pickSeason = (s: PlayerSeason) => {
     onSeasonChange(s)
     const top = topRef.current?.getBoundingClientRect().top
@@ -942,7 +945,10 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   const pagerBleed = phoneScreen && !panel
 
   const body = (
-    <Box sx={{ px: 2, pt: 2, pb: 2.5 }}>
+    <Box ref={bodyRef} sx={{ px: 2, pt: 2, pb: 2.5 }}>
+      {/* The page's sections, on the full desktop page only (`wide` is never the panel). Flush with
+          the band above it, so it reads as the card's own tab row. */}
+      {wide && <SectionJumpBar rootRef={bodyRef} accent={ACCENT_TEXT} sx={{ mt: -2 }} />}
       {loading ? skeleton : noStats || (!lines.hitting && !lines.pitching) ? (
         <Box sx={{ textAlign: 'center', py: 5, color: 'text.secondary' }}>
           <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>{noStats || careerView ? 'No MLB stats' : `No ${season} MLB stats`}</Typography>
@@ -972,6 +978,9 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
           {/* The first role's section starts over the season picker, as on WPBL's card. */}
           {wide && <PartAnchor part={plan.roles[0] === 'pitching' ? 'pitching' : 'batting'} />}
           {wide && lineCaption(null, true)}
+          {/* A role's blocks are h3s under its h2 on a desktop; on a phone no role heading sits
+              over them, so they are the page's h2s. See SectionLevelContext. */}
+          <SectionLevelContext.Provider value={wide ? 3 : 2}>
           {wide || plan.roles.length < 2 ? shownRoles.map((r, i) => roleBlock(r, i === 0)) : (
             // The two roles page under a finger, as on WPBL's card. Bled to the card's edges with the
             // gutter handed back per pane, so a pane slides off the screen rather than clipping at the
@@ -985,16 +994,21 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
               />
             </Box>
           )}
+          </SectionLevelContext.Provider>
+          <SectionLevelContext.Provider value={2}>
           <Fielding lines={hasPost && scope !== 'regular' ? [] : bundle?.fielding ?? []}
             season={season != null && TEAM_SEASONS.includes(season) ? season : null}
             onOpen={onOpenFielding && season != null ? pos => onOpenFielding(pos, season) : undefined} />
+          </SectionLevelContext.Provider>
         </>
       )}
       {contract && (
-        <Box sx={{ mt: BLOCK_GAP }}>
-          <SectionHead title="Contract" part="contract" />
-          <ContractPanel contract={contract} currentSeason={CURRENT_SEASON} />
-        </Box>
+        <SectionLevelContext.Provider value={2}>
+          <Box sx={{ mt: BLOCK_GAP }}>
+            <SectionHead title="Contract" part="contract" />
+            <ContractPanel contract={contract} currentSeason={CURRENT_SEASON} />
+          </Box>
+        </SectionLevelContext.Provider>
       )}
       <Box sx={{ display: 'flex', gap: 0.6, flexWrap: 'wrap', mt: BLOCK_GAP }}>
         <Box component="a" href={`https://www.baseball-reference.com/search/search.fcgi?search=${encodeURIComponent(name)}`} target="_blank" rel="noopener noreferrer" sx={linkPillSx}>Baseball Reference ↗</Box>
