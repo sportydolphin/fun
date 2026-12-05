@@ -50,9 +50,14 @@ export const FLD_RANGE_COL: Col<WpblFieldingTotals> = {
 
 // A team's row. DP is what the team turned rather than its fielders' credits added up. CS, CS% and CERA go:
 // they come per catcher from the stored seasons, and a catcher's team is a fact about a date.
-export const FLD_TEAM_COLS: Col<WpblFieldingTotals>[] = FLD_COLS
-  .filter(c => c.key !== 'cs' && c.key !== 'csPct' && c.key !== 'cera')
-  .map(c => (c.key === 'dp' ? { ...c, value: t => t.dpTurned ?? null, display: t => dash(t.dpTurned) } : c))
+// DER is a team's alone: a ball in play is the defense's as a whole, and no fielder's line says which
+// of them it got past. 2026 ran from .529 to .575.
+export const FLD_TEAM_COLS: Col<WpblFieldingTotals>[] = [
+  ...FLD_COLS
+    .filter(c => c.key !== 'cs' && c.key !== 'csPct' && c.key !== 'cera')
+    .map(c => (c.key === 'dp' ? { ...c, value: t => t.dpTurned ?? null, display: t => dash(t.dpTurned) } : c)),
+  { key: 'der', label: 'DER', value: t => t.der ?? null, display: t => fmtRate(t.der ?? null), rate: true },
+]
 
 /** The fielding columns with CERA shown on the reader's ERA basis. */
 export const withEraBasis = (cols: Col<WpblFieldingTotals>[], fmtEra: (v: number | null) => string): Col<WpblFieldingTotals>[] =>
@@ -110,7 +115,7 @@ const PIT_NAMES: Record<string, string> = {
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
   dp: 'Double plays turned', pb: 'Passed balls', sba: 'Stolen bases allowed while catching',
-  cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate',
+  cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate', der: 'Defensive efficiency: balls in play turned into outs',
   g: 'Games played, in any role',
   inn: 'Innings in the field, at the position filtered to',
   cera: 'Catcher ERA: the ERA of the innings caught',

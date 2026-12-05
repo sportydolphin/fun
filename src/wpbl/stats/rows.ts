@@ -107,8 +107,11 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         // turned none reads 0 once either has: the map only holds teams that turned one.
         totals.dpTurned = teamDp ? teamDp.get(team.id) ?? 0 : null
         // A team's innings in the field are its innings pitched: every out recorded on defense.
-        totals.fieldOuts = scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope)
-          .reduce((n, l) => n + (l.outs ?? 0), 0)
+        const pit = sumPitching(scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope), games, scope)
+        totals.fieldOuts = pit.outs
+        // Balls in play from the team's pitching lines, the errors from its fielding lines.
+        const bip = pit.bf - pit.bb - pit.so - pit.hbp - pit.hr
+        totals.der = bip > 0 ? 1 - (pit.h - pit.hr + totals.e) / bip : null
         return {
           key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
           totals: withRecord(totals, team.id) as Totals, qualified: true,

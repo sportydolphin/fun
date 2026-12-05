@@ -107,7 +107,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
   // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
   fielding: {
-    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'pb', 'sba', 'cs', 'csPct', 'cera'],
+    standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'der', 'pb', 'sba', 'cs', 'csPct', 'cera'],
     advanced: [],
   },
 }
@@ -198,7 +198,7 @@ const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
   hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TEAM_RECORD_SORTS },
   pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...TEAM_RECORD_SORTS },
-  fielding: { ...TEAM_RECORD_SORTS },
+  fielding: { der: false, ...TEAM_RECORD_SORTS },
   overall: {},
 }
 // The column each side opens on. ONE NAME, read by the cold load, the side switch and the view
