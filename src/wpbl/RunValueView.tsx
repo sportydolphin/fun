@@ -440,6 +440,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
   }, [])
   const [allLeaders, setAllLeaders] = useState(false)
   const [allWpa, setAllWpa] = useState(false)
+  const [allGames, setAllGames] = useState(false)
   // Both ways on Overall: a two-way player's season is half a row on each side, and this is the one
   // board that adds them in runs and wins (the Overall side's WAR does the same for value).
   const overall = side === 'overall'
@@ -499,6 +500,20 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
     }
     return bothWays(boards.wpaHitting, boards.wpaPitching, r => r.wpa, (row, v) => { row.wpa += v }).slice(0, 10)
   }, [boards, side])
+  // One game at a time, hitting or pitching. Not on Overall: a two-way player's game is two
+  // different days' work on one date, and adding them would rank nobody's real outing.
+  const bestGames = useMemo(() => {
+    if (!boards || side === 'overall') return []
+    return (side === 'hitting' ? boards.gamesHitting : boards.gamesPitching) ?? []
+  }, [boards, side])
+  const gameLabel = useMemo(() => {
+    const byId = new Map(games.map(g => [g.id, g]))
+    return (gameId: string, opponentId: string | null) => {
+      const g = byId.get(gameId)
+      const date = g ? new Date(`${g.game_date}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
+      return [opponentId ? `vs ${opponentId}` : null, date || null].filter(Boolean).join(', ')
+    }
+  }, [games])
   // Hitting and Overall: a pitcher's side of a steal is shared with the catcher, and nothing on the
   // row says how. Overall keeps it, as the Overall side's BsR column does.
   const bases = useMemo(
@@ -550,6 +565,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
 
   const shownLeaders = isNarrow && !allLeaders ? leaders.slice(0, LIST_CAP) : leaders
   const shownWpa = isNarrow && !allWpa ? wpa.slice(0, LIST_CAP) : wpa
+  const shownGames = isNarrow && !allGames ? bestGames.slice(0, LIST_CAP) : bestGames
   const shownBases = isNarrow && !allBases ? bases.slice(0, LIST_CAP) : bases
   // Drawn in one of two columns depending on the side; see the column notes below.
   const takeSwingBoard = (
@@ -690,6 +706,31 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
             onToggle={() => setAllWpa(v => !v)} />
         )}
       </SectionCard>
+
+      {/* ONE GAME, PRICED BY THE SCORE. Bests ranks single games from the box score, which cannot
+          tell a homer in a tie game from one in a rout; this is the same question in wins. */}
+      {!overall && (
+        <SectionCard title="Best games"
+          titleAdornment={<InfoDot text={[
+            pitching
+              ? 'Wins added in one game: every plate appearance against the pitcher that day, with the sign flipped.'
+              : 'Wins added in one game: every plate appearance that day, plus any steal, caught stealing or pickoff.',
+            'Priced the same way as Most wins added. One whole win is 1.00.',
+          ]} />}>
+          {bestGames.length === 0
+            ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>
+            : shownGames.map((r, i) => (
+                <LeaderRow key={`${r.gameId}|${r.player?.id ?? r.name}`} {...leaderPlaces(shownGames.map(x => fmtRunValue(x.wpa, 2)))[i]} player={r.player} name={r.player?.name ?? r.name}
+                  teamId={r.teamId} value={fmtRunValue(r.wpa, 2)} unit="wins" accent={accent}
+                  onOpen={onOpenPlayer}
+                  sub={`${gameLabel(r.gameId, r.opponentId)} · ${r.pa} ${pitching ? 'batters faced' : r.pa === 1 ? 'time up' : 'times up'}`} />
+              ))}
+          {isNarrow && bestGames.length > LIST_CAP && (
+            <ExpandRow flush expanded={allGames} moreLabel={`Show all ${bestGames.length}`}
+              onToggle={() => setAllGames(v => !v)} />
+          )}
+        </SectionCard>
+      )}
 
       {/* THE RUNS NOBODY WAS CREDITED WITH. Every board above is plate appearances, and a steal
           is a row with no pitch sequence. See derive/baserunning.ts for how a runner is read

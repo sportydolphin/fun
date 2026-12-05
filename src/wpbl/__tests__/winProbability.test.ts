@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildWinProbModel, winProbability, gameWinProb, fmtWinPct, leadChanges, tiesFromBehind, wildestGames,
-  wpaLeaders,
+  wpaGames, wpaLeaders,
 } from '../derive/winProbability'
 import type { RunValueGame } from '../derive/runExpectancy'
 import type { WpblRunValuePlay } from '../types'
@@ -357,6 +357,18 @@ describe('wins added', () => {
     const home = bat.filter(r => r.teamId === 'home').reduce((s, r) => s + r.wpa, 0)
     const away = bat.filter(r => r.teamId === 'away').reduce((s, r) => s + r.wpa, 0)
     expect(home - away).toBeCloseTo(1 - wp.points[0].before, 10)
+  })
+
+  it('keeps each game apart for Best games, and the games add up to the season', () => {
+    const a = walkOff('w1'), b = walkOff('w2')
+    const plays = [...a.plays, ...b.plays], games = [...a.games, ...b.games]
+    const days = wpaGames(model, plays, games, players, 'hitting').filter(r => r.name === 'Home Bat')
+    expect(days.map(r => r.gameId).sort()).toEqual(['w1', 'w2'])
+    expect(days[0].opponentId).toBe('away')
+    const season = wpaLeaders(model, plays, games, players, 'hitting').find(r => r.name === 'Home Bat')!
+    expect(days[0].wpa + days[1].wpa).toBeCloseTo(season.wpa, 10)
+    // A pitcher's opponent is the team batting.
+    expect(wpaGames(model, plays, games, players, 'pitching').find(r => r.name === 'Away Arm')!.opponentId).toBe('home')
   })
 
   it('leaves out the postseason, unfinished games, and plays that are not a plate appearance', () => {
