@@ -722,6 +722,19 @@ The fan writes only through `wpbl_check_photo_submission` and `wpbl_submit_photo
 `wpbl_reject_photo_submission` and `wpbl_block_photo_uploader`, each checking `is_site_owner()`.
 See [`docs/FAN_UPLOADS.md`](docs/FAN_UPLOADS.md).
 
+**WPBL NOW, the news desk** (Dec 6, 2026, `20261206074041`, `20261206074328`; tester preview):
+`news_posts` (a story: Markdown body with @-mention tokens, `draft` / `review` / `published`),
+`news_post_tags` (one row per player, team, game, move, trade, video or topic a story is about,
+exactly one target column set), `news_topics` (the owner's fixed topic list, public),
+`news_authors` (bylines) and `news_post_revisions` (append-only, every published version,
+owner-read). **Readable only by the owner, testers and writers** (`news_can_read()`) until launch,
+when the read policies become `status = 'published'`; none of it is on the edge-cache list. Writes
+go through definer functions that check the caller (`news_save_post`, `news_set_status`,
+`news_delete_post`, `news_save_my_author`): a writer (the `writer` role) edits only their own
+unpublished posts, and only the owner publishes. `wpbl_merge_players` repoints player tags.
+Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
+([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
+
 **Reserved, unread column:** `user_preferences.wpbl_favorite_team_id` (text) exists in
 production but nothing reads it, because the favorite-team feature it belongs to is parked on the
 `wpbl-favorite-team` branch (see ROADMAP-WPBL.md, "Parked, with reasons"). It shipped

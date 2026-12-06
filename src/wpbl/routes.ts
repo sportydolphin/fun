@@ -24,6 +24,7 @@
 // announce step fails at import time. Vite and esbuild both accept the explicit extension,
 // and tsconfig has `allowImportingTsExtensions`, so it costs the other two builds nothing.
 import { slugifyName } from './slug.ts'
+import { NEWS_PAGE, NEWS_DESK_PAGE } from './news/paths.ts'
 
 export type WpblView = 'home' | 'schedule' | 'standings' | 'stats' | 'teams'
 
@@ -774,6 +775,15 @@ export const WPBL_READING_PAGE = `${WPBL_BASE}/reading`
 
 export const isWpblReadingPage = (pathname: string) =>
   pathname.replace(/\/+$/, '') === WPBL_READING_PAGE
+
+// ─── WPBL NOW ───────────────────────────────────────────────────────────────────
+//
+// The site's own news desk (docs/NEWS_DESK.md): the feed, a story at `?story=<slug>`, and the
+// writers' desk. A TESTER PREVIEW: noindex, out of the sitemap and the More menu until launch.
+export const WPBL_NEWS_PAGE = NEWS_PAGE
+export const WPBL_NEWS_DESK_PAGE = NEWS_DESK_PAGE
+export const isWpblNewsPage = (pathname: string) => pathname.replace(/\/+$/, '') === WPBL_NEWS_PAGE
+export const isWpblNewsDeskPage = (pathname: string) => pathname.replace(/\/+$/, '') === WPBL_NEWS_DESK_PAGE
 
 // ─── The Watch page ────────────────────────────────────────────────────────────
 //

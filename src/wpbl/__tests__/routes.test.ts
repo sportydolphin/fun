@@ -45,6 +45,7 @@ import {
   isWpblScorigamiPage,
   isWpblMatchupsPage,
   isWpblReadingPage,
+  isWpblNewsPage, isWpblNewsDeskPage, WPBL_NEWS_PAGE, WPBL_NEWS_DESK_PAGE,
   isWpblWatchPage,
   isWpblPhotosPage, isWpblPhotoPage, wpblPhotoPath, wpblPhotoIdFromPath, isWpblPhotoTagPage, WPBL_PHOTO_TAG_PAGE, isWpblPhotoSubmitPage, WPBL_PHOTO_SUBMIT_PAGE,
   wpblTeamPath, wpblTeamSlugFromPath, findWpblTeamBySlug, teamSlug,
@@ -946,6 +947,38 @@ describe('/wpbl/reading, the writing', () => {
 
   it('is linked from the site footer', () => {
     expectInFooter('WPBL_READING_PAGE')
+  })
+})
+
+// WPBL NOW, the news desk (docs/NEWS_DESK.md). A tester preview: real pages for the people sent to
+// them, invisible to search until launch. Stories are `?story=<slug>` on the feed for now, so there
+// is no wildcard to put a 404 function in front of.
+describe('/wpbl/news and /wpbl/news/desk, WPBL NOW', () => {
+  it('has a 200 rewrite and a trailing-slash 301 for both in public/_redirects', () => {
+    expect(WPBL_NEWS_PAGE).toBe('/wpbl/news')
+    expect(WPBL_NEWS_DESK_PAGE).toBe('/wpbl/news/desk')
+    expect(redirects).toMatch(/^\/wpbl\/news\s+\/\s+200\s*$/m)
+    expect(redirects).toMatch(/^\/wpbl\/news\/\s+\/wpbl\/news\s+301\s*$/m)
+    expect(redirects).toMatch(/^\/wpbl\/news\/desk\s+\/\s+200\s*$/m)
+    expect(redirects).toMatch(/^\/wpbl\/news\/desk\/\s+\/wpbl\/news\/desk\s+301\s*$/m)
+    expect(redirects).not.toMatch(/^\/wpbl\/news\/\*/m)
+  })
+
+  it('is noindexed and out of the sitemap while it is a preview', () => {
+    expect(seoSource).toMatch(/'\/wpbl\/news':\s*\{[^}]*noindex: true/)
+    expect(seoSource).toMatch(/'\/wpbl\/news\/desk':\s*\{[^}]*noindex: true/)
+    expect(sitemap).not.toContain('/wpbl/news')
+  })
+
+  it('is recognized as itself and not as a tab', () => {
+    expect(isWpblNewsPage('/wpbl/news')).toBe(true)
+    expect(isWpblNewsPage('/wpbl/news/')).toBe(true)
+    expect(isWpblNewsPage('/wpbl/news/desk')).toBe(false)
+    expect(isWpblNewsDeskPage('/wpbl/news/desk')).toBe(true)
+    expect(isWpblNewsDeskPage('/wpbl/news')).toBe(false)
+    expect(wpblViewFromPath('/wpbl/news')).toBeNull()
+    expect(wpblAppOwnsPath('/wpbl/news')).toBe(false)
+    expect(wpblAppOwnsPath('/wpbl/news/desk')).toBe(false)
   })
 })
 
