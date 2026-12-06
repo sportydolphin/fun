@@ -207,9 +207,11 @@ channel (`isPostable`, `postMessage`): photos, carousels and reels. No extra API
 
 **Merch is skipped** (`MERCH`: "back in stock", "available now", jerseys), since the shop feed
 announces drops from the store itself. The message is the account's name as a link to the post
-(`📸 [Boston Hunters](…)`) and nothing else: the server's embed bot reads the link and draws the
-handle, the caption and the player, so a caption in the message printed it twice. Discord's own
-Instagram unfurl does not play. `discord_posted_at` stamps every post once, posted or skipped, and a post older than
+(`📸 [Boston Hunters](…)`) and nothing else. The link goes through `kkinstagram.com` (`embedLink`),
+which answers Discord's preview with the reel itself or the photo, so the video plays in the
+channel. Discord's own Instagram preview does not play, and the server's embed bot ignores
+webhook messages, which is every one of these (Dec 6, 2026). The proxy is a third party: if
+previews stop, check it first and swap `EMBED_HOST`. `discord_posted_at` stamps every post once, posted or skipped, and a post older than
 four days is stamped without posting. The migrations stamped everything held when this shipped,
 so there was no backfill.
 

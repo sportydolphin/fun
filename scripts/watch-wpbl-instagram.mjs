@@ -41,7 +41,7 @@
  *
  * EVERY POST GOES TO THE HIGHLIGHTS CHANNEL. Every new photo, carousel and reel from all five
  * accounts, merch aside, is posted once to DISCORD_HIGHLIGHTS_WEBHOOK_URL and stamped in
- * discord_posted_at, as the account's name linked to the post; the server's embed bot draws the rest.
+ * discord_posted_at, as the account's name linked to the post through kkinstagram (embedLink).
  *
  * Usage:
  *   npm run instagram-watch                 # read, record, announce what is due
@@ -486,14 +486,32 @@ export function isPostable(row) {
   return !MERCH.test(String(row.caption ?? '').replace(/[‘’]/g, "'").toLowerCase())
 }
 
+// A proxy that answers Discord's link preview with the post's own video or image. Discord's
+// Instagram preview does not play, and the server's embed bot ignores webhook messages (Dec 6,
+// 2026), which is every message here. ddinstagram was down and instagramez redirected to an ad
+// site the day this was chosen; if kkinstagram goes too, swap the host here.
+const EMBED_HOST = 'www.kkinstagram.com'
+
+/** The post's link with Instagram's host swapped for EMBED_HOST; anything else as it is. Pure. */
+export function embedLink(permalink) {
+  try {
+    const url = new URL(permalink)
+    if (!/^(www.)?instagram.com$/.test(url.hostname)) return permalink
+    url.hostname = EMBED_HOST
+    return url.toString()
+  } catch {
+    return permalink
+  }
+}
+
 /**
- * The account's name linked to the post, and nothing else. The server's embed bot reads the link
- * and draws the handle, the caption and the player, so a caption here printed it twice.
+ * The account's name linked to the post, and nothing else: the preview is the video or the photo
+ * alone, and the team name says whose it is.
  */
 export function postMessage(row) {
   const team = row.team_id ? TEAM_NAMES[row.team_id] ?? row.account : 'WPBL'
   return {
-    content: `📸 [${team}](${row.permalink})`,
+    content: `📸 [${team}](${embedLink(row.permalink)})`,
     allowed_mentions: { parse: [] },
   }
 }
