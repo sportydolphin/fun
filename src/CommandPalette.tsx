@@ -373,7 +373,7 @@ const MORE_PAGES: Record<NavSection, PageEntry[]> = {
   // The ballot is a modal over Home with its own address, so neither list carries it.
   wpbl: [
     ...WPBL_FOOTER_PAGES.map(p => ({ label: p.label, hint: p.hint, href: p.href })),
-    { label: 'Fan awards', hint: 'Ballot and results', href: WPBL_AWARDS_PATH },
+    { label: 'Awards', hint: 'League awards and fan vote', href: WPBL_AWARDS_PATH },
   ],
   mlb: MLB_MORE.map(p => ({ label: p.label, hint: p.hint, href: p.href })),
 }
@@ -511,7 +511,7 @@ const PAGE_WORDS: Record<string, string[]> = {
   '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings', '2027 draft', 'when is the draft',
     'free agents', 'free agency', 'transactions', 'trades', 'offseason'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
-  'Fan awards': ['awards', 'vote', 'voting', 'ballot', 'poll'],
+  'Awards': ['fan awards', 'league awards', 'wpbl awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],
   'Scorigami': ['final scores', 'every score', 'unique scores'],
   // Its "How run value works" holds the run expectancy table: "expectancy" and "re24" missed, and

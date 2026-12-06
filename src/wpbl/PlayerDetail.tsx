@@ -30,7 +30,6 @@ import { isBattedBall } from './api'
 import { displayPosition, positionName } from './positions'
 import { wpblPlayerShortPath, WPBL_AWARDS_PATH } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsWon } from './leagueAwards'
-import { useLeagueAwardsVisible } from './leagueAwardsGate'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
 import { EmojiEvents } from '@mui/icons-material'
 import { useTheme as useMuiTheme } from '@mui/material/styles'
@@ -119,8 +118,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // The fan awards this player won, for the ribbon under their name. See usePlayerAwards.
   const awards = usePlayerAwards(player.id)
   // The league's own awards, from the hand-kept catalog: no read, so they draw with the band.
-  const leagueAwardsShown = useLeagueAwardsVisible()
-  const leagueAwards = leagueAwardsShown ? leagueAwardsWon(player.id) : []
+  const leagueAwards = leagueAwardsWon(player.id)
   // Next season's status (re-signed, or not yet), for the 70 players on the league's 2026 rosters.
   // The read is skipped for everyone else, which is most of a future season's cards.
   const rosterMoves = useWpblRosterMoves()

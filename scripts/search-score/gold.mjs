@@ -196,7 +196,12 @@ const HAND = [
   T('ballpark', /^first \| Lanphier Park/i, 'probe: game details'),
   T('mvp', /^first \| Most Valuable Player \| \/wpbl\/awards/i, 'probe: awards'),
   T('who won mvp', /^first \| Most Valuable Player/i, 'probe: awards'),
-  T('gold glove', /^first \| Defensive Wizard/i, 'probe: awards'),
+  // The league's Defensive Player of the Year leads since its awards were announced (Dec 6, 2026);
+  // the fan ballot's Defensive Wizard follows it.
+  T('gold glove', /^first \| Defensive Player of the Year/i, 'probe: awards'),
+  T('dpoy', /^first \| Defensive Player of the Year \| \/wpbl\/awards/i, 'league awards'),
+  T('legacy award', /^first \| Legacy Award \| \/wpbl\/awards/i, 'league awards'),
+  T('offensive player of the year', /^first \| Offensive Player of the Year/i, 'league awards'),
   T('rookie of the year', /^first \| Rookie of the Year/i, 'probe: awards'),
   T('attendance', /^definition \| Attendance/i, 'probe: unrecorded'),
   T('tallest player', /^definition \| Player heights/i, 'probe: unrecorded'),

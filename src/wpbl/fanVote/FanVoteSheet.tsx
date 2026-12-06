@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react'
-import { Box, Typography, Skeleton } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { ModalShell, pressable, FOCUS_RING, TAPPABLE, TYPE_SCALE } from '../ui'
 import type { ShareCardData } from '../awardShareCard'
 import { useEraBasis } from '../EraBasisContext'
@@ -25,7 +25,7 @@ const NO_OPEN = () => {}
 /** The two headings the results view gets once the league's awards sit above the fan vote. */
 const SHEET_HEADING_SX = { fontSize: TYPE_SCALE.title, fontWeight: 900, lineHeight: 1.3, mb: 0.75 } as const
 
-export function FanVoteSheet({ entries, players, teams, state, closed, testerPreview = false, leagueAwards = false, voterCount = null, loading = false, failed = false, onClose, onOpenPlayer, onOpenTeam }: {
+export function FanVoteSheet({ entries, players, teams, state, closed, testerPreview = false, loading = false, failed = false, onClose, onOpenPlayer, onOpenTeam }: {
   entries: AwardBallotEntry[]
   players: WpblPlayer[]
   teams: WpblTeam[]
@@ -34,10 +34,6 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
   /** The closed state is a tester preview rather than the real deadline: say so, and don't let
    *  the sheet claim voting has finished when it has not. */
   testerPreview?: boolean
-  /** The league's awards lead the results (`useLeagueAwardsVisible`, decided by the caller). */
-  leagueAwards?: boolean
-  /** Distinct people who voted, for the results header. Null until it loads. */
-  voterCount?: number | null
   /** The results are still in flight: draw each category's result empty (see AwardResult's
    *  `skeleton`) so the sheet can open at once and nothing in it moves when they land. */
   loading?: boolean
@@ -49,7 +45,7 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
   onOpenTeam?: (t: WpblTeam) => void
 }) {
   const answered = entries.filter(e => state.ballot[e.award.id]).length
-  const league = leagueAwards && closed && !testerPreview && LEAGUE_AWARDS_SEASON === AWARDS_SEASON && leagueAwardsAnnounced()
+  const league = closed && !testerPreview && LEAGUE_AWARDS_SEASON === AWARDS_SEASON && leagueAwardsAnnounced()
   const { fmtEra } = useEraBasis()
   // A vote share on Home opens the sheet at that award.
   useSectionScroll()
@@ -113,23 +109,6 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
             : `Change your votes until ${AWARDS_CLOSE_LABEL}.`}
         </Typography>
         )}
-        {/* THE ONE HONEST HEADCOUNT. A per-category tally counts answers, so summing it double-
-            counts anyone who voted in more than one category; this is the distinct-voter number,
-            the same one the admin panel reports (see fetchWpblAwardVoterCount). Only on the results
-            view, and only once it is a real number, so it never flashes a zero while it loads. */}
-        {/* Reserved while it loads, since nearly every ballot has a voter: the line arriving
-            under the reader would push all five results down. */}
-        {closed && !failed && (voterCount == null || voterCount > 0) && (() => {
-          const line = (
-            <Typography sx={{
-              fontSize: TYPE_SCALE.title, fontWeight: 800, color: 'text.primary', lineHeight: 1.3,
-              fontVariantNumeric: 'tabular-nums',
-            }}>
-              {voterCount == null ? '000 fans voted' : `${voterCount.toLocaleString()} ${voterCount === 1 ? 'fan' : 'fans'} voted`}
-            </Typography>
-          )
-          return <Box sx={{ mt: -1.5 }}>{voterCount == null ? <Skeleton>{line}</Skeleton> : line}</Box>
-        })()}
         {/* Owner-only, and it renders nothing for anyone else (the gate lives inside the component,
             so this file stays free of the role check the ballot must never carry). One poster of
             every winner, in the same card art as the per-result Share button. */}

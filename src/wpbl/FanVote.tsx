@@ -6,11 +6,10 @@ import {
   SectionCard, TeamBadge, PlayerPortrait, linkPress, FOCUS_RING, TAPPABLE, hoverOnly, TYPE_SCALE, chromePx, CARD_INK,
 } from './ui'
 import { wpblManagerPortraitSet } from './portraits'
-import { fanVoteAwards, AWARDS_SEASON, FAN_VOTE_IDS, AWARDS_CLOSE_LABEL } from './awards'
+import { fanVoteAwards, AWARDS_SEASON, AWARDS_CLOSE_LABEL } from './awards'
 import { WPBL_AWARDS_PATH } from './routes'
 import { buildAwardBallot, withWriteIns } from './derive/awards'
 import type { AwardBallotEntry, AwardCandidate } from './derive/awards'
-import { fetchWpblAwardVoterCount } from './awardVotes'
 import { fetchWpblAllFielding, getCachedWpblAllFielding } from './api'
 import { track, trackImpression, EVENTS } from '../lib/analytics'
 import { useIsTester } from '../lib/roles'
@@ -141,7 +140,7 @@ export function FanAwardsCta({ onOpen, now = () => Date.now() }: {
 export default function FanVoteCard({
   players: roster, teams, games, batting, pitching, race, plays = [], onOpenPlayer, onOpenTeam,
   fill, now = () => Date.now(),
-  open: openProp, onOpen, onClose, sheetOnly, settled = true, leagueAwards = false,
+  open: openProp, onOpen, onClose, sheetOnly, settled = true,
 }: {
   players: WpblPlayer[]
   teams: WpblTeam[]
@@ -173,8 +172,6 @@ export default function FanVoteCard({
   open?: boolean
   onOpen?: () => void
   onClose?: () => void
-  /** Passed through to the results sheet: whether the league's awards lead it. */
-  leagueAwards?: boolean
   /** The sheet without the card, for /wpbl/awards once Home has stopped drawing the card (see
    *  FanAwardsSheet). Same component rather than a second one so the ballot, the results and
    *  `drawable` stay one definition. */
@@ -258,18 +255,6 @@ export default function FanVoteCard({
   const testerPreview = isTester && !clockClosed && entries.length > 0
   const closed = clockClosed || testerPreview
 
-  // HOW MANY PEOPLE VOTED, fetched only for the results view, where it is the one honest headline
-  // the per-category tallies cannot give (a category count is answers, not people). It is the same
-  // distinct-voter number the admin panel reports; see fetchWpblAwardVoterCount. Only when closed,
-  // so the open ballot pays nothing for it.
-  const [voterCount, setVoterCount] = useState<number | null>(null)
-  useEffect(() => {
-    if (!closed) return
-    let cancelled = false
-    fetchWpblAwardVoterCount(FAN_VOTE_IDS).then(n => { if (!cancelled) setVoterCount(n) })
-    return () => { cancelled = true }
-  }, [closed])
-
   const answered = entries.filter(e => state.ballot[e.award.id]).length
 
   // A STEP UP IN SIZE WHEN THE CARD IS STRETCHED, which is the desktop pairing only (below md
@@ -306,7 +291,7 @@ export default function FanVoteCard({
     if (pending && !closed) return null
     return (
       <FanVoteSheet entries={entries} players={players} teams={teams} state={state} closed={closed}
-        testerPreview={testerPreview} leagueAwards={leagueAwards} voterCount={voterCount}
+        testerPreview={testerPreview}
         loading={pending && !(settled && !drawable)} failed={settled && !drawable}
         onClose={() => setOpen(false)} onOpenPlayer={openPlayer} onOpenTeam={onOpenTeam} />
     )
@@ -316,7 +301,7 @@ export default function FanVoteCard({
 
   const sheet = open && (
     <FanVoteSheet entries={entries} players={players} teams={teams} state={state} closed={closed}
-      testerPreview={testerPreview} leagueAwards={leagueAwards} voterCount={voterCount}
+      testerPreview={testerPreview}
       onClose={() => setOpen(false)} onOpenPlayer={openPlayer} onOpenTeam={onOpenTeam} />
   )
 
