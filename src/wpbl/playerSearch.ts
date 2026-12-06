@@ -162,7 +162,9 @@ export function rankHeaderMatches<T extends { name: string }>(
     const scored = scoreOne(q, qTokens, full, tokens)
     let score = scored >= 60 ? scored : 0
     // A middle name opened ("jose" in Maria José Valenzuela) outranks a match inside a word.
-    if (score <= 60 && full.includes(q)) score = tokens.some(t => t.startsWith(q)) ? 62 : Math.max(score, 50)
+    // Inside a word only from three letters: at "ke", Niki Eckert and Olivia Bricker sat among the
+  // names that start with it (Dec 5, 2026 audit), and at one letter every name would.
+  if (score <= 60 && full.includes(q)) score = tokens.some(t => t.startsWith(q)) ? 62 : q.length >= 3 ? Math.max(score, 50) : score
     if (score) hits.push({ player, score, weight: weight(player) })
   }
   hits.sort((a, b) => b.score - a.score || b.weight - a.weight || a.player.name.length - b.player.name.length)

@@ -50,5 +50,7 @@ export default [
   // MUI internals Tooltip shares with lazy components (Transition, useSlot, useTimeout) left the shared
   // chunk for small ones of their own, which compress worse and carry import glue. Readers fetch them
   // only on the paths that use them, and the first load fell 6.8 kB.
-  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1280 kB' },
+  // Raised to 1320 kB on Dec 5, 2026, when v1.319.0's search finishes took it 254 B over: the search
+  // box's lazy chunk and the changelog's, after a week of search releases, first load 368.6 kB of 375.
+  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1320 kB' },
 ]

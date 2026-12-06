@@ -332,7 +332,8 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
   }, [playerId, seasonProp]) // eslint-disable-line react-hooks/exhaustive-deps -- `player` only says whether to guess
   const bio = useLoaded<MlbBio | null>(`${playerId}`, () => fetchMlbBio(playerId))
   const career = useLoaded<Career>(`${playerId}`, () => fetchCareer(playerId))
-  const awards = useLoaded<AwardTally[]>(`${playerId}`, () => fetchAwards(playerId)) ?? []
+  const awardsGot = useLoaded<AwardTally[]>(`${playerId}`, () => fetchAwards(playerId))
+  const awards = awardsGot ?? []
   const contract = useLoaded<PlayerContract | null>(`${playerId}`, () => fetchPlayerContract(playerId))
 
   // Every season with a line, newest first.
@@ -882,8 +883,15 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
       }
       name={name}
       badge={plan.roles.length > 1 ? <BandBadge>Two-way</BandBadge> : undefined}
-      meta={meta || undefined}
-      lines={bandLines}
+      // THE BAND HOLDS ITS LOADED HEIGHT WHILE IT LOADS. Drawn with the name alone, it grew 32px when
+      // the bio and the awards row landed and pushed the tabs and the season down: the layout sweep
+      // failed Lindor's page on CI's slower runner three runs in a row (Dec 6, 2026). An unread bio
+      // keeps the meta line and two fact lines, and unread awards keep their row, as most players
+      // opened (the well-known ones) have; a player with none gives it back once the read says so.
+      meta={meta || (bio === undefined ? ' ' : undefined)}
+      // Two different blanks: `PlayerBand` keys each line by its text, and two equal keys left one
+      // blank line behind in the loaded band, 22px of jump of its own.
+      lines={bio === undefined ? [' ', '  '] : bandLines}
       // `teamPalette` solved these whites per team, so the smallest text on the band clears 4.5:1 on
       // all thirty colors (the reason MLB's band is flat where WPBL's washes).
       ink={{ name: palette.text, meta: palette.text, line: palette.sub }}
@@ -899,6 +907,13 @@ export default function MlbPlayerDetail({ playerId, player, season: seasonProp, 
             </Box>
           ))}
         </BandChips>
+      ) : awardsGot === undefined ? (
+        // Inside BandChips, not a bare chip: the row's own margin is part of the height it holds.
+        <Box aria-hidden sx={{ visibility: 'hidden' }}>
+          <BandChips edge={palette.sub}>
+            {[<Box key="all-star" sx={BAND_CHIP_SX}><EmojiEvents sx={{ fontSize: ICON_SIZE.sm }} />All-Star</Box>]}
+          </BandChips>
+        </Box>
       ) : undefined}
     />
   )

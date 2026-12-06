@@ -188,8 +188,10 @@ describe('rankHeaderMatches', () => {
   ]
   const names = (q: string) => rankHeaderMatches(q, roster, p => p.w).map(p => p.name)
 
-  it('puts a word start above a match inside a word, on two letters too', () => {
-    expect(names('le')).toEqual(['Kim Leeds', 'Kim Ledger', 'Kim Lee', 'Andréanne Leblanc', 'Maria José Valenzuela'])
+  it('takes a match inside a word from three letters, under every word start', () => {
+    expect(names('le')).toEqual(['Kim Leeds', 'Kim Ledger', 'Kim Lee', 'Andréanne Leblanc'])
+    expect(names('l')).toEqual(['Kim Leeds', 'Kim Ledger', 'Kim Lee', 'Andréanne Leblanc'])
+    expect(names('len')).toEqual(['Maria José Valenzuela'])
   })
 
   it('finds what a substring cannot: surname first, and initials', () => {
