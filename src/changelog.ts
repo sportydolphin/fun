@@ -33,8 +33,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         full:  `"Whitmore h" shows Whitmore's hits and "Firebells l" the last game, where both said No match until the word was longer. Roster, schedule and stats finish after a team's name the same way.`,
       },
       {
-        short: 'Search: one letter finds names',
-        full:  'One letter lists the players and teams whose names start with it, and a letter that starts none keeps the empty box rather than No match. A letter inside a name counts from three letters, so two letters no longer list every name that holds them.',
+        short: 'Search: one letter keeps your recents',
+        full:  'The first letter keeps Recent, Most searched and the suggestions on screen rather than saying No match. A letter inside a name counts from three letters, so two letters list only the names that start with them.',
       },
       {
         short: 'Search: "most" offers five rankings',

@@ -1262,6 +1262,9 @@ export default function CommandPalette({ open, onClose, section, results: result
   useEffect(() => {
     const m = /^(.*\S)\s+([a-z])$/i.exec(text)
     if (!m || searching || retried.current === text || results.some(r => r.key.startsWith('player-'))) return
+    // Words that already ask something are no name, and each retry is a search and a render: "hr w"
+    // and "most hr in a" did both on every word of a question (Dec 5, 2026 search speed sweep).
+    if (typedStat(m[1]) || LEAD_WORDS_TYPED.test(m[1].trim().split(/\s+/)[0]) || /\d/.test(m[1])) return
     retried.current = text
     setSearchQuery(m[1], typedSeason(text), typedPart(text))
   }, [text, results, searching])
@@ -1628,8 +1631,9 @@ export default function CommandPalette({ open, onClose, section, results: result
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     if (found.length || searching) return found
     // ONE LETTER IS NOT A MISS. "k" said No match and took the reader's recents and the most searched
-    // players away on the first key (Dec 5, 2026 audit): a letter that names nothing yet keeps the
-    // empty box until there is something to show.
+    // players away on the first key (Dec 5, 2026 audit), so it keeps the empty box. Names are searched
+    // from two letters (App.tsx): searching one cost 20 to 30ms of work a key averaged over a typed
+    // question on the desktop, against a 50ms budget (search speed sweep, Dec 5, 2026).
     if (q.length === 1) return idleGroups()
     // AND ON THE CLOSEST READING FIRST (Dec 2026). The misses readers left were mostly a question the
     // box reads with one word too many: "least qualified strikeouts", "triples in playoffs". So the
