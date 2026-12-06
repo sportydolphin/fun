@@ -522,6 +522,10 @@ const PAGE_WORDS: Record<string, string[]> = {
 /** The words a name or team follows as the other side of a question: "hr off whitmore". */
 const SPLIT_WORDS: ReadonlySet<string> = new Set(['off', 'vs', 'versus', 'against', 'facing'])
 
+/** What a team's name is followed by, most asked first, each a question the box answers whole:
+ *  the game lookup reads the games, `clubPageSuggestions` the pages, Find the record. */
+const TEAM_TAILS = ['last game', 'next game', 'roster', 'schedule', 'stats', 'leaders', 'last 10', 'score', 'today'] as const
+
 const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current|who\s+won|who\s+is\s+in|whos\s+in|who's\s+in|who\s+is|whos|who's)\s+)+/
 
 function pageScore(p: PageEntry, typed: string): number {
@@ -531,7 +535,9 @@ function pageScore(p: PageEntry, typed: string): number {
   if (label.split(/\s+/).some(w => w.startsWith(q))) return 2
   // Three letters before a synonym answers, so "pi" on the way to a name does not offer Predictions.
   if (q.length >= 3 && PAGE_WORDS[p.label]?.some(w => w.startsWith(q) || q === w)) return 2
-  if (p.hint?.toLowerCase().includes(q)) return 1
+  // From three letters, as the other words are: "m" offered Team stats and Watch for the "m" in
+  // "teams" and "games" (Dec 5, 2026 audit).
+  if (q.length >= 3 && p.hint?.toLowerCase().includes(q)) return 1
   // A SLIP IN A PAGE'S NAME, from five letters: "stanidngs", "glosary", "scheudle". Below every match
   // as typed, so a correct spelling never shares the list with a near miss.
   // One slip in one word: two let "standingsqq" through as the standings.
@@ -927,8 +933,24 @@ export default function CommandPalette({ open, onClose, section, results: result
   const completions = useMemo(() => {
     const words = text.toLowerCase().trim().split(/\s+/)
     const last = words[words.length - 1] ?? ''
+    const head = words.slice(0, -1)
+    // A word of the name the words before already typed is not one still to come: "sato s" is Sato's
+    // strikeouts, and her own surname starting with "s" made it read as a name being typed.
     const naming = words.length > 1 && !/\s$/.test(text) && results.some(r => r.key.startsWith('player-')
-      && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last))
+      && r.title.toLowerCase().split(/[\s-]+/).some(w => w.startsWith(last) && w !== last && !head.some(h => w.startsWith(h))))
+    // A TEAM AND THE START OF WHAT IS ASKED ABOUT IT: "firebells l" is the last game on the way, and
+    // "firebells l" through "firebells last g" were No match though the whole question answers (Dec 5,
+    // 2026 audit), as were roster, schedule and stats. Up to three words of the tail.
+    if (!/\s$/.test(text)) {
+      const clubs = sectionClubs(section)
+      for (let k = 1; k <= Math.min(3, words.length - 1); k++) {
+        const club = words.slice(0, -k).join(' ')
+        if (!soleClub(club, clubs)) continue
+        const tail = words.slice(-k).join(' ')
+        const finished = TEAM_TAILS.filter(t => t.startsWith(tail) && t !== tail).slice(0, 3)
+        if (finished.length) return finished.map(t => `${club} ${t}`)
+      }
+    }
     // A NAME BEING TYPED AFTER "OFF" IS THE QUESTION'S SUBJECT: "hr off whit" and "hr off bost" were
     // blank for every letter of the name (search scorecard, Dec 1, 2026), since nothing reads a name
     // half typed. The word is finished as the players and teams the name search found, so the
@@ -946,8 +968,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     // "whitmore home runs" as "... allowed", whose reading took "home" for at home (search scorecard,
     // Dec 1, 2026). Not a stat typed past ("whitmore walk-of"), which is a longer phrase on its way.
     if (nameAndStat) return []
-    return completeQuestion(text)
-  }, [text, results, nameAndStat])
+    // One letter after a player the section found finishes too: with `naming` ruled out above, the
+    // words before it are the whole name ("whitmore h" is her hits).
+    return completeQuestion(text, 3, { letter: results.some(r => r.key.startsWith('player-')) })
+  }, [text, results, nameAndStat, section])
   // "walk-of" on the way to "walk-offs": every reader sees "walk" and answers walks, so the typed
   // text's own rows are a misreading and the finish answers in their place (typedPastStat).
   const pastStat = useMemo(() => completions.length > 0 && typedPastStat(text), [completions, text])
@@ -980,7 +1004,12 @@ export default function CommandPalette({ open, onClose, section, results: result
   const paRecords = useHeldLookup(text, paAsk && resolvePaRecord ? JSON.stringify(paAsk) : null,
     () => (paAsk && resolvePaRecord ? resolvePaRecord(paAsk) : Promise.resolve(null)), settle, resolvePaRecord, heldWaiting, 'paRecords')
 
-  const gameAsk = useMemo(() => (resolveGames ? parseGameQuery(text, sectionClubs(section)) : null), [text, section, resolveGames])
+  // Or a finish of it: "firebells l" asks the last game on the way to typing it (TEAM_TAILS).
+  const gameAsk = useMemo(() => {
+    if (!resolveGames) return null
+    const clubs = sectionClubs(section)
+    return parseGameQuery(text, clubs) ?? completions.map(c => parseGameQuery(c, clubs)).find(Boolean) ?? null
+  }, [text, section, resolveGames, completions])
   const gameRows = useHeldLookup(text, gameAsk ? JSON.stringify(gameAsk) : null,
     () => (gameAsk && resolveGames ? resolveGames(gameAsk) : Promise.resolve(null)), settle, resolveGames, heldWaiting, 'gameRows')
   // "today", "live", "scores": the day's games with no team named. Until Dec 2026 these offered the
@@ -1008,6 +1037,12 @@ export default function CommandPalette({ open, onClose, section, results: result
     for (const c of fallbacks) {
       const rows = await resolvePlayerQuestion(c)
       if (rows.length) return rows
+      // A likelier finish that is the name and a stat is the player row's to answer, so a later finish
+      // does not lead in its place: "whitmore ho" is her home runs, and fell through to "whitmore
+      // home steals", which led the box reading Never (Dec 5, 2026 audit).
+      const name = nameWords(c)
+      const left = name ? c.toLowerCase().replace(name.toLowerCase(), '').trim() : ''
+      if (name && typedStat(c) && !/\d/.test(left) && left.split(/\s+/).length <= 2) break
     }
     return own
   }, settle, resolvePlayerQuestion, heldWaiting, 'playerQs')
@@ -1131,7 +1166,19 @@ export default function CommandPalette({ open, onClose, section, results: result
     return own.length || !finishing ? own : readRows(read, most)
   }, [finishing, pastStat, text, readRows])
   // Their peeks are asked like any other ranking's.
-  const leaderRows = useMemo(() => readRows(t => leaderSuggestions(section, t, { seasonCount })), [readRows, section, seasonCount])
+  // ONE RANKING PER FINISH, FIVE FINISHES. "most" offered Most home runs, Most home runs allowed and
+  // Most hits: two rows for the first finish, and strikeouts, the third, never showed (Dec 5, 2026
+  // audit). A finish's other rankings ("... allowed") are a letter away once it is typed.
+  const leaderRows = useMemo(() => {
+    const read = (t: string) => leaderSuggestions(section, t, { seasonCount })
+    if (!finishing) return readRows(read)
+    const more = completeQuestion(text, 5, { letter: results.some(r => r.key.startsWith('player-')) })
+    const finishes = completions.every((c, i) => more[i] === c) ? more : completions
+    const seen = new Set<string>()
+    return finishes.flatMap(c => read(c).slice(0, 1).map(r => ({ ...r, completes: c })))
+      .filter(r => !seen.has(r.key) && !!seen.add(r.key))
+      .slice(0, 5)
+  }, [readRows, section, seasonCount, finishing, text, completions, results])
   const leaderAsks = useMemo(() => new Map(leaderRows.map(r => [r.key, r.ask])), [leaderRows])
   const leaderAsksRef = useRef(leaderAsks)
   leaderAsksRef.current = leaderAsks
@@ -1207,6 +1254,18 @@ export default function CommandPalette({ open, onClose, section, results: result
     setSearchQuery(names, typedSeason(v), typedPart(v))
   }
 
+  // ONE LETTER PAST A NAME THAT FOUND NO ONE is the start of a stat: "whitmore h" names no player, so
+  // the names go out again without the letter, and `completions` finishes it as her hits (`letter`).
+  // Only once the text as typed has come back empty, so "kelsie w" stays Kelsie Whitmore on the way.
+  // Once per text: a name that finds no one without the letter either leaves the miss as it was.
+  const retried = useRef<string | null>(null)
+  useEffect(() => {
+    const m = /^(.*\S)\s+([a-z])$/i.exec(text)
+    if (!m || searching || retried.current === text || results.some(r => r.key.startsWith('player-'))) return
+    retried.current = text
+    setSearchQuery(m[1], typedSeason(text), typedPart(text))
+  }, [text, results, searching])
+
   const rawGroups = useMemo<Group[]>(() => {
     const q = text.trim().toLowerCase()
     const pageItem = (p: PageEntry, i: number, owner: NavSection = section): Item => ({
@@ -1240,7 +1299,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         .filter(g => g.items.length)
     }
 
-    if (!q) {
+    const idleGroups = (): Group[] => {
       // Recent is the section's players and teams and this device's questions, as one list.
       const sectionRecent = idle.find(g => g.label === 'Recent')
       const recent = mergeRecent(sectionRecent?.rows ?? [], recentQs, rowPicks, PALETTE_RECENTS)
@@ -1275,6 +1334,7 @@ export default function CommandPalette({ open, onClose, section, results: result
         { label: 'Suggestions', grid: true, items: leadSuggestions },
       ].filter(g => g.items.length)
     }
+    if (!q) return idleGroups()
 
     const gameItem = (stale: boolean) => (r: CompareRow): Item => ({
       key: `game-${r.href}${r.note ? `-${r.title}` : ''}`, kind: 'game' as const, title: r.title, subtitle: r.subtitle, href: r.href,
@@ -1303,8 +1363,8 @@ export default function CommandPalette({ open, onClose, section, results: result
       subtitle: `Compare · ${compare.value.subtitle}`, href: compare.value.href,
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: compare.stale,
     }] : []
-    const clubPages: Item[] = clubPageSuggestions(section, text).map(s => ({
-      key: s.key, kind: 'club_page', title: s.title, subtitle: 'Team page', href: s.href,
+    const clubPages: Item[] = typedOrFinished(t => clubPageSuggestions(section, t)).map(s => ({
+      key: s.key, kind: 'club_page', title: s.title, subtitle: 'Team page', href: s.href, completes: s.completes,
       icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
       onOpen: () => { if (s.scrollTo) requestSectionScroll(s.scrollTo) },
     }))
@@ -1452,7 +1512,13 @@ export default function CommandPalette({ open, onClose, section, results: result
     // And while the section is still looking: a word Find left out may be a name the roster has not
     // brought yet. "whitmore 2 hit games" on a first visit offered every player's 2-hit games, "not
     // used: whitmore", until the roster landed (Dec 4, 2026 layout sweep).
-    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('not used:')) : finder)]
+    // And when the word left out is a player the section found: "whitmore s" read as every player's
+    // steals of home, "not used: whitmore", above Whitmore's own row (Dec 5, 2026 audit).
+    const unusedName = (f: { subtitle?: string }) => {
+      const left = /not used: (.+)$/.exec(f.subtitle ?? '')?.[1].toLowerCase().split(/[\s,]+/).filter(Boolean)
+      return !!left?.length && left.every(w => results.some(r => r.key.startsWith('player-') && r.title.toLowerCase().split(/[\s-]+/).some(t => t.startsWith(w))))
+    }
+    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('not used:')) : finder.filter(f => !unusedName(f)))]
     const seen = new Set<string>()
     const dated = datedScores(section, q)
     const pages: Item[] = [...(dated ? [dated] : []), ...sectionPages(section)]
@@ -1561,6 +1627,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     // A miss ends on the examples, not a blank box: what the box does understand, one pick from
     // trying it. Not while the section is still looking, or they flash in ahead of its rows.
     if (found.length || searching) return found
+    // ONE LETTER IS NOT A MISS. "k" said No match and took the reader's recents and the most searched
+    // players away on the first key (Dec 5, 2026 audit): a letter that names nothing yet keeps the
+    // empty box until there is something to show.
+    if (q.length === 1) return idleGroups()
     // AND ON THE CLOSEST READING FIRST (Dec 2026). The misses readers left were mostly a question the
     // box reads with one word too many: "least qualified strikeouts", "triples in playoffs". So the
     // text is read again with each word left out, by the readers that answer at once, and the rows
@@ -1945,7 +2015,8 @@ export default function CommandPalette({ open, onClose, section, results: result
     setOverflows(!!el && el.scrollWidth > el.clientWidth)
   }, [typing])
 
-  const empty = typedText && !answered && !searching && !holding && !carrying && !flat.some(i => i.closest)
+  // One letter is never a miss: it keeps the empty box (rawGroups), with its examples and no "No match".
+  const empty = typedText.length > 1 && !answered && !searching && !holding && !carrying && !flat.some(i => i.closest)
   // BUSY UNTIL THE LIST IS THE ANSWER TO THIS TEXT: a lookup out, a row held from an earlier
   // spelling, or a miss not yet settled (an answered list is final at once). A screen reader waits
   // on it, and the search scorecard (scripts/search-score.mjs) reads the rows only once it clears;

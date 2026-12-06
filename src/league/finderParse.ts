@@ -2827,7 +2827,7 @@ const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
 
 /** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
 const LEAD_FINISHES: Record<string, readonly string[]> = {
-  most: ['home runs', 'hits', 'strikeouts'],
+  most: ['home runs', 'hits', 'strikeouts', 'stolen bases', 'rbi'],
   highest: ['batting average', 'ops', 'obp'],
   lowest: ['era', 'whip', 'batting average'],
   fewest: ['walks allowed', 'strikeouts', 'errors'],
@@ -2879,7 +2879,7 @@ function oneSlipPrefix(phrase: string, tail: string): boolean {
 
 /** The finishes for `text` and the typed tail they finish, or null: the work behind
  *  `completeQuestion` and `typedPastStat`. */
-function finishTail(text: string, limit: number): { phrases: string[]; tail: string } | null {
+function finishTail(text: string, limit: number, letter = false): { phrases: string[]; tail: string } | null {
   const lower = text.toLowerCase().replace(/\s+/g, ' ').replace(/^ /, '')
   const trailing = lower.endsWith(' ')
   const words = lower.trim().split(' ').filter(Boolean)
@@ -2938,7 +2938,10 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
       const word = words[words.length - 1]
       // One letter after a ranking word finishes too: "most s" is most strikeouts, stolen bases, saves.
       const afterLead = !trailing && words.length > 1 && !!LEAD_FINISHES[words[words.length - 2]]
-      if (k === 1 && ((word.length < 2 && !afterLead) || (trailing && word.length < 3))) continue
+      // And after a name, when the caller has ruled out a name still being typed (`letter`): "whitmore h"
+      // is her hits on the way, and was No match until Dec 5, 2026, though "whitmore av" finished.
+      const afterName = letter && !trailing && words.length > 1
+      if (k === 1 && ((word.length < 2 && !afterLead && !afterName) || (trailing && word.length < 3))) continue
       const byKey = new Map<string, string>()
       for (const { phrase, key } of list) {
         if (phrase === tail.trim()) continue
@@ -2975,10 +2978,12 @@ function finishTail(text: string, limit: number): { phrases: string[]; tail: str
  * `limit`, one per stat: "inher" is ["inherited runners", "inherited runners scored"]. Empty when
  * nothing starts with them, or when they already are a whole phrase and nothing longer is wanted
  * (the readers answer the text as it is). One wrong letter is forgiven once nothing matches as
- * typed, on five letters or more: "basero" is "baserunning".
+ * typed, on five letters or more: "basero" is "baserunning". `letter` finishes one letter after other
+ * words ("whitmore h"), for a caller that knows the words before it are a whole name, not one being
+ * typed ("kelsie w" is Whitmore on the way, never her walks).
  */
-export function completeQuestion(text: string, limit = 3): string[] {
-  const out = finishTail(text, limit)?.phrases
+export function completeQuestion(text: string, limit = 3, { letter = false }: { letter?: boolean } = {}): string[] {
+  const out = finishTail(text, limit, letter)?.phrases
   if (out?.length) return out
   // "extrabase", "atbat", "extra-base": the words run together or hyphenated, as `normalize` reads
   // them. A reader stopping at "extrabase" saw a blank box (readers' misses, Dec 2, 2026).
@@ -2986,7 +2991,7 @@ export function completeQuestion(text: string, limit = 3): string[] {
   const spaced = text
     .replace(/(?<![a-z])extra-?(?=b(?:a(?:se?)?)?(?:\s|$))/g, 'extra ')
     .replace(/(?<![a-z])at-?(?=b(?:a(?:ts?)?)?(?:\s|$))/g, 'at ')
-  return spaced !== text ? finishTail(spaced, limit)?.phrases ?? [] : []
+  return spaced !== text ? finishTail(spaced, limit, letter)?.phrases ?? [] : []
 }
 
 // A STAT TYPED PAST. "walk-of" is "walk-offs" on the way, and every reader saw "walk" first and

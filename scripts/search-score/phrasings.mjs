@@ -144,8 +144,8 @@ export const PHRASINGS = [
   T('hr with risp', /^finder \| .*Home run/i, 'fan: plays'),
   T('hits with runners in scoring position', /^(finder|leader) \|/i, 'fan: plays'),
   T('2 out rbis', /^(finder|leader) \|/i, 'fan: plays'),
-  T('3 hit games', /^finder \| Hits at least 3/i, 'fan: plays'),
-  T('10 strikeout games', /^finder \| Strikeouts at least 10/i, 'fan: plays'),
+  T('3 hit games', /^finder \| 3\+ hits/i, 'fan: plays'),
+  T('10 strikeout games', /^finder \| 10\+ strikeouts/i, 'fan: plays'),
 
   // Matchups and comparisons.
   T('whitmore vs ibarra', /Whitmore.*Ibarra|Ibarra.*Whitmore/i, 'fan: compare'),
@@ -226,12 +226,12 @@ export const PHRASINGS = [
   L('most double plays grounded into', '(grounded into|GDP|double plays)', 'audit: stats'),
   L('most games', 'games played', 'audit: stats'),
   T('most complete games', /^(leader|finder|record) \| Most complete games/i, 'audit: find'),
-  // Find titles the count before the event: "Strikes in the count exactly 2 and Home run".
-  T('hr with 2 strikes', /^(finder|leader) \| Strikes in the count exactly 2 and Home run/i, 'audit: find'),
+  // Find titles the event, then the count: "Home run, 2 strikes in the count" (v1.318.0).
+  T('hr with 2 strikes', /^(finder|leader) \| Home run, 2 strikes in the count/i, 'audit: find'),
   T('most fouls in an at bat', /^(record|finder|leader) \| .*fouls/i, 'audit: find'),
   T('longest at bat', /^(record|finder|leader) \| .*(pitches|plate appearance|at-bat)/i, 'audit: find'),
-  T('batted around', /^(finder|record) \| .*(plate appearances at least 9|batted around)/i, 'audit: find'),
-  T('10 batters in an inning', /^(finder|record) \| .*plate appearances at least 10/i, 'audit: find'),
+  T('batted around', /^(finder|record) \| .*(9\+ plate appearances|batted around)/i, 'audit: find'),
+  T('10 batters in an inning', /^(finder|record) \| .*10\+ plate appearances/i, 'audit: find'),
   T('most consecutive batters retired', /^(record|finder|leader) \| .*retired/i, 'audit: find'),
   T('catcher interference', /^(finder|leader|record) \| .*interference/i, 'audit: find'),
   // RetroWPBL's fields (Dec 2, 2026): how the ball left the bat, foul tips, throws to a base.
@@ -243,8 +243,8 @@ export const PHRASINGS = [
   T('most pop ups', /^(record|finder) \| Most pop-ups/i, 'retrowpbl'),
   T('most foul tips', /^(record|finder) \| Most foul tips/i, 'retrowpbl'),
   T('most pickoff attempts', /^(record|finder) \| Most pickoff throws/i, 'retrowpbl'),
-  T('line drive home runs', /^finder \| Line drive and Home run/i, 'retrowpbl'),
-  T('ground ball singles', /^finder \| Ground ball and Single/i, 'retrowpbl'),
+  T('line drive home runs', /^finder \| Line drive home run/i, 'retrowpbl'),
+  T('ground ball singles', /^finder \| Ground ball single/i, 'retrowpbl'),
   // The batted-ball shares on the Stats boards (Dec 2, 2026).
   T('highest ground ball rate', /^leader \| Highest GB%/i, 'retrowpbl'),
   T('gb%', /^leader \| Highest GB%/i, 'retrowpbl'),
@@ -252,14 +252,14 @@ export const PHRASINGS = [
   T('pitchers with the highest fly ball rate', /^leader \| Highest FB%/i, 'retrowpbl'),
   T('lowest line drive rate allowed', /^leader \| Lowest LD%/i, 'retrowpbl'),
   // Direction (Dec 2, 2026).
-  T('pulled fly balls', /^finder \| Pulled and Fly ball/i, 'retrowpbl'),
-  T('opposite field home runs', /^finder \| Opposite field and Home run/i, 'retrowpbl'),
+  T('pulled fly balls', /^finder \| Pulled fly ball/i, 'retrowpbl'),
+  T('opposite field home runs', /^finder \| Opposite field home run/i, 'retrowpbl'),
   T('most balls pulled', /^(record|finder) \| Most balls pulled/i, 'retrowpbl'),
   // The count's splits and the order, as fans type them (Dec 2026).
   T('avg in hitters counts', /^leader \| Highest batting average ahead in the count/i, 'fan: split'),
   T('ops when the pitcher is ahead', /^leader \| Highest OPS behind in the count/i, 'fan: split'),
   T('ops 3rd time thru the order', /^leader \| Highest OPS the 3rd time through/i, 'fan: split'),
   T('avg after an 0-1 count', /^leader \| Highest batting average after 0-1/i, 'fan: split'),
-  T('hr right after a walk', /^finder \| After a walk and Home run/i, 'fan: split'),
+  T('hr right after a walk', /^finder \| Home run, after a walk/i, 'fan: split'),
   T('whitmore ahead in the count', /^finder \| Kelsie Whitmore: Hitter ahead \(batting seasons\)/i, 'fan: split'),
 ]

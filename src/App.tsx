@@ -40,7 +40,6 @@ import { useSeo } from './seo'
 // entry bundle. See the note at the top of that file.
 import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
 import type { WpblGame, WpblTeam } from './wpbl/types'
-import { jerseyQuery } from './wpbl/playerSearch'
 import { defaultSectionPath } from './lib/defaultSection'
 import { track, EVENTS } from './lib/analytics'
 import { AppErrorBoundary } from './AppErrorBoundary'
@@ -232,14 +231,13 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
   /**
    * Whether the typed query is enough to search on.
    *
-   * Two characters everywhere, with one exception: on the WPBL section a single digit is a
-   * complete search, because it is a jersey number and no player's name contains one. MLB keeps
-   * the two-character floor: its query is a network call, and one character there is a request
-   * for the whole league.
+   * Two characters on MLB, one on WPBL. MLB keeps the two-character floor: its query is a network
+   * call, and one character there is a request for the whole league. WPBL searches the roster it
+   * holds, so one letter finds the names that start with it, and a single digit is a jersey number.
    */
   const querySearchable = useMemo(() => {
     const q = bridge.query.trim()
-    return q.length >= 2 || (bridge.source === 'wpbl' && jerseyQuery(q) != null)
+    return q.length >= 2 || (bridge.source === 'wpbl' && q.length === 1)
   }, [bridge.query, bridge.source])
 
   // The section's own rows for the palette, in the one self-describing shape. WPBL publishes that

@@ -425,7 +425,9 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // only asks for the player's page ("yonetani stats", "whitmore profile") is the name alone: it
     // found nothing until Dec 1, 2026 (search scorecard).
     const q = foldName(raw.replace(PAGE_WORDS_AFTER_NAME, ''))
-    if (q.length < 2) return null
+    // From one letter: "k" is Kelsie and Keira, names that start with it (rankHeaderMatches keeps a
+    // letter inside a word for three). Until Dec 5, 2026 one letter found no one and the box said No match.
+    if (!q) return null
     // Ranked, not roster order: the six rows shown are the six best, so "le" opens on Leblanc
     // rather than on whoever sorts first with an "le" somewhere inside.
     // "rookies", "newcomers": every 2027 draft pick and signing with no WPBL line yet, each new to the
@@ -445,7 +447,8 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // the nickname, which no single substring of "los angeles queens la" holds (it missed until
     // Dec 1, 2026, search scorecard).
     const teamWords = (tm: WpblTeam) => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).split(' ')
-    let t = teams.filter(tm => foldName(`${tm.city} ${tm.name} ${tm.abbr}`).includes(q)
+    // One letter opens a word of the team's names, never sits inside one, which every team would match.
+    let t = teams.filter(tm => (q.length > 1 ? foldName(`${tm.city} ${tm.name} ${tm.abbr}`).includes(q) : teamWords(tm).some(x => x.startsWith(q)))
       || (q.includes(' ') && q.split(' ').every(w => teamWords(tm).some(x => x.startsWith(w)))))
     // A slip ("Whitmor", "Firebels"): the forgiving pass, and only once the exact one found nothing,
     // so a correct spelling is never crowded by near misses (src/lib/fuzzyName.ts).

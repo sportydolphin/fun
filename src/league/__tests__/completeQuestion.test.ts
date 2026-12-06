@@ -136,3 +136,22 @@ describe('run-together stat words', () => {
     expect(completeQuestion('most extrabase h')).toEqual(['most extra base hits'])
   })
 })
+
+// ONE LETTER PAST A NAME (Dec 5, 2026 audit): "whitmore h" was No match on the way to her hits. Only
+// when the caller has ruled out a name being typed, since "kelsie w" is Whitmore, not her walks.
+describe('one letter after a name', () => {
+  it('finishes only when asked to', () => {
+    expect(completeQuestion('whitmore h')).toEqual([])
+    expect(completeQuestion('whitmore h', 3, { letter: true })).toEqual(['whitmore hits', 'whitmore home runs', 'whitmore hbp'])
+    expect(completeQuestion('sato s', 2, { letter: true })).toEqual(['sato strikeouts', 'sato stolen bases'])
+  })
+  it('never finishes a lone letter', () => {
+    expect(completeQuestion('h', 3, { letter: true })).toEqual([])
+  })
+})
+
+describe('a ranking word alone', () => {
+  it('finishes to five rankings', () => {
+    expect(completeQuestion('most', 5)).toEqual(['most home runs', 'most hits', 'most strikeouts', 'most stolen bases', 'most rbi'])
+  })
+})

@@ -252,4 +252,24 @@ describe('lead words, firsts and rules', () => {
     const rule = screen.getByRole('option', { name: /missing from the leaderboard/ })
     expect(rule).toHaveAttribute('href', '/wpbl/glossary')
   })
+
+  // Dec 5, 2026 audit: "firebells l" was No match on the way to the last game, an example the empty box offers.
+  it('asks the last game of a team from the first letter of "last"', async () => {
+    const user = userEvent.setup()
+    const resolveGames = vi.fn(async () => [{ title: 'LA 2 at SF 0', subtitle: 'Final · Sep 22, 2026', href: '/wpbl/games/y' }])
+    box({ resolveGames })
+    await user.type(screen.getByRole('combobox'), 'firebells l')
+    await waitFor(() => expect(resolveGames).toHaveBeenCalledWith(expect.objectContaining({ when: 'last' })))
+    await waitFor(() => expect(screen.getAllByRole('option')[0]).toHaveTextContent('LA 2 at SF 0'))
+  })
+
+  // And one letter that names nothing yet keeps the empty box rather than saying No match.
+  it('keeps the empty box under one letter that finds nothing', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'x')
+    await new Promise(r => setTimeout(r, 600))
+    expect(screen.queryByText('No match')).not.toBeInTheDocument()
+    expect(screen.getByText('Suggestions')).toBeInTheDocument()
+  })
 })

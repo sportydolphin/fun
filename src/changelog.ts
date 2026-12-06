@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.319.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'Search: answers from the first letter of a stat',
+        full:  `"Whitmore h" shows Whitmore's hits and "Firebells l" the last game, where both said No match until the word was longer. Roster, schedule and stats finish after a team's name the same way.`,
+      },
+      {
+        short: 'Search: one letter finds names',
+        full:  'One letter lists the players and teams whose names start with it, and a letter that starts none keeps the empty box rather than No match. A letter inside a name counts from three letters, so two letters no longer list every name that holds them.',
+      },
+      {
+        short: 'Search: "most" offers five rankings',
+        full:  `Home runs, hits, strikeouts, stolen bases and RBI, one row each. A player's own figure now leads over a question about them that never happened, and the page list no longer matches one letter in a page's description.`,
+      },
+    ],
+  },
+  {
     version: '1.318.0',
     date:    '2026-12-05',
     changes: [

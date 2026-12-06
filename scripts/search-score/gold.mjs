@@ -142,7 +142,7 @@ const HAND = [
   // The real data overrides the unit corpus's stand-in roster here. Caught stealing twice in a game
   // never happened, so that row answers Never and goes under the season one; Schroder and Lee both
   // pitch, so either order is a real meeting.
-  T('caught stealing twice', /^finder \| Caught stealing at least 2/i, 'corpus: find'),
+  T('caught stealing twice', /^finder \| 2\+ caught stealing/i, 'corpus: find'),
   T('schroder vs lee', /^(matchup|finder) \| (Jaida Lee vs Alli Schroder|Alli Schroder vs Jaida Lee)/i, 'corpus: matchup'),
   T('whitmore vs sato', /^(compare|matchup|finder) \| .*Whitmore vs .*Sato/i, 'compare'),
 

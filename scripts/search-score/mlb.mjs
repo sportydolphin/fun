@@ -55,7 +55,7 @@ const REST = [
   T('playoff odds', /^page \| Playoff odds \|/, 'mlb: page'),
   T('ohtani hr', /^result \| Shohei Ohtani \| \/mlb\/players\//, 'mlb: player stat'),
   T('betts avg', /^result \| Mookie Betts \| \/mlb\/players\/.*#batting/, 'mlb: player stat'),
-  T('5 strikeouts in a game', /^finder \| Strikeouts at least 5 by a pitcher \|/, 'mlb: find'),
+  T('5 strikeouts in a game', /^finder \| 5\+ strikeouts by a pitcher \|/, 'mlb: find'),
 ]
 
 export const MLB_QUESTIONS = [...playerQuestions(), ...teamQuestions(), ...REST]
