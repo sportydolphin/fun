@@ -128,6 +128,40 @@ describe('plateAppearanceLines', () => {
     expect(k).toMatchObject({ balls: 0, scount: 2, so: 1, event: 'K' })
   })
 
+  // The count's splits (Dec 2026): the hitter's counts, the pitcher's, even, and a full count as none.
+  it('splits the count before the last pitch the way splits pages do', () => {
+    const split = (seq: string) => {
+      const [pa] = plateAppearanceLines(WPBL_LEAGUE, [play({ event_type: 'single', pitch_sequence: seq })], [game()])
+      return [pa.ahead, pa.even, pa.behind, pa.after10, pa.after01]
+    }
+    expect(split('BBKP')).toEqual([1, 0, 0, 1, 0]) // 2-1
+    expect(split('P')).toEqual([0, 1, 0, 0, 0]) // 0-0, first pitch
+    expect(split('BKP')).toEqual([0, 1, 0, 1, 0]) // 1-1
+    expect(split('KFP')).toEqual([0, 0, 1, 0, 1]) // 0-2
+    expect(split('FBFP')).toEqual([0, 0, 1, 0, 1]) // 1-2
+    expect(split('BBBKKP')).toEqual([0, 0, 0, 1, 0]) // 3-2: its own split
+    // No letters: the count the narrative ends on, as an intentional walk's "(0-0)".
+    const [ibb] = plateAppearanceLines(WPBL_LEAGUE, [play({ event_type: 'walk', narrative: 'Ann Lee intentionally walked (0-0).' })], [game()])
+    expect([ibb.ahead, ibb.even, ibb.behind]).toEqual([0, 1, 0])
+  })
+
+  it('counts each time a batter faces a pitcher, and what the trip before was', () => {
+    const lines = plateAppearanceLines(WPBL_LEAGUE, [
+      play({ inning: 1, batter_id: 'a', event_type: 'walk', pitch_sequence: 'BBBB' }),
+      play({ inning: 1, outs: 0, first_base: 'A', batter_id: 'b', event_type: 'home_run', pitch_sequence: 'P', runs_scored: 1 }),
+      play({ inning: 1, batter_id: 'c', event_type: 'single', pitch_sequence: 'P' }),
+      // A new pitcher: a fresh look for the batter, and the hit before was not off this one.
+      play({ inning: 1, batter_id: 'd', pitcher_id: 'p2', event_type: 'groundout', pitch_sequence: 'P' }),
+      play({ inning: 3, batter_id: 'a', pitcher_id: 'p1', event_type: 'strikeout', pitch_sequence: 'SSS' }),
+      play({ inning: 3, batter_id: 'a', pitcher_id: 'p2', event_type: 'groundout', pitch_sequence: 'P' }),
+      play({ inning: 5, batter_id: 'a', pitcher_id: 'p1', event_type: 'groundout', pitch_sequence: 'P' }),
+    ], [game()])
+    expect(lines.map(l => l.tto)).toEqual([1, 1, 1, 1, 2, 1, 3])
+    expect(lines.map(l => [l.afterbb, l.afterhr, l.afterh])).toEqual([
+      [0, 0, 0], [1, 0, 0], [0, 1, 1], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0],
+    ])
+  })
+
   it('reads the outs and runners it began with, and files both teams', () => {
     const [pa] = plateAppearanceLines(WPBL_LEAGUE, [play({ outs: 2, first_base: 'A', second_base: '', third_base: 'C', event_type: 'walk', pitch_sequence: 'BBBB' })], [game()])
     expect(pa).toMatchObject({ paouts: 2, on: 2, risp: 1, bb: 1, batting_team: 'away', fielding_team: 'home', balls: 3, scount: 0 })

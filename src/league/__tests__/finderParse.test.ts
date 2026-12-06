@@ -616,6 +616,28 @@ describe('parseFinderText: situations and the inning in words', () => {
   const best = (t: string) => wpbl(t)[0]
   const conds = (t: string) => best(t)?.conditions.map(c => `${c.field}.${c.op}.${c.value}`)
 
+  // Dec 2026: the count's splits, from the hitter's side, and the order. "After 1-0" is not a 1-0
+  // count, "2nd time through" not the 2nd inning, and "after a walk" not a walk.
+  it('reads the count splits, the time through the order and the trip before', () => {
+    expect(conds('hits ahead in the count')).toEqual(['ahead.eq.1', 'h.gte.1'])
+    expect(conds("hits in hitter's counts")).toEqual(['ahead.eq.1', 'h.gte.1'])
+    expect(conds('hits with the pitcher ahead')).toEqual(['behind.eq.1', 'h.gte.1'])
+    expect(conds('hits behind in the count')).toEqual(['behind.eq.1', 'h.gte.1'])
+    expect(conds('hits in pitchers counts')).toEqual(['behind.eq.1', 'h.gte.1'])
+    expect(conds('hits in an even count')).toEqual(['even.eq.1', 'h.gte.1'])
+    expect(conds('hits after 1-0')).toEqual(['after10.eq.1', 'h.gte.1'])
+    expect(conds('hits after an 0-1 count')).toEqual(['after01.eq.1', 'h.gte.1'])
+    expect(conds('hits on 1-0')).toEqual(['balls.eq.1', 'scount.eq.0', 'h.gte.1'])
+    expect(conds('hr 2nd time through the order')).toEqual(['tto.eq.2', 'hr.gte.1'])
+    expect(conds('hr the third time facing the pitcher')).toEqual(['tto.eq.3', 'hr.gte.1'])
+    expect(conds('hr 3rd time through or later')).toEqual(['tto.gte.3', 'hr.gte.1'])
+    expect(conds('hr in the 2nd')).toEqual(['inn.eq.2', 'hr.gte.1'])
+    expect(conds('hr after a walk')).toEqual(['afterbb.eq.1', 'hr.gte.1'])
+    expect(conds('walks after a home run')).toEqual(['afterhr.eq.1', 'bb.gte.1'])
+    expect(conds('hits following a hit')).toEqual(['afterh.eq.1', 'h.gte.1'])
+    expect(conds('hr after the 5th')).toEqual(['inn.gte.6', 'hr.gte.1'])
+  })
+
   it('reads runners in scoring position and empty bases', () => {
     expect(best('hits with runners in scoring position')).toMatchObject({ side: 'hitting', per: 'pa' })
     expect(conds('hits with risp')).toEqual(['risp.eq.1', 'h.gte.1'])

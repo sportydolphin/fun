@@ -294,6 +294,19 @@ const FIRST: [string, string][] = [
   ['most pinch hit home runs', 'leader: Most pinch-hit home runs'],
   ['grand slams', 'find: Grand slams (Batting, plate appearances)'],
   ['two out rally', 'find: Two-out rallies (Batting, single innings)'],
+  // The count's splits and the order (Dec 2026): a ranking cut by each, a list of the trips, and a
+  // player's own split as the season line there.
+  ['avg ahead in the count', 'leader: Highest batting average ahead in the count'],
+  ['ops when the pitcher is ahead', 'leader: Highest OPS behind in the count'],
+  ['obp in even counts', 'leader: Highest on-base percentage in even counts'],
+  ['slg after 1-0', 'leader: Highest slugging percentage after 1-0'],
+  ['ops 3rd time through the order', 'leader: Highest OPS the 3rd time through'],
+  ['avg second time facing the pitcher', 'leader: Highest batting average the 2nd time through'],
+  ['most hr after a walk', 'leader: Most home runs after a walk'],
+  ['hr ahead in the count', 'find: Hitter ahead and Home run (Batting, plate appearances)'],
+  ['walks after a home run', 'find: After a home run and Walk (Batting, plate appearances)'],
+  ['jaida lee ahead in the count', 'find: Jaida Lee: Hitter ahead (seasons) (Batting, season totals)'],
+  ['jaida lee 3rd time through', 'find: Jaida Lee: 3rd time through (seasons) (Batting, season totals)'],
 ]
 
 describe('the search bar corpus', () => {

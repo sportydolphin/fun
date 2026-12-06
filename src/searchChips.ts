@@ -13,7 +13,7 @@
 
 import {
   describeFinderConditions, describeFinderCuts, displayFinderValue, finderFields, finderFieldGroups, finderLowerBetter,
-  FINDER_OPS, type FinderBoardSide, type FinderCondition, type FinderPer,
+  FINDER_OPS, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer,
 } from './league/finder'
 import { rankField, rankLowerBetter, type ParsedLeader, type RankSide } from './league/finderParse'
 import { ordinal } from './league/firsts'
@@ -74,7 +74,26 @@ function short(side: FinderBoardSide, per: FinderPer, key: string): string {
 const isEvent = (p: FindReading, c: FinderCondition) => (c.op === 'gte' || c.op === 'eq') && c.value === 1 && (p.per === 'pa' || !!p.bare)
 /** The events one plate appearance ends in. */
 const PA_EVENTS = new Set(['h', '1b', '2b', '3b', 'hr', 'xbh', 'bb', 'so', 'hbp'])
-const SITUATION = new Set(['inn', 'paouts', 'on', 'risp', 'balls', 'scount', 'walkoff', 'leadoff', 'ph', 'trail', 'tooklead'])
+const SITUATION = new Set(['inn', 'paouts', 'on', 'risp', 'balls', 'scount', 'walkoff', 'leadoff', 'ph', 'trail', 'tooklead',
+  'ahead', 'even', 'behind', 'after10', 'after01', 'tto', 'afterbb', 'afterhr', 'afterh'])
+
+// A SPLIT'S CHIP SWAPS IT FOR ITS SIBLINGS: ahead for behind, the 2nd time through for the 3rd, so the
+// other side of a split is a pick rather than a retyped question (Dec 2026). The reading itself first.
+const SPLIT_SIBLINGS: readonly string[][] = [['ahead', 'even', 'behind'], ['after10', 'after01'], ['afterbb', 'afterhr', 'afterh']]
+function splitSwaps<Q extends { conditions: FinderCondition[] }>(p: Q, i: number): Q[] {
+  const c = p.conditions[i]
+  const with_ = (x: FinderCondition) => ({ ...p, conditions: p.conditions.map((y, j) => (j === i ? x : y)) })
+  if (c.field === 'tto') return [p, ...[1, 2, 3].filter(v => !(c.op === 'eq' && c.value === v)).map(v => with_({ field: 'tto', op: 'eq', value: v }))]
+  const group = SPLIT_SIBLINGS.find(g => g.includes(c.field))
+  if (!group || c.op !== 'eq' || c.value !== 1) return []
+  return [p, ...group.filter(f => f !== c.field && !p.conditions.some(x => x.field === f)).map(f => with_({ field: f, op: 'eq', value: 1 }))]
+}
+
+function splitSeason(q: FindReading): FindReading {
+  const own = q.kind === 'player' && q.per === 'pa' && q.side === 'hitting' && q.batterId && !q.pitcherId
+  return own && q.conditions.length && q.conditions.every(c => SITUATION_KEYS.has(c.field))
+    ? { ...q, per: 'season', playerId: q.batterId, batterId: null } : q
+}
 
 /** The condition's chip face: "HR", "HR ≥ 2", "0-2 count". Which inning is its own chip. */
 function conditionFace(p: FindReading, indices: number[], text: string): string {
@@ -250,7 +269,9 @@ function leaderChips(section: FinderSection, p: ParsedLeader, ctx: ChipContext):
 function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): QuestionChip[] {
   const reg = regulation(section)
   const as = (q: FindReading, label: string, group = '', on = false) => option(label, group, findTexts(section, q), findHref(section, q), on)
-  const drop = (q: FindReading) => () => as(q, '')[0] ?? null
+  // A player's plate appearances left with only a split are read as their season there
+  // (playerQuestion.ts), so a chip that takes the event away goes to that season line.
+  const drop = (q: FindReading) => () => as(splitSeason(q), '')[0] ?? null
   const chips: QuestionChip[] = []
 
   // WHO: the players a named question asks about. Dropped, the question is everyone's.
@@ -288,7 +309,7 @@ function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): Qu
         if (p.per === 'pa' && isEvent(p, c) && !PA_EVENTS.has(f.key)) return []
         if (p.conditions.some(x => x.field === f.key) || SITUATION.has(f.key)) return []
         return as({ ...p, conditions: p.conditions.map((x, i) => (i === d.indices[0] ? swapField(p, x, f.key) : x)) }, f.label, g.label)
-      })) : []),
+      })) : d.indices.length === 1 ? splitSwaps(p, d.indices[0]).flatMap(q => as(q, describeFinderConditions(q.side, { per: q.per, conditions: [q.conditions[d.indices[0]]] }, true)[0]?.text ?? '', '', q === p)) : []),
       remove: ranked ? null : without.length || ids.length || p.teamId ? drop({ ...p, conditions: without, bare: without.length ? p.bare : undefined }) : null,
     })
   })

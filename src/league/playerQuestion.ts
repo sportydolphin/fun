@@ -1,4 +1,4 @@
-import { finderCutsOf, PA_SEASON_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderVenue } from './finder'
+import { finderCutsOf, PA_SEASON_KEYS, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderVenue } from './finder'
 import { isQuestionWord, parseClubScope, parseFinderText, parseLeaderText, parseRecordQuestion, takeBareStat, type FinderClubAlias } from './finderParse'
 import { editDistance, foldName } from '../lib/fuzzyName'
 
@@ -207,6 +207,14 @@ export function parsePlayerQuestion(
       // ("2-hit games" is a hitter's, even of a two-way player who pitches more).
       for (const r of read) {
         if (!plays(p, r.side)) continue
+        // A SPLIT ALONE IS A SEASON LINE: "Lee ahead in the count", "Lee with RISP" ask how they hit
+        // there, which the season summed from those trips answers (`seasonFromPas`), slash line and
+        // all. Until Dec 2026 it listed the plate appearances, and the reader did the sums. The list
+        // stays beside it. A hitter's only: a pitcher's season is not summed from plate appearances.
+        if (r.per === 'pa' && r.side === 'hitting' && r.conditions.length && r.conditions.every(c => SITUATION_KEYS.has(c.field))) {
+          out.push({ ...blank, kind: 'player', side: 'hitting', per: 'season', conditions: r.conditions,
+            teamId: r.teamId, oppId: r.oppId, venue: r.venue, season: r.season, ...cutsOf(r), playerId: id })
+        }
         const own = r.per === 'pa' ? (r.side === 'pitching' ? { pitcherId: id } : { batterId: id }) : { playerId: id }
         out.push({ ...blank, kind: 'player', side: r.side, per: r.per, conditions: r.conditions,
           teamId: r.teamId, oppId: r.oppId, venue: r.venue, season: r.season, ...cutsOf(r), ...own })

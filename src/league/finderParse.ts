@@ -700,6 +700,21 @@ const RUN_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondi
 
 const PA_PHRASES: { re: RegExp; conditions: (m: RegExpExecArray) => FinderCondition[] }[] = [
   ...RUN_PHRASES,
+  // THE COUNT'S SPLITS, said from the hitter's side as splits pages say them: a pitcher's count is the
+  // hitter behind. "Ahead in the count" on its own is the hitter's (Dec 2026).
+  { re: /(?<![a-z0-9])(?:(?:when|with\s+the|with)\s+)?(?:(?:the\s+)?pitchers?\s+(?:is\s+)?ahead(?:\s+in\s+the\s+count)?|(?:in\s+(?:an?\s+)?)?pitcher['’]?s\s+counts?|(?:the\s+)?(?:hitters?|batters?)\s+(?:is\s+)?behind(?:\s+in\s+the\s+count)?|behind\s+in\s+the\s+count)(?![a-z])/g,
+    conditions: () => [{ field: 'behind', op: 'eq', value: 1 }] },
+  { re: /(?<![a-z0-9])(?:(?:when|with\s+the|with)\s+)?(?:(?:the\s+)?pitchers?\s+(?:is\s+)?behind(?:\s+in\s+the\s+count)?|(?:in\s+(?:an?\s+)?)?(?:hitter|batter)['’]?s\s+counts?|(?:the\s+)?(?:hitters?|batters?)\s+(?:is\s+)?ahead(?:\s+in\s+the\s+count)?|ahead\s+in\s+the\s+count)(?![a-z])/g,
+    conditions: () => [{ field: 'ahead', op: 'eq', value: 1 }] },
+  { re: /(?<![a-z0-9])(?:(?:in|with|on)\s+(?:an?\s+)?)?(?:even\s+counts?|even\s+in\s+the\s+count|(?:the\s+)?count\s+even)(?![a-z])/g,
+    conditions: () => [{ field: 'even', op: 'eq', value: 1 }] },
+  { re: /(?<![a-z0-9])afteroneoh(?![a-z])/g, conditions: () => [{ field: 'after10', op: 'eq', value: 1 }] },
+  { re: /(?<![a-z0-9])afterohone(?![a-z])/g, conditions: () => [{ field: 'after01', op: 'eq', value: 1 }] },
+  { re: /(?<![a-z0-9])tto(one|two|three|four)(plus)?(?![a-z])/g,
+    conditions: m => [{ field: 'tto', op: m[2] ? 'gte' : 'eq', value: ['one', 'two', 'three', 'four'].indexOf(m[1]) + 1 }] },
+  // What the trip before was, by the same pitcher in the same half-inning.
+  { re: /(?<![a-z0-9])(?:right\s+)?(?:after|following)\s+(?:an?\s+)?(walk|bb|base\s+on\s+balls|home\s+run|homer|hr|hit)s?(?![a-z])/g,
+    conditions: m => [{ field: /^(?:walk|bb|base)/.test(m[1]) ? 'afterbb' : /^(?:home|homer|hr)/.test(m[1]) ? 'afterhr' : 'afterh', op: 'eq', value: 1 }] },
   { re: /(?<![a-z0-9])(?:a\s+)?(\d+)\+?\s+pitch\s+(?:at[\s-]?bats?|plate appearances?|pas?)(?![a-z])/g,
     conditions: m => [{ field: 'pitches', op: 'gte', value: Number(m[1]) }] },
   // "An 8-pitch walk": the count is taken and the event is left for the event words.
@@ -935,6 +950,9 @@ function normalize(text: string): string {
 const MEMO_CAP = 256
 const NORMALIZED = new Map<string, string>()
 
+const TTO_WORD: Record<string, string> = {
+  '1st': 'one', first: 'one', '2nd': 'two', second: 'two', '3rd': 'three', third: 'three', '4th': 'four', fourth: 'four',
+}
 function normalizeText(text: string): string {
   return text
     .normalize('NFD')
@@ -956,6 +974,11 @@ function normalizeText(text: string): string {
     // The counts an at-bat reached and the pitches thrown in them, made one token each (Dec 2026): a
     // digit or "two" left in is a number to the count reader, and "3-0" or "two strike" a situation to
     // the plate-appearance reader, so "most 3-0 counts" listed at-bats that ended 3-0.
+    // The count's "after" splits and which time through the order, one token each for the same reason:
+    // "after 1-0" left in was a 1-0 count, and "2nd time through" the 2nd inning (Dec 2026).
+    .replace(/(?<![a-z0-9])after\s+(?:an?\s+)?(1-0|0-1)(?:\s+counts?)?(?![a-z0-9-])/g, (_m, c: string) => (c === '1-0' ? ' afteroneoh ' : ' afterohone '))
+    .replace(/(?<![a-z0-9])(?:the\s+)?(1st|first|2nd|second|3rd|third|4th|fourth)(\+)?\s+time(?:\s+(?:(?:through|thru)(?:\s+(?:the\s+)?(?:order|lineup))?|facing(?:\s+(?:the|a)\s+(?:pitcher|starter))?|seeing\s+(?:the|a)\s+(?:pitcher|starter)))(?:\s+or\s+(later|more|after))?(?![a-z])/g,
+      (_m, n: string, plus?: string, later?: string) => ` tto${TTO_WORD[n]}${plus || later ? 'plus' : ''} `)
     .replace(/(?<![a-z0-9])(?:3-0\s+swings|swung\s+(?:on\s+)?3-0|swings\s+(?:on|at)\s+3-0)(?![a-z0-9-])/g, ' threeohswings ')
     .replace(/(?<![a-z0-9])3-0\s+counts(?![a-z])/g, ' threeohcounts ')
     .replace(/(?<![a-z0-9])0-2\s+counts(?![a-z])/g, ' ohtwocounts ')
@@ -2725,6 +2748,11 @@ const QUESTION_WORDS = [
   'comebacks', 'leadoff home runs', 'pulled fly balls', 'pulled home runs', 'opposite field hits',
   'opposite field home runs', 'up the middle hits', 'line drive home runs', 'ground ball singles',
   'two-out rallies', '2-out runs', 'road batting average', 'road avg',
+  // The count's splits and the order (Dec 2026): "ahead in the c" and "2nd time" read as nothing, or
+  // as the 2nd inning, until the phrase was whole.
+  'ahead in the count', 'behind in the count', 'even counts', 'after 1-0', 'after 0-1',
+  'first time through the order', '2nd time through the order', '3rd time through the order',
+  'after a walk', 'after a home run', 'after a hit',
   ...MONTHS_PLAYED,
   ...NAMED_QUESTIONS,
 ]

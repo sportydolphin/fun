@@ -28,6 +28,9 @@ export const CHIP_CASES = [
   { q: '3 hits at home', chip: 'venue', pick: 'Remove', want: /q=h\.gte\.3(?!.*venue)/ },
   { q: 'grand slams', chip: 'side', pick: 'Pitching', want: /side=pitching/ },
   { q: 'hits with risp', chip: 'stat-1', pick: 'Home runs', want: /hr\.gte\.1/ },
+  // A split swapped for its sibling (Dec 2026).
+  { q: 'hits ahead in the count', chip: 'stat-0', pick: 'Hitter behind', want: /behind\.eq\.1/ },
+  { q: 'hr 2nd time through the order', chip: 'stat-0', pick: '3rd time through', want: /tto\.eq\.3/ },
   // A named player against another team.
   { q: 'sato vs hunters', chip: 'opp', pick: 'Queens', want: /opp=LA/ },
   // MLB's box: a ranking's year.

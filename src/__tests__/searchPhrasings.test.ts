@@ -371,3 +371,15 @@ describe('every Stats column is searchable', () => {
     expect(new URLSearchParams(href.split('?')[1]).get('side'), href).toBe(side)
   })
 })
+
+// The count's splits and the order finish as they are typed (Dec 2026): "2nd time" read as the 2nd
+// inning, and "avg ahea" as nothing, until the phrase was whole.
+describe('count splits and the order, finished', () => {
+  it('finishes each from its first letters', () => {
+    expect(completeQuestion('avg ahea')).toEqual(['avg ahead in the count'])
+    expect(completeQuestion('ops behi')).toEqual(['ops behind in the count'])
+    expect(completeQuestion('ops 2nd time')).toEqual(['ops 2nd time through the order'])
+    expect(completeQuestion('hr after a w')).toEqual(['hr after a walk'])
+    expect(completeQuestion('slg after 1')).toEqual(['slg after 1-0'])
+  })
+})
