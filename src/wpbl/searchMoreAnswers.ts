@@ -1,7 +1,7 @@
 // The rows for searchMore.ts's four questions: the reads, and the words each row says. Split from
 // the parsers so those stay pure and a test needs no database. Loaded on the first ask.
 
-import { fetchWpblAllLines, fetchWpblVideoTags, fetchWpblVideos } from './api'
+import { fetchWpblAllGameDetails, fetchWpblAllLines, fetchWpblVideoTags, fetchWpblVideos } from './api'
 import { fetchWpblPlayLog } from './api/plays'
 import { plateAppearanceLines, type PlateAppearanceLine } from '../league/inningLines'
 import { WPBL_LEAGUE } from './league'
@@ -13,15 +13,17 @@ import { countsThrough, PITCH_EFFECT } from './derive/countValue'
 import { regularSeasonLines } from '../league/season'
 import { foldName } from '../lib/fuzzyName'
 import { videoKindName } from './videoChannels'
-import { wpblGamePath, wpblPlayerPath, wpblTeamPath, wpblWatchVideoPath } from './routes'
+import { WPBL_AWARDS_PATH, wpblGamePath, wpblPlayerPath, wpblTeamPath, wpblWatchVideoPath } from './routes'
 import {
-  clipsByPlay, clubRuns, gameMeasureLabel, gameRecord, matchClips, parseGameRecord, parseStandingsAsk, parseStreakAsk, parseVideoAsk,
-  playerRuns, type ClubRun, type StandingsAsk,
+  clipsByPlay, clubRuns, firstPitchMinutes, gameMeasureLabel, parseAwardAsk, gameRecord, matchClips, NIGHT_FROM_MINUTES, parseGameDetailAsk, parseGameRecord, parseStandingsAsk,
+  parseStreakAsk, parseVideoAsk, playerRuns, type ClubRun, type GameDetailAsk, type StandingsAsk,
 } from './searchMore'
 import { pythagenpat } from './derive/seriesOdds'
+import { AWARDS_SEASON, WPBL_AWARDS, awardResultPart } from './awards'
+import { requestSectionScroll } from '../lib/sectionScroll'
 import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/SearchBridgeContext'
 import type { RunValuePlay } from '../league/types'
-import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo } from './types'
+import type { WpblGame, WpblGameDetails, WpblPlayer, WpblTeam, WpblVideo } from './types'
 
 export interface MoreContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] }
 
@@ -55,7 +57,19 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
     const rows = await videoRows(video, ctx)
     if (rows.length) out.push({ label: 'Video', icon: 'video', rows })
   }
-  const record = parseGameRecord(text, WPBL_FINDER_CLUBS)
+  const award = parseAwardAsk(text)
+  const a = award ? WPBL_AWARDS.find(x => x.id === award) : null
+  if (a) out.push({ label: 'Fan awards', icon: 'league', whole: true, rows: [{
+    key: `award-${a.id}`, title: a.title, detail: `Fan awards · ${AWARDS_SEASON}`, href: WPBL_AWARDS_PATH,
+    open: () => requestSectionScroll(awardResultPart(a.id)),
+  }] })
+  // Read first: "longest game by time" is also the innings record's words, and the time is what it asks.
+  const detail = parseGameDetailAsk(text, WPBL_FINDER_CLUBS)
+  if (detail) {
+    const rows = await detailRows(detail, ctx)
+    if (rows.length) out.push({ label: 'Game details', icon: 'game', rows, whole: true })
+  }
+  const record = detail ? null : parseGameRecord(text, WPBL_FINDER_CLUBS)
   if (record) {
     const rows = gameRows(record, ctx)
     if (rows.length) out.push({ label: 'Game records', icon: 'game', rows })
@@ -328,6 +342,123 @@ function gameRows(ask: NonNullable<ReturnType<typeof parseGameRecord>>, ctx: Mor
       open: noop,
     }
   })
+}
+
+// ─── Game details ──────────────────────────────────────────────────────────────
+
+const clock = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/**
+ * The rows for a question RetroWPBL's transcriptions answer. They cover only the games it has written
+ * up, which trails the schedule, so each answer says how many games it is drawn from: "of 40 timed
+ * games" is the truth, where a bare "longest game" would claim the season.
+ */
+async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAnswer[]> {
+  const all = await fetchWpblAllGameDetails()
+  const byId = new Map(ctx.games.map(g => [g.id, g]))
+  const has = (g: WpblGame) => !ask.teamId || g.home_team_id === ask.teamId || g.away_team_id === ask.teamId
+  // Single games are records, so every season unless one is typed; day and night is a record summed
+  // from them, so one season and the regular season's games only (`countsInStandings`).
+  const season = ask.kind === 'daynight' ? ask.season ?? currentSeason(ctx.games) : ask.season
+  const rows = all.flatMap(d => {
+    const g = byId.get(d.game_id)
+    return g && has(g) && (season == null || seasonOf(g) === season) ? [{ d, g }] : []
+  })
+  if (!rows.length) return []
+  const team = ask.teamId ? ctx.teams.find(t => t.id === ask.teamId)?.name ?? null : null
+  const scope = [team, ask.season].filter(Boolean).join(' ')
+  const gamePath = (g: WpblGame) => wpblGamePath(g, ctx.teams, ctx.games)
+  const row = (key: string, title: string, g: WpblGame, figure: string, of: string): PlayAnswer => ({
+    key, title, detail: [figure, scoreLine(g, ctx.teams), day(g.game_date), of].filter(Boolean).join(' · '), href: gamePath(g), open: noop,
+  })
+  const ends = <T,>(list: T[], value: (x: T) => number) => {
+    const sorted = [...list].sort((a, b) => value(b) - value(a))
+    return { high: sorted[0], low: sorted[sorted.length - 1] }
+  }
+  const named = (what: string) => (scope ? `${scope} ${what.charAt(0).toLowerCase()}${what.slice(1)}` : what)
+
+  if (ask.kind === 'duration') {
+    const timed = rows.filter(r => r.d.duration_minutes != null)
+    if (!timed.length) return []
+    const of = `of ${plural(timed.length, 'timed game')}`
+    const { high, low } = ends(timed, r => r.d.duration_minutes!)
+    const long = row('detail-long', named('Longest game by time'), high.g, clock(high.d.duration_minutes!), of)
+    const short = row('detail-short', named('Shortest game by time'), low.g, clock(low.d.duration_minutes!), of)
+    if (ask.pick === 'long') return [long]
+    if (ask.pick === 'short') return [short]
+    const avg = Math.round(timed.reduce((n, r) => n + r.d.duration_minutes!, 0) / timed.length)
+    return [{ key: 'detail-avg-time', title: named('Average game time'), detail: `${clock(avg)} · ${of}`, href: '/wpbl/schedule', open: noop }, long, short]
+  }
+  if (ask.kind === 'temp') {
+    const read = rows.filter(r => r.d.temp_f != null)
+    if (!read.length) return []
+    const of = `of ${plural(read.length, 'game')} with weather`
+    const sky = (d: WpblGameDetails) => [`${d.temp_f}°F`, d.sky].filter(Boolean).join(', ')
+    const { high, low } = ends(read, r => r.d.temp_f!)
+    const hot = row('detail-hot', named('Hottest game'), high.g, sky(high.d), of)
+    const cold = row('detail-cold', named('Coldest game'), low.g, sky(low.d), of)
+    return ask.pick === 'hot' ? [hot] : ask.pick === 'cold' ? [cold] : [hot, cold]
+  }
+  if (ask.kind === 'daynight') {
+    const night = ask.pick === 'night'
+    const finals = new Set(standingsFinals(ctx.games).map(g => g.id))
+    const picked = rows.filter(r => finals.has(r.g.id))
+      .filter(r => { const m = firstPitchMinutes(r.d.first_pitch_local); return m != null && (m >= NIGHT_FROM_MINUTES) === night })
+    if (!picked.length) return []
+    const word = night ? 'night games' : 'day games'
+    const of = `of ${plural(picked.length, night ? 'night game' : 'day game')} written up`
+    const teams = ask.teamId ? ctx.teams.filter(t => t.id === ask.teamId) : ctx.teams
+    return teams.map(t => {
+      let w = 0, l = 0
+      for (const { g } of picked) {
+        if (g.home_team_id !== t.id && g.away_team_id !== t.id) continue
+        const mine = g.home_team_id === t.id ? g.home_score! : g.away_score!
+        const theirs = g.home_team_id === t.id ? g.away_score! : g.home_score!
+        if (mine > theirs) w++; else l++
+      }
+      return { t, w, l }
+    }).filter(x => x.w + x.l > 0)
+      .sort((a, b) => b.w / (b.w + b.l) - a.w / (a.w + a.l) || b.w - a.w)
+      .map(({ t, w, l }) => ({
+        key: `detail-${ask.pick}-${t.id}`, title: `${t.name} in ${word}${season ? `, ${season}` : ''}`,
+        detail: `${w}–${l} · ${of}`, href: wpblTeamPath(t, ctx.teams), open: noop,
+      }))
+  }
+  if (ask.kind === 'umpires') {
+    const worked = new Map<string, { games: number; plate: number; last: WpblGame }>()
+    for (const { d, g } of rows) {
+      const crew = new Set([d.ump_home, d.ump_first, d.ump_second, d.ump_third, ...(d.umpire_crew ?? [])].filter((u): u is string => !!u?.trim()))
+      for (const u of crew) {
+        const w = worked.get(u) ?? { games: 0, plate: 0, last: g }
+        w.games++
+        if (u === d.ump_home) w.plate++
+        if (g.game_date > w.last.game_date) w.last = g
+        worked.set(u, w)
+      }
+    }
+    const of = `of ${plural(rows.length, 'game')} written up`
+    return [...worked].sort((a, b) => b[1].games - a[1].games || b[1].plate - a[1].plate || a[0].localeCompare(b[0])).slice(0, 6)
+      .map(([name, w]) => ({
+        key: `detail-ump-${name}`, title: name,
+        detail: [plural(w.games, 'game'), w.plate ? `${w.plate} behind the plate` : null, of].filter(Boolean).join(' · '),
+        href: gamePath(w.last), open: noop,
+      }))
+  }
+  const parks = new Map<string, { games: number; last: WpblGame }>()
+  for (const { d, g } of rows) {
+    if (!d.park_name) continue
+    const p = parks.get(d.park_name) ?? { games: 0, last: g }
+    p.games++
+    if (g.game_date > p.last.game_date) p.last = g
+    parks.set(d.park_name, p)
+  }
+  const total = rows.filter(r => r.d.park_name).length
+  return [...parks].sort((a, b) => b[1].games - a[1].games).map(([name, p]) => ({
+    key: `detail-park-${name}`, title: name,
+    detail: p.games === total ? `Every game written up · ${plural(total, 'game')}` : `${plural(p.games, 'game')} of ${total} written up`,
+    href: gamePath(p.last), open: noop,
+  }))
 }
 
 // ─── Streaks ───────────────────────────────────────────────────────────────────

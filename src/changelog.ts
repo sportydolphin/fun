@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.320.0',
+    date:    '2026-12-06',
+    changes: [
+      {
+        short: 'Search: game times, weather, umpires and the ballpark',
+        full:  '"Longest game by time", "game times", "weather", "hottest game", "night games", "umpires" and "ballpark" answer from the games RetroWPBL has written up, and each answer says how many games that is. "Extra innings" lists the games.',
+      },
+      {
+        short: 'Search: the fan awards by name',
+        full:  `"MVP", "who won MVP", "Rookie of the Year", "Gold Glove" and "Cy Young" open that award's result.`,
+      },
+      {
+        short: 'Search: more ways to ask',
+        full:  `"Compare Whitmore Sato" and "who is better, Whitmore or Sato" open Compare. "Hunters 22" finds the Hunters' number 22, "Hunters season series" lists each series, "team pitching" ranks team ERA, "first pitch strike" ranks first-pitch strike rate and "run expectancy" opens Run value. "Attendance", "tallest player" and "college players" say the league's data does not have them.`,
+      },
+    ],
+  },
+  {
     version: '1.319.0',
     date:    '2026-12-05',
     changes: [

@@ -47,7 +47,7 @@ const RATES: readonly RateDef[] = [
   { key: 'calledPct', label: 'called strike rate', lean: 'pitching', highGood: { pitching: true, hitting: false },
     words: /(?<![a-z])called[\s-]strikes?\s*(?:rate|%|pct|percentage)(?![a-z])/ },
   { key: 'firstStrikePct', label: 'first-pitch strike rate', lean: 'pitching', highGood: { pitching: true, hitting: false },
-    words: /(?<![a-z])(?:first[\s-]pitch[\s-]strikes?\s*(?:rate|%|pct|percentage)|f[\s-]strike\s*%?|first[\s-]strike\s*(?:rate|%))(?![a-z])/ },
+    words: /(?<![a-z])(?:first[\s-]pitch[\s-]strikes?\s*(?:rate|%|pct|percentage)|first[\s-]pitch[\s-]strike(?![a-z])|f[\s-]strike\s*%?|first[\s-]strike\s*(?:rate|%))(?![a-z])/ },
   { key: 'putawayPct', label: 'putaway rate', lean: 'pitching', highGood: { pitching: true, hitting: false },
     words: /(?<![a-z])(?:put[\s-]?away\s*(?:rate|%|pct|percentage)?|two[\s-]strike\s+(?:strikeout|k)\s+rate)(?![a-z])/ },
   { key: 'pitchesPerPa', label: 'pitches per plate appearance', lean: 'hitting', highGood: { pitching: false, hitting: true },

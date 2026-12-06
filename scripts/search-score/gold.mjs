@@ -182,6 +182,31 @@ const HAND = [
   T('basero', /baserunn/i, 'miss: half typed'),
   T('most fouls', /fouls/i, 'miss: stat word'),
 
+  // The Dec 6, 2026 probe of 258 phrasings: words that opened a player whose name held them, the
+  // innings record for a question about time, or nothing, though the site holds the answer.
+  T('compare whitmore sato', /^compare \| Kelsie Whitmore vs Ayami Sato/i, 'probe: compare'),
+  T('who is better whitmore or sato', /^compare \| Kelsie Whitmore vs Ayami Sato/i, 'probe: compare'),
+  T('extra innings', /^first \| Extra-inning games/i, 'probe: games'),
+  T('longest game by time', /^first \| Longest game by time/i, 'probe: game details'),
+  T('game times', /^first \| Average game time/i, 'probe: game details'),
+  T('weather', /^first \| Hottest game/i, 'probe: game details'),
+  T('day games', /^first \| \w+ in day games/i, 'probe: game details'),
+  T('night games', /^first \| \w+ in night games/i, 'probe: game details'),
+  T('umpires', /^first \| .* \| \/wpbl\/games\//i, 'probe: game details'),
+  T('ballpark', /^first \| Lanphier Park/i, 'probe: game details'),
+  T('mvp', /^first \| Most Valuable Player \| \/wpbl\/awards/i, 'probe: awards'),
+  T('who won mvp', /^first \| Most Valuable Player/i, 'probe: awards'),
+  T('gold glove', /^first \| Defensive Wizard/i, 'probe: awards'),
+  T('rookie of the year', /^first \| Rookie of the Year/i, 'probe: awards'),
+  T('attendance', /^definition \| Attendance/i, 'probe: unrecorded'),
+  T('tallest player', /^definition \| Player heights/i, 'probe: unrecorded'),
+  T('hunters 22', /^result \| Sabrina Robinson/i, 'probe: number'),
+  T('team pitching', /^team_rank \| Lowest ERA by a team/i, 'probe: team stat'),
+  T('hunters season series', /^matchup \| Hunters vs /i, 'probe: games'),
+  T('2027 draft', /^page \| 2027 rosters/i, 'probe: page'),
+  T('run expectancy', /^page \| Run value/i, 'probe: page'),
+  T('first pitch strike', /first-pitch strike rate/i, 'probe: stat word'),
+
   // Plays that never happened in 2026 answer Never, not a closest reading or a player whose name
   // looks like "last" (Dec 1, 2026).
   T('triple play', /^first \| (First|Last) triple play/i, 'never'),
