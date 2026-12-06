@@ -52,6 +52,8 @@ const QUESTIONS = [
   { q: 'best era', kind: 'rank' },
   { q: 'most strikeouts by a pitcher', kind: 'rank' },
   { q: 'hr with risp', kind: 'find' },
+  { q: 'hr ahead in the count', kind: 'find' },
+  { q: 'walks after a home run', kind: 'find' },
   { q: '2 hit games', kind: 'find' },
   { q: '3 rbi games', kind: 'find' },
   { q: '5 run innings', kind: 'find' },

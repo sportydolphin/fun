@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.317.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'WPBL search: ahead and behind in the count, and times through the order',
+        full:  'Search and Find split a plate appearance by the count: the hitter ahead (1-0, 2-0, 3-0, 2-1, 3-1), even (0-0, 1-1, 2-2) or behind (0-1, 0-2, 1-2), with a full count its own split, and after 1-0 or 0-1 ("avg ahead in the count", "ops in pitchers counts", "slg after 1-0"). Also by the time a batter is facing the pitcher in the game ("ops 3rd time through the order") and by the trip before ("hr after a walk", "walks after a home run"). Each ranks the hitters, lists the plate appearances and is a chip that swaps to its other sides.',
+      },
+      {
+        short: 'Search: a player in a split is their season line there',
+        full:  '"Whitmore ahead in the count", "Lee with RISP" and "Lee 2nd time through" now lead with the season line in that split (AVG, OPS and plate appearances), with the list of plate appearances under it.',
+      },
+    ],
+  },
+  {
     version: '1.316.0',
     date:    '2026-12-05',
     changes: [

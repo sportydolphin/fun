@@ -255,4 +255,11 @@ export const PHRASINGS = [
   T('pulled fly balls', /^finder \| Pulled and Fly ball/i, 'retrowpbl'),
   T('opposite field home runs', /^finder \| Opposite field and Home run/i, 'retrowpbl'),
   T('most balls pulled', /^(record|finder) \| Most balls pulled/i, 'retrowpbl'),
+  // The count's splits and the order, as fans type them (Dec 2026).
+  T('avg in hitters counts', /^leader \| Highest batting average ahead in the count/i, 'fan: split'),
+  T('ops when the pitcher is ahead', /^leader \| Highest OPS behind in the count/i, 'fan: split'),
+  T('ops 3rd time thru the order', /^leader \| Highest OPS the 3rd time through/i, 'fan: split'),
+  T('avg after an 0-1 count', /^leader \| Highest batting average after 0-1/i, 'fan: split'),
+  T('hr right after a walk', /^finder \| After a walk and Home run/i, 'fan: split'),
+  T('whitmore ahead in the count', /^finder \| Kelsie Whitmore: Hitter ahead \(batting seasons\)/i, 'fan: split'),
 ]

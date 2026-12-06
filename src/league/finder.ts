@@ -150,7 +150,10 @@ export function hasMatchup(q: Pick<FinderQuery, 'per' | 'batterId' | 'pitcherId'
 // in one situation ("avg with RISP") is summed from the plate appearances that fit, a game line per
 // night. "avg with risp" and "hr off whitmore" offered nothing, or the plays with the average dropped,
 // until Nov 10, 2026. Only the situation a trip began in cuts that way, not how it ended.
-export const SITUATION_KEYS: ReadonlySet<string> = new Set(['inn', 'paouts', 'on', 'risp', 'balls', 'scount'])
+// The count's splits and the order (Dec 2026) are where a trip began too: "avg ahead in the count",
+// "ops the 3rd time through", "hr after a walk".
+export const SITUATION_KEYS: ReadonlySet<string> = new Set(['inn', 'paouts', 'on', 'risp', 'balls', 'scount',
+  'ahead', 'even', 'behind', 'after10', 'after01', 'tto', 'afterbb', 'afterhr', 'afterh'])
 /** Every flag a hitter's season can be cut by: where a trip began, and three things about the trip
  *  that are not its result, so "most leadoff home runs", "most walk-off hits" and "most grand slams"
  *  (a home run with the bases loaded) rank players by summing the trips that were one. Until Nov 2026
@@ -469,10 +472,12 @@ const POS_FIELD: Field<{ pos: number }> = { key: 'pos', label: 'Position', unit:
 // hitter's, a bunt, an infield hit. `hitrow` is the batter's own hits in a row, across games.
 const HIT_PA_KEYS = new Set(['inn', 'paouts', 'on', 'risp', 'walkoff', 'balls', 'scount', 'pitches', 'fouls', 'swstr', 'cstr', 'swings', 'runs', 'rbi',
   'klook', 'kswing', 'fullc', 'c30', 'c02', 'fps', 'fpk', 'sw30', 'foul2',
+  'ahead', 'even', 'behind', 'after10', 'after01', 'tto', 'afterbb', 'afterhr', 'afterh',
   'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'bb', 'so', 'hbp', 'hrrow', 'leadoff', 'ph', 'bunt', 'ifh', 'hitrow',
   'gb', 'ld', 'fb', 'pu', 'ftip', 'going', 'autob', 'autos', 'pull', 'ctr', 'oppo'])
 const PIT_PA_KEYS = new Set(['inn', 'paouts', 'on', 'risp', 'walkoff', 'balls', 'scount', 'pitches', 'strikes', 'fouls', 'swstr', 'cstr', 'swings', 'runs',
   'klook', 'kswing', 'fullc', 'c30', 'c02', 'fps', 'fpk', 'sw30', 'foul2',
+  'ahead', 'even', 'behind', 'after10', 'after01', 'tto', 'afterbb', 'afterhr', 'afterh',
   'h', 'hr', 'bb', 'so', 'hbp', 'hrrow', 'krow', 'retired', 'leadoff', 'ph', 'bunt', 'ifh',
   'gb', 'ld', 'fb', 'pu', 'ftip', 'going', 'autob', 'autos', 'pull', 'ctr', 'oppo', 'pkt'])
 
@@ -484,6 +489,15 @@ const PA_FIELDS: Field<FineLine>[] = [
   { key: 'risp', label: 'Runner in scoring position', unit: 'RISP', value: l => l.risp, fineOnly: true },
   { key: 'balls', label: 'Balls in the count', unit: 'B', value: l => l.balls, fineOnly: true },
   { key: 'scount', label: 'Strikes in the count', unit: 'S', value: l => l.scount, fineOnly: true },
+  { key: 'ahead', label: 'Hitter ahead in the count', unit: 'AHEAD', value: l => l.ahead ?? 0, fineOnly: true },
+  { key: 'even', label: 'Even count', unit: 'EVEN', value: l => l.even ?? 0, fineOnly: true },
+  { key: 'behind', label: 'Hitter behind in the count', unit: 'BEHIND', value: l => l.behind ?? 0, fineOnly: true },
+  { key: 'after10', label: 'After 1-0', unit: 'A1-0', value: l => l.after10 ?? 0, fineOnly: true },
+  { key: 'after01', label: 'After 0-1', unit: 'A0-1', value: l => l.after01 ?? 0, fineOnly: true },
+  { key: 'tto', label: 'Time facing the pitcher', unit: 'TTO', value: l => l.tto ?? 0, fineOnly: true },
+  { key: 'afterbb', label: 'After a walk', unit: 'A-BB', value: l => l.afterbb ?? 0, fineOnly: true },
+  { key: 'afterhr', label: 'After a home run', unit: 'A-HR', value: l => l.afterhr ?? 0, fineOnly: true },
+  { key: 'afterh', label: 'After a hit', unit: 'A-H', value: l => l.afterh ?? 0, fineOnly: true },
   { key: 'runs', label: 'Runs on the play', unit: 'RS', value: l => l.runs, fineOnly: true },
   { key: 'walkoff', label: 'Walk-off', unit: 'WO', value: l => l.walkoff, fineOnly: true },
   { key: 'hrrow', label: 'Home runs in a row', unit: 'HR ROW', value: l => l.hrrow, fineOnly: true },
@@ -659,8 +673,9 @@ export function finderFields(side: FinderBoardSide, per: FinderPer = 'game', pla
 const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
   hitting: [
     ['Situation', ['inn', 'paouts', 'on', 'risp', 'walkoff', 'trail', 'tooklead', 'leadoff', 'ph', 'phh']],
+    ['Order', ['tto', 'afterbb', 'afterhr', 'afterh']],
     ['Batted ball', ['gb', 'ld', 'fb', 'pu', 'pull', 'ctr', 'oppo', 'gbs', 'lds', 'fbs', 'pus', 'pulls', 'ctrs', 'oppos', 'bunt', 'ifh', 'bunts', 'bunth', 'ifhs']],
-    ['Count', ['balls', 'scount', 'pitches', 'swings', 'swstr', 'cstr', 'fouls', 'foul2', 'ftip', 'ftips', 'fps', 'fpk', 'sw30', 'fullc', 'c30', 'c02', 'autob', 'autos']],
+    ['Count', ['balls', 'scount', 'ahead', 'even', 'behind', 'after10', 'after01', 'pitches', 'swings', 'swstr', 'cstr', 'fouls', 'foul2', 'ftip', 'ftips', 'fps', 'fpk', 'sw30', 'fullc', 'c30', 'c02', 'autob', 'autos']],
     ['Hits', ['h', 'tb', 'hr', '1b', '2b', '3b', 'xbh']],
     ['Runs', ['rbi', 'r', 'runs', 'r2']],
     ['On base', ['ob', 'bb', 'hbp', 'so', 'klook', 'kswing']],
@@ -673,8 +688,9 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
   ],
   pitching: [
     ['Situation', ['inn', 'paouts', 'on', 'risp', 'walkoff', 'leadoff', 'ph']],
+    ['Order', ['tto', 'afterbb', 'afterhr', 'afterh']],
     ['Batted ball', ['gb', 'ld', 'fb', 'pu', 'pull', 'ctr', 'oppo', 'gbs', 'lds', 'fbs', 'pus', 'bunt', 'ifh']],
-    ['Count', ['balls', 'scount', 'swstr', 'cstr', 'swings', 'fouls', 'foul2', 'ftip', 'ftips', 'fps', 'fpk', 'sw30', 'fullc', 'c30', 'c02', 'autob', 'autos']],
+    ['Count', ['balls', 'scount', 'ahead', 'even', 'behind', 'after10', 'after01', 'swstr', 'cstr', 'swings', 'fouls', 'foul2', 'ftip', 'ftips', 'fps', 'fpk', 'sw30', 'fullc', 'c30', 'c02', 'autob', 'autos']],
     ['Workload', ['ip', 'outs', 'g', 'gs', 'cg', 'bf', 'pitches', 'strikes']],
     ['Decisions', ['w', 'l', 'sv', 'hld']],
     ['Strikeouts and walks', ['so', 'klook', 'kswing', 'bb', 'hbp', 'wp', 'bk']],
@@ -2008,6 +2024,15 @@ export function describeFinderConditions(
     paouts: v => `${v} out`,
     walkoff: v => (v === 1 ? 'Walk-off' : 'Not a walk-off'),
     leadoff: v => (v === 1 ? 'Leading off' : 'Not leading off'),
+    ahead: v => (v === 1 ? 'Hitter ahead' : 'Hitter not ahead'),
+    even: v => (v === 1 ? 'Even count' : 'Not an even count'),
+    behind: v => (v === 1 ? 'Hitter behind' : 'Hitter not behind'),
+    after10: v => (v === 1 ? 'After 1-0' : 'Not after 1-0'),
+    after01: v => (v === 1 ? 'After 0-1' : 'Not after 0-1'),
+    tto: v => `${ordinal(v)} time through`,
+    afterbb: v => (v === 1 ? 'After a walk' : 'Not after a walk'),
+    afterhr: v => (v === 1 ? 'After a home run' : 'Not after a home run'),
+    afterh: v => (v === 1 ? 'After a hit' : 'Not after a hit'),
     ph: v => (v === 1 ? 'Pinch hitter' : 'Not a pinch hitter'),
     bunt: v => (v === 1 ? 'Bunt' : 'Not a bunt'),
     ifh: v => (v === 1 ? 'Infield hit' : 'Not an infield hit'),
@@ -2033,6 +2058,7 @@ export function describeFinderConditions(
     // A run of plays reads as the run: "Back-to-back home runs", "5+ strikeouts in a row".
     if (q.per === 'pa' && c.op === 'gte' && RUN_WORDS[c.field]) return one(RUN_WORDS[c.field](c.value))
     if (c.field === 'inn' && (fine || q.per === 'inning')) return one(innWords[c.op](c.value))
+    if (c.field === 'tto' && fine && c.op !== 'eq' && c.value > 1) return one(`${ordinal(c.value)} time through ${c.op === 'gte' ? 'or later' : 'or earlier'}`)
     // A PLATE APPEARANCE IS ONE EVENT, so its yes-or-no fields read as the event: "Walk", not "Walks
     // ≥ 1", which asked a count of something that happens once (Nov 20, 2026).
     const yes = (c.op === 'gte' || c.op === 'eq') && c.value === 1

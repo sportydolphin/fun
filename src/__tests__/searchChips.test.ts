@@ -146,3 +146,23 @@ it('two links with their conditions in another order are one question', () => {
   expect(sameQuestion('/wpbl/stats?board=find&side=hitting&q=pa~on.eq.3~hr.gte.1', '/wpbl/stats?side=hitting&board=find&q=pa~hr.gte.1~on.eq.3')).toBe(true)
   expect(sameQuestion('/wpbl/stats?board=find&side=hitting&q=pa~hr.gte.1', '/wpbl/stats?board=find&side=pitching&q=pa~hr.gte.1')).toBe(false)
 })
+
+// The count's splits and the order (Dec 2026): a split's chip swaps it for its siblings.
+describe('a split swaps for its siblings', () => {
+  it('ahead for even and behind, the 2nd time through for the 1st and 3rd, a walk for a hit', async () => {
+    const cases: [string, string, string[]][] = [
+      ['hits ahead in the count', 'Hitter ahead', ['Even count', 'Hitter behind']],
+      ['hr 2nd time through the order', '2nd time through', ['1st time through', '3rd time through']],
+      ['hr after a walk', 'After a walk', ['After a home run', 'After a hit']],
+      ['hits after 1-0', 'After 1-0', ['After 0-1']],
+    ]
+    for (const [q, face, others] of cases) {
+      const chip = chipsOf(q).find(c => c.face === face)!
+      expect(chip, q).toBeTruthy()
+      const offered = chip.options().filter(o => !o.on)
+      expect(offered.map(o => o.label), q).toEqual(others)
+      const settled = await settleOptions(offered, top)
+      expect(settled.map(o => o.label), q).toEqual(others)
+    }
+  })
+})

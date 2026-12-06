@@ -358,6 +358,27 @@ export interface PlateAppearanceLine extends Partial<PitchTally> {
   pull?: number
   ctr?: number
   oppo?: number
+  /**
+   * THE COUNT'S SPLITS, the way splits pages group it, off the count before the last pitch: `ahead` the
+   * hitter's counts (1-0, 2-0, 3-0, 2-1, 3-1), `even` (0-0, 1-1, 2-2), `behind` the pitcher's (0-1, 0-2,
+   * 1-2). A full count is none of the three; it is its own split (`balls` 3 and `scount` 2). A plate
+   * appearance with no pitch letters takes the count its narrative ends on, and none without one.
+   * `after10` and `after01`: it went through 1-0 or 0-1, the first pitch a ball or a strike that did
+   * not end it, the "after 1-0" split.
+   */
+  ahead?: number
+  even?: number
+  behind?: number
+  after10?: number
+  after01?: number
+  /** THE ORDER (`markOrder`): which time this batter is facing this pitcher in the game (1, 2, 3), 0
+   *  when either is unknown. Counted by the matchup rather than by batters faced, so a pinch hitter's
+   *  first trip is a first look. `afterbb`, `afterhr`, `afterh`: the trip before, by the same pitcher in
+   *  the same half-inning, was a walk, a home run or any hit. */
+  tto?: number
+  afterbb?: number
+  afterhr?: number
+  afterh?: number
 }
 
 /**
@@ -397,6 +418,27 @@ const BASES: Record<string, number> = { single: 1, double: 2, triple: 3, home_ru
 const PINCH_HIT = /^(.+?)\s+pinch[\s-]?hit\s+for\s/i
 const INFIELD_SINGLE = /\bsingled\s+to\s+(?:the\s+)?(?:pitcher|catcher|first\s+base|second\s+base|third\s+base|shortstop|p|c|1b|2b|3b|ss)\b/i
 const onBase = (v: string | null) => (v ? 1 : 0)
+
+/** Which time each batter faces each pitcher in a game, and what the trip before was
+ *  (`PlateAppearanceLine.tto`, `afterbb`). The lines are in game order. */
+function markOrder(lines: PlateAppearanceLine[]) {
+  const faced = new Map<string, number>()
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]
+    if (l.batter_id && l.pitcher_id) {
+      const key = `${l.game_id}|${l.pitcher_id}|${l.batter_id}`
+      l.tto = (faced.get(key) ?? 0) + 1
+      faced.set(key, l.tto)
+    }
+    const prev = lines[i - 1]
+    if (prev && l.pitcher_id && prev.pitcher_id === l.pitcher_id && prev.game_id === l.game_id
+      && prev.inning === l.inning && prev.half === l.half) {
+      l.afterbb = prev.bb
+      l.afterhr = prev.hr
+      l.afterh = prev.h
+    }
+  }
+}
 
 /** Each batter's hits in a row across the plays handed in (`PlateAppearanceLine.hitrow`). */
 function markHitRuns(lines: PlateAppearanceLine[], gameById: ReadonlyMap<string, LeagueGame>) {
@@ -482,6 +524,13 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       if (kind === 'ball') balls++
       else if (kind === 'called' || kind === 'swinging' || (kind === 'foul' && scount < 2)) scount++
     }
+    // The first pitch, when another followed it: the count it made is one the trip went through.
+    const opener = seq.length > 1 ? league.pitchCodes[seq[0]] : undefined
+    // A trip the feed left without letters (every intentional walk, some first-pitch hits) still ends
+    // its narrative on the count, "(0-0)", which is the count the split is read from then.
+    const told = seq ? null : /\((\d)-(\d)(?: [A-Z]+)?\)/.exec(p.narrative ?? '')
+    const cb = told ? Number(told[1]) : balls, cs = told ? Number(told[2]) : scount
+    const counted = (seq.length > 0 || !!told) && !(cb === 3 && cs === 2)
     const ev = p.event_type ?? ''
     const tally = pitchTally(league, seq, p.event_type)
     const runs = league.runsOnPlay(p)
@@ -510,8 +559,13 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       hitrow: 0,
       ...detailFlags(p.details, ftip),
       pull: p.direction === 'pull' ? 1 : 0, ctr: p.direction === 'center' ? 1 : 0, oppo: p.direction === 'oppo' ? 1 : 0,
+      ahead: counted && cb > cs ? 1 : 0, even: counted && cb === cs ? 1 : 0, behind: counted && cb < cs ? 1 : 0,
+      after10: opener === 'ball' ? 1 : 0,
+      after01: opener === 'called' || opener === 'swinging' || opener === 'foul' ? 1 : 0,
+      tto: 0, afterbb: 0, afterhr: 0, afterh: 0,
     })
   }
+  markOrder(out)
   markHitRuns(out, gameById)
   markRuns(out, l => `${l.game_id}|${l.inning}|${l.half}`, l => l.hr > 0, 'hrrow')
   const byPitcher = (l: PlateAppearanceLine) => (l.pitcher_id ? `${l.game_id}|${l.pitcher_id}` : null)

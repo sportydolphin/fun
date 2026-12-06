@@ -742,6 +742,11 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
 
 const ORD = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
 
+const COUNT_SPLIT_WORDS: Record<string, string> = {
+  ahead: 'ahead in the count', even: 'in even counts', behind: 'behind in the count', after10: 'after 1-0', after01: 'after 0-1',
+  afterbb: 'after a walk', afterhr: 'after a home run', afterh: 'after a hit',
+}
+
 /** A situation as a ranking's title says it: "with RISP", "with 2 outs", "on 0-2", "in the 9th". */
 function situationWords(situation: FinderCondition[]): string[] {
   const eq = (f: string) => situation.find(c => c.field === f && c.op === 'eq')
@@ -754,6 +759,8 @@ function situationWords(situation: FinderCondition[]): string[] {
     else if (c.field === 'paouts' && c.op === 'eq') out.push(c.value === 0 ? 'with no outs' : `with ${c.value} out${c.value === 1 ? '' : 's'}`)
     else if (c.field === 'on' && c.op === 'eq') out.push(c.value === 3 ? 'with the bases loaded' : c.value === 0 ? 'with the bases empty' : `with ${c.value} on`)
     else if (c.field === 'on' && c.op === 'gte' && c.value === 1) out.push('with runners on')
+    else if (c.field in COUNT_SPLIT_WORDS && c.op === 'eq' && c.value === 1) out.push(COUNT_SPLIT_WORDS[c.field])
+    else if (c.field === 'tto') out.push(`the ${ORD(c.value)} time through${c.op === 'gte' && c.value > 1 ? ' or later' : c.op === 'lte' ? ' or earlier' : ''}`)
     else if (c.field === 'inn') out.push(c.op === 'eq' ? `in the ${ORD(c.value)}` : c.op === 'gte' ? `in the ${ORD(c.value)} or later` : `through the ${ORD(c.value)}`)
     else out.push(describeFinderConditions('hitting', { conditions: [c], per: 'season' })[0]?.text.toLowerCase() ?? '')
   }

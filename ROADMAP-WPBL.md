@@ -1333,6 +1333,20 @@ fallback the site's own engine then computes; every answer comes from the site's
    v1.307.0; the log under item 6).
 13. ✅ **The open items** from the sections below: all time and career scope (Dec 3, v1.308.0; the log
    under item 6). Pace waits for 2027 games and MLB parity for MLB search to be used.
+14. ✅ **Count and order splits** (Dec 5, v1.317.0). Each plate appearance carries the count's split
+   before the last pitch (`ahead`, `even`, `behind`; a full count is none of them, and a trip with no
+   pitch letters takes the count its narrative ends on), whether it went through 1-0 or 0-1, which
+   time the batter is facing that pitcher in the game (`tto`, by the matchup, so a pinch hitter's
+   first trip is a first look) and what the trip before was by the same pitcher in the same half
+   (`afterbb`, `afterhr`, `afterh`). All are situations (`SITUATION_KEYS`), so a hitter's season is
+   summed from them and they rank ("avg ahead in the count", "ops 3rd time through the order"). A
+   player with only a split now leads with the season line there ("Whitmore ahead in the count"),
+   RISP included. Checked on 2026: ahead 570, even 691, behind 622 and full 286 make all 2,169 plate
+   appearances; first, second, third and fourth times through are 1,377, 656, 134 and 2.
+   **Open:** a pitcher's season in a split (a pitcher's line is not summed from plate appearances),
+   so "Sato 3rd time through" lists the trips; "ahead in the count" is always the hitter's, so a
+   pitcher's "ahead" is typed as "pitchers counts" or "pitcher ahead"; "lowest avg with risp" and the
+   other "lowest" situational rankings read nothing, a gap older than this.
 
 **Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is
 instant; 50ms of work a key at 4x CPU in all three engines.
