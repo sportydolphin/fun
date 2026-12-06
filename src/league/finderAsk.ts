@@ -45,13 +45,17 @@ export function scopedRankFinder(r: ParsedScopedRank): FinderAsk | null {
   if (!field) return null
   const lower = rankLowerBetter(r.side, r.field)
   const rate = !!r.bar || (!!r.byClub && CLUB_RATES.has(r.field))
-  const conditions = [{ field: r.field, op: 'gte' as const, value: rate && lower ? 0 : 1 },
+  // The low end first asks for at least 0 too: "lowest avg with RISP" at .001 or better left out the
+  // hitters with no hit at all, who are its answer.
+  const lowFirst = r.order ? r.order === 'asc' : lower
+  const conditions = [{ field: r.field, op: 'gte' as const, value: rate && lowFirst ? 0 : 1 },
     ...(r.bar ? [{ field: r.bar.field, op: 'gte' as const, value: r.bar.value }] : []), ...(r.situation ?? [])]
   return {
     side: r.side, per: 'season', conditions, teamId: r.teamId, oppId: r.oppId, venue: r.venue, season: r.season, ignored: [],
     ...finderCutsOf(r),
     ...(r.byClub ? { byClub: true } : {}),
-    rank: { lead: rate ? (lower ? 'Lowest' : 'Highest') : 'Most', field: r.field },
+    // The end asked for ("lowest avg with RISP", `order`), else the stat's good one.
+    rank: { lead: rate ? (lowFirst ? 'Lowest' : 'Highest') : 'Most', field: r.field },
   }
 }
 

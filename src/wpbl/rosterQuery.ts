@@ -15,14 +15,15 @@
 import { birthDateSettled } from './derive/discordBirthdays'
 import type { WpblPlayer } from './types'
 
-export type RosterPlayer = Pick<WpblPlayer, 'bats' | 'throws' | 'birth_date' | 'birth_date_source' | 'hometown' | 'draft_round' | 'draft_pick' | 'jersey_number'>
+export type RosterPlayer = Pick<WpblPlayer, 'bats' | 'throws' | 'birth_date' | 'birth_date_source' | 'hometown' | 'draft_round' | 'draft_pick' | 'jersey_number' | 'team_id'>
 
 /** What each row says first: the fact the question was about. */
-export type RosterNote = 'age' | 'bats' | 'throws' | 'hometown' | 'birthday' | 'draft' | 'number'
+export type RosterNote = 'age' | 'bats' | 'throws' | 'hometown' | 'birthday' | 'draft' | 'number' | 'position'
 
 export interface RosterQuery {
-  /** Who is on the list. */
-  keep: (p: RosterPlayer, pitcher: boolean) => boolean
+  /** Who is on the list. `position` is the one the board prints ("CF", "2B"), which follows where
+   *  a player actually played (positions.ts). */
+  keep: (p: RosterPlayer, pitcher: boolean, position?: string | null) => boolean
   /** Their order: by age, by the next birthday, by draft slot, or by name. */
   order: 'youngest' | 'oldest' | 'birthday' | 'draft' | 'name'
   note: RosterNote
@@ -72,10 +73,54 @@ function daysToBirthday(birth: string, today: string): number {
 }
 
 /** The roster question in `text`, or null when it is not one. `today` is `YYYY-MM-DD`. */
-export function parseRosterQuery(text: string, today: string = new Date().toISOString().slice(0, 10)): RosterQuery | null {
+export function parseRosterQuery(text: string, today: string = new Date().toISOString().slice(0, 10),
+  clubs: readonly { id: string; names: readonly string[] }[] = []): RosterQuery | null {
   const t = text.toLowerCase().replace(/[?.!]+$/, '').replace(/\s+/g, ' ').trim()
     .replace(/^(?:who are |who is |who's |who was |show me |all |list )?(?:the |all )?/, '')
-  return readRosterQuery(onTheWay(t), today)
+  return readRosterQuery(onTheWay(t), today) ?? onTeam(t, today, clubs)
+}
+
+/**
+ * ONE TEAM'S PART OF THE LIST: "Hunters outfield", "Boston lefties", "catchers on the Firebells". The
+ * whole text is read first, so "players from Boston" stays the hometown it is. Until Dec 6, 2026
+ * "Hunters outfield" opened the team's page and dropped the word that asked the question. The team is
+ * the roster's, which is "now": a list of who plays where, not a season's figures.
+ */
+function onTeam(t: string, today: string, clubs: readonly { id: string; names: readonly string[] }[]): RosterQuery | null {
+  for (const c of clubs) {
+    for (const raw of [...c.names].sort((a, b) => b.length - a.length)) {
+      const name = raw.toLowerCase()
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const rest = t.match(new RegExp(`^${esc}(?:['’]s?)? (.+)$`))?.[1]
+        ?? t.match(new RegExp(`^(.+?) (?:on|for|of) (?:the )?${esc}$`))?.[1]
+      if (!rest) continue
+      const asked = readRosterQuery(rest, today) ?? positionQuery(rest, true)
+      if (asked) return { ...asked, keep: (p, pitcher, position) => p.team_id === c.id && asked.keep(p, pitcher, position) }
+    }
+  }
+  return null
+}
+
+// What the board prints for each, as words in the label ("CF", "2B/SS").
+const POSITIONS: [RegExp, (label: string[], pitcher: boolean) => boolean][] = [
+  [/^(?:catchers?|backstops?)$/, l => l.includes('C')],
+  [/^(?:first basem[ae]n|first base)$/, l => l.includes('1B')],
+  [/^(?:second basem[ae]n|second base)$/, l => l.includes('2B')],
+  [/^(?:third basem[ae]n|third base)$/, l => l.includes('3B')],
+  [/^(?:shortstops?)$/, l => l.includes('SS')],
+  [/^(?:infield(?:ers?)?)$/, l => l.some(w => ['1B', '2B', '3B', 'SS', 'IF'].includes(w))],
+  [/^(?:outfield(?:ers?)?)$/, l => l.some(w => ['LF', 'CF', 'RF', 'OF'].includes(w))],
+]
+// A team's pitchers; the league's alone would be a third of it, which no list of rows can show.
+const PITCHER_WORDS = /^(?:pitchers?|pitching staff|staff|rotation|bullpen|arms)$/
+
+/** "catchers", "outfield", and with a team "pitchers": a position's players, by name. */
+function positionQuery(t: string, team: boolean): RosterQuery | null {
+  const w = t.replace(/ players?$/, '')
+  if (team && PITCHER_WORDS.test(w)) return { keep: (_p, pitcher) => pitcher, order: 'name', note: 'position' }
+  const hit = POSITIONS.find(([re]) => re.test(w))
+  if (!hit) return null
+  return { keep: (_p, pitcher, position) => !pitcher && hit[1]((position ?? '').toUpperCase().split(/[^A-Z0-9]+/), pitcher), order: 'name', note: 'position' }
 }
 
 // ON THE WAY TO ONE. "younges", "switch h" and "austr" were blank boxes a key or two from the list
@@ -112,7 +157,7 @@ function readRosterQuery(t: string, today: string): RosterQuery | null {
     if (/^(?:hitter|batter)/.test(said[3])) return { keep: p => p.bats === hand, order: 'name', note: 'bats' }
     return { keep: (p, pitcher) => pitcher && p.throws === hand, order: 'name', note: 'throws' }
   }
-  return birthQuery(t, today) ?? placeQuery(t) ?? draftQuery(t)
+  return birthQuery(t, today) ?? placeQuery(t) ?? draftQuery(t) ?? positionQuery(t, false)
 }
 
 /** "born in 2000", "born in July", "birthdays", "birthdays this week", "whose birthday is today". */
@@ -219,6 +264,8 @@ export function rosterNote(note: RosterNote, p: RosterPlayer, today: string): st
     case 'birthday': return birthDateSettled(p) ? `Born ${shortDate(p.birth_date!, true)}` : p.birth_date ? `Age ${ageOn(p.birth_date, today)}` : null
     case 'draft': return p.draft_round != null ? `Round ${p.draft_round}${p.draft_pick != null ? `, pick ${p.draft_pick}` : ''}` : null
     case 'number': return p.jersey_number?.trim() ? `#${p.jersey_number.trim()}` : null
+    // The row's own line already says the position.
+    case 'position': return null
   }
 }
 

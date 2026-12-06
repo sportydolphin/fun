@@ -218,7 +218,18 @@ const FIRST: [string, string][] = [
   ['home runs off lhp', 'leader: Most home runs vs LHP'],
   ['ops vs righties', 'leader: Highest OPS vs RHP'],
   ['hr since august', 'leader: Most home runs since Aug 1'],
-  ['era in august', 'leader: Lowest ERA August'],
+  ['era in august', 'leader: Lowest ERA in August'],
+  // The other end of a rate, asked for (Dec 6, 2026): "lowest" was read and thrown away.
+  ['lowest avg with risp', 'leader: Lowest batting average with RISP'],
+  ['worst avg vs lefties', 'leader: Lowest batting average vs LHP'],
+  ['lowest ops at home', 'leader: Lowest OPS at home'],
+  ['lowest team avg with risp', 'leader: Lowest batting average with RISP by a team'],
+  ['highest era at home', 'leader: Highest ERA at home'],
+  // A team and an arm or a situation with no stat: the team's own line, then its hitters (Dec 6,
+  // 2026). It opened the team's page and dropped the cut. A place or a span is the team's record.
+  ['hunters vs lhp', 'leader: Boston Hunters vs LHP'],
+  ['hunters with risp', 'leader: Boston Hunters with RISP'],
+  ['hunters in august', 'find: Hunters record August (Team games)'],
   ['2 hits in september', 'find: 2+ hits (Hitting, single games · September)'],
   ['3 strikeouts last 5 games', 'find: 3+ strikeouts by a pitcher (Pitching, single games · last 5 games)'],
   ['whitmore last game', 'find: Kelsie Whitmore last game (pitching games) (Pitching, single games)'],
@@ -327,6 +338,10 @@ describe('the search bar corpus', () => {
     expect(rows('grand slams')).toEqual(['find: Grand slams (Hitting, plate appearances)'])
     expect(rows('full count')).toEqual(['find: Full counts (Hitting, plate appearances)'])
     expect(rows('grand slams vs boston')).toHaveLength(2)
+  })
+
+  it("offers a team's line in a cut, then its hitters", () => {
+    expect(rows('hunters vs lhp')).toEqual(['leader: Boston Hunters vs LHP', 'leader: Boston Hunters hitters vs LHP'])
   })
 
   // Words that could mean either: both readings, the team's own total first.

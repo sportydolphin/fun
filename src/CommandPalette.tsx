@@ -8,7 +8,7 @@ import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { editDistance, matchRanges } from './lib/fuzzyName'
-import { completeQuestion, typedPastStat, nameWords, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { firstFindText, occurrenceTitle, parseFirstText } from './league/firsts'
 import { isModified, linkTo, navigate } from './nav'
@@ -901,7 +901,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const typed = takeTypeahead?.() ?? ''
     setText(typed); setActive(0)
     if (typed) {
-      setSearchQuery(nameWords(typed) ?? typed, typedSeason(typed), typedPart(typed))
+      setSearchQuery(nameWords(typed) ?? typed, typedSeason(typed), typedPart(typed), typed)
       setTimeout(() => inputRef.current?.setSelectionRange(typed.length, typed.length))
     }
     setRecentQs(getRecentQuestions(section)); setRowPicks(getRowPicks(section))
@@ -1257,7 +1257,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     const names = !finished || !/\s/.test(v.trim()) ? typed ?? v
       : typed && nameWords(finished) === typed ? typed
       : nameWords(finished) ?? finished
-    setSearchQuery(names, typedSeason(v), typedPart(v))
+    setSearchQuery(names, typedSeason(v), typedPart(v), v)
   }
 
   // ONE LETTER PAST A NAME THAT FOUND NO ONE is the start of a stat: "whitmore h" names no player, so
@@ -1557,7 +1557,18 @@ export default function CommandPalette({ open, onClose, section, results: result
     // A term asked about in words ("what is OPS") is the answer; typed bare ("ops") it is more
     // likely the board, so it waits behind the rankings and the Find readings.
     const glossary = { label: 'Glossary', items: definitions }
-    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & teams', items: results.slice(0, 8).map(r => {
+    // WORDS A NAME ROW DID NOT READ. "Hunters vs LHP" found the team by its name and led with its page,
+    // the arm dropped without a word (Dec 6, 2026). A row that answers less than was asked says what it
+    // skipped, as the closest readings do, and goes after the rows that read every word. Not the words
+    // of the row's own name ("June" is a month and a first name), nor a roster question's list, which
+    // is the answer to all of it.
+    const narrowing = narrowingPhrases(text)
+    const skipped = (r: SearchResultRow) => (r.readsAll ? [] : narrowing.filter(ph => !foldTyped(r.title).includes(foldTyped(ph))))
+    const markSkipped = (r: SearchResultRow, item: Item): Item => {
+      const left = skipped(r)
+      return left.length ? { ...item, subtitle: [`Ignored: ${left.join(', ')}`, item.subtitle].filter(Boolean).join(' · ') } : item
+    }
+    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & teams', items: results.slice(0, 8).map(r => markSkipped(r, (() => {
       const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
       const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
       const answer = (k != null && answerByKey[k]) || undefined
@@ -1575,12 +1586,12 @@ export default function CommandPalette({ open, onClose, section, results: result
       const held = k != null && !!resolvePlayerSeries && seriesKeys.includes(k) && !(k in seriesByKey)
       return { ...rowItem('result')(r), answer: held ? undefined : answer, pending: asked && (!(k in answerByKey) || held), quiet: lineAsk, highlight,
         spark: (k != null && seriesByKey[k]) || undefined }
-    }) }
+    })())) }
     // A FINISH IS A GUESS, A NAME IS WHAT WAS TYPED. "ste" finds Stephanie as typed and "steals" only
     // as a finish, so while finishing, the players the letters match go first and the finished
     // questions follow. One word only: after more words the text is a question, and a name its letters
     // found is the guess. Only a player row counts: a team or page the letters match keeps its place.
-    const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-'))
+    const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-') && !skipped(r).length)
     let found = [
       { label: 'Live now', items: liveGames },
       { label: slateLabel, items: slateItems },

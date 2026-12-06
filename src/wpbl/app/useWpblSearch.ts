@@ -7,7 +7,7 @@ import type { WpblBoard } from '../searchAnswers'
 import { useEraBasis } from '../EraBasisContext'
 import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
-import { useSearchBridgeQuery, useSearchBridgeQuerySeason, updateSearchBridge, setSearchQuery, onFirstSearchFocus, releaseSearchBridge } from '../../mlb/state/SearchBridgeContext'
+import { useSearchBridgeQuery, useSearchBridgeQuerySeason, useSearchBridgeQueryTyped, updateSearchBridge, setSearchQuery, onFirstSearchFocus, releaseSearchBridge } from '../../mlb/state/SearchBridgeContext'
 import type { ListSuggestion } from '../../finderSearch'
 import type { AnswerGroup, CompareRow, CompareStat, PlayAnswer, LeaderAsk, PlayerQuestionRow, PlayerStatAsk, SearchPreview, SearchResultRow } from '../../mlb/state/SearchBridgeContext'
 import type { FirstQuestion } from '../../league/firsts'
@@ -133,7 +133,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // The two fields this reads, not the whole bridge: this hook publishes resultRows to the bridge
   // itself, so a whole-bridge subscription woke it (and, before WpblSearch, all of WpblApp with
   // every tab under it) a second time for each keystroke, to hear its own answer.
-  const bridge = { query: useSearchBridgeQuery(), querySeason: useSearchBridgeQuerySeason() }
+  const bridge = { query: useSearchBridgeQuery(), querySeason: useSearchBridgeQuerySeason(), queryTyped: useSearchBridgeQueryTyped() }
   // "Whitmore 2026" in the search: the year the picked player's card opens on, for that player
   // only. The card keeps its year to itself (PlayerDetail's pickedSeason), so this is how a year
   // reaches it; any other open of any player passes nothing and the card picks its own.
@@ -393,10 +393,17 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // The palette hands names only, with a typed year taken off as the season ("born in 2000" arrives
     // as "born in"), so a roster question is read with the year put back first.
     const year = typeof bridge.querySeason === 'number' ? bridge.querySeason : null
-    const asked = (year != null ? parseRosterQuery(`${raw} ${year}`, today) : null) ?? parseRosterQuery(raw, today)
+    // "Hunters outfield": a team's part of the list, under any name the team goes by.
+    const clubs = teams.map(t => ({ id: t.id, names: [t.abbr, t.city, t.name, `${t.city} ${t.name}`] }))
+    // The words as typed first: a roster question is no name, and the box may have finished one of its
+    // words as a stat and sent the rest ("hunters outfield" went out as "hunters").
+    const typed = bridge.queryTyped.trim()
+    const asked = (typed && typed !== raw ? parseRosterQuery(typed, today, clubs) : null)
+      ?? (year != null ? parseRosterQuery(`${raw} ${year}`, today, clubs) : null) ?? parseRosterQuery(raw, today, clubs)
     if (asked) {
-      const pitcher = (pl: WpblPlayer) => /(?:^|[^A-Z])(?:P|RHP|LHP|SP|RP|TWP)(?:[^A-Z]|$)/.test(displayPositionFromIndex(pl, positionIndex).label ?? '')
-      const list = rosterOrder(players.filter(pl => pl.active && asked.keep(pl, pitcher(pl))), asked.order, today)
+      const label = (pl: WpblPlayer) => displayPositionFromIndex(pl, positionIndex).label ?? ''
+      const pitcher = (pl: WpblPlayer) => /(?:^|[^A-Z])(?:P|RHP|LHP|SP|RP|TWP)(?:[^A-Z]|$)/.test(label(pl))
+      const list = rosterOrder(players.filter(pl => pl.active && asked.keep(pl, pitcher(pl), label(pl))), asked.order, today)
       // An empty list falls through to the name search: "from" or a round nobody fits is more likely
       // a name than a question with no answer.
       if (list.length) return { q: raw.toLowerCase(), players: list, teams: [] as WpblTeam[], forgiving: false, roster: asked.note }
@@ -464,7 +471,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       t = fuzzyMatches(teams, q, tm => [`${tm.city} ${tm.name}`, tm.name, tm.city])
     }
     return { q, players: p, teams: t, forgiving, newcomers: n }
-  }, [bridge.query, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers])
+  }, [bridge.query, bridge.queryTyped, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers])
 
   // The World Cup's players and editions, after the WPBL's own rows. Dev only until the World Cup
   // goes public: the build replaces the flag with false and drops the import with it.
@@ -489,7 +496,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       if (!roster) return row
       // The row already prints the shirt number, so a number question needs no note of its own.
       const note = roster === 'number' ? null : rosterNote(roster, p, today)
-      return note ? { ...row, subtitle: [note, row.subtitle].filter(Boolean).join(' · ') } : row
+      return { ...row, readsAll: true, ...(note ? { subtitle: [note, row.subtitle].filter(Boolean).join(' · ') } : {}) }
     })
     preloadPortraits((matches?.players ?? []).slice(6, 12).map(p => wpblPortraitSet(p.name)?.src))
     // After the players with a row: a draft pick's name is rarely half of a regular's, and when it is,

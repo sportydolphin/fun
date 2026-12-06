@@ -1115,6 +1115,12 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
       key: c.key, text: c.text,
       remove: () => onQuery(c.key === 'span' ? { ...query, from: null, to: null } : { ...query, [c.key]: null }),
     })),
+    // The other end first ("lowest avg with RISP"), which only the search sets: its chip is the one
+    // way back to the stat's good end.
+    ...(query.order && query.conditions.length ? [{
+      key: 'order', text: query.order === 'asc' ? 'Lowest first' : 'Highest first',
+      remove: () => onQuery({ ...query, order: null }),
+    }] : []),
   ]
   const canAdd = query.conditions.length < MAX_CONDITIONS
   // Asked only once the answer is a zero, and only of sides the section can switch to.
