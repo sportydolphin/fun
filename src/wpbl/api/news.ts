@@ -1,0 +1,137 @@
+import { supabase } from '../../lib/supabase'
+import { safe, fetchAllPaged } from './core'
+import type { NewsTagKind, NewsTagRef } from '../news/mentions'
+
+// WPBL NOW (docs/NEWS_DESK.md). While the desk is a tester preview, every read here returns
+// nothing for anyone but the owner, testers and writers: the RLS policies in
+// 20261206074041_add_wpbl_now_news_desk.sql are the gate, not the UI. None of these tables may go
+// on the edge-cache list (functions/CLAUDE.md): who can read them depends on who is asking.
+//
+// Writes go through definer functions, never the tables: a post and its tags save together.
+
+export interface NewsAuthor { user_id: string; display_name: string; bio: string | null; photo_url: string | null }
+
+export interface NewsTopic { slug: string; label: string; sort: number }
+
+export type NewsStatus = 'draft' | 'review' | 'published'
+
+export interface NewsStory {
+  id: string
+  slug: string
+  kind: 'story' | 'note' | 'video'
+  title: string
+  dek: string | null
+  /** Empty in the feed, which does not read bodies; the story and the desk read it. */
+  body: string
+  cover_url: string | null
+  author_id: string
+  status: NewsStatus
+  published_at: string | null
+  updated_at: string
+  correction: string | null
+  tags: NewsTagRef[]
+  author: NewsAuthor | null
+}
+
+interface TagRow {
+  kind: NewsTagKind
+  player_id: string | null; team_id: string | null; game_id: string | null; move_id: number | null
+  trade_id: string | null; video_id: string | null; topic: string | null
+}
+
+type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body'> & {
+  body?: string
+  news_post_tags: TagRow[] | null
+  news_authors: NewsAuthor | null
+}
+
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,correction'
+const EMBED = 'news_post_tags(kind,player_id,team_id,game_id,move_id,trade_id,video_id,topic),news_authors(user_id,display_name,bio,photo_url)'
+
+function tagOf(t: TagRow): NewsTagRef {
+  const id = t.player_id ?? t.team_id ?? t.game_id ?? (t.move_id != null ? String(t.move_id) : null)
+    ?? t.trade_id ?? t.video_id ?? t.topic ?? ''
+  return { kind: t.kind, id }
+}
+
+const toStory = (r: PostRow): NewsStory => ({
+  id: r.id, slug: r.slug, kind: r.kind, title: r.title, dek: r.dek, body: r.body ?? '',
+  cover_url: r.cover_url, author_id: r.author_id, status: r.status, published_at: r.published_at,
+  updated_at: r.updated_at, correction: r.correction,
+  tags: (r.news_post_tags ?? []).map(tagOf).filter(t => t.id !== ''),
+  author: r.news_authors,
+})
+
+/** Every published story, newest first, without bodies. Empty for a reader outside the preview. */
+export async function fetchNewsFeed(): Promise<NewsStory[]> {
+  const rows = await fetchAllPaged<PostRow>('fetchNewsFeed', (from, to) =>
+    supabase.from('news_posts').select(`${BASE},${EMBED}`).eq('status', 'published')
+      .order('published_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
+  return rows.map(toStory)
+}
+
+/** One story with its body, by slug: published for a tester, any status for its writer or the owner. */
+export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
+  const rows = await safe<PostRow[]>('fetchNewsStory', () =>
+    supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+  return rows[0] ? toStory(rows[0]) : null
+}
+
+/** The desk's list: a writer's own posts in every status (RLS), or every post for the owner. */
+export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
+  const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
+    supabase.from('news_posts').select(`${BASE},body,${EMBED}`)
+      .order('updated_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
+  return rows.map(toStory)
+}
+
+export function fetchNewsTopics(): Promise<NewsTopic[]> {
+  return safe('fetchNewsTopics', () =>
+    supabase.from('news_topics').select('slug,label,sort').order('sort').order('slug'), [] as NewsTopic[])
+}
+
+export async function fetchMyNewsAuthor(userId: string): Promise<NewsAuthor | null> {
+  const rows = await safe<NewsAuthor[]>('fetchMyNewsAuthor', () =>
+    supabase.from('news_authors').select('user_id,display_name,bio,photo_url').eq('user_id', userId).limit(1), [])
+  return rows[0] ?? null
+}
+
+/** What a save or a status change said back: ok, or the database's reason, shown to the writer. */
+export interface NewsWriteResult { ok: boolean; id?: string; error?: string }
+
+const failed = (error: unknown): NewsWriteResult =>
+  ({ ok: false, error: (error as { message?: string } | null)?.message ?? 'Save failed' })
+
+export async function saveMyNewsAuthor(displayName: string, bio: string): Promise<NewsWriteResult> {
+  const { error } = await supabase.rpc('news_save_my_author', { p_display_name: displayName, p_bio: bio })
+  return error ? failed(error) : { ok: true }
+}
+
+export interface NewsDraft {
+  id: string | null
+  kind: NewsStory['kind']
+  title: string
+  dek: string
+  body: string
+  cover_url: string
+  correction: string
+  tags: NewsTagRef[]
+}
+
+export async function saveNewsPost(d: NewsDraft): Promise<NewsWriteResult> {
+  const { data, error } = await supabase.rpc('news_save_post', {
+    p_id: d.id, p_kind: d.kind, p_title: d.title.trim(), p_dek: d.dek.trim(), p_body: d.body,
+    p_cover_url: d.cover_url.trim(), p_correction: d.correction.trim(), p_tags: d.tags,
+  })
+  return error ? failed(error) : { ok: true, id: data as string }
+}
+
+export async function setNewsStatus(id: string, status: NewsStatus): Promise<NewsWriteResult> {
+  const { error } = await supabase.rpc('news_set_status', { p_id: id, p_status: status })
+  return error ? failed(error) : { ok: true }
+}
+
+export async function deleteNewsPost(id: string): Promise<NewsWriteResult> {
+  const { error } = await supabase.rpc('news_delete_post', { p_id: id })
+  return error ? failed(error) : { ok: true }
+}

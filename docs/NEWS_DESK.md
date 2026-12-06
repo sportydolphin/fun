@@ -1,0 +1,273 @@
+# WPBL NOW: the news desk
+
+Planned Dec 5, 2026. Phase 1's tester preview built Dec 6, 2026 (see [Built](#built)). A news section run with two outside partners (the
+fan-awards collaborator and a writer with baseball-media experience), plus a third person making
+YouTube videos. It replaces Home's transactions card and grows into its own page.
+
+## Decided
+
+| Decision | Answer (Dec 5, 2026) |
+|---|---|
+| Name | **WPBL NOW**, by sportydolphin. The owner is in contact with the league, which will say if anything is out of bounds |
+| Content | Facts only: what the league, a team or a player published, or a named person said on the record. No rumors. The writers are trusted to hold this |
+| Audience at first | Testers and the owner only, marked as a preview on every surface. See [Tester preview](#tester-preview) |
+| Tags | Players, teams, games, moves and topics, so a story links to profiles and stories sort and filter. See [Tags](#tags) |
+
+## Built
+
+Phase 1, Dec 6, 2026, on the `wpbl-now` branch. Both migrations are applied to production; the
+tables are empty and readable only inside the preview.
+
+- **Database**: the tables, the preview read gate, the writer functions and the `writer` role, as
+  in [Tables](#tables-through-npm-run-migrate). `wpbl_merge_players` repoints news tags.
+- **`/wpbl/news`**: the feed (stories and roster moves merged by date), filters for kind, team,
+  topic and player kept in the address, and a story at `?story=<slug>`: byline, correction, body,
+  the transactions it is about, and its tags as links.
+- **`/wpbl/news/desk`**: byline setup, the writer's posts (the owner's review queue first), and the
+  editor: headline, dek, body with `@` mentions and a preview, the tag bar (topics, teams, players,
+  the transaction a story is the writeup of), save, send for review, publish (owner), unpublish
+  (owner), delete (unpublished only).
+- **Home**: testers see a WPBL NOW card in the transactions card's place, same rows and height.
+- **Preview marks**: a "Testers only" chip on the card and a banner on every page; noindex, out of
+  the sitemap and the More menu, no changelog entry.
+
+Not in phase 1 yet: the private Discord channel for published stories, reactions, author pages,
+the RSS feed, News rows on player and team pages, and stories at their own paths.
+
+### Onboarding a writer
+
+1. They sign in to the site once.
+2. On `/admin` → Users, give them `writer` and `tester`.
+3. They open `/wpbl/news/desk`, save a byline, and write.
+
+## Still open
+
+| Decision | Recommendation |
+|---|---|
+| Comments | Reactions on the site and a Discord thread per story at launch; on-site comments later, with a named moderator. See [Comments](#comments) |
+| Own domain later | No: keep it at `/wpbl/news` for good. See [URL](#url) |
+| Partner terms | A one-page contributor agreement before the first public post. See [Partners](#partners) |
+
+## Volume
+
+MLB Trade Rumors works because 30 teams with 40-man rosters make moves every day. The WPBL has 4
+teams of 20. Every roster move on record (`wpbl_roster_moves`): 39, all between Nov 10 and Nov 21,
+2026 (37 re-signings, 2 trade rows), and none since. The calendar ahead is bursty:
+
+- Dec 15: draft applications close.
+- Jan 22: applicants hear on eligibility.
+- Late Feb to early Mar: combine, then a 10-round draft (40 picks in one day).
+- After the draft: free agency.
+- In season: injuries, call-ups and releases, if the league publishes them.
+
+So transactions are the backbone (automated, always there) and writing fills the quiet weeks: draft
+prospects the league has named, combine coverage, team previews, player features, international
+games (the World Cup data is already here), and game notes in season. MLBTR's format (a short
+factual lead, then context) fits; a transactions-only scope would leave the page silent most weeks.
+
+## What already exists
+
+Most of the feed half is built. The desk reads it rather than rebuilding it.
+
+| Piece | Where | What it does today |
+|---|---|---|
+| Roster moves | `wpbl_roster_moves`, `/admin` → Rosters | Re-signings, trades (with picks), drafted, signed, released, each with a `source_url` |
+| Instagram watch | `scripts/watch-wpbl-instagram.mjs` | Reads the league's and 4 teams' accounts every 15 min (Meta Business Discovery), auto-records re-signings, sends trades to Discord for /admin |
+| News watch | `scripts/watch-wpbl-news.mjs` | League WordPress (including its `transactions` type), player status changes, calendar, YouTube, Google News |
+| Push | `notify_wpbl_resigns` preference | Already pushes re-signings and trades |
+| YouTube sync | `scripts/sync-wpbl-youtube.mjs` | Takes a list of channels (`CHANNELS`); the video partner's channel is one line |
+| Discord webhooks | many | Posting a story to a channel is the same pattern |
+| Roles | `user_roles` (`collaborator`, `moderator`, `tester`), `user_has_role()`, `useIsTester()` | The tester gate exists; `writer` is new |
+| Reports and blocks | `wpbl_photo_reports`, `wpbl_photo_tag_blocks` | The pattern comments will copy |
+| Reading | `/wpbl/reading`, `wpbl_articles` | Outside writers, linked out, never hosted. Stays separate: Reading is their work, NOW is ours |
+
+Limits on the feeds:
+
+- **Business Discovery reads professional (business or creator) accounts only.** Players' personal
+  accounts cannot be read by any permitted API, and scraping them breaks Meta's terms. Players with
+  professional accounts can be added to the watch one by one; the rest come from the league's and
+  teams' posts, or the writers.
+- **`META_ACCESS_TOKEN` data access lapses 90 days after approval.** The job warns a week ahead.
+  With a news desk on it, that renewal needs to be on someone's calendar.
+- Only re-signings are auto-detected today. Detectors that **queue** drafted, signed and released
+  moves for one-tap confirmation (never auto-publish) are phase 2.
+
+## How it fits together
+
+**The transaction is the atom; a story is optional.** Every row in `wpbl_roster_moves` is already a
+news item. A writer attaches a writeup to a move (or a trade's `trade_id`), or writes a story that
+stands alone. The feed is the two merged by date. A move with no writeup still shows, so the desk
+is never empty during a burst and never waits on a writer.
+
+### Tables (through `npm run migrate`)
+
+- `news_authors`: `user_id`, display name, short bio (third person, so it never reads as the site
+  speaking), photo, links.
+- `news_posts`: `id`, `slug`, `kind` (`story`, `note`, `video`), `title`, `dek`, `body` (Markdown),
+  `cover_url`, `author_id`, `status` (`draft`, `review`, `published`), `published_at`,
+  `updated_at`, `correction` (text shown on the post).
+- `news_post_tags`: the tags (next section).
+- `news_topics`: the topic list, owner-managed.
+- `news_post_revisions`: append-only copy of every published version. A correction never erases.
+- `news_reactions`: `post_id`, `user_id`, `kind`; one per reader per kind. Counts through a definer
+  function (the browser never reads who reacted).
+- Later: `news_comments`, `news_comment_reports`, `news_comment_blocks`.
+
+**Write path.** Writers are signed-in users with a new `writer` role (added to the
+`user_roles_known` check). They write their own drafts through RLS, the browser path the database
+rules already allow, so no fourth write path. Publishing is a definer function that checks
+`is_site_owner()` (or a later `editor` role) and revokes from `anon`. The owner is the only
+publisher at first.
+
+**Body safety.** Markdown rendered with no raw HTML, links checked, images only from our R2 bucket
+(the fan-upload pipeline already stores there). A writer's text is user content even when the
+writer is trusted, and the page shares an origin with sign-in.
+
+## Tags
+
+Two jobs: every name in a story is a link to that profile, and every story can be found by who and
+what it is about.
+
+### Kinds
+
+| Tag | Points at | Links to | Filter |
+|---|---|---|---|
+| Player | `wpbl_players.id` | the player's page | `/wpbl/news?player=` and a News row on the player page |
+| Team | team id | the team's page | `?team=` and a News row on the team page |
+| Game | `wpbl_games.id` | Game Center | a News row on the game |
+| Move | `wpbl_roster_moves.id` or `trade_id` | the move as the feed draws it | the move shows its writeup |
+| Video | `wpbl_videos.id` | the video | Watch shows the story |
+| Topic | `news_topics.slug` | `/wpbl/news?topic=` | the page's topic chips |
+
+Topics are a short fixed list the owner keeps, not free text, so they stay useful as filters:
+Transactions, Draft, Combine, Free agency, Trades, Injuries, Previews, Features, International,
+Video. A writer picks from it; a new topic is a row the owner adds. Free-text tags drift into
+"draft", "Draft", "2027 draft" and stop filtering anything.
+
+`news_post_tags` is one row per tag: `post_id`, `kind`, and one target column per kind, with a
+check that exactly the right one is set (the same shape `wpbl_roster_moves` uses for a pick).
+
+### Inline mentions
+
+In the editor, typing `@` opens a player and team picker (search's name parsers already resolve
+nicknames and surnames). The pick is stored in the Markdown as a token, e.g.
+`@[Name](player:<id>)`, and drawn as a real `<a href>` through `linkTo()`. Saving a draft derives
+the tags from the tokens, so every name mentioned is a tag without extra work, and the writer adds
+anything not named in the text (a topic, the game) from a tag bar beside the editor. The stored
+name is only the fallback text: the link draws the player's current name, so a name corrected on
+the site corrects every story.
+
+### Traps the tags must respect
+
+These are already in `src/wpbl/CLAUDE.md`; each has cost a debugging session.
+
+- **A player's feed id is not the player.** Tags point at `wpbl_players.id`, never a feed id.
+- **Players get merged.** `wpbl_merge_players` repoints every table that names a player; it must
+  repoint `news_post_tags` too (and drop a duplicate first, as it does for photo tags), or a merge
+  orphans the tag and the story drops off the player's page.
+- **A player's team is a fact about a date.** Tagging a player never implies a team. The editor
+  suggests the team the player was on at `published_at` (from the rosters and moves), and the
+  writer confirms it.
+- **Paging.** A player's or team's news list uses `.range()` with an `.order()`
+  (`fetchAllPaged`), since PostgREST stops at 1000 rows without a word.
+
+### Sorting and filtering
+
+`/wpbl/news` filters by team, player and topic, combinable, kept in the URL so a filtered view can
+be shared. Newest first by default. Player, team and game pages each get a News row (the newest few,
+then a link to the filtered feed). Later: "most reactions this week", and search answering "news
+about <player>" from the same tags.
+
+## Tester preview
+
+Testers and the owner see it; nobody else knows it exists. The client gate only hides UI, so the
+real gate is in the database.
+
+- **Database (the real gate).** While in preview, `news_posts`, `news_post_tags` and
+  `news_reactions` are readable only when `user_has_role('tester')`, `user_has_role('writer')` or
+  `is_site_owner()`. The anon key ships in the bundle, so a client-only gate would leave every
+  story readable by anyone with dev tools. Launch is one migration that changes the read policy to
+  `status = 'published'`.
+- **Not on the edge cache list.** Who can read these rows depends on who is asking, which is the one
+  thing that list forbids (`functions/CLAUDE.md`).
+- **Client.** `useIsTester()` or `useIsAdmin()`, called as two statements and OR'd, as
+  `AwardsWinnersExport.tsx` does. Everyone else sees today's Home (the transactions card) and
+  `/wpbl/news` answers as not found.
+- **Clearly marked.** A "Testers only" chip on the Home card's title and a banner at the top of
+  every NOW page: "Preview. Testers only, not public yet." Testers should never wonder whether a
+  story is live.
+- **Off for the public.** Noindex, no sitemap entry, no share card, no changelog entry, and no
+  push, Bluesky or public Discord post. Published stories go to a private testers channel in
+  Discord, so the writers see the whole loop work.
+- **Writers** get both `writer` and `tester`, so they see what they wrote in place.
+
+## Surfaces
+
+- **Home card** (replaces `TransactionsCard` for testers): the newest items, a story's headline and
+  a move's line in the same fixed-row layout the card has now, so it is the same height loaded or
+  not (the loading state is the loaded card drawn empty, measured with `npm run sweep -- --shift`).
+  A move with a writeup gets a marker. The title links to the page.
+- **`/wpbl/news`**: the feed, with the filters above.
+- **`/wpbl/news/<slug>`**: a story. Byline, date, the move it is about (drawn from the data, not
+  typed), body, tags, reactions, "Discuss in Discord", related stories by shared tags.
+  `NewsArticle` JSON-LD and a share card through the existing edge rewrite, both switched on at
+  launch.
+- **`/wpbl/news/author/<id>`**: an author's page.
+- **The desk** (`/wpbl/news/desk`, writers and the owner): drafts, the editor with live preview and
+  `@` mentions, the tag bar, the queue of moves with no writeup, submit for review. Not inside
+  `/admin`, which stays owner-only.
+- **RSS** at `/wpbl/news/feed.xml` (a Pages Function), at launch.
+
+Each route needs the full checklist (two `_redirects` lines, `routes.ts`, `seo.ts`, the sitemap at
+launch, the changelog at launch): build it through the `feature` skill.
+
+## Comments
+
+Recommendation, still open. Someone has to read every comment, every day, and comment sections on
+women's sports draw harassment of the players. The Discord (about 600 members) already has
+moderators and rules. Launch with reactions (one tap, signed in, a count) and a Discord thread per
+story linked under it. Add on-site comments when stories regularly draw a crowd in Discord and a
+named person has agreed to moderate: signed-in only, the `moderator` role that already exists,
+report and block on the photo-report pattern, new accounts held for review.
+
+## URL
+
+Recommendation, still open. The site's main search problem is near-zero inbound links
+(docs/BACKLINKS.md); a new domain starts at zero and every story's link has to be redirected. If
+WPBL NOW takes off, a short domain can redirect *to* `/wpbl/news` instead of replacing it.
+
+## Partners
+
+A one-page contributor agreement before the first public post, in plain words: who owns the text
+(the writer keeps copyright and licenses it to the site), byline and credit, the facts-only
+standard and that the owner publishes, pay (even if none for now), conflicts (any tie to a player,
+agent, team or the league), and what happens to their posts if they stop. A DMCA agent registration
+(US Copyright Office) is worth doing before any reader-posted text or images go live.
+
+## Distribution (at launch)
+
+- Push: a "News" preference beside Roster moves.
+- Discord: each story to a public news channel, which opens its thread.
+- Bluesky: the existing poster, one post per story.
+- Google News: Publisher Center once there are a few weeks of regular posts.
+- The video partner's channel in `CHANNELS`, so each upload lands in the feed and on Watch.
+
+## Phases
+
+Timed to the league's calendar.
+
+1. **Tester preview, by early January**: tables and RLS, `writer` role, the desk with `@` mentions
+   and tags, story pages, `/wpbl/news` with filters, the tester Home card, the private Discord
+   channel. Moves show from day one. The writers practice on real moves (the 39 from November).
+2. **Public launch, before Jan 22** (eligibility news): the read-policy migration, SEO, share cards,
+   RSS, push, public Discord and Bluesky, News rows on player and team pages, changelog.
+3. **Before the combine (late Feb)**: move detectors that queue for confirmation, the live draft
+   tracker (40 picks in a day), reactions, the video channel, author pages.
+4. **In season, if it is working**: on-site comments, a weekly email digest, more writers.
+
+## Telling whether it is working
+
+From `events` and `/admin`: weekly readers of `/wpbl/news`, how many come back the next week, Home
+card taps against the old transactions card, push opt-ins for News, reactions per story. Set the bar
+for on-site comments before launch (say, a story a week drawing 20 or more Discord replies), so that
+call is made on numbers.

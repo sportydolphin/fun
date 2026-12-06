@@ -21,7 +21,9 @@ import { useWpblPlayerLink } from '../LinkContext'
 import { useWpblRosterMoves } from '../useRosterMoves'
 import { transactions, moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type TransactionLeg } from '../offseason2027'
 
-const ROWS = 8
+/** Shared with WPBL NOW's tester card (news/NewsHomeCard.tsx), which takes this card's place and
+ *  must stay the same height. */
+export const ROWS = 8
 const BADGE = 22
 /** The giving team's badge beside a traded pick: ornament, under the line's height. */
 const PICK_BADGE = 14
@@ -29,7 +31,7 @@ const PICK_BADGE = 14
 type OpenPlayer = (p: WpblPlayer) => void
 
 /** "Nov 21", from the announcement's calendar date. */
-function dayLabel(iso: string): string {
+export function dayLabel(iso: string): string {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
@@ -98,8 +100,8 @@ export function TransactionsCardView({ teams, players, moves, onOpenPlayer }: {
  *  slot that holds the card at ROWS rows while there are fewer legs than that. Every line has a fixed
  *  height, so the skeleton and the loaded row are the same box. A player's line is `name` (fitted,
  *  and a link); a pick's is `title`. */
-function TransactionRow({ slot, name, title, titleBadge, sub, team, link, hidden, empty }: {
-  slot?: Slot; name?: string; title?: string; titleBadge?: WpblTeam; sub?: string; team?: WpblTeam; link?: object | null
+export function TransactionRow({ slot, name, title, titleBadge, sub, team, link, hidden, empty }: {
+  slot?: Pick<Slot, 'date' | 'joined'>; name?: string; title?: string; titleBadge?: WpblTeam; sub?: string; team?: WpblTeam; link?: object | null
   hidden?: boolean; empty?: boolean
 }) {
   const line = { lineHeight: 1.3, height: '1.3em', minWidth: 0 } as const

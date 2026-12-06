@@ -253,6 +253,18 @@ const ROUTES: Record<string, Seo> = {
     description:
       "Everything two independent writers have published about the Women's Pro Baseball League: mary mustard's towards a more perfect game and D.A. Espinoza's The Rising Fastball, newest first and filterable by writer and team.",
   },
+  // WPBL NOW, the site's news desk (docs/NEWS_DESK.md). A tester preview until launch, so noindex
+  // and out of the sitemap; launch gives it a real title, a description and NewsArticle JSON-LD.
+  '/wpbl/news': {
+    title: "WPBL NOW | sportydolphin.fun",
+    description: "WPBL news: transactions, the draft, free agency and stories from the Women's Pro Baseball League.",
+    noindex: true,
+  },
+  '/wpbl/news/desk': {
+    title: "WPBL NOW desk | sportydolphin.fun",
+    description: "Where WPBL NOW's writers write.",
+    noindex: true,
+  },
   // Every video of the league in one place. Titled for what a reader searches ("WPBL highlights")
   // rather than for the page's own name, and it says plainly that the condensed games are a fan's.
   '/wpbl/watch': {

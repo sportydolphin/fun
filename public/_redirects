@@ -44,6 +44,8 @@
 /wpbl/photos/tag/  /wpbl/photos/tag  301
 /wpbl/photos/submit/  /wpbl/photos/submit  301
 /wpbl/reading/   /wpbl/reading    301
+/wpbl/news/   /wpbl/news    301
+/wpbl/news/desk/   /wpbl/news/desk    301
 /wpbl/watch/     /wpbl/watch      301
 /wpbl/compare/   /wpbl/compare    301
 /wpbl/series/firebells-vs-heights/ /wpbl/series/firebells-vs-heights 301
@@ -164,6 +166,10 @@
 /wpbl/photos/*   /  200
 # One writer's coverage of the league. Not a tab: see WPBL_READING_PAGE in src/wpbl/routes.ts.
 /wpbl/reading    /  200
+
+# WPBL NOW, the news desk (docs/NEWS_DESK.md). A tester preview: noindex, out of the sitemap.
+/wpbl/news    /  200
+/wpbl/news/desk    /  200
 # Every video of the league. Not a tab: see WPBL_WATCH_PAGE in src/wpbl/routes.ts.
 /wpbl/watch      /  200
 # One video. A wildcard because the ids live in the database; functions/wpbl/index.ts answers a real

@@ -6,8 +6,8 @@ import { supabase } from './supabase'
  *
  *  DEFINED HERE, not in adminUsers.ts, which re-exports it. This module runs for every visitor;
  *  that one imports the admin dashboard's whole event catalog (analyticsAdmin.ts), so reaching
- *  into it for one three-item list put the catalog in every first page load. */
-export const SITE_ROLES = ['collaborator', 'moderator', 'tester'] as const
+ *  into it for one short list put the catalog in every first page load. */
+export const SITE_ROLES = ['collaborator', 'moderator', 'tester', 'writer'] as const
 export type SiteRole = typeof SITE_ROLES[number]
 
 // The reader's own capability grants, for deciding what to draw.

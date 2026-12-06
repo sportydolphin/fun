@@ -1,0 +1,149 @@
+import { describe, it, expect } from 'vitest'
+import { render } from '@testing-library/react'
+import { activeMention, mentionToken, mentionsIn, replaceRange, splitMentions, tagsForSave, slugPreview } from '../news/mentions'
+import { NewsBody, parseBlocks, parseInline, plainText } from '../news/markdown'
+import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, NO_FILTER } from '../news/feed'
+import { ROSTER_SEASON } from '../offseason2027'
+import type { NewsStory } from '../api/news'
+import type { WpblRosterMove } from '../types'
+
+// WPBL NOW (docs/NEWS_DESK.md): the mention tokens that make every name a link and a tag, the
+// Markdown that must never become HTML, and the feed that merges stories with roster moves.
+
+const P1 = '11111111-1111-4111-8111-111111111111'
+const P2 = '22222222-2222-4222-8222-222222222222'
+
+describe('mention tokens', () => {
+  it('round-trips a player and a team through the body', () => {
+    const body = `${mentionToken('player', P1, 'Casey Rook')} re-signed with ${mentionToken('team', 'BOS', 'Boston')}.`
+    expect(mentionsIn(body)).toEqual([
+      { kind: 'player', id: P1, text: 'Casey Rook' },
+      { kind: 'team', id: 'BOS', text: 'Boston' },
+    ])
+    expect(splitMentions(body).map(s => s.type)).toEqual(['mention', 'text', 'mention', 'text'])
+  })
+
+  it('strips brackets so a name cannot end its own token early', () => {
+    expect(mentionToken('player', P1, 'Odd [Name]')).toBe(`@[Odd Name](player:${P1})`)
+  })
+
+  it('lists each mention once, and tags merge the body with the tag bar', () => {
+    const body = `${mentionToken('player', P1, 'A')} and ${mentionToken('player', P1, 'A')}`
+    expect(mentionsIn(body)).toHaveLength(1)
+    expect(tagsForSave(body, [{ kind: 'player', id: P1 }, { kind: 'topic', id: 'draft' }, { kind: 'player', id: P2 }]))
+      .toEqual([{ kind: 'player', id: P1 }, { kind: 'topic', id: 'draft' }, { kind: 'player', id: P2 }])
+  })
+
+  it('opens the picker only for an @ that starts a word', () => {
+    expect(activeMention('Signed @cas', 11)).toEqual({ start: 7, query: 'cas' })
+    expect(activeMention('@', 1)).toEqual({ start: 0, query: '' })
+    expect(activeMention('Casey Rook (@Ro', 15)).toEqual({ start: 12, query: 'Ro' })
+    expect(activeMention('mail me@site.com', 16)).toBeNull()
+    expect(activeMention('@one\ntwo', 8)).toBeNull()
+  })
+
+  it('replaces the typed query with the token and puts the caret after it', () => {
+    const r = replaceRange('Hi @cas!', 3, 7, 'TOKEN ')
+    expect(r).toEqual({ value: 'Hi TOKEN !', caret: 9 })
+  })
+
+  it('previews a slug the way the database makes one', () => {
+    expect(slugPreview("Boston's 1st-round pick: who's next?")).toBe('boston-s-1st-round-pick-who-s-next')
+    expect(slugPreview('!!!')).toBe('story')
+  })
+})
+
+describe('story Markdown', () => {
+  it('reads paragraphs, headings, lists and quotes', () => {
+    expect(parseBlocks('One\nline\n\n## Head\n- a\n- b\n\n> said')).toEqual([
+      { type: 'p', text: 'One line' },
+      { type: 'h2', text: 'Head' },
+      { type: 'ul', items: ['a', 'b'] },
+      { type: 'quote', text: 'said' },
+    ])
+  })
+
+  it('keeps a mention whole inside bold text', () => {
+    const xs = parseInline(`**${mentionToken('player', P1, 'Casey Rook')}** signs`)
+    expect(xs[0]).toEqual({ type: 'strong', children: [{ type: 'mention', kind: 'player', id: P1, text: 'Casey Rook' }] })
+    expect(xs[1]).toEqual({ type: 'text', text: ' signs' })
+  })
+
+  it('never makes an href from anything but http(s), and never renders HTML', () => {
+    const { container } = render(
+      <NewsBody body={'[bad](javascript:alert(1)) [good](https://example.com) <img src=x onerror=alert(1)>'}
+        renderMention={(m, key) => <span key={key}>{m.text}</span>} />,
+    )
+    const links = [...container.querySelectorAll('a')]
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['https://example.com'])
+    expect(links[0].getAttribute('rel')).toContain('noopener')
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
+  })
+
+  it('draws mentions through the caller', () => {
+    const { container } = render(
+      <NewsBody body={`Hello ${mentionToken('player', P1, 'Old Name')}`} renderMention={(m, key) => <b key={key} data-id={m.id}>Current Name</b>} />,
+    )
+    expect(container.querySelector(`b[data-id="${P1}"]`)?.textContent).toBe('Current Name')
+  })
+
+  it('flattens to plain text for a preview line', () => {
+    expect(plainText(`## Big news\n**${mentionToken('player', P1, 'Casey Rook')}** is back.`)).toBe('Big news Casey Rook is back.')
+  })
+})
+
+function move(over: Partial<WpblRosterMove>): WpblRosterMove {
+  return {
+    id: 1, season: ROSTER_SEASON, kind: 're-signed', player_id: P1, player_name: null, team_id: 'BOS',
+    from_team_id: null, trade_id: null, pick_team_id: null, draft_round: null, draft_pick: null,
+    announced_on: '2026-11-10', source_url: 'https://example.com', ...over,
+  }
+}
+
+function story(over: Partial<NewsStory>): NewsStory {
+  return {
+    id: 's1', slug: 'a-story', kind: 'story', title: 'A story', dek: null, body: '', cover_url: null, author_id: 'u',
+    status: 'published', published_at: '2026-11-21T15:00:00Z', updated_at: '2026-11-21T15:00:00Z', correction: null,
+    tags: [], author: null, ...over,
+  }
+}
+
+describe('the feed', () => {
+  const TRADE = '33333333-3333-4333-8333-333333333333'
+  const moves = [
+    move({ id: 1, announced_on: '2026-11-10' }),
+    move({ id: 2, kind: 'traded', player_id: P2, team_id: 'NY', from_team_id: 'BOS', trade_id: TRADE, announced_on: '2026-11-21' }),
+    move({ id: 3, kind: 'traded', player_id: null, team_id: 'BOS', from_team_id: 'NY', trade_id: TRADE, draft_round: 6, pick_team_id: 'NY', announced_on: '2026-11-21' }),
+  ]
+
+  it('merges stories and moves newest first, a story above the moves of its own day', () => {
+    const feed = buildFeed([story({})], moves)
+    expect(feed.map(i => i.key)).toEqual(['s:s1', `t:${TRADE}`, 'm:1'])
+  })
+
+  it('folds a story tagged with one leg of a trade onto the whole trade', () => {
+    const feed = buildFeed([story({ tags: [{ kind: 'move', id: '2' }] })], moves)
+    const trade = feed.find(i => i.key === `t:${TRADE}`)
+    expect(trade?.type === 'move' && trade.writeups.map(s => s.id)).toEqual(['s1'])
+  })
+
+  it('filters by team, player, topic and kind', () => {
+    const feed = buildFeed([story({ tags: [{ kind: 'team', id: 'LA' }, { kind: 'topic', id: 'previews' }] })], moves)
+    const keys = (f: Partial<typeof NO_FILTER>) => filterFeed(feed, { ...NO_FILTER, ...f }).map(i => i.key)
+    expect(keys({ team: 'NY' })).toEqual([`t:${TRADE}`])
+    expect(keys({ team: 'LA' })).toEqual(['s:s1'])
+    expect(keys({ player: P1 })).toEqual(['m:1'])
+    expect(keys({ topic: 'trades' })).toEqual([`t:${TRADE}`])
+    expect(keys({ topic: 'previews' })).toEqual(['s:s1'])
+    expect(keys({ kind: 'moves' })).toEqual([`t:${TRADE}`, 'm:1'])
+    expect(keys({ kind: 'stories' })).toEqual(['s:s1'])
+  })
+
+  it('keeps the filter in the address', () => {
+    const f = { kind: 'stories' as const, team: 'BOS', player: null, topic: 'draft' }
+    expect(filterFromSearch(searchFromFilter(f))).toEqual(f)
+    expect(searchFromFilter(NO_FILTER, 'a-story')).toBe('?story=a-story')
+    expect(filterFromSearch('?kind=nonsense')).toEqual(NO_FILTER)
+  })
+})

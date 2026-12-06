@@ -38,7 +38,7 @@ import { supabase } from './lib/supabase'
 import { useSeo } from './seo'
 // Import-free by design, so naming it here does not drag the lazy WPBL chunk into the
 // entry bundle. See the note at the top of that file.
-import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
+import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblNewsPage, isWpblNewsDeskPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
 import type { WpblGame, WpblTeam } from './wpbl/types'
 import { jerseyQuery } from './wpbl/playerSearch'
 import { defaultSectionPath } from './lib/defaultSection'
@@ -133,6 +133,8 @@ const WpblPhotosGallery = lazy(() => import('./wpbl/PhotosGalleryPage'))
 const WpblPhotoTagPage = lazy(() => import('./wpbl/PhotoTagPage'))
 const WpblPhotoSubmitPage = lazy(() => import('./wpbl/PhotoSubmitPage'))
 const WpblReadingPage = lazy(() => import('./wpbl/ReadingPage'))
+const WpblNewsPage = lazy(() => import('./wpbl/news/NewsPage'))
+const WpblNewsDesk = lazy(() => import('./wpbl/news/NewsDesk'))
 const WpblWatchPage = lazy(() => import('./wpbl/WatchPage'))
 // The game modal, hovering over a standalone page (see GameOverlayHost). Lazy so GameDetail's
 // large chunk lands only on the first game opened from /wpbl/season or /wpbl/scorigami, not in
@@ -371,7 +373,7 @@ const rendersWpblApp = wpblAppOwnsPath
  *  its pages had no tabs on a desktop, no bottom bar on a phone and neither league lit in the switch. */
 const isWpblSection = (p: string) =>
   rendersWpblApp(p) || p === '/wpbl/api' || isWorldCupPath(p) || isWpblLeaguePage(p) || isWpblGlossaryPage(p)
-  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p)
+  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p)
 /** Whether some page draws this path; anything else gets the in-app 404. */
 const isKnownPath = (p: string) =>
   isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/privacy' || p === '/terms' || p === '/delete-account'
@@ -1709,6 +1711,16 @@ function AppInner() {
           {isWpblReadingPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
               <WpblReadingPage />
+            </Suspense>
+          )}
+          {isWpblNewsPage(path) && (
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
+              <WpblNewsPage />
+            </Suspense>
+          )}
+          {isWpblNewsDeskPage(path) && (
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
+              <WpblNewsDesk />
             </Suspense>
           )}
           {(isWpblWatchPage(path) || isWpblWatchVideoPage(path)) && (
