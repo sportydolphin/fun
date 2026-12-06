@@ -306,9 +306,11 @@ const ROUTES: Record<string, Seo> = {
   '/wpbl/awards': {
     // Results, not "Vote": voting closed Sep 16, 2026 and the address has opened the closed
     // ballot since. A title asking for a vote the page can no longer take is a broken promise.
-    title: 'WPBL fan awards 2026: the results | sportydolphin.fun',
+    // The league's own awards lead the page since Dec 6, 2026 (leagueAwards.ts), so the title
+    // names them first and the fan vote second.
+    title: 'WPBL Awards 2026: league awards and fan vote | sportydolphin.fun',
     description:
-      'The results of the inaugural Women\'s Pro Baseball League fan awards, as voted by the fans: MVP, Pitcher of the Year, Manager of the Year, Defensive Wizard and Most Aura.',
+      'The 2026 Women\'s Pro Baseball League awards: Defensive Player of the Year, Pitcher of the Year, the Legacy Award, Offensive Player of the Year and MVP, with the fan vote results.',
   },
   '/mlb': {
     title: 'MLB Stats: Live scores, player & team stats | sportydolphin.fun',

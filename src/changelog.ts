@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.321.0',
+    date:    '2026-12-06',
+    changes: [
+      {
+        short: 'WPBL: the 2026 league awards',
+        full:  "Home lists the five 2026 WPBL Awards the league reveals from Dec 7 to Dec 11, each with its date, and names each winner as it is announced. The awards page leads with them, and a winner's player page carries the award.",
+      },
+      {
+        short: 'WPBL: the fan vote beside each league award',
+        full:  "For MVP, Pitcher of the Year and Defensive Player of the Year, the league winner's share of the fan vote sits beside the award and opens that result.",
+      },
+      {
+        short: 'Search: the league awards',
+        full:  `"Who won MVP", "DPOY", "Legacy Award" and "Offensive Player of the Year" open the league's award first and the fan vote under it.`,
+      },
+      {
+        short: 'WPBL: no voter count on the fan awards results',
+        full:  'The fan awards results no longer print how many fans voted.',
+      },
+    ],
+  },
+  {
     version: '1.320.0',
     date:    '2026-12-06',
     changes: [

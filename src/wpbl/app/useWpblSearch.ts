@@ -41,7 +41,6 @@ const QUESTION_LEADS = new Set(['most', 'best', 'top', 'highest', 'lowest', 'few
 /** Words after a name that ask for no more than the player's page. */
 const PAGE_WORDS_AFTER_NAME = /\s+(?:stats|statistics|numbers|profile|page|player page|card|bio|info)\s*$/i
 import { wpblPageContext } from '../searchContext'
-import { useLeagueAwardsVisible } from '../leagueAwardsGate'
 
 /** The empty result list, one array for good: the bridge compares by identity, and a fresh `[]`
  *  per publish would wake every subscriber to say nothing changed. */
@@ -130,7 +129,6 @@ export const WpblSearch = memo(function WpblSearch(props: WpblSearchProps) {
 /** The section's half of the toolbar search: it registers as the owner while on screen, and answers
  *  the query with players, teams, games, comparisons and stat answers. */
 function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams: liveTeams, games, openPlayer, selectTeam, setOpeningSeason }: WpblSearchProps) {
-  const leagueAwards = useLeagueAwardsVisible()
   // Toolbar search bridge: WpblApp owns the shared header search while /wpbl is on screen.
   // The two fields this reads, not the whole bridge: this hook publishes resultRows to the bridge
   // itself, so a whole-bridge subscription woke it (and, before WpblSearch, all of WpblApp with
@@ -978,7 +976,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // "Hunters highlights", "longest game", "Hunters streak" (src/wpbl/searchMore.ts): read off the text
   // with the section's own data, loaded on the first ask.
   const resolveMore = useCallback(async (text: string): Promise<AnswerGroup[]> => {
-    const ctx = { games, players, teams, leagueAwards }
+    const ctx = { games, players, teams }
     const [{ wpblMoreAnswers }, { wpblPitchRateAnswers, parsePitchRateText }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, league] = await Promise.all([
       loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), leagueAnswers(text)])
     const [more, pitch, lineup, big, rosters] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
@@ -993,7 +991,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       ...(league.length ? [{ label: 'League', icon: 'league' as const, rows: league }] : []),
       ...more,
     ]
-  }, [games, players, teams, leagueAwards, leagueAnswers, withClips])
+  }, [games, players, teams, leagueAnswers, withClips])
   // "Sato vs hunters", "Whitmore off Schroder", "Whitmore 2-hit games" (src/league/playerQuestion.ts):
   // the roster with who has hit and who has pitched, from every season's lines, which decides who is
   // the batter in a matchup and which side a player's question is asked on.

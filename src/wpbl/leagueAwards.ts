@@ -56,19 +56,6 @@ export const LEAGUE_AWARDS_HOME_UNTIL = '2027-01-01T00:00:00-06:00'
 export const leagueAwardsOnHome = (now = Date.now()): boolean =>
   now >= Date.parse(LEAGUE_AWARDS_HOME_FROM) && now < Date.parse(LEAGUE_AWARDS_HOME_UNTIL)
 
-/**
- * Owner-only until the owner approves the card, the sheet section, the player chips and the search
- * answer on production. While this is true every surface draws exactly what it drew before, so a
- * reader sees no half-reviewed award. Set it to false to ship, and in the same change put back what
- * names the league awards to every reader and so waits with it: the awards page's title in `seo.ts`,
- * the palette's "Awards" entry, the search-score gold rows for "dpoy", "legacy award" and "gold
- * glove" (the score runs signed out), and the changelog entry.
- */
-export const LEAGUE_AWARDS_OWNER_ONLY = true
-
-/** Whether this reader sees the league awards at all. Cosmetic, as every owner gate is. */
-export const leagueAwardsVisible = (isOwner: boolean): boolean => !LEAGUE_AWARDS_OWNER_ONLY || isOwner
-
 /** Whether the results sheet has any league award to print yet. */
 export const leagueAwardsAnnounced = (now = Date.now()): boolean =>
   now >= Date.parse(LEAGUE_AWARDS_HOME_FROM)

@@ -26,11 +26,7 @@ import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/Search
 import type { RunValuePlay } from '../league/types'
 import type { WpblGame, WpblGameDetails, WpblPlayer, WpblTeam, WpblVideo } from './types'
 
-export interface MoreContext {
-  games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]
-  /** Whether this reader sees the league awards (`useLeagueAwardsVisible`). */
-  leagueAwards?: boolean
-}
+export interface MoreContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] }
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -64,7 +60,7 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
   }
   // The league's award first, once it has announced them: it is the official answer, and the fan
   // vote on the same question reads as the comparison under it, as on the results sheet.
-  const leagueId = ctx.leagueAwards && leagueAwardsAnnounced() ? parseLeagueAwardAsk(text) : null
+  const leagueId = leagueAwardsAnnounced() ? parseLeagueAwardAsk(text) : null
   const la = leagueId ? LEAGUE_AWARDS.find(x => x.id === leagueId) : null
   if (la) {
     const winner = la.winner ? ctx.players.find(p => p.id === la.winner) : null

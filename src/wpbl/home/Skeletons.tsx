@@ -7,7 +7,6 @@ import { awardsResultsShowOnHome } from '../awards'
 import { FanPhotoHomeCardSkeleton } from '../FanPhotoViews'
 import { FanAwardWinnersCard, LeagueAwardsCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
 import { leagueAwardsOnHome } from '../leagueAwards'
-import { useLeagueAwardsVisible } from '../leagueAwardsGate'
 import { RostersCardView } from './RostersCard'
 import { TransactionsCardView } from './TransactionsCard'
 import type { WpblTeam } from '../types'
@@ -201,7 +200,6 @@ const NO_OPEN = () => {}
  *  they are up, the leaders beside the fan award winners, the gallery, the star sign card, Reading beside Watch, the Discord invite on a
  *  phone, and the league line. Heights measured off the real page. */
 function OffseasonHomeSkeleton() {
-  const leagueAwardsShown = useLeagueAwardsVisible()
   let discordDismissed = false
   try { discordDismissed = localStorage.getItem(DISCORD_DISMISS_KEY) === '1' } catch { /* storage off */ }
   const awards = awardsResultsShowOnHome()
@@ -225,7 +223,7 @@ function OffseasonHomeSkeleton() {
       </Box>
 
       {/* The real cards: with no roster the awards card draws each award's date, and a winner's row as a skeleton. */}
-      {leagueAwardsShown && leagueAwardsOnHome()
+      {leagueAwardsOnHome()
         ? (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
             <LeagueAwardsCard players={[]} onOpenPlayer={NO_OPEN} />
