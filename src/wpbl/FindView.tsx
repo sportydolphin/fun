@@ -200,7 +200,7 @@ export default function WpblFindView({
   const [playRead, setPlayRead] = useState(() => ({ season, plays: getCachedWpblPlayLog(season) }))
   const plays = playRead.season === season ? playRead.plays : null
   // A game or a season asking a count only the plays hold (pickoffs, pitches seen) reads them too.
-  const askTotals = (query.per === 'game' || query.per === 'season') && finderNeedsPlays(side, query, sort)
+  const askTotals = (query.per === 'game' || query.per === 'season' || query.per === 'club') && finderNeedsPlays(side, query, sort)
   const askPlays = askInnings || askPas || askTotals || clubSeason
   useEffect(() => {
     if (!askPlays || plays) return

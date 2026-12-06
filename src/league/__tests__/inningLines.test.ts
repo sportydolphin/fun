@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, playTotals, runnerEvents, teamInningLines } from '../inningLines'
+import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, pitchTally, plateAppearanceLines, playTotals, runnerEvents, teamInningLines } from '../inningLines'
 import type { LeagueGame, RunValuePlay } from '../types'
 import { finderScoreText } from '../finder'
 import { WPBL_LEAGUE } from '../../wpbl/league'
@@ -377,5 +377,39 @@ describe('RetroWPBL details', () => {
     const totals = playTotals(WPBL_LEAGUE, plays, [game()])
     expect(totals.get('g1|x')).toMatchObject({ lds: 1, gbs: 1, ftips: 1, gba: 0 })
     expect(totals.get('g1|p1')).toMatchObject({ lda: 1, gba: 1, fba: 0, ftipa: 1, pkt: 2, lds: 0 })
+  })
+})
+
+// What the pitches were (Dec 2026), off the league's letters: K is a called strike (the feed labels it
+// "unknown"), S and T swinging, and a swing is anything swung at, a ball in play included.
+describe('pitch outcomes', () => {
+  it('counts each kind at every grain, for the batter and against the pitcher', () => {
+    const plays = [
+      play({ batter_id: 'x', event_type: 'single', outs: 0, pitch_sequence: 'KSBFTP' }),
+      play({ batter_id: 'y', event_type: 'strikeout', outs: 0, pitch_sequence: 'KKS' }),
+    ]
+    const pas = plateAppearanceLines(WPBL_LEAGUE, plays, [game()])
+    expect(pas[0]).toMatchObject({ swstr: 2, cstr: 1, swings: 4, fouls: 1 })
+    expect(pas[1]).toMatchObject({ swstr: 1, cstr: 2, swings: 1, fouls: 0 })
+    expect(inningPitchingLines(WPBL_LEAGUE, plays, [game()])[0]).toMatchObject({ swstr: 3, cstr: 3, swings: 5, fouls: 1 })
+    const totals = playTotals(WPBL_LEAGUE, plays, [game()])
+    expect(totals.get('g1|x')).toMatchObject({ tally: { swstr: 2, cstr: 1, swings: 4, fouls: 1 }, tallyA: { swstr: 0 } })
+    expect(totals.get('g1|p1')).toMatchObject({ tallyA: { swstr: 3, cstr: 3, swings: 5, fouls: 1, kswing: 1 } })
+  })
+})
+
+// How a strikeout ended and the counts an at-bat reached (Dec 2026): after each pitch, the foul rule
+// applied, so a foul at two strikes keeps the count and is a two-strike foul.
+describe('pitchTally', () => {
+  const tally = (seq: string, ev: string | null = null) => pitchTally(WPBL_LEAGUE, seq, ev)
+  it('reads looking and swinging off the last pitch', () => {
+    expect(tally('KKK', 'strikeout')).toMatchObject({ klook: 1, kswing: 0, c02: 1, fpk: 1, fps: 0 })
+    expect(tally('KKT', 'strikeout')).toMatchObject({ klook: 0, kswing: 1 })
+    expect(tally('KKK', 'walk')).toMatchObject({ klook: 0, kswing: 0 })
+  })
+  it('reads the counts reached and the swings in them', () => {
+    expect(tally('BBBSFFP')).toMatchObject({ c30: 1, sw30: 1, fullc: 1, foul2: 1, fps: 0, swings: 4 })
+    expect(tally('BBBB')).toMatchObject({ c30: 1, fullc: 0, sw30: 0 })
+    expect(tally('P')).toMatchObject({ fps: 1, fpk: 1, swings: 1 })
   })
 })

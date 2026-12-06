@@ -276,7 +276,7 @@ async function readFind(href: string, ctx: FindContext): Promise<FindRead | null
     plateAppearances: log && (query.per === 'pa' || seasonFromPas(side, query)) ? plateAppearanceLines(WPBL_LEAGUE, log, games) : undefined,
     fieldInnings: log && fielders && !query.byClub ? fieldingInningLines(log, games, fielders) : undefined,
     clubFieldInnings: log && fielders && query.byClub ? clubFieldingInningLines(log, games, fielders) : undefined,
-    playTotals: log && (query.per === 'game' || query.per === 'season') ? playTotals(WPBL_LEAGUE, log, games) : undefined,
+    playTotals: log && (query.per === 'game' || query.per === 'season' || query.per === 'club') ? playTotals(WPBL_LEAGUE, log, games) : undefined,
     clubName: id => ctx.teams.find(t => t.id === id)?.name ?? id,
   })
   return { ask, side, query, every, result }
