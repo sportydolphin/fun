@@ -13,7 +13,7 @@
 
 import {
   describeFinderConditions, describeFinderCuts, displayFinderValue, finderFields, finderFieldGroups, finderLowerBetter,
-  FINDER_OPS, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer,
+  SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer,
 } from './league/finder'
 import { rankField, rankLowerBetter, type ParsedLeader, type RankSide } from './league/finderParse'
 import { ordinal } from './league/firsts'
@@ -55,6 +55,13 @@ export interface QuestionChip {
   options: () => ChipOption[]
   /** The question without this piece, when it can be dropped. */
   remove: (() => ChipOption | null) | null
+  /** Known before it opens to have no other reading and no way to drop it: drawn as words, not a
+   *  button. "3-2 count" is only a plate appearance, so its grain chip opened a menu that said
+   *  "No other reading" and looked like every chip that did something (Dec 5, 2026 audit). */
+  fixed?: boolean
+  /** How the question is counted (the side and the grain), as against what it asks. Drawn first and
+   *  apart from the rest, the way Find's board puts its two switches over the question. */
+  mode?: boolean
 }
 
 const teamName = (section: FinderSection, id: string): string =>
@@ -95,13 +102,14 @@ function splitSeason(q: FindReading): FindReading {
     ? { ...q, per: 'season', playerId: q.batterId, batterId: null } : q
 }
 
-/** The condition's chip face: "HR", "HR ≥ 2", "0-2 count". Which inning is its own chip. */
+/** The condition's chip face, in Find's own chip words: "Home runs ≥ 2", "Strikeout", "0-2 count".
+ *  Which inning is its own chip. The box said "K" and "HR ≥ 3" while the row under it said "Strikeout"
+ *  and the board it opened said "Strikeouts": one stat, three names (Dec 5, 2026 audit). A count asked
+ *  with no number ("Hunters doubles") is the stat's name. */
 function conditionFace(p: FindReading, indices: number[], text: string): string {
   const c = p.conditions[indices[0]]
-  if (indices.length > 1 || SITUATION.has(c.field)) return text
-  if (isEvent(p, c)) return short(p.side, p.per, c.field)
-  const op = FINDER_OPS.find(o => o.op === c.op)?.symbol ?? ''
-  return `${short(p.side, p.per, c.field)} ${op} ${displayFinderValue(p.side, c.field, c.value)}`
+  if (indices.length > 1 || SITUATION.has(c.field) || p.per === 'pa' || !isEvent(p, c)) return text
+  return finderFields(p.side, p.per, true).find(f => f.key === c.field)?.label ?? text
 }
 
 /** Which inning, short: "7th", "7th+", "Thru 3rd", "Extras". */
@@ -110,8 +118,13 @@ function inningFace(c: FinderCondition, reg: number): string {
   return c.op === 'gte' ? `${ordinal(c.value)}+` : c.op === 'lte' ? `Thru ${ordinal(c.value)}` : ordinal(c.value)
 }
 
-const GRAIN_FACE: Record<FinderPer, string> = { game: 'Games', season: 'Seasons', inning: 'Innings', pa: 'Plate appearances', club: 'Team games' }
-const SIDE_FACE: Record<FinderBoardSide, string> = { hitting: 'Batting', pitching: 'Pitching', fielding: 'Fielding' }
+// FIND'S OWN SWITCH WORDS, IN ITS ORDER (finderBoard.tsx's GRAIN_SHORT and SIDE_LABEL). The box said
+// "Batting" and "Plate appearances" for what the board it opens calls "Hitting" and "PAs", and its
+// grain menu left out Team games (Dec 5, 2026 audit).
+const GRAIN_FACE: Record<FinderPer, string> = { game: 'Games', club: 'Team games', inning: 'Innings', pa: 'PAs', season: 'Seasons' }
+const GRAIN_ORDER: FinderPer[] = ['game', 'club', 'inning', 'pa', 'season']
+const SIDE_FACE: Record<FinderBoardSide, string> = { hitting: 'Hitting', pitching: 'Pitching', fielding: 'Fielding' }
+const sidesOf = (section: FinderSection): FinderBoardSide[] => (section === 'wpbl' ? ['hitting', 'pitching', 'fielding'] : ['hitting', 'pitching'])
 
 /** The conditions in words the parser reads, in two orders: a batted ball reads before its event
  *  ("ground ball hit") but a count after it, and which order a reading needs is the parser's to say. */
@@ -278,7 +291,7 @@ function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): Qu
   const ids = [p.kind === 'against' ? null : p.playerId ?? p.batterId, p.kind === 'matchup' || p.kind === 'against' ? p.pitcherId : null].filter((x): x is string => !!x)
   if (ids.length) {
     chips.push({
-      key: 'who', name: 'Player', face: ids.map(id => p.names?.[id] ?? id).join(' vs '), options: () => [],
+      key: 'who', name: 'Player', face: ids.map(id => p.names?.[id] ?? id).join(' vs '), options: () => [], fixed: !!(p.record || p.rank),
       // A record or a ranking without its player is another question entirely.
       remove: p.record || p.rank ? null : drop({ ...p, kind: undefined, playerId: null, batterId: null, pitcherId: null, names: undefined }),
     })
@@ -314,25 +327,31 @@ function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): Qu
     })
   })
 
-  // THE GRAIN, and the side, where the same words read another way.
+  // THE GRAIN, and the side, where the same words read another way. Which others can ask every
+  // condition is known without writing a word, so a chip with none is drawn as words (`fixed`).
   if (!p.record && !p.rank) {
+    const asks = (side: FinderBoardSide, per: FinderPer) => {
+      const keys = new Set(finderFields(side, per, plays(section)).map(f => f.key))
+      return p.conditions.every(c => keys.has(c.field))
+    }
+    // A team's game has no player in it and no arm to face, so a question with either is never one.
+    const pers = GRAIN_ORDER.filter(per => per !== p.per && asks(p.side, per) && (per !== 'club' || (!ids.length && !p.hand)))
     chips.push({
-      key: 'grain', name: 'Grain', face: GRAIN_FACE[p.per],
-      options: () => (['game', 'season', 'inning', 'pa'] as FinderPer[]).flatMap(per => {
+      key: 'grain', name: 'Search by', face: GRAIN_FACE[p.per], mode: true, fixed: !pers.length,
+      options: () => GRAIN_ORDER.flatMap(per => {
         if (per === p.per) return as(p, GRAIN_FACE[per], '', true)
-        const keys = new Set(finderFields(p.side, per, plays(section)).map(f => f.key))
-        if (!p.conditions.every(c => keys.has(c.field))) return []
+        if (!pers.includes(per)) return []
         return as({ ...p, per, conditions: p.conditions.map(c => regrain(p, c, per)) }, GRAIN_FACE[per])
       }),
       remove: null,
     })
     if (!ids.length) {
+      const sides = sidesOf(section).filter(side => side !== p.side && asks(side, p.per))
       chips.push({
-        key: 'side', name: 'Side', face: SIDE_FACE[p.side],
-        options: () => (['hitting', 'pitching'] as FinderBoardSide[]).flatMap(side => {
+        key: 'side', name: 'Side', face: SIDE_FACE[p.side], mode: true, fixed: !sides.length,
+        options: () => sidesOf(section).flatMap(side => {
           if (side === p.side) return as(p, SIDE_FACE[side], '', true)
-          const keys = new Set(finderFields(side, p.per, plays(section)).map(f => f.key))
-          return p.conditions.every(c => keys.has(c.field)) ? as({ ...p, side, teamId: p.teamId }, SIDE_FACE[side]) : []
+          return sides.includes(side) ? as({ ...p, side, teamId: p.teamId }, SIDE_FACE[side]) : []
         }),
         remove: null,
       })
@@ -401,12 +420,13 @@ function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): Qu
     ],
     remove: null,
   })
-  // In the order the question reads: "Kelsie Whitmore · HR · 2026 · vs LHP · 7th+", then how it is
-  // counted, and the plus last.
+  // HOW IT IS COUNTED FIRST, as Find's board puts its switches over the question ("Hitting · Games"),
+  // then the question in the order it reads ("Kelsie Whitmore · Home runs · 2026 · vs LHP · 7th+"),
+  // and the plus last. At the end, the side and the grain read as two more pieces of the question.
   const rank = (k: string) => CHIP_ORDER.findIndex(p => k === p || k.startsWith(`${p}-`))
   return chips.map((c, i) => ({ c, i })).sort((x, y) => rank(x.c.key) - rank(y.c.key) || x.i - y.i).map(x => x.c)
 }
-const CHIP_ORDER = ['who', 'team', 'stat', 'season', 'opp', 'venue', 'hand', 'inning', 'cut', 'post', 'grain', 'side', 'add']
+const CHIP_ORDER = ['side', 'grain', 'who', 'team', 'stat', 'season', 'opp', 'venue', 'hand', 'inning', 'cut', 'post', 'add']
 
 /** The stats a reading's condition can become, under the picker's headings. */
 function statGroupsFor(p: FindReading) {

@@ -229,8 +229,21 @@ function scopeWords(side: FinderBoardSide, q: Pick<FinderQuery, 'teamId' | 'oppI
  * anything happens, and a reading on the other side says so, because "5 strikeouts" is a
  * pitcher's line and a hitter's.
  */
-function AskBox({ side, parse, onAsk, clubAbbr, name, asking, answer, names }: {
+// THE EXAMPLE IN THE BOX IS ONE THE SIDE AND GRAIN ON SCREEN CAN ASK. It said "2+ RBI" over a
+// pitcher's plate appearances and "5 HR" over Fielding (Dec 5, 2026 audit).
+const START_EXAMPLE: Record<FinderBoardSide, string> = { hitting: '3 hits at home, 5 HR', pitching: '8 strikeouts, 0 walks', fielding: '2 errors at home' }
+const ADD_EXAMPLE: Record<FinderBoardSide, string> = { hitting: 'Add: vs LA, 2+ RBI', pitching: 'Add: vs LA, at home', fielding: 'Add: vs LA, at home' }
+function askExample(side: FinderBoardSide, per: FinderPer, asking: boolean): string {
+  if (per === 'pa' && side !== 'fielding') {
+    return asking ? 'Add: 2 outs, at home' : side === 'pitching' ? 'Strikeouts on 3-2' : 'Home runs on 0-2'
+  }
+  return asking ? ADD_EXAMPLE[side] : START_EXAMPLE[side]
+}
+
+function AskBox({ side, per, parse, onAsk, clubAbbr, name, asking, answer, names }: {
   side: FinderBoardSide
+  /** The grain on screen, for the example the empty box shows. */
+  per: FinderPer
   /** A question is already set, so the box adds to it rather than starting one. */
   asking: boolean
   parse: (text: string) => FinderReading[]
@@ -279,7 +292,7 @@ function AskBox({ side, parse, onAsk, clubAbbr, name, asking, answer, names }: {
             // AN EXAMPLE ONLY WHILE THE BOX IS THE WHOLE QUESTION. Kept above the chips it read as the
             // question already asked, sitting over the one actually asked (Nov 10, 2026 audit).
             // Short enough for a 375px phone beside the Ask button, where the longer ones were cut.
-            placeholder={asking ? 'Add: vs LA, 2+ RBI' : '3 hits at home, 5 HR'}
+            placeholder={askExample(side, per, asking)}
             value={text} enterKeyHint="search"
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setText(e.target.value); setDropped([]) }}
             onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); ask() } }}
@@ -953,11 +966,23 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   // over a season too, and is a better start than an empty form; a rate has no meaning in one game,
   // so going back to games drops it. Bare, a season opens on its headline rate, since a season of
   // every line ranks nobody.
+  // WHAT A SWITCH OF GRAIN LEFT BEHIND, said with a way back. "3-2 count" has no meaning over a
+  // game, and it went without a word, so the answer changed under a question that looked the same
+  // (Dec 5, 2026 audit). Held only until the question changes some other way.
+  const [regrained, setRegrained] = useState<{ text: string; from: FinderQuery; to: FinderQuery } | null>(null)
+  // Compared by the grain and conditions, since the section hands back its own copy of the query.
+  const askedKey = (q: FinderQuery) => `${q.per}|${JSON.stringify(q.conditions)}`
+  useEffect(() => { if (regrained && askedKey(query) !== askedKey(regrained.to)) setRegrained(null) }, [query, regrained])
   const setPer = (per: FinderPer) => {
     if (per === query.per) return
     const kept = conditionsForPer(side, per, query.conditions, plays, per === 'season' && !!query.byClub)
     // The players go with the grain: a game's player is a plate appearance's batter or pitcher.
-    onQuery({ ...finderPlayerAt(side, query, per), per, conditions: kept.length || per === 'game' ? kept : [defaultCondition(side, per)] })
+    const next = { ...finderPlayerAt(side, query, per), per, conditions: kept.length || per === 'game' ? kept : [defaultCondition(side, per)] }
+    const keptFields = new Set(kept.map(c => c.field))
+    const lost = describeFinderConditions(side, query, true)
+      .filter(d => d.indices.some(i => !keptFields.has(query.conditions[i].field))).map(d => d.text)
+    setRegrained(lost.length ? { text: lost.join(', '), from: query, to: next } : null)
+    onQuery(next)
   }
 
   // HOW MANY AND WHEN. The line used to read the whole question back ("12 games where Strikeouts at
@@ -1168,9 +1193,11 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
             widths, a third of the screen before the first answer. A native select is the phone's
             own picker, and "Hitting, Seasons, Players" reads as the question it is. */}
         <Box sx={{ display: { xs: 'flex', sm: 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: 0.75 }}>
-          {sideHere && <FilterSelect value={side} options={sideOptions} onChange={v => onSide!(v as FinderBoardSide)} active={false} ariaLabel="Side" />}
-          <FilterSelect value={query.per} options={grainOptions} onChange={v => setPer(v as FinderPer)} active={false} ariaLabel="Search by" />
-          {byClub && <FilterSelect value={byClub.value} options={byClub.options} onChange={byClub.pick} active={false} ariaLabel={byClub.label} />}
+          {/* AS WIDE AS THE CHOICE SHOWING (`fitChoice`): a native select is as wide as its longest
+              option, so "PAs" sat in a box sized for "Team games" (Dec 5, 2026 audit). */}
+          {sideHere && <FilterSelect value={side} options={sideOptions} onChange={v => onSide!(v as FinderBoardSide)} active={false} ariaLabel="Side" fitChoice />}
+          <FilterSelect value={query.per} options={grainOptions} onChange={v => setPer(v as FinderPer)} active={false} ariaLabel="Search by" fitChoice />
+          {byClub && <FilterSelect value={byClub.value} options={byClub.options} onChange={byClub.pick} active={false} ariaLabel={byClub.label} fitChoice />}
         </Box>
         <Box sx={{ display: { xs: 'none', sm: 'flex' }, flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 1 }}>
           {sideHere && (
@@ -1191,7 +1218,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
             above are how it is corrected. */}
         {parse && onAsk && (
           <Box sx={{ order: { xs: -1, sm: 0 } }}>
-            <AskBox side={side} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={onAsk} asking={chips.length > 0}
+            <AskBox side={side} per={query.per} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={onAsk} asking={chips.length > 0}
               answer={askAnswer} names={askNames} />
           </Box>
         )}
@@ -1209,6 +1236,15 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
           )}
           {anything && <Box {...pressable(clearAll)} sx={{ ...textButtonSx, minHeight: chromePx(30), ml: 'auto' }}>Clear</Box>}
         </Box>
+        {regrained && (
+          <Box aria-live="polite" sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Dropped: {regrained.text}
+            </Typography>
+            <Box {...pressable(() => { const back = regrained.from; setRegrained(null); onQuery(back) })}
+              sx={{ ...textButtonSx, minHeight: chromePx(30), color: ACCENT_EDGE, flexShrink: 0 }}>Undo</Box>
+          </Box>
+        )}
       </Box>
       {editor}
     </SectionCard>

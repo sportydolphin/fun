@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.318.0',
+    date:    '2026-12-05',
+    changes: [
+      {
+        short: 'Search: clearer chips over a stat question',
+        full:  'The side and grain chips come first, filled and set apart from the question, and use Find\'s words (Hitting, PAs) and its full grain list, Team games included. A stat chip says what Find\'s chip says ("Home runs ≥ 3", "Strikeout"). A chip with nothing to switch to is plain text, and a tapped chip shows it is working.',
+      },
+      {
+        short: 'Search: stat questions read with the number first',
+        full:  'Rows say "3+ home runs in a game" and "Strikeout, 3-2 count" rather than "Home runs at least 3" and "3-2 count and Strikeout", and every row names its side and grain the same way ("Hitting, single games").',
+      },
+      {
+        short: 'Find: Undo when a grain switch drops part of a question',
+        full:  'Switching grain says which pieces it dropped ("Dropped: 3-2 count") with an Undo. The ask box\'s example fits the side and grain on screen, and on a phone the side and grain menus are as wide as their choice.',
+      },
+    ],
+  },
+  {
     version: '1.317.0',
     date:    '2026-12-05',
     changes: [

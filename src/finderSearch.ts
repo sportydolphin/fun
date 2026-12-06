@@ -10,7 +10,7 @@
 // shell's own `navigate()` is the whole integration, and the row is a real link that opens in a new
 // tab on a modified click like any other.
 
-import { describeFinderConditions, describeFinderCuts, describeFinderQuery, finderCutsOf, finderFields, hasFinderCut, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
+import { describeFinderConditions, describeFinderCuts, describeFinderQuery, displayFinderValue, finderCutsOf, finderFields, hasFinderCut, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
 import { parseLineupSpot } from './league/lineupSpot'
 import { bareStatText, parseClubPage, parseListAsk, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
 import { MLB_FINDER_CLUBS, mlbFinderHref } from './mlb/finderLink'
@@ -153,17 +153,77 @@ function namedQuestions(section: FinderSection): Map<string, string> {
   return named
 }
 
-/** The question's own name ("Grand slams"), or the board's statement of it. */
+/** The question's own name ("Grand slams"), or the statement of it a row says. */
 function questionTitle(section: FinderSection, q: Question): string {
-  return namedQuestions(section).get(signature(q)) ?? describeFinderQuery(q.side, q)
+  return namedQuestions(section).get(signature(q)) ?? rowStatement(q.side, q)
 }
+
+/**
+ * THE QUESTION AS A ROW SAYS IT: "3+ home runs", "Strikeout, 3-2 count", "Errors at shortstop",
+ * "Ground ball single". The board's statement ("Home runs at least 3", "3-2 count and Strikeout",
+ * "Errors at least 1 and Position exactly SS") put the number last and the event after the count it
+ * came on, in typed order, so three rows for "3 home runs" read alike until their last words (Dec 5,
+ * 2026 audit). A count leads with its number ("0 walks allowed"), or is its name alone where the
+ * number is one; a position is where it happened; how a ball was hit is said of the event; what
+ * happened comes before when; and only the first word keeps its capital, unless it is an acronym.
+ */
+function rowStatement(side: FinderBoardSide, q: Pick<Question, 'conditions'> & { per?: FinderPer }): string {
+  const fields = finderFields(side, q.per ?? 'game', true)
+  const pa = q.per === 'pa'
+  const parts = describeFinderConditions(side, q).map(d => {
+    const c = q.conditions[d.indices[0]]
+    const one = d.indices.length === 1
+    const f = fields.find(x => x.key === c.field)
+    const said = (op: string) => !!f && d.text === `${f.label} ${op} ${c.value}`
+    const when = d.indices.some(i => SITUATION_KEYS.has(q.conditions[i].field))
+    if (one && c.field === 'pos' && c.op === 'eq') {
+      const at = displayFinderValue(side, 'pos', c.value)
+      return { text: `at ${POSITION_WORDS[at] ?? at}`, when, at: true }
+    }
+    // How the ball was hit, said of the event: "Pulled", "Ground ball", then "up the middle" after.
+    if (pa && one && c.op === 'eq' && c.value === 1 && (BALL_BEFORE[c.field] || c.field === 'ctr')) {
+      return { text: d.text, when, before: BALL_BEFORE[c.field] ? c.field : undefined, after: c.field === 'ctr' }
+    }
+    if (!one || !f || f.key === 'ip' || !Number.isInteger(c.value)) return { text: d.text, when }
+    if (c.op === 'gte' && c.value === 1 && said('at least')) return { text: f.label, when }
+    if ((c.op === 'gte' && said('at least')) || (c.op === 'eq' && said('exactly'))) {
+      return { text: `${c.value}${c.op === 'gte' ? '+' : ''} ${lower(f.label)}`, when }
+    }
+    return { text: d.text, when }
+  })
+  if (!parts.length) return describeFinderQuery(side, q)
+  // THE BALL IN PLAY: its direction, then its kind, before the event ("Pulled line drive home run");
+  // with no event the kind is the thing ("Pulled fly ball").
+  const before = parts.filter(x => x.before).sort((a, b) => BALL_ORDER.indexOf(a.before!) - BALL_ORDER.indexOf(b.before!))
+  const after = parts.filter(x => x.after)
+  const rest = parts.filter(x => !x.before && !x.after)
+  const events = rest.filter(x => !x.when && !x.at)
+  if (before.length || after.length) {
+    const words = [...before.map(x => x.text), ...events.slice(0, 1).map(x => x.text), ...after.map(x => x.text)]
+    const ball = { text: words.map((t, i) => (i ? lower(t) : t)).join(' '), when: false }
+    events.splice(0, 1, ball)
+  }
+  const what = events.map((x, i) => (i ? lower(x.text) : x.text)).join(' and ')
+  const at = rest.filter(x => x.at).map(x => x.text)
+  const when = rest.filter(x => x.when && !x.at).map(x => lower(x.text))
+  const head = [what, ...at].filter(Boolean).join(' ')
+  const out = [head, ...when].filter(Boolean).join(', ')
+  return `${out.charAt(0).toUpperCase()}${out.slice(1)}`
+}
+const POSITION_WORDS: Record<string, string> = {
+  P: 'pitcher', C: 'catcher', '1B': 'first base', '2B': 'second base', '3B': 'third base', SS: 'shortstop',
+  LF: 'left field', CF: 'center field', RF: 'right field',
+}
+const BALL_BEFORE: Record<string, true> = { pull: true, oppo: true, gb: true, ld: true, fb: true, pu: true }
+const BALL_ORDER = ['pull', 'oppo', 'gb', 'ld', 'fb', 'pu']
+const lower = (t: string) => (/^[A-Z]{2}/.test(t) ? t : `${t.charAt(0).toLowerCase()}${t.slice(1)}`)
 
 /** "Hunters doubles", "Home runs allowed": a count asked with no number is the stat's name, said for
  *  the team when there is one, since "Doubles at least 1" reads as a threshold nobody typed. */
 function bareTitle(section: FinderSection, p: ParsedFinder): string {
   // A plate appearance names its event in the singular ("Double"); a title for all of them is the
   // stat's plural name, read off the conditions with no grain.
-  const stat = (p.per === 'pa' ? describeFinderQuery(p.side, { conditions: p.conditions }) : questionTitle(section, p)).replace(/ at least 1(?![0-9])/, '')
+  const stat = (p.per === 'pa' ? rowStatement(p.side, { conditions: p.conditions }) : questionTitle(section, p)).replace(/ at least 1(?![0-9])/, '')
   const name = (id: string) => (section === 'wpbl' ? WPBL_TEAMS[id]?.name ?? id : clubLabel(section, id))
   const vs = p.oppId ? ` vs ${name(p.oppId)}` : ''
   if (!p.teamId) return `${stat}${vs}`
@@ -242,9 +302,11 @@ function cutBits(side: FinderBoardSide, p: Pick<ParsedFinder, 'from' | 'to' | 'l
 
 /** Which lines a question searches, and any team, venue and year: "Pitching lines · vs SF · 2026". */
 function scopeBits(section: FinderSection, p: Pick<ParsedFinder, 'side' | 'per' | 'teamId' | 'oppId' | 'venue' | 'season' | 'byClub' | 'from' | 'to' | 'last' | 'hand' | 'post' | 'extra' | 'dh' | 'stretch'>): string[] {
-  const sideWord = p.side === 'pitching' ? 'Pitching' : p.side === 'fielding' ? 'Fielding' : 'Batting'
+  // FIND'S SWITCHES IN FIND'S WORDS, the same shape at every grain: "Batting lines" sat over "Batting,
+  // season totals" for one tool, and the board it opens says Hitting (Dec 5, 2026 audit).
+  const sideWord = p.side === 'pitching' ? 'Pitching' : p.side === 'fielding' ? 'Fielding' : 'Hitting'
   const bits = [p.per === 'season' ? `${sideWord}, season totals` : p.per === 'inning' ? `${sideWord}, ${p.byClub ? 'team innings' : 'single innings'}`
-    : p.per === 'pa' ? `${sideWord}, plate appearances` : p.per === 'club' ? `${sideWord}, team games` : `${sideWord} lines`]
+    : p.per === 'pa' ? `${sideWord}, plate appearances` : p.per === 'club' ? `${sideWord}, team games` : `${sideWord}, single games`]
   if (p.teamId) bits.push(`for ${clubLabel(section, p.teamId)}`)
   if (p.oppId) bits.push(`vs ${clubLabel(section, p.oppId)}`)
   if (p.venue === 'home') bits.push('at home')
@@ -731,7 +793,7 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
       key: `record-${href}`,
       // The record book's own name for it where Bests keeps one ("Most RBI in a game", "Longest outing").
       title: bests ? `${board!.label}${r.every ? ' ever' : ''}` : [`Most ${field.label.toLowerCase()}${r.per === 'season' ? (r.every ? ' in a season' : '') : ` in ${r.per === 'inning' ? 'an inning' : 'a game'}`}${r.per === 'club' || r.byClub ? ' by a team' : ''}`, ...where].join(' '),
-      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.side === 'fielding' ? 'Fielding' : club ? 'Teams' : 'Batting'}, ${r.per === 'inning' ? 'single innings' : r.per === 'season' ? 'season totals' : r.per === 'club' ? 'team games' : 'single games'}`,
+      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.side === 'fielding' ? 'Fielding' : club ? 'Teams' : 'Hitting'}, ${r.per === 'inning' ? 'single innings' : r.per === 'season' ? 'season totals' : r.per === 'club' ? 'team games' : 'single games'}`,
       href,
     }]
   })]
@@ -789,7 +851,7 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
     return [{
       // "Highest batting average", "Highest OPS": an initialism keeps its capitals.
       key: `scoped-${href}`, title: [`${lead} ${/^[A-Z]{2}/.test(field.label) ? field.label : field.label.toLowerCase()}`, ...where].join(' '),
-      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.byClub ? 'Teams' : 'Batting'}, season totals`, href,
+      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.byClub ? 'Teams' : 'Hitting'}, season totals`, href,
     }]
   })
   return [...rows, ...paRankSuggestions(section, text).filter(p => !rows.some(r => r.href === p.href))]
@@ -816,7 +878,7 @@ function paRankSuggestions(section: FinderSection, text: string): RecordSuggesti
       ? named.charAt(0).toLowerCase() + named.slice(1)
       : [field.label.toLowerCase(), ...situationWords(parsed.conditions.slice(1))].join(' ')
     const href = wpblFinderHref(parsed)
-    return [{ key: `scoped-${href}`, title: [`Most ${what}`, ...where].join(' '), subtitle: 'Find · Batting, season totals', href }]
+    return [{ key: `scoped-${href}`, title: [`Most ${what}`, ...where].join(' '), subtitle: 'Find · Hitting, season totals', href }]
   })
 }
 

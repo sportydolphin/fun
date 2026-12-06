@@ -1915,10 +1915,10 @@ export default function CommandPalette({ open, onClose, section, results: result
     // reader can go on to type " avg" or " game log" after it. Only while something is typed, and
     // never Shift+Tab, so the key still leaves the box when there is nothing to complete.
     // A STAT QUESTION ASKED IN FULL TABS TO ITS CHIPS: its row's title is the board's statement of it
-    // ("Home runs at least 2"), which written into the box would only say the question again worse,
+    // ("2+ home runs"), which written into the box would only say the question again worse,
     // and the chips are the way to change it without the mouse.
     else if (e.key === 'Tab' && !e.shiftKey && chipReading && flat[current]?.reading && !flat[current].completes) {
-      const chip = document.querySelector<HTMLElement>('.cmdk-chip')
+      const chip = document.querySelector<HTMLElement>('button.cmdk-chip')
       if (chip) { e.preventDefault(); chip.focus() }
     }
     else if (e.key === 'Tab' && !e.shiftKey && !behind && text.trim() && answered && flat[current] && flat[current].title.toLowerCase() !== text.trim().toLowerCase()) {
