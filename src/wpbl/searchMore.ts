@@ -236,6 +236,28 @@ const AWARD_WORDS: [RegExp, string][] = [
 ]
 const AWARD_FILLER = /^(?:who|whos|won|wins|winner|winners|win|the|wpbl|fan|fans|award|awards|vote|votes|voting|results?|is|was|race|20\d\d)$/
 
+// The league's own awards (leagueAwards.ts ids), named the way the league and the majors name them.
+// MVP, Pitcher of the Year and Defensive Player of the Year are also fan ballot questions, so those
+// three answer both.
+const LEAGUE_AWARD_WORDS: [RegExp, string][] = [
+  [/(?<![a-z])(?:mvp|most\s+valuable(?:\s+player)?)(?![a-z])/, 'mvp'],
+  [/(?<![a-z])(?:pitcher\s+of\s+the\s+year|cy\s+young|poy)(?![a-z])/, 'poy'],
+  [/(?<![a-z])(?:defensive\s+player\s+of\s+the\s+year|dpoy?|gold\s+gloves?|best\s+defender)(?![a-z])/, 'dpoy'],
+  [/(?<![a-z])(?:offensive\s+player\s+of\s+the\s+year|opoy?|silver\s+sluggers?)(?![a-z])/, 'opoy'],
+  [/(?<![a-z])legacy?(?:\s+award)?(?![a-z])/, 'legacy'],
+]
+const LEAGUE_AWARD_FILLER = /^(?:who|whos|won|wins|winner|winners|win|the|wpbl|league|official|award|awards|is|was|20\d\d)$/
+
+/** The league award a question names ("who won dpoy", "legacy award"), as its id; null otherwise. */
+export function parseLeagueAwardAsk(text: string): string | null {
+  const t = fold(text.replace(/\?\s*$/, ''))
+  for (const [re, id] of LEAGUE_AWARD_WORDS) {
+    if (!re.test(t)) continue
+    return t.replace(re, ' ').split(/\s+/).every(w => !w || LEAGUE_AWARD_FILLER.test(w)) ? id : null
+  }
+  return null
+}
+
 /** The award a question names ("who won mvp", "rookie of the year 2026"), as its id; null otherwise. */
 export function parseAwardAsk(text: string): string | null {
   const t = fold(text.replace(/\?\s*$/, ''))

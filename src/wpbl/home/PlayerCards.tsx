@@ -15,6 +15,7 @@ import { STATS_PATH } from '../stats/address'
 import { awardVoteCount, fetchWpblAwardResults, getCachedWpblAwardResults, type AwardResults } from '../awardVotes'
 import { AWARDS_SEASON, awardResultPart, fanVoteAwards, type WpblManager } from '../awards'
 import { WPBL_AWARDS_PATH } from '../routes'
+import { LEAGUE_AWARDS, LEAGUE_AWARDS_SEASON, revealLabel } from '../leagueAwards'
 import { useEraBasis } from '../EraBasisContext'
 import { outsToIp } from '../innings'
 import { displayPosition, displayPositionFromIndex, leadsWithPitching, playedPosition, type PrimaryPosition } from '../positions'
@@ -635,6 +636,109 @@ export function FanAwardWinnersCard({ players, teams, onOpenPlayer, onOpenTeam, 
             link={managerLink as RowLink} meta={r.title} aside={aside} />
         )
       })}
+    </SectionCard>
+  )
+}
+
+// ─── The league's awards ────────────────────────────────────────────────────────
+
+/** An award the league has not revealed yet: the award and its date, the height of a player row,
+ *  with an empty ring where the winner's face will go so the row does not move when it does. */
+function PendingAwardRow({ title, date }: { title: string; date: string }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: ROW_PY, minWidth: 0 }}>
+      <Box aria-hidden sx={{
+        flexShrink: 0, width: `calc(32px * var(--app-chrome, 1))`, height: `calc(32px * var(--app-chrome, 1))`,
+        borderRadius: '50%', border: '1px dashed', borderColor: 'outline',
+      }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.3 }}>{title}</Typography>
+        <Typography noWrap sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 }}>{date}</Typography>
+      </Box>
+    </Box>
+  )
+}
+
+/**
+ * The league's awards in reveal order: the winner once the league has named them, the award and
+ * its date until then. Shared by the Home card and the results sheet, so the two cannot disagree.
+ *
+ * WHERE THE FAN BALLOT ASKED THE SAME QUESTION, the winner's share of that vote sits at the row's
+ * end. It is the one thing this site knows about the award that the league's post does not.
+ */
+export function LeagueAwardRows({ players, onOpenPlayer, card, onOpenFanResult, oneColumn = false }: {
+  players: WpblPlayer[]
+  /** One column at every width, for a half-width card. */
+  oneColumn?: boolean
+  onOpenPlayer: OpenPlayer
+  /** Analytics' name for the surface the rows sit on. */
+  card: string
+  /** Opens the fan ballot at a category's result. */
+  onOpenFanResult: (fanAward: string) => void
+}) {
+  const link = useTrackedPlayerLink(card, onOpenPlayer)
+  const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
+  const anyWinner = LEAGUE_AWARDS.some(a => a.winner)
+  const [results, setResults] = useState<AwardResults | null>(() => getCachedWpblAwardResults())
+  // Not read until there is a winner to give a share to, so the week's first day costs nothing.
+  useEffect(() => {
+    if (!anyWinner) return
+    let live = true
+    fetchWpblAwardResults().then(r => { if (live) setResults(r) })
+    return () => { live = false }
+  }, [anyWinner])
+
+  return (
+    <Box sx={{
+      display: 'grid', gridTemplateColumns: { xs: '1fr', md: oneColumn ? '1fr' : '1fr 1fr' },
+      // Down the first column, then the second: the reveal order reads the way a list does.
+      ...(oneColumn ? null : { gridAutoFlow: { md: 'column' }, gridTemplateRows: { md: 'repeat(3, auto)' } }), columnGap: 3,
+    }}>
+      {LEAGUE_AWARDS.map(a => {
+        if (!a.winner) return <PendingAwardRow key={a.id} title={a.title} date={revealLabel(a.revealOn)} />
+        const roster = byId.get(a.winner)
+        if (!roster) return <RowSkeleton key={a.id} />
+        // Wearing the team they won it for, while the link opens the roster's own record.
+        const player = a.teamId ? { ...roster, team_id: a.teamId } : roster
+        const fanAward = a.fanAward
+        const total = fanAward && results ? awardVoteCount(results, fanAward) : 0
+        const pct = fanAward && results && total > 0 ? Math.round(((results[fanAward]?.[a.winner] ?? 0) / total) * 100) : null
+        // Reserved while the tally loads, so the name does not narrow under the reader.
+        const aside = fanAward && (pct != null || !results) ? (
+          <Box sx={{ ...ROW_ASIDE_SX, visibility: pct == null ? 'hidden' : undefined }}>
+            <Typography sx={LABEL_SX}>Fans</Typography>
+            <RowValue label={`Fan vote for ${roster.name}, ${pct ?? 0}%`}
+              link={linkPress(WPBL_AWARDS_PATH, () => { trackCardLink(card, `fan:${fanAward}`); onOpenFanResult(fanAward) })}>
+              {pct ?? 0}%
+            </RowValue>
+          </Box>
+        ) : undefined
+        return <PlayerRow key={a.id} player={player} link={link(roster)} meta={a.title} aside={aside} />
+      })}
+    </Box>
+  )
+}
+
+/** Home's card for the league's awards, from the day the league announced them to the new year
+ *  (`leagueAwardsOnHome`). It draws whole with no data: every row is a date until a winner is in.
+ *  Half of Home's width on a desktop, beside the rosters: across the whole page its five rows left
+ *  most of the card empty and pushed Player Spotlight under the fold. */
+export function LeagueAwardsCard({ players, onOpenPlayer, onOpenAwards }: {
+  players: WpblPlayer[]
+  onOpenPlayer: OpenPlayer
+  onOpenAwards?: () => void
+}) {
+  // The skeleton draws this card with no roster; only the real one counts as seen.
+  useShown('league-awards', players.length > 0)
+  const openFan = (fanAward: string) => {
+    requestSectionScroll(awardResultPart(fanAward))
+    onOpenAwards?.()
+  }
+  return (
+    <SectionCard title={`${LEAGUE_AWARDS_SEASON} WPBL Awards`} fill action={
+      <CardLink link={linkPress(WPBL_AWARDS_PATH, () => { trackCardLink('league-awards', 'all'); onOpenAwards?.() })} label="All awards ›" />
+    }>
+      <LeagueAwardRows players={players} onOpenPlayer={onOpenPlayer} card="league-awards" onOpenFanResult={openFan} oneColumn />
     </SectionCard>
   )
 }

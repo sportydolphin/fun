@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipsByPlay, clubRuns, firstPitchMinutes, gameRecord, matchClips, parseAwardAsk, parseGameDetailAsk, parseGameRecord, parseStandingsAsk, parseStreakAsk, parseVideoAsk, playerRuns } from '../searchMore'
+import { clipsByPlay, clubRuns, firstPitchMinutes, gameRecord, matchClips, parseAwardAsk, parseLeagueAwardAsk, parseGameDetailAsk, parseGameRecord, parseStandingsAsk, parseStreakAsk, parseVideoAsk, playerRuns } from '../searchMore'
 import type { WpblBattingLine, WpblGame, WpblVideo, WpblVideoTag } from '../types'
 
 // Three questions the search box reads with the section's own data: clips, a game's records and
@@ -192,5 +192,23 @@ describe('award questions', () => {
   it('leaves a stat beside the word to the rankings', () => {
     expect(parseAwardAsk('mvp race war')).toBeNull()
     expect(parseAwardAsk('whitmore mvp')).toBeNull()
+  })
+})
+
+describe('parseLeagueAwardAsk', () => {
+  it('names the league award a question asks about', () => {
+    expect(parseLeagueAwardAsk('who won mvp?')).toBe('mvp')
+    expect(parseLeagueAwardAsk('dpoy')).toBe('dpoy')
+    expect(parseLeagueAwardAsk('defensive player of the year 2026')).toBe('dpoy')
+    expect(parseLeagueAwardAsk('offensive player of the year')).toBe('opoy')
+    expect(parseLeagueAwardAsk('wpbl legacy award')).toBe('legacy')
+    expect(parseLeagueAwardAsk('cy young')).toBe('poy')
+    // Typed ahead: the box answers before the last letter.
+    expect(parseLeagueAwardAsk('dpo')).toBe('dpoy')
+    expect(parseLeagueAwardAsk('legac')).toBe('legacy')
+  })
+  it('leaves a question about something else alone', () => {
+    expect(parseLeagueAwardAsk('whitmore mvp')).toBeNull()
+    expect(parseLeagueAwardAsk('legacy of the queens')).toBeNull()
   })
 })

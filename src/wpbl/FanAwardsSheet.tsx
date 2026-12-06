@@ -9,6 +9,7 @@ import { mvpRace } from './derive/mvpRace'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblRunValuePlay } from './types'
 import { gamesInSeason, inSeason } from './season'
 import { AWARDS_SEASON } from './awards'
+import { useLeagueAwardsVisible } from './leagueAwardsGate'
 
 /**
  * /wpbl/awards once the ballot card has come off Home (AWARDS_RESULTS_UNTIL).
@@ -35,6 +36,7 @@ export default function FanAwardsSheet({ teams, games: allGames, scheduleSettled
   onOpen: () => void
   onClose: () => void
 }) {
+  const leagueAwards = useLeagueAwardsVisible()
   // Read here rather than taken from WpblApp, whose copy has no way to say it has answered: an
   // empty roster that is merely late would otherwise read as "nothing to draw" for a moment.
   const [players, setPlayers] = useState<WpblPlayer[]>(() => getCachedWpblAllPlayers() ?? [])
@@ -74,6 +76,6 @@ export default function FanAwardsSheet({ teams, games: allGames, scheduleSettled
       players={players} teams={teams} games={games}
       batting={lines.batting} pitching={lines.pitching} race={race} plays={plays}
       onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam}
-      open onOpen={onOpen} onClose={onClose} />
+      open onOpen={onOpen} onClose={onClose} leagueAwards={leagueAwards} />
   )
 }

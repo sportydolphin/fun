@@ -3,8 +3,10 @@ import { Box, Typography, Skeleton } from '@mui/material'
 import { ModalShell, pressable, FOCUS_RING, TAPPABLE, TYPE_SCALE } from '../ui'
 import type { ShareCardData } from '../awardShareCard'
 import { useEraBasis } from '../EraBasisContext'
-import { useSectionScroll } from '../../lib/sectionScroll'
-import { fanVoteAwards, AWARDS_CLOSE_LABEL, WPBL_AWARDS_CREDIT, awardsCreditLine } from '../awards'
+import { requestSectionScroll, sectionAnchorId, useSectionScroll } from '../../lib/sectionScroll'
+import { fanVoteAwards, AWARDS_CLOSE_LABEL, AWARDS_SEASON, WPBL_AWARDS_CREDIT, awardResultPart, awardsCreditLine } from '../awards'
+import { LEAGUE_AWARDS_PART, LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced } from '../leagueAwards'
+import { LeagueAwardRows } from '../home/PlayerCards'
 import type { AwardBallotEntry } from '../derive/awards'
 import type { WpblPlayer, WpblTeam } from '../types'
 import type { FanVoteState } from './useFanVote'
@@ -18,7 +20,12 @@ import { winnerShareData, AwardResult } from './AwardResult'
 
 // ─── the sheet ───────────────────────────────────────────────────────────────────
 
-export function FanVoteSheet({ entries, players, teams, state, closed, testerPreview = false, voterCount = null, loading = false, failed = false, onClose, onOpenPlayer, onOpenTeam }: {
+const NO_OPEN = () => {}
+
+/** The two headings the results view gets once the league's awards sit above the fan vote. */
+const SHEET_HEADING_SX = { fontSize: TYPE_SCALE.title, fontWeight: 900, lineHeight: 1.3, mb: 0.75 } as const
+
+export function FanVoteSheet({ entries, players, teams, state, closed, testerPreview = false, leagueAwards = false, voterCount = null, loading = false, failed = false, onClose, onOpenPlayer, onOpenTeam }: {
   entries: AwardBallotEntry[]
   players: WpblPlayer[]
   teams: WpblTeam[]
@@ -27,6 +34,8 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
   /** The closed state is a tester preview rather than the real deadline: say so, and don't let
    *  the sheet claim voting has finished when it has not. */
   testerPreview?: boolean
+  /** The league's awards lead the results (`useLeagueAwardsVisible`, decided by the caller). */
+  leagueAwards?: boolean
   /** Distinct people who voted, for the results header. Null until it loads. */
   voterCount?: number | null
   /** The results are still in flight: draw each category's result empty (see AwardResult's
@@ -40,6 +49,7 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
   onOpenTeam?: (t: WpblTeam) => void
 }) {
   const answered = entries.filter(e => state.ballot[e.award.id]).length
+  const league = leagueAwards && closed && !testerPreview && LEAGUE_AWARDS_SEASON === AWARDS_SEASON && leagueAwardsAnnounced()
   const { fmtEra } = useEraBasis()
   // A vote share on Home opens the sheet at that award.
   useSectionScroll()
@@ -54,7 +64,7 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
   return (
     <ModalShell
       sheet
-      eyebrow="Fan awards"
+      eyebrow={league ? `${AWARDS_SEASON} WPBL Awards` : 'Fan awards'}
       // WIDER THAN THE OTHER SHEETS IN THE SECTION, on purpose. Every other modal here shows a
       // thing to read and 720 is generous for prose; this one shows five grids of player cards,
       // and each extra 80px of sheet is 40px on every card, which is the difference between a
@@ -75,6 +85,19 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
       }
     >
       <Box sx={{ px: 2, py: 1.75, display: 'flex', flexDirection: 'column', gap: 2.75 }}>
+        {/* THE LEAGUE'S OWN AWARDS LEAD THE RESULTS once it has announced them: they are the official
+            answer to three of the questions below, and the fan vote reads as a comparison under them.
+            Only on the real results view, and only for the season this ballot asked about. */}
+        {league && (
+          <Box component="section" id={sectionAnchorId(LEAGUE_AWARDS_PART)} aria-labelledby="league-awards-heading">
+            <Typography id="league-awards-heading" component="h2" sx={SHEET_HEADING_SX}>League awards</Typography>
+            <LeagueAwardRows players={players} onOpenPlayer={onOpenPlayer ?? NO_OPEN} card="awards-sheet"
+              onOpenFanResult={id => requestSectionScroll(awardResultPart(id))} />
+          </Box>
+        )}
+        {/* Under the league's awards the fan vote takes a heading of its own, which also says what
+            "Final results" did: the ballot is closed. */}
+        {league ? <Typography component="h2" sx={{ ...SHEET_HEADING_SX, mb: 0 }}>Fan vote</Typography> : (
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', lineHeight: 1.45 }}>
           {testerPreview
             // The locked state, shown early to a tester. Say it is a preview and that voting is
@@ -89,6 +112,7 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
             ? 'Final results'
             : `Change your votes until ${AWARDS_CLOSE_LABEL}.`}
         </Typography>
+        )}
         {/* THE ONE HONEST HEADCOUNT. A per-category tally counts answers, so summing it double-
             counts anyone who voted in more than one category; this is the distinct-voter number,
             the same one the admin panel reports (see fetchWpblAwardVoterCount). Only on the results

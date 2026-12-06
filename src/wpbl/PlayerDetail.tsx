@@ -29,6 +29,8 @@ import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { displayPosition, positionName } from './positions'
 import { wpblPlayerShortPath, WPBL_AWARDS_PATH } from './routes'
+import { LEAGUE_AWARDS_SEASON, leagueAwardsWon } from './leagueAwards'
+import { useLeagueAwardsVisible } from './leagueAwardsGate'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
 import { EmojiEvents } from '@mui/icons-material'
 import { useTheme as useMuiTheme } from '@mui/material/styles'
@@ -116,6 +118,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // The fan awards this player won, for the ribbon under their name. See usePlayerAwards.
   const awards = usePlayerAwards(player.id)
+  // The league's own awards, from the hand-kept catalog: no read, so they draw with the band.
+  const leagueAwardsShown = useLeagueAwardsVisible()
+  const leagueAwards = leagueAwardsShown ? leagueAwardsWon(player.id) : []
   // Next season's status (re-signed, or not yet), for the 70 players on the league's 2026 rosters.
   // The read is skipped for everyone else, which is most of a future season's cards.
   const rosterMoves = useWpblRosterMoves()
@@ -925,10 +930,25 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // is a fact about the player, it outlasts the season, and a card would put it below the fold on
       // a phone. A real link, so it is crawlable and opens in a new tab. Gold trophy on a light wash,
       // the one mark the results sheet itself spends on a winner.
-      chips={awards.length > 0 ? (
+      //
+      // THE LEAGUE'S AWARDS GO FIRST, and say whose they are by carrying the season and no "Fan vote":
+      // they are the official honor, and a fan award beside one is the reader's footnote to it.
+      chips={awards.length + leagueAwards.length > 0 ? (
         // One row like MLB's band, the rest behind "+N" (see BandChips).
-        <BandChips noun={['fan award', 'fan awards']}>
-          {awards.map(a => (
+        <BandChips noun={leagueAwards.length > 0 ? ['award', 'awards'] : ['fan award', 'fan awards']}>
+          {[...leagueAwards.map(a => (
+            <Box key={`league-${a.id}`} {...linkTo(WPBL_AWARDS_PATH)}
+              onClickCapture={() => track(EVENTS.WPBL_AWARD_OPEN, { from: 'player', category: `league:${a.id}` })}
+              aria-label={`${LEAGUE_AWARDS_SEASON} WPBL ${a.title}. See the awards`}
+              sx={{
+                ...BAND_CHIP_SX,
+                ...hoverOnly({ bgcolor: 'rgba(255,255,255,0.26)' }),
+                '&:focus-visible': { outline: '2px solid #fff', outlineOffset: 2 },
+              }}>
+              <EmojiEvents aria-hidden sx={{ fontSize: ICON_SIZE.sm, color: '#eab308' }} />
+              {LEAGUE_AWARDS_SEASON} {a.title}
+            </Box>
+          )), ...awards.map(a => (
             <Box key={a.id} {...linkTo(WPBL_AWARDS_PATH)}
               onClickCapture={() => track(EVENTS.WPBL_AWARD_OPEN, { from: 'player', category: a.id })}
               aria-label={`2026 fan award: ${a.title}. See the results`}
@@ -940,7 +960,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
               <EmojiEvents aria-hidden sx={{ fontSize: ICON_SIZE.sm, color: '#eab308' }} />
               Fan vote · {a.title}
             </Box>
-          ))}
+          ))]}
         </BandChips>
       ) : undefined}
     />
