@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   classifyCaption, playerIndex, fold, toRows, resignMessage, tokenWarning, ACCOUNTS, plannedMoves, etDate,
   needsReview, rosterSurnames, reviewMessage, tradeMessage, repeatsTrade, tradePushes, newTrades,
-  isPostable, postMessage,
+  isPostable, postMessage, embedLink,
 } from '../../scripts/watch-wpbl-instagram.mjs'
 import { ROSTERS_2026 } from '../wpbl/offseason2027'
 
@@ -372,15 +372,22 @@ describe('the highlights channel', () => {
     expect(isPostable(post({ caption: 'Official on-field jerseys are BACK!! Adult & youth sizes available now.' }))).toBe(false)
   })
 
-  // The embed bot draws the handle and the caption from the link, so the message carries neither.
   it('posts only the account linked to the post, and pings nobody', () => {
     const msg = postMessage(post({ caption: '“GAME 5 ✋BABY!”\n🎥: win cam @everyone', team_id: 'SF' }))
-    expect(msg.content).toBe('📸 [San Francisco Firebells](https://www.instagram.com/reel/abc/)')
+    expect(msg.content).toBe('📸 [San Francisco Firebells](https://www.kkinstagram.com/reel/abc/)')
     expect(msg.allowed_mentions).toEqual({ parse: [] })
   })
 
   it('names the league account WPBL', () => {
     expect(postMessage(post({ account: 'wpbl_official', team_id: null })).content)
-      .toBe('📸 [WPBL](https://www.instagram.com/reel/abc/)')
+      .toBe('📸 [WPBL](https://www.kkinstagram.com/reel/abc/)')
+  })
+
+  // The server's embed bot ignores webhook messages, so the link has to preview by itself.
+  it('links through the preview proxy, and leaves any other link alone', () => {
+    expect(embedLink('https://instagram.com/p/DgnTPPmCJhi/')).toBe('https://www.kkinstagram.com/p/DgnTPPmCJhi/')
+    expect(embedLink('https://www.instagram.com/reel/DglBc1wRZ9p/?igsh=x')).toBe('https://www.kkinstagram.com/reel/DglBc1wRZ9p/?igsh=x')
+    expect(embedLink('https://www.threads.net/@wpbl_hunters')).toBe('https://www.threads.net/@wpbl_hunters')
+    expect(embedLink('not a url')).toBe('not a url')
   })
 })
