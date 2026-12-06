@@ -9,6 +9,29 @@ import { mightBeFinderQuestion } from '../finderGate'
 
 const findTitles = (t: string) => finderSuggestions('wpbl', t).map(f => f.title)
 
+// A ROW SAYS THE QUESTION THE WAY IT IS SAID (Dec 5, 2026 audit): the number first, the event before
+// the count it came on, a position as where, and how the ball was hit as part of the event. The board's
+// own statement ("Home runs at least 3", "3-2 count and Strikeout") read alike until its last words.
+describe('row titles', () => {
+  it('leads a count with its number, and tells the grains apart at the end', () => {
+    expect(findTitles('3 home runs')).toEqual(['3+ home runs in a game', '3+ home runs in a season', '3+ home runs allowed'])
+    expect(findTitles('5 strikeouts no walks')[0]).toBe('5+ strikeouts and 0 walks allowed')
+  })
+  it('says the event, then when it happened', () => {
+    expect(findTitles('strikeouts on 3-2')[0]).toBe('Strikeout, 3-2 count')
+    expect(findTitles('hr with risp')[0]).toBe('Home run, runner in scoring position')
+  })
+  it('names a count of one as the stat, and a position as where', () => {
+    expect(findTitles('hr and a triple')[0]).toBe('Home runs and triples')
+    expect(findTitles('errors at shortstop')[0]).toBe('Errors at shortstop')
+    expect(findTitles('2 errors by a catcher in an inning')[0]).toBe('2+ errors at catcher')
+  })
+  it('says how the ball was hit as part of what happened', () => {
+    expect(findTitles('pulled fly balls')[0]).toBe('Pulled fly ball')
+    expect(findTitles('opposite field home runs')[0]).toBe('Opposite field home run')
+  })
+})
+
 describe('thresholds as people say them', () => {
   it('reads a batting average without its point', () => {
     expect(findTitles('300 hitters')).toEqual(['Batting average at least .300'])
@@ -18,7 +41,7 @@ describe('thresholds as people say them', () => {
     expect(findTitles('era between 2 and 3')).toEqual(['ERA at least 2.00 and ERA at most 3.00'])
   })
   it('reads double digits as ten or more', () => {
-    expect(findTitles('double digit hr')[0]).toBe('Home runs at least 10')
+    expect(findTitles('double digit hr')[0]).toBe('10+ home runs')
   })
 })
 
@@ -250,12 +273,12 @@ describe('the Stats and Find audit', () => {
     expect(recordSuggestions('wpbl', 'most complete games')[0]?.title).toBe('Most complete games')
   })
   it('reads two strikes as the count, and a half that batted around', () => {
-    expect(find('hr with 2 strikes')).toBe('Strikes in the count exactly 2 and Home run')
-    expect(find('two strike hits')).toBe('Strikes in the count exactly 2 and Hit')
-    expect(find('5 strikes')).toBe('Strikes thrown at least 5')
-    expect(find('batted around')).toBe('Plate appearances at least 9')
-    expect(find('10 batters in an inning')).toBe('Plate appearances at least 10')
-    expect(find('10 batters faced in an inning')).toBe('Batters faced at least 10')
+    expect(find('hr with 2 strikes')).toBe('Home run, 2 strikes in the count')
+    expect(find('two strike hits')).toBe('Hit, 2 strikes in the count')
+    expect(find('5 strikes')).toBe('5+ strikes thrown')
+    expect(find('batted around')).toBe('9+ plate appearances')
+    expect(find('10 batters in an inning')).toBe('10+ plate appearances')
+    expect(find('10 batters faced in an inning')).toBe('10+ batters faced')
   })
   it('reads catcher interference as the stat, not a catcher', () => {
     expect(recordSuggestions('wpbl', "catcher's interference")[0]?.title).toBe('Most catcher’s interference')
@@ -276,12 +299,12 @@ describe('RetroWPBL fields', () => {
   })
   it('reads a kind of batted ball said of an event as one plate appearance', () => {
     expect(finderSuggestions('wpbl', 'line drive home runs')[0]?.href).toContain('q=pa~ld.eq.1~hr.gte.1')
-    expect(finderSuggestions('wpbl', 'ground ball singles')[0]?.title).toBe('Ground ball and Single')
+    expect(finderSuggestions('wpbl', 'ground ball singles')[0]?.title).toBe('Ground ball single')
   })
   it('reads which way a ball went, with its kind or an event', () => {
     expect(finderSuggestions('wpbl', 'pulled fly balls')[0]?.href).toContain('q=pa~pull.eq.1~fb.eq.1')
     expect(finderSuggestions('wpbl', 'opposite field home runs')[0]?.href).toContain('q=pa~oppo.eq.1~hr.gte.1')
-    expect(finderSuggestions('wpbl', 'up the middle hits')[0]?.title).toBe('Up the middle and Hit')
+    expect(finderSuggestions('wpbl', 'up the middle hits')[0]?.title).toBe('Hit up the middle')
     expect(rec('most balls pulled')?.href).toContain('q=season~pulls.gte.1')
   })
 })

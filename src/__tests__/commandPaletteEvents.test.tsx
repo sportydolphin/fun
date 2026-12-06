@@ -160,11 +160,11 @@ describe('the search box', () => {
     expect(named('command_palette_picked')).toEqual([expect.objectContaining({ kind: 'example', typed: 0 })])
 
     // The example's question, now answered: a Find row, then a pick that leaves.
-    const find = await screen.findAllByRole('option', { name: /Strikeouts at least 5/ })
+    const find = await screen.findAllByRole('option', { name: /5[+] strikeouts/ })
     await user.click(find[1])
     expect(window.location.search).toContain('side=hitting')
     const picks = named('command_palette_picked')
-    expect(picks[1]).toEqual({ section: 'wpbl', kind: 'finder', rank: 1, typed: 21, top: false, title: 'Strikeouts at least 5 and Walks exactly 0' })
+    expect(picks[1]).toEqual({ section: 'wpbl', kind: 'finder', rank: 1, typed: 21, top: false, title: '5+ strikeouts and 0 walks' })
     expect(named('search_finder_picked')).toEqual([{
       section: 'wpbl', side: 'hitting', conditions: 2, clubs: 0, venue: 'any', ignored: 0, from: 'palette',
     }])

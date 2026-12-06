@@ -35,16 +35,45 @@ const chipsOf = (q: string) => questionChips('wpbl', readingOf(q)!, { seasons: [
 describe('the chips say the reading', () => {
   it("the brief's question, piece by piece", () => {
     expect(chipsOf('whitmore hr 2026 vs lhp 7th inning or later').map(c => c.face))
-      .toEqual(['Kelsie Whitmore', 'HR', '2026', 'vs LHP', '7th+', 'Plate appearances', ''])
+      .toEqual(['PAs', 'Kelsie Whitmore', 'Home run', '2026', 'vs LHP', '7th+', ''])
   })
   it('a ranking: its stat, its order and its year', () => {
     expect(chipsOf('lowest era 2026').map(c => c.face)).toEqual(['Lowest ERA', 'Lowest first', '2026'])
   })
   it('a Find question: the count, the grain and the side, with a place', () => {
-    expect(chipsOf('3 hits at home').map(c => c.face)).toEqual(['H ≥ 3', 'At home', 'Games', 'Batting', ''])
+    expect(chipsOf('3 hits at home').map(c => c.face)).toEqual(['Hitting', 'Games', 'Hits ≥ 3', 'At home', ''])
   })
   it('a situation is its own chip, read the way it is said', () => {
-    expect(chipsOf('hits with risp').map(c => c.face)).toEqual(['Runner in scoring position', 'H', 'Plate appearances', 'Batting', ''])
+    expect(chipsOf('hits with risp').map(c => c.face)).toEqual(['Hitting', 'PAs', 'Runner in scoring position', 'Hit', ''])
+  })
+})
+
+// THE SIDE AND THE GRAIN (Dec 5, 2026 audit): first and drawn apart, in Find's words and order, and
+// words rather than a button where the question can be asked no other way.
+describe('how the question is counted', () => {
+  it('comes first, apart from what it asks', () => {
+    const chips = chipsOf('3 hits at home')
+    expect(chips.filter(c => c.mode).map(c => c.key)).toEqual(['side', 'grain'])
+    expect(chips.slice(0, 2).every(c => c.mode)).toBe(true)
+  })
+  it('a count only a plate appearance has leaves the grain nothing to switch to', () => {
+    const grain = chipsOf('strikeouts on 3-2').find(c => c.key === 'grain')!
+    expect(grain.face).toBe('PAs')
+    expect(grain.fixed).toBe(true)
+    expect(grain.options().filter(o => !o.on)).toEqual([])
+    expect(chipsOf('3 hits at home').find(c => c.key === 'grain')!.fixed).toBe(false)
+  })
+  it("offers Find's grains in Find's order, a team's game only with no player and no arm", () => {
+    const labels = (q: string) => chipsOf(q).find(c => c.key === 'grain')!.options().map(o => o.label)
+    expect(labels('3 home runs')).toEqual(['Games', 'Team games', 'Innings', 'PAs', 'Seasons'])
+    expect(labels('jaida lee 2 hr games')).not.toContain('Team games')
+    expect(labels('home runs vs lhp')).not.toContain('Team games')
+  })
+  it('says Hitting, as the board it opens does', () => {
+    const side = chipsOf('3 hits at home').find(c => c.key === 'side')!
+    expect(side.face).toBe('Hitting')
+    expect(side.name).toBe('Side')
+    expect(chipsOf('3 hits at home').find(c => c.key === 'grain')!.name).toBe('Search by')
   })
 })
 

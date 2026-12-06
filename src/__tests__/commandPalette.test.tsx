@@ -137,7 +137,7 @@ describe('opening the search box', () => {
     await screen.findByRole('combobox', PALETTE_INPUT, PALETTE_WAIT)
     await user.keyboard('5 strikeouts no walks')
 
-    const options = await screen.findAllByRole('option', { name: /Strikeouts at least 5/ })
+    const options = await screen.findAllByRole('option', { name: /5[+] strikeouts/ })
     expect(options.map(o => o.getAttribute('href'))).toEqual([
       '/wpbl/stats?board=find&side=pitching&q=so.gte.5~bb.eq.0',
       '/wpbl/stats?board=find&side=hitting&q=so.gte.5~bb.eq.0',
