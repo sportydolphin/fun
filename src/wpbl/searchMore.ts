@@ -164,7 +164,9 @@ const GAME_MEASURES: { measure: GameMeasure; re: RegExp; label: string }[] = [
   // Every game that went past regulation, not a record: "extra inning games" with nothing asked of
   // them found nothing, since Find needs a stat or a team for a game question (search scorecard,
   // Dec 1, 2026). Before "longest", which would take "extra inning games" for nothing.
-  { measure: 'extra', label: 'Extra-inning games', re: /(?<![a-z])(?:extra[\s-]+innings?\s+games?|extras\s+games?|games?\s+(?:that\s+)?went\s+(?:to\s+)?(?:extra(?:[\s-]+innings?)?|extras))(?![a-z])/ },
+  // Bare "extra innings" too, which read as the plate appearances in the 8th or later (Dec 6, 2026
+  // probe); with a stat beside it ("hr in extra innings") the word is left over, so Find keeps it.
+  { measure: 'extra', label: 'Extra-inning games', re: /(?<![a-z])(?:extra[\s-]+innings?(?:\s+games?)?|extras(?:\s+games?)?|games?\s+(?:that\s+)?went\s+(?:to\s+)?(?:extra(?:[\s-]+innings?)?|extras))(?![a-z])/ },
   { measure: 'longest', label: 'Longest game', re: /(?<![a-z])(?:longest\s+games?|most\s+innings\s+in\s+a\s+game)(?![a-z])/ },
   { measure: 'shortest', label: 'Shortest game', re: /(?<![a-z])(?:shortest\s+games?|fewest\s+innings\s+in\s+a\s+game)(?![a-z])/ },
   { measure: 'highest', label: 'Highest-scoring game', re: /(?<![a-z])(?:(?:highest|most)[\s-]+scoring\s+games?|most\s+(?:combined|total)\s+runs(?:\s+in\s+a\s+game)?|slugfests?)(?![a-z])/ },
@@ -217,6 +219,83 @@ export function gameRecord(ask: GameRecordAsk, games: readonly WpblGame[]): { ga
   if (best == null) return null
   return { games: pool.filter(g => value(g) === best), value: Math.abs(best) }
 }
+
+// ─── Awards ────────────────────────────────────────────────────────────────────
+
+// The fan awards a reader names the way the majors name theirs. "mvp" opened the WAR leaders,
+// "gold glove" two players a fuzzy pass found and "who won mvp" nothing (Dec 6, 2026 probe), though
+// the ballot's results answer each. Ids are awards.ts's `WpblAward.id`.
+const AWARD_WORDS: [RegExp, string][] = [
+  [/(?<![a-z])(?:mvp|most\s+valuable(?:\s+player)?)(?![a-z])/, 'mvp'],
+  [/(?<![a-z])(?:pitcher\s+of\s+the\s+year|cy\s+young)(?![a-z])/, 'pitcher'],
+  [/(?<![a-z])(?:gold\s+gloves?|defensive\s+(?:wizard|player\s+of\s+the\s+year)|best\s+defender)(?![a-z])/, 'glove'],
+  [/(?<![a-z])(?:rookie\s+of\s+the\s+year|roy)(?![a-z])/, 'rookie'],
+  [/(?<![a-z])play\s+of\s+the\s+year(?![a-z])/, 'play'],
+  [/(?<![a-z])game\s+of\s+the\s+year(?![a-z])/, 'game'],
+  [/(?<![a-z])manager\s+of\s+the\s+year(?![a-z])/, 'manager'],
+]
+const AWARD_FILLER = /^(?:who|whos|won|wins|winner|winners|win|the|wpbl|fan|fans|award|awards|vote|votes|voting|results?|is|was|race|20\d\d)$/
+
+/** The award a question names ("who won mvp", "rookie of the year 2026"), as its id; null otherwise. */
+export function parseAwardAsk(text: string): string | null {
+  const t = fold(text.replace(/\?\s*$/, ''))
+  for (const [re, id] of AWARD_WORDS) {
+    if (!re.test(t)) continue
+    return t.replace(re, ' ').split(/\s+/).every(w => !w || AWARD_FILLER.test(w)) ? id : null
+  }
+  return null
+}
+
+// ─── What RetroWPBL wrote down about a game ─────────────────────────────────────
+
+/** A question only the transcribed game details answer: how long, how hot, day or night, who
+ *  umpired, where. `pick` is the end asked for; null asks for the whole picture. */
+export type GameDetailAsk =
+  | { kind: 'duration'; pick: 'long' | 'short' | null; teamId?: string; season: number | null }
+  | { kind: 'temp'; pick: 'hot' | 'cold' | null; teamId?: string; season: number | null }
+  | { kind: 'daynight'; pick: 'day' | 'night'; teamId?: string; season: number | null }
+  | { kind: 'umpires'; teamId?: string; season: number | null }
+  | { kind: 'park'; teamId?: string; season: number | null }
+
+// Each read by the words that ask it. Until Dec 6, 2026 "day games" opened Ela Day-Bedard, "weather"
+// a player called Murphy and "longest game by time" the longest by innings (probe of 258 phrasings),
+// though RetroWPBL had transcribed every one of them for 40 games.
+const DETAIL_WORDS: { re: RegExp; ask: (m: RegExpMatchArray) => Omit<GameDetailAsk, 'teamId' | 'season'> }[] = [
+  { re: /(?<![a-z])(?:(longest|slowest)\s+games?\s+(?:by|in)\s+(?:time|duration|hours|minutes)|(longest|slowest)\s+games?\s+(?:time|length)|(slowest)\s+games?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: 'long' }) },
+  { re: /(?<![a-z])(?:(?:shortest|quickest|fastest)\s+games?\s+(?:by|in)\s+(?:time|duration|hours|minutes)|(?:shortest|quickest|fastest)\s+games?\s+(?:time|length)|(?:quickest|fastest)\s+games?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: 'short' }) },
+  { re: /(?<![a-z])(?:game\s+(?:times|lengths?|durations?)|time\s+of\s+games?|(?:average|avg)\s+game\s+(?:time|length)|how\s+long\s+(?:are|do|is)\s+(?:the\s+)?games?(?:\s+(?:take|last))?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: null }) },
+  { re: /(?<![a-z])(?:hottest|warmest)\s+games?(?![a-z])/, ask: () => ({ kind: 'temp', pick: 'hot' }) },
+  { re: /(?<![a-z])(?:coldest|coolest)\s+games?(?![a-z])/, ask: () => ({ kind: 'temp', pick: 'cold' }) },
+  { re: /(?<![a-z])(?:weather|temperatures?|game\s+temps?)(?![a-z])/, ask: () => ({ kind: 'temp', pick: null }) },
+  { re: /(?<![a-z])(day|night)\s+games?(?![a-z])/, ask: m => ({ kind: 'daynight', pick: m[1] as 'day' | 'night' }) },
+  { re: /(?<![a-z])(?:(?:home\s+plate\s+)?(?:umpires?|umps?)(?:\s+crews?)?|umpiring\s+crews?)(?![a-z])/, ask: () => ({ kind: 'umpires' }) },
+  { re: /(?<![a-z])(?:ball\s*parks?|stadiums?|venues?|parks|fields?\s+(?:they\s+)?play(?:ed)?\s+(?:at|on)|where\s+(?:do|did|are)\s+(?:they|the\s+teams|games)\s+(?:play(?:ed)?)?)(?![a-z])/, ask: () => ({ kind: 'park' }) },
+]
+
+/** "longest game by time", "weather", "Hunters night games", "umpires", "ballpark". Null for anything
+ *  else, and for any word left that is neither a team, a year nor filler. */
+export function parseGameDetailAsk(text: string, clubs: Clubs): GameDetailAsk | null {
+  const t = fold(text.replace(/\?\s*$/, ''))
+  for (const { re, ask } of DETAIL_WORDS) {
+    const m = t.match(re)
+    if (!m) continue
+    const owners = takeOwners(t.replace(re, ' '), clubs)
+    if (!owners || owners.oppId || owners.words.some(w => !/^(?:games?|wpbl|records?|what|was|is|the|list|by|team|teams|played|play)$/.test(w))) return null
+    return { ...ask(m), ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season } as GameDetailAsk
+  }
+  return null
+}
+
+/** "7:30PM" as minutes after midnight; null for anything else. */
+export function firstPitchMinutes(local: string | null): number | null {
+  const m = local?.trim().match(/^(\d{1,2}):(\d\d)\s*([ap])\.?m\.?$/i)
+  if (!m) return null
+  const h = Number(m[1]) % 12 + (m[3].toLowerCase() === 'p' ? 12 : 0)
+  return h * 60 + Number(m[2])
+}
+
+/** A night game is one that starts at 5 p.m. or later, the convention MLB's day and night splits use. */
+export const NIGHT_FROM_MINUTES = 17 * 60
 
 // ─── Streaks ───────────────────────────────────────────────────────────────────
 

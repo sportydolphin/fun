@@ -9,7 +9,7 @@ export {
 export {
   getCachedWpblTeams, fetchWpblTeams, getCachedWpblSchedule, mergeSchedule, fetchWpblSchedule,
   LIVE_POLL_MS, fetchWpblGameLive, getCachedWpblSiteGames, fetchWpblSiteGames,
-  fetchWpblGameDetails, fetchWpblGameRevisions, countsInStandings, computeStandings
+  fetchWpblGameDetails, fetchWpblAllGameDetails, fetchWpblGameRevisions, countsInStandings, computeStandings
 } from './api/games'
 export {
   getCachedWpblAllPlayers, fetchWpblRoster, fetchWpblLineupHistory, fetchWpblPitchingUsage,

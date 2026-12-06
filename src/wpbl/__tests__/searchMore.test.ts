@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipsByPlay, clubRuns, gameRecord, matchClips, parseGameRecord, parseStandingsAsk, parseStreakAsk, parseVideoAsk, playerRuns } from '../searchMore'
+import { clipsByPlay, clubRuns, firstPitchMinutes, gameRecord, matchClips, parseAwardAsk, parseGameDetailAsk, parseGameRecord, parseStandingsAsk, parseStreakAsk, parseVideoAsk, playerRuns } from '../searchMore'
 import type { WpblBattingLine, WpblGame, WpblVideo, WpblVideoTag } from '../types'
 
 // Three questions the search box reads with the section's own data: clips, a game's records and
@@ -141,3 +141,56 @@ describe('standings questions', () => {
   })
 })
 
+
+// The Dec 6, 2026 probe of 258 phrasings: each of these led with a player whose name held the word,
+// or with the innings record, though RetroWPBL's transcriptions answer them.
+describe('game details questions', () => {
+  it('reads time, weather, day or night, umpires and the park', () => {
+    expect(parseGameDetailAsk('longest game by time', CLUBS)).toEqual({ kind: 'duration', pick: 'long', season: null })
+    expect(parseGameDetailAsk('quickest game', CLUBS)).toEqual({ kind: 'duration', pick: 'short', season: null })
+    expect(parseGameDetailAsk('how long are games', CLUBS)).toEqual({ kind: 'duration', pick: null, season: null })
+    expect(parseGameDetailAsk('weather', CLUBS)).toEqual({ kind: 'temp', pick: null, season: null })
+    expect(parseGameDetailAsk('hottest game 2026', CLUBS)).toEqual({ kind: 'temp', pick: 'hot', season: 2026 })
+    expect(parseGameDetailAsk('Hunters night games', CLUBS)).toEqual({ kind: 'daynight', pick: 'night', teamId: 'BOS', season: null })
+    expect(parseGameDetailAsk('umpires', CLUBS)).toEqual({ kind: 'umpires', season: null })
+    expect(parseGameDetailAsk('ballpark', CLUBS)).toEqual({ kind: 'park', season: null })
+  })
+  it('leaves a name, a stat beside the words and an opponent to the other readers', () => {
+    expect(parseGameDetailAsk('jua park', CLUBS)).toBeNull()
+    expect(parseGameDetailAsk('ela day', CLUBS)).toBeNull()
+    expect(parseGameDetailAsk('hr in night games', CLUBS)).toBeNull()
+    expect(parseGameDetailAsk('Hunters night games vs Queens', CLUBS)).toBeNull()
+  })
+  it('takes the longest game by time from the innings record', () => {
+    // The innings record still reads its own words; the detail reader is asked first for the time.
+    expect(parseGameRecord('longest game', CLUBS)?.measure).toBe('longest')
+  })
+  it('reads a first pitch as minutes, 5 p.m. on being night', () => {
+    expect(firstPitchMinutes('7:30PM')).toBe(19 * 60 + 30)
+    expect(firstPitchMinutes('1:00PM')).toBe(13 * 60)
+    expect(firstPitchMinutes('12:05PM')).toBe(12 * 60 + 5)
+    expect(firstPitchMinutes('TBD')).toBeNull()
+  })
+})
+
+describe('extra innings alone', () => {
+  it('lists the games, and leaves a stat in extras to Find', () => {
+    expect(parseGameRecord('extra innings', CLUBS)?.measure).toBe('extra')
+    expect(parseGameRecord('hunters extra innings', CLUBS)).toEqual({ measure: 'extra', teamId: 'BOS', oppId: undefined, season: null })
+    expect(parseGameRecord('hr in extra innings', CLUBS)).toBeNull()
+  })
+})
+
+describe('award questions', () => {
+  it('names the fan award the majors name theirs for', () => {
+    expect(parseAwardAsk('mvp')).toBe('mvp')
+    expect(parseAwardAsk('who won mvp?')).toBe('mvp')
+    expect(parseAwardAsk('gold glove')).toBe('glove')
+    expect(parseAwardAsk('cy young 2026')).toBe('pitcher')
+    expect(parseAwardAsk('rookie of the year')).toBe('rookie')
+  })
+  it('leaves a stat beside the word to the rankings', () => {
+    expect(parseAwardAsk('mvp race war')).toBeNull()
+    expect(parseAwardAsk('whitmore mvp')).toBeNull()
+  })
+})

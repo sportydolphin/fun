@@ -483,7 +483,7 @@ export function exampleCard(section: NavSection, ex: Example, seasonCount: numbe
 // already; these are the words people use for what is on it ("wild card" is a standings question,
 // "trades" is roster moves). A label missing from a section simply has nothing to match there.
 const PAGE_WORDS: Record<string, string[]> = {
-  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores'],
+  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores', '2027 schedule', 'next season schedule'],
   'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back', 'first place', 'in first'],
   'Teams': ['clubs', 'rosters'],
   'Stats': ['leaderboard', 'statistics', 'league leaders', 'leaders', 'stat leaders', 'stats leaders'],
@@ -506,11 +506,17 @@ const PAGE_WORDS: Record<string, string[]> = {
   'Data sources': ['sources', 'api', 'data', 'feeds'],
   // Until the 2027 draft is entered, the rookies are this page's to name (Dec 1, 2026: "rookies"
   // found nothing). Once picks are in, the name search lists them first.
-  '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings'],
+  // And the offseason's other words for it (Dec 6, 2026 probe): "2027 draft", "free agents" and
+  // "transactions" missed in WPBL's box or opened MLB's Roster moves.
+  '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings', '2027 draft', 'when is the draft',
+    'free agents', 'free agency', 'transactions', 'trades', 'offseason'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
   'Fan awards': ['awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],
   'Scorigami': ['final scores', 'every score', 'unique scores'],
+  // Its "How run value works" holds the run expectancy table: "expectancy" and "re24" missed, and
+  // "run expectancy" offered runs scored (Dec 6, 2026 probe).
+  'Run value': ['run expectancy', 'expectancy', 're24', 'run expectancy table'],
   'Report cards': ['pythagorean', 'streaks', 'roster age'],
 }
 
@@ -1604,7 +1610,9 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...(pagesFirst ? [] : [pagesGroup]),
       { label: 'Actions', items: acts },
     ].filter(g => g.items.length)
-    if (finishing) found = byFinish(found, completions, new Set(moreGroups.map(g => g.label)))
+    // A group whose reader took every word answers the question typed, so it keeps its place: "night
+    // games" and "game times" went under a finish's records (Dec 6, 2026 probe).
+    if (finishing) found = byFinish(found, completions, new Set((more?.value ?? []).filter(g => !g.whole).map(g => g.label)))
     // RELATED QUESTIONS (Dec 2, 2026): under a stat answer, the same question at the other grains, a
     // season, one game and a team's, read by the readers that answer at once and offered only when
     // they answer, below the answer that leads. "Most home runs" offers the single-game record and

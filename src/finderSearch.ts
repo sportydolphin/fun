@@ -938,10 +938,23 @@ export const sectionClubs = (section: FinderSection) => section === 'mlb' ? MLB_
  */
 export function matchupSuggestions(section: FinderSection, text: string): { key: string; title: string; href: string }[] {
   if (section !== 'wpbl') return []
-  const q = parseGameQuery(text, WPBL_FINDER_CLUBS)
-  if (!q || q.when || q.clubs.length !== 2) return []
   const teams = Object.values(WPBL_TEAMS)
   const out: { key: string; title: string; href: string }[] = []
+  // One team and "season series" is its series with each of the others: "hunters season series" missed
+  // (Dec 6, 2026 probe), since the game reader needs a second team.
+  const one = text.toLowerCase().trim().match(/^(.+?)\s+(?:season\s+)?series(?:\s+records?)?$|^(?:season\s+)?series\s+(?:records?\s+)?(?:for\s+)?(?:the\s+)?(.+)$/)
+  const solo = one ? WPBL_FINDER_CLUBS.find(c => c.names.some(n => n.toLowerCase() === (one[1] ?? one[2]).replace(/^the\s+/, '').trim())) : undefined
+  if (solo) {
+    const ta = WPBL_TEAMS[solo.id]
+    for (const tb of teams) {
+      if (!ta || tb.id === ta.id) continue
+      const href = wpblSeriesPath(ta, tb, teams)
+      out.push({ key: `matchup-${href}`, title: `${ta.name} vs ${tb.name}`, href })
+    }
+    return out
+  }
+  const q = parseGameQuery(text, WPBL_FINDER_CLUBS)
+  if (!q || q.when || q.clubs.length !== 2) return []
   for (const a of q.clubs[0]) {
     for (const b of q.clubs[1]) {
       const ta = WPBL_TEAMS[a], tb = WPBL_TEAMS[b]
@@ -1021,6 +1034,12 @@ const RULE_WORDS: Record<string, RegExp> = {
 // par" were ten blank boxes in a row (search scorecard, Dec 1, 2026), the most of any question.
 const UNRECORDED: readonly { key: string; title: string; re: RegExp; typed: string }[] = [
   { key: 'itp-hr', title: 'Inside-the-park home runs', re: /(?<![a-z])inside[\s-]+the[\s-]+park(?:[\s-]+(?:home\s*runs?|homers?|hrs?))?(?![a-z])/, typed: 'inside the park home run' },
+  // Nor a crowd, a height or a school (Dec 6, 2026 probe): "tallest player" missed, and "ucla" found
+  // Claire Eccles by her letters. The roster holds age, hometown and number, which the box answers.
+  // Never "heights" alone: that is New York's team.
+  { key: 'attendance', title: 'Attendance', re: /(?<![a-z])(?:attendance|crowds?(?:\s+sizes?)?|(?:how\s+many\s+)?fans\s+(?:came|attended|at\s+(?:the\s+)?games?))(?![a-z])/, typed: 'attendance' },
+  { key: 'height', title: 'Player heights', re: /(?<![a-z])(?:tallest|how\s+tall|player\s+heights?|heights?\s+of\s+(?:the\s+)?players)(?![a-z])/, typed: 'tallest player' },
+  { key: 'college', title: 'Colleges', re: /(?<![a-z])(?:colleges?|universit(?:y|ies)|went\s+to\s+school|alma\s+maters?|ncaa)(?![a-z])/, typed: 'college players' },
 ]
 
 /** A question about something the WPBL's feed never records, as a row that says so. */

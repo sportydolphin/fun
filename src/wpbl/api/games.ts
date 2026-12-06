@@ -234,6 +234,21 @@ export function fetchWpblGameDetails(gameId: string): Promise<WpblGameDetails | 
     null as WpblGameDetails | null)
 }
 
+/** Every game's transcribed extras, for the search box's questions over all of them ("longest game
+ *  by time", "umpires", "hottest game"). A few dozen small rows, read once a session and only when
+ *  one of those is asked. Covers only the games RetroWPBL has written up, so every answer from it
+ *  says how many that is. */
+let allDetailsCache: WpblGameDetails[] | null = null
+export function fetchWpblAllGameDetails(): Promise<WpblGameDetails[]> {
+  if (allDetailsCache) return Promise.resolve(allDetailsCache)
+  return once('allGameDetails', async () => {
+    const data = await safe('fetchWpblAllGameDetails', () =>
+      supabase.from('wpbl_game_details').select('*').order('game_id'), [] as WpblGameDetails[])
+    if (data.length) allDetailsCache = data
+    return data
+  })
+}
+
 /** What the league changed about this game after it was final, newest first.
  *
  *  Written once per detected revision by scripts/check-wpbl-drift.mjs, at the only moment both

@@ -411,11 +411,17 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // search and cannot mean anything else, since no name contains a digit. 21 of the league's
     // numbers are worn by more than one player, so this returns all of them, in league order so
     // the four #7s arrive grouped by team rather than alphabetically interleaved.
-    const jersey = jerseyQuery(raw)
+    // With a team beside it ("hunters 22", "#7 queens"), that team's player alone: the pair missed
+    // until Dec 6, 2026 (probe), though "number 22" found all three who wear it.
+    const lower = raw.toLowerCase().trim()
+    const club = /\d/.test(lower) ? teams.flatMap(t => [t.abbr, t.city, t.name, `${t.city} ${t.name}`].map(n => ({ id: t.id, n: n.toLowerCase() })))
+      .sort((a, b) => b.n.length - a.n.length)
+      .find(({ n }) => lower.startsWith(`${n} `) || lower.endsWith(` ${n}`)) : undefined
+    const jersey = jerseyQuery(club ? lower.replace(club.n, '').replace(/\s+/g, ' ').trim() : raw)
     if (jersey) {
       const order = new Map(teams.map((t, i) => [t.id, i]))
       const p = players
-        .filter(pl => jerseyOf(pl) === jersey)
+        .filter(pl => jerseyOf(pl) === jersey && (!club || pl.team_id === club.id))
         .sort((a, b) => (order.get(a.team_id ?? '') ?? 99) - (order.get(b.team_id ?? '') ?? 99)
           || a.name.localeCompare(b.name))
       return { q: raw.toLowerCase(), players: p, teams: [] as WpblTeam[], forgiving: false }
@@ -971,7 +977,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // with the section's own data, loaded on the first ask.
   const resolveMore = useCallback(async (text: string): Promise<AnswerGroup[]> => {
     const ctx = { games, players, teams }
-    const [{ wpblMoreAnswers }, { wpblPitchRateAnswers }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, league] = await Promise.all([
+    const [{ wpblMoreAnswers }, { wpblPitchRateAnswers, parsePitchRateText }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, league] = await Promise.all([
       loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), leagueAnswers(text)])
     const [more, pitch, lineup, big, rosters] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
       wpblLineupAnswers(text, ctx).catch(() => []), wpblBigPlayAnswers(text, ctx).then(withClips).catch(() => []),
@@ -980,7 +986,8 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       ...(rosters.length ? [{ label: '2027 rosters', icon: 'roster' as const, rows: rosters }] : []),
       ...(big.length ? [{ label: 'Plays', icon: 'game' as const, rows: big }] : []),
       ...(lineup.length ? [{ label: 'Lineup', icon: 'lineup' as const, rows: lineup }] : []),
-      ...(pitch.length ? [{ label: 'Pitch by pitch', icon: 'pitches' as const, rows: pitch }] : []),
+      // A rate read with no word left over ("first pitch strike") is the whole question.
+      ...(pitch.length ? [{ label: 'Pitch by pitch', icon: 'pitches' as const, rows: pitch, whole: parsePitchRateText(text)?.who === null }] : []),
       ...(league.length ? [{ label: 'League', icon: 'league' as const, rows: league }] : []),
       ...more,
     ]

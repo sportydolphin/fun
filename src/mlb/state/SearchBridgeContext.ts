@@ -122,7 +122,12 @@ export interface PlayAnswer {
 
 /** A group of answer rows the section reads from text alone: "Video", "Games", "Streaks". `icon`
  *  names the row's glyph, so the shell draws it without the section importing an icon set. */
-export interface AnswerGroup { label: string; icon: 'video' | 'game' | 'streak' | 'standings' | 'league' | 'pitches' | 'lineup' | 'roster'; rows: PlayAnswer[] }
+export interface AnswerGroup {
+  label: string; icon: 'video' | 'game' | 'streak' | 'standings' | 'league' | 'pitches' | 'lineup' | 'roster'; rows: PlayAnswer[]
+  /** The reader took every word typed, so its rows answer the whole question, not a shorter one,
+   *  and a finish of the letters does not go above them (`byFinish`). */
+  whole?: boolean
+}
 
 /** A stat typed beside a name ("Whitmore avg"): the column it means on each side the section's
  *  table has one for, the side the word leans to, and the span typed with it, if any. */

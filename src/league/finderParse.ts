@@ -808,11 +808,13 @@ const INN_PHRASES: { re: RegExp; condition: (m: string[], regulation: number) =>
       const v = m[2] ? Number(m[2]) : ORDINAL_WORDS[m[3]]
       return m[1] === 'after' ? { field: 'inn', op: 'gte', value: v + 1 } : { field: 'inn', op: 'lte', value: v - 1 }
     } },
-  { re: new RegExp(`(?<![a-z0-9])(?:(?:in|during|through)\\s+(?:the\\s+)?)?(?:${ORD}(?:\\s+(?:inning|frame))?|${ORD_WORD}\\s+(?:inning|frame))(?:\\s+or\\s+(later|after|beyond|earlier|before))?(?![a-z])`, 'g'),
+  // A bare ordinal is an inning only up to the 12th: "Whitmore 50th hit" offered "Hit, 50th inning ·
+  // Never" under her milestone (Dec 6, 2026 probe). Past it the word "inning" has to be typed.
+  { re: new RegExp(`(?<![a-z0-9])(?:(?:in|during|through)\\s+(?:the\\s+)?)?(?:${ORD}\\s+(?:inning|frame)|([1-9]|1[0-2])(?:st|nd|rd|th)|${ORD_WORD}\\s+(?:inning|frame))(?:\\s+or\\s+(later|after|beyond|earlier|before))?(?![a-z])`, 'g'),
     condition: m => {
-      const v = m[1] ? Number(m[1]) : ORDINAL_WORDS[m[2]]
-      const later = m[3] === 'later' || m[3] === 'after' || m[3] === 'beyond'
-      const earlier = m[3] === 'earlier' || m[3] === 'before' || /^through/.test(m[0])
+      const v = m[1] ? Number(m[1]) : m[2] ? Number(m[2]) : ORDINAL_WORDS[m[3]]
+      const later = m[4] === 'later' || m[4] === 'after' || m[4] === 'beyond'
+      const earlier = m[4] === 'earlier' || m[4] === 'before' || /^through/.test(m[0])
       return { field: 'inn', op: later ? 'gte' : earlier ? 'lte' : 'eq', value: v }
     } },
 ]
@@ -984,6 +986,13 @@ function normalizeText(text: string): string {
     .replace(/(?<![a-z0-9])0-2\s+counts(?![a-z])/g, ' ohtwocounts ')
     .replace(/(?<![a-z0-9])(?:(?:two|2)[\s-]+strike\s+fouls|fouls\s+with\s+(?:two|2)\s+strikes)(?![a-z])/g, ' twostrikefouls ')
     .replace(/(?<![a-z0-9])first[\s-]+pitch\s+(swings|strikes)(?![a-z])/g, ' firstpitch$1 ')
+    // "Team pitching" missed where "team batting" finished to its average (Dec 6, 2026 probe): each
+    // side's headline rate, the one Team stats sorts on first.
+    .replace(/^(\s*)team\s+pitching(?:\s+stats)?(\s*)$/, '$1team era$2')
+    .replace(/^(\s*)team\s+(?:hitting|offense)(?:\s+stats)?(\s*)$/, '$1team batting average$2')
+    // "Two strike hitting" read as hitting streaks (Dec 6, 2026 probe): it is batting average with two
+    // strikes, which "avg with 2 strikes" already answers.
+    .replace(/(?<![a-z0-9])(?:two|2)[\s-]+strikes?\s+(?:hitting|batting|hitters|average|avg)(?![a-z])/g, ' avg with 2 strikes ')
     // Column labels with a digit in them ("r3%", "3-ball%", "1-2-3%"), rewritten to the words their
     // columns answer to, for the reason "k/9" is below: a digit makes the ranking reader stand down.
     // "Third" is a number word to the count reader, so the spelled-out form becomes one token too.
@@ -1852,11 +1861,19 @@ const STAT_ONE = new RegExp(`${B_START}${STAT}${B_END}`, 'g')
  */
 export function parseCompareText(text: string): { a: string; b: string; season: number | null } | null {
   const year = takeYear(` ${normalize(text)} `)
-  let rest = year.rest
+  // "who is better whitmore or sato" kept the asking words in the first name and missed (Dec 6,
+  // 2026 probe): they ask for the comparison, so they go like "compare".
+  let rest = year.rest.replace(/^\s*(?:who(?:'s| is| was)\s+(?:the\s+)?better(?:\s+(?:player|hitter|batter|pitcher))?|which\s+is\s+better)\s*[,:]?\s/, ' compare ')
   const verb = /^\s*compare\s/.test(rest)
   if (verb) rest = rest.replace(/^\s*compare\s/, ' ')
   let parts = rest.split(COMPARE_JOIN)
   if (parts.length !== 2 && verb) parts = rest.split(COMPARE_JOIN_AFTER_VERB)
+  // "compare whitmore sato": two words after the verb are two surnames. Only two, since with more
+  // there is no telling where the first full name ends.
+  if (parts.length !== 2 && verb) {
+    const words = rest.trim().split(/\s+/)
+    if (words.length === 2) parts = words
+  }
   if (parts.length !== 2) return null
   const [a, b] = parts.map(p => p.trim().replace(/\s+/g, ' '))
   if (a.length < 2 || b.length < 2 || /\d/.test(`${a} ${b}`)) return null
