@@ -67,8 +67,8 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
 }) {
   // [0] the team chips, [1] the season slice, [2] the side switch's padding, [3] the view switch's
   // padding, [4] the desktop filters folding into the Filters sheet, [5] the season menu folding into
-  // that sheet too: the order they give way in.
-  const { rowRef, slotRef, fits } = useRowFit(6, !isNarrow)
+  // that sheet too, [6] the view switch becoming a select: the order they give way in.
+  const { rowRef, slotRef, fits } = useRowFit(7, !isNarrow)
   const sidePill = (dense: boolean) => (
     <PillGroup
       options={SIDES.map(o => !sideOn(o.value, source, mode)
@@ -235,8 +235,19 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
         {source === 'season' && !isNarrow && hasViews && (
           /* Dense once both selects and the side switch have given way (slot 3), before the filters
               fold into their sheet (slot 4). */
-          <Box ref={slotRef(3)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-            <PillGroup options={viewOptions(side)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
+          /* A SELECT AS THE VERY LAST STEP (slot 6). Pitching's four views, dense, beside a second
+              season's menu folded away, still came to 882px of controls in the 873 a 960 row keeps
+              free, and the Filters pill wrapped under the pinned bar (CI's --seasons sweep, Dec 5,
+              2026). The views are a choice of one, which a select says as well as a pill. */
+          <Box ref={slotRef(6)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+            {fits[6] ? (
+              <Box ref={slotRef(3)} sx={{ display: 'flex', alignItems: 'center' }}>
+                <PillGroup options={viewOptions(side)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
+              </Box>
+            ) : (
+              <FilterSelect value={view} options={viewOptions(side)} onChange={v => switchView(v as View)}
+                active={view !== 'standard'} ariaLabel="View" />
+            )}
           </Box>
         )}
 
