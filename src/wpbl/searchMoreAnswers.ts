@@ -15,17 +15,22 @@ import { foldName } from '../lib/fuzzyName'
 import { videoKindName } from './videoChannels'
 import { WPBL_AWARDS_PATH, wpblGamePath, wpblPlayerPath, wpblTeamPath, wpblWatchVideoPath } from './routes'
 import {
-  clipsByPlay, clubRuns, firstPitchMinutes, gameMeasureLabel, parseAwardAsk, gameRecord, matchClips, NIGHT_FROM_MINUTES, parseGameDetailAsk, parseGameRecord, parseStandingsAsk,
+  clipsByPlay, clubRuns, firstPitchMinutes, gameMeasureLabel, parseAwardAsk, parseLeagueAwardAsk, gameRecord, matchClips, NIGHT_FROM_MINUTES, parseGameDetailAsk, parseGameRecord, parseStandingsAsk,
   parseStreakAsk, parseVideoAsk, playerRuns, type ClubRun, type GameDetailAsk, type StandingsAsk,
 } from './searchMore'
 import { pythagenpat } from './derive/seriesOdds'
 import { AWARDS_SEASON, WPBL_AWARDS, awardResultPart } from './awards'
+import { LEAGUE_AWARDS, LEAGUE_AWARDS_PART, LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, revealLabel } from './leagueAwards'
 import { requestSectionScroll } from '../lib/sectionScroll'
 import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/SearchBridgeContext'
 import type { RunValuePlay } from '../league/types'
 import type { WpblGame, WpblGameDetails, WpblPlayer, WpblTeam, WpblVideo } from './types'
 
-export interface MoreContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] }
+export interface MoreContext {
+  games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]
+  /** Whether this reader sees the league awards (`useLeagueAwardsVisible`). */
+  leagueAwards?: boolean
+}
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -56,6 +61,18 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
   if (video) {
     const rows = await videoRows(video, ctx)
     if (rows.length) out.push({ label: 'Video', icon: 'video', rows })
+  }
+  // The league's award first, once it has announced them: it is the official answer, and the fan
+  // vote on the same question reads as the comparison under it, as on the results sheet.
+  const leagueId = ctx.leagueAwards && leagueAwardsAnnounced() ? parseLeagueAwardAsk(text) : null
+  const la = leagueId ? LEAGUE_AWARDS.find(x => x.id === leagueId) : null
+  if (la) {
+    const winner = la.winner ? ctx.players.find(p => p.id === la.winner) : null
+    out.push({ label: `${LEAGUE_AWARDS_SEASON} WPBL Awards`, icon: 'league', whole: true, rows: [{
+      key: `league-award-${la.id}`, title: la.title,
+      detail: winner ? winner.name : la.winner ? `${LEAGUE_AWARDS_SEASON} WPBL Awards` : revealLabel(la.revealOn),
+      href: WPBL_AWARDS_PATH, open: () => requestSectionScroll(LEAGUE_AWARDS_PART),
+    }] })
   }
   const award = parseAwardAsk(text)
   const a = award ? WPBL_AWARDS.find(x => x.id === award) : null

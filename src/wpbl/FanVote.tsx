@@ -141,7 +141,7 @@ export function FanAwardsCta({ onOpen, now = () => Date.now() }: {
 export default function FanVoteCard({
   players: roster, teams, games, batting, pitching, race, plays = [], onOpenPlayer, onOpenTeam,
   fill, now = () => Date.now(),
-  open: openProp, onOpen, onClose, sheetOnly, settled = true,
+  open: openProp, onOpen, onClose, sheetOnly, settled = true, leagueAwards = false,
 }: {
   players: WpblPlayer[]
   teams: WpblTeam[]
@@ -173,6 +173,8 @@ export default function FanVoteCard({
   open?: boolean
   onOpen?: () => void
   onClose?: () => void
+  /** Passed through to the results sheet: whether the league's awards lead it. */
+  leagueAwards?: boolean
   /** The sheet without the card, for /wpbl/awards once Home has stopped drawing the card (see
    *  FanAwardsSheet). Same component rather than a second one so the ballot, the results and
    *  `drawable` stay one definition. */
@@ -304,7 +306,7 @@ export default function FanVoteCard({
     if (pending && !closed) return null
     return (
       <FanVoteSheet entries={entries} players={players} teams={teams} state={state} closed={closed}
-        testerPreview={testerPreview} voterCount={voterCount}
+        testerPreview={testerPreview} leagueAwards={leagueAwards} voterCount={voterCount}
         loading={pending && !(settled && !drawable)} failed={settled && !drawable}
         onClose={() => setOpen(false)} onOpenPlayer={openPlayer} onOpenTeam={onOpenTeam} />
     )
@@ -314,7 +316,7 @@ export default function FanVoteCard({
 
   const sheet = open && (
     <FanVoteSheet entries={entries} players={players} teams={teams} state={state} closed={closed}
-      testerPreview={testerPreview} voterCount={voterCount}
+      testerPreview={testerPreview} leagueAwards={leagueAwards} voterCount={voterCount}
       onClose={() => setOpen(false)} onOpenPlayer={openPlayer} onOpenTeam={onOpenTeam} />
   )
 

@@ -5,7 +5,9 @@ import { chromePx, CARD_BORDER, CARD_FILL, TYPE_SCALE, TAB_TITLE_SX } from '../u
 import { DISCORD_DISMISS_KEY } from '../discordInvite'
 import { awardsResultsShowOnHome } from '../awards'
 import { FanPhotoHomeCardSkeleton } from '../FanPhotoViews'
-import { FanAwardWinnersCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
+import { FanAwardWinnersCard, LeagueAwardsCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
+import { leagueAwardsOnHome } from '../leagueAwards'
+import { useLeagueAwardsVisible } from '../leagueAwardsGate'
 import { RostersCardView } from './RostersCard'
 import { TransactionsCardView } from './TransactionsCard'
 import type { WpblTeam } from '../types'
@@ -195,10 +197,11 @@ const EMPTY_TEAMS = new Map<string, WpblTeam>()
 const NO_OPEN = () => {}
 
 /** The offseason Home with nothing in it, mirroring the loaded page block for block (see
- *  WpblHome's render): the header, Player Spotlight beside the transactions, the award results while
+ *  WpblHome's render): the header, the league's awards while they are up, Player Spotlight beside the transactions, the award results while
  *  they are up, the leaders beside the fan award winners, the gallery, the star sign card, Reading beside Watch, the Discord invite on a
  *  phone, and the league line. Heights measured off the real page. */
 function OffseasonHomeSkeleton() {
+  const leagueAwardsShown = useLeagueAwardsVisible()
   let discordDismissed = false
   try { discordDismissed = localStorage.getItem(DISCORD_DISMISS_KEY) === '1' } catch { /* storage off */ }
   const awards = awardsResultsShowOnHome()
@@ -221,9 +224,19 @@ function OffseasonHomeSkeleton() {
         </Box>
       </Box>
 
-      <Box sx={{ mt: 1.5 }}>
-        <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} />
-      </Box>
+      {/* The real cards: with no roster the awards card draws each award's date, and a winner's row as a skeleton. */}
+      {leagueAwardsShown && leagueAwardsOnHome()
+        ? (
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
+            <LeagueAwardsCard players={[]} onOpenPlayer={NO_OPEN} />
+            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
+          </Box>
+        )
+        : (
+          <Box sx={{ mt: 1.5 }}>
+            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} />
+          </Box>
+        )}
 
       {/* The player cards draw their own empty state (no players yet), so the placeholder is the
           real card rather than a guess at its height. */}

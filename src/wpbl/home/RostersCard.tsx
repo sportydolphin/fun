@@ -28,19 +28,21 @@ const BADGE = 28
 
 const trackLink = (target: string) => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'rosters', target })
 
-export function RostersCard({ teams }: { teams: Map<string, WpblTeam> }) {
+export function RostersCard({ teams, half = false }: { teams: Map<string, WpblTeam>; half?: boolean }) {
   const moves = useWpblRosterMoves()
-  return <RostersCardView teams={teams} moves={moves} now={Date.now()} />
+  return <RostersCardView teams={teams} moves={moves} now={Date.now()} half={half} />
 }
 
-export function RostersCardView({ teams, moves, now }: {
+export function RostersCardView({ teams, moves, now, half = false }: {
   teams: Map<string, WpblTeam>; moves: readonly WpblRosterMove[] | null; now: number
+  /** Half of Home's width, beside the league awards: one column of teams, stretched to the row. */
+  half?: boolean
 }) {
   const boards = rosterBoards(moves ?? [])
   const milestone = nextMilestone(now)
   const meta = { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 } as const
   return (
-    <SectionCard title={`${ROSTER_SEASON} Rosters`} action={
+    <SectionCard title={`${ROSTER_SEASON} Rosters`} fill={half} action={
       <Box {...linkTo(WPBL_ROSTERS_PAGE, () => trackLink('all'))} sx={{
         ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)',
         ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
@@ -50,7 +52,7 @@ export function RostersCardView({ teams, moves, now }: {
     }>
       {/* The wide gap between columns keeps a team's count with its own row: at 1.5 the count sat
           nearer the next team's badge than its own name, and read as that team's. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 } }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: half ? '1fr' : '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 } }}>
         {boards.map(board => {
           const team = teams.get(board.teamId)
           const name = team ? wpblFullName(team) : CLUB_NAMES_2026[board.teamId] ?? board.teamId

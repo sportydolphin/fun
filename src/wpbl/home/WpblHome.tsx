@@ -33,7 +33,9 @@ import { FanPhotoHomeCard } from '../FanPhotoViews'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
 import { mvpRace } from '../derive/mvpRace'
 import { WatchCard } from '../Watch'
-import { FanAwardWinnersCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
+import { FanAwardWinnersCard, LeagueAwardsCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
+import { leagueAwardsOnHome } from '../leagueAwards'
+import { useLeagueAwardsVisible } from '../leagueAwardsGate'
 import { RostersCard } from './RostersCard'
 import { TransactionsCard } from './TransactionsCard'
 import { NewsHomeCard } from '../news/NewsHomeCard'
@@ -102,6 +104,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
   onOpenAwards?: () => void
   onCloseAwards?: () => void
 }) {
+  const leagueAwardsShown = useLeagueAwardsVisible()
   const teamMap = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   // HOME IS THE CURRENT SEASON, whatever year the reader picked on Stats. `games` stays the whole
   // schedule for the cards about fixtures (the scoreboard, next and last game), which have to see
@@ -396,7 +399,7 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
       <FanVoteCard key="mvp" players={players} teams={teams} games={seasonGames}
         batting={lines.batting} pitching={lines.pitching} race={race} plays={plays}
         onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam}
-        open={awardsOpen} onOpen={onOpenAwards} onClose={onCloseAwards} fill />,
+        open={awardsOpen} onOpen={onOpenAwards} onClose={onCloseAwards} leagueAwards={leagueAwardsShown} fill />,
       compareCard,
     ]
     // STILL IN FLIGHT IS NOT THE SAME AS NOTHING TO DRAW. The play log is fetched last and on
@@ -526,11 +529,23 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
           stored season rows and the award tally, and Player Spotlight reads its one player's lines. */}
       {seasonDone && (
         <>
-          {/* The 2027 rosters lead while they are being built: the one thing in the offseason that
-              changes week to week, and the only way from Home to /wpbl/rosters. */}
-          <Box sx={{ mt: 1.5 }}>
-            <RostersCard teams={teamMap} />
-          </Box>
+          {/* The league's awards lead the week they are revealed, one a day, and stay until the new
+              year (leagueAwardsOnHome); the skeleton reads the same predicate. Beside the 2027
+              rosters on a desktop, two short lists of the same height. The rosters lead while they
+              are being built: the one thing in the offseason that changes week to week, and the
+              only way from Home to /wpbl/rosters. */}
+          {leagueAwardsShown && leagueAwardsOnHome()
+            ? (
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
+                <LeagueAwardsCard players={players} onOpenPlayer={onOpenPlayer} onOpenAwards={onOpenAwards} />
+                <RostersCard teams={teamMap} half />
+              </Box>
+            )
+            : (
+              <Box sx={{ mt: 1.5 }}>
+                <RostersCard teams={teamMap} />
+              </Box>
+            )}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
             <PlayerSpotlightCard players={players} teams={teamMap} games={games} onOpenPlayer={onOpenPlayer} />
             {/* The moves took the season card's place on Nov 21, 2026 (TransactionsCard says why);
