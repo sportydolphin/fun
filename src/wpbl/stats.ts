@@ -482,6 +482,8 @@ export interface WpblPitchingTotals {
   puPct: number | null
   /** Pitches per batter faced, from the box score's own pitch count, so it needs no play log. */
   pPerBf: number | null
+  /** Pitches per inning, from the same count over the outs: the box score's alone. */
+  pPerIp: number | null
   /** What batters did against these pitches (`PitchMix`), and the rates built on it. */
   mix?: PitchMix
   whiffPct: number | null
@@ -552,9 +554,10 @@ export function pitchingFromCounts(c: WpblPitchingCounts): WpblPitchingTotals {
   const bip = t.bf - t.bb - t.hbp - t.so - t.hr - t.sh
   const babip = bip > 0 ? (t.h - t.hr) / bip : null
   const pPerBf = t.bf > 0 && t.pitches > 0 ? t.pitches / t.bf : null
+  const pPerIp = t.outs > 0 && t.pitches > 0 ? t.pitches / (t.outs / 3) : null
   const { whiffPct, cswPct, fStrikePct, putAwayPct, threeBallPct } = pitchMixRates(t.mix)
   return {
-    ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, pPerBf, whiffPct, cswPct, fStrikePct, putAwayPct, threeBallPct,
+    ...t, era, whip, k9, kbb, strikePct, kPct, bbPct, kbbPct, hr9, babip, pPerBf, pPerIp, whiffPct, cswPct, fStrikePct, putAwayPct, threeBallPct,
     ...inheritedRates(t.inherited), ...moundRates(t.mound), ...battedBallShares(t.batted),
   }
 }

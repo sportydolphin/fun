@@ -1,4 +1,5 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { unrepeated } from './searchRepeat'
 import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
 import { Link as LinkIcon, ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type CompareStat, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
@@ -900,9 +901,11 @@ export default function CommandPalette({ open, onClose, section, results: result
   // them, so the list never pairs one key's names with another's questions; `behind` holds Enter
   // and Tab until the rows have caught up with the field.
   const [typing, setText] = useState('')
-  const text = useDeferredValue(typing)
+  const deferred = useDeferredValue(typing)
+  // A question typed twice is read once (searchRepeat.ts). `behind` compares the field as typed.
+  const text = useMemo(() => unrepeated(deferred), [deferred])
   const results = useDeferredValue(resultsNow)
-  const behind = text !== typing
+  const behind = deferred !== typing
   // The first text that reads as a question starts the section building what answers read, while
   // the reader is still typing. A name never does: most searches are names, and this reads the log.
   const looksAsked = !!warmQuestions && mightBeFinderQuestion(text)
@@ -1279,6 +1282,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     // THE NAMES IN A QUESTION BEING TYPED. "whitmore av" searches "whitmore", from the finished
     // "whitmore avg". And a half-typed word is no name: "most hits in a ga" found Gabrielle Haas
     // from "ga" until the finish "most hits in a game" said the whole text is a question.
+    v = unrepeated(v)
     const typed = nameWords(v)
     // After "off" the word is the other side's name: "hr off whi" searched "hr off whip", found no
     // one, and the box had nothing to finish Whitmore from (scorecard, Dec 1, 2026).

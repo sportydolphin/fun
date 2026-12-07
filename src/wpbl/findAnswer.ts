@@ -27,6 +27,8 @@ export interface FindAsk {
   query: FinderQuery
   /** The year the link names, `'all'` for every season, or null for the board's own default. */
   season: number | 'all' | null
+  /** The figure the link was asked for (`sort`), which a one-season answer leads with. */
+  lead?: string | null
 }
 
 /** The question a WPBL Find link asks, or null when it is not one. The same params StatsView reads. */
@@ -47,6 +49,7 @@ export function findAskFromHref(href: string, teams: readonly Pick<WpblTeam, 'id
   return {
     side,
     season: p.get('season') === 'all' ? 'all' : Number.isInteger(year) && year > 0 ? year : null,
+    ...(p.get('sort') ? { lead: p.get('sort') } : {}),
     query: {
       conditions: decodeFinderQuery(raw, side),
       per: decodeFinderPer(raw),
@@ -110,7 +113,7 @@ function whenIdle(run: () => void): void {
 export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): Promise<FindAnswer | null> {
   const read = await readFind(href, ctx)
   if (!read) return null
-  const { result, side, query } = read
+  const { result, side, query, ask } = read
   const row = finderAnswerRow(result, query)
   const game = row?.game ?? null
   let target: FindAnswer['target'] = null
@@ -125,7 +128,7 @@ export async function wpblFindAnswerWithTarget(href: string, ctx: FindContext): 
       target = { href: `${path}${box.query}`, play: false, open: () => requestBoxScore(game.id, box.side, line) }
     }
   }
-  return { text: finderAnswerText(result, side, query), target }
+  return { text: finderAnswerText(result, side, query, ask.lead), target }
 }
 
 /**

@@ -27,6 +27,8 @@ export function wpblFinderHref(p: Omit<ParsedFinder, 'season' | 'ignored'> & {
   season?: number | 'all' | null; ignored?: string[]; playerId?: string | null; batterId?: string | null; pitcherId?: string | null
   /** Every season summed into one row (`FinderQuery.career`), carried in `q` with the other cuts. */
   career?: boolean | null
+  /** The one figure a player's line was asked for ("Lee avg vs LHP"), which its answer leads with. */
+  stat?: string | null
 }): string {
   const params = new URLSearchParams({ board: 'find', side: p.side })
   // No `q` for a game question with no stat ("Sato vs hunters"), which is the board's default grain.
@@ -40,6 +42,9 @@ export function wpblFinderHref(p: Omit<ParsedFinder, 'season' | 'ignored'> & {
   if (p.batterId) params.set('bat', p.batterId)
   if (p.pitcherId) params.set('pit', p.pitcherId)
   if (p.season) params.set('season', String(p.season))
+  // Under the name a sorted column already has in a stats address (address.ts), so the link reads as
+  // what it asks: the board's own order is unchanged, and the search row's answer leads with it.
+  if (p.stat) params.set('sort', p.stat)
   // The board's Playoffs slice, which the Find answers read off the same param (findAnswer.ts).
   if (p.post) params.set('games', 'post')
   // The finder's grammar is URL-safe on purpose (see encodeFinderQuery), so undo the escaping

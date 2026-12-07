@@ -64,6 +64,9 @@ export interface PlayerQuestion {
   extra?: boolean | null
   dh?: 'any' | 1 | 2 | null
   stretch?: number | null
+  /** The one stat said beside who and where ("Lee avg vs LHP"): the figure of the line the row
+   *  names and its answer leads with. The line itself is the same with or without it. */
+  stat?: string | null
 }
 
 const cutsOf = finderCutsOf
@@ -200,6 +203,21 @@ export function parsePlayerQuestion(
   // Not a stat said with no number ("Lee hr"): the name search's row answers that with the player's
   // total, and the record, against and line-vs-team readings below own the rest of its phrasings.
   const read = parseFinderText(rest, clubs, sides, opts).filter(p => !p.ignored.length && !p.bare && !(p.per === 'inning' && p.side === 'hitting'))
+  // A RATE IN A SPLIT: "Lee avg with RISP", "Lee ops in the 9th". The rate is the word the split's
+  // reading leaves over, so it is taken first, and the split is the season line below with the rate
+  // named (`stat`). A hitter's only, as below. Until Dec 6, 2026 the rate made it no question at all.
+  const rated = read.length || !opts.plays ? null : takeBareStat(rest)
+  const split = rated?.fields.hitting && sides.includes('hitting')
+    ? parseFinderText(rated.rest, clubs, ['hitting'], opts).find(p => !p.ignored.length && !p.bare && p.per === 'pa'
+      && p.conditions.length > 0 && p.conditions.every(c => SITUATION_KEYS.has(c.field)))
+    : undefined
+  if (rated && split) {
+    for (const id of ids.filter(id => byId.get(id)!.hits)) {
+      out.push({ ...blank, kind: 'player', side: 'hitting', per: 'season', conditions: split.conditions, stat: rated.fields.hitting,
+        teamId: split.teamId, oppId: split.oppId, venue: split.venue, season: split.season, ...cutsOf(split), playerId: id })
+    }
+    return out.slice(0, MAX_READINGS)
+  }
   if (read.length) {
     for (const id of ids) {
       const p = byId.get(id)!
@@ -266,7 +284,8 @@ export function parsePlayerQuestion(
           for (const oppId of scope.oppIds) {
             if (teamId && teamId === oppId) continue
             const who = per === 'pa' ? (side === 'pitching' ? { pitcherId: id } : { batterId: id }) : { playerId: id }
-            out.push({ ...blank, kind: 'club', side, per, conditions: [], teamId, oppId, venue: scope.venue, season: scope.season, ...cutsOf(scope), ...who })
+            out.push({ ...blank, kind: 'club', side, per, conditions: [], teamId, oppId, venue: scope.venue, season: scope.season, ...cutsOf(scope), ...who,
+              ...(bare?.fields[side as 'hitting' | 'pitching'] ? { stat: bare.fields[side as 'hitting' | 'pitching'] } : {}) })
           }
         }
       }
