@@ -174,6 +174,15 @@ describe('a question finished as it is typed', () => {
     await user.type(screen.getByRole('combobox'), 'most strikeouts')
     expect(screen.queryByRole('option', { name: /looking/i })).not.toBeInTheDocument()
   })
+
+  // "home" is also the start of "home runs", but "at home" is a place Find read whole (Dec 6, 2026).
+  it('keeps a place typed whole after a team', async () => {
+    const user = userEvent.setup()
+    box()
+    await user.type(screen.getByRole('combobox'), 'hunters at home')
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/Hunters record at home/)
+    expect(screen.queryByRole('option', { name: /team home runs/i })).not.toBeInTheDocument()
+  })
 })
 
 describe('a question finished as it is typed, beside names', () => {

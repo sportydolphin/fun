@@ -10,11 +10,9 @@
 // here a fixed one stands in, with a two-way player who pitches more.
 
 import { describe, expect, it } from 'vitest'
-import {
-  finderSuggestions, leaderSuggestions, paRecordQuestion, playerQuestionRows, recordSuggestions, scopedRankSuggestions,
-  teamRankSuggestions,
-} from '../finderSearch'
-import { mightBeFinderQuestion } from '../finderGate'
+import { paRecordQuestion, playerQuestionRows } from '../finderSearch'
+import { questionRows, type ReaderKind } from '../searchReaders'
+import { groupOrder, type GroupSlot } from '../searchGroupOrder'
 
 const ROSTER = [
   { id: 'kw', name: 'Kelsie Whitmore', hits: true, pitches: true, lean: 'pitching' as const },
@@ -24,21 +22,31 @@ const ROSTER = [
 ]
 const CLUB: Record<string, string> = { BOS: 'Hunters', LA: 'Queens', NY: 'Heights', SF: 'Firebells' }
 
-/** Every row the palette offers for `t` from these sources, in its group order. */
+/** Every row the palette offers for `t` from these sources, in its group order (searchGroupOrder.ts). */
 function rows(t: string): string[] {
   const named = playerQuestionRows('wpbl', t, ROSTER, id => CLUB[id] ?? id)
   const pa = paRecordQuestion('wpbl', t)
-  const leaders = pa ? [] : leaderSuggestions('wpbl', t)
-  const finder = !leaders.length && !pa && mightBeFinderQuestion(t) ? finderSuggestions('wpbl', t) : []
-  return [
-    ...named.filter(r => r.matchup).map(r => `matchup: ${r.title}`),
-    ...(pa ? [`record: ${pa.title}`] : recordSuggestions('wpbl', t).map(r => `record: ${r.title}`)),
-    ...(pa ? [] : teamRankSuggestions('wpbl', t).map(r => `team: ${r.title}`)),
-    ...(pa ? [] : scopedRankSuggestions('wpbl', t).map(r => `leader: ${r.title}`)),
-    ...leaders.map(r => `leader: ${r.title}`),
-    ...named.filter(r => !r.matchup).map(r => `find: ${r.title} (${r.subtitle})`),
-    ...(named.length ? finder.filter(f => !f.subtitle.includes('not used')) : finder).map(r => `find: ${r.title} (${r.subtitle})`),
-  ]
+  // A plate appearance's record silences the other readers, and Find is offered only when no
+  // ranking of players answered, as in the box.
+  const read = pa ? [] : questionRows('wpbl', t, {}, rd => rd.kind !== 'finder')
+  const ranked = read.some(r => r.kind === 'leader' || r.kind === 'position_rank')
+  const finder = !ranked && !pa ? questionRows('wpbl', t, {}, rd => rd.kind === 'finder') : []
+  const of = (...kinds: ReaderKind[]) => read.filter(r => kinds.includes(r.kind)).map(r => `${LABEL[r.kind]}: ${r.title}`)
+  const bySlot: Partial<Record<GroupSlot, string[]>> = {
+    batter_vs_pitcher: named.filter(r => r.matchup).map(r => `matchup: ${r.title}`),
+    records: [...(pa ? [`record: ${pa.title}`] : []), ...of('record')],
+    team_stats: of('team_rank'),
+    rankings: of('scoped_rank', 'position_rank', 'leader'),
+    find: [
+      ...named.filter(r => !r.matchup).map(r => `find: ${r.title} (${r.subtitle})`),
+      ...(named.length ? finder.filter(f => !f.subtitle.includes('not used')) : finder).map(r => `find: ${r.title} (${r.subtitle})`),
+    ],
+  }
+  return groupOrder({ plateAppearanceRecord: !!pa }).flatMap(slot => bySlot[slot] ?? [])
+}
+
+const LABEL: Record<ReaderKind, string> = {
+  record: 'record', team_rank: 'team', scoped_rank: 'leader', position_rank: 'leader', leader: 'leader', finder: 'find',
 }
 
 const FIRST: [string, string][] = [

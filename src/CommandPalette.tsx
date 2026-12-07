@@ -3,13 +3,15 @@ import { Box, Dialog, GlobalStyles, IconButton, Typography, alpha, useMediaQuery
 import { Link as LinkIcon, ManageSearch, Search, Article, Close, Leaderboard, CompareArrows, Groups, SportsBaseball, MenuBook, Person, TravelExplore, EmojiEvents, Tune, Flag, PlayCircleOutlined, Timeline, Event } from '@mui/icons-material'
 import { setSearchQuery, type CompareRow, type CompareStat, type PlayAnswer, type LeaderAsk, type LeaderPeek, type PlayerQuestionRow, type PlayerStatAsk, type SearchBridgeState, type SearchResultRow, type PaletteContext, type PaletteContextRow } from './mlb/state/SearchBridgeContext'
 import type { NavSection } from './sectionNav'
-import { boardColumn, listSuggestions, type ListSuggestion, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions } from './finderSearch'
+import { boardColumn, listSuggestions, type ListSuggestion, unrecordedSuggestions, paRecordQuestion, peekText, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, clubPageSuggestions, definitionSuggestions, ruleSuggestions, finderSuggestions, leaderSuggestions, matchupSuggestions, sectionClubs, teamRankSuggestions, type FinderSection } from './finderSearch'
 import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { editDistance, matchRanges } from './lib/fuzzyName'
 import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
+import { groupOrder, type GroupSlot } from './searchGroupOrder'
+import { anyQuestionRow, questionRows, QUESTION_READERS, RELATED_READERS, type ReaderKind, type ReaderRow } from './searchReaders'
 import { firstFindText, occurrenceTitle, parseFirstText } from './league/firsts'
 import { isModified, linkTo, navigate } from './nav'
 import { track, EVENTS } from './lib/analytics'
@@ -306,6 +308,14 @@ interface Group { label: string; items: Item[]; onClear?: () => void; /** Two co
 
 interface PageEntry { label: string; hint?: string; href: string }
 
+/** Whether Find reads all of `text` and its last word ends a narrowing phrase ("at home", "vs lhp",
+ *  "in august"), so the phrase is whole as typed: not a guess at the letters like "catcher a". */
+function findReadsToTheEnd(section: FinderSection, text: string): boolean {
+  const end = foldTyped(text).trim()
+  if (!narrowingPhrases(text).some(ph => end.endsWith(foldTyped(ph).trim()))) return false
+  return questionRows(section, text, {}, rd => rd.kind === 'finder').some(r => !r.subtitle.includes('not used'))
+}
+
 /**
  * THE LIKELIEST FINISH LEADS. While the box finishes a word, each group reads every finish, and the
  * groups' own order put a record for the second finish above the ranking for the first: "stolen" led
@@ -459,6 +469,26 @@ const EXAMPLES: Record<NavSection, Example[]> = {
   ],
 }
 
+/** A question reader's row as the palette draws it, for the passes that take rows from any reader
+ *  (the closest reading, the related questions). The main groups build their own, with the answer
+ *  and the reading each kind carries. */
+const READER_ITEM: Record<ReaderKind, { kind: Item['kind']; icon: () => React.ReactElement; subtitle: (r: ReaderRow) => string }> = {
+  record: { kind: 'record', icon: () => <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => r.subtitle },
+  team_rank: { kind: 'team_rank', icon: () => <Groups sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => r.subtitle },
+  scoped_rank: { kind: 'leader', icon: () => <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => r.subtitle },
+  position_rank: { kind: 'leader', icon: () => <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => r.subtitle },
+  leader: { kind: 'leader', icon: () => <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => r.subtitle },
+  finder: { kind: 'finder', icon: () => <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, subtitle: r => (r.subtitle ? `Find · ${r.subtitle}` : 'Find') },
+}
+function readerItem(r: ReaderRow): Item {
+  const look = READER_ITEM[r.kind]
+  return {
+    key: r.key, kind: look.kind, title: r.title, subtitle: look.subtitle(r), href: r.href, icon: look.icon(),
+    ...(r.scrollTo ? { scrollTo: r.scrollTo } : {}), ...(r.leaderAsk ? { leaderAsk: r.leaderAsk } : {}),
+    onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) },
+  }
+}
+
 /** For the test that keeps every example answering. */
 export const PALETTE_EXAMPLES = EXAMPLES
 
@@ -466,17 +496,16 @@ export const PALETTE_EXAMPLES = EXAMPLES
  *  the box saying what the row already said (Dec 4, 2026 audit). The rankings and the Find questions
  *  are read at once from the words, so their card is the answer the pick will show. A name's answer
  *  waits on the roster search, so those rows keep their own words. Pinned in commandPaletteExamples. */
+const CARD_READER: Record<ExampleCard, ReaderKind> = { leader: 'leader', team: 'team_rank', position: 'position_rank', scoped: 'scoped_rank', find: 'finder' }
+
 export function exampleCard(section: NavSection, ex: Example, seasonCount: number | null): Pick<Item, 'leaderAsk' | 'previewOf'> {
   const link = (r: { href: string; title: string } | undefined) => (r ? { previewOf: `${LINK_PREVIEW}${r.href}${KEY_SEP}${r.title}` } : {})
   const find = (r: { key: string; href: string } | undefined) => (r && findAnswerable(r) ? { previewOf: `${FIND_PREVIEW}${r.href}` } : {})
-  switch (ex.card) {
-    case 'leader': { const r = leaderSuggestions(section, ex.q, { seasonCount })[0]; return r ? { leaderAsk: r.ask } : {} }
-    case 'team': return link(teamRankSuggestions(section, ex.q)[0])
-    case 'position': return link(positionRankSuggestions(section, ex.q)[0])
-    case 'scoped': return find(scopedRankSuggestions(section, ex.q)[0])
-    case 'find': return find(mightBeFinderQuestion(ex.q) ? finderSuggestions(section, ex.q)[0] : undefined)
-    default: return {}
-  }
+  const kind = ex.card ? CARD_READER[ex.card] : null
+  if (!kind) return {}
+  const r = QUESTION_READERS.find(rd => rd.kind === kind)!.read(section, ex.q, { seasonCount })[0]
+  if (kind === 'leader') return r?.leaderAsk ? { leaderAsk: r.leaderAsk } : {}
+  return kind === 'team_rank' || kind === 'position_rank' ? link(r) : find(r)
 }
 
 // What else a reader calls a page, by its label in either section. A page's own name is matched
@@ -1144,10 +1173,12 @@ export default function CommandPalette({ open, onClose, section, results: result
     const q = text.trim().toLowerCase()
     if (sectionPages(section).some(p => p.label.toLowerCase() === q || PAGE_WORDS[p.label]?.includes(q))) return false
     const pa = !!resolvePaRecord && !!paRecordQuestion(section, text)
+    // Every question reader but Find, whose reading of a phrase's first letters is a guess (below).
     return !pa && !typedFirst && !matchupSuggestions(section, text).length && !clubPageSuggestions(section, text).length
-      && !leaderSuggestions(section, text, { seasonCount }).length
-      && !positionRankSuggestions(section, text).length && !scopedRankSuggestions(section, text).length
-      && !teamRankSuggestions(section, text).length && !recordSuggestions(section, text).length
+      && !anyQuestionRow(section, text, { seasonCount }, rd => rd.kind !== 'finder')
+      // Unless the last word closes a split, a place or a span Find read with every word: "Hunters at
+      // home" finished "home" into home runs and put the team's home record sixth (Dec 6, 2026).
+      && !findReadsToTheEnd(section, text)
       // A term asked about ("what is lob") is an answer. A term matched bare ("lob" is LOB) and a Find
       // reading ("catcher a" read as games at catcher) are guesses at the letters, kept beside the
       // finishes (LOB%, catcher arm) rather than standing in for them.
@@ -1592,35 +1623,31 @@ export default function CommandPalette({ open, onClose, section, results: result
     // questions follow. One word only: after more words the text is a question, and a name its letters
     // found is the guess. Only a player row counts: a team or page the letters match keeps its place.
     const nameFirst = finishing && !/\s/.test(text.trim()) && results.some(r => r.key.startsWith('player-') && !skipped(r).length)
-    let found = [
-      { label: 'Live now', items: liveGames },
-      { label: slateLabel, items: slateItems },
-      ...(pagesFirst ? [pagesGroup] : []),
-      { label: 'Rules', items: rules },
-      ...(defined.asked ? [glossary] : []),
-      { label: 'Games', items: games },
-      { label: 'Matchups', items: matchups },
-      { label: 'Teams', items: clubPages },
-      { label: 'Batter vs pitcher', items: matchupRows },
-      { label: 'Compare', items: compared },
-      { label: firstGroup, items: [...firstRows, ...neverFirst] },
-      // After a plate appearance's record when the text reads as one: the reader behind these skips
-      // the words it does not know, so "most fouls in a" was the season's Most fouls, above Most
-      // fouls in a plate appearance (scorecard, Dec 1, 2026).
-      ...(paRows.length ? [] : moreGroups),
-      ...(nameFirst ? [playersGroup] : []),
-      { label: 'Records', items: records },
-      ...(paRows.length ? moreGroups : []),
-      { label: 'Team stats', items: teamRanks },
-      { label: 'Rankings', items: [...scopedRanks, ...leaders] },
-      ...(oneQuestion ? [{ label: oneQuestion, items: ownRows }] : []),
-      { label: 'Find', items: findRows },
-      ...(defined.asked ? [] : [glossary]),
-      ...(nameFirst ? [] : [playersGroup]),
-      { label: section === 'mlb' ? 'In the WPBL' : 'In MLB', items: [...other, ...otherPages] },
-      ...(pagesFirst ? [] : [pagesGroup]),
-      { label: 'Actions', items: acts },
-    ].filter(g => g.items.length)
+    // The order lives in searchGroupOrder.ts, which the corpus test reads too. "more" is several groups.
+    const bySlot: Record<GroupSlot, Group[]> = {
+      live: [{ label: 'Live now', items: liveGames }],
+      slate: [{ label: slateLabel, items: slateItems }],
+      pages: [pagesGroup],
+      rules: [{ label: 'Rules', items: rules }],
+      glossary: [glossary],
+      games: [{ label: 'Games', items: games }],
+      matchups: [{ label: 'Matchups', items: matchups }],
+      teams: [{ label: 'Teams', items: clubPages }],
+      batter_vs_pitcher: [{ label: 'Batter vs pitcher', items: matchupRows }],
+      compare: [{ label: 'Compare', items: compared }],
+      firsts: [{ label: firstGroup, items: [...firstRows, ...neverFirst] }],
+      more: moreGroups,
+      players: [playersGroup],
+      records: [{ label: 'Records', items: records }],
+      team_stats: [{ label: 'Team stats', items: teamRanks }],
+      rankings: [{ label: 'Rankings', items: [...scopedRanks, ...leaders] }],
+      own_question: oneQuestion ? [{ label: oneQuestion, items: ownRows }] : [],
+      find: [{ label: 'Find', items: findRows }],
+      other_section: [{ label: section === 'mlb' ? 'In the WPBL' : 'In MLB', items: [...other, ...otherPages] }],
+      actions: [{ label: 'Actions', items: acts }],
+    }
+    let found = groupOrder({ pagesFirst, definitionAsked: defined.asked, plateAppearanceRecord: paRows.length > 0, nameFirst })
+      .flatMap(slot => bySlot[slot]).filter(g => g.items.length)
     // A group whose reader took every word answers the question typed, so it keeps its place: "night
     // games" and "game times" went under a finish's records (Dec 6, 2026 probe).
     if (finishing) found = byFinish(found, completions, new Set((more?.value ?? []).filter(g => !g.whole).map(g => g.label)))
@@ -1636,11 +1663,8 @@ export default function CommandPalette({ open, onClose, section, results: result
       const related: Item[] = []
       for (const t of [base, `${base} in a game`, `${base} by team`]) {
         if (related.length >= 3 || foldTyped(t) === foldTyped(text)) continue
-        const rows: Item[] = [
-          ...leaderSuggestions(section, t, { seasonCount }).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'leader', title: r.title, subtitle: `${r.side} stats`, href: r.href, leaderAsk: r.ask, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
-          ...recordSuggestions(section, t).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'record', title: r.title, subtitle: r.subtitle, href: r.href, scrollTo: r.scrollTo, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })),
-          ...teamRankSuggestions(section, t).slice(0, 1).map((r): Item => ({ key: `related-${r.key}`, kind: 'team_rank', title: r.title, subtitle: r.subtitle, href: r.href, icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
-        ]
+        const rows: Item[] = RELATED_READERS.flatMap(rd => rd.read(section, t, { seasonCount }).slice(0, 1))
+          .map(r => ({ ...readerItem(r), key: `related-${r.key}` }))
         const r = rows.find(i => !listed.has(i.href ?? i.key))
         if (r) { related.push({ ...r, related: true }); listed.add(r.href ?? r.key) }
       }
@@ -1665,11 +1689,11 @@ export default function CommandPalette({ open, onClose, section, results: result
       for (let i = 0; i < words.length && closest.length < 3; i++) {
         const t = words.filter((_, j) => j !== i).join(' ')
         const ignored = `Ignored: ${words[i]}`
+        // Every reader a miss could be one word from, a Find reading only its first, then the glossary.
         const near: Item[] = [
-          ...leaderSuggestions(section, t, { seasonCount }).map((r): Item => ({ key: r.key, kind: 'leader', title: r.title, subtitle: `${ignored} · ${r.side} stats`, href: r.href, leaderAsk: r.ask, icon: <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
-          ...teamRankSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'team_rank', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
-          ...recordSuggestions(section, t).map((r): Item => ({ key: r.key, kind: 'record', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, scrollTo: r.scrollTo, icon: <EmojiEvents sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => { if (r.scrollTo) requestSectionScroll(r.scrollTo) } })),
-          ...(mightBeFinderQuestion(t) ? finderSuggestions(section, t).slice(0, 1) : []).map((r): Item => ({ key: r.key, kind: 'finder', title: r.title, subtitle: `${ignored} · Find`, href: r.href, icon: <ManageSearch sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {} })),
+          ...QUESTION_READERS.filter(rd => rd.closest)
+            .flatMap(rd => rd.read(section, t, { seasonCount }).slice(0, rd.kind === 'finder' ? 1 : undefined))
+            .map(r => { const item = readerItem(r); return { ...item, subtitle: `${ignored} · ${item.subtitle}` } }),
           ...definitionSuggestions(section, t).rows.map((r): Item => ({ key: r.key, kind: 'definition', title: r.title, subtitle: `${ignored} · ${r.subtitle}`, href: r.href, scrollTo: r.scrollTo, icon: <MenuBook sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => requestSectionScroll(r.scrollTo) })),
         ]
         for (const r of near) {

@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.322.1',
+    date:    '2026-12-06',
+    changes: [
+      {
+        short: 'Search: a team at home or on the road',
+        full:  "\"Hunters at home\", \"Queens on the road\" and \"Heights away\" open that team's record there.",
+      },
+      {
+        short: 'Search: closer guesses on a miss',
+        full:  'A question one word off a ranking against a team or by position now offers that ranking as the closest reading.',
+      },
+    ],
+  },
+  {
     version: '1.322.0',
     date:    '2026-12-06',
     changes: [
