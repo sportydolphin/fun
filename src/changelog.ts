@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.327.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL: an Umpires board in Stats',
+        full:  'Stats → Analysis → Umpires: each plate umpire’s called strike rate against the rate expected on the same pitches, from the count, the pitcher and the batter. Above is called strikes minus expected, and Runs prices those strikes by the count. There are no pitch locations, so it measures how the zone played, not whether a call was right. Crews from RetroWPBL.',
+      },
+    ],
+  },
+  {
     version: '1.326.2',
     date:    '2026-12-07',
     changes: [

@@ -31,6 +31,7 @@ const WpblFindView = lazy(() => import('../FindView'))
 // performed, asked of the draft, and this is where a reader looks for how players performed.
 const WpblDraftValue = lazy(() => import('../DraftValue'))
 const WpblChartsView = lazy(() => import('../ChartsView'))
+const WpblUmpiresView = lazy(() => import('../UmpiresView'))
 
 /** What the Charts board plots: the regular season's totals for the year on screen, whichever slice
  *  the tables are showing. Null while neither the stored seasons nor the box-score lines have answered. */
@@ -175,6 +176,13 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
       </Suspense>
       </Box>
     )
+  ) : source === 'umpires' ? (
+    // Full-bleed for the same 8px reason as Run value below; the board caps its own column.
+    <Box sx={fullBleedSx}>
+      <Suspense fallback={<SubViewFallback />}>
+        <WpblUmpiresView games={games} />
+      </Suspense>
+    </Box>
   ) : source === 'draft' ? (
     <Suspense fallback={<SubViewFallback />}>
       <WpblDraftValue side={boardSide} players={players} batting={lines.batting}
