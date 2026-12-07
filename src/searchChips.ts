@@ -17,11 +17,8 @@ import {
 } from './league/finder'
 import { rankField, rankLowerBetter, type ParsedLeader, type RankSide } from './league/finderParse'
 import { ordinal } from './league/firsts'
-import {
-  boardFields, finderSuggestions, leaderHref, leaderSuggestions, leaderTitle, paRecordQuestion, recordSuggestions, scopedRankSuggestions,
-  sectionClubs, teamRankSuggestions, type FinderSection,
-} from './finderSearch'
-import { mightBeFinderQuestion } from './finderGate'
+import { boardFields, leaderHref, leaderTitle, paRecordQuestion, sectionClubs, type FinderSection } from './finderSearch'
+import { questionRows } from './searchReaders'
 import type { FindReading, PlayerQuestionRow } from './mlb/state/SearchBridgeContext'
 import { mlbFinderHref } from './mlb/finderLink'
 import { wpblFinderHref } from './wpbl/finderLink'
@@ -477,21 +474,19 @@ function inningOptions(p: FindReading, at: number, reg: number): { q: FindReadin
 
 /**
  * The link of the row the box would put first for `text`, among the readers a chip's words can
- * reach, in the box's own group order (CommandPalette.tsx; searchCorpus.test.ts reads them the same
- * way): a batter against a pitcher, a play's record, a single game's record, a team ranking, a
- * ranking against one team, a ranking, a named player's question, then a Find question. `named` is
+ * reach, in the box's own group order (searchReaders.ts): a batter against a pitcher, a play's
+ * record, then the question readers but Find, a named player's question, then a Find question. `named` is
  * the section's player questions for the text, which only it can read (it holds the roster).
  */
 export function boxTopHref(section: FinderSection, text: string, named: readonly PlayerQuestionRow[] = [], seasonCount?: number): string | null {
   const matchup = named.find(r => r.matchup)
   if (matchup) return matchup.href
   if (section === 'wpbl' && paRecordQuestion(section, text)) return null
-  const ahead = [recordSuggestions(section, text), teamRankSuggestions(section, text), scopedRankSuggestions(section, text),
-    leaderSuggestions(section, text, { seasonCount })].find(rows => rows.length)
-  if (ahead) return ahead[0].href
+  const ahead = questionRows(section, text, { seasonCount }, rd => rd.kind !== 'finder')[0]
+  if (ahead) return ahead.href
   const own = named.find(r => !r.matchup)
   if (own) return own.href
-  return mightBeFinderQuestion(text) ? finderSuggestions(section, text)[0]?.href ?? null : null
+  return questionRows(section, text, {}, rd => rd.kind === 'finder')[0]?.href ?? null
 }
 
 /** The link the box's top row would open for `text` under the reader in question, or null. */

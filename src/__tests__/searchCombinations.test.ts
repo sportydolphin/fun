@@ -9,9 +9,7 @@
 // that loses one fails here, by name.
 
 import { describe, expect, it } from 'vitest'
-import {
-  finderSuggestions, leaderSuggestions, positionRankSuggestions, recordSuggestions, scopedRankSuggestions, teamRankSuggestions,
-} from '../finderSearch'
+import { questionRows } from '../searchReaders'
 import { narrowingPhrases } from '../league/finderParse'
 
 interface Part { typed: string; says: RegExp }
@@ -55,12 +53,10 @@ function unsupported({ subject, stat, dir, cut }: Combo): string | null {
 }
 
 function titles(t: string): string[] {
-  return [
-    ...scopedRankSuggestions('wpbl', t), ...teamRankSuggestions('wpbl', t), ...leaderSuggestions('wpbl', t),
-    ...recordSuggestions('wpbl', t), ...positionRankSuggestions('wpbl', t),
-    ...finderSuggestions('wpbl', t).filter(r => !r.parsed.ignored.length),
+  // Every question reader, a Find reading only when it used every word.
   // A Find row may say the team under its title ("Home run, runner in scoring position" · "for BOS").
-  ].map(r => [r.title, 'subtitle' in r ? r.subtitle : ''].filter(Boolean).join(' · '))
+  return questionRows('wpbl', t).filter(r => r.kind !== 'finder' || !r.subtitle.includes('not used'))
+    .map(r => [r.title, r.subtitle].filter(Boolean).join(' · '))
 }
 
 const combos: Combo[] = SUBJECTS.flatMap(subject => STATS.flatMap(stat => DIRECTIONS.flatMap(dir => CUTS.map(cut => ({ subject, stat, dir, cut })))))
