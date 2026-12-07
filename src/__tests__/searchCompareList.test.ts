@@ -72,7 +72,8 @@ const lines: WpblLines = {
   batting: [
     bat('a', 'g1', { ab: 4, h: 2, hr: 1 }), bat('a', 'g2', { ab: 4, h: 2, hr: 1 }),   // .500, 2 HR
     bat('b', 'g1', { ab: 4, h: 1 }), bat('b', 'g2', { ab: 4, h: 1 }),                   // .250
-    bat('c', 'g1', { ab: 4, h: 3 }), bat('c', 'g2', { ab: 4, h: 2 }),                   // .625, the other team
+    // Her lines carry her own team: a team's ranking reads the team off the lines, as the board does.
+    bat('c', 'g1', { ab: 4, h: 3, team_id: 'LA' }), bat('c', 'g2', { ab: 4, h: 2, team_id: 'LA' }), // .625, the other team
     bat('d', 'g1', { ab: 1, h: 1 }),                                                     // 1.000 under the bar
   ],
   pitching: [pit('b', 'g1', { outs: 9, hr: 3 })],

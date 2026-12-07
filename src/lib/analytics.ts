@@ -164,7 +164,7 @@ export const EVENTS = {
   COMMAND_PALETTE_PICKED:    'command_palette_picked',    // props {section, kind: 'club_page' | 'game' | 'matchup' | 'compare' | 'finder' | 'leader' | 'definition' | 'result' | 'recent' | 'suggestion' | 'page' | 'example', rank, typed, top, title, forgiving?, completed?, closest?, related?, chips?}; `title` is the row's own label, since Nov 20, 2026; `completed` since Nov 28, 2026; `closest` (a miss's reading with a word left out) since Dec 1, 2026; `chips` (how many chip edits came before the pick) since Dec 2, 2026
   COMMAND_PALETTE_DISMISSED: 'command_palette_dismissed', // closed with no pick, props {section, typed, shown, q?}; `q` only when the box offered nothing for the text
   COMMAND_PALETTE_RECENTS_CLEARED: 'command_palette_recents_cleared', // props {section}
-  COMMAND_PALETTE_LINK_COPIED: 'command_palette_link_copied', // props {section, kind}: the lit row's link copied (its link button or Ctrl+C), since Dec 3, 2026
+  COMMAND_PALETTE_LINK_COPIED: 'command_palette_link_copied', // props {section, kind, answer_page?}: the lit row's link copied (its link button or Ctrl+C), since Dec 3, 2026; `answer_page: true` when it was a ranking's /wpbl/ask page (Dec 7, 2026)
   COMMAND_PALETTE_RECENT_REMOVED: 'command_palette_recent_removed', // props {section}: one row out of Recent (its × or Shift+Delete), since Dec 1, 2026
   // A stat question typed as words ("5 strikeouts no walks") and opened on the Find board. Fires
   // beside the palette's own pick, with what the question asked.

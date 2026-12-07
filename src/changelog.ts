@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.326.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Answer pages for rankings',
+        full:  'A ranking from search has a page of its own, such as /wpbl/ask/most-home-runs-2026: the top ten and the qualifying bar. Copy link on a ranking in search copies that page. A team’s ranking works the same way (/wpbl/ask/lowest-era-hunters-2026).',
+      },
+      {
+        short: 'A team’s leaders by that season’s team',
+        full:  'A team’s ranking in search lists the players who played for that team that season. A player moved in the offseason was listed under the new team.',
+      },
+    ],
+  },
+  {
     version: '1.325.0',
     date:    '2026-12-07',
     changes: [

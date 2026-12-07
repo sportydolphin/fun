@@ -33,6 +33,7 @@ import homeSource from '../home/WpblHome.tsx?raw'
 // Every file Home draws from, for the checks that must hold wherever on Home the code lands.
 const homeFiles = Object.values(import.meta.glob<string>('../home/*.tsx', { query: '?raw', import: 'default', eager: true }))
 import robots from '../../../public/robots.txt?raw'
+import wpblEdgeSource from '../../../functions/wpbl/index.ts?raw'
 import {
   WPBL_NAV, WPBL_VIEW_PATHS, wpblPathFor, wpblViewFromPath, wpblAppOwnsPath, normalizeWpblView,
   wpblPlayerSlug, wpblPlayerPath, wpblPlayerSlugFromPath, findWpblPlayerBySlug,
@@ -43,6 +44,7 @@ import {
   isWpblRostersPage,
   isWpblSeasonPage, wpblSeasonYearFromPath, WPBL_RECAP_YEARS,
   isWpblScorigamiPage,
+  isWpblAskPage, WPBL_ASK_BASE,
   isWpblMatchupsPage,
   isWpblReadingPage,
   isWpblNewsPage, isWpblNewsDeskPage, WPBL_NEWS_PAGE, WPBL_NEWS_DESK_PAGE,
@@ -1270,5 +1272,35 @@ describe('short share links', () => {
     // The trap: an unrouted function compiles, deploys and is silently never called.
     expect(routesJson.include).toContain('/p/*')
     expect(routesJson.include).toContain('/g/*')
+  })
+})
+
+// ─── Answer pages ─────────────────────────────────────────────────────────────
+
+// /wpbl/ask/<the question in words>. A wildcard, since the valid slugs are every ranking the parser
+// reads with a year; functions/wpbl reads the slug and answers a real 404 for words that ask nothing,
+// which is the only thing keeping every typo under /wpbl/ask/ from being a page.
+describe('/wpbl/ask, answer pages', () => {
+  it('is routed in production as a wildcard alone, with no index', () => {
+    expect(redirects).toMatch(/^\/wpbl\/ask\/\*\s+\/\s+200\s*$/m)
+    expect(redirects).not.toMatch(/^\/wpbl\/ask\s+\//m)
+  })
+
+  it('has a Function in front of the wildcard that reads the slug and 404s', () => {
+    expect(wpblEdgeSource).toContain('wpblAskSlugFromPath(url.pathname)')
+    expect(wpblEdgeSource).toMatch(/readAskSlug\(askSlug,/)
+  })
+
+  it("is a page of its own, not the section's tabs", () => {
+    expect(isWpblAskPage('/wpbl/ask/most-home-runs-2026')).toBe(true)
+    expect(isWpblAskPage(WPBL_ASK_BASE)).toBe(false)
+    expect(wpblAppOwnsPath('/wpbl/ask/most-home-runs-2026')).toBe(false)
+  })
+
+  // Out of the index until the curated set is chosen: no answer page in the sitemap yet, and the
+  // fallback tags (before the page reads its question) say noindex.
+  it('stays out of the sitemap and the index for now', () => {
+    expect(sitemap).not.toContain(`${WPBL_ASK_BASE}/`)
+    expect(seoSource).toMatch(/const WPBL_ASK_SEO: Seo = \{[^}]*noindex: true/)
   })
 })

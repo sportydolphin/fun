@@ -589,6 +589,31 @@ export function isCanonicalComparePath<T extends WpblSluggable>(
   return pair != null && wpblCompareCanonicalPath(pair[0], pair[1], roster) === `${WPBL_COMPARE_BASE}/${slug}`
 }
 
+// ─── Answer pages ─────────────────────────────────────────────────────────────
+//
+// A search answer as a page of its own, at /wpbl/ask/most-home-runs-2026, so an answer can be
+// linked, shared and found by a search engine rather than vanishing when the box closes (Dec 7,
+// 2026). THE SLUG IS THE QUESTION IN WORDS, written from the parser's reading and never from what
+// was typed, so every way of asking one question is one address: src/wpbl/ask.ts writes it and
+// reads it back, and only a slug that reads back to itself is the page's canonical. The words
+// themselves are checked there and in functions/wpbl/index.ts, which answers a real 404 for a
+// slug that reads as no question before the wildcard in _redirects is reached.
+export const WPBL_ASK_BASE = `${WPBL_BASE}/ask`
+
+const ASK_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/** The slug of an answer page's path, or null for any other path (and for a malformed slug). */
+export function wpblAskSlugFromPath(pathname: string): string | null {
+  const prefix = `${WPBL_ASK_BASE}/`
+  if (!pathname.startsWith(prefix)) return null
+  const slug = pathname.slice(prefix.length).replace(/\/+$/, '')
+  return ASK_SLUG.test(slug) ? slug : null
+}
+
+export const isWpblAskPage = (pathname: string) => wpblAskSlugFromPath(pathname) !== null
+
+export const wpblAskPath = (slug: string) => `${WPBL_ASK_BASE}/${slug}`
+
 // ─── The league page ──────────────────────────────────────────────────────────
 //
 // A real path and NOT a tab, which is a deliberate middle state rather than an oversight: it

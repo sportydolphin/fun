@@ -13,7 +13,7 @@ import { HIT_COLS, PIT_COLS, type Col } from './statColumns'
 import { defaultSort, type Totals } from './stats/axes'
 import { TEAM_RECORD_COLS } from './stats/columns'
 import { buildRows } from './stats/rows'
-import { RATE_COLUMNS, wpblLeaderTop, type WpblBoard } from './searchAnswers'
+import { RATE_COLUMNS, boardTeamOf, wpblLeaderTop, type WpblBoard } from './searchAnswers'
 import type { LeaderAsk, SearchPreview, SearchResultAvatar } from '../mlb/state/SearchBridgeContext'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 
@@ -66,7 +66,9 @@ export function wpblPositionCard(ask: BoardLinkAsk, board: WpblBoard, players: W
     table: {
       lead: '#', name: pos ? positionFilterDef(pos).label : 'Player', column: top.column,
       rows: top.rows.map(r => {
-        const p = byId.get(r.id)
+        // The team the player had that season, as the board the card opens labels them.
+        const found = byId.get(r.id)
+        const p = found && { ...found, team_id: boardTeamOf(board, found) }
         return { place: r.place, title: r.name, value: r.value, subtitle: p?.team_id ? teams.find(t => t.id === p.team_id)?.abbr : undefined, avatar: p ? avatar(p) : undefined }
       }),
     },

@@ -206,6 +206,11 @@
 # fewer than two distinct players, BEFORE this rule is reached. It also 301s the reversed
 # order onto the alphabetical one, so a pair is one URL rather than two.
 /wpbl/compare/*  /  200
+# The fourth: an answer page, /wpbl/ask/<the question in words> (WPBL_ASK_BASE in src/wpbl/routes.ts).
+# The valid slugs are every ranking the search parser reads with a year, too many to list.
+# functions/wpbl/[[tab]].ts reads the slug and answers a real 404 for words that ask no ranking, or
+# name a season with no games, BEFORE this rule is reached. No bare /wpbl/ask: there is no index.
+/wpbl/ask/*      /  200
 /mlb           /  200
 # MLB's tabs, one line each and not /mlb/*, for the reason the WPBL tabs above give. See
 # src/mlb/routes.ts, which src/mlb/__tests__/routes.test.ts pins to this block.
