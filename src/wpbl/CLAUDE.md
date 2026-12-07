@@ -222,3 +222,8 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   event text written here got `G5+`, `1XH(96E2)` and `54(1)` wrong on its first day; read the
   Chadwick fields (`RUN1_DEST_ID`, `BAT_SAFE_ERR_FL`, `BATTEDBALL_CD`) instead. The raw tables have
   no public read on purpose: surfaces read the resolved play log, never RetroWPBL directly.
+  It edits plate appearances only, so a run or a runner RetroWPBL moves onto a steal or an error the
+  league wrote as a row of its own cannot follow it there: a half whose runs would stop adding up keeps
+  the league's runs (`resolveHalf`), and `LEAGUE_HOLDS` names the rest by hand, each with why. The
+  pitcher is Chadwick's `RESP_PIT_ID`, the one charged with the batter (rule 9.16(h)), not `PIT_ID`.
+  `eventAudit` and `liveField` are the checks: run both after a resolver run and `npm run archive`.

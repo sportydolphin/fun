@@ -564,12 +564,12 @@
   "source": "retrowpbl"
  },
  {
-  "created_at": "2026-12-02T07:21:49.990824+00:00",
+  "created_at": "2026-12-07T06:25:54.783655+00:00",
   "created_by": null,
   "field": "narrative",
   "game_id": "0158d1a6-1af9-41b5-8ea0-4400dbaaa928",
   "id": "173169bd-a61e-4b72-bda4-155d39395a74",
-  "new_value": "Ayami Sato struck out looking (1-2 KBSK).",
+  "new_value": "Mo'ne Davis struck out looking (1-2 KBSK).",
   "old_value": "Ayami Sato struck out looking (2-2 BBSKK).",
   "reason": "RetroWPBL NYH202608270, event 60: \"K/C\" on CBSC.",
   "sequence": 74,
@@ -621,6 +621,18 @@
   "old_value": "B",
   "reason": "RetroWPBL SFF202609090, event 10: \"8/F/SF.3-H(RBI)\" on BX.",
   "sequence": 10,
+  "source": "retrowpbl"
+ },
+ {
+  "created_at": "2026-12-07T06:25:54.783655+00:00",
+  "created_by": null,
+  "field": "narrative",
+  "game_id": "0158d1a6-1af9-41b5-8ea0-4400dbaaa928",
+  "id": "18f7db7e-077c-4527-993e-837dcfe80d64",
+  "new_value": "Michelle Roche doubled to right center, RBI (1-0 B); Mo'ne Davis scored.",
+  "old_value": "Michelle Roche doubled to right center, RBI (1-0 B); Ayami Sato scored.",
+  "reason": "RetroWPBL NYH202608270, event 78: \"D9/F.2-H(RBI)\" on BX.",
+  "sequence": 93,
   "source": "retrowpbl"
  },
  {
@@ -789,18 +801,6 @@
   "old_value": "2",
   "reason": "RetroWPBL LAQ202609030, event 73: \"HP\" on FBBFFH.",
   "sequence": 88,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "pitcher_id",
-  "game_id": "8c87a5aa-6010-4952-a61f-3f86270e03b2",
-  "id": "1d3e3f73-5c04-4270-8a73-424e62451bf0",
-  "new_value": "dbc25b77-a599-4435-938a-98771be94a95",
-  "old_value": "ea0925c9-1c81-44e5-9c86-fe0f12650161",
-  "reason": "RetroWPBL LAQ202609120, event 67: \"W\" on FBB....CFBFB.",
-  "sequence": 74,
   "source": "retrowpbl"
  },
  {
@@ -1490,18 +1490,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "is_scoring_play",
-  "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
-  "id": "2f801bfa-7830-4ef7-8463-96e17466f933",
-  "new_value": "true",
-  "old_value": "false",
-  "reason": "RetroWPBL NYH202608010, event 16: \"S7/L7S.3-H(RBI)\" on BFFBX.",
-  "sequence": 19,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "narrative",
   "game_id": "8ba15acc-7874-4da5-b0db-b219e93e5b11",
   "id": "2faf129d-cb96-4db5-ac4c-8ced89c2ae1e",
@@ -1785,18 +1773,6 @@
   "old_value": "Madison Willan struck out swinging (2-2 BFKBS).",
   "reason": "RetroWPBL NYH202609140, event 21: \"K\" on BFSBS.",
   "sequence": 23,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "is_scoring_play",
-  "game_id": "1116d89a-879b-4e8e-8a8b-413f626afd9f",
-  "id": "35d3727d-5e74-4caa-b174-a9328e26488c",
-  "new_value": "false",
-  "old_value": "true",
-  "reason": "RetroWPBL NYH202609040, event 16: \"S8/L.1-2\" on X.",
-  "sequence": 17,
   "source": "retrowpbl"
  },
  {
@@ -3182,18 +3158,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "narrative",
-  "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
-  "id": "5aa629a6-4cac-4e52-96ae-367a29ac2592",
-  "new_value": "Jaida Lee singled to left field, RBI (0-0); Denae Benites scored; Kylee Lahners advanced to third.",
-  "old_value": "Jaida Lee singled to left field, 2 RBI (0-0); Kylee Lahners scored; Denae Benites scored.",
-  "reason": "RetroWPBL NYH202608010, event 13: \"S7/L56D.3-H(RBI);2-3\" on X.",
-  "sequence": 14,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "fouls",
   "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
   "id": "5aa7c082-3b0f-4dd7-9c4a-2ecf61b9f86c",
@@ -3650,18 +3614,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "pitcher_id",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "67725061-cbf0-46e8-9ed1-2b6f03b093cf",
-  "new_value": "62eacc29-4f39-47a9-813a-2af511d966da",
-  "old_value": "e0b033fd-7a99-4f4a-bfb4-fdb08ef02fa4",
-  "reason": "RetroWPBL BSH202609110, event 34: \"S9/L.3-H(RBI);1-3\" on CX.",
-  "sequence": 36,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "pitch_sequence",
   "game_id": "eb72bb20-20ca-41f1-91cf-07e2a54f99ff",
   "id": "67758266-632c-4f2f-9acf-3d808afdcb04",
@@ -3873,18 +3825,6 @@
   "old_value": "KBKFK",
   "reason": "RetroWPBL BSH202608020, event 58: \"K/C\" on .CBCFBC.",
   "sequence": 75,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "narrative",
-  "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
-  "id": "6f14c021-95db-48e2-8f99-76cd902e3939",
-  "new_value": "Diana Ibarra singled to left field, RBI (2-2 BFFB); Jaida Lee scored.",
-  "old_value": "Diana Ibarra singled to left field (2-2 BFFB).",
-  "reason": "RetroWPBL NYH202608010, event 16: \"S7/L7S.3-H(RBI)\" on BFFBX.",
-  "sequence": 19,
   "source": "retrowpbl"
  },
  {
@@ -4212,7 +4152,7 @@
   "source": "retrowpbl"
  },
  {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
+  "created_at": "2026-12-07T06:27:57.169463+00:00",
   "created_by": null,
   "field": "narrative",
   "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
@@ -4922,18 +4862,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "pitcher_name",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "8a38c106-06b8-4a1e-b938-5c6975500d22",
-  "new_value": "Jill Albayati",
-  "old_value": "Niki Eckert",
-  "reason": "RetroWPBL BSH202609110, event 33: \"S8/L.1-3\" on X.",
-  "sequence": 35,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "narrative",
   "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
   "id": "8aac51d5-40f8-4fd2-b12c-7317e97d1623",
@@ -5181,18 +5109,6 @@
   "old_value": "3",
   "reason": "RetroWPBL NYH202609100, event 31: \"S7/F.1-2\" on X.",
   "sequence": 31,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "runs_scored",
-  "game_id": "1116d89a-879b-4e8e-8a8b-413f626afd9f",
-  "id": "909abd46-a776-48a0-b5f9-4eb5cfc0a66c",
-  "new_value": "0",
-  "old_value": "1",
-  "reason": "RetroWPBL NYH202609040, event 16: \"S8/L.1-2\" on X.",
-  "sequence": 17,
   "source": "retrowpbl"
  },
  {
@@ -6002,18 +5918,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "pitcher_name",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "a6e11b12-a9e4-4d3e-9f5e-08dd064d3030",
-  "new_value": "Jill Albayati",
-  "old_value": "Niki Eckert",
-  "reason": "RetroWPBL BSH202609110, event 34: \"S9/L.3-H(RBI);1-3\" on CX.",
-  "sequence": 36,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "narrative",
   "game_id": "cfa6c463-ce48-46d3-b46e-f20b0ce5fbef",
   "id": "a746b567-f03e-4e62-829f-6d6bb7982d96",
@@ -6021,30 +5925,6 @@
   "old_value": "Mo'ne Davis singled to left field (2-2 BFSFB); Diana Ibarra advanced to second; Sarah Edwards advanced to third.",
   "reason": "RetroWPBL SFF202609220, event 16: \"S7/L.2-3;1-2\" on BCLFBX.",
   "sequence": 16,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "runs_scored",
-  "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
-  "id": "a759efe7-e663-4683-8f3e-35a6f6fb58ff",
-  "new_value": "1",
-  "old_value": "2",
-  "reason": "RetroWPBL NYH202608010, event 13: \"S7/L56D.3-H(RBI);2-3\" on X.",
-  "sequence": 14,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "runs_scored",
-  "game_id": "280e43eb-0038-4150-9e5d-a22ce4f42653",
-  "id": "a76f41e3-f5fa-4fbd-a139-4a03634d8b4f",
-  "new_value": "1",
-  "old_value": "0",
-  "reason": "RetroWPBL NYH202608010, event 16: \"S7/L7S.3-H(RBI)\" on BFFBX.",
-  "sequence": 19,
   "source": "retrowpbl"
  },
  {
@@ -6951,18 +6831,6 @@
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
   "field": "narrative",
-  "game_id": "1116d89a-879b-4e8e-8a8b-413f626afd9f",
-  "id": "bf9fe71b-0bdf-47f7-9f27-25e158b3acc7",
-  "new_value": "Claire Eccles singled to left center (0-0); Kylee Lahners advanced to second.",
-  "old_value": "Claire Eccles singled to left center, RBI (0-0); Kylee Lahners advanced to second; Claire O'Sullivan scored.",
-  "reason": "RetroWPBL NYH202609040, event 16: \"S8/L.1-2\" on X.",
-  "sequence": 17,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "narrative",
   "game_id": "1d30dbba-d3e3-453c-81cf-71f0ca1feed9",
   "id": "bff8190a-167d-4bb3-8c25-5acfd273c63e",
   "new_value": "Jua Park grounded out to ss (1-2 FFB).",
@@ -7862,18 +7730,6 @@
  {
   "created_at": "2026-12-02T02:59:46.236492+00:00",
   "created_by": null,
-  "field": "pitcher_name",
-  "game_id": "8c87a5aa-6010-4952-a61f-3f86270e03b2",
-  "id": "d70e0de5-b25b-4d56-a021-f8cc340960f5",
-  "new_value": "Claire Eccles",
-  "old_value": "Catherine O'Sullivan",
-  "reason": "RetroWPBL LAQ202609120, event 67: \"W\" on FBB....CFBFB.",
-  "sequence": 74,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
   "field": "narrative",
   "game_id": "cfa6c463-ce48-46d3-b46e-f20b0ce5fbef",
   "id": "d80e5a69-ecb5-4fb9-9d48-1af5ae3605dc",
@@ -8304,18 +8160,6 @@
   "source": "retrowpbl"
  },
  {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "pitcher_id",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "e48e82c5-56e2-453c-993a-1190dcffc0a8",
-  "new_value": "62eacc29-4f39-47a9-813a-2af511d966da",
-  "old_value": "e0b033fd-7a99-4f4a-bfb4-fdb08ef02fa4",
-  "reason": "RetroWPBL BSH202609110, event 35: \"HP.1-2\" on BBBH.",
-  "sequence": 37,
-  "source": "retrowpbl"
- },
- {
   "created_at": "2026-09-09T18:59:06.814601+00:00",
   "created_by": null,
   "field": "batter_name",
@@ -8349,18 +8193,6 @@
   "old_value": "KBKFS",
   "reason": "RetroWPBL SFF202608060, event 63: \"K\" on CBCS.",
   "sequence": 71,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "pitcher_name",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "e62345af-ee3c-453b-b7f1-1f4ef40b35eb",
-  "new_value": "Jill Albayati",
-  "old_value": "Niki Eckert",
-  "reason": "RetroWPBL BSH202609110, event 35: \"HP.1-2\" on BBBH.",
-  "sequence": 37,
   "source": "retrowpbl"
  },
  {
@@ -8733,18 +8565,6 @@
   "old_value": "Val Perez reached on a fielder's choice to shortstop (0-2 KF); Kylee Lahners out at second ss to 2b.",
   "reason": "RetroWPBL NYH202609140, event 37: \"64(1)/FO/G#\" on CBFX.",
   "sequence": 41,
-  "source": "retrowpbl"
- },
- {
-  "created_at": "2026-12-02T02:59:46.236492+00:00",
-  "created_by": null,
-  "field": "pitcher_id",
-  "game_id": "e87bc9a5-6e45-468a-8f2f-efff04fe85c7",
-  "id": "f037e9f4-9377-4685-a0d7-bb8ceed08439",
-  "new_value": "62eacc29-4f39-47a9-813a-2af511d966da",
-  "old_value": "e0b033fd-7a99-4f4a-bfb4-fdb08ef02fa4",
-  "reason": "RetroWPBL BSH202609110, event 33: \"S8/L.1-3\" on X.",
-  "sequence": 35,
   "source": "retrowpbl"
  },
  {

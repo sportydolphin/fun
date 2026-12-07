@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   feedSequence, sequenceCounts, countBracket, possible, pitchEnding, retroOutcome, feedOutcome,
   feedEventType, runnersHome, theirPlateAppearances, ourPlateAppearances, pairHalf, resolvePA,
-  batterClause, advanceFromEmptyBase,
+  batterClause, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
 } from '../../scripts/resolve-wpbl-retro.mjs'
 import { parseCwevent } from '../../scripts/chadwick.mjs'
 import { cweventShortfall } from '../../scripts/sync-wpbl-retro.mjs'
@@ -213,6 +213,53 @@ describe('resolvePA', () => {
   it('notices their own state contradicting itself', () => {
     expect(advanceFromEmptyBase(ev({ RUN3_DEST_ID: '4' }))).toBe(true)
     expect(advanceFromEmptyBase(ev({ BASE3_RUN_ID: 'x', RUN3_DEST_ID: '4' }))).toBe(false)
+  })
+
+  it('charges a walk to the pitcher Chadwick holds responsible, not the one throwing', () => {
+    // Sep 12: Eccles relieved O'Sullivan at 2-1 and walked Jamie Mackay; rule 9.16(h) leaves the walk
+    // with O'Sullivan, as the box score does.
+    const r = resolvePA(our({ pitcher_id: 'p-osul', event_type: 'walk', pitch_sequence: 'FBBKFBFB', narrative: 'Keira Izumi walked (3-2 FBBKFBFB).' }),
+      ev({ BAT_ID: 'izumk', PIT_ID: 'eccl', RESP_PIT_ID: 'osul', EVENT_CD: '14', EVENT_TX: 'W', H_CD: '0', PITCH_SEQ_TX: 'FBB....CFBFB' }), ctx)
+    expect(r.set.pitcher_id).toBeUndefined()
+  })
+
+  it('keeps the league’s runs for a half where RetroWPBL’s would not add up over the PAs', () => {
+    // Sep 4: RetroWPBL scores O'Sullivan on her steal, which is no PA, so the run cannot move there.
+    const single = [our({ batter_id: 'p-eccl', batter_name: 'Claire Eccles', pitch_sequence: 'P', runs_scored: 1, is_scoring_play: true,
+      narrative: "Claire Eccles singled to left center, RBI (0-0); Kylee Lahners advanced to second; Claire O'Sullivan scored." }),
+    ev({ BAT_ID: 'eccl', EVENT_TX: 'S8/L.1-2', PITCH_SEQ_TX: 'X', BASE1_RUN_ID: 'lahnk', RUN1_DEST_ID: '2' })] as const
+    const { moved, results } = resolveHalf([single], ctx)
+    expect(moved).toBe(true)
+    expect(results[0].set).toEqual({})
+  })
+
+  it('rewrites the runners when the same runs are scored by someone else', () => {
+    // Aug 1: the league scores Jaida Lee on Willan's sacrifice fly, RetroWPBL Kylee Lahners.
+    const idOfName = (n: string) => ({ 'Jaida Lee': 'p-lee', 'Kylee Lahners': 'p-lahnk' } as Record<string, string>)[n.trim()] ?? null
+    const lee = { ...ctx, idOfName, nameOf: (id: string) => ({ ...names, 'p-lee': 'Jaida Lee' } as Record<string, string>)[id] ?? null }
+    const r = resolvePA(our({ batter_name: 'Madison Willan', event_type: 'sacrifice', pitch_sequence: 'BKP', balls: 1, strikes: 1, runs_scored: 1,
+      is_scoring_play: true, is_hit: false, narrative: 'Madison Willan flied out to lf, sacrifice fly, RBI (1-1 BK); Jaida Lee scored, unearned.' }),
+    ev({ BAT_ID: 'izumk', EVENT_CD: '2', EVENT_TX: '7/F7/SF.3-H(RBI);2-3(E2)#', H_CD: '0', SF_FL: 'T', RBI_CT: '1', BAT_DEST_ID: '0',
+      PITCH_SEQ_TX: 'BCX', BASE2_RUN_ID: 'lee', BASE3_RUN_ID: 'lahnk', RUN2_DEST_ID: '3', RUN3_DEST_ID: '4' }), lee)
+    expect(r.set.narrative).toBe('Madison Willan flied out to lf, sacrifice fly, RBI (1-1 BK); Kylee Lahners scored; Jaida Lee advanced to third.')
+    // Not once their bases have already contradicted themselves in the half (Aug 6).
+    const broken = resolvePA(our({ batter_name: 'Madison Willan', event_type: 'sacrifice', pitch_sequence: 'BKP', balls: 1, strikes: 1, runs_scored: 1,
+      is_scoring_play: true, is_hit: false, narrative: 'Madison Willan flied out to lf, sacrifice fly, RBI (1-1 BK); Jaida Lee scored, unearned.' }),
+    ev({ BAT_ID: 'izumk', EVENT_CD: '2', EVENT_TX: '7/F/SF.3-H(RBI)', H_CD: '0', SF_FL: 'T', RBI_CT: '1', BAT_DEST_ID: '0',
+      PITCH_SEQ_TX: 'BCX', BASE3_RUN_ID: 'lahnk', RUN3_DEST_ID: '4' }), { ...lee, basesBroken: true })
+    expect(broken.set.narrative).toBeUndefined()
+  })
+
+  it('puts the corrected batter back in a sentence that still has the feed’s', () => {
+    // Aug 27: a league row fixed the batter to Mo'ne Davis; the feed's sentence says Ayami Sato.
+    const r = resolvePA(our({ batter_id: 'p-davis', batter_name: "Mo'ne Davis", raw_batter_name: 'Ayami Sato', event_type: 'strikeout',
+      pitch_sequence: 'BBSKK', balls: 2, strikes: 3, is_hit: false, narrative: 'Ayami Sato struck out looking (2-2 BBSKK).' }),
+    ev({ BAT_ID: 'davis', EVENT_CD: '3', EVENT_TX: 'K', H_CD: '0', PITCH_SEQ_TX: 'CBSC' }), ctx)
+    expect(r.set.narrative).toBe("Mo'ne Davis struck out looking (1-2 KBSK).")
+  })
+
+  it('holds the league’s pitcher where the owner chose it, with a reason in the script', () => {
+    expect(LEAGUE_HOLDS.BSH202609110).toEqual({ events: [33, 34, 35], fields: ['pitcher_id', 'pitcher_name'] })
   })
 })
 
