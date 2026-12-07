@@ -452,7 +452,7 @@ export function wpblFieldingAnswer(player: WpblPlayer, field: string, lines: rea
 export function wpblLeaderPeek(ask: LeaderAsk, players: WpblPlayer[], board: WpblBoard): LeaderPeek | null {
   const col = column(board, ask.side, ask.sort)
   if (!col) return null
-  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null)
+  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null, ask.teamId ? p => p.team_id === ask.teamId : undefined)
   const top = ranked[0]
   if (!top) return null
   const value = cell(col, top.totals)
@@ -470,7 +470,9 @@ export function wpblLeaderTop(ask: LeaderAsk, players: WpblPlayer[], board: Wpbl
   keep?: (player: WpblPlayer, totals: Totals) => boolean): { column: string; rows: { id: string; place: string; name: string; value: string }[] } | null {
   const col = column(board, ask.side, ask.sort)
   if (!col) return null
-  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null, keep)
+  const team = ask.teamId
+  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null,
+    team ? (p, t) => p.team_id === team && (!keep || keep(p, t)) : keep)
   const values = ranked.map(r => cell(col, r.totals))
   const rows = ranked.slice(0, n).flatMap((r, i) => {
     if (values[i] === '—') return []

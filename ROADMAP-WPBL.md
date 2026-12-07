@@ -1347,6 +1347,19 @@ fallback the site's own engine then computes; every answer comes from the site's
    so "Sato 3rd time through" lists the trips; "ahead in the count" is always the hitter's, so a
    pitcher's "ahead" is typed as "pitchers counts" or "pitcher ahead"; "lowest avg with risp" and the
    other "lowest" situational rankings read nothing, a gap older than this.
+15. ✅ **The wrong answers a 406-question probe found** (Dec 6, v1.325.0). Most came from the box
+   finishing a whole last word into a stat: "what team is Whitmore on" asked OBP, "Sato best start"
+   counted starts, "Hunters games back" found backwards strikeouts, "when does the season start"
+   offered 8-strikeout starts. A whole word is no longer finished (`WHOLE_WORDS` in finderParse.ts).
+   New readings: a team's leader ("who leads the Hunters in HR", "Queens top hitter"), two teams
+   compared ("Hunters or Queens more HR"), Opening Day, a team's record and games back, the best
+   and worst team, a player's longest streak, the best hitter or pitcher in a split (OPS), a
+   player's stats in a split or a season high, the fastest player (baserunning runs), and rows that
+   say the league does not record injuries, coaches or salaries. Page words for the final, the
+   bracket, the combine and the draft application.
+   **Open:** "Whitmore best game" (Run value's best games by WPA could answer it), "fewest errors",
+   "worst hitter" (left out on purpose), "fastest pitcher" (no velocity until TrackMan), "Whitmore
+   home road splits", "batting average leaders min 30 AB", and a team's leader in MLB's box.
 
 **Phase 3.** Voice on phones, through the same parser; the lit row's page preloaded so Enter is
 instant; 50ms of work a key at 4x CPU in all three engines.

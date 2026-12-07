@@ -12,7 +12,7 @@
 
 import { finderSpanMonth, describeFinderConditions, describeFinderCuts, describeFinderQuery, displayFinderValue, finderCutsOf, finderFields, hasFinderCut, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
 import { parseLineupSpot } from './league/lineupSpot'
-import { bareStatText, parseClubPage, parseListAsk, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
+import { bareStatText, parseClubPage, parseListAsk, parseTeamLeaderText, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
 import { MLB_FINDER_CLUBS, mlbFinderHref } from './mlb/finderLink'
 import { CURRENT_SEASON, HITTING_STAT_DEFS, PITCHING_STAT_DEFS, TEAM_ABBR } from './mlb/constants'
 import { MLB_GLOSSARY_PAGE, mlbClubById, mlbTeamPath, mlbUrlFor } from './mlb/routes'
@@ -597,7 +597,27 @@ export function leaderSuggestions(section: FinderSection, text: string, opts: Le
     return [{ key: `leader-${href}`, title: leaderTitle(p), subtitle, side: sideLabel, span, href, parsed: p, ask }]
   })
   // "most strikeouts" ranks the pitchers and the batters: "Most strikeouts by a pitcher", "by a batter".
-  return distinctTitles(rows, r => [r.parsed.side === 'pitching' ? 'by a pitcher' : r.parsed.side === 'hitting' ? 'by a batter' : ''])
+  return distinctTitles([...rows, ...teamLeaderRows(section, text, opts)],
+    r => [r.parsed.side === 'pitching' ? 'by a pitcher' : r.parsed.side === 'hitting' ? 'by a batter' : ''])
+}
+
+/** "Who leads the Hunters in hr", "Heights ERA leader", "Queens top hitter": the players board cut to
+ *  one team (`team=`, as the lists read it) and sorted on the stat. WPBL's alone: MLB's board has no
+ *  team in its address. */
+function teamLeaderRows(section: FinderSection, text: string, opts: LeaderOptions): LeaderSuggestion[] {
+  if (section !== 'wpbl') return []
+  return parseTeamLeaderText(text, WPBL_FINDER_CLUBS).flatMap(({ leader: p, teamId }) => {
+    const sort = BOARD_COLUMNS[section][p.side][p.field]
+    const base = leaderHref(section, p, opts)
+    if (!base || !sort) return []
+    const url = new URL(base, 'https://x')
+    url.searchParams.set('team', teamId.toLowerCase())
+    const href = `${url.pathname}?${url.searchParams}`
+    const span = `${p.season ?? 'This season'}${p.post ? ' playoffs' : ''}`
+    const sideLabel = p.side === 'pitching' ? 'Pitching' : p.side === 'overall' ? 'Overall' : 'Hitting'
+    const ask = { side: p.side, sort, dir: p.dir, season: p.season, career: p.career, teamId, ...(p.post ? { post: true } : {}) }
+    return [{ key: `leader-${href}`, title: `${leaderTitle(p)}, ${clubFullName(section, teamId) ?? teamId}`, subtitle: [sideLabel, span].join(' · '), side: sideLabel, span, href, parsed: p, ask }]
+  })
 }
 
 export interface TeamRankSuggestion {
@@ -641,7 +661,7 @@ function teamLobRow(section: FinderSection, text: string): TeamRankSuggestion | 
 export function teamRankSuggestions(section: FinderSection, text: string): TeamRankSuggestion[] {
   const lob = teamLobRow(section, text)
   if (lob) return [lob]
-  const rows = parseTeamRankText(text, sectionClubs(section)).flatMap(({ leader: p, clubIds }) => {
+  const rows = parseTeamRankText(text, sectionClubs(section)).flatMap(({ leader: p, clubIds, pair }) => {
     const side = p.side as FinderSide
     const sort = BOARD_COLUMNS[section][side][p.field]
     if (!sort || (section === 'mlb' && !MLB_TEAM_SORTS[side].has(sort))) return []
@@ -660,8 +680,10 @@ export function teamRankSuggestions(section: FinderSection, text: string): TeamR
     const ranked = leaderTitle(p)
     // "Lowest ERA" names the ranking; with a team named, the stat alone is the question.
     const stat = ranked.replace(/^(Most|Fewest|Highest|Lowest) /, '')
-    const title = club ? `${club} team ${stat}` : `${ranked} by a team`
-    return [{ key: `team-rank-${href}-${club ?? ''}`, title, subtitle, href, side }]
+    // Two teams compared: the board ranks all of them, with the two asked about in it.
+    const both = pair ? clubIds.map(id => clubFullName(section, id) ?? id) : null
+    const title = both ? `${both[0]} or ${both[1]}: ${stat}` : club ? `${club} team ${stat}` : `${ranked} by a team`
+    return [{ key: `team-rank-${href}-${both ? both.join('-') : club ?? ''}`, title, subtitle, href, side }]
   })
   return distinctTitles(rows, r => [r.side === 'pitching' ? 'pitching' : 'hitting'], (t, q) => `${t} (${q})`)
     .map(({ side: _side, ...row }) => row)
@@ -750,6 +772,9 @@ const BEST_BOARDS: Record<FinderSide, Record<string, { key: string; label: strin
  * first, so the record is its first row. Before the Find half, a record no card keeps ("most walks
  * in a game") offered nothing at all (Nov 10, 2026 probe).
  */
+/** The fields that are 0 or 1 in any one game, so a one-game record of them is everyone tied at 1. */
+const ONCE_A_GAME: ReadonlySet<string> = new Set(['g', 'gs', 'gp', 'gf', 'cg', 'sho', 'w', 'l', 'sv', 'hld', 'bs', 'qs'])
+
 export function recordSuggestions(section: FinderSection, text: string): RecordSuggestion[] {
   // A stat typed bare is the season's most only when Find has no reading of its own.
   if (bareStatText(text) && finderSuggestions(section, text).length) return []
@@ -783,6 +808,8 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     .filter(r => r.side !== 'fielding' || section === 'wpbl')
     // MLB's Find and Bests are one season at a time, so a record ever is no row there.
     .filter(r => !r.every || section === 'wpbl')
+    // A game counts once in a game: "most games started" offered "in a game, Record 1 · 60 tied".
+    .filter(r => r.per !== 'game' || !ONCE_A_GAME.has(r.field))
   const found: (RecordSuggestion & { who?: string })[] = [...outings, ...read.flatMap(r => {
     // FIND BEFORE BESTS. A record asked for is a night, and the Find reading answers in the row
     // ("Record 3 · Kelsie Whitmore, Aug 3") and opens that night's box score when one game holds it
@@ -1073,6 +1100,11 @@ const UNRECORDED: readonly { key: string; title: string; re: RegExp; typed: stri
   // Never "heights" alone: that is New York's team.
   { key: 'attendance', title: 'Attendance', re: /(?<![a-z])(?:attendance|crowds?(?:\s+sizes?)?|(?:how\s+many\s+)?fans\s+(?:came|attended|at\s+(?:the\s+)?games?))(?![a-z])/, typed: 'attendance' },
   { key: 'height', title: 'Player heights', re: /(?<![a-z])(?:tallest|how\s+tall|player\s+heights?|heights?\s+of\s+(?:the\s+)?players)(?![a-z])/, typed: 'tallest player' },
+  // Nor the people around the players (Dec 6, 2026 probe): "injuries" opened MLB's Roster moves, and
+  // "hunters coach" and "whitmore salary" missed or answered the player's stat line.
+  { key: 'injuries', title: 'Injuries', re: /(?<![a-z])(?:injur(?:y|ies|ed)|injured\s+list)(?![a-z])/, typed: 'injuries' },
+  { key: 'staff', title: 'Coaches and managers', re: /(?<![a-z])(?:coach(?:es|ing)?(?:\s+staff)?|managers?|manager\s+of)(?![a-z])/, typed: 'coaches' },
+  { key: 'pay', title: 'Salaries and contracts', re: /(?<![a-z])(?:salar(?:y|ies)|contracts?|paid|pay|wages?)(?![a-z])/, typed: 'salaries' },
   { key: 'college', title: 'Colleges', re: /(?<![a-z])(?:colleges?|universit(?:y|ies)|went\s+to\s+school|alma\s+maters?|ncaa)(?![a-z])/, typed: 'college players' },
 ]
 

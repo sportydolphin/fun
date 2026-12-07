@@ -70,7 +70,11 @@ export interface CompareRow {
 
 /** A ranking typed in the box, in the section's own stats-table terms: `sort` is the column key
  *  the row's link sorts on, so the peek ranks exactly what the link opens. */
-export interface LeaderAsk { side: RankSide; sort: string; dir: 'asc' | 'desc' | null; season: number | null; career: boolean; post?: boolean }
+export interface LeaderAsk {
+  side: RankSide; sort: string; dir: 'asc' | 'desc' | null; season: number | null; career: boolean; post?: boolean
+  /** One team's players only ("Heights ERA leader"), WPBL's. */
+  teamId?: string
+}
 
 /** Who leads a ranking, as the stats table would put them first. `others` is how many share the
  *  lead on the number as printed. */

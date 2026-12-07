@@ -114,6 +114,21 @@ function findNames(words: string[], raw: string[], roster: readonly RosterPlayer
   return taken.sort((a, b) => a.from - b.from)
 }
 
+// WORDS AROUND A PLAYER'S QUESTION THAT ASK NOTHING (Dec 6, 2026 probe of the live box). "Whitmore
+// stats vs RHP" dropped the split, "Whitmore stats at home" answered steals of home, and "how did
+// Whitmore do vs Sato" found nothing, where each without the extra words answers. "Season high" and
+// "career high" are the most in one game, as `normalize` reads them for the rankings.
+const PLAYER_FILLER = /(?<![a-z])(?:stats?|statistics|numbers|stat\s+line|splits?)(?![a-z])/g
+const HOW_DID = /^\s*how\s+(?:did|does|do|has|have|is|was)\s+(.+?)\s+(?:do|did|done|doing|hit|hitting|fare|fared|pitch|pitched)(?=\s|$)/
+export function askedOfPlayer(text: string): string {
+  let t = text.trim().replace(/\?+$/, '').replace(HOW_DID, '$1')
+  const kept = t.replace(PLAYER_FILLER, ' ').replace(/\s+/g, ' ').trim()
+  // The filler goes only from a longer question: "Whitmore stats" alone is the player's line.
+  if (kept.split(' ').length >= 2) t = kept
+  return t.replace(/(?<![a-z])(season|career)[\s-]+(?:highs?|bests?)\s+(?:in\s+|for\s+)?([a-z][a-z ]*?)\s*$/i,
+    (_m: string, span: string, stat: string) => `most ${stat} in a game${span.toLowerCase() === 'career' ? ' ever' : ''}`)
+}
+
 /**
  * Every reading of `text` as a Find question about named players, best first, or an empty list when
  * it names none, or names one with nothing asked about them (a plain name is the name search's).
@@ -122,7 +137,7 @@ export function parsePlayerQuestion(
   text: string, roster: readonly RosterPlayer[], clubs: readonly FinderClubAlias[],
   sides: readonly FinderBoardSide[], opts: { plays?: boolean; regulationInnings?: number } = {},
 ): PlayerQuestion[] {
-  const raw = text.trim().split(/\s+/).filter(Boolean)
+  const raw = askedOfPlayer(text).split(/\s+/).filter(Boolean)
   const words = raw.map(w => foldName(w))
   const clubWords = new Set(clubs.flatMap(c => c.names.flatMap(n => foldName(n).split(' '))))
   const spans = findNames(words, raw, roster, clubWords)

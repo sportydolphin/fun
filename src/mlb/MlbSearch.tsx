@@ -227,6 +227,12 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
         const scores = `${MLB_VIEW_PATHS.scores}?date=${q.date}`
         const none = { title: 'No games', subtitle: shortDay(q.date), href: scores, note: true }
         try {
+          if (q.day === 'opening') {
+            const opener = await fetchNextOpeningDay(CURRENT_SEASON)
+            return [opener
+              ? { title: `Opening Day ${opener.slice(0, 4)}`, subtitle: shortDay(opener), href: `${MLB_VIEW_PATHS.scores}?date=${opener}`, note: true }
+              : { title: `Opening Day ${CURRENT_SEASON + 1}`, subtitle: 'Date not announced', href: scores, note: true }]
+          }
           const all = await fetchDayGames(q.date)
           if (all.length) {
             const rank = (g: { state: string }) => (g.state === 'live' ? 0 : 1)
