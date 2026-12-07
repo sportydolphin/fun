@@ -1,4 +1,4 @@
-import { FINDER_STRETCH_MAX, finderFields, finderStretchBar, finderLowerBetter, parseFinderValue, PA_CUT_KEYS, PA_SEASON_KEYS, SITUATION_KEYS } from './finder'
+import { FINDER_STRETCH_MAX, finderFields, finderStretchBar, finderLowerBetter, parseFinderValue, PA_CUT_KEYS, PA_SEASON_KEYS, PIT_OPP_KEYS, PIT_PA_SEASON_KEYS, pitchingEraCut, pitchingPaSeasonKey, SITUATION_KEYS } from './finder'
 import type { FinderBoardSide, FinderCondition, FinderOp, FinderPer, FinderQuery, FinderSide, FinderVenue } from './finder'
 import { editDistance } from '../lib/fuzzyName'
 import type { PlayerPart } from '../lib/playerParts'
@@ -208,6 +208,12 @@ add({ fielding: 'pb' }, 'passed balls', 'passed ball', 'pb')
 add({ fielding: 'sba' }, 'stolen bases allowed', 'steals allowed', 'sba')
 add({ fielding: 'ci' }, 'catchers interference', 'catcher interference', 'ci')
 add({ fielding: 'fpct' }, 'fielding percentage', 'fielding pct', 'fielding average', 'fpct')
+// What hitters did against a pitcher, which only a season summed from the trips can say (`PIT_OPP_FIELDS`
+// in finder.ts): "ops against with risp", "baa vs lefties".
+add({ pitching: 'oavg' }, 'batting average against', 'average against', 'avg against', 'baa', 'opponent average', 'opponents average', 'opp avg', 'oavg')
+add({ pitching: 'oobp' }, 'on base percentage against', 'obp against', 'opponent obp', 'opponents obp', 'opp obp')
+add({ pitching: 'oslg' }, 'slugging against', 'slugging percentage against', 'slg against', 'opponent slg', 'opponents slg', 'opp slg')
+add({ pitching: 'oops' }, 'ops against', 'ops allowed', 'opponent ops', 'opponents ops', 'opp ops')
 
 // Longest first, so "runs batted in" is read before "runs" and "hit by pitch" before "hit".
 const STAT_PHRASES = Object.keys(STAT_ALIASES).sort((a, b) => b.length - a.length)
@@ -566,7 +572,7 @@ const LAST_GAMES = new RegExp(`(?<![a-z])(?:in\\s+)?(?:(?:the|their|her|his)\\s+
 const LAST_BARE = /(?<![a-z])(?:last|past)\s+(\d{1,2})(?![a-z0-9])/g
 // "vs lefties", "against left-handed pitching", "off LHP", "vs left-handed batters". Batters make it
 // a pitcher's question.
-const HAND_PHRASE = /(?<![a-z])(?:vs|versus|against|off|facing|from|of)\s+(?:(?:a|the)\s+)?(?:(left|right)[\s-]?hand(?:ed|ers?)?(?:\s+(pitchers?|pitching|throwers?|starters?|batters?|hitters?|hitting))?|(lefties|lefty|lefthanders?|southpaws?|lhps?|righties|righty|righthanders?|rhps?))(?![a-z])/g
+const HAND_PHRASE = /(?<![a-z])(?:vs|versus|against|off|facing|from|of)\s+(?:(?:a|the)\s+)?(?:(left|right)[\s-]?hand(?:ed|ers?)?(?:\s+(pitchers?|pitching|throwers?|starters?|batters?|hitters?|hitting))?|(lefties|lefty|lefthanders?|southpaws?|lhps?|righties|righty|righthanders?|rhps?|(?:l|r)hbs?))(?![a-z])/g
 
 // A GAME THAT WENT TO EXTRAS, as against a play made in extras. "Extra inning games", "games that went
 // to extras" and "extra inning wins" are the whole game (`FinderQuery.extra`); "in extras" beside a play
@@ -607,9 +613,9 @@ function takeCuts(rest: string): { rest: string; cuts: Cuts; batters: boolean } 
   let batters = false
   const blank = (m: string) => ' '.repeat(m.length)
   rest = rest.replace(HAND_PHRASE, (m: string, side?: string, who?: string, word?: string) => {
-    const left = side ? side === 'left' : /^(?:left|lhp|south)/.test(word ?? '')
+    const left = side ? side === 'left' : /^(?:left|lh|south)/.test(word ?? '')
     cuts.hand = left ? 'L' : 'R'
-    if (who && /^(?:batter|hitter)/.test(who)) batters = true
+    if ((who && /^(?:batter|hitter)/.test(who)) || /^[lr]hb/.test(word ?? '')) batters = true
     return blank(m)
   })
   for (const { re, cut } of SPAN_PHRASES) {
@@ -1141,7 +1147,7 @@ function statWordFor(w: string): string {
   return out
 }
 
-const RATE_FIELDS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'fpct'])
+const RATE_FIELDS = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'fpct', 'oavg', 'oobp', 'oslg', 'oops'])
 
 /** The number a match carried, in the field's own unit once the side is known: innings in outs
  *  ("6.2" is 20), a rate in its last printed digit (".300" is 300), which is why the raw text is
@@ -2420,7 +2426,7 @@ export interface ParsedScopedRank {
   situation?: FinderCondition[]
   /** A rate over a cut is a few dozen plate appearances at most, so the season's bar would leave
    *  almost nobody; a smaller one of its own goes beside it, as a condition the board shows. */
-  bar?: { field: 'pa' | 'ip'; value: number }
+  bar?: { field: 'pa' | 'ip' | 'bf'; value: number }
   /** Teams ranked rather than players ("team avg with 2 outs", "two out runs"): `FinderQuery.byClub`. */
   byClub?: boolean
   /** The end of the stat asked for when it is not the good one: "lowest avg with RISP" is `asc`. */
@@ -2465,10 +2471,13 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   if (cuts.stretch && (cuts.hand || situated || byClub)) return []
   const placed = takeVenue(sit.rest, 'any')
   const clubbed = takeClubs(placed.rest, clubs, placed.venue)
+  const left = clubbed.rest.replace(SEASON_WORDS, ' ')
+  // OPS AGAINST AND ITS KIN need no cut ("lowest ops against", "baa leaders"): only a pitcher's season
+  // summed from the trips can say them (`PIT_OPP_FIELDS`), so the Stats board has no column for them.
+  const against = plays && !byClub && parseLeaderText(left).some(p => p.side === 'pitching' && PIT_OPP_KEYS.has(p.field))
   // A team's whole season with no cut is the Team stats board's (`parseTeamRankText`), all but its
   // two-out runs, which no box score has.
-  if (clubbed.oppIds[0] == null && clubbed.venue === 'any' && !narrowed && !twoOut) return []
-  const left = clubbed.rest.replace(SEASON_WORDS, ' ')
+  if (clubbed.oppIds[0] == null && clubbed.venue === 'any' && !narrowed && !twoOut && !against) return []
   if (twoOut) {
     // Nothing else may be asked beside it: "two out runs and hits" is some other question.
     // The fewest is a ranking the board's order cannot give from "at least one".
@@ -2488,24 +2497,37 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   const named = clubbed.teamIds.filter((t): t is string => t != null)
   const bare = named.length > 0 && clubbed.oppIds[0] == null && (!!cuts.hand || situated)
     && !left.split(/[^a-z0-9]+/).some(w => w && !FILLER.has(w) && !LEADER_FILLER.has(w) && !HITTING_HINTS.includes(w))
-  const leaders: ParsedLeader[] = bare ? [{ side: 'hitting', field: 'ops', dir: null, season: null, career: false }] : parseLeaderText(left)
+  // A pitcher's runs in a situation are the batter's who reached, not the runner's who was there, so
+  // "era with risp" is answered by the line pitchers held hitters to (`pitchingEraCut`).
+  const noRuns = situated && !pitchingEraCut(sit.conditions)
+  const leaders: ParsedLeader[] = (bare ? [{ side: 'hitting', field: 'ops', dir: null, season: null, career: false } as ParsedLeader] : parseLeaderText(left))
+    .map(p => (p.side === 'pitching' && noRuns && !pitchingPaSeasonKey(p.field, sit.conditions) && PIT_PA_SEASON_KEYS.has(p.field)
+      ? { ...p, field: 'oops' } : p))
   const read = leaders
     // The other end of a count is everyone who never did it, whom a season of at least one leaves
     // out, so only a rate is asked lowest first ("lowest avg with RISP", "highest ERA vs LHP").
     .filter(p => !p.career && p.season == null && p.side !== 'overall'
       && (p.dir == null || p.dir === naturalOrder(p.side as FinderSide, p.field) || RATE_FIELDS.has(p.field)))
-    // Only a hitter's season is summed by the arm or the situation (`seasonFromPas`), and only what a
-    // plate appearance says: no runs scored or steals, which would come out zero for everyone.
-    .filter(p => (!cuts.hand && !situated) || (p.side === 'hitting' && !cut.batters && PA_SEASON_KEYS.has(p.field)))
+    // A season cut by the arm or the situation is summed from the plate appearances (`seasonFromPas`),
+    // and holds only what a trip says: a hitter's no runs scored or steals, which would come out zero
+    // for everyone, and a pitcher's no decisions. "vs left-handed batters" is only ever a pitcher's.
+    .filter(p => (!cuts.hand && !situated)
+      || (p.side === 'hitting' && !cut.batters && PA_SEASON_KEYS.has(p.field))
+      || (p.side === 'pitching' && pitchingPaSeasonKey(p.field, sit.conditions)))
     // A count in a situation with no word for a ranking is its plays ("hits with risp", "bases loaded
     // walks"), which the plate-appearance reading answers; a rate there, or "most", is the leaders.
     // A team's count is a ranking either way: "team hits with risp" asks which team has the most.
     .filter(p => !situated || byClub || RATE_FIELDS.has(p.field) || p.dir != null)
-    .filter(p => !byClub || p.side === 'hitting')
+    // A team's staff is summed from the trips too (`seasonFromPas`), in an arm or a situation only:
+    // its whole season, at home or against one team is the Team stats board's.
+    .filter(p => !byClub || p.side === 'hitting' || ((!!cuts.hand || situated) && pitchingPaSeasonKey(p.field, sit.conditions)))
     .filter(p => finderFields(p.side as FinderSide, 'season', true, byClub).some(f => f.key === p.field && f.key !== 'g'))
-  // A team's own line in the cut, beside its hitters, where the plays are read to sum it.
-  const grains = bare && plays ? [true, false] : [byClub]
-  return read.filter(p => p.side === read[0].side).flatMap(p => grains.flatMap(byClub => clubbed.teamIds.flatMap(teamId => clubbed.oppIds.flatMap(oppId =>
+  // A team's own line in the cut, beside its hitters, where the plays are read to sum it. A team's
+  // pitching stat in an arm or a situation ("Hunters era vs lefties") is its staff's first, then its
+  // pitchers ranked.
+  const staff = plays && !byClub && named.length > 0 && clubbed.oppIds[0] == null && (!!cuts.hand || situated)
+  const grainsOf = (p: ParsedLeader) => (bare && plays) || (staff && p.side === 'pitching') ? [true, false] : [byClub]
+  return read.filter(p => p.side === read[0].side).flatMap(p => grainsOf(p).flatMap(byClub => clubbed.teamIds.flatMap(teamId => clubbed.oppIds.flatMap(oppId =>
     (teamId && teamId === oppId ? [] : [{
       side: p.side as FinderSide, field: p.field, teamId, oppId, venue: clubbed.venue, season: year.season, ...cuts,
       ...(situated ? { situation: sit.conditions } : {}),
@@ -2516,7 +2538,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
       // times in any cut, so its rate needs no bar.
       // A stretch's is the engine's own, so many a game of it (`finderStretchBar`).
       ...(RATE_FIELDS.has(p.field) && !byClub ? { bar: cuts.stretch ? finderStretchBar(p.side as FinderSide, cuts.stretch)
-        : p.side === 'pitching' ? { field: 'ip' as const, value: 15 } : { field: 'pa' as const, value: 10 } } : {}),
+        : p.side === 'pitching' ? (noRuns ? { field: 'bf' as const, value: 10 } : { field: 'ip' as const, value: 15 }) : { field: 'pa' as const, value: 10 } } : {}),
     }])))))
 }
 

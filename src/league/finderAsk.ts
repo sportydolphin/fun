@@ -32,7 +32,8 @@ export function inningRecord(text: string): { text: string; stat: string } | nul
   return m ? { text: `1+ ${m[1]} in an inning`, stat: m[1] } : null
 }
 
-const CLUB_RATES = new Set(['avg', 'obp', 'slg', 'ops'])
+// A team's rates, at the plate and (a staff's, summed from the trips) on the mound.
+const CLUB_RATES = new Set(['avg', 'obp', 'slg', 'ops', 'era', 'whip', 'oavg', 'oobp', 'oslg', 'oops'])
 
 /**
  * "avg vs lefties", "hr vs boston", "era at home": the season grain asking for every season that

@@ -233,8 +233,9 @@ export default function WpblFindView({
   const clubFieldInnings = useMemo(
     () => (askFielders && plays && fielders && query.byClub ? clubFieldingInningLines(cut(plays), games, fielders) : undefined),
     [askFielders, plays, fielders, query.byClub, cut, games])
-  // A team's game, and a team's half-inning at the plate or (asked so) in the field: rows are teams.
-  const clubRows = query.per === 'club' || clubSeason || (query.per === 'inning' && (side === 'hitting' || (side === 'fielding' && !!query.byClub)))
+  // A team's game, its season (asked so), and a team's half-inning at the plate or (asked so) in the
+  // field: rows are teams.
+  const clubRows = query.per === 'club' || (query.per === 'season' && !!query.byClub && side !== 'fielding') || (query.per === 'inning' && (side === 'hitting' || (side === 'fielding' && !!query.byClub)))
   // THE NICKNAME, NOT THE FULL NAME: every name column here steps a name down the way it does a
   // person's, so "Los Angeles Queens" came out "L. Queens", which reads as a player. One word has no
   // stage to step to, and four teams never share a nickname.

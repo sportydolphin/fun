@@ -644,7 +644,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
           <Box component="tr">
             <Box component="th" scope="col" sx={{ ...headSx, ...pinnedSx, zIndex: 3, textAlign: 'left' }}>
               {ranked && <Box component="span" sx={{ ...rankSx, fontSize: 'inherit', color: 'inherit' }}>#</Box>}
-              <Box component="span" sx={{ pl: ranked ? 0.5 : 0 }}>{clubRow ? 'CLUB' : 'PLAYER'}</Box>
+              <Box component="span" sx={{ pl: ranked ? 0.5 : 0 }}>{clubRow ? 'TEAM' : 'PLAYER'}</Box>
             </Box>
             {yearCol && plainHead('YEAR', { ...wideOnly, width: `${YEAR_COL_REM}rem` })}
             {!season && sortHead('date', 'GAME', 'Sort by date', { ...wideOnly, textAlign: 'left', width: `${gameRem}rem` })}
@@ -744,7 +744,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
 /** Who a row is, for the counts: a player on every side, and a team on Hitting by the inning, where
  *  a row is a team's half-inning at the plate. */
 function whoFor(side: FinderBoardSide, per: FinderPer, byClub = false): [string, string] {
-  if (per === 'club' || (per === 'season' && side === 'hitting' && byClub)
+  if (per === 'club' || (per === 'season' && side !== 'fielding' && byClub)
     || (per === 'inning' && (side === 'hitting' || (side === 'fielding' && byClub)))) return ['team', 'teams']
   return side === 'pitching' ? ['pitcher', 'pitchers'] : side === 'fielding' ? ['fielder', 'fielders'] : ['hitter', 'hitters']
 }
@@ -1047,7 +1047,15 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   // WHAT EACH COLUMN IS. "R2", "RS" and "ON" are this board's own, and a header's `title` never shows
   // on a touchscreen, where the phone row leads with one of them ("3 RS"). One key per table, as a
   // definition behind the card's InfoDot, rather than a dot on every header.
-  const columnKey = finderColumns(side, query).map(c => `${c.unit}: ${c.label}`).join(' · ')
+  const columns = finderColumns(side, query)
+  const columnKey = columns.map(c => `${c.unit}: ${c.label}`).join(' · ')
+  // AN ERA BY THE BATTER'S SIDE OR THE INNING is summed from the trips, each run charged to the one
+  // its runner reached on (`chargeRuns`), which is not where a reader would guess it lands: a run
+  // driven in by a right-handed batter off a runner who walked as a lefty counts against lefties.
+  // Said in the same dot, so the card's head is the same box loading and loaded.
+  const eraCut = side === 'pitching' && query.per === 'season' && columns.some(c => c.key === 'era')
+    && (!!query.hand || query.conditions.some(c => c.field === 'inn'))
+  const columnInfo = eraCut ? [columnKey, `ERA ${query.hand ? `vs ${query.hand === 'L' ? 'left' : 'right'}-handed batters` : 'by inning'}: runs count against the batter who reached base.`] : columnKey
   const tableOn = `@container finder-main (min-width: ${tableRem}rem)`
   const besideRem = tableRem + PANE_GAP_REM + TALLY_REM
   const tallyBeside = `@container finder-main (min-width: ${besideRem}rem)`
@@ -1170,11 +1178,12 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   // THE SECOND "BY" SWITCH, where the grain has both: fielding by the inning is a fielder's or a
   // team's (the log places most plays on a fielder, and a team's half counts every one), and a season
   // at the plate is a player's or a team's (a team's carries its two-out runs, which no player's can).
+  // A season pitched is a staff's too, where the plays are read to sum it from the trips.
   const byClub = side === 'fielding' && query.per === 'inning'
     ? { label: 'Innings by', options: [{ value: 'fielder', label: 'Fielders' }, { value: 'club', label: 'Teams' }], value: query.byClub ? 'club' : 'fielder',
       pick: (v: string) => onQuery({ ...query, byClub: v === 'club', playerId: v === 'club' ? null : query.playerId,
         conditions: v === 'club' ? query.conditions.filter(c => c.field !== 'pos') : query.conditions }) }
-    : side === 'hitting' && query.per === 'season'
+    : query.per === 'season' && (side === 'hitting' || (side === 'pitching' && plays))
       ? { label: 'Seasons by', options: [{ value: 'player', label: 'Players' }, { value: 'club', label: 'Teams' }], value: query.byClub ? 'club' : 'player',
         pick: (v: string) => onQuery({ ...query, byClub: v === 'club', playerId: v === 'club' ? null : query.playerId,
           conditions: conditionsForPer(side, 'season', query.conditions, plays, v === 'club') }) }
@@ -1289,7 +1298,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
           }}>
             {/* A no-break space while loading: a plain one collapses, and the line with it. */}
             <SectionCard frameless title={season ? 'Matching seasons' : `Matching ${noun[1]}`} subtitle={loading ? String.fromCharCode(160) : summary}
-              titleAdornment={<InfoDot label="Columns" text={columnKey} />}>
+              titleAdornment={<InfoDot label="Columns" text={columnInfo} />}>
               {!loading && qualifier && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, pb: 1 }}>
                   <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>{qualifier.label}</Typography>

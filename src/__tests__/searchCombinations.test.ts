@@ -51,9 +51,10 @@ const DIRECTIONS: (Part & { low: boolean })[] = [
   { typed: 'lowest', says: /Lowest|Fewest/, low: true },
 ]
 type CutKind = 'arm' | 'situation' | 'inning' | 'place' | 'span' | 'last' | 'opponent'
-const CUTS: Record<FinderSection, (Part & { kind: CutKind })[]> = {
+// A pitcher faces the batter's side: "era vs lefties", which "vs lhp" is not.
+const CUTS: Record<FinderSection, (Part & { kind: CutKind; pitching?: Part })[]> = {
   wpbl: [
-    { typed: 'vs lhp', says: /vs LHP|left-handed pitch/, kind: 'arm' },
+    { typed: 'vs lhp', says: /vs LHP|left-handed pitch/, kind: 'arm', pitching: { typed: 'vs lefties', says: /vs left-handed batters/ } },
     { typed: 'with risp', says: /with RISP|runner in scoring position/i, kind: 'situation' },
     { typed: 'with 2 outs', says: /with 2 outs|2 out/i, kind: 'situation' },
     { typed: 'in the 9th', says: /in the 9th|9th inning/i, kind: 'inning' },
@@ -86,7 +87,6 @@ function unsupported({ section, subject, stat, dir, cut }: Combo): string | null
   if (section === 'mlb' && !stat.typed && subject.kind === 'team' && cut.kind === 'opponent') return 'two MLB teams with nothing asked are their latest and next game, which the game lookup answers'
   // A team's place, month, last games or opponent is its record ("Hunters at home"), which no stat narrows.
   if (!stat.typed && subject.kind === 'team' && ['place', 'span', 'last', 'opponent'].includes(cut.kind)) return null
-  if (stat.pitching && (cut.kind === 'arm' || cut.kind === 'situation' || cut.kind === 'inning')) return "a pitcher's season is not summed by the batter's side, a situation or an inning yet"
   if (dir.low && !stat.rate) return 'the fewest of a count is everyone who never did it, whom a season of at least one leaves out'
   return null
 }
@@ -105,15 +105,23 @@ function titles(section: FinderSection, t: string): string[] {
 
 const combos: Combo[] = (['wpbl', 'mlb'] as const).flatMap(section => SUBJECTS[section].flatMap(subject => STATS.flatMap(stat =>
   DIRECTIONS.flatMap(dir => CUTS[section].map(cut => ({ section, subject, stat, dir, cut }))))))
-const who = ({ subject, stat }: Combo): Part => (stat.pitching && subject.pitcher) || subject
-const typed = (c: Combo) => [c.dir.typed, who(c).typed, c.stat.typed, c.cut.typed].filter(Boolean).join(' ')
+// One team's pitching stat in an arm, a situation or an inning is its staff's own line, a team row
+// ("Boston Hunters ERA vs left-handed batters" on Find's Teams), where no direction ranks it.
+const staff = ({ subject, stat, dir, cut }: Combo): boolean => !!stat.pitching && subject.kind === 'team' && !dir.typed
+  && (cut.kind === 'arm' || cut.kind === 'situation' || cut.kind === 'inning')
+const who = (c: Combo): Part => (staff(c) ? { typed: c.subject.typed, says: /^Boston Hunters .* · Find · Teams/ }
+  : (c.stat.pitching && c.subject.pitcher) || c.subject)
+const cutOf = ({ stat, cut }: Combo): Part => (stat.pitching && cut.pitching) || cut
+// A pitcher's runs in a situation mean nothing, so "era with risp" is the OPS held to there.
+const statOf = ({ stat, cut }: Combo): Part => (stat.pitching && cut.kind === 'situation' ? { typed: stat.typed, says: /OPS against/ } : stat)
+const typed = (c: Combo) => [c.dir.typed, who(c).typed, c.stat.typed, cutOf(c).typed].filter(Boolean).join(' ')
 
 describe('every narrowing against every other', () => {
   for (const c of combos) {
     if (unsupported(c)) continue
     const t = typed(c)
     it(`${c.section}: "${t}" has a row that says all of it`, () => {
-      const said = [who(c), c.stat, c.dir, c.cut].map(p => p.says)
+      const said = [who(c), statOf(c), c.dir, cutOf(c)].map(p => p.says)
       const found = titles(c.section, t)
       expect(found.some(title => said.every(re => re.test(title))), `${t}: ${JSON.stringify(found)}`).toBe(true)
     })

@@ -210,6 +210,19 @@ const HAND = [
   T('zzzz', null, 'nonsense'),
   T('lbprc', null, 'nonsense'),
 
+  // A pitcher's season by the batter's side or the inning, and the OPS held to in a situation (Dec 2026).
+  T('era vs lefties', /Lowest ERA vs left-handed batters/, 'split: pitcher'),
+  T('era in the 7th', /Lowest ERA in the 7th/, 'split: pitcher'),
+  T('era with risp', /Lowest OPS against with RISP/, 'split: pitcher'),
+  T('schroder era vs lefties', /Alli Schroder ERA vs left-handed batters/, 'split: pitcher'),
+  T('whitmore era vs righties', /Kelsie Whitmore ERA vs right-handed batters/, 'split: pitcher'),
+  T('lowest ops against', /Lowest OPS against/, 'split: pitcher'),
+  T('baa leaders', /Lowest batting average against/, 'split: pitcher'),
+  T('ops against 2026', /Lowest OPS against 2026/, 'split: pitcher'),
+  T('hunters era vs lefties', /Boston Hunters ERA vs left-handed batters/, 'split: team pitching'),
+  T('team era vs lefties', /Lowest ERA vs left-handed batters by a team/, 'split: team pitching'),
+  T('team ops against with risp', /Lowest OPS against with RISP by a team/, 'split: team pitching'),
+
   // The Dec 6, 2026 probe of 258 phrasings: words that opened a player whose name held them, the
   // innings record for a question about time, or nothing, though the site holds the answer.
   T('compare whitmore sato', /^compare \| Kelsie Whitmore vs Ayami Sato/i, 'probe: compare'),

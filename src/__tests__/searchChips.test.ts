@@ -56,11 +56,12 @@ describe('how the question is counted', () => {
     expect(chips.filter(c => c.mode).map(c => c.key)).toEqual(['side', 'grain'])
     expect(chips.slice(0, 2).every(c => c.mode)).toBe(true)
   })
-  it('a count only a plate appearance has leaves the grain nothing to switch to', () => {
+  it('a count only a plate appearance has switches only to the season summed from those trips', () => {
+    // A pitcher's season is summed from the trips too since Dec 2026, so "strikeouts on 3-2" ranks
+    // pitchers by them; no game or inning line knows the count.
     const grain = chipsOf('strikeouts on 3-2').find(c => c.key === 'grain')!
     expect(grain.face).toBe('PAs')
-    expect(grain.fixed).toBe(true)
-    expect(grain.options().filter(o => !o.on)).toEqual([])
+    expect(grain.options().filter(o => !o.on).map(o => o.label)).toEqual(['Seasons'])
     expect(chipsOf('3 hits at home').find(c => c.key === 'grain')!.fixed).toBe(false)
   })
   it("offers Find's grains in Find's order, a team's game only with no player and no arm", () => {
