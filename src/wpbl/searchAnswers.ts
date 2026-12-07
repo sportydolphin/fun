@@ -18,7 +18,7 @@
 // Loaded by WpblApp on the first answer asked for, so none of this is in the section's first chunk.
 
 import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
-import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
+import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, seasonClubs, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
@@ -54,6 +54,10 @@ export interface WpblBoard {
   qual: ReturnType<typeof wpblQualifiers>
   /** The whole league's regular-season line, the one the plus columns are measured against. */
   league: WpblLeagueLine
+  /** Each player's team for the span (`seasonClubs`), which a team's ranking filters on as the
+   *  Stats board's `team=` does. The roster's `team_id` is where a player is NOW: filtered on it, an
+   *  offseason trade moved a whole 2026 season onto the new team's ranking (Dec 7, 2026). */
+  clubs: ReadonlyMap<string, string>
   /** Team games played: two per counted final, the per-game figures' denominator. */
   teamGames: number
 }
@@ -112,7 +116,7 @@ export function buildWpblBoard(i: WpblBoardInput): WpblBoard {
     pitching: new Map(aggregatePitching(i.players, lines.pitching, games, scope)
       .map(s => [s.player.id, both(s.totals, 'pitching', s.player.id)])),
     league: { batting: both(league.batting, 'batting', null), pitching: both(league.pitching, 'pitching', null) },
-    wWeights, fWeights, value,
+    wWeights, fWeights, value, clubs: seasonClubs(lines.batting, lines.pitching, i.players),
   })
 }
 
@@ -126,6 +130,7 @@ export function storedWpblBoard(i: Omit<WpblBoardInput, 'lines' | 'env' | 'plays
     league: stored.league(scope),
     wWeights: stored.weights.woba, fWeights: stored.weights.fip,
     value: scope === 'regular' ? new Map(stored.value.map(s => [s.player.id, s.totals])) : null,
+    clubs: stored.clubs,
   })
 }
 
@@ -135,6 +140,7 @@ function board(
   d: {
     batting: Map<string, WpblBattingTotals>; pitching: Map<string, WpblPitchingTotals>; league: WpblLeagueLine
     wWeights: WobaWeights | null; fWeights: FipWeights | null; value: Map<string, WpblValueTotals> | null
+    clubs: ReadonlyMap<string, string>
   },
 ): WpblBoard {
   const ctx = { league: d.league, wWeights: d.wWeights, fWeights: d.fWeights, fmtEra: i.fmtEra, eraBasis: i.eraBasis }
@@ -151,6 +157,7 @@ function board(
     // The bar is measured in the span's own games, as the table measures it in the season on screen.
     qual: wpblQualifiers(i.teams, games, i.scope ?? 'regular'),
     league: d.league,
+    clubs: d.clubs,
     // Team games in the slice: the regular season's finals, or the playoffs' decided games.
     teamGames: (i.scope === 'postseason' ? games.filter(g => g.status === 'final' && !countsInStandings(g)).length : standingsFinals(games).length) * 2,
   }
@@ -212,6 +219,13 @@ function cell(col: Col<Totals>, t: Totals): string {
   const v = col.value(t)
   return v == null ? '—' : String(v)
 }
+
+/** A team's players for the board's span: each one's team that season, the roster's only for a
+ *  player with no line in it (who is on no board anyway). */
+export const boardTeamOf = (board: Pick<WpblBoard, 'clubs'>, p: Pick<WpblPlayer, 'id' | 'team_id'>): string | null =>
+  board.clubs.get(p.id) ?? p.team_id
+
+const onTeam = (board: WpblBoard, teamId: string) => (p: WpblPlayer) => boardTeamOf(board, p) === teamId
 
 type Ranked = { id: string; name: string; totals: Totals; sample: number; v: number }
 
@@ -371,7 +385,7 @@ export function wpblListAnswer(ask: { side: 'hitting' | 'pitching'; sort: string
   const col = column(board, ask.side, ask.sort)
   if (!col) return null
   const down = ask.op === 'lt' || ask.op === 'lte'
-  const pool = rankedRows(board, players, ask.side, col, down ? 'asc' : 'desc', ask.teamId ? p => p.team_id === ask.teamId : undefined)
+  const pool = rankedRows(board, players, ask.side, col, down ? 'asc' : 'desc', ask.teamId ? onTeam(board, ask.teamId) : undefined)
   const want = Number(ask.value.replace(/^\./, '0.'))
   const printed = (r: Ranked) => Number(cell(col, r.totals).replace(/,/g, '').replace(/^\./, '0.').replace(/^-\./, '-0.'))
   const pass = pool.filter(r => {
@@ -452,7 +466,7 @@ export function wpblFieldingAnswer(player: WpblPlayer, field: string, lines: rea
 export function wpblLeaderPeek(ask: LeaderAsk, players: WpblPlayer[], board: WpblBoard): LeaderPeek | null {
   const col = column(board, ask.side, ask.sort)
   if (!col) return null
-  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null, ask.teamId ? p => p.team_id === ask.teamId : undefined)
+  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null, ask.teamId ? onTeam(board, ask.teamId) : undefined)
   const top = ranked[0]
   if (!top) return null
   const value = cell(col, top.totals)
@@ -472,7 +486,7 @@ export function wpblLeaderTop(ask: LeaderAsk, players: WpblPlayer[], board: Wpbl
   if (!col) return null
   const team = ask.teamId
   const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null,
-    team ? (p, t) => p.team_id === team && (!keep || keep(p, t)) : keep)
+    team ? (p, t) => boardTeamOf(board, p) === team && (!keep || keep(p, t)) : keep)
   const values = ranked.map(r => cell(col, r.totals))
   const rows = ranked.slice(0, n).flatMap((r, i) => {
     if (values[i] === '—') return []

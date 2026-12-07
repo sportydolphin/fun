@@ -20,6 +20,7 @@
 // The card's wording lives in src/wpbl/ogCard.ts, where it is unit-tested.
 import { wpblPlayerCard, type WpblCardBatting, type WpblCardPitching, type WpblPlayerCard } from '../../src/wpbl/ogCard'
 import type { WpblDatedSeasonGame } from '../../src/wpbl/season'
+import { askClubs, readAskSlug } from '../../src/wpbl/ask'
 // The slug rules come from the app's own module rather than being restated here. Two
 // implementations of "what is this player's URL" is precisely the drift that src/wpbl/slug.ts
 // was split out to prevent, and the failure mode is silent: the edge would 404 a player the
@@ -29,6 +30,7 @@ import {
   wpblGameSlug, wpblGameSlugFromPath, findWpblGameBySlug,
   wpblCompareSlugFromPath, findWpblComparePair, WPBL_COMPARE_BASE, wpblCompareCanonicalPath,
   wpblWatchVideoIdFromPath, wpblWatchVideoPath, WPBL_WATCH_PAGE,
+  wpblAskSlugFromPath, WPBL_ASK_BASE,
   wpblPhotoIdFromPath, wpblPhotoPath, WPBL_PHOTOS_PAGE, isWpblPhotoTagPage, isWpblPhotoSubmitPage,
   wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
@@ -165,6 +167,32 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     }
     if (!row) return notFound(context)
     return withVideoCard(context, row)
+  }
+
+  // ── Answer pages ────────────────────────────────────────────────────────────
+  //
+  // /wpbl/ask/<the question in words>, a wildcard in public/_redirects because the valid slugs are
+  // every ranking the parser reads with a year. The same soft-404 guard as the pages above: a path
+  // that is not a slug, words that ask no ranking, or a season with no final is a real 404 here,
+  // before the rewrite would serve the shell with a 200. The parser is the app's own
+  // (src/wpbl/ask.ts), so the edge and the page cannot disagree about what an address asks; the
+  // team names come from the database because wpbl/constants.ts carries the logos.
+  const askSlug = wpblAskSlugFromPath(url.pathname)
+  if (askSlug === null && url.pathname.replace(/\/+$/, '').startsWith(`${WPBL_ASK_BASE}/`)) {
+    return notFound(context)
+  }
+  if (askSlug !== null) {
+    let schedule: Awaited<ReturnType<typeof readScheduleEdge>>
+    try {
+      schedule = await readScheduleEdge(env)
+    } catch {
+      return next() // a page that renders beats a 404 on an address that may well be valid
+    }
+    const ask = readAskSlug(askSlug, askClubs(schedule.teams))
+    // A season is on record once it has a final, as `seasonsOnRecord` decides in the app.
+    const onRecord = !!ask && schedule.games.some(g => g.status === 'final' && g.game_date.startsWith(`${ask.season}-`))
+    if (!onRecord) return notFound(context)
+    return next()
   }
 
   // ── Comparison pages ────────────────────────────────────────────────────────

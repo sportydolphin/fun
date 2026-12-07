@@ -25,7 +25,9 @@ import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } fr
 import { CHIPS_SX, QuestionChipsBar, type ChipPick } from './ui/searchChipsBar'
 import { boxTopHref, type ChipReading } from './searchChips'
 import { CURRENT_SEASON } from './mlb/constants'
-import { WPBL_NAV, WPBL_AWARDS_PATH, wpblPathFor } from './wpbl/routes'
+import { WPBL_NAV, WPBL_AWARDS_PATH, wpblAskPath, wpblPathFor } from './wpbl/routes'
+import { askFromLeader, askSlugFor } from './wpbl/ask'
+import { WPBL_FINDER_CLUBS } from './wpbl/finderLink'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE } from './mlb/routes'
 import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
@@ -85,6 +87,10 @@ interface Item {
   href?: string
   /** An address for a new tab only: a plain pick runs `onOpen` and nothing navigates to it. */
   tabHref?: string
+  /** What Copy link copies when it is not the row's own link: a WPBL ranking's answer page
+   *  (/wpbl/ask/most-home-runs-2026), which says the answer, where the Stats board it opens is the
+   *  table. Only once the leader is read, since the address needs the year it was read for. */
+  shareHref?: string
   avatar?: SearchResultRow['avatar']
   icon?: React.ReactNode
   /** Everything a pick does other than the navigation itself, which a link does on its own. */
@@ -498,6 +504,15 @@ export const PALETTE_EXAMPLES = EXAMPLES
  *  are read at once from the words, so their card is the answer the pick will show. A name's answer
  *  waits on the roster search, so those rows keep their own words. Pinned in commandPaletteExamples. */
 const CARD_READER: Record<ExampleCard, ReaderKind> = { leader: 'leader', team: 'team_rank', position: 'position_rank', scoped: 'scoped_rank', find: 'finder' }
+
+/** A WPBL ranking's answer page, once the year it was read for is known; undefined for a ranking
+ *  with no page (every season, or a stat whose name the parser cannot read back). */
+export function wpblAnswerHref(ask: LeaderAsk, field: string, season: number | null | undefined): string | undefined {
+  if (season == null) return undefined
+  const r = askFromLeader(ask, field, season)
+  const slug = r && askSlugFor(r, WPBL_FINDER_CLUBS)
+  return slug ? wpblAskPath(slug) : undefined
+}
 
 export function exampleCard(section: NavSection, ex: Example, seasonCount: number | null): Pick<Item, 'leaderAsk' | 'previewOf'> {
   const link = (r: { href: string; title: string } | undefined) => (r ? { previewOf: `${LINK_PREVIEW}${r.href}${KEY_SEP}${r.title}` } : {})
@@ -1435,6 +1450,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       const p = peek[s.key] ?? undefined
       return {
         key: s.key, kind: 'leader', title: s.title, href: s.href, completes: s.completes, reading: { kind: 'leader', p: s.parsed },
+        shareHref: section === 'wpbl' ? wpblAnswerHref(s.ask, s.parsed.field, p?.season) : undefined,
         // The answer on its line, then which table it opens and which year. The year the leader was
         // read for wins over the guess made before it.
         answer: p ? peekText(p) : undefined, pending: !!resolveLeader && !(s.key in peek),
@@ -2010,11 +2026,11 @@ export default function CommandPalette({ open, onClose, section, results: result
   }, [copied])
   const copyLink = (item: Item) => {
     // A player or team row's page is its new-tab address (`tabHref`): a pick there runs the section's own open.
-    const href = item.href ?? item.tabHref
+    const href = item.shareHref ?? item.href ?? item.tabHref
     if (!href || !navigator.clipboard) return
     void navigator.clipboard.writeText(new URL(href, location.origin).href).then(() => {
       setCopied(true)
-      track(EVENTS.COMMAND_PALETTE_LINK_COPIED, { section, kind: item.kind })
+      track(EVENTS.COMMAND_PALETTE_LINK_COPIED, { section, kind: item.kind, ...(item.shareHref ? { answer_page: true } : {}) })
     }).catch(() => {})
   }
 

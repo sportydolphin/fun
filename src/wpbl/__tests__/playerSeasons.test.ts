@@ -33,7 +33,7 @@ import {
   buildPlayerSeasonRows, playerSeasonsCurrent, storedSeasonClubs, viewPlayerSeasons, LEAGUE_ROW, PLAYER_SEASONS_VERSION,
   type WpblPlayerSeasonRow,
 } from '../derive/playerSeasons'
-import { buildWpblBoard, loadWpblBoard, storedWpblBoard, wpblLeaderPeek, wpblPlayerAnswer, type WpblBoard } from '../searchAnswers'
+import { buildWpblBoard, loadWpblBoard, storedWpblBoard, wpblLeaderPeek, wpblLeaderTop, wpblPlayerAnswer, type WpblBoard } from '../searchAnswers'
 import type { RankSide } from '../../league/finderParse'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from '../types'
 
@@ -276,5 +276,28 @@ describe('the season teams', () => {
     expect(fromLinesClubs.size).toBeGreaterThan(0)
     expect(storedSeasonClubs(rows)).toEqual(fromLinesClubs)
     expect(view.clubs).toEqual(fromLinesClubs)
+  })
+})
+
+// A team's ranking is the team's players THAT SEASON. The roster's `team_id` is where a player is
+// now, so filtering on it put an offseason trade's whole 2026 on the new team's ranking (Dec 7, 2026),
+// while the Stats board the row links to (`team=`, through `seasonClubs`) still listed it under the old.
+describe("a team's ranking", () => {
+  it('reads the same season teams from the lines and from the stored rows', () => {
+    expect(Object.fromEntries(fromStore.clubs)).toEqual(Object.fromEntries(fromLines.clubs))
+  })
+
+  it("lists a player under the team they played for that season, not the roster's", () => {
+    // An offseason move, made here: a regular from the season moved on the roster to another team.
+    const hitter = [...fromLines.batting.keys()].map(id => players.find(p => p.id === id)!).find(p => p && fromLines.clubs.get(p.id))!
+    const then = fromLines.clubs.get(hitter.id)!
+    const now = teams.find(t => t.id !== then)!.id
+    const roster = players.map(p => (p.id === hitter.id ? { ...p, team_id: now } : p))
+    const ask = (teamId: string) => ({ side: 'hitting' as const, sort: 'pa', dir: null, season, career: false, teamId })
+    for (const b of [fromLines, fromStore]) {
+      const listed = (teamId: string) => wpblLeaderTop(ask(teamId), roster, b, 100)?.rows.some(r => r.id === hitter.id) ?? false
+      expect(listed(then)).toBe(true)
+      expect(listed(now)).toBe(false)
+    }
   })
 })

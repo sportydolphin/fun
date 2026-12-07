@@ -741,7 +741,8 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.career ? 'career' : ask.season, games)
     if (season === undefined) return null
-    const top = m.wpblLeaderTop(ask, players, await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), !!ask.post))
+    const board = await loadBoard(season, m.boardNeeds({ [ask.side]: ask.sort }), !!ask.post)
+    const top = m.wpblLeaderTop(ask, players, board)
     if (!top) return null
     const byId = new Map(players.map(p => [p.id, p]))
     return {
@@ -750,7 +751,8 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
         column: top.column,
         rows: top.rows.map(r => {
           const p = byId.get(r.id)
-          const tid = p?.team_id ?? null
+          // The team that season, as the board the card opens labels them (`clubs` on the board).
+          const tid = p ? m.boardTeamOf(board, p) : null
           return {
             place: r.place, title: r.name, value: r.value,
             subtitle: tid ? teamById.get(tid)?.abbr : undefined,

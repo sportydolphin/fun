@@ -7,7 +7,7 @@
 // still carries sensible defaults for non-JS crawlers and social unfurlers.
 import { useEffect, useState } from 'react'
 import type { GlossaryRule } from './league/glossary'
-import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath } from './wpbl/routes'
+import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath, wpblAskSlugFromPath } from './wpbl/routes'
 import { EDGE_JSONLD_ID } from './wpbl/edgePage'
 import { MLB_CLUBS, MLB_TEAMS_BASE, MLB_VIEW_PATHS, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, mlbGamePkFromPath, mlbSeriesFromPath, mlbPostseasonSeasonFromPath } from './mlb/routes'
 
@@ -486,6 +486,15 @@ const WPBL_PHOTO_SEO: Seo = {
   description: "A photo from the Women's Pro Baseball League.",
 }
 
+// An answer page before its question is read (AskPage registers the ranking's own title). Out of
+// the index until the curated set of answer pages is chosen (ROADMAP-WPBL, answer pages), so every
+// one is noindex for now, and AskPage keeps it so.
+const WPBL_ASK_SEO: Seo = {
+  title: 'WPBL leaders | sportydolphin.fun',
+  description: "A ranking from the Women's Pro Baseball League's stats.",
+  noindex: true,
+}
+
 // An MLB game before its sheet has the teams to title it with (mlb/state/gameSeo.ts), and for a
 // crawler that reads the tags before the fetch lands. Better than the site default, which is about
 // both leagues and names neither game nor team.
@@ -545,6 +554,7 @@ export function useSeo(path: string) {
     const seo = (dynamicSeo?.path === base ? dynamicSeo.seo : null) ?? ROUTES[base]
       ?? (wpblWatchVideoIdFromPath(base) ? WPBL_VIDEO_SEO : null)
       ?? (wpblPhotoIdFromPath(base) ? WPBL_PHOTO_SEO : null)
+      ?? (wpblAskSlugFromPath(base) ? WPBL_ASK_SEO : null)
       ?? (mlbGamePkFromPath(base) ? MLB_GAME_SEO : null) ?? (mlbSeriesFromPath(base) ? MLB_SERIES_SEO : null)
       ?? (recapSeason ? mlbPostseasonSeo(recapSeason) : null) ?? DEFAULT
     const url = `${SITE}${base === '/' ? '/wpbl' : base}`

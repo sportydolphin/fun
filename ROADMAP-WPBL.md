@@ -1143,6 +1143,36 @@ layouts, NN/g on modal and nonmodal dialogs and on tabs, Notion's side peek and 
 
 ---
 
+## Answer pages (Dec 7, 2026) 🎯⚙️
+
+A search answer as a page of its own, at `/wpbl/ask/<the question in words>`, so an answer can be
+linked, shared and found by a search engine instead of vanishing when the box closes. Decided with
+the owner on Dec 7, 2026:
+
+- **One address per question.** The slug is written from the parser's reading, never the typed
+  words: "most hr", "home run leaders" and "who leads in homers" are all `most-home-runs-2026`
+  (`askSlugFor` in `src/wpbl/ask.ts`, which keeps the first phrasing the parser reads back).
+- **The season is always in the address**, so a page never changes meaning when a season turns.
+- **Only a curated set is indexed**, about 100 to 200 pages: each leader stat for the current
+  season, the most-picked ranking rows (`command_palette_picked`), and the gold set's rankings.
+  Everything else works and shares, but is `noindex`.
+- **WPBL only.** MLB waits until people use it.
+
+1. ✅ **The page, for rankings** (v1.326.0): a league's or a team's ranking of one stat in a
+   season or its playoffs. The top ten, the qualifying bar and the last final, from the
+   same `wpblLeaderTop` the search box reads. `functions/wpbl/index.ts` answers a
+   real 404 for a slug that asks nothing or names a season with no final. Copy link on a ranking
+   row copies the page. Every page is `noindex`. 808 of the 840 rankings get an address; the
+   parser cannot read back K-BB%, SB% against, IRS% or Overall's GDP runs, so those keep their
+   Stats link. A team's ranking now reads each player's team that season (`clubs` on the board),
+   which also fixed search's team leaders after an offseason move.
+2. **Find questions and a player's stat in a split**, the other kinds in the first version. Then
+   link previews at the edge (the top three from `wpbl_player_seasons`) and the curated sitemap,
+   which is when pages leave `noindex`.
+3. Pre-drawn share images for the indexed set, then records, team rankings and league answers.
+   Every-season rankings ("most home runs all time") wait for a second season; with one, the page
+   would copy 2026's. The chips and related questions under the answer.
+
 ## Search: the best on any stats site (Dec 1, 2026) 🎯⚙️
 
 The owner's bar: by a distance the most powerful, in-depth, smooth and good-looking search of any

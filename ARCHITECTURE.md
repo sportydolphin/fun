@@ -117,6 +117,7 @@ flowchart LR
         wseries["/wpbl/series/&lt;a&gt;-vs-&lt;b&gt; (six)<br/>SeriesPage.tsx + derive/seasonSeries.ts"]
         wcmp["/wpbl/compare<br/>+ /wpbl/compare/&lt;a&gt;-vs-&lt;b&gt;"]
         wgames["/wpbl/games/&lt;date&gt;-&lt;away&gt;-at-&lt;home&gt;"]
+        wask["/wpbl/ask/&lt;the question in words&gt;<br/>AskPage.tsx + ask.ts"]
         api["/wpbl/api<br/>wpbl/ApiDocs.tsx"]
     end
 
@@ -367,6 +368,14 @@ flowchart LR
   landing. Scores is the exception, since GameRoute (mounted on every MLB page) needs FinalGames.
   State is one hook, [`useMlbState`](src/mlb/state/useMlbState.ts); views unmount on a tab change
   and refetch, unlike WPBL's kept-alive pager.
+- **Answer pages** (`/wpbl/ask/<slug>`, [`src/wpbl/AskPage.tsx`](src/wpbl/AskPage.tsx) +
+  [`src/wpbl/ask.ts`](src/wpbl/ask.ts), Dec 7, 2026): a search ranking as a page, such as
+  `/wpbl/ask/most-home-runs-2026`. The slug is the question in words, written from the parser's
+  reading so every phrasing is one address, with the season always in it. `ask.ts` runs in
+  `functions/wpbl/index.ts` too, which 404s a slug that asks nothing, so it imports no Vite asset
+  (the stats table's columns moved to [`src/league/leaderBoard.ts`](src/league/leaderBoard.ts) for
+  that). The answer is the search box's own (`wpblLeaderPeek`, `wpblLeaderTop`). Every page is
+  `noindex` until the curated set is chosen (ROADMAP-WPBL, "Answer pages").
 - **Comparison pages** (`/wpbl/compare`, [`src/wpbl/Compare.tsx`](src/wpbl/Compare.tsx) +
   [`src/wpbl/derive/compare.ts`](src/wpbl/derive/compare.ts)): any two players side by side,
   with the pair in the PATH (`/wpbl/compare/denae-benites-vs-molly-paddison`). The path keeps
