@@ -141,16 +141,92 @@ export const SIDES: { value: Side; label: string }[] = [
   { value: 'overall', label: 'Overall' },
   { value: 'hitting', label: 'Hitting' }, { value: 'pitching', label: 'Pitching' }, { value: 'fielding', label: 'Fielding' },
 ]
-/** Whether a board answers a side. Hitting and Pitching are answered everywhere. Fielding by the
- *  season tables (one row per fielder, one per team), the leader cards built from the same lines, and
- *  Find, which searches the fielding lines one night at a time: Bests and the play-by-play boards
- *  read batting and pitching lines only. Overall by Leaders and Players, the two that rank players: a
- *  team's wins added is just its record. */
+// ─── What the control bar draws on each board ──────────────────────────────────
+// ONE TABLE, read by the bar, the tab and the phone's Filters sheet alike (Dec 7, 2026). Until then
+// the answer was spread over seven checks in three files, and they disagreed: the desktop drew the
+// Regular season / Playoffs / Both chips on six boards where all three were disabled, while a phone
+// drew nothing there, and on Umpires the lit chip said Regular season over a board that counted the
+// playoffs too. Each control now follows one rule:
+//   - it works on this board: drawn live;
+//   - some of its options work: drawn whole, the rest disabled with a hint, so it keeps its width
+//     across boards (the side switch; disabled rather than removed to stop the row reflowing,
+//     Nov 7, 2026);
+//   - nothing works: not drawn. A board with a fixed slice says which games it counts as a plain
+//     label in the slice's place (`SLICE_LABEL`).
+
+/** The games a board counts: the slice the reader picks, or the one it always counts. */
+export type SliceRule = 'pick' | 'regular' | 'all'
+export interface BoardControls {
+  /** The sides it answers. Empty for a board with no side (Umpires: a called pitch is both at once). */
+  sides: readonly Side[]
+  /** Where its side switch is: the bar, or the board's own form (Find's Question card, Nov 10, 2026). */
+  sideSwitch: 'bar' | 'board'
+  slice: SliceRule
+  /** "All seasons" in the year menu (`useWpblSeason(…, { all })`). */
+  allSeasons: boolean
+  /** The last 5 / last 10 games cut, on Hitting and Pitching (derive/recent.ts). */
+  recent: boolean
+  /** Team, position, the 2027 roster and Qualified in the bar. Charts keeps its own in the board. */
+  filters: boolean
+}
+/** A board as the tab row names it: the season tables are two boards, Players and Teams. */
+export type BoardKey = Exclude<Source, 'season'> | Mode
+const BALL: readonly Side[] = ['hitting', 'pitching']
+const ALL_SIDES: readonly Side[] = ['overall', 'hitting', 'pitching', 'fielding']
+export const BOARD_CONTROLS: Record<BoardKey, BoardControls> = {
+  // Overall only where a player is ranked: a team's wins added is just its record.
+  leaders: { sides: ALL_SIDES, sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: true, filters: false },
+  players: { sides: ALL_SIDES, sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: true, filters: true },
+  teams: { sides: ['hitting', 'pitching', 'fielding'], sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: false, filters: false },
+  // Bests reads batting and pitching lines only. Its two slices are separate books: a playoff
+  // record folded into the regular season's would overwrite a league record with a playoff one.
+  bests: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: false, filters: false },
+  // Searches the fielding lines a night at a time too. Its team picker is its own.
+  find: { sides: ['hitting', 'pitching', 'fielding'], sideSwitch: 'board', slice: 'pick', allSeasons: true, recent: false, filters: false },
+  // Its run values are fit to the regular season's league, and Overall is both ways in runs.
+  runs: { sides: ['overall', 'hitting', 'pitching'], sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
+  charts: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: false, filters: false },
+  pitches: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
+  // One question about one season's draft, asked of the regular season.
+  draft: { sides: BALL, sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
+  // Expected rates come from every game whatever the slice; the slice picks which takes are summed
+  // (derive/umpires.ts).
+  umpires: { sides: [], sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
+  // A handful of games with radar, all of them regular season.
+  tracked: { sides: BALL, sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
+}
+export const boardKey = (source: Source, mode: Mode = 'players'): BoardKey => (source === 'season' ? mode : source)
+/** The board's names as the tab rows draw them, for the hints that list them. */
+const BOARD_LABEL: Record<BoardKey, string> = {
+  leaders: 'Leaders', players: 'Players', teams: 'Teams', bests: 'Bests', find: 'Find', runs: 'Run value',
+  charts: 'Charts', pitches: 'Pitch by pitch', draft: 'Draft', umpires: 'Umpires', tracked: 'Tracked',
+}
+/** What a fixed slice is called where its control would be. */
+export const SLICE_LABEL: Record<Exclude<SliceRule, 'pick'>, string> = { regular: 'Regular season', all: 'Regular season and playoffs' }
+
+/** Whether a board answers a side. */
 export function sideOn(side: Side, source: Source, mode: Mode = 'players'): boolean {
-  if (side === 'fielding') return source === 'season' || source === 'leaders' || source === 'find'
-  // Run value too, as both ways: a player's batting and pitching in runs and wins (Nov 2026).
-  if (side === 'overall') return source === 'leaders' || source === 'runs' || (source === 'season' && mode === 'players')
-  return true
+  return BOARD_CONTROLS[boardKey(source, mode)].sides.includes(side)
+}
+/** The hint on a side the board cannot answer: the boards that do. */
+export function sideHint(side: Side): string {
+  const on = (Object.keys(BOARD_CONTROLS) as BoardKey[]).filter(k => BOARD_CONTROLS[k].sides.includes(side)).map(k => BOARD_LABEL[k])
+  return `${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on[on.length - 1]}` : on[0] ?? ''} only`
+}
+/** The controls as they apply on a board and a side. Overall is the one side with rules of its own:
+ *  its run values are fit to one regular season, so it counts that alone, with no cut and no
+ *  "All seasons", and there is no rate to qualify for. */
+export function controlsOn(source: Source, mode: Mode, side: Side): BoardControls & { qualified: boolean; switchInBar: boolean } {
+  const c = BOARD_CONTROLS[boardKey(source, mode)]
+  const overall = side === 'overall'
+  return {
+    ...c,
+    slice: overall ? 'regular' : c.slice,
+    allSeasons: c.allSeasons && !overall,
+    recent: c.recent && (side === 'hitting' || side === 'pitching'),
+    qualified: c.filters && !overall,
+    switchInBar: c.sideSwitch === 'bar' && c.sides.length > 0,
+  }
 }
 /** Where a board opens, and what an address with no `side` means on it. Hitting everywhere, since
  *  every board answers it: opening Leaders and Players on Overall meant the tab's first view

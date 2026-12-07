@@ -206,7 +206,7 @@ export function StatsSheet({ tab, onTab, side, sort, filter, filtersSet, onClose
 //
 // Rows rather than tiles: there are only seven, and a team wants its badge and its whole name
 // rather than three letters.
-export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, roster = null, qualified, onQualified, scope, onScope, hasPostseason = true, recentOk = false, season, seasons, onSeason, offerAll = false, showWho, showQualified = true, bar }: {
+export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, roster = null, qualified, onQualified, scope, onScope, fixedScope = null, hasPostseason = true, recentOk = false, season, seasons, onSeason, offerAll = false, showWho, showQualified = true, bar }: {
   teams: WpblTeam[]
   teamId: string | null
   onTeam: (id: string | null) => void
@@ -221,6 +221,8 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
   /** Null when no postseason game has finished, which is when the choice does not exist yet
    *  rather than when it is set to the regular season. */
   scope: SeasonScope | `last${number}` | null
+  /** What a board with a fixed slice counts, said where the slice would be (axes.ts, `SLICE_LABEL`). */
+  fixedScope?: string | null
   onScope: (s: string) => void
   /** Whether Playoffs and Both are offered, and the last-N cuts (StatsView's `recentOkHere`). */
   hasPostseason?: boolean
@@ -265,6 +267,11 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
                 rows reading All in one sheet is a coin toss about which one a tap changes. */}
             {hasPostseason && <OptionRow label="Both" on={scope === 'all'} onClick={() => onScope('all')} />}
           </Box>
+        </SheetGroup>
+      )}
+      {!scope && fixedScope && (
+        <SheetGroup title="Games">
+          <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>{fixedScope}</Typography>
         </SheetGroup>
       )}
 

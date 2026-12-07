@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { Box } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { SheetTrigger } from '../../ui/SheetTrigger'
 import {
   TeamBadge, PillGroup } from '../ui'
@@ -10,8 +10,9 @@ import { SeasonMenu } from '../SeasonMenu'
 import type { Col } from '../statColumns'
 import { PageTabs } from '../../ui/PageTabs'
 import { FilterChip, FilterSelect } from '../../ui/FilterChip'
-import type { Side, Totals, Source, Mode, View } from './axes'
-import { viewOptions, SIDES, sideOn } from './axes'
+import { TYPE_SCALE } from '../../ui/card'
+import type { Side, Totals, Source, Mode, View, controlsOn } from './axes'
+import { viewOptions, SIDES, BOARD_CONTROLS, SLICE_LABEL, boardKey, sideHint } from './axes'
 import { boardTabOptions } from './boardTabs'
 import { PINNED_CHROME, fullBleedStickySx } from './layout'
 import type { RosterControl } from './shared'
@@ -19,8 +20,8 @@ import type { RosterControl } from './shared'
 /** Which board, which side, and how to cut it: the board rows and the pinned control bar under them. */
 export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, analysisBoards, source, isNarrow,
   stuckMarkRef, barRef, barStuck, mode, side, pickSide, hasViews, view, switchView, canFilter, sheetOpen,
-  setSheetOpen, activeCol, filtersSet, hasPostseason, overall, scope, setScope, recentOk = false, teamId, teamChips, filterTeam,
-  qualified, toggleQualified, pos, posChoices, filterPos, roster = null, allSeasons = false, multiSeason = false }: {
+  setSheetOpen, activeCol, filtersSet, hasPostseason, controls, scope, setScope, teamId, teamChips, filterTeam,
+  qualified, toggleQualified, pos, posChoices, filterPos, roster = null, multiSeason = false }: {
   newBoards?: ReadonlySet<string>
   activeBoard: string
   selectBoard: (k: string) => void
@@ -43,12 +44,11 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   activeCol: Col<Totals>
   filtersSet: boolean
   hasPostseason: boolean
-  overall: boolean
+  /** What this board and side take (axes.ts, `BOARD_CONTROLS`). */
+  controls: ReturnType<typeof controlsOn>
   /** The season slice, or a last-N cut (`last5`), as one control. */
   scope: SeasonScope | `last${number}`
   setScope: (s: string) => void
-  /** The board on screen takes a last-N cut (Players and Leaders, hitting and pitching). */
-  recentOk?: boolean
   teamId: string | null
   teamChips: WpblTeam[]
   filterTeam: (id: string | null) => void
@@ -60,8 +60,6 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   roster?: RosterControl | null
   qualified: boolean
   toggleQualified: () => void
-  /** The board on screen can show every season at once (see StatsView's `boardTakesAll`). */
-  allSeasons?: boolean
   /** There is a second season, so the season menu draws (and can fold into the Filters sheet). */
   multiSeason?: boolean
 }) {
@@ -71,17 +69,13 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   const { rowRef, slotRef, fits } = useRowFit(7, !isNarrow)
   const sidePill = (dense: boolean) => (
     <PillGroup
-      options={SIDES.map(o => !sideOn(o.value, source, mode)
-        ? { ...o, disabled: true, hint: o.value === 'overall' ? 'Leaders, Players and Run value only' : 'Leaders, Players, Teams and Find only' }
-        : o)}
+      options={SIDES.map(o => !controls.sides.includes(o.value) ? { ...o, disabled: true, hint: sideHint(o.value) } : o)}
       value={side}
       onChange={v => pickSide(v as Side)}
       dense={dense}
     />
   )
-  const takesSlice = source === 'leaders' || source === 'season' || source === 'bests' || source === 'find'
-  const scopeOff = !takesSlice || overall
-  const scopeHint = !takesSlice ? 'Leaders, Players, Teams, Bests and Find only' : overall ? 'Regular season only' : undefined
+  const recentOk = controls.recent
   // A last-N cut is a cut of the regular season, so the season chips read Regular season under it.
   const recent = scope.startsWith('last') ? scope : null
   const seasonSlice = recent ? 'regular' : scope
@@ -101,9 +95,13 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
       fitChoice
     />
   )
-  // Drawn wherever the row can take a cut, so the Players and Leaders rows do not lose a control
+  // Drawn wherever the board can take a cut, so the Players and Leaders rows do not lose a control
   // between a side that takes the cut and one that does not; the playoff chips once there are playoffs.
-  const drawSlice = hasPostseason || (source === 'season' && mode === 'players') || source === 'leaders'
+  // Where the slice is fixed (a board, or Overall), the same place holds a label of what it counts.
+  const drawSlice = hasPostseason || BOARD_CONTROLS[boardKey(source, mode)].recent
+  const fixedSlice = controls.slice === 'pick' ? null : SLICE_LABEL[controls.slice]
+  // The phone's one pill for the sort and the filters, where the bar carries it (Find's is in its card).
+  const phoneTrigger = isNarrow && (source === 'season' || (canFilter && source !== 'find'))
   const shownScopes = SCOPES.filter(([k]) => hasPostseason || k === 'regular')
   /* ROW ONE: WHICH BOARD. One row of underline tabs, because that is what they are:
       tapping one replaces the screen. Drawn differently from the team filter and the
@@ -200,11 +198,11 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
           hand already is. The boards keep their own columns underneath. */}
       {/* data-one-row: the layout sweep fails any width at or above the number where this row's
           children stop sharing one line. See useClubChipsFit for what gives way first. */}
-      {/* NOT ON FIND ON A PHONE, where it would hold nothing: the side switch and the Filters trigger
-          are both in Find's Question card there (StatsView's findFilters). Nor on Umpires, which has
-          no side and no filters: on a phone the row was an empty band above the table. */}
+      {/* NOT ON A PHONE WHERE IT WOULD HOLD NOTHING: Find, whose side switch and Filters trigger are
+          both in its Question card there (StatsView's findFilters), and a board with no side and no
+          filters, where the row was an empty band above the table. */}
       <Box ref={rowRef} data-one-row="960" sx={{
-        display: (source === 'find' || source === 'umpires') && isNarrow ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, rowGap: 1, pb: { xs: 1, sm: 1.5 },
+        display: isNarrow && !controls.switchInBar && !phoneTrigger ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, rowGap: 1, pb: { xs: 1, sm: 1.5 },
       }}>
         {/* Two things, both about the switch staying put as the reader moves between boards on
             a phone.
@@ -219,7 +217,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             algorithm would take any overflow out of this one, and the switch would come out
             narrower on some boards than others. Wrapping is the better failure. */}
         <Box sx={{
-          flexShrink: 0, display: source === 'find' ? 'none' : 'flex', alignItems: 'center', position: 'relative',
+          flexShrink: 0, display: controls.sideSwitch === 'board' ? 'none' : 'flex', alignItems: 'center', position: 'relative',
           minHeight: isNarrow ? 34 : undefined,
         }}>
           {/* Four sides at full padding are 273px, and beside the 90px Sort pill that is more than a
@@ -231,7 +229,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
               Hitting / Pitching / Fielding in the Question card, without an Overall it cannot answer. */}
           {/* Nor on Umpires, which has no side: a pitch an umpire calls is both at once. The box stays,
               so the row keeps its height. */}
-          {source === 'find' || source === 'umpires' ? null : isNarrow ? sidePill(true) : <Box ref={slotRef(2)} sx={{ display: 'flex' }}>{sidePill(!fits[2])}</Box>}
+          {!controls.switchInBar ? null : isNarrow ? sidePill(true) : <Box ref={slotRef(2)} sx={{ display: 'flex' }}>{sidePill(!fits[2])}</Box>}
         </Box>
         {/* Desktop only. A phone's ranked list shows one stat, so there is nothing to switch; its
             full table carries the same switch in the footer, where the bar has no room left. */}
@@ -263,7 +261,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
 
             NO SORT ON LEADERS, BESTS OR FIND. Each of their boards ranks by its own stat and says
             so in its own title, so there is no column to choose there. */}
-        {isNarrow && (source === 'season' || (canFilter && source !== 'find')) && (
+        {phoneTrigger && (
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <SheetTrigger
               lead={source === 'season' ? 'Sort' : undefined}
@@ -280,10 +278,10 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             options where the side switch has two.
 
             ONLY WHERE IT DOES SOMETHING, and only once a postseason game has actually
-            finished. The season tables, Bests and Find all filter their lines through
-            `scopedLines`, so the switch moves all three; the other boards (Pitch by pitch, Run
-            value, Tracked) read their own data through paths this does not touch, so offering it
-            there would be a control that silently does nothing.
+            finished. Every board whose slice is 'pick' in BOARD_CONTROLS filters what it counts
+            through `scopedLines` or the same rule; the rest (Run value, Draft, Tracked, and Overall
+            anywhere) count one fixed slice, and the bar names it instead of offering chips that
+            would silently do nothing.
 
             IT MATTERS MOST ON BESTS, which is the one board where the two slices are separate
             books rather than one number counted over more games: a postseason record is its
@@ -300,34 +298,37 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             an empty box, so the row can measure the room to bring it back. */}
         {/* Folded, the box is `display: contents` and holds nothing, so it is no flex item and adds no
             gap: an empty item would take the row's 8px gap and nudge every control after it. */}
-        {!isNarrow && (source === 'season' && mode === 'players' && multiSeason ? (
+        {!isNarrow && (controls.filters && multiSeason ? (
           <Box ref={slotRef(5)} sx={{ display: fits[5] ? 'flex' : 'contents', alignItems: 'center', flexShrink: 0 }}>
-            {fits[5] && <SeasonMenu all={allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />}
+            {fits[5] && <SeasonMenu all={controls.allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />}
           </Box>
-        ) : <SeasonMenu all={allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />)}
-        {/* DRAWN ON EVERY BOARD once there is a postseason, and disabled where the board cannot
-            take the slice: removed instead, the desktop bar reflowed every time the side or the board
-            changed (Nov 7, 2026 audit). Overall is the regular season's, so that chip stays lit. */}
+        ) : <SeasonMenu all={controls.allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />)}
+        {/* A FIXED SLICE IS A LABEL, in the slot the chips take elsewhere. From Nov 7, 2026 to Dec 7
+            the chips were drawn disabled there, so the row would not reflow between boards: six
+            boards showed three controls that did nothing, and the lit one was wrong on Umpires. The
+            filters after it sit at the row's right edge, so the narrower label moves nothing else. */}
+        {drawSlice && !isNarrow && fixedSlice && (
+          <Typography component="span" sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {fixedSlice}
+          </Typography>
+        )}
         {/* A select when the row is short of room, after the teams have already given way. */}
-        {drawSlice && !isNarrow && (
+        {drawSlice && !isNarrow && !fixedSlice && (
           <Box ref={slotRef(1)} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
             {fits[1] ? shownScopes.map(([k, label]) => k === 'regular' && recentOk ? <Box key={k} sx={{ display: 'contents' }}>{regularMenu}</Box> : (
               /* "Both" rather than "All", which is what this option is: the team filter sitting
                   immediately to its right already has an "All" chip, and two chips reading All
                   side by side in one row is a coin toss about which one a tap changes. */
-              <Chip key={k} active={takesSlice && (overall ? k === 'regular' : seasonSlice === k)} onClick={() => setScope(k)}
-                disabled={scopeOff} hint={scopeHint}>
+              <Chip key={k} active={seasonSlice === k} onClick={() => setScope(k)}>
                 {label}
               </Chip>
             )) : (
               <FilterSelect
-                value={overall || !takesSlice ? 'regular' : recentOk && recent ? recent : seasonSlice}
+                value={recentOk && recent ? recent : seasonSlice}
                 options={[shownScopes[0], ...(recentOk ? recentOptions.map(o => [o.value, o.label] as const) : []), ...shownScopes.slice(1)]
                   .map(([value, label]) => ({ value, label }))}
                 onChange={v => setScope(v)}
-                active={!scopeOff && seasonSlice !== 'regular'}
-                disabled={scopeOff}
-                hint={scopeHint}
+                active={seasonSlice !== 'regular'}
                 ariaLabel="Season slice"
               />
             )}
@@ -339,13 +340,13 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             pill and sheet. The Position menu took the row at 960 to 1031px of controls in 900px
             with every other slot already compact, and the filters wrapped onto a second line
             under the pinned bar (Nov 12, 2026). */}
-        {source === 'season' && mode === 'players' && !isNarrow && !fits[4] && (
+        {controls.filters && !isNarrow && !fits[4] && (
           <Box ref={slotRef(4)} sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <SheetTrigger label="Filters" set={filtersSet} open={sheetOpen != null}
               onOpen={() => setSheetOpen('filter')} ariaLabel={`Filters${filtersSet ? ', on' : ''}`} />
           </Box>
         )}
-        {source === 'season' && mode === 'players' && !isNarrow && fits[4] && (
+        {controls.filters && !isNarrow && fits[4] && (
           <Box ref={slotRef(4)} sx={{ ml: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
             {/* CHIPS WHEN THEY FIT, A SELECT WHEN THEY DO NOT, decided by measuring the row. This
                 was a CSS breakpoint (chips from `lg`), sized to the row as it stood; then Overall
@@ -394,7 +395,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
                 fitChoice
               />
             )}
-            {!overall && (
+            {controls.qualified && (
               <>
                 <Box sx={{ width: '1px', alignSelf: 'stretch', bgcolor: 'divider', mx: 0.25, flexShrink: 0 }} />
                 <Chip active={qualified} onClick={() => toggleQualified()}>{qualified ? '✓ Qualified' : 'Qualified'}</Chip>

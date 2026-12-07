@@ -3,6 +3,7 @@ import { PITCH_CODES, type PitchKind } from './pitches'
 import { fullCountSwing } from './pitchValue'
 import { buildRunExpectancy, playRunValues, type PlayRunValue, type RunValueGame } from './runExpectancy'
 import type { WpblGamePlay, WpblRunValuePlay } from '../types'
+import { scopedLines, type SeasonScope } from '../season'
 
 // ─── Umpire scorecards: how big each plate umpire's zone played ──────────────────
 //
@@ -225,9 +226,8 @@ export function zoneTotals(takes: readonly ScoredTake[]): ZoneTotals {
  * One line per plate umpire, biggest zone first.
  *
  * `runsByGame` is each game's total runs (both teams), for the runs-per-game column; a game it
- * lacks is left out of that average rather than read as a shutout. Postseason games are in, on
- * purpose: nothing here feeds the standings or a season total, and an umpire's zone in a playoff
- * game is the same zone.
+ * lacks is left out of that average rather than read as a shutout. Which games count is the
+ * caller's: `umpireSeason` hands it the slice's crews and takes (`plateUmpiresIn`).
  */
 export function umpireLines(
   plays: readonly UmpirePlay[],
@@ -341,6 +341,16 @@ export function plateUmpireMap(details: readonly { game_id: string; ump_home: st
   return out
 }
 
+/** The crews of the games in a season slice. Through `scopedLines`, so a game the schedule does not
+ *  know stays in the regular season, as it does on every other board. */
+export function plateUmpiresIn(
+  plateUmpires: ReadonlyMap<string, string>, games: RunValueGame[], scope: SeasonScope,
+): Map<string, string> {
+  if (scope === 'all') return new Map(plateUmpires)
+  const kept = scopedLines([...plateUmpires.keys()].map(game_id => ({ game_id })), games, scope)
+  return new Map(kept.map(({ game_id }) => [game_id, plateUmpires.get(game_id)!]))
+}
+
 export interface UmpireSeason {
   scored: ScoredTake[]
   lines: UmpireLine[]
@@ -351,15 +361,23 @@ export interface UmpireSeason {
  * Everything the umpire surfaces show for one season, from that season's play log (already cut),
  * the schedule and the season's plate umpires. The strike costs are priced the way the Run value
  * board prices a play, so a run here is a run there.
+ *
+ * THE SLICE PICKS WHICH TAKES ARE SUMMED, NOT WHAT THEY ARE MEASURED AGAINST. Every take is scored
+ * once, over every game the season has, playoffs included: an umpire's zone in a playoff game is the
+ * same zone, and a playoff baseline built from a dozen games would be noise. So a take's expected
+ * rate is the same under Regular season, Playoffs and Both, and a game's figure (`umpireGame`) adds
+ * up to its umpire's line under any slice that holds the game.
  */
 export function umpireSeason(
   plays: WpblRunValuePlay[],
   games: RunValueGame[],
   plateUmpires: ReadonlyMap<string, string>,
+  scope: SeasonScope,
 ): UmpireSeason {
   const values = plays.length ? playRunValues(plays, games, buildRunExpectancy(plays, games)) : []
   const costs = values.length ? strikeCosts(values, countValues(values)) : undefined
-  const scored = scoreTakes(plays, plateUmpires, costs)
+  const crews = plateUmpiresIn(plateUmpires, games, scope)
+  const scored = scoreTakes(plays, plateUmpires, costs).filter(t => crews.has(t.gameId))
   const byId = new Map(games.map(g => [g.id, g]))
   const runsByGame = new Map<string, number>()
   for (const g of games) {
@@ -372,7 +390,7 @@ export function umpireSeason(
   }
   return {
     scored,
-    lines: umpireLines(plays, plateUmpires, { scored, runsByGame }),
+    lines: umpireLines(plays, crews, { scored, runsByGame }),
     favor: teamFavor(scored, t => (pitchingTeamOf(t) ? t.battingTeam : null), pitchingTeamOf),
   }
 }

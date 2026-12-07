@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.329.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL Stats: Regular season, Playoffs and Both work on Charts, Pitch by pitch and Umpires',
+        full:  'Charts, Pitch by pitch and Umpires take the Regular season, Playoffs and Both chips, as the tables do. Run value, Draft and Tracked count the regular season and say so where the chips were, instead of showing chips that did nothing. On Umpires, expected strikes still come from every game, so a game’s figure adds up to its umpire’s line under any slice. The phone’s Filters sheet now matches the desktop bar on every board.',
+      },
+    ],
+  },
+  {
     version: '1.328.0',
     date:    '2026-12-07',
     changes: [

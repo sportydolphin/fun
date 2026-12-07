@@ -499,14 +499,15 @@ async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAns
 
 const UMPIRES_BOARD = `${STATS_PATH}?board=umpires`
 
-/** The Umpires board's season, read the way the board reads it (derive/umpires.ts). */
+/** The Umpires board's season, read the way the board opens: the regular season, which is what
+ *  the link below lands on (derive/umpires.ts). */
 async function umpireZone(season: number, ctx: MoreContext) {
   const [plays, crews, engine] = await Promise.all([
     fetchWpblAllRunValuePlays(season), fetchWpblAllGameDetails(), import('./derive/umpires'),
   ])
   const ids = new Set(seasonGames(ctx.games, season).map(g => g.id))
   const umps = engine.plateUmpireMap(crews.filter(d => ids.has(d.game_id)))
-  return { ...engine.umpireSeason(inSeason(plays, ctx.games, season), ctx.games, umps), min: engine.UMPIRE_MIN_GAMES }
+  return { ...engine.umpireSeason(inSeason(plays, ctx.games, season), ctx.games, umps, 'regular'), min: engine.UMPIRE_MIN_GAMES }
 }
 
 /** "biggest strike zone", "smallest strike zone", "umpire scorecards", "Hunters strike zone". The
