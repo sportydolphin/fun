@@ -39,6 +39,7 @@ describe('the league awards catalog', () => {
 
   it('finds a player only in the awards they won', () => {
     expect(leagueAwardsWon('nobody')).toEqual([])
+    expect(leagueAwardsWon('030a471e-8821-481c-a1e1-aa3f3789e46e').map(a => a.id)).toEqual(['dpoy'])
   })
 
   it('labels a reveal by its weekday', () => {

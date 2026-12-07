@@ -38,7 +38,7 @@ export const LEAGUE_AWARDS_POST = 'https://www.instagram.com/p/DgnamVPiJlx/'
 
 /** In the order the league reveals them, which ends on MVP. */
 export const LEAGUE_AWARDS: readonly WpblLeagueAward[] = [
-  { id: 'dpoy', title: 'Defensive Player of the Year', revealOn: '2026-12-07', winner: null, teamId: null, fanAward: 'glove' },
+  { id: 'dpoy', title: 'Defensive Player of the Year', revealOn: '2026-12-07', winner: '030a471e-8821-481c-a1e1-aa3f3789e46e', teamId: 'LA', fanAward: 'glove' }, // Ashton Lansdell
   { id: 'poy', title: 'Pitcher of the Year', revealOn: '2026-12-08', winner: null, teamId: null, fanAward: 'pitcher' },
   { id: 'legacy', title: 'Legacy Award', revealOn: '2026-12-09', winner: null, teamId: null },
   { id: 'opoy', title: 'Offensive Player of the Year', revealOn: '2026-12-10', winner: null, teamId: null },
