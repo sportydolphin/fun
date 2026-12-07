@@ -201,9 +201,10 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
       {/* data-one-row: the layout sweep fails any width at or above the number where this row's
           children stop sharing one line. See useClubChipsFit for what gives way first. */}
       {/* NOT ON FIND ON A PHONE, where it would hold nothing: the side switch and the Filters trigger
-          are both in Find's Question card there (StatsView's findFilters). */}
+          are both in Find's Question card there (StatsView's findFilters). Nor on Umpires, which has
+          no side and no filters: on a phone the row was an empty band above the table. */}
       <Box ref={rowRef} data-one-row="960" sx={{
-        display: source === 'find' && isNarrow ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, rowGap: 1, pb: { xs: 1, sm: 1.5 },
+        display: (source === 'find' || source === 'umpires') && isNarrow ? 'none' : 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, rowGap: 1, pb: { xs: 1, sm: 1.5 },
       }}>
         {/* Two things, both about the switch staying put as the reader moves between boards on
             a phone.
@@ -228,7 +229,9 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
               the last thing to give way once both selects have (useRowFit). */}
           {/* Not on Find: a tool's first choice belongs in its form, so Find draws its own
               Hitting / Pitching / Fielding in the Question card, without an Overall it cannot answer. */}
-          {source === 'find' ? null : isNarrow ? sidePill(true) : <Box ref={slotRef(2)} sx={{ display: 'flex' }}>{sidePill(!fits[2])}</Box>}
+          {/* Nor on Umpires, which has no side: a pitch an umpire calls is both at once. The box stays,
+              so the row keeps its height. */}
+          {source === 'find' || source === 'umpires' ? null : isNarrow ? sidePill(true) : <Box ref={slotRef(2)} sx={{ display: 'flex' }}>{sidePill(!fits[2])}</Box>}
         </Box>
         {/* Desktop only. A phone's ranked list shows one stat, so there is nothing to switch; its
             full table carries the same switch in the footer, where the bar has no room left. */}

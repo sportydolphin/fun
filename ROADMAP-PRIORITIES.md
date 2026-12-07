@@ -22,6 +22,11 @@
 2. **The site is women's baseball** (decided Nov 1, 2026). The WPBL is the anchor, the World Cup is
    the next competition, and a player has one career across all of them. MLB stays visible, one
    league in the list a reader can click to, no longer half the site. *ROADMAP-WOMENS-BASEBALL, "The direction".*
+   **MLB will be sunset** (owner, Dec 7, 2026; no date yet): no new MLB features. MLB's sources
+   (StatsAPI, Baseball Savant, Retrosheet, Umpire Scorecards) are a reference for what the WPBL could
+   have, which is where items 13b to 13d and the ballpark work in item 20 came from. The live field
+   (item 13) was to be built on MLB's spring training; if MLB goes first, it tests on the recorded
+   WPBL games instead, which its adapter already reads (all 40 finals).
 3. **Winter work is durable or it is nothing.** No guessing at the 2027 feed; season-locked work is
    built in the spring against the real one.
 4. **Measure before building more.** Items below that wait on a read of `events` say so.
@@ -210,6 +215,17 @@ stashed, undecided.
     all of them in /admin and the top few for readers. The engine and its backtest first (works on the
     frozen 2026 files), then the owner console this winter, then the readers' strip on the redesigned
     Game Center beside the live field. WPBL only. *ROADMAP-WPBL, "Live notes".*
+13b. **Live scores from the league's socket** (to consider this winter, owner, Dec 7, 2026): the
+    feed's websocket already sends `boxscore_snapshot` and `boxscore_updated`, and we listen only for
+    tracking. Reading the box score there would replace the ingest's two-minute polling while a game
+    is live, the way StatsAPI's live feed pushes changes. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB
+    sources review".*
+13c. **Player external links** (wanted, owner, Dec 7, 2026): every player page links out to the
+    player's socials and other pages (league profile, Bullpen, Wikipedia, WBSC). Links only, never
+    copied content. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB sources review".*
+13d. **Umpire scorecards** (scoped Dec 7, 2026): each plate umpire's zone from our own pitch log.
+    The engine and the Stats board built Dec 7 (v1.327.0); the game card and search are next.
+    *ROADMAP-WPBL, "Umpire scorecards".*
 
 ## Spring 2027
 
@@ -244,6 +260,9 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
 
 20. **The home-park era** (build): park factors from our own run-expectancy table, home and road
     splits, a page per venue, road trips. None of it could exist while every game was in Springfield.
+    Starts the day the league names where 2027 is played (owner, Dec 7, 2026), with everything
+    ballpark-specific: a venue record per park, a game-time weather forecast on previews, and the
+    rest of the list in ROADMAP-WPBL, "The home-park era".
 21. **The press box** (build): game notes before every game, the pack a team hands broadcasters and
     writers. The links it earns are the SEO brake.
 22. **Fantasy** (to explore): a free season-long game scored by run value. Only with enough players

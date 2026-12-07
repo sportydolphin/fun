@@ -2289,6 +2289,8 @@ four teams move to their home cities and two expansion teams join; none of it is
   and road splits have never existed for this league. Park factors from our own run-expectancy
   table, a page per venue, home and road splits on player and team pages, road trips and travel.
   Park factors need a regression to the mean that a 30-game season makes heavy; say so on the page.
+  The ballpark data and the weather that go with it are in "The home-park era" under the Dec 7,
+  2026 review below.
 - **The press box (build)** 🔬. Game notes before every game, the pack a team hands broadcasters and
   writers: streaks, matchups, milestones, quick facts, as a page and a printable file. Broadcasters
   and writers who use it link back, and links are the SEO brake (#3).
@@ -2301,6 +2303,158 @@ four teams move to their home cities and two expansion teams join; none of it is
   ROADMAP-PRIORITIES item 23: replacement level and team strength after the draft, projected
   standings at 20 a team, the simulator and "sim this matchup" on the real schedule. Must say
   plainly how noisy 30 games is.
+
+---
+
+## From the Dec 7, 2026 MLB sources review 🎯🔬
+
+MLB will be sunset (owner, Dec 7, 2026; no date yet), so the MLB section gets no new features. A
+survey of every MLB data source we do not use (StatsAPI's unused endpoints, Baseball Savant,
+Retrosheet, Lahman, the Chadwick register, Umpire Scorecards, odds and weather APIs) was read for
+what the WPBL could have instead. Most of what MLB offers the section already has. These four did
+not exist anywhere in the roadmaps; the order is in ROADMAP-PRIORITIES (13b to 13d, 20).
+
+### Live scores from the league's socket (consider this winter)
+
+StatsAPI pushes a live game's changes; our ingest polls the league every two minutes. The league's
+socket (`wss://stats.womensprobaseballleague.com/v1/ws?channel=boxscore:<gameId>`, ARCHITECTURE §7)
+already sends `boxscore_snapshot` and `boxscore_updated`, and `listen-wpbl-tracking` reads only
+`tracking_activity_updated`. Reading the box score envelopes too would put a play on the site
+seconds after the league has it. Decide this winter; build against the 2027 feed, since a socket
+message's shape is only knowable once games are live, and keep the poll as the fallback and the
+writer of record (the ingest owns box scores).
+
+### Player external links (wanted)
+
+Every player page links out: socials, the league's own player page, Baseball-Reference's Bullpen,
+Wikipedia, WBSC. Links only, never copied content, the rule Reading already follows.
+
+**The league already publishes the socials.** Its WordPress `wpbl_player` records (`/wp-json/wp/v2/wpbl_player`,
+130 players, two pages of 100) carry `instagram_account`, `twitter_account`, `tiktok_account` and
+`youtube_account` in `acf`, plus `stats_player_id`, the feed id that joins them to our players.
+Filled on Dec 7: Instagram 93, X 37, TikTok 23, YouTube 11. **The values are hand typed and dirty**:
+`https://instagram.com/Rosi del Castillo` (a name, not a handle), `https://x.com/@handle`, and a
+YouTube field holding a single video's URL. So the sync normalizes to a handle per network, drops
+what does not parse as one (counted, never guessed), and an owner override on `/admin` wins over
+the league's value, the same shape as clip tagging's `manual` rows. `school` and `highest_level`
+are empty on every record. The other links (Bullpen, Wikipedia, WBSC) are by hand on `/admin`, and
+WBSC's comes from the World Cup crosswalk where a person is already matched.
+
+### The home-park era: ballpark data and weather (when the league names the 2027 parks)
+
+Everything ballpark-specific waits for the league to say where 2027 is played; the item above
+("When the league announces a second season") is the plan for park factors and splits. Added:
+
+- **Watch `wpbl_venue`.** The league's WordPress has a venue type (`/wp-json/wp/v2/wpbl_venue`),
+  one record today: Robin Roberts Stadium with address, city, state, capacity 5,000, photo and a
+  map link. The 2027 parks will most likely appear there first; `watch-wpbl-news` already walks the
+  custom types, so a new venue should alert the owner.
+- **A venue record per park**: name, city, coordinates, capacity, surface, roof, field dimensions
+  where published, and the league's own fields. Coordinates feed the two items below.
+- **Game-time weather on previews**: Open-Meteo's forecast (no key; the free tier is
+  non-commercial, under 10,000 calls a day, and needs "Weather data by Open-Meteo.com" linked next
+  to the data). After the game, RetroWPBL's recorded weather stays the record, as it is today.
+- **Travel**: road trips and distance between parks, now that teams travel at all.
+- **Day and night**: first pitch against sunset at the park, for day and night splits.
+
+The fourth, umpire scorecards, has its own section below.
+
+---
+
+## Umpire scorecards (scoped Dec 7, 2026) 🔬
+
+Umpire Scorecards (umpscorecards.com) grades every MLB plate umpire's calls against the pitch's
+tracked location: accuracy, expected accuracy, and runs each call moved toward one team. **We do not
+have location**: TrackMan's `plate_location_side` and `plate_location_height` exist for 766 pitches in
+two games (`wpbl_pitch_tracking.raw`). So version one measures **how big the zone played**, not
+whether a call was right, and says so in its labels. Version two adds accuracy when location exists.
+
+### What the data holds (measured Dec 7, 2026)
+
+- All 40 finals have a plate umpire (`wpbl_game_details.ump_home`, from RetroWPBL), and no crew
+  changed mid-game (`umpire_crew` never longer than four).
+- **9 plate umpires**, from 1 game (Brian Delp) to 8 (Kelly Dine).
+- **6,297 takes** (a `B` or `K` in `pitch_sequence`) over 2,855 plate appearances. League called
+  strike rate per take: **31.9%**.
+- **The count dominates the call**: called strike rate per take runs from 9% at 0-2 to 56% at 3-0
+  (0-0 38%, 1-2 11%, 2-0 40%, 3-2 15%). An umpire's raw rate is mostly the counts their games
+  reached, so the count has to come out first.
+
+### The measure: strikes above expected
+
+For every take, the expected chance of a called strike from the count, adjusted by that pitcher's
+and that batter's own rates (log odds, shrunk toward the league, every rate computed **without the
+umpire being graded**). Strikes above expected = called strikes minus the expected count. The probe
+(a throwaway script over the public API, not in the repo):
+
+| Plate umpire | Games | Takes | Called strike % | Expected | Strikes above expected | Per game |
+|---|---|---|---|---|---|---|
+| Joelyn Pullano | 5 | 755 | 35.9 | 31.5 | +33.1 | +6.6 |
+| Po Chun Liu | 3 | 461 | 35.6 | 32.2 | +15.5 | +5.2 |
+| Steve Berardino | 5 | 890 | 32.7 | 31.7 | +8.7 | +1.7 |
+| Brian Delp | 1 | 173 | 34.7 | 31.6 | +5.4 | +5.4 |
+| Kate Hart | 4 | 647 | 31.8 | 31.1 | +4.7 | +1.2 |
+| Janet McKeen | 6 | 904 | 33.4 | 33.0 | +3.3 | +0.5 |
+| Emilie Herpick | 4 | 674 | 30.3 | 30.7 | −2.9 | −0.7 |
+| Annie Monachello | 4 | 586 | 29.5 | 32.5 | −17.6 | −4.4 |
+| Kelly Dine | 8 | 1,207 | 27.9 | 34.3 | −77.6 | −9.7 |
+
+One standard error is about 16 strikes per 1,000 takes, so most of the table is inside noise and
+two ends are not: Kelly Dine's −78 is about five standard errors, Joelyn Pullano's +33 about two
+and a half. That is a finding worth a board.
+
+**Check before trusting it: the pitch codes are the scorer's, not the umpire's.** A scorer who
+logs some called strikes as swinging would look like an umpire with a small zone. Kelly Dine's
+games show nothing odd (swinging strikes are 11.0% of strikes against 8 to 13% elsewhere), but the
+engine's tests should cross umpire with source (feed against RetroWPBL, which overrides reviewed
+plays since Dec 1) and the board should say the codes are the scorer's.
+
+### Runs, and which team it helped
+
+Each strike above expected is worth the count's strike-minus-ball run value from
+[`derive/countValue.ts`](src/wpbl/derive/countValue.ts), the league's own table. Summed per umpire
+that is **run impact**; split by which team was pitching it is **favor**, Umpire Scorecards' name
+for runs that went to one side. Per game it is noise at about 70 takes a team; season totals per
+umpire and per team are the honest grain, and a game card shows it only as context.
+
+### Surfaces
+
+1. **The engine**, `derive/umpires.ts`, pure: takes from `pitch_sequence` through `countsThrough`,
+   the expected model, strikes above expected, run impact, favor. Unit tests on fixtures, and a
+   check that the league's total strikes above expected is zero by construction.
+2. **The Umpires board** in Stats: games, takes, called strike %, expected, strikes above expected
+   (total and per game), run impact, and K%, BB% and runs per game in their games. Only umpires with two
+   or more games behind the plate are listed (owner, Dec 7: one game is not a sample). Definitions in
+   `InfoDot`s; the only caption is "Crews via RetroWPBL".
+3. **The game card**: in Game Center's game info, beside the crew already shown, the plate umpire's
+   called strikes against expected for that game and the season's line.
+4. **Search**: "biggest strike zone", "Kelly Dine", "umpires" already answers with the crew list
+   (`searchMoreAnswers.ts`), which gains the line.
+
+No new table, no ingest change: everything is in `wpbl_game_plays` and `wpbl_game_details`.
+About two pull requests (engine and board; game card and search).
+
+✅ **1 and 2 built Dec 7, 2026 (v1.327.0)**: [`derive/umpires.ts`](src/wpbl/derive/umpires.ts) and
+[`UmpiresView.tsx`](src/wpbl/UmpiresView.tsx), `/wpbl/stats?board=umpires`. On the resolved play
+log (RetroWPBL's letters over the league's) the ends move a little from the probe: Kelly Dine −70.7,
+Joelyn Pullano +32.7. Run impact does not always share the sign of strikes above expected (Kate Hart
++6.7 strikes, −2.5 runs), because the extra strikes came in cheap counts; that is the column doing
+its job. Favor by team is computed nowhere yet and waits for the game card. Left: 3 and 4.
+
+### Copy
+
+Matter of fact, and fair to people who are named: "Strikes above expected", "Called strike %",
+"Run impact". Never "missed calls", "bad", "accuracy" or "correct" in version one, because without
+location nothing here knows whether a call was right.
+
+### Version two: accuracy, when location exists
+
+Once pitches carry a location (TrackMan through the live socket in 2027, or the two tracked games
+now), grade each take against the rulebook zone the way Umpire Scorecards does: correct and
+incorrect calls, expected accuracy, and favor from the calls that were wrong. Batter height is not
+in the feed, so the zone's top and bottom need a decision first (TrackMan's per-pitch zone if it
+sends one, else a league-wide zone). The same engine could later run on the World Cup, whose play
+logs have pitch by pitch from 2023 on.
 
 ---
 

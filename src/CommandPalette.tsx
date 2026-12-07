@@ -365,6 +365,7 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
     { label: 'Charts', hint: 'Stats: two stats plotted', href: '/wpbl/stats?board=charts' },
     { label: 'Pitch by pitch', hint: 'Stats: the counts', href: '/wpbl/stats?board=pitches' },
     { label: 'Draft', hint: 'Stats: how the draft turned out', href: '/wpbl/stats?board=draft' },
+    { label: 'Umpires', hint: 'Stats: plate umpires, called strikes vs expected', href: '/wpbl/stats?board=umpires' },
   ],
   mlb: [
     { label: 'Leaders', hint: 'Stats', href: MLB_VIEW_PATHS.leaderboard },

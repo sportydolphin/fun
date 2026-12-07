@@ -37,7 +37,7 @@ export type Side = 'overall' | 'hitting' | 'pitching' | 'fielding'
 /** The side every board other than the season tables speaks. */
 export type BallSide = 'hitting' | 'pitching'
 export type Totals = WpblBattingTotals | WpblPitchingTotals | WpblFieldingTotals | WpblValueTotals
-export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'tracked' | 'pitches' | 'runs' | 'draft' | 'charts'
+export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'tracked' | 'pitches' | 'runs' | 'draft' | 'charts' | 'umpires'
 
 export type Mode = 'players' | 'teams'
 

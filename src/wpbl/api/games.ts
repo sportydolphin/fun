@@ -239,6 +239,8 @@ export function fetchWpblGameDetails(gameId: string): Promise<WpblGameDetails | 
  *  one of those is asked. Covers only the games RetroWPBL has written up, so every answer from it
  *  says how many that is. */
 let allDetailsCache: WpblGameDetails[] | null = null
+/** The details already read this session, so a board can draw its rows on first paint. */
+export function getCachedWpblAllGameDetails(): WpblGameDetails[] | null { return allDetailsCache }
 export function fetchWpblAllGameDetails(): Promise<WpblGameDetails[]> {
   if (allDetailsCache) return Promise.resolve(allDetailsCache)
   return once('allGameDetails', async () => {
