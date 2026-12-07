@@ -58,7 +58,13 @@ let resultsCache: { p: Promise<AwardResults>; at: number } | null = null
 let lastResults: AwardResults | null = null
 
 async function readAwardResults(): Promise<AwardResults> {
-  const { data, error } = await supabase.rpc('wpbl_award_results')
+  // A read that throws (a dropped connection) gets the same answer as one that errors: Home's
+  // league-awards card reads this once a winner is named and has no catch of its own.
+  let read: { data: unknown; error: { message: string } | null }
+  try { read = await supabase.rpc('wpbl_award_results') } catch (e) {
+    read = { data: null, error: { message: e instanceof Error ? e.message : String(e) } }
+  }
+  const { data, error } = read
   if (error) {
     console.warn('[wpbl] fetchWpblAwardResults failed:', error.message)
     // The last tally that landed, not nothing: an empty answer here replaced it, and a player's

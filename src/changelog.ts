@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.326.1',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL: Ashton Lansdell is Defensive Player of the Year',
+        full:  'The league named Ashton Lansdell of the Los Angeles Queens its 2026 Defensive Player of the Year. Home, the awards page and the player page show it.',
+      },
+    ],
+  },
+  {
     version: '1.326.0',
     date:    '2026-12-07',
     changes: [
