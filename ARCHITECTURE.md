@@ -455,6 +455,14 @@ flowchart LR
   load-bearing. The route gate is cosmetic; the RPC guards are the boundary. Rows with
   `path = '/'` are test-run writes and a trigger diverts them to `events_test` (owner-only,
   no policies), so no RPC has to filter them.
+  **Visuals** (Dec 6, 2026, [`AdminVisuals.tsx`](src/wpbl/AdminVisuals.tsx)) is a chart maker for
+  graphics to post: WPBL hitters, pitchers, teams or a race, drawn by Vega-Lite and framed on a
+  canvas at a platform's exact size (1200x630, 1080x1080, 1080x1350, 1080x1920), exported as a PNG
+  or as the spec. Its rows come only from the Stats boards' own functions
+  ([`visuals/dataset.ts`](src/wpbl/visuals/dataset.ts)): the stored seasons when current, else the
+  same rows rebuilt in the browser by `buildPlayerSeasonRows`. Vega loads from
+  [`visuals/vegaRuntime.ts`](src/wpbl/visuals/vegaRuntime.ts) on that tab alone and has its own
+  `.size-limit.js` line. No table: the choices ride in the address (`?tab=visuals&v=`).
   **Raw rows are kept 90 days** (Oct 11, 2026): `events_maintain()` rolls each UTC day into
   `events_daily` (events, browsers and users per event per league, with the `'all'` rollups)
   before deleting anything, so past 90 days the daily counts survive and the per-row detail

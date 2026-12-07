@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { pressable } from './ui/interaction'
 import { Box, Typography, CircularProgress, IconButton } from '@mui/material'
 import { Refresh, ExpandMore } from '@mui/icons-material'
@@ -9,6 +9,8 @@ import AdminPhotos from './wpbl/AdminPhotos'
 import AdminClips from './wpbl/AdminClips'
 import AdminRosterMoves from './wpbl/AdminRosterMoves'
 import AdminProjections from './wpbl/AdminProjections'
+// Its own chunk: the chart maker brings Vega, which nothing else on /admin needs (AdminVisuals.tsx).
+const AdminVisuals = lazy(() => import('./wpbl/AdminVisuals'))
 import AdminLiveNotes from './wpbl/AdminLiveNotes'
 import AdminRoadmap from './AdminRoadmap'
 import AdminSearch from './AdminSearch'
@@ -54,7 +56,7 @@ const palettePicked = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.pic
 // whether the pipelines ran, and the things the owner operates. They share almost nothing:
 // the range and league filters below apply to the first and to nothing else, so they are
 // three groups rather than three runs of cards separated by nothing but a heading.
-type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'rosters' | 'projections' | 'roadmap'
+type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'rosters' | 'projections' | 'visuals' | 'roadmap'
 const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'audience', label: 'Audience' },
   { value: 'search',   label: 'Search' },
@@ -65,6 +67,7 @@ const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'clips',    label: 'Clips' },
   { value: 'rosters',  label: 'Rosters' },
   { value: 'projections', label: 'Projections' },
+  { value: 'visuals',  label: 'Visuals' },
   { value: 'roadmap',  label: 'Roadmap' },
 ]
 
@@ -813,6 +816,9 @@ export default function AdminPage() {
     if (group !== 'audience') q.set('tab', group)
     if (group === 'audience' && days !== 30) q.set('range', String(days))
     if (group === 'audience' && league !== 'all') q.set('league', league)
+    // The Visuals tab writes its own choices to `v`; kept here, or this rewrite drops them on mount.
+    const v = new URLSearchParams(window.location.search).get('v')
+    if (group === 'visuals' && v) q.set('v', v)
     const search = q.toString()
     const next = window.location.pathname + (search ? `?${search}` : '') + window.location.hash
     if (next !== window.location.pathname + window.location.search + window.location.hash) {
@@ -1709,6 +1715,8 @@ export default function AdminPage() {
       {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminRosterMoves /></Box>}
 
       {group === 'projections' && <AdminProjections />}
+
+      {group === 'visuals' && <Suspense fallback={null}><AdminVisuals /></Suspense>}
 
       {group === 'roadmap' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminRoadmap /></Box>}
     </Box>

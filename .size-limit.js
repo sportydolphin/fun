@@ -52,5 +52,14 @@ export default [
   // only on the paths that use them, and the first load fell 6.8 kB.
   // Raised to 1320 kB on Dec 5, 2026, when v1.319.0's search finishes took it 254 B over: the search
   // box's lazy chunk and the changelog's, after a week of search releases, first load 368.6 kB of 375.
-  { name: 'All JavaScript', path: 'dist/assets/*.js', limit: '1320 kB' },
+  // Raised to 1340 kB on Dec 6, 2026, when /admin's Visuals tab (AdminVisuals.tsx, its controls and
+  // tables) took it 93 B over: an owner-only lazy chunk, first load unchanged at 374 kB.
+  // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
+  // size of everything a reader downloads would otherwise use this budget up in one step and hide
+  // the next real growth behind a raised limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1340 kB' },
+  // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
+  // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
+  // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
+  { name: 'Chart maker runtime (admin only)', path: 'dist/assets/vegaRuntime-*.js', limit: '240 kB' },
 ]
