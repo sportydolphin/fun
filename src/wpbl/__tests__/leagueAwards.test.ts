@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   LEAGUE_AWARDS, LEAGUE_AWARDS_HOME_FROM, LEAGUE_AWARDS_HOME_UNTIL, leagueAwardsOnHome, leagueAwardsWon, revealLabel,
 } from '../leagueAwards'
-import { WPBL_AWARDS } from '../awards'
 
 describe('the league awards catalog', () => {
   it('is the five the league announced, in its reveal order', () => {
@@ -14,11 +13,6 @@ describe('the league awards catalog', () => {
       ['2026-12-11', 'Most Valuable Player'],
     ])
     expect(new Set(LEAGUE_AWARDS.map(a => a.id)).size).toBe(LEAGUE_AWARDS.length)
-  })
-
-  it('points each fan comparison at a real ballot category', () => {
-    const ballot = new Set(WPBL_AWARDS.map(a => a.id))
-    for (const a of LEAGUE_AWARDS) if (a.fanAward) expect(ballot.has(a.fanAward), a.id).toBe(true)
   })
 
   // A winner entered before the league names them would publish a guess as fact on Home.

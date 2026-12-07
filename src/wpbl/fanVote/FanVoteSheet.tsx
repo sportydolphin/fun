@@ -3,8 +3,8 @@ import { Box, Typography } from '@mui/material'
 import { ModalShell, pressable, FOCUS_RING, TAPPABLE, TYPE_SCALE } from '../ui'
 import type { ShareCardData } from '../awardShareCard'
 import { useEraBasis } from '../EraBasisContext'
-import { requestSectionScroll, sectionAnchorId, useSectionScroll } from '../../lib/sectionScroll'
-import { fanVoteAwards, AWARDS_CLOSE_LABEL, AWARDS_SEASON, WPBL_AWARDS_CREDIT, awardResultPart, awardsCreditLine } from '../awards'
+import { sectionAnchorId, useSectionScroll } from '../../lib/sectionScroll'
+import { fanVoteAwards, AWARDS_CLOSE_LABEL, AWARDS_SEASON, WPBL_AWARDS_CREDIT, awardsCreditLine } from '../awards'
 import { LEAGUE_AWARDS_PART, LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced } from '../leagueAwards'
 import { LeagueAwardRows } from '../home/PlayerCards'
 import type { AwardBallotEntry } from '../derive/awards'
@@ -82,13 +82,12 @@ export function FanVoteSheet({ entries, players, teams, state, closed, testerPre
     >
       <Box sx={{ px: 2, py: 1.75, display: 'flex', flexDirection: 'column', gap: 2.75 }}>
         {/* THE LEAGUE'S OWN AWARDS LEAD THE RESULTS once it has announced them: they are the official
-            answer to three of the questions below, and the fan vote reads as a comparison under them.
-            Only on the real results view, and only for the season this ballot asked about. */}
+            honors, and the fan vote is a separate contest under them. Only on the real results view,
+            and only for the season this ballot asked about. */}
         {league && (
           <Box component="section" id={sectionAnchorId(LEAGUE_AWARDS_PART)} aria-labelledby="league-awards-heading">
             <Typography id="league-awards-heading" component="h2" sx={SHEET_HEADING_SX}>League awards</Typography>
-            <LeagueAwardRows players={players} onOpenPlayer={onOpenPlayer ?? NO_OPEN} card="awards-sheet"
-              onOpenFanResult={id => requestSectionScroll(awardResultPart(id))} />
+            <LeagueAwardRows players={players} onOpenPlayer={onOpenPlayer ?? NO_OPEN} card="awards-sheet" />
           </Box>
         )}
         {/* Under the league's awards the fan vote takes a heading of its own, which also says what

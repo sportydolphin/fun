@@ -7,8 +7,8 @@
  * row without a winner as the award and its date, so a guess entered early would publish as fact.
  *
  * NOT THE FAN BALLOT. That is `awards.ts`, which asks readers and stores votes; this one records
- * a decision somebody else made. Where the two ask the same question (`fanAward`), the results
- * sheet prints the fans' share for the league's winner beside it.
+ * a decision somebody else made. The two are kept apart on screen: their categories only roughly
+ * match, so a fan share printed beside a league winner read as a verdict on it (removed Dec 7, 2026).
  *
  * PURE: no supabase, no React, and no clock unless a caller passes one in.
  */
@@ -23,8 +23,6 @@ export interface WpblLeagueAward {
   winner: string | null
   /** The team the winner played the season for, which the roster's `team_id` may no longer be. */
   teamId: string | null
-  /** The fan ballot category that asked the same question (`WPBL_AWARDS` ids). */
-  fanAward?: string
 }
 
 /** The season these are for. */
@@ -38,11 +36,11 @@ export const LEAGUE_AWARDS_POST = 'https://www.instagram.com/p/DgnamVPiJlx/'
 
 /** In the order the league reveals them, which ends on MVP. */
 export const LEAGUE_AWARDS: readonly WpblLeagueAward[] = [
-  { id: 'dpoy', title: 'Defensive Player of the Year', revealOn: '2026-12-07', winner: '030a471e-8821-481c-a1e1-aa3f3789e46e', teamId: 'LA', fanAward: 'glove' }, // Ashton Lansdell
-  { id: 'poy', title: 'Pitcher of the Year', revealOn: '2026-12-08', winner: null, teamId: null, fanAward: 'pitcher' },
+  { id: 'dpoy', title: 'Defensive Player of the Year', revealOn: '2026-12-07', winner: '030a471e-8821-481c-a1e1-aa3f3789e46e', teamId: 'LA' }, // Ashton Lansdell
+  { id: 'poy', title: 'Pitcher of the Year', revealOn: '2026-12-08', winner: null, teamId: null },
   { id: 'legacy', title: 'Legacy Award', revealOn: '2026-12-09', winner: null, teamId: null },
   { id: 'opoy', title: 'Offensive Player of the Year', revealOn: '2026-12-10', winner: null, teamId: null },
-  { id: 'mvp', title: 'Most Valuable Player', revealOn: '2026-12-11', winner: null, teamId: null, fanAward: 'mvp' },
+  { id: 'mvp', title: 'Most Valuable Player', revealOn: '2026-12-11', winner: null, teamId: null },
 ]
 
 /**
