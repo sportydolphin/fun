@@ -1,4 +1,4 @@
-import { finderCutsOf, PA_SEASON_KEYS, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderVenue } from './finder'
+import { finderCutsOf, PA_SEASON_KEYS, PIT_PA_SEASON_KEYS, pitchingPaSeasonKey, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderVenue } from './finder'
 import { isQuestionWord, parseClubScope, parseFinderText, parseLeaderText, parseRecordQuestion, takeBareStat, type FinderClubAlias } from './finderParse'
 import { editDistance, foldName } from '../lib/fuzzyName'
 
@@ -203,21 +203,28 @@ export function parsePlayerQuestion(
   // Not a stat said with no number ("Lee hr"): the name search's row answers that with the player's
   // total, and the record, against and line-vs-team readings below own the rest of its phrasings.
   const read = parseFinderText(rest, clubs, sides, opts).filter(p => !p.ignored.length && !p.bare && !(p.per === 'inning' && p.side === 'hitting'))
-  // A RATE IN A SPLIT: "Lee avg with RISP", "Lee ops in the 9th". The rate is the word the split's
-  // reading leaves over, so it is taken first, and the split is the season line below with the rate
-  // named (`stat`). A hitter's only, as below. Until Dec 6, 2026 the rate made it no question at all.
+  // A RATE IN A SPLIT: "Lee avg with RISP", "Lee ops in the 9th", "Sato era in the 7th". The rate is
+  // the word the split's reading leaves over, so it is taken first, and the split is the season line
+  // below with the rate named (`stat`). Until Dec 6, 2026 the rate made it no question at all. A
+  // pitcher's ERA in a situation has no meaning (`pitchingEraCut`), so it names the OPS against.
   const rated = read.length || !opts.plays ? null : takeBareStat(rest)
-  const split = rated?.fields.hitting && sides.includes('hitting')
-    ? parseFinderText(rated.rest, clubs, ['hitting'], opts).find(p => !p.ignored.length && !p.bare && p.per === 'pa'
+  let splitRead = false
+  for (const side of ['hitting', 'pitching'] as const) {
+    const said = rated?.fields[side]
+    if (!rated || !said || !sides.includes(side)) continue
+    const split = parseFinderText(rated.rest, clubs, [side], opts).find(p => !p.ignored.length && !p.bare && p.per === 'pa'
       && p.conditions.length > 0 && p.conditions.every(c => SITUATION_KEYS.has(c.field)))
-    : undefined
-  if (rated && split) {
-    for (const id of ids.filter(id => byId.get(id)!.hits)) {
-      out.push({ ...blank, kind: 'player', side: 'hitting', per: 'season', conditions: split.conditions, stat: rated.fields.hitting,
+    if (!split) continue
+    const stat = side === 'hitting' || pitchingPaSeasonKey(said, split.conditions) ? said
+      : PIT_PA_SEASON_KEYS.has(said) ? 'oops' : null
+    if (!stat) continue
+    for (const id of ids.filter(id => plays(byId.get(id)!, side))) {
+      splitRead = true
+      out.push({ ...blank, kind: 'player', side, per: 'season', conditions: split.conditions, stat,
         teamId: split.teamId, oppId: split.oppId, venue: split.venue, season: split.season, ...cutsOf(split), playerId: id })
     }
-    return out.slice(0, MAX_READINGS)
   }
+  if (splitRead) return out.slice(0, MAX_READINGS)
   if (read.length) {
     for (const id of ids) {
       const p = byId.get(id)!
@@ -228,9 +235,9 @@ export function parsePlayerQuestion(
         // A SPLIT ALONE IS A SEASON LINE: "Lee ahead in the count", "Lee with RISP" ask how they hit
         // there, which the season summed from those trips answers (`seasonFromPas`), slash line and
         // all. Until Dec 2026 it listed the plate appearances, and the reader did the sums. The list
-        // stays beside it. A hitter's only: a pitcher's season is not summed from plate appearances.
-        if (r.per === 'pa' && r.side === 'hitting' && r.conditions.length && r.conditions.every(c => SITUATION_KEYS.has(c.field))) {
-          out.push({ ...blank, kind: 'player', side: 'hitting', per: 'season', conditions: r.conditions,
+        // stays beside it. A pitcher's too, since Dec 2026: "Sato with RISP" is the line held to there.
+        if (r.per === 'pa' && r.side !== 'fielding' && r.conditions.length && r.conditions.every(c => SITUATION_KEYS.has(c.field))) {
+          out.push({ ...blank, kind: 'player', side: r.side, per: 'season', conditions: r.conditions,
             teamId: r.teamId, oppId: r.oppId, venue: r.venue, season: r.season, ...cutsOf(r), playerId: id })
         }
         const own = r.per === 'pa' ? (r.side === 'pitching' ? { pitcherId: id } : { batterId: id }) : { playerId: id }
@@ -272,10 +279,15 @@ export function parsePlayerQuestion(
     const own: FinderBoardSide[] = bare ? bare.sides.filter(s => plays(p, s))
       : p.pitches && !p.hits ? ['pitching'] : p.hits && !p.pitches ? ['hitting']
       : p.lean === 'pitching' ? ['pitching', 'hitting'] : ['hitting', 'pitching']
+    // A pitcher's season against one side is summed from the trips, which carry no decisions.
+    const statFor = (side: FinderBoardSide): string | undefined => {
+      const f = bare?.fields[side as 'hitting' | 'pitching']
+      return f && (side !== 'pitching' || !scope.hand || pitchingPaSeasonKey(f, [])) ? f : undefined
+    }
     for (const side of own.filter(s => sides.includes(s))) {
-      // Against one arm, a hitter's season (summed from the plate appearances) and a pitcher's plate
-      // appearances, which are the grains that know the arm (FinderQuery.hand).
-      const pers: FinderPer[] = scope.hand ? (side === 'hitting' ? ['season'] : opts.plays ? ['pa'] : [])
+      // Against one arm, the season summed from the plate appearances, the grain that knows the arm
+      // (FinderQuery.hand): the pitcher's arm for a hitter, the batter's side for a pitcher.
+      const pers: FinderPer[] = scope.hand ? (side === 'hitting' ? ['season'] : opts.plays ? ['season'] : [])
         : scope.per ? [scope.per] : bare ? ['season', 'game']
         // One game ("Whitmore last game") is that game's line; a season of it is the same line again.
         : scope.last === 1 ? ['game'] : ['game', 'season']
@@ -285,7 +297,7 @@ export function parsePlayerQuestion(
             if (teamId && teamId === oppId) continue
             const who = per === 'pa' ? (side === 'pitching' ? { pitcherId: id } : { batterId: id }) : { playerId: id }
             out.push({ ...blank, kind: 'club', side, per, conditions: [], teamId, oppId, venue: scope.venue, season: scope.season, ...cutsOf(scope), ...who,
-              ...(bare?.fields[side as 'hitting' | 'pitching'] ? { stat: bare.fields[side as 'hitting' | 'pitching'] } : {}) })
+              ...(statFor(side) ? { stat: statFor(side) } : {}) })
           }
         }
       }

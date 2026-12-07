@@ -379,6 +379,17 @@ export interface PlateAppearanceLine extends Partial<PitchTally> {
   afterbb?: number
   afterhr?: number
   afterh?: number
+  /**
+   * WHAT THE TRIP COST THE PITCHER, for a pitcher's season cut by the batter's side or the inning
+   * (`chargeRuns`). `outs`: the outs made while it was the trip in progress, a runner thrown out
+   * stealing included, so a pitcher's trips sum to the innings the box score gives. `rc`: the runs
+   * charged to it, the runners who reached on it and scored later in the half (and the batter, on a
+   * home run), the way the rules charge a run to the pitcher who let that runner on. `erc`: those of
+   * them the log does not call unearned.
+   */
+  outs?: number
+  rc?: number
+  erc?: number
 }
 
 /**
@@ -438,6 +449,80 @@ function markOrder(lines: PlateAppearanceLine[]) {
       l.afterh = prev.h
     }
   }
+}
+
+const PINCH_RAN_FOR = /^(.+?)\s+pinch[\s-]?ran\s+for\s+(.+?)\.?$/i
+const escapeName = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * EACH RUN ON THE TRIP THAT PUT ITS RUNNER ON (`PlateAppearanceLine.rc`, `erc`, `outs`).
+ *
+ * WHY. ERA against left-handed batters, or in the 7th, cannot come from the box score, which has one
+ * line per pitcher per game. Splits pages charge a run to the batter who reached, not to the batter
+ * up when it scored: a walk to a lefty who comes home on a righty's single is the lefty's run. So
+ * the half-inning is walked with every runner on base tied to the trip that put them there.
+ *
+ * READ OFF THE BASES, NOT THE NARRATIVE'S VERBS. A row lists the runners by name as they stood
+ * BEFORE it, so a name that was not on base the row before reached on the latest trip. A run is the
+ * narrative's "<name> scored", and "scored, unearned" is the scorer's own call, which is what lets the
+ * earned runs reconcile with the box score (checked by `paCharges` in src/wpbl/__tests__). A scorer
+ * the bases never showed (the batter, on a home run or an error that brought them around) is charged
+ * to the trip itself. A pinch runner takes over the runner's trip. The runner the league places on
+ * second in extra innings reached on no trip, so that run is charged to none.
+ *
+ * The outs follow the trip in progress, so a runner caught stealing during a batter's turn counts
+ * against that batter's side: the trip after the row, or the half's last trip when the row ends it.
+ */
+function chargeRuns(league: League, sorted: RunValuePlay[], lines: PlateAppearanceLine[],
+  lastHalf: Map<string, string>, gameById: Map<string, LeagueGame>) {
+  const byId = new Map(lines.map(l => [l.id, l]))
+  for (const l of lines) { l.outs = 0; l.rc = 0; l.erc = 0 }
+  let half = ''
+  let owner = new Map<string, PlateAppearanceLine | null>()
+  let last: PlateAppearanceLine | null = null
+  let pending = 0
+  const flush = () => { if (last) last.outs! += pending; pending = 0 }
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i]
+    if (halfKey(p) !== half) { flush(); half = halfKey(p); owner = new Map(); last = null }
+    const on = [p.first_base, p.second_base, p.third_base].map(n => (n ?? '').trim()).filter(Boolean)
+    for (const name of [...owner.keys()]) if (!on.includes(name)) owner.delete(name)
+    for (const name of on) if (!owner.has(name)) owner.set(name, last)
+
+    const pa = byId.get(`${p.game_id}|${p.sequence}`) ?? null
+    const made = Math.max(0, outsAfterRow(sorted, i, lastHalf, gameById.get(p.game_id)!) - p.outs)
+    if (pa) { pa.outs! += made + pending; pending = 0; last = pa } else pending += made
+
+    const text = (p.narrative ?? '').trim()
+    const ran = PINCH_RAN_FOR.exec(text)
+    if (ran) {
+      const was = ran[2].trim()
+      if (owner.has(was)) owner.set(ran[1].trim(), owner.get(was)!)
+      continue
+    }
+    const runs = league.runsOnPlay(p)
+    if (!runs) continue
+    // One clause per runner, after the batter's: "X scored", "X scored, unearned", and the longer
+    // "X advanced to third, scored on a throwing error by 2b, unearned" and "X scored on a balk".
+    const clauses = text.split(';').map(c => c.trim())
+    let named = 0
+    for (const [name, from] of [...owner]) {
+      const said = new RegExp(`^${escapeName(name)}\\b.*\\bscored\\b`)
+      // Every clause: a runner's row ("X scored on a balk") has no batter's clause in front. The
+      // batter's own never names a runner on base, who is someone else.
+      const clause = clauses.find(c => said.test(c))
+      if (!clause) continue
+      named++
+      owner.delete(name)
+      if (from) { from.rc!++; if (!/\bunearned\b/.test(clause)) from.erc!++ }
+    }
+    const batter = runs - named
+    if (batter > 0 && pa) {
+      pa.rc! += batter
+      if (!/^[^;]*\bunearned\b/.test(text)) pa.erc! += batter
+    }
+  }
+  flush()
 }
 
 /** Each batter's hits in a row across the plays handed in (`PlateAppearanceLine.hitrow`). */
@@ -565,6 +650,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       tto: 0, afterbb: 0, afterhr: 0, afterh: 0,
     })
   }
+  chargeRuns(league, sorted, out, lastHalf, gameById)
   markOrder(out)
   markHitRuns(out, gameById)
   markRuns(out, l => `${l.game_id}|${l.inning}|${l.half}`, l => l.hr > 0, 'hrrow')

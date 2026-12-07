@@ -25,6 +25,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.324.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Search: ERA vs lefties and by inning',
+        full:  '"ERA vs lefties", "lowest ERA in the 7th" and "Schroder ERA vs righties" rank pitchers or answer for one. Each run counts against the batter who reached base, and the earned runs match the box scores.',
+      },
+      {
+        short: 'Search: OPS against in a situation',
+        full:  '"ERA with RISP" and "OPS against with 2 outs" rank pitchers by the OPS they allowed there, since runs charged in a situation belong to whoever reached base earlier.',
+      },
+      {
+        short: 'Find: opponents’ AVG, OBP, SLG and OPS',
+        full:  'A pitcher’s season in Find can show batting average, on-base, slugging and OPS against. "Lowest OPS against" and "BAA leaders" rank pitchers by them over the whole season.',
+      },
+      {
+        short: 'Search: a team’s pitching in a split',
+        full:  '"Hunters ERA vs lefties" gives the team’s staff line, and "team ERA vs lefties" or "team OPS against with RISP" ranks every team. Find’s Pitching seasons can be by team.',
+      },
+      {
+        short: 'Find: ERA by side and inning, defined',
+        full:  'The column key on a pitcher’s ERA vs left- or right-handed batters, or by inning, says which plate appearance each run counts against.',
+      },
+    ],
+  },
+  {
     version: '1.323.1',
     date:    '2026-12-07',
     changes: [

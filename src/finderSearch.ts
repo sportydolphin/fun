@@ -872,10 +872,20 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
         subtitle: `Find · ${r.byClub ? 'Teams' : 'Hitting'}, season totals`, href,
       }]
     }
+    // "Highest batting average", "Highest OPS": an initialism keeps its capitals.
+    const stat = /^[A-Z]{2}/.test(field.label) ? field.label : field.label.toLowerCase()
+    // ONE TEAM'S STAFF ("Hunters era vs lefties") is one row, its own figure, so it is said the way a
+    // pitcher's is ("Alli Schroder ERA vs left-handed batters") rather than ranked.
+    if (r.side === 'pitching' && r.byClub && r.teamId) {
+      const cut = where.filter(w => w !== `for ${clubLabel(section, r.teamId!)}`)
+      return [{
+        key: `scoped-${href}`, title: [`${clubFullName(section, r.teamId) ?? clubLabel(section, r.teamId)} ${stat}`, ...cut].join(' '),
+        subtitle: 'Find · Teams, season totals', href,
+      }]
+    }
     return [{
-      // "Highest batting average", "Highest OPS": an initialism keeps its capitals.
-      key: `scoped-${href}`, title: [`${lead} ${/^[A-Z]{2}/.test(field.label) ? field.label : field.label.toLowerCase()}`, ...where].join(' '),
-      subtitle: `Find · ${r.side === 'pitching' ? 'Pitching' : r.byClub ? 'Teams' : 'Hitting'}, season totals`, href,
+      key: `scoped-${href}`, title: [`${lead} ${stat}`, ...where].join(' '),
+      subtitle: `Find · ${r.byClub ? 'Teams' : r.side === 'pitching' ? 'Pitching' : 'Hitting'}, season totals`, href,
     }]
   })
   return [...rows, ...paRankSuggestions(section, text).filter(p => !rows.some(r => r.href === p.href))]

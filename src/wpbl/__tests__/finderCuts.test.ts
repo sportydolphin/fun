@@ -111,6 +111,36 @@ describe('cuts', () => {
     expect(risp.qualifier).toBeNull()
   })
 
+  // "era vs lefties", "era in the 7th" (Dec 2026): a pitcher's season summed from the trips, each run
+  // charged to the trip its runner reached on. "era with risp" has no ERA, only the opponents' line.
+  it("sum a pitcher's season by the batter's side or the inning, and only the opponents' line in a situation", () => {
+    const pas = [
+      // Lee bats left: a walk that scores later (charged here, earned), and a strikeout.
+      pa({ batter_id: 'a', pitcher_id: 'b', bb: 1, outs: 0, rc: 1, erc: 1, inning: 7 }),
+      pa({ batter_id: 'a', pitcher_id: 'b', so: 1, outs: 1, sequence: 2, inning: 7, risp: 1 }),
+      // Sato bats right: a single and two outs, with a run charged that the scorer called unearned.
+      pa({ batter_id: 'b', pitcher_id: 'b', h: 1, tb: 1, outs: 0, rc: 1, erc: 0, sequence: 3, inning: 6, risp: 1 }),
+      pa({ batter_id: 'b', pitcher_id: 'b', outs: 2, sequence: 4, inning: 6 }),
+    ]
+    const opts = { plateAppearances: pas, eraInnings: 7 }
+    const vsL = runWpblFinder('pitching', [], [], PLAYERS, GAMES,
+      q({ per: 'season', conditions: [{ field: 'era', op: 'gte', value: 0 }], hand: 'L' }), 50, null, opts)
+    // One out and one earned run: an inning is three outs, so 7 * 3 / 1 = 21.00.
+    expect(vsL.rows.map(r => [r.name, r.values.ip, r.values.er, r.values.era])).toEqual([['Ayami Sato', 1, 1, 2100]])
+    const sixth = runWpblFinder('pitching', [], [], PLAYERS, GAMES,
+      q({ per: 'season', conditions: [{ field: 'era', op: 'gte', value: 0 }, { field: 'inn', op: 'eq', value: 6 }] }), 50, null, opts)
+    expect(sixth.rows.map(r => [r.values.ip, r.values.er, r.values.era])).toEqual([[2, 0, 0]])
+    const risp = runWpblFinder('pitching', [], [], PLAYERS, GAMES,
+      q({ per: 'season', conditions: [{ field: 'oops', op: 'gte', value: 0 }, { field: 'risp', op: 'eq', value: 1 }] }), 50, null, opts)
+    expect(risp.rows.map(r => [r.values.bf, r.values.oavg, r.values.oops])).toEqual([[2, 500, 1000]])
+    expect(risp.rows[0].values.era).toBeUndefined()
+    // One pitcher's line says the ERA where it holds, and the OPS against where it does not.
+    const one = q({ per: 'season', playerId: 'b', hand: 'L' })
+    expect(finderAnswerText(runWpblFinder('pitching', [], [], PLAYERS, GAMES, one, 50, null, opts), 'pitching', one)).toBe('21.00 ERA · 0.1 IP · 1 K')
+    const held = q({ per: 'season', playerId: 'b', conditions: [{ field: 'risp', op: 'eq', value: 1 }] })
+    expect(finderAnswerText(runWpblFinder('pitching', [], [], PLAYERS, GAMES, held, 50, null, opts), 'pitching', held, 'oops')).toBe('1.000 OPS against · 2 BF · 1 K')
+  })
+
   // "most 2 out rbi", "most grand slams", "most walk-off hits": the RBI a season of trips sums are the
   // scorer's, and a walk-off, a leadoff or a pinch hitter cuts the trips like a situation does.
   it('sum the RBI and the event flags of the trips that fit', () => {

@@ -245,6 +245,26 @@ const FIRST: [string, string][] = [
   ['jaida lee avg vs lefties', 'find: Jaida Lee batting average vs LHP (Hitting, season totals)'],
   // A rate in a split is the split's season line with the rate named (Dec 6, 2026).
   ['jaida lee avg with risp', 'find: Jaida Lee batting average with RISP (Hitting, season totals)'],
+  // A pitcher's season by the batter's side or the inning, and the OPS held to where an ERA means
+  // nothing (Dec 2026).
+  ['era vs lefties', 'leader: Lowest ERA vs left-handed batters'],
+  ['lowest era vs lhb', 'leader: Lowest ERA vs left-handed batters'],
+  ['era in the 7th', 'leader: Lowest ERA in the 7th'],
+  ['era with risp', 'leader: Lowest OPS against with RISP'],
+  ['baa vs righties', 'leader: Lowest batting average against vs right-handed batters'],
+  ['schroder era vs lefties', 'find: Alli Schroder ERA vs left-handed batters (Pitching, season totals)'],
+  ['sato era in the 7th', 'find: Ayami Sato ERA in the 7th (Pitching, season totals)'],
+  // What hitters did against a pitcher with no split, which no Stats board column holds; "ops" alone
+  // stays the hitters'.
+  ['lowest ops against', 'leader: Lowest OPS against'],
+  ['baa leaders', 'leader: Lowest batting average against'],
+  ['ops against 2026', 'leader: Lowest OPS against 2026'],
+  ['ops', 'leader: Highest OPS'],
+  // A team's staff in a split: one team's own line, else every team ranked.
+  ['hunters era vs lefties', 'leader: Boston Hunters ERA vs left-handed batters'],
+  ['team era vs lefties', 'leader: Lowest ERA vs left-handed batters by a team'],
+  ['team ops against with risp', 'leader: Lowest OPS against with RISP by a team'],
+  ['team era with risp', 'leader: Lowest OPS against with RISP by a team'],
   ['hunters home record', 'find: Hunters record at home (Team games)'],
   ['queens last 10', 'find: Queens record last 10 games (Team games)'],
   ['heights record vs queens', 'find: Heights record vs Queens (Team games)'],

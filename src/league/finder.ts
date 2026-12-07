@@ -101,6 +101,7 @@ export interface FinderQuery {
    *  team's half-inning in the field, every charge counted whether or not the log let it be placed on
    *  a fielder (`clubinning` at the head of `q`). Hitting by the season: a team's season at the plate
    *  (`clubseason`), its two-out runs, and the same cut by a situation ("team avg with 2 outs").
+   *  Pitching by the season: a team's staff, summed from the trips ("team era vs lefties").
    *  Ignored at every other grain. */
   byClub?: boolean
   batterId?: string | null
@@ -170,9 +171,35 @@ export const PA_CUT_KEYS: ReadonlySet<string> = new Set([...SITUATION_KEYS, 'lea
  *  two-out RBI" rank anyone: until Nov 2026 it listed the two-out plays a run scored on. */
 export const PA_SEASON_KEYS: ReadonlySet<string> = new Set(['g', 'pa', 'ab', 'h', '1b', '2b', '3b', 'hr', 'xbh', 'tb', 'rbi', 'bb', 'so', 'hbp', 'sf', 'sh', 'avg', 'obp', 'slg', 'ops'])
 
+// A PITCHER'S SEASON IS SUMMED THE SAME WAY (Dec 2026): against one side of the plate, in one inning
+// or in one situation. Its runs are the ones charged to each trip (`PlateAppearanceLine.rc`), which
+// reconcile with the box score's earned runs pitcher by pitcher (src/wpbl/__tests__/paCharges.test.ts).
+// An ERA by the batter's side or by the inning holds, since a runner reaches and scores in one inning
+// and against one batter. An ERA "with RISP" does not: the runs charged to a trip that began with a
+// runner in scoring position are the runs of the batter who reached on it, not of the runner who was
+// there, so no splits page prints one. There the season is its opponents' line (OPS against).
+/** The situations a pitcher's ERA survives being cut by. */
+const ERA_CUT_KEYS: ReadonlySet<string> = new Set(['inn'])
+/** What a pitcher's season summed from plate appearances can count: what a trip says, and the runs
+ *  and innings charged to it, which `pitchingEraCut` drops where they mean nothing. */
+export const PIT_PA_SEASON_KEYS: ReadonlySet<string> = new Set(['g', 'ip', 'bf', 'h', 'hr', 'bb', 'so', 'hbp', 'r', 'er', 'era', 'whip',
+  'pitches', 'strikes', 'baserunners', 'oavg', 'oobp', 'oslg', 'oops'])
+const PIT_RUN_KEYS: ReadonlySet<string> = new Set(['ip', 'r', 'er', 'era', 'whip'])
+/** Whether a pitcher's season in these cuts has an ERA: no situation but the inning. */
+export function pitchingEraCut(conditions: readonly Pick<FinderCondition, 'field'>[]): boolean {
+  return conditions.every(c => !PA_CUT_KEYS.has(c.field) || ERA_CUT_KEYS.has(c.field))
+}
+/** Whether a pitcher's season summed from plate appearances can say this in these cuts. */
+export function pitchingPaSeasonKey(key: string, conditions: readonly Pick<FinderCondition, 'field'>[]): boolean {
+  return PIT_PA_SEASON_KEYS.has(key) && (pitchingEraCut(conditions) || !PIT_RUN_KEYS.has(key))
+}
+
 /** Whether a question's season is summed from plate appearances (see SITUATION_KEYS). */
-export function seasonFromPas(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'conditions'> & { hand?: FinderQuery['hand']; pitcherId?: string | null }): boolean {
-  return side === 'hitting' && q.per === 'season' && (!!q.hand || !!q.pitcherId || q.conditions.some(c => PA_CUT_KEYS.has(c.field)))
+export function seasonFromPas(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'conditions'> & { hand?: FinderQuery['hand']; pitcherId?: string | null; byClub?: boolean }): boolean {
+  if (q.per !== 'season') return false
+  // A team's staff too: no box line files a season under the team, and the trips each carry it.
+  if (side === 'pitching') return !!q.hand || !!q.byClub || q.conditions.some(c => PA_CUT_KEYS.has(c.field) || PIT_OPP_KEYS.has(c.field))
+  return side === 'hitting' && (!!q.hand || !!q.pitcherId || q.conditions.some(c => PA_CUT_KEYS.has(c.field)))
 }
 
 /** Whether the pitcher a query names can be asked at its grain: the matchup's plate appearance, and a
@@ -183,7 +210,7 @@ export function finderPitcherApplies(side: FinderBoardSide, per: FinderPer): boo
 
 /** Whether one player can be asked about at this grain on this side (see `FinderQuery.playerId`). */
 export function finderPlayerApplies(side: FinderBoardSide, per: FinderPer, byClub = false): boolean {
-  return per === 'game' || (per === 'season' && !(side === 'hitting' && byClub)) || (per === 'inning' && side !== 'hitting' && !(side === 'fielding' && byClub))
+  return per === 'game' || (per === 'season' && !(side !== 'fielding' && byClub)) || (per === 'inning' && side !== 'hitting' && !(side === 'fielding' && byClub))
 }
 
 /** Whether a query asks about particular players at all: a matchup, or one player where it applies. */
@@ -245,6 +272,9 @@ interface Field<L> {
   rate?: boolean
   /** Lower is the better end (ERA, WHIP), so a list ordered by it starts at the bottom. */
   lowerBetter?: boolean
+  /** Only a pitcher's season summed from plate appearances knows this: the opponents' rates, which
+   *  need the at-bats and total bases no pitching box line carries. */
+  paSeason?: boolean
 }
 
 // ─── What can be asked about ──────────────────────────────────────────────────
@@ -433,6 +463,19 @@ const pitSeasonFields = (eraInnings: number): Field<SeasonPitching>[] => [
 ]
 /** For labels and parsing, where the basis plays no part. */
 const PIT_SEASON_FIELDS = pitSeasonFields(9)
+
+/** A pitcher's night in a cut, summed from the trips (`seasonFromPas`): the box line's counts, and
+ *  the batters' at-bats, total bases and sacrifices, for the opponents' rates. */
+type PaPitching = SeasonPitching & { ab: number; tb: number; sf: number }
+const oppObp = (l: PaPitching) => ratio(l.h + l.bb + l.hbp, l.ab + l.bb + l.hbp + l.sf)
+const oppSlg = (l: PaPitching) => ratio(l.tb, l.ab)
+const PIT_OPP_FIELDS: Field<PaPitching>[] = [
+  { key: 'oavg', label: 'Batting average against', unit: 'AVG', value: l => thousandths(ratio(l.h, l.ab)), ...RATE3, lowerBetter: true, paSeason: true },
+  { key: 'oobp', label: 'On-base percentage against', unit: 'OBP', value: l => thousandths(oppObp(l)), ...RATE3, lowerBetter: true, paSeason: true },
+  { key: 'oslg', label: 'Slugging against', unit: 'SLG', value: l => thousandths(oppSlg(l)), ...RATE3, lowerBetter: true, paSeason: true },
+  { key: 'oops', label: 'OPS against', unit: 'OPS', value: l => thousandths(oppObp(l) + oppSlg(l)), ...RATE3, lowerBetter: true, paSeason: true },
+]
+export const PIT_OPP_KEYS: ReadonlySet<string> = new Set(PIT_OPP_FIELDS.map(f => f.key))
 
 // ─── What an inning can be asked about ────────────────────────────────────────
 //
@@ -632,7 +675,7 @@ const CLUB_KEYS: Record<FinderBoardSide, Set<string>> = {
 }
 
 function allFields(side: FinderBoardSide): Field<never>[] {
-  return (side === 'pitching' ? [...PIT_FINE_FIELDS, ...PIT_FIELDS, ...PIT_SEASON_FIELDS, ...CLUB_FIELDS]
+  return (side === 'pitching' ? [...PIT_FINE_FIELDS, ...PIT_FIELDS, ...PIT_SEASON_FIELDS, ...PIT_OPP_FIELDS, ...CLUB_FIELDS]
     : side === 'fielding' ? [INN_FIELD, POS_FIELD, ...FLD_FIELDS, ...FLD_SEASON_FIELDS, ...CLUB_FIELDS]
     : [...HIT_FINE_FIELDS, ...HIT_FIELDS, ...HIT_STREAK_FIELDS, ...HIT_SEASON_FIELDS, ...CLUB_FIELDS]) as Field<never>[]
 }
@@ -654,10 +697,13 @@ const CLUB_SEASON_KEYS = new Set([...['pa', 'ab', 'r', 'h', '1b', '2b', '3b', 'h
 /** Whether a field can be asked at a grain. An inning is pitching only and a plate appearance has no
  *  fielding side, so those sides have no field there and the board offers them no such grain. */
 function askable(side: FinderBoardSide, f: Field<never>, per: FinderPer, plays = true, byClub = false): boolean {
+  if (f.paSeason) return per === 'season' && plays
+  // A team's staff in a cut is summed from the trips (`seasonFromPas`), so it holds only what they say.
+  if (per === 'season' && byClub && side === 'pitching') return plays && (PIT_PA_SEASON_KEYS.has(f.key) || PA_CUT_KEYS.has(f.key))
   if (per === 'inning' || per === 'pa') return fineKeys(side, per).has(f.key)
   if (per === 'club') return CLUB_KEYS[side].has(f.key) && (plays || !f.playOnly)
   if (per === 'season' && byClub && side === 'hitting') return (CLUB_SEASON_KEYS.has(f.key) && (plays || f.key !== 'r2')) || (plays && SITUATION_KEYS.has(f.key))
-  if (per === 'season' && side === 'hitting' && PA_CUT_KEYS.has(f.key)) return plays
+  if (per === 'season' && side !== 'fielding' && PA_CUT_KEYS.has(f.key)) return plays
   return !f.fineOnly && !f.clubOnly && (plays || !f.playOnly) && (per === 'season' || !f.seasonOnly) && (per === 'game' || !f.gameOnly)
 }
 
@@ -699,7 +745,7 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Decisions', ['w', 'l', 'sv', 'hld']],
     ['Strikeouts and walks', ['so', 'klook', 'kswing', 'bb', 'hbp', 'wp', 'bk']],
     ['Allowed', ['h', 'r', 'er', 'hr', 'baserunners', 'runs']],
-    ['Rates', ['era', 'whip']],
+    ['Rates', ['era', 'whip', 'oavg', 'oobp', 'oslg', 'oops']],
     ['Runners', ['sb', 'cs', 'pk', 'pkt', 'pb', 'going']],
     ['In a row', ['krow', 'retired', 'hrrow']],
     ['Result', ['won', 'margin']],
@@ -852,6 +898,10 @@ const PIT_CLUB_COLUMNS = ['ip', 'h', 'r', 'er', 'bb', 'so', 'pitches', 'margin']
 const FLD_CLUB_COLUMNS = ['tc', 'po', 'a', 'e', 'dp', 'margin']
 const FLD_INNING_COLUMNS = ['inn', 'pos', 'po', 'a', 'e', 'dp']
 const HAND_SEASON_COLUMNS = ['g', 'pa', 'h', 'hr', 'rbi', 'bb', 'so', 'avg', 'obp', 'slg', 'ops']
+// A pitcher's season in a cut: the innings and the ERA where they hold (the batter's side, the
+// inning), and the opponents' line where they do not (`pitchingEraCut`).
+const PIT_HAND_SEASON_COLUMNS = ['g', 'ip', 'bf', 'h', 'hr', 'bb', 'so', 'er', 'era', 'whip', 'oops']
+const PIT_SITUATION_SEASON_COLUMNS = ['g', 'bf', 'h', 'hr', 'bb', 'so', 'oavg', 'oobp', 'oslg', 'oops']
 // A team's season: the runs and the two-out runs first, which is what a team's season is asked for.
 const CLUB_SEASON_COLUMNS = ['g', 'r', 'r2', 'h', 'hr', 'bb', 'so', 'sb', 'avg', 'ops']
 const COLUMNS: Record<FinderBoardSide, Record<FinderPer, string[]>> = {
@@ -866,9 +916,10 @@ export function finderColumns(side: FinderBoardSide, query: Pick<FinderQuery, 'c
   // A team's half-inning in the field is every position, so it has no position column. A season
   // summed from plate appearances carries no runs scored or steals, and its situation is a cut on the
   // trips rather than a number on the season, so it has no column either.
-  const fromPas = seasonFromPas(side, { per: query.per ?? 'game', conditions: query.conditions, hand: query.hand, pitcherId: query.pitcherId })
+  const fromPas = seasonFromPas(side, { per: query.per ?? 'game', conditions: query.conditions, hand: query.hand, pitcherId: query.pitcherId, byClub: query.byClub })
   const clubSeason = query.per === 'season' && !!query.byClub && side === 'hitting'
-  const keys = (fromPas ? HAND_SEASON_COLUMNS : clubSeason ? CLUB_SEASON_COLUMNS : COLUMNS[side][query.per ?? 'game'])
+  const paColumns = side === 'pitching' ? (pitchingEraCut(query.conditions) ? PIT_HAND_SEASON_COLUMNS : PIT_SITUATION_SEASON_COLUMNS) : HAND_SEASON_COLUMNS
+  const keys = (fromPas ? paColumns : clubSeason ? CLUB_SEASON_COLUMNS : COLUMNS[side][query.per ?? 'game'])
     .filter(k => !(query.byClub && k === 'pos'))
   for (const c of query.conditions) if (!keys.includes(c.field) && fieldFor(side, c.field) && !(fromPas && PA_CUT_KEYS.has(c.field))) keys.push(c.field)
   return keys.map(k => { const f = fieldFor(side, k)!; return { key: k, unit: f.unit, label: f.label } })
@@ -1091,6 +1142,16 @@ const pitSeasonDetail = (era: Field<SeasonPitching>) => (l: SeasonPitching): str
     (l.w > 0 || l.l > 0) && `${l.w}–${l.l}`,
     l.sv > 0 && plural(l.sv, 'SV', 'SV'),
     `${outsToIp(l.outs)} IP`, `${showHundredths(era.value(l))} ERA`, `${l.so} K`,
+  ].filter(Boolean).join(', ')
+
+// A pitcher's season in a cut has no decisions; it says its innings and ERA where they hold, and the
+// OPS it held hitters to.
+const paPitDetail = (era: Field<PaPitching> | null, ops: Field<PaPitching>) => (l: PaPitching): string =>
+  [
+    plural(l.g, 'G', 'G'),
+    era ? `${outsToIp(l.outs)} IP` : plural(l.bf ?? 0, 'BF', 'BF'),
+    era && `${showHundredths(era.value(l))} ERA`,
+    `${showThousandths(ops.value(l))} OPS against`, `${l.so} K`,
   ].filter(Boolean).join(', ')
 
 const fldDetail = (l: FieldingGameLine): string => [
@@ -1702,6 +1763,41 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       l => l.po + l.a + l.e + l.dp + l.pb + l.sba + l.ci > 0,
       { field: 'g', own: ['g', 'tc'], min: qualify?.minG }, played, byYear)
   }
+  if (side === 'pitching' && seasonFromPas(side, query)) {
+    // A PITCHER'S SEASON IN A CUT, summed from the trips that fit, a night per game. The runs are the
+    // ones charged to each trip (`chargeRuns`), and only where they mean something (`pitchingEraCut`):
+    // elsewhere they are NaN, so an ERA there is a dash rather than a number nobody should read.
+    const situation = query.conditions.filter(c => PA_CUT_KEYS.has(c.field))
+    const situationFields = situation.map(c => ({ c, f: fieldFor(side, c.field) as unknown as Field<PlateAppearanceLine> | null }))
+    const runs = pitchingEraCut(situation)
+    const nights = new Map<string, PaPitching>()
+    for (const l of byHand(opts.plateAppearances ?? [])) {
+      if (!l.pitcher_id) continue
+      if (query.batterId && l.batter_id !== query.batterId) continue
+      if (!situationFields.every(({ c, f }) => !!f && passes(f.value(l), c))) continue
+      const who = query.byClub ? (l.fielding_team ? `${CLUB_KEY}${l.fielding_team}` : null) : l.pitcher_id
+      if (!who) continue
+      const key = `${l.game_id}|${who}`
+      const n = nights.get(key) ?? { id: key, game_id: l.game_id, player_id: who, team_id: l.fielding_team,
+        outs: 0, bf: 0, h: 0, r: runs ? 0 : NaN, er: runs ? 0 : NaN, bb: 0, so: 0, hr: 0, pitches: 0, strikes: 0, hbp: 0, wp: 0, bk: 0,
+        gs: 0, decision: null, w: 0, l: 0, sv: 0, hld: 0, cg: 0, g: 1, ab: 0, tb: 0, sf: 0 }
+      const sf = l.sf ?? 0, sh = l.sh ?? 0
+      n.outs += l.outs ?? 0; n.bf! += 1
+      n.ab += 1 - l.bb - l.hbp - sf - sh > 0 ? 1 : 0
+      n.h += l.h; n.hr += l.hr; n.tb += l.tb; n.bb += l.bb; n.so += l.so; n.hbp += l.hbp; n.sf += sf
+      n.pitches! += l.pitches; n.strikes! += l.strikes
+      n.r += l.rc ?? 0; n.er += l.erc ?? 0
+      nights.set(key, n)
+    }
+    const fields = [...PIT_FIELDS, ...pitSeasonFields(opts.eraInnings ?? 9), ...PIT_OPP_FIELDS]
+      .filter(f => pitchingPaSeasonKey(f.key, situation)) as Field<PaPitching>[]
+    return collect([...nights.values()], fields,
+      paPitDetail(fields.find(f => f.key === 'era') ?? null, fields.find(f => f.key === 'oops')!),
+      l => (l.bf ?? 0) > 0,
+      // The season's bar is for a whole season; the search's rows bring a smaller one of their own.
+      { field: 'ip', own: ['ip', 'bf'], min: query.hand && !situation.length && !query.byClub ? qualify?.minOuts : undefined },
+      undefined, undefined, query.conditions.filter(c => !PA_CUT_KEYS.has(c.field)))
+  }
   if (side === 'pitching') {
     const seasonFields = pitSeasonFields(opts.eraInnings ?? 9)
     const era = seasonFields.find(f => f.key === 'era')!
@@ -1921,8 +2017,8 @@ export function describeFinderCuts(side: FinderBoardSide, q: FinderCuts & { per?
   // Only where the grain reads it: a season.
   if (q.career && q.per === 'season') out.push({ key: 'career', text: 'Career' })
   if (q.stretch && q.per === 'season' && side !== 'fielding') out.push({ key: 'stretch', text: finderStretchText(q.stretch) })
-  // Only where the grain reads it: a plate appearance, or a hitter's season.
-  if (q.hand && (q.per === 'pa' || (q.per === 'season' && side === 'hitting'))) {
+  // Only where the grain reads it: a plate appearance, or a season (summed from those).
+  if (q.hand && (q.per === 'pa' || (q.per === 'season' && side !== 'fielding'))) {
     out.push({ key: 'hand', text: side === 'pitching' ? `Vs ${q.hand === 'L' ? 'left' : 'right'}-handed batters` : `Vs ${q.hand}HP` })
   }
   return out
@@ -2189,11 +2285,14 @@ export function finderAnswerText(result: FinderResult, side: FinderBoardSide, qu
   // season it was and nothing of how it went.
   if (query.per === 'season' && result.total === 1 && result.rows.length === 1 && side !== 'fielding') {
     const v = result.rows[0].values
-    const usual: [string, string][] = side === 'pitching' ? [['era', 'ERA'], ['ip', 'IP'], ['so', 'K']] : [['avg', 'AVG'], ['ops', 'OPS'], ['pa', 'PA']]
+    // A pitcher's season in a situation has no ERA (`pitchingEraCut`); it is the line held to there.
+    const usual: [string, string][] = side === 'pitching'
+      ? (v.era != null ? [['era', 'ERA'], ['ip', 'IP'], ['so', 'K']] : [['oops', 'OPS against'], ['bf', 'BF'], ['so', 'K']])
+      : [['avg', 'AVG'], ['ops', 'OPS'], ['pa', 'PA']]
     // The figure asked for first ("Lee hr at home" leads with the home runs), then the usual line
     // without it, three in all.
     const asked = lead && v[lead] != null ? finderFields(side, 'season', true).find(f => f.key === lead) : null
-    const bits: [string, string][] = asked ? [[lead!, asked.unit] as [string, string], ...usual.filter(([k]) => k !== lead)].slice(0, 3) : usual
+    const bits: [string, string][] = asked ? [usual.find(([k]) => k === lead) ?? [lead!, asked.unit] as [string, string], ...usual.filter(([k]) => k !== lead)].slice(0, 3) : usual
     const line = bits.filter(([k]) => v[k] != null).map(([k, unit]) => `${displayFinderValue(side, k, v[k])} ${unit}`)
     if (line.length) return line.join(' · ')
   }
