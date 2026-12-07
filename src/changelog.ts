@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.326.2',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL: league awards without the fan vote share',
+        full:  'The league awards on Home and the awards page no longer show the fan vote share beside each winner. The fan vote is a separate contest, and its categories do not match the league’s.',
+      },
+    ],
+  },
+  {
     version: '1.326.1',
     date:    '2026-12-07',
     changes: [
