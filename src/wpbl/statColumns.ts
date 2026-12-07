@@ -141,6 +141,8 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   // sequences, as on the hitting side: the misses a pitcher drew, and the strikes they took without a
   // ball in play (called plus swinging), the best single read of stuff and command together.
   { key: 'pPerBf', label: 'P/PA', value: t => t.pPerBf, display: t => fmtTwo(t.pPerBf), rate: true, lowerBetter: true },
+  // Per inning too, which readers asked for by name ("pitches per innings pitched", Dec 2026 misses).
+  { key: 'pPerIp', label: 'P/IP', value: t => t.pPerIp, display: t => fmtTwo(t.pPerIp), rate: true, lowerBetter: true },
   { key: 'whiffPct', label: 'Whiff%', value: t => t.whiffPct, display: t => fmtPct(t.whiffPct), rate: true },
   { key: 'cswPct', label: 'CSW%', value: t => t.cswPct, display: t => fmtPct(t.cswPct), rate: true },
   // Inherited runners, a reliever's half of the runs ERA charges to someone else (derive/inherited.ts).

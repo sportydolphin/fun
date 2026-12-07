@@ -2146,7 +2146,8 @@ export function finderRecord<R extends FinderRow>(result: { rows: R[] }, query: 
 /** A run over games or plays, whose row is where the run ended rather than what it was. */
 const STREAK_FIELDS = new Set(['hstreak', 'obstreak', 'hitrow'])
 
-export function finderAnswerText(result: FinderResult, side: FinderBoardSide, query: Pick<FinderQuery, 'per' | 'conditions'>): string {
+export function finderAnswerText(result: FinderResult, side: FinderBoardSide, query: Pick<FinderQuery, 'per' | 'conditions'>,
+  lead: string | null = null): string {
   if (result.total === 0) {
     // NOBODY PAST THE BAR IS NOT "NEVER". A ranking's link carries a plate-appearance bar ("highest
     // average with the bases loaded" needs 10), and with no hitter past it the row read Never, as if
@@ -2188,7 +2189,11 @@ export function finderAnswerText(result: FinderResult, side: FinderBoardSide, qu
   // season it was and nothing of how it went.
   if (query.per === 'season' && result.total === 1 && result.rows.length === 1 && side !== 'fielding') {
     const v = result.rows[0].values
-    const bits: [string, string][] = side === 'pitching' ? [['era', 'ERA'], ['ip', 'IP'], ['so', 'K']] : [['avg', 'AVG'], ['ops', 'OPS'], ['pa', 'PA']]
+    const usual: [string, string][] = side === 'pitching' ? [['era', 'ERA'], ['ip', 'IP'], ['so', 'K']] : [['avg', 'AVG'], ['ops', 'OPS'], ['pa', 'PA']]
+    // The figure asked for first ("Lee hr at home" leads with the home runs), then the usual line
+    // without it, three in all.
+    const asked = lead && v[lead] != null ? finderFields(side, 'season', true).find(f => f.key === lead) : null
+    const bits: [string, string][] = asked ? [[lead!, asked.unit] as [string, string], ...usual.filter(([k]) => k !== lead)].slice(0, 3) : usual
     const line = bits.filter(([k]) => v[k] != null).map(([k, unit]) => `${displayFinderValue(side, k, v[k])} ${unit}`)
     if (line.length) return line.join(' · ')
   }

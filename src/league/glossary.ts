@@ -75,6 +75,9 @@ export function askedTerms(text: string, terms: GlossaryTerms): { keys: string[]
   const before = t.replace(ASKED_BEFORE, ''), asked = before !== t || ASKED_AFTER.test(before)
   t = before.replace(ASKED_AFTER, '').trim()
   if (!t) return { keys: [], asked }
+  // "plus", "plus stats": every stat measured against the league as 100 (OPS+, ERA+, wRC+). A reader
+  // typed "plus" and the box offered nothing (Dec 2026 misses).
+  if (/^(?:the\s+)?(?:plus|\+)(?:\s+stats?)?$/.test(t)) return { keys: Object.keys(terms).filter(k => k.endsWith('+')), asked }
   const letters = t.replace(/\s+plus$/, '+').replace(/\s+minus$/, '-').replace(/\s+percent(?:age)?$/, '%').replace(/\s+per\s+/g, '/').replace(/\s+/g, '')
   const keys = Object.keys(terms).filter(k => {
     // An inner dash is said as a space ("k bb%"); a trailing one is a different stat (ERA-).

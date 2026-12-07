@@ -228,6 +228,10 @@ addRank(both('kPct', 'kPct', 'pitching'), 'k%', 'k pct', 'k rate', 'strikeout ra
 addRank(both('bbPct', 'bbPct'), 'bb%', 'bb pct', 'walk rate', 'walk percentage')
 addRank({ pitching: 'eraPlus' }, 'era+', 'era plus')
 addRank({ pitching: 'fip' }, 'fip', 'fielding independent pitching')
+// Pitches per batter and per inning (Dec 2026): a reader typed "pitches per innings pitched" and the
+// box offered nothing. "Per inning" is the rate; "in an inning" stays the record.
+addRank(both('pPerPa', 'pPerBf'), 'p/pa', 'pitches per pa', 'pitches per plate appearance', 'pitches per batter', 'pitches per batter faced')
+addRank({ pitching: 'pPerIp' }, 'p/ip', 'pitches/ip', 'pitches per ip', 'pitches per inning', 'pitches per innings', 'pitches per inning pitched', 'pitches per innings pitched')
 addRank({ pitching: 'kbb' }, 'k/bb', 'k bb', 'strikeout to walk', 'strikeout to walk ratio')
 addRank({ overall: 'war' }, 'war', 'wins above replacement')
 addRank({ overall: 'wpa' }, 'wpa', 'win probability added')
@@ -308,6 +312,9 @@ const RANK_FIELDS: Record<string, { label: string; rate: boolean; lowerBetter?: 
   bsr: { label: 'baserunning runs', rate: false }, fld: { label: 'fielding runs', rate: false },
   batWar: { label: 'position player WAR', rate: false }, pitWar: { label: 'pitching WAR', rate: false },
   lobPct: { label: 'LOB%', rate: true }, cswPct: { label: 'CSW%', rate: true },
+  pPerPa: { label: 'pitches per PA', rate: true, lowerBetter: ['pitching'], sides: ['hitting'] },
+  pPerBf: { label: 'pitches per batter', rate: true, lowerBetter: ['pitching'] },
+  pPerIp: { label: 'pitches per inning', rate: true, lowerBetter: ['pitching'] },
   gbPct: { label: 'GB%', rate: true }, ldPct: { label: 'LD%', rate: true }, fbPct: { label: 'FB%', rate: true }, puPct: { label: 'PU%', rate: true }, ir: { label: 'inherited runners', rate: false },
   irsPct: { label: 'IR-S%', rate: true, lowerBetter: ['overall'] },
   bs: { label: 'blown saves', rate: false, lowerBetter: ['pitching'] }, sd: { label: 'shutdowns', rate: false },
@@ -2135,11 +2142,12 @@ export function parseLeagueText(text: string, clubs: readonly FinderClubAlias[] 
 }
 
 /**
- * One stat said bare beside who and where ("era vs queens", "avg at home"): the text without it, and
- * the sides it is kept on, its lean first. Null for no stat or more than one. A player's line against
- * a team shows every stat, so the stat only says which side to open.
+ * One stat said bare beside who and where ("era vs queens", "avg at home"): the text without it, the
+ * sides it is kept on, its lean first, and its field on each. Null for no stat or more than one. A
+ * player's line against a team shows every stat, so the stat says which side to open and which of
+ * the line's figures the row names.
  */
-export function takeBareStat(text: string): { rest: string; sides: FinderSide[] } | null {
+export function takeBareStat(text: string): { rest: string; sides: FinderSide[]; fields: Partial<Record<FinderSide, string>> } | null {
   const aliases = new Set<StatAlias>()
   const rest = ` ${fixStatTypos(normalize(text))} `.replace(STAT_ANY, (m: string, p: string) => {
     if (p.length < 2) return m
@@ -2150,7 +2158,7 @@ export function takeBareStat(text: string): { rest: string; sides: FinderSide[] 
   const alias = [...aliases][0]
   const order: FinderSide[] = alias.lean === 'pitching' ? ['pitching', 'hitting'] : ['hitting', 'pitching']
   const sides = order.filter(s => alias[s])
-  return sides.length ? { rest, sides } : null
+  return sides.length ? { rest, sides, fields: Object.fromEntries(sides.map(s => [s, alias[s]!])) } : null
 }
 
 /** The span a player row should open on: the year typed anywhere in `text` ("ohtani 2023"), read
@@ -2235,8 +2243,11 @@ export function parseRecordText(text: string): { side: RankSide; field: string }
     .map(p => ({ side: p.side, field: p.field }))
 }
 
-// An inning said as a record's span: "in an inning", "in one frame", "in a half inning".
+// An inning said as a record's span: "in an inning", "in one frame", "in a half inning", "per inning".
 const INNING_SPAN = /(?<![a-z])(?:in\s+(?:an|one|a single|a)\s+(?:half[\s-]+)?(?:inning|frame)|per\s+inning)(?![a-z])/g
+// Except where "per inning" is a rate's own name ("pitches per inning", "strikeouts per inning"):
+// those led with the most in one inning, above P/IP and the K rate (Dec 6, 2026).
+const PER_INNING_RATES = new RegExp(`(?<![a-z])(?:${Object.keys(RANK_ALIASES).filter(p => / per innings?(?: pitched)?$/.test(p)).sort((a, b) => b.length - a.length).join('|')})(?![a-z])`)
 const BARE_INNING_SPAN = /(?<![0-9.]\s?)(?<![a-z])(?:in\s+)?(?:innings?|frames?)(?!\s+pitched)(?![a-z])/g
 // Not the "games" of "complete games", a count of its own: "most complete games" read as the most in
 // one game, which Find has no field for, and offered no ranking (Stats audit, Dec 1, 2026).
@@ -2295,6 +2306,7 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
   const placed = takeVenue(year.rest, 'any')
   const clubbed = takeClubs(placed.rest, clubs, placed.venue)
   let rest = clubbed.rest
+  if (PER_INNING_RATES.test(rest)) return []
   let per: 'game' | 'inning' | 'season' | 'club' | null = null
   rest = rest.replace(INNING_SPAN, m => { per = 'inning'; return ' '.repeat(m.length) })
   rest = rest.replace(SINGLE_GAME_G, m => { per ??= 'game'; return ' '.repeat(m.length) })
@@ -2422,9 +2434,11 @@ export interface ParsedScopedRank {
  * "hr vs boston", "hits against the hunters", "most strikeouts at home 2026": who has the most of a
  * stat against one team, or at home or on the road, which no stats table can say (it has no split by
  * opponent) and which the Find board's season grain is, since it sums each player's lines after the
- * team, opponent and venue cut. A count stat only: a rate against one team is a few dozen plate
- * appearances, under any bar. Needs an opponent or a place; the team alone ("Boston hr") is the
- * team's total, which `parseTeamRankText` answers.
+ * team, opponent and venue cut. A rate takes a bar of its own (`bar`). Against one team it was left
+ * out until Dec 6, 2026, as a few dozen plate appearances; in a four-team league an opponent is a
+ * third of the season, more than the month a rate was already asked over, so "avg vs queens" led with
+ * the Queens' own team average and no player. Needs an opponent or a place; the team alone ("Boston
+ * hr") is the team's total, which `parseTeamRankText` answers.
  */
 export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   { plays = false, regulationInnings = 9 }: { plays?: boolean; regulationInnings?: number } = {}): ParsedScopedRank[] {
@@ -2480,9 +2494,6 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
     // out, so only a rate is asked lowest first ("lowest avg with RISP", "highest ERA vs LHP").
     .filter(p => !p.career && p.season == null && p.side !== 'overall'
       && (p.dir == null || p.dir === naturalOrder(p.side as FinderSide, p.field) || RATE_FIELDS.has(p.field)))
-    // A rate against one team stays out (see above); over a span, an arm or half the season's games
-    // ("road avg", "home era", which offered nothing until Nov 10, 2026) it is the question.
-    .filter(p => !RATE_FIELDS.has(p.field) || narrowed || (clubbed.venue !== 'any' && clubbed.oppIds[0] == null))
     // Only a hitter's season is summed by the arm or the situation (`seasonFromPas`), and only what a
     // plate appearance says: no runs scored or steals, which would come out zero for everyone.
     .filter(p => (!cuts.hand && !situated) || (p.side === 'hitting' && !cut.batters && PA_SEASON_KEYS.has(p.field)))

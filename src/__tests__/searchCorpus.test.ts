@@ -199,8 +199,8 @@ const FIRST: [string, string][] = [
   ['most double plays in a game', 'record: Most double plays turned in a game'],
   ['most dp in a game', 'record: Most double plays turned in a game'],
   ['most grounded into double plays in a game', 'record: Most grounded into dp in a game'],
-  ['sato era vs hunters', 'find: Ayami Sato vs Hunters (seasons) (Pitching, season totals)'],
-  ['jaida lee hr at home', 'find: Jaida Lee at home (seasons) (Hitting, season totals)'],
+  ['sato era vs hunters', 'find: Ayami Sato ERA vs Hunters (seasons) (Pitching, season totals)'],
+  ['jaida lee hr at home', 'find: Jaida Lee home runs at home (seasons) (Hitting, season totals)'],
   ['most fouls in a', 'record: Most fouls in a plate appearance'],
   ['most fouls on', 'record: Most fouls in a plate appearance'],
   // Named games, the plays the log names, and the streaks (Nov 10, 2026).
@@ -242,7 +242,9 @@ const FIRST: [string, string][] = [
   ['3 strikeouts last 5 games', 'find: 3+ strikeouts by a pitcher (Pitching, single games · last 5 games)'],
   ['whitmore last game', 'find: Kelsie Whitmore last game (pitching games) (Pitching, single games)'],
   ['jaida lee in september', 'find: Jaida Lee September (games) (Hitting, single games)'],
-  ['jaida lee avg vs lefties', 'find: Jaida Lee vs LHP (Hitting, season totals)'],
+  ['jaida lee avg vs lefties', 'find: Jaida Lee batting average vs LHP (Hitting, season totals)'],
+  // A rate in a split is the split's season line with the rate named (Dec 6, 2026).
+  ['jaida lee avg with risp', 'find: Jaida Lee batting average with RISP (Hitting, season totals)'],
   ['hunters home record', 'find: Hunters record at home (Team games)'],
   ['queens last 10', 'find: Queens record last 10 games (Team games)'],
   ['heights record vs queens', 'find: Heights record vs Queens (Team games)'],

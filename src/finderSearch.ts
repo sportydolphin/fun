@@ -343,7 +343,14 @@ export function playerQuestionRows(
     const off = q.kind === 'against'
       ? `${ranked ? `${q.rank!.rate ? 'Highest' : 'Most'} ${/^[A-Z]{2}/.test(ranked.label) ? ranked.label : ranked.label.toLowerCase()}` : questionTitle(section, q)} off ${who}`
       : null
-    const title = off ?? (q.kind === 'club' ? [who, where].filter(Boolean).join(' ') : asked ? `${who}: ${asked}` : who)
+    // The stat said beside who and where ("Lee avg vs LHP") is named, as the line's figure the answer
+    // leads with: the row read "Jaida Lee vs LHP" and dropped it (combination test, Dec 6, 2026).
+    // A split's season line says its split as a ranking does ("with RISP").
+    const stat = q.stat ? (finderFields(q.side, q.per).find(f => f.key === q.stat) ?? finderFields(q.side, 'season').find(f => f.key === q.stat))?.label : null
+    const said = stat && (/^[A-Z]{2}/.test(stat) ? stat : stat.toLowerCase())
+    const title = off ?? (q.kind === 'club' ? [who, said, where].filter(Boolean).join(' ')
+      : said ? [who, said, ...situationWords(q.conditions), where].filter(Boolean).join(' ')
+      : asked ? `${who}: ${asked}` : who)
     // The team already said in a team row's title is not said again under it.
     const bits = scopeBits(section, q.kind === 'club' ? { ...q, teamId: null, oppId: null, venue: 'any', ...finderCutsOf({}) } : q)
     return { key: `player-q-${href}`, title, subtitle: bits.join(' · '), href, matchup: q.kind === 'matchup', q }
@@ -387,17 +394,22 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
   return [...clubRecordRows(section, text), ...distinctTitles(dropPaTwins(rows), r => [whose(r.parsed), GRAIN_PHRASE[r.parsed.per]])]
 }
 
-/** "Hunters home record", "Queens last 10": the team's games there, whose answer is the record. */
+/**
+ * "Hunters home record", "Queens last 10", "Dodgers vs Mets": the team's games there, whose answer is
+ * the record. MLB's Find has team games too, with whether each was won, so MLB asks
+ * the same; until Dec 6, 2026 "dodgers at home" offered nothing there (combination test).
+ */
 function clubRecordRows(section: FinderSection, text: string): FinderSuggestion[] {
-  if (section !== 'wpbl') return []
-  const r = parseClubRecord(text, WPBL_FINDER_CLUBS)
+  const mlb = section === 'mlb'
+  const r = parseClubRecord(text, sectionClubs(section))
   if (!r) return []
   const parsed: ParsedFinder = { side: 'hitting', per: 'club', conditions: [], teamId: r.teamId, oppId: r.oppId, venue: r.venue,
     ignored: [], season: r.season, ...finderCutsOf(r), ...((r as { post?: boolean }).post ? { post: true } : {}) }
-  const name = WPBL_TEAMS[r.teamId]?.name ?? r.teamId
-  const where = [r.oppId && `vs ${WPBL_TEAMS[r.oppId]?.name ?? r.oppId}`, r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null,
+  const name = mlb ? mlbClubById(Number(r.teamId))?.name ?? clubLabel(section, r.teamId) : WPBL_TEAMS[r.teamId]?.name ?? r.teamId
+  const opp = r.oppId && (mlb ? clubLabel(section, r.oppId) : WPBL_TEAMS[r.oppId]?.name ?? r.oppId)
+  const where = [opp && `vs ${opp}`, r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null,
     ...cutBits('hitting', parsed)].filter(Boolean)
-  const href = wpblFinderHref(parsed)
+  const href = mlb ? mlbFinderHref(parsed) : wpblFinderHref(parsed)
   return [{ key: `finder-${href}`, title: `${name} record ${where.join(', ')}`.trim(), subtitle: ['Team games', r.season && String(r.season)].filter(Boolean).join(' · '), href, parsed }]
 }
 
@@ -427,8 +439,8 @@ const BATTED_SHARES = 'gbPct ldPct fbPct puPct'
 const PIT_ADVANCED = 'eraPlus fip kbb kPct bbPct babip'
 const BOARD_COLUMNS: Record<FinderSection, Record<RankSide, Record<string, string>>> = {
   wpbl: {
-    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct r3Pct ${HIT_ADVANCED} ${BATTED_SHARES}`),
-    pitching: { ...SAME(`era whip w l sv so ip h r er bb hr hbp wp bk bf gs g kbbPct strikePct cswPct k9 hr9 lobPct hld bs sd md cleanPct loOnPct threeBallPct sbPctA ${PIT_ADVANCED} ${BATTED_SHARES}`), pitches: 'p' },
+    hitting: SAME(`avg obp slg ops hr rbi r h sb cs 2b 3b tb bb so hbp gdp pa ab g xbh ibb sf sh sbPct r3Pct pPerPa ${HIT_ADVANCED} ${BATTED_SHARES}`),
+    pitching: { ...SAME(`era whip w l sv so ip h r er bb hr hbp wp bk bf gs g kbbPct strikePct cswPct pPerBf pPerIp k9 hr9 lobPct hld bs sd md cleanPct loOnPct threeBallPct sbPctA ${PIT_ADVANCED} ${BATTED_SHARES}`), pitches: 'p' },
     // Every Overall column: WAR, its parts, and the leverage and inherited-runner figures beside it.
     overall: SAME('war wpa pli gmli ir irsPct bsr fld batWar pitWar bat pit pos rng err dp ofArm cArm cBlk gdp lgAdj rep'),
   },

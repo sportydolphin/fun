@@ -98,7 +98,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
       'bk', 'wp', 'bf', 'p', 'whip', 'k9'],
-    advanced: ['ip', 'bf', 'pPerBf', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whiffPct', 'cswPct', 'whip',
+    advanced: ['ip', 'bf', 'pPerBf', 'pPerIp', 'k9', 'kbb', 'hr9', 'kPct', 'bbPct', 'kbbPct', 'strikePct', 'whiffPct', 'cswPct', 'whip',
       'babip', 'lobPct', 'ir', 'irsPct', 'gbPct', 'ldPct', 'fbPct', 'puPct', 'eraPlus', 'era', 'fip'],
     relief: ['g', 'gs', 'ip', 'sv', 'hld', 'bs', 'sd', 'md', 'ir', 'irsPct', 'era', 'whip'],
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',

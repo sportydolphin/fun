@@ -25,6 +25,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.323.0',
+    date:    '2026-12-06',
+    changes: [
+      {
+        short: 'Search: rankings against one team',
+        full:  '"avg vs Queens" and "lowest ERA vs Hunters" rank players against that team, beside the team’s own figure.',
+      },
+      {
+        short: "Search: a player's stat in a split",
+        full:  '"Jaida Lee avg vs LHP", "Lee hr at home" and "Lee OPS with RISP" name the stat, and the answer leads with it.',
+      },
+      {
+        short: 'Pitching: P/IP',
+        full:  'Pitches per inning, on the Pitching board’s Advanced view and in search ("pitches per inning", "p/ip").',
+      },
+      {
+        short: "Search: an MLB team's record",
+        full:  '"Dodgers at home", "Dodgers in August" and "Dodgers last 10 games" open that team’s games there.',
+      },
+      {
+        short: 'Search: a question typed twice',
+        full:  'Text typed twice in the box reads as one question, and "plus" lists OPS+, ERA+ and wRC+.',
+      },
+    ],
+  },
+  {
     version: '1.322.1',
     date:    '2026-12-06',
     changes: [

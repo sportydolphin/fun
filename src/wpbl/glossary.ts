@@ -100,6 +100,7 @@ export const STAT_TERMS: GlossaryTerms = {
   'C Arm': { full: 'Catcher arm runs', plain: 'Runs saved or cost on steal attempts against an average catcher facing the same runners. Zero is average. Pickoffs are the pitcher’s and are left out.' },
   'C Blk': { full: 'Catcher blocking runs', plain: 'Runs saved or cost on wild pitches and passed balls, against the league rate per pitch caught. Both count against the catcher, since FIP charges the pitcher with neither.' },
   'P/PA': { full: 'Pitches per plate appearance', plain: 'Pitches per trip to the plate. More is patience for a hitter; fewer is efficiency for a pitcher.' },
+  'P/IP': { full: 'Pitches per inning', plain: 'Pitches thrown over innings pitched, from the box score’s pitch count. Fewer is efficiency.' },
   'Swing%': { full: 'Swing rate', plain: 'Share of all pitches swung at. A style rather than a skill on its own: read it beside Contact%.' },
   'Contact%': { full: 'Contact rate', plain: 'Share of swings that hit the ball, foul or fair.' },
   'Whiff%': { full: 'Whiff rate', plain: 'Share of swings that miss. For a pitcher, higher is better.' },

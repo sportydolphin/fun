@@ -123,6 +123,16 @@ describe('Find over every season', () => {
     expect(finderAnswerText(games, 'hitting', { per: 'game', conditions: HR })).toBe('Record 3 · Ayami Sato, Jul 1, 2026')
   })
 
+  it("leads one player's season line with the stat asked, carried in the link", () => {
+    // "Lee hr at home": the line is the same with or without the stat; the answer names it first.
+    const one = { ...q(), playerId: 'a', season: 2026 }
+    const r = runWpblFinder('hitting', BATTING.filter(l => GAMES.find(g => g.id === l.game_id)!.game_date < '2027'), [], PLAYERS, GAMES, one)
+    expect(finderAnswerText(r, 'hitting', one)).toMatch(/^\.\d{3} AVG · /)
+    expect(finderAnswerText(r, 'hitting', one, 'hr')).toMatch(/^3 HR · \.\d{3} AVG · /)
+    const href = wpblFinderHref({ side: 'hitting', per: 'season', conditions: [], teamId: null, oppId: null, venue: 'home', season: null, playerId: 'a', stat: 'hr' })
+    expect(findAskFromHref(href)?.lead).toBe('hr')
+  })
+
   it('carries every season in a Find link and reads it back', () => {
     const href = wpblFinderHref({ side: 'hitting', per: 'season', conditions: HR, teamId: null, oppId: null, venue: 'any', season: 'all', career: true })
     expect(href).toContain('season=all')

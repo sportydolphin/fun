@@ -99,7 +99,7 @@ const PIT_NAMES: Record<string, string> = {
   kbbPct: 'Strikeout rate minus walk rate', babip: 'Average allowed on balls in play',
   lobPct: 'Runners stranded', fip: 'Fielding independent pitching', strikePct: 'Share of pitches thrown for strikes',
   bf: 'Batters faced', p: 'Pitches thrown', gs: 'Games started', g: 'Games',
-  pPerBf: 'Pitches per batter faced', whiffPct: 'Swings that missed',
+  pPerBf: 'Pitches per batter faced', pPerIp: 'Pitches per inning', whiffPct: 'Swings that missed',
   cswPct: 'Called and swinging strikes per pitch',
   ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored',
   fStrikePct: 'First pitches that were strikes', putAwayPct: 'Two-strike counts that ended in a strikeout',

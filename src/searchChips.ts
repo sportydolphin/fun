@@ -506,7 +506,11 @@ export function sameQuestion(a: string | null, b: string | null): boolean {
   if (!a || !b) return false
   const norm = (href: string) => {
     const [path, query = ''] = href.split('?')
-    const params = [...new URLSearchParams(query)].map(([k, v]) => (k === 'q' ? [k, v.split('~').sort().join('~')] : [k, v]))
+    // A Find link's `sort` is the figure its answer leads with ("Lee hr vs LHP"), not part of the
+    // question: the same split asked with an inning added is the same line. On a table it is the stat.
+    const find = new URLSearchParams(query).get('board') === 'find'
+    const params = [...new URLSearchParams(query)].filter(([k]) => !(find && k === 'sort'))
+      .map(([k, v]) => (k === 'q' ? [k, v.split('~').sort().join('~')] : [k, v]))
     return `${path}?${params.sort(([x], [y]) => x.localeCompare(y)).map(([k, v]) => `${k}=${v}`).join('&')}`
   }
   return a === b || norm(a) === norm(b)
