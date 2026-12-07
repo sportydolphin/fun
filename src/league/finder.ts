@@ -132,6 +132,10 @@ export interface FinderQuery {
    *  one year make one row per player per year, so "most home runs in a season" over every season is a
    *  list of seasons and not of careers. Ignored at every other grain, and a no-op on one year's lines. */
   career?: boolean | null
+  /** WHICH END OF THE FIRST STAT COMES FIRST, when the question asks for the other one: "lowest avg
+   *  with RISP", "highest ERA vs LHP". Absent is the stat's good end, which is how every ranking read
+   *  until Dec 6, 2026, so "worst" had no question to ask. A column the reader sorts still wins. */
+  order?: 'asc' | 'desc' | null
   /** ONE PLAYER'S LINES: the player each match is filed under, at a game, a season or a pitcher's
    *  inning. Not at a plate appearance, where the matchup's batter (Hitting) or pitcher (Pitching) is
    *  the same thing and the board swaps one for the other with the grain (`finderPlayerAt`), and not
@@ -1462,6 +1466,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
     // A rate with no denominator (NaN) goes last whichever way the board is sorted, so it is
     // decided before the direction multiplies in. NaN compares unequal to itself, which would
     // otherwise make the comparator disagree with itself.
+    // The question's own order: the good end of its first stat, or the end it asked for.
+    const lowFirst = query.order ? query.order === 'asc' : !!head.lowerBetter
     const missingLast = (av: number, bv: number) => Number.isNaN(av) === Number.isNaN(bv) ? 0 : Number.isNaN(av) ? 1 : -1
     matched.sort((a, b) => {
       if (sort?.key === 'date' && !season) {
@@ -1475,7 +1481,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
         if (c) return c * dir
       }
       if (!log && missingLast(a.head, b.head)) return missingLast(a.head, b.head)
-      if (!log && a.head !== b.head && !Number.isNaN(a.head)) return highFirst(a.head, b.head) * (head.lowerBetter ? -1 : 1)
+      if (!log && a.head !== b.head && !Number.isNaN(a.head)) return highFirst(a.head, b.head) * (lowFirst ? -1 : 1)
       if (season) return nameOf(a).localeCompare(nameOf(b)) || yearOfRow(b.line) - yearOfRow(a.line)
       const ad = dateOf(a), bd = dateOf(b)
       if (ad !== bd) return ad < bd ? -1 : 1
@@ -1830,14 +1836,16 @@ const DH_TOKEN = 'dh'
 const STRETCH_TOKEN = 'stretch'
 /** `career.1`: every season summed into one row. */
 const CAREER_TOKEN = 'career'
+/** `order.asc`, `order.desc`: the first stat's other end first ("lowest avg with RISP"). */
+const ORDER_TOKEN = 'order'
 
 /** The cuts a query carries in `q`. */
-export type FinderCuts = Pick<FinderQuery, 'from' | 'to' | 'last' | 'hand' | 'extra' | 'dh' | 'stretch' | 'career'>
+export type FinderCuts = Pick<FinderQuery, 'from' | 'to' | 'last' | 'hand' | 'extra' | 'dh' | 'stretch' | 'career' | 'order'>
 
 /** The cuts of anything that carries them, each null when absent: what a parsed question hands a query. */
 export function finderCutsOf(c: FinderCuts): Required<{ [K in keyof FinderCuts]: FinderCuts[K] | null }> {
   return { from: c.from ?? null, to: c.to ?? null, last: c.last ?? null, hand: c.hand ?? null,
-    extra: c.extra ?? null, dh: c.dh ?? null, stretch: c.stretch ?? null, career: c.career ?? null }
+    extra: c.extra ?? null, dh: c.dh ?? null, stretch: c.stretch ?? null, career: c.career ?? null, order: c.order ?? null }
 }
 
 /** Whether anything carries a cut at all. */
@@ -1855,6 +1863,7 @@ export function encodeFinderQuery(q: Pick<FinderQuery, 'conditions'> & { per?: F
     q.extra && `${EXTRA_TOKEN}${PART_SEP}1`, q.dh && `${DH_TOKEN}${PART_SEP}${q.dh === 'any' ? 'a' : q.dh}`,
     q.stretch && q.stretch > 1 && `${STRETCH_TOKEN}${PART_SEP}${q.stretch}`,
     q.career && `${CAREER_TOKEN}${PART_SEP}1`,
+    q.order && `${ORDER_TOKEN}${PART_SEP}${q.order}`,
   ].filter((x): x is string => !!x)
   return [...lead, ...cuts, ...parts].join(COND_SEP)
 }
@@ -1871,6 +1880,7 @@ export function decodeFinderCuts(raw: string | null): FinderCuts {
     else if (word === EXTRA_TOKEN && value === '1') out.extra = true
     else if (word === DH_TOKEN && (value === 'a' || value === '1' || value === '2')) out.dh = value === 'a' ? 'any' : Number(value) as 1 | 2
     else if (word === CAREER_TOKEN && value === '1') out.career = true
+    else if (word === ORDER_TOKEN && (value === 'asc' || value === 'desc')) out.order = value
     else if (word === STRETCH_TOKEN && /^\d{1,2}$/.test(value) && Number(value) > 1 && Number(value) <= FINDER_STRETCH_MAX) out.stretch = Number(value)
   }
   return out

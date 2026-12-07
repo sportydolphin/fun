@@ -170,6 +170,9 @@ export interface SearchResultRow {
   forgiving?: boolean
   /** The player is in a game under way: "At bat · Bottom 6, 1-2", "Pitching · Top 3 · 41 pitches". */
   live?: string
+  /** The row is the answer to every word typed, not a name found in them: a roster question's list
+   *  ("Hunters outfield"). The palette marks any other name row with the narrowing words it skipped. */
+  readsAll?: boolean
 }
 
 /** The card beside the list on a desktop for the lit player or team row: who it is and the season
@@ -203,6 +206,10 @@ export interface SearchBridgeState {
   /** A part of the card typed beside the name ("Ohtani splits"), for the player row to open at.
    *  Not in `query` either. */
   queryPart: PlayerPart | null
+  /** The words as typed, where `query` is the names in them, or a finished phrase's. A question that
+   *  is not a name ("Hunters outfield", a roster question) is read from these: while it was typed, the
+   *  box finished "outfield" as a stat and sent only "hunters" (Dec 6, 2026). */
+  queryTyped: string
   playerResults: PlayerBridgeItem[]
   teamResults: TeamBridgeItem[]
   /** Which of the current results came from the forgiving pass, not the exact one. */
@@ -294,6 +301,7 @@ const DEFAULT: SearchBridgeState = {
   query: '',
   querySeason: null,
   queryPart: null,
+  queryTyped: '',
   seasonCount: null,
   seasons: null,
   playerResults: [],
@@ -355,9 +363,9 @@ export function updateSearchBridge(partial: Partial<SearchBridgeState>): void {
   _notify()
 }
 
-export function setSearchQuery(q: string, season: number | 'career' | null = null, part: PlayerPart | null = null): void {
-  if (_state.query === q && _state.querySeason === season && _state.queryPart === part) return
-  _state = { ..._state, query: q, querySeason: season, queryPart: part }
+export function setSearchQuery(q: string, season: number | 'career' | null = null, part: PlayerPart | null = null, typed: string = q): void {
+  if (_state.query === q && _state.querySeason === season && _state.queryPart === part && _state.queryTyped === typed) return
+  _state = { ..._state, query: q, querySeason: season, queryPart: part, queryTyped: typed }
   _notify()
 }
 
@@ -423,4 +431,10 @@ const _querySeasonSnapshot = () => _state.querySeason
 /** Only the typed year ("Whitmore 2026"), for the same reason as useSearchBridgeQuery. */
 export function useSearchBridgeQuerySeason(): number | 'career' | null {
   return useSyncExternalStore(_subscribe, _querySeasonSnapshot)
+}
+
+const _queryTypedSnapshot = () => _state.queryTyped
+/** The words as typed (`queryTyped`), for a section reading a question that is not a name. */
+export function useSearchBridgeQueryTyped(): string {
+  return useSyncExternalStore(_subscribe, _queryTypedSnapshot)
 }

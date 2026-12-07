@@ -173,6 +173,21 @@ describe('cuts', () => {
     expect(decodeFinderQuery(raw, 'hitting')).toEqual([{ field: 'hr', op: 'gte', value: 1 }])
   })
 
+  // "lowest avg with RISP" (Dec 6, 2026): the other end of the first stat, asked for in q.
+  it('rank the other end first when q asks, a hitter with no hit included', () => {
+    const pas = [
+      pa({ batter_id: 'a', h: 1, tb: 1 }), pa({ batter_id: 'a', sequence: 2 }),
+      pa({ batter_id: 'd', sequence: 3 }), pa({ batter_id: 'd', sequence: 4 }),
+    ]
+    const ask = (order: 'asc' | null) => runWpblFinder('hitting', [], [], PLAYERS, GAMES,
+      q({ per: 'season', conditions: [{ field: 'avg', op: 'gte', value: 0 }], hand: 'L', order }), 50, null, { plateAppearances: pas })
+    expect(ask(null).rows.map(r => r.player?.id)).toEqual(['a', 'd'])
+    expect(ask('asc').rows.map(r => r.player?.id)).toEqual(['d', 'a'])
+    const raw = encodeFinderQuery(q({ per: 'season', conditions: [{ field: 'avg', op: 'gte', value: 0 }], order: 'asc' }))
+    expect(raw).toBe('season~order.asc~avg.gte.0')
+    expect(decodeFinderCuts(raw)).toEqual({ order: 'asc' })
+  })
+
   it('keep extra-inning games, off the line score or, with none, off the outs the pitchers got', () => {
     const line = (n: number) => Array.from({ length: n }, (_, i) => ({ inning: i + 1, runs: 0 }))
     const games = [

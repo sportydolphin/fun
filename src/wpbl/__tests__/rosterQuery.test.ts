@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ageOn, parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder, type RosterPlayer } from '../rosterQuery'
 
-const base: RosterPlayer = { bats: null, throws: null, birth_date: null, birth_date_source: null, hometown: null, draft_round: null, draft_pick: null, jersey_number: null }
+const base: RosterPlayer = { bats: null, throws: null, birth_date: null, birth_date_source: null, hometown: null, draft_round: null, draft_pick: null, jersey_number: null, team_id: null }
 const lefty: RosterPlayer = { ...base, bats: 'L', throws: 'L', birth_date: '2004-05-01', birth_date_source: 'doc', hometown: 'Vancouver, British Columbia, Canada', draft_round: 1, draft_pick: 3, jersey_number: '7' }
 const righty: RosterPlayer = { ...base, bats: 'R', throws: 'R', birth_date: '1990-11-22', birth_date_source: 'sheet', hometown: 'San Diego, California, USA', draft_round: 2, draft_pick: 1 }
 const switcher: RosterPlayer = { ...base, bats: 'S', throws: 'R', birth_date: '2000-11-20', birth_date_source: 'doc-unsettled', hometown: 'Perth, Australia' }
@@ -94,5 +94,37 @@ describe('a roster question on the way', () => {
 
   it('leaves shorter letters to the names they may be', () => {
     for (const typed of ['young', 'switc', 'aust']) expect(parseRosterQuery(typed), typed).toBeNull()
+  })
+})
+
+// Dec 6, 2026: "Hunters outfield" opened the team's page and dropped "outfield".
+describe('a team and a position', () => {
+  const CLUBS = [{ id: 'BOS', names: ['BOS', 'Boston', 'Hunters', 'Boston Hunters'] }, { id: 'SF', names: ['SF', 'San Francisco', 'Firebells', 'San Francisco Firebells'] }]
+  const hunter: RosterPlayer = { ...base, team_id: 'BOS', throws: 'L' }
+  const firebell: RosterPlayer = { ...base, team_id: 'SF' }
+  const ask = (t: string) => parseRosterQuery(t, TODAY, CLUBS)
+
+  it('reads a position alone, and a team before or after it', () => {
+    expect(ask('outfielders')!.keep(firebell, false, 'CF')).toBe(true)
+    expect(ask('catchers')!.keep(firebell, false, 'CF')).toBe(false)
+    expect(ask('hunters outfield')!.keep(hunter, false, 'LF/RF')).toBe(true)
+    expect(ask('hunters outfield')!.keep(firebell, false, 'CF')).toBe(false)
+    expect(ask('hunters outfield')!.keep(hunter, true, 'RHP')).toBe(false)
+    expect(ask('shortstops on the firebells')!.keep(firebell, false, 'SS')).toBe(true)
+    expect(ask("boston's infield")!.keep(hunter, false, '2B')).toBe(true)
+  })
+
+  it("reads any roster question for one team, and a team's pitchers", () => {
+    expect(ask('boston lefties')!.keep(hunter, true)).toBe(true)
+    expect(ask('boston lefties')!.keep({ ...firebell, throws: 'L' }, true)).toBe(false)
+    expect(ask('hunters pitchers')!.keep(hunter, true)).toBe(true)
+    // The league's pitchers alone are a third of it: no list.
+    expect(ask('pitchers')).toBeNull()
+  })
+
+  it('leaves a hometown and a name alone', () => {
+    expect(ask('players from boston')).toMatchObject({ note: 'hometown' })
+    expect(ask('hunters')).toBeNull()
+    expect(ask('hunters whitmore')).toBeNull()
   })
 })

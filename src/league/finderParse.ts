@@ -631,6 +631,48 @@ function takeCuts(rest: string): { rest: string; cuts: Cuts; batters: boolean } 
   return { rest, cuts, batters }
 }
 
+// The positions a question can narrow to, as words: "Hunters outfield", "best catcher".
+// Not the catcher of "catcher's interference", a stat of its own.
+const POSITION_PHRASE = /(?<![a-z])(?:catchers?|shortstops?|outfield(?:ers?)?|infield(?:ers?)?|(?:first|second|third)\s+base(?:m[ae]n)?)(?![a-z])(?!\s+interference)/g
+
+/**
+ * THE WORDS THAT NARROW A QUESTION, as typed: "vs lhp", "with risp", "at home", "in august", "last 10
+ * games", "outfield". A row that answers without one of them answers a wider question than was asked,
+ * and says so (`Ignored: vs lhp`) rather than passing for the answer: "Hunters vs LHP" led with the
+ * team's page and dropped the arm without a word until Dec 6, 2026. Not the playoffs, which a
+ * player's row reads, and not a year, which every row reads.
+ */
+export function narrowingPhrases(text: string, regulationInnings = 9): string[] {
+  const typed = ` ${normalize(text)} `
+  const steps: ((rest: string) => string)[] = [
+    rest => takeCuts(rest).rest,
+    rest => takeSituation(rest, regulationInnings).rest,
+    rest => takeVenue(rest, 'any').rest,
+    rest => rest.replace(POSITION_PHRASE, m => ' '.repeat(m.length)),
+  ]
+  // What each reader blanked, a run at a time, joined across the spaces inside it ("vs" and "lhp").
+  // Reader by reader, so "at home in august" is two phrases and not one.
+  const found: { at: number; phrase: string }[] = []
+  let before = typed
+  for (const step of steps) {
+    const after = step(before)
+    let start = -1
+    let end = -1
+    const flush = () => {
+      if (start >= 0) found.push({ at: start, phrase: typed.slice(start, end + 1) })
+      start = -1
+    }
+    for (let i = 0; i < before.length; i++) {
+      if (before[i] !== ' ' && after[i] === ' ') { if (start < 0) start = i; end = i }
+      else if (before[i] !== ' ') flush()
+    }
+    flush()
+    before = after
+  }
+  const playoffs = new RegExp(`^(?:${PLAYOFF_WORDS.source})$`)
+  return found.sort((a, b) => a.at - b.at).map(f => f.phrase.trim()).filter(p => p && !playoffs.test(p))
+}
+
 /** Whether `text` says a cut (a span, the last N games, a hand, a kind of game, a stretch). */
 export function saysCut(text: string): boolean {
   const c = takeCuts(` ${normalize(text)} `).cuts
@@ -1204,8 +1246,9 @@ function takeVenue(rest: string, venue: FinderVenue): { rest: string; venue: Fin
   // Never the "home" of a home run or home plate, which a reader who has not taken the stats out
   // first would read as "at home": "home runs off Boston" was the runs scored at home (Nov 10, 2026).
   // Nor the base stolen: "steals of home" is a count, not a split.
-  rest = rest.replace(/(?<![a-z])(at home|home games?|(?<!(?:of|stole|steals?|stealing)\s+)home(?![\s-]*(?:runs?|rs?|plate|team)(?![a-z])))(?![a-z])/g, () => { venue = 'home'; return ' ' })
-  rest = rest.replace(/(?<![a-z])(on the road|road games?|road|away games?|away)(?![a-z])/g, () => { venue = 'away'; return ' ' })
+  // Blanked letter for letter, so what is left lines up with what was typed (`narrowingPhrases`).
+  rest = rest.replace(/(?<![a-z])(at home|home games?|(?<!(?:of|stole|steals?|stealing)\s+)home(?![\s-]*(?:runs?|rs?|plate|team)(?![a-z])))(?![a-z])/g, m => { venue = 'home'; return ' '.repeat(m.length) })
+  rest = rest.replace(/(?<![a-z])(on the road|road games?|road|away games?|away)(?![a-z])/g, m => { venue = 'away'; return ' '.repeat(m.length) })
   return { rest, venue }
 }
 
@@ -2368,6 +2411,10 @@ export interface ParsedScopedRank {
   bar?: { field: 'pa' | 'ip'; value: number }
   /** Teams ranked rather than players ("team avg with 2 outs", "two out runs"): `FinderQuery.byClub`. */
   byClub?: boolean
+  /** The end of the stat asked for when it is not the good one: "lowest avg with RISP" is `asc`. */
+  order?: 'asc' | 'desc'
+  /** No stat was said: "Hunters vs LHP" is the team's own line in the cut, and its hitters by OPS. */
+  bare?: boolean
 }
 
 
@@ -2420,8 +2467,19 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
       side: 'hitting' as const, field: 'r2', teamId, oppId, venue: clubbed.venue, season: year.season, ...cuts, byClub: true,
     }])))
   }
-  const read = parseLeaderText(left)
-    .filter(p => !p.career && p.season == null && p.side !== 'overall' && p.dir !== 'asc')
+  // NO STAT, ONE TEAM AND AN ARM OR A SITUATION ("Hunters vs LHP", "Hunters with RISP"): the team's
+  // hitting in it, read two ways below. Before Dec 6, 2026 these words named no stat, so the team's
+  // page led and the cut was dropped without a word. Only when nothing else is left, and not a place,
+  // a span or the last N games, which are the team's record ("Hunters at home", "Queens last 10").
+  const named = clubbed.teamIds.filter((t): t is string => t != null)
+  const bare = named.length > 0 && clubbed.oppIds[0] == null && (!!cuts.hand || situated)
+    && !left.split(/[^a-z0-9]+/).some(w => w && !FILLER.has(w) && !LEADER_FILLER.has(w) && !HITTING_HINTS.includes(w))
+  const leaders: ParsedLeader[] = bare ? [{ side: 'hitting', field: 'ops', dir: null, season: null, career: false }] : parseLeaderText(left)
+  const read = leaders
+    // The other end of a count is everyone who never did it, whom a season of at least one leaves
+    // out, so only a rate is asked lowest first ("lowest avg with RISP", "highest ERA vs LHP").
+    .filter(p => !p.career && p.season == null && p.side !== 'overall'
+      && (p.dir == null || p.dir === naturalOrder(p.side as FinderSide, p.field) || RATE_FIELDS.has(p.field)))
     // A rate against one team stays out (see above); over a span, an arm or half the season's games
     // ("road avg", "home era", which offered nothing until Nov 10, 2026) it is the question.
     .filter(p => !RATE_FIELDS.has(p.field) || narrowed || (clubbed.venue !== 'any' && clubbed.oppIds[0] == null))
@@ -2434,17 +2492,26 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
     .filter(p => !situated || byClub || RATE_FIELDS.has(p.field) || p.dir != null)
     .filter(p => !byClub || p.side === 'hitting')
     .filter(p => finderFields(p.side as FinderSide, 'season', true, byClub).some(f => f.key === p.field && f.key !== 'g'))
-  return read.filter(p => p.side === read[0].side).flatMap(p => clubbed.teamIds.flatMap(teamId => clubbed.oppIds.flatMap(oppId =>
+  // A team's own line in the cut, beside its hitters, where the plays are read to sum it.
+  const grains = bare && plays ? [true, false] : [byClub]
+  return read.filter(p => p.side === read[0].side).flatMap(p => grains.flatMap(byClub => clubbed.teamIds.flatMap(teamId => clubbed.oppIds.flatMap(oppId =>
     (teamId && teamId === oppId ? [] : [{
       side: p.side as FinderSide, field: p.field, teamId, oppId, venue: clubbed.venue, season: year.season, ...cuts,
       ...(situated ? { situation: sit.conditions } : {}),
       ...(byClub ? { byClub: true } : {}),
+      ...(p.dir && p.dir !== naturalOrder(p.side as FinderSide, p.field) ? { order: p.dir } : {}),
+      ...(bare ? { bare: true } : {}),
       // Ten plate appearances, or five innings (stored as fifteen outs). A team comes up hundreds of
       // times in any cut, so its rate needs no bar.
       // A stretch's is the engine's own, so many a game of it (`finderStretchBar`).
       ...(RATE_FIELDS.has(p.field) && !byClub ? { bar: cuts.stretch ? finderStretchBar(p.side as FinderSide, cuts.stretch)
         : p.side === 'pitching' ? { field: 'ip' as const, value: 15 } : { field: 'pa' as const, value: 10 } } : {}),
-    }]))))
+    }])))))
+}
+
+/** The order a stat ranks in when nothing else is said: its good end first. */
+function naturalOrder(side: FinderSide, field: string): 'asc' | 'desc' {
+  return finderLowerBetter(side, field) ? 'asc' : 'desc'
 }
 
 // ─── A ranking among one position or role ─────────────────────────────────────

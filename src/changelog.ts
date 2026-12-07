@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.322.0',
+    date:    '2026-12-06',
+    changes: [
+      {
+        short: 'Search: a team against an arm or in a situation',
+        full:  "\"Hunters vs LHP\" and \"Hunters with RISP\" open the team's line in that split, then its hitters by OPS, instead of the team's page.",
+      },
+      {
+        short: "Search: a team's players at a position",
+        full:  "\"Hunters outfield\", \"catchers on the Firebells\" and \"Boston lefties\" list those players. \"Outfielders\" and \"catchers\" alone list the league's.",
+      },
+      {
+        short: 'Search: the lowest in a split',
+        full:  '"Lowest avg with RISP", "worst avg vs lefties" and "highest ERA at home" rank from that end, hitters with no hit included. Find shows it as a "Lowest first" filter you can remove.',
+      },
+      {
+        short: 'Search: words a row did not use',
+        full:  'A player or team row found by name says which words it ignored ("Ignored: vs lhp") when the rest of the question asked for more.',
+      },
+    ],
+  },
+  {
     version: '1.321.0',
     date:    '2026-12-06',
     changes: [

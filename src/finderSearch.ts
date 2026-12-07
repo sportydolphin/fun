@@ -10,7 +10,7 @@
 // shell's own `navigate()` is the whole integration, and the row is a real link that opens in a new
 // tab on a modified click like any other.
 
-import { describeFinderConditions, describeFinderCuts, describeFinderQuery, displayFinderValue, finderCutsOf, finderFields, hasFinderCut, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
+import { finderSpanMonth, describeFinderConditions, describeFinderCuts, describeFinderQuery, displayFinderValue, finderCutsOf, finderFields, hasFinderCut, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
 import { parseLineupSpot } from './league/lineupSpot'
 import { bareStatText, parseClubPage, parseListAsk, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader, type RankSide } from './league/finderParse'
 import { MLB_FINDER_CLUBS, mlbFinderHref } from './mlb/finderLink'
@@ -291,11 +291,14 @@ function dropPaTwins<T extends { parsed: ParsedFinder }>(rows: T[]): T[] {
 }
 
 /** The cuts in words for a subtitle: "since Aug 1", "last 10 games", "vs LHP". */
-function cutBits(side: FinderBoardSide, p: Pick<ParsedFinder, 'from' | 'to' | 'last' | 'hand' | 'post' | 'extra' | 'dh' | 'stretch'> & { per?: FinderPer }): string[] {
+function cutBits(side: FinderBoardSide, p: Pick<ParsedFinder, 'from' | 'to' | 'last' | 'hand' | 'post' | 'extra' | 'dh' | 'stretch'> & { per?: FinderPer }, inTitle = false): string[] {
   // "Since Aug 1" reads "since Aug 1" mid-line; a month keeps its capital, and so does LHP. A kind of
   // game and a stretch read after a stat: "Most home runs in a 5-game stretch", "in extra innings".
+  // A whole month reads "in August" in a title, after a stat ("Lowest ERA in August", which read
+  // "Lowest ERA August" until Dec 6, 2026); a subtitle lists it bare ("single games · August").
   return [...describeFinderCuts(side, p).map(c => (c.key === 'stretch' ? `in a ${c.text}`
     : c.key === 'extra' || c.key === 'dh' ? `in ${c.text.toLowerCase()}`
+    : inTitle && c.key === 'span' && finderSpanMonth(p) != null ? `in ${c.text}`
     : c.text.replace(/^(Since|Through|Last|Vs)\b/, w => w.toLowerCase()))),
     ...(p.post ? ['playoffs'] : [])]
 }
@@ -845,9 +848,18 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
     const situation = r.situation ?? []
     const href = section === 'mlb' ? mlbFinderHref(parsed) : wpblFinderHref(parsed)
     const where = [...situationWords(situation), r.oppId && `vs ${clubLabel(section, r.oppId)}`, r.teamId && `for ${clubLabel(section, r.teamId)}`,
-      r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null, ...cutBits(r.side, { ...r, per: 'season' }),
+      r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null, ...cutBits(r.side, { ...r, per: 'season' }, true),
       r.season && String(r.season), r.byClub && !r.teamId && 'by a team'].filter(Boolean)
     const lead = parsed.rank!.lead
+    // NO STAT WAS SAID ("Hunters vs LHP"): the question is the team in the cut, at two grains, so the
+    // title is the words typed, and "hitters" for the team's players.
+    if (r.bare && r.teamId) {
+      const cut = where.filter(w => w !== `for ${clubLabel(section, r.teamId!)}`)
+      return [{
+        key: `scoped-${href}`, title: `${clubFullName(section, r.teamId) ?? clubLabel(section, r.teamId)}${r.byClub ? '' : ' hitters'} ${cut.join(' ')}`,
+        subtitle: `Find · ${r.byClub ? 'Teams' : 'Hitting'}, season totals`, href,
+      }]
+    }
     return [{
       // "Highest batting average", "Highest OPS": an initialism keeps its capitals.
       key: `scoped-${href}`, title: [`${lead} ${/^[A-Z]{2}/.test(field.label) ? field.label : field.label.toLowerCase()}`, ...where].join(' '),
