@@ -1,8 +1,8 @@
-import { countKey, ALL_COUNTS, type Count, type CountValue } from './countValue'
+import { countKey, countValues, ALL_COUNTS, type Count, type CountValue } from './countValue'
 import { PITCH_CODES, type PitchKind } from './pitches'
 import { fullCountSwing } from './pitchValue'
-import type { PlayRunValue } from './runExpectancy'
-import type { WpblGamePlay } from '../types'
+import { buildRunExpectancy, playRunValues, type PlayRunValue, type RunValueGame } from './runExpectancy'
+import type { WpblGamePlay, WpblRunValuePlay } from '../types'
 
 // ─── Umpire scorecards: how big each plate umpire's zone played ──────────────────
 //
@@ -29,6 +29,7 @@ import type { WpblGamePlay } from '../types'
 
 /** The columns a take is read from. Every play log row carries them. */
 export type UmpirePlay = Pick<WpblGamePlay, 'game_id' | 'pitch_sequence' | 'pitcher_id' | 'batter_id' | 'event_type'>
+  & Partial<Pick<WpblGamePlay, 'team_id'>>
 
 /** One pitch the batter did not offer at and the umpire had to call. */
 export interface UmpireTake {
@@ -39,6 +40,8 @@ export interface UmpireTake {
   called: boolean
   pitcherId: string | null
   batterId: string | null
+  /** The batting team, as the play log names it; null when the row has none. */
+  battingTeam: string | null
 }
 
 /** A pitch the plate umpire called: a ball or a called strike. A hit batter is a take too, but the
@@ -66,7 +69,7 @@ export function umpireTakes(plays: readonly UmpirePlay[], plateUmpires: Readonly
       if (isCall(kind)) {
         out.push({
           umpire, gameId: p.game_id, count: { balls, strikes }, called: kind === 'called',
-          pitcherId: p.pitcher_id ?? null, batterId: p.batter_id ?? null,
+          pitcherId: p.pitcher_id ?? null, batterId: p.batter_id ?? null, battingTeam: p.team_id ?? null,
         })
       }
       if (kind === 'ball') { if (balls < 3) balls++ }
@@ -89,21 +92,10 @@ export function strikeCosts(values: readonly PlayRunValue[], counts: readonly Co
   return out
 }
 
-export interface UmpireLine {
+export interface UmpireLine extends ZoneTotals {
   umpire: string
   /** Games behind the plate. */
   games: number
-  takes: number
-  called: number
-  /** Called strikes the league would have called on the same pitches. */
-  expected: number
-  /** `called - expected`. Positive is a bigger zone. */
-  aboveExpected: number
-  /** One standard error of `aboveExpected` if the umpire called exactly like the league. */
-  se: number
-  /** Runs the strikes above expected took from the batting side, priced by the count. Null when
-   *  no cost table was given. */
-  runImpact: number | null
   /** The plate appearances in their games, and how they ended. */
   pa: number
   strikeouts: number
@@ -171,6 +163,64 @@ function expectations(mine: readonly UmpireTake[], rest: readonly UmpireTake[]):
   return mine.map(t => expit(logit(countRate(t.count)) + nudge(pitchers, t.pitcherId) + nudge(batters, t.batterId)))
 }
 
+/** A take with what the league would have called on it. */
+export interface ScoredTake extends UmpireTake {
+  /** The chance the league calls it a strike, from every OTHER umpire's games. */
+  expected: number
+  /** What a strike instead of a ball cost the batting side in its count; null when unpriced. */
+  cost: number | null
+}
+
+/**
+ * Every take, scored against the league with its own umpire left out. This is the one place the
+ * expected rates are built; the board, the game card and search all read from it, so a game's
+ * figure and its umpire's season line are the same arithmetic summed two ways.
+ */
+export function scoreTakes(
+  plays: readonly UmpirePlay[],
+  plateUmpires: ReadonlyMap<string, string>,
+  costs?: ReadonlyMap<string, number>,
+): ScoredTake[] {
+  const takes = umpireTakes(plays, plateUmpires)
+  const out: ScoredTake[] = []
+  for (const umpire of new Set(plateUmpires.values())) {
+    const mine = takes.filter(t => t.umpire === umpire)
+    if (!mine.length) continue
+    const exp = expectations(mine, takes.filter(t => t.umpire !== umpire))
+    mine.forEach((t, i) => out.push({ ...t, expected: exp[i], cost: costs?.get(countKey(t.count)) ?? null }))
+  }
+  return out
+}
+
+/** The zone over any set of takes: one umpire's season, one game, one team's pitches. */
+export interface ZoneTotals {
+  takes: number
+  called: number
+  /** Called strikes the league would have called on the same pitches. */
+  expected: number
+  /** `called - expected`. Positive is a bigger zone. */
+  aboveExpected: number
+  /** One standard error of `aboveExpected` if the umpire called exactly like the league. */
+  se: number
+  /** Runs the strikes above expected took from the batting side, priced by the count. Null when
+   *  no take in the set was priced. */
+  runImpact: number | null
+}
+
+export function zoneTotals(takes: readonly ScoredTake[]): ZoneTotals {
+  let called = 0, expected = 0, variance = 0, impact = 0, priced = 0
+  for (const t of takes) {
+    if (t.called) called++
+    expected += t.expected
+    variance += t.expected * (1 - t.expected)
+    if (t.cost != null) { impact += ((t.called ? 1 : 0) - t.expected) * t.cost; priced++ }
+  }
+  return {
+    takes: takes.length, called, expected, aboveExpected: called - expected,
+    se: Math.sqrt(variance), runImpact: priced ? impact : null,
+  }
+}
+
 /**
  * One line per plate umpire, biggest zone first.
  *
@@ -182,25 +232,13 @@ function expectations(mine: readonly UmpireTake[], rest: readonly UmpireTake[]):
 export function umpireLines(
   plays: readonly UmpirePlay[],
   plateUmpires: ReadonlyMap<string, string>,
-  opts: { costs?: ReadonlyMap<string, number>; runsByGame?: ReadonlyMap<string, number> } = {},
+  opts: { costs?: ReadonlyMap<string, number>; runsByGame?: ReadonlyMap<string, number>; scored?: readonly ScoredTake[] } = {},
 ): UmpireLine[] {
-  const takes = umpireTakes(plays, plateUmpires)
+  const scored = opts.scored ?? scoreTakes(plays, plateUmpires, opts.costs)
   const umpires = [...new Set(plateUmpires.values())]
 
   const lines = umpires.map((umpire): UmpireLine => {
-    const mine = takes.filter(t => t.umpire === umpire)
-    const rest = takes.filter(t => t.umpire !== umpire)
-    const exp = expectations(mine, rest)
-    let called = 0, expected = 0, variance = 0, impact = 0, priced = 0
-    mine.forEach((t, i) => {
-      const e = exp[i]
-      if (t.called) called++
-      expected += e
-      variance += e * (1 - e)
-      const cost = opts.costs?.get(countKey(t.count))
-      if (cost != null) { impact += ((t.called ? 1 : 0) - e) * cost; priced++ }
-    })
-
+    const zone = zoneTotals(scored.filter(t => t.umpire === umpire))
     const gameIds = new Set<string>()
     for (const [g, u] of plateUmpires) if (u === umpire) gameIds.add(g)
     let pa = 0, strikeouts = 0, walks = 0
@@ -215,18 +253,78 @@ export function umpireLines(
       const r = opts.runsByGame?.get(g)
       if (r != null) { runs += r; scoredGames++ }
     }
-
-    return {
-      umpire, games: gameIds.size, takes: mine.length, called, expected,
-      aboveExpected: called - expected, se: Math.sqrt(variance),
-      runImpact: opts.costs && priced ? impact : null,
-      pa, strikeouts, walks, runs, scoredGames,
-    }
+    return { umpire, games: gameIds.size, ...zone, pa, strikeouts, walks, runs, scoredGames }
   })
 
   return lines
     .filter(l => l.takes > 0)
     .sort((a, b) => b.aboveExpected - a.aboveExpected || a.umpire.localeCompare(b.umpire))
+}
+
+/** One game's zone: its plate umpire, and the takes of that game alone. Null when the game has no
+ *  plate umpire on record or no take was called. */
+export function umpireGame(scored: readonly ScoredTake[], gameId: string): (ZoneTotals & { umpire: string }) | null {
+  const mine = scored.filter(t => t.gameId === gameId)
+  return mine.length ? { umpire: mine[0].umpire, ...zoneTotals(mine) } : null
+}
+
+/** One side of a team's favor: the takes it pitched, or the takes its hitters saw. */
+export interface FavorSide {
+  takes: number
+  /** Strikes above expected on these takes, centered (see `teamFavor`). */
+  aboveExpected: number
+  /** What those strikes cost the batting side, in runs, centered the same way. */
+  runs: number
+}
+
+export interface TeamFavor {
+  teamId: string
+  pitching: FavorSide
+  batting: FavorSide
+  /** Runs the calls moved toward the team: saved while pitching, minus lost while batting.
+   *  Positive helped the team. The four teams' nets sum to zero. */
+  net: number
+}
+
+/**
+ * Which teams the zone helped over a season: Umpire Scorecards' "favor", at the only grain where
+ * it is more than noise. A single game is about 70 takes a side, and its favor is a run or two
+ * that the box score cannot tell from a good night by the hitters, so nothing here is per game.
+ *
+ * CENTERED. Every umpire is measured against the OTHER umpires, so the league's strikes above
+ * expected do not sum to exactly zero (about −18 in 2026): the leave-one-out leftover. Summed by
+ * team, that leftover would land on every team and read as the league's umpires shorting all four.
+ * Each take's residual is taken net of the league's mean residual, which is what makes each column
+ * sum to zero across the teams; an umpire's own line is not centered, because it claims only to
+ * be measured against the others.
+ */
+export function teamFavor(
+  scored: readonly ScoredTake[],
+  battingTeamOf: (t: ScoredTake) => string | null,
+  pitchingTeamOf: (t: ScoredTake) => string | null,
+): TeamFavor[] {
+  const rows = scored.filter(t => battingTeamOf(t) && pitchingTeamOf(t))
+  if (!rows.length) return []
+  const priced = rows.filter(t => t.cost != null)
+  const meanStrike = rows.reduce((a, t) => a + (t.called ? 1 : 0) - t.expected, 0) / rows.length
+  const meanRuns = priced.length ? priced.reduce((a, t) => a + ((t.called ? 1 : 0) - t.expected) * t.cost!, 0) / priced.length : 0
+
+  const sides = new Map<string, { pitching: FavorSide; batting: FavorSide }>()
+  const side = (id: string) => {
+    let s = sides.get(id)
+    if (!s) { s = { pitching: { takes: 0, aboveExpected: 0, runs: 0 }, batting: { takes: 0, aboveExpected: 0, runs: 0 } }; sides.set(id, s) }
+    return s
+  }
+  for (const t of rows) {
+    const strike = (t.called ? 1 : 0) - t.expected - meanStrike
+    const runs = t.cost != null ? ((t.called ? 1 : 0) - t.expected) * t.cost - meanRuns : 0
+    for (const s of [side(pitchingTeamOf(t)!).pitching, side(battingTeamOf(t)!).batting]) {
+      s.takes++; s.aboveExpected += strike; s.runs += runs
+    }
+  }
+  return [...sides]
+    .map(([teamId, s]) => ({ teamId, ...s, net: s.pitching.runs - s.batting.runs }))
+    .sort((a, b) => b.net - a.net || a.teamId.localeCompare(b.teamId))
 }
 
 /** The bar for the ranked list: two games behind the plate. One game is about 170 takes, which
@@ -241,4 +339,40 @@ export function plateUmpireMap(details: readonly { game_id: string; ump_home: st
     if (name) out.set(d.game_id, name)
   }
   return out
+}
+
+export interface UmpireSeason {
+  scored: ScoredTake[]
+  lines: UmpireLine[]
+  favor: TeamFavor[]
+}
+
+/**
+ * Everything the umpire surfaces show for one season, from that season's play log (already cut),
+ * the schedule and the season's plate umpires. The strike costs are priced the way the Run value
+ * board prices a play, so a run here is a run there.
+ */
+export function umpireSeason(
+  plays: WpblRunValuePlay[],
+  games: RunValueGame[],
+  plateUmpires: ReadonlyMap<string, string>,
+): UmpireSeason {
+  const values = plays.length ? playRunValues(plays, games, buildRunExpectancy(plays, games)) : []
+  const costs = values.length ? strikeCosts(values, countValues(values)) : undefined
+  const scored = scoreTakes(plays, plateUmpires, costs)
+  const byId = new Map(games.map(g => [g.id, g]))
+  const runsByGame = new Map<string, number>()
+  for (const g of games) {
+    if (g.status === 'final' && g.home_score != null && g.away_score != null) runsByGame.set(g.id, g.home_score + g.away_score)
+  }
+  const pitchingTeamOf = (t: ScoredTake) => {
+    const g = byId.get(t.gameId)
+    if (!g || !t.battingTeam) return null
+    return t.battingTeam === g.home_team_id ? g.away_team_id : t.battingTeam === g.away_team_id ? g.home_team_id : null
+  }
+  return {
+    scored,
+    lines: umpireLines(plays, plateUmpires, { scored, runsByGame }),
+    favor: teamFavor(scored, t => (pitchingTeamOf(t) ? t.battingTeam : null), pitchingTeamOf),
+  }
 }

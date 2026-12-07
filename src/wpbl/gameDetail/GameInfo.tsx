@@ -1,8 +1,41 @@
+import type { ReactNode } from 'react'
 import { Box, Typography } from '@mui/material'
 import { boxScoreRevision, formatRevisionDay } from '../derive/feedHealth'
 import { typePx } from '../../ui/scale'
 import type { WpblGame, WpblGameDetails } from '../types'
-import { TYPE_SCALE } from '../../ui/card'
+import { TYPE_SCALE, TextGhost } from '../../ui/card'
+import { linkTo, UNSTYLED_LINK } from '../../nav'
+import { fmtRunValue } from '../derive/runExpectancy'
+import { UMPIRE_MIN_GAMES } from '../derive/umpires'
+import { STATS_PATH } from '../stats/address'
+import { useGameZone, type GameZone } from './useGameZone'
+
+/** The Umpires board, which lists an umpire once they have two games behind the plate. */
+const UMPIRES_PATH = `${STATS_PATH}?board=umpires`
+
+/** The two umpire rows' values, or ghosts the same length while the season's plays load. */
+function zoneFacts(zone: Exclude<GameZone, { state: 'none' }>): { label: string; value: ReactNode }[] {
+  if (zone.state === 'loading') {
+    return [
+      { label: 'Called strikes', value: <TextGhost>00 of 000 takes · 00.0 expected (+0.0)</TextGhost> },
+      { label: 'Plate umpire', value: <TextGhost>Plate umpire: +00.0 above expected in 0 G</TextGhost> },
+    ]
+  }
+  if (zone.state === 'failed') return [{ label: 'Called strikes', value: 'No data' }, { label: 'Plate umpire', value: 'No data' }]
+  const g = zone.game
+  const s = zone.season
+  const season = `${s.umpire}: ${fmtRunValue(s.aboveExpected)} above expected in ${s.games} G`
+  return [
+    { label: 'Called strikes', value: `${g.called} of ${g.takes} takes · ${g.expected.toFixed(1)} expected (${fmtRunValue(g.aboveExpected)})` },
+    {
+      label: 'Plate umpire',
+      // A link only where the board lists them: one game is not on it (UMPIRE_MIN_GAMES).
+      value: s.games >= UMPIRE_MIN_GAMES
+        ? <Box component="a" {...linkTo(UMPIRES_PATH)} sx={{ ...UNSTYLED_LINK, textDecoration: 'underline' }}>{season}</Box>
+        : season,
+    },
+  ]
+}
 
 /**
  * The reference block: the facts about a game that are not the game.
@@ -23,8 +56,9 @@ import { TYPE_SCALE } from '../../ui/card'
  * IT DOES NOT REPEAT THE LINE SCORE. The line score carries H and E, so this does not: one
  * number in two places is how the two come to disagree.
  */
-export function GameInfo({ game, details }: { game: WpblGame; details: WpblGameDetails | null }) {
-  const facts: { label: string; value: string }[] = []
+export function GameInfo({ game, games, details }: { game: WpblGame; games: readonly WpblGame[]; details: WpblGameDetails | null }) {
+  const facts: { label: string; value: ReactNode }[] = []
+  const zone = useGameZone(game, games, details)
 
   if (details?.duration_minutes != null) {
     const h = Math.floor(details.duration_minutes / 60)
@@ -43,6 +77,9 @@ export function GameInfo({ game, details }: { game: WpblGame; details: WpblGameD
   // game's third official off the list entirely.
   const crew = details?.umpire_crew?.filter(Boolean) ?? []
   if (crew.length) facts.push({ label: crew.length > 1 ? 'Umpires' : 'Umpire', value: crew.join(', ') })
+  // Under the crew: the plate umpire's zone in this game and over the season, from the play log.
+  // Strikes above expected, never "missed calls": nothing here knows where a pitch was (derive/umpires.ts).
+  if (zone.state !== 'none') facts.push(...zoneFacts(zone))
   /** Whether anything above came from RetroWPBL, which is what the credit is for. */
   const transcribed = facts.length > 0
 

@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.328.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL: the plate umpire on every game, and umpires in search',
+        full:  'A final’s Game info shows its plate umpire’s called strikes against expected for that game, and their season line, which links to the Umpires board. The board adds By team: strikes above expected on each team’s pitches and on its hitters, and the runs those calls were worth to the team. Search answers “biggest strike zone”, “smallest strike zone”, “umpire scorecards”, a team’s strike zone and an umpire by name.',
+      },
+    ],
+  },
+  {
     version: '1.327.0',
     date:    '2026-12-07',
     changes: [

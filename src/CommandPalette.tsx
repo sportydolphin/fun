@@ -1500,10 +1500,10 @@ export default function CommandPalette({ open, onClose, section, results: result
       label: g.label,
       items: g.rows.map((r): Item => ({
         key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open, stale: more!.stale, play: r.play,
-        subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? 'Player' : 'Streak',
+        subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'umpires' ? 'Umpires' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? 'Player' : 'Streak',
         icon: g.icon === 'video' ? <PlayCircleOutlined sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'game' ? <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />
-          : g.icon === 'standings' || g.icon === 'league' || g.icon === 'pitches' || g.icon === 'lineup' ? <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />
+          : g.icon === 'standings' || g.icon === 'league' || g.icon === 'pitches' || g.icon === 'lineup' || g.icon === 'umpires' ? <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'roster' ? <Person sx={{ fontSize: ICON_SIZE.md }} /> : <Timeline sx={{ fontSize: ICON_SIZE.md }} />,
       })),
     }))

@@ -1,7 +1,9 @@
 // The rows for searchMore.ts's four questions: the reads, and the words each row says. Split from
 // the parsers so those stay pure and a test needs no database. Loaded on the first ask.
 
-import { fetchWpblAllGameDetails, fetchWpblAllLines, fetchWpblVideoTags, fetchWpblVideos } from './api'
+import { fetchWpblAllGameDetails, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblVideoTags, fetchWpblVideos } from './api'
+import { fmtRunValue } from './derive/runExpectancy'
+import { STATS_PATH } from './stats/address'
 import { fetchWpblPlayLog } from './api/plays'
 import { plateAppearanceLines, type PlateAppearanceLine } from '../league/inningLines'
 import { WPBL_LEAGUE } from './league'
@@ -25,6 +27,7 @@ import { requestSectionScroll } from '../lib/sectionScroll'
 import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/SearchBridgeContext'
 import type { RunValuePlay } from '../league/types'
 import type { WpblGame, WpblGameDetails, WpblPlayer, WpblTeam, WpblVideo } from './types'
+import type { UmpireLine } from './derive/umpires'
 
 export interface MoreContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] }
 
@@ -80,8 +83,13 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
   const detail = parseGameDetailAsk(text, WPBL_FINDER_CLUBS)
   if (detail) {
     const rows = await detailRows(detail, ctx)
-    if (rows.length) out.push({ label: 'Game details', icon: 'game', rows, whole: true })
+    // The zone's rows open the Umpires board, not a game, and say so.
+    if (rows.length) out.push(detail.kind === 'zone'
+      ? { label: 'Umpires', icon: 'umpires', rows, whole: true }
+      : { label: 'Game details', icon: 'game', rows, whole: true })
   }
+  const umpire = detail ? [] : await umpireNameRows(text, ctx)
+  if (umpire.length) out.push({ label: 'Umpires', icon: 'umpires', rows: umpire, whole: true })
   const record = detail ? null : parseGameRecord(text, WPBL_FINDER_CLUBS)
   if (record) {
     const rows = gameRows(record, ctx)
@@ -373,6 +381,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  * games" is the truth, where a bare "longest game" would claim the season.
  */
 async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAnswer[]> {
+  if (ask.kind === 'zone') return zoneRows(ask, ctx)
   const all = await fetchWpblAllGameDetails()
   const byId = new Map(ctx.games.map(g => [g.id, g]))
   const has = (g: WpblGame) => !ask.teamId || g.home_team_id === ask.teamId || g.away_team_id === ask.teamId
@@ -456,10 +465,17 @@ async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAns
       }
     }
     const of = `of ${plural(rows.length, 'game')} written up`
+    // The zone of the season asked, or the current one, for whoever has the board's two games in it.
+    const zoneSeason = season ?? currentSeason(ctx.games)
+    const zone = zoneSeason == null ? null : await umpireZone(zoneSeason, ctx).catch(() => null)
+    const zoneOf = (name: string) => {
+      const l = zone?.lines.find(x => x.umpire === name)
+      return l && zone && l.games >= zone.min ? `${fmtRunValue(l.aboveExpected)} strikes above expected` : null
+    }
     return [...worked].sort((a, b) => b[1].games - a[1].games || b[1].plate - a[1].plate || a[0].localeCompare(b[0])).slice(0, 6)
       .map(([name, w]) => ({
         key: `detail-ump-${name}`, title: name,
-        detail: [plural(w.games, 'game'), w.plate ? `${w.plate} behind the plate` : null, of].filter(Boolean).join(' · '),
+        detail: [plural(w.games, 'game'), w.plate ? `${w.plate} behind the plate` : null, zoneOf(name), of].filter(Boolean).join(' · '),
         href: gamePath(w.last), open: noop,
       }))
   }
@@ -477,6 +493,106 @@ async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAns
     detail: p.games === total ? `Every game written up · ${plural(total, 'game')}` : `${plural(p.games, 'game')} of ${total} written up`,
     href: gamePath(p.last), open: noop,
   }))
+}
+
+// ─── Umpires: the zone ──────────────────────────────────────────────────────────────
+
+const UMPIRES_BOARD = `${STATS_PATH}?board=umpires`
+
+/** The Umpires board's season, read the way the board reads it (derive/umpires.ts). */
+async function umpireZone(season: number, ctx: MoreContext) {
+  const [plays, crews, engine] = await Promise.all([
+    fetchWpblAllRunValuePlays(season), fetchWpblAllGameDetails(), import('./derive/umpires'),
+  ])
+  const ids = new Set(seasonGames(ctx.games, season).map(g => g.id))
+  const umps = engine.plateUmpireMap(crews.filter(d => ids.has(d.game_id)))
+  return { ...engine.umpireSeason(inSeason(plays, ctx.games, season), ctx.games, umps), min: engine.UMPIRE_MIN_GAMES }
+}
+
+/** "biggest strike zone", "smallest strike zone", "umpire scorecards", "Hunters strike zone". The
+ *  board's figures, for the umpires it lists: one game behind the plate is not a zone. */
+async function zoneRows(ask: Extract<GameDetailAsk, { kind: 'zone' }>, ctx: MoreContext): Promise<PlayAnswer[]> {
+  const season = ask.season ?? currentSeason(ctx.games)
+  if (season == null) return []
+  const zone = await umpireZone(season, ctx).catch(() => null)
+  if (!zone) return []
+  const row = (key: string, title: string, detail: string): PlayAnswer => ({ key, title, detail, href: UMPIRES_BOARD, open: noop })
+  if (ask.teamId) {
+    const f = zone.favor.find(x => x.teamId === ask.teamId)
+    const team = ctx.teams.find(t => t.id === ask.teamId)
+    if (!f || !team) return []
+    return [row(`zone-team-${f.teamId}`, `${team.name} strike zone, ${season}`,
+      `Net runs ${fmtRunValue(f.net)} · Pitching ${fmtRunValue(f.pitching.aboveExpected)} · Batting ${fmtRunValue(f.batting.aboveExpected)}`)]
+  }
+  const listed = zone.lines.filter(l => l.games >= zone.min)
+  if (!listed.length) return []
+  const figure = (l: UmpireLine) => `${fmtRunValue(l.aboveExpected)} strikes above expected · ${l.games} G · ${season}`
+  if (ask.pick === 'big') return listed.slice(0, 3).map(l => row(`zone-${l.umpire}`, l.umpire, figure(l)))
+  if (ask.pick === 'small') return listed.slice(-3).reverse().map(l => row(`zone-${l.umpire}`, l.umpire, figure(l)))
+  const big = listed[0]
+  const small = listed[listed.length - 1]
+  return [
+    row(`zone-big-${big.umpire}`, `Biggest strike zone, ${season}`, `${big.umpire} · ${fmtRunValue(big.aboveExpected)} in ${big.games} G`),
+    ...(small !== big ? [row(`zone-small-${small.umpire}`, `Smallest strike zone, ${season}`, `${small.umpire} · ${fmtRunValue(small.aboveExpected)} in ${small.games} G`)] : []),
+  ]
+}
+
+/** A name typed alone: letters only, up to four words. */
+const NAME_ONLY = /^[a-z][a-z'.-]*(?:\s+[a-z][a-z'.-]*){0,4}$/
+const UMPIRE_WORD = /^(?:umpires?|umps?)$/
+
+/**
+ * An umpire typed by name: "Kelly Dine", or "umpire Dine". The whole name alone, or the surname
+ * beside the word umpire; a surname alone is a player's as often as not.
+ *
+ * THE ONE READ BEFORE A MATCH. Every other question here is read from its words before anything is
+ * fetched; an umpire's name has no words of its own, so text shaped like a name reads the crews
+ * (about 40 small rows, once a session, cached app-wide) to find out. The season's plays are read
+ * only once a name matches.
+ */
+export async function umpireNameRows(text: string, ctx: MoreContext): Promise<PlayAnswer[]> {
+  const t = foldName(text.replace(/\?\s*$/, ''))
+  if (!NAME_ONLY.test(t)) return []
+  const words = t.split(' ')
+  const named = words.filter(w => !UMPIRE_WORD.test(w))
+  const asked = named.length < words.length
+  if (!named.length || named.length > 3 || (!asked && named.length < 2)) return []
+  const want = named.join(' ')
+  // A player's whole name is the player's: no umpire shares one, and the crews are not worth a read.
+  if (!asked && ctx.players.some(p => foldName(p.name) === want)) return []
+
+  const crews = await fetchWpblAllGameDetails().catch(() => [] as WpblGameDetails[])
+  const byId = new Map(ctx.games.map(g => [g.id, g]))
+  const worked = new Map<string, { games: number; last: WpblGame | null }>()
+  for (const d of crews) {
+    const g = byId.get(d.game_id) ?? null
+    const crew = new Set([d.ump_home, d.ump_first, d.ump_second, d.ump_third, ...(d.umpire_crew ?? [])]
+      .map(u => u?.trim()).filter((u): u is string => !!u))
+    for (const name of crew) {
+      const f = foldName(name)
+      if (f !== want && !(asked && f.split(' ').pop() === want)) continue
+      const w = worked.get(name) ?? { games: 0, last: null }
+      w.games++
+      if (g && (!w.last || g.game_date > w.last.game_date)) w.last = g
+      worked.set(name, w)
+    }
+  }
+  if (!worked.size) return []
+
+  const season = currentSeason(ctx.games)
+  const zone = season == null ? null : await umpireZone(season, ctx).catch(() => null)
+  return [...worked].slice(0, 3).map(([name, w]) => {
+    const l = zone?.lines.find(x => x.umpire === name)
+    const listed = !!(l && zone && l.games >= zone.min)
+    return {
+      key: `umpire-${name}`, title: name,
+      detail: [
+        l ? `${fmtRunValue(l.aboveExpected)} strikes above expected · ${l.games} G · ${season}` : null,
+        `${plural(w.games, 'game')} worked`,
+      ].filter(Boolean).join(' · '),
+      href: listed || !w.last ? UMPIRES_BOARD : wpblGamePath(w.last, ctx.teams, ctx.games), open: noop,
+    }
+  })
 }
 
 // ─── Streaks ───────────────────────────────────────────────────────────────────

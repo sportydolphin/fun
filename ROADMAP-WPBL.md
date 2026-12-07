@@ -2439,7 +2439,19 @@ About two pull requests (engine and board; game card and search).
 log (RetroWPBL's letters over the league's) the ends move a little from the probe: Kelly Dine −70.7,
 Joelyn Pullano +32.7. Run impact does not always share the sign of strikes above expected (Kate Hart
 +6.7 strikes, −2.5 runs), because the extra strikes came in cheap counts; that is the column doing
-its job. Favor by team is computed nowhere yet and waits for the game card. Left: 3 and 4.
+its job.
+
+✅ **3 and 4 built Dec 7, 2026 (v1.328.0)**: Game info on a final reads "Called strikes 36 of 99 takes ·
+36.3 expected (−0.3)" and the plate umpire's season line, and the board gains **By team** (strikes
+above expected on a team's pitches and on its hitters, and net runs). Favor per game was measured and
+left out: a median of 1.3 runs and at most 3.5, and in 3 of 40 games at least the final margin, which
+a card would read as "the umpire decided it" with nothing to say a call was wrong. By team is
+centered (each umpire is measured against the others, so the league's raw total is about −18 strikes,
+which would otherwise land on every team); every 2026 figure there is within about one standard
+error. Strikes and runs can disagree by team (New York's hitters saw +19 strikes but gained runs,
+because their extra strikes came in cheap counts). Search: "biggest/smallest strike zone", "umpire
+scorecards", "Hunters strike zone", an umpire's whole name or "umpire Dine", and the crew answer
+carries each umpire's figure. Left: version two, when pitches carry a location.
 
 ### Copy
 

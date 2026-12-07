@@ -277,12 +277,21 @@ export type GameDetailAsk =
   | { kind: 'temp'; pick: 'hot' | 'cold' | null; teamId?: string; season: number | null }
   | { kind: 'daynight'; pick: 'day' | 'night'; teamId?: string; season: number | null }
   | { kind: 'umpires'; teamId?: string; season: number | null }
+  | { kind: 'zone'; pick: 'big' | 'small' | null; teamId?: string; season: number | null }
   | { kind: 'park'; teamId?: string; season: number | null }
+
+/** The words a zone question can carry around its own: "which umpire has the biggest strike zone". */
+const ZONE_FILLER = /^(?:umpires?|umps?|which|who|with|has|had|have|calls?|called|plate|home)$/
 
 // Each read by the words that ask it. Until Dec 6, 2026 "day games" opened Ela Day-Bedard, "weather"
 // a player called Murphy and "longest game by time" the longest by innings (probe of 258 phrasings),
 // though RetroWPBL had transcribed every one of them for 40 games.
-const DETAIL_WORDS: { re: RegExp; ask: (m: RegExpMatchArray) => Omit<GameDetailAsk, 'teamId' | 'season'> }[] = [
+const DETAIL_WORDS: { re: RegExp; ask: (m: RegExpMatchArray) => Omit<GameDetailAsk, 'teamId' | 'season'>; filler?: RegExp }[] = [
+  // The zone before the crew: "umpire scorecards" and "umpire with the biggest zone" carry the
+  // crew's word too, and the size of the zone is what they ask.
+  { re: /(?<![a-z])(?:biggest|largest|widest|most\s+generous)\s+(?:strike\s+)?zones?(?![a-z])/, ask: () => ({ kind: 'zone', pick: 'big' }), filler: ZONE_FILLER },
+  { re: /(?<![a-z])(?:smallest|tightest|narrowest)\s+(?:strike\s+)?zones?(?![a-z])/, ask: () => ({ kind: 'zone', pick: 'small' }), filler: ZONE_FILLER },
+  { re: /(?<![a-z])(?:(?:umpires?|umps?)\s*score\s*cards?|strike\s+zones?|umpires?\s+zones?)(?![a-z])/, ask: () => ({ kind: 'zone', pick: null }), filler: ZONE_FILLER },
   { re: /(?<![a-z])(?:(longest|slowest)\s+games?\s+(?:by|in)\s+(?:time|duration|hours|minutes)|(longest|slowest)\s+games?\s+(?:time|length)|(slowest)\s+games?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: 'long' }) },
   { re: /(?<![a-z])(?:(?:shortest|quickest|fastest)\s+games?\s+(?:by|in)\s+(?:time|duration|hours|minutes)|(?:shortest|quickest|fastest)\s+games?\s+(?:time|length)|(?:quickest|fastest)\s+games?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: 'short' }) },
   { re: /(?<![a-z])(?:game\s+(?:times|lengths?|durations?)|time\s+of\s+games?|(?:average|avg)\s+game\s+(?:time|length)|how\s+long\s+(?:are|do|is)\s+(?:the\s+)?games?(?:\s+(?:take|last))?)(?![a-z])/, ask: () => ({ kind: 'duration', pick: null }) },
@@ -298,11 +307,11 @@ const DETAIL_WORDS: { re: RegExp; ask: (m: RegExpMatchArray) => Omit<GameDetailA
  *  else, and for any word left that is neither a team, a year nor filler. */
 export function parseGameDetailAsk(text: string, clubs: Clubs): GameDetailAsk | null {
   const t = fold(text.replace(/\?\s*$/, ''))
-  for (const { re, ask } of DETAIL_WORDS) {
+  for (const { re, ask, filler } of DETAIL_WORDS) {
     const m = t.match(re)
     if (!m) continue
     const owners = takeOwners(t.replace(re, ' '), clubs)
-    if (!owners || owners.oppId || owners.words.some(w => !/^(?:games?|wpbl|records?|what|was|is|the|list|by|team|teams|played|play)$/.test(w))) return null
+    if (!owners || owners.oppId || owners.words.some(w => !/^(?:games?|wpbl|records?|what|was|is|the|list|by|team|teams|played|play)$/.test(w) && !filler?.test(w))) return null
     return { ...ask(m), ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season } as GameDetailAsk
   }
   return null
