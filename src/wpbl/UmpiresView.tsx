@@ -4,16 +4,15 @@ import {
   fetchWpblAllRunValuePlays, getCachedWpblAllRunValuePlays,
   fetchWpblAllGameDetails, getCachedWpblAllGameDetails,
 } from './api'
-import { buildRunExpectancy, playRunValues, fmtRunValue } from './derive/runExpectancy'
-import { countValues } from './derive/countValue'
-import { umpireLines, plateUmpireMap, strikeCosts, UMPIRE_MIN_GAMES, type UmpireLine } from './derive/umpires'
-import { SectionCard, TYPE_SCALE, TextGhost, usePhoneLayout, BOARD_COLUMN } from './ui'
+import { fmtRunValue } from './derive/runExpectancy'
+import { umpireSeason, plateUmpireMap, UMPIRE_MIN_GAMES, type UmpireLine, type TeamFavor } from './derive/umpires'
+import { SectionCard, TYPE_SCALE, TextGhost, usePhoneLayout, BOARD_COLUMN, TeamBadge } from './ui'
 import { SECTION_CAPTION_SX } from './cardParts'
 import { NameText } from '../ui/NameText'
 import { InfoDot } from '../ui/InfoDot'
 import { typePx } from '../ui/scale'
 import { useWpblSeason } from './SeasonContext'
-import type { WpblGame, WpblGameDetails } from './types'
+import type { WpblGame, WpblGameDetails, WpblTeam } from './types'
 
 // The Umpires board: each plate umpire's called strikes against what the league would have called
 // on the same pitches. The model, and what it cannot say, is in derive/umpires.ts.
@@ -40,6 +39,15 @@ const COLS: { key: string; head: string; phone: boolean; ghost: string }[] = [
   { key: 'bb', head: 'BB%', phone: false, ghost: '00.0' },
   { key: 'rg', head: 'R/G', phone: false, ghost: '00.0' },
 ]
+
+/** The By team table: the season's zone split by which team it was called on. */
+const TEAM_COLS: { key: 'pitching' | 'batting' | 'net'; head: string; ghost: string }[] = [
+  { key: 'pitching', head: 'Pitching', ghost: '+00.0' },
+  { key: 'batting', head: 'Batting', ghost: '+00.0' },
+  { key: 'net', head: 'Net runs', ghost: '+0.0' },
+]
+const teamCell = (key: (typeof TEAM_COLS)[number]['key'], f: TeamFavor): string =>
+  fmtRunValue(key === 'net' ? f.net : f[key].aboveExpected)
 
 const pct = (n: number, d: number) => (d > 0 ? (100 * n / d).toFixed(1) : '—')
 
@@ -75,7 +83,7 @@ const nameSx = { textAlign: 'left', pl: 0.5, width: '100%', maxWidth: 0 } as con
 /** A row before the play log has answered: the umpire and their games, the rest ghosted. */
 interface Shell { umpire: string; games: number }
 
-export default function UmpiresView({ games }: { games: WpblGame[] }) {
+export default function UmpiresView({ games, teams }: { games: WpblGame[]; teams: WpblTeam[] }) {
   const { season, cut, seasonGames } = useWpblSeason()
   const phone = usePhoneLayout()
 
@@ -97,21 +105,11 @@ export default function UmpiresView({ games }: { games: WpblGame[] }) {
   // Only the season on screen: a crew from another year names a game this season's plays do not
   // have, and would add its games to that umpire's count.
   const seasonIds = useMemo(() => new Set(seasonGames.map(g => g.id)), [seasonGames])
-  const finals = useMemo(() => seasonGames.filter(g => g.status === 'final'), [seasonGames])
   const umps = useMemo(
     () => plateUmpireMap((details ?? []).filter(d => seasonIds.has(d.game_id))), [details, seasonIds])
-  const runsByGame = useMemo(() => new Map(finals
-    .filter(g => g.home_score != null && g.away_score != null)
-    .map(g => [g.id, (g.home_score ?? 0) + (g.away_score ?? 0)])), [finals])
-
   // The same pricing the Run value board does, so a run here is a run there.
-  const costs = useMemo(() => {
-    if (!plays?.length) return undefined
-    const values = playRunValues(plays, games, buildRunExpectancy(plays, games))
-    return strikeCosts(values, countValues(values))
-  }, [plays, games])
-  const lines = useMemo(
-    () => (plays ? umpireLines(plays, umps, { costs, runsByGame }) : null), [plays, umps, costs, runsByGame])
+  const zone = useMemo(() => (plays ? umpireSeason(plays, games, umps) : null), [plays, games, umps])
+  const lines = zone?.lines ?? null
 
   // The rows as the crews alone give them, for the table's shape while the plays are in flight.
   const shells = useMemo<Shell[]>(() => {
@@ -119,6 +117,13 @@ export default function UmpiresView({ games }: { games: WpblGame[] }) {
     for (const u of umps.values()) count.set(u, (count.get(u) ?? 0) + 1)
     return [...count].map(([umpire, g]) => ({ umpire, games: g })).sort((a, b) => a.umpire.localeCompare(b.umpire))
   }, [umps])
+
+  // The teams that played this season, for the By team table's rows before the plays land.
+  const seasonTeams = useMemo(() => {
+    const ids = new Set(seasonGames.flatMap(g => [g.home_team_id, g.away_team_id]))
+    return teams.filter(t => ids.has(t.id))
+  }, [teams, seasonGames])
+  const favor = zone?.favor ?? null
 
   const loading = details == null || (lines == null && !failed)
   // Only umpires past the bar, and no list of the rest: one game is one night, not a zone, and a
@@ -145,7 +150,7 @@ export default function UmpiresView({ games }: { games: WpblGame[] }) {
   }
 
   return (
-    <Box sx={{ maxWidth: BOARD_COLUMN, mx: 'auto' }}>
+    <Box sx={{ maxWidth: BOARD_COLUMN, mx: 'auto', display: 'flex', flexDirection: 'column', gap: { xs: 1.5, sm: 2 } }}>
       <SectionCard title="Plate umpires"
         titleAdornment={<InfoDot text={[
           'Takes: balls and called strikes, the pitches the plate umpire called.',
@@ -185,6 +190,47 @@ export default function UmpiresView({ games }: { games: WpblGame[] }) {
             </Box>
           </Box>
         )}
+      </SectionCard>
+
+      <SectionCard title="By team"
+        titleAdornment={<InfoDot text={[
+          'Pitching: strikes above expected on the team’s pitches. Batting: the same on pitches to its hitters.',
+          'Net runs: what those calls were worth to the team, runs saved pitching minus runs lost batting. Positive helped the team.',
+          'Every column is net of the league average, so the teams sum to zero.',
+        ]} />}>
+        <Box sx={{ overflowX: 'auto' }}>
+          <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+            <Box component="thead">
+              <Box component="tr">
+                <Box component="th" sx={{ ...thSx, ...nameSx }}>Team</Box>
+                {TEAM_COLS.map(c => <Box component="th" key={c.key} sx={thSx}>{c.head}</Box>)}
+              </Box>
+            </Box>
+            <Box component="tbody" aria-busy={(favor == null && !failed) || undefined}>
+              {((favor ?? seasonTeams.map(t => ({ teamId: t.id }))) as (TeamFavor | { teamId: string })[]).map((f, i) => {
+                const team = teams.find(t => t.id === f.teamId)
+                const full = 'net' in f ? f : null
+                return (
+                  <Box component="tr" key={f.teamId} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+                    <Box component="td" sx={{ ...tdSx, ...nameSx }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                        {team && <TeamBadge team={team} size={22} />}
+                        <Typography component="span" noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700 }}>
+                          {team?.name ?? f.teamId}
+                        </Typography>
+                      </Box>
+                    </Box>
+                    {TEAM_COLS.map(c => (
+                      <Box component="td" key={c.key} sx={tdSx}>
+                        {full ? teamCell(c.key, full) : failed ? '—' : <TextGhost>{c.ghost}</TextGhost>}
+                      </Box>
+                    ))}
+                  </Box>
+                )
+              })}
+            </Box>
+          </Box>
+        </Box>
       </SectionCard>
     </Box>
   )

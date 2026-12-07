@@ -596,7 +596,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                     )}
                     <GameRecapView game={game} teams={byId} batting={lines.batting} pitching={lines.pitching} plays={plays} names={names} games={games} videos={final ? videos : []} onOpenPlayer={onOpenPlayer} />
                     {/* Last, and only here: none of it is why anybody opens a game (see GameInfo). */}
-                    <GameInfo game={game} details={details} />
+                    <GameInfo game={game} games={games} details={details} />
                     {/* Under the info list, because the revision date there is the line this expands on. */}
                     <RevisionLog revisions={revisions} gameId={game.id} away={away} home={home} names={names} onOpenPlayer={onOpenPlayer} />
                   </>

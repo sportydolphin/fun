@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { umpireTakes, umpireLines, plateUmpireMap, type UmpirePlay } from '../derive/umpires'
+import { umpireTakes, umpireLines, plateUmpireMap, scoreTakes, umpireGame, teamFavor, type UmpirePlay } from '../derive/umpires'
 
 let n = 0
 const pa = (game: string, seq: string, event: string | null = null, pitcher = 'p1', batter = `b${n++ % 7}`): UmpirePlay => ({
@@ -89,6 +89,59 @@ describe('umpireLines', () => {
     const total = umpireLines(plays, umps).reduce((a, l) => a + l.aboveExpected, 0)
     const takes = umpireLines(plays, umps).reduce((a, l) => a + l.takes, 0)
     expect(Math.abs(total)).toBeLessThan(0.05 * takes)
+  })
+})
+
+describe('umpireGame', () => {
+  it('is the umpire line summed over one game, from the same scored takes', () => {
+    const plays = [
+      ...many(40, () => pa('big1', 'KBP')), ...many(40, () => pa('big2', 'KBP')),
+      ...many(40, () => pa('a1', 'BKP')), ...many(40, () => pa('c1', 'BKP')),
+    ]
+    const umps = new Map([['big1', 'Big'], ['big2', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']])
+    const scored = scoreTakes(plays, umps)
+    const one = umpireGame(scored, 'big1')!
+    const two = umpireGame(scored, 'big2')!
+    const season = umpireLines(plays, umps).find(l => l.umpire === 'Big')!
+    expect(one.umpire).toBe('Big')
+    expect(one.takes).toBe(80)
+    expect(one.aboveExpected + two.aboveExpected).toBeCloseTo(season.aboveExpected, 9)
+    expect(umpireGame(scored, 'nope')).toBeNull()
+  })
+})
+
+describe('teamFavor', () => {
+  // Two teams, every game between them. Big calls the 0-0 take a strike; the others a ball. Big's
+  // games put Hawks on the mound for twice as many takes, so the extra strikes go Hawks' way.
+  const half = (game: string, bat: string, seq: string, k: number) =>
+    many(k, () => ({ ...pa(game, seq, null, bat === 'H' ? 'pO' : 'pH'), team_id: bat }))
+  const plays = [
+    ...half('big1', 'O', 'KBP', 60), ...half('big1', 'H', 'KBP', 30),
+    ...half('a1', 'O', 'BKP', 45), ...half('a1', 'H', 'BKP', 45),
+    ...half('c1', 'O', 'BKP', 45), ...half('c1', 'H', 'BKP', 45),
+  ]
+  const umps = new Map([['big1', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']])
+  const scored = scoreTakes(plays, umps, new Map([['0-0', 0.1], ['1-0', 0.1], ['0-1', 0.1]]))
+  const bat = (t: { battingTeam: string | null }) => t.battingTeam
+  const pitch = (t: { battingTeam: string | null }) => (t.battingTeam === 'H' ? 'O' : t.battingTeam === 'O' ? 'H' : null)
+  const favor = teamFavor(scored, bat, pitch)
+
+  it('gives the net to the team that pitched more of the big zone', () => {
+    expect(favor.map(f => f.teamId)).toEqual(['H', 'O'])
+    expect(favor[0].net).toBeGreaterThan(0)
+  })
+
+  it('centers every column so the teams sum to zero', () => {
+    const sum = (f: (x: typeof favor[number]) => number) => favor.reduce((a, x) => a + f(x), 0)
+    expect(sum(x => x.net)).toBeCloseTo(0, 9)
+    expect(sum(x => x.pitching.aboveExpected)).toBeCloseTo(0, 9)
+    expect(sum(x => x.batting.aboveExpected)).toBeCloseTo(0, 9)
+    expect(sum(x => x.pitching.runs)).toBeCloseTo(0, 9)
+    expect(favor.find(x => x.teamId === 'H')!.pitching.takes).toBe(plays.filter(p => p.team_id === 'O').length * 2)
+  })
+
+  it('leaves out takes whose teams it cannot name', () => {
+    expect(teamFavor(scored, () => null, pitch)).toEqual([])
   })
 })
 

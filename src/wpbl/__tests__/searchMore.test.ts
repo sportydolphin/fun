@@ -166,6 +166,18 @@ describe('game details questions', () => {
     expect(parseGameDetailAsk('umpires', CLUBS)).toEqual({ kind: 'umpires', season: null })
     expect(parseGameDetailAsk('ballpark', CLUBS)).toEqual({ kind: 'park', season: null })
   })
+  it('reads the size of the zone before the crew', () => {
+    expect(parseGameDetailAsk('biggest strike zone', CLUBS)).toEqual({ kind: 'zone', pick: 'big', season: null })
+    expect(parseGameDetailAsk('which umpire has the biggest strike zone?', CLUBS)).toEqual({ kind: 'zone', pick: 'big', season: null })
+    expect(parseGameDetailAsk('tightest zone 2026', CLUBS)).toEqual({ kind: 'zone', pick: 'small', season: 2026 })
+    expect(parseGameDetailAsk('ump scorecards', CLUBS)).toEqual({ kind: 'zone', pick: null, season: null })
+    expect(parseGameDetailAsk('umpire scorecard', CLUBS)).toEqual({ kind: 'zone', pick: null, season: null })
+    expect(parseGameDetailAsk('Hunters strike zone', CLUBS)).toEqual({ kind: 'zone', pick: null, teamId: 'BOS', season: null })
+    // The crew's own question is unchanged, and the zone's filler words do not loosen the others.
+    expect(parseGameDetailAsk('home plate umpires', CLUBS)).toEqual({ kind: 'umpires', season: null })
+    expect(parseGameDetailAsk('who has the longest game by time', CLUBS)).toBeNull()
+    expect(parseGameDetailAsk('Sato strike zone', CLUBS)).toBeNull()
+  })
   it('leaves a name, a stat beside the words and an opponent to the other readers', () => {
     expect(parseGameDetailAsk('jua park', CLUBS)).toBeNull()
     expect(parseGameDetailAsk('ela day', CLUBS)).toBeNull()

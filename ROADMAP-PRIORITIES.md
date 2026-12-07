@@ -224,7 +224,8 @@ stashed, undecided.
     player's socials and other pages (league profile, Bullpen, Wikipedia, WBSC). Links only, never
     copied content. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB sources review".*
 13d. **Umpire scorecards** (scoped Dec 7, 2026): each plate umpire's zone from our own pitch log.
-    The engine and the Stats board built Dec 7 (v1.327.0); the game card and search are next.
+    Built Dec 7: the engine and the Stats board (v1.327.0), the game card, By team and search
+    (v1.328.0). Version two waits for pitch locations.
     *ROADMAP-WPBL, "Umpire scorecards".*
 
 ## Spring 2027

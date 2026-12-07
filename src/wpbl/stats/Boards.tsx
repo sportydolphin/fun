@@ -180,7 +180,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
     // Full-bleed for the same 8px reason as Run value below; the board caps its own column.
     <Box sx={fullBleedSx}>
       <Suspense fallback={<SubViewFallback />}>
-        <WpblUmpiresView games={games} />
+        <WpblUmpiresView games={games} teams={teams} />
       </Suspense>
     </Box>
   ) : source === 'draft' ? (
