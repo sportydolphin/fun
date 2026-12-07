@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.323.1',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'WPBL: play-by-play fixes in five games',
+        full:  'Sep 4 and Aug 1 have every run back in the play-by-play and the live field, Sep 11 and Sep 12 charge each batter to the right pitcher, and Aug 27 has Mo’ne Davis, not Ayami Sato, at the plate and on the bases.',
+      },
+    ],
+  },
+  {
     version: '1.323.0',
     date:    '2026-12-06',
     changes: [

@@ -394,6 +394,61 @@ function runnerClauses(e, nameOfRetro) {
   return out.length ? `; ${out.join('; ')}` : ''
 }
 
+/**
+ * Whether the league's runners' half names different runners scoring than RetroWPBL does. Only where
+ * every name the league gives reads back to a player; a name that does not is no evidence.
+ */
+export function scorersDisagree(leagueRunners, e, playerOf, idOfName) {
+  const ours = [...String(leagueRunners).matchAll(/(?:^|;)\s*([^;]+?) scored\b/g)].map(m => idOfName(m[1]))
+  if (ours.some(id => !id)) return false
+  const theirs = [1, 2, 3].filter(b => e[`BASE${b}_RUN_ID`] && num(e[`RUN${b}_DEST_ID`]) >= 4)
+    .map(b => playerOf(e[`BASE${b}_RUN_ID`]))
+  if (theirs.some(id => !id) || theirs.length !== ours.length) return false
+  return [...ours].sort().join() !== [...theirs].sort().join()
+}
+
+/**
+ * A half-inning's paired PAs, resolved. RetroWPBL's runs are written only where they still add up to
+ * ours over the half: the resolver edits plate appearances and nothing else, so a run RetroWPBL puts
+ * on a steal or a wild pitch cannot be moved there, only taken off the PA. Sep 4: RetroWPBL has
+ * Claire O'Sullivan scoring as she stole third, the league on Claire Eccles' single, and taking it off
+ * the single left the bottom of the 2nd with 4 runs against the line score's 5. Where they would not
+ * add up, the league's runs stand for the whole half.
+ *
+ * `keepRuns` forces the same where the owner has held a half to the league's runners (LEAGUE_HOLDS).
+ */
+export function resolveHalf(pairs, ctx, keepRuns = false) {
+  const moved = keepRuns || pairs.reduce((n, [o, e]) => n + runnersHome(e) - (o.runs_scored ?? 0), 0) !== 0
+  let basesBroken = false
+  const results = pairs.map(([o, e]) => {
+    const r = resolvePA(o, e, { ...ctx, keepRuns: moved, basesBroken })
+    if (advanceFromEmptyBase(e)) basesBroken = true
+    return r
+  })
+  return { moved, results }
+}
+
+/**
+ * Plays where the league's account stands over RetroWPBL's, by the owner's call, each with why. The
+ * resolver writes none of these fields for these events.
+ */
+export const LEAGUE_HOLDS = {
+  // Sep 11, SF at BOS, bottom 3: RetroWPBL keeps Jill Albayati in for three more batters. The league's
+  // box score and its play log's own substitution both bring Niki Eckert in before Denver Bryant, and
+  // RetroWPBL's version left the log saying "Niki Eckert to p" and then Albayati pitching. Flagged to
+  // the transcriber (Dec 7, 2026).
+  BSH202609110: { events: [33, 34, 35], fields: ['pitcher_id', 'pitcher_name'] },
+  // Aug 1, LA at NY, bottom 1 (`halves` are INN_CT|BAT_HOME_ID: the league's runs and runners for the
+  // whole half, RetroWPBL's pitches). RetroWPBL has Lahners scoring on Willan's sacrifice fly and Jaida
+  // Lee taking third on its throw, then scoring on Ibarra's single. The league has Lee taking third on
+  // a catcher's error before the fly, as a row of its own, which this resolver does not edit, so
+  // RetroWPBL's runners put two on third and the live view lost a run. The league's box score agrees
+  // with the league (Lee 2 RBI, Ibarra 0).
+  NYH202608010: { halves: ['1|1'] },
+}
+const held = (retroId, eventId, field) => !!LEAGUE_HOLDS[retroId]?.events?.includes(Number(eventId))
+  && LEAGUE_HOLDS[retroId].fields.includes(field)
+
 const rbiText = (n) => n > 1 ? `, ${n} RBI` : n === 1 ? ', RBI' : ''
 
 /**
@@ -403,7 +458,7 @@ const rbiText = (n) => n > 1 ? `, ${n} RBI` : n === 1 ? ', RBI' : ''
  * correction applied); `e` is Chadwick's event for theirs. `playerOf` maps their id to ours,
  * `nameOf` our id to the roster's name.
  */
-export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
+export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null, keepRuns = false, basesBroken = false }) {
   const set = {}
   const notes = []
   let kept = false
@@ -412,7 +467,11 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
   // Who batted, and who pitched.
   const batterId = playerOf(e.BAT_ID)
   if (batterId && batterId !== our.batter_id) { set.batter_id = batterId; set.batter_name = nameOf(batterId) }
-  const pitcherId = e.PIT_ID ? playerOf(e.PIT_ID) : null
+  // The pitcher CHARGED with the batter, not the one throwing at the end. A reliever who takes over
+  // at 2-0, 2-1, 3-0, 3-1 or 3-2 and then walks the batter leaves the walk with the pitcher who left
+  // (rule 9.16(h)), which Chadwick applies as RESP_PIT_ID. Sep 12: Eccles relieved O'Sullivan at
+  // 2-1 and walked Jamie Mackay, and PIT_ID moved the walk to Eccles against the box score.
+  const pitcherId = (e.RESP_PIT_ID || e.PIT_ID) ? playerOf(e.RESP_PIT_ID || e.PIT_ID) : null
   if (pitcherId && pitcherId !== our.pitcher_id) { set.pitcher_id = pitcherId; set.pitcher_name = nameOf(pitcherId) }
 
   // The pitches.
@@ -443,7 +502,8 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
     const et = feedEventType(e)
     if (et && et !== our.event_type) set.event_type = et
   }
-  const runs = runnersHome(e)
+  // keepRuns: the half-inning's runs would not add up (resolveHalf), so ours stand.
+  const runs = keepRuns ? (our.runs_scored ?? 0) : runnersHome(e)
   if (runs !== (our.runs_scored ?? 0)) set.runs_scored = String(runs)
   // The feed's flag means a RUNNER scored: exactly `runs_scored > 0` on all 3,707 plays of 2026.
   if ((runs > 0) !== !!our.is_scoring_play) set.is_scoring_play = String(runs > 0)
@@ -467,7 +527,13 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
   const hasBracket = BRACKET.test(narrative)
   const leagueRunners = hasBracket
     ? narrative.slice(narrative.search(BRACKET)).replace(BRACKET, '').replace(/\.\s*$/, '') : ''
-  const rewriteRunners = set.runs_scored !== undefined || !hasBracket
+  // The same runs by different runners is a rewrite too. Aug 1: the league has Jaida Lee scoring on
+  // Willan's sacrifice fly, RetroWPBL has Kylee Lahners scoring there and Lee scoring two batters
+  // later; keeping the league's runners left Lee scoring twice and the live view a run short.
+  // Not after their bases have contradicted themselves earlier in the half (basesBroken): Aug 6 loses a
+  // runner at the force-out at home, and every later runner of theirs is one base off.
+  const scorersDiffer = !keepRuns && !basesBroken && hasBracket && !fromEmpty && scorersDisagree(leagueRunners, e, playerOf, idOfName)
+  const rewriteRunners = set.runs_scored !== undefined || !hasBracket || scorersDiffer
   let runnersText = leagueRunners
   if (rewriteRunners) {
     if (!fromEmpty) runnersText = runnerClauses(e, nameOfRetro)
@@ -482,7 +548,16 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null }) {
     else notes.push(`no sentence for ${e.EVENT_TX}`)
   } else {
     if (set.batter_name && our.batter_name) narrative = narrative.split(our.batter_name).join(set.batter_name)
-    if (set.runs_scored !== undefined && BRACKET.test(narrative)) {
+    // The feed's own batter name, where another correction changed the batter. `our` leaves out this
+    // resolver's rows, so once it has taken over a row that fixed the sentence, `our.narrative` is
+    // the feed's again. Aug 27: that put "Ayami Sato struck out", a player who never batted, back
+    // over the league row's Mo'ne Davis. The head only, since a runner may share the name.
+    const raw = our.raw_batter_name
+    if (raw && raw !== batterName && BRACKET.test(narrative)) {
+      const at = narrative.search(BRACKET)
+      narrative = narrative.slice(0, at).split(raw).join(batterName) + narrative.slice(at)
+    }
+    if ((set.runs_scored !== undefined || scorersDiffer) && BRACKET.test(narrative)) {
       const head = narrative.slice(0, narrative.search(BRACKET)).trim()
         .replace(/,\s*(\d+\s+)?RBI\b/, '')
       narrative = `${head}${rbiText(rbi)} ${bracket}${runnersText}.`
@@ -596,7 +671,7 @@ async function main() {
     const BOOL = new Set(['is_hit', 'is_scoring_play'])
     const ourByGame = new Map()
     for (const p of plays) {
-      const q = { ...p }
+      const q = { ...p, raw_batter_name: p.batter_name }
       for (const f of RESOLVED_FIELDS) {
         const c = existing.get(keyOf(p.game_id, p.sequence, f))
         if (!c || c.source === 'retrowpbl') continue
@@ -635,8 +710,11 @@ async function main() {
         const [inn, side] = k.split('|')
         const where = `${retroId} ${side === '0' ? 'top' : 'bottom'} ${inn}`
         if (!paired.pairs) { skipped.push(`${where}: ${paired.reason}`); continue }
-        for (const [o, e] of paired.pairs) {
-          const r = resolvePA(o, e, { playerOf, nameOf, idOfName })
+        const heldHalf = !!LEAGUE_HOLDS[retroId]?.halves?.includes(k)
+        const { moved, results } = resolveHalf(paired.pairs, { playerOf, nameOf, idOfName }, heldHalf)
+        if (moved) notes.push(`${where}: ${heldHalf ? "held to the league's runners (LEAGUE_HOLDS)" : "RetroWPBL's runs on the PAs do not add up to ours, so the league's runs stand"}`)
+        for (const [i, [o, e]] of paired.pairs.entries()) {
+          const r = results[i]
           tally.pas++; tally[r.status]++
           if (r.status === 'kept') kept.push(`${where}, ${nameOf(playerOf(e.BAT_ID))}: ${r.notes.join('; ')}`)
           else for (const n of r.notes) notes.push(`${where}: ${n}`)
@@ -646,6 +724,7 @@ async function main() {
             retro_event_id: Number(e.EVENT_ID), status: r.status, ...r.details,
             fielders: fielders ? JSON.stringify({ team, ...fielders }) : null })
           for (const [field, value] of Object.entries(r.set)) {
+            if (held(retroId, e.EVENT_ID, field)) continue
             const key = keyOf(gameId, o.sequence, field)
             const other = existing.get(key)
             if (other && !TAKEOVER.has(other.source)) {
