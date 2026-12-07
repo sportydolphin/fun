@@ -29,6 +29,7 @@ export interface SlateNote { title: string; subtitle: string }
  */
 export function slateGames(games: readonly WpblGame[], date: string, today: string, dayWord: string):
   { games: WpblGame[]; note: SlateNote | null } {
+  if (dayWord === 'opening') return { games: [], note: openingNote(games, today) }
   // A game under way is today's whatever day it is listed on: one that started late in the league's
   // zone is still on after midnight in the reader's.
   // "last game": the latest day a game was played or is under way, not a fixed date.
@@ -64,6 +65,24 @@ export function slateGames(games: readonly WpblGame[], date: string, today: stri
       ? { title: `Opening Day ${lastSeason + 1}`, subtitle: `Date not announced · ${none}` }
       : { title: 'No games', subtitle: shortDay(date) },
   }
+}
+
+/**
+ * "When does the season start": the first game of the season under way, or of the next one on the
+ * schedule, or the year with no date when the next season's schedule is not out.
+ */
+function openingNote(games: readonly WpblGame[], today: string): SlateNote {
+  let last: WpblGame | null = null
+  for (const g of games) if (g.game_date <= today && (!last || g.game_date > last.game_date)) last = g
+  const lastSeason = last ? seasonOf(last) : null
+  // Under way when the latest season still has a game ahead: its own first game, already played.
+  const underway = lastSeason != null && games.some(g => g.game_date > today && seasonOf(g) === lastSeason)
+  const pool = games.filter(g => underway ? seasonOf(g) === lastSeason : g.game_date > today && (lastSeason == null || (seasonOf(g) ?? 0) > lastSeason))
+  const first = pool.reduce<WpblGame | null>((m, g) => (!m || g.game_date < m.game_date ? g : m), null)
+  if (first) return { title: `Opening Day ${seasonOf(first) ?? ''}`.trim(), subtitle: shortDay(first.game_date) }
+  return lastSeason != null
+    ? { title: `Opening Day ${lastSeason + 1}`, subtitle: 'Date not announced' }
+    : { title: 'Opening Day', subtitle: 'Date not announced' }
 }
 
 /**

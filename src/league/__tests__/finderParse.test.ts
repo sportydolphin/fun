@@ -274,7 +274,30 @@ describe('parseLeaderText', () => {
   })
 })
 
+// Opening Day: the winter's most asked question (Dec 6, 2026 probe), with a subject required so a
+// bare "start" or "back" stays a stat.
+describe('when the season starts', () => {
+  const now = new Date(2026, 11, 6)
+  it('reads it however it is asked', () => {
+    for (const t of ['when does the season start', 'when does the wpbl start?', 'when is opening day', 'opening day 2027',
+      'when is the wpbl back', 'next season', 'start of the season', 'when does baseball come back'])
+      expect(parseSlateQuery(t, now), t).toEqual({ date: '2026-12-06', day: 'opening' })
+  })
+  it('leaves a stat alone', () => {
+    for (const t of ['start', 'back', 'starts', 'hunters games back', 'most games started'])
+      expect(parseSlateQuery(t, now)?.day, t).not.toBe('opening')
+  })
+})
+
 describe('nameWords', () => {
+  // Each searched the whole text as a name and found no one (Dec 6, 2026 probe).
+  it('finds the name in a question about the player', () => {
+    for (const [t, name] of [['what position does whitmore play', 'whitmore'], ['what team is whitmore on', 'whitmore'],
+      ['sato pitching stats', 'sato'], ['benites this season', 'benites'], ['what number does benites wear', 'benites'],
+      ['is whitmore a pitcher', 'whitmore'], ['sato best start', 'sato'], ['whitmore best game', 'whitmore'],
+      ['most strikeouts as a pitcher', null], ['playoff bracket', null]] as const)
+      expect(nameWords(t), t).toBe(name)
+  })
   it('pulls the name out of a stat or a year', () => {
     expect(nameWords('Whitmore hr')).toBe('whitmore')
     expect(nameWords('ohtani 2023')).toBe('ohtani')

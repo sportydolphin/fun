@@ -155,3 +155,18 @@ describe('a ranking word alone', () => {
     expect(completeQuestion('most', 5)).toEqual(['most home runs', 'most hits', 'most strikeouts', 'most stolen bases', 'most rbi'])
   })
 })
+
+// A WHOLE WORD IS NOT THE START OF A STAT (Dec 6, 2026 probe): "what team is whitmore on" finished
+// "on" to on-base percentage, "sato best start" to starts, "hunters games back" to backwards
+// strikeouts, and the player row or the record answered the finished stat.
+describe('a whole word at the end', () => {
+  it('is not finished into a stat', () => {
+    for (const t of ['what team is whitmore on', 'whitmore best game', 'sato best start', 'hunters games back',
+      'when does the season start', 'whitmore hitting', 'whitmore position', 'is whitmore a pitcher', 'whitmore stats at home'])
+      expect(completeQuestion(t), t).toEqual([])
+  })
+  it('still finishes a word being typed, and a lead word alone', () => {
+    expect(completeQuestion('most home')).toContain('most home runs')
+    expect(completeQuestion('whitmore hom')).toEqual(expect.arrayContaining(['whitmore home runs']))
+  })
+})

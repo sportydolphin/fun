@@ -25,6 +25,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.325.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Search: a team’s leaders',
+        full:  '"Who leads the Hunters in HR", "Heights ERA leader" and "Queens top hitter" rank that team’s players. They answered with the team’s total before.',
+      },
+      {
+        short: 'Search: two teams compared',
+        full:  '"Hunters or Queens more HR" and "Queens or Heights better ERA" rank the two teams side by side.',
+      },
+      {
+        short: 'Search: Opening Day, records and games back',
+        full:  '"When does the season start" names Opening Day, or says the date is not out. "Queens record", "Hunters games back" and "best team" answer from the standings.',
+      },
+      {
+        short: 'Search: fewer wrong answers',
+        full:  'A whole word at the end of a question is no longer read as the start of a stat, so "what team is Whitmore on" no longer asks for OBP and "Sato best start" no longer counts starts. "Best hitter vs lefties" ranks OPS vs LHP, "Whitmore stats vs RHP" keeps the split, and "Whitmore longest hitting streak" leads with the longest.',
+      },
+      {
+        short: 'Search: what the league does not record',
+        full:  'Injuries, coaches and salaries say they are not in the league’s data, and "finals", "playoff bracket" and "combine" open the season recap and the 2027 rosters page.',
+      },
+    ],
+  },
+  {
     version: '1.324.0',
     date:    '2026-12-07',
     changes: [

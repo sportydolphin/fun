@@ -39,6 +39,7 @@ describe('the words', () => {
     expect(parseStreakAsk('whitmore streak', CLUBS)).toEqual({ kind: 'player', who: 'whitmore', type: null, season: null })
     expect(parseStreakAsk('active hitting streaks', CLUBS)).toEqual({ kind: 'player', type: 'hit', season: null })
     for (const t of ['longest hitting streak', 'hitting streaks']) expect(parseStreakAsk(t, CLUBS), t).toBeNull()
+    expect(parseStreakAsk('whitmore longest hit streak', CLUBS)).toEqual({ kind: 'player', who: 'whitmore', type: 'hit', season: null, longest: true })
   })
 })
 
@@ -134,6 +135,16 @@ describe('standings questions', () => {
     expect(ask('pythagorean record')).toEqual({ measure: 'pythag', pick: null, season: null })
     expect(ask('hunters run differential')).toEqual({ measure: 'rundiff', pick: null, teamId: 'BOS', season: null })
     expect(ask('games remaining')).toEqual({ measure: 'remaining', pick: null, season: null })
+  })
+  // The Dec 6, 2026 probe: a team's record opened its page with no figure, "games back" finished "back"
+  // into backwards strikeouts, and "best team" found nothing.
+  it("reads a team's record, games back, and the best and worst team", () => {
+    expect(ask('queens record')).toEqual({ measure: 'record', pick: null, teamId: 'LA', season: null })
+    expect(ask('hunters wins and losses')).toEqual({ measure: 'record', pick: null, teamId: 'BOS', season: null })
+    expect(ask('hunters games back')).toEqual({ measure: 'gb', pick: null, teamId: 'BOS', season: null })
+    expect(ask('games behind')).toEqual({ measure: 'gb', pick: null, season: null })
+    expect(ask('best team')).toEqual({ measure: 'record', pick: 'best', season: null })
+    expect(ask('who is the worst team')).toEqual({ measure: 'record', pick: 'worst', season: null })
   })
   it("leaves Find's team records and other questions alone", () => {
     for (const t of ['hunters home record', 'hunters record vs queens', 'record in one-run games', 'records', '3rd inning', 'most hr record'])

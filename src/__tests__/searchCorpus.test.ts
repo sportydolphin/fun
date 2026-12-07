@@ -348,6 +348,25 @@ const FIRST: [string, string][] = [
   ['walks after a home run', 'find: Walk, after a home run (Hitting, plate appearances)'],
   ['jaida lee ahead in the count', 'find: Jaida Lee: Hitter ahead (seasons) (Hitting, season totals)'],
   ['jaida lee 3rd time through', 'find: Jaida Lee: 3rd time through (seasons) (Hitting, season totals)'],
+  // The Dec 6, 2026 probe's wrong answers. A team's leader answered the team's total, two teams
+  // compared answered one of them, and a verb or a split word changed the stat.
+  ['who leads the hunters in hr', 'leader: Most home runs, Boston Hunters'],
+  ['heights era leader', 'leader: Lowest ERA, New York Heights'],
+  ['best hitter on the hunters', 'leader: Highest wRC+, Boston Hunters'],
+  ['firebells best pitcher', 'leader: Most pitching WAR, San Francisco Firebells'],
+  ['hunters or queens more hr', 'team: Boston Hunters or Los Angeles Queens: home runs'],
+  ['queens or heights better era', 'team: Los Angeles Queens or New York Heights: ERA'],
+  ['which team scores the most', 'team: Most runs scored by a team'],
+  ['which team allows the most runs', 'team: Most runs allowed by a team'],
+  ['who strikes out the most', 'leader: Most strikeouts'],
+  ['most strikeouts as a pitcher', 'leader: Most strikeouts'],
+  ['best hitter vs lefties', 'leader: Highest OPS vs LHP'],
+  ['best hitter with risp', 'leader: Highest OPS with RISP'],
+  ['best pitcher vs lefties', 'leader: Lowest OPS against vs left-handed batters'],
+  ['best hitter in the league', 'leader: Highest wRC+'],
+  ['fastest player', 'leader: Most baserunning runs'],
+  ['jaida lee season high hits', 'find: Jaida Lee: most hits in a game (Hitting, single games)'],
+  ['jaida lee stats vs lhp', 'find: Jaida Lee vs LHP (Hitting, season totals)'],
 ]
 
 describe('the search bar corpus', () => {

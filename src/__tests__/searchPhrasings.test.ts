@@ -252,6 +252,14 @@ describe('what the league never records, on the way', () => {
       expect(unrecordedSuggestions('wpbl', typed).map(r => r.title), typed).toEqual(['Inside-the-park home runs'])
     for (const typed of ['ins', 'insider', 'inside out']) expect(unrecordedSuggestions('wpbl', typed), typed).toEqual([])
   })
+  // Dec 6, 2026 probe: "injuries" opened MLB's Roster moves, and a team's coach or a player's salary
+  // missed or answered the player's stat line.
+  it('says so for injuries, coaches and salaries', () => {
+    expect(unrecordedSuggestions('wpbl', 'injuries').map(r => r.title)).toEqual(['Injuries'])
+    expect(unrecordedSuggestions('wpbl', 'hunters coach').map(r => r.title)).toEqual(['Coaches and managers'])
+    expect(unrecordedSuggestions('wpbl', 'whitmore salary').map(r => r.title)).toEqual(['Salaries and contracts'])
+    expect(unrecordedSuggestions('mlb', 'injuries')).toEqual([])
+  })
 })
 
 // Dec 1, 2026: the Stats and Find audit asked every column and field the way the glossary or a reader

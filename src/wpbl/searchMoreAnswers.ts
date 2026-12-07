@@ -169,6 +169,9 @@ function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
   const lines = clubLines(ctx.games, ctx.teams, season)
   if (!lines.some(c => c.w + c.l > 0)) return []
   const team = (id: string) => ctx.teams.find(t => t.id === id)
+  // Games behind the team with the best record, in halves: (wins behind + losses ahead) / 2.
+  const top = lines.reduce((a, b) => (b.w - b.l > a.w - a.l ? b : a))
+  const gamesBack = (c: ClubLine) => ((top.w - c.w) + (c.l - top.l)) / 2
   const of = ask.season ? ` · ${ask.season}` : ''
   const m = ask.measure
   // What the teams are ordered by, highest first, and what each row says.
@@ -177,6 +180,7 @@ function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
     : m === 'rundiff' ? c.rf - c.ra
     : m === 'pythag' ? pythagenpat(c.rf, c.ra, c.w + c.l)
     : m === 'remaining' ? c.left
+    : m === 'gb' ? -gamesBack(c)
     : c.w + c.l ? c.w / (c.w + c.l) : 0
   const say = (c: ClubLine): string => {
     const g = c.w + c.l
@@ -187,12 +191,13 @@ function standingsRows(ask: StandingsAsk, ctx: MoreContext): PlayAnswer[] {
       const xw = Math.round(pythagenpat(c.rf, c.ra, g) * g)
       return `${xw}–${g - xw} expected · ${c.w}–${c.l} actual`
     }
+    if (m === 'gb') { const gb = gamesBack(c); return `${gb ? `${gb} back` : 'First'} · ${c.w}–${c.l}` }
     if (m === 'remaining') return c.left ? `${c.left} ${c.left === 1 ? 'game' : 'games'} left` : 'No games left'
     return `${c.w}–${c.l} · ${pctText(c.w, c.l)}`
   }
   const label: Record<typeof m, string> = {
     record: 'record', pct: 'win percentage', home: 'home record', road: 'road record', rundiff: 'run differential',
-    pythag: 'Pythagorean record', remaining: 'games left',
+    pythag: 'Pythagorean record', remaining: 'games left', gb: 'games back',
   }
   // After the last game every team reads "No games left": one row says it.
   if (m === 'remaining' && !ask.teamId && lines.every(c => !c.left)) {
@@ -548,14 +553,16 @@ async function playerStreakRows(ask: Extract<NonNullable<ReturnType<typeof parse
       const href = wpblPlayerPath(p, ctx.players)
       for (const type of types) {
         const { current, longest, last } = playerRuns(mine, when, type)
-        rows.push({
+        const now: PlayAnswer = {
           key: `pstreak-now-${type}-${p.id}`, title: `${p.name} ${noun(type)}${of}`,
           detail: current.count ? `${games_(current.count)} · ${span(current)}` : `None · last game ${last ? shortDay(last) : '—'}`,
           href, open: noop,
-        })
-        if (longest.count > current.count) {
-          rows.push({ key: `pstreak-long-${type}-${p.id}`, title: `${p.name} longest ${noun(type)}${of}`, detail: `${games_(longest.count)} · ${span(longest)}`, href, open: noop })
         }
+        const best: PlayAnswer | null = longest.count && (ask.longest || longest.count > current.count)
+          ? { key: `pstreak-long-${type}-${p.id}`, title: `${p.name} longest ${noun(type)}${of}`, detail: `${games_(longest.count)} · ${span(longest)}`, href, open: noop }
+          : null
+        // The one asked for leads: the longest when "longest" was said, else the one going.
+        rows.push(...(ask.longest ? [best, longest.count > current.count ? now : null] : [now, best]).filter((r): r is PlayAnswer => !!r))
       }
     }
     return rows

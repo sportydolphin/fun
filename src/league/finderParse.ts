@@ -397,6 +397,8 @@ const FILLER = new Set([
   'is', 'are', 'least', 'than', 'more', 'fewer', 'less', 'only', 'single', 'one', 'that', 'scored',
   // A team's lead word with no team after it: the team itself is what gets reported.
   'vs', 'v', 'versus', 'against', 'facing', 'at', 'for', 'by',
+  // "Most strikeouts as a pitcher" (Dec 6, 2026 probe).
+  'as',
 ])
 
 const PITCHING_HINTS = ['pitcher', 'pitchers', 'pitching', 'pitched', 'thrown', 'threw', 'allowed', 'start', 'starts', 'starter', 'starters', 'outing', 'outings']
@@ -1045,6 +1047,27 @@ function normalizeText(text: string): string {
     // side's headline rate, the one Team stats sorts on first.
     .replace(/^(\s*)team\s+pitching(?:\s+stats)?(\s*)$/, '$1team era$2')
     .replace(/^(\s*)team\s+(?:hitting|offense)(?:\s+stats)?(\s*)$/, '$1team batting average$2')
+    // THE VERBS A RANKING IS ASKED IN (Dec 6, 2026 probe of the live box). "Who strikes out the most"
+    // read "strikes" as a pitcher's strikes thrown, "which team scores the most" finished to home runs
+    // and "which team allows the most runs" dropped "allows" and ranked runs scored. A batter strikes
+    // out (a count after it is a line, which `spokenVerbs` reads); a team scores runs; "allows" is
+    // "allowed", as "gives up" already was.
+    .replace(/(?<![a-z])(?:strikes|striking)\s+out(?=\s+(?:the\s+)?most(?![a-z])|\s*$)/g, 'struck out')
+    .replace(/(?<![a-z])(?<!runs\s)(?:scores|scored|scoring)(?=\s+(?:the\s+)?(?:most|fewest|least)\s*$)/g, 'runs scored')
+    .replace(/(?<![a-z])(?:allows|allowing)(?![a-z])/g, 'allowed')
+    // A PLAYER'S HIGH. "Benites season high hits" answered her season's hits and "career high" her
+    // career average (Dec 6, 2026 probe): a high is the most in one game.
+    .replace(/(?<![a-z])(season|career)[\s-]+(?:highs?|bests?)\s+(?:in\s+|for\s+)?([a-z][a-z ]*?)\s*$/,
+      (_m: string, span: string, stat: string) => ` most ${stat} in a game${span === 'career' ? ' ever' : ''}`)
+    // A PLAYER'S BEST GAME is no count: "Sato best start" answered her games started (Dec 6, 2026
+    // probe). Until a reader ranks a player's games, the name alone answers with the season line.
+    .replace(BEST_GAME_ASKED, ' ')
+    // THE BEST IN A SPLIT. "best hitter" is the wRC+ board, which has no splits, so "best hitter vs
+    // lefties" dropped the split and "best hitter with risp" listed every RISP plate appearance (Dec 6,
+    // 2026 probe). In a split the measure is OPS, the one rate every split carries; a pitcher's is OPS
+    // against. "best hitter on the hunters" is a team's leader, so "on" is not a split word here.
+    .replace(/(?<![a-z])(?:the\s+)?best\s+(hitters?|batters?|pitchers?)(?=\s+(?:vs|versus|against|facing|with|at\s+home|on\s+the\s+road|in\s+the\s+\d)(?![a-z]))/g,
+      (_m: string, who: string) => (/^p/.test(who) ? 'lowest ops against' : 'highest ops'))
     // "Two strike hitting" read as hitting streaks (Dec 6, 2026 probe): it is batting average with two
     // strikes, which "avg with 2 strikes" already answers.
     .replace(/(?<![a-z0-9])(?:two|2)[\s-]+strikes?\s+(?:hitting|batting|hitters|average|avg)(?![a-z])/g, ' avg with 2 strikes ')
@@ -1776,7 +1799,8 @@ const COUNTED_STAT = new RegExp(`${B_START}(?:${Object.keys(NUMBER_WORDS).filter
 // the run columns for the bases and the glove, WAR for the whole player). All offered nothing before
 // Nov 20, 2026. Whole phrases only, so "most hr by hitters" keeps its hint.
 const PLAYER_KINDS: { re: RegExp; side: RankSide; field: string }[] = [
-  { re: /^(?:the\s+)?(?:best|top|fastest)\s+(?:base\s*runners?|runners?\s+on\s+the\s+bases|base\s*stealers?)$/, side: 'overall', field: 'bsr' },
+  // "fastest player" too: no sprint speed is recorded, and baserunning runs are what speed earns.
+  { re: /^(?:the\s+)?(?:best|top|fastest)\s+(?:base\s*runners?|runners?\s+on\s+the\s+bases|base\s*stealers?)$|^(?:the\s+|who\s+is\s+the\s+)?fastest(?:\s+(?:players?|runners?|hitters?))?$/, side: 'overall', field: 'bsr' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:fielders?|defenders?|defensive\s+players?|gloves?)$/, side: 'overall', field: 'fld' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:hitters?|batters?|bats?)$/, side: 'hitting', field: 'wrcPlus' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:pitchers?|arms?)$/, side: 'overall', field: 'pitWar' },
@@ -1798,7 +1822,10 @@ export function parseLeaderText(text: string): ParsedLeader[] {
     // The kind of player, with a year or the playoffs beside it.
     const y = takeYear(rest)
     let post = false
-    const bare = y.rest.replace(PLAYOFF_WORDS, () => { post = true; return ' ' }).replace(/\s+/g, ' ').trim()
+    const bare = y.rest.replace(PLAYOFF_WORDS, () => { post = true; return ' ' })
+      // "best hitter in the league" is the board itself; the words found nothing (Dec 6, 2026 probe).
+      .replace(/\s(?:in|of)\s+(?:the\s+)?(?:league|wpbl|mlb|majors|world)\s*$/, ' ')
+      .replace(/\s+/g, ' ').trim()
     const kind = PLAYER_KINDS.find(k => k.re.test(bare))
     if (kind && !(post && kind.side === 'overall')) {
       return [{ side: kind.side, field: kind.field, dir: null, season: y.season, career: false, ...(post ? { post } : {}) }]
@@ -1870,12 +1897,20 @@ export function nameWords(text: string): string | null {
   const span = takeCareer(part.rest)
   const year = takeYear(span.rest)
   let rest = year.rest
-  let found = year.season != null || span.career || part.part != null
+  // normalize drops "best start" after a name (no reader ranks a player's games yet), so the name is
+  // what is left, and it is still a name asked about rather than the whole text searched as one.
+  let found = year.season != null || span.career || part.part != null || BEST_GAME_ASKED.test(text.toLowerCase())
   rest = rest.replace(PLAYOFF_WORDS, () => { found = true; return ' ' })
   // "Whitmore rank", "where does Sato rank": the name, asked where it stands (typedStat reads WAR).
   rest = rest.replace(RANK_ASKED, () => { found = true; return ' ' })
   // "Whitmore today", "Sato last night": the name, asked about one day's game (typedDay).
   rest = rest.replace(DAY_ASKED, () => { found = true; return ' ' })
+  // "Sato pitching stats", "Benites this season": the name, asked for the line (Dec 6, 2026 probe:
+  // both searched the whole text as a name and found no one).
+  rest = rest.replace(LINE_ASKED, () => { found = true; return ' ' })
+  // "what position does Whitmore play", "Sato position": the name, asked for what its row says.
+  rest = rest.replace(PROFILE_QUESTION, (_m: string, a?: string, b?: string) => { found = true; return ` ${a ?? b ?? ''} ` })
+    .replace(PROFILE_ASKED, () => { found = true; return ' ' })
   rest = rest.replace(STAT_ANY, (m: string, p: string) => {
     if (p.length < 2) return m
     found = true
@@ -1900,7 +1935,9 @@ export function nameWords(text: string): string | null {
 // picks" needs, to reach the draft round reading.
 // "hr off whit" searched "off whit", which no name holds, so the box had no row to finish the name
 // from (search scorecard, Dec 1, 2026): the words before the other side of a question go too.
-const NOT_NAMES = /^(?:off|facing|against|versus|vs|per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
+// "As" found Ashton Lansdell in "most strikeouts as a pitcher", and "bracket" Olivia Bricker in
+// "playoff bracket" (Dec 6, 2026 probe).
+const NOT_NAMES = /^(?:as|bracket|off|facing|against|versus|vs|per|bunts?|late|early|infield|pinch|blown|quality|leadoff|plays?|crown|months?|weeks?|teams?|clubs?|record|extra|defense|does|do|stand|stands|place|wide|hitters?|batters?|pitchers?|last|latest|next|recent)$/
 
 // ─── Two players ──────────────────────────────────────────────────────────────
 
@@ -2079,6 +2116,13 @@ export function typedStat(text: string): StatAlias | null {
 
 // "rank", "ranking", "where does X stand": a place on the board, asked for.
 const RANK_ASKED = /(?<![a-z])(?:ranks?|ranked|rankings?|standing|stands?)(?![a-z])/g
+const LINE_ASKED = /(?<![a-z])(?:(?:(?:pitching|batting|hitting|fielding|season|career)\s+)?(?:stats?|statistics|numbers|stat\s+line)|this\s+(?:season|year)|so\s+far)(?![a-z])/g
+/** A question whose answer is on the player's row: position, team, number. "what team is whitmore on"
+ *  and "what position does whitmore play" missed or answered OBP (Dec 6, 2026 probe). */
+/** "Sato best start", "Whitmore best game": a player's best game, which nothing ranks yet. */
+const BEST_GAME_ASKED = /(?<=[a-z]\s+)(?:best|worst|top)\s+(?:games?|starts?|outings?|performances?)\s*\??\s*$/
+const PROFILE_QUESTION = /^\s*(?:(?:what|which)\s+(?:position|team|number)\s+(?:does|is|do)\s+(.+?)(?:\s+(?:play|plays|play\s+for|on|wear|wears))?|is\s+(.+?)\s+an?\s+(?:pitcher|hitter|batter|catcher|infielder|outfielder|two[\s-]way\s+player|position\s+player))\s*$/
+const PROFILE_ASKED = /(?<![a-z])(?:positions?|jersey\s+number|hometown|bio|profile)(?![a-z])/g
 
 /** A figure for the whole league rather than a ranking of its players: "league batting average",
  *  "total home runs", "how many home runs were hit", "runs per game", "average OPS". */
@@ -2627,8 +2671,12 @@ function takeClubName(rest: string, clubs: readonly FinderClubAlias[]): { rest: 
  * the reader is asking about; the board still ranks every team, which is how "SF team ERA" is
  * answered: by where SF sits. Never career, which no team board has.
  */
-export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[] }[] {
+export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[]; pair?: true }[] {
   let rest = ` ${normalize(text)} `
+  // A TEAM'S OWN LEADER is a ranking of its players ("who leads the Hunters in hr"), not its total.
+  if (parseTeamLeaderText(text, clubs).length) return []
+  const pair = teamPair(rest, clubs)
+  if (pair) return pair
   let said = false
   rest = rest.replace(TEAM_SUBJECT, () => { said = true; return ' ' })
   const took = takeClubName(rest, clubs)
@@ -2638,6 +2686,41 @@ export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[
   return parseLeaderText(rest)
     .filter(p => !p.career && p.side !== 'overall')
     .map(leader => ({ leader, clubIds }))
+}
+
+// TWO TEAMS AND ONE STAT, compared: "Hunters or Queens more hr", "which team has more runs Hunters
+// or Firebells", "Queens or Heights better ERA". Until Dec 6, 2026 the Find reader took the last team
+// it read and answered that team's home runs alone. The comparison needs a word that compares ("or",
+// "more", "better", "compare"): "Hunters vs Queens hr" stays the Hunters' hitters against the Queens.
+const PAIR_COMPARES = /(?<![a-z])(?:or|more|fewer|less|better|worse|higher|lower|compare[ds]?|which)(?![a-z])/
+const PAIR_JOINS = /(?<![a-z])(?:or|and|vs\.?|versus|v|compared|compare[ds]?|to|with|who|which|team|teams|has|have|had|does|do|is|are)(?![a-z])/g
+
+function teamPair(rest: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[]; pair: true }[] | null {
+  if (!PAIR_COMPARES.test(rest)) return null
+  const { rest: left, mentions } = clubMentions(rest, clubs)
+  if (mentions.length !== 2 || mentions.some(m => m.length !== 1) || mentions[0][0] === mentions[1][0]) return null
+  const asked = left.replace(PAIR_JOINS, ' ')
+    .replace(/(?<![a-z])better(?![a-z])/g, 'best').replace(/(?<![a-z])worse(?![a-z])/g, 'worst')
+  const read = parseLeaderText(asked).filter(p => !p.career && p.side !== 'overall')
+  return read.length ? read.map(leader => ({ leader, clubIds: [mentions[0][0], mentions[1][0]], pair: true as const })) : null
+}
+
+// A TEAM'S LEADER: "who leads the Hunters in hr", "Heights ERA leader", "Queens top hitter", "best
+// pitcher on the Firebells". Each answered with the team's TOTAL until Dec 6, 2026 (the team ranking
+// read the team and the stat and dropped "leader"). It is the players board, cut to that team.
+const TEAM_LEADER_ASKED = /(?<![a-z])(?:leads?|leaders?|leading|led|top|best|worst)(?![a-z])/
+const TEAM_LEADER_TIES = /(?<![a-z])(?:who|whos|is|on|for|of|in|the|team)(?![a-z])/g
+
+export function parseTeamLeaderText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; teamId: string }[] {
+  const t = ` ${normalize(text)} `
+  if (!TEAM_LEADER_ASKED.test(t)) return []
+  // "Hunters team leaders" is the team page's part, and two teams are a comparison or a meeting.
+  if (/(?<![a-z])team\s+leaders(?![a-z])/.test(t)) return []
+  const { rest, mentions } = clubMentions(t, clubs)
+  if (mentions.length !== 1 || mentions[0].length !== 1) return []
+  return parseLeaderText(rest.replace(TEAM_LEADER_TIES, ' '))
+    .filter(p => !p.career)
+    .map(leader => ({ leader, teamId: mentions[0][0] }))
 }
 
 // ─── A game, or two teams' meetings ───────────────────────────────────────────
@@ -2771,7 +2854,7 @@ export interface SlateQuery {
   /** 'YYYY-MM-DD' in the reader's zone. */
   date: string
   /** How the day was said, which is what the group is called. */
-  day: 'today' | 'yesterday' | 'tomorrow' | 'last'
+  day: 'today' | 'yesterday' | 'tomorrow' | 'last' | 'opening'
 }
 
 const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
@@ -2790,12 +2873,27 @@ const SLATE_ASK = new Set(['live', 'scores', 'score', 'scoreboard', 'games', 'ga
 const SLATE_FILLER = new Set(['the', 'whats', 'what', 'is', 'are', 'who', 'whos', 'on', 'any', 'there', 'right', 'all', 'of'])
 
 /**
+ * When the next season starts: "opening day", "when does the season start", "when is the wpbl back".
+ * The most asked question all winter, and the box finished its last word into a stat ("start" to 8+
+ * strikeout starts) until Dec 6, 2026. A subject is required, so "start" or "back" alone stays a stat.
+ */
+const OPENING_SUBJECT = String.raw`(?:the\s+)?(?:(?:next|new|20\d\d)\s+)?(?:(?:wpbl|mlb)\s+)?(?:season|baseball|wpbl|mlb|games)`
+const OPENING_ASKED = new RegExp(String.raw`^(?:when\s+(?:is|does|do|will|are)\s+)?(?:` + [
+  String.raw`(?:the\s+)?(?:next\s+)?opening\s+day(?:\s+20\d\d)?(?:\s+date)?`,
+  String.raw`${OPENING_SUBJECT}\s+(?:start|starts|begin|begins|open|opens|return|returns|come\s+back|back)(?:\s+date)?(?:\s+20\d\d)?`,
+  String.raw`(?:start|first\s+game)\s+of\s+(?:the\s+)?(?:next\s+|20\d\d\s+)?season`,
+  String.raw`(?:the\s+)?next\s+season(?:\s+start)?`,
+  String.raw`(?:20\d\d\s+)?season\s+start\s+date`,
+].join('|') + ')$')
+
+/**
  * "today", "live", "scores", "what's on tonight", "yesterday's scores": every game of one day, with
  * no team named (a team and a day is `parseGameQuery`'s). A day word or a game word alone is enough;
  * any other word makes it some other question, so "live" is this and "live ab" is not, and "last
  * game" stays the team reader's. `now` is a parameter so "yesterday" can be tested.
  */
 export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuery | null {
+  if (OPENING_ASKED.test(text.toLowerCase().replace(/[?!.'’]/g, '').replace(/\s+/g, ' ').trim())) return { date: isoDay(now), day: 'opening' }
   const words = normalize(text).replace(/['’]/g, '').replace(/\blast nights?\b/g, 'yesterday').split(/[^a-z]+/).filter(Boolean)
   if (!words.length || words.length > 5) return null
   let day: (typeof SLATE_DAYS)[string] | null = null
@@ -2942,6 +3040,12 @@ const OPENERS: readonly { text: string; stats: readonly string[] }[] = [
   { text: 'hitters with the most', stats: ['home runs', 'hits', 'rbi'] },
 ]
 
+/** Whole words a question ends on that also start a stat's name (`finishTail`). */
+const WHOLE_WORDS: ReadonlySet<string> = new Set([
+  'on', 'game', 'start', 'star', 'back', 'position', 'pitcher', 'pitching', 'hitting', 'batting', 'team', 'high', 'low',
+  'play', 'plays', 'out', 'season', 'year', 'stats', 'leader', 'leaders', 'player', 'hitter', 'batter',
+])
+
 /** The stats each ranking word is asked with most, in that order, for "most " and its kin. */
 const LEAD_FINISHES: Record<string, readonly string[]> = {
   most: ['home runs', 'hits', 'strikeouts', 'stolen bases', 'rbi'],
@@ -3024,6 +3128,15 @@ function finishTail(text: string, limit: number, letter = false): { phrases: str
   // The word alone too, typed in full: "most" is on the way to every ranking, and showed a player
   // whose name it is a slip of until Dec 1, 2026, then nothing. Not "mos", which may be a name.
   const leadWord = words[words.length - 1]
+  // A WHOLE WORD THAT ENDS A QUESTION is not the start of a longer one. "What team is Whitmore on"
+  // finished to "on base percentage" and answered her OBP, "Whitmore best game" to games played,
+  // "Hunters games back" to backwards strikeouts and "when does the season start" to starters with 8
+  // strikeouts (Dec 6, 2026 probe of the live box). Each word is whole and common, so a reader who
+  // stops on it has asked with it. Not after a ranking word ("most game" still finishes), and not
+  // alone, where the letters may be a stat on its way.
+  if (!trailing && words.length > 1 && WHOLE_WORDS.has(leadWord) && !(words.length === 2 && LEAD_FINISHES[words[0]])) return null
+  // Nor a place said whole: "Whitmore stats at home" finished "home" to steals of home.
+  if (!trailing && / at home$/.test(` ${words.join(' ')}`) && words.length > 2) return null
   if (LEAD_FINISHES[leadWord]) {
     const head = words.join(' ')
     return { phrases: LEAD_FINISHES[leadWord].slice(0, limit).map(p => `${head} ${p}`), tail: '' }

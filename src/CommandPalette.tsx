@@ -513,14 +513,18 @@ export function exampleCard(section: NavSection, ex: Example, seasonCount: numbe
 // already; these are the words people use for what is on it ("wild card" is a standings question,
 // "trades" is roster moves). A label missing from a section simply has nothing to match there.
 const PAGE_WORDS: Record<string, string[]> = {
-  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores', '2027 schedule', 'next season schedule'],
-  'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back', 'first place', 'in first'],
+  'Scores': ['schedule', 'scoreboard', 'results', 'fixtures', 'calendar', 'games today', 'box scores', '2027 schedule', 'next season schedule',
+    'season schedule', 'playoff schedule', 'postseason schedule'],
+  'Standings': ['table', 'wild card', 'wildcard', 'division', 'race', 'seeding', 'games back', 'first place', 'in first', 'final standings'],
   'Teams': ['clubs', 'rosters'],
   'Stats': ['leaderboard', 'statistics', 'league leaders', 'leaders', 'stat leaders', 'stats leaders'],
   'Playoff odds': ['odds', 'chances', 'projections', 'magic number'],
   'Postseason bracket': ['bracket', 'playoffs', 'postseason', 'world series'],
   // WPBL's postseason lives here. Without "playoffs", the word fell through to MLB's bracket (Nov 2026).
-  'Season recap': ['recap', 'review', 'year in review', 'champions', 'championship', 'playoffs', 'postseason'],
+  'Season recap': ['recap', 'review', 'year in review', 'champions', 'championship', 'playoffs', 'postseason',
+    // The final's own words (Dec 6, 2026 probe): "finals" opened Scorigami, "playoff bracket" found a
+    // pitcher whose name is near "bracket", and "champion", "championship game" and "title" missed.
+    'champion', 'finals', 'final series', 'championship game', 'championship series', 'title', 'bracket', 'playoff bracket', 'who won'],
   'Rules & glossary': ['rules', 'glossary', 'definitions'],
   'Compare players': ['compare', 'head to head', 'side by side'],
   'Batter vs pitcher': ['matchups', 'bvp', 'versus'],
@@ -528,7 +532,8 @@ const PAGE_WORDS: Record<string, string[]> = {
   'Roster moves': ['trades', 'transactions', 'signings', 'call ups', 'injuries'],
   'Predictions': ['picks', 'pickem', 'predict'],
   'All players': ['players', 'roster', 'directory'],
-  'About the league': ['about', 'league', 'history', 'how it works'],
+  'About the league': ['about', 'league', 'history', 'how it works',
+    'how many teams', 'how many games', 'how many games in a season', 'how many players', 'number of teams', 'teams in the league'],
   'Charts & payroll': ['payroll', 'salaries', 'run differential', 'charts'],
   'Watch': ['videos', 'highlights', 'youtube', 'broadcasts'],
   'Photos': ['gallery', 'pictures'],
@@ -539,7 +544,9 @@ const PAGE_WORDS: Record<string, string[]> = {
   // And the offseason's other words for it (Dec 6, 2026 probe): "2027 draft", "free agents" and
   // "transactions" missed in WPBL's box or opened MLB's Roster moves.
   '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings', '2027 draft', 'when is the draft',
-    'free agents', 'free agency', 'transactions', 'trades', 'offseason'],
+    'free agents', 'free agency', 'transactions', 'trades', 'offseason',
+    // Its calendar holds the draft application and the combine (Dec 6, 2026 probe: all missed).
+    'combine', 'tryouts', 'tryout', 'draft application', 'apply', 'how to join', 'how to play in the wpbl'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
   'Awards': ['fan awards', 'league awards', 'wpbl awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],
@@ -564,8 +571,11 @@ const TEAM_TAILS = ['last game', 'next game', 'roster', 'schedule', 'stats', 'le
 
 const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current|who\s+won|who\s+is\s+in|whos\s+in|who's\s+in|who\s+is|whos|who's)\s+)+/
 
+// A year around a page's name asks for the page: "standings 2026" and "2026 champion" missed.
+const PAGE_YEAR = /^20\d\d\s+|\s+20\d\d$/g
+
 function pageScore(p: PageEntry, typed: string): number {
-  const q = typed.replace(PAGE_FILLER, '') || typed
+  const q = typed.replace(PAGE_FILLER, '').replace(PAGE_YEAR, '') || typed
   const label = p.label.toLowerCase()
   if (label.startsWith(q)) return 3
   if (label.split(/\s+/).some(w => w.startsWith(q))) return 2
@@ -1396,7 +1406,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...day.filter(r => !r.live).map(gameItem(!!slate?.stale)),
       ...(liveRows?.value ?? []).filter(r => !r.live).map(gameItem(!!liveRows?.stale)),
     ]
-    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : slateAsk?.day === 'last' ? 'Latest' : 'Today'
+    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : slateAsk?.day === 'last' ? 'Latest' : slateAsk?.day === 'opening' ? 'Schedule' : 'Today'
     const games: Item[] = asked.filter(r => !r.live).map(gameItem(!!gameRows?.stale))
     const matchups: Item[] = matchupSuggestions(section, text).map(m => ({
       key: m.key, kind: 'matchup', title: m.title, subtitle: 'Season series · every meeting', href: m.href,

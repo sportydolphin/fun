@@ -323,7 +323,7 @@ export const NIGHT_FROM_MINUTES = 17 * 60
 
 export type StreakAsk =
   | { kind: 'club'; teamId?: string; type: 'W' | 'L' | null; longest: boolean; season: number | null }
-  | { kind: 'player'; who?: string; type: 'hit' | 'ob' | null; season: number | null }
+  | { kind: 'player'; who?: string; type: 'hit' | 'ob' | null; season: number | null; longest?: true }
 
 const CLUB_STREAK = /(?<![a-z])(longest\s+|current\s+|active\s+)?(?:(winning|win|losing|loss|losing)\s+)?streaks?(?![a-z])/
 const PLAYER_STREAK = /(?<![a-z])(longest\s+|current\s+|active\s+)?(hitting|hit|on[\s-]?base|ob)\s+streaks?(?![a-z])/
@@ -342,7 +342,8 @@ export function parseStreakAsk(text: string, clubs: Clubs): StreakAsk | null {
     const who = owners.words.join(' ')
     const type = /^h/.test(p[2]) ? 'hit' : 'ob'
     if (!who) return p[1] && !/longest/.test(p[1]) ? { kind: 'player', type, season: owners.season } : null
-    return { kind: 'player', who, type, season: owners.season }
+    // "Whitmore longest hit streak" led with the current one-game run (Dec 6, 2026 probe).
+    return { kind: 'player', who, type, season: owners.season, ...(/longest/.test(p[1] ?? '') ? { longest: true as const } : {}) }
   }
   const c = t.match(CLUB_STREAK)
   if (!c) return null
@@ -406,7 +407,7 @@ export function playerRuns(lines: readonly WpblBattingLine[], when: (l: WpblBatt
 
 // ─── Standings ─────────────────────────────────────────────────────────────────
 
-export type StandingsMeasure = 'record' | 'home' | 'road' | 'rundiff' | 'pythag' | 'remaining' | 'pct'
+export type StandingsMeasure = 'record' | 'home' | 'road' | 'rundiff' | 'pythag' | 'remaining' | 'pct' | 'gb'
 
 export interface StandingsAsk {
   measure: StandingsMeasure
@@ -422,8 +423,10 @@ const STANDINGS_WORDS: [RegExp, StandingsMeasure][] = [
   [/(?<![a-z])(?:run\s+diff(?:erential)?|run\s+margin|(?<![0-9])rd)(?![a-z])/, 'rundiff'],
   [/(?<![a-z])(?:pythag(?:orean|enpat)?(?:\s+(?:record|wins|win\s*%|expectation))?|expected\s+(?:record|wins|w-l))(?![a-z])/, 'pythag'],
   [/(?<![a-z])(?:games\s+(?:left|remaining|to\s+play)|remaining\s+games|games\s+to\s+go)(?![a-z])/, 'remaining'],
+  // "Hunters games back" finished "back" to backwards strikeouts (Dec 6, 2026 probe).
+  [/(?<![a-z])games?\s+(?:back|behind|out)(?![a-z])/, 'gb'],
   [/(?<![a-z])(?:win(?:ning)?\s*(?:%|pct|percentage))(?![a-z%])/, 'pct'],
-  [/(?<![a-z])(?:records?|w-l|win-loss)(?![a-z])/, 'record'],
+  [/(?<![a-z])(?:records?|w-l|w\s+l|win[\s-]+loss|wins\s+and\s+losses|wins\s+losses)(?![a-z])/, 'record'],
 ]
 
 /**
@@ -434,6 +437,8 @@ const STANDINGS_WORDS: [RegExp, StandingsMeasure][] = [
  */
 export function parseStandingsAsk(text: string, clubs: Clubs): StandingsAsk | null {
   const t = fold(text.replace(/\?\s*$/, ''))
+    // "best team" and "worst team" are the standings' top and bottom: both found nothing.
+    .replace(/^(?:(?:who|which|what)\s+(?:is|s|are)\s+)?(?:the\s+)?(best|worst|top|bottom)\s+(?:team|teams)(?:\s+in\s+the\s+(?:league|wpbl))?$/, '$1 record')
   const hit = STANDINGS_WORDS.find(([re]) => re.test(t))
   if (!hit) return null
   const [re, measure] = hit
@@ -443,8 +448,10 @@ export function parseStandingsAsk(text: string, clubs: Clubs): StandingsAsk | nu
   rest = rest.replace(/(?<![a-z])(?:best|top|highest|most|leading|worst|lowest|fewest|bottom|who\s+has|which\s+(?:team|club)\s+has|team|teams|club|clubs|standings|wpbl)(?![a-z])/g, ' ')
   const owners = takeOwners(rest, clubs)
   if (!owners || owners.oppId || owners.words.length) return null
-  // "records" alone is the Bests page's word; a record question here says best or worst.
-  if ((measure === 'record' || measure === 'pct') && !pick) return null
-  if (owners.teamId && (measure === 'home' || measure === 'road' || measure === 'record' || measure === 'pct')) return null
+  // "records" alone is the Bests page's word; a record question here says best or worst, or a team.
+  if ((measure === 'record' || measure === 'pct') && !pick && !owners.teamId) return null
+  // A team's own record is its row: "Queens record" and "Hunters wins and losses" opened the team page
+  // with no figure (Dec 6, 2026). Home and road stay Find's, which splits them by its grain.
+  if (owners.teamId && (measure === 'home' || measure === 'road')) return null
   return { measure, pick: owners.teamId ? null : pick, ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season }
 }

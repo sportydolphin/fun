@@ -110,4 +110,15 @@ describe('slateGames', () => {
     expect(slateGames([sched('2026-08-30')], '2026-11-30', '2026-12-01', 'yesterday').note)
       .toEqual({ title: 'No games', subtitle: 'Nov 30, 2026' })
   })
+
+  // "when does the season start" (Dec 6, 2026): the next season's first game, this season's while one
+  // is under way, or the year with no date.
+  it('answers when the season starts', () => {
+    const opening = (games: WpblGame[], today: string) => slateGames(games, today, today, 'opening')
+    expect(opening([sched('2026-08-30'), sched('2027-05-29', 'scheduled'), sched('2027-05-30', 'scheduled')], '2026-12-06').note)
+      .toEqual({ title: 'Opening Day 2027', subtitle: 'May 29, 2027' })
+    expect(opening([sched('2027-05-29'), sched('2027-06-04', 'scheduled')], '2027-06-01'))
+      .toEqual({ games: [], note: { title: 'Opening Day 2027', subtitle: 'May 29, 2027' } })
+    expect(opening([sched('2026-08-30')], '2026-12-06').note).toEqual({ title: 'Opening Day 2027', subtitle: 'Date not announced' })
+  })
 })
