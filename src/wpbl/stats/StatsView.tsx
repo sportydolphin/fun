@@ -56,6 +56,7 @@ import { copyText, downloadCsv, exportFilename, toCsv, toTsv, type ExportCol } f
 import { SubViewFallback, StatsSkeleton } from './Skeleton'
 import { StatsSheet, SortBody, FilterBody } from './Sheets'
 import { StatList } from './RankedList'
+import { useFullTable } from '../../ui/fullTable'
 import { SeasonTable } from './SeasonTable'
 import { ControlBar } from './ControlBar'
 import { LeadersPane, BoardPane, type ChartInputs, type ChartFilters } from './Boards'
@@ -88,13 +89,6 @@ let statsOpened = false
 // and the reader who wants the rest asks for them.
 const LIST_CAP = 10
 
-// Phones get the ranked list; this is the escape hatch for the reader who wants the grid
-// anyway, remembered because it is a preference about how someone reads rather than a state
-// of the page. Off by default: see the list itself for why.
-const FULL_TABLE_KEY = 'wpbl_stats_full_table'
-function readFullTable(): boolean {
-  try { return localStorage.getItem(FULL_TABLE_KEY) === '1' } catch { return false }
-}
 
 /** What the table should be showing, when it's opened from somewhere else (a "Full stats"
  *  link). `token` increments on every such jump: see the effect below. */
@@ -277,7 +271,8 @@ export default function WpblStatsView({
   // whether Tracked is worth offering without loading the tracking scan to find out. Null
   // until it answers, and null means "do not offer": showing the chip and then discovering it
   // has two games in it is the outcome being avoided.
-  const [fullTable, setFullTable] = useState(readFullTable)
+  // Phones get the ranked list; the grid is the reader's choice, shared with Find (src/ui/fullTable.ts).
+  const [fullTable, setFullTable] = useFullTable()
   const [expanded, setExpanded] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
@@ -771,11 +766,25 @@ export default function WpblStatsView({
     setMode(q.mode ?? 'players')
     setPos(parsePositionFilter(q.pos))
     setRosterCut(parseRosterFilter(q.roster))
+    // THE FILTERS TOO, each absent param being its default. Until Dec 8, 2026 only the board, side,
+    // sort and Find's question were applied here, so a search opened while Stats was up kept the
+    // team the board already had: "queens whip leaders" drew the Firebells' pitchers under a row
+    // that promised the Queens, and "best avg firebells" after a bare visit drew the whole league.
+    if (nextSource === 'charts') {
+      setChartsClub(q.team ?? null)
+      setChartsEveryone(!!q.everyone)
+    } else {
+      setTeamId(q.team ?? null)
+      setQualified(!q.everyone && qual.active)
+    }
+    setScope(q.games ?? 'regular')
+    setRecent(q.recent ?? null)
     if (nextSide !== side) switchSide(nextSide, false)
     setChosenSide(nextSide)
     // After the switch, which re-sorts on the side's headline column: no `sort` is that column.
     const next = defaultSort(nextSide, q.sortKey)
     setSortKey(next.key); setSortAsc(q.sortAsc ?? next.asc)
+    setView(viewFor(nextSide, next.key, q.view ?? 'standard'))
     // Find's question too, or a stat question typed into the search (src/finderSearch.ts) opened
     // the board still asking the previous one whenever Stats had been visited already, and Back
     // between two questions changed the address and nothing else. After the side switch, which
@@ -924,13 +933,7 @@ export default function WpblStatsView({
   const bestAsc = activeCol.lowerBetter ?? false
   const bestFirst = sortAsc === bestAsc
 
-  const toggleFullTable = () => {
-    setFullTable(prev => {
-      const next = !prev
-      try { localStorage.setItem(FULL_TABLE_KEY, next ? '1' : '0') } catch { /* choice just isn't remembered */ }
-      return next
-    })
-  }
+  const toggleFullTable = () => setFullTable(!fullTable)
 
   // Team LOB, keyed `${gameId}|${teamId}`. It has to come off the game row: the feed sends a
   // per-player `lob` but never fills it in, and summing the players wouldn't give the team

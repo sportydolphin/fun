@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.334.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: "Search: a team's leaders for any stat",
+        full:  "\"Highest average Firebells\", \"lowest ERA Hunters\" and \"most hits Firebells\" list the team's leaders, with the team's own total under Related. \"Who leads the Firebells\" lists the team's leaders in WAR, OPS and ERA.",
+      },
+      {
+        short: "Search: a game's record from both sides",
+        full:  "\"Most ground balls in a game\" lists the batter's record and the pitcher's, and so do fly balls, line drives, pop-ups, walks, strikeouts, hits and home runs. \"Ground balls induced\" asks for the pitcher's.",
+      },
+      {
+        short: 'WPBL Stats: Find answers fit a phone',
+        full:  "On a phone, Find's answers are a ranked list like the Stats table's, with the full table one tap away. Picking the full table on either one keeps it on both.",
+      },
+      {
+        short: 'WPBL Stats: a search keeps its team',
+        full:  "A search opened while the Stats page is up now shows the team it names. \"Queens WHIP leaders\" showed the team the page already had.",
+      },
+    ],
+  },
+  {
     version: '1.333.0',
     date:    '2026-12-08',
     changes: [

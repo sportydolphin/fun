@@ -26,6 +26,7 @@ import { finderNearMisses } from '../league/finderNearMiss'
 import { AddMenu, ChipSurface, ChoiceList, ConditionEditor, startCondition, type ChoiceGroup } from './finderChips'
 import { BOARD_COLUMN } from './layoutWidths'
 import { GameYearContext, gameDateText } from './gameLine'
+import { useFullTable } from './fullTable'
 
 // The Find board's body, for both sections: every game line that matches what you asked for. How
 // often has anyone struck out five in a game, who has gone four for four more than once, has a
@@ -507,7 +508,7 @@ export function finderRanks(side: FinderBoardSide, rows: { values: Record<string
  * off the screen. Both are drawn and the query picks, so the first paint is already the right one.
  */
 function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
-  side, query, rows, ranks, sort, onSort, headlineField, clubAbbr, rowParts, loading, wide,
+  side, query, rows, ranks, sort, onSort, headlineField, clubAbbr, rowParts, loading, wide, list,
 }: {
   side: FinderBoardSide
   query: FinderQuery
@@ -522,6 +523,8 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
   loading: boolean
   /** The container query under which the night and its result get columns of their own. */
   wide: string
+  /** Under `wide`, the ranked list rather than the table: the reader has not asked for the grid. */
+  list: boolean
 }) {
   const cols = askedFirst(side, query)
   const asked = query.conditions.map(c => c.field)
@@ -609,11 +612,14 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
       </Box>
     )
   }
-  const night = (r: FinderRow<P, G>, parts: FinderRowParts) => {
+  // `stretch`: the link covers its whole row (the list's, which is `position: relative`), so a play
+  // or an inning opens from anywhere on it with nothing but a link to tab to.
+  const night = (r: FinderRow<P, G>, parts: FinderRowParts, stretch = false) => {
     const label = gameLabel(r.game, r.teamId, clubAbbr, years)
     return parts.gameLink ? (
       <Box component="a" {...parts.gameLink} data-row-open="" sx={{
         ...FOCUS_RING, color: ACCENT_EDGE, fontWeight: 700, textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }),
+        ...(stretch ? { '&::after': { content: '""', position: 'absolute', inset: 0 } } : {}),
       }}>{label}</Box>
     ) : label
   }
@@ -622,8 +628,86 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
     e.currentTarget.querySelector<HTMLAnchorElement>('a[data-row-open]')?.click()
   }
   const resultOf = (r: FinderRow<P, G>) => (r.inning?.event !== undefined ? r.inning.event ?? '—' : gameResult(r.game, r.teamId))
+
+  // THE PHONE'S LIST (Dec 8, 2026), the Stats page's own on a phone (RankedList.tsx): rank, name, a
+  // line under it, and the one figure the list is in order by. Where the table is wider than the
+  // board, which on a 375px phone is every question, it scrolled sideways with four figures in view,
+  // and a search answer opened there read as a different page from the Stats table beside it. The
+  // grid stays one tap away (`useFullTable`), and from `wide` up the table is what fits.
+  const valueKey = cols.some(c => c.key === active.key) ? active.key : headlineField
+  const valueCol = cols.find(c => c.key === valueKey)
+  // Three figures beside a season, two beside a night, which already spends the line on its date.
+  // A plate appearance has its play in the line already ("HR"), which is all its figures would say.
+  const context = (r: FinderRow<P, G>) => (query.per === 'pa' ? [] : cols).filter(c => c.key !== valueKey && c.unit !== valueCol?.unit).slice(0, season ? 3 : 2)
+    .map(c => `${displayFinderValue(side, c.key, r.values[c.key] ?? 0)} ${c.unit}`).join(' · ')
+  const listRowSx = {
+    display: 'flex', alignItems: 'center', gap: 1, px: 0.5, py: 0.85, minWidth: 0,
+    borderTop: '1px solid', borderColor: 'divider',
+  } as const
+  const listValueSx = {
+    flexShrink: 0, fontSize: TYPE_SCALE.heading, fontWeight: 800, color: ACCENT_EDGE, fontVariantNumeric: 'tabular-nums',
+  } as const
+  const lineSx = { fontSize: TYPE_SCALE.micro, color: 'text.secondary', lineHeight: NIGHT_LH } as const
+  const phoneList = list && (
+    <Box role="list" aria-label={season ? 'Matching seasons' : `Matching ${GRAIN_NOUN[query.per][1]}`} aria-busy={loading || undefined}
+      sx={{ [wide]: { display: 'none' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5, pb: 0.75 }}>
+        <Typography sx={{ ...headSx, boxShadow: 'none', p: 0, flex: 1, minWidth: 0, textAlign: 'left' }}>{clubRow ? 'TEAM' : 'PLAYER'}</Typography>
+        <Typography sx={{ ...headSx, boxShadow: 'none', p: 0, color: ACCENT_EDGE }}>
+          {/* The arrow only while the list is in order by the figure shown: by date it is not. */}
+          {valueCol?.unit ?? ''}{active.key === valueKey ? (active.desc ? ' ↓' : ' ↑') : ''}
+        </Typography>
+      </Box>
+      {loading
+        ? Array.from({ length: RESULT_CAP }, (_, i) => (
+          <Box key={i} aria-hidden sx={listRowSx}>
+            <Box sx={rankSx}>&nbsp;</Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, lineHeight: NAME_LH }}><Skeleton width="60%" /></Typography>
+              <Typography sx={lineSx}><Skeleton width="75%" /></Typography>
+            </Box>
+            <Typography sx={listValueSx}><Skeleton width="2.5rem" /></Typography>
+          </Box>
+        ))
+        : <NameColumn names={rows.map(r => r.name)}>{rows.map((r, i) => {
+          const parts = rowParts(r)
+          const result = resultOf(r)
+          const score = r.inning?.score ? finderScoreText(r.inning.score) : null
+          const where = season
+            ? [yearCol ? String(r.season ?? '—') : null, stretched ? finderSpanText(r.stretch ?? null) || '—' : null, context(r)]
+            : [null, score ?? (result && result !== '—' ? result : null), context(r)]
+          return (
+            // A PLAY OR AN INNING OPENS FROM ANYWHERE ON ITS ROW, as the table's <tr> does: here by
+            // its night's link stretched over the row, with the name's link raised above it.
+            <Box role="listitem" key={r.key} sx={{ ...listRowSx, position: 'relative' }}>
+              {ranked && <Box sx={rankSx}>{rankText(ranks[i])}</Box>}
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
+                  {clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
+                  <NameText name={r.name} linkProps={parts.playerLink} sx={{
+                    minWidth: 0, textDecoration: 'none', color: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: NAME_LH,
+                    position: 'relative', zIndex: 1,
+                    ...(parts.playerLink ? hoverOnly({ textDecoration: 'underline' }) : {}),
+                  }} />
+                  {!clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
+                </Box>
+                <Typography component="div" noWrap sx={lineSx}>
+                  {!season && night(r, parts, !!r.inning)}
+                  {where.filter(Boolean).map((w, k) => <React.Fragment key={k}>{!season || k > 0 ? ' · ' : ''}{w}</React.Fragment>)}
+                </Typography>
+              </Box>
+              <Box sx={listValueSx}>{displayFinderValue(side, valueKey, r.values[valueKey] ?? 0)}</Box>
+            </Box>
+          )
+        })}</NameColumn>}
+    </Box>
+  )
+
   return (
+    <>
+    {phoneList}
     <Box sx={{
+      ...(list ? { display: 'none', [wide]: { display: 'block' } } : {}),
       overflow: 'auto', overscrollBehaviorX: 'contain',
       // THE CAP, which is what lets the header hold (see above): the screen under the pinned chrome,
       // less the phone's bottom bar and a margin for the card's own title.
@@ -738,6 +822,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
         </Box>
       </Box>
     </Box>
+    </>
   )
 }
 
@@ -922,6 +1007,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   seasonLabel?: string
 }) {
   const [allRows, setAllRows] = useState(false)
+  const [fullTable, setFullTable] = useFullTable()
   // ONE PIECE OF THE QUESTION OPEN AT A TIME (src/ui/finderChips.tsx), anchored to the chip it came from.
   const [editing, setEditing] = useState<Editing | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -1265,9 +1351,21 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
     </SectionCard>
   )
 
+  // The way into the grid and back, where the list stands in for it: the Stats board's own switch,
+  // and the same choice (src/ui/fullTable.ts).
+  const gridSwitch = (
+    <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 1, [tableOn]: { display: 'none' } }}>
+      <Box {...pressable(() => setFullTable(!fullTable))} sx={{
+        ...FOCUS_RING, flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center',
+        minHeight: chromePx(34), px: 1.25, borderRadius: 999, border: '1px solid', borderColor: CARD_BORDER,
+        fontSize: TYPE_SCALE.meta, fontWeight: 800, color: ACCENT_EDGE,
+      }}>{fullTable ? 'Ranked list' : 'Full table'}</Box>
+    </Box>
+  )
+
   const table = (
     <FinderTable side={side} query={query} rows={shownRows} ranks={ranks} sort={shownSort} onSort={onSort}
-      headlineField={result.headlineField} clubAbbr={clubAbbr} rowParts={rowParts} loading={loading} wide={tableOn} />
+      headlineField={result.headlineField} clubAbbr={clubAbbr} rowParts={rowParts} loading={loading} wide={tableOn} list={!fullTable} />
   )
 
   return (
@@ -1311,6 +1409,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
                   {/* The expand row a season's worth of matches always brings, so the card does not grow
                       by it when they land and push the tally under it on a phone. */}
                   <ExpandRow flush expanded={false} moreLabel={moreLabel} onToggle={() => {}} />
+                  {gridSwitch}
                 </>
               ) : result.rows.length === 0 ? (
                 <Box sx={{ py: 2 }}>
@@ -1362,6 +1461,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
                       Top {result.rows.length} of {total}
                     </Typography>
                   )}
+                  {gridSwitch}
                 </>
               )}
             </SectionCard>

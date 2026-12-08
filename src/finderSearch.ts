@@ -758,7 +758,7 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
   // A SEASON is the stats tables' to rank. Find answers only the counts they have no column for
   // ("most singles", "most errors", "most baserunners allowed"), and only when no ranking row does.
   const seasons = !leaderSuggestions(section, text).length && !scopedRankSuggestions(section, text).length
-  const read = parseRecordQuestion(text, sectionClubs(section), { season: seasons, plays: section === 'wpbl' })
+  const all = parseRecordQuestion(text, sectionClubs(section), { season: seasons, plays: section === 'wpbl' })
     .filter(r => r.per !== 'inning' || innings)
     // MLB stores no fielding lines, so its Find has no Fielding side.
     .filter(r => r.side !== 'fielding' || section === 'wpbl')
@@ -766,6 +766,8 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     .filter(r => !r.every || section === 'wpbl')
     // A game counts once in a game: "most games started" offered "in a game, Record 1 · 60 tied".
     .filter(r => r.per !== 'game' || !ONCE_A_GAME.has(r.field))
+  // MLB answers a record with its Bests card alone, one side's: the other side of a game is WPBL's.
+  const read = section === 'mlb' ? all.filter(r => r.side === all[0]?.side) : all
   const found: (RecordSuggestion & { who?: string })[] = [...outings, ...read.flatMap(r => {
     // FIND BEFORE BESTS. A record asked for is a night, and the Find reading answers in the row
     // ("Record 3 · Kelsie Whitmore, Aug 3") and opens that night's box score when one game holds it
@@ -796,7 +798,13 @@ export function recordSuggestions(section: FinderSection, text: string): RecordS
     }]
   })]
   // "most strikeouts in an inning": a pitcher's inning and a team's half at the plate, told apart.
-  return distinctTitles(found, r => [r.who ?? ''], (t, q) => (t.includes(q) ? t : `${t} ${q}`))
+  // The side goes beside the grain, before a team or a year: "Most ground balls in a game by a pitcher
+  // 2026", not "... 2026 by a pitcher".
+  return distinctTitles(found, r => [r.who ?? ''], (t, q) => {
+    if (t.includes(q)) return t
+    const grain = t.match(/ in (?:a game|an inning|a season)/)
+    return grain ? t.replace(grain[0], `${grain[0]} ${q}`) : `${t} ${q}`
+  })
     .map(({ who: _who, ...row }) => row)
 }
 

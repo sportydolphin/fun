@@ -228,7 +228,9 @@ stashed, undecided.
     (v1.328.0). Version two waits for pitch locations.
     *ROADMAP-WPBL, "Umpire scorecards".*
 13e. **Search: team leaders for rates, both sides of a game record, the answer's table width**
-    (owner, Dec 7, 2026). Noted, not started. *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
+    (owner, Dec 7, 2026). ✅ Shipped in v1.334.0, with a Stats fix found on the way (a search kept
+    the board's old team). Left: a team's pitch rates ("highest whiff rate firebells"), which need a
+    team filter on the Pitches board first. *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
 13f. **Watch: a full audit** (owner, Dec 7, 2026). Audited Dec 7; all eight findings fixed in
     v1.333.0 (player and team video, extended reels, gone videos, podcast trailers, description
     tagging). *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*

@@ -56,6 +56,7 @@ describe('single-game records', () => {
   it('answers a record no card keeps on Find, ranked', () => {
     expect(recordSuggestions('wpbl', 'most walks in a game')).toEqual([
       expect.objectContaining({ title: 'Most walks in a game', href: '/wpbl/stats?board=find&side=hitting&q=bb.gte.1' }),
+      expect.objectContaining({ title: 'Most walks allowed in a game', href: '/wpbl/stats?board=find&side=pitching&q=bb.gte.1' }),
     ])
     expect(recordSuggestions('wpbl', 'most walks issued in a game')[0]).toMatchObject({ title: 'Most walks allowed in a game' })
     expect(recordSuggestions('mlb', 'most walks in a game')[0]).toMatchObject({ title: 'Most walks in a game' })

@@ -91,7 +91,10 @@ describe('a record ever', () => {
   const rows = (q: string, section: 'wpbl' | 'mlb' = 'wpbl') => recordSuggestions(section, q).map(r => [r.title, r.href])
 
   it('asks Find over every season, each game its own row', () => {
-    expect(rows('most hr in a game ever')).toEqual([['Most home runs in a game ever', '/wpbl/stats?board=find&side=hitting&q=hr.gte.1&season=all']])
+    expect(rows('most hr in a game ever')).toEqual([
+      ['Most home runs in a game ever', '/wpbl/stats?board=find&side=hitting&q=hr.gte.1&season=all'],
+      ['Most home runs allowed in a game ever', '/wpbl/stats?board=find&side=pitching&q=hr.gte.1&season=all'],
+    ])
     expect(rows('most strikeouts in a game all time')[0][1]).toBe('/wpbl/stats?board=find&side=pitching&q=so.gte.1&season=all')
     expect(rows('most hits in any game')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=h.gte.1&season=all')
     expect(rows('most hr in an inning ever')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=inning~hr.gte.1&season=all')

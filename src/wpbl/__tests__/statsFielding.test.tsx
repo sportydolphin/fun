@@ -217,6 +217,26 @@ describe('the Fielding side', () => {
     window.history.replaceState(null, '', '/')
   })
 
+  // A search opened while Stats is up moves it by address; the team on the address goes with it, and
+  // none means every team. Until Dec 8, 2026 the board kept the team it had: "queens whip leaders"
+  // drew another team's pitchers.
+  it("takes the team an address it is moved to names, and drops one it doesn't", async () => {
+    window.history.replaceState(null, '', '/wpbl/stats?board=players&side=hitting&team=sf')
+    draw()
+    const names = () => bodyRows().map(r => r.textContent ?? '')
+    await screen.findByText('Alex Able')
+    expect(names().some(t => t.includes('Baker'))).toBe(false)
+    window.history.pushState(null, '', '/wpbl/stats?board=players&side=hitting&team=bos')
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByText('Bea Baker')
+    expect(names().some(t => t.includes('Able'))).toBe(false)
+    window.history.pushState(null, '', '/wpbl/stats?board=players&side=hitting&sort=avg')
+    act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+    await screen.findByText('Alex Able')
+    expect(names().some(t => t.includes('Baker'))).toBe(true)
+    window.history.replaceState(null, '', '/')
+  })
+
   it('opens a link written when Fielding was a board', async () => {
     window.history.replaceState(null, '', '/wpbl/stats?board=fielding')
     draw()

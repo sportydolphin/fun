@@ -2472,10 +2472,21 @@ logs have pitch by pitch from 2023 on.
 
 ## Owner notes, Dec 7, 2026: search and Watch 🎯
 
-Noted, not started. The same evening's admin items shipped with them (award winners picked in
-/admin → Awards, and the chart maker's axes).
+The same evening's admin items shipped with them (award winners picked in /admin → Awards, and the
+chart maker's axes).
 
 ### Search
+
+**Shipped in v1.334.0 (Dec 8, 2026).** A superlative and a team ("highest average firebells", "lowest
+era hunters", "most hits firebells", "who has the highest average on the firebells") read as the team's
+leaders (`parseTeamLeaderText`), with the team total under Related, and "who leads the firebells"
+offers WAR, OPS and ERA. "team" said keeps the total; an opponent ("vs firebells") keeps the ranking
+against it. A game's or an inning's record offers both sides where both have the stat
+(`parseRecordQuestion`); a season and a team's game stay one side, and MLB keeps its Bests card. On a
+phone, Find draws the Stats table's ranked list, and the full table is one shared choice
+(`src/ui/fullTable.ts`). Found on the way: a search opened while Stats was up kept the board's team;
+the address now carries the filters too. Not done: a team's pitch rates ("highest whiff rate
+firebells"), since the Pitches board has no team filter for the row to open on.
 
 - **A team's leaders for a rate stat.** "most hits firebells" lists San Francisco's leaders, but
   "highest average firebells" and its relatives do not. Every rate a leaders phrasing takes should
