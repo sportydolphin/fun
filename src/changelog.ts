@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.330.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Search: a picked team opens from its row',
+        full:  'Pick a WPBL team in the search box and its badge and name move from the row into the top of the team page. A question, a Stats board or Find fades the page in. Nothing moves with reduced motion on, in a browser without view transitions, or when the page is slow to load.',
+      },
+    ],
+  },
+  {
     version: '1.329.1',
     date:    '2026-12-07',
     changes: [

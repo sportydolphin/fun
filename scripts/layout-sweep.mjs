@@ -912,6 +912,11 @@ async function waitForContent(page, ms = 30_000) {
 // every case after it shares; the one tab opened at launch keeps a window open between contexts.
 // OVERLAY SCROLLBARS, as a phone, Windows 11 and macOS draw them. Linux Firefox on CI drew a 6px
 // classic bar, so every 100vw strip at 375 read as a sideways scroll no phone has (Dec 1, 2026).
+// Nothing moves while the sweep measures: transitions, animations, and a view transition's
+// pseudo-elements, which `*` does not reach (a search pick's morph, src/ui/pickMorph.tsx).
+const STILL_CSS = '*, *::before, *::after { transition: none !important; animation: none !important; } '
+  + '::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }'
+
 const firefoxOptions = (prefs = {}) => ({
   channel: 'moz-firefox', ...(process.env.SWEEP_FIREFOX ? { executablePath: process.env.SWEEP_FIREFOX } : {}),
   firefoxUserPrefs: { 'ui.useOverlayScrollbars': 1, 'widget.gtk.overlay-scrollbars.enabled': true, ...prefs },
@@ -1053,7 +1058,7 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
     if (text === 'default') {
       // Transitions off first: a border-color easing toward the new theme measures as a color that
       // is neither, and a probe that runs mid-fade reports outlines that do not exist.
-      await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+      await page.addStyleTag({ content: STILL_CSS })
       for (const scheme of ['light', 'dark']) {
         await showScheme(page, scheme)
         for (const i of await page.evaluate(probeBorders, BORDER_FLOOR)) result.issues.push({ ...i, text: `${scheme}: ${i.text}` })
@@ -1594,7 +1599,7 @@ async function runSearchStates(browser, width) {
     else await page.keyboard.press('/')
     const box = page.locator('[role="dialog"] input').first()
     await box.waitFor({ timeout: 15_000 })
-    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' })
+    await page.addStyleTag({ content: STILL_CSS })
     await page.addScriptTag({ content: AXE_SOURCE })
     for (const st of BOX_STATES) {
       const result = { route: `search box: ${st.name}`, width, text: 'default', issues: [], shifts: [] }

@@ -7,12 +7,13 @@ import type { SearchResultAvatar } from '../mlb/state/SearchBridgeContext'
  *
  *  Inline styles, not sx: the search box draws one per row and redraws every row on each keystroke,
  *  and three sx objects a row went through MUI's style pipeline every time (Nov 30, 2026). */
-export function SearchAvatar({ avatar: a, size = 36 }: { avatar: SearchResultAvatar; size?: number }) {
+/** `pick` marks a search row's avatar as the part a pick morphs from (src/ui/pickMorph.tsx). */
+export function SearchAvatar({ avatar: a, size = 36, pick }: { avatar: SearchResultAvatar; size?: number; pick?: boolean }) {
   const theme = useTheme()
   const contain = a.fit === 'contain'
   const inner = contain ? '74%' : '100%'
   return (
-    <div style={{
+    <div data-pick-badge={pick ? '' : undefined} style={{
       width: size, height: size, flexShrink: 0, boxSizing: 'border-box',
       borderRadius: a.circle ? '50%' : Number(theme.shape.borderRadius) * 1.5,
       background: a.bg ? paletteColor(theme, a.bg) : theme.palette.grey[700],
