@@ -108,7 +108,9 @@ What the league feed does that it never says, and what the ingest does about it.
   it; `/games` and the box score stay open. `fetchTracking` still falls back to the box score with
   a `console.warn` and nothing in `summary.errors`, so a revoked key or a missing secret would
   ingest `ok: true` with no pitch tracking at all. `npm run rehearse` prints the endpoint's status
-  and whether it sent the key; check it before Opening Day.
+  and whether it sent the key; check it before Opening Day. The nightly drift check is what goes
+  red on a refused key, and it re-ingests any game the league published tracking for after the
+  21-day backfill window here stopped asking.
 
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
   refuses.** Every `/games` row and box score is checked with valibot against the shape the 2026

@@ -42,6 +42,15 @@
  * can rebuild it. See revisionEntry, and boxScoreRevision in src/wpbl/derive/feedHealth.ts,
  * which is the "when" this supplies the "what" for.
  *
+ * AND IT CATCHES TRACKMAN THAT LANDS LATE, at any age. The ingest re-asks for tracking only on
+ * finals under 21 days old with ZERO rows, so tracking the league publishes for an older game,
+ * or the rest of a game it published half of, would never reach us. With WPBL_API_KEY set this
+ * reads every completed game's `/activity` and re-ingests any game whose event ids we do not
+ * all hold. Tracking is not a revision of the scoring, so it is never written to
+ * `wpbl_game_revisions` and does not retotal the player seasons. A key the league refuses (401
+ * or 403) fails the run: the ingest only logs that case, and a whole season of games would
+ * ingest `ok: true` with no tracking at all.
+ *
  * Usage:
  *   node --env-file=.env scripts/check-wpbl-drift.mjs
  *   node --env-file=.env scripts/check-wpbl-drift.mjs --repair
@@ -64,6 +73,16 @@ import { appendFileSync } from 'node:fs'
 const FEED = 'https://stats.womensprobaseballleague.com/v1'
 const JSON_OUT = process.argv.includes('--json')
 const REPAIR = process.argv.includes('--repair')
+const API_KEY = (process.env.WPBL_API_KEY ?? '').trim()
+
+/** How many of the league's TrackMan event ids we do not hold. A count comparison would read a
+ *  game as complete if we held stale ids the league has since replaced, so this is by id. */
+export function trackingMissing(feedIds, ourIds) {
+  const have = new Set(ourIds ?? [])
+  let missing = 0
+  for (const id of feedIds) if (!have.has(id)) missing++
+  return missing
+}
 
 const n = (v) => Number(v ?? 0) || 0
 const s = (v) => (v == null ? '' : String(v))
@@ -454,7 +473,8 @@ const OURS_SQL = `
                 coalesce(p.runs_scored, 0), coalesce(p.pitch_sequence, ''),
                 coalesce(p.balls, 0), coalesce(p.strikes, 0), coalesce(p.fouls, 0))
               order by p.sequence)
-            from wpbl_game_plays p where p.game_id = g.id) as play_digests
+            from wpbl_game_plays p where p.game_id = g.id) as play_digests,
+         (select array_agg(t.activity_id) from wpbl_pitch_tracking t where t.game_id = g.id) as tracking_ids
   from wpbl_games g`
 
 async function readOurs(url) {
@@ -547,10 +567,47 @@ async function recordHeartbeat(url, ok, detail) {
   }
 }
 
+/** A feed read that waits out the league's rate limit instead of treating it as an answer.
+ *
+ *  The feed answers 429 once a client has asked for a few hundred things in a few minutes
+ *  (measured Dec 8, 2026: a second full sweep straight after the first got 429 on half its box
+ *  scores, then on all of them). This loop used to `continue` past any non-OK box score, so a
+ *  throttled night checked 23 of 40 games and still printed "In sync". Reading each game's
+ *  TrackMan doubled the requests a run makes, so it now backs off: Retry-After when the league
+ *  sends one, else 5, 10, 20, 40 seconds. A read still failing after that is counted, not
+ *  hidden. */
+async function feedFetch(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init)
+    if ((res.status !== 429 && res.status < 500) || attempt === 4) return res
+    const after = Number(res.headers.get('retry-after'))
+    await new Promise(r => setTimeout(r, (Number.isFinite(after) && after > 0 ? after : 5 * 2 ** attempt) * 1000))
+  }
+}
+
+/** Every TrackMan event id the league holds for one game, or `{ refused }` when it turns the key
+ *  away. `count` on this endpoint is the page's length, not the total (checked Dec 8, 2026), so
+ *  it pages until a short page rather than trusting it. */
+async function feedTrackingIds(apiGameId) {
+  const LIMIT = 1000
+  const ids = []
+  for (let offset = 0; ; offset += LIMIT) {
+    const res = await feedFetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`,
+      { headers: { 'X-API-Key': API_KEY } })
+    if (res.status === 401 || res.status === 403) return { refused: `${res.status} ${(await res.text()).slice(0, 80).trim()}` }
+    // Still failing after feedFetch's retries. Throwing would kill the whole nightly box-score
+    // check over a side question, so this game's TrackMan is counted as unread and asked tomorrow.
+    if (!res.ok) return { unread: res.status }
+    const page = (await res.json()).activity ?? []
+    for (const t of page) if (t?.activity_id) ids.push(s(t.activity_id))
+    if (page.length < LIMIT) return { ids }
+  }
+}
+
 async function scan(ours) {
   const byApi = new Map(ours.map(r => [r.api_game_id, r]))
 
-  const listRes = await fetch(`${FEED}/games?limit=500`)
+  const listRes = await feedFetch(`${FEED}/games?limit=500`)
   if (!listRes.ok) throw new Error(`games list → ${listRes.status}`)
   const list = await listRes.json()
   const feedGames = list.games ?? []
@@ -560,13 +617,13 @@ async function scan(ours) {
     throw new Error(`feed /games truncated: ${feedGames.length} of ${list.count}`)
   }
 
-  const drift = [], missing = []
-  let checked = 0
+  const drift = [], missing = [], tracking = []
+  let checked = 0, trackingRefused = null, trackingUnread = 0, boxUnread = 0
   for (const fg of feedGames) {
     const apiGameId = s(fg.game_id)
     if (!apiGameId) continue
-    const res = await fetch(`${FEED}/games/${apiGameId}/boxscore`)
-    if (!res.ok) continue
+    const res = await feedFetch(`${FEED}/games/${apiGameId}/boxscore`)
+    if (!res.ok) { boxUnread++; continue }
     const box = (await res.json()).boxscore
     if (!box?.status?.complete) continue
     checked++
@@ -590,8 +647,23 @@ async function scan(ours) {
         revision: revisionEntry(box, mine),
       })
     }
+
+    // Once refused, stop asking: every game would say the same, and the run already fails.
+    if (API_KEY && !trackingRefused) {
+      const feed = await feedTrackingIds(apiGameId)
+      if (feed.refused) trackingRefused = feed.refused
+      else if (feed.unread) trackingUnread++
+      else {
+        const behind = trackingMissing(feed.ids, mine.tracking_ids)
+        if (behind) tracking.push({
+          api_game_id: apiGameId, game_date: mine.game_date,
+          matchup: `${mine.away_team_id}@${mine.home_team_id}`,
+          feed: feed.ids.length, ours: (mine.tracking_ids ?? []).length, missing: behind,
+        })
+      }
+    }
   }
-  return { checked, drift, missing }
+  return { checked, drift, missing, tracking, trackingRefused, trackingUnread, boxUnread }
 }
 
 async function main() {
@@ -601,24 +673,28 @@ async function main() {
     process.exit(2)
   }
 
-  let { checked, drift, missing } = await scan(await readOurs(url))
+  let { checked, drift, missing, tracking, trackingRefused, trackingUnread, boxUnread } = await scan(await readOurs(url))
 
   // BEFORE the repair below, and before the re-scan that follows it. See recordRevisions.
   const logged = await recordRevisions(url, drift)
 
-  const repaired = []
-  if (REPAIR && drift.length) {
-    for (const g of drift) {
+  // Two lists, because only a box-score repair puts the player seasons behind (see below).
+  // A game in both is re-ingested once; the ingest writes its tracking on the same pass.
+  const repaired = [], trackingRepaired = []
+  if (REPAIR && (drift.length || tracking.length)) {
+    const scoring = new Set(drift.map(g => g.api_game_id))
+    for (const id of new Set([...scoring, ...tracking.map(g => g.api_game_id)])) {
       try {
-        await reingest(g.api_game_id)
-        repaired.push(g.api_game_id)
+        await reingest(id)
+        ;(scoring.has(id) ? repaired : trackingRepaired).push(id)
       } catch (err) {
         console.error(`  repair failed: ${err.message}`)
       }
     }
     // Re-read rather than assume. A repair that ran without error but left the row unchanged
     // is the interesting case: it means the disagreement is not something re-ingesting fixes.
-    ;({ checked, drift, missing } = await scan(await readOurs(url)))
+    // For tracking that most likely means the ingest is running without WPBL_API_KEY.
+    ;({ checked, drift, missing, tracking, trackingRefused, trackingUnread, boxUnread } = await scan(await readOurs(url)))
   }
 
   // A repair rewrites a game's lines and plays, so every stored player season is now behind them
@@ -629,23 +705,41 @@ async function main() {
 `)
 
   if (JSON_OUT) {
-    console.log(JSON.stringify({ generated_at: new Date().toISOString(), checked, logged, repaired, drift, missing }, null, 2))
+    console.log(JSON.stringify({ generated_at: new Date().toISOString(), checked, logged, repaired,
+      tracking_repaired: trackingRepaired, tracking_refused: trackingRefused, tracking_unread: trackingUnread, box_unread: boxUnread,
+      drift, missing, tracking }, null, 2))
   } else {
     console.log(`Checked ${checked} completed games against the feed.`)
+    console.log(API_KEY
+      ? (trackingRefused ? `TrackMan: the league refused WPBL_API_KEY (${trackingRefused}).` : 'TrackMan: checked with WPBL_API_KEY.')
+      : 'TrackMan: not checked, WPBL_API_KEY is not set.')
+    if (boxUnread) console.log(`${boxUnread} box score${boxUnread === 1 ? '' : 's'} could not be read after retries (rate limit or outage); not checked this run.`)
+    if (trackingUnread) console.log(`TrackMan: ${trackingUnread} game${trackingUnread === 1 ? '' : 's'} could not be read this run; tomorrow's run asks again.`)
     if (logged) console.log(`Logged ${logged} revision${logged === 1 ? '' : 's'} to wpbl_game_revisions.`)
     if (repaired.length) console.log(`Re-ingested ${repaired.length}: ${repaired.join(', ')}`)
+    if (trackingRepaired.length) console.log(`Re-ingested ${trackingRepaired.length} for TrackMan: ${trackingRepaired.join(', ')}`)
     for (const m of missing) console.log(`  NOT MIRRORED  ${m.scheduled_start}  ${m.api_game_id}`)
     for (const g of drift) {
       console.log(`\n  DRIFT  ${g.game_date}  ${g.matchup}  (${g.api_game_id})`)
       for (const d of g.diffs) console.log(`    ${d.field}: feed=${d.feed} ours=${d.ours}`)
     }
-    if (!drift.length && !missing.length) console.log('In sync: no drift.')
+    for (const g of tracking) {
+      console.log(`  TRACKMAN BEHIND  ${g.game_date}  ${g.matchup}  (${g.api_game_id})  feed=${g.feed} ours=${g.ours} missing=${g.missing}`)
+    }
+    // Not "In sync" when part of the league went unread: that claim is the one this job exists
+    // to make believably, and a throttled night used to make it about half the games.
+    if (!drift.length && !missing.length && !tracking.length && !trackingRefused) {
+      console.log(boxUnread || trackingUnread ? 'No drift in what could be read.' : 'In sync: no drift.')
+    }
   }
   // The run finished, so heartbeat ok=true regardless of whether drift was found (that is the
   // job doing its work). A crash never reaches here, and its silence is the staleness signal.
+  const fixed = repaired.length + trackingRepaired.length
   await recordHeartbeat(url, true,
-    `${drift.length} drifted, ${missing.length} missing${repaired.length ? `, ${repaired.length} repaired` : ''}`)
-  process.exit(drift.length || missing.length ? 1 : 0)
+    `${drift.length} drifted, ${missing.length} missing, ${tracking.length} behind on TrackMan` +
+    `${fixed ? `, ${fixed} repaired` : ''}${trackingRefused ? ', TrackMan key refused' : ''}` +
+    `${boxUnread ? `, ${boxUnread} unread` : ''}`)
+  process.exit(drift.length || missing.length || tracking.length || trackingRefused ? 1 : 0)
 }
 
 if (process.argv[1] != null && import.meta.url === pathToFileURL(process.argv[1]).href) {

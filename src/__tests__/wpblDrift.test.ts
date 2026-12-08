@@ -2,7 +2,24 @@ import { describe, it, expect } from 'vitest'
 // The .mjs cron script imported rather than reimplemented, for the reason trackingWatch.test
 // gives: a copy of the comparison living here would keep passing while the script it mirrors
 // drifted, which is the exact failure this checker exists to catch.
-import { diffGame } from '../../scripts/check-wpbl-drift.mjs'
+import { diffGame, trackingMissing } from '../../scripts/check-wpbl-drift.mjs'
+
+// Late TrackMan: the ingest stops asking after 21 days, so this is what notices it at any age.
+describe('trackingMissing', () => {
+  it('counts the league ids we do not hold', () => {
+    expect(trackingMissing(['a', 'b', 'c'], ['a'])).toBe(2)
+  })
+  it('a game we hold no tracking for (null from array_agg) is missing all of it', () => {
+    expect(trackingMissing(['a', 'b'], null)).toBe(2)
+  })
+  it('is by id, not by count: the same number of different ids is still behind', () => {
+    expect(trackingMissing(['a', 'b'], ['x', 'y'])).toBe(2)
+  })
+  it('extra rows on our side are not the league being ahead', () => {
+    expect(trackingMissing(['a'], ['a', 'old'])).toBe(0)
+    expect(trackingMissing([], null)).toBe(0)
+  })
+})
 
 // A play as the feed sends it. Only the fields the digest reads are filled in.
 type Play = Record<string, unknown>
