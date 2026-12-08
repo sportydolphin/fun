@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.332.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL: league award winners go up the morning they are revealed',
+        full:  "The winners of the league's 2026 awards are now recorded the moment the league names them, so Home, the awards page, each winner's player page and search show a winner the same morning.",
+      },
+      {
+        short: 'Admin charts: the axes fit the stat you pick',
+        full:  "In the admin chart maker, a counting stat such as home runs no longer stretches its axis to the league's season total when League avg is on. The dashed line is the average of the players drawn.",
+      },
+    ],
+  },
+  {
     version: '1.331.0',
     date:    '2026-12-07',
     changes: [

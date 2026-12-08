@@ -22,7 +22,8 @@ import {
 } from './searchMore'
 import { pythagenpat } from './derive/seriesOdds'
 import { AWARDS_SEASON, WPBL_AWARDS, awardResultPart } from './awards'
-import { LEAGUE_AWARDS, LEAGUE_AWARDS_PART, LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, revealLabel } from './leagueAwards'
+import { leagueAwardResults, LEAGUE_AWARDS_PART, LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, revealLabel } from './leagueAwards'
+import { fetchWpblLeagueAwardWinners } from './api/leagueAwards'
 import { requestSectionScroll } from '../lib/sectionScroll'
 import type { AnswerGroup, PlayAnswer, SearchPreview } from '../mlb/state/SearchBridgeContext'
 import type { RunValuePlay } from '../league/types'
@@ -64,7 +65,7 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
   // The league's award first, once it has announced them: it is the official answer, and the fan
   // vote on the same question reads as the comparison under it, as on the results sheet.
   const leagueId = leagueAwardsAnnounced() ? parseLeagueAwardAsk(text) : null
-  const la = leagueId ? LEAGUE_AWARDS.find(x => x.id === leagueId) : null
+  const la = leagueId ? leagueAwardResults(await fetchWpblLeagueAwardWinners()).find(x => x.id === leagueId) : null
   if (la) {
     const winner = la.winner ? ctx.players.find(p => p.id === la.winner) : null
     out.push({ label: `${LEAGUE_AWARDS_SEASON} WPBL Awards`, icon: 'league', whole: true, rows: [{

@@ -29,7 +29,8 @@ export const EARLY_READS = [
  * HOME'S OWN READS, started on Home's address only (`/wpbl`, and `/` when it opens WPBL).
  *
  * Home draws its skeleton the moment the code arrives, then asks for these: the tracked games, the
- * Reading and Watch rails, the fan photos and their tags, and the roster moves. Measured on
+ * Reading and Watch rails, the fan photos and their tags, the roster moves and the league's award
+ * winners. Measured on
  * production with Chrome throttled to 1.6 Mbps and 4x CPU (Nov 18, 2026), the code finished at
  * 4.2s, these went out at 5.2s, and Home's cards filled in at 6.5s; the first three reads above had
  * finished at 2.4s. Started here they arrive while the code is still downloading.
@@ -48,6 +49,7 @@ export const HOME_EARLY_READS = [
   '/rest/v1/wpbl_photo_figures?select=key%2Cname%2Ckind%2Cblurb%2Cteam_id&order=name.asc%2Ckey.asc&offset=0&limit=1000',
   '/rest/v1/wpbl_photo_categories?select=key%2Cname%2Cblurb%2Csort_order&order=sort_order.asc.nullslast%2Cname.asc',
   '/rest/v1/wpbl_roster_moves?select=id%2Cseason%2Ckind%2Cplayer_id%2Cplayer_name%2Cteam_id%2Cfrom_team_id%2Ctrade_id%2Cpick_team_id%2Cdraft_round%2Cdraft_pick%2Cannounced_on%2Csource_url&order=announced_on.desc%2Cid.desc',
+  '/rest/v1/wpbl_league_award_winners?select=season%2Caward_id%2Cplayer_id%2Cteam_id%2Csource_url&order=season.asc%2Caward_id.asc',
 ] as const
 
 /** Where index.html leaves the started requests, keyed by the paths above. */

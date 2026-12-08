@@ -2470,6 +2470,34 @@ logs have pitch by pitch from 2023 on.
 
 ---
 
+## Owner notes, Dec 7, 2026: search and Watch 🎯
+
+Noted, not started. The same evening's admin items shipped with them (award winners picked in
+/admin → Awards, and the chart maker's axes).
+
+### Search
+
+- **A team's leaders for a rate stat.** "most hits firebells" lists San Francisco's leaders, but
+  "highest average firebells" and its relatives do not. Every rate a leaders phrasing takes should
+  scope to a team the way a counting stat already does, with the team's qualified bar.
+- **Both sides of a game event.** "most ground balls in a game" answers for hitters only; it should
+  also offer the pitchers who allowed the most in a game. The same pairing applies to most batted-ball
+  and plate-discipline events (fly balls, line drives, strikeouts, walks, whiffs): find every game
+  record that has a pitching side and answer with both.
+- **The stats table from an answer is wider than the Stats page.** Opening a result that lands in the
+  stats table stretches it sideways so the page scrolls. It should take the Stats page's own width and
+  column set wherever it can.
+
+### Watch (`/wpbl/watch`): a full audit
+
+- Each player's podcast appearances and other video on their page and in their Watch filter, not only
+  clips.
+- Every WPBL-related upload from day one belongs here, including the channels and creators outside
+  the league's own that cover it well. Decide the source list first (which channels, how a video is
+  judged WPBL-related, region blocks), then the sync.
+- Audit the tab end to end before building: sections, order, filters, the player and team pages'
+  video, empty states, and what a reader finds first. Expect more changes than the two above.
+
 ## Women's baseball beyond the WPBL 🔬⚙️
 
 Its own document since Oct 15, 2026: **[ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md)**,

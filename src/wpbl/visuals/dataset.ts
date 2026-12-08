@@ -62,9 +62,25 @@ export interface VisualRow {
 export interface VisualTable {
   fields: VisualField[]
   rows: VisualRow[]
-  /** The league's average, per field, for the dashed guide lines. Absent on a race. */
+  /** The league's rate, per field, for the dashed guide lines. Absent on a race. A counting
+   *  field's entry here is the league's TOTAL and is never drawn: see `isCounting`. */
   league: Record<string, number | null>
 }
+
+/** Fields that add up over a season rather than divide: an `int`, and the three decimals that are
+ *  sums too (innings, WAR, WPA). */
+const COUNTING_DECIMALS = new Set(['ip', 'war', 'wpa'])
+
+/**
+ * Whether a field's guide line is the average of the rows drawn rather than the league's figure.
+ *
+ * WHY. The league's line for a counting stat is its season total (57 home runs), not a typical
+ * player's, and Vega stretches the axis to take the guide in: with League avg on, every hitter's
+ * HR sat in the bottom sixth of an axis running to 60, and each stat picked after looked as if
+ * the scale had not moved (Dec 7, 2026). A rate is the same for the league as for an average
+ * player, so it keeps the league's own.
+ */
+export const isCounting = (f: VisualField): boolean => f.format === 'int' || COUNTING_DECIMALS.has(f.key)
 
 const f = (key: string, label: string, format: FieldFormat, lowerBetter = false): VisualField =>
   ({ key, label, format, ...(lowerBetter ? { lowerBetter } : {}) })
@@ -211,15 +227,11 @@ export function teamTable(i: LinesInput): VisualTable {
   }
   const lgBat = sumBatting(batting, games)
   const lgPit = sumPitching(pitching, games)
-  const n = rows.length || 1
-  const mean = (k: string) => rows.reduce((a, r) => a + (r.values[k] ?? 0), 0) / n
   return {
     fields: datasetFields('teams', i.basis),
     rows,
-    league: {
-      w: mean('w'), l: mean('l'), pct: 0.5, rs: mean('rs'), ra: mean('ra'), rd: 0,
-      ...teamValues(lgBat, lgPit),
-    },
+    // The counting fields' means come from the rows drawn, in the spec (isCounting).
+    league: { pct: 0.5, ...teamValues(lgBat, lgPit) },
   }
 }
 

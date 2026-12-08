@@ -7,7 +7,7 @@
 // the same row succeeds. The fan-award ballot shipped that way on Sep 6, 2026 and lost every vote
 // it ever took (see the trap in CLAUDE.md, and awardVotes.ts).
 //
-// Each table below was checked against pg_policies on Oct 8, 2026 and has a SELECT (or ALL) policy
+// Each table below was checked against pg_policies on Oct 8, 2026 (wpbl_league_award_winners on Dec 8) and has a SELECT (or ALL) policy
 // covering the writer's own rows. A new browser upsert fails this test until its table is added,
 // which is the moment to check it: run
 //   select cmd, qual from pg_policies where tablename = '<table>';
@@ -17,7 +17,7 @@ import { describe, it, expect } from 'vitest'
 
 const CHECKED = new Set([
   'game_predictions', 'prediction_stats', 'push_subscriptions', 'survivor_picks', 'user_preferences',
-  'usernames', 'wpbl_photo_categories', 'wpbl_photo_figures', 'wpbl_video_tags',
+  'usernames', 'wpbl_league_award_winners', 'wpbl_photo_categories', 'wpbl_photo_figures', 'wpbl_video_tags',
 ])
 
 // Node-side code that lives in src only to share types: it writes with the service role, which
