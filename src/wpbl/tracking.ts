@@ -1,8 +1,9 @@
 import { regularSeasonLines, type WpblSeasonGame } from './season'
-import type { WpblTrackRow, WpblPlayer, WpblPitchingLine } from './types'
+import type { WpblTrackingBoardRows, WpblTrackHighlight, WpblPlayer, WpblPitchingLine } from './types'
 
-// Season-wide aggregation of the feed's TrackMan tracking rows into velocity / spin /
-// batted-ball leaderboards. Attribution mirrors the Game Center Pitch Data logic (see
+// Season-wide aggregation of the feed's TrackMan tracking into velocity / spin / batted-ball
+// leaderboards, from the server's per-game groups (WpblTrackingBoardRows; the views group and
+// this decides). Attribution mirrors the Game Center Pitch Data logic (see
 // gameDetail/PitchData.tsx): each row's pitcher/batter is resolved by the feed id (= our api_id)
 // first, then by a forgiving name match, and the per-game "unnamed starter" pitches are
 // rescued when exactly one box pitcher in that game has no tracking of their own.
@@ -93,16 +94,18 @@ const EMPTY: TrackingBoard = { pitchCount: 0, hitCount: 0, gameCount: 0, veloLea
  * saying so. An optional parameter would make forgetting it silent, which is the whole point.
  */
 export function aggregateTracking(
-  rows: WpblTrackRow[],
+  data: WpblTrackingBoardRows,
   players: WpblPlayer[],
   pitching: WpblPitchingLine[],
   games: WpblSeasonGame[],
 ): TrackingBoard {
-  rows = regularSeasonLines(rows, games)
+  const tracked = regularSeasonLines(data.games, games)
+  const groups = regularSeasonLines(data.pitchers, games)
+  const highlights = regularSeasonLines(data.highlights, games)
   // The box lines are the per-game "unnamed starter" rescue below, so they have to be cut to
   // the same set of games or the rescue can reach into a postseason box score.
   pitching = regularSeasonLines(pitching, games)
-  if (rows.length === 0) return EMPTY
+  if (tracked.length === 0 && groups.length === 0 && highlights.length === 0) return EMPTY
 
   const byApi = new Map<string, WpblPlayer>()
   const byNorm = new Map<string, WpblPlayer>()
@@ -123,89 +126,83 @@ export function aggregateTracking(
     const cands = players.filter(p => namesMatch(disp, p.name))
     return cands.length === 1 ? cands[0] : null
   }
+  const resolve = (id: string | null, name: string | null): WpblPlayer | null =>
+    id && byApi.has(id) ? byApi.get(id)! : name ? resolveByName(name) : null
 
-  // ── Pitch attribution: id → name → (per-game rescue below). Every row with a velocity is
-  //    a pitch (kind 'hit' rows are pitches put in play, so include them) EXCEPT the feed's
-  //    "rest_reconciliation" warmup/bullpen rows, which carry no batter / pitcher / inning.
-  //    Those are not game pitches: they must not count toward velo leaders or be rescued onto
-  //    a real pitcher (they were being dumped on the game's one un-tracked box pitcher). A
-  //    genuine pitch is thrown to a batter, so require a batter name. ──
-  const pitchRows = rows.filter(r => r.release_speed != null && r.release_speed > 0 && r.batter_name != null)
-  const pitchAtt = pitchRows.map(r => {
-    let player: WpblPlayer | null = null
-    if (r.pitcher_id && byApi.has(r.pitcher_id)) player = byApi.get(r.pitcher_id)!
-    else if (r.pitcher_name) player = resolveByName(r.pitcher_name)
-    return { row: r, pid: player?.id ?? null }
-  })
+  // ── Pitch attribution, per group: id → name → (per-game rescue below). A group is one
+  //    pitcher's board pitches in one game: a velocity thrown to a batter, either kind (a pitch
+  //    put in play counts). The feed's "rest_reconciliation" warmup/bullpen rows carry no batter
+  //    and never reach a group, so they cannot count toward the velo leaders or be rescued onto
+  //    a real pitcher (they were once dumped on the game's one un-tracked box pitcher). ──
+  const groupAtt = groups.map(g => ({ g, pid: resolve(g.pitcher_id, g.pitcher_name)?.id ?? null }))
 
-  // Per-game single-candidate rescue for the unnamed-starter rows: if exactly one box
+  // Per-game single-candidate rescue for the unnamed-starter pitches: if exactly one box
   // pitcher in the game has no tracking attributed to them, the game's unnamed pitches are
   // provably theirs.
   const attributedByGame = new Map<string, Set<string>>()
-  for (const a of pitchAtt) if (a.pid) {
-    const s = attributedByGame.get(a.row.game_id) ?? new Set<string>()
-    s.add(a.pid); attributedByGame.set(a.row.game_id, s)
+  for (const a of groupAtt) if (a.pid) {
+    const s = attributedByGame.get(a.g.game_id) ?? new Set<string>()
+    s.add(a.pid); attributedByGame.set(a.g.game_id, s)
   }
   const boxByGame = new Map<string, Set<string>>()
   for (const pl of pitching) {
     const s = boxByGame.get(pl.game_id) ?? new Set<string>()
     s.add(pl.player_id); boxByGame.set(pl.game_id, s)
   }
-  const unnamedByGame = new Map<string, typeof pitchAtt>()
-  for (const a of pitchAtt) if (!a.pid) {
-    const list = unnamedByGame.get(a.row.game_id) ?? []
-    list.push(a); unnamedByGame.set(a.row.game_id, list)
-  }
-  for (const [gameId, unnamed] of unnamedByGame) {
+  const rescued = new Map<string, string>()
+  for (const gameId of new Set(groupAtt.filter(a => !a.pid).map(a => a.g.game_id))) {
     const box = boxByGame.get(gameId); if (!box) continue
     const attributed = attributedByGame.get(gameId) ?? new Set<string>()
     const missing = [...box].filter(id => !attributed.has(id))
-    if (missing.length === 1) for (const a of unnamed) a.pid = missing[0]
+    if (missing.length === 1) rescued.set(gameId, missing[0])
   }
+  for (const a of groupAtt) if (!a.pid) a.pid = rescued.get(a.g.game_id) ?? null
 
   // ── Per-pitcher velo / spin aggregates ──
-  const agg = new Map<string, { speeds: number[]; spins: number[] }>()
-  for (const a of pitchAtt) {
-    if (!a.pid) continue
-    const g = agg.get(a.pid) ?? { speeds: [], spins: [] }
-    if (a.row.release_speed != null && a.row.release_speed > 0) g.speeds.push(a.row.release_speed)
-    if (a.row.spin_rate_rpm != null && a.row.spin_rate_rpm > 0) g.spins.push(a.row.spin_rate_rpm)
-    agg.set(a.pid, g)
+  const agg = new Map<string, { n: number; veloSum: number; veloMax: number; spins: number; spinSum: number; spinMax: number }>()
+  for (const { g, pid } of groupAtt) {
+    if (!pid) continue
+    const a = agg.get(pid) ?? { n: 0, veloSum: 0, veloMax: 0, spins: 0, spinSum: 0, spinMax: 0 }
+    a.n += g.pitches; a.veloSum += g.velo_sum; a.veloMax = Math.max(a.veloMax, g.velo_max)
+    if (g.spins > 0) { a.spins += g.spins; a.spinSum += g.spin_sum ?? 0; a.spinMax = Math.max(a.spinMax, g.spin_max ?? 0) }
+    agg.set(pid, a)
   }
-  const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
 
   const veloLeaders: VeloLeader[] = [...agg.entries()]
-    .filter(([, g]) => g.speeds.length > 0)
-    .map(([pid, g]) => {
+    .filter(([, a]) => a.n > 0)
+    .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, maxVelo: Math.max(...g.speeds), avgVelo: mean(g.speeds), count: g.speeds.length }
+      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, maxVelo: a.veloMax, avgVelo: a.veloSum / a.n, count: a.n }
     })
     .sort((a, b) => b.maxVelo - a.maxVelo || b.avgVelo - a.avgVelo)
 
   const spinLeaders: SpinLeader[] = [...agg.entries()]
-    .filter(([, g]) => g.spins.length > 0)
-    .map(([pid, g]) => {
+    .filter(([, a]) => a.spins > 0)
+    .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: mean(g.spins), maxSpin: Math.max(...g.spins), count: g.spins.length }
+      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
     })
     .sort((a, b) => b.avgSpin - a.avgSpin)
 
-  const fastestPitches: PitchHit[] = [...pitchAtt]
-    .sort((a, b) => (b.row.release_speed ?? 0) - (a.row.release_speed ?? 0))
+  // ── The lists of single events, from the highlight rows: the server keeps each season's and
+  //    each kind of game's top 12 of every list, so the top 12 of the games that count are here. ──
+  const fastestPitches: PitchHit[] = highlights
+    .filter(r => r.release_speed != null && r.release_speed > 0 && r.batter_name != null)
+    .sort((a, b) => (b.release_speed ?? 0) - (a.release_speed ?? 0))
     .slice(0, 12)
-    .map(a => {
-      const p = a.pid ? pById.get(a.pid) ?? null : null
-      return { player: p, name: p?.name ?? (a.row.pitcher_name ? fmtFeedName(a.row.pitcher_name) : 'Unknown'), teamId: p?.team_id ?? null, velo: a.row.release_speed!, pitchType: prettyType(a.row.pitch_type), gameId: a.row.game_id }
+    .map(r => {
+      const found = resolve(r.pitcher_id, r.pitcher_name)
+      const pid = found?.id ?? rescued.get(r.game_id) ?? null
+      const p = pid ? pById.get(pid) ?? null : null
+      return { player: p, name: p?.name ?? (r.pitcher_name ? fmtFeedName(r.pitcher_name) : 'Unknown'), teamId: p?.team_id ?? null, velo: r.release_speed!, pitchType: prettyType(r.pitch_type), gameId: r.game_id }
     })
 
   // ── Batted balls, attributed to the batter. Exit velocity and distance are independent
   //    feed fields (a tracked ball may carry one without the other), so the two boards are
   //    gated separately: hardest-hit needs an exit-velo reading, longest needs a distance.
   //    (A HR with a distance but no exit velo must still rank on the longest board.) ──
-  const toBall = (r: WpblTrackRow): BattedBall => {
-    let player: WpblPlayer | null = null
-    if (r.batter_id && byApi.has(r.batter_id)) player = byApi.get(r.batter_id)!
-    else if (r.batter_name) player = resolveByName(r.batter_name)
+  const toBall = (r: WpblTrackHighlight): BattedBall => {
+    const player = resolve(r.batter_id, r.batter_name)
     return {
       player,
       name: player?.name ?? (r.batter_name ? fmtFeedName(r.batter_name) : 'Unknown'),
@@ -214,18 +211,19 @@ export function aggregateTracking(
       gameId: r.game_id,
     }
   }
-  const hardestHits = rows
+  const hardestHits = highlights
     .filter(r => r.exit_speed != null && r.exit_speed > 0)
     .map(toBall).sort((a, b) => (b.exit ?? 0) - (a.exit ?? 0)).slice(0, 12)
-  const longestHits = rows
+  const longestHits = highlights
     .filter(r => r.distance != null && r.distance > 0)
     .map(toBall).sort((a, b) => (b.distance ?? 0) - (a.distance ?? 0)).slice(0, 12)
-  // A batted ball is any row carrying an exit-velo or a distance reading.
-  const hitCount = rows.filter(r => (r.exit_speed != null && r.exit_speed > 0) || (r.distance != null && r.distance > 0)).length
 
-  // Distinct games represented across the tracked pitches and batted balls: the coverage
-  // note counts these so it stays honest as the feed adds games.
-  const gameCount = new Set([...pitchRows, ...hardestHits, ...longestHits].map(r => 'gameId' in r ? r.gameId : r.game_id)).size
+  // The counts come from the per-game totals, not the lists: a pitch is a board pitch, a batted
+  // ball any row with an exit velocity or a distance. The coverage note counts the games that
+  // carry either, so it stays honest as the feed adds games.
+  const pitchCount = tracked.reduce((n, g) => n + g.pitches, 0)
+  const hitCount = tracked.reduce((n, g) => n + g.batted, 0)
+  const gameCount = tracked.filter(g => g.pitches > 0 || g.batted > 0).length
 
-  return { pitchCount: pitchRows.length, hitCount, gameCount, veloLeaders, spinLeaders, fastestPitches, hardestHits, longestHits }
+  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, fastestPitches, hardestHits, longestHits }
 }

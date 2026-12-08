@@ -41,7 +41,7 @@ export const EARLY_READS = [
  * would be bandwidth spent for nothing.
  */
 export const HOME_EARLY_READS = [
-  '/rest/v1/wpbl_pitch_tracking?select=game_id&order=activity_id.asc&offset=0&limit=1000',
+  '/rest/v1/wpbl_tracked_games?select=game_id&order=game_id.asc&offset=0&limit=1000',
   '/rest/v1/wpbl_articles?select=post_id%2Csource%2Cslug%2Curl%2Ctitle%2Csubtitle%2Ccover_url%2Cpublished_at%2Cword_count%2Cvideo_count%2Cgame_id%2Cteam_ids%2Cplayer_ids&order=published_at.desc%2Cpost_id.desc',
   '/rest/v1/wpbl_videos?select=video_id%2Cchannel_id%2Ctitle%2Cpublished_at%2Cthumbnail_url%2Ckind%2Cgame_id%2Caway_hint%2Chome_hint%2Cgame_date_hint%2Cis_short%2Cregion_allowed%2Cregion_blocked%2Cduration_seconds%2Cview_count&order=published_at.desc%2Cvideo_id.asc&offset=0&limit=1000',
   '/rest/v1/wpbl_fan_photos?select=id%2Ccard_url%2Cfull_url%2Cwidth%2Cheight%2Ccaption%2Ccredit%2Ctaken_on%2Cgame_id%2Csort_order%2Ccategory_key%2Capproved&approved=eq.true&order=sort_order.asc.nullslast%2Ccreated_at.asc%2Cid.asc&offset=0&limit=1000',

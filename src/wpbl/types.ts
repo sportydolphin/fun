@@ -590,45 +590,71 @@ export type WpblSprayPlay = Pick<WpblGamePlay,
   | 'narrative' | 'event_type' | 'is_hit'
 >
 
-// One tracked pitch/hit event (TrackMan; mirrors wpbl_pitch_tracking).
-export interface WpblPitchTracking {
+// One tracked pitch/hit event, as Game Center's Pitch Data reads it: the columns of
+// wpbl_pitch_tracking it uses and four fields out of `raw`, never the payload itself (a live game
+// reloads this every few seconds). Names are the roster's spelling, or TrackMan's "Last, First".
+export interface WpblGamePitch {
   activity_id: string
   game_id: string
   play_id: string | null
-  session_id: string | null
-  kind: string | null
-  event_type: string | null
+  kind: string | null               // 'pitch', or 'hit' for the pitch put in play
   sequence: number | null
   occurred_at: string | null
   release_speed: number | null
-  speed_unit: string | null
   spin_rate_rpm: number | null
-  extension: number | null
-  vertical_break: number | null
-  horizontal_break: number | null
-  plate_location_height: number | null
-  raw: unknown
-  created_at: string
+  pitch_type: string | null
+  pitcher_name: string | null
+  batter_name: string | null
+  exit_speed: number | null
 }
 
-// Slim projection of wpbl_pitch_tracking for the season-wide velocity / tracking board.
-// Pulls the top-level numeric columns plus the raw-payload fields we need (pitcher/batter
-// identity, pitch type, batted-ball metrics), so we never ship the whole `raw` blob for
-// every pitch. `kind` is 'pitch' (not put in play) or 'hit' (batted ball, carries exit data).
-export interface WpblTrackRow {
+// The season-wide TrackMan board, read from three views over wpbl_pitch_tracking (migration
+// 20261208213618) rather than the rows themselves: a tracked season is about 20k rows, some 7 MB
+// of JSON, to draw a few lists. The views only GROUP: attribution (feed id, name, the per-game
+// rescue) and the postseason cut stay in tracking.ts, which is why every row keeps its game_id.
+// Names are TrackMan's "Last, First" until the api spells them the roster's way.
+
+/** One game with tracking (`wpbl_tracked_games`). `pitches` are the board's: a velocity thrown to
+ *  a batter. `batted` is every row carrying an exit velocity or a distance. */
+export interface WpblTrackedGame { game_id: string; season: number; pitches: number; batted: number }
+
+/** One pitcher's board pitches in one game, summed (`wpbl_tracking_pitchers`). Id and name are
+ *  both null on the unnamed-starter rows the rescue attributes. */
+export interface WpblTrackPitcher {
   game_id: string
-  kind: string | null
-  release_speed: number | null      // pitch velocity, mph
-  spin_rate_rpm: number | null
-  pitch_type: string | null         // feed label (Fastball / Slider / …), 'Undefined' when unknown
-  pitcher_id: string | null         // feed player id (= our wpbl_players.api_id)
-  pitcher_name: string | null       // "Last, First"; null on the unnamed-starter rows
+  season: number
+  pitcher_id: string | null         // feed player id (= one of our wpbl_players.api_ids)
+  pitcher_name: string | null
+  pitches: number
+  velo_sum: number
+  velo_max: number
+  spins: number                     // pitches with a spin reading; the sum and max are over these
+  spin_sum: number | null
+  spin_max: number | null
+}
+
+/** A row the board lists by itself (`wpbl_tracking_highlights`): among the 12 fastest pitches,
+ *  hardest-hit or longest balls of its season and kind of game. */
+export interface WpblTrackHighlight {
+  activity_id: string
+  game_id: string
+  season: number
+  pitcher_id: string | null
+  pitcher_name: string | null
   batter_id: string | null
   batter_name: string | null
+  release_speed: number | null      // pitch velocity, mph
+  pitch_type: string | null         // feed label (Fastball / Slider / ...), 'Undefined' when unknown
   exit_speed: number | null         // batted-ball exit velocity, mph
   launch_angle: number | null       // degrees
   distance: number | null           // feet
-  hit_type: string | null           // GroundBall / FlyBall / LineDrive / … or 'Undefined'
+  hit_type: string | null           // GroundBall / FlyBall / LineDrive / ... or 'Undefined'
+}
+
+export interface WpblTrackingBoardRows {
+  games: WpblTrackedGame[]
+  pitchers: WpblTrackPitcher[]
+  highlights: WpblTrackHighlight[]
 }
 
 /** The facts about a game that the league's feed does not carry, transcribed by RetroWPBL and

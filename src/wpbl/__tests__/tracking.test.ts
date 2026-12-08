@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { aggregateTracking } from '../tracking'
 import type { WpblSeasonGame } from '../season'
-import type { WpblTrackRow, WpblPlayer, WpblPitchingLine } from '../types'
+import type { WpblPlayer, WpblPitchingLine, WpblTrackHighlight, WpblTrackingBoardRows } from '../types'
 
 // The TrackMan boards are SEASON boards: the fastest pitch of the season, the hardest ball hit
 // in it. They had no way to say so until Sep 2026, because `aggregateTracking` took rows,
@@ -18,12 +18,45 @@ const player = (over: Partial<WpblPlayer>): WpblPlayer => ({
   ...over,
 } as WpblPlayer)
 
-const pitch = (over: Partial<WpblTrackRow>): WpblTrackRow => ({
-  game_id: 'reg1', kind: 'pitch', release_speed: 70, spin_rate_rpm: 1800, pitch_type: 'Fastball',
+/** One tracking event, the way the views read it out of wpbl_pitch_tracking. */
+type Row = Omit<WpblTrackHighlight, 'activity_id' | 'season'> & { spin_rate_rpm: number | null }
+let seq = 0
+const pitch = (over: Partial<Row>): Row => ({
+  game_id: 'reg1', release_speed: 70, spin_rate_rpm: 1800, pitch_type: 'Fastball',
   pitcher_id: 'feed-blunt', pitcher_name: 'Blunt, Kate', batter_id: 'feed-b', batter_name: 'Someone, A',
   exit_speed: null, launch_angle: null, distance: null, hit_type: null,
   ...over,
 })
+
+/** The three views of migration 20261208213618 over a handful of events: per-game totals,
+ *  per-game pitcher groups, and the highlight rows (here every event, a superset of the server's
+ *  top 12s, which the board must sort and cut for itself either way). */
+function views(rows: Row[]): WpblTrackingBoardRows {
+  const board = (r: Row) => (r.release_speed ?? 0) > 0 && r.batter_name != null
+  const batted = (r: Row) => (r.exit_speed ?? 0) > 0 || (r.distance ?? 0) > 0
+  const games = [...new Set(rows.map(r => r.game_id))].map(game_id => ({
+    game_id, season: 2026,
+    pitches: rows.filter(r => r.game_id === game_id && board(r)).length,
+    batted: rows.filter(r => r.game_id === game_id && batted(r)).length,
+  }))
+  const groups = new Map<string, Row[]>()
+  for (const r of rows.filter(board)) {
+    const k = `${r.game_id}|${r.pitcher_id}|${r.pitcher_name}`
+    groups.set(k, [...(groups.get(k) ?? []), r])
+  }
+  const pitchers = [...groups.values()].map(g => {
+    const spins = g.map(r => r.spin_rate_rpm ?? 0).filter(v => v > 0)
+    return {
+      game_id: g[0].game_id, season: 2026, pitcher_id: g[0].pitcher_id, pitcher_name: g[0].pitcher_name,
+      pitches: g.length, velo_sum: g.reduce((n, r) => n + r.release_speed!, 0),
+      velo_max: Math.max(...g.map(r => r.release_speed!)),
+      spins: spins.length, spin_sum: spins.length ? spins.reduce((a, b) => a + b, 0) : null,
+      spin_max: spins.length ? Math.max(...spins) : null,
+    }
+  })
+  const highlights = rows.map(({ spin_rate_rpm: _spin, ...r }) => ({ ...r, activity_id: `a${++seq}`, season: 2026 }))
+  return { games, pitchers, highlights }
+}
 
 const PLAYOFF: WpblSeasonGame[] = [
   { id: 'reg1', game_type: 'regular', counts_in_standings: true },
@@ -39,7 +72,7 @@ describe('the TrackMan boards and the postseason', () => {
       ...Array.from({ length: 3 }, () => pitch({ release_speed: 68 })),
       pitch({ game_id: 'post1', release_speed: 95 }),   // a playoff pitch, and the hardest thrown
     ]
-    const board = aggregateTracking(rows, [blunt], NO_PITCHING, PLAYOFF)
+    const board = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF)
     expect(board.pitchCount).toBe(3)
     expect(board.fastestPitches[0].velo).toBe(68)
     expect(board.veloLeaders[0].maxVelo).toBe(68)
@@ -48,10 +81,10 @@ describe('the TrackMan boards and the postseason', () => {
 
   it('leaves a playoff batted ball off the hardest-hit and longest-hit boards', () => {
     const rows = [
-      pitch({ kind: 'hit', exit_speed: 90, distance: 300 }),
-      pitch({ game_id: 'post1', kind: 'hit', exit_speed: 110, distance: 450 }),
+      pitch({ exit_speed: 90, distance: 300 }),
+      pitch({ game_id: 'post1', exit_speed: 110, distance: 450 }),
     ]
-    const board = aggregateTracking(rows, [blunt], NO_PITCHING, PLAYOFF)
+    const board = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF)
     expect(board.hardestHits.map(h => h.exit)).toEqual([90])
     expect(board.longestHits.map(h => h.distance)).toEqual([300])
   })
@@ -60,7 +93,7 @@ describe('the TrackMan boards and the postseason', () => {
   // cannot place is counted, so a partial schedule over-counts rather than emptying the board.
   it('counts a game the schedule does not mention', () => {
     const rows = [pitch({ game_id: 'unknown', release_speed: 99 })]
-    expect(aggregateTracking(rows, [blunt], NO_PITCHING, PLAYOFF).pitchCount).toBe(1)
+    expect(aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF).pitchCount).toBe(1)
   })
 
   // The league mints a new player id per team and again for the postseason, and a tracking row
@@ -69,7 +102,29 @@ describe('the TrackMan boards and the postseason', () => {
   it('attributes pitches thrown under an id the player no longer carries', () => {
     const traded = player({ id: 'p1', name: 'Diana Ibarra', api_id: 'new-id', api_ids: ['old-id', 'new-id'] })
     const rows = Array.from({ length: 4 }, () => pitch({ pitcher_id: 'old-id', pitcher_name: 'Nobody, Matching' }))
-    const board = aggregateTracking(rows, [traded], NO_PITCHING, PLAYOFF)
+    const board = aggregateTracking(views(rows), [traded], NO_PITCHING, PLAYOFF)
     expect(board.veloLeaders[0].player?.id).toBe('p1')
+  })
+
+  // The starter the feed never named: their pitches carry neither id nor name, so they reach the
+  // board as one nameless group per game. With exactly one box pitcher left without tracking,
+  // the group is theirs, and so is a fastest pitch out of it.
+  it('rescues an unnamed starter onto the one box pitcher without tracking', () => {
+    const starter = player({ id: 'p2', name: 'Lilly Lane', api_id: 'feed-lane' })
+    const rows = [
+      pitch({ release_speed: 68 }),
+      ...Array.from({ length: 3 }, () => pitch({ pitcher_id: null, pitcher_name: null, release_speed: 72 })),
+    ]
+    const box = [{ game_id: 'reg1', player_id: 'p1' }, { game_id: 'reg1', player_id: 'p2' }] as WpblPitchingLine[]
+    const board = aggregateTracking(views(rows), [blunt, starter], box, PLAYOFF)
+    expect(board.veloLeaders.map(l => [l.player?.id, l.count, l.avgVelo])).toEqual([['p2', 3, 72], ['p1', 1, 68]])
+    expect(board.fastestPitches[0].player?.id).toBe('p2')
+    expect(board.pitchCount).toBe(4)
+  })
+
+  it('averages spin over the pitches that carry one', () => {
+    const rows = [pitch({ spin_rate_rpm: 2000 }), pitch({ spin_rate_rpm: null }), pitch({ spin_rate_rpm: 1000 })]
+    const [leader] = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF).spinLeaders
+    expect([leader.avgSpin, leader.maxSpin, leader.count]).toEqual([1500, 2000, 2])
   })
 })

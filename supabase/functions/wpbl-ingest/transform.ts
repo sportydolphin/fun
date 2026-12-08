@@ -418,9 +418,10 @@ export function trackingRows(tracking: readonly any[], gameUuid: string): Record
 }
 
 // ─── batted balls (TrackMan) source ───────────────────────────────────────────
-// `/games/{id}/hits` is TrackMan's batted-ball record: projected distance, spray angle, hang
-// time and the play's result, none of which /activity carries, and more of them (150 against
-// /activity's 89 hit events for the two games tracked in 2026, with no ids in common). Partner
+// `/games/{id}/hits` is TrackMan's batted-ball record: spray angle, hang time and the play's
+// result, none of which /activity carries, and a projected distance for every ball where /activity
+// has one for most. Every ball is also an /activity row (provider_event_id = play_id), though
+// /activity labels only 89 of the 2026 games' 150 as `kind: 'hit'`. Partner
 // only: without the key there is nothing to ask, so no request is made. A failed read returns
 // nothing, and the caller writes only when there is something, so a bad night never deletes
 // what we hold (the same guard as tracking; see the feed row in ARCHITECTURE §8).

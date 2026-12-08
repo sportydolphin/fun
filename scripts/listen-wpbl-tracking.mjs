@@ -252,7 +252,7 @@ function watchGame({ game, gameUuid, store, deadline, tally }) {
         console.log(`[${label}] dry run, sample: ${JSON.stringify(rows[0].raw).slice(0, 300)}`)
         return
       }
-      try { await store.upsert(rows) } catch (e) { console.error(`[${label}] write failed: ${e.message}`) }
+      try { await store.upsert(rows); tally.written += rows.length } catch (e) { console.error(`[${label}] write failed: ${e.message}`) }
     }
 
     const connect = () => {
@@ -327,7 +327,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 async function main() {
   const store = makeStore()
   const deadline = Date.now() + MAX_MINUTES * 60000
-  const tally = { envelopes: {}, tracking: 0, kinds: {}, byKind: {} }
+  const tally = { envelopes: {}, tracking: 0, written: 0, kinds: {}, byKind: {} }
   const watches = []
   const attached = new Set()
 
@@ -393,8 +393,14 @@ async function main() {
   console.log('envelopes seen:', Object.entries(tally.envelopes).map(([k, v]) => `${k} ${v}`).join(', ') || 'none')
   if (tally.tracking > 0) {
     const kinds = Object.entries(tally.byKind).map(([k, v]) => `${v} ${k}`).join(', ')
-    console.log(`TRACKMAN IS BACK: ${tally.tracking} tracking row(s) written (${kinds}).`)
-    console.log('wpbl-tracking-watch will notice the advance and say so in Discord.')
+    // Seen and written are two counts: a dry run writes nothing, and a failed upsert is logged
+    // above but must not be reported here as stored, or the summary says the opposite of the log.
+    console.log(`TRACKMAN IS BACK: ${tally.tracking} tracking row(s) seen (${kinds}), ` +
+      (DRY_RUN ? 'none written (dry run).' : `${tally.written} written.`))
+    if (tally.written > 0) console.log('wpbl-tracking-watch will notice the advance and say so in Discord.')
+    // Rows the league published and we failed to keep are the one outcome this job must not
+    // pass in green: the socket does not replay them.
+    if (!DRY_RUN && tally.written < tally.tracking) process.exitCode = 1
   } else if (!attached.size) {
     console.log('Never found a game in the feed to connect to inside this window.')
   } else {

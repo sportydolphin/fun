@@ -268,7 +268,7 @@ export default function WpblStatsView({
   // where it means nothing, and applies again on the way back.
   const posOn = positionOnSide(pos, side)
   // One row and one integer (see fetchWpblTrackedGameCount), read so the chip row can decide
-  // whether Tracked is worth offering without loading the tracking scan to find out. Null
+  // whether Tracked is worth offering without loading the board to find out. Null
   // until it answers, and null means "do not offer": showing the chip and then discovering it
   // has two games in it is the outcome being avoided.
   // Phones get the ranked list; the grid is the reader's choice, shared with Find (src/ui/fullTable.ts).

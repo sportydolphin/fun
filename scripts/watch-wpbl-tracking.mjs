@@ -65,6 +65,12 @@ const TRACKING_URL = 'https://sportydolphin.fun/wpbl'
  *
  * One round trip, because the two numbers are only meaningful together: "tracking reaches
  * Aug 2" says nothing until you know whether the last final was Aug 3 or Sep 6.
+ *
+ * PITCH TRACKING ONLY, NOT wpbl_batted_balls (decided Dec 8, 2026). The count is stored as
+ * `tracked_game_count`, which decides whether Stats offers the Tracking board, and that board is
+ * drawn from wpbl_pitch_tracking alone: a game with batted balls and no pitches would advertise a
+ * board with nothing of it on. The two come from the same TrackMan session and landed for the same
+ * two games in 2026, so the alert loses nothing. Count the union once a surface reads batted balls.
  */
 const SNAPSHOT_SQL = `
   select

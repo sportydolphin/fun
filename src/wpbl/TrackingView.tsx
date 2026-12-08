@@ -3,8 +3,8 @@ import { NameText } from '../ui/NameText'
 import { edge } from '../ui/card'
 import { Box, Typography, CircularProgress } from '@mui/material'
 import {
-  fetchWpblAllTracking, fetchWpblAllPlayers, fetchWpblAllLines,
-  getCachedWpblAllTracking, getCachedWpblAllPlayers, getCachedWpblAllLines, wpblTrackingCacheAgeMs,
+  fetchWpblTrackingBoard, fetchWpblAllPlayers, fetchWpblAllLines,
+  getCachedWpblTrackingBoard, getCachedWpblAllPlayers, getCachedWpblAllLines, wpblTrackingCacheAgeMs,
 } from './api'
 import { aggregateTracking } from './tracking'
 import { seasonClubs, withSeasonClubs } from './stats'
@@ -70,20 +70,23 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   side: 'hitting' | 'pitching'
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
+  // The year on screen. The board is read one season at a time (null, before the schedule has
+  // landed, reads every season, which the cut below then narrows).
+  const { cut, season } = useWpblSeason()
   // Seed from the shared session cache so swiping back to this tab (SwipeableViews
   // unmounts it on the way out) repaints instantly instead of re-running the whole
-  // fetch (including the paginated tracking scan) behind the spinner.
+  // fetch behind the spinner.
   //
   // THE ROWS ARE STATE AND THE BOARD IS DERIVED, so it follows the schedule. It used to be built
   // once, with whatever `games` held at mount, and the schedule is what keeps postseason pitches
   // out of a season board (CLAUDE.md, "Postseason games must never reach..."): one that arrived or
   // grew later never reached it.
   const [rows, setRows] = useState<TrackingRows | null>(() => {
-    const tr = getCachedWpblAllTracking(), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
+    const tr = getCachedWpblTrackingBoard(season), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
     return tr && pl && ln ? { track: tr, players: pl, pitching: ln.pitching, batting: ln.batting } : null
   })
-  // Cut to the year on screen first: the tracking rows and the lines are every season's.
-  const { cut } = useWpblSeason()
+  // Cut to the year on screen first: the lines are every season's, and the board is when the
+  // schedule had not yet said which season is on screen.
   const board = useMemo<TrackingBoard | null>(
     () => {
       if (!rows) return null
@@ -91,23 +94,27 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
       // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
       // roster's, which is where they are now and moves in the offseason.
       const players = withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), pitching, rows.players))
-      return aggregateTracking(cut(rows.track), players, pitching, games)
+      const track = { games: cut(rows.track.games), pitchers: cut(rows.track.pitchers), highlights: cut(rows.track.highlights) }
+      return aggregateTracking(track, players, pitching, games)
     },
     [rows, games, cut])
   // The player page is about now, so a click hands it the roster's own record, not the relabeled one.
   const rosterById = useMemo(() => new Map((rows?.players ?? []).map(p => [p.id, p])), [rows])
   const openPlayer = useCallback((p: WpblPlayer) => onOpenPlayer(rosterById.get(p.id) ?? p), [onOpenPlayer, rosterById])
   const [loading, setLoading] = useState(
-    () => !(getCachedWpblAllTracking() && getCachedWpblAllPlayers() && getCachedWpblAllLines()))
+    () => !(getCachedWpblTrackingBoard(season) && getCachedWpblAllPlayers() && getCachedWpblAllLines()))
 
-  // Revalidate on mount, but skip the round trip when the cache is still fresh. Tracking
-  // is a slow, manually-published league batch (it barely moves within a session), so a
-  // generous stale window keeps rapid swipes instant while still picking up new batches.
+  // Revalidate on mount and on a change of season, but skip the round trip when the cache is
+  // still fresh. Tracking is a slow, manually-published league batch (it barely moves within a
+  // session), so a generous stale window keeps rapid swipes instant while still picking up new
+  // batches.
   useEffect(() => {
     const TRACK_STALE_MS = 60_000
-    if (wpblTrackingCacheAgeMs() < TRACK_STALE_MS) return
+    const held = getCachedWpblTrackingBoard(season), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
+    if (held && pl && ln) setRows({ track: held, players: pl, pitching: ln.pitching, batting: ln.batting })
+    if (wpblTrackingCacheAgeMs(season) < TRACK_STALE_MS) return
     let cancelled = false
-    Promise.all([fetchWpblAllTracking(), fetchWpblAllPlayers(), fetchWpblAllLines()])
+    Promise.all([fetchWpblTrackingBoard(season), fetchWpblAllPlayers(), fetchWpblAllLines()])
       .then(([track, players, lines]) => {
         if (cancelled) return
         setRows({ track, players, pitching: lines.pitching, batting: lines.batting })
@@ -115,7 +122,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
       })
       .catch(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [])
+  }, [season])
 
   const accent = WPBL_ACCENT
   const { units } = useUnits()

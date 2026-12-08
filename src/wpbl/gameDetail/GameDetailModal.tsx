@@ -28,7 +28,7 @@ import { ExpandButton } from '../../ui/ExpandButton'
 import { typePx } from '../../ui/scale'
 import type {
   WpblTeam, WpblGame, WpblPlayer, WpblBattingLine, WpblPitchingLine,
-  WpblGamePlay, WpblPitchTracking, WpblVideo, WpblArticle, WpblGameRecap, WpblGameDetails, WpblGameRevision,
+  WpblGamePlay, WpblGamePitch, WpblVideo, WpblArticle, WpblGameRecap, WpblGameDetails, WpblGameRevision,
 } from '../types'
 import { type Tab, asTab, EmptyBody } from './shared'
 import { GameInfo } from './GameInfo'
@@ -170,7 +170,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
   useEffect(() => { playsRef.current = plays }, [plays])
   const linesRef = useRef(lines)
   useEffect(() => { linesRef.current = lines }, [lines])
-  const [tracking, setTracking] = useState<WpblPitchTracking[]>(() => cached?.tracking ?? [])
+  const [tracking, setTracking] = useState<WpblGamePitch[]>(() => cached?.tracking ?? [])
   const [details, setDetails] = useState<WpblGameDetails | null>(() => cached?.details ?? null)
   const [revisions, setRevisions] = useState<WpblGameRevision[]>(() => cached?.revisions ?? [])
   const [names, setNames] = useState<Map<string, WpblPlayer>>(() => cached?.names ?? new Map())
@@ -890,7 +890,7 @@ const gameCache = new Map<string, {
   names: Map<string, WpblPlayer>
   lines: { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }
   plays: WpblGamePlay[]
-  tracking: WpblPitchTracking[]
+  tracking: WpblGamePitch[]
   details: WpblGameDetails | null
   revisions: WpblGameRevision[]
 }>()
