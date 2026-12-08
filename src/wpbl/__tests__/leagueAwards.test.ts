@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  LEAGUE_AWARDS, LEAGUE_AWARDS_HOME_FROM, LEAGUE_AWARDS_HOME_UNTIL, leagueAwardsOnHome, leagueAwardsWon, revealLabel,
+  LEAGUE_AWARDS, LEAGUE_AWARDS_HOME_FROM, LEAGUE_AWARDS_HOME_UNTIL, leagueAwardResults, leagueAwardRevealed, leagueAwardsOnHome,
+  leagueAwardsWon, revealLabel,
 } from '../leagueAwards'
 
 describe('the league awards catalog', () => {
@@ -15,13 +16,22 @@ describe('the league awards catalog', () => {
     expect(new Set(LEAGUE_AWARDS.map(a => a.id)).size).toBe(LEAGUE_AWARDS.length)
   })
 
-  // A winner entered before the league names them would publish a guess as fact on Home.
-  it('names no winner before the reveal date, and every winner with a team', () => {
-    const today = new Date().toISOString().slice(0, 10)
-    for (const a of LEAGUE_AWARDS) {
-      if (a.winner) expect(a.revealOn <= today, a.id).toBe(true)
-      expect(!!a.winner, a.id).toBe(!!a.teamId)
-    }
+  it('pairs each award with its recorded winner, and ignores rows it does not list', () => {
+    const rows = [
+      { season: 2026, award_id: 'dpoy', player_id: 'lansdell', team_id: 'LA', source_url: null },
+      { season: 2025, award_id: 'mvp', player_id: 'old', team_id: 'SF', source_url: null },
+      { season: 2026, award_id: 'rookie', player_id: 'x', team_id: null, source_url: null },
+    ]
+    const results = leagueAwardResults(rows)
+    expect(results.map(a => [a.id, a.winner, a.teamId])).toEqual([
+      ['dpoy', 'lansdell', 'LA'], ['poy', null, null], ['legacy', null, null], ['opoy', null, null], ['mvp', null, null],
+    ])
+    expect(leagueAwardResults([]).every(a => a.winner == null)).toBe(true)
+  })
+
+  it('counts an award as revealed from its own day', () => {
+    expect(leagueAwardRevealed(LEAGUE_AWARDS[1], '2026-12-07')).toBe(false)
+    expect(leagueAwardRevealed(LEAGUE_AWARDS[1], '2026-12-08')).toBe(true)
   })
 
   it('is on Home from the announcement to the new year', () => {
@@ -32,8 +42,9 @@ describe('the league awards catalog', () => {
   })
 
   it('finds a player only in the awards they won', () => {
-    expect(leagueAwardsWon('nobody')).toEqual([])
-    expect(leagueAwardsWon('030a471e-8821-481c-a1e1-aa3f3789e46e').map(a => a.id)).toEqual(['dpoy'])
+    const rows = [{ season: 2026, award_id: 'dpoy', player_id: 'lansdell', team_id: 'LA', source_url: null }]
+    expect(leagueAwardsWon('nobody', rows)).toEqual([])
+    expect(leagueAwardsWon('lansdell', rows).map(a => a.id)).toEqual(['dpoy'])
   })
 
   it('labels a reveal by its weekday', () => {

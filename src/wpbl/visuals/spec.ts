@@ -8,7 +8,7 @@
 // light enough for a test and for the admin tab's first paint. The runtime that draws the spec is
 // `vegaRuntime.ts`, loaded on demand.
 import type { TopLevelSpec } from 'vega-lite'
-import { datasetFields, isRace, type FieldFormat, type VisualDataset, type VisualField, type VisualRow, type VisualTable } from './dataset'
+import { datasetFields, isCounting, isRace, type FieldFormat, type VisualDataset, type VisualField, type VisualRow, type VisualTable } from './dataset'
 import type { EraBasis } from '../stats'
 
 export type ChartKind = 'scatter' | 'bar' | 'line'
@@ -181,6 +181,14 @@ export function labeledIds(c: VisualChoices, t: VisualTable, rows: VisualRow[]):
   return new Set([...c.highlight.filter(id => rows.some(r => r.id === id)), ...leaders])
 }
 
+/** The dashed guide's value for `key`: the league's rate, or for a counting stat the mean of the
+ *  rows drawn (`isCounting` says why). Null when there is nothing to average. */
+export function guideValue(t: VisualTable, rows: readonly VisualRow[], key: string): number | null {
+  if (!isCounting(fieldOf(t, key))) return t.league[key] ?? null
+  const vs = rows.map(r => r.values[key]).filter((v): v is number => v != null)
+  return vs.length ? vs.reduce((a, v) => a + v, 0) / vs.length : null
+}
+
 /** Local noon, so a date never slips a day across a time zone on the axis. */
 const dayMs = (iso: string): number => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime() }
 
@@ -313,7 +321,7 @@ export function buildSpec(c: VisualChoices, t: VisualTable, ctx: SpecContext): T
   const size = c.size ? fieldOf(t, c.size) : null
   const xEnc = { field: c.x, type: 'quantitative' as const, axis: { ...axis(x), grid: true }, scale: { zero: false, nice: true } }
   const yEnc = { field: c.y, type: 'quantitative' as const, axis: { ...axis(y), grid: true }, scale: { zero: false, nice: true, reverse: !!y.lowerBetter } }
-  const avg = (key: string) => t.league[key]
+  const avg = (key: string) => guideValue(t, rows, key)
   const layers: object[] = []
   if (c.avgLines) {
     const rule = { type: 'rule', color: col.ink2, strokeWidth: px(2), strokeDash: [px(8), px(8)], opacity: 0.8 }

@@ -8,6 +8,7 @@ import { runningBuild } from './lib/staleBuild'
 import AdminPhotos from './wpbl/AdminPhotos'
 import AdminClips from './wpbl/AdminClips'
 import AdminRosterMoves from './wpbl/AdminRosterMoves'
+import AdminLeagueAwards from './wpbl/AdminLeagueAwards'
 import AdminProjections from './wpbl/AdminProjections'
 // Its own chunk: the chart maker brings Vega, which nothing else on /admin needs (AdminVisuals.tsx).
 const AdminVisuals = lazy(() => import('./wpbl/AdminVisuals'))
@@ -56,7 +57,7 @@ const palettePicked = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.pic
 // whether the pipelines ran, and the things the owner operates. They share almost nothing:
 // the range and league filters below apply to the first and to nothing else, so they are
 // three groups rather than three runs of cards separated by nothing but a heading.
-type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'rosters' | 'projections' | 'visuals' | 'roadmap'
+type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'roadmap'
 const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'audience', label: 'Audience' },
   { value: 'search',   label: 'Search' },
@@ -65,6 +66,7 @@ const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'notes',    label: 'Notes' },
   { value: 'photos',   label: 'Photos' },
   { value: 'clips',    label: 'Clips' },
+  { value: 'awards',   label: 'Awards' },
   { value: 'rosters',  label: 'Rosters' },
   { value: 'projections', label: 'Projections' },
   { value: 'visuals',  label: 'Visuals' },
@@ -1711,6 +1713,8 @@ export default function AdminPage() {
       {group === 'photos' && <AdminPhotos />}
 
       {group === 'clips' && <AdminClips />}
+
+      {group === 'awards' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminLeagueAwards /></Box>}
 
       {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminRosterMoves /></Box>}
 

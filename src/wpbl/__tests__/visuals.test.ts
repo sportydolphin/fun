@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { playerTable, raceTable, type VisualTable } from '../visuals/dataset'
-import { buildSpec, chartRows, DEFAULT_CHOICES, formatValue, labeledIds, normalizeChoices, switchDataset, type VisualChoices } from '../visuals/spec'
+import { buildSpec, chartRows, guideValue, DEFAULT_CHOICES, formatValue, labeledIds, normalizeChoices, switchDataset, type VisualChoices } from '../visuals/spec'
 import { plateAppearances, sumBatting, sumPitching, wpblQualifiers } from '../stats'
 import type { PlayerSeasonsView } from '../derive/playerSeasons'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTeam } from '../types'
@@ -133,6 +133,13 @@ describe('the chart maker\'s choices and spec', () => {
     expect(chartRows(pick({ chart: 'bar', y: 'hr', count: 2 }), table).map(r => r.id)).toEqual(['a', 'b'])
     expect(chartRows(pick({ chart: 'bar', y: 'era', count: 3 }), table).map(r => r.id)).toEqual(['b', 'a'])
     expect(chartRows(pick({ chart: 'bar', y: 'era', count: 3, qualified: false }), table).map(r => r.id)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('guides a counting stat at the mean of the rows drawn, never the league total that stretched the axis', () => {
+    const big = { ...table, league: { ...table.league, hr: 57 } }
+    const rows = chartRows(pick({ chart: 'scatter', x: 'obp', y: 'hr' }), big)
+    expect(guideValue(big, rows, 'hr')).toBe(6.5)
+    expect(guideValue(big, rows, 'obp')).toBe(0.35)
   })
 
   it('names the highlighted players on a scatter whatever their rank', () => {

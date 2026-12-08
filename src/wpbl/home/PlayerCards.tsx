@@ -15,7 +15,8 @@ import { STATS_PATH } from '../stats/address'
 import { awardVoteCount, fetchWpblAwardResults, getCachedWpblAwardResults, type AwardResults } from '../awardVotes'
 import { AWARDS_SEASON, awardResultPart, fanVoteAwards, type WpblManager } from '../awards'
 import { WPBL_AWARDS_PATH } from '../routes'
-import { LEAGUE_AWARDS, LEAGUE_AWARDS_SEASON, revealLabel } from '../leagueAwards'
+import { LEAGUE_AWARDS_SEASON, leagueAwardResults, leagueAwardRevealed, revealLabel } from '../leagueAwards'
+import { useLeagueAwardWinners } from '../useLeagueAwards'
 import { useEraBasis } from '../EraBasisContext'
 import { outsToIp } from '../innings'
 import { displayPosition, displayPositionFromIndex, leadsWithPitching, playedPosition, type PrimaryPosition } from '../positions'
@@ -677,6 +678,9 @@ export function LeagueAwardRows({ players, onOpenPlayer, card, oneColumn = false
 }) {
   const link = useTrackedPlayerLink(card, onOpenPlayer)
   const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
+  const { read, shape } = useLeagueAwardWinners()
+  const results = useMemo(() => leagueAwardResults(shape), [shape])
+  const today = localIsoDate()
 
   return (
     <Box sx={{
@@ -684,7 +688,10 @@ export function LeagueAwardRows({ players, onOpenPlayer, card, oneColumn = false
       // Down the first column, then the second: the reveal order reads the way a list does.
       ...(oneColumn ? null : { gridAutoFlow: { md: 'column' }, gridTemplateRows: { md: 'repeat(3, auto)' } }), columnGap: 3,
     }}>
-      {LEAGUE_AWARDS.map(a => {
+      {results.map(a => {
+        // Before the read: a winner this browser has seen, or an award already revealed, is a
+        // player row on its way, so it holds a skeleton of one (the same height as the pending row).
+        if (!read && (a.winner || leagueAwardRevealed(a, today))) return <RowSkeleton key={a.id} />
         if (!a.winner) return <PendingAwardRow key={a.id} title={a.title} date={revealLabel(a.revealOn)} />
         const roster = byId.get(a.winner)
         if (!roster) return <RowSkeleton key={a.id} />

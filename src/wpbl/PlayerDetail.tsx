@@ -29,7 +29,8 @@ import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { displayPosition, positionName } from './positions'
 import { wpblPlayerShortPath, WPBL_AWARDS_PATH } from './routes'
-import { LEAGUE_AWARDS_SEASON, leagueAwardsWon } from './leagueAwards'
+import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
+import { useLeagueAwardWinners } from './useLeagueAwards'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
 import { EmojiEvents } from '@mui/icons-material'
 import { useTheme as useMuiTheme } from '@mui/material/styles'
@@ -117,8 +118,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // The fan awards this player won, for the ribbon under their name. See usePlayerAwards.
   const awards = usePlayerAwards(player.id)
-  // The league's own awards, from the hand-kept catalog: no read, so they draw with the band.
-  const leagueAwards = leagueAwardsWon(player.id)
+  // The league's own awards. Drawn from this browser's last read until the read lands, so a winner
+  // seen before has the chip on the first paint (the rare first sight of one grows the band once).
+  // No read before the league announced them: there is nothing to find.
+  const leagueWinners = useLeagueAwardWinners(leagueAwardsAnnounced()).shape
+  const leagueAwards = useMemo(() => leagueAwardsWon(player.id, leagueWinners), [player.id, leagueWinners])
   // Next season's status (re-signed, or not yet), for the 70 players on the league's 2026 rosters.
   // The read is skipped for everyone else, which is most of a future season's cards.
   const rosterMoves = useWpblRosterMoves()

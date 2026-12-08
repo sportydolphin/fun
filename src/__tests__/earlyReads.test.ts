@@ -45,11 +45,12 @@ describe('early reads', () => {
     const { fetchWpblArticles, fetchWpblVideos } = await import('../wpbl/api/media')
     const photos = await import('../wpbl/api/photos')
     const { fetchWpblRosterMoves } = await import('../wpbl/api/offseasonMoves')
+    const { fetchWpblLeagueAwardWinners } = await import('../wpbl/api/leagueAwards')
     await Promise.all([
       api.fetchWpblTeams(), api.fetchWpblSchedule(), api.fetchWpblAllPlayers(), api.fetchWpblSiteGames(),
       fetchWpblTrackedGameIds(), fetchWpblArticles(), fetchWpblVideos(), photos.fetchWpblFanPhotos(),
       photos.fetchWpblFanPhotoSubjects(), photos.fetchWpblFanPhotoFigures(), photos.fetchWpblFanPhotoCategories(),
-      fetchWpblRosterMoves(),
+      fetchWpblRosterMoves(), fetchWpblLeagueAwardWinners(),
     ])
     for (const path of [...EARLY_READS, ...HOME_EARLY_READS]) expect(asked).toContain(path)
   })
