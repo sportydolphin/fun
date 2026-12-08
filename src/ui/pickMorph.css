@@ -4,15 +4,18 @@
    first paint and is held to a budget (.size-limit.js). None of this matters before the search box
    has opened, so it rides in with the box's own chunk (CommandPalette.tsx imports it).
 
-   Every rule keys on the 'search-pick' transition type or on a class React gives only under it, so
-   no other navigation moves. The root does not crossfade: the toolbar is the same on both sides,
+   Every rule keys on a pick's transition type ('search-pick', or 'search-pick-panel' for a player
+   or a game opening the desktop panel) or on a class React gives only under one, so no other
+   navigation moves. The root does not crossfade: the toolbar is the same on both sides,
    and the page area has its own, shorter one.
 
    The reduced-motion rules in styles.css match `*`, which does not reach a view transition's
    pseudo-elements, so they are stopped here too. A pick under reduced motion starts no view
    transition at all (`canMorph`); this is the net under that. */
 :root:active-view-transition-type(search-pick)::view-transition-old(root),
-:root:active-view-transition-type(search-pick)::view-transition-new(root) {
+:root:active-view-transition-type(search-pick)::view-transition-new(root),
+:root:active-view-transition-type(search-pick-panel)::view-transition-old(root),
+:root:active-view-transition-type(search-pick-panel)::view-transition-new(root) {
   animation: none;
 }
 ::view-transition-group(.pick-morph) {

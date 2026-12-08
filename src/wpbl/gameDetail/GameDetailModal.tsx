@@ -8,6 +8,7 @@ import { seriesContext } from '../derive/series'
 import { useLiveGame, LIVE_RED } from '../Live'
 import { useForegroundInterval } from '../../lib/foregroundInterval'
 import { wpblGameSlugFromPath, wpblGameShortPath } from '../routes'
+import { PickTarget } from '../../ui/pickMorph'
 import { WpblGamePreview } from '../GamePreview'
 import { GameHighlightCards } from '../Highlights'
 import { GameClips } from '../Watch'
@@ -765,6 +766,9 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
         {/* Score header: one combined scoreboard for a played game (teams + line + R/H/E),
             or a plain name matchup for an unplayed one. */}
         <Box sx={{ flexShrink: 0, pb: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
+          {/* Where a game picked in the search lands on a desktop, its row's line morphing into the
+              score (src/ui/pickMorph.tsx). Inert anywhere a pick does not move. */}
+          <PickTarget part="name" id={`game-${game.id}`}>
           {showScore && away && home ? (
             <Scoreboard away={away} home={home} game={game} awayWon={awayWon} homeWon={homeWon} onOpenTeam={onOpenTeam} />
           ) : (
@@ -773,6 +777,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
               {scoreLine(home, game.home_score, homeWon)}
             </Box>
           )}
+          </PickTarget>
           {/* The series this game belongs to. Postseason baseball is series-shaped and this
               header was not: a best-of-five clincher read as a 4-2 win and nothing else.
               Above the venue because it is the second thing about the game after the score,

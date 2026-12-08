@@ -1,7 +1,8 @@
 import { Suspense, use, useLayoutEffect, useState } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PICK_FADE_MS, PICK_WAIT_MS, PickGhost, canMorph, pickTransition } from '../ui/pickMorph'
+import { PICK_FADE_MS, PICK_WAIT_MS, PickGhost, pickArrive } from '../ui/pickMorph'
+import { canMorph, pickTransition } from '../ui/pickStart'
 
 // jsdom has no view transitions. A startViewTransition that throws is how React tells a browser
 // without them, so with this stub `canMorph` lets a pick through and React commits plainly: the
@@ -112,5 +113,24 @@ describe('a search pick', () => {
     expect(pickTransition(run, { row: row(), id: 'team-LA' })).toBe(false)
     expect(run).not.toHaveBeenCalled()
     expect(container.querySelector('.pick-ghost')).toBeNull()
+  })
+
+  it("hands a game's ghost to the panel that opens a commit later, and lets it go there", async () => {
+    const { container } = render(<Shell />)
+    gate.open()
+    // The navigation lands on its own; the game is found from the address afterward.
+    await act(async () => { pickTransition(() => {}, { row: row(), id: 'game-/wpbl/games/x' }, { handoff: true, panel: true }) })
+    expect(container.querySelector('.pick-ghost')).not.toBeNull()
+    let arrived = false
+    await act(async () => { arrived = pickArrive(() => setPage('team'), 'game-123') })
+    expect(arrived).toBe(true)
+    expect(container.textContent).toContain('Team page')
+    expect(container.querySelector('.pick-ghost')).toBeNull()
+  })
+
+  it('opens a panel as before when no pick is waiting for it', () => {
+    const run = vi.fn()
+    expect(pickArrive(run, 'game-123')).toBe(false)
+    expect(run).not.toHaveBeenCalled()
   })
 })

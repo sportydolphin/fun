@@ -21,10 +21,16 @@
 // and only a pick adds it, so Back, tabs and every other navigation start no view transition at
 // all. Under reduced motion, or where the browser has no view transitions, a pick does exactly what
 // it did before any of this (`pickTransition` returns false and the caller runs its old path).
+//
+// The pick itself (copying the row, starting the transition) is in pickStart.ts, which only the
+// search box imports.
 import { addTransitionType, startTransition, useLayoutEffect, useRef, useState, ViewTransition } from 'react'
-import { prefersReducedMotion } from '../lib/motion'
 
 export const PICK_TYPE = 'search-pick'
+/** A pick that opens the desktop side panel (a player, a game). Its own type because the page area
+ *  must not crossfade under it: named for the crossfade, the page is drawn above every unnamed layer
+ *  while the transition runs, the panel included, and covered it. */
+export const PANEL_PICK_TYPE = 'search-pick-panel'
 
 /** How long a ghost waits for its page before it fades out on its own. Long enough for a page whose
  *  code is already in hand, which is nearly every pick after the first; short enough that a page
@@ -34,9 +40,8 @@ export const PICK_WAIT_MS = 300
 export const PICK_FADE_MS = 120
 
 /** A class only under a pick, 'none' for every other transition. */
-const onPick = (cls: string) => ({ [PICK_TYPE]: cls, default: 'none' })
-const MORPH = onPick('pick-morph')
-const PAGE = onPick('pick-page')
+const MORPH = { [PICK_TYPE]: 'pick-morph', [PANEL_PICK_TYPE]: 'pick-morph', default: 'none' }
+const PAGE = { [PICK_TYPE]: 'pick-page', default: 'none' }
 
 /** A view-transition-name is a CSS ident, and an id is whatever the section keys on. */
 const nameFor = (part: PickPart, id: string) => `pick-${part}-${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
@@ -72,18 +77,11 @@ export function PickPage({ children }: { children: React.ReactElement }) {
   return <ViewTransition update={PAGE} enter="none" exit="none" share="none" default="none">{children}</ViewTransition>
 }
 
-interface GhostPart { part: PickPart; node: HTMLElement; rect: { left: number; top: number; width: number; height: number } }
-interface Ghost { key: number; id: string; parts: GhostPart[]; fading?: boolean }
+export interface GhostPart { part: PickPart; node: HTMLElement; rect: { left: number; top: number; width: number; height: number } }
+export interface Ghost { key: number; id: string; parts: GhostPart[]; fading?: boolean }
 
 let setGhostState: React.Dispatch<React.SetStateAction<Ghost | null>> | null = null
 let ghostKey = 0
-
-/** Whether a pick may move at all: the browser can, and the reader has not asked for less motion. */
-export function canMorph(): boolean {
-  if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function') return false
-  if (document.documentElement.getAttribute('data-reduce-motion') === '1') return false
-  return !prefersReducedMotion()
-}
 
 // When the last pick that moves was made, for `pickCut`.
 let pickedAt = -Infinity
@@ -99,75 +97,42 @@ export function pickCut(): boolean {
   return performance.now() - pickedAt < 1000
 }
 
-/** A row's part, copied as it looks: the copy leaves the list, so the list's styles stop reaching
- *  it and every font and color the text inherited is written onto it. */
-function copyOf(el: HTMLElement): HTMLElement {
-  const copy = el.cloneNode(true) as HTMLElement
-  const from = [el, ...el.querySelectorAll<HTMLElement>('*')]
-  const to = [copy, ...copy.querySelectorAll<HTMLElement>('*')]
-  from.forEach((src, i) => {
-    const cs = getComputedStyle(src)
-    const dst = to[i]
-    for (const p of ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing'] as const) {
-      dst.style.setProperty(p, cs.getPropertyValue(p))
-    }
-    dst.removeAttribute('id')
-    if (dst instanceof HTMLImageElement) dst.removeAttribute('loading')
-  })
-  copy.style.margin = '0'
-  copy.style.whiteSpace = 'nowrap'
-  return copy
-}
+// A ghost handed to the destination (`handoff`), waiting for `pickArrive` to take it.
+let waiting: { key: number; set: React.Dispatch<React.SetStateAction<Ghost | null>> } | null = null
 
-/** The box the text itself takes, not the block holding it: the header's name is sized to its
- *  letters too, and two boxes of different shape morph as a stretch. */
-function textRect(el: HTMLElement): DOMRect {
-  const range = document.createRange()
-  range.selectNodeContents(el)
-  // Not on a Range in every engine (jsdom); the block's box is the fallback.
-  const r = typeof range.getBoundingClientRect === 'function' ? range.getBoundingClientRect() : null
-  return r?.width ? r : el.getBoundingClientRect()
-}
-
-const rectOf = (r: DOMRect) => ({ left: r.left, top: r.top, width: r.width, height: r.height })
-
-function capture(row: Element, id: string): Ghost | null {
-  const badge = row.querySelector<HTMLElement>('[data-pick-badge]')
-  const name = row.querySelector<HTMLElement>('[data-pick-name]')
-  if (!badge || !name) return null
-  return {
-    key: ++ghostKey, id,
-    parts: [
-      { part: 'badge', node: copyOf(badge), rect: rectOf(badge.getBoundingClientRect()) },
-      { part: 'name', node: copyOf(name), rect: rectOf(textRect(name)) },
-    ],
-  }
+/** For pickStart.ts, which opens a pick: the shell's ghost state, which lives here with the ghost.
+ *  Split so the code that copies a row and starts the transition loads with the search box, while
+ *  the shell's first load carries only what a destination needs. */
+export const pickShell = {
+  setGhost: () => setGhostState,
+  nextKey: () => ++ghostKey,
+  isMounted: (id: string) => mounted.has(id),
+  picked: () => { pickedAt = performance.now() },
+  wait: (w: typeof waiting) => { waiting = w },
+  giveUp: (key: number) => { if (waiting?.key === key) waiting = null },
 }
 
 /**
- * Open a pick with motion: `run` (the navigation) inside a transition typed as a pick, and, given
- * the picked row and the destination's id, a ghost of the row that morphs into the destination.
- * Returns false, having done nothing, where a pick must not move; the caller then opens it as before.
+ * The destination of a `handoff` pick opening itself: `run` in a transition typed as a pick, taking
+ * the waiting ghost with it so the two morph. False, having done nothing, when no ghost is waiting
+ * (any open that is not a pick, or one whose ghost already gave up); the caller then opens as before.
+ *
+ * `id` is the destination's own id. The row knew only an address and the destination knows the
+ * thing itself (a game by its id, where the address's slug depends on the schedule it was made
+ * from), so the ghost takes the destination's name first, in a commit of its own, before it leaves.
  */
-export function pickTransition(run: () => void, hero?: { row: Element | null; id: string } | null): boolean {
-  if (!canMorph()) return false
-  const ghost = hero?.row && setGhostState && !mounted.has(hero.id) ? capture(hero.row, hero.id) : null
-  const set = setGhostState
-  pickedAt = performance.now()
-  if (ghost && set) set(ghost)
+export function pickArrive(run: () => void, id: string): boolean {
+  const w = waiting
+  if (!w) return false
+  waiting = null
+  // The destination is already on screen (the same game's panel): two elements may not share a name.
+  if (mounted.has(id)) { w.set(g => (g?.key === w.key ? null : g)); return false }
+  w.set(g => (g?.key === w.key ? { ...g, id } : g))
   startTransition(() => {
-    addTransitionType(PICK_TYPE)
+    addTransitionType(PANEL_PICK_TYPE)
     run()
-    // In the transition, so the ghost leaves in the same commit the header arrives in.
-    if (ghost && set) set(g => (g?.key === ghost.key ? null : g))
+    w.set(g => (g?.key === w.key ? null : g))
   })
-  if (ghost && set) {
-    // Outside it: the page has not come, so the ghost goes without it.
-    window.setTimeout(() => {
-      set(g => (g?.key === ghost.key ? { ...g, fading: true } : g))
-      window.setTimeout(() => set(g => (g?.key === ghost.key ? null : g)), PICK_FADE_MS)
-    }, PICK_WAIT_MS)
-  }
   return true
 }
 

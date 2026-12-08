@@ -10,11 +10,12 @@
 // the leagues comes in through `StatCardContext`: what a header's tooltip says, the color a good
 // number is drawn in, and how high a rank has to be before it is printed.
 
-import React, { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { createContext, isValidElement, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Box, Skeleton, Typography, type Theme } from '@mui/material'
 import { TapTip } from './TapTip'
 import { useEdgeFade } from './edgeFade'
 import { useFitColumns } from './fitColumns'
+import { PickTarget } from './pickMorph'
 import { TAPPABLE, hoverOnly } from './interaction'
 import { chromePx, typePx } from './scale'
 import { TYPE_SCALE } from './card'
@@ -956,7 +957,7 @@ const BAND_INK = { name: '#fff', meta: 'rgba(255,255,255,0.88)', line: 'rgba(255
  * so its body is a scroller, and a scroller takes ownership of a touch before the drag handler can.
  * Only while the band is PINNED above that scroller (see `grab`).
  */
-export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs = 'div', badge, meta, lines, facts, chips, aside, ink = BAND_INK, grab = true }: {
+export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs = 'div', badge, meta, lines, facts, chips, aside, ink = BAND_INK, grab = true, pickId }: {
   bandRef?: (el: HTMLDivElement | null) => void
   /**
    * Be the sheet's grab surface. Off where the band scrolls WITH the content, as the first thing in
@@ -993,6 +994,9 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
   /** Right of the facts, from `md` up: the form strip. */
   aside?: React.ReactNode
   ink?: { name: string; meta: string; line: string }
+  /** The player's id as a search pick names it (`player-<id>`): the photo and name are where a pick
+   *  in the search box lands, morphing from its row (src/ui/pickMorph.tsx). */
+  pickId?: string
 }) {
   return (
     <Box ref={bandRef} data-player-band data-sheet-drag={grab ? '' : undefined} sx={{
@@ -1002,11 +1006,13 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
       borderBottom: `2px solid ${stripe}`,
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, p: { xs: 1.75, sm: 2.25 } }}>
-        {portrait}
+        {pickId && isValidElement(portrait) ? <PickTarget part="badge" id={pickId}>{portrait}</PickTarget> : portrait}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
             <Typography component={nameAs} sx={{ fontSize: { xs: TYPE_SCALE.display, sm: TYPE_SCALE.page }, fontWeight: 800, lineHeight: 1.15, color: ink.name, m: 0 }}>
-              {name}
+              {/* Inline-block, so the box is the letters' and never splits across lines, which a view
+                  transition cannot capture. */}
+              {pickId ? <PickTarget part="name" id={pickId}><span style={{ display: 'inline-block' }}>{name}</span></PickTarget> : name}
             </Typography>
             {badge}
           </Box>

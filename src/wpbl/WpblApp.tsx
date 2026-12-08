@@ -9,6 +9,7 @@ import {
 import { applyLeagueStartTimes } from './startTimes'
 import { chromePx } from './ui'
 import { panelShiftSx, useSidePanelOpen } from '../ui/ModalShell'
+import { pickArrive } from '../ui/pickMorph'
 import { fetchWpblAwardResults } from './awardVotes'
 import { HOME_WIDE_W, STATS_FULL_BLEED_W, GAME_PAGE_W, PLAYER_PAGE_W } from './layoutWidths'
 import { PHONE_COLUMN_W } from '../ui/layoutWidths'
@@ -757,7 +758,10 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     if (!g) return
     // A game arrived at, rather than opened from a row, is the full page. See WpblSnap.gamePage.
     // One opened by a link inside the site is the panel, like a row on the page.
-    openFromLink({ view, team: selectedTeam, game: g, player: inApp ? null : detailPlayer, gamePage: !inApp })
+    const open = () => openFromLink({ view, team: selectedTeam, game: g, player: inApp ? null : detailPlayer, gamePage: !inApp })
+    // A game picked in the search box opens here, a commit after its navigation, so its row's ghost
+    // waits for this open to morph into the panel's header (src/ui/pickMorph.tsx).
+    if (!inApp || !pickArrive(open, `game-${g.id}`)) open()
   }, [games, teams, detailGame, view, selectedTeam, detailPlayer, openFromLink, linkTick])
 
   // Open the player named by the URL, once the roster is available. Two spellings: the
