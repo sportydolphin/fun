@@ -76,6 +76,17 @@ describe('steals', () => {
     expect(stealRunners(p)).toEqual(['Rae Runner'])
   })
 
+  it("reads a steal the feed wrote on the plate appearance's row", () => {
+    // 2026: "Maïka Dumais walked (3-1 BBBKB); Raine Padgham stole second." went to nobody.
+    const p = play({
+      event_type: 'walk', first_base: 'Rae Runner',
+      narrative: 'Bea Batter walked (3-1 BBBKB); Rae Runner stole second.',
+    })
+    const [e] = baserunningEvents([p], games, table, idOf)
+    expect(e).toMatchObject({ runner: 'Rae Runner', kind: 'sb' })
+    expect(e.value).toBeCloseTo(RE(0, 2) - RE(0, 1), 10)
+  })
+
   it('does not hand the runner the base the catcher threw away', () => {
     const clean = play({
       event_type: 'stolen_base', pitch_sequence: null, first_base: 'Rae Runner',

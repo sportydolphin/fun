@@ -65,6 +65,9 @@ keeps the raw figure, as in FanGraphs. Pickoffs stay in, where FanGraphs' wSB ha
 caught stealing: a pickoff here is a runner's decision priced on the same table, and this league
 has too few of them to give them a line of their own.
 
+A steal is read from every row it appears on, not just the steal rows: "Padgham stole 2nd" can sit
+inside a walk or a strikeout, and until Dec 2026 those steals counted for nobody, runner or catcher.
+
 ## Fielding
 
 A play row names a position ("error by ss") and never a player, so the first job is knowing who
@@ -81,7 +84,7 @@ actually played at each position**, and every rate below is per out at the posit
 | Errors | What each error cost against the play made cleanly | The average at the position, per out |
 | Double plays | What the second out was worth against a single out | The average at the position, per out |
 | Outfield arm | Extra bases runners took on balls hit to the outfielder | The average at the position, per runner chance |
-| Catcher arm | Steal attempts, priced like the runner's, sign flipped, without a caught stealing whose throw started at the pitcher | The league's average attempt |
+| Catcher arm | Steal attempts, priced like the runner's, sign flipped. The count is MLB's, so a runner the pitcher catches stealing is a CS for the catcher too; the runs leave that one out, since the catcher never threw | The league's average attempt |
 | Catcher blocking | Wild pitches and passed balls, priced on the state they changed | The league's rate per pitch caught |
 
 **Range is a zone rating, not a tracking one.** The zone comes from the scorer's words
@@ -153,6 +156,15 @@ has its own boards on Run value, by side or both ways together, beside the win-p
 that explains it. It is kept off the Overall leader cards, where beside WAR it read as a rival
 total rather than a different question.
 
+## The playoffs
+
+Three or four playoff games are far too few to set a league's own averages, so the playoffs are
+priced at the regular season's: the same run-expectancy table, the same weights, steal rate,
+double-play rate, zone out rates and catcher's average attempt, the same runs per win and
+replacement level. Only the credit comes from playoff games. The league adjustment is the regular
+season's per plate appearance, so the playoffs do not sum to zero the way a season does. The
+Stats tab's Overall side shows Regular season, Playoffs or Both, where Both adds the two.
+
 ## What it does not do, and why
 
 - **No park factors.** One season of four teams cannot separate a park from the teams that play in
@@ -164,7 +176,6 @@ total rather than a different question.
   strike's location cannot be known.
 - **Plays the log cannot place are left out**, not guessed: a ball with no direction in its words
   (8 of 1,378 in 2026), and a position nobody can be shown to have held (about 1% of outs).
-- **Regular season only**, like every season total on the section.
 
 ## Checking it
 

@@ -100,8 +100,8 @@ export function buildWpblBoard(i: WpblBoardInput): WpblBoard {
   const wWeights = current ? i.env!.woba_weights : values ? wobaWeights(values) : null
   const fWeights = current ? i.env!.fip_weights : values ? fipWeights(values) : null
   const scope = i.scope ?? 'regular'
-  const value = plays?.length && scope === 'regular'
-    ? new Map(playerValueSeasons(plays, games, i.players, lines).seasons.map(s => [s.player.id, s.totals]))
+  const value = plays?.length
+    ? new Map(playerValueSeasons(plays, games, i.players, lines, scope).seasons.map(s => [s.player.id, s.totals]))
     : null
   // Batted balls, the pitch mix and inherited runners, from the same plays and the same count as the
   // stored rows (derive/playCounts.ts); without the plays they stay null, which ranks nobody rather
@@ -129,7 +129,7 @@ export function storedWpblBoard(i: Omit<WpblBoardInput, 'lines' | 'env' | 'plays
     pitching: new Map(stored.pitching(scope).map(s => [s.player.id, s.totals])),
     league: stored.league(scope),
     wWeights: stored.weights.woba, fWeights: stored.weights.fip,
-    value: scope === 'regular' ? new Map(stored.value.map(s => [s.player.id, s.totals])) : null,
+    value: new Map(stored.value(scope).map(s => [s.player.id, s.totals])),
     clubs: stored.clubs,
   })
 }

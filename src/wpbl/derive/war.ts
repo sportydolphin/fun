@@ -2,11 +2,11 @@ import {
   aggregateBatting, aggregatePitching, sumBatting, sumPitching, plateAppearances, fip, fipConstant,
   ERA_BASIS_CANONICAL,
 } from '../stats'
-import { countsInStandings } from '../../league/season'
+import { countsInStandings, type SeasonScope } from '../../league/season'
 import { wobaWeights, fipWeights, wobaContext, woba, isInfieldFly } from './linearWeights'
 import { doublePlayWorth, readDoublePlay, type FieldPosition, type FieldingLedger } from './fielding'
 import type { CatcherArmLine } from './catching'
-import { baserunningRuns, timesOnFirst, type BaserunningLine, type BaserunningRuns } from './baserunning'
+import { baserunningRuns, stealRate, timesOnFirst, type BaserunningLine, type BaserunningRuns } from './baserunning'
 import type { PlayRunValue, ReTable } from './runExpectancy'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer } from '../types'
 
@@ -39,7 +39,8 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer } from '..
  * scored about 7.9 a team a game in 2026 against MLB's 4.5, so a win cost about 14 runs here
  * against MLB's 10. Pythagenpat's exponent, differentiated at .500, gives it exactly.
  *
- * REGULAR SEASON ONLY, like every engine it reads.
+ * REGULAR SEASON BY DEFAULT. A playoff slice (`WarInput.slice`) is priced at the regular season's
+ * rates, so its WAR is in the same units and "Both" is the two added.
  */
 
 /** FanGraphs' positional adjustments, runs per 162 games (1,458 innings) at the position. */
@@ -121,29 +122,28 @@ export interface WarInput {
 
 /** BsR for a season: `baserunningRuns` over the season's hitters. `batting` is the season's
  *  lines; the schedule keeps the postseason out, as in every aggregate. `gdp` is
- *  `doublePlayRuns`; WAR leaves it out here and adds it to every line it keys, the roster's or not. */
+ *  `doublePlayRuns`; WAR leaves it out here and adds it to every line it keys, the roster's or not.
+ *  A playoff `slice` takes its hitters from the playoffs and the steal rate from the regular season. */
 export function centeredBaserunning(
   runners: readonly BaserunningLine<WpblPlayer>[],
   players: WpblPlayer[],
   batting: WpblBattingLine[],
   games: WpblGame[],
   gdp?: ReadonlyMap<string, number>,
+  slice?: { scope: SeasonScope; rate: number },
 ): BaserunningRuns<WpblPlayer>[] {
   // The team of the player's last line in the season, for a row with no runner event to take it from.
   const club = new Map<string, string>()
   for (const l of batting) if (l.team_id) club.set(l.player_id, l.team_id)
-  const hitters = aggregateBatting(players, batting, games, 'regular')
+  const hitters = aggregateBatting(players, batting, games, slice?.scope ?? 'regular')
     .map(s => ({ player: s.player, onFirst: timesOnFirst(s.totals), teamId: club.get(s.player.id) ?? null }))
-  return baserunningRuns([...runners], hitters, timesOnFirst(sumBatting(batting, games, 'regular')), gdp)
+  return baserunningRuns([...runners], hitters, timesOnFirst(sumBatting(batting, games, 'regular')), gdp, slice?.rate)
 }
 
-/**
- * Runs per batter on double plays hit into, against the league's rate (FanGraphs' wGDP), the third
- * part of BsR. A chance is a plate appearance with a runner on first and fewer than two out; a
- * double play hit into costs what `doublePlayWorth` says the second out was worth, on average.
- * Keyed by the play's batter id, every one of them, as WAR has always counted them.
- */
-export function doublePlayRuns(values: readonly PlayRunValue[], table: ReTable): Map<string, number> {
+/** The league's double plays hit into: the rate per chance and what the second out costs. */
+export interface DoublePlayRate { rate: number; cost: number }
+
+function doublePlayChances(values: readonly PlayRunValue[], table: ReTable) {
   const chances = new Map<string, { opp: number; gidp: number }>()
   let opp = 0, gidp = 0, worth = 0
   for (const v of values) {
@@ -158,29 +158,165 @@ export function doublePlayRuns(values: readonly PlayRunValue[], table: ReTable):
     }
     chances.set(p.batter_id, c)
   }
+  return { chances, league: opp > 0 && gidp > 0 ? { rate: gidp / opp, cost: worth / gidp } : null }
+}
+
+/** The league's rate, off the plays that set it (`doublePlayRuns`). */
+export function doublePlayRate(values: readonly PlayRunValue[], table: ReTable): DoublePlayRate | null {
+  return doublePlayChances(values, table).league
+}
+
+/**
+ * Runs per batter on double plays hit into, against the league's rate (FanGraphs' wGDP), the third
+ * part of BsR. A chance is a plate appearance with a runner on first and fewer than two out; a
+ * double play hit into costs what `doublePlayWorth` says the second out was worth, on average.
+ * Keyed by the play's batter id, every one of them, as WAR has always counted them. `league` is
+ * the plays' own rate unless a slice hands in the regular season's.
+ */
+export function doublePlayRuns(
+  values: readonly PlayRunValue[], table: ReTable, league?: DoublePlayRate | null,
+): Map<string, number> {
+  const own = doublePlayChances(values, table)
+  const lg = league === undefined ? own.league : league
   const out = new Map<string, number>()
-  if (opp > 0 && gidp > 0) {
-    const rate = gidp / opp, cost = worth / gidp
-    for (const [id, c] of chances) out.set(id, (rate * c.opp - c.gidp) * cost)
-  }
+  if (lg) for (const [id, c] of own.chances) out.set(id, (lg.rate * c.opp - c.gidp) * lg.cost)
   return out
 }
 
+/**
+ * The league a season's WAR is measured against: every rate a line is priced at. Fit to the
+ * regular season and kept, so a playoff slice is priced at the same rates and its WAR is in the
+ * same units. Re-fit to eight playoff games, the averages would be four teams' worth of noise, and
+ * a hitter's playoff wRAA would be measured against a league made of the hitters they faced.
+ */
+export interface WarRates {
+  rpw: number
+  runsPerOut: number
+  runsPerPa: number
+  teamGames: number
+  totalWar: number
+  wW: ReturnType<typeof wobaWeights>
+  wCtx: ReturnType<typeof wobaContext>
+  fW: ReturnType<typeof fipWeights>
+  fC: number | null
+  lgEra: number | null
+  /** Per position: outs, and the error, double-play and arm runs over them, to center each cell on. */
+  perPos: Map<FieldPosition, { outs: number; err: number; dp: number; arm: number; chances: number }>
+  /** Wild-pitch and passed-ball runs per pitch caught. */
+  blockRate: number
+  /** Steal runs per time on first (`stealRate`), and the double plays' rate (`doublePlayRate`). */
+  steal: number
+  gdp: DoublePlayRate | null
+  /** The league adjustment and the replacement runs, per plate appearance and per out pitched. */
+  lgAdjPerPa: number
+  repPerPa: number
+  repPerOut: number
+}
+
+export interface WarSeason {
+  lines: Map<string, WarLine>
+  /** The constants this season was measured with, for the methodology note and the tests. */
+  context: { runsPerWin: number; teamGames: number; totalWar: number; runsPerOut: number; runsPerPa: number }
+  /** Every rate, for a playoff slice to be priced at (`WarInput.league`). */
+  rates: WarRates
+}
+
+export interface WarInput {
+  values: readonly PlayRunValue[]
+  table: ReTable
+  games: WpblGame[]
+  players: WpblPlayer[]
+  batting: WpblBattingLine[]
+  pitching: WpblPitchingLine[]
+  /** The runners, from `baserunningLeaders`, raw: `centeredBaserunning` centers the steals. */
+  baserunning: readonly BaserunningLine<WpblPlayer>[]
+  ledger: FieldingLedger
+  arm: readonly CatcherArmLine<unknown>[]
+  /** A slice priced at a season's rates rather than fit to itself: the playoffs, at the regular
+   *  season's. `values`, `baserunning`, `ledger` and `arm` are then the slice's own; `batting` and
+   *  `pitching` may be every line, cut here by `scope`. */
+  slice?: { scope: SeasonScope; league: WarRates }
+}
+
 export function warSeason(input: WarInput): WarSeason | null {
+  const { values, table, games, batting, pitching, baserunning, ledger } = input
+  const scope = input.slice?.scope ?? 'regular'
+  let rates = input.slice?.league
+  if (!rates) {
+    const regular = games.filter(g => g.status === 'final' && countsInStandings(g))
+    if (regular.length === 0) return null
+    const teamGames = regular.length * 2
+    const lgRuns = regular.reduce((n, g) => n + (g.home_score ?? 0) + (g.away_score ?? 0), 0)
+    const rpw = runsPerWin(lgRuns / teamGames)
+
+    const lgBat = sumBatting(batting, games, 'regular')
+    const lgPit = sumPitching(pitching, games, 'regular')
+    const lgPa = plateAppearances(lgBat)
+    if (lgPa === 0 || lgPit.outs === 0) return null
+
+    // FanGraphs' WAR runs on ifFIP, which counts an infield fly as a strikeout, so the weights here
+    // pool the two and the constant is rebuilt with the league's infield flies in it. The FIP column
+    // on the Pitching side stays plain FIP, as FanGraphs' does.
+    let lgIff = 0
+    for (const v of values) if (v.play.pitch_sequence && v.play.pitcher_id && isInfieldFly(v.play)) lgIff++
+    const wW = wobaWeights(values as PlayRunValue[])
+    const fW = fipWeights(values as PlayRunValue[], { infieldFlies: true })
+
+    // Errors and double plays per out at the position; outfield arms per runner chance, since a
+    // corner outfielder sees fewer runners going first to third than a center fielder does.
+    const perPos: WarRates['perPos'] = new Map()
+    let pitches = 0, blockRuns = 0
+    for (const c of ledger.cells) {
+      const s = perPos.get(c.pos) ?? { outs: 0, err: 0, dp: 0, arm: 0, chances: 0 }
+      s.outs += c.outs; s.err += c.errRuns; s.dp += c.dpRuns; s.arm += c.armRuns; s.chances += c.armChances
+      perPos.set(c.pos, s)
+      if (c.pos === 'c') { pitches += c.pitches; blockRuns += c.wpPbRuns }
+    }
+
+    const totalWar = WAR_PER_TEAM_GAME * teamGames
+    rates = {
+      rpw, teamGames, totalWar,
+      runsPerOut: lgPit.r / lgPit.outs,
+      runsPerPa: lgPit.r / lgPa,
+      wW, wCtx: wobaContext(lgBat, wW),
+      fW, fC: fipConstant({ ...lgPit, so: lgPit.so + lgIff }, fW), lgEra: lgPit.era,
+      perPos, blockRate: pitches > 0 ? blockRuns / pitches : 0,
+      steal: stealRate(baserunning, timesOnFirst(lgBat)),
+      gdp: doublePlayRate(values, table),
+      // Set below, from this season's own lines: what makes the four run parts sum to zero.
+      lgAdjPerPa: 0,
+      repPerPa: (POSITION_SHARE * totalWar * rpw) / lgPa,
+      repPerOut: ((1 - POSITION_SHARE) * totalWar * rpw) / lgPit.outs,
+    }
+  }
+  const r = rates
+  const lines = priceLines(input, r, scope)
+
+  // ── League adjustment and replacement ─────────────────────────────────────────
+  if (!input.slice) {
+    let sum = 0, pa = 0
+    for (const l of lines.values()) { sum += l.bat + l.bsr + l.fld + l.pos; pa += l.pa }
+    r.lgAdjPerPa = pa > 0 ? -sum / pa : 0
+  }
+  for (const l of lines.values()) {
+    l.lgAdj = r.lgAdjPerPa * l.pa
+    l.repBat = r.repPerPa * l.pa
+    l.repPit = r.repPerOut * l.outs
+    l.batWar = (l.bat + l.bsr + l.fld - l.fldP + l.pos + l.lgAdj + l.repBat) / r.rpw
+    l.pitWar = (l.pit + l.fldP + l.repPit) / r.rpw
+    l.war = l.batWar + l.pitWar
+  }
+
+  return {
+    lines,
+    context: { runsPerWin: r.rpw, teamGames: r.teamGames, totalWar: r.totalWar, runsPerOut: r.runsPerOut, runsPerPa: r.runsPerPa },
+    rates: r,
+  }
+}
+
+/** Every line's runs, at `r`, over `scope`: all of WAR but the league adjustment and replacement. */
+function priceLines(input: WarInput, r: WarRates, scope: SeasonScope): Map<string, WarLine> {
   const { values, table, games, players, batting, pitching, baserunning, ledger, arm } = input
-  const regular = games.filter(g => g.status === 'final' && countsInStandings(g))
-  if (regular.length === 0) return null
-  const teamGames = regular.length * 2
-  const lgRuns = regular.reduce((n, g) => n + (g.home_score ?? 0) + (g.away_score ?? 0), 0)
-  const rpw = runsPerWin(lgRuns / teamGames)
-
-  const lgBat = sumBatting(batting, games, 'regular')
-  const lgPit = sumPitching(pitching, games, 'regular')
-  const lgPa = plateAppearances(lgBat)
-  if (lgPa === 0 || lgPit.outs === 0) return null
-  const runsPerOut = lgPit.r / lgPit.outs
-  const runsPerPa = lgPit.r / lgPa
-
   const lines = new Map<string, WarLine>()
   const line = (id: string) => {
     let l = lines.get(id)
@@ -194,54 +330,41 @@ export function warSeason(input: WarInput): WarSeason | null {
   }
 
   // ── Batting: wRAA ──────────────────────────────────────────────────────────────
-  const wW = wobaWeights(values as PlayRunValue[])
-  const wCtx = wobaContext(lgBat, wW)
-  for (const s of aggregateBatting(players, batting, games, 'regular')) {
+  for (const s of aggregateBatting(players, batting, games, scope)) {
     const pa = plateAppearances(s.totals)
     if (pa === 0) continue
     const l = line(s.player.id)
     l.pa = pa
-    const w = woba(s.totals, wW, wCtx)
-    if (w != null && wCtx) l.bat = ((w - wCtx.lgWoba) / wCtx.scale) * pa
+    const w = woba(s.totals, r.wW, r.wCtx)
+    if (w != null && r.wCtx) l.bat = ((w - r.wCtx.lgWoba) / r.wCtx.scale) * pa
   }
 
   // ── Baserunning, and double plays hit into ────────────────────────────────────
   // BsR, from `baserunningRuns` (baserunning.ts), which says why the steals are centered, then the
   // double plays. The same two calls Run value's bases board makes, so the column and the board
   // are one number.
-  for (const b of centeredBaserunning(baserunning, players, batting, games)) {
+  for (const b of centeredBaserunning(baserunning, players, batting, games, undefined, { scope, rate: r.steal })) {
     if (b.player) line(b.player.id).bsr += b.bsr
   }
-  for (const [id, g] of doublePlayRuns(values, table)) {
+  for (const [id, g] of doublePlayRuns(values, table, r.gdp)) {
     const l = line(id)
     l.gdp = g
     l.bsr += g
   }
 
   // ── Fielding, centered per position per out ────────────────────────────────────
-  // Errors and double plays per out at the position; outfield arms per runner chance, since a
-  // corner outfielder sees fewer runners going first to third than a center fielder does.
-  const perPos = new Map<FieldPosition, { outs: number; err: number; dp: number; arm: number; chances: number }>()
-  let pitches = 0, blockRuns = 0
   for (const c of ledger.cells) {
-    const s = perPos.get(c.pos) ?? { outs: 0, err: 0, dp: 0, arm: 0, chances: 0 }
-    s.outs += c.outs; s.err += c.errRuns; s.dp += c.dpRuns; s.arm += c.armRuns; s.chances += c.armChances
-    perPos.set(c.pos, s)
-    if (c.pos === 'c') { pitches += c.pitches; blockRuns += c.wpPbRuns }
-  }
-  const blockRate = pitches > 0 ? blockRuns / pitches : 0
-  for (const c of ledger.cells) {
-    const s = perPos.get(c.pos)!
+    const s = r.perPos.get(c.pos)
     const l = line(c.playerId)
-    const share = s.outs > 0 ? c.outs / s.outs : 0
-    const err = c.errRuns - s.err * share, dp = c.dpRuns - s.dp * share
+    const share = s && s.outs > 0 ? c.outs / s.outs : 0
+    const err = c.errRuns - (s?.err ?? 0) * share, dp = c.dpRuns - (s?.dp ?? 0) * share
     l.err += err
     l.dp += dp
     l.rng += c.rangeRuns
     if (c.pos === 'p') l.fldP += err + dp + c.rangeRuns
-    l.ofArm += c.armRuns - (s.chances > 0 ? (s.arm * c.armChances) / s.chances : 0)
-    if (c.pos === 'c') l.cBlk += blockRate * c.pitches - c.wpPbRuns
-    l.pos += (POSITIONAL_RUNS_MLB[c.pos] / MLB_OUTS_PER_SEASON) * (runsPerOut / MLB_RUNS_PER_OUT) * c.outs
+    l.ofArm += c.armRuns - (s && s.chances > 0 ? (s.arm * c.armChances) / s.chances : 0)
+    if (c.pos === 'c') l.cBlk += r.blockRate * c.pitches - c.wpPbRuns
+    l.pos += (POSITIONAL_RUNS_MLB[c.pos] / MLB_OUTS_PER_SEASON) * (r.runsPerOut / MLB_RUNS_PER_OUT) * c.outs
   }
   for (const a of arm) line(a.playerId).cArm += a.runs
 
@@ -259,45 +382,24 @@ export function warSeason(input: WarInput): WarSeason | null {
     }
   }
   for (const [id, n] of dhPa) {
-    line(id).pos += (POSITIONAL_RUNS_MLB.dh / MLB_DH_PA) * (runsPerPa / MLB_RUNS_PER_PA) * n
+    line(id).pos += (POSITIONAL_RUNS_MLB.dh / MLB_DH_PA) * (r.runsPerPa / MLB_RUNS_PER_PA) * n
   }
 
   // ── Pitching: ifFIP against the league ────────────────────────────────────────
-  // FanGraphs' WAR runs on ifFIP, which counts an infield fly as a strikeout, so the weights here
-  // pool the two and the constant is rebuilt with the league's infield flies in it. The FIP column
-  // on the Pitching side stays plain FIP, as FanGraphs' does.
   const iff = new Map<string, number>()
-  let lgIff = 0
   for (const v of values) {
     const id = v.play.pitcher_id
     if (!v.play.pitch_sequence || !id || !isInfieldFly(v.play)) continue
-    iff.set(id, (iff.get(id) ?? 0) + 1); lgIff++
+    iff.set(id, (iff.get(id) ?? 0) + 1)
   }
-  const fW = fipWeights(values as PlayRunValue[], { infieldFlies: true })
-  const fC = fipConstant({ ...lgPit, so: lgPit.so + lgIff }, fW)
-  for (const s of aggregatePitching(players, pitching, games, 'regular')) {
+  for (const s of aggregatePitching(players, pitching, games, scope)) {
     if (s.totals.outs === 0) continue
     const l = line(s.player.id)
     l.outs = s.totals.outs
-    const f = fip({ ...s.totals, so: s.totals.so + (iff.get(s.player.id) ?? 0) }, fW, fC)
-    if (f != null && lgPit.era != null) l.pit = (lgPit.era - f) * (s.totals.outs / 3) / ERA_BASIS_CANONICAL
+    const f = fip({ ...s.totals, so: s.totals.so + (iff.get(s.player.id) ?? 0) }, r.fW, r.fC)
+    if (f != null && r.lgEra != null) l.pit = (r.lgEra - f) * (s.totals.outs / 3) / ERA_BASIS_CANONICAL
   }
 
-  // ── League adjustment and replacement ─────────────────────────────────────────
   for (const l of lines.values()) l.fld = l.rng + l.err + l.dp + l.ofArm + l.cArm + l.cBlk
-  let sum = 0, pa = 0
-  for (const l of lines.values()) { sum += l.bat + l.bsr + l.fld + l.pos; pa += l.pa }
-  const totalWar = WAR_PER_TEAM_GAME * teamGames
-  const repPerPa = (POSITION_SHARE * totalWar * rpw) / lgPa
-  const repPerOut = ((1 - POSITION_SHARE) * totalWar * rpw) / lgPit.outs
-  for (const l of lines.values()) {
-    l.lgAdj = pa > 0 ? (-sum * l.pa) / pa : 0
-    l.repBat = repPerPa * l.pa
-    l.repPit = repPerOut * l.outs
-    l.batWar = (l.bat + l.bsr + l.fld - l.fldP + l.pos + l.lgAdj + l.repBat) / rpw
-    l.pitWar = (l.pit + l.fldP + l.repPit) / rpw
-    l.war = l.batWar + l.pitWar
-  }
-
-  return { lines, context: { runsPerWin: rpw, teamGames, totalWar, runsPerOut, runsPerPa } }
+  return lines
 }

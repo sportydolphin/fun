@@ -237,7 +237,7 @@ flowchart LR
   the WAR rows, the earned runs behind each catcher's CERA (`catcherEra` in `derive/playerValue.ts`). Version 11 adds `situ`
   ([`derive/situational.ts`](src/wpbl/derive/situational.ts)): plate appearances with runners in scoring
   position, the runner on third with less than two outs, and two-out RBI, behind the Hitting table's
-  Situational view; the Teams board sums the same counts by batting team. The Players and Leaders boards' Last 5 / Last 10 games (`?games=last5`,
+  Situational view; the Teams board sums the same counts by batting team. Version 12 stores `value` on the postseason row too: playoff WAR, CS and the rest, priced at the regular season's rates ([docs/WAR.md](docs/WAR.md#the-playoffs)). The Players and Leaders boards' Last 5 / Last 10 games (`?games=last5`,
   [`derive/recent.ts`](src/wpbl/derive/recent.ts)) always take the lines path, with `keep` cutting the
   counts to each player's own games.
   **Who stood where** (Dec 4, 2026): `defenseIndex` in [`derive/fielding.ts`](src/wpbl/derive/fielding.ts)

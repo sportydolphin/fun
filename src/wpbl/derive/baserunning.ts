@@ -48,7 +48,9 @@ import type { WpblRunValuePlay } from '../types'
  * NOT COUNTED: the batter taking an extra base on their own hit (already in the hit's value),
  * advancing on a ground ball (a force decides most of those), and anything on a wild pitch.
  *
- * REGULAR SEASON ONLY, like every season total on the section (CLAUDE.md).
+ * REGULAR SEASON ONLY unless a caller hands in a schedule that counts the playoffs, as the playoff
+ * slice of WAR does; its `pool` then keeps the regular season's runners as the average every chance
+ * is measured against (derive/playerValue.ts).
  */
 
 export type RunnerKind = 'sb' | 'cs' | 'pickoff' | 'extra' | 'held' | 'out_advancing'
@@ -160,23 +162,26 @@ function re(table: ReTable, outs: number, mask: number): number | null {
   return outs >= 3 ? 0 : reOf(table, outs, mask as 0)
 }
 
-const STEAL_EVENTS = new Set(['stolen_base', 'caught_stealing'])
-
 /** A runner thrown out on a throw from behind the plate: "out at second c to 2b". */
 export const CATCHER_THROW = /out at \w+ c to /i
 
 type Steps = ReturnType<typeof runnerSteps>
 
-function stealAttemptsOf(steps: Steps, event: string) {
-  const attempts = [...steps].filter(([, s]) => s.step.steal || s.step.caught || s.step.pickoff)
-  return attempts.length > 0 && (STEAL_EVENTS.has(event) || attempts.some(([, s]) => s.step.pickoff))
-    ? attempts : []
+// ANY ROW, NOT ONLY A STEAL'S OWN. The feed writes a steal during a plate appearance on the plate
+// appearance's row when the plate appearance ended on that pitch: "Maïka Dumais walked (3-1 BBBKB);
+// Raine Padgham stole second." Read only off `stolen_base` and `caught_stealing` rows, two of 2026's
+// steals went to nobody, one of them against Denae Benites, so her attempts read 16 against the box
+// score's 17. A clause only opens with "stole" or carries "caught stealing" or "picked off" when it
+// is one, so no other row reads as an attempt.
+function stealAttemptsOf(steps: Steps) {
+  return [...steps].filter(([, s]) => s.step.steal || s.step.caught || s.step.pickoff)
 }
 
 /** The runners a row is a steal attempt or a pickoff BY, for a surface that credits the row
- *  itself rather than pricing the decision (wins added). Empty for any other row. */
+ *  itself rather than pricing the decision (wins added). Empty for any other row. Wins added asks
+ *  only of rows with no pitches, so a steal written on a walk's row stays the walk's there. */
 export function stealRunners(p: WpblRunValuePlay): string[] {
-  return stealAttemptsOf(runnerSteps(p), p.event_type ?? '').map(([, s]) => s.name)
+  return stealAttemptsOf(runnerSteps(p)).map(([, s]) => s.name)
 }
 
 /** The usual base for a runner on `from` on this kind of play, and where the batter ends up.
@@ -200,6 +205,9 @@ export function baserunningEvents(
   games: Parameters<typeof countsInStandings>[0][],
   table: ReTable,
   idOf: (gameId: string, teamId: string, name: string) => string | null,
+  /** The games whose chances set each spot's average (`center`); every game handed in by default.
+   *  The playoffs are measured against the regular season's runners (derive/playerValue.ts). */
+  pool?: (gameId: string) => boolean,
 ): RunnerEvent[] {
   const skip = new Set(games.filter(g => !countsInStandings(g)).map(g => g.id))
   const out: RunnerEvent[] = []
@@ -220,7 +228,7 @@ export function baserunningEvents(
     })
 
     // ── Steal attempts and pickoffs ────────────────────────────────────────────
-    const attempts = stealAttemptsOf(steps, event)
+    const attempts = stealAttemptsOf(steps)
     if (attempts.length > 0) {
       const before = on.reduce((m, [b]) => m | bit(b), 0)
       let mask = before, outs = p.outs, runs = 0
@@ -277,7 +285,7 @@ export function baserunningEvents(
       }
     }
   }
-  center(chances)
+  center(chances, pool)
   return out
 }
 
@@ -293,15 +301,16 @@ export function baserunningEvents(
  * take is worth about nothing; holding where most go costs a little; and each spot sums to zero
  * across the league, so the board ranks runners against each other rather than paying them all.
  */
-function center(chances: { e: RunnerEvent; spot: string }[]): void {
+function center(chances: { e: RunnerEvent; spot: string }[], pool?: (gameId: string) => boolean): void {
   const sum = new Map<string, { n: number; v: number }>()
   for (const { e, spot } of chances) {
+    if (pool && !pool(e.game_id)) continue
     const s = sum.get(spot) ?? { n: 0, v: 0 }
     s.n++; s.v += e.value; sum.set(spot, s)
   }
   for (const { e, spot } of chances) {
-    const s = sum.get(spot)!
-    e.value -= s.v / s.n
+    const s = sum.get(spot)
+    if (s) e.value -= s.v / s.n
   }
 }
 
@@ -368,6 +377,13 @@ export function timesOnFirst(t: { h: number; doubles: number; triples: number; h
   return t.h - t.doubles - t.triples - t.hr + t.bb + t.hbp - t.ibb
 }
 
+/** The league's steal runs per time on first: what `baserunningRuns` charges every time on first. */
+export function stealRate(runners: readonly BaserunningLine<unknown>[], lgOnFirst: number): number {
+  let lgSteal = 0
+  for (const r of runners) if (r.player) lgSteal += r.stealRuns
+  return lgOnFirst > 0 ? lgSteal / lgOnFirst : 0
+}
+
 export interface BaserunningRuns<P> extends BaserunningLine<P> {
   /** Times on first, the steal chances this player was charged the league's rate for. */
   onFirst: number
@@ -402,10 +418,10 @@ export function baserunningRuns<P extends { id: string; name: string }>(
   lgOnFirst: number,
   /** Double-play runs by player id; a player it leaves out has none. */
   gdp?: ReadonlyMap<string, number>,
+  /** The league's steal runs per time on first, when the runners handed in are not the league that
+   *  sets it: a playoff slice is charged the regular season's rate (`stealRate`). */
+  rate = stealRate(runners, lgOnFirst),
 ): BaserunningRuns<P>[] {
-  let lgSteal = 0
-  for (const r of runners) if (r.player) lgSteal += r.stealRuns
-  const rate = lgOnFirst > 0 ? lgSteal / lgOnFirst : 0
   const onFirst = new Map(hitters.map(h => [h.player.id, h.onFirst]))
   const rows: BaserunningRuns<P>[] = []
   const seen = new Set<string>()

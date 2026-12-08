@@ -166,7 +166,7 @@ export interface PlayerTableInput {
 /** Every hitter's or pitcher's regular season, from the stored rows. */
 export function playerTable(side: 'hitting' | 'pitching', i: PlayerTableInput): VisualTable {
   const qual = wpblQualifiers(i.teams, gamesInSeason(i.schedule, i.season))
-  const value = new Map(i.view.value.map(v => [v.player.id, v.totals]))
+  const value = new Map(i.view.value('regular').map(v => [v.player.id, v.totals]))
   const league = i.view.league('regular')
   const row = (p: WpblPlayer, values: Record<string, number | null>, qualified: boolean): VisualRow => {
     const v = value.get(p.id)

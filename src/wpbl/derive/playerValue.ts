@@ -4,10 +4,10 @@ import { leverageLines, leverageModel } from './leverage'
 import { baserunningEvents, baserunningLeaders, runnerIds } from './baserunning'
 import { catcherArmLeaders, catcherIndex } from './catching'
 import { defenseIndex, fieldingLedger, type FieldPosition } from './fielding'
-import { warSeason, type WarSeason } from './war'
+import { warSeason, type WarRates, type WarSeason } from './war'
 import { inheritedRunners } from './inherited'
 import { runsOnPlay } from './playByPlay'
-import { countsInStandings } from '../../league/season'
+import { countsInStandings, postseasonGameIds, type SeasonScope } from '../../league/season'
 import { ERA_BASIS_CANONICAL } from '../stats'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
@@ -24,8 +24,8 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunVa
  * who moved games when they were close. The two disagree exactly where clutch is argued about.
  *
  * NO ENGINE OF ITS OWN BEYOND WAR'S. Every input is a function the Run value board or the Stats
- * table already calls, so a number here and the same number there cannot disagree. REGULAR SEASON
- * ONLY, because every one of those engines is.
+ * table already calls, so a number here and the same number there cannot disagree. The playoffs
+ * are a slice of their own, priced at the regular season's rates (`playerValueSeasons`).
  */
 export interface WpblValueTotals {
   /** Plate appearances, and outs pitched: the two samples, for the tiebreak and the sublabel. */
@@ -120,26 +120,89 @@ export interface PlayerValueResult {
   context: WarSeason['context'] | null
 }
 
+/**
+ * Every player's WAR and the rest, over one slice of the season.
+ *
+ * THE PLAYOFFS ARE PRICED AT THE REGULAR SEASON'S RATES. Each part of WAR is measured against a
+ * league average (wOBA's weights, a position's error rate, the steal break-even, replacement), and
+ * a playoff league is eight games among four teams, so it is fit to the regular season and the
+ * playoff plays are priced against it (`WarRates`). That keeps a playoff WAR in the same units as
+ * the season's, which is how FanGraphs prints a postseason WAR, and makes "Both" the two added. The
+ * win and leverage models are the regular season's for the same reason.
+ */
 export function playerValueSeasons(
   plays: WpblRunValuePlay[],
   games: WpblGame[],
   players: WpblPlayer[],
   lines: { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] },
+  scope: SeasonScope = 'regular',
 ): PlayerValueResult {
   if (plays.length === 0) return { seasons: [], context: null }
-  const rvGames = games as RunValueGame[]
-  const table = buildRunExpectancy(plays, rvGames)
-  const values = playRunValues(plays, rvGames, table)
-  const idOf = runnerIds(plays, players)
+  const regular = valueSlice(plays, games, players, lines, null)
+  if (scope === 'regular' || !regular.rates) return regular
+  const post = valueSlice(plays, games, players, lines, regular.rates)
+  if (scope === 'postseason') return post
+  const byId = new Map(regular.seasons.map(s => [s.player.id, s]))
+  for (const s of post.seasons) {
+    const r = byId.get(s.player.id)
+    byId.set(s.player.id, r ? { player: r.player, totals: addValueTotals(r.totals, s.totals) } : s)
+  }
+  return { seasons: [...byId.values()], context: regular.context }
+}
+
+/** Two slices' totals as one: every figure is runs, wins or a count at the same rates, so they add. */
+export function addValueTotals(a: WpblValueTotals, b: WpblValueTotals): WpblValueTotals {
+  const out = empty()
+  for (const k of Object.keys(out) as (keyof WpblValueTotals)[]) {
+    if (k === 'fieldOuts') continue
+    ;(out[k] as number) = ((a[k] as number | undefined) ?? 0) + ((b[k] as number | undefined) ?? 0)
+  }
+  if (a.fieldOuts || b.fieldOuts) {
+    const f: Partial<Record<FieldPosition, number>> = { ...a.fieldOuts }
+    for (const [pos, n] of Object.entries(b.fieldOuts ?? {}) as [FieldPosition, number][]) f[pos] = (f[pos] ?? 0) + n
+    out.fieldOuts = f
+  }
+  return out
+}
+
+/** A game as the engines read one that counts, for a slice that counts the playoffs: every engine
+ *  keeps the regular season by asking `countsInStandings`, and the slice says itself which games it
+ *  counts and which set the averages. */
+const counting = (g: WpblGame): WpblGame => ({ ...g, counts_in_standings: true, game_type: 'regular' })
+
+/** One slice: the regular season when `league` is null, else the playoffs priced at its rates. */
+function valueSlice(
+  plays: WpblRunValuePlay[],
+  games: WpblGame[],
+  players: WpblPlayer[],
+  lines: { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] },
+  league: WarRates | null,
+): PlayerValueResult & { rates: WarRates | null } {
+  const post = league ? postseasonGameIds(games) : null
+  const pool = post ? (id: string) => !post.has(id) : undefined
+  const count = post ? (id: string) => post.has(id) : undefined
+  // The slice's engines read every game as one that counts, and `pool` and `count` sort them.
+  const every = post ? games.map(counting) : games
+  const rvEvery = every as RunValueGame[]
+  const counted = post ? plays.filter(p => post.has(p.game_id)) : plays
+
+  // The models are fit to the regular season whatever the slice.
+  const table = buildRunExpectancy(plays, games as RunValueGame[])
   const model = winProbModel(plays, games)
-  const runner = baserunningEvents(plays, rvGames, table, idOf)
-  const arm = catcherArmLeaders(runner, games, catcherIndex(lines.batting, plays, players), players)
+  const lev = leverageModel(model, plays, games as RunValueGame[])
+
+  const values = playRunValues(plays, rvEvery, table)
+  const idOf = runnerIds(plays, players)
+  const runner = baserunningEvents(plays, rvEvery, table, idOf, pool)
+  const arm = catcherArmLeaders(runner, every, catcherIndex(lines.batting, plays, players), players, { pool, count })
   const fielderAt = defenseIndex(lines.batting, plays, players)
-  const ledger = fieldingLedger(values, table, fielderAt, runner)
-  const baserunning = baserunningLeaders(runner, players)
+  const ledger = fieldingLedger(values, table, fielderAt, runner, { pool, count })
+  const baserunning = baserunningLeaders(count ? runner.filter(e => count(e.game_id)) : runner, players)
 
   const war = warSeason({
-    values, table, games, players, batting: lines.batting, pitching: lines.pitching, baserunning, ledger, arm,
+    values: count ? values.filter(v => count(v.play.game_id)) : values,
+    table, games, players, batting: lines.batting, pitching: lines.pitching, baserunning, ledger, arm,
+    slice: league ? { scope: 'postseason', league } : undefined,
   })
 
   const byId = new Map(players.map(p => [p.id, p]))
@@ -162,23 +225,22 @@ export function playerValueSeasons(
     r.pos = l.pos; r.lgAdj = l.lgAdj; r.rep = l.repBat + l.repPit; r.pit = l.pit
     r.batWar = l.batWar; r.pitWar = l.pitWar; r.war = l.war
   }
-  for (const l of wpaLeaders(model, plays, rvGames, players, 'hitting', idOf)) {
+  for (const l of wpaLeaders(model, counted, rvEvery, players, 'hitting', idOf)) {
     const r = row(l.player?.id); if (r) r.wpa += l.wpa
   }
-  for (const l of wpaLeaders(model, plays, rvGames, players, 'pitching')) {
+  for (const l of wpaLeaders(model, counted, rvEvery, players, 'pitching')) {
     const r = row(l.player?.id); if (r) r.wpa += l.wpa
   }
   // Batting and pitching together, like WPA beside it: a two-way player's pLI is every plate
   // appearance they were in.
-  const lev = leverageModel(model, plays, rvGames)
   for (const side of ['hitting', 'pitching'] as const) {
-    for (const [id, l] of leverageLines(lev, plays, rvGames, side)) {
+    for (const [id, l] of leverageLines(lev, counted, rvEvery, side)) {
       const r = row(id); if (!r) continue
       r.liPa += l.pa; r.liSum += l.pli * l.pa
       if (l.gmli != null) { r.reliefApps += l.reliefApps; r.gmliSum += l.gmli * l.reliefApps }
     }
   }
-  for (const [id, l] of inheritedRunners(plays, games)) {
+  for (const [id, l] of inheritedRunners(plays, games, post ? 'postseason' : 'regular')) {
     const r = row(id); if (r) { r.ir = l.ir; r.irs = l.is }
   }
   for (const a of arm) {
@@ -198,7 +260,8 @@ export function playerValueSeasons(
   const gameById = new Map(games.map(g => [g.id, g]))
   for (const p of plays) {
     const g = gameById.get(p.game_id)
-    if (!g || g.status !== 'final' || !countsInStandings(g) || !p.team_id) continue
+    if (!g || g.status !== 'final' || !p.team_id) continue
+    if (post ? !post.has(g.id) : !countsInStandings(g)) continue
     const er = runsOnPlay(p) - (p.narrative?.match(UNEARNED) ?? []).length
     if (er <= 0) continue
     const c = fielderAt(g.id, p.team_id === g.home_team_id ? g.away_team_id : g.home_team_id, 'c', p.sequence)
@@ -209,5 +272,7 @@ export function playerValueSeasons(
   return {
     seasons: [...rows].map(([id, totals]) => ({ player: byId.get(id)!, totals })),
     context: war?.context ?? null,
+    rates: war?.rates ?? null,
   }
 }
+

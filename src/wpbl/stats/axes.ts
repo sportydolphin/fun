@@ -214,14 +214,14 @@ export function sideHint(side: Side): string {
   return `${on.length > 1 ? `${on.slice(0, -1).join(', ')} and ${on[on.length - 1]}` : on[0] ?? ''} only`
 }
 /** The controls as they apply on a board and a side. Overall is the one side with rules of its own:
- *  its run values are fit to one regular season, so it counts that alone, with no cut and no
- *  "All seasons", and there is no rate to qualify for. */
+ *  its run values are fit to one regular season, so it takes no cut and no "All seasons", and there
+ *  is no rate to qualify for. It takes the playoffs, priced at that season's rates. */
 export function controlsOn(source: Source, mode: Mode, side: Side): BoardControls & { qualified: boolean; switchInBar: boolean } {
   const c = BOARD_CONTROLS[boardKey(source, mode)]
   const overall = side === 'overall'
   return {
     ...c,
-    slice: overall ? 'regular' : c.slice,
+    slice: c.slice,
     allSeasons: c.allSeasons && !overall,
     recent: c.recent && (side === 'hitting' || side === 'pitching'),
     qualified: c.filters && !overall,
