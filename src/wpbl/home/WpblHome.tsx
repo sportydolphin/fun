@@ -124,9 +124,8 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
   const [allLines, setLines] = useState<{ batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }>(
     () => getCachedWpblAllLines() ?? { batting: [], pitching: [] })
   const lines = useMemo(() => ({ batting: cut(allLines.batting), pitching: cut(allLines.pitching) }), [allLines, cut])
-  // Only the distinct game ids that carry tracking, not the whole table: the banner reduces it to
-  // a set of ids anyway, so this is a one-column read instead of the 766-row, 13-column scan the
-  // full fetch does (see fetchWpblTrackedGameIds). The Tracking tab still pulls the real rows.
+  // Only the ids of the games that carry tracking, one row a game (see fetchWpblTrackedGameIds):
+  // the banner reduces them to a set, and a tracked season is about 20k rows.
   const [trackedGameIds, setTrackedGameIds] = useState<string[]>(() => getCachedWpblTrackedGameIds() ?? [])
   const [loadingLeaders, setLoadingLeaders] = useState(() => wpblHomeCacheAgeMs() === Infinity)
   // The play log, for the MVP race that seeds the ballot's MVP and Pitcher shortlists, and

@@ -68,6 +68,11 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_pitching_lines: 'live',
   wpbl_fielding_lines: 'live',
   wpbl_pitch_tracking: 'live',
+  // TrackMan's board, grouped by views over wpbl_pitch_tracking (migration 20261208213618), so they
+  // change exactly when it does and take its policy.
+  wpbl_tracked_games: 'live',
+  wpbl_tracking_pitchers: 'live',
+  wpbl_tracking_highlights: 'live',
   wpbl_pitching_usage: 'live',
   wpbl_lineup_history: 'live',
   wpbl_run_environment: 'live',

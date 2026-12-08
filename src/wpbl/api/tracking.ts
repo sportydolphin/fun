@@ -2,13 +2,19 @@ import { supabase } from '../../lib/supabase'
 import { writeSeed } from '../seed'
 import { rosterSpeller } from '../feedNames'
 import { fetchWpblAllPlayers } from './players'
-import type { WpblPitchTracking, WpblTrackRow } from '../types'
+import type {
+  WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackHighlight, WpblTrackingBoardRows,
+} from '../types'
 import {
-  safe, once, overlayKeyed, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged,
-  numOrNull,
+  safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull,
 } from './core'
 
-// TrackMan: the league's tracked pitches, which games carry them, one game's and one pitcher's.
+// TrackMan: which games carry it, the season board, one game's pitches and one pitcher's.
+//
+// SIZED FOR A TRACKED SEASON. 2026 left 766 rows from two games; a tracked 2027 is about 380 events
+// a game, some 20k rows. So nothing here reads wpbl_pitch_tracking whole: the list of tracked games
+// and the board come from views that group it on the server (migration 20261208213618), each read
+// one season at a time, and the two per-game and per-pitcher reads are filtered on indexed columns.
 
 /**
  * The roster's spelling of a TrackMan name, the way the play log leaves api/plays.ts. TrackMan
@@ -27,14 +33,15 @@ async function trackSpeller(): Promise<(raw: string | null) => string | null> {
   }
 }
 
-export let allTrackingCache: { data: WpblTrackRow[]; at: number } | null = null
-// Just the distinct game ids that carry tracking, for Home's "new tracking batch" banner. See
-// fetchWpblTrackedGameIds for why this exists separately from the full table above.
+/** A season, or null for every season the league has played. */
+export type WpblTrackScope = number | null
+const scopeKey = (season: WpblTrackScope) => (season == null ? 'all' : String(season))
+
+// Just the distinct game ids that carry tracking, for Home's "new tracking batch" banner.
 export let trackedGameIdsCache: { data: string[]; at: number } | null = null
 
 export const seedTrackedIds = () => seeded<string[]>('trackedGameIds', trackedGameIdsCache, isList, data => { trackedGameIdsCache = { data, at: 0 } })
 
-export function getCachedWpblAllTracking(): WpblTrackRow[] | null { return allTrackingCache?.data ?? null }
 export function getCachedWpblTrackedGameIds(): string[] | null { seedTrackedIds(); return trackedGameIdsCache?.data ?? null }
 
 const pitchLocsCache = keyedCache('pitchLocs', readWpblPitcherLocations, emptyList)
@@ -48,9 +55,9 @@ export const getCachedWpblPitcherLocations = pitchLocsCache.get
 
 // How many games carry TrackMan data, from the watcher's one-row snapshot
 // (`wpbl_tracking_watch`, refreshed daily by scripts/watch-wpbl-tracking.mjs). One row and one
-// integer, so the Stats tab can decide whether to offer the Tracked board BEFORE paying for
-// the paginated tracking scan that would answer the same question. Null when the row has never
-// been written, which callers should read as "unknown", not "none".
+// integer, so the Stats tab can decide whether to offer the Tracked board BEFORE reading the board
+// that would answer the same question. Null when the row has never been written, which callers
+// should read as "unknown", not "none".
 let trackedGamesCache: { data: number | null; at: number } | null = null
 
 export function fetchWpblTrackedGameCount(): Promise<number | null> {
@@ -64,109 +71,132 @@ export function fetchWpblTrackedGameCount(): Promise<number | null> {
   })
 }
 
-// Every TrackMan tracking row in the league, slimmed to the fields the velocity board
-// needs (see WpblTrackRow): the raw-payload sub-fields are projected server-side so we
-// never transfer the whole `raw` blob. Paginated past PostgREST's 1000-row default so it
-// keeps working as the season fills in. Empty pre-migration / on error.
-const TRACK_SELECT =
-  'game_id,kind,release_speed,spin_rate_rpm,' +
-  'pitch_type:raw->>pitch_type,pitcher_id:raw->>pitcher_id,pitcher_name:raw->>pitcher_name,' +
-  'batter_id:raw->>batter_id,batter_name:raw->>batter_name,' +
-  'exit_speed:raw->>exit_speed,launch_angle:raw->>launch_angle_deg,distance:raw->>distance,hit_type:raw->>hit_type'
+// ─── The season board ─────────────────────────────────────────────────────────
 
+// Three views, each one row per group rather than per pitch. On the 2026 rows they are 16 KB where
+// the rows were 277 KB, and they grow with games and pitchers rather than with pitches.
+const BOARD_GAMES = 'game_id,season,pitches,batted'
+const BOARD_PITCHERS = 'game_id,season,pitcher_id,pitcher_name,pitches,velo_sum,velo_max,spins,spin_sum,spin_max'
+const BOARD_HIGHLIGHTS = 'activity_id,game_id,season,pitcher_id,pitcher_name,batter_id,batter_name,' +
+  'release_speed,pitch_type,exit_speed,launch_angle,distance,hit_type'
 
-export function fetchWpblAllTracking(): Promise<WpblTrackRow[]> {
-  if (isFreshSlow(allTrackingCache)) return Promise.resolve(allTrackingCache!.data)
-  return once('allTracking', async () => {
-  const speller = trackSpeller()
-  const PAGE = 1000
-  const out: WpblTrackRow[] = []
-  for (let from = 0; ; from += PAGE) {
-    // supabase-js mis-types projected jsonb (`raw->>key`) selects, so cast the result.
-    const page = await safe<Record<string, unknown>[]>('fetchWpblAllTracking', () =>
-      // `.order()` is not decoration: paging with `.range()` alone lets Postgres hand the same
-      // row to two pages and skip another, which here would double-count a pitch in a velocity
-      // average and silently drop another. Invisible while tracking fits in one page, wrong the
-      // moment it does not. `activity_id` is the table's natural key; readWpblPitcherLocations
-      // pages the same way.
-      supabase.from('wpbl_pitch_tracking').select(TRACK_SELECT)
-        .order('activity_id', { ascending: true })
-        .range(from, from + PAGE - 1) as unknown as
-        PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>,
-      [])
-    for (const d of page) out.push({
-      game_id: String(d.game_id),
-      kind: (d.kind as string) ?? null,
-      release_speed: numOrNull(d.release_speed),
-      spin_rate_rpm: numOrNull(d.spin_rate_rpm),
-      pitch_type: (d.pitch_type as string) ?? null,
-      pitcher_id: (d.pitcher_id as string) ?? null,
-      pitcher_name: (d.pitcher_name as string) ?? null,
-      batter_id: (d.batter_id as string) ?? null,
-      batter_name: (d.batter_name as string) ?? null,
-      exit_speed: numOrNull(d.exit_speed),
-      launch_angle: numOrNull(d.launch_angle),
-      distance: numOrNull(d.distance),
-      hit_type: (d.hit_type as string) ?? null,
-    })
-    if (page.length < PAGE) break
-  }
-  // Cache last-good so the Tracking tab can repaint from it on a swipe-back without
-  // re-running this paginated scan (see the cache block above). A transient empty
-  // doesn't clobber a previously good result.
-  const spell = await speller
-  const rows = overlayKeyed(out).map(r => ({ ...r, pitcher_name: spell(r.pitcher_name), batter_name: spell(r.batter_name) }))
-  if (rows.length > 0 || allTrackingCache == null) allTrackingCache = { data: rows, at: Date.now() }
-  return rows
+const boardCache = new Map<string, { data: WpblTrackingBoardRows; at: number }>()
+
+export function getCachedWpblTrackingBoard(season: WpblTrackScope): WpblTrackingBoardRows | null {
+  return boardCache.get(scopeKey(season))?.data ?? null
+}
+
+/** Age (ms) of one season's board, Infinity until it is held. */
+export function wpblTrackingBoardAgeMs(season: WpblTrackScope): number {
+  const held = boardCache.get(scopeKey(season))
+  return held ? Date.now() - held.at : Infinity
+}
+
+/** One view, every row of one season (or of every season), paged in a stable order. */
+function readView<T>(label: string, view: string, select: string, order: string[], season: WpblTrackScope): Promise<T[]> {
+  return fetchAllPaged<T>(label, (from, to) => {
+    let q = supabase.from(view).select(select)
+    if (season != null) q = q.eq('season', season)
+    for (const col of order) q = q.order(col, { ascending: true, nullsFirst: false })
+    return q.range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: unknown }>
   })
 }
 
 /**
- * Just the distinct game ids that carry tracking, for Home's "new tracking batch" banner.
- *
- * The banner reduces the whole tracking table to `new Set(game_id)` (see `useNewTrackingBatch` in
- * home/TrackingBanner.tsx), so calling `fetchWpblAllTracking` for it moved the entire table across the wire to
- * count a handful of games: 766 rows for a set of 2 today, and it grows with every tracked game
- * while the answer stays tiny. This reads the ONE column instead, and the full table stays behind
- * `fetchWpblAllTracking` for the Tracking tab, which actually plots the pitches.
- *
- * PAGED with a deterministic order, the section's "read every row" rule. A skipped row cannot
- * drop a game id here, since a tracked game brings hundreds of rows and its id survives a lost
- * one, but the read still has to reach every page or a whole game could vanish once tracking
- * outgrows one page.
+ * The TrackMan board for one season, or for every season (`null`). Grouped on the server and
+ * decided here: `aggregateTracking` in tracking.ts attributes each group and drops the postseason,
+ * and the surface still cuts what it is handed (`useWpblSeason`), which is free on rows that are
+ * already one season.
+ */
+export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrackingBoardRows> {
+  const key = scopeKey(season)
+  const held = boardCache.get(key)
+  if (isFreshSlow(held ?? null)) return Promise.resolve(held!.data)
+  return once(`trackingBoard:${key}`, async () => {
+    const [games, pitchers, highlights, spell] = await Promise.all([
+      readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracked_games', BOARD_GAMES, ['game_id'], season),
+      readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracking_pitchers', BOARD_PITCHERS,
+        ['game_id', 'pitcher_id', 'pitcher_name'], season),
+      readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracking_highlights', BOARD_HIGHLIGHTS,
+        ['activity_id'], season),
+      trackSpeller(),
+    ])
+    const str = (v: unknown) => (v == null ? null : String(v))
+    const data: WpblTrackingBoardRows = {
+      games: games.map((d): WpblTrackedGame => ({
+        game_id: String(d.game_id), season: Number(d.season),
+        pitches: numOrNull(d.pitches) ?? 0, batted: numOrNull(d.batted) ?? 0,
+      })),
+      pitchers: pitchers.map((d): WpblTrackPitcher => ({
+        game_id: String(d.game_id), season: Number(d.season),
+        pitcher_id: str(d.pitcher_id), pitcher_name: spell(str(d.pitcher_name)),
+        pitches: numOrNull(d.pitches) ?? 0,
+        velo_sum: numOrNull(d.velo_sum) ?? 0, velo_max: numOrNull(d.velo_max) ?? 0,
+        spins: numOrNull(d.spins) ?? 0, spin_sum: numOrNull(d.spin_sum), spin_max: numOrNull(d.spin_max),
+      })),
+      highlights: highlights.map((d): WpblTrackHighlight => ({
+        activity_id: String(d.activity_id), game_id: String(d.game_id), season: Number(d.season),
+        pitcher_id: str(d.pitcher_id), pitcher_name: spell(str(d.pitcher_name)),
+        batter_id: str(d.batter_id), batter_name: spell(str(d.batter_name)),
+        release_speed: numOrNull(d.release_speed), pitch_type: str(d.pitch_type),
+        exit_speed: numOrNull(d.exit_speed), launch_angle: numOrNull(d.launch_angle),
+        distance: numOrNull(d.distance), hit_type: str(d.hit_type),
+      })),
+    }
+    // Last-good: a transient empty must not clobber a board that drew.
+    if (data.games.length > 0 || !held) boardCache.set(key, { data, at: Date.now() })
+    return data
+  })
+}
+
+/**
+ * Just the distinct game ids that carry tracking, for Home's "new tracking batch" banner, which
+ * reduces them to a set (`useNewTrackingBatch` in home/TrackingBanner.tsx). One row a game from
+ * `wpbl_tracked_games`, where it used to page every tracking row's game_id: 20 requests at a
+ * tracked season's 20k rows, for a set of about 60. Every season, since the banner asks only
+ * whether any game is new, and a few hundred ids fit one page for years.
  */
 export function fetchWpblTrackedGameIds(): Promise<string[]> {
   if (isFreshSlow(trackedGameIdsCache)) return Promise.resolve(trackedGameIdsCache!.data)
   return once('trackedGameIds', async () => {
     const rows = await fetchAllPaged<{ game_id: string }>('fetchWpblTrackedGameIds', (from, to) =>
-      supabase.from('wpbl_pitch_tracking').select('game_id')
-        .order('activity_id', { ascending: true })
+      supabase.from('wpbl_tracked_games').select('game_id')
+        .order('game_id', { ascending: true })
         .range(from, to) as unknown as
         PromiseLike<{ data: { game_id: string }[] | null; error: unknown }>)
     const ids = [...new Set(rows.map(r => String(r.game_id)))]
-    // Last-good, like the table read above: a transient empty must not clobber a good set.
+    // Last-good, like the board above: a transient empty must not clobber a good set.
     if (ids.length > 0) writeSeed('trackedGameIds', ids)
     if (ids.length > 0 || trackedGameIdsCache == null) trackedGameIdsCache = { data: ids, at: Date.now() }
     return ids
   })
 }
 
-// TrackMan pitch/hit tracking for one game (chronological).
-// The names live in `raw`, so that is where they are spelled.
-export async function fetchWpblGameTracking(gameId: string): Promise<WpblPitchTracking[]> {
+// ─── One game, one pitcher ────────────────────────────────────────────────────
+
+/** What Pitch Data reads: the columns it uses and four fields of the payload, never `raw` itself,
+ *  which a live game would otherwise ship whole every few seconds. */
+const GAME_PITCH_SELECT = 'activity_id,game_id,play_id,kind,sequence,occurred_at,release_speed,spin_rate_rpm,' +
+  'pitch_type,pitcher_name:raw->>pitcher_name,batter_name:raw->>batter_name,exit_speed:raw->>exit_speed'
+
+/** TrackMan pitch/hit tracking for one game (chronological), names spelled the roster's way. */
+export async function fetchWpblGameTracking(gameId: string): Promise<WpblGamePitch[]> {
   const [rows, spell] = await Promise.all([
-    safe('fetchWpblGameTracking', () =>
-      supabase.from('wpbl_pitch_tracking').select('*').eq('game_id', gameId).order('occurred_at', { ascending: true }),
-      [] as WpblPitchTracking[]),
+    safe<Record<string, unknown>[]>('fetchWpblGameTracking', () =>
+      supabase.from('wpbl_pitch_tracking').select(GAME_PITCH_SELECT).eq('game_id', gameId)
+        .order('occurred_at', { ascending: true }) as unknown as
+        PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>,
+      []),
     trackSpeller(),
   ])
-  return rows.map(t => {
-    const raw = t.raw as { batter_name?: string | null; pitcher_name?: string | null } | null
-    if (!raw || typeof raw !== 'object') return t
-    const batter_name = spell(raw.batter_name ?? null), pitcher_name = spell(raw.pitcher_name ?? null)
-    if (batter_name === (raw.batter_name ?? null) && pitcher_name === (raw.pitcher_name ?? null)) return t
-    return { ...t, raw: { ...raw, batter_name, pitcher_name } }
-  })
+  const str = (v: unknown) => (v == null ? null : String(v))
+  return rows.map(d => ({
+    activity_id: String(d.activity_id), game_id: String(d.game_id), play_id: str(d.play_id),
+    kind: str(d.kind), sequence: numOrNull(d.sequence), occurred_at: str(d.occurred_at),
+    release_speed: numOrNull(d.release_speed), spin_rate_rpm: numOrNull(d.spin_rate_rpm),
+    pitch_type: str(d.pitch_type), pitcher_name: spell(str(d.pitcher_name)),
+    batter_name: spell(str(d.batter_name)), exit_speed: numOrNull(d.exit_speed),
+  }))
 }
 
 // One tracked pitch's plate location + label, for a pitcher's location map. Coordinates
@@ -180,8 +210,9 @@ export interface WpblPitchLoc {
   height: number | null
 }
 
-// Every tracked pitch thrown by one pitcher, projected out of the raw payload. Empty for
-// non-pitchers and for players the feed has no id for.
+// Every tracked pitch thrown by one pitcher. Empty for non-pitchers and for players the feed has
+// no id for. `pitcher_id` is a column generated from the payload and indexed with `kind`, so this
+// is an index scan however many seasons the table holds.
 //
 // Takes EVERY feed id the player has held, not just the current one. The tracking rows are
 // keyed on the feed's player id, and the feed mints a new id per team, so reading only
@@ -191,28 +222,20 @@ export interface WpblPitchLoc {
 async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]> {
   const ids = idsKey ? idsKey.split(',') : []
   if (ids.length === 0) return []
-  const SELECT = 'game_id,release_speed,pitch_type:raw->>pitch_type,' +
-    'side:raw->>plate_location_side,height:raw->>plate_location_height'
-  const PAGE = 1000
-  const out: WpblPitchLoc[] = []
-  for (let from = 0; ; from += PAGE) {
-    const page = await safe<Record<string, unknown>[]>('fetchWpblPitcherLocations', () =>
-      supabase.from('wpbl_pitch_tracking').select(SELECT)
-        .eq('kind', 'pitch').in('raw->>pitcher_id', ids)
-        // Deterministic order, or Postgres is free to hand the same row to two pages and skip
-        // another (see the paging note in CLAUDE.md). activity_id is the table's natural key.
-        .order('activity_id', { ascending: true })
-        .range(from, from + PAGE - 1) as unknown as
-        PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>,
-      [])
-    for (const d of page) out.push({
-      game_id: String(d.game_id),
-      pitch_type: (d.pitch_type as string) ?? null,
-      release_speed: numOrNull(d.release_speed),
-      side: numOrNull(d.side),
-      height: numOrNull(d.height),
-    })
-    if (page.length < PAGE) break
-  }
-  return out
+  const SELECT = 'game_id,release_speed,pitch_type,side:raw->>plate_location_side,height:plate_location_height'
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblPitcherLocations', (from, to) =>
+    supabase.from('wpbl_pitch_tracking').select(SELECT)
+      .eq('kind', 'pitch').in('pitcher_id', ids)
+      // Deterministic order, or Postgres is free to hand the same row to two pages and skip
+      // another (see the paging note in CLAUDE.md). activity_id is the table's natural key.
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  return rows.map(d => ({
+    game_id: String(d.game_id),
+    pitch_type: (d.pitch_type as string) ?? null,
+    release_speed: numOrNull(d.release_speed),
+    side: numOrNull(d.side),
+    height: numOrNull(d.height),
+  }))
 }

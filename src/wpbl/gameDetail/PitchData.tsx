@@ -6,7 +6,7 @@ import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, speedUnit } from '../../lib/units'
 import { prettyType } from '../tracking'
 import { typePx } from '../../ui/scale'
-import type { WpblPitchTracking } from '../types'
+import type { WpblGamePitch } from '../types'
 import { fmtFeedName, StatHead, StatCell, EmptyBody, tableSx, nameHeadSx, nameCellSx, posSx } from './shared'
 import { TYPE_SCALE } from '../../ui/card'
 import { ordinal } from '../../lib/format'
@@ -45,7 +45,7 @@ const samePitcher = (a: string, b: string): boolean => {
 
 type FirstHit = { batter: string | null; inning: number; half: string }
 
-export function PitchData({ tracking, boxPitchers, firstHit = null, live = false }: { tracking: WpblPitchTracking[]; boxPitchers: BoxPitcher[]; firstHit?: FirstHit | null; live?: boolean }) {
+export function PitchData({ tracking, boxPitchers, firstHit = null, live = false }: { tracking: WpblGamePitch[]; boxPitchers: BoxPitcher[]; firstHit?: FirstHit | null; live?: boolean }) {
   // Real game pitches only. The feed's "rest_reconciliation" warmup/bullpen rows carry a
   // velocity but no batter (nor pitcher / inning); they are not game pitches and must not
   // count toward the velo stats or be rescued onto a real pitcher. A pitch thrown to a
@@ -53,13 +53,13 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
   const pitches = useMemo(
     () => tracking.filter(t =>
       t.release_speed != null && (t.kind == null || t.kind === 'pitch') &&
-      !!(t.raw as { batter_name?: string | null } | null)?.batter_name),
+      !!t.batter_name),
     [tracking],
   )
   // Game highlights for the standout summary strip: the single hardest pitch (attributed
-  // below via labelFor) and the hardest batted ball (exit velocity lives in `raw`).
+  // below via labelFor) and the hardest batted ball (exit velocity).
   const hardestPitch = useMemo(() => {
-    let best: WpblPitchTracking | null = null
+    let best: WpblGamePitch | null = null
     for (const t of pitches) if (best == null || (t.release_speed ?? 0) > (best.release_speed ?? 0)) best = t
     return best
   }, [pitches])
@@ -67,14 +67,13 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
     let exit = 0
     let batter: string | null = null
     for (const t of tracking) {
-      const raw = t.raw as { exit_speed?: number | string | null; batter_name?: string | null } | null
-      const ev = raw?.exit_speed == null ? NaN : Number(raw.exit_speed)
-      if (Number.isFinite(ev) && ev > exit) { exit = ev; batter = raw?.batter_name ? fmtFeedName(raw.batter_name) : null }
+      const ev = t.exit_speed ?? NaN
+      if (Number.isFinite(ev) && ev > exit) { exit = ev; batter = t.batter_name ? fmtFeedName(t.batter_name) : null }
     }
     return exit > 0 ? { exit, batter } : null
   }, [tracking])
   // Attribution: the tracking `play_id` is the FEED's play id (not our plays row), so we
-  // can't join to wpbl_game_plays. The pitcher name lives in each event's raw payload
+  // can't join to wpbl_game_plays. The pitcher name rides on each event
   // ("Last, First"); reconciliation events omit it, so fill from a sibling of the same
   // play_id. The remaining nameless pitches are almost always the starters the feed never
   // named (their whole outing is unnamed); see the single-candidate rescue below.
@@ -83,16 +82,15 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
       const [last, first] = n.split(',').map(s => s.trim())
       return first ? `${first} ${last}` : n
     }
-    const rawName = (t: WpblPitchTracking) => {
-      const nm = (t.raw as { pitcher_name?: string | null } | null)?.pitcher_name
-      return nm ? fmt(nm) : null
+    const rawName = (t: WpblGamePitch) => {
+      return t.pitcher_name ? fmt(t.pitcher_name) : null
     }
     const byPlay = new Map<string, string>()
     for (const t of tracking) {
       const nm = rawName(t)
       if (t.play_id && nm && !byPlay.has(t.play_id)) byPlay.set(t.play_id, nm)
     }
-    return (t: WpblPitchTracking) => rawName(t) ?? (t.play_id ? byPlay.get(t.play_id) : null) ?? null
+    return (t: WpblGamePitch) => rawName(t) ?? (t.play_id ? byPlay.get(t.play_id) : null) ?? null
   }, [tracking])
 
   const avg = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : null)
@@ -106,19 +104,18 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
   // cover the whole game.
   const pitchLog = useMemo(() => {
     const withVelo = tracking.filter(t => t.release_speed != null && t.release_speed > 0 &&
-      !!(t.raw as { batter_name?: string | null } | null)?.batter_name) // exclude warmup rows
+      !!t.batter_name) // exclude warmup rows
     withVelo.sort((a, b) =>
       a.sequence != null && b.sequence != null
         ? b.sequence - a.sequence
         : (b.occurred_at ?? '').localeCompare(a.occurred_at ?? ''))
     return withVelo.slice(0, 24).map(t => {
-      const raw = t.raw as { pitch_type?: string | null; batter_name?: string | null } | null
       return {
         id:      t.activity_id,
         velo:    t.release_speed!,
         spin:    t.spin_rate_rpm,
-        type:    prettyType(raw?.pitch_type ?? null),
-        batter:  raw?.batter_name ? fmtFeedName(raw.batter_name) : null,
+        type:    prettyType(t.pitch_type),
+        batter:  t.batter_name ? fmtFeedName(t.batter_name) : null,
         pitcher: pitcherFor(t),
         inPlay:  t.kind === 'hit',
       }
@@ -132,7 +129,7 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
   const { rows, resolvedName, unattributed, fastest } = useMemo(() => {
     type Agg = { count: number; speeds: number[]; spins: number[] }
     const blank = (): Agg => ({ count: 0, speeds: [], spins: [] })
-    const add = (a: Agg, p: WpblPitchTracking) => {
+    const add = (a: Agg, p: WpblGamePitch) => {
       a.count++
       if (p.release_speed != null && p.release_speed > 0) a.speeds.push(p.release_speed)
       if (p.spin_rate_rpm != null && p.spin_rate_rpm > 0) a.spins.push(p.spin_rate_rpm)
@@ -167,7 +164,7 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
     return { rows: rws, resolvedName: resolved, unattributed: resolved ? 0 : unatt.count, fastest: fast }
   }, [pitches, pitcherFor, boxPitchers])
 
-  const labelFor = (t: WpblPitchTracking) => pitcherFor(t) ?? resolvedName ?? 'Unattributed'
+  const labelFor = (t: WpblGamePitch) => pitcherFor(t) ?? resolvedName ?? 'Unattributed'
 
   if (pitches.length === 0) {
     return <EmptyBody title="No pitch tracking" />

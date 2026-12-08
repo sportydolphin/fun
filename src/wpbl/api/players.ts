@@ -10,7 +10,7 @@ import {
   fetchAllPaged,
 } from './core'
 import { allLinesCache, allFieldingCache, seedLines } from './lines'
-import { allTrackingCache, trackedGameIdsCache, seedTrackedIds } from './tracking'
+import { trackedGameIdsCache, seedTrackedIds, wpblTrackingBoardAgeMs, type WpblTrackScope } from './tracking'
 
 // Players: the league pool, each team's roster, lineups and usage, one player's lines and every player's season.
 
@@ -82,11 +82,12 @@ export function wpblStatsCacheAgeMs(): number {
   return Date.now() - Math.min(allPlayersCache.at, allLinesCache.at)
 }
 
-/** Age (ms) of the players+lines+tracking trio the Tracking tab reads; Infinity until all seeded. */
-export function wpblTrackingCacheAgeMs(): number {
+/** Age (ms) of the players+lines+board trio the Tracking tab reads for one season; Infinity until
+ *  all three are held. */
+export function wpblTrackingCacheAgeMs(season: WpblTrackScope): number {
   seedPlayers(); seedLines()
-  if (!allPlayersCache || !allLinesCache || !allTrackingCache) return Infinity
-  return Date.now() - Math.min(allPlayersCache.at, allLinesCache.at, allTrackingCache.at)
+  if (!allPlayersCache || !allLinesCache) return Infinity
+  return Math.max(Date.now() - Math.min(allPlayersCache.at, allLinesCache.at), wpblTrackingBoardAgeMs(season))
 }
 
 /** Age (ms) of the set Home's own effect reads (players + lines + the tracked-game-id list its

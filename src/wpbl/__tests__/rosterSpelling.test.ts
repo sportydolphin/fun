@@ -46,9 +46,17 @@ const tables: Record<string, unknown[]> = {
   wpbl_play_corrections: [],
   wpbl_games: [],
   wpbl_pitch_tracking: [TRACK, STRANGER],
+  // The board's views (migration 20261208213618) carry the same names, out of the payload.
+  wpbl_tracked_games: [{ game_id: 'g1', season: 2026, pitches: 2, batted: 0 }],
+  wpbl_tracking_pitchers: [
+    { game_id: 'g1', season: 2026, pitcher_id: 'feed-1', pitcher_name: 'Saki, Emi', pitches: 1, velo_sum: 70, velo_max: 70 },
+  ],
+  wpbl_tracking_highlights: [{
+    activity_id: 'a1', game_id: 'g1', season: 2026, pitcher_id: 'feed-1', pitcher_name: 'Saki, Emi',
+    batter_id: 'feed-2', batter_name: 'Fox, Maggie', release_speed: 70,
+  }],
 }
-// TrackMan's names live in `raw`; the league-wide read projects them to the top (`raw->>`), and a
-// game's read takes the row whole.
+// TrackMan's names live in `raw`; a game's read projects them to the top (`raw->>`).
 const asRead = (table: string, select: string) => (row: unknown) => {
   if (table !== 'wpbl_pitch_tracking') return row
   const { raw, pitcher_name, batter_name, ...rest } = row as typeof TRACK
@@ -78,7 +86,7 @@ const READS: Record<string, () => Promise<unknown>> = {
   fetchWpblPlayerMatchupPlays: () => api.fetchWpblPlayerMatchupPlays({ id: HER, api_id: null, api_ids: [] }),
   fetchWpblGamePlays: () => api.fetchWpblGamePlays('g1'),
   fetchWpblGameRecapPlays: () => api.fetchWpblGameRecapPlays('g1'),
-  fetchWpblAllTracking: () => api.fetchWpblAllTracking(),
+  fetchWpblTrackingBoard: () => api.fetchWpblTrackingBoard(2026),
   fetchWpblGameTracking: () => api.fetchWpblGameTracking('g1'),
 }
 
@@ -102,7 +110,7 @@ describe('the reads spell every name the roster way', () => {
 
   it('leaves a name the roster does not know exactly as the feed sent it', async () => {
     const rows = await api.fetchWpblGameTracking('g1')
-    expect((rows[1].raw as { pitcher_name: string }).pitcher_name).toBe('Doe, Jane')
+    expect(rows[1].pitcher_name).toBe('Doe, Jane')
   })
 })
 
@@ -116,7 +124,8 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap(f => {
 })
 const src = files(ROOT).map(p => ({ path: relative(ROOT, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
 
-const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)/
+// The tables, and the TrackMan board's views, which a read names as a string beside its select.
+const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)|'(wpbl_tracked_games|wpbl_tracking_pitchers|wpbl_tracking_highlights|wpbl_tracking_events)'/
 
 /** Functions in the api that read those tables and hand over no name, or hand it to a caller
  *  that spells it. Each says which. */
