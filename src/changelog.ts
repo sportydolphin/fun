@@ -25,6 +25,36 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.335.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL Stats: Find asks from a panel on a phone',
+        full:  "A tap on Find's box opens the question at the top of the screen, above the keyboard, with its reading, the names it matches and the top three as you type. Ask closes it and scrolls to the answer.",
+      },
+      {
+        short: 'WPBL Stats: one way to change a Find question',
+        full:  'Once a question is asked, its chips are the question: tap one to edit it, or "+ Add" for the box, a stat, a player, the season or the playoffs. Clear and the link sit together under the chips.',
+      },
+      {
+        short: "WPBL Stats: Find's number editor leaves the answer in view",
+        full:  'On a phone the editor is a short sheet with the numeric keypad, and playing time has presets: 5, 10, 25, 50, 100 and Qualified.',
+      },
+      {
+        short: "WPBL Stats: one player's Find answer",
+        full:  'A question about one batter or pitcher is titled with the name or the matchup, leads each row with its result and sums the line, such as 6 PA · 0-for-4 · 2 BB. A bare out in the play log reads as GDP, LDP or GO.',
+      },
+      {
+        short: 'Search: a playing-time floor keeps the ranking',
+        full:  '"Highest avg 5+ pa" ranks batting average among hitters with 5 or more plate appearances, and so do "lowest era 20+ ip" and "most hr 10+ g". Words a question could not use show as "Ignored", and a season answer no longer names the leader twice.',
+      },
+      {
+        short: 'WPBL Stats: Find on a desktop',
+        full:  'The live answer drops down under the box, the arrow keys move through the readings, and / jumps to the box.',
+      },
+    ],
+  },
+  {
     version: '1.334.0',
     date:    '2026-12-08',
     changes: [

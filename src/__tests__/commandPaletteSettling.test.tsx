@@ -77,7 +77,7 @@ describe('while the answers arrive', () => {
     render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching />)
     await user.type(screen.getByRole('combobox'), 'whitmore 2 hit games')
     await sleep(600)
-    expect(screen.queryByText(/not used:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ignored:/)).not.toBeInTheDocument()
   })
 
   // Dec 1, 2026: 10.4% of the prefixes the scorecard typed showed No match, nearly all a word or two

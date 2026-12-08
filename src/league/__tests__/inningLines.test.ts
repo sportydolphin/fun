@@ -128,6 +128,17 @@ describe('plateAppearanceLines', () => {
     expect(k).toMatchObject({ balls: 0, scount: 2, so: 1, event: 'K' })
   })
 
+  // The feed's bare "out" is mostly a double play; "Out" said less than the narrative (Dec 8, 2026).
+  it('codes a bare out from its narrative', () => {
+    const lines = plateAppearanceLines(WPBL_LEAGUE, [
+      play({ batter_id: 'a', event_type: 'out', pitch_sequence: 'P', narrative: 'Ann Lee grounded into double play, ss to 2b to 1b (0-0).' }),
+      play({ batter_id: 'b', event_type: 'out', pitch_sequence: 'P', narrative: 'Bo Diaz lined into double play, 2b to 1b (0-0).' }),
+      play({ batter_id: 'c', event_type: 'out', pitch_sequence: 'P', narrative: 'Cy Fox out at first 3b to 1b (0-0).' }),
+      play({ batter_id: 'd', event_type: 'out', pitch_sequence: 'P', narrative: 'Di Park out on a bunt (0-0).' }),
+    ], [game()])
+    expect(lines.map(l => l.event)).toEqual(['GDP', 'LDP', 'GO', 'Out'])
+  })
+
   // The count's splits (Dec 2026): the hitter's counts, the pitcher's, even, and a full count as none.
   it('splits the count before the last pitch the way splits pages do', () => {
     const split = (seq: string) => {

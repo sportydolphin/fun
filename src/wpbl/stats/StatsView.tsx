@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SheetTrigger } from '../../ui/SheetTrigger'
 import { TYPE_SCALE } from '../../ui/card'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import {
@@ -25,6 +24,7 @@ import {
 } from '../stats'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 import { isPostseasonGame, type SeasonScope } from '../season'
+import type { FinderScope } from '../../ui/finderBoard'
 import {
   decodeFinderByClub, decodeFinderCuts, decodeFinderPer, decodeFinderQuery, encodeFinderQuery, finderFields, finderPitcherApplies, finderPlayerApplies,
   type FinderBoardSide, type FinderQuery,
@@ -1122,11 +1122,29 @@ export default function WpblStatsView({
   // them, the year once there is more than one, and the season slice or the cut wherever they do
   // something, the slice once there is a postseason.
   const canFilter = controls.filters || multiSeason || (controls.slice === 'pick' && hasPostseason) || recentOkHere
-  // FIND'S FILTERS GO IN ITS QUESTION CARD ON A PHONE. The bar held nothing else on Find there (its
-  // side switch is the card's), so the trigger stood alone on a row of its own above the card.
-  const findFilters = isNarrow && source === 'find' && canFilter
-    ? <SheetTrigger label="Filters" set={filtersSet} open={sheetOpen != null} onOpen={() => setSheetOpen('filter')} ariaLabel={`Filters${filtersSet ? ', on' : ''}`} />
-    : null
+  // FIND'S FILTERS ARE PIECES OF ITS QUESTION ON A PHONE (roadmap 13g B, Dec 8, 2026): the year and
+  // the games slice are "+ Add" choices and chips like any other, so the card has one way to change
+  // the question, not a Filters sheet beside it. The desktop bar keeps both, where every board has them.
+  const findScopes: FinderScope[] | undefined = isNarrow && source === 'find' ? [
+    ...(multiSeason ? [{
+      key: 'year', label: 'Season', text: everySeason ? 'All seasons' : season !== current ? String(season) : null,
+      groups: [{ label: '', options: [
+        { value: '', label: String(current) },
+        ...(boardTakesAll ? [{ value: 'all', label: 'All seasons' }] : []),
+        ...seasons.filter(y => y !== current).map(y => ({ value: String(y), label: String(y) })),
+      ] }],
+      value: everySeason ? 'all' : season !== current ? String(season) : '',
+      pick: (v: string) => pickSeason(v === 'all' ? 'all' : v ? Number(v) : null),
+    }] : []),
+    ...(hasPostseason ? [{
+      key: 'games', label: 'Games', text: scope === 'postseason' ? 'Playoffs' : scope === 'all' ? 'Regular season and playoffs' : null,
+      groups: [{ label: '', options: [
+        { value: '', label: 'Regular season' }, { value: 'postseason', label: 'Playoffs' }, { value: 'all', label: 'Both' },
+      ] }],
+      value: scope === 'regular' ? '' : scope,
+      pick: (v: string) => setScope((v || 'regular') as SeasonScope),
+    }] : []),
+  ] : undefined
 
   // The three context stats: the preference list minus whatever is already the big number.
   //
@@ -1359,7 +1377,7 @@ export default function WpblStatsView({
       ) : source !== 'season' ? (
         <BoardPane source={source} side={side} boardSide={boardSide} findSide={findSide} teams={teams}
           players={players} lines={lines} fielding={fielding} linesIn={linesIn} games={games} scope={scope}
-          findQuery={findQuery} setFindQuery={setFindQuery} onFindSide={pickSide} findFilters={findFilters} trackedOffered={trackedOffered} charts={chartInputs} chartFilters={chartFilters}
+          findQuery={findQuery} setFindQuery={setFindQuery} onFindSide={pickSide} findScopes={findScopes} trackedOffered={trackedOffered} charts={chartInputs} chartFilters={chartFilters}
           onOpenPlayer={openPlayer} onOpenGame={onOpenGame} onOpenTeam={onOpenTeam} />
       ) : (side === 'fielding' && fielding == null) || (side === 'overall' && valueSeasons == null) || (boardNeedsLines && !linesIn)
         || (rosterOn && !rosterMap) ? (

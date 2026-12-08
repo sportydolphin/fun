@@ -234,6 +234,10 @@ stashed, undecided.
 13f. **Watch: a full audit** (owner, Dec 7, 2026). Audited Dec 7; all eight findings fixed in
     v1.333.0 (player and team video, extended reels, gone videos, podcast trailers, description
     tagging). *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
+13g. **Find on phones and desktop** (owner, Dec 8, 2026): a question mode that keeps the box above
+    the keyboard, one way to add a filter, an editor that leaves the answer in view, rankings that
+    survive "5+ pa", and answers shaped to the question. ✅ Built in v1.335.0, A to F in one pull
+    request. *ROADMAP-WPBL, "Owner notes, Dec 8, 2026".*
 
 ## Spring 2027
 

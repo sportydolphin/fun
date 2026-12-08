@@ -415,3 +415,20 @@ describe('count splits and the order, finished', () => {
     expect(completeQuestion('slg after 1')).toEqual(['slg after 1-0'])
   })
 })
+
+// A FLOOR IS ITS OWN STAT (owner's phone, Dec 8, 2026): "highest avg 5+ pa" read as an average of .005
+// or better, and Find sorted by plate appearances with no average column.
+describe('a playing-time floor beside a ranking', () => {
+  const scoped = (t: string) => scopedRankSuggestions('wpbl', t).map(r => [r.title, r.href])
+  it('ranks the stat, with the floor as a condition after it', () => {
+    expect(scoped('Highest avg 5+ pa')).toEqual([['Highest batting average, 5+ PA', '/wpbl/stats?board=find&side=hitting&q=season~avg.gte.1~pa.gte.5']])
+    expect(scoped('highest avg min 5 pa')[0][1]).toBe('/wpbl/stats?board=find&side=hitting&q=season~avg.gte.1~pa.gte.5')
+    expect(scoped('lowest era 20+ ip')).toEqual([['Lowest ERA, 20+ IP', '/wpbl/stats?board=find&side=pitching&q=season~era.gte.0~ip.gte.60']])
+    expect(scoped('most hr 10+ g')[0][0]).toBe('Most home runs, 10+ G')
+    expect(scoped('highest ops vs lhp 10+ pa')[0][0]).toBe('Highest OPS vs LHP, 10+ PA')
+  })
+  it('never reads the floor as the ranked stat, or offers the floor alone', () => {
+    expect(findTitles('highest avg 5+ pa')).toEqual([])
+    expect(findTitles('5+ pa')).toEqual(['5+ plate appearances'])
+  })
+})

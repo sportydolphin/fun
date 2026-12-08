@@ -213,6 +213,17 @@ export function finderPlayerApplies(side: FinderBoardSide, per: FinderPer, byClu
   return per === 'game' || (per === 'season' && !(side !== 'fielding' && byClub)) || (per === 'inning' && side !== 'hitting' && !(side === 'fielding' && byClub))
 }
 
+/**
+ * The one player every row is about, or null: a plate appearance's batter on Hitting and pitcher on
+ * Pitching, and the player picked at a grain that takes one. The matchup's other player does not
+ * make the rows one player's (every batter Kelsie Whitmore faced is many rows of many names).
+ */
+export function finderOnePlayer(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'batterId' | 'pitcherId' | 'playerId' | 'byClub'>): string | null {
+  if (q.per === 'season') return null
+  if (q.per === 'pa') return (side === 'pitching' ? q.pitcherId : side === 'hitting' ? q.batterId : null) ?? null
+  return q.playerId && finderPlayerApplies(side, q.per, q.byClub) ? q.playerId : null
+}
+
 /** Whether a query asks about particular players at all: a matchup, or one player where it applies. */
 export function hasPlayerFilter(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'batterId' | 'pitcherId' | 'playerId' | 'byClub'>): boolean {
   return hasMatchup(q) || (!!q.playerId && finderPlayerApplies(side, q.per, q.byClub))
@@ -1000,6 +1011,41 @@ export interface FinderResult<P extends LeaguePlayer = LeaguePlayer, G extends L
    *  which are capped and ordered by the stat: "last did it" is the half of "has anyone ever" that a
    *  ranked list of fifty cannot show. Null on a season, which has no one night, and on no match. */
   span: { first: G; last: G } | null
+  /** The counting stats summed over every match, not just the rows returned: one player's line for
+   *  the question (`finderSumsText`). Absent on a season and on the grains that do not build it. */
+  sums?: Record<string, number>
+}
+
+/** The counts `FinderResult.sums` carries: what a one-player line says. */
+const SUM_KEYS = ['pa', 'ab', 'h', 'hr', 'bb', 'so', 'ip', 'er'] as const
+
+/**
+ * One player's line for the question, off `FinderResult.sums`: "6 PA · 0-for-4 · 2 BB" for a batter
+ * or a matchup, "3 G · 12.1 IP · 2 ER · 9 K" for a pitcher's games. A zero walk or home run is left
+ * out, as a box-score line does; the count of matches leads where the grain has no PA.
+ */
+export function finderSumsText(side: FinderBoardSide, per: FinderPer, total: number, sums: Record<string, number> | undefined): string | null {
+  if (!sums || per === 'season') return null
+  const has = (k: string) => sums[k] != null
+  const n = (k: string) => sums[k] ?? 0
+  const parts: string[] = []
+  if (side === 'pitching' && per !== 'pa') {
+    parts.push(`${total.toLocaleString()} ${per === 'inning' ? (total === 1 ? 'inning' : 'innings') : 'G'}`)
+    if (has('ip') && per !== 'inning') parts.push(`${displayFinderValue(side, 'ip', n('ip'))} IP`)
+    if (has('er')) parts.push(`${n('er')} ER`)
+    if (has('so')) parts.push(`${n('so')} K`)
+    if (n('bb')) parts.push(`${n('bb')} BB`)
+    return parts.join(' · ')
+  }
+  if (!has('ab') || !has('h')) return null
+  if (per === 'game') parts.push(`${total.toLocaleString()} G`)
+  if (per === 'pa') parts.push(`${total.toLocaleString()} PA`)
+  else if (has('pa')) parts.push(`${n('pa').toLocaleString()} PA`)
+  parts.push(`${n('h')}-for-${n('ab')}`)
+  if (n('hr')) parts.push(`${n('hr')} HR`)
+  if (n('bb')) parts.push(`${n('bb')} BB`)
+  if (n('so')) parts.push(`${n('so')} K`)
+  return parts.join(' · ')
 }
 
 /** What the section knows that the engine cannot: the innings an ERA is quoted per, and the
@@ -1596,7 +1642,20 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       // A tie on games goes to whoever needed fewer appearances for them.
       .sort((a, b) => b.games - a.games || a.played - b.played || a.name.localeCompare(b.name))
 
+    // ONE PLAYER'S LINE FOR THE QUESTION, over every match: "6 PA · 0-for-4 · 2 BB" is what a matchup
+    // asks, and the fifty rows returned cannot sum to it once there are more.
+    const sums: Record<string, number> = {}
+    if (!season) for (const k of SUM_KEYS) {
+      const f = byKey.get(k)
+      if (f) sums[k] = matched.reduce((n, m) => n + (Number(f.value(m.line)) || 0), 0)
+    }
+    // A plate appearance has no at-bat field: it is one unless it was a walk, a hit batter or a sacrifice.
+    if (query.per === 'pa' && sums.ab == null) {
+      sums.ab = matched.filter(m => { const l = m.line as unknown as FineLine; return !l.bb && !l.hbp && l.event !== 'SAC' }).length
+    }
+
     return {
+      sums,
       rows: matched.slice(0, limit).map(({ line, head: h }) => {
         const v = lead === head ? h : lead.value(line)
         const p = playerById.get(line.player_id) ?? null
@@ -2296,10 +2355,9 @@ export function finderAnswerText(result: FinderResult, side: FinderBoardSide, qu
     const line = bits.filter(([k]) => v[k] != null).map(([k, unit]) => `${displayFinderValue(side, k, v[k])} ${unit}`)
     if (line.length) return line.join(' · ')
   }
-  if (query.per === 'season') {
-    const lead = result.rows[0] && whose(result.rows[0])
-    return [`${result.total.toLocaleString()} ${result.total === 1 ? 'season' : 'seasons'}`, lead && `first, ${lead}`].filter(Boolean).join(' · ')
-  }
+  // A COUNT OF SEASONS, without the first of them: the list under it starts with that name, so the card
+  // said the leader twice ("31 seasons · first, Denae Benites", owner's phone, Dec 8, 2026).
+  if (query.per === 'season') return `${result.total.toLocaleString()} ${result.total === 1 ? 'season' : 'seasons'}`
   return finderCountText(result)
 }
 

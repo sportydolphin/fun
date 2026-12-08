@@ -234,6 +234,9 @@ const DEFAULT_ROUTES = [
   '/wpbl/stats?board=find&q=season~avg.gte.300', '/mlb/find?q=season~hr.gte.30',
   // The two play-log grains, which read the play log and draw a Result column of events.
   '/wpbl/stats?board=find&side=pitching&q=inning~so.gte.3', '/wpbl/stats?board=find&q=pa~hr.gte.1~on.eq.3',
+  // One batter against one pitcher: the matchup as the title, each row led by its result, the line
+  // summed under it and no tally card (roadmap 13g E).
+  '/wpbl/stats?board=find&q=pa&bat=6d7b3ded-045e-4e4e-8028-5c52f68b4e7c&pit=4e6a118d-d3ab-485c-bedf-20c6446d7aa6',
   // Hitting's inning is a team's half-inning, whose rows are clubs: a badge where a portrait goes.
   '/wpbl/stats?board=find&q=inning~r.gte.4',
   // A run of plays: the widest unit on the board ("RET") in a column the standard PA line lacks.

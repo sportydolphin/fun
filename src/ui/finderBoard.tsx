@@ -1,13 +1,12 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExampleLadder } from './finderExamples'
 import { Box, Skeleton, Typography } from '@mui/material'
-import SearchIcon from '@mui/icons-material/Search'
 import LinkIcon from '@mui/icons-material/Link'
 import CheckIcon from '@mui/icons-material/Check'
 import { FilterSelect } from './FilterChip'
-import { finderColumns, finderFields, defaultCondition,
-  displayFinderValue, describeFinderQuery, describeFinderConditions, describeFinderCuts, finderSpanText, finderScoreText, finderLowerBetter, finderPlainCount, conditionsForPer, finderPitcherApplies, finderPlayerApplies, finderPlayerAt, hasPlayerFilter, FINDER_MONTH_NAMES, finderSpanMonth, finderMonthSpan,
-  finderCutsOf, finderDhText, finderStretchApplies, finderStretchText,
+import { finderColumns, defaultCondition,
+  displayFinderValue, describeFinderConditions, describeFinderCuts, finderSpanText, finderScoreText, finderLowerBetter, finderPlainCount, conditionsForPer, finderPitcherApplies, finderPlayerApplies, finderPlayerAt, hasPlayerFilter, FINDER_MONTH_NAMES, finderSpanMonth, finderMonthSpan,
+  finderCutsOf, finderDhText, finderOnePlayer, finderSumsText, finderStretchApplies, finderStretchText,
   type FinderCondition, type FinderPer, type FinderQuery, type FinderResult, type FinderRow,
   type FinderBoardSide, type FinderSort, type FinderTally, type FinderVenue,
 } from '../league/finder'
@@ -24,6 +23,9 @@ import { BOTTOM_NAV_SPACE } from './BottomNav'
 import type { Theme } from '@mui/material/styles'
 import { finderNearMisses } from '../league/finderNearMiss'
 import { AddMenu, ChipSurface, ChoiceList, ConditionEditor, startCondition, type ChoiceGroup } from './finderChips'
+import { AddAskBox, AskBox, textButtonSx } from './finderAskBox'
+import { usePhoneLayout } from './ModalShell'
+import type { SearchPreview } from '../mlb/state/SearchBridgeContext'
 import { BOARD_COLUMN } from './layoutWidths'
 import { GameYearContext, gameDateText } from './gameLine'
 import { useFullTable } from './fullTable'
@@ -122,34 +124,11 @@ const GRAIN_SHORT: Record<FinderPer, string> = { game: 'Games', club: 'Team game
 const GRAIN_NOUN: Record<FinderPer, [string, string]> = {
   game: ['game', 'games'], club: ['team game', 'team games'], inning: ['inning', 'innings'], pa: ['plate appearance', 'plate appearances'], season: ['season', 'seasons'],
 }
-const GRAIN_LEAD: Record<FinderPer, string> = { game: '', club: 'Club: ', inning: 'Inning: ', pa: 'PA: ', season: 'Season: ' }
 const DEFAULT_GRAINS: FinderPer[] = ['game', 'season']
 const DEFAULT_SIDES: FinderBoardSide[] = ['hitting', 'pitching']
 const SIDE_LABEL: Record<FinderBoardSide, string> = { hitting: 'Hitting', pitching: 'Pitching', fielding: 'Fielding' }
 const TALLY_REM = 17
 const PANE_GAP_REM = 1.25
-/** What a season question searches, the same in both sections. */
-// A FIELD IS SQUARE-CORNERED AND ONLY A FIELD IS. The grain switch is a pill toggle and the examples
-// are links; when all three were the same rounded outline, the form read as a heap of identical
-// chips with no telling which one was the question.
-const fieldSx = {
-  ...FOCUS_RING,
-  minHeight: chromePx(34), py: 0.4,
-  borderRadius: 1.5, border: '1px solid', borderColor: CARD_BORDER,
-  bgcolor: 'background.paper', color: 'text.primary',
-  fontSize: TYPE_SCALE.meta, fontWeight: 700, fontFamily: 'inherit',
-  ...hoverOnly({ borderColor: 'text.disabled' }),
-} as const
-
-/** A quiet text button the height of a field, for Add, Clear and Done. */
-const textButtonSx = {
-  ...FOCUS_RING,
-  display: 'inline-flex', alignItems: 'center', flexShrink: 0,
-  minHeight: chromePx(34), px: 1.25, borderRadius: 999, cursor: 'pointer', userSelect: 'none',
-  color: 'text.secondary', fontSize: TYPE_SCALE.meta, fontWeight: 700,
-  ...hoverOnly({ color: 'text.primary' }),
-} as const
-
 /** A question worth one tap, offered as a chip. The section's own, since what counts as a long
  *  start differs between a seven-inning league and a nine-inning one. */
 export interface FinderExample {
@@ -201,204 +180,6 @@ export interface FinderPlayerPicks {
   batters: { label: string; options: { value: string; label: string }[] }[]
   pitchers: { label: string; options: { value: string; label: string }[] }[]
   name: (id: string) => string
-}
-
-/** The team, opponent, venue and players in words: "for NY, vs LA, at home, by K. Whitmore". */
-function scopeWords(side: FinderBoardSide, q: Pick<FinderQuery, 'teamId' | 'oppId' | 'venue' | 'per' | 'batterId' | 'pitcherId' | 'playerId' | 'byClub' | 'from' | 'to' | 'last' | 'hand' | 'extra' | 'dh' | 'stretch'>,
-  clubAbbr: (id: string) => string, name: (id: string) => string = id => id): string {
-  const pa = q.per === 'pa'
-  const against = finderPitcherApplies(side, q.per)
-  return [
-    !pa && q.playerId && finderPlayerApplies(side, q.per, q.byClub) && `by ${name(q.playerId)}`,
-    q.teamId && `for ${clubAbbr(q.teamId)}`,
-    q.oppId && `vs ${clubAbbr(q.oppId)}`,
-    q.venue === 'home' ? 'at home' : q.venue === 'away' ? 'on the road' : null,
-    pa && q.batterId && `by ${name(q.batterId)}`,
-    against && q.pitcherId && `against ${name(q.pitcherId)}`,
-    // The span, the last N games and the arm, mid-sentence: "since Aug 1", "vs LHP". A month keeps its capital.
-    // A kind of game and a stretch: "in extra innings", "in a 5-game stretch".
-    ...describeFinderCuts(side, q).map(c => (c.key === 'stretch' ? `in a ${c.text}`
-      : c.key === 'extra' || c.key === 'dh' ? `in ${c.text.toLowerCase()}`
-      : c.text.replace(/^(Since|Through|Last|Vs)\b/, w => w.toLowerCase()))),
-  ].filter(Boolean).join(', ')
-}
-
-/**
- * THE QUESTION TYPED AS WORDS. The pickers are how a question is corrected; this is how most of
- * them can start, since "5 strikeouts no walks" is one line on a phone keyboard against six native
- * selects. It only ever suggests: what it understood is said back in the board's own words before
- * anything happens, and a reading on the other side says so, because "5 strikeouts" is a
- * pitcher's line and a hitter's.
- */
-// THE EXAMPLE IN THE BOX IS ONE THE SIDE AND GRAIN ON SCREEN CAN ASK. It said "2+ RBI" over a
-// pitcher's plate appearances and "5 HR" over Fielding (Dec 5, 2026 audit).
-const START_EXAMPLE: Record<FinderBoardSide, string> = { hitting: '3 hits at home, 5 HR', pitching: '8 strikeouts, 0 walks', fielding: '2 errors at home' }
-const ADD_EXAMPLE: Record<FinderBoardSide, string> = { hitting: 'Add: vs LA, 2+ RBI', pitching: 'Add: vs LA, at home', fielding: 'Add: vs LA, at home' }
-function askExample(side: FinderBoardSide, per: FinderPer, asking: boolean): string {
-  if (per === 'pa' && side !== 'fielding') {
-    return asking ? 'Add: 2 outs, at home' : side === 'pitching' ? 'Strikeouts on 3-2' : 'Home runs on 0-2'
-  }
-  return asking ? ADD_EXAMPLE[side] : START_EXAMPLE[side]
-}
-
-function AskBox({ side, per, parse, onAsk, clubAbbr, name, asking, answer, names }: {
-  side: FinderBoardSide
-  /** The grain on screen, for the example the empty box shows. */
-  per: FinderPer
-  /** A question is already set, so the box adds to it rather than starting one. */
-  asking: boolean
-  parse: (text: string) => FinderReading[]
-  onAsk: (r: FinderReading) => void
-  clubAbbr: (id: string) => string
-  /** A player id to the name the preview says back ("by Amira Hondras"). */
-  name?: (id: string) => string
-  /** The reading's answer before it is asked ("Leader .412 · Amira Hondras"), or null for none. */
-  answer?: (r: FinderReading) => Promise<string | null>
-  /** The players the words may mean, with the words rewritten to name them (`nameSuggestions`). */
-  names?: (text: string) => { id: string; name: string; text: string }[]
-}) {
-  const [text, setText] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  // WHAT THE LAST QUESTION DROPPED, kept past the Ask. Said only in the preview, it vanished with the
-  // text the moment the chips appeared, and "2 hits at home vs Cleveland" became a list of every
-  // home game with nothing to say the team had been left out (Nov 10, 2026 audit).
-  const [dropped, setDropped] = useState<string[]>([])
-  const readings = text.trim() ? parse(text) : []
-  const best = readings.find(r => r.side === side) ?? readings[0] ?? null
-  const ask = () => { if (best) { onAsk(best); setDropped(asTyped(best.ignored, text)); setText('') } }
-  const showLine = !!text.trim() || dropped.length > 0
-  // A question that is only a player and a cut ("Hondras vs RHP") has no stat to describe, so the
-  // preview is the scope alone: "every season line, by Amira Hondras" buried the player, who is the question.
-  const scope = best ? scopeWords(best.side, best, clubAbbr, name) : ''
-  // A RANKING IS SAID AS ONE: "Highest batting average, vs LHP", where the board's statement of the same
-  // question ("AVG at least .001, PA at least 10") reads as a filter nobody asked for.
-  const ranked = best?.rank ? rankWords(best.side, best.per, best.rank, !!best.byClub, best.conditions) : ''
-  const stated = ranked || (best && (best.conditions.length || !scope) ? describeFinderQuery(best.side, best) : '')
-  const said = best ? [stated, scope].filter(Boolean).join(', ') : ''
-  const lead = ranked ? '' : best ? GRAIN_LEAD[best.per] : ''
-  const answered = useReadingAnswer(best, answer)
-  const offered = names && text.trim() ? names(text) : []
-  const take = (t: string) => { setText(`${t} `); setDropped([]); inputRef.current?.focus() }
-  return (
-    <Box>
-      {/* A SEARCH BOX THAT LOOKS LIKE ONE: the mark and the button. Bare, its example placeholder read
-          as a question already typed in (Nov 9, 2026 audit). */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <Box sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
-          <SearchIcon aria-hidden sx={{
-            position: 'absolute', left: chromePx(10), top: '50%', transform: 'translateY(-50%)',
-            fontSize: chromePx(18), color: 'text.secondary', pointerEvents: 'none',
-          }} />
-          <Box component="input" ref={inputRef} type="search" aria-label="Ask in words"
-            // AN EXAMPLE ONLY WHILE THE BOX IS THE WHOLE QUESTION. Kept above the chips it read as the
-            // question already asked, sitting over the one actually asked (Nov 10, 2026 audit).
-            // Short enough for a 375px phone beside the Ask button, where the longer ones were cut.
-            placeholder={askExample(side, per, asking)}
-            value={text} enterKeyHint="search"
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setText(e.target.value); setDropped([]) }}
-            onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); ask() } }}
-            sx={{ ...fieldSx, boxSizing: 'border-box', width: '100%', pl: `calc(${chromePx(10)} + ${chromePx(18)} + 0.5rem)`, pr: 1.5, fontWeight: 600, textOverflow: 'ellipsis', '&::placeholder': { color: 'text.secondary', opacity: 1 } }} />
-        </Box>
-        <Box {...pressable(ask)} aria-disabled={!best || undefined} sx={{
-          ...textButtonSx, border: '1px solid', borderColor: best ? ACCENT_EDGE : CARD_BORDER,
-          color: best ? ACCENT_EDGE : 'text.secondary', cursor: best ? 'pointer' : 'default',
-        }}>Ask</Box>
-      </Box>
-      {/* DRAWN ONLY WHILE THERE IS TEXT. Reserved always, it was a blank band between the box and
-          the conditions that read as a gap in the form; it opens on the first keystroke, which is
-          the reader's own input moving the page, and then holds its height while they type. */}
-      <Box aria-live="polite" sx={{ minHeight: '1.75rem', display: showLine ? 'flex' : 'none', alignItems: 'center', px: 0.5 }}>
-        {!text.trim() ? (dropped.length > 0 && (
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Ignored: {dropped.join(' ')}
-          </Typography>
-        )) : best ? (
-          <Box {...pressable(ask)} sx={{
-            ...FOCUS_RING, minWidth: 0, cursor: 'pointer', borderRadius: 1, px: 0.5, mx: -0.5,
-            fontSize: TYPE_SCALE.meta, color: 'text.secondary', ...TAPPABLE,
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>
-            <Box component="span" sx={{ fontWeight: 800, color: ACCENT_EDGE }}>Ask ›</Box>{' '}
-            {lead}{said}
-            {best.side !== side && ` (${best.side})`}
-            {best.ignored.length > 0 && `. Ignored: ${asTyped(best.ignored, text).join(' ')}`}
-          </Box>
-        ) : (
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Name a stat and a number: 3 hits, 0 walks, .300 on the season.
-          </Typography>
-        )}
-      </Box>
-      {/* THE ANSWER ON A LINE OF ITS OWN, so a long one ("7 times · last Sep 2 · most, Kelsie Whitmore
-          (3)") wraps rather than cutting a name, and the question above it keeps its room. Held while
-          the reading is being answered, so the line does not open under the reader's typing. */}
-      {answer && text.trim() && best && (
-        <Typography aria-live="polite" sx={{ minHeight: '1.5rem', px: 0.5, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.primary' }}>
-          {answered ?? ''}
-        </Typography>
-      )}
-      {offered.length > 0 && (
-        <Box role="group" aria-label="Players" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, px: 0.5, pb: 0.5 }}>
-          {offered.map(o => (
-            <Box key={o.id} {...pressable(() => take(o.text))} sx={{
-              ...FOCUS_RING, ...TAPPABLE, display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%',
-              minHeight: chromePx(30), px: 1.25, borderRadius: 999, border: '1px solid', borderColor: ACCENT_EDGE,
-              color: ACCENT_EDGE, fontSize: TYPE_SCALE.meta, fontWeight: 700, cursor: 'pointer',
-            }}>
-              <NameText name={o.name} component="span" sx={{ fontSize: 'inherit', fontWeight: 'inherit', color: 'inherit' }} />
-            </Box>
-          ))}
-        </Box>
-      )}
-    </Box>
-  )
-}
-
-/** A ranking in words, the way the search titles it: "Highest batting average", "Most walks in a game",
- *  then what cuts it ("Most home runs, bases loaded"). Without the cut, "most grand slams" and "most hr
- *  with risp" both previewed as the plain leaderboard they are not. The bar a rate brings (`pa`, `ip`)
- *  is the board's business, not the question's. */
-function rankWords(side: FinderBoardSide, per: FinderPer, rank: { lead: string; field: string }, byClub: boolean,
-  conditions: FinderQuery['conditions'] = []): string {
-  const label = finderFields(side, per, true, byClub).find(f => f.key === rank.field)?.label ?? rank.field
-  // An initialism keeps its capitals: "Highest OPS", "Lowest ERA".
-  const stat = /^[A-Z]{2}/.test(label) ? label : label.toLowerCase()
-  const at = per === 'game' ? ' in a game' : per === 'inning' ? ' in an inning' : per === 'pa' ? ' in a plate appearance' : ''
-  const cuts = conditions.filter(c => c.field !== rank.field && c.field !== 'pa' && c.field !== 'ip')
-  // Mid-sentence, so lower case, except an initialism ("RISP").
-  const cut = cuts.length ? describeFinderConditions(side, { per, conditions: cuts })
-    .map(p => (/^[A-Z]{2}/.test(p.text) ? p.text : p.text.charAt(0).toLowerCase() + p.text.slice(1))) : []
-  return [`${rank.lead} ${stat}${at}${byClub ? ' by a team' : ''}`, ...cut].join(', ')
-}
-
-/**
- * The answer to the reading on screen, asked once the typing pauses, and kept by question so going
- * back over a word does not ask again. Undefined while it is being asked.
- */
-function useReadingAnswer(r: FinderReading | null, answer: ((r: FinderReading) => Promise<string | null>) | undefined): string | null | undefined {
-  const key = r ? JSON.stringify(r) : ''
-  const done = useRef(new Map<string, string | null>())
-  const [, bump] = useState(0)
-  const latest = useRef(r)
-  latest.current = r
-  useEffect(() => {
-    if (!key || !answer || done.current.has(key)) return
-    let live = true
-    const t = setTimeout(() => {
-      const asked = latest.current
-      if (!asked) return
-      answer(asked).catch(() => null).then(a => { done.current.set(key, a); if (live) bump(n => n + 1) })
-    }, 300)
-    return () => { live = false; clearTimeout(t) }
-  }, [key, answer])
-  return key ? done.current.get(key) : undefined
-}
-
-/** The parser's ignored words as the reader typed them: it lowercases, and "Ignored: cleveland" read
- *  as a typo the reader had not made. */
-function asTyped(words: string[], text: string): string[] {
-  const escape = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return words.map(w => text.match(new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'iu'))?.[0] ?? w)
 }
 
 /** Read by a screen reader, drawn nowhere. */
@@ -508,7 +289,7 @@ export function finderRanks(side: FinderBoardSide, rows: { values: Record<string
  * off the screen. Both are drawn and the query picks, so the first paint is already the right one.
  */
 function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
-  side, query, rows, ranks, sort, onSort, headlineField, clubAbbr, rowParts, loading, wide, list,
+  side, query, rows, ranks, sort, onSort, headlineField, clubAbbr, rowParts, loading, wide, list, one = false,
 }: {
   side: FinderBoardSide
   query: FinderQuery
@@ -525,6 +306,9 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
   wide: string
   /** Under `wide`, the ranked list rather than the table: the reader has not asked for the grid. */
   list: boolean
+  /** Every row is one player's (`finderOnePlayer`): the card's title names them, so the lead column
+   *  is each row's result rather than the same name fifty times. */
+  one?: boolean
 }) {
   const cols = askedFirst(side, query)
   const asked = query.conditions.map(c => c.field)
@@ -564,7 +348,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
   // far to the right, out of sight behind an overlay scrollbar (Nov 23, 2026). Chrome measured it
   // right, which is why the sweep never saw it. Cells are border-box, so a width holds its padding.
   const statsRem = cols.reduce((sum, c) => sum + statW(c.key, c.unit), 0)
-  const wideRem = (yearCol ? YEAR_COL_REM : 0) + (season ? 0 : gameRem + resultRem) + (stretched ? STRETCH_COL_REM : 0) + (scored ? SCORE_COL_REM : 0)
+  const wideRem = (yearCol ? YEAR_COL_REM : 0) + (season ? 0 : gameRem + (one ? 0 : resultRem)) + (stretched ? STRETCH_COL_REM : 0) + (scored ? SCORE_COL_REM : 0)
   const floor = (rem: number) => `calc(${leadW} + ${rem}rem)`
   const headSx = {
     position: 'sticky', top: 0, zIndex: 2, bgcolor: CARD_FILL,
@@ -652,7 +436,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
     <Box role="list" aria-label={season ? 'Matching seasons' : `Matching ${GRAIN_NOUN[query.per][1]}`} aria-busy={loading || undefined}
       sx={{ [wide]: { display: 'none' } }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 0.5, pb: 0.75 }}>
-        <Typography sx={{ ...headSx, boxShadow: 'none', p: 0, flex: 1, minWidth: 0, textAlign: 'left' }}>{clubRow ? 'TEAM' : 'PLAYER'}</Typography>
+        <Typography sx={{ ...headSx, boxShadow: 'none', p: 0, flex: 1, minWidth: 0, textAlign: 'left' }}>{one ? 'RESULT' : clubRow ? 'TEAM' : 'PLAYER'}</Typography>
         <Typography sx={{ ...headSx, boxShadow: 'none', p: 0, color: ACCENT_EDGE }}>
           {/* The arrow only while the list is in order by the figure shown: by date it is not. */}
           {valueCol?.unit ?? ''}{active.key === valueKey ? (active.desc ? ' ↓' : ' ↑') : ''}
@@ -675,13 +459,16 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
           const score = r.inning?.score ? finderScoreText(r.inning.score) : null
           const where = season
             ? [yearCol ? String(r.season ?? '—') : null, stretched ? finderSpanText(r.stretch ?? null) || '—' : null, context(r)]
-            : [null, score ?? (result && result !== '—' ? result : null), context(r)]
+            : [null, score ?? (!one && result && result !== '—' ? result : null), context(r)]
           return (
             // A PLAY OR AN INNING OPENS FROM ANYWHERE ON ITS ROW, as the table's <tr> does: here by
             // its night's link stretched over the row, with the name's link raised above it.
             <Box role="listitem" key={r.key} sx={{ ...listRowSx, position: 'relative' }}>
               {ranked && <Box sx={rankSx}>{rankText(ranks[i])}</Box>}
               <Box sx={{ flex: 1, minWidth: 0 }}>
+                {one ? (
+                  <Typography noWrap sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: NAME_LH }}>{result || '—'}</Typography>
+                ) : (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                   {clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
                   <NameText name={r.name} linkProps={parts.playerLink} sx={{
@@ -691,6 +478,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                   }} />
                   {!clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
                 </Box>
+                )}
                 <Typography component="div" noWrap sx={lineSx}>
                   {!season && night(r, parts, !!r.inning)}
                   {where.filter(Boolean).map((w, k) => <React.Fragment key={k}>{!season || k > 0 ? ' · ' : ''}{w}</React.Fragment>)}
@@ -728,11 +516,11 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
           <Box component="tr">
             <Box component="th" scope="col" sx={{ ...headSx, ...pinnedSx, zIndex: 3, textAlign: 'left' }}>
               {ranked && <Box component="span" sx={{ ...rankSx, fontSize: 'inherit', color: 'inherit' }}>#</Box>}
-              <Box component="span" sx={{ pl: ranked ? 0.5 : 0 }}>{clubRow ? 'TEAM' : 'PLAYER'}</Box>
+              <Box component="span" sx={{ pl: ranked ? 0.5 : 0 }}>{one ? 'RESULT' : clubRow ? 'TEAM' : 'PLAYER'}</Box>
             </Box>
             {yearCol && plainHead('YEAR', { ...wideOnly, width: `${YEAR_COL_REM}rem` })}
             {!season && sortHead('date', 'GAME', 'Sort by date', { ...wideOnly, textAlign: 'left', width: `${gameRem}rem` })}
-            {!season && plainHead('RESULT', { ...wideOnly, width: `${resultRem}rem` })}
+            {!season && !one && plainHead('RESULT', { ...wideOnly, width: `${resultRem}rem` })}
             {scored && plainHead('SCORE', { ...wideOnly, width: `${SCORE_COL_REM}rem` })}
             {stretched && plainHead('GAMES', { ...wideOnly, width: `${STRETCH_COL_REM}rem` })}
             {cols.map(c => sortHead(c.key, c.unit, c.label, { width: `${statW(c.key, c.unit)}rem` }))}
@@ -753,7 +541,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                 </Box>
                 {yearCol && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
                 {!season && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
-                {!season && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
+                {!season && !one && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
                 {scored && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
                 {stretched && <Box component="td" sx={{ ...cellSx, ...wideOnly }}><Skeleton /></Box>}
                 {cols.map(c => <Box component="td" key={c.key} sx={cellSx}><Skeleton /></Box>)}
@@ -776,6 +564,9 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                     <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
                       {ranked && <Box sx={rankSx}>{rankText(ranks[i])}</Box>}
                       <Box sx={{ flex: 1, minWidth: 0, pl: ranked ? 0.5 : 0 }}>
+                        {one ? (
+                          <Typography noWrap sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: NAME_LH }}>{result || '—'}</Typography>
+                        ) : (
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
                           {/* A TEAM ROW LEADS WITH ITS MARK, as the tally beside it does; a player's
                               mark follows the name, which is the row's subject. */}
@@ -786,9 +577,10 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                           }} />
                           {!clubRow && parts.club && <Box sx={{ display: 'flex', flexShrink: 0 }}>{parts.club}</Box>}
                         </Box>
+                        )}
                         {!season && (
                           <Typography component="div" noWrap sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', lineHeight: NIGHT_LH, ...narrowOnly }}>
-                            {night(r, parts)}{score ? ` · ${score}` : result && result !== '—' ? ` · ${result}` : ''}
+                            {night(r, parts)}{score ? ` · ${score}` : !one && result && result !== '—' ? ` · ${result}` : ''}
                           </Typography>
                         )}
                         {(stretched || yearCol) && (
@@ -801,7 +593,7 @@ function FinderTable<P extends LeaguePlayer, G extends LeagueGame>({
                   </Box>
                   {yearCol && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta }}>{r.season ?? '—'}</Box>}
                   {!season && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta }}>{night(r, parts)}</Box>}
-                  {!season && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{result}</Box>}
+                  {!season && !one && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{result}</Box>}
                   {scored && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta }}>{score ?? '—'}</Box>}
                   {stretched && <Box component="td" sx={{ ...cellSx, ...wideOnly, textAlign: 'left', fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{finderSpanText(r.stretch ?? null) || '—'}</Box>}
                   {cols.map(c => {
@@ -834,12 +626,29 @@ function whoFor(side: FinderBoardSide, per: FinderPer, byClub = false): [string,
   return side === 'pitching' ? ['pitcher', 'pitchers'] : side === 'fielding' ? ['fielder', 'fielders'] : ['hitter', 'hitters']
 }
 
+// PLAYING TIME, THE NUMBERS PEOPLE ASK: a floor of 50 plate appearances took 45 taps of the stepper
+// from 5 (owner's phone, Dec 8, 2026). Innings are stored in outs.
+const PLAYING_TIME_PRESETS: Record<string, number[]> = {
+  pa: [5, 10, 25, 50, 100], ab: [5, 10, 25, 50, 100], bf: [10, 25, 50, 100], g: [5, 10, 20], gs: [3, 5, 10], ip: [15, 30, 60, 90],
+}
+
+/** The one-tap numbers for a condition: a playing-time floor's usual ones, and the leaderboards' own
+ *  bar as Qualified where the section has one. */
+function numberPresets(side: FinderBoardSide, per: FinderPer, field: string, qualifiedFor?: (field: string) => number | null): { label: string; value: number }[] {
+  const values = PLAYING_TIME_PRESETS[field]
+  if (!values) return []
+  const out = values.map(v => ({ label: displayFinderValue(side, field, v).replace(/\.0$/, ''), value: v }))
+  const q = per === 'season' ? qualifiedFor?.(field) ?? null : null
+  return q != null && q > 0 ? [...out, { label: 'Qualified', value: q }] : out
+}
+
 /** Which piece of the question is open: some conditions (a "0-2 count" chip is two), the add menu, or
  *  one scope by its key. */
 type Editing = { kind: 'cond'; indices: number[] } | { kind: 'add' } | { kind: 'scope'; key: string }
 
 /** One who, where or when: its entry in "+ Add", its chip's words once set (null until then), and its list. */
-interface Scope { key: string; label: string; text: string | null; groups: ChoiceGroup[]; value: string; pick: (v: string) => void }
+export interface FinderScope { key: string; label: string; text: string | null; groups: ChoiceGroup[]; value: string; pick: (v: string) => void }
+type Scope = FinderScope
 
 /** One piece of the question: its words open its editor, its ✕ drops it. */
 function QuestionChip({ text, onRemove, onEdit }: { text: string; onRemove: () => void; onEdit?: (e: React.SyntheticEvent<HTMLElement>) => void }) {
@@ -935,7 +744,7 @@ function ExampleGrid({ side, grains, examples, count, counted, href, onPick }: {
 export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   side, query, onQuery, result, clubs, clubAbbr, loading = false, rowParts, tallyParts,
   sort, onSort, examples, exampleCount, exampleCounted = [], exampleHref, parse, onAsk, askAnswer, askNames, grains = DEFAULT_GRAINS, picks,
-  plays = true, months, kinds, countFor, askOn, sides = DEFAULT_SIDES, onSide, filters, seasonLabel,
+  plays = true, months, kinds, countFor, askOn, sides = DEFAULT_SIDES, onSide, filters, seasonLabel, askPreview, extraScopes = [], qualifiedFor,
 }: {
   side: FinderBoardSide
   /** Owned by the section, which mirrors it into the address bar. */
@@ -1005,13 +814,32 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   /** The year on screen ("2026"), said with a season question's count: a season row has no date of
    *  its own, so nothing on the answer said which season it was. */
   seasonLabel?: string
+  /** The typed question's top three, in the search's own phone card (`SearchPreviewStrip`). */
+  askPreview?: (r: FinderReading) => Promise<SearchPreview | null>
+  /** The section's own who, where and when beyond the board's (WPBL's season and its playoffs), each a
+   *  chip once set and an entry in "+ Add" until then: on a phone they were a Filters sheet of their
+   *  own, a fourth way to change the question (owner, Dec 8, 2026). */
+  extraScopes?: FinderScope[]
+  /** The leaderboards' bar on a playing-time stat at the season grain ("Qualified" in the number's
+   *  presets), in the stat's stored unit, or null where there is none. */
+  qualifiedFor?: (field: string) => number | null
 }) {
   const [allRows, setAllRows] = useState(false)
   const [fullTable, setFullTable] = useFullTable()
   // ONE PIECE OF THE QUESTION OPEN AT A TIME (src/ui/finderChips.tsx), anchored to the chip it came from.
   const [editing, setEditing] = useState<Editing | null>(null)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
-  const edit = (e: React.SyntheticEvent<HTMLElement>, what: Editing) => { setAnchor(e.currentTarget); setEditing(what) }
+  const phone = usePhoneLayout()
+  const edit = (e: React.SyntheticEvent<HTMLElement>, what: Editing) => {
+    setAnchor(e.currentTarget); setEditing(what)
+    // THE ANSWER STAYS IN VIEW WHILE A NUMBER CHANGES. The phone's sheet is short (`compact`), and the
+    // chip goes to the top of the screen so the count and the first rows sit between it and the sheet:
+    // the old sheet took the screen and left five rows of the answer the edit was changing.
+    if (phone && what.kind === 'cond') {
+      const top = e.currentTarget.getBoundingClientRect().top + window.scrollY - 12
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+    }
+  }
   const closeEditor = () => setEditing(null)
   const clubOptions = (blank: string) => [{ value: '', label: blank }, ...clubs]
   // A PLAYER IS A QUESTION ON ITS OWN: "every trip to the plate between these two" or "every game
@@ -1090,7 +918,18 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   const onceText = !season && onceEach
     ? (result.tally.length === 1 ? `1 ${who[0]}` : `${result.tally.length.toLocaleString()} ${who[1]}, once each`)
     : ''
-  const summary = [`${total} ${games_}`, season ? seasonLabel : null, span, onceText].filter(Boolean).join(' · ')
+  // ONE PLAYER ASKED ABOUT (owner, Dec 8, 2026): the card is titled with the name, or the matchup,
+  // the line is their line for the question, and the "most" card goes, since one row ranks no one.
+  // Known from the question, so the loading page is drawn the same way.
+  const oneId = finderOnePlayer(side, query)
+  const oneIds = !oneId ? [] : query.per === 'pa' ? [query.batterId, query.pitcherId].filter((x): x is string => !!x) : [oneId]
+  const oneTitle = oneIds.map(id => picks?.name(id) ?? result.rows.find(r => r.player?.id === id)?.name ?? '').filter(Boolean).join(' vs ')
+  const oneLine = oneId ? finderSumsText(side, query.per, result.total, result.sums) : null
+  const summary = [oneLine ?? `${total} ${games_}`, season ? seasonLabel : null, span, oneId ? '' : onceText].filter(Boolean).join(' · ')
+  const resultsTitle = oneId && oneTitle ? oneTitle : season ? 'Matching seasons' : `Matching ${noun[1]}`
+  // The tally needs two players to rank. Before the answer lands only a one-player question knows
+  // it will have one; a question that turns out to match one player drops the card under the list.
+  const tallyShown = !season && !oneId && (loading || (result.total > 0 && !onceEach && result.tally.length > 1))
   // SHOWN, because a bar the reader did not set is a filter they cannot see. A label with its
   // definition behind an InfoDot, as every other board's qualifier is, rather than two sentences of
   // instructions above the table (house rule: labels, not narration). The way past it stays in the
@@ -1189,6 +1028,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
     ...(picks && plays && finderPitcherApplies(side, query.per) ? [{ key: 'pit', label: 'Pitcher', text: query.pitcherId ? `Against ${picks.name(query.pitcherId)}` : null,
       groups: [{ label: '', options: [{ value: '', label: 'Any pitcher' }] }, ...picks.pitchers], value: query.pitcherId ?? '',
       pick: (v: string) => onQuery({ ...query, pitcherId: v || null }) }] : []),
+    ...extraScopes,
   ]
   // THE CUTS ONLY THE SEARCH SETS: a run of days and the other player's arm, whose chip is the one way
   // to take them off. A whole month and the last N games are scopes above.
@@ -1221,9 +1061,38 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   const nearMisses = useMemo(() => (!loading && result.total === 0 && hasConditions && countFor
     ? finderNearMisses(side, query, askOn ? sides : [side], countFor) : []),
   [loading, result.total, hasConditions, countFor, side, query, askOn, sides])
-  const clearAll = () => onQuery({ ...query, conditions: [], batterId: null, pitcherId: null, playerId: null,
-    teamId: null, oppId: null, venue: 'any', ...finderCutsOf({}) })
+  const clearAll = () => {
+    onQuery({ ...query, conditions: [], batterId: null, pitcherId: null, playerId: null,
+      teamId: null, oppId: null, venue: 'any', ...finderCutsOf({}) })
+    // The section's own pieces are chips like the rest, so Clear takes them too.
+    for (const sc of extraScopes) if (sc.text) sc.pick('')
+  }
   const anything = chips.length > 0
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const addRef = useRef<HTMLDivElement>(null)
+  // ASKED FROM THE PHONE'S PANEL, THE ANSWER IS WHERE IT LANDS: the panel closes over the top of the
+  // card, and the results were a scroll away under the question.
+  const askAndShow = (r: FinderReading) => {
+    onAsk?.(r)
+    if (phone) setTimeout(() => resultsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 0)
+  }
+  // `/` ONCE A QUESTION IS ASKED opens "+ Add", where the box now is (the box's own `/` before that).
+  useEffect(() => {
+    if (phone || !anything || !parse) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (!addRef.current) return
+      if (document.documentElement.hasAttribute('data-modal-open')) return
+      // Captured and stopped, as the box's own `/` is: the site search's `/` listens on the window too.
+      e.preventDefault()
+      e.stopPropagation()
+      setAnchor(addRef.current); setEditing({ kind: 'add' })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [phone, anything, parse])
 
   // What the open editor is, and the count the sheet says as the edits land.
   const editedScope = editing?.kind === 'scope' ? scopes.find(sc => sc.key === editing.key) ?? null : null
@@ -1236,9 +1105,13 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   const countText = loading ? '' : `${total} ${games_}`
   const editor = (
     <ChipSurface anchor={anchor} open={!!editing && (editing.kind !== 'cond' || editedConds.length > 0) && (editing.kind !== 'scope' || !!editedScope)}
-      onClose={closeEditor} title={surfaceTitle} count={hasConditions ? countText : undefined}>
+      onClose={closeEditor} title={surfaceTitle} count={hasConditions ? countText : undefined} compact={editing?.kind === 'cond'}>
       {editing?.kind === 'add' && (
         <AddMenu side={side} per={query.per} plays={plays} byClub={!!query.byClub}
+          top={parse && onAsk ? (
+            <AddAskBox side={side} per={query.per} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={onAsk} asking
+              answer={askAnswer} preview={askPreview} names={askNames} onDone={closeEditor} />
+          ) : undefined}
           scopes={scopes.filter(sc => !sc.text).map(sc => ({ key: sc.key, label: sc.label }))}
           onScope={key => setEditing({ kind: 'scope', key })}
           onStat={field => {
@@ -1254,6 +1127,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
       {editedConds.map((i, n) => (
         <Box key={i} sx={n > 0 ? { mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' } : undefined}>
           <ConditionEditor side={side} per={query.per} plays={plays} byClub={!!query.byClub} condition={query.conditions[i]}
+            presets={numberPresets(side, query.per, query.conditions[i].field, qualifiedFor)}
             onChange={c => setCondition(i, c)}
             onRemove={() => { onQuery({ ...query, conditions: query.conditions.filter((_, j) => !editedConds.includes(j)) }); closeEditor() }} />
         </Box>
@@ -1280,10 +1154,12 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
 
   // "QUESTION", NOT "SEARCH": the toolbar's search is a different tool, and the card holding a
   // question under the Find tab was the second thing on the screen called Search (Nov 10, 2026 audit).
+  // ONE WAY TO CHANGE THE QUESTION (owner, Dec 8, 2026): the box starts one; once asked, the chips are
+  // the question, a tap edits one, and "+ Add" holds the box at the top of its picker. There were four
+  // ways in: the box, "+ Add", a Filters sheet and each chip's own menu. The section's Filters fold into
+  // "+ Add" (`extraScopes`); a section still handing one in gets it in the header.
   const question = (
-    <SectionCard title="Question" frameless action={
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>{filters}<CopyLink /></Box>
-    }>
+    <SectionCard title="Question" frameless action={filters ? <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>{filters}</Box> : undefined}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, pt: 0.5 }}>
         {/* WHAT IS SEARCHED, THEN AT WHAT GRAIN, in one row: the two choices a game finder starts with
             ("pitching, single games"), first because they change what every piece under them means.
@@ -1316,27 +1192,33 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
           )}
         </Box>
         {/* THE BOX FIRST ON A PHONE: typing the question is how a phone starts one, and the menus
-            above are how it is corrected. */}
-        {parse && onAsk && (
+            above are how it is corrected. Only until something is asked; then it is "+ Add"'s. */}
+        {parse && onAsk && !anything && (
           <Box sx={{ order: { xs: -1, sm: 0 } }}>
-            <AskBox side={side} per={query.per} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={onAsk} asking={chips.length > 0}
-              answer={askAnswer} names={askNames} />
+            <AskBox side={side} per={query.per} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={askAndShow} asking={false}
+              answer={askAnswer} preview={askPreview} names={askNames} shortcut />
           </Box>
         )}
-        {/* THE QUESTION, A CHIP A PIECE: a tap opens that piece, its ✕ drops it, and "+ Add" offers a
-            stat or a who, where or when. Every condition is AND, which the chips in one row say. */}
+        {/* THE QUESTION, A CHIP A PIECE: a tap opens that piece, its ✕ drops it, and "+ Add" offers the
+            box, a stat, or a who, where or when. Every condition is AND, which the chips in one row say. */}
         <Box role="group" aria-label="Question" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
           {chips.map(c => <QuestionChip key={c.key} text={c.text} onRemove={c.remove} onEdit={c.open} />)}
-          {canAdd && (
-            <Box {...pressable(e => edit(e, { kind: 'add' }))} aria-haspopup="dialog" sx={{
+          {(canAdd || scopes.some(sc => !sc.text)) && (
+            <Box ref={addRef} {...pressable(e => edit(e, { kind: 'add' }))} aria-haspopup="dialog" sx={{
               // Solid, not dashed: a dashed chip read as an empty slot waiting to be filled rather than
               // a button (Nov 10, 2026 audit). The accent ink says it acts, as Copy link does.
               ...textButtonSx, minHeight: chromePx(30), gap: 0.5, border: '1px solid', borderColor: CARD_BORDER, color: ACCENT_EDGE,
               ...hoverOnly({ borderColor: ACCENT_EDGE }),
             }}>+ Add</Box>
           )}
-          {anything && <Box {...pressable(clearAll)} sx={{ ...textButtonSx, minHeight: chromePx(30), ml: 'auto' }}>Clear</Box>}
         </Box>
+        {/* CLEAR AND THE LINK, one small row under the question they act on. */}
+        {anything && (
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.25, mt: -0.5 }}>
+            <Box {...pressable(clearAll)} sx={{ ...textButtonSx, minHeight: chromePx(30) }}>Clear</Box>
+            <CopyLink />
+          </Box>
+        )}
         {regrained && (
           <Box aria-live="polite" sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
             <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1365,7 +1247,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
 
   const table = (
     <FinderTable side={side} query={query} rows={shownRows} ranks={ranks} sort={shownSort} onSort={onSort}
-      headlineField={result.headlineField} clubAbbr={clubAbbr} rowParts={rowParts} loading={loading} wide={tableOn} list={!fullTable} />
+      headlineField={result.headlineField} clubAbbr={clubAbbr} rowParts={rowParts} loading={loading} wide={tableOn} list={!fullTable} one={!!oneId} />
   )
 
   return (
@@ -1385,17 +1267,17 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
           {question}
         </Box>
 
-        <Box sx={{ minWidth: 0, containerType: 'inline-size', containerName: 'finder-main' }}>
+        <Box ref={resultsRef} sx={{ minWidth: 0, containerType: 'inline-size', containerName: 'finder-main', scrollMarginTop: 'calc(var(--app-header-h, 0px) + 8px)' }}>
           {!hasConditions ? (
             <ExampleGrid side={side} grains={grains} examples={examples} count={exampleCount} counted={exampleCounted} href={exampleHref}
               onPick={askWhole} />
           ) : (
           <Box sx={{
             display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'start', gap: { xs: 1.5, sm: 2 },
-            ...(season ? {} : { [tallyBeside]: { gridTemplateColumns: `minmax(0, 1fr) ${TALLY_REM}rem`, columnGap: `${PANE_GAP_REM}rem` } }),
+            ...(!tallyShown ? {} : { [tallyBeside]: { gridTemplateColumns: `minmax(0, 1fr) ${TALLY_REM}rem`, columnGap: `${PANE_GAP_REM}rem` } }),
           }}>
             {/* A no-break space while loading: a plain one collapses, and the line with it. */}
-            <SectionCard frameless title={season ? 'Matching seasons' : `Matching ${noun[1]}`} subtitle={loading ? String.fromCharCode(160) : summary}
+            <SectionCard frameless title={resultsTitle} subtitle={loading ? String.fromCharCode(160) : summary}
               titleAdornment={<InfoDot label="Columns" text={columnInfo} />}>
               {!loading && qualifier && (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, pb: 1 }}>
@@ -1472,9 +1354,8 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
                 "of 11" beside a count is the player's appearances in the games searched, which is
                 what separates doing it a lot from playing a lot. */}
             {/* Nothing matched, nobody to rank: the card said "None" under the line that already says 0. */}
-            {season || (!loading && result.total === 0) ? null : loading
+            {!tallyShown ? null : loading
               ? <LeaderCardSkeleton title={tallyTitle} rows={TALLY_SHOWN} seeAll={false} splitWhen={tallySplit} />
-              : onceEach ? null
               : <LeaderCard title={tallyTitle} empty="None" items={tallyItems} splitWhen={tallySplit} />}
           </Box>
           )}
