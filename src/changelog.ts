@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.329.1',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Search: smoother as answers arrive',
+        full:  'The question chips slide open under the search field instead of pushing the results down all at once. An answer fades in where its line was held, and a season line draws from left to right. While answers are still on their way after you stop typing, the line under the field runs. All of it stays still with reduced motion on.',
+      },
+    ],
+  },
+  {
     version: '1.329.0',
     date:    '2026-12-07',
     changes: [

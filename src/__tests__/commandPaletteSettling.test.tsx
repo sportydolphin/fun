@@ -60,6 +60,18 @@ describe('while the answers arrive', () => {
     expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'true')
   })
 
+  // Dec 7, 2026: the line under the field runs while answers are out, and only then. It is the
+  // sighted reader's `aria-busy`; one left behind would say the box is still asking when it is done.
+  it('runs the line under the field only while the list is busy', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching />)
+    await user.type(screen.getByRole('combobox'), 'standings')
+    expect(screen.getByTestId('cmdk-busy')).toBeInTheDocument()
+    rerender(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} />)
+    await waitFor(() => expect(screen.getByRole('listbox')).toHaveAttribute('aria-busy', 'false'))
+    expect(screen.queryByTestId('cmdk-busy')).not.toBeInTheDocument()
+  })
+
   it('offers no Find reading that leaves out a word while the section is still looking', async () => {
     const user = userEvent.setup()
     render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching />)

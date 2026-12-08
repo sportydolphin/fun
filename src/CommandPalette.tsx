@@ -750,7 +750,45 @@ const PALETTE_SX = {
   // (Dec 1, 2026). Its padding is the field's rather than the header's, so the line meets the field.
   '.cmdk-head': {
     display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, py: 0.5, borderBottom: '1px solid', borderColor: 'divider',
+    position: 'relative',
     '&:focus-within': { boxShadow: t => `inset 0 -2px 0 ${t.palette.primary.main}` },
+  },
+  // THE CHIPS BAR OPENS rather than appears. It arrives after a pause in the typing, under the eyes
+  // of a reader looking at the rows, and drawn at once it shoved every row down 55px in one frame
+  // (Dec 7, 2026). The grid row grows from nothing, so the rows glide down with it; the bar itself
+  // keeps its own height and is clipped while it opens. Collapsed by styles.css under reduced motion.
+  '@keyframes cmdkChipsOpen': { from: { gridTemplateRows: '0fr', opacity: 0 }, to: { gridTemplateRows: '1fr', opacity: 1 } },
+  '.cmdk-chips-open': { display: 'grid', gridTemplateRows: '1fr', flexShrink: 0, animation: 'cmdkChipsOpen 180ms cubic-bezier(0.2, 0, 0, 1)' },
+  '.cmdk-chips-open > div': { minHeight: 0, overflow: 'hidden' },
+  // AN ANSWER ARRIVES. Its line is held open while it is asked, so nothing moves when it lands; the
+  // figure alone fades in, so the eye catches it without a jump. Mounts once per answered row, not
+  // on every new value, so a figure changing under the next letter does not blink.
+  '@keyframes cmdkArrive': { from: { opacity: 0 }, to: { opacity: 1 } },
+  '.cmdk-arrive': { animation: 'cmdkArrive 160ms ease-out' },
+  // The season line draws left to right. A wipe rather than a dash offset, which needs the line's
+  // length or SVG2's pathLength on a polyline; the clip reaches past the box for the round caps.
+  // (The class's own rule is in ROW_CSS, beside its size.)
+  '@keyframes cmdkDraw': { from: { clipPath: 'inset(-2px 100% -2px -2px)' }, to: { clipPath: 'inset(-2px -2px -2px -2px)' } },
+  // STILL ASKING: the field's own underline runs while answers are out. Only once the field has been
+  // still for a moment (the element is keyed to the text, so each key starts the wait again): a quick
+  // answer never shows it, and typing does not set it flickering. A screen reader hears `aria-busy`
+  // on the list instead. Gone under reduced motion, where the wait is zeroed and it would flash on
+  // every key.
+  '@keyframes cmdkBusyIn': { from: { opacity: 0 }, to: { opacity: 1 } },
+  '@keyframes cmdkBusyRun': { from: { transform: 'translateX(-100%)' }, to: { transform: 'translateX(400%)' } },
+  '.cmdk-busy': {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, overflow: 'hidden', pointerEvents: 'none',
+    opacity: 0, animation: 'cmdkBusyIn 120ms linear 300ms forwards',
+    // The track: the accent faded over the paper, opaque, so it covers the focus line under it and
+    // the accent segment shows against it.
+    backgroundColor: 'background.paper',
+    backgroundImage: (t: Theme) => `linear-gradient(${alpha(t.palette.primary.main, 0.3)}, ${alpha(t.palette.primary.main, 0.3)})`,
+    '&::after': {
+      content: '""', position: 'absolute', top: 0, bottom: 0, left: 0, width: '25%', bgcolor: 'primary.main',
+      animation: 'cmdkBusyRun 1s cubic-bezier(0.4, 0, 0.2, 1) infinite',
+    },
+    '@media (prefers-reduced-motion: reduce)': { display: 'none' },
+    '[data-reduce-motion="1"] &': { display: 'none' },
   },
   '.cmdk-field': { position: 'relative', flex: 1, minWidth: 0, display: 'flex' },
   '.cmdk-ghost': {
@@ -829,7 +867,7 @@ const ROW_CSS = (t: Theme) => ({
   // line, not `:has()`: this sheet stays on the page, and a `:has()` in it is weighed on every
   // change to the page in WebKit and Firefox, where a pick's page got slower to ready (Dec 3, 2026).
   '.cmdk-answer.cmdk-with-line': { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 0.75, rowGap: 0.25 },
-  '.cmdk-spark': { flex: 'none', width: 48, height: 14, overflow: 'visible' },
+  '.cmdk-spark': { flex: 'none', width: 48, height: 14, overflow: 'visible', animation: 'cmdkDraw 420ms cubic-bezier(0.2, 0, 0, 1)' },
   '.cmdk-sub': { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 },
 })
 
@@ -2211,8 +2249,13 @@ export default function CommandPalette({ open, onClose, section, results: result
         />
         </div>
         {closeButton}
+        {busy && <span key={typing} className="cmdk-busy" aria-hidden data-testid="cmdk-busy" />}
       </div>
-      {chipReading && <QuestionChipsBar section={section} reading={chipReading.reading} seasons={chipSeasons} top={chipTop} onPick={onChipPick} />}
+      {chipReading && (
+        <div className="cmdk-chips-open">
+          <div><QuestionChipsBar section={section} reading={chipReading.reading} seasons={chipSeasons} top={chipTop} onPick={onChipPick} /></div>
+        </div>
+      )}
       <div className="cmdk-body">
       <div className="cmdk-scroll">
         {empty && (
@@ -2280,7 +2323,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                           being asked. */}
                       {(item.answer || item.pending) && (
                         <p className={`${item.answer === 'Never' || item.quiet ? 'cmdk-answer cmdk-quiet' : 'cmdk-answer'}${item.spark ? ' cmdk-with-line' : ''}`}>
-                          {item.answer ?? ' '}
+                          {item.answer ? <span className="cmdk-arrive">{item.answer}</span> : ' '}
                           {item.spark && <Sparkline values={item.spark} />}
                         </p>
                       )}
