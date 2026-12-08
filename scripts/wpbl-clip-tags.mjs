@@ -273,7 +273,7 @@ export function tagClip(video, ctx) {
   const pubMs = Date.parse(video.published_at)
   let named = findPlayers(video.title, ctx.nameIndex)
   if (named.length === 0 && video.description) {
-    // No first names alone: the podcast's promos call its host by hers ("Ashton chats with...").
+    // No first names alone: the podcast's promos call its host by first name ("Ashton chats with...").
     const inDescription = findPlayers(video.description, ctx.nameIndex, { firstNames: false })
     if (inDescription.length <= MOST_NAMED_IN_DESCRIPTION) named = inDescription
   }
