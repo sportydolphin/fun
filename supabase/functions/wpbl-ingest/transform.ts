@@ -374,14 +374,20 @@ export async function boxscoreRows(
 // tracking for return an empty page: nothing to do, and they light up automatically
 // once it appears. (Complements the late-backfill gate in index.ts, which re-fetches recent
 // finals whose tracking posts after the game goes Final.)
-export async function fetchTracking(apiGameId: string, fromBox: any[]): Promise<any[]> {
+//
+// /activity has wanted `X-API-Key` since the fall of 2026 (401 without it); the league's IT gave
+// us a key on Dec 8, 2026. It is a parameter rather than read here because this module runs
+// under both Deno (the ingest, `Deno.env`) and Node (the rehearsal, `process.env`). Without it
+// the fetch still runs and falls back to the box score, which is what the ingest did all fall.
+export async function fetchTracking(apiGameId: string, fromBox: any[], apiKey?: string): Promise<any[]> {
   const merged = new Map<string, any>()
   for (const t of fromBox) if (t?.activity_id) merged.set(s(t.activity_id), t)
 
   const LIMIT = 1000
+  const headers: Record<string, string> = apiKey ? { 'X-API-Key': apiKey } : {}
   try {
     for (let offset = 0, page = LIMIT; page === LIMIT; offset += LIMIT) {
-      const res = await fetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`)
+      const res = await fetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`, { headers })
       if (!res.ok) { // fall back to whatever the boxscore gave us
         if (offset === 0) console.warn(`[wpbl-ingest] activity ${apiGameId} → ${res.status}, using boxscore tracking`)
         break

@@ -60,6 +60,8 @@ jobs:
         env:
           SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The socket only sends TrackMan to a client with the league's key (Dec 8, 2026).
+          WPBL_API_KEY:              ${{ secrets.WPBL_API_KEY }}
           # A scheduled run has no `inputs`, so these are empty there and the defaults apply.
           # A DISPATCHED run gets the long window: pg_cron fires it forty minutes before first
           # pitch, so it has a whole game ahead of it, where the two cron lines are fixed clock

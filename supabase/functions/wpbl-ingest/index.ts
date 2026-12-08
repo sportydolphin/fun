@@ -500,7 +500,7 @@ async function ingestBoxscore(
 
   // TrackMan: sourced from the uncapped /activity endpoint (merged over the boxscore's
   // capped copy), upsert on activity_id (stable per event).
-  const tracking = trackingRows(await fetchTracking(apiGameId, box.tracking_activity ?? []), gameUuid)
+  const tracking = trackingRows(await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY')), gameUuid)
 
   // Write everything with low-churn upserts (see syncGameRows). Box-score lines and plays
   // key on their natural unique index; tracking keys on activity_id.

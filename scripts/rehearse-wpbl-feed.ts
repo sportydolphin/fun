@@ -212,7 +212,7 @@ for (const fg of list.games) {
       for (const r of out.pitching) lines.pitching.set(`${apiGameId}|${r.player_id}`, r)
       for (const r of out.fielding) lines.fielding.set(`${apiGameId}|${r.player_id}`, r)
       for (const r of out.plays) playRows.set(`${apiGameId}|${r.sequence}`, r)
-      const tracked = await fetchTracking(apiGameId, box.tracking_activity ?? [])
+      const tracked = await fetchTracking(apiGameId, box.tracking_activity ?? [], process.env.WPBL_API_KEY)
       writeFileSync(join(RAW, `activity-${apiGameId}.json`), JSON.stringify(tracked, null, 1))
       for (const r of trackingRows(tracked, uuid)) trackRows.set(String(r.activity_id), r)
       boxes++
@@ -242,11 +242,15 @@ diffTable('wpbl_pitch_tracking', trackRows, index(archive.tracking, r => String(
 // a missing table here could be the league not publishing or the endpoint refusing us. Ask once.
 // On Nov 6, 2026 it refused every game with `401 missing api key`, where it had answered with no
 // key all season; the box score dropped its own capped copy (`tracking_activity`) before that.
+// The league gave us a key on Dec 8, 2026 (`WPBL_API_KEY`, in .env and the Supabase secrets), so
+// the probe sends it and says which way it asked: a 401 "with key" means the key was revoked.
 let trackmanStatus = 'not checked'
 const probe = list.games.find((fg: any) => s(fg.completed_at))
 if (probe) {
-  const res = await fetch(`${FEED}/games/${s(probe.game_id)}/activity?limit=1`)
-  trackmanStatus = res.ok ? 'open' : `${res.status} ${(await res.text()).slice(0, 80).trim()}`
+  const apiKey = process.env.WPBL_API_KEY
+  const res = await fetch(`${FEED}/games/${s(probe.game_id)}/activity?limit=1`, { headers: apiKey ? { 'X-API-Key': apiKey } : {} })
+  const how = apiKey ? 'with key' : 'no WPBL_API_KEY in .env'
+  trackmanStatus = res.ok ? `open (${how})` : `${res.status} ${how}: ${(await res.text()).slice(0, 80).trim()}`
 }
 
 const report = {

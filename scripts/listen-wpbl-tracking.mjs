@@ -20,6 +20,14 @@
  * it, this is the only way the data reaches us, and it reaches us live or not at all. If nothing
  * arrives, the run says so in as many words, which is a definitive answer rather than a guess.
  *
+ * THE SOCKET NEEDS THE KEY TOO, which the paragraphs above did not know. The league's OpenAPI
+ * spec (`/openapi.yaml`, read Dec 8, 2026) says public socket traffic "omits TrackMan
+ * measurements" and only partner clients get `tracking_activity_updated` frames. Tested that day
+ * against the Aug 2 game: with no key the snapshot is 86 KB and carries no tracking; with
+ * `X-API-Key` as a connection header it is 258 KB with `tracking_activity`. (`?api_key=` works
+ * too, but a key in a URL lands in logs.) The league gave us the key on Dec 8, 2026, so this
+ * sends `WPBL_API_KEY`; without it the listener still runs and can only ever report silence.
+ *
  * IT WRITES TRACKING AND NOTHING ELSE. `wpbl-ingest` owns box scores, lines and plays, and two
  * writers on one row is how they come to disagree. Snapshots are read only for the day the
  * league restores `tracking_activity` to them, in which case those rows are harvested too.
@@ -30,7 +38,8 @@
  *   MAX_MINUTES=300 node --env-file=.env scripts/listen-wpbl-tracking.mjs
  *
  * Env: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (CI), or SUPABASE_DB_URL (local), the same pair
- * of options sync-wpbl-site-calendar.mjs offers. Both are the service-role actor.
+ * of options sync-wpbl-site-calendar.mjs offers. Both are the service-role actor. WPBL_API_KEY
+ * for the TrackMan frames (see above).
  */
 
 import { createClient } from '@supabase/supabase-js'
@@ -42,6 +51,9 @@ const DB_URL = process.env.SUPABASE_DB_URL ?? ''
 
 const FEED = 'https://stats.womensprobaseballleague.com/v1'
 const WS_BASE = 'wss://stats.womensprobaseballleague.com/v1'
+const API_KEY = (process.env.WPBL_API_KEY ?? '').trim()
+// Node's built-in WebSocket (undici) takes headers in its second argument; a browser's would not.
+const WS_INIT = API_KEY ? { headers: { 'X-API-Key': API_KEY } } : undefined
 
 /** How long to hold the sockets open. The workflow gives the job a little more than this. */
 const MAX_MINUTES = Number(process.env.MAX_MINUTES ?? 240)
@@ -245,7 +257,7 @@ function watchGame({ game, gameUuid, store, deadline, tally }) {
 
     const connect = () => {
       if (closed || Date.now() > deadline) return stop('deadline')
-      socket = new WebSocket(`${WS_BASE}/ws?channel=${encodeURIComponent('boxscore:' + game.game_id)}`)
+      socket = new WebSocket(`${WS_BASE}/ws?channel=${encodeURIComponent('boxscore:' + game.game_id)}`, WS_INIT)
 
       socket.addEventListener('open', () => {
         attempt = 0

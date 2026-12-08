@@ -100,13 +100,15 @@ What the league feed does that it never says, and what the ingest does about it.
   contradicts itself rather than simply going stale.
   [`scripts/check-wpbl-drift.mjs`](../../../scripts/check-wpbl-drift.mjs) is what closes this, nightly.
 
-- **TrackMan needs an API key now, and the ingest would not say so.** `/games/<id>/activity`
-  answered with no key all season and answers `401 missing api key` since at least Nov 6, 2026;
-  the box score's own capped copy (`tracking_activity`) was gone from it before then.
-  `fetchTracking` falls back to the box score with a `console.warn` and nothing in
-  `summary.errors`, so a season of games would ingest `ok: true` with no pitch tracking at all.
-  `npm run rehearse` prints the endpoint's status; check it before Opening Day, and ask the league
-  for a key if TrackMan matters for 2027.
+- **TrackMan needs an API key, and the ingest would not say if it stopped working.**
+  `/games/<id>/activity` answered with no key all season and answers `401 missing api key` since
+  at least Nov 6, 2026; the box score's own capped copy (`tracking_activity`) was gone from it
+  before then. The league's IT gave us a key on Dec 8, 2026: `WPBL_API_KEY`, a Supabase secret
+  for the ingest and a `.env` line for the rehearsal, sent as `X-API-Key`. Only `/activity` needs
+  it; `/games` and the box score stay open. `fetchTracking` still falls back to the box score with
+  a `console.warn` and nothing in `summary.errors`, so a revoked key or a missing secret would
+  ingest `ok: true` with no pitch tracking at all. `npm run rehearse` prints the endpoint's status
+  and whether it sent the key; check it before Opening Day.
 
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
   refuses.** Every `/games` row and box score is checked with valibot against the shape the 2026
