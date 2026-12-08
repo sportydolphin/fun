@@ -416,3 +416,49 @@ export function trackingRows(tracking: readonly any[], gameUuid: string): Record
       plate_location_height: t.plate_location_height ?? null, raw: t,
     }))
 }
+
+// ─── batted balls (TrackMan) source ───────────────────────────────────────────
+// `/games/{id}/hits` is TrackMan's batted-ball record: projected distance, spray angle, hang
+// time and the play's result, none of which /activity carries, and more of them (150 against
+// /activity's 89 hit events for the two games tracked in 2026, with no ids in common). Partner
+// only: without the key there is nothing to ask, so no request is made. A failed read returns
+// nothing, and the caller writes only when there is something, so a bad night never deletes
+// what we hold (the same guard as tracking; see the feed row in ARCHITECTURE §8).
+export async function fetchHits(apiGameId: string, apiKey?: string): Promise<any[]> {
+  if (!apiKey) return []
+  const out: any[] = []
+  const LIMIT = 1000
+  try {
+    for (let offset = 0, page = LIMIT; page === LIMIT; offset += LIMIT) {
+      const res = await fetch(`${FEED}/games/${apiGameId}/hits?limit=${LIMIT}&offset=${offset}`, { headers: { 'X-API-Key': apiKey } })
+      if (!res.ok) {
+        console.warn(`[wpbl-ingest] hits ${apiGameId} → ${res.status}`)
+        return []
+      }
+      const items: any[] = (await res.json()).hits ?? []
+      out.push(...items)
+      page = items.length
+    }
+  } catch (e) {
+    console.warn(`[wpbl-ingest] hits ${apiGameId} fetch failed:`, e instanceof Error ? e.message : e)
+    return []
+  }
+  return out
+}
+
+const numOrNull = (v: unknown) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v))
+
+/** The `wpbl_batted_balls` rows for one game, upserted on `hit_id` (stable per event). */
+export function hitRows(hits: readonly any[], gameUuid: string): Record<string, unknown>[] {
+  return hits
+    .filter((h: any) => h?.hit_id)
+    .map((h: any) => ({
+      hit_id: s(h.hit_id), game_id: gameUuid, provider_event_id: s(h.provider_event_id) || null,
+      sequence: numOrNull(h.sequence), occurred_at: h.occurred_at || null,
+      inning: numOrNull(h.inning), half: s(h.half) || null, outs: numOrNull(h.outs),
+      play_result: s(h.play_result) || null, hit_type: s(h.hit_type) || null,
+      exit_velocity_mph: numOrNull(h.exit_velocity_mph), launch_angle_deg: numOrNull(h.launch_angle_deg),
+      spray_angle_deg: numOrNull(h.spray_angle_deg), projected_distance: numOrNull(h.projected_distance),
+      hang_time_seconds: numOrNull(h.hang_time_seconds), raw: h,
+    }))
+}

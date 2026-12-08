@@ -26,7 +26,7 @@ import { normName, editDistance, isDamaged, replacementMatch, tradeMatch, teamMo
 import { announceFinal } from './announce-final.ts'
 import { crownPredictions, settlePredictions } from './settle-predictions.ts'
 import { checkBoxscore, checkGameList } from './feed-contract.ts'
-import { FEED, s, chicagoDate, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows } from './transform.ts'
+import { FEED, s, chicagoDate, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows, fetchHits, hitRows } from './transform.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -475,7 +475,7 @@ async function ingestBoxscore(
   /** The list row's `completed_at`. See the note on `complete` in boxscoreRows (transform.ts): the boxscore has no
    *  equivalent field and its own `status.complete` cannot be trusted to stay true. */
   completedAt: string,
-): Promise<{ status: 'scheduled' | 'live' | 'final'; batting: number; pitching: number; fielding: number; plays: number; tracking: number; breaks: string[] }> {
+): Promise<{ status: 'scheduled' | 'live' | 'final'; batting: number; pitching: number; fielding: number; plays: number; tracking: number; battedBalls: number; breaks: string[] }> {
   const res = await fetch(`${FEED}/games/${apiGameId}/boxscore`)
   if (!res.ok) throw new Error(`boxscore ${apiGameId} → ${res.status}`)
   const body = await res.json()
@@ -501,6 +501,8 @@ async function ingestBoxscore(
   // TrackMan: sourced from the uncapped /activity endpoint (merged over the boxscore's
   // capped copy), upsert on activity_id (stable per event).
   const tracking = trackingRows(await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY')), gameUuid)
+  // TrackMan's batted balls, a separate record from /activity's hit events (see fetchHits).
+  const battedBalls = hitRows(await fetchHits(apiGameId, Deno.env.get('WPBL_API_KEY')), gameUuid)
 
   // Write everything with low-churn upserts (see syncGameRows). Box-score lines and plays
   // key on their natural unique index; tracking keys on activity_id.
@@ -512,8 +514,15 @@ async function ingestBoxscore(
   await syncGameRows(db, 'wpbl_game_plays',     gameUuid, plays,    'sequence',  'game_id,sequence')
 
   if (tracking.length) await db.from('wpbl_pitch_tracking').upsert(tracking, { onConflict: 'activity_id' })
+  // Checked, unlike the line above: the table is new, and a write refused (the function deployed
+  // ahead of its migration, a renamed column) would otherwise drop every batted ball in silence.
+  // Reported through `breaks`, which the handler folds into summary.errors, so the run is not ok.
+  if (battedBalls.length) {
+    const { error } = await db.from('wpbl_batted_balls').upsert(battedBalls, { onConflict: 'hit_id' })
+    if (error) breaks.push(`batted balls ${apiGameId}: ${error.message}`)
+  }
 
-  return { status: derivedStatus, batting: batting.length, pitching: pitching.length, fielding: fielding.length, plays: plays.length, tracking: tracking.length, breaks }
+  return { status: derivedStatus, batting: batting.length, pitching: pitching.length, fielding: fielding.length, plays: plays.length, tracking: tracking.length, battedBalls: battedBalls.length, breaks }
 }
 
 // ─── handler ──────────────────────────────────────────────────────────────────

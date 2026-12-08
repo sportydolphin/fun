@@ -105,6 +105,9 @@ const TABLES: Table[] = [
   // Pitch tracking. Two games' worth, from a batch the league published once and stopped, which
   // is exactly why it is worth keeping: nobody else has a copy either.
   { name: 'wpbl_pitch_tracking', order: 'activity_id', perSeason: true },
+  // TrackMan's batted balls (distance, spray angle, hang time), from the same two games, read
+  // through the league's partner key since Dec 8, 2026.
+  { name: 'wpbl_batted_balls', order: 'hit_id', perSeason: true },
   // Our own work on top of the feed, and the part that would be hardest to reproduce: the
   // hand-made scoring corrections that no re-ingest could ever bring back, and the trade log,
   // which is the only record of which team a player was on for a given GAME as opposed to

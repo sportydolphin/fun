@@ -45,8 +45,8 @@
  * AND IT CATCHES TRACKMAN THAT LANDS LATE, at any age. The ingest re-asks for tracking only on
  * finals under 21 days old with ZERO rows, so tracking the league publishes for an older game,
  * or the rest of a game it published half of, would never reach us. With WPBL_API_KEY set this
- * reads every completed game's `/activity` and re-ingests any game whose event ids we do not
- * all hold. Tracking is not a revision of the scoring, so it is never written to
+ * reads every completed game's `/activity` and `/hits` and re-ingests any game whose pitch event
+ * or batted-ball ids we do not all hold. Tracking is not a revision of the scoring, so it is never written to
  * `wpbl_game_revisions` and does not retotal the player seasons. A key the league refuses (401
  * or 403) fails the run: the ingest only logs that case, and a whole season of games would
  * ingest `ok: true` with no tracking at all.
@@ -474,7 +474,8 @@ const OURS_SQL = `
                 coalesce(p.balls, 0), coalesce(p.strikes, 0), coalesce(p.fouls, 0))
               order by p.sequence)
             from wpbl_game_plays p where p.game_id = g.id) as play_digests,
-         (select array_agg(t.activity_id) from wpbl_pitch_tracking t where t.game_id = g.id) as tracking_ids
+         (select array_agg(t.activity_id) from wpbl_pitch_tracking t where t.game_id = g.id) as tracking_ids,
+         (select array_agg(h.hit_id) from wpbl_batted_balls h where h.game_id = g.id) as hit_ids
   from wpbl_games g`
 
 async function readOurs(url) {
@@ -585,21 +586,22 @@ async function feedFetch(url, init) {
   }
 }
 
-/** Every TrackMan event id the league holds for one game, or `{ refused }` when it turns the key
- *  away. `count` on this endpoint is the page's length, not the total (checked Dec 8, 2026), so
- *  it pages until a short page rather than trusting it. */
-async function feedTrackingIds(apiGameId) {
+/** Every TrackMan id the league holds for one game on one partner endpoint (`activity` keyed by
+ *  `activity_id`, `hits` by `hit_id`), or `{ refused }` when it turns the key away. `count` on
+ *  these endpoints is the page's length, not the total (checked Dec 8, 2026), so it pages until a
+ *  short page rather than trusting it. */
+async function feedTrackingIds(apiGameId, endpoint = 'activity', idKey = 'activity_id') {
   const LIMIT = 1000
   const ids = []
   for (let offset = 0; ; offset += LIMIT) {
-    const res = await feedFetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`,
+    const res = await feedFetch(`${FEED}/games/${apiGameId}/${endpoint}?limit=${LIMIT}&offset=${offset}`,
       { headers: { 'X-API-Key': API_KEY } })
     if (res.status === 401 || res.status === 403) return { refused: `${res.status} ${(await res.text()).slice(0, 80).trim()}` }
     // Still failing after feedFetch's retries. Throwing would kill the whole nightly box-score
     // check over a side question, so this game's TrackMan is counted as unread and asked tomorrow.
     if (!res.ok) return { unread: res.status }
-    const page = (await res.json()).activity ?? []
-    for (const t of page) if (t?.activity_id) ids.push(s(t.activity_id))
+    const page = (await res.json())[endpoint] ?? []
+    for (const t of page) if (t?.[idKey]) ids.push(s(t[idKey]))
     if (page.length < LIMIT) return { ids }
   }
 }
@@ -650,15 +652,21 @@ async function scan(ours) {
 
     // Once refused, stop asking: every game would say the same, and the run already fails.
     if (API_KEY && !trackingRefused) {
-      const feed = await feedTrackingIds(apiGameId)
-      if (feed.refused) trackingRefused = feed.refused
-      else if (feed.unread) trackingUnread++
-      else {
-        const behind = trackingMissing(feed.ids, mine.tracking_ids)
+      // Pitch events, then batted balls (wpbl_batted_balls, Dec 8, 2026): two records, no shared
+      // ids, and the ingest writes both on the one re-ingest. A game behind on either is listed
+      // once per record, and the repair below re-ingests it once.
+      for (const [endpoint, idKey, ourIds, what] of [
+        ['activity', 'activity_id', mine.tracking_ids, 'pitch events'],
+        ['hits', 'hit_id', mine.hit_ids, 'batted balls'],
+      ]) {
+        const feed = await feedTrackingIds(apiGameId, endpoint, idKey)
+        if (feed.refused) { trackingRefused = feed.refused; break }
+        if (feed.unread) { trackingUnread++; continue }
+        const behind = trackingMissing(feed.ids, ourIds)
         if (behind) tracking.push({
           api_game_id: apiGameId, game_date: mine.game_date,
-          matchup: `${mine.away_team_id}@${mine.home_team_id}`,
-          feed: feed.ids.length, ours: (mine.tracking_ids ?? []).length, missing: behind,
+          matchup: `${mine.away_team_id}@${mine.home_team_id}`, what,
+          feed: feed.ids.length, ours: (ourIds ?? []).length, missing: behind,
         })
       }
     }
@@ -724,7 +732,7 @@ async function main() {
       for (const d of g.diffs) console.log(`    ${d.field}: feed=${d.feed} ours=${d.ours}`)
     }
     for (const g of tracking) {
-      console.log(`  TRACKMAN BEHIND  ${g.game_date}  ${g.matchup}  (${g.api_game_id})  feed=${g.feed} ours=${g.ours} missing=${g.missing}`)
+      console.log(`  TRACKMAN BEHIND  ${g.game_date}  ${g.matchup}  (${g.api_game_id})  ${g.what}  feed=${g.feed} ours=${g.ours} missing=${g.missing}`)
     }
     // Not "In sync" when part of the league went unread: that claim is the one this job exists
     // to make believably, and a throttled night used to make it about half the games.
