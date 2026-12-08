@@ -99,14 +99,15 @@ export function TabSkeleton({ view }: { view: WpblView }) {
           <TabTitle>WPBL Teams</TabTitle>
           <SeasonMenu label="season" />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
-            {[0, 1, 2, 3].map(i => block(chromePx(96), i))}
+            {/* Measured, not derived: the type inside scales by --app-type and the padding by
+                --app-chrome, so the desktop height is a hair off the phone's times 1.25. */}
+            {[0, 1, 2, 3].map(i => block({ xs: chromePx(132.5), md: chromePx(131.8) }, i))}
           </Box>
-          {/* Team profiles, at the height it has once its chart is drawn (TeamsGrid draws the
-              chart's box gray until then), and Head to head. Taller on a phone, where the chart
-              is near the card's full width and so near its full height. Both are there only once the season
-              has a result, which every season since the first week has. */}
-          {block({ xs: '404px', sm: chromePx(329.6) })}
-          {block(chromePx(261))}
+          {/* Team profiles (a table drawn with gray values until its stats land, so its height is
+              fixed by the six rows) and Head to head, whose cells gain padding at md. Both are
+              there only once the season has a result, which every season since the first week has. */}
+          {block({ xs: chromePx(330.8), md: chromePx(330.2) })}
+          {block({ xs: chromePx(217.6), md: chromePx(246.3) })}
         </Box>
       )
     default:

@@ -1,6 +1,6 @@
 import { useDark } from '../ui/useDark'
 import { useId, useMemo, useState, useRef, useEffect } from 'react'
-import { Box, Typography, Skeleton } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { useReducedMotion } from '../AccessibilityContext'
 import { wpblAccent } from './constants'
 import { CARD_BORDER, INNER_BORDER } from './ui'
@@ -192,8 +192,7 @@ const CAP = 4
 const HIT_W = 76
 const HIT_H = 44
 
-/** The box the chart draws in. One function because the gray block that stands in for the chart
- *  while its data loads has to be this box exactly, or the card resizes when the chart arrives. */
+/** The box the chart draws in. */
 function radarBox(radius: number, showLabels: boolean, withValues: boolean) {
   const padL = showLabels ? HPAD_L : 8
   const padR = showLabels ? HPAD_R : 8
@@ -201,17 +200,6 @@ function radarBox(radius: number, showLabels: boolean, withValues: boolean) {
     w: radius * 2 + padL + padR,
     h: (radius + (showLabels ? VPAD + (withValues ? VALUE_VPAD : 0) : 8)) * 2,
   }
-}
-
-/** The chart while its data is in flight: the same box, gray, at the same width rule, so the card
- *  around it is already the height it will be. */
-export function TeamSpecRadarSkeleton({ radius = 96, showLabels = true }: { radius?: number; showLabels?: boolean }) {
-  const { w, h } = radarBox(radius, showLabels, false)
-  return (
-    <Skeleton variant="rounded" sx={{
-      width: '100%', maxWidth: w, height: 'auto', aspectRatio: `${w} / ${h}`, mx: 'auto', borderRadius: 2,
-    }} />
-  )
 }
 
 export function TeamSpecRadar({

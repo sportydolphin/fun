@@ -25,6 +25,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.336.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL Teams: each team card names its OPS and ERA leaders',
+        full:  "The cards show the team's best hitter and pitcher, its streak, the last or next game and its run differential.",
+      },
+      {
+        short: 'WPBL Teams: team profiles as a table',
+        full:  'Power, Contact, Eye, Speed, Arms and Glove for all four teams beside the league average, shaded green or red against it.',
+      },
+      {
+        short: 'WPBL Teams: head to head spans the card',
+        full:  'Team names on both sides of the grid, and a wider margin reads as a stronger color.',
+      },
+    ],
+  },
+  {
     version: '1.335.0',
     date:    '2026-12-08',
     changes: [

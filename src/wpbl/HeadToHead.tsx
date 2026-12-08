@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
-import { SectionCard, TeamBadge, FOCUS_RING, TAPPABLE } from './ui'
+import { SectionCard, TeamBadge, FOCUS_RING, TAPPABLE, WPBL_WIN, WPBL_LOSS } from './ui'
+import { InfoDot } from '../ui/InfoDot'
 import { useWpblTeamLink } from './LinkContext'
 import { headToHead } from './derive/matchups'
 import { wpblSeriesPath } from './routes'
@@ -10,10 +11,18 @@ import { typePx } from '../ui/scale'
 import { TYPE_SCALE } from '../ui/card'
 
 // Washes behind a cell rather than colored text. The record is spelled out in the cell
-// already, so the tint is pure reinforcement, which is what lets it be this quiet, and what
-// keeps the grid readable for anyone who can't separate the two hues.
-const CELL_WIN = 'rgba(34,197,94,0.15)'
-const CELL_LOSS = 'rgba(239,68,68,0.15)'
+// already, so the tint is pure reinforcement, which is what lets it be quiet, and what keeps the
+// grid readable for anyone who can't separate the two hues.
+//
+// SCALED BY THE MARGIN, from the section's themed win and loss tokens. A fixed rgba at 15% drew
+// 5–0 and 3–2 as the same pink-or-mint block, bright on the light page and muddy on the dark one;
+// `color-mix` over `--wpbl-pos` / `--wpbl-neg` takes each theme's own tuned color, and a sweep
+// reads stronger than a split. 30% at the most keeps primary ink above 4.5:1 in both themes.
+function cellWash(wins: number, losses: number): string {
+  const margin = Math.abs(wins - losses) / (wins + losses)
+  const pct = Math.round(10 + 20 * margin)
+  return `color-mix(in srgb, ${wins > losses ? WPBL_WIN : WPBL_LOSS} ${pct}%, transparent)`
+}
 
 /**
  * The four-by-four matchup grid: read a row across and you get how that team has fared
@@ -46,41 +55,57 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
   const teamLink = useWpblTeamLink()
 
   const head = {
-    fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase' as const, letterSpacing: typePx(0.4),
-    color: 'text.disabled', textAlign: 'center' as const, py: 0.5,
+    fontSize: { xs: TYPE_SCALE.caption, sm: TYPE_SCALE.meta }, fontWeight: 700,
+    color: 'text.secondary', textAlign: 'center' as const, py: 0.5,
   }
+  // One label for a team on both axes. The columns were abbreviations over rows of nicknames, so
+  // a reader matched "LA" across the top to "Queens" down the side; now a wide screen spells both
+  // out and a phone abbreviates both.
+  const label = (t: WpblTeam, size: number) => (
+    <>
+      <TeamBadge team={t} size={size} />
+      <Typography component="span" sx={{
+        fontSize: 'inherit', fontWeight: 'inherit', color: 'inherit', letterSpacing: typePx(0.2),
+        display: { xs: 'inline', sm: 'none' },
+      }}>
+        {t.abbr}
+      </Typography>
+      <Typography component="span" sx={{
+        fontSize: 'inherit', fontWeight: 'inherit', color: 'inherit', minWidth: 0,
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        display: { xs: 'none', sm: 'inline' },
+      }}>
+        {t.name}
+      </Typography>
+    </>
+  )
 
   return (
-    <SectionCard title={title} subtitle="Row vs column">
-      {/* Capped on a wide screen, and LEFT-aligned rather than centered. The grid is sized by
-      what a phone can hold, and the matrix reads as a block so it should stay block-shaped.
-      Centring the capped block is worse than either: it splits the leftover space either
-      side and reads as a mistake. Aligned left, it shares a margin with the card's own title
-      and every pixel of slack lands in one place, which is whitespace rather than an
-      accident.
-
-      THE CAP HAS TO LEAVE A MARGIN, NOT A VOID. At 560 inside an 898px card the grid holds
-      the left 62% and leaves 338px of nothing beside it, under a 2x2 of team cards that fills
-      the row above: the eye reads the card as broken rather than as roomy. Letting four cells
-      share the full 858 does stretch each into empty wash, but 780 puts a cell at 141px
-      against 105 and the 118px left over is a margin again. The corner column widens with it
-      so the labels keep their gutter and the four matchup columns stay even.
-
-      Rows get their height back at the same breakpoint. Four cells 141px wide and 40 tall
-      is a letterbox; the extra padding makes each nearer a square, which is the shape a
-      matrix wants and the reason this is a grid rather than a list. */}
+    <SectionCard
+      title={title}
+      // A definition, not a subtitle: "Row vs column" sat under the title as a caption on every
+      // visit for the one reader in ten who needs it.
+      titleAdornment={<InfoDot label="How to read the grid" text="Each row is that team's record against the team in each column. A cell opens the season series." />}
+    >
+      {/* FULL WIDTH. It was capped at 780px inside an 898px card to keep the cells near square,
+          which left a 98px strip of nothing at the right of the card under a row of team cards
+          that fill theirs. With the nicknames across the top the columns carry text of their own,
+          so a wider cell is a column with a label, not empty wash, and the padding below keeps
+          the rows from turning into a letterbox. */}
       <Box component="table" sx={{
-        width: '100%', maxWidth: { xs: 'none', sm: 560, md: 780 },
-        borderCollapse: 'separate', borderSpacing: '3px', tableLayout: 'fixed',
+        width: '100%', borderCollapse: 'separate', borderSpacing: '3px', tableLayout: 'fixed',
       }}>
         <Box component="thead">
           <Box component="tr">
             {/* Corner cell. Fixed so the four matchup columns split what's left evenly and
-                every cell in the grid is the same width. Wider on a big screen, where the row
-                labels spell the team out (see below). */}
-            <Box component="th" sx={{ width: { xs: 58, sm: 124, md: 200 } }} />
+                every cell in the grid is the same width. */}
+            <Box component="th" sx={{ width: { xs: 58, sm: 124, md: 150 } }} />
             {teams.map(t => (
-              <Box component="th" key={t.id} sx={head}>{t.abbr}</Box>
+              <Box component="th" scope="col" key={t.id} sx={head}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, minWidth: 0 }}>
+                  {label(t, 16)}
+                </Box>
+              </Box>
             ))}
           </Box>
         </Box>
@@ -88,33 +113,15 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
           {teams.map(rowTeam => (
             <Box component="tr" key={rowTeam.id}>
               <Box component="th" scope="row" sx={{ p: 0 }}>
-                {/* The row label is also the way into that team's page: the badge is right
-                    there, and a reader who has just spotted a 0–3 wants to go look. */}
-                {/* The label is the second way into a team, and now the second crawlable one:
-                    a reader who has just spotted an 0-3 wants to go and look. */}
+                {/* The label is the second way into a team, and the second crawlable one: a
+                    reader who has just spotted an 0–3 wants to go and look. */}
                 <Box {...teamLink(rowTeam, () => onSelect(rowTeam))} sx={{
                   ...FOCUS_RING,
-                  display: 'flex', alignItems: 'center', gap: 0.5, cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: 0.5, cursor: 'pointer', minWidth: 0,
                   borderRadius: 1, py: 0.4, ...TAPPABLE,
+                  fontSize: { xs: TYPE_SCALE.caption, sm: TYPE_SCALE.body }, fontWeight: { xs: 800, sm: 700 }, color: 'text.secondary',
                 }}>
-                  <TeamBadge team={rowTeam} size={20} />
-                  {/* The abbreviation is all a phone can hold. A wide screen has room the
-                      grid would otherwise spend on empty wash, so it gets the nickname
-                      instead, which is also what the standings table above these rows uses.
-                      Columns stay abbreviated in both: they are only as wide as a cell. */}
-                  <Typography sx={{
-                    fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.3), color: 'text.secondary',
-                    display: { xs: 'block', sm: 'none' },
-                  }}>
-                    {rowTeam.abbr}
-                  </Typography>
-                  <Typography sx={{
-                    fontSize: TYPE_SCALE.body, fontWeight: 700, color: 'text.secondary', minWidth: 0,
-                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                    display: { xs: 'none', sm: 'block' },
-                  }}>
-                    {rowTeam.name}
-                  </Typography>
+                  {label(rowTeam, 20)}
                 </Box>
               </Box>
               {teams.map(colTeam => {
@@ -137,7 +144,7 @@ export default function HeadToHead({ rows, games, onSelect, title = 'Head to hea
                     key={colTeam.id}
                     sx={{
                       textAlign: 'center', p: 0, borderRadius: 1,
-                      bgcolor: ahead ? CELL_WIN : behind ? CELL_LOSS : met ? 'action.hover' : 'transparent',
+                      bgcolor: ahead || behind ? cellWash(c!.wins, c!.losses) : met ? 'action.hover' : 'transparent',
                     }}
                   >
                     {/* The cell is the way into the pair's season series page, which is what a
