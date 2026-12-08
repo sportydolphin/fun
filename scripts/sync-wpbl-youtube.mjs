@@ -737,12 +737,20 @@ const MOST_GONE_AT_ONCE = 0.1
 /**
  * Whether YouTube no longer plays an upload: the API does not return it (deleted, or made private), or
  * it is a stream that never aired. `item` is the videos.list entry, or undefined.
+ *
+ * NEVER AIRED IS "NO LENGTH, NEVER STARTED, A DAY PAST DUE", not `liveBroadcastContent: 'upcoming'`.
+ * The first version keyed on that flag and the scheduled start, and 36MGGNcxYe8 carries neither on
+ * the Data API (Dec 8, 2026): it came back as an ordinary upload of length P0D with no views, and the
+ * first run of the details step un-hid it. Every upload that has played has a length, and a stream
+ * that is on has an actual start, so neither is caught. Due is the scheduled start when there is one,
+ * so a stream set up weeks ahead stays listed until its day.
  */
 export function goneFromYouTube(item, nowMs) {
   if (!item) return true
   const live = item.liveStreamingDetails
-  return item.snippet?.liveBroadcastContent === 'upcoming' && !!live?.scheduledStartTime && !live.actualStartTime
-    && nowMs - Date.parse(live.scheduledStartTime) > NEVER_AIRED_MS
+  if (live?.actualStartTime || parseIsoDuration(item.contentDetails?.duration) != null) return false
+  const due = Date.parse(live?.scheduledStartTime ?? item.snippet?.publishedAt ?? '')
+  return Number.isFinite(due) && nowMs - due > NEVER_AIRED_MS
 }
 
 /**
