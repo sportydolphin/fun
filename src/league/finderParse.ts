@@ -124,6 +124,11 @@ add(both('lds', 'lds', 'hitting'), 'line drives', 'linedrives', 'liners')
 add(both('fbs', 'fbs', 'hitting'), 'fly balls', 'flyballs')
 add(both('pus', 'pus', 'hitting'), 'pop ups', 'pop-ups', 'popups', 'pop flies')
 add(both('ftips', 'ftips', 'hitting'), 'foul tips')
+// A pitcher's own words for them: "most ground balls induced in a game" read as nothing until Dec 8, 2026.
+add({ pitching: 'gbs' }, 'ground balls induced', 'grounders induced', 'ground balls generated', 'ground balls against')
+add({ pitching: 'lds' }, 'line drives induced', 'line drives against')
+add({ pitching: 'fbs' }, 'fly balls induced', 'fly balls generated', 'fly balls against')
+add({ pitching: 'pus' }, 'pop ups induced', 'pop-ups induced', 'popups induced', 'pop ups against', 'pop-ups against')
 // What the pitches were, a batter's own or those against a pitcher (`pitchOutcomes`), at every grain.
 // The strikes lean to the pitcher, who is credited with them ("most swinging strikes" is the pitcher
 // who got the most); swings and fouls to the batter, who made them. A rate word ("swinging strike
@@ -979,7 +984,8 @@ const NOT_HITS = new RegExp(`${B_START}hit\\s+(?=(?:${alt(PREFIX_OPS.map(p => p.
 function spokenVerbs(rest: string): string {
   return rest
     .replace(NOT_HITS, ' ')
-    .replace(new RegExp(`${B_START}(?:drove|drives?|driving)\\s+in\\s+${VERB_NUM}(?:\\s+(?:runs?|rbis?))?${B_END}`, 'g'), ' $1 rbi ')
+    // Never a line drive: "most line drives in a game" read "a" as one run driven in (Dec 8, 2026).
+    .replace(new RegExp(`${B_START}(?<!line[\\s-]?)(?:drove|drives?|driving)\\s+in\\s+${VERB_NUM}(?:\\s+(?:runs?|rbis?))?${B_END}`, 'g'), ' $1 rbi ')
     .replace(/(?<![a-z])(?:(?:gave|gives?|giving)\s+up|surrender(?:ed|s)?|yield(?:ed|s)?)(?![a-z])/g, ' allowed ')
     .replace(new RegExp(`${B_START}(?:stole|steals?|swiped)\\s+${VERB_NUM}\\s+(?:bases|bags)${B_END}`, 'g'), ' $1 stolen bases ')
     .replace(new RegExp(`${B_START}walked\\s+${VERB_NUM}\\s+(?:batters|hitters)${B_END}`, 'g'), ' $1 walks allowed ')
@@ -2392,9 +2398,14 @@ export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlia
   // in a game", "most putouts". One fielding stat and nothing else, so "errors" in a longer question is
   // left to the readers that know it.
   if (!read.length) read.push(...fieldingStat(rest))
-  // ONE SIDE: the ranking's first, which is the stat's own lean or the side a word named. "Most hr in
-  // a game" is a batter's record; a pitcher's is asked as "most home runs allowed".
-  const sided = read.filter(p => p.side === read[0].side)
+  // BOTH SIDES, the stat's own lean first: "most ground balls in a game" is a batter's night and a
+  // pitcher's, and the ranking reads both wherever no word named one ("allowed", "by a batter").
+  // Until Dec 8, 2026 only the first side was kept, so the pitcher who got twelve ground balls in a
+  // game was found only by typing "allowed".
+  // A season stays one side: its ranking is the stats tables' and Find's season grain, where the
+  // other side is asked in its own words ("most ground balls allowed").
+  // So does a team's game, where both sides are the same team's night under one title.
+  const sided = grain === 'season' || grain === 'club' ? read.filter(p => p.side === read[0].side) : read
   // EXCEPT A DOUBLE PLAY, which the rankings lean to the batter (a season of "double plays" is the
   // GIDP column) but a record of one game or inning means the ones turned: "most double plays in a
   // game" offered only grounded-into (Nov 10, 2026). The fielders' first, the batter's beside it.
@@ -2709,19 +2720,35 @@ function teamPair(rest: string, clubs: readonly FinderClubAlias[]): { leader: Pa
 // pitcher on the Firebells". Each answered with the team's TOTAL until Dec 6, 2026 (the team ranking
 // read the team and the stat and dropped "leader"). It is the players board, cut to that team.
 const TEAM_LEADER_ASKED = /(?<![a-z])(?:leads?|leaders?|leading|led|top|best|worst)(?![a-z])/
-const TEAM_LEADER_TIES = /(?<![a-z])(?:who|whos|is|on|for|of|in|the|team)(?![a-z])/g
+// THE SUPERLATIVES ask for a team's leader too: "highest average firebells", "lowest era hunters",
+// "most hits firebells". Until Dec 8, 2026 these read as the team's own total (`parseTeamRankText`),
+// so "best avg firebells" listed Skylar Kaplan and "highest average firebells" one team line. Not
+// with "team" said ("highest team avg firebells"), which asks for the total in so many words.
+const TEAM_LEADER_SUPERLATIVE = /(?<![a-z])(?:highest|lowest|most|fewest|least|who\s+(?:has|had|have))(?![a-z])/
+const TEAM_LEADER_TIES = /(?<![a-z])(?:who|whos|is|on|for|of|in|the|team|has|had|have|by|with|player|players)(?![a-z])/g
 
 export function parseTeamLeaderText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; teamId: string }[] {
   const t = ` ${normalize(text)} `
-  if (!TEAM_LEADER_ASKED.test(t)) return []
+  const teamSaid = /(?<![a-z])(?:teams?|clubs?)(?![a-z])/.test(t)
+  if (!TEAM_LEADER_ASKED.test(t) && (teamSaid || !TEAM_LEADER_SUPERLATIVE.test(t))) return []
   // "Hunters team leaders" is the team page's part, and two teams are a comparison or a meeting.
   if (/(?<![a-z])team\s+leaders(?![a-z])/.test(t)) return []
+  // One game or one inning is a record (`parseRecordQuestion`): "most hits in a game for SF".
+  if (SINGLE_GAME.test(t) || new RegExp(INNING_SPAN.source).test(t)) return []
+  // A team named as the opponent is the ranking against it (`parseScopedRank`): "most hr vs
+  // firebells" is who hit the most off San Francisco, never the Firebells' own leaders.
+  if (/(?<![a-z])(?:vs|versus|v|against|facing|off)\.?\s+(?:the\s+)?[a-z]/.test(t)) return []
   const { rest, mentions } = clubMentions(t, clubs)
   if (mentions.length !== 1 || mentions[0].length !== 1) return []
-  return parseLeaderText(rest.replace(TEAM_LEADER_TIES, ' '))
-    .filter(p => !p.career)
-    .map(leader => ({ leader, teamId: mentions[0][0] }))
+  const asked = rest.replace(TEAM_LEADER_TIES, ' ')
+  const read = parseLeaderText(asked).filter(p => !p.career)
+  // NO STAT, ONLY THE LEAD WORD: "who leads the firebells", "firebells leaders", "hunters best
+  // players". The team's leaders in the three headline figures, WAR first. Nothing answered these.
+  const bare = !read.length && !asked.replace(/(?<![a-z])(?:leads?|leaders?|leading|led|top|best)(?![a-z])/g, ' ').trim()
+  const leaders = bare && TEAM_LEADER_ASKED.test(t) ? TEAM_HEADLINES.flatMap(s => parseLeaderText(s).slice(0, 1)) : read
+  return leaders.map(leader => ({ leader, teamId: mentions[0][0] }))
 }
+const TEAM_HEADLINES = ['most war', 'highest ops', 'lowest era']
 
 // ─── A game, or two teams' meetings ───────────────────────────────────────────
 

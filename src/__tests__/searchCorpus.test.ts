@@ -62,19 +62,19 @@ const FIRST: [string, string][] = [
   ['most hits game', 'record: Most hits in a game'],
   ['most rbi in one game', 'record: Most RBI in a game'],
   ['most stolen bases game', 'record: Most stolen bases in a game'],
-  ['most strikeouts in a game', 'record: Most strikeouts in a game'],
-  ['most strikeouts game', 'record: Most strikeouts in a game'],
+  ['most strikeouts in a game', 'record: Most strikeouts in a game by a pitcher'],
+  ['most strikeouts game', 'record: Most strikeouts in a game by a pitcher'],
   ['most hits in a game vs boston', 'record: Most hits in a game vs BOS'],
   ['longest scoreless outing', 'record: Longest scoreless outing'],
   ['most innings pitched in a game', 'record: Longest outing'],
   // Records of one inning.
   ['most strikeouts in an inning', 'find: Most strikeouts in an inning by a pitcher (Pitching, single innings)'],
-  ['most strikeouts inning', 'record: Most strikeouts in an inning'],
-  ['strikeouts inning', 'record: Most strikeouts in an inning'],
+  ['most strikeouts inning', 'record: Most strikeouts in an inning by a pitcher'],
+  ['strikeouts inning', 'record: Most strikeouts in an inning by a pitcher'],
   ['most runs in an inning', 'find: Most runs scored in an inning (Hitting, single innings)'],
   ['most runs inning', 'record: Most runs scored in an inning'],
   ['biggest innings', 'find: Most runs scored in an inning (Hitting, single innings)'],
-  ['most strikeouts in an inning 2026', 'record: Most strikeouts in an inning 2026'],
+  ['most strikeouts in an inning 2026', 'record: Most strikeouts in an inning by a pitcher 2026'],
   // Records of one plate appearance.
   ['longest at-bat', 'record: Longest at-bat'],
   ['longest at bat', 'record: Longest at-bat'],
@@ -367,6 +367,17 @@ const FIRST: [string, string][] = [
   ['fastest player', 'leader: Most baserunning runs'],
   ['jaida lee season high hits', 'find: Jaida Lee: most hits in a game (Hitting, single games)'],
   ['jaida lee stats vs lhp', 'find: Jaida Lee vs LHP (Hitting, season totals)'],
+  // A team's leaders for any lead word, and both sides of a game's record (Dec 8, 2026 owner notes).
+  ['highest average firebells', 'leader: Highest batting average, San Francisco Firebells'],
+  ['lowest era hunters', 'leader: Lowest ERA, Boston Hunters'],
+  ['most hits firebells', 'leader: Most hits, San Francisco Firebells'],
+  ['fewest walks queens', 'leader: Fewest walks, Los Angeles Queens'],
+  ['who leads the heights', 'leader: Most WAR, New York Heights'],
+  ['highest war firebells', 'leader: Most WAR, San Francisco Firebells'],
+  ['most ground balls in a game', 'record: Most ground balls in a game by a batter'],
+  ['most fly balls in a game', 'record: Most fly balls in a game by a batter'],
+  ['most line drives in a game', 'record: Most line drives in a game by a batter'],
+  ['most ground balls induced in a game', 'record: Most ground balls in a game'],
 ]
 
 describe('the search bar corpus', () => {
@@ -400,8 +411,40 @@ describe('the search bar corpus', () => {
   })
 
   // A record is one side: a pitcher's is asked with a pitcher's word.
-  it('keeps a record to the side its words name', () => {
-    expect(rows('most hr in a game')).not.toContain('record: Most home runs allowed in a game')
+  // A TEAM'S LEADERS for any lead word (Dec 8, 2026): "highest average firebells" listed one team
+  // line, and "who leads the firebells" nothing. The team's total stays with "team" said.
+  it("reads a superlative and a team as the team's leaders", () => {
+    const F = 'San Francisco Firebells'
+    expect(rows('highest average firebells')[0]).toBe(`leader: Highest batting average, ${F}`)
+    expect(rows('firebells highest average')[0]).toBe(`leader: Highest batting average, ${F}`)
+    expect(rows('who has the highest average on the firebells')[0]).toBe(`leader: Highest batting average, ${F}`)
+    expect(rows('lowest era firebells')[0]).toBe(`leader: Lowest ERA, ${F}`)
+    expect(rows('most hits firebells')[0]).toBe(`leader: Most hits, ${F}`)
+    expect(rows('highest war firebells')[0]).toBe(`leader: Most WAR, ${F}`)
+    expect(rows('who leads the firebells')).toEqual([`leader: Most WAR, ${F}`, `leader: Highest OPS, ${F}`, `leader: Lowest ERA, ${F}`])
+    expect(rows('highest team avg firebells')[0]).toBe(`team: ${F} team batting average`)
+    expect(rows('firebells team avg')[0]).toBe(`team: ${F} team batting average`)
+    // An opponent is the ranking against it, and one game is a record.
+    expect(rows('most hr vs firebells')).not.toContain(`leader: Most home runs, ${F}`)
+    expect(rows('most hits in a game firebells')[0]).toBe('record: Most hits in a game for SF')
+    // No stats-table column: Find's season record.
+    expect(rows('most singles firebells')[0]).toBe('record: Most singles for SF')
+  })
+
+  // A game's record on both sides, the stat's own lean first (Dec 8, 2026), and one side once a word
+  // names it.
+  it('offers both sides of a game record, and keeps to the side its words name', () => {
+    expect(rows('most hr in a game').slice(0, 2)).toEqual(['record: Most home runs in a game', 'record: Most home runs allowed in a game'])
+    expect(rows('most ground balls in a game').slice(0, 2))
+      .toEqual(['record: Most ground balls in a game by a batter', 'record: Most ground balls in a game by a pitcher'])
+    expect(rows('most strikeouts in a game').slice(0, 2))
+      .toEqual(['record: Most strikeouts in a game by a pitcher', 'record: Most strikeouts in a game by a batter'])
+    expect(rows('most home runs allowed in a game')).not.toContain('record: Most home runs in a game')
+    expect(rows('most ground balls induced in a game')[0]).toBe('record: Most ground balls in a game')
+    expect(rows('most strikeouts by a batter in a game')).toEqual(['record: Most strikeouts in a game'])
+    // A team's night and a season stay one side.
+    expect(rows('most strikeouts in a game by a team').filter(r => r.startsWith('record'))).toHaveLength(1)
+    expect(rows('most line drives in a game').some(r => /batted in/i.test(r))).toBe(false)
   })
 
   // Nothing at all for a plain name, a name and a bare stat (the player row answers those), or a
