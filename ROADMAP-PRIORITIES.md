@@ -229,9 +229,9 @@ stashed, undecided.
     *ROADMAP-WPBL, "Umpire scorecards".*
 13e. **Search: team leaders for rates, both sides of a game record, the answer's table width**
     (owner, Dec 7, 2026). Noted, not started. *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
-13f. **Watch: a full audit** (owner, Dec 7, 2026): players' podcasts and other video with them,
-    every WPBL-related upload from day one, and whatever else the audit finds. Noted, not started.
-    *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
+13f. **Watch: a full audit** (owner, Dec 7, 2026). Audited Dec 7; all eight findings fixed in
+    v1.333.0 (player and team video, extended reels, gone videos, podcast trailers, description
+    tagging). *ROADMAP-WPBL, "Owner notes, Dec 7, 2026".*
 
 ## Spring 2027
 

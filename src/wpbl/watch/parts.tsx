@@ -170,7 +170,7 @@ export function PlayerTile({ player, count, href, onPick, fill }: {
       <Box sx={sx}>
         <Box sx={{ width: chromePx(PORTRAIT), height: chromePx(PORTRAIT), borderRadius: '50%', bgcolor: 'action.hover' }} />
         <Typography sx={{ mt: 0.5, fontSize: TYPE_SCALE.meta, fontWeight: 700 }}><TextGhost>K. Whitmore</TextGhost></Typography>
-        <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 700 }}><TextGhost>00 clips</TextGhost></Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 700 }}><TextGhost>00 videos</TextGhost></Typography>
       </Box>
     )
   }
@@ -184,7 +184,7 @@ export function PlayerTile({ player, count, href, onPick, fill }: {
         <NameText name={player.name} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }} />
       </Box>
       <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.secondary' }}>
-        {`${count} ${count === 1 ? 'clip' : 'clips'}`}
+        {`${count} ${count === 1 ? 'video' : 'videos'}`}
       </Typography>
     </Box>
   )

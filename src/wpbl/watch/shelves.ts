@@ -52,11 +52,11 @@ export function clipEvents(clips: readonly WpblVideo[], tags: ReadonlyMap<string
   return [...counts].map(([event, count]) => ({ event, count })).sort((a, b) => b.count - a.count || a.event.localeCompare(b.event))
 }
 
-/** The Shorts a tag says this player is in. */
+/** The videos a tag says this player is in, from whichever list it is handed. */
 export const clipsOfPlayer = (clips: readonly WpblVideo[], tags: ReadonlyMap<string, WpblVideoTag>, playerId: string): WpblVideo[] =>
   clips.filter(v => tags.get(v.video_id)?.player_ids.includes(playerId))
 
-/** Every player in a clip, with how many, most first. Ties by name, so the order holds still. */
+/** Every player in a clip or a video, with how many, most first. Ties by name, so the order holds still. */
 export function playersWithClips<P extends { id: string; name: string }>(
   clips: readonly WpblVideo[], tags: ReadonlyMap<string, WpblVideoTag>, players: readonly P[],
 ): { player: P; count: number }[] {

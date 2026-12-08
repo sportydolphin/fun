@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 // The plain .mjs matcher the sync runs, imported rather than reimplemented, so a copy here cannot
 // pass while the script drifts (the same reason videoChannels.test.ts imports the sync).
 import {
-  buildClipContext, tagClip, parseEvent, findPlayers, buildNameIndex, clipGameStartMs,
+  buildClipContext, tagClip, tagFeature, parseEvent, findPlayers, buildNameIndex, clipGameStartMs,
 } from '../../../scripts/wpbl-clip-tags.mjs'
 import { inningLabel, clipLabel } from '../Watch'
 import type { WpblGame, WpblTeam, WpblVideoTag } from '../types'
@@ -169,3 +169,47 @@ describe('the clip label', () => {
     expect(clipLabel(tag, g, t, false)).toBe('Bottom 2nd')
   })
 })
+
+describe('a Short whose title names nobody', () => {
+  it('reads the player and the play from the description', () => {
+    expect(tagClip({ video_id: 'v', title: 'FIRST WPBL WALK-OFF', published_at: '2026-09-17T00:24:00Z',
+      description: 'First-ever WPBL walk-off and it is a GRAND SLAM. Absolute cinema from Amanda Gianelloni!' }, ctx))
+      .toMatchObject({ method: 'play', game_id: 'g16', play_sequence: 20, player_ids: ['gian'] })
+  })
+
+  it('never lets the description outvote a title that names someone', () => {
+    expect(tagClip({ video_id: 'v', title: 'Jamie Mackay 2-run homer!', published_at: '2026-09-17T00:30:00Z',
+      description: 'Amanda Gianelloni was watching.' }, ctx)?.player_ids).toEqual(['mack'])
+  })
+
+  it('takes no first name alone from a description', () => {
+    expect(tagClip({ video_id: 'v', title: 'New episode!', published_at: '2026-10-10T15:00:00Z',
+      description: 'Jamie chats with Lexi Hastings this week.' }, ctx)?.player_ids).toEqual(['lexi'])
+  })
+
+  it('reads nobody from a description that lists a lineup', () => {
+    expect(tagClip({ video_id: 'v', title: 'Game day', published_at: '2026-09-10T15:00:00Z',
+      description: 'Amanda Gianelloni, Jamie Mackay, Jua Park and Lexi Hastings are ready.' }, ctx)).toBeNull()
+  })
+})
+
+describe('tagFeature: whom a podcast episode or a feature is about', () => {
+  const feature = (title: string, published_at = '2026-10-02T12:00:00Z') => tagFeature({ video_id: 'v', title, published_at }, ctx)
+
+  it("tags an episode's guest by full name, on the team they played for", () => {
+    expect(feature('Jamie Mackay | Hometown Hero for Los Angeles!')).toMatchObject({ method: 'player', player_ids: ['mack'], team_id: 'LA', game_id: null })
+  })
+
+  it('places a preseason guest on the team they went on to play for', () => {
+    expect(feature('Lexi Hastings on Falling into Baseball', '2026-05-08T12:00:00Z')).toMatchObject({ player_ids: ['lexi'], team_id: 'LA' })
+  })
+
+  it('takes no surname alone', () => {
+    expect(feature('Mackay and the Queens: a feature')).toMatchObject({ method: 'team', team_id: 'LA', player_ids: [] })
+  })
+
+  it('is nothing for a title that names no one', () => {
+    expect(feature('Every Team Can Only Keep 10 Players')).toBeNull()
+  })
+})
+

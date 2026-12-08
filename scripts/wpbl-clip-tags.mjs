@@ -1,5 +1,6 @@
 /**
- * wpbl-clip-tags.mjs: which game, at-bat, players and team a WPBL YouTube Short shows.
+ * wpbl-clip-tags.mjs: which game, at-bat, players and team a WPBL YouTube Short shows, and whom a
+ * podcast episode, compilation or feature is about (tagFeature, at the end).
  *
  * Pure: no network, no database. scripts/sync-wpbl-youtube.mjs loads the rows and writes the
  * result into wpbl_video_tags; src/wpbl/__tests__/clipTags.test.ts runs it against real titles.
@@ -97,8 +98,7 @@ export function buildNameIndex(players) {
  * The players a title names. Each entry is a list of candidates: one for a unique name, several
  * for a surname two players share (resolved later against the game).
  */
-export function findPlayers(title, index) {
-  const t = lower(title)
+export function findPlayers(title, index, { firstNames = true } = {}) {
   const found = []
   const seen = new Set()
   const take = (list) => {
@@ -108,21 +108,29 @@ export function findPlayers(title, index) {
     list.forEach(p => seen.add(p.id))
     found.push(list)
   }
+  for (const player of findFullNames(title, index)) take([player])
+  for (const { word, capital } of titleWords(title)) {
+    if (!capital || NAME_STOPWORDS.has(word)) continue
+    const surname = index.bySurname.get(word)
+    if (surname) { take(surname); continue }
+    const first = firstNames ? index.byFirst.get(word) : null
+    if (first && first.length === 1 && word.length >= 4) take(first)
+  }
+  return found
+}
+
+/** The players a text names in full, longest name first. */
+export function findFullNames(text, index) {
+  const t = lower(text)
+  const out = []
   for (const { key, player } of index.full) {
     const at = t.indexOf(key)
     if (at === -1) continue
     const before = t[at - 1], after = t[at + key.length]
     if ((before && /[a-z]/.test(before)) || (after && /[a-z]/.test(after))) continue
-    take([player])
+    if (!out.some(p => p.id === player.id)) out.push(player)
   }
-  for (const { word, capital } of titleWords(title)) {
-    if (!capital || NAME_STOPWORDS.has(word)) continue
-    const surname = index.bySurname.get(word)
-    if (surname) { take(surname); continue }
-    const first = index.byFirst.get(word)
-    if (first && first.length === 1 && word.length >= 4) take(first)
-  }
-  return found
+  return out
 }
 
 /**
@@ -235,11 +243,41 @@ function clubAsOf(ctx, playerId, pubMs) {
   return g ? apps.get(g.id) : null
 }
 
-/** The tag for one Short, or null when the title gives nothing to go on. */
+/**
+ * The team a player was with around an upload: the last game at or before it, or else the first
+ * one after, since a preseason podcast's guest is on the team they go on to play for. Null for
+ * someone who never played.
+ */
+function clubNear(ctx, playerId, pubMs) {
+  const before = clubAsOf(ctx, playerId, pubMs)
+  if (before) return before
+  const apps = ctx.appearances.get(playerId)
+  if (!apps) return null
+  const first = [...ctx.games].reverse().find(g => apps.has(g.id))
+  return first ? apps.get(first.id) : null
+}
+
+// A description that names more players than this is a roster or a list of thanks, not a clip of
+// one play, and is read for nobody.
+const MOST_NAMED_IN_DESCRIPTION = 3
+
+/**
+ * The tag for one Short, or null when the title gives nothing to go on.
+ *
+ * THE DESCRIPTION IS THE FALLBACK. More than half the league's Shorts name nobody in the title
+ * ("FIRST WPBL WALK-OFF", "THE BELLS FORCE GAME 5!") and the player in the description ("Absolute
+ * cinema from Andréanne Leblanc!"). It is read only when the title names nobody, so a title that
+ * does name someone is never outvoted by a description that thanks a teammate.
+ */
 export function tagClip(video, ctx) {
   const pubMs = Date.parse(video.published_at)
-  const named = findPlayers(video.title, ctx.nameIndex)
-  const event = parseEvent(video.title)
+  let named = findPlayers(video.title, ctx.nameIndex)
+  if (named.length === 0 && video.description) {
+    // No first names alone: the podcast's promos call its host by hers ("Ashton chats with...").
+    const inDescription = findPlayers(video.description, ctx.nameIndex, { firstNames: false })
+    if (inDescription.length <= MOST_NAMED_IN_DESCRIPTION) named = inDescription
+  }
+  const event = parseEvent(video.title) ?? (video.description ? parseEvent(video.description) : null)
 
   // Unambiguous players first; a shared surname waits for a game to decide between its owners.
   const sure = named.filter(c => c.length === 1).map(c => c[0])
@@ -296,7 +334,7 @@ export function tagClip(video, ctx) {
     }
   }
 
-  const teamId = findTeam(video.title, ctx.teamWords)
+  const teamId = findTeam(video.title, ctx.teamWords) ?? (video.description ? findTeam(video.description, ctx.teamWords) : null)
   if (!teamId) return null
   // A team named while it was playing: that game. Otherwise the team alone, never a game.
   const game = ctx.games.find(g =>
@@ -306,4 +344,20 @@ export function tagClip(video, ctx) {
     game_id: game?.id ?? null, play_sequence: null, inning: null, half: null, event_type: null,
     team_id: teamId, player_ids: [], method: game ? 'game' : 'team',
   }
+}
+
+/**
+ * The tag for a landscape upload that is not a game's own video: a podcast episode, a compilation,
+ * a feature, a press conference. Whom it is about, from FULL NAMES in the title only ("Kelsie
+ * Whitmore | 1st Overall Pick", "All 13 Home Runs by Denae Benites"), since a half-hour episode's
+ * title is its guest and a surname alone is too loose for a title that is not about one play.
+ * Otherwise the team its title names. Never a game: none of these is one game's video.
+ */
+export function tagFeature(video, ctx) {
+  const pubMs = Date.parse(video.published_at)
+  const none = { game_id: null, play_sequence: null, inning: null, half: null, event_type: null }
+  const ids = findFullNames(video.title, ctx.nameIndex).map(p => p.id)
+  if (ids.length > 0) return { ...none, team_id: clubNear(ctx, ids[0], pubMs), player_ids: ids, method: 'player' }
+  const teamId = findTeam(video.title, ctx.teamWords)
+  return teamId ? { ...none, team_id: teamId, player_ids: [], method: 'team' } : null
 }
