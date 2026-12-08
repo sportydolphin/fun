@@ -245,14 +245,19 @@ describe('goneFromYouTube', () => {
   })
 
   it('is gone when a scheduled stream never started, and not while it may still', () => {
-    const upcoming = (at: string) => ({ snippet: { liveBroadcastContent: 'upcoming' }, liveStreamingDetails: { scheduledStartTime: at } })
+    const upcoming = (at: string) => ({ snippet: { liveBroadcastContent: 'upcoming' }, contentDetails: { duration: 'P0D' }, liveStreamingDetails: { scheduledStartTime: at } })
     expect(goneFromYouTube(upcoming('2026-08-05T00:00:00Z'), now)).toBe(true)
     expect(goneFromYouTube(upcoming('2026-12-06T20:00:00Z'), now)).toBe(false)
   })
 
+  // 36MGGNcxYe8 as the Data API returned it on Dec 8, 2026: no flag, no schedule, no length.
+  it('is gone for an upload with no length long after it went up', () => {
+    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none', publishedAt: '2026-08-05T01:00:00Z' }, contentDetails: { duration: 'P0D' } }, now)).toBe(true)
+  })
+
   it('is not gone for an ordinary upload or a stream that aired', () => {
-    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none' } }, now)).toBe(false)
-    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none' }, liveStreamingDetails: { scheduledStartTime: '2026-08-01T00:00:00Z', actualStartTime: '2026-08-01T00:05:00Z' } }, now)).toBe(false)
+    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none', publishedAt: '2026-08-05T01:00:00Z' }, contentDetails: { duration: 'PT4M38S' } }, now)).toBe(false)
+    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none' }, contentDetails: { duration: 'P0D' }, liveStreamingDetails: { scheduledStartTime: '2026-08-01T00:00:00Z', actualStartTime: '2026-08-01T00:05:00Z' } }, now)).toBe(false)
   })
 })
 
