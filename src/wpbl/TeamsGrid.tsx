@@ -1,18 +1,21 @@
 import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useState } from 'react'
 import { edge } from '../ui/card'
-import { Box, Typography } from '@mui/material'
-import { computeStandings, fetchWpblAllLines, fetchWpblAllPitchPlays } from './api'
+import { Box, Typography, Skeleton } from '@mui/material'
+import { computeStandings, fetchWpblAllLines, fetchWpblAllPitchPlays, fetchWpblAllPlayers } from './api'
 import { wpblAccent, wpblFullName, formatGameTime, relativeDayShort } from './constants'
-import { TeamBadge, FOCUS_RING, CARD_BORDER, CARD_FILL, FormDots, WPBL_WIN as WIN, WPBL_LOSS as LOSS, hoverOnly } from './ui'
+import { TeamBadge, FOCUS_RING, CARD_BORDER, CARD_FILL, FormDots, SectionCard, WPBL_WIN as WIN, WPBL_LOSS as LOSS, hoverOnly } from './ui'
 import { useWpblTeamLink } from './LinkContext'
 import { fmtSigned } from './stats'
 import HeadToHead from './HeadToHead'
-import type { WpblTeam, WpblGame, WpblStandingRow, WpblBattingLine, WpblPitchingLine, WpblPitchPlay } from './types'
-import { TeamSpecRadar, TeamSpecPlaceholder, TeamSpecRadarSkeleton } from './TeamSpecRadar'
-import { teamSpecs, specLeagueGames, TEAM_SPEC_AXES, TEAM_SPEC_MIN_GAMES } from './derive/teamSpec'
+import type { WpblTeam, WpblGame, WpblStandingRow, WpblBattingLine, WpblPitchingLine, WpblPitchPlay, WpblPlayer } from './types'
+import { TeamSpecPlaceholder } from './TeamSpecRadar'
+import { TeamTraitTable } from './TeamTraitTable'
+import { teamLeaders, type Leader } from './TeamLeaders'
+import { useEraBasis } from './EraBasisContext'
+import { NameText } from '../ui/NameText'
+import { teamSpecs, specLeagueGames, TEAM_SPEC_MIN_GAMES } from './derive/teamSpec'
 import { TabTitle } from './PageHeading'
-import { typePx } from '../ui/scale'
 import { useWpblSeason } from './SeasonContext'
 import { SeasonMenu } from './SeasonMenu'
 import { TYPE_SCALE } from '../ui/card'
@@ -76,48 +79,84 @@ function fixtureFor(teamId: string, games: WpblGame[], byId: Map<string, WpblTea
 
 function FixtureLine({ fixture }: { fixture: Fixture }) {
   if (!fixture) {
-    return <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.disabled' }}>Schedule to come</Typography>
+    return <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Schedule to come</Typography>
   }
   const { kind, game, opp, home } = fixture
   const label = kind === 'live' ? 'Live' : kind === 'next' ? 'Next' : 'Last'
   const time = formatGameTime(game.game_date, game.start_time)
+  // One size and sentence case for the whole line. It was four sizes in one row ("LAST", "vs",
+  // the abbreviation, the score), three of them uppercase micro labels, which is what made the
+  // footer read as decoration rather than as a sentence.
+  const meta = { fontSize: TYPE_SCALE.meta, flexShrink: 0, fontVariantNumeric: 'tabular-nums' } as const
+  const result = fixture.kind === 'last'
+    ? (fixture.us > fixture.them ? 'W' : fixture.us < fixture.them ? 'L' : 'T')
+    : null
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, minWidth: 0 }}>
-      <Typography sx={{
-        fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.4),
-        color: kind === 'live' ? LOSS : 'text.disabled', flexShrink: 0,
-      }}>
-        {label}
+      <Typography sx={{ ...meta, fontWeight: 600, color: kind === 'live' ? LOSS : 'text.secondary' }}>{label}</Typography>
+      <Typography sx={{ ...meta, fontWeight: 700, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 1 }}>
+        {fixture.kind === 'last'
+          ? <><Box component="span" sx={{ color: result === 'W' ? WIN : result === 'L' ? LOSS : 'inherit' }}>{result}</Box> {fixture.us}–{fixture.them}</>
+          : `${relativeDayShort(game.game_date)}${time ? ` · ${time}` : ''}`}
       </Typography>
-      <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', flexShrink: 0 }}>{home ? 'vs' : '@'}</Typography>
+      <Typography sx={{ ...meta, color: 'text.secondary' }}>{home ? 'vs' : '@'}</Typography>
       {opp && <TeamBadge team={opp} size={16} />}
       {/* The abbreviation as well as the badge. A 16px logo is a color, not an identifier:
           two of the four crests are a dark disc with a monogram at that size. */}
-      {opp && (
-        <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, letterSpacing: typePx(0.2), color: 'text.secondary', flexShrink: 0 }}>
-          {opp.abbr}
-        </Typography>
-      )}
-      <Typography sx={{
-        fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', minWidth: 0,
-        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        fontVariantNumeric: 'tabular-nums',
-      }}>
-        {fixture.kind === 'last'
-          ? `${fixture.us > fixture.them ? 'W' : fixture.us < fixture.them ? 'L' : 'T'} ${fixture.us}–${fixture.them}`
-          : `${relativeDayShort(game.game_date)}${time ? ` · ${time}` : ''}`}
-      </Typography>
+      {opp && <Typography sx={{ ...meta, fontWeight: 700 }}>{opp.abbr}</Typography>}
     </Box>
   )
 }
 
-function TeamCard({ row, rank, ranked, fixture, onOpen }: {
+/** A team's OPS and ERA leaders. Null while the lines and players are still in flight. */
+type CardLeaders = { ops: Leader | null; era: Leader | null } | null
+
+/**
+ * The card's one line the Standings table cannot give: who the team's best hitter and pitcher
+ * are. Without it the four cards were the standings again with dots on, under a page title that
+ * promises rosters. Plain text, not links: the whole card is already the anchor to the team, and
+ * a link inside a link is invalid HTML that browsers repair by splitting the card.
+ */
+function LeadersLine({ leaders }: { leaders: CardLeaders }) {
+  const cell = (stat: 'OPS' | 'ERA', l: Leader | null | undefined) => (
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', alignItems: 'baseline', columnGap: 0.75, minWidth: 0 }}>
+      <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, color: 'text.secondary' }}>{stat}</Typography>
+      {leaders == null ? (
+        <>
+          <Skeleton variant="text" sx={{ fontSize: TYPE_SCALE.meta, width: '80%' }} />
+          <Skeleton variant="text" sx={{ fontSize: TYPE_SCALE.meta, width: '2rem' }} />
+        </>
+      ) : l ? (
+        <>
+          <NameText name={l.player.name} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, minWidth: 0 }} />
+          <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{l.value}</Typography>
+        </>
+      ) : (
+        <>
+          <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>—</Typography>
+          <span />
+        </>
+      )}
+    </Box>
+  )
+  return (
+    <Box sx={{
+      display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 2,
+      pt: 0.85, borderTop: '1px solid', borderColor: 'divider',
+    }}>
+      {cell('OPS', leaders?.ops)}
+      {cell('ERA', leaders?.era)}
+    </Box>
+  )
+}
+
+function TeamCard({ row, fixture, leaders, showLeaders, onOpen }: {
   row: WpblStandingRow
-  rank: number
-  /** False before the first result, when every team is 0–0 and a rank number would be
-   *  inventing an order out of whatever the tiebreakers happened to do with zeroes. */
-  ranked: boolean
   fixture: Fixture
+  leaders: CardLeaders
+  /** False before the first result, when there is nobody to lead anything. Decided by the
+   *  schedule, which is here before the lines, so the row's room is held from the first paint. */
+  showLeaders: boolean
   onOpen: () => void
 }) {
   const teamLink = useWpblTeamLink()
@@ -134,15 +173,19 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
     // follow to a team, which is the hub that leads it to eighteen player pages. Same treatment,
     // same reasons, as every player name on the section: see the note at the top of
     // LinkContext.tsx.
+    //
+    // NO RANK NUMBER. The cards are in standings order already, and a numeral put a 2 and a 3 on
+    // two 8–7 teams with nothing to say a tiebreaker had split them. Standings owns the ranking.
     <Box {...link} sx={{
       ...FOCUS_RING,
       display: 'flex', flexDirection: 'column', gap: 0.9,
-      p: 1.5, pl: 1.25, cursor: 'pointer',
+      p: 1.5, pt: 1.75, cursor: 'pointer',
       borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
-      // The team's color, permanently, rather than only on hover. Four cards of identical
-      // chrome is what made the old grid read as a list of links. Hover still lifts the whole
-      // hairline to the same color, so the two states are one idea at two strengths.
-      borderLeft: '3px solid', borderLeftColor: accent,
+      // The team's color as a band across the top, drawn as an inset shadow so it follows the
+      // rounded corners. It was a 3px left border, which tapered at both corners and is the
+      // stripe every generated dashboard puts on a card. Hover still lifts the whole hairline to
+      // the team color, so the two states are one idea at two strengths.
+      boxShadow: `inset 0 3px 0 ${accent}`,
       bgcolor: CARD_FILL,
       transition: 'border-color 0.15s',
       // On a phone a bare :hover latches on tap, so the card a reader opened stayed ringed in
@@ -150,15 +193,7 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
       ...hoverOnly({ borderColor: edge(accent) }),
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-        {ranked && (
-          <Typography sx={{
-            width: '0.875rem', flexShrink: 0, textAlign: 'center',
-            fontSize: TYPE_SCALE.body, fontWeight: 800, color: 'text.disabled', fontVariantNumeric: 'tabular-nums',
-          }}>
-            {rank}
-          </Typography>
-        )}
-        <TeamBadge team={row.team} size={38} />
+        <TeamBadge team={row.team} size={40} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{
             fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.2,
@@ -169,20 +204,20 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
           }}>
             {wpblFullName(row.team)}
           </Typography>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.4, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5, minWidth: 0 }}>
             <FormDots recent={row.recent} />
-            {/* Only once it's longer than the dot strip can show. Below three it's a fact the
-                dots already carry; at three and up it's the headline about the team. */}
-            {row.streak && row.streak.count >= 3 && (
+            {/* The streak on every card, not only from three games up: shown on one card in
+                four it read as a badge the other three were missing. */}
+            {row.streak && (
               <Typography sx={{
-                fontSize: TYPE_SCALE.micro, fontWeight: 800, fontVariantNumeric: 'tabular-nums',
+                fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums', lineHeight: 1,
                 color: row.streak.type === 'W' ? WIN : LOSS,
               }}>
                 {row.streak.type}{row.streak.count}
               </Typography>
             )}
             {gp === 0 && (
-              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.disabled' }}>Yet to play</Typography>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Yet to play</Typography>
             )}
           </Box>
         </Box>
@@ -191,12 +226,14 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
             {row.wins}–{row.losses}
           </Typography>
           {pct && (
-            <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+            <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mt: 0.25 }}>
               {pct}
             </Typography>
           )}
         </Box>
       </Box>
+
+      {showLeaders && <LeadersLine leaders={leaders} />}
 
       <Box sx={{
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1,
@@ -204,12 +241,14 @@ function TeamCard({ row, rank, ranked, fixture, onOpen }: {
       }}>
         <FixtureLine fixture={fixture} />
         {gp > 0 && (
-          <Typography sx={{
-            fontSize: TYPE_SCALE.meta, fontWeight: 700, flexShrink: 0, fontVariantNumeric: 'tabular-nums',
-            color: diff > 0 ? WIN : diff < 0 ? LOSS : 'text.secondary',
-          }}>
-            {fmtSigned(diff)}
-            <Box component="span" sx={{ ml: 0.5, fontWeight: 700, fontSize: TYPE_SCALE.caption, letterSpacing: typePx(0.3), color: 'text.disabled' }}>DIFF</Box>
+          <Typography sx={{ fontSize: TYPE_SCALE.meta, flexShrink: 0, color: 'text.secondary' }}>
+            Run diff{' '}
+            <Box component="span" sx={{
+              fontWeight: 700, fontVariantNumeric: 'tabular-nums',
+              color: diff > 0 ? WIN : diff < 0 ? LOSS : 'text.secondary',
+            }}>
+              {fmtSigned(diff)}
+            </Box>
           </Typography>
         )}
       </Box>
@@ -230,7 +269,6 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
     () => new Map(teams.map(t => [t.id, fixtureFor(t.id, games, byId)])),
     [teams, games, byId])
   const ranked = rows.some(r => r.wins + r.losses > 0)
-  const isDark = useDark()
 
   // The spec chart needs league-wide box-score lines AND every plate appearance's pitch
   // sequence, neither of which this page reads for anything else. Both fetches are cached and
@@ -268,6 +306,25 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
   const chartComing = specGames >= TEAM_SPEC_MIN_GAMES
   const chartPending = chartComing && (lines == null || pitchPlays == null)
 
+  // The cards' leaders: the same lines, plus every player ever listed, since a line names only a
+  // `player_id` and a player traded away since would otherwise fall out of the team they hit for
+  // (src/wpbl/CLAUDE.md). Both reads are cached app-wide.
+  const [players, setPlayers] = useState<WpblPlayer[] | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    fetchWpblAllPlayers().then(p => { if (!cancelled) setPlayers(p) }).catch(() => { if (!cancelled) setPlayers([]) })
+    return () => { cancelled = true }
+  }, [])
+  const { basis } = useEraBasis()
+  const leaders = useMemo(() => {
+    if (!lines || !players) return null
+    const batting = cut(lines.batting), pitching = cut(lines.pitching)
+    return new Map(teams.map(t => {
+      const all = teamLeaders(t, players, batting, pitching, games, teams, basis)
+      return [t.id, { ops: all.find(l => l.label === 'OPS') ?? null, era: all.find(l => l.label === 'ERA') ?? null }]
+    }))
+  }, [lines, players, teams, games, cut, basis])
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {/* The page's one <h1>: /wpbl/teams. A selected team renders TeamPage instead, which
@@ -275,47 +332,28 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
       <TabTitle>WPBL Teams</TabTitle>
       <SeasonMenu label="season" />
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5 }}>
-        {rows.map((r, i) => (
+        {rows.map(r => (
           <TeamCard
             key={r.team.id}
             row={r}
-            rank={i + 1}
-            ranked={ranked}
             fixture={fixtures.get(r.team.id) ?? null}
+            leaders={leaders?.get(r.team.id) ?? null}
+            showLeaders={ranked}
             onOpen={() => onSelect(r.team)}
           />
         ))}
       </Box>
-      {/* All four overlaid, which is the one place in the section they can be. A team's own
-      page draws its shape alone, because there is a subject there; here there is not, and
-      the comparison IS the page. Sits with Head to head rather than above the cards: both
-      answer "how do these four differ", while the cards answer "who is who". */}
-      {ranked && (
-        <Box sx={{ border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1.5 }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, mb: 0.25 }}>Team profiles</Typography>
-          <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', mb: 1 }}>
-            {specs || chartPending ? `vs league average · ${specs?.minGames ?? specGames} games` : 'Six traits'}
-          </Typography>
-          {specs || chartPending ? (
-            <>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 0.5 }}>
-                {rows.map(r => (
-                  <Box key={r.team.id} sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
-                    <Box sx={{ width: 10, height: 10, borderRadius: '2px', bgcolor: wpblAccent(r.team.id, isDark), flexShrink: 0 }} />
-                    <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>{r.team.name}</Typography>
-                  </Box>
-                ))}
-              </Box>
-              {specs ? <TeamSpecRadar specs={specs} teams={teams} radius={110} /> : <TeamSpecRadarSkeleton radius={110} />}
-              <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', mt: 0.5 }}>
-                {TEAM_SPEC_AXES.map(a => `${a.label}: ${a.stat}`).join(' · ')}
-              </Typography>
-            </>
-          ) : (
+      {/* Sits with Head to head rather than above the cards: both answer "how do these four
+          differ", while the cards answer "who is who". The table while the stats are in flight,
+          with gray values, so nothing moves when they land; the placeholder only when the
+          schedule already says the league has not played enough. */}
+      {ranked && (specs || chartPending
+        ? <TeamTraitTable specs={specs} teams={rows.map(r => r.team)} games={specs?.minGames ?? specGames} />
+        : (
+          <SectionCard title="Team profiles">
             <TeamSpecPlaceholder minGames={specGames} ready={lines != null} />
-          )}
-        </Box>
-      )}
+          </SectionCard>
+        ))}
 
       {/* Only once there is a result to show. Before the first game it is sixteen dots, which
           is a worse answer than not asking the question. */}
