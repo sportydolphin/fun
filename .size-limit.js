@@ -30,8 +30,12 @@ export default [
   // and MLB's constants table left the first load (docs/LOADING.md), so the 17 kB they freed is not
   // quietly spent by the next import. Lowered to 375 kB on Dec 2, 2026, about 4% over the 360.6 kB
   // measured once Popper (MUI's Tooltip, now src/ui/lazyTooltip.ts) and the player card's tables
-  // (src/ui/cardBase.tsx) left it, for the same reason.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '375 kB' },
+  // (src/ui/cardBase.tsx) left it, for the same reason. Raised to 377 kB on Dec 8, 2026, when Home's
+  // league awards card began reading its winners from the database (wpbl_league_award_winners) and
+  // took it 280 B over in CI (a Windows build reads about 0.8 kB more): main had grown back to the
+  // limit since Dec 2, and a reveal that needs no pull request is worth the read. Moving that read
+  // behind a dynamic import cost more in chunk glue than it saved.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '377 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -54,10 +58,12 @@ export default [
   // box's lazy chunk and the changelog's, after a week of search releases, first load 368.6 kB of 375.
   // Raised to 1340 kB on Dec 6, 2026, when /admin's Visuals tab (AdminVisuals.tsx, its controls and
   // tables) took it 93 B over: an owner-only lazy chunk, first load unchanged at 374 kB.
+  // Raised to 1350 kB on Dec 8, 2026, when /admin's Awards tab and the league awards read took it
+  // 404 B over: mostly an owner-only lazy chunk, first load 375.3 kB of 377.
   // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
   // size of everything a reader downloads would otherwise use this budget up in one step and hide
   // the next real growth behind a raised limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1340 kB' },
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1350 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
