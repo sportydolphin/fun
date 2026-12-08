@@ -35,6 +35,7 @@ import { ICON_SIZE, TYPE_SCALE, TextGhost } from '../ui/card'
 import { chromePx } from '../ui/scale'
 import { ordinal } from '../lib/format'
 import { PickTarget } from '../ui/pickMorph'
+import { TeamVideos } from './Watch'
 
 // A team's page: header + record, results, season batting/pitching totals, top hitters /
 // pitchers, and a roster with inline stats. Self-contained: fetches its own roster + box-score
@@ -1163,6 +1164,9 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           </SectionCard>
         </Box>
       )}
+
+      {/* Last, under the roster, so a strip that arrives with the videos pushes nothing down. */}
+      <TeamVideos teamId={team.id} />
 
       {/* Full season, in a modal rather than an in-place expansion. Split into what has been
           played and what is still to come: a flat run of rows makes you hunt for the boundary,

@@ -32,7 +32,7 @@
  *   node --env-file=.env scripts/sync-wpbl-youtube.mjs --dry-run   # anon key, writes nothing
  *   ... --all   # every upload, not the latest 25 (needs YOUTUBE_API_KEY; for adding a channel)
  *   ... --reclassify   # re-run the classifiers over every stored row; no YouTube call
- *   ... --relink       # re-tag every Short with its game, play, players and team; no YouTube call
+ *   ... --relink       # re-tag every upload with its game, play, players and team; no YouTube call
  *
  * Source: prefers the YouTube Data API v3 when YOUTUBE_API_KEY is set (reliable from CI
  * datacenter IPs), otherwise falls back to the public RSS feed (keyless, but YouTube
@@ -46,7 +46,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { XMLParser } from 'fast-xml-parser'
 import { pathToFileURL } from 'node:url'
-import { buildClipContext, clipGameStartMs, tagClip } from './wpbl-clip-tags.mjs'
+import { buildClipContext, clipGameStartMs, tagClip, tagFeature } from './wpbl-clip-tags.mjs'
 
 // Run only when invoked directly. Imported (by the tests, which exercise the Short probe's
 // reading of a response without touching YouTube) this file must define and not do.
@@ -154,6 +154,11 @@ const MATCHUP_SEP = /\s@\s|\svs\.?\s/
 
 export function classify(title) {
   const t = title.toLowerCase()
+  // "EXTENDED WPBL Highlights: San Francisco Firebells @ Boston Hunters | August 2, 2026", a quarter
+  // of an hour posted weekly since Nov 5, 2026, months after the game. Read as 'highlight' until Dec 8,
+  // each one took the top of the Watch page for three days as if it were last night's reel, was posted
+  // to Discord as new, and sat on its game card as a second "Highlights".
+  if (/\bextended\b/.test(t) && /\bhighlights?\b/.test(t) && MATCHUP_SEP.test(t)) return 'extended'
   if (/\bhighlights?\b/.test(t) && MATCHUP_SEP.test(t)) return 'highlight'
   if (/\bpress conference\b/.test(t)) return 'press'
   if (isFullGameTitle(title)) return 'full_game'
@@ -193,6 +198,32 @@ export function refineKind(kind, title, isShort) {
   const guest = /^\s*[^|]{3,60}\s\|\s*\S/.test(title) && !MATCHUP_SEP.test(title) && !parseTitleDate(title)
   const onTopic = /^[A-Z][\p{L}'’.-]+(?: [A-Z][\p{L}'’.-]+){1,2} on [A-Z]/u.test(title)
   return guest || onTopic ? 'podcast' : kind
+}
+
+// An episode is half an hour or more; the league's 36 to 124 second trailers for the podcast ("That's
+// right, we have a podcast.", "Our Favorite Moments") read as episodes from their titles and were a
+// tenth of the Podcast shelf.
+const SHORTEST_EPISODE_SECONDS = 10 * 60
+// A broadcast is the whole game. The league once uploaded a four-minute reel under a broadcast's
+// title (UCuUYhnB8MI, renamed since), which drew as "Full game 2" on its game.
+const SHORTEST_BROADCAST_SECONDS = 30 * 60
+
+/**
+ * The kind once the length is known: a podcast or a broadcast too short to be one is a feature.
+ * Applied wherever a kind is written (the sync, --reclassify, the details step), or each would undo
+ * the others. An unknown length leaves the title's answer standing.
+ */
+export function settleKind(kind, durationSeconds) {
+  if (durationSeconds == null) return kind
+  if (kind === 'podcast' && durationSeconds < SHORTEST_EPISODE_SECONDS) return 'other'
+  if (kind === 'full_game' && durationSeconds < SHORTEST_BROADCAST_SECONDS) return 'other'
+  return kind
+}
+
+/** Every step that decides a kind, in order: the title, then the Short answer, then the length. */
+export function finalKind(channel, titleKind, title, isShort, durationSeconds) {
+  const refined = channel.id === LEAGUE_CHANNEL_ID ? refineKind(titleKind, title, isShort) : titleKind
+  return settleKind(refined, durationSeconds)
 }
 
 /**
@@ -371,7 +402,7 @@ function splitMatchup(matchupPart, title, resolveTeam) {
 // one), and a hand fix in the table lasts only until the next --all run re-reads the title.
 export const CHANNELS = [
   {
-    id: LEAGUE_CHANNEL_ID, label: 'league', classify, parse: parseMatchup, gameKinds: ['highlight', 'full_game'], probeShorts: true,
+    id: LEAGUE_CHANNEL_ID, label: 'league', classify, parse: parseMatchup, gameKinds: ['highlight', 'extended', 'full_game'], probeShorts: true,
     dateOverrides: {
       // "WPBL Highlights: Boston Hunters @ San Francisco Firebells" with no date at all. Uploaded the
       // night of Aug 28, and that game has no other reel.
@@ -553,7 +584,7 @@ async function main() {
   }
   console.log('\n── video details')
   try {
-    await refreshVideoDetails()
+    await refreshVideoDetails(resolveTeam, gameByKey)
   } catch (err) {
     console.error(`❌  video details: ${err.message}`)
     failures.push('video details')
@@ -587,63 +618,79 @@ const RETAG_WINDOW_MS = 72 * 3600 * 1000
 // so this is how far back before the oldest clip the games and plays are read.
 const CLIP_GAME_LOOKBACK_MS = 49 * 3600 * 1000
 
+// The kinds that are one game's own video, filed under the game by `game_id`, and so never tagged.
+const GAME_KINDS = new Set(CHANNELS.flatMap(c => c.gameKinds))
+
 /**
- * Tag Shorts with the game, at-bat, players and team they show (wpbl_video_tags), by matching
- * each title against play-by-play. The matching is scripts/wpbl-clip-tags.mjs; this loads its
- * inputs and writes its answers.
+ * Tag uploads with the game, at-bat, players and team they show (wpbl_video_tags). Shorts by
+ * matching each title (or description) against play-by-play; every other upload that is not a
+ * game's own video (podcast episodes, compilations, features, press conferences) by the full names
+ * and the team in its title, which is how a player's page finds their episode of the podcast. The
+ * matching is scripts/wpbl-clip-tags.mjs; this loads its inputs and writes its answers.
  *
- * A scheduled run re-tags the last RETAG_WINDOW's Shorts and reads only the games and plays that
- * could hold them, which in the offseason is nothing at all. --relink does every Short.
+ * A scheduled run re-tags the last RETAG_WINDOW's uploads and reads the plays only of the games
+ * that could hold its Shorts, which in the offseason is nothing at all. --relink does every upload.
  *
- * A 'manual' tag is never overwritten or deleted. An automatic tag whose clip no longer matches is
+ * A 'manual' tag is never overwritten or deleted. An automatic tag whose upload no longer matches is
  * deleted, so a fix to the matcher can take a wrong tag away as well as add a right one.
  */
 async function tagClips({ all }) {
   const since = all ? null : new Date(Date.now() - RETAG_WINDOW_MS).toISOString()
-  const shorts = await readAll('Loading Shorts', () => {
-    let q = supabase.from('wpbl_videos').select('video_id, title, published_at').eq('is_short', true)
+  const uploads = await readAll('Loading uploads', () => {
+    let q = supabase.from('wpbl_videos').select('video_id, title, description, published_at, kind, is_short, game_id')
     if (since) q = q.gte('published_at', since)
     return q.order('video_id')
   })
-  if (shorts.length === 0) { console.log('No Shorts to tag.'); return }
+  const shorts = uploads.filter(v => v.is_short === true)
+  const features = uploads.filter(v => v.is_short !== true && !v.game_id && !GAME_KINDS.has(v.kind))
+  if (shorts.length + features.length === 0) { console.log('Nothing to tag.'); return }
 
-  const oldest = Math.min(...shorts.map(v => Date.parse(v.published_at)))
-  const games = (await readAll('Loading games', () => supabase.from('wpbl_games')
-    .select('id, game_date, start_time, home_team_id, away_team_id, status').order('id')))
+  // Every game and every line: a feature's player is placed on a team by the nearest game either
+  // side of it, which can be months away. Plays only where a Short could be from.
+  const oldest = shorts.length ? Math.min(...shorts.map(v => Date.parse(v.published_at))) : Infinity
+  const games = await readAll('Loading games', () => supabase.from('wpbl_games')
+    .select('id, game_date, start_time, home_team_id, away_team_id, status').order('id'))
+  const playGameIds = games
     .filter(g => all || clipGameStartMs(g.game_date, g.start_time) >= oldest - CLIP_GAME_LOOKBACK_MS)
-  const gameIds = games.map(g => g.id)
+    .map(g => g.id)
   const [players, teams] = await Promise.all([
     readAll('Loading players', () => supabase.from('wpbl_players').select('id, name').order('id')),
     readAll('Loading teams', () => supabase.from('wpbl_teams').select('id, city, name, abbr').order('id')),
   ])
+  const lines = (table) => readAll(`Loading ${table}`, () =>
+    supabase.from(table).select('game_id, player_id, team_id').order('game_id').order('player_id'))
   // `.in()` on every game would be a URL of 40 uuids for a full relink, well within limits; an
   // empty window reads nothing.
-  const byGames = (table, cols) => gameIds.length === 0 ? Promise.resolve([]) : readAll(`Loading ${table}`, () =>
-    supabase.from(table).select(cols).in('game_id', gameIds).order('game_id').order(cols.includes('sequence') ? 'sequence' : 'player_id'))
-  const [batting, pitching, plays] = await Promise.all([
-    byGames('wpbl_batting_lines', 'game_id, player_id, team_id'),
-    byGames('wpbl_pitching_lines', 'game_id, player_id, team_id'),
-    byGames('wpbl_game_plays', 'game_id, sequence, inning, half, team_id, batter_id, event_type, runs_scored, narrative'),
-  ])
-  const ctx = buildClipContext({ players, teams, games, lines: [...batting, ...pitching], plays })
+  const plays = shorts.length === 0 || playGameIds.length === 0 ? Promise.resolve([]) : readAll('Loading wpbl_game_plays', () =>
+    supabase.from('wpbl_game_plays').select('game_id, sequence, inning, half, team_id, batter_id, event_type, runs_scored, narrative')
+      .in('game_id', playGameIds).order('game_id').order('sequence'))
+  const [batting, pitching, playRows] = await Promise.all([lines('wpbl_batting_lines'), lines('wpbl_pitching_lines'), plays])
+  const ctx = buildClipContext({ players, teams, games, lines: [...batting, ...pitching], plays: playRows })
 
-  const existing = await readAll('Loading tags', () => supabase.from('wpbl_video_tags')
-    .select('video_id, method').in('video_id', shorts.map(v => v.video_id)).order('video_id'))
+  const ids = [...shorts, ...features].map(v => v.video_id)
+  const existing = []
+  for (let i = 0; i < ids.length; i += 200) {
+    existing.push(...await readAll('Loading tags', () => supabase.from('wpbl_video_tags')
+      .select('video_id, method').in('video_id', ids.slice(i, i + 200)).order('video_id')))
+  }
   const manual = new Set(existing.filter(t => t.method === 'manual').map(t => t.video_id))
   const tagged = new Set(existing.map(t => t.video_id))
 
   const upserts = []
   const drops = []
   const counts = {}
-  for (const v of shorts) {
-    if (manual.has(v.video_id)) { counts.manual = (counts.manual ?? 0) + 1; continue }
-    const tag = tagClip(v, ctx)
-    counts[tag?.method ?? 'none'] = (counts[tag?.method ?? 'none'] ?? 0) + 1
+  const tagOne = (v, tagger, label) => {
+    if (manual.has(v.video_id)) { counts.manual = (counts.manual ?? 0) + 1; return }
+    const tag = tagger(v, ctx)
+    const key = `${label} ${tag?.method ?? 'none'}`
+    counts[key] = (counts[key] ?? 0) + 1
     if (tag) upserts.push({ video_id: v.video_id, ...tag, matched_at: new Date().toISOString() })
     else if (tagged.has(v.video_id)) drops.push(v.video_id)
   }
+  for (const v of shorts) tagOne(v, tagClip, 'Short')
+  for (const v of features) tagOne(v, tagFeature, 'feature')
   const summary = Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')
-  if (DRY_RUN) { console.log(`🧪  Dry run: ${shorts.length} Shorts: ${summary}; would drop ${drops.length}`); return }
+  if (DRY_RUN) { console.log(`🧪  Dry run: ${shorts.length} Shorts, ${features.length} features: ${summary}; would drop ${drops.length}`); return }
   for (let i = 0; i < upserts.length; i += 500) {
     const { error } = await supabase.from('wpbl_video_tags').upsert(upserts.slice(i, i + 500), { onConflict: 'video_id' })
     if (error) throw new Error(`Tag upsert failed: ${error.message}`)
@@ -652,7 +699,7 @@ async function tagClips({ all }) {
     const { error } = await supabase.from('wpbl_video_tags').delete().in('video_id', drops).neq('method', 'manual')
     if (error) throw new Error(`Tag delete failed: ${error.message}`)
   }
-  console.log(`✅  ${shorts.length} Shorts: ${summary}; dropped ${drops.length}`)
+  console.log(`✅  ${shorts.length} Shorts, ${features.length} features: ${summary}; dropped ${drops.length}`)
 }
 
 // A row is rewritten at least this often even when nothing else about it changes, because the
@@ -680,68 +727,118 @@ export function settleIsShort(isShort, durationSeconds) {
   return durationSeconds != null && durationSeconds > LONGEST_SHORT_SECONDS ? false : null
 }
 
+// A stream scheduled this long ago that never started is not coming: 36MGGNcxYe8, a postgame press
+// conference set up on Aug 5, 2026, still read "This live event will begin in a few moments" in December.
+const NEVER_AIRED_MS = 24 * 3600 * 1000
+// More missing than this in one run is YouTube answering badly, not the league deleting a tenth of its
+// channel overnight: nothing is stamped, and the step fails so the run shows red.
+const MOST_GONE_AT_ONCE = 0.1
+
 /**
- * Length, view count and where each upload plays, from one Data API read.
+ * Whether YouTube no longer plays an upload: the API does not return it (deleted, or made private), or
+ * it is a stream that never aired. `item` is the videos.list entry, or undefined.
+ */
+export function goneFromYouTube(item, nowMs) {
+  if (!item) return true
+  const live = item.liveStreamingDetails
+  return item.snippet?.liveBroadcastContent === 'upcoming' && !!live?.scheduledStartTime && !live.actualStartTime
+    && nowMs - Date.parse(live.scheduledStartTime) > NEVER_AIRED_MS
+}
+
+/**
+ * Title, description, length, view count, where each upload plays, and whether it still does, from
+ * one Data API read.
  *
  * WHY THE REGIONS. The league's full-game broadcasts are blocked in the United States, and an embed
  * of a blocked video is a black box reading "Video unavailable". The site hides a video the viewer's
  * country cannot play (playableIn in src/wpbl/videoChannels.ts), and this is the only source for
  * that: nothing in a title says it.
  *
+ * WHY THE TITLE. The channel read only ever sees the latest 25 uploads, and the league renames old
+ * ones: UCuUYhnB8MI went up under a broadcast's title and was renamed to the reel it is, which the
+ * site never saw. A new title is classified and matched to its game again here.
+ *
+ * GONE. A video YouTube no longer plays is stamped `gone_at`, which the public read hides (migration
+ * 20261208071032), and unstamped if it comes back. Never on a run where too many go missing at once.
+ *
  * Every upload, Shorts included: videos.list costs one quota unit per 50 ids however many parts it
  * asks for, so the whole catalog is about 10 units a run against a daily 10,000. Without a Data API
  * key there is no way to ask, and the columns are left as they are: a null region reads as "plays
  * everywhere", which shows the catalog rather than hiding it on a missing secret.
  */
-async function refreshVideoDetails() {
+async function refreshVideoDetails(resolveTeam, gameByKey) {
   if (!YT_API_KEY) { console.log('No YOUTUBE_API_KEY, skipping.'); return }
   const rows = await readAll('Loading stored videos', () => supabase.from('wpbl_videos')
-    .select('video_id, channel_id, title, kind, is_short, duration_seconds, region_allowed, region_blocked, region_checked_at')
+    .select('video_id, channel_id, title, description, kind, game_id, away_hint, home_hint, game_date_hint, is_short, duration_seconds, region_allowed, region_blocked, region_checked_at, gone_at')
     .order('video_id'))
-  const sameList = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-  let changed = 0, blocked = 0, missing = 0, settled = 0
+  const items = new Map()
   for (let i = 0; i < rows.length; i += 50) {
     const batch = rows.slice(i, i + 50)
-    const url = 'https://www.googleapis.com/youtube/v3/videos?part=contentDetails,statistics' +
+    const url = 'https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics,liveStreamingDetails' +
       `&id=${batch.map(r => r.video_id).join(',')}&key=${encodeURIComponent(YT_API_KEY)}`
     const res = await fetch(url)
     const json = await res.json().catch(() => null)
     if (!res.ok) throw new Error(`Data API HTTP ${res.status}: ${json?.error?.message ?? res.statusText}`)
-    const byId = new Map((json?.items ?? []).map(it => [it.id, it]))
-    for (const r of batch) {
-      // A video the API does not return is private or deleted, not unrestricted: leave its row.
-      const item = byId.get(r.video_id)
-      if (!item) { missing++; continue }
-      const rr = item.contentDetails?.regionRestriction ?? null
-      // Sorted, so the same restriction in a different order is not a change.
-      const allowed = rr?.allowed?.length ? [...rr.allowed].sort() : null
-      const blockedIn = rr?.blocked?.length ? [...rr.blocked].sort() : null
-      if (allowed || blockedIn) blocked++
-      const duration = parseIsoDuration(item.contentDetails?.duration) ?? r.duration_seconds ?? null
-      const views = item.statistics?.viewCount != null ? Number(item.statistics.viewCount) : null
-      const isShort = settleIsShort(r.is_short, duration)
-      // The kind a settled answer unlocks: see refineKind, which waits for a known "not a Short".
-      const kind = r.channel_id === LEAGUE_CHANNEL_ID ? refineKind(r.kind, r.title, isShort) : r.kind
-      const stale = !r.region_checked_at || Date.now() - Date.parse(r.region_checked_at) > DETAILS_RECHECK_MS
-      const differs = !sameList(r.region_allowed, allowed) || !sameList(r.region_blocked, blockedIn)
-        || (r.duration_seconds ?? null) !== duration || (r.is_short ?? null) !== isShort || r.kind !== kind
-      if (!differs && !stale) continue
-      if (differs) changed++
-      if ((r.is_short ?? null) !== isShort) settled++
-      if (!sameList(r.region_allowed, allowed) || !sameList(r.region_blocked, blockedIn)) {
-        console.log(`  • ${r.video_id}  ${allowed ? `only ${allowed.join(' ')}` : blockedIn ? `blocked in ${blockedIn.length} (${blockedIn.includes('US') ? 'incl. US' : 'not US'})` : 'everywhere'}`)
-      }
-      if (DRY_RUN) continue
-      const { error } = await supabase.from('wpbl_videos')
-        .update({
-          region_allowed: allowed, region_blocked: blockedIn, region_checked_at: new Date().toISOString(),
-          duration_seconds: duration, view_count: views, is_short: isShort, kind,
-        })
-        .eq('video_id', r.video_id)
-      if (error) throw new Error(`Update of ${r.video_id} failed: ${error.message}`)
-    }
+    for (const it of json?.items ?? []) items.set(it.id, it)
   }
-  console.log(`${DRY_RUN ? '🧪  Dry run: ' : '✅  '}${rows.length} checked, ${blocked} restricted somewhere, ${changed} changed, ${settled} settled as landscape, ${missing} not returned`)
+  const now = Date.now()
+  const missingIds = rows.filter(r => !items.has(r.video_id)).map(r => r.video_id)
+  const trustGone = missingIds.length <= Math.max(5, rows.length * MOST_GONE_AT_ONCE)
+  if (!trustGone) console.error(`❌  ${missingIds.length} of ${rows.length} not returned; stamping none gone`)
+
+  const sameList = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+  let changed = 0, blocked = 0, gone = 0, settled = 0, renamed = 0
+  for (const r of rows) {
+    const item = items.get(r.video_id)
+    const isGone = goneFromYouTube(item, now)
+    if (isGone) gone++
+    if (!item) {
+      if (!trustGone || r.gone_at) continue
+      console.log(`  • ${r.video_id}  gone: ${r.title}`)
+      if (DRY_RUN) continue
+      const { error } = await supabase.from('wpbl_videos').update({ gone_at: new Date().toISOString() }).eq('video_id', r.video_id)
+      if (error) throw new Error(`Update of ${r.video_id} failed: ${error.message}`)
+      continue
+    }
+    const rr = item.contentDetails?.regionRestriction ?? null
+    // Sorted, so the same restriction in a different order is not a change.
+    const allowed = rr?.allowed?.length ? [...rr.allowed].sort() : null
+    const blockedIn = rr?.blocked?.length ? [...rr.blocked].sort() : null
+    if (allowed || blockedIn) blocked++
+    const duration = parseIsoDuration(item.contentDetails?.duration) ?? r.duration_seconds ?? null
+    const views = item.statistics?.viewCount != null ? Number(item.statistics.viewCount) : null
+    const isShort = settleIsShort(r.is_short, duration)
+    const title = item.snippet?.title?.trim() || r.title
+    const description = item.snippet?.description ?? r.description ?? null
+    const channel = CHANNELS.find(c => c.id === r.channel_id)
+    // A renamed upload is read again from its new title, game and all; otherwise the stored kind
+    // stands, settled by what this read now knows (see refineKind and settleKind).
+    const fromTitle = title !== r.title && channel ? resolveVideo(channel, title, resolveTeam, gameByKey, r.video_id) : null
+    const kind = channel ? finalKind(channel, fromTitle?.kind ?? r.kind, title, isShort, duration) : r.kind
+    const goneAt = isGone ? r.gone_at ?? new Date().toISOString() : null
+    const patch = {
+      region_allowed: allowed, region_blocked: blockedIn, duration_seconds: duration, view_count: views,
+      is_short: isShort, kind, title, description, gone_at: goneAt,
+      ...(fromTitle ? { game_id: fromTitle.gameId, away_hint: fromTitle.away, home_hint: fromTitle.home, game_date_hint: fromTitle.date } : null),
+    }
+    const stale = !r.region_checked_at || now - Date.parse(r.region_checked_at) > DETAILS_RECHECK_MS
+    const differs = Object.entries(patch).some(([k, v]) => k !== 'view_count' && (Array.isArray(v) || Array.isArray(r[k]) ? !sameList(r[k], v) : (r[k] ?? null) !== (v ?? null)))
+    if (!differs && !stale) continue
+    if (differs) changed++
+    if ((r.is_short ?? null) !== isShort) settled++
+    if (fromTitle) { renamed++; console.log(`  • ${r.video_id}  renamed: "${r.title}" → "${title}" [${kind}]`) }
+    if ((r.gone_at == null) !== (goneAt == null)) console.log(`  • ${r.video_id}  ${goneAt ? 'gone' : 'back'}: ${title}`)
+    if (!sameList(r.region_allowed, allowed) || !sameList(r.region_blocked, blockedIn)) {
+      console.log(`  • ${r.video_id}  ${allowed ? `only ${allowed.join(' ')}` : blockedIn ? `blocked in ${blockedIn.length} (${blockedIn.includes('US') ? 'incl. US' : 'not US'})` : 'everywhere'}`)
+    }
+    if (DRY_RUN) continue
+    const { error } = await supabase.from('wpbl_videos')
+      .update({ ...patch, region_checked_at: new Date().toISOString() })
+      .eq('video_id', r.video_id)
+    if (error) throw new Error(`Update of ${r.video_id} failed: ${error.message}`)
+  }
+  console.log(`${DRY_RUN ? '🧪  Dry run: ' : '✅  '}${rows.length} checked, ${blocked} restricted somewhere, ${changed} changed, ${renamed} renamed, ${settled} settled as landscape, ${gone} gone`)
+  if (!trustGone) throw new Error(`${missingIds.length} videos not returned at once`)
 }
 
 async function syncChannel(channel, resolveTeam, gameByKey) {
@@ -754,9 +851,10 @@ async function syncChannel(channel, resolveTeam, gameByKey) {
   // rewrites every column it names: re-probing and getting null from a gated request would
   // ERASE a Short we had correctly identified, which is worse than never having identified it.
   const { data: knownRows, error: knownErr } = await supabase
-    .from('wpbl_videos').select('video_id, is_short').in('video_id', entries.map(e => e.videoId))
+    .from('wpbl_videos').select('video_id, is_short, duration_seconds').in('video_id', entries.map(e => e.videoId))
   if (knownErr) throw new Error(`Loading known videos failed: ${knownErr.message}`)
   const knownShort = new Map((knownRows ?? []).map(r => [r.video_id, r.is_short]))
+  const knownLength = new Map((knownRows ?? []).map(r => [r.video_id, r.duration_seconds]))
 
   const rows = []
   for (const e of entries) {
@@ -769,7 +867,7 @@ async function syncChannel(channel, resolveTeam, gameByKey) {
       ? false
       : knownShort.get(e.videoId) ?? (channel.probeShorts && !DRY_RUN ? await probeIsShort(e.videoId) : null)
     // After the probe, never before it: see refineKind.
-    const kind = channel.id === LEAGUE_CHANNEL_ID ? refineKind(titleKind, e.title, isShort) : titleKind
+    const kind = finalKind(channel, titleKind, e.title, isShort, knownLength.get(e.videoId))
     rows.push({
       video_id: e.videoId,
       channel_id: channel.id,
@@ -802,7 +900,7 @@ async function syncChannel(channel, resolveTeam, gameByKey) {
 
 // Kinds whose answer to "is this a Short" is known from the title. The fan channel posts no Shorts
 // at all, so its two kinds are on the list; 'other' from it stays unknown, as from any channel.
-const NEVER_SHORT = new Set(['highlight', 'full_game', 'press', 'podcast', 'condensed', 'compilation'])
+const NEVER_SHORT = new Set(['highlight', 'extended', 'full_game', 'press', 'podcast', 'condensed', 'compilation'])
 
 // --reclassify: see RECLASSIFY. Writes only the columns the title decides, and only on rows whose
 // answer changed, so a run with nothing to do writes nothing. `is_short` is written only where the
@@ -812,7 +910,7 @@ async function reclassifyStored(resolveTeam, gameByKey) {
   const rows = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('wpbl_videos')
-      .select('video_id, channel_id, title, kind, game_id, away_hint, home_hint, game_date_hint, is_short')
+      .select('video_id, channel_id, title, kind, game_id, away_hint, home_hint, game_date_hint, is_short, duration_seconds')
       .order('video_id').range(from, from + 999)
     if (error) throw new Error(`Loading stored videos failed: ${error.message}`)
     rows.push(...(data ?? []))
@@ -824,7 +922,7 @@ async function reclassifyStored(resolveTeam, gameByKey) {
     if (!channel) continue
     const { kind: titleKind, away, home, date, gameId } = resolveVideo(channel, r.title, resolveTeam, gameByKey, r.video_id)
     // The stored probe answer stands in for the probe: see refineKind.
-    const kind = channel.id === LEAGUE_CHANNEL_ID ? refineKind(titleKind, r.title, r.is_short) : titleKind
+    const kind = finalKind(channel, titleKind, r.title, r.is_short, r.duration_seconds)
     const patch = { kind, game_id: gameId, away_hint: away, home_hint: home, game_date_hint: date }
     if (NEVER_SHORT.has(titleKind) && r.is_short !== false) patch.is_short = false
     if (Object.entries(patch).every(([k, v]) => (r[k] ?? null) === (v ?? null))) continue

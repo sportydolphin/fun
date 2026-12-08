@@ -11,7 +11,7 @@ import {
 } from './api'
 import { WPBL_WATCH_PAGE, wpblPlayerSlug } from './routes'
 import { watchShelves, videoCredit, videoKindName } from './videoChannels'
-import { HighlightLightbox, VideoThumb, VideoCreditLine, PLAYABLE_HOVER } from './Highlights'
+import { HighlightLightbox, VideoThumb, VideoCreditLine, PLAYABLE_HOVER, videoDateLabel } from './Highlights'
 import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo, WpblVideoTag } from './types'
 import { useNewSince } from './newSince'
 
@@ -273,7 +273,7 @@ export function ClipContextLine({ text, action }: { text: string | null; action?
  * game" and the player page's clips. Renders nothing without a clip, which is most games and
  * most players, so it costs a page nothing to include.
  */
-export function ClipStrip({ clips, labelFor, from, title = 'Clips', all }: {
+export function ClipStrip({ clips, labelFor, from, title = 'Clips', all, wide }: {
   clips: WpblVideo[]
   /** The line under each poster and in the lightbox, or null. */
   labelFor: (v: WpblVideo) => string | null
@@ -282,12 +282,14 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all }: {
   title?: string
   /** The whole list, on the Watch page. */
   all?: { href: string; label: string }
+  /** Landscape videos (a podcast episode, a compilation): a 16:9 poster with the title under it. */
+  wide?: boolean
 }) {
   const [active, setActive] = useState<number | null>(null)
   const { scrollRef, canPrev, canNext, syncEdges, page } = useRailPaging(clips.length)
   if (clips.length === 0) return null
   const play = (i: number) => {
-    track(EVENTS.WPBL_HIGHLIGHT_PLAYED, { videoId: clips[i].video_id, kind: 'clip', from })
+    track(EVENTS.WPBL_HIGHLIGHT_PLAYED, { videoId: clips[i].video_id, kind: wide ? clips[i].kind : 'clip', from })
     setActive(i)
   }
   return (
@@ -298,16 +300,22 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all }: {
           {clips.map((v, i) => {
             const label = labelFor(v)
             return (
-              <Box key={v.video_id} sx={{ flexShrink: 0, width: chromePx(112), scrollSnapAlign: 'start' }}>
+              <Box key={v.video_id} sx={{ flexShrink: 0, width: chromePx(wide ? 220 : 112), scrollSnapAlign: 'start' }}>
                 <Box
                   onClick={() => play(i)}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(i) } }}
-                  role="button" tabIndex={0} aria-label={`Play clip: ${v.title}`}
+                  role="button" tabIndex={0} aria-label={`Play ${wide ? videoKindName(v).toLowerCase() : 'clip'}: ${v.title}`}
                   sx={{ position: 'relative', borderRadius: 2, overflow: 'hidden', cursor: 'pointer', ...PLAYABLE_HOVER, ...FOCUS_RING }}
                 >
-                  <VideoThumb video={v} vertical badge={30} />
-                  <ClipCaption title={v.title} lines={3} />
+                  <VideoThumb video={v} vertical={!wide} badge={wide ? 34 : 30} />
+                  {!wide && <ClipCaption title={v.title} lines={3} />}
                 </Box>
+                {wide && (
+                  <Typography sx={{
+                    mt: 0.5, fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.25,
+                    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                  }}>{v.title}</Typography>
+                )}
                 {label && (
                   <Typography sx={{ mt: 0.4, fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.disabled', lineHeight: 1.3 }}>
                     {label}
@@ -317,8 +325,8 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all }: {
             )
           })}
         </RailScroller>
-        <RailArrow dir="left" show={canPrev} onClick={() => page(-1)} label="clips" />
-        <RailArrow dir="right" show={canNext} onClick={() => page(1)} label="clips" />
+        <RailArrow dir="left" show={canPrev} onClick={() => page(-1)} label={wide ? 'videos' : 'clips'} />
+        <RailArrow dir="right" show={canNext} onClick={() => page(1)} label={wide ? 'videos' : 'clips'} />
       </Box>
       {all && <Box {...linkTo(all.href)} sx={{ ...CARD_LINK_SX, display: 'inline-block', mt: 0.5 }}>{all.label}</Box>}
       {active != null && clips[active] && (
@@ -350,16 +358,21 @@ export function useClipTags(): { videos: WpblVideo[]; tags: Map<string, WpblVide
 const NO_VIDEOS: WpblVideo[] = []
 const NO_TAGS = new Map<string, WpblVideoTag>()
 
-const isPlayerClip = (v: WpblVideo, tags: Map<string, WpblVideoTag>, playerId: string) =>
-  v.is_short === true && !!tags.get(v.video_id)?.player_ids.includes(playerId)
+// Any upload a tag says this player is in: a Short, or a podcast episode, compilation or feature
+// about them (tagFeature in scripts/wpbl-clip-tags.mjs). A game's own reel is never tagged.
+const isPlayerVideo = (v: WpblVideo, tags: Map<string, WpblVideoTag>, playerId: string) =>
+  !!tags.get(v.video_id)?.player_ids.includes(playerId)
 
-/** Whether this player has any clips, or null until the reads have answered. For a page that
- *  places the clips above other content and must know before it draws, or the row would arrive
- *  late and push everything under it down. */
+/** Whether this player has any clips or videos, or null until the reads have answered. For a page
+ *  that places them above other content and must know before it draws, or the rows would arrive
+ *  late and push everything under them down. */
 export function usePlayerHasClips(playerId: string): boolean | null {
   const { videos, tags, ready } = useClipTags()
-  return useMemo(() => (ready ? videos.some(v => isPlayerClip(v, tags, playerId)) : null), [ready, videos, tags, playerId])
+  return useMemo(() => (ready ? videos.some(v => isPlayerVideo(v, tags, playerId)) : null), [ready, videos, tags, playerId])
 }
+
+/** "Podcast · Mar 20": what a landscape video is, under its title. */
+const videoLine = (v: WpblVideo) => `${videoKindName(v)} · ${videoDateLabel(v)}`
 
 /**
  * Game Center's clips: every Short pinned to this game, in the order the plays happened. A clip
@@ -392,7 +405,9 @@ export function PlayerClips({ playerId }: { playerId: string }) {
   }, [])
   const gameById = useMemo(() => new Map(games.map(g => [g.id, g])), [games])
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
-  const mine = useMemo(() => videos.filter(v => isPlayerClip(v, tags, playerId)), [videos, tags, playerId])
+  const mine = useMemo(() => videos.filter(v => v.is_short === true && isPlayerVideo(v, tags, playerId)), [videos, tags, playerId])
+  // Their episode of the podcast, the compilations of their home runs, the features about them.
+  const theirs = useMemo(() => videos.filter(v => v.is_short !== true && isPlayerVideo(v, tags, playerId)), [videos, tags, playerId])
   const [roster, setRoster] = useState<WpblPlayer[]>(() => getCachedWpblAllPlayers() ?? [])
   useEffect(() => {
     let live = true
@@ -400,6 +415,40 @@ export function PlayerClips({ playerId }: { playerId: string }) {
     return () => { live = false }
   }, [])
   const me = roster.find(p => p.id === playerId)
-  return <ClipStrip clips={mine} from="player" labelFor={v => clipLabel(tags.get(v.video_id), gameById, teamById)}
-    all={me ? { href: `${WPBL_WATCH_PAGE}#players/${wpblPlayerSlug(me, roster)}`, label: 'All clips ›' } : undefined} />
+  const all = me ? { href: `${WPBL_WATCH_PAGE}#players/${wpblPlayerSlug(me, roster)}`, label: 'All videos ›' } : undefined
+  return (
+    <>
+      <ClipStrip clips={mine} from="player" labelFor={v => clipLabel(tags.get(v.video_id), gameById, teamById)}
+        all={theirs.length === 0 ? all : undefined} />
+      <ClipStrip wide clips={theirs} from="player" title="Videos" labelFor={videoLine} all={all} />
+    </>
+  )
+}
+
+/**
+ * A team's clips and videos, newest first: the Shorts tagged to the team (one of its players, or the
+ * team itself), then the features, press conferences and episodes about it. Its games' own reels are
+ * on its schedule, a tap away, and are not repeated here.
+ */
+export function TeamVideos({ teamId }: { teamId: string }) {
+  const { videos, tags } = useClipTags()
+  const [games, setGames] = useState<WpblGame[]>(() => getCachedWpblSchedule() ?? [])
+  const [teams, setTeams] = useState<WpblTeam[]>(() => getCachedWpblTeams() ?? [])
+  useEffect(() => {
+    let live = true
+    fetchWpblSchedule().then(g => { if (live) setGames(g) }).catch(() => { /* labels without a game */ })
+    fetchWpblTeams().then(t => { if (live) setTeams(t) }).catch(() => { /* labels without a game */ })
+    return () => { live = false }
+  }, [])
+  const gameById = useMemo(() => new Map(games.map(g => [g.id, g])), [games])
+  const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
+  const ours = useMemo(() => videos.filter(v => tags.get(v.video_id)?.team_id === teamId), [videos, tags, teamId])
+  const clips = useMemo(() => ours.filter(v => v.is_short === true), [ours])
+  const wide = useMemo(() => ours.filter(v => v.is_short !== true), [ours])
+  return (
+    <>
+      <ClipStrip clips={clips} from="team" labelFor={v => clipLabel(tags.get(v.video_id), gameById, teamById)} />
+      <ClipStrip wide clips={wide} from="team" title="Videos" labelFor={videoLine} />
+    </>
+  )
 }

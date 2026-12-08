@@ -218,7 +218,7 @@ export default function WatchPage({ path, onNavigate, onOpenGame }: {
           {shelf === 'games' && <GamesShelf videos={videos} gameIds={shelves.gameIds} games={games} teams={teams} onOpenGame={onOpenGame} fresh={fresh} club={club} />}
           {shelf === 'plays' && <PlaysShelf key={`plays-${club}`} clips={plays} tags={tags} teams={teams} games={games} players={players} fresh={fresh} club={club}
             event={sub} onEvent={e => pickShelf('plays', e)} />}
-          {shelf === 'players' && <PlayersShelf slug={sub} clips={shelves.clips} tags={tags} teams={teams} games={games} players={players} fresh={fresh}
+          {shelf === 'players' && <PlayersShelf slug={sub} clips={shelves.clips} more={shelves.more} tags={tags} teams={teams} games={games} players={players} fresh={fresh}
             playerHref={p => `${WPBL_WATCH_PAGE}${playerHash(p)}`} onPick={pickPlayer} onAll={() => pickShelf('players')} allHref={`${WPBL_WATCH_PAGE}${shelfHash('players')}`} onNavigate={onNavigate} />}
           {shelf === 'clips' && <ClipsShelf key={`clips-${club}`} clips={rest} tags={tags} teams={teams} games={games} fresh={fresh} club={club} />}
           {shelf === 'features' && <MoreShelf videos={shelves.more.filter(v => v.kind !== 'podcast')} fresh={fresh} />}
@@ -645,16 +645,19 @@ const PLAYER_GRID = {
   gridTemplateColumns: { xs: 'repeat(3, minmax(0, 1fr))', sm: 'repeat(5, minmax(0, 1fr))', md: 'repeat(7, minmax(0, 1fr))' },
 } as const
 
-/** Everyone in a clip, or one player's clips. A slug naming nobody is the list: the hash is not a page
- *  the edge can 404, and the list is what a reader who mistyped it wanted anyway. */
-function PlayersShelf({ slug, clips, tags, games, teams, players, fresh, playerHref, onPick, onAll, allHref, onNavigate }: {
-  slug: string; clips: WpblVideo[]; tags: Map<string, WpblVideoTag>; games: WpblGame[]; teams: WpblTeam[]; players: WpblPlayer[]
+/** Everyone in a clip or a video, or one player's: their podcast episodes, compilations and features
+ *  first, then their clips. A slug naming nobody is the list: the hash is not a page the edge can 404,
+ *  and the list is what a reader who mistyped it wanted anyway. */
+function PlayersShelf({ slug, clips, more, tags, games, teams, players, fresh, playerHref, onPick, onAll, allHref, onNavigate }: {
+  slug: string; clips: WpblVideo[]; more: WpblVideo[]; tags: Map<string, WpblVideoTag>; games: WpblGame[]; teams: WpblTeam[]; players: WpblPlayer[]
   fresh: Fresh; playerHref: (p: WpblPlayer) => string; onPick: (p: WpblPlayer) => void; onAll: () => void; allHref: string
   onNavigate: (to: string) => void
 }) {
-  const list = useMemo(() => playersWithClips(clips, tags, players), [clips, tags, players])
+  const list = useMemo(() => playersWithClips([...clips, ...more], tags, players), [clips, more, tags, players])
   const picked = slug ? findWpblPlayerBySlug(slug, players) : null
   if (picked) {
+    const theirs = clipsOfPlayer(more, tags, picked.id)
+    const theirClips = clipsOfPlayer(clips, tags, picked.id)
     return (
       <>
         <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 1.25, mb: 1.5 }}>
@@ -665,7 +668,9 @@ function PlayersShelf({ slug, clips, tags, games, teams, players, fresh, playerH
           <Box component="a" href={allHref} onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onAll() } }}
             sx={PLAYER_LINK}>All players ›</Box>
         </Box>
-        <ClipsShelf key={picked.id} clips={clipsOfPlayer(clips, tags, picked.id)} tags={tags} teams={teams} games={games} fresh={fresh} club="all" />
+        {theirs.length > 0 && <MoreShelf videos={theirs} fresh={fresh} />}
+        {theirs.length > 0 && theirClips.length > 0 && <Box sx={{ mt: 2.5 }}><GroupHeading>Clips</GroupHeading></Box>}
+        <ClipsShelf key={picked.id} clips={theirClips} tags={tags} teams={teams} games={games} fresh={fresh} club="all" />
       </>
     )
   }

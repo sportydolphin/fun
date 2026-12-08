@@ -48,7 +48,8 @@ export function playableIn(v: Pick<WpblVideo, 'region_allowed' | 'region_blocked
 
 /** The card's kicker. */
 export function videoLabel(v: WpblVideo): string {
-  return v.kind === 'condensed' ? 'Condensed game' : v.kind === 'full_game' ? 'Full game' : 'Watch Highlights'
+  return v.kind === 'condensed' ? 'Condensed game' : v.kind === 'full_game' ? 'Full game'
+    : v.kind === 'extended' ? 'Extended highlights' : 'Watch Highlights'
 }
 
 /** The lightbox's eyebrow and a button's name: what the video IS, in a word or two. */
@@ -56,6 +57,7 @@ export function videoKindName(v: WpblVideo): string {
   if (v.is_short === true) return 'Clip'
   switch (v.kind) {
     case 'highlight': return 'Highlights'
+    case 'extended': return 'Extended highlights'
     case 'condensed': return 'Condensed game'
     case 'full_game': return 'Full game'
     case 'compilation': return 'Compilation'
@@ -82,9 +84,9 @@ export function formatViews(views: number | null | undefined): string | null {
   return `${short.replace('.0', '')} views`
 }
 
-// Shortest watch first: the reel is a few minutes, the condensed game a quarter of an hour, the
-// broadcast the whole game. A reader who opened a game's videos wants the quick one on top.
-const GAME_KIND_RANK: Record<string, number> = { highlight: 0, condensed: 1, full_game: 2 }
+// Shortest watch first: the reel is a few minutes, the extended reel and the condensed game a quarter
+// of an hour, the broadcast the whole game. A reader who opened a game's videos wants the quick one on top.
+const GAME_KIND_RANK: Record<string, number> = { highlight: 0, extended: 1, condensed: 2, full_game: 3 }
 
 /**
  * Every video of one game, shortest watch first.
@@ -94,7 +96,7 @@ const GAME_KIND_RANK: Record<string, number> = { highlight: 0, condensed: 1, ful
  * and dropped the rest without a trace.
  */
 export function gameVideos(videos: readonly WpblVideo[], gameId: string): WpblVideo[] {
-  const rank = (v: WpblVideo) => GAME_KIND_RANK[v.kind] ?? 3
+  const rank = (v: WpblVideo) => GAME_KIND_RANK[v.kind] ?? 4
   return videos
     .filter(v => v.game_id === gameId)
     .sort((a, b) => rank(a) - rank(b) || a.published_at.localeCompare(b.published_at))

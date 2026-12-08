@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.333.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL Watch: player and team pages show their videos',
+        full:  "A player's page now lists their podcast episodes, season compilations and features beside their clips, and a team's page lists its clips and videos. The Players shelf on Watch counts both. More clips are matched to the player in them, from the video's description when the title names nobody.",
+      },
+      {
+        short: 'WPBL Watch: extended highlights get their own label',
+        full:  "The league's weekly extended highlights are labeled as such on their game, no longer take the top of the Watch page as if they were the newest game, and are no longer posted to Discord as new. Videos YouTube no longer plays are removed, the podcast shelf holds only full episodes, and a highlight reel filed as a full game is fixed.",
+      },
+    ],
+  },
+  {
     version: '1.332.0',
     date:    '2026-12-08',
     changes: [

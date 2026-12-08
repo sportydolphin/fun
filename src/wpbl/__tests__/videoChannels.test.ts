@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 // drifted.
 import {
   CHANNELS, LEAGUE_CHANNEL_ID as SYNC_LEAGUE, FAN_RECAPS_CHANNEL_ID as SYNC_FAN,
-  buildTeamResolver, resolveVideo, refineKind,
+  buildTeamResolver, resolveVideo, refineKind, classify, settleKind, goneFromYouTube,
 } from '../../../scripts/sync-wpbl-youtube.mjs'
 import { LEAGUE_CHANNEL_ID, FAN_RECAPS_CHANNEL_ID, gameVideos, videoCredit, videoLabel, watchShelves, MORE_GROUPS } from '../videoChannels'
 import type { WpblVideo } from '../types'
@@ -186,7 +186,8 @@ describe('the Watch shelves', () => {
   })
 
   it("orders a game's videos shortest watch first", () => {
-    expect(gameVideos([broadcast, fanCut, reel], 'g1').map(v => v.video_id)).toEqual(['reel', 'fan', 'full'])
+    const extended = video({ video_id: 'ext', kind: 'extended', published_at: '2026-11-05T00:00:00Z' })
+    expect(gameVideos([broadcast, fanCut, extended, reel], 'g1').map(v => v.video_id)).toEqual(['reel', 'ext', 'fan', 'full'])
   })
 
   it('files everything on More under a group', () => {
@@ -209,3 +210,49 @@ describe('credit', () => {
     expect(videoLabel(video({ kind: 'full_game' }))).toBe('Full game')
   })
 })
+
+describe('extended reels, trailers and short broadcasts', () => {
+  it('reads an EXTENDED reel as its own kind, never as the newest highlights', () => {
+    expect(classify('EXTENDED WPBL Highlights: San Francisco Firebells @ Boston Hunters | August 2, 2026')).toBe('extended')
+    expect(classify('WPBL Highlights: San Francisco Firebells @ Boston Hunters | August 2, 2026')).toBe('highlight')
+    expect(videoLabel(video({ kind: 'extended' }))).toBe('Extended highlights')
+  })
+
+  it('files an extended reel under its game', () => {
+    const resolve = buildTeamResolver([
+      { id: 'SF', city: 'San Francisco', name: 'Firebells', abbr: 'SF' },
+      { id: 'BOS', city: 'Boston', name: 'Hunters', abbr: 'BOS' },
+    ])
+    const league = CHANNELS.find(c => c.id === SYNC_LEAGUE)!
+    const games = new Map([['2026-08-02|SF|BOS', 'g2']])
+    expect(resolveVideo(league, 'EXTENDED WPBL Highlights: San Francisco Firebells @ Boston Hunters | August 2, 2026', resolve, games))
+      .toMatchObject({ kind: 'extended', gameId: 'g2' })
+  })
+
+  it('takes a trailer off the podcast and a four-minute "broadcast" off the game card', () => {
+    expect(settleKind('podcast', 43)).toBe('other')
+    expect(settleKind('podcast', 2443)).toBe('podcast')
+    expect(settleKind('full_game', 238)).toBe('other')
+    expect(settleKind('full_game', 12414)).toBe('full_game')
+    expect(settleKind('podcast', null)).toBe('podcast')
+  })
+})
+
+describe('goneFromYouTube', () => {
+  const now = Date.parse('2026-12-07T00:00:00Z')
+  it('is gone when the API no longer returns it', () => {
+    expect(goneFromYouTube(undefined, now)).toBe(true)
+  })
+
+  it('is gone when a scheduled stream never started, and not while it may still', () => {
+    const upcoming = (at: string) => ({ snippet: { liveBroadcastContent: 'upcoming' }, liveStreamingDetails: { scheduledStartTime: at } })
+    expect(goneFromYouTube(upcoming('2026-08-05T00:00:00Z'), now)).toBe(true)
+    expect(goneFromYouTube(upcoming('2026-12-06T20:00:00Z'), now)).toBe(false)
+  })
+
+  it('is not gone for an ordinary upload or a stream that aired', () => {
+    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none' } }, now)).toBe(false)
+    expect(goneFromYouTube({ snippet: { liveBroadcastContent: 'none' }, liveStreamingDetails: { scheduledStartTime: '2026-08-01T00:00:00Z', actualStartTime: '2026-08-01T00:05:00Z' } }, now)).toBe(false)
+  })
+})
+

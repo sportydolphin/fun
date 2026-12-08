@@ -49,7 +49,7 @@ export default function WatchFront({ videos, games, teams, players, tags, tagsRe
   const featured = useMemo(() => (videos ? featuredVideo(videos, Date.now()) : null), [videos])
   const resume = useMemo(() => (videos ? continueWatching(videos, started) : null), [videos, started])
   const homeRuns = useMemo(() => clipsOfEvent(shelves.clips, tags, HOME_RUN), [shelves.clips, tags])
-  const inClips = useMemo(() => playersWithClips(shelves.clips, tags, players), [shelves.clips, tags, players])
+  const inClips = useMemo(() => playersWithClips([...shelves.clips, ...shelves.more], tags, players), [shelves.clips, shelves.more, tags, players])
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const series = useMemo(() => seriesContexts(games, teamById), [games, teamById])
   const compilations = useMemo(() => shelves.more.filter(v => v.kind === 'compilation'), [shelves.more])

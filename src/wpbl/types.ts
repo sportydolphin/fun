@@ -150,9 +150,9 @@ export interface WpblVideo {
   title: string
   published_at: string       // ISO timestamp
   thumbnail_url: string | null
-  // highlight / full_game / press / podcast come from the league channel only, condensed from the
-  // fan channel only; compilation and other from either.
-  kind: 'highlight' | 'full_game' | 'press' | 'podcast' | 'condensed' | 'compilation' | 'other'
+  // highlight / extended / full_game / press / podcast come from the league channel only, condensed
+  // from the fan channel only; compilation and other from either.
+  kind: 'highlight' | 'extended' | 'full_game' | 'press' | 'podcast' | 'condensed' | 'compilation' | 'other'
   game_id: string | null
   // A vertical YouTube Short. Null when the sync has not been able to tell (see probeIsShort),
   // which every surface reads as "not a Short": a landscape video in a 9:16 box is a worse

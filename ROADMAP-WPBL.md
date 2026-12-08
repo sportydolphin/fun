@@ -2498,6 +2498,27 @@ Noted, not started. The same evening's admin items shipped with them (award winn
 - Audit the tab end to end before building: sections, order, filters, the player and team pages'
   video, empty states, and what a reader finds first. Expect more changes than the two above.
 
+**Audited Dec 7, 2026; all eight findings fixed in v1.333.0:**
+1. Videos YouTube no longer plays stayed listed: the sync now stamps `gone_at` and the public read
+   hides those rows (a removed Short, and a press conference stream that never aired).
+2. The league's weekly EXTENDED reels read as `highlight`, so each took Featured for three days, went
+   to Discord as new and sat on its game as "Highlights 2". Now kind `extended`, "Extended highlights".
+3. A four-minute reel filed as a full game (the league had renamed it). The details step now reads
+   each title again and reclassifies a renamed upload; a "broadcast" under 30 minutes is `other`.
+4. Player pages and the Players shelf showed Shorts only. Podcast episodes, compilations and features
+   are tagged by the full names in their titles (`tagFeature`) and show beside the clips.
+5. Fan compilations and features were not linked to players: the same tagger.
+6. The Podcast shelf held four trailers under a minute or two: a podcast under 10 minutes is `other`.
+   The Group Chat LIVE show stays, since Group Chat is the podcast's own name.
+7. 182 of 317 Shorts named nobody in the title. The tagger now reads the description when the title
+   names nobody (surnames and full names only); 217 descriptions read by hand took untagged Shorts
+   from 149 to 123, and the Data API fills the rest on the next run.
+8. Team pages had no video: they now end with the team's clips and videos.
+
+Left from the note above: sources outside the two mirrored channels. The fan channel is complete
+and the league's is complete; other channels with WPBL video are news segments and commentary, and
+some re-upload full games without rights, so none is mirrored until a source is chosen by name.
+
 ## Women's baseball beyond the WPBL 🔬⚙️
 
 Its own document since Oct 15, 2026: **[ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md)**,
