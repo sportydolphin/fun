@@ -917,6 +917,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       // The page's <h1>. A player page is a modal over a tab but it is a real page with its own URL
       // and title, and the tab underneath stops rendering an h1 while this is open; see PageHeading.tsx.
       name={player.name}
+      // Where a player picked in the search lands on a desktop, the row's photo and name morphing
+      // into these (src/ui/pickMorph.tsx). Inert on a phone, where a pick does not move.
+      pickId={`player-${player.id}`}
       nameAs="h1"
       badge={twoWay ? <BandBadge>Two-way</BandBadge> : undefined}
       meta={subParts.length > 0 ? subParts.join(' · ') : undefined}

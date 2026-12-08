@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.331.0',
+    date:    '2026-12-07',
+    changes: [
+      {
+        short: 'Search: a picked player or game opens from its row',
+        full:  'On a computer, pick a WPBL player in the search box and the photo and name move from the row into the top of the side panel. A game moves its line into the score. On a phone the card still rises from the bottom as before. Nothing moves with reduced motion on.',
+      },
+    ],
+  },
+  {
     version: '1.330.0',
     date:    '2026-12-07',
     changes: [

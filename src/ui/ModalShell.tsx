@@ -10,6 +10,7 @@ import { pressable } from './interaction'
 import { requestSearchOpen, useSearchOpenable } from '../lib/searchOpen'
 import { chromePx } from './scale'
 import { useHidePageScrollbar, useScrollLock } from './scrollLock'
+import { pickCut } from './pickMorph'
 
 // The modal shell both league sections open their detail views in: a portalled overlay, a centered
 // card on a desktop and, with `sheet`, a bottom sheet on a phone that can be dragged down to close.
@@ -787,6 +788,9 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
   const panelRef = useRef<HTMLDivElement>(null)
   const labelId = useId()
   const entered = useEntered(panelRef)
+  // Opened by a search pick (src/ui/pickMorph.tsx): read once, at the panel's own mount, so a later
+  // render never swaps the animation in and replays the slide under a panel already in place.
+  const [fromPick] = useState(pickCut)
 
   // Seeded at render, so a panel opened over an already-open dialog is never painted under it for
   // a frame; settled again after commit, once every shell mounted alongside it has registered.
@@ -861,8 +865,10 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
         outline: 'none',
         // Slides in from the edge it is anchored to, the desktop twin of the sheet coming up from
         // the bottom. Only on open: swapping the player keeps this element mounted, so moving down
-        // a list does not replay it. Collapsed under prefers-reduced-motion by styles.css.
-        animation: 'sdPanelIn 220ms cubic-bezier(0.2, 0, 0, 1)',
+        // a list does not replay it. Collapsed under prefers-reduced-motion by styles.css. Not for a
+        // panel a search pick opens: the picked row morphs into its header, and a slide under the
+        // morph would carry the header away from it (src/ui/pickMorph.tsx).
+        animation: fromPick ? 'none' : 'sdPanelIn 220ms cubic-bezier(0.2, 0, 0, 1)',
         '@keyframes sdPanelIn': {
           from: { transform: 'translateX(100%)' },
           to: { transform: 'translateX(0)' },
