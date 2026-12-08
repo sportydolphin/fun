@@ -323,7 +323,7 @@ interface PageEntry { label: string; hint?: string; href: string }
 function findReadsToTheEnd(section: FinderSection, text: string): boolean {
   const end = foldTyped(text).trim()
   if (!narrowingPhrases(text).some(ph => end.endsWith(foldTyped(ph).trim()))) return false
-  return questionRows(section, text, {}, rd => rd.kind === 'finder').some(r => !r.subtitle.includes('not used'))
+  return questionRows(section, text, {}, rd => rd.kind === 'finder').some(r => !r.subtitle.includes('Ignored:'))
 }
 
 /**
@@ -1625,7 +1625,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       },
     }))
     // NAMED PLAYERS: a batter against a pitcher leads the compare row for the same two names, and a
-    // player's own question leads the Find readings, whose versions without the name ("not used:
+    // player's own question leads the Find readings, whose versions without the name ("Ignored:
     // whitmore") then answer a question nobody asked.
     const named = playerQs?.value ?? []
     const playerItem = (r: PlayerQuestionRow): Item => ({
@@ -1648,12 +1648,12 @@ export default function CommandPalette({ open, onClose, section, results: result
     // brought yet. "whitmore 2 hit games" on a first visit offered every player's 2-hit games, "not
     // used: whitmore", until the roster landed (Dec 4, 2026 layout sweep).
     // And when the word left out is a player the section found: "whitmore s" read as every player's
-    // steals of home, "not used: whitmore", above Whitmore's own row (Dec 5, 2026 audit).
+    // steals of home, "Ignored: whitmore", above Whitmore's own row (Dec 5, 2026 audit).
     const unusedName = (f: { subtitle?: string }) => {
-      const left = /not used: (.+)$/.exec(f.subtitle ?? '')?.[1].toLowerCase().split(/[\s,]+/).filter(Boolean)
+      const left = /Ignored: (.+)$/.exec(f.subtitle ?? '')?.[1].toLowerCase().split(/[\s,]+/).filter(Boolean)
       return !!left?.length && left.every(w => results.some(r => r.key.startsWith('player-') && r.title.toLowerCase().split(/[\s-]+/).some(t => t.startsWith(w))))
     }
-    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('not used:')) : finder.filter(f => !unusedName(f)))]
+    const findRows = [...(oneQuestion ? [] : ownRows), ...(named.length || searching ? finder.filter(f => !f.subtitle.includes('Ignored:')) : finder.filter(f => !unusedName(f)))]
     const seen = new Set<string>()
     const dated = datedScores(section, q)
     const pages: Item[] = [...(dated ? [dated] : []), ...sectionPages(section)]

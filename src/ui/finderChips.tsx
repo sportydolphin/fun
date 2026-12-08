@@ -45,7 +45,7 @@ const fieldSx = {
  * where a popover would cover the chip it came from and leave no room for a list. Not a
  * SwipeableDrawer, whose cancelable touch listener makes the list inside it scroll late (src/CLAUDE.md).
  */
-export function ChipSurface({ anchor, open, onClose, title, count, zIndex, keepFocus = false, children }: {
+export function ChipSurface({ anchor, open, onClose, title, count, zIndex, keepFocus = false, compact = false, children }: {
   anchor: HTMLElement | null
   open: boolean
   onClose: () => void
@@ -57,6 +57,9 @@ export function ChipSurface({ anchor, open, onClose, title, count, zIndex, keepF
   /** Leave focus where the pick put it, rather than handing it back to the chip on close: the
    *  search box's chips send it to the field. */
   keepFocus?: boolean
+  /** One number to change, beside the answer it changes: on a phone a short sheet over a clear
+   *  backdrop, so the count and the first rows stay in view above it. */
+  compact?: boolean
   children: React.ReactNode
 }) {
   const theme = useTheme()
@@ -74,10 +77,14 @@ export function ChipSurface({ anchor, open, onClose, title, count, zIndex, keepF
   if (phone) {
     return (
       <Drawer anchor="bottom" open={open} onClose={onClose} sx={zIndex ? { zIndex } : undefined} disableRestoreFocus={keepFocus}
-        slotProps={{ paper: { 'aria-label': title, sx: {
-          ...paper, borderBottom: 'none', borderTopLeftRadius: 16, borderTopRightRadius: 16,
-          maxHeight: '85vh', pb: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
-        } } }}>
+        slotProps={{
+          ...(compact ? { backdrop: { sx: { bgcolor: 'transparent' } } } : {}),
+          paper: { 'aria-label': title, sx: {
+            ...paper, borderBottom: 'none', borderTopLeftRadius: 16, borderTopRightRadius: 16,
+            maxHeight: compact ? '45vh' : '85vh', pb: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+            ...(compact ? { boxShadow: 12 } : {}),
+          } },
+        }}>
         <Box sx={{ px: 2, pt: 1.75, overflowY: 'auto' }}>{head}{children}</Box>
       </Drawer>
     )
@@ -187,7 +194,7 @@ const OP_ORDER: FinderOp[] = ['gte', 'eq', 'lte']
  * One condition: its stat, which opens the list of stats; how it compares, as words; and its number,
  * with − and + beside the box, since a phone's keypad is the slow way to go from 5 to 6.
  */
-export function ConditionEditor({ side, per, plays, byClub = false, condition, onChange, onRemove, pickFirst = false }: {
+export function ConditionEditor({ side, per, plays, byClub = false, condition, onChange, onRemove, pickFirst = false, presets = [] }: {
   side: FinderBoardSide
   per: FinderPer
   plays: boolean
@@ -198,6 +205,8 @@ export function ConditionEditor({ side, per, plays, byClub = false, condition, o
   onRemove: () => void
   /** Open on the stats, for a condition just added. */
   pickFirst?: boolean
+  /** One-tap numbers ("5", "10", "Qualified"), in the field's stored unit. */
+  presets?: { label: string; value: number }[]
 }) {
   const [picking, setPicking] = useState(pickFirst)
   const groups = statGroups(side, per, plays, byClub)
@@ -208,6 +217,13 @@ export function ConditionEditor({ side, per, plays, byClub = false, condition, o
   useEffect(() => { setDraft(null) }, [condition.field])
   const signed = finderSigned(side, condition.field)
   const step = finderStep(side, condition.field)
+  const shown = unparseFinderValue(side, condition.field, condition.value)
+  // A RATE OR AN INNING IS TYPED WITH ITS POINT; a count on the plain number pad.
+  const decimal = condition.field === 'ip' || shown.includes('.')
+  // THE STEPPER FOR SMALL COUNTS ONLY: 3 to 4 hits is a tap, 5 to 50 plate appearances was 45 of them,
+  // so a playing-time floor gets its presets instead. A rate's step is its last digit, which nobody
+  // steps through. Decided by the stat, not the number, so it never vanishes under a finger at 10.
+  const stepper = !decimal && presets.length === 0
   const bump = (d: number) => {
     setDraft(null)
     const next = condition.value + d * step
@@ -234,19 +250,28 @@ export function ConditionEditor({ side, per, plays, byClub = false, condition, o
         <PillGroup value={condition.op} onChange={op => onChange({ ...condition, op: op as FinderOp })}
           options={OP_ORDER.map(op => { const o = FINDER_OPS.find(x => x.op === op)!; return { value: op, label: o.label.replace(/^./, c => c.toUpperCase()) } })} />
       </Box>
+      {presets.length > 0 && (
+        <Box role="group" aria-label="Presets" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+          {presets.map(p => (
+            <Choice key={p.label} on={condition.value === p.value && condition.op !== 'lte'} onPick={() => { setDraft(null); onChange({ ...condition, op: condition.op === 'lte' ? 'gte' : condition.op, value: p.value }) }}>{p.label}</Choice>
+          ))}
+        </Box>
+      )}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-        <Box {...pressable(() => bump(-1))} aria-label="Less" sx={stepSx}>−</Box>
+        {stepper && <Box {...pressable(() => bump(-1))} aria-label="Less" sx={stepSx}>−</Box>}
         {/* A TEXT BOX, NOT type="number": "4.2" innings is four and two thirds, which a number input's
             own stepper would take to 4.3, an innings figure that does not exist. */}
-        <Box component="input" aria-label={`Value, ${label}`} inputMode={signed ? 'text' : 'decimal'}
-          value={draft ?? unparseFinderValue(side, condition.field, condition.value)}
+        <Box component="input" aria-label={`Value, ${label}`} inputMode={signed ? 'text' : decimal ? 'decimal' : 'numeric'}
+          enterKeyHint="done"
+          onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          value={draft ?? shown}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
             setDraft(e.target.value)
             onChange({ ...condition, value: parseFinderValue(side, condition.field, e.target.value) })
           }}
           onBlur={() => setDraft(null)}
           sx={{ ...fieldSx, width: '6rem', px: 1, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }} />
-        <Box {...pressable(() => bump(1))} aria-label="More" sx={stepSx}>+</Box>
+        {stepper && <Box {...pressable(() => bump(1))} aria-label="More" sx={stepSx}>+</Box>}
         <Box {...pressable(onRemove)} sx={{ ...textButtonSx, ml: 'auto', color: 'text.secondary', ...hoverOnly({ color: 'text.primary' }) }}>Remove</Box>
       </Box>
     </Box>
@@ -262,7 +287,7 @@ export interface ScopeEntry { key: string; label: string }
  * "+ Add": the stats, and the who, where and when not yet set, in one list. Picking a stat adds it
  * and opens its number; picking a scope opens its list.
  */
-export function AddMenu({ side, per, plays, byClub = false, scopes, onStat, onScope }: {
+export function AddMenu({ side, per, plays, byClub = false, scopes, onStat, onScope, top }: {
   side: FinderBoardSide
   per: FinderPer
   plays: boolean
@@ -270,9 +295,12 @@ export function AddMenu({ side, per, plays, byClub = false, scopes, onStat, onSc
   scopes: ScopeEntry[]
   onStat: (field: string) => void
   onScope: (key: string) => void
+  /** The question box, at the head of the list: words are the quickest way to add most pieces. */
+  top?: React.ReactNode
 }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      {top}
       {scopes.length > 0 && (
         <Box role="group" aria-label="Who, where, when">
           <SectionLabel>Who, where, when</SectionLabel>

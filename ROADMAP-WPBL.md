@@ -2530,6 +2530,56 @@ Left from the note above: sources outside the two mirrored channels. The fan cha
 and the league's is complete; other channels with WPBL video are news segments and commentary, and
 some re-upload full games without rights, so none is mirrored until a source is chosen by name.
 
+## Owner notes, Dec 8, 2026: Find on phones and desktop 🎯
+
+✅ Built in v1.335.0 (Dec 8, 2026), one pull request, in the order D, A, B, C, E, F. On the way: the
+season and the playoffs moved out of Find's Filters sheet into "+ Add" on a phone, the desktop
+dropdown moved into a portal (the Question card's `overflow: hidden` cut it after one row), and Find's
+`/` now wins over the site search's on that board.
+
+### What the owner's phone screenshots showed
+
+1. **The question box sinks under the keyboard.** It sits mid-page and nothing in `src/` reads
+   `visualViewport`, so the browser parks the input just above the keyboard, and the "Ask ›" line,
+   the name suggestions and the results all draw below it, out of sight.
+2. **A ranking is lost.** "Highest avg 5+ pa" read in search as "Batting average ≥ .005", with "not
+   used: highest pa"; on Find it became PA ≥ 5 sorted by PA, with no AVG column.
+3. **Four ways to add a filter**: the text box, "+ Add", "Filters" and each chip's ▾, beside Clear
+   and the link.
+4. **The chip editor covers the answer.** The PA sheet leaves five rows in view, and a count like
+   50 takes 45 taps of the stepper; there is no Qualified.
+5. **A plate appearance board with one batter repeats the name** on every row, puts the result (BB,
+   FO) in gray meta while INN, OUT, ON, B and S get columns, and ends with a one-row "Most Plate
+   Appearances Matching" card reading "6 of 6". One row said "Out" beside FO and GO: check it.
+6. **Search's Find card says the leader twice** ("first, Denae Benites" over the list) and shows the
+   parser's leftovers as "not used: …".
+
+### The plan
+
+- **A. Question mode on a phone.** A tap on the box opens a full-height panel with the input pinned
+  at the top, as search does: the reading, the name suggestions, then a live top 3 that redraws as
+  the words change. `visualViewport` keeps its bottom above the keyboard. Ask or Enter commits,
+  closes and scrolls to the results. Search's Find card and this panel draw from one component.
+- **B. One way to change the question.** The chips are the question: a tap edits one, and "+ Add"
+  opens a picker with the text box at its top. "Filters" folds into "+ Add"; Clear and the link
+  share one small row.
+- **C. Editing beside the answer.** On a phone the editor is a short sheet with the live count and
+  the results still in view; a number is typed on the numeric keypad, with presets (5, 10,
+  Qualified). The stepper stays for small counts only.
+- **D. A ranking survives.** "N+ pa/ab/ip/g" is always a floor on that stat, never a value for the
+  ranked one. "Highest X" reaches Find as the sort, X's column first and X the phone list's value.
+  Cases in `searchPhrasings.test.ts`.
+- **E. The answer fits the question.** One batter or pitcher set: no name column, a title such as
+  "Amira Hondras vs Kelsie Whitmore", the result as the first column, and a summary line (6 PA ·
+  0-for-4 · 2 BB) where the one-row "Most… Matching" card was; that card only from two players.
+  Search's card: "31 seasons" without the leader, leftovers as "Ignored: …".
+- **F. Desktop.** The same model, with the live answer as a dropdown under the box. The chip editor
+  stays a popover on its chip; `/` focuses the box and the arrows walk the suggestions; the table's
+  header stays pinned.
+
+Checked before it is ready: tests, typecheck and `npm run sweep -- --shift --ellipsis` at phone
+width, in Firefox and by keyboard.
+
 ## Women's baseball beyond the WPBL 🔬⚙️
 
 Its own document since Oct 15, 2026: **[ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md)**,

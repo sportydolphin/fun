@@ -45,7 +45,8 @@ export function scopedRankFinder(r: ParsedScopedRank): FinderAsk | null {
   const field = finderFields(r.side, 'season', true, !!r.byClub).find(f => f.key === r.field)
   if (!field) return null
   const lower = rankLowerBetter(r.side, r.field)
-  const rate = !!r.bar || (!!r.byClub && CLUB_RATES.has(r.field))
+  // A typed floor ("most hr 10+ g") rides on a count as well as a rate, so it says nothing of which.
+  const rate = (r.floor ? CLUB_RATES.has(r.field) : !!r.bar) || (!!r.byClub && CLUB_RATES.has(r.field))
   // The low end first asks for at least 0 too: "lowest avg with RISP" at .001 or better left out the
   // hitters with no hit at all, who are its answer.
   const lowFirst = r.order ? r.order === 'asc' : lower

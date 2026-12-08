@@ -424,6 +424,17 @@ const EVENT_CODE: Record<string, string> = {
   groundout: 'GO', flyout: 'FO', lineout: 'LO', popup: 'PO', foul_out: 'FO', fielders_choice: 'FC',
   sacrifice: 'SAC', out: 'Out',
 }
+// THE FEED'S BARE "out" IS MOSTLY A DOUBLE PLAY: 89 rows in 2026, nearly all "grounded into double
+// play" or "lined into double play", and the rest "out at first". Coded "Out", one row of a batter's
+// plate appearances read "Out" between FO and GO, saying less than the narrative (owner, Dec 8, 2026).
+const OUT_KINDS: [RegExp, string][] = [
+  [/\bgrounded into (?:a )?(?:double|triple) play\b/i, 'GDP'], [/\blined into (?:a )?(?:double|triple) play\b/i, 'LDP'],
+  [/\b(?:flied|popped) into (?:a )?(?:double|triple) play\b/i, 'FDP'], [/\bout at first\b/i, 'GO'],
+]
+function eventCode(ev: string, narrative: string | null | undefined): string | null {
+  if (ev === 'out') return OUT_KINDS.find(([re]) => re.test(narrative ?? ''))?.[1] ?? EVENT_CODE.out
+  return EVENT_CODE[ev] ?? null
+}
 const BASES: Record<string, number> = { single: 1, double: 2, triple: 3, home_run: 4 }
 // "X pinch hit for Y." is a row of its own before the pinch hitter's plate appearance.
 const PINCH_HIT = /^(.+?)\s+pinch[\s-]?hit\s+for\s/i
@@ -626,7 +637,7 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
       batter_id: p.batter_id, pitcher_id: p.pitcher_id,
       batting_team: p.half === 'top' ? g.away_team_id : g.home_team_id,
       fielding_team: p.half === 'top' ? g.home_team_id : g.away_team_id,
-      event: EVENT_CODE[ev] ?? null,
+      event: eventCode(ev, p.narrative),
       paouts: p.outs, on: onBase(p.first_base) + onBase(p.second_base) + onBase(p.third_base),
       risp: onBase(p.second_base) || onBase(p.third_base),
       ...tally,

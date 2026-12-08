@@ -39,7 +39,7 @@ function rows(t: string): string[] {
     rankings: of('scoped_rank', 'position_rank', 'leader'),
     find: [
       ...named.filter(r => !r.matchup).map(r => `find: ${r.title} (${r.subtitle})`),
-      ...(named.length ? finder.filter(f => !f.subtitle.includes('not used')) : finder).map(r => `find: ${r.title} (${r.subtitle})`),
+      ...(named.length ? finder.filter(f => !f.subtitle.includes('Ignored:')) : finder).map(r => `find: ${r.title} (${r.subtitle})`),
     ],
   }
   return groupOrder({ plateAppearanceRecord: !!pa }).flatMap(slot => bySlot[slot] ?? [])

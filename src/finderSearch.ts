@@ -12,7 +12,7 @@
 
 import { finderSpanMonth, describeFinderConditions, describeFinderCuts, describeFinderQuery, displayFinderValue, finderCutsOf, finderFields, hasFinderCut, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderSide } from './league/finder'
 import { parseLineupSpot } from './league/lineupSpot'
-import { bareStatText, parseClubPage, parseListAsk, parseTeamLeaderText, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, type ClubPagePart, type ParsedFinder, type ParsedLeader } from './league/finderParse'
+import { bareStatText, parseClubPage, parseListAsk, parseTeamLeaderText, type ListAsk, parseClubRecord, parseFinderText, parseGameQuery, parseLeaderText, parsePositionRank, parseRecordQuestion, parseRecordText, parseScopedRank, parseTeamRankText, rankField, rankLowerBetter, takeFloor, type ClubPagePart, type ParsedFinder, type ParsedLeader } from './league/finderParse'
 import { MLB_FINDER_CLUBS, mlbFinderHref } from './mlb/finderLink'
 import { CURRENT_SEASON, HITTING_STAT_DEFS, PITCHING_STAT_DEFS, TEAM_ABBR } from './mlb/constants'
 import { MLB_GLOSSARY_PAGE, mlbClubById, mlbTeamPath, mlbUrlFor } from './mlb/routes'
@@ -371,6 +371,8 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
   // "Batting 9th" is the lineup's 9th spot, not the 9th inning (src/league/lineupSpot.ts).
   if (parseLineupSpot(text)) return []
   const record = section === 'wpbl' ? inningRecord(text) : null
+  let floorRank: boolean | null = null
+  const ranksWithFloor = () => (floorRank ??= !!takeFloor(` ${text.toLowerCase()} `).floor && scopedRankSuggestions(section, text).length > 0)
   const parsed = section === 'mlb'
     ? parseFinderText(text, MLB_FINDER_CLUBS)
     : parseFinderText(record?.text ?? text, WPBL_FINDER_CLUBS, WPBL_FINDER_SIDES, WPBL_FINDER_OPTS)
@@ -382,6 +384,9 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
     // "doubles" is a word to define and a board to rank, which the rows above answer, and a name
     // beside it ("Whitmore doubles") is the player question's (playerQuestionRows).
     .filter(p => !p.bare || (!p.ignored.length && !!(p.teamId || p.oppId || p.venue !== 'any' || p.season || hasFinderCut(p))))
+    // A RANKING WITH A FLOOR ("highest avg 5+ pa") is the ranking's (`scopedRankSuggestions`). The
+    // floor alone, with the ranked stat ignored, is a list of everyone past it nobody asked for.
+    .filter(p => !p.ignored.length || !ranksWithFloor())
     .map(p => {
     const field = record ? finderFields(p.side, 'inning').find(f => f.key === p.conditions[0].field) : null
     const title = field ? `Most ${field.label.toLowerCase()} in an inning` : p.bare ? bareTitle(section, p) : questionTitle(section, p)
@@ -389,7 +394,7 @@ export function finderSuggestions(section: FinderSection, text: string): FinderS
     const bits = scopeBits(section, p.bare ? { ...p, teamId: null, oppId: null } : p)
     // Said, not dropped: Find cannot ask about a named player, so "Whitmore 2 hr" is everyone's
     // two-homer games, and the row has to admit the name went unused.
-    if (p.ignored.length) bits.push(`not used: ${p.ignored.join(' ')}`)
+    if (p.ignored.length) bits.push(`Ignored: ${p.ignored.join(' ')}`)
     const href = section === 'mlb' ? mlbFinderHref(p) : wpblFinderHref(p)
     return { key: `finder-${href}`, title, subtitle: bits.join(' · '), href, parsed: p }
   })
@@ -853,6 +858,8 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
     const where = [...situationWords(situation), r.oppId && `vs ${clubLabel(section, r.oppId)}`, r.teamId && `for ${clubLabel(section, r.teamId)}`,
       r.venue === 'home' ? 'at home' : r.venue === 'away' ? 'on the road' : null, ...cutBits(r.side, { ...r, per: 'season' }, true),
       r.season && String(r.season), r.byClub && !r.teamId && 'by a team'].filter(Boolean)
+    // A typed floor closes the title, as a stat table's footnote would: "Highest batting average, 5+ PA".
+    const floor = r.floor && r.bar ? `, ${floorLabel(r.bar)}` : ''
     const lead = parsed.rank!.lead
     // NO STAT WAS SAID ("Hunters vs LHP"): the question is the team in the cut, at two grains, so the
     // title is the words typed, and "hitters" for the team's players.
@@ -875,11 +882,16 @@ export function scopedRankSuggestions(section: FinderSection, text: string): Rec
       }]
     }
     return [{
-      key: `scoped-${href}`, title: [`${lead} ${stat}`, ...where].join(' '),
+      key: `scoped-${href}`, title: [`${lead} ${stat}`, ...where].join(' ') + floor,
       subtitle: `Find · ${r.byClub ? 'Teams' : r.side === 'pitching' ? 'Pitching' : 'Hitting'}, season totals`, href,
     }]
   })
   return [...rows, ...paRankSuggestions(section, text).filter(p => !rows.some(r => r.href === p.href))]
+}
+
+/** "5+ PA", "20+ IP" (innings are stored as outs), "10+ G". */
+export function floorLabel(bar: { field: string; value: number }): string {
+  return bar.field === 'ip' ? `${Math.floor(bar.value / 3)}+ IP` : `${bar.value}+ ${bar.field.toUpperCase()}`
 }
 
 /**

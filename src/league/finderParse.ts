@@ -651,6 +651,42 @@ function takeCuts(rest: string): { rest: string; cuts: Cuts; batters: boolean } 
   return { rest, cuts, batters }
 }
 
+// A FLOOR ON PLAYING TIME: "5+ pa", "min 20 ip", "at least 10 games", "50 ab minimum". Always that
+// stat's own floor, never a value for the stat beside it: read with the other stats, "highest avg 5+
+// pa" paired the 5 with the average and asked for .005 or better, and Find sorted by plate
+// appearances with no average column (owner's phone, Dec 8, 2026). Taken before any other number.
+const FLOOR_STATS: { re: string; alias: StatAlias }[] = [
+  { re: 'pas?|plate\\s+appearances?', alias: { hitting: 'pa' } },
+  { re: 'abs?|at\\s+bats?', alias: { hitting: 'ab' } },
+  { re: 'ip|innings(?:\\s+pitched)?|inn', alias: { pitching: 'ip' } },
+  { re: 'bf|batters\\s+faced', alias: { pitching: 'bf' } },
+  { re: 'gs|starts|games\\s+started', alias: { pitching: 'gs' } },
+  { re: 'appearances|apps', alias: { pitching: 'g' } },
+  { re: 'g|gp|games(?:\\s+played)?', alias: { hitting: 'g', pitching: 'g' } },
+]
+const FLOOR_NUM = '(\\d+(?:\\.[0-2])?)'
+const FLOOR_STAT = `(${FLOOR_STATS.map(s => s.re).join('|')})`
+const FLOOR_PHRASE = new RegExp('(?<![a-z0-9.])(?:with\\s+)?(?:'
+  + `(?:min(?:imum)?|at\\s+least)\\s+(?:of\\s+)?${FLOOR_NUM}\\s*${FLOOR_STAT}`
+  + `|${FLOOR_NUM}\\s*(?:\\+|\\s+or\\s+more|\\s+plus)\\s*${FLOOR_STAT}`
+  + `|${FLOOR_NUM}\\s*${FLOOR_STAT}\\s+(?:min(?:imum)?|or\\s+more)`
+  + ')(?![a-z0-9])', 'g')
+
+/** The playing-time floor written in `rest` (padded, normalized), taken out: which stat, and the number
+ *  as typed. Null when none was. A second one replaces the first, as a corrected question means. */
+export function takeFloor(rest: string): { rest: string; floor: { alias: StatAlias; raw: string } | null } {
+  let floor: { alias: StatAlias; raw: string } | null = null
+  const out = rest.replace(FLOOR_PHRASE, (m: string, n1?: string, s1?: string, n2?: string, s2?: string, n3?: string, s3?: string) => {
+    const raw = n1 ?? n2 ?? n3
+    const said = s1 ?? s2 ?? s3
+    const stat = FLOOR_STATS.find(s => new RegExp(`^(?:${s.re})$`).test(said ?? ''))
+    if (!raw || !stat) return m
+    floor = { alias: stat.alias, raw }
+    return ' '.repeat(m.length)
+  })
+  return { rest: out, floor }
+}
+
 // The positions a question can narrow to, as words: "Hunters outfield", "best catcher".
 // Not the catcher of "catcher's interference", a stat of its own.
 const POSITION_PHRASE = /(?<![a-z])(?:catchers?|shortstops?|outfield(?:ers?)?|infield(?:ers?)?|(?:first|second|third)\s+base(?:m[ae]n)?)(?![a-z])(?!\s+interference)/g
@@ -1521,6 +1557,13 @@ export function parseFinderText(
     const zero = num in NUMBER_WORDS ? NUMBER_WORDS[num] === 0 : Number(num) === 0
     pending.push({ alias: STAT_ALIASES[stat], op: p?.op ?? s?.op ?? (zero ? 'eq' : 'gte'), raw: num, shift: p?.shift ?? 0, at, bare: !p && !s && !zero })
     return ' '.repeat(m.length)
+  }
+  // A playing-time floor ("5+ pa") before any stat can take its number (`takeFloor`). Placed last,
+  // wherever it was typed, so the stat it qualifies stays the board's headline.
+  const floored = takeFloor(rest)
+  if (floored.floor) {
+    pending.push({ alias: floored.floor.alias, op: 'gte', raw: floored.floor.raw, shift: 0, at: rest.length, bare: false })
+    rest = floored.rest
   }
   // Before the counts, or "without a walk" reads as one walk.
   rest = rest.replace(WITHOUT, (m: string, stat: string, at: number) => {
@@ -2481,7 +2524,9 @@ export interface ParsedScopedRank {
   situation?: FinderCondition[]
   /** A rate over a cut is a few dozen plate appearances at most, so the season's bar would leave
    *  almost nobody; a smaller one of its own goes beside it, as a condition the board shows. */
-  bar?: { field: 'pa' | 'ip' | 'bf'; value: number }
+  bar?: { field: string; value: number }
+  /** The bar was typed ("highest avg 5+ pa", `takeFloor`) rather than chosen for a rate over a cut. */
+  floor?: boolean
   /** Teams ranked rather than players ("team avg with 2 outs", "two out runs"): `FinderQuery.byClub`. */
   byClub?: boolean
   /** The end of the stat asked for when it is not the good one: "lowest avg with RISP" is `asc`. */
@@ -2508,6 +2553,11 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   // "avg vs lefties", "hr since August", "era in September": a cut narrows the season as a team does.
   const cut = takeCuts(year.rest)
   const { cuts } = cut
+  // A TYPED FLOOR ("highest avg 5+ pa", "lowest era min 20 ip") is a bar no stats table has: it
+  // filters on Qualified or nothing. So the ranking is Find's season grain with that floor beside it.
+  const floored = takeFloor(cut.rest)
+  const floor = floored.floor
+  cut.rest = floored.rest
   // "team", "by a team", "teams": the teams ranked. Only where the plays are read, since a team's
   // season beside its two-out runs is the Find board's, and only Hitting has one.
   let byClub = false
@@ -2521,7 +2571,7 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
   if (twoOut) byClub = true
   const sit = plays ? takeSituation(rest, regulationInnings) : { rest, conditions: [] }
   const situated = sit.conditions.length > 0
-  const narrowed = !!(cuts.from || cuts.to || cuts.last || cuts.hand || cuts.extra || cuts.dh || cuts.stretch) || situated
+  const narrowed = !!(cuts.from || cuts.to || cuts.last || cuts.hand || cuts.extra || cuts.dh || cuts.stretch) || situated || !!floor
   // A stretch is summed from the box scores, which no arm or situation cuts (`finderStretchApplies`).
   if (cuts.stretch && (cuts.hand || situated || byClub)) return []
   const placed = takeVenue(sit.rest, 'any')
@@ -2577,6 +2627,8 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
     // its whole season, at home or against one team is the Team stats board's.
     .filter(p => !byClub || p.side === 'hitting' || ((!!cuts.hand || situated) && pitchingPaSeasonKey(p.field, sit.conditions)))
     .filter(p => finderFields(p.side as FinderSide, 'season', true, byClub).some(f => f.key === p.field && f.key !== 'g'))
+    // A floor is one side's ("5+ pa" is a batter's), on a stat other than the one ranked.
+    .filter(p => !floor || (!byClub && !!floor.alias[p.side as FinderSide] && floor.alias[p.side as FinderSide] !== p.field))
   // A team's own line in the cut, beside its hitters, where the plays are read to sum it. A team's
   // pitching stat in an arm or a situation ("Hunters era vs lefties") is its staff's first, then its
   // pitchers ranked.
@@ -2592,9 +2644,16 @@ export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
       // Ten plate appearances, or five innings (stored as fifteen outs). A team comes up hundreds of
       // times in any cut, so its rate needs no bar.
       // A stretch's is the engine's own, so many a game of it (`finderStretchBar`).
-      ...(RATE_FIELDS.has(p.field) && !byClub ? { bar: cuts.stretch ? finderStretchBar(p.side as FinderSide, cuts.stretch)
+      ...(floor ? floorBar(p.side as FinderSide, floor) : RATE_FIELDS.has(p.field) && !byClub ? { bar: cuts.stretch ? finderStretchBar(p.side as FinderSide, cuts.stretch)
         : p.side === 'pitching' ? (noRuns ? { field: 'bf' as const, value: 10 } : { field: 'ip' as const, value: 15 }) : { field: 'pa' as const, value: 10 } } : {}),
     }])))))
+}
+
+/** A typed floor as the ranking's bar, in the field's own unit (innings in outs). */
+function floorBar(side: FinderSide, floor: { alias: StatAlias; raw: string }): { bar: { field: string; value: number }; floor: true } | Record<string, never> {
+  const field = floor.alias[side]
+  const value = field ? valueFor(side, field, floor.raw, 0) : null
+  return field && value != null ? { bar: { field, value }, floor: true } : {}
 }
 
 /** The order a stat ranks in when nothing else is said: its good end first. */

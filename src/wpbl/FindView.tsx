@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { runWpblFinder, validFinderSort, type FinderBoardSide, type FinderQuery, type FinderSort } from './derive/finder'
 import { conditionsForPer, finderGameKinds, finderMonths, finderNeedsPlays, hasPlayerFilter, seasonFromPas, type FinderPer, type FinderRow } from '../league/finder'
 import { boxLineOf, boxScoreOf, requestBoxScore, requestPlay } from './entryUrl'
@@ -10,7 +10,7 @@ import { useWpblSeason } from './SeasonContext'
 import { wpblFullName } from './constants'
 import { PlayerPortrait, TeamBadge } from './ui'
 import { useWpblGameLink, useWpblPlayerLink } from './LinkContext'
-import { FinderBoard, type FinderExample, type FinderPlayerPicks, type FinderReading } from '../ui/finderBoard'
+import { FinderBoard, type FinderExample, type FinderScope, type FinderPlayerPicks, type FinderReading } from '../ui/finderBoard'
 import { fitExamples } from '../ui/finderExamples'
 import { PORTRAIT_PX } from '../ui/leaders'
 import { navigate } from '../nav'
@@ -137,7 +137,7 @@ const GRAINS: Record<FinderBoardSide, FinderPer[]> = {
 }
 
 export default function WpblFindView({
-  side, teams, players, batting, pitching, fielding, games, query, onQuery, onSide, onOpenPlayer, onOpenGame, filters,
+  side, teams, players, batting, pitching, fielding, games, query, onQuery, onSide, onOpenPlayer, onOpenGame, extraScopes,
 }: {
   side: FinderBoardSide
   teams: WpblTeam[]
@@ -154,8 +154,8 @@ export default function WpblFindView({
   onSide?: (s: FinderBoardSide) => void
   onOpenPlayer?: (p: WpblPlayer) => void
   onOpenGame?: (g: WpblGame) => void
-  /** StatsView's Filters trigger on a phone, drawn in the Question card's header. */
-  filters?: ReactNode
+  /** StatsView's year and games slice on a phone, offered under "+ Add" (`FinderScope`). */
+  extraScopes?: FinderScope[]
 }) {
   const playerLink = useWpblPlayerLink()
   const gameLink = useWpblGameLink()
@@ -355,6 +355,13 @@ export default function WpblFindView({
     .then(m => m.wpblFindAnswer(wpblFinderHref({ ...r, season: r.season ?? linkSeason }), { schedule, players, teams, eraInnings })),
   [linkSeason, schedule, players, teams, eraInnings])
   const askNames = (text: string) => nameSuggestions(text, roster, WPBL_FINDER_CLUBS)
+  // THE LIVE TOP THREE under the box as the words change, the search's own preview of the same link.
+  const askPreview = useCallback((r: FinderReading) => import('./findAnswer')
+    .then(m => m.wpblFindPreview(wpblFinderHref({ ...r, season: r.season ?? linkSeason }), { schedule, players, teams, eraInnings })),
+  [linkSeason, schedule, players, teams, eraInnings])
+  // "Qualified" as a preset on a playing-time floor: the season's own bar, the leaderboards' number.
+  const qualifiedFor = (field: string) => !qualify ? null
+    : field === 'pa' ? qualify.minPa : field === 'ip' ? qualify.minOuts : field === 'g' ? qualify.minG : null
   const clubs = useMemo(
     () => [...teams].sort((a, b) => a.abbr.localeCompare(b.abbr)).map(t => ({ value: t.id, label: wpblFullName(t) })),
     [teams])
@@ -383,9 +390,9 @@ export default function WpblFindView({
       sort={sort} onSort={setSort} examples={examples}
       exampleCount={ex => exampleCounts.get(ex) ?? null} exampleHref={exampleHref}
       exampleCounted={plays || askPlays ? grains : ['game', 'season']}
-      countFor={countFor} askOn={askOn} sides={findSides} onSide={onSide} filters={filters} seasonLabel={all ? 'All seasons' : String(season)}
+      countFor={countFor} askOn={askOn} sides={findSides} onSide={onSide} extraScopes={extraScopes} seasonLabel={all ? 'All seasons' : String(season)}
       grains={grains} loading={askPlays && (!plays || (askFielders && !fielders))} picks={picks} months={months} kinds={kinds}
-      parse={parse} onAsk={onAsk} askAnswer={askAnswer} askNames={askNames}
+      parse={parse} onAsk={onAsk} askAnswer={askAnswer} askNames={askNames} askPreview={askPreview} qualifiedFor={qualifiedFor}
             rowParts={r => ({
         portrait: clubRows && r.teamId ? <TeamBadge team={{ id: r.teamId, abbr: r.teamId }} size={PORTRAIT_PX} />
           : <PlayerPortrait name={r.name} teamId={r.teamId} size={PORTRAIT_PX} />,

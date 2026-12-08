@@ -97,7 +97,7 @@ function titles(section: FinderSection, t: string): string[] {
   // A Find row may say the team under its title ("Home run, runner in scoring position" · "for BOS").
   const said = (r: { title: string; subtitle?: string }) => [r.title, r.subtitle].filter(Boolean).join(' · ')
   return [
-    ...questionRows(section, t).filter(r => r.kind !== 'finder' || !r.subtitle.includes('not used')).map(said),
+    ...questionRows(section, t).filter(r => r.kind !== 'finder' || !r.subtitle.includes('Ignored:')).map(said),
     ...playerQuestionRows(section, t, ROSTER, id => CLUB[id] ?? id).map(said),
     ...matchupSuggestions(section, t).map(said),
   ]
