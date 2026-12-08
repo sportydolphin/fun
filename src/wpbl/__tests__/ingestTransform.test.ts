@@ -1,7 +1,36 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows } from '../../../supabase/functions/wpbl-ingest/transform'
+import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows, hitRows, fetchHits } from '../../../supabase/functions/wpbl-ingest/transform'
 import { normName } from '../../../supabase/functions/wpbl-ingest/names'
+
+// TrackMan's batted balls (`/hits`). The shape is the one the league sent for the Aug 3, 2026 game.
+describe('hitRows', () => {
+  const hit = {
+    hit_id: 'sess:play:hit', game_id: 'qk2oug9ikob2a1hl', provider: 'trackman', provider_event_id: 'play',
+    sequence: 31, occurred_at: '2026-08-02T23:51:14.29808Z', batter_id: '1000589399', pitcher_id: '1000484548',
+    inning: 1, half: 'top', outs: 1, play_result: 'Out', hit_type: 'GroundBall',
+    exit_velocity_mph: 76.21764, launch_angle_deg: 7.988063, spray_angle_deg: -38.423737,
+    projected_distance: 101.65891, hang_time_seconds: 0.994172,
+  }
+  it('maps the measured fields onto our game id and keeps the whole payload', () => {
+    expect(hitRows([hit], 'g1')).toEqual([expect.objectContaining({
+      hit_id: 'sess:play:hit', game_id: 'g1', provider_event_id: 'play', inning: 1, outs: 1,
+      play_result: 'Out', exit_velocity_mph: 76.21764, spray_angle_deg: -38.423737,
+      projected_distance: 101.65891, hang_time_seconds: 0.994172, raw: hit,
+    })])
+  })
+  it('a measurement TrackMan did not take is null, never 0', () => {
+    // 0 is a real launch angle and a real spray angle (straightaway center), so it cannot stand in for "none".
+    const [row] = hitRows([{ ...hit, projected_distance: null, launch_angle_deg: undefined, outs: '' }], 'g1')
+    expect(row).toMatchObject({ projected_distance: null, launch_angle_deg: null, outs: null })
+  })
+  it('drops a record with no id, which could not be upserted', () => {
+    expect(hitRows([{ ...hit, hit_id: '' }], 'g1')).toEqual([])
+  })
+  it('asks the league nothing without the key', async () => {
+    expect(await fetchHits('qk2oug9ikob2a1hl')).toEqual([])
+  })
+})
 
 // transform.ts is the ingest's rules with the database taken out, shared by the edge function
 // and the spring rehearsal (scripts/rehearse-wpbl-feed.ts). These pin it on the real 2026 feed,

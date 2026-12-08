@@ -26,12 +26,12 @@
 // The raw feed responses are saved beside the report (node_modules/.cache/wpbl-rehearsal/), so a
 // spring run can be compared with this one response by response, not only row by row.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkBoxscore, checkGameList } from '../supabase/functions/wpbl-ingest/feed-contract.ts'
 import { contestedNames, normName } from '../supabase/functions/wpbl-ingest/names.ts'
 import {
-  FEED, s, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows, type BoxResolver,
+  FEED, s, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows, fetchHits, hitRows, type BoxResolver,
 } from '../supabase/functions/wpbl-ingest/transform.ts'
 
 const STRICT = process.argv.includes('--strict')
@@ -51,6 +51,9 @@ const archive = {
   fielding: load(`archive/wpbl-${SEASON}/wpbl_fielding_lines.json`),
   plays: load(`archive/wpbl-${SEASON}/wpbl_game_plays.json`),
   tracking: load(`archive/wpbl-${SEASON}/wpbl_pitch_tracking.json`),
+  // Added Dec 8, 2026, so a season archived before then has no file: every row reads as feed-only.
+  battedBalls: existsSync(`archive/wpbl-${SEASON}/wpbl_batted_balls.json`)
+    ? load(`archive/wpbl-${SEASON}/wpbl_batted_balls.json`) : [],
 }
 
 async function getJson(path: string, saveAs: string): Promise<any> {
@@ -183,6 +186,7 @@ const feedGameRows = new Map<string, Row>()
 const lines = { batting: new Map<string, Row>(), pitching: new Map<string, Row>(), fielding: new Map<string, Row>() }
 const playRows = new Map<string, Row>()
 const trackRows = new Map<string, Row>()
+const hitRowsById = new Map<string, Row>()
 let boxes = 0
 
 for (const fg of list.games) {
@@ -215,6 +219,9 @@ for (const fg of list.games) {
       const tracked = await fetchTracking(apiGameId, box.tracking_activity ?? [], process.env.WPBL_API_KEY)
       writeFileSync(join(RAW, `activity-${apiGameId}.json`), JSON.stringify(tracked, null, 1))
       for (const r of trackingRows(tracked, uuid)) trackRows.set(String(r.activity_id), r)
+      const hits = await fetchHits(apiGameId, process.env.WPBL_API_KEY)
+      writeFileSync(join(RAW, `hits-${apiGameId}.json`), JSON.stringify(hits, null, 1))
+      for (const r of hitRows(hits, uuid)) hitRowsById.set(String(r.hit_id), r)
       boxes++
     } catch (e) {
       contract.push(`box ${apiGameId}: ${e instanceof Error ? e.message : e}`)
@@ -235,6 +242,7 @@ diffTable('wpbl_pitching_lines', lines.pitching, viaApi(archive.pitching, r => S
 diffTable('wpbl_fielding_lines', lines.fielding, viaApi(archive.fielding, r => String(r.player_id)), ['game_id'])
 diffTable('wpbl_game_plays', playRows, viaApi(archive.plays, r => String(r.sequence)), ['game_id'])
 diffTable('wpbl_pitch_tracking', trackRows, index(archive.tracking, r => String(r.activity_id)), ['game_id'])
+diffTable('wpbl_batted_balls', hitRowsById, index(archive.battedBalls, r => String(r.hit_id)), ['game_id'])
 
 // ─── the report ───────────────────────────────────────────────────────────────
 
