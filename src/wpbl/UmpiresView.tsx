@@ -5,7 +5,7 @@ import {
   fetchWpblAllGameDetails, getCachedWpblAllGameDetails,
 } from './api'
 import { fmtRunValue } from './derive/runExpectancy'
-import { umpireSeason, plateUmpireMap, UMPIRE_MIN_GAMES, type UmpireLine, type TeamFavor } from './derive/umpires'
+import { umpireSeason, plateUmpireMap, plateUmpiresIn, UMPIRE_MIN_GAMES, type UmpireLine, type TeamFavor } from './derive/umpires'
 import { SectionCard, TYPE_SCALE, TextGhost, usePhoneLayout, BOARD_COLUMN, TeamBadge } from './ui'
 import { SECTION_CAPTION_SX } from './cardParts'
 import { NameText } from '../ui/NameText'
@@ -13,6 +13,7 @@ import { InfoDot } from '../ui/InfoDot'
 import { typePx } from '../ui/scale'
 import { useWpblSeason } from './SeasonContext'
 import type { WpblGame, WpblGameDetails, WpblTeam } from './types'
+import type { SeasonScope } from './season'
 
 // The Umpires board: each plate umpire's called strikes against what the league would have called
 // on the same pitches. The model, and what it cannot say, is in derive/umpires.ts.
@@ -83,7 +84,12 @@ const nameSx = { textAlign: 'left', pl: 0.5, width: '100%', maxWidth: 0 } as con
 /** A row before the play log has answered: the umpire and their games, the rest ghosted. */
 interface Shell { umpire: string; games: number }
 
-export default function UmpiresView({ games, teams }: { games: WpblGame[]; teams: WpblTeam[] }) {
+export default function UmpiresView({ games, teams, scope }: {
+  games: WpblGame[]
+  teams: WpblTeam[]
+  /** The bar's season slice: which games' takes are summed. */
+  scope: SeasonScope
+}) {
   const { season, cut, seasonGames } = useWpblSeason()
   const phone = usePhoneLayout()
 
@@ -107,16 +113,17 @@ export default function UmpiresView({ games, teams }: { games: WpblGame[]; teams
   const seasonIds = useMemo(() => new Set(seasonGames.map(g => g.id)), [seasonGames])
   const umps = useMemo(
     () => plateUmpireMap((details ?? []).filter(d => seasonIds.has(d.game_id))), [details, seasonIds])
-  // The same pricing the Run value board does, so a run here is a run there.
-  const zone = useMemo(() => (plays ? umpireSeason(plays, games, umps) : null), [plays, games, umps])
+  // The same pricing the Run value board does, so a run here is a run there. Scored over every
+  // game, summed over the bar's slice (umpireSeason says why).
+  const zone = useMemo(() => (plays ? umpireSeason(plays, games, umps, scope) : null), [plays, games, umps, scope])
   const lines = zone?.lines ?? null
 
   // The rows as the crews alone give them, for the table's shape while the plays are in flight.
   const shells = useMemo<Shell[]>(() => {
     const count = new Map<string, number>()
-    for (const u of umps.values()) count.set(u, (count.get(u) ?? 0) + 1)
+    for (const u of plateUmpiresIn(umps, games, scope).values()) count.set(u, (count.get(u) ?? 0) + 1)
     return [...count].map(([umpire, g]) => ({ umpire, games: g })).sort((a, b) => a.umpire.localeCompare(b.umpire))
-  }, [umps])
+  }, [umps, games, scope])
 
   // The teams that played this season, for the By team table's rows before the plays land.
   const seasonTeams = useMemo(() => {

@@ -157,6 +157,16 @@ scale system, the sweep) stay; no library ships them.
 
 ---
 
+## Handoff: changes on main for the redesign
+
+The redesign branch keeps its own Handoff section. These landed on `main` after its last merge and
+must come across with the next one.
+
+- **The Stats bar's controls are one table** (v1.329.0, Dec 7, 2026): `BOARD_CONTROLS` in
+  `src/wpbl/stats/axes.ts` says which sides, season slice, "All seasons", last-N cut and filters
+  each board takes, and `ControlBar.tsx`, `StatsView.tsx` and `Sheets.tsx` read only that. A fixed
+  slice is a label where the chips were. Take the table over any `ControlBar.tsx` conflict.
+
 ## Open questions
 
 - **Borderless cards against the 3:1 outline rule** (`src/CLAUDE.md`). Does fill contrast count as

@@ -10,6 +10,7 @@ import { useEraBasis } from './EraBasisContext'
 import { useWpblSeason } from './SeasonContext'
 import { useWpblPlayerLink, useWpblTeamLink } from './LinkContext'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
+import type { SeasonScope } from './season'
 import { ScatterFrame, ScatterPlot, type ScatterAxis, type ScatterGuides, type ScatterPoint } from '../ui/charts/ScatterPlot'
 import { niceDomain, sharedDomain, stepDecimals, tickStep, axisValues } from '../ui/charts/scale'
 import { nameStages } from '../ui/names'
@@ -74,13 +75,16 @@ interface ClubTotals { batting: WpblBattingTotals; pitching: WpblPitchingTotals 
 
 const both = (x: number | null, y: number | null) => (x != null && y != null ? { x, y } : null)
 
-export default function WpblChartsView({ side, teams, players, games, batting, pitching, league, fWeights, everyone, setEveryone, club, setClub, onOpenPlayer, onOpenTeam }: {
+export default function WpblChartsView({ side, teams, players, games, scope = 'regular', batting, pitching, league, fWeights, everyone, setEveryone, club, setClub, onOpenPlayer, onOpenTeam }: {
   side: 'hitting' | 'pitching'
   teams: WpblTeam[]
   /** Every player, for naming the play log's batters and pitchers (traded players included). */
   players: WpblPlayer[]
   games: WpblGame[]
-  /** Regular-season totals for the year on screen. */
+  /** The bar's season slice. `batting`, `pitching` and `league` arrive cut to it; the pitch chart,
+   *  the team overlay and the qualifying bar are cut here. */
+  scope?: SeasonScope
+  /** The slice's totals for the year on screen. */
   batting: WpblBatSeason[]
   pitching: WpblPitSeason[]
   league: { batting: WpblBattingTotals; pitching: WpblPitchingTotals }
@@ -95,7 +99,7 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
   onOpenTeam?: (t: WpblTeam) => void
 }) {
   const { basis } = useEraBasis()
-  const qual = useMemo(() => wpblQualifiers(teams, games), [teams, games])
+  const qual = useMemo(() => wpblQualifiers(teams, games, scope), [teams, games, scope])
   const pitchMins = useMemo(() => pitchQualifiers(qual.active ? qual.teamGames : 0), [qual])
 
   // The play log, only for the pitch-by-pitch chart on Hitting. Same read and cache as Pitch by
@@ -114,8 +118,8 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
     return () => { cancelled = true }
   }, [wantPitches, season])
   const pitchBoard = useMemo(
-    () => (allPlays && wantPitches ? aggregatePitchCodes(cut(allPlays), players, games) : null),
-    [allPlays, wantPitches, cut, players, games])
+    () => (allPlays && wantPitches ? aggregatePitchCodes(cut(allPlays), players, games, scope) : null),
+    [allPlays, wantPitches, cut, players, games, scope])
 
   // Every chart's points, built whichever side is showing, so the hooks run in the same order on
   // every render; each is cheap beside the reads behind it.
@@ -257,10 +261,10 @@ export default function WpblChartsView({ side, teams, players, games, batting, p
     if (!clubsOn || !clubLines) return null
     const bat = cut(clubLines.batting), pit = cut(clubLines.pitching)
     return new Map(teams.map(t => [t.id, {
-      batting: sumBatting(bat.filter(l => l.team_id === t.id), games),
-      pitching: sumPitching(pit.filter(l => l.team_id === t.id), games),
+      batting: sumBatting(bat.filter(l => l.team_id === t.id), games, scope),
+      pitching: sumPitching(pit.filter(l => l.team_id === t.id), games, scope),
     }]))
-  }, [clubsOn, clubLines, cut, teams, games])
+  }, [clubsOn, clubLines, cut, teams, games, scope])
   const teamLink = useWpblTeamLink()
   const clubPointsFor = (spec: ChartSpec): ScatterPoint[] | null => {
     if (!clubTotals || !spec.club) return null

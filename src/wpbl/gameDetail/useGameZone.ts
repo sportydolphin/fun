@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchWpblAllGameDetails, fetchWpblAllRunValuePlays } from '../api'
-import { inSeason, seasonOf, gamesInSeason } from '../season'
+import { inSeason, seasonOf, gamesInSeason, isPostseasonGame, type SeasonScope } from '../season'
 import type { UmpireLine, ZoneTotals } from '../derive/umpires'
 import type { WpblGame, WpblGameDetails } from '../types'
 
@@ -8,13 +8,17 @@ export type GameZone =
   | { state: 'none' }
   | { state: 'loading' }
   | { state: 'failed' }
-  | { state: 'ready'; game: ZoneTotals; season: UmpireLine }
+  | { state: 'ready'; game: ZoneTotals; season: UmpireLine; scope: SeasonScope }
 
 /**
  * A final's plate umpire: their called strikes in this game against expected, and their season.
  *
  * Whether there is anything to show is known from this game's own details (a final, with a plate
  * umpire on record), so the rows are drawn from the first paint and only their figures wait.
+ *
+ * THE SEASON LINE IS THE BOARD'S UNDER THE SLICE THE GAME IS IN: the regular season for a regular
+ * season game, which is where the board opens, and regular season and playoffs for a playoff game,
+ * which the link opens on (`scope`), so the game's figure is always part of the line beside it.
  *
  * THE WHOLE SEASON, NOT THE GAME. Expected comes from every other umpire's takes that season, and
  * the season line is the same arithmetic summed over the umpire's games, so a game's −7.3 adds up
@@ -40,15 +44,18 @@ export function useGameZone(game: WpblGame, games: readonly WpblGame[], details:
         const schedule = [...games]
         const ids = new Set(gamesInSeason(schedule, season).map(g => g.id))
         const umps = engine.plateUmpireMap(crews.filter(d => ids.has(d.game_id)))
-        const zone = engine.umpireSeason(inSeason(plays, schedule, season), schedule, umps)
+        const scope: SeasonScope = isPostseasonGame(game) ? 'all' : 'regular'
+        const zone = engine.umpireSeason(inSeason(plays, schedule, season), schedule, umps, scope)
         const one = engine.umpireGame(zone.scored, game.id)
         const line = one && zone.lines.find(l => l.umpire === one.umpire)
-        setRead({ id: game.id, zone: one && line ? { state: 'ready', game: one, season: line } : { state: 'failed' } })
+        setRead({ id: game.id, zone: one && line ? { state: 'ready', game: one, season: line, scope } : { state: 'failed' } })
       } catch {
         if (!cancelled) setRead({ id: game.id, zone: { state: 'failed' } })
       }
     })()
     return () => { cancelled = true }
+  // `game` itself is read only for its id and whether it is a playoff game, neither of which changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, season, games, game.id])
 
   if (!shown) return { state: 'none' }

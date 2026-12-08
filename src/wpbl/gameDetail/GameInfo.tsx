@@ -31,7 +31,7 @@ function zoneFacts(zone: Exclude<GameZone, { state: 'none' }>): { label: string;
       label: 'Plate umpire',
       // A link only where the board lists them: one game is not on it (UMPIRE_MIN_GAMES).
       value: s.games >= UMPIRE_MIN_GAMES
-        ? <Box component="a" {...linkTo(UMPIRES_PATH)} sx={{ ...UNSTYLED_LINK, textDecoration: 'underline' }}>{season}</Box>
+        ? <Box component="a" {...linkTo(zone.scope === 'all' ? `${UMPIRES_PATH}&games=all` : UMPIRES_PATH)} sx={{ ...UNSTYLED_LINK, textDecoration: 'underline' }}>{season}</Box>
         : season,
     },
   ]

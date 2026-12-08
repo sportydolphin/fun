@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { umpireTakes, umpireLines, plateUmpireMap, scoreTakes, umpireGame, teamFavor, type UmpirePlay } from '../derive/umpires'
+import { umpireTakes, umpireLines, umpireSeason, plateUmpireMap, scoreTakes, umpireGame, teamFavor, type UmpirePlay } from '../derive/umpires'
 
 let n = 0
 const pa = (game: string, seq: string, event: string | null = null, pitcher = 'p1', batter = `b${n++ % 7}`): UmpirePlay => ({
@@ -150,5 +150,51 @@ describe('plateUmpireMap', () => {
     expect([...plateUmpireMap([
       { game_id: 'g1', ump_home: ' Kate Hart ' }, { game_id: 'g2', ump_home: null }, { game_id: 'g3', ump_home: '  ' },
     ])]).toEqual([['g1', 'Kate Hart']])
+  })
+})
+
+describe('umpireSeason by slice', () => {
+  // Six games, two of them playoff games. Each umpire works a regular season game and a playoff
+  // game or two regular season ones, so every slice leaves somebody out.
+  const games = [
+    { id: 'r1', game_type: 'regular' }, { id: 'r2', game_type: 'regular' }, { id: 'r3', game_type: 'regular' },
+    { id: 'r4', game_type: 'regular' }, { id: 'p1', game_type: 'postseason' }, { id: 'p2', game_type: 'postseason' },
+  ].map(g => ({
+    ...g, status: 'final', counts_in_standings: g.game_type === 'regular', home_team_id: 'H', away_team_id: 'A',
+    home_score: 3, away_score: 2,
+  })) as unknown as Parameters<typeof umpireSeason>[1]
+  const umps = new Map([['r1', 'Ann'], ['p1', 'Ann'], ['r2', 'Bea'], ['p2', 'Bea'], ['r3', 'Cal'], ['r4', 'Cal']])
+  let seq = 0
+  const plays = games.flatMap(g => Array.from({ length: 40 }, (_, i) => ({
+    game_id: g.id, sequence: seq++, inning: 1 + Math.floor(i / 6), half: i % 2 ? 'bottom' : 'top', team_id: i % 2 ? 'H' : 'A',
+    batter_id: `b${i % 9}`, batter_name: null, pitcher_id: i % 2 ? 'pa' : 'ph', pitcher_name: null,
+    outs: i % 3, first_base: null, second_base: null, third_base: null,
+    event_type: i % 4 === 0 ? 'walk' : 'strikeout', runs_scored: 0, narrative: null,
+    pitch_sequence: (g.id === 'r1' || g.id === 'p2') ? 'KBKBC' : 'BKBBKS',
+  }))) as unknown as Parameters<typeof umpireSeason>[0]
+
+  it('sums only the slice, against expected rates from every game', () => {
+    const both = umpireSeason(plays, games, umps, 'all')
+    const regular = umpireSeason(plays, games, umps, 'regular')
+    const post = umpireSeason(plays, games, umps, 'postseason')
+    expect(new Set(regular.scored.map(t => t.gameId))).toEqual(new Set(['r1', 'r2', 'r3', 'r4']))
+    expect(new Set(post.scored.map(t => t.gameId))).toEqual(new Set(['p1', 'p2']))
+    // The same take, the same expected rate, whichever slice it is summed in.
+    const exp = (s: typeof both) => s.scored.filter(t => t.gameId === 'r1').map(t => t.expected)
+    expect(exp(regular)).toEqual(exp(both))
+    expect(regular.lines.find(l => l.umpire === 'Ann')!.games).toBe(1)
+    expect(both.lines.find(l => l.umpire === 'Ann')!.games).toBe(2)
+    expect(post.lines.map(l => l.umpire).sort()).toEqual(['Ann', 'Bea'])
+  })
+
+  it("adds a game's figure up to its umpire's line under any slice that holds it", () => {
+    for (const scope of ['regular', 'postseason', 'all'] as const) {
+      const zone = umpireSeason(plays, games, umps, scope)
+      for (const line of zone.lines) {
+        const ids = [...new Set(zone.scored.filter(t => t.umpire === line.umpire).map(t => t.gameId))]
+        const sum = ids.reduce((a, id) => a + umpireGame(zone.scored, id)!.aboveExpected, 0)
+        expect(sum).toBeCloseTo(line.aboveExpected, 9)
+      }
+    }
   })
 })

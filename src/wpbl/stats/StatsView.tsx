@@ -41,7 +41,7 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, viewHead, viewsFor, sideOn, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
+import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
@@ -192,8 +192,9 @@ export default function WpblStatsView({
   // values are fit to one season's league. There the cut keeps every row, `games` is the whole
   // schedule, and the qualifying bar (wpblQualifiers, which scales with the games) is a career's.
   // The stored seasons are one year each, so every season is summed from the box-score lines.
-  const boardTakesAll = side !== 'overall'
-    && (source === 'season' || source === 'leaders' || source === 'bests' || source === 'find' || source === 'charts')
+  // Which boards take it, the slice and the cut is one table (axes.ts, `BOARD_CONTROLS`).
+  const controls = controlsOn(source, mode, side)
+  const boardTakesAll = controls.allSeasons
   const { season, all: everySeason, current, seasons, pick: pickSeason, cut, seasonGames: games } =
     useWpblSeason(allGames, { all: boardTakesAll })
   const multiSeason = seasons.length > 1
@@ -322,10 +323,10 @@ export default function WpblStatsView({
    */
   const [scope, setScope] = useState<SeasonScope>(() => fromUrl.games ?? 'regular')
   // EACH PLAYER'S LAST N GAMES (derive/recent.ts), a further cut of the regular season. Held apart
-  // from `scope` because only the Players and Leaders boards on Hitting and Pitching take it; every
-  // other board keeps the regular season under it, and the chip says so by going dim.
+  // from `scope` because only the Players and Leaders boards on Hitting and Pitching take it
+  // (`BOARD_CONTROLS`); every other board keeps the regular season under it.
   const [recent, setRecent] = useState<RecentGames | null>(() => fromUrl.recent ?? null)
-  const recentOkHere = mode === 'players' && (side === 'hitting' || side === 'pitching') && (source === 'season' || source === 'leaders')
+  const recentOkHere = controls.recent
   const recentN = recent != null && recentOkHere ? recent : null
   /** The one control's value and its setter: a cut, or a season slice. */
   const slice: SeasonScope | `last${RecentGames}` = recentN != null ? `last${recentN}` : scope
@@ -382,9 +383,8 @@ export default function WpblStatsView({
   const rosterMoves = useWpblRosterMoves(rosterOffered)
   const rosterMap = useMemo(() => (rosterMoves ? rosterStatuses(rosterMoves, rosterNow) : null), [rosterMoves, rosterNow])
   // The Charts board's Qualified and team chips. Their own state, not `qualified` and `teamId`:
-  // a chart's team is a highlight over the whole league rather than a filter on the rows, and the
-  // chart's bar is the regular season's whatever slice the tables show. Read from the address only
-  // when it names Charts, where the writer below puts them.
+  // a chart's team is a highlight over the whole league rather than a filter on the rows. Read from
+  // the address only when it names Charts, where the writer below puts them.
   const chartsLink = fromUrl.source === 'charts'
   const [chartsEveryone, setChartsEveryone] = useState(() => chartsLink && !!fromUrl.everyone)
   const [chartsClub, setChartsClub] = useState<string | null>(() => (chartsLink ? fromUrl.team ?? null : null))
@@ -647,27 +647,29 @@ export default function WpblStatsView({
       ? { batting: withPlayCounts(l.batting, counts, 'batting', null), pitching: withPlayCounts(l.pitching, counts, 'pitching', null) }
       : l
   }, [stored, lines.batting, lines.pitching, games, scope, counts])
-  // The Charts board plots the regular season whatever slice the tables show: a dot's place is a
-  // season rate, and a playoff series is four teams' best arms against each other. From the stored
-  // rows when current, like everything above, so the board reads nothing the tables have not.
+  // The Charts board plots the slice the bar shows, as the tables do (Dec 7, 2026; it was the
+  // regular season whatever the chips said, under chips drawn disabled). It opens on the regular
+  // season like every board, and its qualifying bar follows the slice, so a playoff chart is not
+  // one dot per pitcher who threw an inning. From the stored rows when current, like everything
+  // above, so the board reads nothing the tables have not.
   // On the lines path the play-log counts (Whiff% for Strike% vs Whiff%) are laid on as the tables
-  // lay them, over the regular season; until the plays land those dots are simply not drawn.
+  // lay them, over the same slice; until the plays land those dots are simply not drawn.
   const chartCounts = useMemo(
-    () => (source !== 'charts' || stored || !rvPlays?.length ? null : playCountsBy(rvPlays, games, 'regular')),
-    [source, stored, rvPlays, games])
+    () => (source !== 'charts' || stored || !rvPlays?.length ? null : playCountsBy(rvPlays, games, scope)),
+    [source, stored, rvPlays, games, scope])
   const chartInputs = useMemo<ChartInputs | null>(() => {
     if (source !== 'charts' || (!stored && !linesIn)) return null
-    if (stored) return { batting: stored.batting('regular'), pitching: stored.pitching('regular'), league: stored.league('regular'), fWeights }
+    if (stored) return { batting: stored.batting(scope), pitching: stored.pitching(scope), league: stored.league(scope), fWeights }
     const lay = <T extends WpblBattingTotals | WpblPitchingTotals>(t: T, side: 'batting' | 'pitching', id: string | null) =>
       (chartCounts ? withPlayCounts(t, chartCounts, side, id) : t)
-    const league = leagueLine(lines.batting, lines.pitching, games, 'regular')
+    const league = leagueLine(lines.batting, lines.pitching, games, scope)
     return {
-      batting: aggregateBatting(players, lines.batting, games, 'regular').map(s => ({ ...s, totals: lay(s.totals, 'batting', s.player.id) })),
-      pitching: aggregatePitching(players, lines.pitching, games, 'regular').map(s => ({ ...s, totals: lay(s.totals, 'pitching', s.player.id) })),
+      batting: aggregateBatting(players, lines.batting, games, scope).map(s => ({ ...s, totals: lay(s.totals, 'batting', s.player.id) })),
+      pitching: aggregatePitching(players, lines.pitching, games, scope).map(s => ({ ...s, totals: lay(s.totals, 'pitching', s.player.id) })),
       league: { batting: lay(league.batting, 'batting', null), pitching: lay(league.pitching, 'pitching', null) },
       fWeights,
     }
-  }, [source, stored, linesIn, players, lines, games, fWeights, chartCounts])
+  }, [source, stored, linesIn, players, lines, games, fWeights, chartCounts, scope])
 
   // The hitting and pitching columns, the league-relative ones included (OPS+, wOBA, wRC+, ERA+,
   // FIP and the reader's K and HR rates), are built in statColumns.ts, where the search box builds
@@ -1106,21 +1108,17 @@ export default function WpblStatsView({
   // Scope counts as a filter on a phone, where it lives in the sheet: the dot is the only
   // thing saying a board is not showing the whole regular season, and a reader who set
   // Playoffs on one board and came back to it later has no other way to find out.
-  // Bests and Find take only the season slice; the team chip and the qualified toggle do not
-  // reach either (neither has a per-player population to cut or a rate to gate, and Find has a
-  // team picker of its own), so counting them here would light the dot on a board where nothing
-  // had been filtered.
+  // Only what the board takes counts (`BOARD_CONTROLS`): a slice left on Playoffs elsewhere does
+  // not light the dot on a board that counts one fixed slice, and the team and the qualifying bar
+  // only on the board that draws them.
   // A past year is a filter too, and on every board: the dot is what says this is not this season.
-  // Overall has neither a qualifier nor a season slice, so neither can be "set" there.
   const overall = side === 'overall'
-  const filtersSet = season !== current || (source === 'season'
-    ? teamId !== null || posOn !== null || rosterOn !== null || recentN != null || (!overall && (qualified !== qual.active || scope !== 'regular'))
-    : (!overall && scope !== 'regular') || recentN != null)
-  // Whether the phone's sheet has a Filter tab: the team and the qualifying bar on Players, the
-  // year once there is more than one, and the season slice wherever it does something (see the
-  // chips below) once there is a postseason.
-  const canFilter = (source === 'season' && mode === 'players') || multiSeason
-    || ((source === 'leaders' || source === 'season' || source === 'bests' || source === 'find') && hasPostseason && !overall) || recentOkHere
+  const filtersSet = season !== current || recentN != null || (controls.slice === 'pick' && scope !== 'regular')
+    || (controls.filters && (teamId !== null || posOn !== null || rosterOn !== null || (controls.qualified && qualified !== qual.active)))
+  // Whether the phone's sheet has a Filter tab: the team and the qualifying bar where the board has
+  // them, the year once there is more than one, and the season slice or the cut wherever they do
+  // something, the slice once there is a postseason.
+  const canFilter = controls.filters || multiSeason || (controls.slice === 'pick' && hasPostseason) || recentOkHere
   // FIND'S FILTERS GO IN ITS QUESTION CARD ON A PHONE. The bar held nothing else on Find there (its
   // side switch is the card's), so the trigger stood alone on a row of its own above the card.
   const findFilters = isNarrow && source === 'find' && canFilter
@@ -1332,11 +1330,11 @@ export default function WpblStatsView({
         analysisBoards={analysisBoards} source={source} isNarrow={isNarrow} stuckMarkRef={stuckMarkRef}
         barRef={barRef} barStuck={barStuck} mode={mode} side={side} pickSide={pickSide} hasViews={hasViews}
         view={view} switchView={switchView} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
-        activeCol={activeCol} filtersSet={filtersSet} hasPostseason={hasPostseason} overall={overall}
-        scope={slice} setScope={pickSlice} recentOk={recentOkHere} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
+        activeCol={activeCol} filtersSet={filtersSet} hasPostseason={hasPostseason} controls={controls}
+        scope={slice} setScope={pickSlice} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
         qualified={qualified} toggleQualified={toggleQualified} pos={posOn} posChoices={posChoices} filterPos={filterPos}
         roster={rosterControl}
-        allSeasons={boardTakesAll} multiSeason={multiSeason} />
+        multiSeason={multiSeason} />
 
       {/* ON A PHONE THE POSITION SAYS SO ABOVE THE TABLE: its picker is in the Filters sheet, and a
           board of four catchers with nothing on screen saying why reads as a board missing players.
@@ -1401,11 +1399,12 @@ export default function WpblStatsView({
             <FilterBody teams={teamChips} teamId={teamId} onTeam={filterTeam} pos={posOn} posChoices={posChoices} onPos={filterPos}
               roster={rosterControl}
               qualified={qualified} onQualified={toggleQualified}
-              scope={(hasPostseason || recentOkHere) && !overall ? slice : null} onScope={pickSlice}
+              scope={(hasPostseason || recentOkHere) && controls.slice === 'pick' ? slice : null} onScope={pickSlice}
+              fixedScope={hasPostseason && controls.slice !== 'pick' ? SLICE_LABEL[controls.slice] : null}
               hasPostseason={hasPostseason} recentOk={recentOkHere}
               season={multiSeason ? (everySeason ? 'all' : season) : null} seasons={seasons} onSeason={pickSeason}
               offerAll={boardTakesAll}
-              showWho={source === 'season' && mode === 'players'} showQualified={!overall}
+              showWho={controls.filters} showQualified={controls.qualified}
               bar={qual.active ? qualBar : null} />
           ) : null}
           filtersSet={filtersSet} />

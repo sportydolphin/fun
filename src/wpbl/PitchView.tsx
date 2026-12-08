@@ -13,6 +13,7 @@ import { wpblAccentFg } from './constants'
 import { SectionCard, LeaderRow, leaderPlaces, CARD_BORDER } from './ui'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 import { wpblQualifiers } from './stats'
+import type { SeasonScope } from './season'
 import { typePx } from '../ui/scale'
 import { InfoDot } from '../ui/InfoDot'
 import { useWpblSeason } from './SeasonContext'
@@ -224,7 +225,7 @@ function RateBoard({ title, explain, qualifier, rows, valueOf, subOf, league, ac
   )
 }
 
-export default function WpblPitchView({ side, teams, games, trackedVisible, onOpenPlayer }: {
+export default function WpblPitchView({ side, teams, games, scope = 'regular', trackedVisible, onOpenPlayer }: {
   // Which half of the game to show. Owned by the Stats bar above, exactly as Tracked takes it,
   // so switching Hitting/Pitching up there carries through instead of being asked twice.
   side: 'hitting' | 'pitching'
@@ -232,6 +233,8 @@ export default function WpblPitchView({ side, teams, games, trackedVisible, onOp
   // Required, not convenience: the aggregation cannot tell a postseason plate appearance from a
   // regular-season one without the schedule. See aggregatePitchCodes.
   games: WpblGame[]
+  /** The bar's season slice: the plays and the qualifying bar both follow it, as the tables' do. */
+  scope?: SeasonScope
   /** Whether the Tracked board is currently offered on the bar above. The footnote points
    *  readers there for velocity and spin, and must not point at a chip that is not there:
    *  Tracked hides itself while the league has published radar for barely any games. */
@@ -262,11 +265,11 @@ export default function WpblPitchView({ side, teams, games, trackedVisible, onOp
   }, [season])
 
   const board: PitchBoard | null = useMemo(
-    () => (plays ? aggregatePitchCodes(plays, players, games) : null), [plays, players, games])
+    () => (plays ? aggregatePitchCodes(plays, players, games, scope) : null), [plays, players, games, scope])
 
   // Same bar the season table uses, restated in pitches: a hitter who qualifies there should
   // qualify here, so the two boards do not disagree about who counts as a regular.
-  const qual = useMemo(() => wpblQualifiers(teams, games), [teams, games])
+  const qual = useMemo(() => wpblQualifiers(teams, games, scope), [teams, games, scope])
   const mins = useMemo(() => pitchQualifiers(qual.active ? qual.teamGames : 0), [qual])
 
   // Readable on both themes: these boards use it for the ranked value, which is text.
@@ -331,7 +334,7 @@ export default function WpblPitchView({ side, teams, games, trackedVisible, onOp
               </Typography>
               <InfoDot text={[
                 `Counted from the play-by-play, one code per pitch: what each pitch did, not how fast it was.${trackedVisible ? ' Velocity and spin are on Tracked.' : ''}`,
-                'Regular season only.',
+                scope === 'postseason' ? 'Playoffs only.' : scope === 'all' ? 'Regular season and playoffs.' : 'Regular season only.',
                 ...(league.counts.unknown > 0 ? [`${league.counts.unknown} pitches with an unrecognized code are left out of the rates.`] : []),
               ]} />
             </Box>

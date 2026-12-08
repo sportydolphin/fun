@@ -162,7 +162,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
     </Box>
   ) : source === 'pitches' ? (
     <Suspense fallback={<SubViewFallback />}>
-      <WpblPitchView side={boardSide} teams={teams} games={games} trackedVisible={trackedOffered} onOpenPlayer={onOpenPlayer} />
+      <WpblPitchView side={boardSide} teams={teams} games={games} scope={scope} trackedVisible={trackedOffered} onOpenPlayer={onOpenPlayer} />
     </Suspense>
   ) : source === 'charts' ? (
     charts == null ? <SubViewFallback /> : (
@@ -170,7 +170,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
       // beside a band of empty page on either side.
       <Box sx={fullBleedSx}>
       <Suspense fallback={<SubViewFallback />}>
-        <WpblChartsView side={boardSide} teams={teams} players={players} games={games}
+        <WpblChartsView side={boardSide} teams={teams} players={players} games={games} scope={scope}
           batting={charts.batting} pitching={charts.pitching} league={charts.league}
           fWeights={charts.fWeights} {...chartFilters} onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam} />
       </Suspense>
@@ -180,7 +180,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
     // Full-bleed for the same 8px reason as Run value below; the board caps its own column.
     <Box sx={fullBleedSx}>
       <Suspense fallback={<SubViewFallback />}>
-        <WpblUmpiresView games={games} teams={teams} />
+        <WpblUmpiresView games={games} teams={teams} scope={scope} />
       </Suspense>
     </Box>
   ) : source === 'draft' ? (
