@@ -34,6 +34,7 @@ import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
 import { ICON_SIZE, TYPE_SCALE, TextGhost } from '../ui/card'
 import { chromePx } from '../ui/scale'
 import { ordinal } from '../lib/format'
+import { PickTarget } from '../ui/pickMorph'
 
 // A team's page: header + record, results, season batting/pitching totals, top hitters /
 // pitchers, and a roster with inline stats. Self-contained: fetches its own roster + box-score
@@ -795,12 +796,17 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
       }}>
        <Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <TeamBadge team={team} size={52} />
+        {/* Where a team picked in the search lands, its row's badge and name morphing into these. */}
+        <PickTarget part="badge" id={`team-${team.id}`}><TeamBadge team={team} size={52} /></PickTarget>
         <Box sx={{ minWidth: 0 }}>
           {/* The page's heading. A selected team replaces the Teams grid, which is why that
               grid's own h1 is not also on screen; this drops to a plain div if a player or
               game modal opens over it. See PageHeading.tsx. */}
-          <Typography component={headingTag} sx={{ fontSize: TYPE_SCALE.display, fontWeight: 900, lineHeight: 1.1, m: 0 }}>{wpblFullName(team)}</Typography>
+          <Typography component={headingTag} sx={{ fontSize: TYPE_SCALE.display, fontWeight: 900, lineHeight: 1.1, m: 0 }}>
+            {/* Inline-block, so the box is the letters' and never splits across lines, which a view
+                transition cannot capture. */}
+            <PickTarget part="name" id={`team-${team.id}`}><span style={{ display: 'inline-block' }}>{wpblFullName(team)}</span></PickTarget>
+          </Typography>
           <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{recordText}</Typography>
         </Box>
         </Box>

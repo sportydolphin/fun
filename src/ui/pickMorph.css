@@ -1,0 +1,55 @@
+/* A search pick opens from its row (src/ui/pickMorph.tsx).
+
+   HERE, NOT IN styles.css, which is inlined into index.html, where every byte arrives before the
+   first paint and is held to a budget (.size-limit.js). None of this matters before the search box
+   has opened, so it rides in with the box's own chunk (CommandPalette.tsx imports it).
+
+   Every rule keys on the 'search-pick' transition type or on a class React gives only under it, so
+   no other navigation moves. The root does not crossfade: the toolbar is the same on both sides,
+   and the page area has its own, shorter one.
+
+   The reduced-motion rules in styles.css match `*`, which does not reach a view transition's
+   pseudo-elements, so they are stopped here too. A pick under reduced motion starts no view
+   transition at all (`canMorph`); this is the net under that. */
+:root:active-view-transition-type(search-pick)::view-transition-old(root),
+:root:active-view-transition-type(search-pick)::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.pick-morph) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(.pick-morph),
+::view-transition-new(.pick-morph) {
+  animation-duration: 280ms;
+}
+::view-transition-group(.pick-page),
+::view-transition-old(.pick-page),
+::view-transition-new(.pick-page) {
+  animation-duration: 160ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-image-pair(*) {
+    animation: none !important;
+  }
+}
+[data-reduce-motion="1"]::view-transition-group(*),
+[data-reduce-motion="1"]::view-transition-old(*),
+[data-reduce-motion="1"]::view-transition-new(*),
+[data-reduce-motion="1"]::view-transition-image-pair(*) {
+  animation: none !important;
+}
+/* The ghost of a picked row, above the closing box. It fades on its own when its page is slow. */
+.pick-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 1350;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.pick-ghost[data-fading] {
+  opacity: 0;
+}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useMediaQuery } from '@mui/material'
 import { useSwipeNav } from '../AccessibilityContext'
 import { anyShellOpen } from './ModalShell'
+import { pickCut } from './pickMorph'
 
 // Finger-tracking tab pager for touch devices. The active view and, during a drag, the
 // one neighbor in the drag direction translate 1:1 with the finger; releasing past a
@@ -181,7 +182,11 @@ export default function SwipeableViews({ index, panels, onIndexChange, minHeight
   // twice: once with the old tab still in flow (handed the new props, so it re-rendered in full)
   // and again, nested in the commit, to swap in the new one. Set during render, React reruns only
   // this component before its children, so they render once.
-  if (!pagerOn && activeIndex !== index) setActiveIndex(index)
+  // A SEARCH PICK CUTS TO ITS PANE the same way, in the pick's own render: its badge and name morph
+  // into the page's header (src/ui/pickMorph.tsx), which React pairs only when the header mounts in
+  // the pick's transition and on screen. A slide parks the pane a screen to the side, and catching up
+  // in an effect mounts it in a later commit, outside the transition.
+  if ((!pagerOn || pickCut()) && activeIndex !== index) setActiveIndex(index)
   // The pane sliding in: a swipe's neighbor (activeIndex ± 1) or a tap's target (any index,
   // still shown one screen over so a far jump travels the same short distance as a near one).
   const [incoming, setIncoming] = useState(-1)

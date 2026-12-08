@@ -44,6 +44,7 @@ import { jerseyQuery } from './wpbl/playerSearch'
 import { defaultSectionPath } from './lib/defaultSection'
 import { track, EVENTS } from './lib/analytics'
 import { AppErrorBoundary } from './AppErrorBoundary'
+import { PickGhost, PickPage } from './ui/pickMorph'
 import { usernameValidationMsg, isUsernameTaken, generateUniqueUsername } from './lib/usernames'
 import { setDeactivationHandler, resetActiveCache } from './lib/userActive'
 
@@ -1605,6 +1606,9 @@ function AppInner() {
             sections already hold themselves this tall. */}
         {/* Not under WPBL's Teams board above a phone, which is four rows and draws its skeleton at
             that height (src/wpbl/stats/layout.ts, useShortStatsPage). */}
+        {/* The page area, which crossfades when a search pick opens a page (src/ui/pickMorph.tsx),
+            and does nothing on any other navigation. */}
+        <PickPage>
         <Box sx={{ p: 2, minHeight: '100dvh', 'html[data-stats-short] &': { '@media (min-width: 600px)': { minHeight: 0 } } }}>
           {/* The page area's own boundary, under the toolbar: a crash here keeps the toolbar and
               its section switch working, and moving to another path clears it. */}
@@ -1834,6 +1838,7 @@ function AppInner() {
           )}
           </AppErrorBoundary>
         </Box>
+        </PickPage>
 
         {/* On mobile WPBL the footer rides inside each swipeable tab pane (WpblApp's
             renderFooter) so it doesn't reflow when tabs of different heights swap, and on mobile
@@ -1897,6 +1902,8 @@ function AppInner() {
         </Suspense>
       )}
 
+      {/* Outside the box, which is closing by the time its picked row has to morph. */}
+      <PickGhost />
       {paletteMounted && (
         <Suspense fallback={null}>
           <PaletteHost open={paletteOpen} onClose={closePalette} section={searchSection}

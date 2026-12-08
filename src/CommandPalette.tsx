@@ -20,12 +20,14 @@ import { chromePx, typePx } from './ui/scale'
 import { ACCENT_EDGE, ICON_SIZE, TYPE_SCALE } from './ui/card'
 import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
+import { canMorph, pickTransition } from './ui/pickMorph'
+import './ui/pickMorph.css'
 import { VISUALLY_HIDDEN } from './ui/heading'
 import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } from './SearchPreviewPane'
 import { CHIPS_SX, QuestionChipsBar, type ChipPick } from './ui/searchChipsBar'
 import { boxTopHref, type ChipReading } from './searchChips'
 import { CURRENT_SEASON } from './mlb/constants'
-import { WPBL_NAV, WPBL_AWARDS_PATH, wpblAskPath, wpblPathFor } from './wpbl/routes'
+import { WPBL_NAV, WPBL_AWARDS_PATH, WPBL_GAMES_BASE, WPBL_PLAYERS_BASE, wpblAskPath, wpblPathFor } from './wpbl/routes'
 import { askFromLeader, askSlugFor } from './wpbl/ask'
 import { WPBL_FINDER_CLUBS } from './wpbl/finderLink'
 import { WPBL_FOOTER_PAGES } from './wpbl/morePages'
@@ -650,15 +652,34 @@ const peekSpan = (p: LeaderPeek | undefined): string | null =>
 
 /** A row that opens in place on a plain click but is a real link for a new tab: a player row,
  *  whose section opens the player itself, with the year typed and Recent, rather than by address. */
-const tabLink = (href: string, open: () => void) => ({
+const tabLink = (href: string, open: (row: Element) => void) => ({
   component: 'a' as const,
   href,
   onClick: (e: React.MouseEvent) => {
     if (isModified(e)) return
     e.preventDefault()
-    open()
+    open(e.currentTarget)
   },
 })
+
+/** Kinds that open a player or a game, which stay as they are: on a phone they rise in a sheet, whose
+ *  own slide a crossfade under it would fight. */
+const STILL_KINDS = new Set<PickKind>(['game', 'other_section', 'context'])
+
+/**
+ * How a WPBL pick moves (src/ui/pickMorph.tsx), or null for one that opens as it always has.
+ * A team row morphs from its badge and name into the team page; a question, a board or Find
+ * crossfades the page area. MLB is left alone: it is being retired.
+ */
+function pickMotion(item: Item, section: 'wpbl' | 'mlb'): { to: string | null; team: string | null } | null {
+  if (section !== 'wpbl' || item.kind === 'example' || !canMorph()) return null
+  if (item.href) {
+    const path = item.href.split(/[?#]/)[0]
+    if (STILL_KINDS.has(item.kind) || path.startsWith(`${WPBL_PLAYERS_BASE}/`) || path.startsWith(`${WPBL_GAMES_BASE}/`)) return null
+    return { to: item.href, team: null }
+  }
+  return item.rowKey?.startsWith('team-') ? { to: null, team: item.rowKey } : null
+}
 
 // A PLAYER IN A GAME UNDER WAY says so on the answer line ("At bat · Bottom 6, 1-2"), in Recent and
 // the suggestions as well as in the results: mid-game, where they are is the quick look a name is for.
@@ -1996,7 +2017,7 @@ export default function CommandPalette({ open, onClose, section, results: result
 
   /** The one place a pick is counted, by click or by Enter alike. `rank` is the row's place in the
    *  whole list, counting from 0, which is how far the reader had to look. */
-  const pick = (item: Item) => {
+  const pick = (item: Item, open: () => void = item.onOpen) => {
     const typed = text.trim().length
     track(EVENTS.COMMAND_PALETTE_PICKED, {
       section, kind: item.kind, rank: flat.indexOf(item), typed,
@@ -2027,10 +2048,21 @@ export default function CommandPalette({ open, onClose, section, results: result
     else if (item.rowKey) recordRowPick(section, item.rowKey)
     pickedRef.current = true
     onClose()
-    item.onOpen()
+    open()
   }
 
-  const activate = (item: Item) => {
+  const activate = (item: Item, row: Element | null = null) => {
+    // A PICK THAT MOVES goes the same way, the box closing first, with the page built in a transition
+    // typed as a pick and, for a team, a copy of the row left behind to morph into its header.
+    const motion = pickMotion(item, section)
+    if (motion) {
+      pick(item, () => {
+        if (motion.to) item.onOpen()
+        const to = motion.to
+        pickTransition(to ? () => navigate(to) : item.onOpen, motion.team ? { row, id: motion.team } : null)
+      })
+      return
+    }
     pick(item)
     // THE BOX CLOSES FIRST, THE PAGE RENDERS BEHIND IT. Navigated in the pick's own task, a game sheet
     // was built before the close could paint, which held the box on screen frozen for about 370ms on
@@ -2053,7 +2085,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     if (performance.now() - at > ENTER_WAIT_MS) { enterWhenFresh.current = null; return }
     if (!item || item.stale || !answered || behind) return
     enterWhenFresh.current = null
-    activateRef.current(item)
+    activateRef.current(item, listRef.current?.querySelector(`#cmdk-opt-${current}`) ?? null)
   }, [flat, current, answered, behind])
 
   // Said once to a screen reader through the status line, and to everyone as the button's title.
@@ -2095,7 +2127,7 @@ export default function CommandPalette({ open, onClose, section, results: result
     else if (e.key === 'Enter' && flat[current] && (answered || !typedText || carrying || (!holding && !!flat[current].closest))) {
       e.preventDefault()
       if (flat[current].stale || behind) enterWhenFresh.current = performance.now()
-      else activate(flat[current])
+      else activate(flat[current], listRef.current?.querySelector(`#cmdk-opt-${current}`) ?? null)
     }
     // TAB COMPLETES: the lit row's name goes into the box, so "whit" Tab is "Kelsie Whitmore" and the
     // reader can go on to type " avg" or " game log" after it. Only while something is typed, and
@@ -2284,9 +2316,14 @@ export default function CommandPalette({ open, onClose, section, results: result
                 index += 1
                 const i = index
                 const selected = i === current
-                const link = item.href && item.kind !== 'example'
-                  ? linkTo(item.href, plain => { if (plain) pick(item) })
-                  : item.tabHref ? tabLink(item.tabHref, () => pick(item)) : null
+                const plainLink = item.href && item.kind !== 'example' ? linkTo(item.href, plain => { if (plain) pick(item) }) : null
+                // A click on a pick that moves opens the way Enter does; any other keeps the link's own.
+                const link = plainLink
+                  ? { ...plainLink, onClick: (e: React.MouseEvent) => {
+                    if (!isModified(e) && pickMotion(item, section)) { e.preventDefault(); activate(item, e.currentTarget); return }
+                    plainLink.onClick(e)
+                  } }
+                  : item.tabHref ? tabLink(item.tabHref, el => activate(item, el)) : null
                 // PLAIN ELEMENTS, STYLED BY THE LIST (ROW_SX). Each row was a ListItemButton holding
                 // four sx objects, and since every key changes the bold letters on every row, all of
                 // them re-ran MUI's style pipeline on every keystroke: the most time a profile of
@@ -2307,13 +2344,13 @@ export default function CommandPalette({ open, onClose, section, results: result
                     className={`${selected ? 'cmdk-row Mui-selected' : 'cmdk-row'}${card ? ' cmdk-top' : ''}${item.span ? ' cmdk-span' : ''}`}
                     tabIndex={-1}
                     onMouseMove={() => { if (!selected) choose(i) }}
-                    {...(link ? { href: link.href, onClick: link.onClick } : { onClick: () => pick(item) })}
+                    {...(link ? { href: link.href, onClick: link.onClick } : { onClick: (e: React.MouseEvent) => activate(item, e.currentTarget) })}
                   >
                     {item.avatar
-                      ? <SearchAvatar avatar={item.avatar} size={32} />
+                      ? <SearchAvatar avatar={item.avatar} size={32} pick />
                       : <div className="cmdk-icon">{item.icon}</div>}
                     <div className="cmdk-text">
-                      <p className={item.highlight ? 'cmdk-title cmdk-title-light' : 'cmdk-title'}>
+                      <p className={item.highlight ? 'cmdk-title cmdk-title-light' : 'cmdk-title'} data-pick-name="">
                         {item.shortTitle ?? (item.highlight ? <Highlighted text={item.title} query={item.highlight} /> : item.title)}
                       </p>
                       {/* THE ANSWER ON A LINE OF ITS OWN, in the accent: it is what the row is for, and in
