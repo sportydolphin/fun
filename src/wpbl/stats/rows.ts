@@ -63,9 +63,9 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   pos: PositionFilter | null
   /** Double plays per team in this scope, null until they are to hand. */
   teamDp: Map<string, number> | null
-  /** Runners thrown out per catcher, regular season, null until they are to hand. */
+  /** Runners caught stealing per catcher in this scope, null until they are to hand. */
   armCs: Map<string, number> | null
-  /** Outs played at each position per player, regular season, null until they are to hand. */
+  /** Outs played at each position per player in this scope, null until they are to hand. */
   fieldOutsBy?: Map<string, Partial<Record<FieldPosition, number>>> | null
   /** The 2027 roster filter and every player's status. A filter with no statuses yet lists nobody:
    *  StatsView draws the board's loading state until they land, so that is never on screen. */
@@ -182,10 +182,10 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
       : side === 'fielding'
       ? aggregateFielding(players, fielding ?? [], lines.batting, lines.pitching, games, scope).map(s => {
         const sba = steals().byPlayer.get(s.player.id)
-        // Throw-outs come from the WAR engine, which is regular season only.
-        const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
-        const fieldOuts = scope === 'regular' && fieldOutsBy ? outsAt(fieldOutsBy.get(s.player.id), pos) : null
-        const v = scope === 'regular' ? valueBy?.get(s.player.id) : undefined
+        // Caught stealing, innings and CERA come from the WAR engine, over the same slice.
+        const cs = armCs?.get(s.player.id) ?? (armCs ? 0 : null)
+        const fieldOuts = fieldOutsBy ? outsAt(fieldOutsBy.get(s.player.id), pos) : null
+        const v = valueBy?.get(s.player.id)
         const totals = { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, fieldOuts }
         return { player: s.player, totals: totals as Totals, qualified: s.totals.g >= qual.minG }
       })

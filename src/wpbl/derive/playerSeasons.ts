@@ -25,7 +25,7 @@ import {
   type FipWeights, type WpblBatSeason, type WpblBattingCounts, type WpblBattingTotals, type WpblPitSeason,
   type WpblPitchingCounts, type WpblPitchingTotals,
 } from '../stats'
-import { playerValueSeasons, type PlayerValueSeason, type WpblValueTotals } from './playerValue'
+import { addValueTotals, playerValueSeasons, type PlayerValueSeason, type WpblValueTotals } from './playerValue'
 import { buildPositionIndex, type PrimaryPosition } from '../positions'
 import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { fipWeights, wobaWeights, type WobaWeights } from './linearWeights'
@@ -37,7 +37,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunVa
 /** Bumped whenever what a row means changes (a count added, the WAR engine reworked). A reader
  *  only trusts rows written by the version it was built with, so a deploy that changes the shape
  *  falls back to the lines until the job has rewritten every row, rather than misreading them. */
-export const PLAYER_SEASONS_VERSION = 11
+export const PLAYER_SEASONS_VERSION = 12
 
 /** The `player_id` of the row holding the whole league's line and the season's weights. */
 export const LEAGUE_ROW = 'league'
@@ -65,7 +65,8 @@ export interface WpblPlayerSeasonRow {
   player_id: string
   batting: WpblBattingCounts | null
   pitching: WpblPitchingCounts | null
-  /** WAR and its parts. Regular season only, like every engine it is built from. */
+  /** WAR and its parts, over this row's scope. The postseason row's is priced at the regular
+   *  season's rates (derive/playerValue.ts), so "Both" is the two added. Version 12 on. */
   value: WpblValueTotals | null
   /** The position the player's regular-season lines say they play (positions.ts). */
   position: PrimaryPosition | null
@@ -131,7 +132,7 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
   // As StatsView prices them when no priced row describes the year: the year's own plays.
   const values = plays.length ? playRunValues(plays, games, buildRunExpectancy(plays, games)) : null
   const weights: WpblSeasonWeights = { woba: values ? wobaWeights(values) : null, fip: values ? fipWeights(values) : null }
-  const value = plays.length ? playerValueSeasons(plays, games, i.players, { batting, pitching }).seasons : []
+  const value = (scope: StoredScope) => (plays.length ? playerValueSeasons(plays, games, i.players, { batting, pitching }, scope).seasons : [])
   const positions = buildPositionIndex(batting, games)
   const clubs = Object.fromEntries(seasonClubs(batting, pitching, i.players))
 
@@ -162,10 +163,8 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
     }
     for (const s of aggregateBatting(i.players, batting, games, scope)) row(s.player.id).batting = bat(pick(s.totals, BATTING_COUNT_KEYS), s.player.id)
     for (const s of aggregatePitching(i.players, pitching, games, scope)) row(s.player.id).pitching = pit(pick(s.totals, PITCHING_COUNT_KEYS), s.player.id)
-    if (regular) {
-      for (const s of value) row(s.player.id).value = s.totals
-      for (const [id, p] of positions) if (rows.has(id)) row(id).position = p
-    }
+    for (const s of value(scope)) row(s.player.id).value = s.totals
+    if (regular) for (const [id, p] of positions) if (rows.has(id)) row(id).position = p
     out.push(...rows.values())
   }
   return out
@@ -186,7 +185,7 @@ export interface PlayerSeasonsView {
   batting(scope: SeasonScope): WpblBatSeason[]
   pitching(scope: SeasonScope): WpblPitSeason[]
   league(scope: SeasonScope): { batting: WpblBattingTotals; pitching: WpblPitchingTotals }
-  value: PlayerValueSeason<WpblPlayer>[]
+  value(scope: SeasonScope): PlayerValueSeason<WpblPlayer>[]
   positions: Map<string, PrimaryPosition>
   weights: WpblSeasonWeights
   /** Each player's team for the season (`seasonClubs`). */
@@ -241,9 +240,20 @@ export function viewPlayerSeasons(rows: WpblPlayerSeasonRow[], players: WpblPlay
         : leagueOf(scope)[field] as unknown as Counts)!
       return { batting: battingFromCounts(c('batting') as unknown as WpblBattingCounts), pitching: pitchingFromCounts(c('pitching') as unknown as WpblPitchingCounts) }
     }),
-    value: regular.flatMap(r => {
-      const player = r.value ? byId.get(r.player_id) : undefined
-      return player ? [{ player, totals: r.value! }] : []
+    // "Both" adds a player's two rows, as the counts do: the playoffs are priced at the season's rates.
+    value: scope => cached(`v:${scope}`, () => {
+      const merged = new Map<string, WpblValueTotals>()
+      for (const s of scope === 'all' ? STORED_SCOPES : [scope]) {
+        for (const r of of(s)) {
+          if (!r.value) continue
+          const had = merged.get(r.player_id)
+          merged.set(r.player_id, had ? addValueTotals(had, r.value) : r.value)
+        }
+      }
+      return [...merged].flatMap(([id, totals]) => {
+        const player = byId.get(id)
+        return player ? [{ player, totals }] : []
+      })
     }),
     positions: new Map(regular.flatMap(r => (r.position ? [[r.player_id, r.position] as const] : []))),
     weights: league.weights ?? { woba: null, fip: null },

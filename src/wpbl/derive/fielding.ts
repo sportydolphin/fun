@@ -348,11 +348,18 @@ export function fieldingLedger(
   fielderAt: FielderAt,
   /** The runners' extra-base chances, from `baserunningEvents`, for the outfield arms. */
   runnerEvents: readonly ArmEvent[] = [],
+  /** The games that set the league's baselines (`pool`: the no-error value, each zone's out rate)
+   *  and the games credited to the cells (`count`); every game handed in for both by default. The
+   *  playoffs are measured against the regular season's league (derive/playerValue.ts). */
+  slice: { pool?: (gameId: string) => boolean; count?: (gameId: string) => boolean } = {},
 ): FieldingLedger {
+  const inPool = (v: PlayRunValue) => !slice.pool || slice.pool(v.play.game_id)
+  const counted = (v: PlayRunValue) => !slice.count || slice.count(v.play.game_id)
   // The no-error baseline: each event's mean value per base-out state, from the plays without one.
   const base = new Map<string, { n: number; v: number }>()
   const keyOf = (v: PlayRunValue) => `${v.play.event_type ?? ''}|${v.outs}|${v.bases}`
   for (const v of values) {
+    if (!inPool(v)) continue
     if (!v.play.narrative || /error|dropped|\bE[1-9]\b/i.test(v.play.narrative)) continue
     const k = keyOf(v)
     const s = base.get(k) ?? { n: 0, v: 0 }
@@ -387,12 +394,22 @@ export function fieldingLedger(
     const arr = arms.get(k) ?? []
     arr.push(e); arms.set(k, arr)
   }
-  // Balls in play, kept for the second pass once every zone's league rate is known.
-  const balls: { zone: SprayZone; out: boolean; value: number; ids: (string | null)[] }[] = []
+  // Balls in play, kept for the second pass once every zone's league rate is known: a pool ball
+  // sets the rate, a counted one is credited against it.
+  const balls: { zone: SprayZone; out: boolean; value: number; ids: (string | null)[]; pool: boolean; count: boolean }[] = []
 
   for (const v of values) {
     const p = v.play
     if (!v.fieldingTeamId) continue
+    if (!counted(v)) {
+      // Not this slice's to credit, but its balls still say what the league's fielders turn into outs.
+      const e = p.event_type ?? ''
+      if (inPool(v) && p.narrative && isPlateAppearance(p) && (BIP_OUT.has(e) || BIP_HIT.has(e)) && errorFielders(p.narrative).length === 0) {
+        const zone = sprayZone(p.narrative)
+        if (zone) balls.push({ zone, out: BIP_OUT.has(e), value: v.value, ids: [], pool: true, count: false })
+      }
+      continue
+    }
     const who = (pos: FieldPosition) => (pos === 'p' ? p.pitcher_id : fielderAt(p.game_id, v.fieldingTeamId!, pos, p.sequence))
 
     // Playing time. A play that ended the half-inning recorded whatever was left of it.
@@ -469,7 +486,7 @@ export function fieldingLedger(
       const zone = sprayZone(p.narrative)
       if (zone) {
         coverage.bipPlaced++
-        balls.push({ zone, out: BIP_OUT.has(e), value: v.value, ids: ZONE_FIELDERS[zone].map(who) })
+        balls.push({ zone, out: BIP_OUT.has(e), value: v.value, ids: ZONE_FIELDERS[zone].map(who), pool: inPool(v), count: true })
       }
       // Outfield arms: what the runners made of a ball hit to an outfielder.
       const ofZone = zone && OUTFIELD_ZONES.includes(zone) ? ZONE_FIELDERS[zone] : null
@@ -489,13 +506,15 @@ export function fieldingLedger(
   // worth (the mean hit's value less the mean out's, both from the batting side).
   const zones = new Map<SprayZone, { n: number; outs: number; outV: number; hitV: number }>()
   for (const b of balls) {
+    if (!b.pool) continue
     const z = zones.get(b.zone) ?? { n: 0, outs: 0, outV: 0, hitV: 0 }
     z.n++
     if (b.out) { z.outs++; z.outV += b.value } else z.hitV += b.value
     zones.set(b.zone, z)
   }
   for (const b of balls) {
-    const z = zones.get(b.zone)!
+    const z = zones.get(b.zone)
+    if (!z || !b.count) continue
     const hits = z.n - z.outs
     if (z.outs === 0 || hits === 0) continue
     const rate = z.outs / z.n

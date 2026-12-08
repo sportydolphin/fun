@@ -5,7 +5,8 @@ import type { RunnerEvent } from '../derive/baserunning'
 // Catcher arm runs: the runner's steal price turned around and centered on the league's mean
 // attempt. The traps pinned here: a team that changed catchers credits each steal to whoever the
 // play log's "to c" row had put behind the plate by then, a throw "to c" is not such a row, a
-// pickoff is the pitcher's, and an average arm is worth zero however often it is run on.
+// caught stealing off the pitcher's throw is the catcher's CS (MLB's box scores) but not their arm's
+// runs, and an average arm is worth zero however often it is run on.
 
 const games = [
   { id: 'g1', home_team_id: 'SF', away_team_id: 'BOS' },
@@ -79,13 +80,29 @@ describe('catcherArmLeaders', () => {
     expect(rows[0].playerId).toBe('cSF')
   })
 
-  it('leaves out a caught stealing whose throw started at the pitcher', () => {
+  it("counts a caught stealing off the pitcher's throw, as MLB does, but prices only the catcher's", () => {
     const rows = catcherArmLeaders([
       ev('g1', 'BOS', 'sb', 0.2),
       { ...ev('g1', 'BOS', 'cs', -0.6), catcherThrow: false },
       { ...ev('g1', 'BOS', 'cs', -0.6), catcherThrow: true },
     ], games, at, players)
-    expect(rows[0]).toMatchObject({ playerId: 'cSF', attempts: 2, sb: 1, cs: 1 })
+    expect(rows[0]).toMatchObject({ playerId: 'cSF', attempts: 3, sb: 1, cs: 2 })
+    // The arm's runs are the two it threw on, at their own mean, so an average arm: the pitcher's out is not in them.
+    expect(rows[0].runs).toBeCloseTo(0)
+  })
+
+  it("measures a playoff slice against the regular season's mean attempt", () => {
+    const events = [
+      ev('g1', 'BOS', 'sb', 0.2), ev('g1', 'BOS', 'cs', -0.6),
+      ev('p1', 'BOS', 'cs', -0.6),
+    ]
+    const post = (id: string) => id === 'p1'
+    const all = games.map(g => ({ ...g, game_type: 'regular' }))
+    const rows = catcherArmLeaders(events, all, at, players, { pool: id => !post(id), count: post })
+    // One playoff attempt, a caught stealing, against the season's mean of -0.2.
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ playerId: 'cSF', attempts: 1, sb: 0, cs: 1 })
+    expect(rows[0].runs).toBeCloseTo(0.6 - 0.2)
   })
 
   it('reads an average arm as zero, however often it is run on', () => {

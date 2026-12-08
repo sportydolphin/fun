@@ -44,7 +44,7 @@ function viewOf(batting: [WpblPlayer, WpblBattingLine[]][], pitching: [WpblPlaye
     batting: () => batting.map(([player, ls]) => ({ player, totals: sumBatting(ls, SCHEDULE) })),
     pitching: () => pitching.map(([player, ls]) => ({ player, totals: sumPitching(ls, SCHEDULE) })),
     league: () => ({ batting: sumBatting(batting.flatMap(b => b[1]), SCHEDULE), pitching: sumPitching(pitching.flatMap(p => p[1]), SCHEDULE) }),
-    value: [], positions: new Map(), weights: { woba: null, fip: null }, clubs: new Map(clubs), teamDp: () => new Map(),
+    value: () => [], positions: new Map(), weights: { woba: null, fip: null }, clubs: new Map(clubs), teamDp: () => new Map(),
   } as unknown as PlayerSeasonsView
 }
 

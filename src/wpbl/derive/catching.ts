@@ -17,10 +17,13 @@ import { sheetMatcher } from '../../lib/fuzzyName.ts'
  * against the league's mean attempt, the way `center` measures a runner's extra-base chance: a
  * catcher who throws out runners at the league's rate is worth zero, whatever the volume.
  *
- * PICKOFFS ARE LEFT OUT. A pickoff throw is the pitcher's, and a runner caught leaning is not a
- * throw-out by the catcher. The feed scores "caught stealing, picked off" as a caught stealing,
- * and so does `baserunningEvents`, so a caught stealing counts here only if the throw started at
- * the plate (`catcherThrow`). They stay in the box score's CS and in the runner's own price.
+ * THE COUNT IS MLB'S, THE RUNS ARE THE ARM'S. A runner caught stealing while they were behind the
+ * plate is in the catcher's CS whoever threw, as MLB scores it: a pitcher's pickoff throw that
+ * catches a runner breaking ("out at second p to ss, caught stealing") is a CS on the catcher's
+ * line in MLB's own box scores, checked against three 2025 games whose only caught stealing was
+ * one. Denae Benites read 5 against 6 until Dec 2026 for leaving it out. The RUNS are only the
+ * throws from the plate (`catcherThrow`): a pitcher's throw says nothing about the catcher's arm.
+ * A runner picked off who dives back is no caught stealing anywhere and is not counted.
  *
  * THE CATCHER IS WHOEVER WAS BEHIND THE PLATE AT THAT PLAY. A play row names the batter and the
  * pitcher and nobody in the field, so the candidates come from the box score's position column:
@@ -32,7 +35,8 @@ import { sheetMatcher } from '../../lib/fuzzyName.ts'
  * at, since splitting by guess would hand one catcher the other's throws. Those attempts still
  * count toward the league mean.
  *
- * REGULAR SEASON ONLY, inherited from `baserunningEvents` and enforced again here.
+ * REGULAR SEASON ONLY unless the schedule handed in counts the playoffs; `slice` then measures the
+ * playoffs' attempts against the regular season's mean attempt (derive/playerValue.ts).
  */
 
 /** A box-score line as this module reads it: who, for whom, where, in which game. */
@@ -136,17 +140,22 @@ export function catcherArmLeaders<P extends { id: string }>(
   games: readonly ArmGame[],
   catcherAt: CatcherAt,
   players: readonly P[],
+  /** The games that set the mean attempt (`pool`) and the games counted (`count`); every game
+   *  handed in for both by default. */
+  slice: { pool?: (gameId: string) => boolean; count?: (gameId: string) => boolean } = {},
 ): CatcherArmLine<P>[] {
   const byGame = new Map(games.filter(g => countsInStandings(g)).map(g => [g.id, g]))
-  const attempts = events.filter(e =>
-    (e.kind === 'sb' || (e.kind === 'cs' && e.catcherThrow !== false)) && byGame.has(e.game_id))
-  // The mean attempt, per runner: `value` is already this runner's share of the row.
-  const shares = attempts.reduce((n, e) => n + e.share, 0)
-  const mean = shares > 0 ? attempts.reduce((v, e) => v + e.value, 0) / shares : 0
+  const attempts = events.filter(e => (e.kind === 'sb' || e.kind === 'cs') && byGame.has(e.game_id))
+  const armed = (e: RunnerEvent) => e.kind === 'sb' || e.catcherThrow !== false
+  // The mean attempt the arm faced, per runner: `value` is already this runner's share of the row.
+  const priced = attempts.filter(e => armed(e) && (!slice.pool || slice.pool(e.game_id)))
+  const shares = priced.reduce((n, e) => n + e.share, 0)
+  const mean = shares > 0 ? priced.reduce((v, e) => v + e.value, 0) / shares : 0
 
   const byId = new Map(players.map(p => [p.id, p]))
   const rows = new Map<string, CatcherArmLine<P>>()
   for (const e of attempts) {
+    if (slice.count && !slice.count(e.game_id)) continue
     const g = byGame.get(e.game_id)!
     const defence = e.teamId === g.home_team_id ? g.away_team_id : e.teamId === g.away_team_id ? g.home_team_id : null
     if (!defence) continue
@@ -156,7 +165,7 @@ export function catcherArmLeaders<P extends { id: string }>(
     if (!r) rows.set(id, r = { player: byId.get(id) ?? null, playerId: id, attempts: 0, sb: 0, cs: 0, runs: 0 })
     r.attempts++
     if (e.kind === 'sb') r.sb++; else r.cs++
-    r.runs -= e.value - mean * e.share
+    if (armed(e)) r.runs -= e.value - mean * e.share
   }
   return [...rows.values()].sort((a, b) => b.runs - a.runs)
 }

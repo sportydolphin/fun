@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.337.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL Stats: WAR, CS and the rest of Overall for the playoffs',
+        full:  "Playoff WAR, wins added, CS, CERA and fielding runs, priced at the regular season's rates. Both adds the two.",
+      },
+      {
+        short: 'WPBL Stats: CS counts the way MLB counts it',
+        full:  'A runner the pitcher catches stealing is a CS for the catcher too, and a steal written into a walk or strikeout now counts.',
+      },
+    ],
+  },
+  {
     version: '1.336.0',
     date:    '2026-12-08',
     changes: [

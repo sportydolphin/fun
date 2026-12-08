@@ -115,7 +115,7 @@ const PIT_NAMES: Record<string, string> = {
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
   dp: 'Double plays turned', pb: 'Passed balls', sba: 'Stolen bases allowed while catching',
-  cs: 'Runners thrown out stealing, pickoffs excluded', csPct: 'Caught stealing rate', der: 'Defensive efficiency: balls in play turned into outs',
+  cs: 'Runners caught stealing while catching', csPct: 'Caught stealing rate', der: 'Defensive efficiency: balls in play turned into outs',
   g: 'Games played, in any role',
   inn: 'Innings in the field, at the position filtered to',
   cera: 'Catcher ERA: the ERA of the innings caught',

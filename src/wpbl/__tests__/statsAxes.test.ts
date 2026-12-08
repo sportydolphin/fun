@@ -38,10 +38,12 @@ describe('BOARD_CONTROLS', () => {
     })
   })
 
-  it('holds Overall to one regular season, with no cut and no qualifying bar', () => {
+  it('holds Overall to one season, with no cut and no qualifying bar, and offers the playoffs', () => {
     const c = controlsOn('season', 'players', 'overall')
-    expect([c.slice, c.allSeasons, c.recent, c.filters, c.qualified]).toEqual(['regular', false, false, true, false])
-    expect(controlsOn('leaders', 'players', 'overall').slice).toBe('regular')
+    expect([c.slice, c.allSeasons, c.recent, c.filters, c.qualified]).toEqual(['pick', false, false, true, false])
+    expect(controlsOn('leaders', 'players', 'overall').slice).toBe('pick')
+    // Run value's own engines stay on the regular season.
+    expect(controlsOn('runs', 'players', 'overall').slice).toBe('regular')
   })
 
   it('takes the last-N cut on Hitting and Pitching only', () => {

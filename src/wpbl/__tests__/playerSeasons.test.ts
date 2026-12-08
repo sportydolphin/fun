@@ -200,7 +200,7 @@ describe('the pitch mix', () => {
 // IR on Pitching and IR on Overall are the same walk of the same plays (derive/inherited.ts).
 describe('inherited runners', () => {
   it('match the Overall side for every pitcher, and are real', () => {
-    const overall = new Map(view.value.map(v => [v.player.id, v.totals]))
+    const overall = new Map(view.value('regular').map(v => [v.player.id, v.totals]))
     let inherited = 0
     for (const s of view.pitching('regular')) {
       const o = overall.get(s.player.id)

@@ -575,13 +575,13 @@ export default function WpblStatsView({
     () => (stored ? stored.weights.fip : runEnvCurrent ? runEnv!.fip_weights : rvValues ? fipWeights(rvValues) : null),
     [stored, runEnvCurrent, runEnv, rvValues])
 
-  // The Overall side's rows. Built only once the side is asked for: it walks the season's plays
-  // five times over, which is nothing beside the read, but there is no reason to do it for a
-  // reader who never leaves Hitting. Regular season only, like the Run value engines it calls, so
-  // the scope chips are not offered on this side.
+  // The Overall side's rows, over the slice showing. Built only once the side is asked for: it walks
+  // the season's plays five times over, which is nothing beside the read, but there is no reason to
+  // do it for a reader who never leaves Hitting. The playoffs are priced at the regular season's
+  // rates (derive/playerValue.ts), so Playoffs and Both read in the season's units.
   const valueSeasons = useMemo(
-    () => (stored ? stored.value : (side === 'overall' || side === 'fielding') && rvPlays ? playerValueSeasons(rvPlays, games, players, lines).seasons : null),
-    [stored, side, rvPlays, games, players, lines])
+    () => (stored ? stored.value(scope) : (side === 'overall' || side === 'fielding') && rvPlays ? playerValueSeasons(rvPlays, games, players, lines, scope).seasons : null),
+    [stored, side, rvPlays, games, players, lines, scope])
   // What the Fielding side reads from the plays: throw-outs per catcher, double plays per team. An
   // empty log is not an answer, so those cells dash rather than print a confident zero.
   const rngBy = useMemo(
@@ -988,8 +988,8 @@ export default function WpblStatsView({
         ...sumFielding(fielding ?? [], games, scope),
         catching: {
           sba: [...catcherSteals(fielding ?? [], lines.batting, games, scope).byTeam.values()].reduce((a, b) => a + b, 0),
-          cs: scope === 'regular' && armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
-          cera: scope === 'regular' && valueSeasons ? catcherEra(leagueValueTotals(valueSeasons.map(s => s.totals))) : null,
+          cs: armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
+          cera: valueSeasons ? catcherEra(leagueValueTotals(valueSeasons.map(s => s.totals))) : null,
         },
       }
       // Every Overall run figure is against the average, so the league's is zero; only the rates
@@ -1079,13 +1079,12 @@ export default function WpblStatsView({
     batting: batSeasons,
     pitching: pitSeasons,
     // With the catcher's line and the WAR engine's range, as the Players table carries them, for the
-    // Caught Stealing % and Range Runs cards. Both engines are regular season only, so a playoff
-    // slice dashes them rather than ranking regular-season figures under a playoff heading.
+    // Caught Stealing % and Range Runs cards, over the same slice (`valueSeasons`).
     fielding: steals ? aggregateFielding(players, fielding ?? [], lines.batting, lines.pitching, games, scope).map(s => {
       const sba = steals.byPlayer.get(s.player.id)
-      const cs = scope === 'regular' ? armCs?.get(s.player.id) ?? (armCs ? 0 : null) : null
-      const rngRuns = scope === 'regular' ? rngBy?.get(s.player.id) ?? null : null
-      const v = scope === 'regular' ? valueBy?.get(s.player.id) : undefined
+      const cs = armCs?.get(s.player.id) ?? (armCs ? 0 : null)
+      const rngRuns = rngBy?.get(s.player.id) ?? null
+      const v = valueBy?.get(s.player.id)
       return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, rngRuns } }
     }) : [],
     }
@@ -1232,7 +1231,6 @@ export default function WpblStatsView({
   // not the default; this is the line that says what.
   const scopeWord = recentN != null ? `Last ${recentN} games` : everySeason
     ? (scope === 'postseason' ? 'All playoffs' : scope === 'all' ? 'All seasons + playoffs' : 'All seasons')
-    : overall ? `${season ?? ''} season`.trim()
     : scope === 'postseason' ? `${season ?? ''} playoffs`.trim()
     : scope === 'all' ? `${season ?? ''} season + playoffs`.trim()
     : `${season ?? ''} season`.trim()
@@ -1249,7 +1247,7 @@ export default function WpblStatsView({
   const phoneTable = isNarrow && source === 'season' && !listView
   const footWords = phoneTable
     ? [teamWord, rosterWord, qualified !== qual.active ? qualWord : null, fadedWord,
-        (scope !== 'regular' || recentN != null) && !overall ? scopeWord : null, eraWord]
+        scope !== 'regular' || recentN != null ? scopeWord : null, eraWord]
     : [capped ? `${visibleRows.length} of ${rows.length} ${noun}` : `${rows.length} ${noun}`,
         teamWord, rosterWord, qualWord, fadedWord, scopeWord, eraWord]
   // Labels only: "sort by any column heading" closed this line until Oct 21, 2026, an instruction
@@ -1273,7 +1271,7 @@ export default function WpblStatsView({
       ...viewCols.map(c => ({ label: c.label, cell: ({ r }: { r: Row }) => cellText(c, r.totals) })),
     ]
     const indexed = rows.map((r, i) => ({ r, i }))
-    const parts = ['wpbl', everySeason ? 'all-seasons' : season, recentN != null ? recentParam(recentN) : scope === 'regular' || overall ? null : scope, side, mode,
+    const parts = ['wpbl', everySeason ? 'all-seasons' : season, recentN != null ? recentParam(recentN) : scope === 'regular' ? null : scope, side, mode,
       hasViews ? view : null, teamId, posOn, rosterOn ? `2027-${rosterFilterParam(rosterOn)}` : null]
     let how: string
     if (kind === 'copy') {

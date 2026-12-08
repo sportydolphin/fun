@@ -518,7 +518,7 @@ export function SeasonLeadersCard({ players, teams, games, onOpenPlayer, rosterF
     }
     return homeLeaderRows(LEADER_STATS.map(({ side, key }) => ({
       stat: { side, key, title: LEADER_CARDS[side].find(c => c.key === key)?.title ?? key },
-      leaders: side === 'overall' ? leaders(view.value, OVR_COLS, side, key)
+      leaders: side === 'overall' ? leaders(view.value('regular'), OVR_COLS, side, key)
         : side === 'hitting' ? leaders(batting, hit, side, key) : leaders(pitching, pit, side, key),
     })), SEASON_ROWS)
   }, [read, players, teams, seasonGames, fmtEra, eraBasis])
