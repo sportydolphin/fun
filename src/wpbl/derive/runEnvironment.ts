@@ -8,7 +8,7 @@
 // way, which is the only thing keeping the two from drifting apart. No runtime imports beyond
 // pure derive modules, so the job's esbuild bundle never reaches the supabase client or an asset.
 import { countsInStandings } from '../season'
-import { buildRunExpectancy, playRunValues, type RunValueGame } from './runExpectancy'
+import { buildRunExpectancy, playRunValues, RE_METHOD, type RunValueGame } from './runExpectancy'
 import { wobaWeights, fipWeights, type WobaWeights } from './linearWeights'
 import type { FipWeights } from '../stats'
 import type { WpblGame, WpblRunValuePlay } from '../types'
@@ -25,6 +25,8 @@ export interface WpblRunEnvironment {
   /** Regular-season games final when this was priced: how a reader knows it is current. */
   final_games: number
   plays: number
+  /** The table's method when this was priced (`RE_METHOD`). Rows written before the column read 1. */
+  method: number
   computed_at?: string
 }
 
@@ -42,6 +44,7 @@ export function priceRunEnvironment(plays: WpblRunValuePlay[], games: RunValueGa
     fip_weights: fipWeights(values),
     final_games: regularFinals(games),
     plays: plays.length,
+    method: RE_METHOD,
   }
 }
 
@@ -52,6 +55,9 @@ export function runEnvironmentCurrent(
   games: Pick<WpblGame, 'id' | 'status' | 'game_type' | 'counts_in_standings'>[],
 ): boolean {
   if (!env || games.length === 0) return false
+  // Priced by an older table: the weights are another method's, though the game count matches.
+  // Without this the Dec 2026 table would have waited behind the old weights until the next final.
+  if (env.method !== RE_METHOD) return false
   if (games.some(g => g.status === 'live' && countsInStandings(g))) return false
   return env.final_games === regularFinals(games)
 }

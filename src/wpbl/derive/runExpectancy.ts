@@ -12,7 +12,7 @@ import type { WpblGame, WpblRunValuePlay } from '../types'
 // model and the tests already use.
 
 export {
-  BASE_PHRASE, BASE_ROW_ORDER, BASE_SHORT, DIST_MAX, baseCode, biggestSwings, describeState,
+  BASE_PHRASE, BASE_ROW_ORDER, BASE_SHORT, DIST_MAX, RE_METHOD, baseCode, biggestSwings, describeState,
   eventValues, fmtRe, fmtRunValue, reOf, runValueLeaders, stealEconomy, workedExample,
 } from '../../league/runExpectancy'
 export type { BaseCode, EventValue, ReTable, StealEconomy } from '../../league/runExpectancy'

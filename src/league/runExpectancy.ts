@@ -1,5 +1,6 @@
 import { regularSeasonLines, type SeasonGame } from './season'
 import type { League, LeagueGame, LeaguePlayer, RunValuePlay } from './types'
+import { smoothRunExpectancy, type ReObservation } from './reModel'
 
 /** What this module needs to know about a game: whether it counts, whether it has finished,
  *  who was on the other side of it, and how it came out. A play names only the batting team,
@@ -15,7 +16,9 @@ export type RunValueGame = SeasonGame &
  * WHY THIS IS POSSIBLE WITH NO NEW DATA. Every row of a play log carries the outs and
  * all three bases, so the 24 base-out states are already there; summing runs forward to the
  * end of each half-inning turns them into a run-expectancy table, and the difference across a
- * play is what that play was worth. No feed field, no table and no model is involved.
+ * play is what that play was worth. No feed field and no borrowed table is involved. The averages
+ * are then steadied with the rest of the table, since a four-team season sees some situations ten
+ * times; see reModel.ts for how and for what it was measured against.
  *
  * WHY THE LEAGUE'S OWN TABLE AND NOT A BORROWED ONE. WPBL is a seven-inning league that scores
  * about fifteen runs a game: run expectancy with nobody on and nobody out comes out around 1.1,
@@ -82,8 +85,14 @@ export function baseCode(p: Pick<RunValuePlay, 'first_base' | 'second_base' | 't
 // ── The table ────────────────────────────────────────────────────────────────────
 
 export interface ReCell {
-  /** Mean runs scored from this state to the end of the half-inning. Null when never seen. */
+  /** Runs expected from this state to the end of the half-inning: the measured average, steadied
+   *  by the rest of the table (src/league/reModel.ts). What every run value is priced with. Null
+   *  when never seen. */
   re: number | null
+  /** The plain measured average, before any steadying. */
+  raw: number | null
+  /** What the chain of plate appearances says, which `re` leans on where `n` is small. */
+  model: number | null
   /** Plate appearances this cell was measured from. A surface that draws the table should
    *  show it: with one season of a four-team league, "nobody on, nobody out" and "bases
    *  loaded, nobody out" differ by a factor of twenty in how well they are known. */
@@ -99,12 +108,22 @@ export interface ReCell {
    * re-derived by a second pass over the season.
    */
   dist: number[]
+  /** `dist` as probabilities, steadied the same way as `re`: what the win model convolves. Null
+   *  when never seen. */
+  probs: number[] | null
 }
 
 /** Runs in one half-inning, bucketed. In WPBL seven has happened three times in 263 half-innings
  *  and nothing has reached eight, so the tail beyond this is noise being given a bucket; in MLB
  *  an eight-run inning is rarer still. */
 export const DIST_MAX = 8
+
+/**
+ * Which way the table is built, for anything that stores a number priced off it. 1 was the plain
+ * average of each cell; 2 (Dec 2026) steadies each cell with the rest of the table (reModel.ts).
+ * A stored copy written under another method is not current, whatever its game count says.
+ */
+export const RE_METHOD = 2
 
 export interface ReTable {
   /** [outs 0..2][bases 0..7]. Always 3x8, so a caller can index without a guard. */
@@ -116,11 +135,13 @@ export interface ReTable {
   games: number
   /** Runs per complete half-inning: the run environment in one number. */
   runsPerHalfInning: number
+  /** How many plate appearances the chain's value counted as in each cell's blend. */
+  k: number
 }
 
 const emptyCells = (): ReCell[][] =>
   Array.from({ length: 3 }, () => Array.from({ length: 8 }, () => (
-    { re: null, n: 0, dist: new Array<number>(DIST_MAX + 1).fill(0) })))
+    { re: null, raw: null, model: null, n: 0, dist: new Array<number>(DIST_MAX + 1).fill(0), probs: null })))
 
 /** Run expectancy for a state, or null when the season has not produced that state yet. */
 export function reOf(table: ReTable, outs: number, bases: BaseCode): number | null {
@@ -373,6 +394,7 @@ export function buildRunExpectancy(
     Array.from({ length: 8 }, () => new Array<number>(DIST_MAX + 1).fill(0)))
   let pa = 0, measuredHalves = 0, runs = 0
   const gameIds = new Set<string>()
+  const observations: ReObservation[] = []
 
   for (const h of halves) {
     // Not "is it the last one" but "could it be short of runs": see `groupHalfInnings`.
@@ -382,6 +404,8 @@ export function buildRunExpectancy(
     gameIds.add(h.gameId)
     const rest = runsToEnd(league, h.plays)
     runs += rest[0] ?? 0
+    // The plate appearances measured here, in order, so each can name where the inning went next.
+    const seen: { state: number; rest: number }[] = []
     for (let i = 0; i < h.plays.length; i++) {
       const p = h.plays[i]
       // A PITCH SEQUENCE ALONE IS NOT A PLATE APPEARANCE. The feed serves rows with a pitch
@@ -397,15 +421,26 @@ export function buildRunExpectancy(
       sums[outs][bases] += rest[i]
       counts[outs][bases]++
       dists[outs][bases][Math.min(Math.max(rest[i], 0), DIST_MAX)]++
+      seen.push({ state: outs * 8 + bases, rest: rest[i] })
       pa++
     }
+    // Each plate appearance's step: the next one's situation and the runs in between, or the end
+    // of the inning and every run left. The chain in reModel.ts is built from these.
+    seen.forEach((v, j) => {
+      const nx = seen[j + 1]
+      observations.push({
+        game: h.gameId, state: v.state, rest: v.rest,
+        next: nx ? nx.state : -1, runs: nx ? v.rest - nx.rest : v.rest,
+      })
+    })
   }
 
+  const smooth = smoothRunExpectancy(observations, dists.flat(), DIST_MAX)
   const cells = emptyCells()
   for (let o = 0; o < 3; o++) {
     for (let b = 0; b < 8; b++) {
-      const n = counts[o][b]
-      cells[o][b] = { re: n > 0 ? sums[o][b] / n : null, n, dist: dists[o][b] }
+      const c = smooth.cells[o * 8 + b]
+      cells[o][b] = { re: c.re, raw: c.raw, model: c.model, n: counts[o][b], dist: dists[o][b], probs: c.probs }
     }
   }
 
@@ -415,6 +450,7 @@ export function buildRunExpectancy(
     halfInnings: measuredHalves,
     games: gameIds.size,
     runsPerHalfInning: measuredHalves > 0 ? runs / measuredHalves : 0,
+    k: smooth.k,
   }
 }
 

@@ -12,9 +12,10 @@ const table: ReTable = {
   cells: [0, 1, 2].map(o => Array.from({ length: 8 }, (_, b) => {
     const runners = (b & 1) + ((b >> 1) & 1) + ((b >> 2) & 1)
     const lead = b & 4 ? 0.4 : b & 2 ? 0.2 : 0
-    return { re: (0.5 + 0.3 * runners + lead) * (3 - o) / 3, n: 50, dist: [] }
+    const re = (0.5 + 0.3 * runners + lead) * (3 - o) / 3
+    return { re, raw: re, model: re, n: 50, dist: [], probs: null }
   })),
-  pa: 1000, halfInnings: 200, games: 20, runsPerHalfInning: 1,
+  pa: 1000, halfInnings: 200, games: 20, runsPerHalfInning: 1, k: 15,
 }
 const RE = (o: number, b: number) => table.cells[o][b].re!
 

@@ -101,7 +101,10 @@ import { ordinal } from '../lib/format'
 //
 // Every cell carries its own sample. With one season of a four-team league the common states
 // are known twenty times better than the rare ones, and a grid of tidy two-decimal numbers
-// implies a uniformity that does not exist. The count is the honest part of the cell.
+// implies a uniformity that does not exist. The count is the honest part of the cell. Since Dec
+// 2026 a rare cell also leans on the rest of the table (src/league/reModel.ts), which is what keeps
+// a ten-time cell from reading higher than its neighbor with a runner more; the count still says
+// how much of the number is its own.
 function ReGrid({ table, accent }: { table: ReTable; accent: string }) {
   const max = Math.max(...table.cells.flat().map(c => c.re ?? 0), 0.01)
   return (
@@ -804,12 +807,14 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
             {/* "ON AVERAGE" IS LOAD-BEARING AND GOES IN THE DEFINING SENTENCE. Without it the
                 line reads as a promise ("this situation is worth 1.12 runs"), and the first
                 time a reader watches a leadoff single produce nothing they have caught the site
-                being wrong. It is a mean over every time the situation has come up, the cell
-                counts under the grid are the sample it is a mean of, and the sentence has to
+                being wrong. It is an expectation over every time the situation has come up (a rare
+                one steadied by the rest of the table), the cell counts under the grid are its
+                sample, and the sentence has to
                 say so before the numbers appear rather than in a caption underneath them. */}
             <Say>
               Before a pitch is thrown, the situation a batter comes up in already has a value:
               how many runs teams go on to score from there to the end of the inning, on average.
+              A situation that rarely comes up also leans on the situations it leads to.
               {leadoff != null && ` Leading off an inning that is ${leadoff.toFixed(2)} runs.`}
               {loaded != null && ` With the bases loaded and nobody out, ${loaded.toFixed(2)}.`}
             </Say>
@@ -874,7 +879,8 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
           }}>
             Measured from this league&rsquo;s own games and nowhere else: {table.pa.toLocaleString()}{' '}
             plate appearances across {table.games} games, each one scored forward to the end of
-            its inning. A steal counts toward the runner the play names, on the bases board and in
+            its inning. Rare situations lean on the common ones they lead to, and adding a runner,
+            moving one up or taking away an out never lowers a value. A steal counts toward the runner the play names, on the bases board and in
             wins added, and not toward the batter at the plate; a wild pitch is nobody&rsquo;s. Walk-off innings, the
             postseason, and any inning the league&rsquo;s own line score says is missing runs are
             left out.

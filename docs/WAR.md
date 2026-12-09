@@ -46,6 +46,19 @@ league's own, each event priced on our run-expectancy table
 ([`linearWeights.ts`](../src/wpbl/derive/linearWeights.ts)); the same weights drive wOBA and
 wRC+ on the Hitting side, so the three cannot disagree.
 
+**The run-expectancy table is steadied, not raw** (Dec 2026, [`reModel.ts`](../src/league/reModel.ts)).
+A four-team season sees some situations ten times, and the plain averages had a runner on 3rd with
+nobody out worth more than runners on 1st and 3rd. Each cell is now its own average blended with a
+Markov chain of the plate appearances (what the next batter came up to, and the runs between),
+weighted as `k` more plate appearances, then fit to the orders every real table obeys: another
+runner, a runner a base further on, or one out fewer never lowers a value. `k` is chosen by leaving
+each game out and predicting it from the rest; 2026 chose 10. The chain alone was measured and
+rejected: it reads 0.5 to 0.7 runs high in crowded nobody-out cells, likely because it cannot know
+that a crowded inning brings a pitching change. On 2026 the blend moved the walk weight 0.94 to
+0.96 and the single 1.12 to 1.14, and reordered nobody in the top four of RE24 either way. The win
+model convolves the blended run distributions, and the stored weights carry the table's method
+(`RE_METHOD`) so a change of method is never served from an old row.
+
 ## Baserunning
 
 - **Steals, caught stealing and pickoffs** (FanGraphs' wSB), priced on the base-out state they
