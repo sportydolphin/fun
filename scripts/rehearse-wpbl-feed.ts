@@ -28,7 +28,7 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { checkBoxscore, checkGameList } from '../supabase/functions/wpbl-ingest/feed-contract.ts'
+import { checkActivity, checkBoxscore, checkGameList, checkHits } from '../supabase/functions/wpbl-ingest/feed-contract.ts'
 import { contestedNames, normName } from '../supabase/functions/wpbl-ingest/names.ts'
 import {
   FEED, s, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows, fetchHits, hitRows, type BoxResolver,
@@ -222,6 +222,8 @@ for (const fg of list.games) {
       const hits = await fetchHits(apiGameId, process.env.WPBL_API_KEY)
       writeFileSync(join(RAW, `hits-${apiGameId}.json`), JSON.stringify(hits, null, 1))
       for (const r of hitRows(hits, uuid)) hitRowsById.set(String(r.hit_id), r)
+      const whole = out.derivedStatus === 'final'
+      contract.push(...checkActivity(tracked, apiGameId, whole), ...checkHits(hits, apiGameId, whole))
       boxes++
     } catch (e) {
       contract.push(`box ${apiGameId}: ${e instanceof Error ? e.message : e}`)

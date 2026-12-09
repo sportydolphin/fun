@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows, hitRows, fetchHits } from '../../../supabase/functions/wpbl-ingest/transform'
+import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows, hitRows, fetchHits, trackmanFetch } from '../../../supabase/functions/wpbl-ingest/transform'
 import { normName } from '../../../supabase/functions/wpbl-ingest/names'
 
 // TrackMan's batted balls (`/hits`). The shape is the one the league sent for the Aug 3, 2026 game.
@@ -29,6 +29,48 @@ describe('hitRows', () => {
   })
   it('asks the league nothing without the key', async () => {
     expect(await fetchHits('qk2oug9ikob2a1hl')).toEqual([])
+  })
+})
+
+// A season of TrackMan published at once is caught up by back-to-back re-ingests, which the league
+// throttles. A 429 used to come back as "no tracking" and leave the game behind.
+describe('trackmanFetch', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const respond = (...statuses: [number, string?][]) => {
+    const calls = statuses.map(([status, after]) =>
+      new Response('{}', { status, headers: after ? { 'retry-after': after } : {} }))
+    const fetchMock = vi.fn(async () => calls.shift() ?? new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  it('waits out a 429 and a 503, then reads', async () => {
+    const fetchMock = respond([429], [503], [200])
+    const waits: number[] = []
+    const res = await trackmanFetch('u', {}, async ms => { waits.push(ms) })
+    expect(res.status).toBe(200)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(waits).toEqual([4000, 8000])
+  })
+
+  it('honors Retry-After, but never past 20 seconds of an edge function', async () => {
+    respond([429, '3'], [429, '600'], [200])
+    const waits: number[] = []
+    await trackmanFetch('u', {}, async ms => { waits.push(ms) })
+    expect(waits).toEqual([3000, 20000])
+  })
+
+  it('gives up after three retries and hands back the failure', async () => {
+    const fetchMock = respond([429], [429], [429], [429], [200])
+    const res = await trackmanFetch('u', {}, async () => {})
+    expect(res.status).toBe(429)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not retry a refused key', async () => {
+    const fetchMock = respond([401])
+    expect((await trackmanFetch('u', {}, async () => {})).status).toBe(401)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
 

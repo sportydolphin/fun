@@ -104,6 +104,7 @@ The 6 gaps left are the scorer crediting a hit or a strikeout to different playe
 | `runs` | medium | Runs in the play log against the final score. |
 | `homeRuns` | medium | A home run whose `runs_scored` does not equal the number of occupied bases. The field excludes the batter, so those two have to agree. |
 | `pitchers` | low | A pitcher in one view and not the other. |
+| `trackingCoverage` | medium | A tracked final whose in-game TrackMan pitches (rows with an inning; the rest are warmups) are more than 5 off the box score's pitch total. Far short is a game the league published only part of; close but off points at the box score's pitch counts. The two 2026 games came to 288 of 289 and 289 of 289, and single pitchers differ by up to 2 at a pitching change, which is why it is per game. Silent on a game with no tracking at all. |
 
 Three of these were wrong when first written, and the reasons are worth keeping:
 

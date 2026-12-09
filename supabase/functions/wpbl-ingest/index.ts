@@ -25,7 +25,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { normName, editDistance, isDamaged, replacementMatch, tradeMatch, teamMoveWins, usableEvidence, contestedNames, anonymous } from './names.ts'
 import { announceFinal } from './announce-final.ts'
 import { crownPredictions, settlePredictions } from './settle-predictions.ts'
-import { checkBoxscore, checkGameList } from './feed-contract.ts'
+import { checkActivity, checkBoxscore, checkGameList, checkHits } from './feed-contract.ts'
 import { FEED, s, chicagoDate, phantomGameIds, gameRowOf, boxscoreRows, fetchTracking, trackingRows, fetchHits, hitRows } from './transform.ts'
 
 const CORS = {
@@ -500,9 +500,16 @@ async function ingestBoxscore(
 
   // TrackMan: sourced from the uncapped /activity endpoint (merged over the boxscore's
   // capped copy), upsert on activity_id (stable per event).
-  const tracking = trackingRows(await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY')), gameUuid)
+  const activity = await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY'))
   // TrackMan's batted balls, a separate record from /activity's hit events (see fetchHits).
-  const battedBalls = hitRows(await fetchHits(apiGameId, Deno.env.get('WPBL_API_KEY')), gameUuid)
+  const hits = await fetchHits(apiGameId, Deno.env.get('WPBL_API_KEY'))
+  // Reported and still written, like the box score's breaks: see the TrackMan note in feed-contract.ts.
+  // The per-game half waits for a final: a live game's first rows are warmups, with no inning and
+  // no pitcher, and paging on them every pregame would teach the owner to ignore the alarm.
+  const whole = derivedStatus === 'final'
+  breaks.push(...checkActivity(activity, apiGameId, whole), ...checkHits(hits, apiGameId, whole))
+  const tracking = trackingRows(activity, gameUuid)
+  const battedBalls = hitRows(hits, gameUuid)
 
   // Write everything with low-churn upserts (see syncGameRows). Box-score lines and plays
   // key on their natural unique index; tracking keys on activity_id.
@@ -513,10 +520,15 @@ async function ingestBoxscore(
   await syncGameRows(db, 'wpbl_fielding_lines', gameUuid, fielding, 'player_id', 'game_id,player_id')
   await syncGameRows(db, 'wpbl_game_plays',     gameUuid, plays,    'sequence',  'game_id,sequence')
 
-  if (tracking.length) await db.from('wpbl_pitch_tracking').upsert(tracking, { onConflict: 'activity_id' })
-  // Checked, unlike the line above: the table is new, and a write refused (the function deployed
-  // ahead of its migration, a renamed column) would otherwise drop every batted ball in silence.
+  // Both TrackMan writes are checked: a write refused (the function deployed ahead of a migration, a
+  // renamed column, a generated column the payload now contradicts) would otherwise drop the game's
+  // tracking in silence, and when the league publishes a season at once that is every game.
   // Reported through `breaks`, which the handler folds into summary.errors, so the run is not ok.
+  // Still guarded by `length`: an empty read writes nothing rather than clearing what we hold.
+  if (tracking.length) {
+    const { error } = await db.from('wpbl_pitch_tracking').upsert(tracking, { onConflict: 'activity_id' })
+    if (error) breaks.push(`pitch tracking ${apiGameId}: ${error.message}`)
+  }
   if (battedBalls.length) {
     const { error } = await db.from('wpbl_batted_balls').upsert(battedBalls, { onConflict: 'hit_id' })
     if (error) breaks.push(`batted balls ${apiGameId}: ${error.message}`)
@@ -640,7 +652,10 @@ Deno.serve(async (req) => {
       .map(g => g.id as string)
     const missingTracking = new Set<string>()
     if (recentFinalIds.length && mode !== 'all') {
-      const { data: trk } = await db.from('wpbl_pitch_tracking').select('game_id').in('game_id', recentFinalIds)
+      // From the one-row-per-game view, never the table: about 380 rows a tracked game puts three
+      // recent finals past PostgREST's silent 1000-row cap, and every game cut off looked untracked
+      // and was re-read every hour for three weeks.
+      const { data: trk } = await db.from('wpbl_tracked_games').select('game_id').in('game_id', recentFinalIds)
       const have = new Set((trk ?? []).map((r: { game_id: string }) => r.game_id))
       for (const id of recentFinalIds) if (!have.has(id)) missingTracking.add(id)
     }

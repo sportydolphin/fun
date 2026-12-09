@@ -798,7 +798,8 @@ sequenceDiagram
   `gameId` (one game), `force` (re-pull finals for corrections).
 - **Idempotent** → safe to run every 2 minutes. A stored final is otherwise never re-read, so
   the only thing a finished game still costs is the **late-TrackMan backfill**: finals under 21
-  days old with no tracking rows get their box score re-fetched, because the league reconciles
+  days old with no tracking rows (read from `wpbl_tracked_games`, one row a game: the table itself is
+  about 380 rows a game and passes PostgREST's 1000-row cap at three) get their box score re-fetched, because the league reconciles
   TrackMan in batches that land days after a game. That gate had no memory until Sep 4, 2026 and
   so re-asked every two minutes forever, which by then was ~24,000 requests a day to the league
   for data that had not existed for a month. `wpbl_games.tracking_checked_at` now records when
