@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.342.0',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Stats: Win Prob columns, and the season constants',
+        full:  "Players has a Win Prob view on Hitting and Pitching: RE24, REW, WPA, −WPA, +WPA, pLI, WPA/LI and Clutch, sortable like any other column, for every player. They replace the Best run value, Most wins added and Best on the bases lists on Run value; BsR stays on Overall. Run value now leads with Constants: the wOBA weights and scale, runs per game, plate appearance, out and win, the FIP weights and constant, what a steal and a caught stealing are worth, the replacement level and the positional adjustments. Run value by play lists wild pitches and steals apart from plate appearances. Leaders calls wins added WPA.",
+      },
+    ],
+  },
+  {
     version: '1.341.0',
     date:    '2026-12-09',
     changes: [

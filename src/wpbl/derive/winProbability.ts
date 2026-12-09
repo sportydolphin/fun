@@ -417,7 +417,18 @@ export interface WpaLine<P> {
   pa: number
   /** Win probability added, summed: +1 is one win's worth of moving the game. */
   wpa: number
+  /** The plays that moved the game their way, summed, and the ones that moved it against them
+   *  (negative): FanGraphs' +WPA and -WPA, which add back to `wpa`. */
+  plus: number
+  minus: number
+  /** Each play's wins divided by the leverage of the moment it came in: WPA/LI, the wins a player
+   *  would have added had every moment been an average one. Zero unless the caller passes `liOf`. */
+  wpaLi: number
 }
+
+/** The leverage of the moment a play came in, for WPA/LI (`leverageOfPoint` in leverage.ts, which
+ *  imports this file and so is handed in rather than imported). */
+export type LeverageOf = (pt: WinProbPoint) => number
 
 /**
  * Win probability added over the season, the run-value board's question asked in wins.
@@ -449,8 +460,9 @@ export function wpaLeaders<P extends { id: string }>(
    *  be read. Hitting only: a pitcher's total stays plate appearances, since the catcher's arm
    *  is half of every steal and this cannot tell the halves apart. */
   runnerId?: (gameId: string, teamId: string, name: string) => string | null,
+  liOf?: LeverageOf,
 ): WpaLine<P>[] {
-  return wpaRows(model, plays, games, players, side, runnerId, false)
+  return wpaRows(model, plays, games, players, side, runnerId, false, liOf)
 }
 
 export interface WpaGameLine<P> extends WpaLine<P> {
@@ -484,6 +496,7 @@ function wpaRows<P extends { id: string }>(
   side: 'hitting' | 'pitching',
   runnerId: ((gameId: string, teamId: string, name: string) => string | null) | undefined,
   perGame: boolean,
+  liOf?: LeverageOf,
 ): WpaLine<P>[] {
   let game: RunValueGame | null = null
   const byGame = new Map<string, WpblRunValuePlay[]>()
@@ -493,12 +506,12 @@ function wpaRows<P extends { id: string }>(
   }
   const byId = new Map(players.map(p => [p.id, p]))
   const rows = new Map<string, WpaLine<P>>()
-  const credit = (id: string | null, name: string, teamId: string | null, wpa: number, pa: boolean) => {
+  const credit = (id: string | null, name: string, teamId: string | null, wpa: number, pa: boolean, li: number) => {
     const who = id ?? `name:${name.toLowerCase()}`
     const key = perGame && game ? `${game.id}|${who}` : who
     let row = rows.get(key)
     if (!row) {
-      row = { player: id ? byId.get(id) ?? null : null, name, teamId, pa: 0, wpa: 0 }
+      row = { player: id ? byId.get(id) ?? null : null, name, teamId, pa: 0, wpa: 0, plus: 0, minus: 0, wpaLi: 0 }
       if (perGame && game) {
         Object.assign(row, {
           gameId: game.id,
@@ -509,6 +522,9 @@ function wpaRows<P extends { id: string }>(
     }
     if (pa) row.pa++
     row.wpa += wpa
+    if (wpa > 0) row.plus += wpa; else row.minus += wpa
+    // A leverage of zero is a moment nothing could move, and so a play that moved nothing.
+    if (li > 0) row.wpaLi += wpa / li
   }
 
   for (const g of games) {
@@ -521,12 +537,13 @@ function wpaRows<P extends { id: string }>(
       // `swing` is from the home side; turn it to the batting side's, then to the pitcher's.
       const homeBatting = p.team_id === g.home_team_id
       const forBatter = homeBatting ? pt.swing : -pt.swing
+      const li = liOf ? liOf(pt) : 0
       if (!p.pitch_sequence) {
         // The whole swing, error and all, unlike the run value the bases board prices: wins
         // added is what happened, and the throw that got away is part of what the steal did.
         if (side === 'hitting' && runnerId && p.team_id) {
           const names = stealRunners(p)
-          for (const name of names) credit(runnerId(g.id, p.team_id, name), name, p.team_id, forBatter / names.length, false)
+          for (const name of names) credit(runnerId(g.id, p.team_id, name), name, p.team_id, forBatter / names.length, false, li)
         }
         continue
       }
@@ -534,7 +551,7 @@ function wpaRows<P extends { id: string }>(
       const name = (side === 'hitting' ? p.batter_name : p.pitcher_name) ?? ''
       if (!name) continue
       const teamId = side === 'hitting' ? p.team_id : (homeBatting ? g.away_team_id : g.home_team_id)
-      credit(id, name, teamId, side === 'hitting' ? forBatter : -forBatter, true)
+      credit(id, name, teamId, side === 'hitting' ? forBatter : -forBatter, true, li)
     }
   }
   return [...rows.values()].sort((a, b) => b.wpa - a.wpa)

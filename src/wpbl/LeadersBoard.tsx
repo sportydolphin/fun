@@ -48,12 +48,12 @@ export interface LeaderQual { active: boolean; minPa: number; minOuts: number; m
  *  same style. The strikeout rate names the reader's basis ("K per 7"), as MLB's says "K per 9". */
 export const LEADER_CARDS: Record<LeaderSide, { key: string; title?: string }[]> = {
   // NINE CARDS A SIDE, three rows of the three-wide grid; eight left a hole in the last row (Nov 7,
-  // 2026 audit). The whole game in one board, one question: who was best. WAR first, then Wins Added
+  // 2026 audit). The whole game in one board, one question: who was best. WAR first, then WPA
   // as the second opinion, priced by the score, then Pitching WAR and the runs WAR is made of.
   // Position Player WAR was here until then, and its top five were WAR's. MLB has no equivalent
   // board, so these titles follow the house style rather than a counterpart.
   overall: [
-    { key: 'war', title: 'WAR' }, { key: 'wpa', title: 'Wins Added' },
+    { key: 'war', title: 'WAR' }, { key: 'wpa', title: 'WPA' },
     { key: 'pitWar', title: 'Pitching WAR' }, { key: 'bat', title: 'Batting Runs' },
     { key: 'bsr', title: 'Baserunning Runs' }, { key: 'fld', title: 'Fielding Runs' },
     { key: 'rng', title: 'Range Runs' }, { key: 'pit', title: 'Pitching Runs' },

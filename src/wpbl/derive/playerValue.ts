@@ -1,6 +1,6 @@
-import { buildRunExpectancy, playRunValues, type RunValueGame } from './runExpectancy'
+import { buildRunExpectancy, playRunValues, runValueLeaders, type RunValueGame } from './runExpectancy'
 import { winProbModel, wpaLeaders } from './winProbability'
-import { leverageLines, leverageModel } from './leverage'
+import { leverageLines, leverageModel, leverageOfPoint } from './leverage'
 import { baserunningEvents, baserunningLeaders, runnerIds } from './baserunning'
 import { catcherArmLeaders, catcherIndex } from './catching'
 import { defenseIndex, fieldingLedger, type FieldPosition } from './fielding'
@@ -52,6 +52,29 @@ export interface WpblValueTotals {
   war: number
   /** Wins added, batting and pitching together. */
   wpa: number
+  /** THE SAME PLAYS, ONE SIDE AT A TIME, for the Value view of Hitting and Pitching (Dec 2026):
+   *  FanGraphs' Win Probability tab. Every one is a sum, so two slices add like the rest.
+   *  Runs above average over the situations (RE24), with the pitcher's sign flipped so keeping
+   *  runs off the board is positive, and the same in wins at the season's runs per win (REW). */
+  re24Bat: number
+  re24Pit: number
+  rewBat: number
+  rewPit: number
+  /** Wins added on each side, and its two halves: the plays that helped and those that hurt. */
+  wpaBat: number
+  wpaPit: number
+  wpaPlusBat: number
+  wpaMinusBat: number
+  wpaPlusPit: number
+  wpaMinusPit: number
+  /** Wins added with each play divided by its leverage (WPA/LI), on each side. */
+  wpaLiBat: number
+  wpaLiPit: number
+  /** Leverage on each side, as sums, for pLI and Clutch per side. */
+  liPaBat: number
+  liSumBat: number
+  liPaPit: number
+  liSumPit: number
   /** Catching: steal attempts against and runners thrown out, for the arm's sample. */
   armAtt: number
   armCs: number
@@ -90,6 +113,9 @@ const empty = (): WpblValueTotals => ({
   pa: 0, outs: 0, bat: 0, bsr: 0, gdp: 0, rng: 0, err: 0, dp: 0, ofArm: 0, cArm: 0, cBlk: 0, fld: 0,
   pos: 0, lgAdj: 0, rep: 0, pit: 0, batWar: 0, pitWar: 0, war: 0, wpa: 0, armAtt: 0, armCs: 0,
   liPa: 0, liSum: 0, reliefApps: 0, gmliSum: 0, ir: 0, irs: 0, cEr: 0,
+  re24Bat: 0, re24Pit: 0, rewBat: 0, rewPit: 0, wpaBat: 0, wpaPit: 0,
+  wpaPlusBat: 0, wpaMinusBat: 0, wpaPlusPit: 0, wpaMinusPit: 0, wpaLiBat: 0, wpaLiPit: 0,
+  liPaBat: 0, liSumBat: 0, liPaPit: 0, liSumPit: 0,
 })
 
 /** The zero row, for a league line the Overall side has no rates to put in. */
@@ -107,6 +133,7 @@ export function leagueValueTotals(rows: Iterable<WpblValueTotals>): WpblValueTot
   for (const t of rows) {
     lg.pa += t.pa; lg.outs += t.outs
     lg.liPa += t.liPa; lg.liSum += t.liSum; lg.reliefApps += t.reliefApps; lg.gmliSum += t.gmliSum
+    lg.liPaBat += t.liPaBat; lg.liSumBat += t.liSumBat; lg.liPaPit += t.liPaPit; lg.liSumPit += t.liSumPit
     lg.ir! += t.ir ?? 0; lg.irs! += t.irs ?? 0
     lg.cEr! += t.cEr ?? 0
     if (t.fieldOuts?.c) lg.fieldOuts = { c: (lg.fieldOuts?.c ?? 0) + t.fieldOuts.c }
@@ -118,6 +145,8 @@ export interface PlayerValueResult {
   seasons: PlayerValueSeason<WpblPlayer>[]
   /** The constants the season was measured with, null before there is a season to measure. */
   context: WarSeason['context'] | null
+  /** Every rate the regular season was priced at, for the Run value tab's constants card. */
+  rates?: WarRates | null
 }
 
 /**
@@ -147,7 +176,7 @@ export function playerValueSeasons(
     const r = byId.get(s.player.id)
     byId.set(s.player.id, r ? { player: r.player, totals: addValueTotals(r.totals, s.totals) } : s)
   }
-  return { seasons: [...byId.values()], context: regular.context }
+  return { seasons: [...byId.values()], context: regular.context, rates: regular.rates }
 }
 
 /** Two slices' totals as one: every figure is runs, wins or a count at the same rates, so they add. */
@@ -225,18 +254,33 @@ function valueSlice(
     r.pos = l.pos; r.lgAdj = l.lgAdj; r.rep = l.repBat + l.repPit; r.pit = l.pit
     r.batWar = l.batWar; r.pitWar = l.pitWar; r.war = l.war
   }
-  for (const l of wpaLeaders(model, counted, rvEvery, players, 'hitting', idOf)) {
-    const r = row(l.player?.id); if (r) r.wpa += l.wpa
+  const liOf = (pt: Parameters<typeof leverageOfPoint>[1]) => leverageOfPoint(lev, pt)
+  for (const l of wpaLeaders(model, counted, rvEvery, players, 'hitting', idOf, liOf)) {
+    const r = row(l.player?.id); if (!r) continue
+    r.wpa += l.wpa; r.wpaBat += l.wpa; r.wpaPlusBat += l.plus; r.wpaMinusBat += l.minus; r.wpaLiBat += l.wpaLi
   }
-  for (const l of wpaLeaders(model, counted, rvEvery, players, 'pitching')) {
-    const r = row(l.player?.id); if (r) r.wpa += l.wpa
+  for (const l of wpaLeaders(model, counted, rvEvery, players, 'pitching', undefined, liOf)) {
+    const r = row(l.player?.id); if (!r) continue
+    r.wpa += l.wpa; r.wpaPit += l.wpa; r.wpaPlusPit += l.plus; r.wpaMinusPit += l.minus; r.wpaLiPit += l.wpaLi
   }
-  // Batting and pitching together, like WPA beside it: a two-way player's pLI is every plate
-  // appearance they were in.
+  // RE24: the Run value board's own sum, plate appearances only, at the slice's games.
+  const rpw = war?.rates.rpw ?? 0
+  const pas = count ? values.filter(v => count(v.play.game_id)) : values
+  for (const side of ['hitting', 'pitching'] as const) {
+    for (const l of runValueLeaders(pas, players, side)) {
+      const r = row(l.player?.id); if (!r) continue
+      if (side === 'hitting') { r.re24Bat += l.value; r.rewBat += rpw ? l.value / rpw : 0 }
+      else { r.re24Pit += l.value; r.rewPit += rpw ? l.value / rpw : 0 }
+    }
+  }
+  // Batting and pitching together for pLI, like WPA beside it: a two-way player's pLI is every plate
+  // appearance they were in. Each side apart as well, for the Value view.
   for (const side of ['hitting', 'pitching'] as const) {
     for (const [id, l] of leverageLines(lev, counted, rvEvery, side)) {
       const r = row(id); if (!r) continue
       r.liPa += l.pa; r.liSum += l.pli * l.pa
+      if (side === 'hitting') { r.liPaBat += l.pa; r.liSumBat += l.pli * l.pa }
+      else { r.liPaPit += l.pa; r.liSumPit += l.pli * l.pa }
       if (l.gmli != null) { r.reliefApps += l.reliefApps; r.gmliSum += l.gmli * l.reliefApps }
     }
   }

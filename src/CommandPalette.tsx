@@ -363,7 +363,7 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
     { label: 'Fielding', hint: 'Stats: leaders', href: '/wpbl/stats?board=leaders&side=fielding' },
     { label: 'Bests', hint: 'Stats: the best single games', href: '/wpbl/stats?board=bests' },
     { label: 'Find', hint: 'Stats: search every box-score line', href: '/wpbl/stats?board=find' },
-    { label: 'Run value', hint: 'Stats: runs and wins added', href: '/wpbl/stats?board=runs' },
+    { label: 'Run value', hint: 'Stats: run values and constants', href: '/wpbl/stats?board=runs' },
     { label: 'Charts', hint: 'Stats: two stats plotted', href: '/wpbl/stats?board=charts' },
     { label: 'Pitch by pitch', hint: 'Stats: the counts', href: '/wpbl/stats?board=pitches' },
     { label: 'Draft', hint: 'Stats: how the draft turned out', href: '/wpbl/stats?board=draft' },

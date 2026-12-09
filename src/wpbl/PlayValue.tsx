@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material'
 import { fmtRunValue, type EventValue, type StealEconomy } from './derive/runExpectancy'
-import { SectionCard, pressable, FOCUS_RING, TAPPABLE } from './ui'
+import { SectionCard, SectionLabel, pressable, FOCUS_RING, TAPPABLE } from './ui'
 import { ExperimentalChip } from '../ExperimentsContext'
 import { TYPE_SCALE } from '../ui/card'
 import { InfoDot } from '../ui/InfoDot'
@@ -149,6 +149,9 @@ export function StealCard({ econ, accent }: {
  * the split to avoid. What is left here is what only this card has, which is the sixteen
  * measurements.
  */
+/** The events that are not a plate appearance: they happen to the runners, between pitches. */
+const BETWEEN_PITCHES = new Set(['wild_pitch', 'stolen_base', 'caught_stealing'])
+
 export function PlayValueCard({ rows, accent, onSeeMethod }: {
   rows: EventValue[]
   accent: string
@@ -158,12 +161,12 @@ export function PlayValueCard({ rows, accent, onSeeMethod }: {
 }) {
   if (rows.length < 4) return null
   const widest = Math.max(...rows.map(r => Math.abs(r.per))) || 1
-
-  return (
-    <SectionCard title="Run value by play"
-      titleAdornment={<InfoDot text="Runs gained or lost on an average one, this season, in this league. The small number is how many there have been." />}>
-      <Box>
-        {rows.map(r => {
+  // PLATE APPEARANCES, THEN THE REST (Dec 2026). A wild pitch and a steal happen between pitches,
+  // to whoever is on base, and ranked in one list with the walks and singles they read as things a
+  // batter did. Two lists on one scale: the bars still compare across them.
+  const pa = rows.filter(r => !BETWEEN_PITCHES.has(r.event))
+  const other = rows.filter(r => BETWEEN_PITCHES.has(r.event))
+  const list = (rs: EventValue[]) => rs.map(r => {
           const good = r.per >= 0
           return (
             <Box key={r.event} sx={{
@@ -204,8 +207,18 @@ export function PlayValueCard({ rows, accent, onSeeMethod }: {
               </Box>
             </Box>
           )
-        })}
-      </Box>
+        })
+
+  return (
+    <SectionCard title="Run value by play"
+      titleAdornment={<InfoDot text="Runs gained or lost on an average one, this season, in this league. The small number is how many there have been." />}>
+      <Box>{list(pa)}</Box>
+      {other.length > 0 && (
+        <Box sx={{ mt: 1.5 }}>
+          <SectionLabel>Between pitches</SectionLabel>
+          {list(other)}
+        </Box>
+      )}
 
 
       {/* THE METHOD IS FURTHER DOWN THIS BOARD, AND THIS IS THE WAY TO IT.

@@ -7,10 +7,13 @@ import {
 } from './api'
 import {
   BASE_ROW_ORDER, BASE_SHORT, buildRunExpectancy, describeState, eventValues, reOf, workedExample,
-  fmtRe, fmtRunValue, playRunValues, runValueLeaders, stealEconomy,
+  fmtRe, fmtRunValue, playRunValues, stealEconomy,
   type ReTable, type WorkedExample,
 } from './derive/runExpectancy'
-import { basesLine, seasonValueBoards } from './derive/seasonValue'
+import { seasonValueBoards } from './derive/seasonValue'
+import { playerValueSeasons } from './derive/playerValue'
+import { leagueConstants } from './derive/leagueConstants'
+import { LeagueConstantsCard } from './LeagueConstantsCard'
 import { PlayValueCard, StealCard } from './PlayValue'
 import { wpblAccentFg } from './constants'
 import { SectionCard, LeaderRow, leaderPlaces, ExpandRow, chromePx, BaseDiamond, BOARD_COLUMN, BOARD_COLUMN_WIDE } from './ui'
@@ -20,8 +23,8 @@ import TakeSwingBoard from './TakeSwingBoard'
 import { countValues } from './derive/countValue'
 import { fullCountSwing, takeSwingSplit } from './derive/pitchValue'
 import { pitchQualifiers } from './derive/pitches'
-import { wpblQualifiers } from './stats'
-import type { WpblBattingLine, WpblGame, WpblPlayer, WpblTeam } from './types'
+import { sumBatting, sumPitching, wpblQualifiers } from './stats'
+import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTeam } from './types'
 import { typePx } from '../ui/scale'
 import { InfoDot } from '../ui/InfoDot'
 import { useWpblSeason } from './SeasonContext'
@@ -29,19 +32,18 @@ import { TYPE_SCALE } from '../ui/card'
 import { formatGameLineLabel } from '../ui/gameLine'
 import { ordinal } from '../lib/format'
 
-// The run-value board: what each situation in a game is worth, and who has added the most runs
-// moving between them.
+// The run-value board: what each situation in a game is worth, what each play and count is worth,
+// and the season's constants. A league reference page, as FanGraphs' "Guts" is.
 //
 // It sits beside Season and Pitch by pitch on the Stats tab's source axis for the same reason
 // they sit beside each other: same season, different question. Season counts what happened,
 // Pitch by pitch counts what each pitch did, and this one prices what each play was worth in
 // runs. The arithmetic is all in derive/runExpectancy.ts; what lives here is the drawing.
 //
-// ONE BOARD, AND NO LIST OF THE SEASON'S BIGGEST PLAYS. Ten rows of narrative, each needing the
-// situation it happened in to make sense of the number beside it, is the most interesting thing
-// here to somebody who already knows what run value is and the least useful to everybody else.
-// The season leaderboard answers "who is good", which is the question people bring, and it
-// carries the section on its own.
+// NO PLAYER LEADERBOARDS SINCE DEC 2026. RE24, WPA and BsR were top-ten lists here, which ranked
+// ten players and nobody else; they are columns now (Players, Hitting and Pitching, Win Prob view;
+// BsR on Overall), sorted like any other stat, as FanGraphs and Baseball-Reference have them. What
+// stays is what no table can hold: the prices, the counts, single games by WPA, and the method.
 //
 // AND ONE EXPLANATION, WHICH IS WHY THIS FILE OWNS IT. The 24-situation table, the leadoff
 // anchor, one play worked through in a ledger, and the formula in words are one idea. Split
@@ -52,15 +54,6 @@ import { ordinal } from '../lib/format'
 // measurements these prices rest on live on this board too; see PlayValue.tsx for what the
 // traffic said. If a third surface ever needs to explain run value, it links here.
 //
-// WHAT A PHONE SEES FIRST IS THE PLAYERS. With the explanation first, the board a fan actually
-// wants (who is having the best season) sits two full screens below how it was calculated,
-// which is the wrong way round for every reader who is not already convinced. Run value is
-// jargon-prone enough that it cannot open cold, but the fix for that is one sentence, not five.
-//
-// So the order is: one line of what this is, the leaderboard, and a shut card holding the whole
-// explanation. Nobody has to read any of that to use the board, and it is one tap away for
-// anyone who wants it.
-//
 // THE TABLE IS NOT THE OPENING ACT. A 24-cell grid of two-decimal numbers is the most
 // expert-looking thing on the section, and a fan who came to see who is having a good season
 // and meets a spreadsheet leaves. The one-line intro carries the idea on its own, quoting the
@@ -70,8 +63,9 @@ import { ordinal } from '../lib/format'
 //
 // WRITTEN FOR SOMEONE WHO KNOWS WHAT AN RBI IS AND NOTHING BEYOND IT. This is a young league
 // whose audience is mostly new to it, and run expectancy is the most jargon-prone idea on the
-// section. So: no "base-out state", no "RE24", no "-23" down the side of the table, and every
-// board says what it is measuring in a sentence before it shows a number.
+// section. So no "base-out state" and no "-23" down the side of the table. Stats are named as
+// stat tables name them (RE24, WPA, BsR; house rule, Oct 21, 2026), with the definition in the
+// info dot.
 //
 // EVERYTHING IS MEASURED FROM THIS LEAGUE'S OWN PLAYS, which is worth saying on the page and
 // not just in a comment: this is the WPBL's own run environment, seven innings and about 15
@@ -365,11 +359,7 @@ function WorkedPlay({ worked, date, accent }: {
   )
 }
 
-/** The first sentence of every "how this is worked out" bubble on this board that rests on the
- *  situations table, so the definition is written once. */
-const SITUATION_VALUE = "Every situation in an inning, meaning where the runners are and how many are out, has a value: the runs teams in this league go on to score from there to the end of the inning, on average."
-
-/** Rows a phone shows before it offers the rest. Both boards hold ten; five is the half that
+/** Rows a phone shows before it offers the rest. Best games holds ten; five is the half that
  *  fits beside everything else on the screen. */
 const LIST_CAP = 5
 
@@ -381,36 +371,13 @@ function EmptyState({ title }: { title: string }) {
   )
 }
 
-/** "6th", for an inning in a sentence. Innings only, so the teens never come up. */
-/**
- * A player's batting and pitching rows as one, for the Overall side: `pa` stays the times up, and
- * `faced` counts the batters faced. Keyed as the leaderboards key, so a player the log names but
- * cannot resolve still adds up.
- */
-function bothWays<R extends { player: { id: string } | null; name: string; pa: number }>(
-  hitting: R[], pitching: R[], score: (r: R) => number, add: (row: R, more: number) => void,
-): (R & { faced: number })[] {
-  const rows = new Map<string, R & { faced: number }>()
-  const key = (r: R) => r.player?.id ?? `name:${r.name.toLowerCase()}`
-  for (const r of hitting) rows.set(key(r), { ...r, faced: 0 })
-  for (const r of pitching) {
-    const row = rows.get(key(r))
-    if (row) { add(row, score(r)); row.faced += r.pa } else rows.set(key(r), { ...r, pa: 0, faced: r.pa })
-  }
-  return [...rows.values()].sort((a, b) => score(b) - score(a))
-}
-
 // PA AND BF, AS EVERY OTHER BOARD WRITES THEM. This board said "67 times up" and "batters faced", the
 // only place on Stats that did, and at Large text on a phone the longer words cut its lines off
 // (Dec 8, 2026 audit).
 const paSub = (pa: number) => `${pa} PA`
 const bfSub = (bf: number) => `${bf} BF`
 
-/** Under a both-ways name: the plate appearances and the batters faced, whichever the player has. */
-const bothWaysSub = (r: { pa: number; faced: number }) =>
-  [r.pa ? paSub(r.pa) : null, r.faced ? bfSub(r.faced) : null].filter(Boolean).join(' · ')
-
-export default function WpblRunValueView({ side, teams, games, battingLines, onOpenPlayer }: {
+export default function WpblRunValueView({ side, teams, games, battingLines, pitchingLines, onOpenPlayer }: {
   /** Overall is both ways: a player's batting and pitching added together on the two leaderboards.
    *  It was a `Hitting | Both ways` switch inside the wins card until Nov 2026, under a bar that
    *  already had the side switch, with Overall drawn disabled in it. */
@@ -424,6 +391,8 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
    *  steal rate against. Handed down from the Stats tab, which has fetched them anyway, so it
    *  costs no request. */
   battingLines?: WpblBattingLine[]
+  /** The season's pitching lines, for the constants card's FIP and WAR figures. */
+  pitchingLines?: WpblPitchingLine[]
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
   const [tableOpen, setTableOpen] = useState(() => readTableOpen())
@@ -448,15 +417,10 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
     // shut one's header and leaves the reader above 600px of content that arrived afterwards.
     requestAnimationFrame(() => explainerRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }, [])
-  const [allLeaders, setAllLeaders] = useState(false)
-  const [allWpa, setAllWpa] = useState(false)
   const [allGames, setAllGames] = useState(false)
-  // Both ways on Overall: a two-way player's season is half a row on each side, and this is the one
-  // board that adds them in runs and wins (the Overall side's WAR does the same for value).
   const overall = side === 'overall'
   // The one side a board with no both-ways reading speaks (the take and swing split).
   const ballSide = side === 'pitching' ? 'pitching' : 'hitting'
-  const [allBases, setAllBases] = useState(false)
   const [allTakeSwing, setAllTakeSwing] = useState(false)
 
   // The year on screen's plays, read as that year alone and cut again as the net under it: run
@@ -491,25 +455,24 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
     () => (plays ? buildRunExpectancy(plays, games) : null), [plays, games])
   const values = useMemo(
     () => (plays && table ? playRunValues(plays, games, table) : []), [plays, games, table])
-  const leaders = useMemo(() => (side === 'overall'
-    ? bothWays(runValueLeaders(values, players, 'hitting'), runValueLeaders(values, players, 'pitching'),
-      r => r.value, (row, v) => { row.value += v })
-    : runValueLeaders(values, players, side).map(r => ({ ...r, faced: 0 }))
-  ).slice(0, 10), [values, players, side])
-  // The same plays priced in wins, and the runs on the bases: one build shared with the player
-  // card and Compare (derive/seasonValue.ts), so a place printed there is a place on this board.
+  // The season's constants, at the rates WAR itself was priced at (derive/leagueConstants.ts). The
+  // league lines are the regular season's, as WAR's are.
+  const constants = useMemo(() => {
+    if (!plays?.length || !battingLines?.length || !pitchingLines?.length) return null
+    const lines = { batting: cut(battingLines), pitching: cut(pitchingLines) }
+    const { rates } = playerValueSeasons(plays, games, players, lines)
+    return leagueConstants({
+      values, rates, teams: teams.length,
+      batting: sumBatting(lines.batting, games, 'regular'), pitching: sumPitching(lines.pitching, games, 'regular'),
+    })
+  }, [plays, battingLines, pitchingLines, cut, games, players, values, teams])
+  // Single games priced in wins: one build shared with the player card and Compare
+  // (derive/seasonValue.ts), so a place printed there is a place on this board.
   const boards = useMemo(
     // Not before the lines: without times on first nobody is charged, and the order would change
     // when they landed.
     () => (plays && battingLines?.length ? seasonValueBoards(plays, games, players, battingLines) : null),
     [plays, games, players, battingLines])
-  const wpa = useMemo(() => {
-    if (!boards) return []
-    if (side !== 'overall') {
-      return (side === 'hitting' ? boards.wpaHitting : boards.wpaPitching).slice(0, 10).map(r => ({ ...r, faced: 0 }))
-    }
-    return bothWays(boards.wpaHitting, boards.wpaPitching, r => r.wpa, (row, v) => { row.wpa += v }).slice(0, 10)
-  }, [boards, side])
   // One game at a time, hitting or pitching. Not on Overall: a two-way player's game is two
   // different days' work on one date, and adding them would rank nobody's real outing.
   const bestGames = useMemo(() => {
@@ -525,10 +488,6 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
       return g ? formatGameLineLabel(g.game_date, opponentId !== g.home_team_id, opponentId) : ''
     }
   }, [games])
-  // Hitting and Overall: a pitcher's side of a steal is shared with the catcher, and nothing on the
-  // row says how. Overall keeps it, as the Overall side's BsR column does.
-  const bases = useMemo(
-    () => (boards && side !== 'pitching' ? boards.bases.slice(0, 10) : []), [boards, side])
 
   // The per-event averages, which the play-value card draws and the worked example has to land
   // on. One memo for both, which is the point of them being on one board: they are pure and
@@ -574,10 +533,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
 
   const pitching = side === 'pitching'
 
-  const shownLeaders = isNarrow && !allLeaders ? leaders.slice(0, LIST_CAP) : leaders
-  const shownWpa = isNarrow && !allWpa ? wpa.slice(0, LIST_CAP) : wpa
   const shownGames = isNarrow && !allGames ? bestGames.slice(0, LIST_CAP) : bestGames
-  const shownBases = isNarrow && !allBases ? bases.slice(0, LIST_CAP) : bases
   // Drawn in one of two columns depending on the side; see the column notes below.
   const takeSwingBoard = (
     <TakeSwingBoard rows={takeSwing} side={ballSide} accent={accent} isNarrow={isNarrow}
@@ -620,18 +576,11 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
       roughly 500px of nothing down each side while the blocks queue up in a column half a
       screen tall. A wide screen does not want a longer row, it wants a second column.
 
-      SPLIT BY WHAT THE CARDS ARE ABOUT, WHICH IS ALSO WHAT BALANCES THEM. The leaderboard
-      alone on the left and everything else on the right reads like a two-column layout and
-      measures one card against a column over three times its height. There are only ever ten
-      or so qualifying players, so that side would never fill itself.
-
-      The left column is the three season totals, one question each: runs at the plate, wins
-      at the plate, runs on the bases. The right is the prices, which are measured over the
-      whole league, and Taking and swinging, which ranks people too but is priced off the count
-      table directly above it, so it reads as that table's consequence. It was on the left
-      until the wins and bases boards arrived (Oct 2026) and left the right column 1,200px
-      short at 1440. The two sides come out close in height again. On pitching, which has no
-      bases board, it stays on the left in that board's place, for the same reason.
+      SPLIT BY WHAT THE CARDS ARE ABOUT, WHICH IS ALSO WHAT BALANCES THEM. The left column is
+      the season (its constants and its best games); the right is the prices, which are
+      measured over the whole league, and Taking and swinging, which is priced off the count
+      table directly above it, so it reads as that table's consequence. On Pitching it sits on
+      the left instead, where the two columns come out closer in height.
 
       `lg` rather than `md`, and that is about the section's desktop scale rather than the
       viewport: `--app-chrome` is 1.25 from 900px up, so two 560px columns already measure
@@ -639,7 +588,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
       has room once the viewport does.
 
       `minmax(0, 1fr)` on both, not `1fr`: a grid track's default minimum is its content,
-      so the leaderboard's longest player name would push its column wider than half and
+      so a list's longest player name would push its column wider than half and
       the two would stop being equal. */}
       <Box sx={{
         display: 'grid',
@@ -647,86 +596,23 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
         alignItems: 'start',
         gap: { xs: 1.5, sm: 2 },
       }}>
-      {/* THE LEFT COLUMN IS THE SEASON TOTALS: runs and wins at the plate, runs on the bases.
-          Every row takes the ROSTER's spelling of a name once the player resolves: the play log
-          carries whatever the scorer typed ("Andreanne Leblanc", "Isabella Villareal"), and the
-          Pitch by pitch tab next door, which reads the roster, spelled the same people correctly. */}
+      {/* THE LEFT COLUMN IS THE SEASON: its constants, its best single games and, on Pitching, the
+          take and swing split. Every row takes the ROSTER's spelling of a name once the player
+          resolves: the play log carries whatever the scorer typed ("Andreanne Leblanc"). */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
-      {/* NOT "RUNS CREATED". That name belongs to wRC+ in the glossary, and the Stats tab's Bat and Pit
-          columns are runs too, priced without the situation: the same hitter came out +19.7 here
-          and +14.5 there under two names that both meant "the runs this player produced". The title
-          is the board's own unit, and the note says how it differs from the other two. */}
-      {/* NO INTRO LINE ABOVE THIS CARD (house rule, Oct 21, 2026: labels, not narration). The
-          unit is what has to reach the reader, since every figure here is "runs" in a sense nobody
-          uses at the ballpark and +19.0 is easy to take for runs scored, so the definition opens
-          this card's info dot instead. */}
-      <SectionCard title="Best run value"
-        titleAdornment={<InfoDot text={[
-          `Run value: how much better or worse off a play left a team, in runs, from this league's own ${table.games} games.`,
-          SITUATION_VALUE,
-          'A plate appearance is worth the runs that scored on it, plus the value of the situation it left, minus the value of the one it started in.',
-          overall
-            ? 'This adds a player’s plate appearances at bat to those against them on the mound, with the pitching sign flipped. Steals and wild pitches are not counted here; steals are on Best on the bases.'
-            : pitching
-            ? 'This adds up every plate appearance against a pitcher and flips the sign, so keeping runs off the board ranks higher.'
-            : 'This adds up every plate appearance a hitter has had this season. Steals and wild pitches are not counted here; steals are on Best on the bases.',
-          overall
-            ? 'Not the same as Bat and Pit on the Stats tab, which value a hit the same whatever the situation. This counts the runners on and the outs.'
-            : pitching
-            ? 'Not the same as Pit on the Stats tab, which is built from strikeouts, walks, hit batters and home runs only and ignores the runners on base. This counts every plate appearance and the situation it came in.'
-            : 'Not the same as Bat on the Stats tab, which values a hit the same whatever the situation. This counts the runners on and the outs, so a single with the bases loaded is worth more here than one with them empty.',
-        ]} />}>
-        {leaders.length === 0
-          ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>
-          : shownLeaders.map((r, i) => (
-              <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(shownLeaders.map(x => fmtRunValue(x.value)))[i]} player={r.player} name={r.player?.name ?? r.name}
-                teamId={r.teamId} value={fmtRunValue(r.value)} unit="runs" accent={accent}
-                onOpen={onOpenPlayer}
-                sub={overall ? bothWaysSub(r) : pitching ? bfSub(r.pa) : paSub(r.pa)} />
-            ))}
-        {isNarrow && leaders.length > LIST_CAP && (
-          <ExpandRow flush expanded={allLeaders} moreLabel={`Show all ${leaders.length}`}
-            onToggle={() => setAllLeaders(v => !v)} />
-        )}
-      </SectionCard>
-
-      {/* WINS, BESIDE RUNS, because the difference between the two lists is the point: the
-          same plays, priced by the score as well as the situation, so a hit in a tie game
-          outranks the same hit in a rout. See `wpaLeaders`. */}
-      <SectionCard title="Most wins added"
-        titleAdornment={<InfoDot text={[
-          "Before and after every plate appearance, the batting team's chance of winning is estimated from the inning, the score, the outs and the runners, using this league's own games.",
-          pitching
-            ? 'A pitcher gets the change on every plate appearance against them, with the sign flipped. One whole win is 1.00.'
-            : 'A hitter gets the change, and a steal, caught stealing or pickoff goes to the runner. One whole win is +1.00.',
-          'Unlike run value, a hit in a tie game in the 7th is worth far more here than the same hit in a rout.',
-          ...(overall ? ['Overall adds a player’s batting and pitching together. It is not WAR: WAR ignores the score, and this is the record of who swung close games.'] : []),
-        ]} />}>
-        {wpa.length === 0
-          ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>
-          : shownWpa.map((r, i) => (
-              <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(shownWpa.map(x => fmtRunValue(x.wpa, 2)))[i]} player={r.player} name={r.player?.name ?? r.name}
-                teamId={r.teamId} value={fmtRunValue(r.wpa, 2)} unit="wins" accent={accent}
-                onOpen={onOpenPlayer}
-                sub={overall
-                  ? bothWaysSub(r)
-                  : pitching ? bfSub(r.pa) : paSub(r.pa)} />
-            ))}
-        {isNarrow && wpa.length > LIST_CAP && (
-          <ExpandRow flush expanded={allWpa} moreLabel={`Show all ${wpa.length}`}
-            onToggle={() => setAllWpa(v => !v)} />
-        )}
-      </SectionCard>
+      {constants && <LeagueConstantsCard c={constants} games={table.games} />}
 
       {/* ONE GAME, PRICED BY THE SCORE. Bests ranks single games from the box score, which cannot
-          tell a homer in a tie game from one in a rout; this is the same question in wins. */}
+          tell a homer in a tie game from one in a rout; this is the same question in wins. The one
+          ranked list left on this board, because no season table can hold a single game. */}
       {!overall && (
-        <SectionCard title="Best games"
+        <SectionCard title="Best games by WPA"
           titleAdornment={<InfoDot text={[
+            'WPA, win probability added: before and after every plate appearance, the batting team’s chance of winning is estimated from the inning, the score, the outs and the runners, using this league’s own games.',
             pitching
-              ? 'Wins added in one game: every plate appearance against the pitcher that day, with the sign flipped.'
-              : 'Wins added in one game: every plate appearance that day, plus any steal, caught stealing or pickoff.',
-            'Priced the same way as Most wins added. One whole win is 1.00.',
+              ? 'In one game: every plate appearance against the pitcher that day, with the sign flipped. One whole win is 1.00.'
+              : 'In one game: every plate appearance that day, plus any steal, caught stealing or pickoff. One whole win is +1.00.',
+            'Season totals are in the Players table, under Win Prob.',
           ]} />}>
           {bestGames.length === 0
             ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>
@@ -743,31 +629,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
         </SectionCard>
       )}
 
-      {/* THE RUNS NOBODY WAS CREDITED WITH. Every board above is plate appearances, and a steal
-          is a row with no pitch sequence. See derive/baserunning.ts for how a runner is read
-          off the play and what each decision is priced against. */}
-      {!pitching && (
-        <SectionCard title="Best on the bases"
-          titleAdornment={<InfoDot text={[
-            'Steals, caught stealing and pickoffs are worth the change in the value of the situation, plus a run if the runner scored. Each time a player reached first, they are charged what the league’s average runner gained or lost stealing from there, so zero is average, running or not.',
-            'Extra bases: first to third or second to home on a single, first to home on a double, and tagging up on a fly ball with fewer than two out. Each is measured against what this league’s runners usually do in the same spot.',
-            'Double plays hit into count too, against how often the league hits into one with a runner on first.',
-            'Under each name: steals, and XBT, the extra bases taken out of the chances. The total is BsR, the same number as the Stats tab’s BsR column and the baserunning part of WAR.',
-          ]} />}>
-          {bases.length === 0
-            ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>
-            : shownBases.map((r, i) => (
-                <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(shownBases.map(x => fmtRunValue(x.bsr)))[i]} player={r.player} name={r.player?.name ?? r.name}
-                  teamId={r.teamId} value={fmtRunValue(r.bsr)} unit="runs" accent={accent}
-                  onOpen={onOpenPlayer} sub={basesLine(r)} />
-              ))}
-          {isNarrow && bases.length > LIST_CAP && (
-            <ExpandRow flush expanded={allBases} moreLabel={`Show all ${bases.length}`}
-              onToggle={() => setAllBases(v => !v)} />
-          )}
-        </SectionCard>
-      )}
-      {/* Pitching has no bases board, so this takes its slot and the columns stay even. */}
+      {/* On Pitching the take and swing split sits here, where the columns come out even. */}
       {pitching && takeSwingBoard}
       </Box>
 

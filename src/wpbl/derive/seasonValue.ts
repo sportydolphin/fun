@@ -7,9 +7,10 @@ import { leverageLines, leverageModel, type LeverageLine } from './leverage'
 import type { WpblBattingLine, WpblGame, WpblPlayer, WpblRunValuePlay } from '../types'
 
 /**
- * The two Run value boards that price what the box score cannot, built once for every surface
- * that shows them: Run value's "Most wins added" and "Best on the bases", the player card and
- * Compare.
+ * The two season rankings that price what the box score cannot, wins added and runs on the bases,
+ * built once for every surface that places a player on them: the player card and Compare. They were
+ * Run value's "Most wins added" and "Best on the bases" lists until Dec 2026; the same figures are
+ * the Players table's WPA (Win Prob view) and BsR (Overall) columns now.
  *
  * ONE BUILD, SO THE CARD AND THE BOARD CANNOT DISAGREE. A player's "+0.84, 3rd of 74" on their
  * card is read off the very list the board draws, so the number and the place are the board's
@@ -101,13 +102,4 @@ export function playerSeasonValue<P extends { id: string }>(boards: SeasonValueB
     leverageHitting: boards.leverageHitting?.get(playerId) ?? null,
     leveragePitching: boards.leveragePitching?.get(playerId) ?? null,
   }
-}
-
-/** "8 SB, 1 caught · 7/12 XBT". A pickoff is folded into "caught": to a reader both are a
- *  runner out on the bases without a ball in play, and two words for it would not fit a phone. */
-export function basesLine(r: BaserunningLine<unknown>): string {
-  const caught = r.cs + r.pickoffs
-  const steals = caught ? `${r.sb} SB, ${caught} caught` : `${r.sb} SB`
-  // "7/12 XBT", Baseball-Reference's extra bases taken: the words ran past a phone's row at Large text.
-  return r.chances ? `${steals} · ${r.extra}/${r.chances} XBT` : steals
 }

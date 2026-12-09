@@ -577,8 +577,9 @@ export default function WpblStatsView({
   // do it for a reader who never leaves Hitting. The playoffs are priced at the regular season's
   // rates (derive/playerValue.ts), so Playoffs and Both read in the season's units.
   const valueSeasons = useMemo(
-    () => (stored ? stored.value(scope) : (side === 'overall' || side === 'fielding') && rvPlays ? playerValueSeasons(rvPlays, games, players, lines, scope).seasons : null),
-    [stored, side, rvPlays, games, players, lines, scope])
+    () => (stored ? stored.value(scope)
+      : (side === 'overall' || side === 'fielding' || view === 'winprob') && rvPlays ? playerValueSeasons(rvPlays, games, players, lines, scope).seasons : null),
+    [stored, side, view, rvPlays, games, players, lines, scope])
   // What the Fielding side reads from the plays: throw-outs per catcher, double plays per team. An
   // empty log is not an answer, so those cells dash rather than print a confident zero.
   const rngBy = useMemo(
@@ -716,9 +717,9 @@ export default function WpblStatsView({
   // The record first in both views; `orderForView` would file keys it does not know under Standard's end.
   const viewCols = mode === 'teams'
     // A team's pitching W and L are its record again, so W-L stands for them.
-    ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, view, sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
+    ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, viewsFor(side, 'teams').includes(view) ? view : 'standard', sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
     : orderForView(side, view, cols)
-  const hasViews = viewsFor(side).length > 1
+  const hasViews = viewsFor(side, mode).length > 1
   const scrollCols = pinActive ? viewCols.filter(c => c.key !== activeCol.key) : viewCols
 
   // Flipping sides re-sorts on that side's headline stat. Safe to do even while the tracked
@@ -957,7 +958,8 @@ export default function WpblStatsView({
     mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId,
     qualified, qual, activeCol, sortAsc, onOpenPlayer: openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope,
     positionIndex, pos: posOn, teamDp, armCs, fieldOutsBy, roster: rosterOn, rosterStatuses: rosterMap, teamSitu,
-  }), [teamSitu, mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
+    valueOn: view === 'winprob' && recentN == null,
+  }), [view, recentN, teamSitu, mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
   // THE LIST DROPS A ROW WITH NO NUMBER FOR ITS ONE STAT. It shows that stat alone, so a pitcher
   // with no WAR was a name beside a dash, and with ten of them the board's tail was a column of
   // dashes. The table keeps them: there the row has fifteen other columns to read.
@@ -1057,6 +1059,11 @@ export default function WpblStatsView({
       logBoard(target !== source ? 'source' : 'mode', { source: target, mode: nextMode, side: nextSide })
     }
     if (nextSide !== side) switchSide(nextSide, false)
+    // Win Prob is a player's view: Teams opens on Standard, sorted on its headline.
+    if (target === 'season' && !viewsFor(nextSide, nextMode).includes(view)) {
+      const head = defaultSort(nextSide)
+      setView('standard'); setSortKey(head.key); setSortAsc(head.asc)
+    }
     setSource(target)
     setMode(nextMode)
   }
@@ -1281,7 +1288,7 @@ export default function WpblStatsView({
   }
 
   const boardFooter = (
-    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} view={view}
+    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} mode={mode} view={view}
       switchView={switchView} isNarrow={isNarrow} source={source} toggleFullTable={toggleFullTable}
       fullTable={fullTable} onExport={source === 'season' ? exportBoard : undefined} />
   )
