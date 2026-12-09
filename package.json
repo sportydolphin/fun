@@ -65,6 +65,7 @@
     "instagram-watch": "node --env-file=.env scripts/watch-wpbl-instagram.mjs",
     "bluesky-recaps": "node scripts/run-ts.mjs --env scripts/post-wpbl-bluesky-recaps.ts",
     "bluesky-game-start": "node scripts/run-ts.mjs --env scripts/post-wpbl-bluesky-game-start.ts",
+    "bluesky-shop": "node scripts/run-ts.mjs --env scripts/post-wpbl-bluesky-shop.ts",
     "visual": "node scripts/run-ts.mjs --env scripts/make-visual.ts",
     "sweep": "node scripts/layout-sweep.mjs",
     "sweep:record": "node scripts/layout-sweep.mjs --record --shift",

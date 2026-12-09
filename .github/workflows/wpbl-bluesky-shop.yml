@@ -1,0 +1,48 @@
+name: WPBL Bluesky Shop
+
+# Posts WPBL shop drops and whole-item restocks to Bluesky, one thread per drop. See
+# scripts/post-wpbl-bluesky-shop.ts.
+#
+# NO SCHEDULE OF ITS OWN. The shop watcher (wpbl-restock-watch.yml) queues the items and calls this
+# workflow only on runs where the queue holds something, so it rides the watcher's pg_cron nudge
+# and its concurrency group. The poster waits for a drop to go quiet before posting; until then a
+# call finds the queue still filling and exits. workflow_dispatch is for a dry run or a deliberate
+# post that skips the quiet window.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print the thread(s) that are due, publish nothing'
+        type: boolean
+        default: false
+      now:
+        description: 'Post what is queued without waiting for the quiet window'
+        type: boolean
+        default: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Bundles TypeScript out of src/ with esbuild, so it needs the real tree rather than a
+      # hand-picked subset.
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Post to Bluesky
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          # Both tables are RLS'd with no policies, so any other key reads the queue as empty.
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # The sportydolphin account, shared with the recap and game-start posters.
+          BLUESKY_IDENTIFIER: ${{ secrets.BLUESKY_IDENTIFIER }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+        run: npm run bluesky-shop -- ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.now && '--now' || '' }}

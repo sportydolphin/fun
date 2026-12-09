@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   diffCatalog, shopFeedMessage, watchAlertMessage, newProductAlertMessage, normaliseCatalog, mentionParse,
   fetchCatalog, hoursSince,
-  diffLots, normaliseLots, fetchLots, auctionFeedMessage, splitForDiscord,
+  diffLots, normaliseLots, fetchLots, auctionFeedMessage, splitForDiscord, blueskyQueue, itemLine, restockedSizes,
 } from '../../scripts/watch-wpbl-restock.mjs'
 
 // The shop watcher runs every 10 minutes over 78 products and 271 variants, 241 of them sold
@@ -546,5 +546,83 @@ describe('splitForDiscord', () => {
     expect(parts).toHaveLength(1)
     expect(parts[0]).toHaveLength(10)
     expect(parts[0].endsWith('…')).toBe(true)
+  })
+})
+
+// The Bluesky queue is narrower than the Discord feed on purpose: a single size coming back is
+// noise on a public timeline, so only a product that was wholly sold out counts as back.
+describe('blueskyQueue', () => {
+  it('queues a new product that can be bought', () => {
+    const live = [product(1, [variant(11, true)], { image: { url: 'https://cdn/x.jpg', width: 800, height: 1000 } })]
+    const rows = blueskyQueue(diffCatalog(live, snapshotOf([])), snapshotOf([]))
+    expect(rows).toEqual([expect.objectContaining({
+      kind: 'new', product_id: 1, image_url: 'https://cdn/x.jpg', image_width: 800, image_height: 1000,
+      variants: [{ id: 11, title: 'Default Title' }],
+    })])
+  })
+
+  it('does not queue a new product with nothing in stock', () => {
+    const live = [product(1, [variant(11, false)])]
+    expect(blueskyQueue(diffCatalog(live, snapshotOf([])), snapshotOf([]))).toEqual([])
+  })
+
+  it('queues a product back from fully sold out', () => {
+    const before = snapshotOf([product(1, [variant(11, false, 'S'), variant(12, false, 'M')])])
+    const live = [product(1, [variant(11, false, 'S'), variant(12, true, 'M')])]
+    expect(blueskyQueue(diffCatalog(live, before), before).map(r => r.kind)).toEqual(['restock'])
+  })
+
+  it('does not queue one size coming back on a product already on sale', () => {
+    const before = snapshotOf([product(1, [variant(11, true, 'S'), variant(12, false, 'M')])])
+    const live = [product(1, [variant(11, true, 'S'), variant(12, true, 'M')])]
+    const diff = diffCatalog(live, before)
+    expect(diff.restocked).toHaveLength(1)
+    expect(blueskyQueue(diff, before)).toEqual([])
+  })
+
+  it('queues nothing on a seeding run', () => {
+    const live = [product(1, [variant(11, true)])]
+    expect(blueskyQueue(diffCatalog(live, EMPTY, { seeding: true }), EMPTY)).toEqual([])
+  })
+})
+
+describe('normaliseCatalog: images', () => {
+  it('carries the first photo with its size, and null when there is none', () => {
+    const [a, b] = normaliseCatalog({ products: [
+      { id: 1, handle: 'a', title: 'A', images: [{ src: 'https://cdn/a.jpg', width: 600, height: 900 }], variants: [] },
+      { id: 2, handle: 'b', title: 'B', images: [], variants: [] },
+    ] }, 'shop.example.com')
+    expect(a.image).toEqual({ url: 'https://cdn/a.jpg', width: 600, height: 900 })
+    expect(b.image).toBeNull()
+  })
+})
+
+// Dec 2026: each item was a bold name and then its URL on a line of its own, and the phone app
+// wrapped every store URL over three lines, so a drop of ten was a screen of blue.
+describe('itemLine', () => {
+  it('makes the name the link, with no preview card, and facts after it', () => {
+    expect(itemLine('Boston Home Jersey', 'https://shop.example.com/products/a', ['$109.99', null]))
+      .toBe('• [Boston Home Jersey](<https://shop.example.com/products/a>) · $109.99')
+  })
+
+  it('escapes brackets that would end the link text early', () => {
+    expect(itemLine('Cap [Black]', 'https://x/y')).toBe(String.raw`• [Cap \[Black\]](<https://x/y>)`)
+  })
+})
+
+describe('restockedSizes', () => {
+  const caps = ['6 7/8', '7', '7 1/8', '7 1/4', '7 3/8'].map((s, i) => variant(i, false, s))
+  const back = (...idx: number[]) => idx.map(i => ({ ...caps[i], available: true }))
+
+  it('reads the sizes that came back as runs in the store order', () => {
+    expect(restockedSizes(product(1, caps), back(0, 1, 2, 4))).toBe('6 7/8–7 1/8, 7 3/8')
+  })
+
+  it('says "all sizes" when every size came back', () => {
+    expect(restockedSizes(product(1, caps), back(0, 1, 2, 3, 4))).toBe('all sizes')
+  })
+
+  it('says nothing for a product with no sizes', () => {
+    expect(restockedSizes(product(1, [variant(9, true)]), [variant(9, true)])).toBeNull()
   })
 })
