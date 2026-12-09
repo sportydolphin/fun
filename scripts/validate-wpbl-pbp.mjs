@@ -281,6 +281,33 @@ const sql = {
     left join wpbl_teams t on t.id = b.team_id
     where b.pa <> p.pa
     order by g.game_date, abs(b.pa - p.pa) desc`,
+
+  // ─── 7. TrackMan coverage against the box score ───────────────────────────────
+  //
+  // Not the play log's rules, but the same job: the one independent count of pitches we hold. A
+  // tracked game's in-game pitches (rows with an inning; the rest are warmups between innings) must
+  // come to the box score's pitch total. On the two games tracked in 2026 they came to 288 of 289
+  // and 289 of 289, and single pitchers differ by up to 2 where TrackMan and the scorer split a
+  // pitching change differently, so the bar is a game off by more than 5. What it is for: the
+  // league publishing part of a game (it published tracking in batches all of 2026), a game whose
+  // rows lost their inning, and a box score whose pitch counts are wrong. Only games with tracking
+  // at all, so the season before the league publishes it reads clean rather than 40 findings.
+  trackingCoverage: `
+    with trk as (
+      select game_id, count(*) filter (where raw ? 'inning' and raw->>'inning' is not null) as tracked
+      from wpbl_pitch_tracking group by 1
+    ), box as (
+      select game_id, sum(coalesce(pitches, 0)) as box_pitches from wpbl_pitching_lines group by 1
+    )
+    select g.game_date::text as game_date, coalesce(a.abbr, '?') || '@' || coalesce(h.abbr, '?') as game,
+           trk.tracked::int as tracked_pitches, box.box_pitches::int as box_pitches
+    from trk
+    join wpbl_games g on g.id = trk.game_id
+    join box on box.game_id = trk.game_id
+    left join wpbl_teams a on a.id = g.away_team_id
+    left join wpbl_teams h on h.id = g.home_team_id
+    where g.status = 'final' and abs(trk.tracked - box.box_pitches) > 5
+    order by g.game_date`,
 }
 
 const CHECKS = [
@@ -305,6 +332,9 @@ const CHECKS = [
     note: 'runs_scored excludes the batter, so it must equal the number of occupied bases. A solo home run reading 0 is correct and is not flagged.' },
   { key: 'pitchers', severity: 'low',
     title: 'Pitchers in one view and not the other' },
+  { key: 'trackingCoverage', severity: 'medium',
+    title: 'Tracked games whose TrackMan pitches do not add up to the box score',
+    note: 'Off by more than 5. Far short: the league published part of the game. Close but off: check the box score pitch counts.' },
 ]
 
 async function main() {

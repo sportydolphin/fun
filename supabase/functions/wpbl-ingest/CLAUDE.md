@@ -107,17 +107,24 @@ What the league feed does that it never says, and what the ingest does about it.
   for the ingest and a `.env` line for the rehearsal, sent as `X-API-Key`. Only `/activity` needs
   it; `/games` and the box score stay open. `fetchTracking` still falls back to the box score with
   a `console.warn` and nothing in `summary.errors`, so a revoked key or a missing secret would
-  ingest `ok: true` with no pitch tracking at all. `npm run rehearse` prints the endpoint's status
+  ingest `ok: true` with no pitch tracking at all. A 429 or 5xx is retried first (`trackmanFetch`,
+  4, 8 and 16 s, sized for an edge function's wall clock): the league throttles a few hundred
+  requests in a few minutes, and a season published at once is caught up by the drift check
+  re-ingesting every game back to back. A refused write to either TrackMan table does land in
+  `summary.errors`. `npm run rehearse` prints the endpoint's status
   and whether it sent the key; check it before Opening Day. The nightly drift check is what goes
   red on a refused key, and it re-ingests any game the league published tracking for after the
   21-day backfill window here stopped asking.
 
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
-  refuses.** Every `/games` row and box score is checked with valibot against the shape the 2026
+  refuses.** Every `/games` row, box score and TrackMan read (`/activity`, `/hits`) is checked with valibot against the shape the 2026
   feed actually sent (all 71 box scores and the list passed; fixtures in
   `src/wpbl/__tests__/fixtures/feed-2026/`). A broken row lands in `summary.errors`, grouped with a
   count, and is ingested anyway, because a renamed `game_type` breaks every row at once and
-  dropping them would blank the site. Only a list envelope with no numeric `count` stops the pass,
+  dropping them would blank the site. TrackMan is checked per row (a present field has its type)
+  and, on a final, per game (each field the ingest reads is on at least one row): a single pitch
+  with no reading is normal and a game with none is a rename, which `?? null` would otherwise store
+  as a season of pitches with no velocity. Only a list envelope with no numeric `count` stops the pass,
   because the truncation guard needs it. Two facts the contract had to learn from the real feed:
   `completed_at` is ABSENT, not `''`, until a game ends (so a final without it is the check), and an
   undecided bracket game's box score has `''` for both team ids. **The import is a bare

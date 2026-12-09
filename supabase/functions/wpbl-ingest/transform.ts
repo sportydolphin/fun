@@ -364,6 +364,29 @@ export async function boxscoreRows(
   return { derivedStatus, gamePatch, batting, pitching, fielding, plays }
 }
 
+// A TrackMan read that waits out the league's rate limit rather than taking it as an answer.
+//
+// The feed answers 429 after a few hundred requests in a few minutes (Dec 8, 2026). Without this, a
+// throttled `/activity` fell back to the box score's empty copy and a throttled `/hits` returned
+// nothing, so the game was stored with no TrackMan and the pass still logged ok. That is exactly
+// what a catch-up does: when the league publishes a season of tracking at once, the nightly drift
+// check re-ingests every game behind, three feed reads each, back to back from this function. Each
+// repair that came back empty left the game behind and turned the drift run red.
+//
+// Tighter than the drift check's own back-off (5 to 40 s) because this runs inside an edge function
+// with a wall clock: three retries at 4, 8 and 16 s, a Retry-After honored up to 20 s. A read still
+// failing after that falls back as before, and the drift check asks again the next night.
+const TRACKMAN_RETRIES = [4, 8, 16]
+export async function trackmanFetch(url: string, init: RequestInit,
+  wait: (ms: number) => Promise<unknown> = ms => new Promise(r => setTimeout(r, ms))): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init)
+    if ((res.status !== 429 && res.status < 500) || attempt === TRACKMAN_RETRIES.length) return res
+    const after = Number(res.headers.get('retry-after'))
+    await wait(Math.min(Number.isFinite(after) && after > 0 ? after : TRACKMAN_RETRIES[attempt], 20) * 1000)
+  }
+}
+
 // ─── tracking (TrackMan) source ───────────────────────────────────────────────
 // The boxscore embeds `tracking_activity`, but it's server-capped at 200 events: a
 // full game is ~380. The dedicated /games/{id}/activity endpoint is the uncapped,
@@ -387,7 +410,7 @@ export async function fetchTracking(apiGameId: string, fromBox: any[], apiKey?: 
   const headers: Record<string, string> = apiKey ? { 'X-API-Key': apiKey } : {}
   try {
     for (let offset = 0, page = LIMIT; page === LIMIT; offset += LIMIT) {
-      const res = await fetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`, { headers })
+      const res = await trackmanFetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`, { headers })
       if (!res.ok) { // fall back to whatever the boxscore gave us
         if (offset === 0) console.warn(`[wpbl-ingest] activity ${apiGameId} → ${res.status}, using boxscore tracking`)
         break
@@ -431,7 +454,7 @@ export async function fetchHits(apiGameId: string, apiKey?: string): Promise<any
   const LIMIT = 1000
   try {
     for (let offset = 0, page = LIMIT; page === LIMIT; offset += LIMIT) {
-      const res = await fetch(`${FEED}/games/${apiGameId}/hits?limit=${LIMIT}&offset=${offset}`, { headers: { 'X-API-Key': apiKey } })
+      const res = await trackmanFetch(`${FEED}/games/${apiGameId}/hits?limit=${LIMIT}&offset=${offset}`, { headers: { 'X-API-Key': apiKey } })
       if (!res.ok) {
         console.warn(`[wpbl-ingest] hits ${apiGameId} → ${res.status}`)
         return []

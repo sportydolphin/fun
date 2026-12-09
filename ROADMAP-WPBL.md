@@ -857,6 +857,23 @@ them partial and all of them owned by somebody else:
 - **TrackMan: 2 of 25 finals.** 766 pitch rows, from a batch the league published once and
   stopped. Not a coverage gap we can close, and `wpbl-tracking-watch` runs daily **year-round**
   (checked: no season window), so a resumption in November is still caught. Nothing to do.
+  **When the league publishes 2026's tracking for every game** (expected after Dec 8, 2026), it lands
+  on its own: the nightly drift check re-ingests every final whose `/activity` or `/hits` ids we do
+  not all hold, at any age, the ingest's TrackMan reads wait out the league's throttle, and the
+  contract and the validator's `trackingCoverage` check say whether what arrived is whole. Then:
+  1. `npm run tracking-watch -- --status` and the drift run's `tracking_repaired` list: every final
+     tracked; a game still behind is retried the next night. To catch up the same day, run
+     `node --env-file=.env scripts/check-wpbl-drift.mjs --repair`.
+  2. `npm run validate-pbp`: `trackingCoverage` lists any game more than 5 pitches off its box score.
+  3. Re-export `archive/wpbl-2026` (`npm run archive`), or the next `npm run rehearse` reports every
+     new row as a difference.
+  4. The prose that says "two games" goes stale: `derive/countValue.ts`, `derive/umpires.ts`,
+     `derive/spray.ts`, the TrackMan lines in ARCHITECTURE, and the records item below that waits
+     for "more than two games".
+  5. Still to build on it: the link from a tracked pitch to its play. TrackMan's `play_id` is one
+     per pitch, not per plate appearance, and in the two 2026 games 11 of 28 half-innings hold a
+     different number of tracked pitches than the play log's pitch sequences, so it is an alignment
+     by batter, designed and checked against the whole season rather than two games.
 - **RetroWPBL: 20 of 25 finals**, a stranger's hand transcription, incomplete, and **no license,
   so all rights reserved by default**. `wpbl-retro-sync` is also year-round. The license is the
   problem, not the clock: it can be read to check our own rows and cannot be republished, which

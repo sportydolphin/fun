@@ -150,12 +150,16 @@ const FeedBoxscoreResponse = v.looseObject({ boxscore: FeedBoxscore })
 
 /** One line per distinct problem, so 71 rows broken the same way read as one line with a count
  *  rather than 71 lines that push everything else out of the 25 the run log keeps. */
-function describe(where: string, found: { issues: v.BaseIssue<unknown>[]; row?: string }[]): string[] {
+function describe(where: string, found: { issues: v.BaseIssue<unknown>[]; row?: string }[], byType = false): string[] {
   const groups = new Map<string, { n: number; rows: string[] }>()
   for (const { issues, row } of found) {
     for (const issue of issues) {
       const path = v.getDotPath(issue) ?? '(root)'
-      const key = `${path}: ${issue.message}`
+      // `byType` for measurements: valibot's message names the value received, so a column of
+      // pitch speeds arriving as strings would otherwise be 380 lines, one per speed.
+      const key = byType && issue.kind === 'schema'
+        ? `${path}: expected ${issue.expected}, received ${issue.input === null ? 'null' : typeof issue.input}`
+        : `${path}: ${issue.message}`
       const g = groups.get(key) ?? { n: 0, rows: [] }
       g.n++
       if (row && g.rows.length < 2 && !g.rows.includes(row)) g.rows.push(row)
@@ -193,4 +197,79 @@ export function checkGameList(body: unknown): { games: any[]; count: number; bre
 export function checkBoxscore(body: unknown, apiGameId: string): string[] {
   const r = v.safeParse(FeedBoxscoreResponse, body)
   return r.success ? [] : describe(`boxscore ${apiGameId}`, [{ issues: r.issues }])
+}
+
+// ─── TrackMan (`/activity`, `/hits`) ───────────────────────────────────────────
+//
+// Checked for the same reason as the box score, and with more at stake once the league publishes a
+// whole season of it: `trackingRows` and `hitRows` read every measurement with `?? null`, so a
+// renamed `release_speed` stores a season of pitches with no velocity and the run logs `ok: true`.
+//
+// Two layers, because a rename and a missed reading look the same on one row. Per row, a field that
+// is present must have its type (a number arriving as a string is a break). Per game, a field the
+// ingest reads must be on at least one row of a finished game: TrackMan misses single pitches (a
+// warmup with no extension, a ball with no distance), so a row without one is normal, and a final
+// without one is a rename. Not a live game, whose first rows are warmups with no inning. Built from the 2026 payloads: all 766 `/activity` rows and all 150 `/hits` rows pass.
+
+const num = v.optional(v.nullable(v.number()))
+const text = v.optional(v.nullable(v.string()))
+
+const FeedActivity = v.looseObject({
+  activity_id: id,
+  kind: v.string(),
+  sequence: v.number(),
+  occurred_at: stamp,
+  // Absent on the between-innings warmups (a quarter of 2026's rows), never a different type.
+  inning: num,
+  half: v.optional(v.nullable(v.picklist(['top', 'bottom']))),
+  pitcher_id: text, batter_id: text, pitch_type: text, play_id: text,
+  release_speed: num, spin_rate_rpm: num, extension: num, vertical_break: num, horizontal_break: num,
+  plate_location_height: num, plate_location_side: num,
+  exit_speed: num, launch_angle_deg: num, distance: num,
+})
+
+const FeedHit = v.looseObject({
+  hit_id: id,
+  provider_event_id: text,
+  sequence: num, inning: num, outs: num,
+  half: v.optional(v.nullable(v.picklist(['top', 'bottom']))),
+  play_result: text, hit_type: text,
+  exit_velocity_mph: num, launch_angle_deg: num, spray_angle_deg: num,
+  projected_distance: num, hang_time_seconds: num,
+})
+
+/** Fields that every game with TrackMan rows carried on at least one of them in 2026. */
+const ACTIVITY_PER_GAME = ['release_speed', 'spin_rate_rpm', 'plate_location_side', 'plate_location_height', 'inning', 'half', 'pitcher_id']
+const HITS_PER_GAME = ['exit_velocity_mph', 'launch_angle_deg', 'spray_angle_deg', 'projected_distance', 'provider_event_id']
+
+function checkRows(where: string, rows: readonly unknown[], schema: typeof FeedActivity | typeof FeedHit,
+  idKey: string, perGame: readonly string[], whole: boolean): string[] {
+  if (rows.length === 0) return []
+  const found: { issues: v.BaseIssue<unknown>[]; row?: string }[] = []
+  for (const [i, row] of rows.entries()) {
+    const r = v.safeParse(schema, row)
+    if (!r.success) {
+      const rid = (row as Record<string, unknown> | null)?.[idKey]
+      found.push({ issues: r.issues, row: typeof rid === 'string' && rid ? rid : `#${i}` })
+    }
+  }
+  const out = describe(where, found, true)
+  if (!whole) return out
+  for (const key of perGame) {
+    if (!rows.some(r => (r as Record<string, unknown> | null)?.[key] != null)) {
+      out.push(`contract ${where} ${key}: absent on all ${rows.length} rows`)
+    }
+  }
+  return out
+}
+
+/** Check one game's `/activity` events (after the box-score merge). Empty when they match.
+ *  `whole` (the game is final) adds the per-game check. */
+export function checkActivity(rows: readonly unknown[], apiGameId: string, whole = true): string[] {
+  return checkRows(`activity ${apiGameId}`, rows, FeedActivity, 'activity_id', ACTIVITY_PER_GAME, whole)
+}
+
+/** Check one game's `/hits` batted balls. Empty when they match. `whole` as for checkActivity. */
+export function checkHits(rows: readonly unknown[], apiGameId: string, whole = true): string[] {
+  return checkRows(`hits ${apiGameId}`, rows, FeedHit, 'hit_id', HITS_PER_GAME, whole)
 }

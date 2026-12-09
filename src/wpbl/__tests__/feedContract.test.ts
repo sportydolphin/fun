@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { checkBoxscore, checkGameList } from '../../../supabase/functions/wpbl-ingest/feed-contract'
+import { checkActivity, checkBoxscore, checkGameList, checkHits } from '../../../supabase/functions/wpbl-ingest/feed-contract'
 
 // The feed contract against the 2026 feed as the league left it (fetched Oct 17, 2026, after the
 // season ended; `presto_data.teams` and `.ranks` are trimmed from the list, a 2 KB season blob
@@ -80,6 +80,75 @@ describe('the contract catches what the ingest would mirror quietly', () => {
 
   it('a box score response without its envelope', () => {
     expect(checkBoxscore({ game_status: 'Final' }, 'g1')).toEqual([expect.stringMatching(/^contract boxscore g1 boxscore: /)])
+  })
+})
+
+// TrackMan, against every payload the league ever published: the 766 `/activity` events of the
+// two tracked games (as the archive holds them) and their 150 `/hits` balls.
+const activityByGame = () => {
+  const by = new Map<string, Record<string, unknown>[]>()
+  for (const r of JSON.parse(readFileSync('archive/wpbl-2026/wpbl_pitch_tracking.json', 'utf8'))) {
+    const raw = structuredClone(r.raw) as Record<string, unknown>
+    by.set(String(raw.game_id), [...(by.get(String(raw.game_id)) ?? []), raw])
+  }
+  return by
+}
+const hitsByGame = () => new Map(Object.entries(load('hits') as Record<string, Record<string, unknown>[]>))
+
+describe('the 2026 TrackMan payloads meet the contract', () => {
+  it('both games are in each fixture', () => {
+    expect([...activityByGame().keys()].sort()).toEqual([...hitsByGame().keys()].sort())
+    expect([...activityByGame().values()].flat()).toHaveLength(766)
+    expect([...hitsByGame().values()].flat()).toHaveLength(150)
+  })
+
+  it.each([...activityByGame()])('/activity %s', (game, rows) => {
+    expect(checkActivity(rows, game)).toEqual([])
+  })
+
+  it.each([...hitsByGame()])('/hits %s', (game, rows) => {
+    expect(checkHits(rows, game)).toEqual([])
+  })
+
+  it('a game with nothing published is not a break', () => {
+    expect(checkActivity([], 'g1')).toEqual([])
+    expect(checkHits([], 'g1')).toEqual([])
+  })
+})
+
+describe('the TrackMan contract catches what the ingest would store as null', () => {
+  // Fresh per test: each one breaks the rows its own way.
+  const first = () => [...activityByGame()][0]
+
+  it('a renamed release_speed: every row passes alone, the game does not', () => {
+    const [game, rows] = first()
+    for (const r of rows) { r.velo = r.release_speed; delete r.release_speed }
+    expect(checkActivity(rows, game)).toEqual([`contract activity ${game} release_speed: absent on all ${rows.length} rows`])
+  })
+
+  it('a live game is checked row by row only, since its first rows are warmups with no inning', () => {
+    const [game, rows] = first()
+    const warmups = rows.filter(r => r.inning == null).slice(0, 10)
+    expect(warmups).toHaveLength(10)
+    expect(checkActivity(warmups, game, false)).toEqual([])
+    expect(checkActivity(warmups, game, true).join('\n')).toMatch(/inning: absent on all 10 rows/)
+  })
+
+  it('a measurement that arrives as a string, reported once with a count', () => {
+    const [game, rows] = first()
+    for (const r of rows) r.spin_rate_rpm = String(r.spin_rate_rpm)
+    const breaks = checkActivity(rows, game)
+    expect(breaks).toHaveLength(1)
+    expect(breaks[0]).toMatch(new RegExp(`^contract activity ${game} spin_rate_rpm: .*\\(${rows.length} rows, e\\.g\\. `))
+  })
+
+  it('a batted ball with no id, and a renamed spray angle', () => {
+    const [hg, hits] = [...hitsByGame()][0]
+    delete hits[0].hit_id
+    for (const h of hits) { h.spray = h.spray_angle_deg; delete h.spray_angle_deg }
+    const breaks = checkHits(hits, hg).join('\n')
+    expect(breaks).toMatch(new RegExp(`contract hits ${hg} hit_id: .*\\(#0\\)`))
+    expect(breaks).toMatch(/spray_angle_deg: absent on all/)
   })
 })
 
