@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askClubs, askSlugFor, askTitle, readAskSlug, readAskWords, sameAsk, slugify, type WpblAskLeader } from '../ask'
+import { askClubs, askDescription, askIndexed, askIndexedPages, askSlugFor, askTitle, readAskSlug, readAskWords, sameAsk, slugify, type WpblAskLeader } from '../ask'
 import { wpblAskSlugFromPath } from '../routes'
 import { boardColumn, boardFields } from '../../league/leaderBoard'
 import { rankLowerBetter } from '../../league/finderParse'
@@ -81,6 +81,32 @@ describe('answer page addresses', () => {
       }
     }
     expect([...new Set(missing)].sort()).toEqual([...NO_PAGE].sort())
+  })
+
+  it("indexes the current season's league rankings in their own order, and nothing else", () => {
+    const at = (slug: string) => readAskSlug(slug, clubs)!
+    expect(askIndexed(at('most-home-runs-2026'), 2026)).toBe(true)
+    expect(askIndexed(at('most-home-runs-2026'), 2027)).toBe(false)
+    expect(askIndexed(at('most-home-runs-2026'), null)).toBe(false)
+    expect(askIndexed(at('fewest-home-runs-2026'), 2026)).toBe(false)
+    expect(askIndexed(at('most-home-runs-playoffs-2026'), 2026)).toBe(false)
+    expect(askIndexed(at('most-home-runs-hunters-2026'), 2026)).toBe(false)
+    const pages = askIndexedPages(clubs, 2026)
+    // One per stat on the table, less the four the parser cannot read back: about a hundred.
+    expect(pages.length).toBeGreaterThanOrEqual(95)
+    expect(pages.length).toBeLessThanOrEqual(200)
+    expect(new Set(pages.map(p => p.slug)).size).toBe(pages.length)
+    for (const p of pages) expect(askIndexed(p.ask, 2026), p.slug).toBe(true)
+  })
+
+  it('describes a page by its top three', () => {
+    const top = [
+      { place: '1', name: 'A', value: '9' }, { place: 'T-2', name: 'B', value: '7' },
+      { place: 'T-2', name: 'C', value: '7' }, { place: '4', name: 'D', value: '6' },
+    ]
+    expect(askDescription('Most home runs, 2026', top))
+      .toBe("Most home runs, 2026: 1. A 9, T-2. B 7, T-2. C 7. Women's Pro Baseball League leaders.")
+    expect(askDescription('Most home runs, 2026', [])).toBe("Most home runs, 2026. Women's Pro Baseball League leaders.")
   })
 
   it('takes only well-formed slugs off a path', () => {

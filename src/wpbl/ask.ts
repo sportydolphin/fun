@@ -22,7 +22,7 @@
 // rankings wait for a second season (with one, "all time" would be a copy of 2026).
 
 import { parseLeaderText, parseTeamLeaderText, rankLowerBetter, type FinderClubAlias, type ParsedLeader, type RankSide } from '../league/finderParse'
-import { boardColumn, leaderTitle } from '../league/leaderBoard'
+import { boardColumn, boardFields, leaderTitle } from '../league/leaderBoard'
 import type { LeaderAsk } from '../mlb/state/SearchBridgeContext'
 
 /** A ranking an answer page shows: one stat, one season (or its playoffs), the league or one team. */
@@ -157,6 +157,63 @@ export const askLeaderAsk = (r: WpblAskLeader): LeaderAsk => ({
   side: r.side, sort: r.sort, dir: r.dir, season: r.season, career: false,
   ...(r.post ? { post: true } : {}), ...(r.teamId ? { teamId: r.teamId } : {}),
 })
+
+// ── The indexed set ─────────────────────────────────────────────────────────────
+//
+// ONE RULE FOR THE PAGE, THE EDGE AND THE SITEMAP, so a page in the sitemap never says noindex and a
+// noindex page is never submitted. Decided with the owner on Dec 7, 2026: the current season's
+// league-wide ranking of each stat on the stats table, in the board's own order, about a hundred
+// pages. A team's ranking, the playoffs and the reversed order still work and share, unindexed: each
+// is a slice of an indexed page, and four teams times two orders times two scopes would be eight
+// near-copies of every one. The sitemap lists the canonical spelling; a variant ("most-hr-2026")
+// names it as canonical rather than saying noindex, which beside a canonical reads as a conflict.
+// "Current" is the newest season with a final (`currentSeason`), so 2026's pages leave the set when
+// 2027's first game goes final, which is when "most home runs 2026" stops being the question asked.
+// The most-picked search rows (`command_palette_picked`) were in the plan too, but they live behind
+// the owner's analytics, which the public sitemap job cannot read.
+
+/** Whether a reading's page is in the indexed set for the season on record now. */
+export const askIndexed = (r: WpblAskLeader, current: number | null): boolean =>
+  current != null && r.season === current && !r.post && r.dir == null && r.teamId == null
+
+/** Every page in the indexed set for a season, as canonical slug and reading. */
+export function askIndexedPages(clubs: readonly FinderClubAlias[], season: number): { slug: string; ask: WpblAskLeader }[] {
+  const out = new Map<string, WpblAskLeader>()
+  for (const side of ['hitting', 'pitching', 'overall'] as const) {
+    for (const field of boardFields('wpbl', side)) {
+      const sort = boardColumn('wpbl', side, field)
+      if (!sort) continue
+      const r: WpblAskLeader = { side, field, sort, dir: null, season, post: false, teamId: null }
+      const slug = askSlugFor(r, clubs)
+      if (slug && !out.has(slug)) out.set(slug, r)
+    }
+  }
+  return [...out].map(([slug, ask]) => ({ slug, ask }))
+}
+
+// ── Previews ────────────────────────────────────────────────────────────────────
+//
+// An unfurl and a search result show the top three without running the page. The edge cannot
+// build a board (the engine reads through the browser's client and is too much work for a request),
+// so `npm run ask-previews` builds each indexed page's top three with the page's own code
+// (`wpblLeaderTop`) and publishes them as one small file that the edge reads from the build.
+
+/** Where the previews are published, and read by functions/wpbl/index.ts. */
+export const WPBL_ASK_PREVIEWS_PATH = '/wpbl-ask.json'
+
+export interface AskPreviewRow { place: string; name: string; value: string; path: string | null }
+export interface AskPreviews {
+  season: number
+  /** By canonical slug: the column's label and the top three as the page ranks them. */
+  pages: Record<string, { column: string; top: AskPreviewRow[] }>
+}
+
+/** "Most home runs, 2026: 1. A 9, 2. B 7, T-3. C 6. …": the page's
+ *  description, at the edge and on the page, or the plain title's when there are no rows yet. */
+export function askDescription(title: string, top: readonly Pick<AskPreviewRow, 'place' | 'name' | 'value'>[]): string {
+  if (top.length === 0) return `${title}. Women's Pro Baseball League leaders.`
+  return `${title}: ${top.slice(0, 3).map(r => `${r.place}. ${r.name} ${r.value}`).join(', ')}. Women's Pro Baseball League leaders.`
+}
 
 /** A search row's ranking as a page's reading, once the row's season is known. */
 export function askFromLeader(ask: LeaderAsk, field: string, season: number): WpblAskLeader | null {

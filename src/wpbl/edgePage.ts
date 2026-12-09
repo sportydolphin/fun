@@ -55,6 +55,13 @@ export function wpblPlayerFallbackHtml(p: EdgePlayerPage): string {
   return parts.join('')
 }
 
+/** An answer page's first pass: its top three as a list, each linked to the player's page. */
+export function wpblAskFallbackHtml(column: string, top: readonly { place: string; name: string; value: string; path: string | null }[]): string {
+  const items = top.map(r => `<li>${escapeHtml(r.place)}. ${r.path ? link({ name: r.name, path: r.path }) : escapeHtml(r.name)}, ${escapeHtml(r.value)} ${escapeHtml(column)}</li>`).join('')
+  return `<ol style="font-size:1.05rem;line-height:1.6;margin:0 0 16px;list-style:none;padding:0;">${items}</ol>`
+    + `<p ${SMALL}>${link({ name: 'WPBL stat leaders', path: '/wpbl/stats' })} · ${link({ name: 'All WPBL players', path: '/wpbl/players' })}</p>`
+}
+
 /** The players index's list: every player page reachable by a plain link from one page. */
 export function wpblPlayersIndexHtml(players: EdgeLink[]): string {
   const items = [...players].sort((a, b) => a.name.localeCompare(b.name)).map(l => `<li>${link(l)}</li>`).join('')

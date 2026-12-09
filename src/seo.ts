@@ -486,9 +486,9 @@ const WPBL_PHOTO_SEO: Seo = {
   description: "A photo from the Women's Pro Baseball League.",
 }
 
-// An answer page before its question is read (AskPage registers the ranking's own title). Out of
-// the index until the curated set of answer pages is chosen (ROADMAP-WPBL, answer pages), so every
-// one is noindex for now, and AskPage keeps it so.
+// An answer page before its question is read (AskPage registers the ranking's own title). Noindex
+// until then: only the curated set is indexed (`askIndexed` in wpbl/ask.ts), and AskPage lifts it
+// for those once it knows the page is one of them.
 const WPBL_ASK_SEO: Seo = {
   title: 'WPBL leaders | sportydolphin.fun',
   description: "A ranking from the Women's Pro Baseball League's stats.",

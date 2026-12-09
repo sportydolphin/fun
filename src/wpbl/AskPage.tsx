@@ -7,18 +7,19 @@
 // name a different leader than the row that links to it.
 // The board is the stored seasons when they are current and the lines otherwise, as in search.
 //
-// OUT OF THE INDEX FOR NOW. Every answer page is noindex until the curated set that goes in the
-// sitemap is chosen (ROADMAP-WPBL, "Answer pages"); an unindexed page still works and shares.
+// INDEXED ONLY IN THE CURATED SET (`askIndexed` in ask.ts): the current season's league-wide
+// rankings at their canonical address, which are also the sitemap's answer pages and the ones the
+// edge fills a preview for. Everything else works and shares, and says noindex.
 import { useEffect, useMemo, useState } from 'react'
 import { Typography } from '@mui/material'
 import {
   fetchWpblAllPlayers, getCachedWpblAllPlayers, fetchWpblSchedule, getCachedWpblSchedule,
   fetchWpblTeams, getCachedWpblTeams,
 } from './api'
-import { askClubs, askLeaderAsk, askSlugFor, askTitle, readAskSlug, type WpblAskLeader } from './ask'
+import { askClubs, askDescription, askIndexed, askLeaderAsk, askSlugFor, askTitle, readAskSlug, type WpblAskLeader } from './ask'
 import { boardNeeds, boardTeamOf, loadWpblBoard, wpblLeaderTop, type WpblBoard } from './searchAnswers'
 import { leaderHref } from '../finderSearch'
-import { countsInStandings, seasonsOnRecord, seasonOf } from './season'
+import { countsInStandings, currentSeason, seasonsOnRecord, seasonOf } from './season'
 import { useEraBasis } from './EraBasisContext'
 import { WpblLinkProvider, useWpblPlayerLink } from './LinkContext'
 import { wpblAskPath, wpblAskSlugFromPath, wpblPlayerPath } from './routes'
@@ -101,20 +102,24 @@ function Answer({ ask, slug, clubs, games, teams, teamList, players, ready, onNa
     return () => { cancelled = true }
   }, [ready, ask, games, players, teams, fmtEra, eraBasis])
 
-  // The tags, once the question is read: its own title, and the canonical spelling of the address
-  // so every phrasing that reads as this ranking is one page to a search engine.
-  const base = wpblAskPath(slug)
-  useEffect(() => {
-    const description = `${title} in the Women's Pro Baseball League: the leaders, ranked as the stats table ranks them.`
-    setDynamicSeo({ path: base, seo: {
-      title: `${title} | WPBL | sportydolphin.fun`, description,
-      ...(canonical ? { canonical: wpblAskPath(canonical) } : {}), noindex: true,
-    } })
-    return () => setDynamicSeo(null)
-  }, [base, title, canonical])
-
   const leaderAsk = useMemo(() => askLeaderAsk(ask), [ask])
   const top = board ? wpblLeaderTop(leaderAsk, players, board, SHOWN) : null
+
+  // The tags, once the question is read: its own title, the canonical spelling of the address so
+  // every phrasing that reads as this ranking is one page to a search engine, and the top three in
+  // the description, worded as the edge words them (`askDescription`).
+  const base = wpblAskPath(slug)
+  // A variant spelling of an indexed ranking is not noindex: its canonical already names the page to
+  // index, and Google reads noindex beside a canonical as a conflict it may resolve against both.
+  const indexed = ready && askIndexed(ask, currentSeason(games))
+  const description = askDescription(title, top?.rows ?? [])
+  useEffect(() => {
+    setDynamicSeo({ path: base, seo: {
+      title: `${title} | WPBL | sportydolphin.fun`, description,
+      ...(canonical ? { canonical: wpblAskPath(canonical) } : {}), noindex: !indexed,
+    } })
+    return () => setDynamicSeo(null)
+  }, [base, title, description, canonical, indexed])
   const col = board?.columns[ask.side].find(c => c.key === ask.sort) ?? null
   const qualified = !!(col?.rate && board?.qual.active)
   const floor = board && ask.side === 'pitching' ? `${outsToIp(board.qual.minOuts)} IP` : board ? `${board.qual.minPa} PA` : ''

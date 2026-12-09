@@ -2,7 +2,9 @@ name: Rebuild sitemap
 
 # Regenerates public/sitemap.xml from the roster and commits it if the URL set changed,
 # so a signing or a call-up reaches search engines without anyone remembering to run
-# `npm run sitemap`.
+# `npm run sitemap`. It also rewrites public/wpbl-ask.json, the top three of each indexed answer
+# page that the edge puts in its preview (scripts/build-ask-previews.ts), which moves with every
+# game rather than with the URL set.
 #
 # It commits only when the set of URLs actually differs: the generator leaves the file
 # alone otherwise (see scripts/build-sitemap.ts), so a quiet day produces no commit and
@@ -64,15 +66,22 @@ jobs:
         if: env.VITE_SUPABASE_ANON_KEY != ''
         run: npm run sitemap
 
-      - name: Commit if the URL set changed
+      # After the sitemap and apart from it: this one runs the stats engine, and a failure there
+      # must not hold back a new player's URL. The commit below still runs, and the job still
+      # goes red.
+      - name: Rebuild answer previews
         if: env.VITE_SUPABASE_ANON_KEY != ''
+        run: npm run ask-previews
+
+      - name: Commit if either file changed
+        if: always() && env.VITE_SUPABASE_ANON_KEY != ''
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/sitemap.xml
+          git add public/sitemap.xml public/wpbl-ask.json
           if git diff --cached --quiet; then
-            echo "Sitemap unchanged."
+            echo "Sitemap and answer previews unchanged."
           else
-            git commit -m "Sitemap: refresh from the roster"
+            git commit -m "Sitemap: refresh from the roster and the leaders"
             git push
           fi

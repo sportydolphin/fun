@@ -33,6 +33,7 @@
     "birthdays": "node --env-file=.env scripts/ingest-wpbl-birthdays.mjs",
     "check-functions": "esbuild \"functions/**/*.ts\" --bundle --format=esm --platform=neutral --outdir=node_modules/.cache/functions-check",
     "sitemap": "node scripts/run-ts.mjs --env scripts/build-sitemap.ts",
+    "ask-previews": "node scripts/run-ts.mjs --env scripts/build-ask-previews.ts",
     "subset-font": "node scripts/subset-inter.mjs",
     "validate-pbp": "node --env-file=.env scripts/validate-wpbl-pbp.mjs",
     "check-drift": "node --env-file=.env scripts/check-wpbl-drift.mjs",

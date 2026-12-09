@@ -20,7 +20,7 @@
 // The card's wording lives in src/wpbl/ogCard.ts, where it is unit-tested.
 import { wpblPlayerCard, type WpblCardBatting, type WpblCardPitching, type WpblPlayerCard } from '../../src/wpbl/ogCard'
 import type { WpblDatedSeasonGame } from '../../src/wpbl/season'
-import { askClubs, readAskSlug } from '../../src/wpbl/ask'
+import { askClubs, askDescription, askIndexed, askSlugFor, askTitle, readAskSlug, WPBL_ASK_PREVIEWS_PATH, type AskPreviews, type WpblAskLeader } from '../../src/wpbl/ask'
 // The slug rules come from the app's own module rather than being restated here. Two
 // implementations of "what is this player's URL" is precisely the drift that src/wpbl/slug.ts
 // was split out to prevent, and the failure mode is silent: the edge would 404 a player the
@@ -30,11 +30,11 @@ import {
   wpblGameSlug, wpblGameSlugFromPath, findWpblGameBySlug,
   wpblCompareSlugFromPath, findWpblComparePair, WPBL_COMPARE_BASE, wpblCompareCanonicalPath,
   wpblWatchVideoIdFromPath, wpblWatchVideoPath, WPBL_WATCH_PAGE,
-  wpblAskSlugFromPath, WPBL_ASK_BASE,
+  wpblAskSlugFromPath, WPBL_ASK_BASE, wpblAskPath,
   wpblPhotoIdFromPath, wpblPhotoPath, WPBL_PHOTOS_PAGE, isWpblPhotoTagPage, isWpblPhotoSubmitPage,
   wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
-import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, jsonLdScript, type EdgeLink } from '../../src/wpbl/edgePage'
+import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, wpblAskFallbackHtml, jsonLdScript, type EdgeLink } from '../../src/wpbl/edgePage'
 import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCardPhoto, type WpblCompareSide } from '../../src/wpbl/ogCard'
 // The roster/schedule reads, SITE and Env live in shareEdge so this handler and the short-link
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
@@ -192,7 +192,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     // A season is on record once it has a final, as `seasonsOnRecord` decides in the app.
     const onRecord = !!ask && schedule.games.some(g => g.status === 'final' && g.game_date.startsWith(`${ask.season}-`))
     if (!onRecord) return notFound(context)
-    return next()
+    return withAskCard(context, ask, askSlug, schedule)
   }
 
   // ── Comparison pages ────────────────────────────────────────────────────────
@@ -384,6 +384,59 @@ async function withGameCard(
     imageAlt: '',
     ogType: 'article',
   }), { canonical, h1: card.ogTitle })
+}
+
+/**
+ * An answer page with its title, description, canonical and robots filled in, and for a page in the
+ * indexed set its top three in the description and the first-pass HTML. The three come from the
+ * build (`WPBL_ASK_PREVIEWS_PATH`, written daily by scripts/build-ask-previews.ts), never from a
+ * board built here; a page outside the file, or a file that cannot be read, gets the title alone.
+ * The robots rule is `askIndexed`, the one the page and the sitemap use.
+ */
+async function withAskCard(
+  context: Ctx,
+  ask: WpblAskLeader,
+  slug: string,
+  schedule: { games: WpblCardGame[]; teams: WpblCardTeam[] },
+): Promise<Response> {
+  const canonicalSlug = askSlugFor(ask, askClubs(schedule.teams))
+  // The newest year with a final, as `currentSeason` decides in the app, by the date the way the
+  // on-record check above reads it.
+  const finals = schedule.games.filter(g => g.status === 'final').map(g => Number(g.game_date.slice(0, 4)))
+  // A variant spelling is indexable too, with the canonical naming the page (AskPage says why).
+  const indexed = askIndexed(ask, finals.length ? Math.max(...finals) : null)
+  const [page, previews] = await Promise.all([context.next(), indexed ? readAskPreviews(context) : Promise.resolve(null)])
+  if (!(page.headers.get('content-type') || '').includes('text/html')) return page
+  const preview = previews && previews.season === ask.season && canonicalSlug ? previews.pages[canonicalSlug] ?? null : null
+  const title = askTitle(ask, id => schedule.teams.find(t => t.id === id)?.name ?? null)
+  const canonical = `${SITE}${wpblAskPath(canonicalSlug ?? slug)}`
+  return rewriteEdgeBody(rewriteOgTags(page, {
+    title: `${title} | WPBL | sportydolphin.fun`,
+    ogTitle: title,
+    description: askDescription(title, preview?.top ?? []),
+    url: canonical,
+    image: null,
+    imageAlt: '',
+    ogType: 'article',
+  }), {
+    canonical,
+    noindex: !indexed,
+    h1: title,
+    ...(preview ? { afterH1: wpblAskFallbackHtml(preview.column, preview.top) } : {}),
+  })
+}
+
+/** The previews file from the build, or null when it cannot be read. */
+async function readAskPreviews(context: Ctx): Promise<AskPreviews | null> {
+  try {
+    const url = new URL(context.request.url)
+    url.pathname = WPBL_ASK_PREVIEWS_PATH
+    url.search = ''
+    const res = await context.env.ASSETS?.fetch(new Request(url.toString()))
+    return res?.ok ? (await res.json()) as AskPreviews : null
+  } catch {
+    return null
+  }
 }
 
 /** Fetch the page, then rewrite its Open Graph tags to describe this pair. Any failure in the

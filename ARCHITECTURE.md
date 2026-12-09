@@ -374,8 +374,15 @@ flowchart LR
   reading so every phrasing is one address, with the season always in it. `ask.ts` runs in
   `functions/wpbl/index.ts` too, which 404s a slug that asks nothing, so it imports no Vite asset
   (the stats table's columns moved to [`src/league/leaderBoard.ts`](src/league/leaderBoard.ts) for
-  that). The answer is the search box's own (`wpblLeaderPeek`, `wpblLeaderTop`). Every page is
-  `noindex` until the curated set is chosen (ROADMAP-WPBL, "Answer pages").
+  that). The answer is the search box's own (`wpblLeaderPeek`, `wpblLeaderTop`). **Indexed: the
+  curated set only** (`askIndexed`, Dec 8, 2026): the current season's league-wide ranking of each
+  stat in the board's own order, about a hundred pages, which the page, the edge and the sitemap
+  all read from that one rule. A team's, the playoffs' and the reversed order say `noindex`; a
+  variant spelling names the canonical instead. The edge fills each page's title, canonical,
+  robots and first-pass `<h1>`, and for the indexed set its top three, from
+  `public/wpbl-ask.json`: written by `npm run ask-previews`
+  ([`scripts/build-ask-previews.ts`](scripts/build-ask-previews.ts)) on the daily sitemap job,
+  because the board engine cannot run at the edge.
 - **Comparison pages** (`/wpbl/compare`, [`src/wpbl/Compare.tsx`](src/wpbl/Compare.tsx) +
   [`src/wpbl/derive/compare.ts`](src/wpbl/derive/compare.ts)): any two players side by side,
   with the pair in the PATH (`/wpbl/compare/denae-benites-vs-molly-paddison`). The path keeps
@@ -883,7 +890,7 @@ the season's final word, and the site reads it that way rather than as stale.
 | `update-milestones` | `0 7` | `update-milestones` | Milestone watch (gated: `regular`) |
 | `update-prediction-boards` | `30 7` | `update-prediction-boards` | Prediction leaderboards (gated: `games`) |
 | `pull-feature-requests` | manual only | `pull-tasks` | Google Tasks → `docs/feature-requests.md`. Schedule removed Sep 27, 2026, when the task list stopped being kept |
-| `build-sitemap` | `40 6` | `sitemap` | Rebuild `public/sitemap.xml` from the roster (one URL per player) and commit it **only if the URL set changed**: a push to main is a deploy, so an unconditional rewrite would ship one a day for nothing |
+| `build-sitemap` | `40 6` | `sitemap`, `ask-previews` | Rebuild `public/sitemap.xml` from the roster (one URL per player) and `public/wpbl-ask.json` (the indexed answer pages' top three), and commit **only if either changed**: a push to main is a deploy, so an unconditional rewrite would ship one a day for nothing |
 | `wpbl-restock-watch` | `*/10 * * * *` | `watch-wpbl-restock` | Two sources. **Shopify store, every run:** mirror the catalog and announce new merch + restocks, quiet batched feed to the shop channel, loud `@everyone` for the shortlist **and for new merch** (a drop cannot be shortlisted: a shortlist names a handle, and a handle only exists for something that already does, which is why the eight team jerseys of Sep 7, 2026 reached nobody's phone). **The Realest, hourly:** mirror the league's memorabilia lots and announce new ones, quietly, in the same shop channel. There are no restocks there because every lot is one of one. The hourly gate is in the script (a check against the last attempt in `wpbl_shop_watch_runs`), not in the cron, because GitHub's schedule slips and two cron lines would collide on the hour. Notifies only, never buys and never bids (see [`docs/DISCORD.md`](docs/DISCORD.md)) |
 | `wpbl-bluesky-recaps` | `repository_dispatch` (`wpbl-final`), + `*/15` (Mar-Oct) as backstop | `post-wpbl-bluesky-recaps` | Post a finished WPBL game to our own Bluesky timeline: the recap as text, the box score as a rendered image (Bluesky has no monospace, so the Discord table cannot be reused). Bluesky posts cannot be EDITED, so unlike the Discord recap nothing is ever re-sent: a game is published only once the LEAGUE's own `source_updated_at` on it is 45 minutes old, so corrections land first. That basis matters: it used to be measured from when this job first saw the game, which needed two runs to publish anything and, against GitHub's real cadence, made a 45-minute window a 5-to-12-hour one. The database now triggers it (`wpbl-bluesky-nudge`, pg_cron table below). Never backfills |
 | `wpbl-bluesky-game-start` | `repository_dispatch` (`wpbl-bluesky-game-start`), + `*/15` (Mar-Oct) as backstop | `post-wpbl-bluesky-game-start` | Post a "starting soon" reminder for a WPBL game to our own Bluesky timeline: text only, no card. The pre-game twin of the recap poster, with the window pointing the opposite way: it publishes only while a game is still `scheduled` and its first pitch is inside a short window ahead, and never once it has started, because a permanent "first pitch soon" over a game already underway cannot be edited away. Carries the league's own wall-clock start (via `applyLeagueStartTimes`), not a countdown, since the post outlives the minute it was written; adds the round and series line in the postseason. No seed and no backfill: only games about to start are ever eligible. The database triggers it (`wpbl-bluesky-start-nudge`, pg_cron table below) |
@@ -1170,6 +1177,8 @@ optional, and without it `wpbl-ingest` skips the Discord post and the hourly job
   until it is final, because until then its page is a preview with no box score. It warns
   loudly if two players share a slug, since that is the one case where a player's URL is not
   simply their name. Re-run it when the roster or the results change; a hand-edit is lost.
+  It also lists the indexed answer pages (`askIndexedPages`), and the same job then rewrites
+  `public/wpbl-ask.json` (`npm run ask-previews`), their top three for the edge; generated too.
 - **Edge functions:** `supabase functions deploy <name>` (manual). `wpbl-ingest` also
   announces a game to Discord the moment it sees it go final
   ([`announce-final.ts`](supabase/functions/wpbl-ingest/announce-final.ts)): the

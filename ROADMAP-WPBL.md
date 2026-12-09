@@ -1166,9 +1166,13 @@ the owner on Dec 7, 2026:
    parser cannot read back K-BB%, SB% against, IRS% or Overall's GDP runs, so those keep their
    Stats link. A team's ranking now reads each player's team that season (`clubs` on the board),
    which also fixed search's team leaders after an offseason move.
-2. **Find questions and a player's stat in a split**, the other kinds in the first version. Then
-   link previews at the edge (the top three from `wpbl_player_seasons`) and the curated sitemap,
-   which is when pages leave `noindex`.
+2. ✅ **The curated sitemap and previews at the edge** (v1.338.0, Dec 8): 101 pages, the current
+   season's league ranking of each stat in its own order, leave `noindex` and go in the sitemap
+   (`askIndexed`). The edge fills each page's tags and first-pass HTML, and for those 101 the top
+   three, read from `public/wpbl-ask.json`, which the daily sitemap job writes with the page's own
+   code (the board cannot be built at the edge). The most-picked search rows were left out: they
+   live in the owner's analytics, which that job cannot read.
+2a. **Find questions and a player's stat in a split**, the other kinds in the first version.
 3. Pre-drawn share images for the indexed set, then records, team rankings and league answers.
    Every-season rankings ("most home runs all time") wait for a second season; with one, the page
    would copy 2026's. The chips and related questions under the answer.
