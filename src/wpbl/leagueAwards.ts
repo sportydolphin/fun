@@ -3,8 +3,9 @@
  *
  * THE SCHEDULE HERE, THE WINNERS IN THE DATABASE. The feed carries no awards, and the league
  * announces them on Instagram, one a day. The awards, their titles and reveal days are the
- * league's published schedule and live in this file. Who won is picked from /admin → Awards the
- * day each is revealed (`wpbl_league_award_winners`), and never before: the Home card draws a row
+ * league's published schedule and live in this file. Who won is in `wpbl_league_award_winners`,
+ * written by the Instagram watch from the league's reveal post (scripts/watch-wpbl-instagram.mjs,
+ * which matches captions against the titles here) or picked from /admin → Awards, and never before: the Home card draws a row
  * without a winner as the award and its date, so a guess entered early would publish as fact. The
  * winners were a constant here until Dec 8, 2026, which made each reveal a pull request.
  *

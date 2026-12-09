@@ -72,7 +72,7 @@ Most of the feed half is built. The desk reads it rather than rebuilding it.
 | Piece | Where | What it does today |
 |---|---|---|
 | Roster moves | `wpbl_roster_moves`, `/admin` → Rosters | Re-signings, trades (with picks), drafted, signed, released, each with a `source_url` |
-| Instagram watch | `scripts/watch-wpbl-instagram.mjs` | Reads the league's and 4 teams' accounts every 15 min (Meta Business Discovery), auto-records re-signings, sends trades to Discord for /admin |
+| Instagram watch | `scripts/watch-wpbl-instagram.mjs` | Reads the league's and 4 teams' accounts every 15 min (Meta Business Discovery), auto-records re-signings and league award winners, sends trades to Discord for /admin |
 | News watch | `scripts/watch-wpbl-news.mjs` | League WordPress (including its `transactions` type), player status changes, calendar, YouTube, Google News |
 | Push | `notify_wpbl_resigns` preference | Already pushes re-signings and trades |
 | YouTube sync | `scripts/sync-wpbl-youtube.mjs` | Takes a list of channels (`CHANNELS`); the video partner's channel is one line |
