@@ -26,6 +26,7 @@ import { typePx } from '../ui/scale'
 import { InfoDot } from '../ui/InfoDot'
 import { useWpblSeason } from './SeasonContext'
 import { TYPE_SCALE } from '../ui/card'
+import { formatGameLineLabel } from '../ui/gameLine'
 import { ordinal } from '../lib/format'
 
 // The run-value board: what each situation in a game is worth, and who has added the most runs
@@ -396,9 +397,15 @@ function bothWays<R extends { player: { id: string } | null; name: string; pa: n
   return [...rows.values()].sort((a, b) => score(b) - score(a))
 }
 
-/** Under a both-ways name: the times up and the batters faced, whichever the player has. */
+// PA AND BF, AS EVERY OTHER BOARD WRITES THEM. This board said "67 times up" and "batters faced", the
+// only place on Stats that did, and at Large text on a phone the longer words cut its lines off
+// (Dec 8, 2026 audit).
+const paSub = (pa: number) => `${pa} PA`
+const bfSub = (bf: number) => `${bf} BF`
+
+/** Under a both-ways name: the plate appearances and the batters faced, whichever the player has. */
 const bothWaysSub = (r: { pa: number; faced: number }) =>
-  [r.pa ? `${r.pa} ${r.pa === 1 ? 'time' : 'times'} up` : null, r.faced ? `${r.faced} faced` : null].filter(Boolean).join(' · ')
+  [r.pa ? paSub(r.pa) : null, r.faced ? bfSub(r.faced) : null].filter(Boolean).join(' · ')
 
 export default function WpblRunValueView({ side, teams, games, battingLines, onOpenPlayer }: {
   /** Overall is both ways: a player's batting and pitching added together on the two leaderboards.
@@ -509,9 +516,10 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
   const gameLabel = useMemo(() => {
     const byId = new Map(games.map(g => [g.id, g]))
     return (gameId: string, opponentId: string | null) => {
+      // The site's one game label, "Aug 9 at BOS", as Bests and Find print it. This board wrote
+      // "vs BOS, Aug 9" with "vs" on the road too.
       const g = byId.get(gameId)
-      const date = g ? new Date(`${g.game_date}T00:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''
-      return [opponentId ? `vs ${opponentId}` : null, date || null].filter(Boolean).join(', ')
+      return g ? formatGameLineLabel(g.game_date, opponentId !== g.home_team_id, opponentId) : ''
     }
   }, [games])
   // Hitting and Overall: a pitcher's side of a steal is shared with the catcher, and nothing on the
@@ -671,7 +679,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
               <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(shownLeaders.map(x => fmtRunValue(x.value)))[i]} player={r.player} name={r.player?.name ?? r.name}
                 teamId={r.teamId} value={fmtRunValue(r.value)} unit="runs" accent={accent}
                 onOpen={onOpenPlayer}
-                sub={overall ? bothWaysSub(r) : pitching ? `${r.pa} batters faced` : `${r.pa} times up`} />
+                sub={overall ? bothWaysSub(r) : pitching ? bfSub(r.pa) : paSub(r.pa)} />
             ))}
         {isNarrow && leaders.length > LIST_CAP && (
           <ExpandRow flush expanded={allLeaders} moreLabel={`Show all ${leaders.length}`}
@@ -699,7 +707,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
                 onOpen={onOpenPlayer}
                 sub={overall
                   ? bothWaysSub(r)
-                  : pitching ? `${r.pa} batters faced` : `${r.pa} times up`} />
+                  : pitching ? bfSub(r.pa) : paSub(r.pa)} />
             ))}
         {isNarrow && wpa.length > LIST_CAP && (
           <ExpandRow flush expanded={allWpa} moreLabel={`Show all ${wpa.length}`}
@@ -723,7 +731,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
                 <LeaderRow key={`${r.gameId}|${r.player?.id ?? r.name}`} {...leaderPlaces(shownGames.map(x => fmtRunValue(x.wpa, 2)))[i]} player={r.player} name={r.player?.name ?? r.name}
                   teamId={r.teamId} value={fmtRunValue(r.wpa, 2)} unit="wins" accent={accent}
                   onOpen={onOpenPlayer}
-                  sub={`${gameLabel(r.gameId, r.opponentId)} · ${r.pa} ${pitching ? 'batters faced' : r.pa === 1 ? 'time up' : 'times up'}`} />
+                  sub={`${gameLabel(r.gameId, r.opponentId)} · ${pitching ? bfSub(r.pa) : paSub(r.pa)}`} />
               ))}
           {isNarrow && bestGames.length > LIST_CAP && (
             <ExpandRow flush expanded={allGames} moreLabel={`Show all ${bestGames.length}`}
@@ -741,7 +749,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, onO
             'Steals, caught stealing and pickoffs are worth the change in the value of the situation, plus a run if the runner scored. Each time a player reached first, they are charged what the league’s average runner gained or lost stealing from there, so zero is average, running or not.',
             'Extra bases: first to third or second to home on a single, first to home on a double, and tagging up on a fly ball with fewer than two out. Each is measured against what this league’s runners usually do in the same spot.',
             'Double plays hit into count too, against how often the league hits into one with a runner on first.',
-            'Under each name: steals, and how many of those chances the runner took the extra base. The total is BsR, the same number as the Stats tab’s BsR column and the baserunning part of WAR.',
+            'Under each name: steals, and XBT, the extra bases taken out of the chances. The total is BsR, the same number as the Stats tab’s BsR column and the baserunning part of WAR.',
           ]} />}>
           {bases.length === 0
             ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No plays</Typography>

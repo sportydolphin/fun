@@ -140,7 +140,13 @@ export default function UmpiresView({ games, teams, scope }: {
   const loading = details == null || (lines == null && !failed)
   // Only umpires past the bar, and no list of the rest: one game is one night, not a zone, and a
   // row for it reads as a finding however it is labeled (owner, Dec 7, 2026).
-  const rows = ((lines ?? shells) as (UmpireLine | Shell)[]).filter(r => r.games >= UMPIRE_MIN_GAMES)
+  // A PHONE RANKS BY PER G. The lines come biggest total first (`umpireLines`), but a phone has no room
+  // for Above, so that order read as a Per G column out of order: −7.0 over −5.2 (Dec 8, 2026 audit).
+  const perGame = (l: UmpireLine) => l.aboveExpected / l.games
+  const ranked = lines && phone
+    ? [...lines].sort((a, b) => perGame(b) - perGame(a) || a.umpire.localeCompare(b.umpire))
+    : lines
+  const rows = ((ranked ?? shells) as (UmpireLine | Shell)[]).filter(r => r.games >= UMPIRE_MIN_GAMES)
   // Before the crews arrive there is nothing to size the table by; three rows hold its place.
   const ghostRows = details == null ? 3 : 0
   const cols = COLS.filter(c => !phone || c.phone)

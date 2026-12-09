@@ -44,8 +44,11 @@ export function useBoardLayout({ active, hideSiteFooter, loading, pinActive, lis
     const c = scrollRef.current
     if (c) c.scrollLeft = 0
   }, [view, side, scrollRef])
+  // NOT ON TEAMS. That board leads with each team's record (W-L to W − Pyth), and bringing OPS into
+  // view scrolled all six of those under the frozen Team column, so the board appeared to start at
+  // G (Dec 8, 2026 audit). Four rows are read across from the record; the sort's tint is a scroll away.
   useLayoutEffect(() => {
-    if (loading || pinActive) return // pinned: the sorted column is always in view (frozen)
+    if (loading || pinActive || mode === 'teams') return // pinned: the sorted column is always in view (frozen)
     const c = scrollRef.current
     if (!c) return
     const th = c.querySelector('th[data-active="true"]') as HTMLElement | null
@@ -56,7 +59,7 @@ export function useBoardLayout({ active, hideSiteFooter, loading, pinActive, lis
     const leftInView = tRect.left - cRect.left
     if (rightInView > c.clientWidth) c.scrollLeft += rightInView - c.clientWidth + 12
     else if (leftInView < 0) c.scrollLeft += leftInView - 12
-  }, [loading, side, view, sortKey, rows.length, pinActive, scrollRef])
+  }, [loading, side, view, sortKey, rows.length, pinActive, mode, scrollRef])
 
   // ON A PHONE THE PAGE SCROLLS FIRST, THEN THE TABLE.
   //

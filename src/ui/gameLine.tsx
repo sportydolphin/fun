@@ -27,6 +27,14 @@ import { useNameFit } from './NameText'
 // together. The rest WRAPS: it used to end in an ellipsis on a phone, "3-for-4, 3 HR, 6 …", six or
 // seven rows a board at 375 (Nov 7, 2026 audit), and the part a reader came for was the part cut.
 
+/** "6 RBI" and "2 HR" as one word each, so the line wraps BETWEEN its items: a plain space let a
+ *  phone break it as "6 / RBI" (Dec 8, 2026 audit). Done here rather than in the line's builders,
+ *  which the share cards and the tests read as plain text. */
+export function holdUnits(detail: string): string {
+  // A unit may open on a digit: "1 2B", "2 3B".
+  return detail.replace(/(\d) (?=\d?[A-Za-z])/g, '$1 ')
+}
+
 /** "Aug 12 vs LA". There was a compact "8/12" for Bests and Find until Oct 21, 2026: one date
  *  format across the site outranks the four characters it saved. `home` must come off the LINE's team, the team
  *  played for that day: the roster's means "now", and would put a traded player on the wrong side
@@ -130,7 +138,7 @@ export function GameLineFrame({
             }}>{label}</Box>
           )}
           {label && detail ? ' · ' : ''}
-          {detail}
+          {holdUnits(detail)}
         </Typography>
       </Box>
       <Box sx={{ textAlign: 'right', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
