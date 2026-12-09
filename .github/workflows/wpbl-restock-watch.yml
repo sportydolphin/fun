@@ -77,6 +77,10 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      # "pending" when the Bluesky queue holds anything or a thread still owes replies; see the
+      # bluesky job below.
+      bluesky: ${{ steps.check.outputs.bluesky }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -92,6 +96,7 @@ jobs:
           packages: '@supabase/supabase-js ws'
 
       - name: Check stock
+        id: check
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           # wpbl_restock_watch is RLS'd with no policies, so only the service role can see it.
@@ -107,4 +112,18 @@ jobs:
           # the reason to reach for it is "The Realest asked us to stop", and that should take
           # one setting and no deploy. Anything other than "off" leaves it on.
           WPBL_AUCTION_WATCH: ${{ vars.WPBL_AUCTION_WATCH }}
+          # "off" stops queueing drops and restocks for Bluesky. A variable for the same reason.
+          WPBL_BLUESKY_SHOP: ${{ vars.WPBL_BLUESKY_SHOP }}
         run: node scripts/watch-wpbl-restock.mjs ${{ inputs.test_post && '--test-post' || '' }} ${{ inputs.reseed && '--reseed' || '' }} ${{ inputs.auction_now && '--auction-now' || '' }}
+
+  # BLUESKY, ONLY WHEN THERE IS SOMETHING FOR IT. The poster bundles TypeScript out of src/, so it
+  # needs the whole project installed, which is a minute this job should not spend on the hundred
+  # runs a day that find nothing. The watcher says when the queue holds anything, and the poster
+  # itself decides whether the drop has gone quiet long enough to post. Its own workflow file,
+  # called from here, so it shares this workflow's concurrency group (one poster at a time) and
+  # its failures page through this workflow's name.
+  bluesky:
+    needs: watch
+    if: needs.watch.outputs.bluesky == 'pending'
+    uses: ./.github/workflows/wpbl-bluesky-shop.yml
+    secrets: inherit

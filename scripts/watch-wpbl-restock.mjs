@@ -72,6 +72,12 @@
  *                                restock webhook if unset, so it degrades to one channel.
  *   DISCORD_RESTOCK_MENTION      optional. The shortlist alert pings @everyone by default;
  *                                set a user ("<@123>") or role ("<@&456>") to narrow it.
+ *   WPBL_BLUESKY_SHOP            optional. "off" stops queueing items for Bluesky.
+ *
+ * BLUESKY GETS A QUEUE, NOT A POST. New products and whole-item restocks go into
+ * wpbl_bluesky_shop_items, and scripts/post-wpbl-bluesky-shop.ts posts each drop as one thread
+ * once the queue has been quiet for a while. Bluesky has no edit, and drops land over several
+ * runs, so posting here would split one drop into several permanent posts.
  */
 
 import { createClient } from '@supabase/supabase-js'
@@ -80,6 +86,8 @@ import { createClient } from '@supabase/supabase-js'
 // line, same reason, as the sibling Discord scripts.
 import ws from 'ws'
 import { pathToFileURL } from 'node:url'
+import { appendFileSync } from 'node:fs'
+import { isNamedSize, sizeRuns } from '../shared/sizeRuns.js'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
 
 // Run only when invoked directly. Imported (by the tests, which exercise the diff and the
@@ -126,6 +134,11 @@ const AUCTION_ENABLED = (process.env.WPBL_AUCTION_WATCH ?? 'on').trim().toLowerC
 // because GitHub's cron drifts, and a gate of exactly an hour against a tick that arrives at
 // 59m50s silently becomes a two-hour gate.
 const AUCTION_MIN_INTERVAL_MIN = Number(process.env.WPBL_AUCTION_INTERVAL_MIN ?? 55)
+
+// Whether drops and whole-item restocks are queued for Bluesky (scripts/post-wpbl-bluesky-shop.ts).
+// A repository variable, so switching the public half off takes one setting. Off queues nothing,
+// rather than queueing and not posting, so switching it back on later does not post a backlog.
+const BLUESKY_ENABLED = (process.env.WPBL_BLUESKY_SHOP ?? 'on').trim().toLowerCase() !== 'off'
 
 const args = new Set(process.argv.slice(2))
 const DRY_RUN = args.has('--dry-run')
@@ -208,6 +221,11 @@ export function normaliseCatalog(payload, shopDomain = SHOP_DOMAIN) {
     product_type: p.product_type ?? null,
     published_at: p.published_at ?? null,
     url: `https://${shopDomain}/products/${p.handle}`,
+    // The first photo, for the Bluesky post's images and link cards. Discord unfurls the URL by
+    // itself; Bluesky does not, so the poster has to be handed the picture.
+    image: p.images?.[0]?.src
+      ? { url: p.images[0].src, width: p.images[0].width ?? null, height: p.images[0].height ?? null }
+      : null,
     variants: (p.variants ?? []).map(v => ({
       variant_id: Number(v.id),
       title: v.title ?? null,
@@ -292,6 +310,89 @@ export function diffCatalog(live, snapshot, { seeding = false } = {}) {
   return { newProducts, restocked, delisted }
 }
 
+// ─── The Bluesky queue ──────────────────────────────────────────────────────
+
+/**
+ * What this run hands to the Bluesky poster: new products that can be bought, and products that
+ * had nothing in stock and now have something.
+ *
+ * NARROWER THAN DISCORD ON PURPOSE. The shop feed reports every size that comes back, which suits
+ * a channel people opted into. On a public timeline "one cap, size M" is noise, so a restock
+ * here means the whole item was sold out. A new product with nothing in stock is not news to
+ * anyone who cannot buy it either.
+ *
+ * Pure and tested beside diffCatalog. `snapshot` is the state BEFORE this run, which is the only
+ * place "it was sold out" can be read from.
+ */
+export function blueskyQueue({ newProducts, restocked }, snapshot) {
+  const knownAvailable = new Map()
+  for (const v of snapshot.variants ?? []) {
+    const id = Number(v.product_id)
+    knownAvailable.set(id, (knownAvailable.get(id) ?? false) || v.available === true)
+  }
+  const row = (kind, p) => ({
+    kind,
+    product_id: p.product_id,
+    handle: p.handle,
+    title: p.title,
+    url: p.url,
+    image_url: p.image?.url ?? null,
+    image_width: p.image?.width ?? null,
+    image_height: p.image?.height ?? null,
+    variants: p.variants.map(v => ({ id: v.variant_id, title: v.title })),
+  })
+  const newIds = new Set(newProducts.map(p => p.product_id))
+  return [
+    ...newProducts.filter(p => p.variants.some(v => v.available)).map(p => row('new', p)),
+    ...restocked
+      .filter(({ product }) => !newIds.has(product.product_id) && knownAvailable.get(product.product_id) !== true)
+      .map(({ product }) => row('restock', product)),
+  ]
+}
+
+/**
+ * Hand this run's items to the Bluesky queue, and tell the workflow whether the poster has work.
+ *
+ * NEVER THROWS. The Discord feed and the snapshot are this job's whole purpose; a Bluesky table
+ * that is missing or refusing writes must not fail the run that delivered them. It logs, and
+ * returns a detail for the heartbeat so /admin shows it.
+ */
+async function queueForBluesky(rows) {
+  if (!BLUESKY_ENABLED || !supabase) return null
+  try {
+    if (rows.length) {
+      // An item already waiting is not queued twice: a product that restocked, sold out and
+      // restocked again inside the quiet window is still one item.
+      const { data: waiting, error: readErr } = await supabase.from('wpbl_bluesky_shop_items')
+        .select('kind,product_id').is('thread_id', null).is('skipped_reason', null)
+      if (readErr) throw new Error(readErr.message)
+      const have = new Set((waiting ?? []).map(r => `${r.kind}:${r.product_id}`))
+      const fresh = rows.filter(r => !have.has(`${r.kind}:${r.product_id}`))
+      if (fresh.length) {
+        const { error } = await supabase.from('wpbl_bluesky_shop_items').insert(fresh)
+        if (error) throw new Error(error.message)
+        console.log(`Queued ${fresh.length} item(s) for Bluesky.`)
+      }
+    }
+    // The poster needs the whole frontend tree installed to run, so the workflow starts it only
+    // when there is something for it: anything waiting, or a thread whose replies are owed.
+    const [{ count: pending }, { count: open }] = await Promise.all([
+      supabase.from('wpbl_bluesky_shop_items').select('id', { count: 'exact', head: true })
+        .is('thread_id', null).is('skipped_reason', null),
+      supabase.from('wpbl_bluesky_shop_threads').select('id', { count: 'exact', head: true })
+        .is('finished_at', null),
+    ])
+    if ((pending ?? 0) + (open ?? 0) > 0 && process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, 'bluesky=pending\n')
+    }
+    return null
+  } catch (err) {
+    const message = `Bluesky queue: ${String(err?.message ?? err)}`
+    console.error(`⚠️   ${message}`)
+    return message
+  }
+}
+
 // ─── Messages ───────────────────────────────────────────────────────────────
 
 const bullet = (text) => `• ${text}`
@@ -301,10 +402,33 @@ function truncateList(lines) {
   return [...lines.slice(0, MAX_LINES_PER_SECTION), `_…and ${lines.length - MAX_LINES_PER_SECTION} more_`]
 }
 
-/** Sizes worth naming. 'Default Title' is Shopify's placeholder on a single-variant product
- *  and means nothing to a reader. */
-const sizeNames = (variants) =>
-  variants.map(v => v.title).filter(t => t && t !== 'Default Title')
+/**
+ * The name as the link, one line per item: "• [Boston Home Jersey](<url>) · $109.99".
+ *
+ * WHY A MASKED LINK. Until Dec 2026 each item was a bold name and then its URL on a second line,
+ * and Discord's phone app wraps a 100-character store URL over three lines, so a ten-item drop was
+ * a screen of blue. The angle brackets stop Discord unfurling a preview card per link, which on a
+ * list would bury it. Brackets in a store title would close the link text early, so they are
+ * escaped.
+ */
+export function itemLine(title, url, facts = []) {
+  const name = String(title).replace(/([[\]])/g, '\\$1')
+  return bullet([`[${name}](<${url}>)`, ...facts.filter(Boolean)].join(' · '))
+}
+
+/**
+ * The sizes that came back, as runs in the store's order ("6 5/8–8"), or "all sizes" when every
+ * one did. The product's own variant list gives the order and the gaps; without it, the ones that
+ * came back are all there is to go on.
+ */
+export function restockedSizes(product, back) {
+  const backIds = new Set(back.map(v => v.variant_id))
+  const order = product.variants?.length ? product.variants : back
+  const named = order.filter(v => isNamedSize(v.title))
+  if (!named.length) return null
+  if (product.variants?.length && named.every(v => backIds.has(v.variant_id))) return 'all sizes'
+  return sizeRuns(named.map(v => ({ title: v.title, on: backIds.has(v.variant_id) })))
+}
 
 /**
  * The shop feed: one message per run covering everything that changed, or null when nothing
@@ -316,20 +440,13 @@ export function shopFeedMessage({ newProducts, restocked }) {
   const parts = []
 
   if (newProducts.length) {
-    const lines = newProducts.map(p => {
-      const price = money(p.variants[0]?.price_cents)
-      return bullet(`**${p.title}**${price ? ` ${price}` : ''}\n  ${p.url}`)
-    })
+    const lines = newProducts.map(p => itemLine(p.title, p.url, [money(p.variants[0]?.price_cents)]))
     parts.push(`🆕 **New in the shop** (${newProducts.length})\n${truncateList(lines).join('\n')}`)
   }
 
   if (restocked.length) {
-    const lines = restocked.map(({ product, variants }) => {
-      const sizes = sizeNames(variants)
-      const price = money(variants[0]?.price_cents)
-      const detail = [sizes.length ? sizes.join(', ') : null, price].filter(Boolean).join(' · ')
-      return bullet(`**${product.title}**${detail ? ` · ${detail}` : ''}\n  ${product.url}`)
-    })
+    const lines = restocked.map(({ product, variants }) =>
+      itemLine(product.title, product.url, [money(variants[0]?.price_cents), restockedSizes(product, variants)]))
     parts.push(`🔄 **Back in stock** (${restocked.length})\n${truncateList(lines).join('\n')}`)
   }
 
@@ -358,12 +475,9 @@ export function newProductAlertMessage(products) {
   lines.push(products.length === 1
     ? '🆕 **New in the shop**'
     : `🆕 **New in the shop** (${products.length})`)
-  lines.push(...truncateList(products.map(p => {
-    const price = money(p.variants[0]?.price_cents)
-    // Sizes are not listed. A new product usually arrives with all of them and the line would be
-    // half punctuation; the restock alert names them because there it is the news.
-    return bullet(`**${p.title}**${price ? ` ${price}` : ''}\n  ${p.url}`)
-  })))
+  // Sizes are not listed. A new product usually arrives with all of them and the line would be
+  // half punctuation; the restock alert names them because there it is the news.
+  lines.push(...truncateList(products.map(p => itemLine(p.title, p.url, [money(p.variants[0]?.price_cents)]))))
   return lines.join('\n')
 }
 
@@ -373,8 +487,8 @@ export function watchAlertMessage(watch, product, variants) {
   const lines = []
   if (MENTION) lines.push(MENTION)
   lines.push(`🧢 **Back in stock:** ${watch.label ?? product.title}`)
-  const sizes = sizeNames(variants)
-  const facts = [money(variants[0]?.price_cents), sizes.length ? `sizes: ${sizes.join(', ')}` : null]
+  const sizes = restockedSizes(product, variants)
+  const facts = [money(variants[0]?.price_cents), sizes ? `sizes: ${sizes}` : null]
     .filter(Boolean).join(' · ')
   if (facts) lines.push(facts)
   if (watch.note) lines.push(`_${watch.note}_`)
@@ -519,10 +633,7 @@ export function diffLots(live, known, { seeding = false } = {}) {
 /** One quiet message per run, into the same shop channel. Null when nothing is new. */
 export function auctionFeedMessage(newLots) {
   if (!newLots.length) return null
-  const lines = newLots.map(l => {
-    const facts = [OFFER_LABEL[l.offer_type], money(l.price_cents)].filter(Boolean)
-    return bullet([`**${l.name}**`, ...facts].join(' · ') + `\n  ${l.url}`)
-  })
+  const lines = newLots.map(l => itemLine(l.name, l.url, [OFFER_LABEL[l.offer_type], money(l.price_cents)]))
   return `🏟️ **New on The Realest** (${newLots.length})\n${truncateList(lines).join('\n')}`
 }
 
@@ -922,10 +1033,16 @@ async function runShopWatch(snapshot) {
     if (!DRY_RUN) console.log('Posted the shop feed.')
   }
 
+  const bluesky = BLUESKY_ENABLED ? blueskyQueue({ newProducts, restocked }, snapshot) : []
+
   // A dry run writes NOTHING. Recording what it saw would move the snapshot past the change,
   // and the real run ten minutes later would see nothing new and stay silent. The alert would
   // be lost to having looked at it.
-  if (DRY_RUN) { console.log('\nDry run: nothing written, nothing sent.'); return }
+  if (DRY_RUN) {
+    if (bluesky.length) console.log(`Would queue for Bluesky: ${bluesky.map(r => `${r.kind} ${r.title}`).join('; ')}`)
+    console.log('\nDry run: nothing written, nothing sent.')
+    return
+  }
 
   await saveSnapshot(live, {
     // Everything present is marked announced once it has been through a real run, seeding
@@ -942,6 +1059,10 @@ async function runShopWatch(snapshot) {
       .update({ last_announced_at: new Date().toISOString() })
       .in('id', announcedWatchIds)
   }
+  // After the snapshot, so a Bluesky problem can never hold back the change that Discord already
+  // has. Called on every run, not only on a change: it also tells the workflow a thread is waiting
+  // out its quiet window.
+  const blueskyProblem = await queueForBluesky(bluesky)
   // A DEAD LOUD CHANNEL IS A CONFIGURATION WARNING, NOT A FAILED RUN, and the row says ok.
   // The shop watch did its whole job: it read the store, delivered the complete feed and
   // advanced the snapshot. Marking it failed would be wrong twice over, because `blindHours`
@@ -964,6 +1085,9 @@ async function runShopWatch(snapshot) {
     // secret is unfixable by any number of retries.
     if (tellThem) process.exitCode = 1
   }
+  // Red on /admin, green in Actions: the shop half did its whole job, and the exit code is what
+  // emails, so a Bluesky table problem is reported where it is looked at rather than every run.
+  if (blueskyProblem) return { ok: false, detail: blueskyProblem }
 }
 
 /**

@@ -100,6 +100,7 @@ export const HEARTBEAT_CHECKS = [
   // a quiet offseason month is not a stall.
   { job: 'wpbl-bluesky-recaps', label: 'Bluesky recaps', maxAgeMs: null },
   { job: 'wpbl-bluesky-game-start', label: 'Bluesky game start', maxAgeMs: null },
+  { job: 'wpbl-bluesky-shop', label: 'Bluesky shop', maxAgeMs: null },
   { job: 'wpbl-discord-recaps', label: 'Discord recaps', maxAgeMs: null },
   { job: 'wpbl-discord-highlights', label: 'Discord highlights', maxAgeMs: null },
   // Failure-only: it runs only when a fan submits or the owner decides, so quiet is normal.
