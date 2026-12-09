@@ -68,6 +68,8 @@ const loadFinderLink = loader(() => import('../finderLink'))
 const loadLeague = loader(() => import('../league'))
 const loadSearchAnalytics = loader(() => import('../searchAnalytics'))
 const loadSearchAnswers = loader(() => import('../searchAnswers'))
+/** A player's name as the words a reader types: accents folded, split at spaces and hyphens. */
+const nameWordsOf = (pl: { name: string }) => pl.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[\s-]+/)
 const loadSearchBigPlays = loader(() => import('../searchBigPlays'))
 const loadSearchBoardCards = loader(() => import('../searchBoardCards'))
 const loadSearchLineup = loader(() => import('../searchLineup'))
@@ -537,15 +539,25 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // parser's normalize), so the names are folded the same way before matching. Best match first:
   // the whole name, then the start of one, then anywhere in it, which is how a surname alone finds
   // its player.
-  const resolveCompare = useCallback(async (a: string, b: string, season: number | null, stat?: CompareStat) => {
+  // `fuzzy` false for a name typed alone before "vs": a guess at a misspelling there offers three
+  // comparisons for a player nobody named.
+  const pickNamed = useCallback((q: string, fuzzy = true) => {
     const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    const pick = (q: string) => {
-      const ms = players.filter(pl => fold(pl.name).includes(q))
-      return ms.find(pl => fold(pl.name) === q) ?? ms.find(pl => fold(pl.name).startsWith(q)) ?? ms[0]
-        ?? fuzzyMatches(players, q, pl => [pl.name])[0] ?? null
-    }
-    const pa = pick(a), pb = pick(b)
+    const ms = players.filter(pl => fold(pl.name).includes(q))
+    return ms.find(pl => fold(pl.name) === q) ?? ms.find(pl => fold(pl.name).startsWith(q)) ?? ms[0]
+      ?? (fuzzy ? fuzzyMatches(players, q, pl => [pl.name])[0] : undefined) ?? null
+  }, [players])
+  // A word typed bare ("whitmore sato") is a player only as a whole word of one name, and only when it
+  // names one player: a guess at a part of a word would make a pair of any two words.
+  const namedByWord = useCallback((w: string) => {
+    const ms = players.filter(pl => nameWordsOf(pl).includes(w))
+    return ms.length === 1 ? ms[0] : null
+  }, [players])
+  const resolveCompare = useCallback(async (a: string, b: string, season: number | null, stat?: CompareStat, bare = false) => {
+    const pa = bare ? namedByWord(a) : pickNamed(a), pb = bare ? namedByWord(b) : pickNamed(b)
     if (!pa || !pb || pa.id === pb.id) return null
+    // "nicole rivera" is one player, though "rivera" alone is another.
+    if (bare && players.some(pl => [a, b].every(w => nameWordsOf(pl).includes(w)))) return null
     const path = wpblComparePath(pa, pb, players)
     // One stat asked of the two: both figures off the board the stats table ranks.
     let answer: string | undefined
@@ -560,10 +572,33 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       href: season ? `${path}?season=${season}` : path,
       ...(answer ? { answer } : {}),
     }
-  }, [players, games, loadBoard])
+  }, [players, games, loadBoard, pickNamed, namedByWord])
   useEffect(() => {
     if (searchActive) updateSearchBridge({ resolveCompare })
   }, [resolveCompare, searchActive])
+  // "Benites vs": the players nearest the one named, each its compare row with both figures. The year
+  // asked, else the newest with a final, as a name's own line reads it.
+  const resolveComparePeers = useCallback(async (name: string, season: number | null) => {
+    const pa = pickNamed(name, false)
+    if (!pa) return []
+    const m = await loadSearchAnswers()
+    const span = m.askedSeason(season, games)
+    if (span === undefined) return []
+    const found = m.wpblComparePeers(pa, players, await loadBoard(span, m.boardNeeds({}), false))
+    if (!found) return []
+    return found.peers.map(({ player: pb, shown }) => {
+      const path = wpblComparePath(pa, pb, players)
+      return {
+        title: `${pa.name} vs ${pb.name}`,
+        subtitle: span ? `${span} seasons side by side` : 'Seasons side by side',
+        href: span ? `${path}?season=${span}` : path,
+        answer: `${found.self} · ${shown}`,
+      }
+    })
+  }, [players, games, loadBoard, pickNamed])
+  useEffect(() => {
+    if (searchActive) updateSearchBridge({ resolveComparePeers })
+  }, [resolveComparePeers, searchActive])
 
   // "SF vs NY sep 9", "Firebells last night" in the palette, from the schedule already in hand.
   // The parser's own module, fetched here rather than imported: it and league/finder.ts were 135 KB

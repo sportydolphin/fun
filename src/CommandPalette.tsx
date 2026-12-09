@@ -9,7 +9,7 @@ import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { editDistance, matchRanges } from './lib/fuzzyName'
-import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseBarePair, parseCompareOpen, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { groupOrder, type GroupSlot } from './searchGroupOrder'
 import { anyQuestionRow, questionRows, QUESTION_READERS, RELATED_READERS, type ReaderKind, type ReaderRow } from './searchReaders'
@@ -435,8 +435,12 @@ const EXAMPLES: Record<NavSection, Example[]> = {
     { q: 'Whitmore avg', what: 'Player stat', icon: ic(Person), lead: true, group: 'Players' },
     { q: 'Hondras vs RHP', what: 'Player split', icon: ic(Person), group: 'Players' },
     { q: 'Benites last 5 games', what: 'Recent games', icon: ic(Person), group: 'Players' },
-    { q: 'Hondras vs Whitmore', what: 'Batter vs pitcher', icon: ic(CompareArrows), group: 'Players' },
-    { q: 'Whitmore vs Ibarra', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
+    // A pair worth weighing, checked against the season (Dec 8, 2026): "Whitmore vs Ibarra" set the
+    // league's best two-way player beside a 3-for-27 hitter. The compare is the top two hitters by
+    // OPS, neither a pitcher (a pitcher's name reads as batter vs pitcher first); the matchup is the
+    // home run leader against the innings leader, 13 plate appearances apart.
+    { q: 'Benites vs Sato', what: 'Batter vs pitcher', icon: ic(CompareArrows), group: 'Players' },
+    { q: 'Benites vs Lansdell', what: 'Compare players', icon: ic(CompareArrows), lead: true, group: 'Players' },
     { q: 'Most strikeouts', what: 'Leaderboard', icon: ic(Leaderboard), lead: true, card: 'leader', group: 'Rankings' },
     { q: 'Best catcher', what: 'By position', icon: ic(Leaderboard), card: 'position', group: 'Rankings' },
     { q: 'Road ERA', what: 'Home or road', icon: ic(Leaderboard), card: 'scoped', group: 'Rankings' },
@@ -929,7 +933,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveComparePeers, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -946,6 +950,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   searching: boolean
   /** The section's "A vs B" lookup, from the search bridge. */
   resolveCompare?: SearchBridgeState['resolveCompare']
+  resolveComparePeers?: SearchBridgeState['resolveComparePeers']
   /** The section's game lookup for "SF vs NY sep 9", from the search bridge. */
   resolveGames?: SearchBridgeState['resolveGames']
   /** The section's whole day of games for "today", "live", "scores", from the search bridge. */
@@ -1178,7 +1183,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   // Two teams read as a game question are not two players to compare: no lookup for them. Nor is a
   // player and a team ("Sato vs hunters"), which the player rows above answer: matched as a second
   // name, the team's word found whoever's name was nearest it.
-  const comparePair = useMemo((): { a: string; b: string; season: number | null; stat?: CompareStat } | null => {
+  const comparePair = useMemo((): { a: string; b: string; season: number | null; stat?: CompareStat; bare?: true } | null => {
     const clubs = sectionClubs(section)
     if (!resolveCompare || parseGameQuery(text, clubs)) return null
     // Two names and one stat ("Whitmore or Sato more HR"): the stat goes with them, in the board's
@@ -1193,11 +1198,32 @@ export default function CommandPalette({ open, onClose, section, results: result
       a: statPair.a, b: statPair.b, season: statPair.season,
       stat: { ask: { columns, lean: statPair.stat.lean ?? null, season: statPair.season }, order: statPair.order },
     } : null)
-    return pair && !soleClub(pair.a, clubs) && !soleClub(pair.b, clubs) ? pair : null
+    // "whitmore sato": two words and no join, which the section takes as a pair only when each is a
+    // whole word of a different player's name. WPBL's: MLB's resolver reads a name loosely, over the
+    // network, and would make a pair of any two words.
+    // Not "benites versus", which asks for the second name (`peerAsk` below).
+    const bare = !pair && section === 'wpbl' && !/\s$/.test(text) && !parseCompareOpen(text) ? parseBarePair(text) : null
+    const asked = pair ?? (bare ? { ...bare, bare: true as const } : null)
+    return asked && !soleClub(asked.a, clubs) && !soleClub(asked.b, clubs) ? asked : null
   }, [text, section, resolveCompare])
   // A beat after the last key, since MLB's answer is two network calls per try.
   const compare = useHeldLookup(text, comparePair ? JSON.stringify(comparePair) : null,
-    () => (comparePair && resolveCompare ? (comparePair.stat ? resolveCompare(comparePair.a, comparePair.b, comparePair.season, comparePair.stat) : resolveCompare(comparePair.a, comparePair.b, comparePair.season)) : Promise.resolve(null)), settle, resolveCompare, heldWaiting, 'compare')
+    () => (comparePair && resolveCompare
+      ? (comparePair.stat ? resolveCompare(comparePair.a, comparePair.b, comparePair.season, comparePair.stat)
+        : comparePair.bare ? resolveCompare(comparePair.a, comparePair.b, comparePair.season, undefined, true)
+        : resolveCompare(comparePair.a, comparePair.b, comparePair.season))
+      : Promise.resolve(null)), settle, resolveCompare, heldWaiting, 'compare')
+  // ONE NAME AND "VS" asks who to set beside it: "sato vs" was a miss readers left twice (Dec 8, 2026),
+  // and the player page's "Compare with…" fills exactly that. The section offers the players nearest
+  // on the name's main figure, so the comparisons it suggests are ones worth making. Not a team:
+  // "hunters vs" is a series on its way.
+  const peerAsk = useMemo(() => {
+    if (!resolveComparePeers || comparePair) return null
+    const open = parseCompareOpen(text)
+    return open && !soleClub(open.a, sectionClubs(section)) ? open : null
+  }, [text, section, resolveComparePeers, comparePair])
+  const peers = useHeldLookup(text, peerAsk ? JSON.stringify(peerAsk) : null,
+    () => (peerAsk && resolveComparePeers ? resolveComparePeers(peerAsk.a, peerAsk.season) : Promise.resolve(null)), settle, resolveComparePeers, heldWaiting, 'peers')
 
   // "Whitmore avg": the player rows answer it in their subtitles, ".312 AVG · 2026", so a quick
   // question needs no click. Asked of the section for the first few player rows, a beat after the
@@ -1496,7 +1522,11 @@ export default function CommandPalette({ open, onClose, section, results: result
       key: `compare-${compare.value.href}`, kind: 'compare', title: compare.value.title, answer: compare.value.answer,
       subtitle: `Compare · ${compare.value.subtitle}`, href: compare.value.href,
       icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: compare.stale,
-    }] : []
+    }] : (peers?.value ?? []).map(r => ({
+      key: `compare-${r.href}`, kind: 'compare' as const, title: r.title, answer: r.answer,
+      subtitle: `Compare · ${r.subtitle}`, href: r.href,
+      icon: <CompareArrows sx={{ fontSize: ICON_SIZE.md }} />, onOpen: () => {}, stale: peers!.stale,
+    }))
     const clubPages: Item[] = typedOrFinished(t => clubPageSuggestions(section, t)).map(s => ({
       key: s.key, kind: 'club_page', title: s.title, subtitle: 'Team page', href: s.href, completes: s.completes,
       icon: <Groups sx={{ fontSize: ICON_SIZE.md }} />,
@@ -1804,7 +1834,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       // foot, and the reader who missed wants one way back in, not the manual ("?" is a row away).
       { label: 'Suggestions', grid: true, items: leadSuggestions },
     ]
-  }, [text, results, idle, context, liveNow, section, searching, compare, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, comparePair?.stat, listRows, listAnswers, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount, exampleCards])
+  }, [text, results, idle, context, liveNow, section, searching, compare, peers, gameRows, liveRows, slate, slateAsk, recentQs, rowPicks, leaderRows, peek, statKey, lineAsk, comparePair?.stat, listRows, listAnswers, answerByKey, seriesByKey, seriesKeys, resolvePlayerSeries, answerKeys, resolveLeader, resolvePlayerStat, elsewhere, ownPlayers, actions, firsts, firstsIn, firstAsk, firstFinish, paRecords, paAsk, playerQs, more, finishing, pastStat, completions, readRows, typedOrFinished, seasonCount, exampleCards])
 
   // HAS IT EVER HAPPENED, answered in the row: every row that opens Find says how often and when last
   // ("Find · 7 times · last Sep 2 · ..."), so "has anyone ever" needs no tap, and "Never" is an

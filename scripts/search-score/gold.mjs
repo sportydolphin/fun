@@ -145,6 +145,11 @@ const HAND = [
   T('caught stealing twice', /^finder \| 2\+ caught stealing/i, 'corpus: find'),
   T('schroder vs lee', /^(matchup|finder) \| (Jaida Lee vs Alli Schroder|Alli Schroder vs Jaida Lee)/i, 'corpus: matchup'),
   T('whitmore vs sato', /^(compare|matchup|finder) \| .*Whitmore vs .*Sato/i, 'compare'),
+  // One name and "vs" offers the players nearest on the name's main figure (Dec 8, 2026): "sato vs"
+  // was a miss readers left twice.
+  T('benites vs', /^compare \| Denae Benites vs /, 'compare: peers'),
+  T('sato vs', /^compare \| Ayami Sato vs /, 'compare: peers'),
+  T('compare lansdell with', /^compare \| Ashton Lansdell vs /, 'compare: peers'),
 
   // What readers typed and left with nothing (events, Oct 17 to Dec 1, 2026). Expected to fail until
   // the box learns them; each says which row should have led.

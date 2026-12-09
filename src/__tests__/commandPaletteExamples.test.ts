@@ -21,6 +21,8 @@ const ROSTER = [
   { id: 'jl', name: 'Jaida Lee', hits: true, pitches: false },
   { id: 'ah', name: 'Amira Hondras', hits: true, pitches: false },
   { id: 'db', name: 'Denae Benites', hits: true, pitches: false },
+  { id: 'as', name: 'Ayami Sato', hits: false, pitches: true },
+  { id: 'al', name: 'Ashton Lansdell', hits: true, pitches: false },
 ]
 
 const answers: Record<Shows, (s: NavSection, q: string) => boolean> = {

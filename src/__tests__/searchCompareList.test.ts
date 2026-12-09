@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parseListAsk, parseStatCompare } from '../league/finderParse'
 import { listSuggestions, playerQuestionRows } from '../finderSearch'
 import { WPBL_FINDER_CLUBS } from '../wpbl/finderLink'
-import { buildWpblBoard, wpblCompareAnswer, wpblListAnswer, type WpblLines } from '../wpbl/searchAnswers'
+import { buildWpblBoard, wpblCompareAnswer, wpblComparePeers, wpblListAnswer, type WpblLines } from '../wpbl/searchAnswers'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTeam } from '../wpbl/types'
 
 describe('two players and a stat', () => {
@@ -99,5 +99,22 @@ describe('the answers', () => {
   it('says in words a player with no line on the side, rather than a 0', () => {
     const era = { columns: { pitching: 'era' }, lean: 'pitching' as const, season: null }
     expect(wpblCompareAnswer(players[0], players[1], era, board)).toBe('Bea Hunter 0.00 ERA · Ana Hunter: no pitching line · 2026')
+  })
+})
+
+// "Benites vs" (Dec 8, 2026): the players worth setting beside one name, not whoever the letters find.
+describe('the players to compare with', () => {
+  it('offers the qualified players nearest on the main figure, nearest first', () => {
+    const got = wpblComparePeers(players[0], players, board)
+    expect(got).toMatchObject({ side: 'hitting', self: '1.750 OPS' })
+    expect(got!.peers.map(p => `${p.player.name} ${p.shown}`)).toEqual(['Cy Queen 1.250 OPS', 'Bea Hunter .500 OPS'])
+  })
+
+  it('matches a player on the side they played most, and leaves out the bar’s misses', () => {
+    // Bea faced 9 batters and came up 8 times: a pitcher here, and the only qualified one.
+    expect(wpblComparePeers(players[1], players, board)).toMatchObject({ side: 'pitching', peers: [] })
+    // Dee is under the bar: never offered to anyone, though a name under it is still matched.
+    expect(wpblComparePeers(players[0], players, board)!.peers.some(p => p.player.id === 'd')).toBe(false)
+    expect(wpblComparePeers(players[3], players, board)!.peers.map(p => p.player.id)).toEqual(['a', 'c', 'b'])
   })
 })

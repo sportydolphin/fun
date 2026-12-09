@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { finderAskReadings } from '../finderAsk'
-import { nameWords, parseClubPage, parseGameQuery, parseSlateQuery, typedDay, pickGames, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
+import { nameWords, parseClubPage, parseGameQuery, parseSlateQuery, typedDay, pickGames, parseBarePair, parseCompareOpen, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
 
 const CLUBS: FinderClubAlias[] = [
   { id: 'CHC', names: ['Cubs', 'Chicago'] },
@@ -339,6 +339,43 @@ describe('parseCompareText', () => {
     expect(parseCompareText('home runs vs Boston')).toBeNull()
     expect(parseCompareText('whitmore and ibarra')).toBeNull()
     expect(parseCompareText('kelsie whitmore')).toBeNull()
+  })
+})
+
+describe('parseBarePair', () => {
+  it('reads two words as a guess at two surnames, the year aside', () => {
+    expect(parseBarePair('whitmore sato')).toEqual({ a: 'whitmore', b: 'sato', season: null })
+    expect(parseBarePair('Benites Lansdell 2026')).toEqual({ a: 'benites', b: 'lansdell', season: 2026 })
+  })
+
+  it('reads nothing with a stat, one word, three words or a short word', () => {
+    expect(parseBarePair('sato era')).toBeNull()
+    expect(parseBarePair('whitmore')).toBeNull()
+    expect(parseBarePair('kelsie whitmore sato')).toBeNull()
+    expect(parseBarePair('sato vs')).toBeNull()
+    expect(parseBarePair('sato pitching')).toBeNull()
+    expect(parseBarePair('benites batting')).toBeNull()
+    expect(parseBarePair('whitmore today')).toBeNull()
+    expect(parseBarePair('hondras splits')).toBeNull()
+  })
+})
+
+describe('parseCompareOpen', () => {
+  it('reads one name waiting for a second', () => {
+    expect(parseCompareOpen('Sato vs')).toEqual({ a: 'sato', season: null })
+    expect(parseCompareOpen('Benites vs ')).toEqual({ a: 'benites', season: null })
+    expect(parseCompareOpen('Andréanne Leblanc versus')).toEqual({ a: 'andreanne leblanc', season: null })
+    expect(parseCompareOpen('compare whitmore with')).toEqual({ a: 'whitmore', season: null })
+    expect(parseCompareOpen('whitmore compared to')).toEqual({ a: 'whitmore', season: null })
+    expect(parseCompareOpen('benites vs 2026')).toEqual({ a: 'benites', season: 2026 })
+  })
+
+  it('leaves a stat, a finished pair, an opponent at bat and a bare "with" alone', () => {
+    expect(parseCompareOpen('hr vs')).toBeNull()
+    expect(parseCompareOpen('benites vs sato')).toBeNull()
+    expect(parseCompareOpen('hr off')).toBeNull()
+    expect(parseCompareOpen('sato with')).toBeNull()
+    expect(parseCompareOpen('benites')).toBeNull()
   })
 })
 

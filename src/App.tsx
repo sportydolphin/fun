@@ -351,7 +351,7 @@ const PaletteHost = memo(function PaletteHost({ open, onClose, section, actions,
   return (
     <CommandPalette open={open} onClose={onClose} section={section}
       results={paletteResults} idle={paletteIdle} context={paletteContext} searching={bridge.searching}
-      resolveCompare={bridge.resolveCompare} resolveGames={bridge.resolveGames} resolveSlate={bridge.resolveSlate} liveNow={bridge.liveNowRows}
+      resolveCompare={bridge.resolveCompare} resolveComparePeers={bridge.resolveComparePeers} resolveGames={bridge.resolveGames} resolveSlate={bridge.resolveSlate} liveNow={bridge.liveNowRows}
       resolveLeader={bridge.resolveLeader} resolvePlayerStat={bridge.resolvePlayerStat} resolvePlayerSeries={bridge.resolvePlayerSeries} resolveList={bridge.resolveList} resolveFirsts={bridge.resolveFirsts} resolveMore={bridge.resolveMore} resolvePaRecord={bridge.resolvePaRecord} resolvePlayerQuestion={bridge.resolvePlayerQuestion} resolveFindAnswer={bridge.resolveFindAnswer} warmQuestions={bridge.warmQuestions} resolvePreview={bridge.resolvePreview} resolveBoardPreview={bridge.resolveBoardPreview} resolveFindPreview={bridge.resolveFindPreview} resolvePlayPreview={bridge.resolvePlayPreview} resolveLinkPreview={bridge.resolveLinkPreview} seasonCount={bridge.seasonCount} seasons={bridge.seasons}
       actions={actions} takeTypeahead={takeTypeahead} instant={instant} />
   )
