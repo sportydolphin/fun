@@ -2,6 +2,7 @@ import { Box, Skeleton } from '@mui/material'
 import { SectionHead } from '../cardParts'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
 import { NameText } from '../../ui/NameText'
+import { rowStripe } from '../../ui/tableRows'
 import type { RbiPair } from '../derive/rbiPairs'
 
 /** Rows per list, loaded or not, so the block is the same height before and after the play log
@@ -64,7 +65,7 @@ export function DroveInTable({ pairs }: { pairs: RbiPairsOf | null }) {
           </Box>
           <Box component="tbody">
             {rows.map(i => (
-              <Box component="tr" key={i} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+              <Box component="tr" key={i} sx={rowStripe(i)}>
                 <Box component="td" sx={{ ...tdSx, textAlign: 'left', fontWeight: 700, overflow: 'hidden' }}>{cell(pairs?.droveIn, i, 'name')}</Box>
                 <Box component="td" sx={tdSx}>{cell(pairs?.droveIn, i, 'n')}</Box>
                 <Box component="td" sx={{ ...tdSx, textAlign: 'left', fontWeight: 700, pl: 1.5, overflow: 'hidden' }}>{cell(pairs?.drivenInBy, i, 'name')}</Box>

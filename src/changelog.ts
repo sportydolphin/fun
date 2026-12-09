@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.339.1',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'Striped tables run edge to edge',
+        full:  "The shaded rows in the Umpires tables now run to the card's border, with the names lined up under the card's title. Every striped table on the site now draws its shading one way. On a phone, the first figure in a player's Splits table no longer sits apart from its column header.",
+      },
+    ],
+  },
+  {
     version: '1.339.0',
     date:    '2026-12-08',
     changes: [

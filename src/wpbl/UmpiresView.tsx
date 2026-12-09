@@ -11,6 +11,8 @@ import { SECTION_CAPTION_SX } from './cardParts'
 import { NameText } from '../ui/NameText'
 import { InfoDot } from '../ui/InfoDot'
 import { typePx } from '../ui/scale'
+import { CARD_PAD_X } from '../ui/card'
+import { edgeRowsSx, rowStripe } from '../ui/tableRows'
 import { useWpblSeason } from './SeasonContext'
 import type { WpblGame, WpblGameDetails, WpblTeam } from './types'
 import type { SeasonScope } from './season'
@@ -78,8 +80,11 @@ const tdSx = {
   borderTop: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap', verticalAlign: 'middle',
   fontVariantNumeric: 'tabular-nums',
 } as const
-/** The name column takes whatever the figures leave, and the name shortens to fit it. */
-const nameSx = { textAlign: 'left', pl: 0.5, width: '100%', maxWidth: 0 } as const
+/** The name column takes whatever the figures leave, and the name shortens to fit it. Its left
+ *  padding is the card's, from `edgeRowsSx`, so the names sit under the card's title. */
+const nameSx = { textAlign: 'left', width: '100%', maxWidth: 0 } as const
+/** Each table runs its stripes and rules to the card's border (tableRows.ts). */
+const scrollerSx = { overflowX: 'auto', ...edgeRowsSx(CARD_PAD_X) } as const
 
 /** A row before the play log has answered: the umpire and their games, the rest ghosted. */
 interface Shell { umpire: string; games: number }
@@ -143,7 +148,7 @@ export default function UmpiresView({ games, teams, scope }: {
   const row = (r: UmpireLine | Shell, i: number) => {
     const full = 'takes' in r ? r : null
     return (
-      <Box component="tr" key={r.umpire} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+      <Box component="tr" key={r.umpire} sx={rowStripe(i)}>
         <Box component="td" sx={{ ...tdSx, ...nameSx }}>
           <NameText name={r.umpire} component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, display: 'block' }} />
         </Box>
@@ -177,7 +182,7 @@ export default function UmpiresView({ games, teams, scope }: {
         {!loading && rows.length === 0 ? (
           <Typography sx={{ color: 'text.secondary', fontSize: TYPE_SCALE.body, py: 3 }}>No data</Typography>
         ) : (
-          <Box sx={{ overflowX: 'auto' }}>
+          <Box sx={scrollerSx}>
             <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
               <Box component="thead">
                 <Box component="tr">
@@ -187,7 +192,7 @@ export default function UmpiresView({ games, teams, scope }: {
               </Box>
               <Box component="tbody" aria-busy={loading || undefined}>
                 {Array.from({ length: ghostRows }, (_, i) => (
-                  <Box component="tr" key={`ghost${i}`} aria-hidden>
+                  <Box component="tr" key={`ghost${i}`} aria-hidden sx={rowStripe(i)}>
                     <Box component="td" sx={{ ...tdSx, ...nameSx }}><TextGhost>Plate umpire</TextGhost></Box>
                     {cols.map(c => <Box component="td" key={c.key} sx={tdSx}><TextGhost>{c.ghost}</TextGhost></Box>)}
                   </Box>
@@ -205,7 +210,7 @@ export default function UmpiresView({ games, teams, scope }: {
           'Net runs: what those calls were worth to the team, runs saved pitching minus runs lost batting. Positive helped the team.',
           'Every column is net of the league average, so the teams sum to zero.',
         ]} />}>
-        <Box sx={{ overflowX: 'auto' }}>
+        <Box sx={scrollerSx}>
           <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
             <Box component="thead">
               <Box component="tr">
@@ -218,7 +223,7 @@ export default function UmpiresView({ games, teams, scope }: {
                 const team = teams.find(t => t.id === f.teamId)
                 const full = 'net' in f ? f : null
                 return (
-                  <Box component="tr" key={f.teamId} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+                  <Box component="tr" key={f.teamId} sx={rowStripe(i)}>
                     <Box component="td" sx={{ ...tdSx, ...nameSx }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                         {team && <TeamBadge team={team} size={22} />}

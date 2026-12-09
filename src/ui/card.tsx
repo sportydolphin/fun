@@ -44,6 +44,10 @@ export const CARD_FILL = (t: Theme) => t.palette.background.paper
  *  than show through: the 2px ring that separates overlapping portraits. Same as the fill. */
 export const CARD_INK = (t: Theme) => t.palette.background.paper
 
+/** SectionCard's side padding, in spacing units. A striped table inside a card bleeds by exactly
+ *  this (`edgeRowsSx(CARD_PAD_X)` in tableRows.ts), so it is one number for both. */
+export const CARD_PAD_X = 2
+
 /**
  * The floor for the smallest labels: eyebrows, chart axes, footnotes.
  *
@@ -221,7 +225,7 @@ export function SectionCard({ id, title, titleAdornment, subtitle, action, actio
         {...pressable(collapsible ? onToggleCollapse : undefined)}
         aria-expanded={collapsible ? !collapsed : undefined}
         sx={{
-          px: frameless ? { xs: 0, sm: 2 } : 2, pt: 1.25, pb: collapsed ? 1.25 : 1,
+          px: frameless ? { xs: 0, sm: CARD_PAD_X } : CARD_PAD_X, pt: 1.25, pb: collapsed ? 1.25 : 1,
           display: 'flex', alignItems: 'center', gap: 1,
           ...(collapsible ? { cursor: 'pointer', userSelect: 'none', ...TAPPABLE } : {}),
         }}
@@ -260,7 +264,7 @@ export function SectionCard({ id, title, titleAdornment, subtitle, action, actio
       </Box>
       {!collapsed && (
         <Box sx={{
-          px: frameless ? { xs: 0, sm: 2 } : 2, pb: 1.5,
+          px: frameless ? { xs: 0, sm: CARD_PAD_X } : CARD_PAD_X, pb: 1.5,
           // `flexShrink: 0` on every child so a filled body lays out exactly like the block
           // body it replaces: flex items shrink below their content height by default, which
           // would squash a leader board or a score row the moment the card ran short.

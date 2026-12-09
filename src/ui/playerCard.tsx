@@ -23,6 +23,7 @@ import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
 import { useRequestedSection } from '../lib/sectionScroll'
 import { UNSTYLED_LINK, type linkTo } from '../nav'
 import { ordinal } from '../lib/format'
+import { edgeRowsSx, rowStripe, STRIPE_SX } from './tableRows'
 import { CARD_TYPE, CARD_SECTION_SX, SECTION_CAPTION_SX, PART_SCROLL_SX, SectionHead, SectionLabel, ShowMoreButton } from './cardBase'
 
 /** What a league supplies to the card parts. */
@@ -264,7 +265,7 @@ export function StatTable({ title, caption, part, row, league, reserveRanks, pla
               })}
             </Box>
             {league && (
-              <Box component="tr" sx={{ bgcolor: 'action.hover' }}>
+              <Box component="tr" sx={STRIPE_SX}>
                 <Box component="td" sx={{ ...tdSx, ...LEAD_SX, ...LEAD_TINT_SX, textAlign: 'left', color: 'text.secondary' }}>
                   Avg
                 </Box>
@@ -409,11 +410,7 @@ export function summaryCovered(summary: StatRow, rest: (StatRow | null | undefin
  *
  * `-2` is the pane's `px: 2` (see `panels`); change one and change the other.
  */
-export const bleedSx = (mdPx: number) => ({
-  mx: { xs: -2, md: 0 },
-  '& th:first-of-type, & td:first-of-type': { pl: { xs: 2, md: mdPx } },
-  '& th:last-of-type, & td:last-of-type': { pr: { xs: 2, md: mdPx } },
-})
+export const bleedSx = (mdPx: number) => edgeRowsSx({ xs: 2, md: 0 }, { xs: 2, md: mdPx })
 
 /** A rank, as a link to the league table it was taken from when the league offers one. A button
  *  rather than an anchor: the table it opens is a board sorted around this player, which is
@@ -792,7 +789,7 @@ export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], st
                   // fourteen columns; the eye loses the line somewhere around RBI. It is drawn
                   // on the ODD rows so the first row, which is last night's game and the one
                   // anybody opens this for, stays on the plain ground.
-                  ...(i % 2 === 1 ? { bgcolor: 'action.hover' } : {}),
+                  ...rowStripe(i),
                   // Over the zebra, so the season the card is showing is findable in a long career.
                   ...(r.selected ? { bgcolor: 'action.selected' } : {}),
                   ...(r.onOpen ? {

@@ -40,6 +40,14 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   and fails the `layout` check under 3:1; exempt are row rules, anything disabled or deliberately
   faded (an eliminated team at 50%), and anything sitting on a photo.
 
+- **A striped table runs its stripes to the frame around it.** A stripe that stops a card's padding
+  short of the border reads as a floating bar (the Umpires tables, Dec 8, 2026). Stripe rows with
+  `rowStripe(i)` from [`src/ui/tableRows.ts`](ui/tableRows.ts) and give the table's box (its
+  scroller, if it scrolls) `edgeRowsSx(bleed)`: it pulls out by the padding between the table and
+  its frame and hands that back to the edge cells, so fills and row rules reach the edge and the text
+  stays under the heading. In a `SectionCard` the bleed is `CARD_PAD_X`; on an unframed page it is
+  the phone gutter only. `src/__tests__/tableStripes.test.ts` fails a hand-rolled `i % 2` stripe.
+
 - **Accessibility is checked twice, and both must stay clean.** The lint runs `eslint-plugin-jsx-a11y`:
   a click handler on something that is not a link or a button needs `pressable(fn)` from
   [`src/ui/interaction.ts`](ui/interaction.ts) (role, tab stop, Enter and Space), and a link that
