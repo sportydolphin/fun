@@ -78,9 +78,10 @@ describe('the run expectancy table', () => {
     const t = buildRunExpectancy(plays, games)
     expect(t.halfInnings).toBe(1)
     expect(t.cells[0][0].n).toBe(2)              // the leadoff man and the batter after the homer
-    expect(reOf(t, 0, 0)).toBeCloseTo(1, 6)      // (2 + 0) / 2
+    // The measured averages. `re` steadies them with the rest of the table (reModel.test.ts).
+    expect(t.cells[0][0].raw).toBeCloseTo(1, 6)  // (2 + 0) / 2
     expect(t.cells[0][1].n).toBe(1)
-    expect(reOf(t, 0, 1)).toBeCloseTo(2, 6)
+    expect(t.cells[0][1].raw).toBeCloseTo(2, 6)
     expect(t.runsPerHalfInning).toBeCloseTo(2, 6)
   })
 
@@ -93,7 +94,7 @@ describe('the run expectancy table', () => {
     ]])
     const t = buildRunExpectancy(plays, games)
     expect(t.runsPerHalfInning).toBeCloseTo(1, 6)
-    expect(reOf(t, 0, 0)).toBeCloseTo(0.5, 6)    // (1 + 0) / 2
+    expect(t.cells[0][0].raw).toBeCloseTo(0.5, 6) // (1 + 0) / 2
   })
 
   // The inning a game ends in may be censored by the end of the GAME rather than by three

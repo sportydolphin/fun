@@ -31,7 +31,7 @@ export function fetchWpblRunEnvironment(): Promise<WpblRunEnvironment | null> {
   if (isFresh(runEnvironmentCache)) return Promise.resolve(runEnvironmentCache!.data)
   return once('runEnvironment', async () => {
     const rows = await safe<WpblRunEnvironment[]>('fetchWpblRunEnvironment', () =>
-      supabase.from('wpbl_run_environment').select('scope,woba_weights,fip_weights,final_games,plays,computed_at')
+      supabase.from('wpbl_run_environment').select('scope,woba_weights,fip_weights,final_games,plays,method,computed_at')
         .eq('scope', 'regular').limit(1) as unknown as
         PromiseLike<{ data: WpblRunEnvironment[] | null; error: unknown }>,
       [])

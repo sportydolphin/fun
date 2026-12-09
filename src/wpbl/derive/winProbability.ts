@@ -67,14 +67,12 @@ const extraIndex = (half: number, outs: number, bases: number, m: number) =>
 
 const clampMargin = (m: number) => (m > MAX_MARGIN ? MAX_MARGIN : m < -MAX_MARGIN ? -MAX_MARGIN : m)
 
-/** A cell's histogram as probabilities, falling back to the whole-inning shape when a state is
- *  too rare to have one of its own. A cell with two observations is worse than no cell. */
+/** A cell's run distribution, or the whole-inning shape for a state never seen. The table already
+ *  steadies a rare state's distribution with the rest of the innings (src/league/reModel.ts), so
+ *  a state seen twice no longer needs replacing: until Dec 2026 anything under five was swapped for
+ *  the leadoff shape, which priced "bases loaded, nobody out" like "nobody on". */
 function probsOf(table: ReTable, outs: number, bases: number, fallback: number[]): number[] {
-  const cell = table.cells[outs][bases]
-  if (cell.n < 5) return fallback
-  const out = new Array<number>(DIST_MAX + 1)
-  for (let r = 0; r <= DIST_MAX; r++) out[r] = cell.dist[r] / cell.n
-  return out
+  return table.cells[outs][bases].probs ?? fallback
 }
 
 /**
@@ -91,9 +89,8 @@ function probsOf(table: ReTable, outs: number, bases: number, fallback: number[]
 export function buildWinProbModel(plays: WpblRunValuePlay[], games: RunValueGame[]): WinProbModel {
   const table = buildRunExpectancy(plays, games)
   const leadoff = table.cells[0][0]
-  const wholeInning: number[] = new Array(DIST_MAX + 1).fill(0)
-  if (leadoff.n > 0) for (let r = 0; r <= DIST_MAX; r++) wholeInning[r] = leadoff.dist[r] / leadoff.n
-  else wholeInning[0] = 1
+  const wholeInning: number[] = leadoff.probs?.slice()
+    ?? [1, ...new Array<number>(DIST_MAX).fill(0)]
 
   // Every state's run distribution, resolved once.
   const dist: number[][][] = Array.from({ length: OUTS }, (_, o) =>

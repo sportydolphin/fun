@@ -86,6 +86,7 @@ async function main() {
   console.log(`${games.length} games, ${env.final_games} regular-season finals, ${env.plays} plays, ${corrections.length} corrections`)
   console.log('wOBA weights:', JSON.stringify(env.woba_weights))
   console.log('FIP weights: ', JSON.stringify(env.fip_weights))
+  console.log('Table method:', env.method)
 
   if (DRY_RUN) {
     console.log('\n--dry-run: nothing written.')
@@ -101,12 +102,13 @@ async function main() {
     await client.connect()
     try {
       await client.query(
-        `insert into wpbl_run_environment (scope, woba_weights, fip_weights, final_games, plays, computed_at)
-         values ($1, $2, $3, $4, $5, $6)
+        `insert into wpbl_run_environment (scope, woba_weights, fip_weights, final_games, plays, method, computed_at)
+         values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (scope) do update set
            woba_weights = excluded.woba_weights, fip_weights = excluded.fip_weights,
-           final_games = excluded.final_games, plays = excluded.plays, computed_at = excluded.computed_at`,
-        [row.scope, JSON.stringify(row.woba_weights), JSON.stringify(row.fip_weights), row.final_games, row.plays, row.computed_at])
+           final_games = excluded.final_games, plays = excluded.plays, method = excluded.method,
+           computed_at = excluded.computed_at`,
+        [row.scope, JSON.stringify(row.woba_weights), JSON.stringify(row.fip_weights), row.final_games, row.plays, row.method, row.computed_at])
     } finally {
       await client.end()
     }

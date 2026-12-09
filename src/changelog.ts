@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.340.0',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Run value: steadier situations',
+        full:  "The table of what each situation is worth no longer rates a runner on 3rd with nobody out above runners on 1st and 3rd with nobody out, or a runner on 1st with two out above a runner on 2nd. A situation that came up only a handful of times now also leans on the situations it leads to, and adding a runner, moving one up or taking away an out never lowers a value. Everything priced from the table moves a little, mostly walks and singles worth slightly more: run value, wins added, wOBA, wRC+, FIP and WAR. The common situations are unchanged.",
+      },
+    ],
+  },
+  {
     version: '1.339.2',
     date:    '2026-12-09',
     changes: [
