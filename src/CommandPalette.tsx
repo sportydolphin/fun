@@ -22,7 +22,6 @@ import { pressable } from './ui/interaction'
 import { SearchAvatar } from './ui/SearchAvatar'
 import { canMorph, pickTransition } from './ui/pickStart'
 import './ui/pickMorph.css'
-import { useOpensAsPanel } from './ui/ModalShell'
 import { VISUALLY_HIDDEN } from './ui/heading'
 import { SearchPreviewPane, SearchPreviewStrip, STRIP_SX, type PreviewShape } from './SearchPreviewPane'
 import { CHIPS_SX, QuestionChipsBar, type ChipPick } from './ui/searchChipsBar'
@@ -667,27 +666,29 @@ const tabLink = (href: string, open: (row: Element) => void) => ({
   },
 })
 
-/** Kinds that open a player or a game. On a phone they stay as they are: they rise in a sheet, whose
- *  own slide a morph or a crossfade would fight. */
+/** Kinds whose link opens as it always has: a game by its row's address has its own path below, and
+ *  the other section and a part of the page open in place. */
 const STILL_KINDS = new Set<PickKind>(['game', 'other_section', 'context'])
 
 /**
  * How a WPBL pick moves (src/ui/pickMorph.tsx), or null for one that opens as it always has.
- * A team row morphs from its badge and name into the team page; on a desktop, a player's photo and
- * name and a game's line morph into the side panel's header; a question, a board or Find crossfades
- * the page area. MLB is left alone: it is being retired. `hero` is the destination's id, as its
+ * A team row morphs from its badge and name into the team page. A player or a game grows from its
+ * card into the side panel on a desktop and from its row into the sheet on a phone (`panel`, a pick
+ * that opens over the page), photo and name flying on top; a phone's sheet used to just rise, and
+ * read as a new screen rather than the row opening (Dec 9, 2026). A question, a board or Find
+ * crossfades the page area. MLB is left alone: it is being retired. `hero` is the destination's id, as its
  * `PickTarget` names it; `handoff`, a destination that opens itself a commit later (a game).
  */
-function pickMotion(item: Item, section: 'wpbl' | 'mlb', panel: boolean): { to: string | null; hero: string | null; handoff?: boolean; panel?: boolean } | null {
+function pickMotion(item: Item, section: 'wpbl' | 'mlb'): { to: string | null; hero: string | null; handoff?: boolean; panel?: boolean } | null {
   if (section !== 'wpbl' || item.kind === 'example' || !canMorph()) return null
   if (item.href) {
     const path = item.href.split(/[?#]/)[0]
-    if (path.startsWith(`${WPBL_GAMES_BASE}/`)) return panel && item.kind === 'game' ? { to: item.href, hero: `game-${path}`, handoff: true, panel: true } : null
+    if (path.startsWith(`${WPBL_GAMES_BASE}/`)) return item.kind === 'game' ? { to: item.href, hero: `game-${path}`, handoff: true, panel: true } : null
     if (STILL_KINDS.has(item.kind) || path.startsWith(`${WPBL_PLAYERS_BASE}/`)) return null
     return { to: item.href, hero: null }
   }
   if (item.rowKey?.startsWith('team-')) return { to: null, hero: item.rowKey }
-  return panel && item.rowKey?.startsWith('player-') ? { to: null, hero: item.rowKey, panel: true } : null
+  return item.rowKey?.startsWith('player-') ? { to: null, hero: item.rowKey, panel: true } : null
 }
 
 // A PLAYER IN A GAME UNDER WAY says so on the answer line ("At bat · Bottom 6, 1-2"), in Recent and
@@ -1994,8 +1995,6 @@ export default function CommandPalette({ open, onClose, section, results: result
   // A player or team row's card is asked by its row key; a ranking row's by its board link, which
   // names the whole ranking (season and slice included), with BOARD_PREVIEW in front.
   const wide = useMediaQuery('(min-width: 1024px) and (hover: hover) and (pointer: fine)', { noSsr: true })
-  // Whether a player or a game opens as the desktop side panel, where its pick morphs into the header.
-  const panel = useOpensAsPanel()
   // BY SECTION, NOT BY WHICH READERS HAVE ARRIVED. WPBL's search is a lazy chunk that hands its
   // card readers over once it loads, so a box opened before then drew 600px wide and jumped to 920px
   // on the first answer (Dec 4, 2026 audit). Until they arrive the card shows what the row says of itself.
@@ -2091,7 +2090,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   const activate = (item: Item, row: Element | null = null) => {
     // A PICK THAT MOVES goes the same way, the box closing first, with the page built in a transition
     // typed as a pick and, for a team, a copy of the row left behind to morph into its header.
-    const motion = pickMotion(item, section, panel)
+    const motion = pickMotion(item, section)
     if (motion) {
       pick(item, () => {
         if (motion.to) item.onOpen()
@@ -2357,7 +2356,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                 // A click on a pick that moves opens the way Enter does; any other keeps the link's own.
                 const link = plainLink
                   ? { ...plainLink, onClick: (e: React.MouseEvent) => {
-                    if (!isModified(e) && pickMotion(item, section, panel)) { e.preventDefault(); activate(item, e.currentTarget); return }
+                    if (!isModified(e) && pickMotion(item, section)) { e.preventDefault(); activate(item, e.currentTarget); return }
                     plainLink.onClick(e)
                   } }
                   : item.tabHref ? tabLink(item.tabHref, el => activate(item, el)) : null

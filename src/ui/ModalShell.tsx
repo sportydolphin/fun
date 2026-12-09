@@ -10,7 +10,7 @@ import { pressable } from './interaction'
 import { requestSearchOpen, useSearchOpenable } from '../lib/searchOpen'
 import { chromePx } from './scale'
 import { useHidePageScrollbar, useScrollLock } from './scrollLock'
-import { pickCut } from './pickMorph'
+import { PICK_MORPH_MS, PickTarget, pickCut } from './pickMorph'
 
 // The modal shell both league sections open their detail views in: a portalled overlay, a centered
 // card on a desktop and, with `sheet`, a bottom sheet on a phone that can be dragged down to close.
@@ -424,7 +424,7 @@ export function AfterShellEnters({ children }: { children: React.ReactNode }) {
  * deferred render that this releases is itself time-sliced: a drag that starts the instant the
  * sheet lands still gets the frame.
  */
-function useEntered(ref: React.RefObject<HTMLElement | null>): boolean {
+function useEntered(ref: React.RefObject<HTMLElement | null>, morphing = false): boolean {
   const [entered, setEntered] = useState(false)
   useEffect(() => {
     const el = ref.current
@@ -433,12 +433,18 @@ function useEntered(ref: React.RefObject<HTMLElement | null>): boolean {
     const anims = el && typeof el.getAnimations === 'function'
       ? el.getAnimations().filter(a => a.playState === 'running')
       : []
+    // A shell a search pick opened has no animation of its own: it arrives in the pick's morph,
+    // which runs on pseudo-elements getAnimations cannot see, so it is waited out by its length.
+    if (anims.length === 0 && morphing) {
+      const t = window.setTimeout(finish, PICK_MORPH_MS)
+      return () => { done = true; window.clearTimeout(t) }
+    }
     if (anims.length === 0) { finish(); return }
     Promise.all(anims.map(a => a.finished)).then(finish, finish)
     // A backstop for an animation that never reports (a hidden tab does not run them).
     const t = window.setTimeout(finish, 600)
     return () => { done = true; window.clearTimeout(t) }
-  }, [ref])
+  }, [ref, morphing])
   return entered
 }
 
@@ -524,6 +530,12 @@ type ModalShellProps = {
    */
   panel?: boolean
   /**
+   * The id a search pick morphs into (src/ui/pickMorph.tsx): `player-<id>` or `game-<id>`, the
+   * same id the header's photo and name carry. The panel or the sheet is then what the picked
+   * card grows into. Inert outside a pick.
+   */
+  pickId?: string
+  /**
    * What the panel is showing, for a panel that swaps its content in place (a player panel moving
    * down a leaderboard). Each new value is a new OPENING as far as stacking goes: the panel rises
    * above whatever dialogs are open at that moment. See SidePanelShell's z-index.
@@ -539,6 +551,10 @@ type ModalShellProps = {
   backLabel?: string
   children: React.ReactNode
 }
+
+/** The shell's own surface, named for a search pick to grow into when it has a `pickId`. */
+const pickCard = (pickId: string | undefined, el: React.ReactElement) =>
+  pickId ? <PickTarget part="card" id={pickId}>{el}</PickTarget> : el
 
 export function ModalShell(props: ModalShellProps) {
   const desktop = useOpensAsPanel()
@@ -782,15 +798,15 @@ function panelZ(self: object): number {
  */
 let lastPanelGoneAt = -Infinity
 
-function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onBack, backLabel, children }: ModalShellProps) {
+function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onBack, backLabel, pickId, children }: ModalShellProps) {
   const id = useRef({}).current
   useEscapeToClose(onClose, id)
   const panelRef = useRef<HTMLDivElement>(null)
   const labelId = useId()
-  const entered = useEntered(panelRef)
   // Opened by a search pick (src/ui/pickMorph.tsx): read once, at the panel's own mount, so a later
   // render never swaps the animation in and replays the slide under a panel already in place.
   const [fromPick] = useState(pickCut)
+  const entered = useEntered(panelRef, fromPick)
 
   // Seeded at render, so a panel opened over an already-open dialog is never painted under it for
   // a frame; settled again after commit, once every shell mounted alongside it has registered.
@@ -845,7 +861,7 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
   // inside it (cards, sticky headers) are the lifted tone. See Surfaces in src/ThemeContext.tsx.
   return createPortal((
     <ThemeProvider theme={raisedTheme}>
-    <Box
+    {pickCard(pickId, <Box
       ref={panelRef}
       role="dialog"
       aria-modal="false"
@@ -896,12 +912,12 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
           {footer}
         </Box>
       )}
-    </Box>
+    </Box>)}
     </ThemeProvider>
   ), document.body)
 }
 
-function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1500, actions, searchable, footer, fillHeight, sheet, sheetFill, dialogFill, children }: ModalShellProps) {
+function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1500, actions, searchable, footer, fillHeight, sheet, sheetFill, dialogFill, pickId, children }: ModalShellProps) {
   const id = useRef({}).current
   useEscapeToClose(onClose, id)
 
@@ -957,7 +973,10 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
   const swipeNav = useSwipeNav()
   useSheetDrag(!!sheet && swipeNav, cardRef, backdropRef, chromeRef, onClose)
   useRegisterShell(id, zIndex, false, overlayRef)
-  const entered = useEntered(cardRef)
+  // Opened by a search pick, as in SidePanelShell: the picked row grows into the sheet, so it does
+  // not rise from the bottom as well, which would carry it away from the row.
+  const [fromPick] = useState(() => !!pickId && pickCut())
+  const entered = useEntered(cardRef, fromPick)
   const labelId = useId()
 
   /**
@@ -1059,7 +1078,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
           },
         } : {}),
       }} />
-      <Box ref={cardRef} role="dialog" aria-modal="true" aria-label={label} aria-labelledby={label ? undefined : labelId} tabIndex={-1} sx={{
+      {pickCard(pickId, <Box ref={cardRef} role="dialog" aria-modal="true" aria-label={label} aria-labelledby={label ? undefined : labelId} tabIndex={-1} sx={{
         // Positioned, so it paints over the absolutely placed dim beside it.
         position: 'relative',
         // Focus lands on the card itself only so the next Tab starts inside it; it is not a control.
@@ -1091,7 +1110,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
         // with every other animation on the page, so it needs no guard of its own.
         ...(sheet ? {
           '@media (max-width: 599.95px)': {
-            animation: 'wpblSheetUp 260ms cubic-bezier(0.2, 0, 0, 1)',
+            animation: fromPick ? 'none' : 'wpblSheetUp 260ms cubic-bezier(0.2, 0, 0, 1)',
             '@keyframes wpblSheetUp': {
               from: { transform: 'translateY(100%)' },
               to: { transform: 'translateY(0)' },
@@ -1175,7 +1194,7 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
             {footer}
           </Box>
         )}
-      </Box>
+      </Box>)}
     </Box>
     </ThemeProvider>
   ), document.body)

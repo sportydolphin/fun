@@ -18,13 +18,51 @@
 :root:active-view-transition-type(search-pick-panel)::view-transition-new(root) {
   animation: none;
 }
-::view-transition-group(.pick-morph) {
-  animation-duration: 280ms;
+/* 400ms: at 280ms, with only the photo and the name moving, a pick read as the panel simply
+   appearing (Dec 9, 2026). Material's emphasized-decelerate curve was tried and spent nearly all of
+   the growth in the first 100ms, which read as a snap. PICK_MORPH_MS in pickMorph.tsx is the same
+   number. */
+::view-transition-group(.pick-morph),
+::view-transition-group(.pick-card) {
+  animation-duration: 400ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 ::view-transition-old(.pick-morph),
 ::view-transition-new(.pick-morph) {
-  animation-duration: 280ms;
+  animation-duration: 400ms;
+}
+
+/* THE CARD GROWS INTO THE PANEL OR THE SHEET. A plain crossfade would stretch the row's picture to
+   the panel's height and lay two layouts over each other, so both pictures keep their own size,
+   pinned to the top left and cut to the growing box, over a ground of the card's own color
+   (--pick-surface, set on the pick): the box visibly grows, the row's figures fade out in its first
+   moments and the panel's fade in as it settles. Normal blending, or the default plus-lighter
+   adds each picture to the ground and washes the light theme out to white. */
+::view-transition-image-pair(.pick-card) {
+  overflow: clip;
+  border-radius: 12px;
+  background: var(--pick-surface, Canvas);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+}
+::view-transition-old(.pick-card),
+::view-transition-new(.pick-card) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.pick-card) {
+  animation: pick-card-out 120ms ease-out both;
+}
+::view-transition-new(.pick-card) {
+  animation: pick-card-in 240ms 110ms ease-out both;
+}
+@keyframes pick-card-out {
+  to { opacity: 0; }
+}
+@keyframes pick-card-in {
+  from { opacity: 0; }
 }
 ::view-transition-group(.pick-page),
 ::view-transition-old(.pick-page),

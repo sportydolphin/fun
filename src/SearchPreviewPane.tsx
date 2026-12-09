@@ -53,18 +53,20 @@ export function SearchPreviewPane({ row, preview, loading, shape = 'line' }: {
     </Box>
   )
   return (
-    <Box data-testid="search-preview" aria-live="off" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }}>
+    // `data-pick-card`: a player or a game picked from the lit row grows from this card into its
+    // panel, the picture and the name flying from here (src/ui/pickMorph.tsx).
+    <Box data-testid="search-preview" data-pick-card="" aria-live="off" sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }}>
       {/* The team's color as a band behind the picture, the one place on the card it shows. A
           question's card has no picture, so no band: its title leads, as the table's heading would. */}
       {avatar && <Box sx={{ height: chromePx(44), flexShrink: 0, bgcolor: preview?.color ?? avatar.bg ?? 'action.hover' }} />}
       <Box sx={{ px: 2.5, mt: avatar ? `calc(-1 * ${chromePx(36)})` : 2, display: 'flex', flexDirection: 'column', gap: 1.5, pb: 2 }}>
         {avatar && (
           <Box sx={{ borderRadius: '50%', boxShadow: theme => `0 0 0 4px ${theme.palette.background.paper}`, alignSelf: 'flex-start' }}>
-            <SearchAvatar avatar={avatar} size={72} />
+            <SearchAvatar avatar={avatar} size={72} pick />
           </Box>
         )}
         <Box>
-          <Typography sx={{ fontSize: TYPE_SCALE.display, fontWeight: 700, lineHeight: 1.2 }}>{preview?.title ?? row.title}</Typography>
+          <Typography data-pick-name="" sx={{ fontSize: TYPE_SCALE.display, fontWeight: 700, lineHeight: 1.2 }}>{preview?.title ?? row.title}</Typography>
           {(preview?.kicker ?? row.subtitle) && (
             <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', mt: 0.25 }}>{preview?.kicker ?? row.subtitle}</Typography>
           )}
