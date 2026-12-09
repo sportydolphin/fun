@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   classifyCaption, playerIndex, fold, toRows, resignMessage, tokenWarning, ACCOUNTS, plannedMoves, etDate,
   needsReview, rosterSurnames, reviewMessage, tradeMessage, repeatsTrade, tradePushes, newTrades,
-  isPostable, postMessage, embedLink,
+  isPostable, postMessage, embedLink, classifyAward, plannedAward, awardMessage,
 } from '../../scripts/watch-wpbl-instagram.mjs'
 import { ROSTERS_2026 } from '../wpbl/offseason2027'
 
@@ -389,5 +389,78 @@ describe('the highlights channel', () => {
     expect(embedLink('https://www.instagram.com/reel/DglBc1wRZ9p/?igsh=x')).toBe('https://www.kkinstagram.com/reel/DglBc1wRZ9p/?igsh=x')
     expect(embedLink('https://www.threads.net/@wpbl_hunters')).toBe('https://www.threads.net/@wpbl_hunters')
     expect(embedLink('not a url')).toBe('not a url')
+  })
+})
+
+// The league reveals its awards one a day on its own account. The captions are the real ones.
+describe('league awards', () => {
+  const ASHTON = '030a471e-8821-481c-a1e1-aa3f3789e46e'
+  const MEGGIE = 'bcdea34a-c9f1-41c6-b9f8-66360cb33bee'
+  const awardIndex = playerIndex([
+    { id: ASHTON, name: 'Ashton Lansdell' },
+    { id: MEGGIE, name: 'Meggie Meidlinger' },
+    { id: '00000000-0000-0000-0000-000000000004', name: 'Kelsie Whitmore' },
+  ])
+  const DPOY = 'Ashton Lansdell is the WPBL Defensive Player of the Year. 👏 Captain of the Queens, Ashton Lansdell proved to be a key defensive anchor. She will remain with the Queens in 2027 to defend LA’s title.'
+  const POY = 'Meggie Meidlinger is the WPBL Pitcher of the Year. The veteran right-hander cemented her place in the record books early. Meidlinger will remain the Queens in 2027.'
+  const media = (caption: string, timestamp: string) => [{ id: '1', caption, timestamp, permalink: 'https://www.instagram.com/p/x/', media_type: 'IMAGE' }]
+
+  it('reads both reveals', () => {
+    expect(classifyAward(DPOY, awardIndex)).toEqual({ award_id: 'dpoy', player_id: ASHTON, player_name: 'Ashton Lansdell' })
+    expect(classifyAward(POY, awardIndex)).toEqual({ award_id: 'poy', player_id: MEGGIE, player_name: 'Meggie Meidlinger' })
+    expect(classifyAward('Kelsie Whitmore is your 2026 WPBL MVP!', awardIndex)?.award_id).toBe('mvp')
+  })
+
+  it('files a reveal as an award before the re-signing wording in it', () => {
+    const [row] = toRows({ handle: 'wpbl_official', team_id: null }, media(DPOY, '2026-12-07T15:57:03+0000'), awardIndex)
+    expect(row.kind).toBe('award')
+    expect(row.award_id).toBe('dpoy')
+    expect(row.player_ids).toEqual([ASHTON])
+  })
+
+  it('takes reveals from the league account only', () => {
+    const [row] = toRows({ handle: 'wpbl_queens', team_id: 'LA' }, media(POY, '2026-12-08T15:09:09+0000'), awardIndex)
+    expect(row.kind).not.toBe('award')
+    expect(row.award_id).toBeNull()
+  })
+
+  it('refuses the schedule, the race and a sentence naming two players', () => {
+    expect(classifyAward('Introducing the 2026 WPBL Player Awards. Friday, December 11th - WPBL Most Valuable Player 2026', awardIndex)).toBeNull()
+    expect(classifyAward('Kelsie Whitmore is a finalist for WPBL Most Valuable Player.', awardIndex)).toBeNull()
+    expect(classifyAward('Ashton Lansdell and Meggie Meidlinger share the Legacy Award.', awardIndex)).toBeNull()
+  })
+
+  const row = (over = {}) => ({
+    award_id: 'poy', player_ids: [MEGGIE], player_names: ['Meggie Meidlinger'],
+    posted_at: '2026-12-08T15:09:09Z', permalink: 'https://www.instagram.com/p/DgsSqq4iMtT/', ...over,
+  })
+
+  it('records a reveal with the team the winner played the season for', () => {
+    expect(plannedAward(row(), []).winner).toEqual({
+      season: 2026, award_id: 'poy', player_id: MEGGIE, team_id: 'LA', source_url: 'https://www.instagram.com/p/DgsSqq4iMtT/',
+    })
+  })
+
+  it('never overwrites a winner already picked', () => {
+    expect(plannedAward(row(), [{ season: 2026, award_id: 'poy', player_id: MEGGIE }])).toMatchObject({ already: true })
+    const other = plannedAward(row(), [{ season: 2026, award_id: 'poy', player_id: ASHTON }])
+    expect(other.winner).toBeUndefined()
+    expect(other.skipped).toMatch(/already recorded/)
+  })
+
+  it('refuses a post outside the reveal days and a player off the 2026 rosters', () => {
+    expect(plannedAward(row({ posted_at: '2027-02-01T15:00:00Z' }), []).skipped).toMatch(/outside/)
+    expect(plannedAward(row({ posted_at: '2026-12-08T03:00:00Z' }), []).winner).toBeDefined()
+    expect(plannedAward(row({ player_ids: ['00000000-0000-0000-0000-000000000004'], player_names: ['Kelsie Whitmore'] }), []).skipped)
+      .toMatch(/not on a 2026 roster/)
+  })
+
+  it('says what it did in Discord', () => {
+    const plan = plannedAward(row(), [])
+    expect(awardMessage(row(), plan).split('\n')).toEqual([
+      '🏆 **Pitcher of the Year: Meggie Meidlinger**, Los Angeles Queens',
+      'Added to the 2026 league awards.',
+      'https://www.instagram.com/p/DgsSqq4iMtT/',
+    ])
   })
 })

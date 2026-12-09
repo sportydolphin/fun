@@ -39,6 +39,13 @@
  * person to record from /admin. Once recorded, the run pushes it to readers: the browser cannot
  * send a push, so every traded row with no `pushed_at` is sent here and stamped.
  *
+ * IT RECORDS THE LEAGUE AWARDS. The league reveals its awards one a day on wpbl_official ("Meggie
+ * Meidlinger is the WPBL Pitcher of the Year", Dec 8, 2026), and the feed carries none. A reveal
+ * ('award') writes the winner into wpbl_league_award_winners, which Home's awards card and each
+ * winner's player page read, so a reveal no longer waits for someone to pick it from /admin. It
+ * never overwrites a winner already there; anything plannedAward refuses is announced with the
+ * reason, for a person to pick by hand.
+ *
  * EVERY POST GOES TO THE HIGHLIGHTS CHANNEL. Every new photo, carousel and reel from all five
  * accounts, merch aside, is posted once to DISCORD_HIGHLIGHTS_WEBHOOK_URL and stamped in
  * discord_posted_at, as the account's name linked to the post through kkinstagram (embedLink).
@@ -75,6 +82,9 @@ import { canPush, sendToSubs, pruneVia } from './lib/push.mjs'
 import {
   ROSTERS_2026, ROSTER_SEASON, MAX_RESIGNED, CLUB_CITIES, club2026, inResignAnnouncements, rosterBoards, transactions, pickLabel,
 } from '../src/wpbl/offseason2027.ts'
+// The awards, their titles and reveal days, from the module Home and /wpbl/awards draw with, for
+// the same reason: a winner recorded under an id that file does not list is a row nobody sees.
+import { LEAGUE_AWARDS, LEAGUE_AWARDS_SEASON } from '../src/wpbl/leagueAwards.ts'
 
 // Run only when invoked directly; the tests import the matcher and the message builder.
 const IS_ENTRYPOINT = process.argv[1] != null
@@ -385,18 +395,109 @@ export function plannedMoves(row, existing) {
   return { moves, skipped, already }
 }
 
+// ─── League awards ──────────────────────────────────────────────────────────
+
+// How a caption may name each award, beyond its full title. The league wrote the title out in both
+// reveals so far ("is the WPBL Pitcher of the Year", Dec 8, 2026); MVP is the one it may shorten.
+const AWARD_ALIASES = { mvp: [/\bmvp\b/] }
+
+// A post about the race, not the result. "Finalist for MVP" names a player and the award.
+const NOT_A_WINNER = /\b(finalists?|nominees?|nominated|candidates?|who will|vote|voting|race)\b/
+
+/**
+ * The award a league post reveals and its winner, or null. One sentence must name the award and
+ * exactly one player: the reveal reads "Meggie Meidlinger is the WPBL Pitcher of the Year.", and a
+ * caption that later names a teammate ("helped Ashton Lansdell ...") must not make two winners.
+ * Pure.
+ */
+export function classifyAward(caption, index) {
+  const text = String(caption ?? '').replace(/[‘’]/g, "'").toLowerCase()
+  if (!text || NOT_A_WINNER.test(text)) return null
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    const award = LEAGUE_AWARDS.find(a => sentence.includes(a.title.toLowerCase())
+      || (AWARD_ALIASES[a.id] ?? []).some(re => re.test(sentence)))
+    if (!award) continue
+    const named = namedIn(sentence, index)
+    if (named.length !== 1) continue
+    return { award_id: award.id, player_id: named[0].id, player_name: named[0].name }
+  }
+  return null
+}
+
+/** `iso` ('YYYY-MM-DD') moved by `days`. Noon UTC, so no zone moves it onto another day. */
+const addDays = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+// A reveal post counts from the day before its scheduled day (a late-night post) to a month after.
+// Past that, the same title in a caption is a later season's award or a look back at this one.
+const AWARD_EARLY_DAYS = 1
+const AWARD_LATE_DAYS = 30
+
+/**
+ * The wpbl_league_award_winners row an award post earns, or why it earns none.
+ *
+ * Home, /wpbl/awards and the winner's player page read that table, so a row is public the moment
+ * it is written. Refused, and announced for a person to pick from /admin → Awards:
+ *   - a post outside its award's reveal days (see AWARD_LATE_DAYS);
+ *   - a winner not on a 2026 roster, since team_id is the team they played the season for;
+ *   - an award that already has a winner. Never overwritten: a pick made from /admin is a person's
+ *     decision, and a second post naming someone else is for a person to settle.
+ * Pure: `existing` is the season's winner rows.
+ */
+export function plannedAward(row, existing) {
+  const award = LEAGUE_AWARDS.find(a => a.id === row.award_id)
+  const name = row.player_names[0] ?? row.player_ids[0]
+  if (!award) return { skipped: `${name}: no award with id ${row.award_id}` }
+  const day = etDate(row.posted_at)
+  if (day < addDays(award.revealOn, -AWARD_EARLY_DAYS) || day > addDays(award.revealOn, AWARD_LATE_DAYS)) {
+    return { award, skipped: `posted ${day}, outside the ${award.revealOn} reveal` }
+  }
+  const held = existing.find(w => w.season === LEAGUE_AWARDS_SEASON && w.award_id === award.id)
+  if (held) return held.player_id === row.player_ids[0] ? { award, already: true } : { award, skipped: 'another winner is already recorded' }
+  const team = club2026(row.player_ids[0])
+  if (!team) return { award, skipped: `${name}: not on a 2026 roster` }
+  return {
+    award,
+    winner: {
+      season: LEAGUE_AWARDS_SEASON,
+      award_id: award.id,
+      player_id: row.player_ids[0],
+      team_id: team,
+      source_url: row.permalink,
+    },
+  }
+}
+
+export function awardMessage(row, { award, winner, already, skipped } = {}) {
+  const team = winner ? TEAM_NAMES[winner.team_id] : null
+  const lines = [`🏆 **${award?.title ?? row.award_id}: ${row.player_names.join(', ')}**${team ? `, ${team}` : ''}`]
+  if (winner) lines.push('Added to the 2026 league awards.')
+  if (already) lines.push('Already on the 2026 league awards.')
+  if (skipped) lines.push(`Not added: ${skipped}. Pick it from /admin → Awards if it is right.`)
+  lines.push(row.permalink)
+  return lines.join('\n')
+}
+
 /** The account's posts as table rows, classified. Pure. */
 export function toRows(account, media, index) {
-  return media.map(m => ({
-    media_id: m.id,
-    account: account.handle,
-    team_id: account.team_id,
-    permalink: m.permalink,
-    caption: m.caption ?? null,
-    media_type: m.media_type ?? null,
-    posted_at: m.timestamp,
-    ...classifyCaption(m.caption, index),
-  }))
+  return media.map(m => {
+    // Only the league's own account names award winners; a team's congratulations post is news,
+    // not the reveal. Checked before the re-signing wording, which the reveals also use ("She will
+    // remain with the Queens in 2027", Dec 7, 2026). The awards come weeks after the re-signing
+    // window, so no re-signing is lost to this.
+    const award = account.team_id == null ? classifyAward(m.caption, index) : null
+    return {
+      media_id: m.id,
+      account: account.handle,
+      team_id: account.team_id,
+      permalink: m.permalink,
+      caption: m.caption ?? null,
+      media_type: m.media_type ?? null,
+      posted_at: m.timestamp,
+      ...(award
+        ? { kind: 'award', player_ids: [award.player_id], player_names: [award.player_name], award_id: award.award_id }
+        : { ...classifyCaption(m.caption, index), award_id: null }),
+    }
+  })
 }
 
 // ─── Messages ───────────────────────────────────────────────────────────────
@@ -789,6 +890,47 @@ async function main() {
     if (trades) console.log(`Flagged ${trades} trade(s).`)
   }
 
+  // League award reveals: each winner recorded once, then announced. Same order as the re-signings,
+  // and the same announced_at, so a webhook failure retries the announcement without a second row.
+  let awards = 0
+  {
+    let queue = rows.filter(r => r.kind === 'award' && r.posted_at >= cutoff)
+    const existing = []
+    if (!DRY_RUN) {
+      const { data, error } = await supabase.from('wpbl_instagram_posts')
+        .select('media_id, account, team_id, permalink, player_ids, player_names, posted_at, award_id')
+        .eq('kind', 'award').is('announced_at', null).gte('posted_at', cutoff)
+        .order('posted_at', { ascending: true })
+      if (error) throw new Error(`Reading award posts: ${error.message}`)
+      queue = data
+    }
+    if (queue.length) {
+      const { data, error } = await supabase.from('wpbl_league_award_winners')
+        .select('season, award_id, player_id').eq('season', LEAGUE_AWARDS_SEASON)
+      if (error) throw new Error(`Reading award winners: ${error.message}`)
+      existing.push(...data)
+    }
+    for (const row of queue) {
+      const plan = plannedAward(row, existing)
+      if (plan.winner && !DRY_RUN) {
+        // Ignore on conflict rather than update: a winner picked from /admin between the read above
+        // and this write is a person's decision and stays.
+        const { error } = await supabase.from('wpbl_league_award_winners')
+          .upsert({ ...plan.winner, updated_at: new Date().toISOString() }, { onConflict: 'season,award_id', ignoreDuplicates: true })
+        if (error) throw new Error(`Recording ${plan.award.title}: ${error.message}`)
+      }
+      if (plan.winner) existing.push(plan.winner)
+      await post(awardMessage(row, plan), MENTION)
+      if (!DRY_RUN) {
+        const { error } = await supabase.from('wpbl_instagram_posts')
+          .update({ announced_at: new Date().toISOString() }).eq('media_id', row.media_id)
+        if (error) throw new Error(`Marking ${row.media_id} announced: ${error.message}`)
+      }
+      awards++
+    }
+    if (awards) console.log(`Announced ${awards} award post(s).`)
+  }
+
   // Recorded trades the readers have not been pushed yet (recorded from /admin since the last run).
   if (!DRY_RUN) {
     const { data, error } = await supabase.from('wpbl_roster_moves')
@@ -893,7 +1035,7 @@ async function main() {
     error: errors.length ? errors.join(' | ').slice(0, 500) : null,
   })
   if (DRY_RUN) console.log('\nDry run: nothing written, nothing sent.')
-  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${flagged} flagged, ${shared} to highlights` }
+  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${awards} award${awards === 1 ? '' : 's'}, ${flagged} flagged, ${shared} to highlights` }
 }
 
 if (IS_ENTRYPOINT) {
