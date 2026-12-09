@@ -138,9 +138,6 @@ export default function WpblStatsView({
    *  real href either way and keeps working under a modified click. */
   onOpenGame?: (g: WpblGame) => void
 }) {
-  // The name column is a fixed width, so the default character threshold is the wrong test: it
-  // would let a 12-character "Jamie Mackay" through whole to be cut to "Jamie Mac…" while a
-  // 13-character "Denae Benites" became "D. Benites". 0 abbreviates every phone row alike.
   const playerLink = useWpblPlayerLink()
   const isNarrow = useMediaQuery('(max-width:600px)')
   const { basis: eraBasis, offLeague: eraOffLeague, fmtEra } = useEraBasis()

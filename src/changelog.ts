@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.339.2',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Stats fixes from an audit',
+        full:  "The Teams board opens on each team's record again, instead of scrolled past it to OPS. On a phone, the Plate umpires table ranks by Per G, the column it shows. Run value writes PA and BF like the other boards, dates its best games the way Bests does (Aug 9 at BOS), and shows extra bases taken as XBT, so its lines fit a phone at Large text. On Bests and Find, a stat like 6 RBI no longer breaks across two lines.",
+      },
+    ],
+  },
+  {
     version: '1.339.1',
     date:    '2026-12-08',
     changes: [

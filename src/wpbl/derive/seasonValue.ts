@@ -103,10 +103,11 @@ export function playerSeasonValue<P extends { id: string }>(boards: SeasonValueB
   }
 }
 
-/** "8 SB, 1 caught · 7 of 12 extra bases". A pickoff is folded into "caught": to a reader both are a
+/** "8 SB, 1 caught · 7/12 XBT". A pickoff is folded into "caught": to a reader both are a
  *  runner out on the bases without a ball in play, and two words for it would not fit a phone. */
 export function basesLine(r: BaserunningLine<unknown>): string {
   const caught = r.cs + r.pickoffs
   const steals = caught ? `${r.sb} SB, ${caught} caught` : `${r.sb} SB`
-  return r.chances ? `${steals} · ${r.extra} of ${r.chances} extra bases` : steals
+  // "7/12 XBT", Baseball-Reference's extra bases taken: the words ran past a phone's row at Large text.
+  return r.chances ? `${steals} · ${r.extra}/${r.chances} XBT` : steals
 }

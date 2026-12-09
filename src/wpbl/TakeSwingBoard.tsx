@@ -73,7 +73,9 @@ function Row({ row, rank, accent, onOpen }: {
     <Box
       {...(clickable ? playerLink(row.player!, onOpen) : {})}
       sx={{
-        display: 'flex', alignItems: 'center', gap: 1.25, px: 0.5, py: 0.85,
+        // Tighter on a phone: at Large text even "R. Padgham", the last stage, ran 11px past the
+        // room the two value columns leave (Dec 8, 2026 audit).
+        display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, px: { xs: 0, sm: 0.5 }, py: 0.85,
         borderTop: rank === 1 ? 'none' : '1px solid', borderColor: 'divider',
         borderRadius: 1, cursor: clickable ? 'pointer' : 'default',
         WebkitTapHighlightColor: 'transparent',
@@ -125,7 +127,7 @@ export default function TakeSwingBoard({ rows, side, accent, isNarrow, expanded,
         ]} />}>
         {/* The column heads are the only thing telling these two numbers apart, so they are on
             the row rather than behind the info dot. */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 0.5, pb: 0.4 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 0.75, sm: 1.25 }, px: { xs: 0, sm: 0.5 }, pb: 0.4 }}>
           <Box sx={{ flex: 1, minWidth: 0 }} />
           {['TOOK', 'SWUNG'].map(h => (
             <Typography key={h} sx={{
