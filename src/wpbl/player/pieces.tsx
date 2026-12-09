@@ -22,6 +22,7 @@ import type { WpblPlayer } from '../types'
 import { typePx } from '../../ui/scale'
 import { StatTip, CARD_SECTION_SX } from '../../ui/playerCard'
 import { useEdgeFade } from '../../ui/edgeFade'
+import { rowStripe } from '../../ui/tableRows'
 import { TYPE_SCALE } from '../../ui/card'
 
 // The parts of WPBL's player card that hold no state of the card's own: the stat tooltip, the
@@ -268,7 +269,7 @@ export function MatchupTable({ player, side, lines, players, scope, accent }: {
               const opp = byId.get(oppId)
               const cells: (string | number)[] = [l.pa, l.ab, l.h, l.hr, l.bb, l.so, l.avg == null ? '—' : fmtRate(l.avg)]
               return (
-                <Box component="tr" key={oppId} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+                <Box component="tr" key={oppId} sx={rowStripe(i)}>
                   <Box component="td" sx={{ ...tdSx, textAlign: 'left', fontWeight: 700 }}>
                     {opp ? (
                       <Box

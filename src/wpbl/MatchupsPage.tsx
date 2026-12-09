@@ -37,6 +37,7 @@ import WpblPage from './WpblPage'
 import { track, trackImpression, EVENTS } from '../lib/analytics'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 import { typePx } from '../ui/scale'
+import { edgeRowsSx, rowStripe } from '../ui/tableRows'
 import { isModified } from '../nav'
 import { foldName } from '../lib/fuzzyName'
 
@@ -337,15 +338,11 @@ export default function WpblMatchupsPage({ onNavigate }: {
         {!skeleton && rows.length === 0 ? (
           <Typography sx={{ color: 'text.secondary', fontSize: TYPE_SCALE.body, py: 3 }}>No matchups</Typography>
         ) : (
-          // Edge to edge on a phone, with the first and last cells taking the gutter back, as the
-          // player card's tables do (see bleedSx in PlayerDetail.tsx). `-2` is the shell's px:
-          // WpblPage has none of its own on a phone. The matchup cell takes the left gutter by
-          // name (`matchupCellSx`) rather than as `:first-of-type`, because on desktop the rank
-          // column comes first and is not drawn on a phone.
-          <Box sx={{
-            overflowX: 'auto', mx: { xs: -2, sm: 0 },
-            '& th:last-of-type, & td:last-of-type': { pr: { xs: 2, sm: 0.5 } },
-          }}>
+          // Edge to edge on a phone, with the first and last cells taking the gutter back, as every
+          // striped table does (tableRows.ts). `2` is the shell's px: WpblPage has none of its own
+          // on a phone. The matchup cell takes the left gutter by name (`matchupCellSx`), because
+          // the first cell is the rank, which is not drawn on a phone.
+          <Box sx={{ overflowX: 'auto', ...edgeRowsSx({ xs: 2, sm: 0 }, { xs: 2, sm: 0.5 }) }}>
             <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontVariantNumeric: 'tabular-nums' }}>
               <Box component="thead">
                 <Box component="tr">
@@ -362,7 +359,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
               </Box>
               <Box component="tbody" aria-hidden={skeleton || undefined}>
                 {skeleton && Array.from({ length: PREVIEW }, (_, i) => (
-                  <Box component="tr" key={i} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+                  <Box component="tr" key={i} sx={rowStripe(i)}>
                     <Box component="td" sx={{ ...tdSx, ...rankSx, color: 'text.disabled', fontSize: TYPE_SCALE.meta }}><TextGhost hidden>{i + 1}</TextGhost></Box>
                     <Box component="td" sx={{ ...tdSx, ...matchupCellSx }}>
                       <Box sx={{ display: { xs: 'block', lg: 'grid' }, ...pairGridSx }}>
@@ -410,7 +407,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
                         open(e)
                       } : undefined}
                       sx={{
-                        ...(i % 2 === 1 ? { bgcolor: 'action.hover' } : {}),
+                        ...rowStripe(i),
                         // `selected`, one step darker than the stripe, so a hover shows on an
                         // odd row as well as an even one.
                         ...(pairHref ? {

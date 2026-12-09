@@ -9,6 +9,7 @@ import {
 } from '../../ui/playerCard'
 import { useFitColumns } from '../../ui/fitColumns'
 import { useEdgeFade } from '../../ui/edgeFade'
+import { rowStripe } from '../../ui/tableRows'
 import { playerSplits, splitRates, type SplitGroup, type SplitSide } from '../derive/splits'
 import { statTip } from './pieces'
 
@@ -75,7 +76,7 @@ export function SplitsTable({ side, groups, accent }: {
                 const cells: (string | number)[] = [s.pa, s.ab, s.h, s.doubles, s.triples, s.hr, s.bb, s.so,
                   rate(rates.avg), rate(rates.obp), rate(rates.slg), rate(rates.ops)]
                 return (
-                  <Box component="tr" key={r.key} sx={i % 2 === 1 ? { bgcolor: 'action.hover' } : undefined}>
+                  <Box component="tr" key={r.key} sx={rowStripe(i)}>
                     <Box component="th" scope="row" sx={{ ...tdSx, textAlign: 'left', fontWeight: 700 }}>{r.label}</Box>
                     {cells.map((c, j) => cols.keep[j] && (
                       <Box component="td" key={j} sx={!loading && isZeroStat(c) ? { ...tdSx, ...ZERO_SX } : tdSx}>
