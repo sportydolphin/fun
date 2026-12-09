@@ -39,7 +39,9 @@ export function DroveInTable({ pairs }: { pairs: RbiPairsOf | null }) {
     const e = list?.[i]
     // A no-break space, so a short list's empty rows keep a text row's height.
     if (!e) return ' '
-    return part === 'name' ? <NameText name={e.name} component="span" /> : e.n
+    // The cell's type, not Typography's body1: bare, the names drew at 1rem and regular weight
+    // beside every other table's 0.8rem bold, and their rows ran 6px taller.
+    return part === 'name' ? <NameText name={e.name} component="span" sx={{ font: 'inherit' }} /> : e.n
   }
   return (
     <Box sx={{ mt: BLOCK_GAP }}>

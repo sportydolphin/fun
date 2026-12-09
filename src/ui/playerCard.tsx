@@ -240,7 +240,7 @@ export function StatTable({ title, caption, part, row, league, reserveRanks, pla
               <Box component="th" sx={{ ...thSx, ...LEAD_SX, zIndex: 2, textAlign: 'left' }}>Season</Box>
               {cols.map(c => (
                 <TapTip key={c.label} title={tip(c.term ?? c.label)} component="th" popperZIndex={TIP_Z}
-                  sx={{ ...thSx, ...keepCase(c.label), minWidth: STAT_COL_MIN }}>
+                  sx={{ ...thSx, ...keepCase(c.label), ...SHRINK_COL_SX }}>
                   {c.label}
                 </TapTip>
               ))}
@@ -449,6 +449,15 @@ function RankText({ onRank, label, rank }: { onRank?: () => void; label: string;
  * stay what they were, the names of the blocks inside. Both sections' cards draw it, so a two-way
  * page reads the same on either side of the site.
  */
+/** The break above a run of the player's own sections that has no RoleHeading of its own (the
+ *  photos and the reading): the page-level heading's rule and gap, so they do not read as more of
+ *  whatever section sits above them. Until Dec 2026 they followed the World Cup table at a block's
+ *  20px and read as part of it. Each child brings its own BLOCK_GAP, which stands in for the
+ *  heading's `pt`; `:empty` drops the rule for the most of the roster that has neither. */
+export const PAGE_SECTION_BREAK_SX = {
+  mt: 4, borderTop: '1px solid', borderColor: 'divider', '&:empty': { display: 'none' },
+} as const
+
 export function RoleHeading({ title, caption, part, first = false, kind = 'role' }: {
   title: string
   /** For the jump bar (SectionJumpBar): a role's section, or a section of the page's own drawn at a
@@ -645,8 +654,11 @@ export interface StatLogRow {
   selected?: boolean
 }
 
-export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], statHeaders, rows, totals, totalsLabel = 'Season', best, accent, preview = LOG_PREVIEW, noun = ['game', 'games'], leadSx, placeholder, part }: {
+export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], statHeaders, rows, totals, totalsLabel = 'Season', best, accent, preview = LOG_PREVIEW, noun = ['game', 'games'], leadSx, placeholder, part, jumpLabel }: {
   title: string
+  /** The jump bar's chip for this table; `''` for none, where the title repeats a section's own
+   *  name (the World Cup's Batting under the page's Batting). */
+  jumpLabel?: string
   /** The part of the card this is, so the search can open the card scrolled to it. */
   part?: PlayerPart
   /** The loading state: rows of samples, each cell drawn as a bar of its sample's width, and the
@@ -711,7 +723,7 @@ export function StatLogTable({ title, caption, leadHeaders = ['Date', 'Opp'], st
   })
   return (
     <Box ref={sectionRef} id={part ? playerPartAnchor(part) : undefined} sx={{ mt: BLOCK_GAP, ...(part ? PART_SCROLL_SX : null) }}>
-      {caption != null ? <SectionHead title={title} caption={caption} /> : <SectionLabel sx={sectionSx}>{title}</SectionLabel>}
+      {caption != null ? <SectionHead title={title} caption={caption} jumpLabel={jumpLabel} /> : <SectionLabel sx={sectionSx} jumpLabel={jumpLabel}>{title}</SectionLabel>}
       {/* Capped and self-scrolling, with the header pinned to the top of it and the season row
           pinned to the bottom. This is the one block on the page that grows on its own: a row a
           game, and about forty by the end of a season, against a rail that stays put whatever
@@ -878,6 +890,11 @@ const BEST_GAME_SX = {
 
 /** The narrowest a row table's stat column may be: two figures and their padding. */
 const STAT_COL_MIN = '1.3rem'
+/** A figure column at its own width, so the lead takes the slack. Shared out evenly, the slack
+ *  gave Plate discipline's seven columns 150px each under Standard's twenty at 52, and the figures
+ *  drifted away from their labels. The width goes on the FIGURES: `width: 100%` on the lead reads
+ *  as infinite under the table's `min-width: max-content` and measured 999,708px. */
+export const SHRINK_COL_SX = { width: '1px', minWidth: STAT_COL_MIN } as const
 
 /** How many games the log opens on.
  *
@@ -927,7 +944,7 @@ export const LOG_MAX_H_XS = '50vh'
 // its cell borders to the row boundary and a sticky cell leaves them behind. Harmless where
 // the log is not capped: a sticky cell in a container that never scrolls never moves.
 export const thSx = {
-  ...TYPE.micro, textTransform: 'uppercase', letterSpacing: typePx(0.4),
+  ...TYPE.column,
   color: 'text.disabled', py: 0.6, px: { xs: 0.22, sm: 0.85 }, textAlign: 'center', whiteSpace: 'nowrap',
   position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.paper',
   boxShadow: (t: Theme) => `inset 0 -1px 0 ${t.palette.divider}`,
@@ -1053,7 +1070,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
           <Box component="dl" sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0, gap: 3, m: 0, px: 1.5 }}>
             {facts.map(f => (
               <Box key={f.label} sx={{ minWidth: 0 }}>
-                <Typography component="dt" sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: ink.line }}>
+                <Typography component="dt" sx={{ ...TYPE.column, color: ink.line }}>
                   {f.label}
                 </Typography>
                 <Typography component="dd" sx={{ m: 0, fontSize: TYPE_SCALE.body, fontWeight: 700, color: ink.name, whiteSpace: 'nowrap' }}>
@@ -1147,8 +1164,11 @@ export function BandChips({ children, noun = ['award', 'awards'], edge }: {
   if (n === 0) return null
   const hidden = expanded ? 0 : n - Math.min(fit, n)
   const chipSx = edge ? { ...BAND_CHIP_SX, borderColor: edge } : BAND_CHIP_SX
+  // `font: 'inherit'` (a button's UA font) goes FIRST. Spread after the chip, it kept its key's
+  // later place while `fontSize` and `lineHeight` kept the chip's earlier one, so the shorthand
+  // won and drew "+1" at the page's 1rem beside 0.68rem chips, 38px tall.
   const toggleSx = {
-    ...chipSx, cursor: 'pointer', font: 'inherit', fontSize: BAND_CHIP_SX.fontSize, fontWeight: 800,
+    font: 'inherit', ...chipSx, cursor: 'pointer',
     ...hoverOnly({ bgcolor: 'rgba(255,255,255,0.26)' }),
     '&:focus-visible': { outline: '2px solid #fff', outlineOffset: 2 },
   }

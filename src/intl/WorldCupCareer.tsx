@@ -100,20 +100,20 @@ export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen,
   return (
     <>
       {batting.length > 0 && (
-        <StatLogTable title="Batting" leadHeaders={leadHeaders} totalsLabel={batTotal ? 'Total' : ''} totals={batTotal} accent={accent} noun={['event', 'events']}
+        <StatLogTable title="Batting" leadHeaders={leadHeaders} totalsLabel={batTotal ? 'Total' : ''} totals={batTotal} accent={accent} noun={['event', 'events']} jumpLabel=""
           statHeaders={['G', 'PA', 'AB', 'R', 'H', '2B', '3B', 'HR', 'RBI', 'SB', 'BB', 'SO', 'AVG', 'OBP', 'SLG', 'OPS']}
           rows={batting} placeholder={placeholder} />
       )}
       {pitching.length > 0 && (
         <Box sx={{ mt: batting.length > 0 ? 2.5 : 0 }}>
-          <StatLogTable title="Pitching" leadHeaders={leadHeaders} totalsLabel={pitTotal ? 'Total' : ''} totals={pitTotal} accent={accent} noun={['event', 'events']}
+          <StatLogTable title="Pitching" leadHeaders={leadHeaders} totalsLabel={pitTotal ? 'Total' : ''} totals={pitTotal} accent={accent} noun={['event', 'events']} jumpLabel=""
             statHeaders={['G', 'GS', 'W-L', 'SV', 'IP', 'H', 'R', 'ER', 'BB', 'SO', 'HR', 'ERA']}
             rows={pitching} placeholder={placeholder} />
         </Box>
       )}
       {rostered.length > 0 && (
         <Box sx={{ mt: batting.length + pitching.length > 0 ? 2.5 : 0 }}>
-          <StatLogTable title="Roster only" leadHeaders={leadHeaders} statHeaders={['Pos']} rows={rostered} accent={accent} noun={['event', 'events']} />
+          <StatLogTable title="Roster only" leadHeaders={leadHeaders} statHeaders={['Pos']} rows={rostered} accent={accent} noun={['event', 'events']} jumpLabel="" />
         </Box>
       )}
     </>

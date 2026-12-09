@@ -14,7 +14,7 @@ import { SectionHead, useRankInk } from './cardParts'
 import {
   StatCardContext, SeasonPicker, LineCaption, StatSummary, RoleHeading, PartAnchor, CameoBlock, StatLogTable, BLOCK_GAP,
   PlayerBand, BandBadge, BandChips, BAND_CHIP_SX, type BandFact, BATTING_BEST, PITCHING_BEST, LOG_PREVIEW, CARD_SECTION_SX, type StatCardEnv,
-  SectionLevelContext,
+  SectionLevelContext, PAGE_SECTION_BREAK_SX,
 } from '../ui/playerCard'
 import { SectionJumpBar } from '../ui/SectionJumpBar'
 import SwipeableViews from './SwipeableViews'
@@ -1032,8 +1032,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
               who has been written about but has not logged a game is exactly the case where this
               is the most interesting thing on the page. Renders nothing when nobody has written
               about the player, which is most of the roster. */}
-          <FanPhotoPlayerStrip playerId={player.id} players={players} />
-          <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
+          <Box sx={PAGE_SECTION_BREAK_SX}>
+            <FanPhotoPlayerStrip playerId={player.id} players={players} />
+            <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
+          </Box>
         </AfterShellEnters>
         </SectionLevelContext.Provider>
       </Box>
@@ -1191,7 +1193,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                   {/* Side by side for the same reason as the charts: three 162px photo cards were a
                       row with 600px of nothing beside it. Each draws nothing when it has nothing,
                       and the other then takes the width. */}
-                  <DesktopPair>
+                  <DesktopPair sx={PAGE_SECTION_BREAK_SX}>
                     <FanPhotoPlayerStrip playerId={player.id} players={players} />
                     <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} jumpLabel="Reading" accent={color} wide />
                   </DesktopPair>
@@ -1284,9 +1286,9 @@ const sectionSx = CARD_SECTION_SX
  * and no reading) loses nothing. Each block keeps its own top margin, which the grid lines up.
  * Only for blocks drawn narrower than the column: a table wants the width and stays out of here.
  */
-function DesktopPair({ children }: { children: React.ReactNode }) {
+function DesktopPair({ children, sx }: { children: React.ReactNode; sx?: object }) {
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${chromePx(360)}), 1fr))`, columnGap: 4, alignItems: 'start' }}>
+    <Box sx={{ ...sx, display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${chromePx(360)}), 1fr))`, columnGap: 4, alignItems: 'start' }}>
       {children}
     </Box>
   )

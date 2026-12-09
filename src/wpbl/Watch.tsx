@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { CARD_BORDER, CARD_FILL, TYPE_SCALE, FOCUS_RING, chromePx, useRailPaging, RailArrow, RailScroller, NewTag, SectionCard, CARD_LINK_SX } from './ui'
 import { SectionHead } from './cardParts'
+import { BLOCK_GAP } from '../ui/playerCard'
 import { linkTo } from '../nav'
 import { track, trackImpression, EVENTS } from '../lib/analytics'
 import {
@@ -293,7 +294,9 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all, wide }:
     setActive(i)
   }
   return (
-    <Box sx={{ mt: 2 }}>
+    // A player page's blocks are BLOCK_GAP apart; at 2 the clips and videos sat 5px closer to
+    // the log above them than any other block. The game and team pages keep their own rhythm.
+    <Box sx={{ mt: from === 'player' ? BLOCK_GAP : 2 }}>
       <SectionHead title={title} />
       <Box sx={{ position: 'relative' }}>
         <RailScroller scrollRef={scrollRef} onScroll={syncEdges}>
