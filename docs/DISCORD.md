@@ -206,9 +206,11 @@ and stores every post in `wpbl_instagram_posts`, so it also posts each new one t
 channel (`isPostable`, `postMessage`): photos, carousels and reels. No extra API calls.
 
 **Merch is skipped** (`MERCH`: "back in stock", "available now", jerseys), since the shop feed
-announces drops from the store itself. The message is the account's name as a link to the post
-(`📸 [Boston Hunters](…)`) and nothing else. The link goes through `kkinstagram.com` (`embedLink`),
-which answers Discord's preview with the reel itself or the photo, so the video plays in the
+announces drops from the store itself. The message is the team's name in bold, the whole caption
+(`escapeCaption`, so a handle's underscores are not italics, cut at a word only past Discord's 2000
+characters), and two links: `[Instagram](<…>)`, the post itself for readers to open, in angle
+brackets so it draws no preview, and `[Media](…)`, the same post through `kkinstagram.com`
+(`embedLink`), which answers Discord's preview with the reel itself or the photo, so the video plays in the
 channel. Discord's own Instagram preview does not play, and the server's embed bot ignores
 webhook messages, which is every one of these (Dec 6, 2026). The proxy is a third party: if
 previews stop, check it first and swap `EMBED_HOST`. `discord_posted_at` stamps every post once, posted or skipped, and a post older than
