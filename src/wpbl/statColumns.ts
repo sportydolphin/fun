@@ -25,6 +25,44 @@ export interface Col<T> {
   lowerBetter?: boolean               // ERA/WHIP sort ascending by default
 }
 
+// THE VALUE VIEW, on Hitting and Pitching (Dec 2026): FanGraphs' Win Probability tab, one side of
+// the game at a time. Every figure is the player's priced season (`WpblValueTotals`), joined on by
+// the Players board; anywhere it is absent they dash. RE24 and WPA were top-ten lists on Run value
+// before this, which ranked ten players and no one else; here they sort like any other column.
+// Clutch is FanGraphs' own: WPA over the player's pLI, less WPA/LI. Zero is a player who did as
+// well in big moments as in small ones.
+type ValueSide = 'bat' | 'pit'
+type Valued = { value?: WpblValueTotals | null }
+function valueCols<T extends Valued>(side: ValueSide): Col<T>[] {
+  const on = (t: T) => (t.value && (side === 'bat' ? t.value.liPaBat : t.value.liPaPit) ? t.value : null)
+  const pick = (t: T, bat: (v: WpblValueTotals) => number, pit: (v: WpblValueTotals) => number) => {
+    const v = on(t)
+    return v ? (side === 'bat' ? bat(v) : pit(v)) : null
+  }
+  const pli = (t: T) => pick(t, v => v.liSumBat / v.liPaBat, v => v.liSumPit / v.liPaPit)
+  const wpa = (t: T) => pick(t, v => v.wpaBat, v => v.wpaPit)
+  const wpaLi = (t: T) => pick(t, v => v.wpaLiBat, v => v.wpaLiPit)
+  const clutch = (t: T) => {
+    const p = pli(t), w = wpa(t), l = wpaLi(t)
+    return p && w != null && l != null ? w / p - l : null
+  }
+  const two = (f: (t: T) => number | null) => (t: T) => fmtRunValue(f(t), 2)
+  const re24 = (t: T) => pick(t, v => v.re24Bat, v => v.re24Pit)
+  const rew = (t: T) => pick(t, v => v.rewBat, v => v.rewPit)
+  const minus = (t: T) => pick(t, v => v.wpaMinusBat, v => v.wpaMinusPit)
+  const plus = (t: T) => pick(t, v => v.wpaPlusBat, v => v.wpaPlusPit)
+  return [
+    { key: 're24', label: 'RE24', value: re24, display: t => fmtRunValue(re24(t)) },
+    { key: 'rew', label: 'REW', value: rew, display: two(rew) },
+    { key: 'wpa', label: 'WPA', value: wpa, display: two(wpa) },
+    { key: 'wpaMinus', label: '−WPA', value: minus, display: two(minus) },
+    { key: 'wpaPlus', label: '+WPA', value: plus, display: two(plus) },
+    { key: 'pli', label: 'pLI', value: pli, display: t => fmtLeverage(pli(t)), rate: true },
+    { key: 'wpaLi', label: 'WPA/LI', value: wpaLi, display: two(wpaLi) },
+    { key: 'clutch', label: 'Clutch', value: clutch, display: two(clutch) },
+  ]
+}
+
 // Since the Standard/Advanced split this order is only the Rank by sheet's; the table's
 // left-to-right order is `VIEW_ORDER` below, and the column a side opens on is `HEADLINE`.
 export const HIT_COLS: Col<WpblBattingTotals>[] = [
@@ -88,6 +126,7 @@ export const HIT_COLS: Col<WpblBattingTotals>[] = [
   { key: 'pa',  label: 'PA',  value: t => plateAppearances(t) },
   { key: 'ab',  label: 'AB',  value: t => t.ab },
   { key: 'g',   label: 'G',   value: t => t.g },
+  ...valueCols<WpblBattingTotals>('bat'),
 ]
 
 /** A play-log count: a dash where the counts are not on hand, never a claimed zero. */
@@ -174,6 +213,7 @@ export const PIT_COLS: Col<WpblPitchingTotals>[] = [
   { key: 'p',    label: 'P',    value: t => t.pitches },
   { key: 'gs',   label: 'GS',   value: t => t.gs },
   { key: 'g',    label: 'G',    value: t => t.g },
+  ...valueCols<WpblPitchingTotals>('pit'),
 ]
 
 /** The whole league's line over the slice the rows come from (one season, or every season for a

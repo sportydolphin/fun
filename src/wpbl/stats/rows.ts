@@ -34,16 +34,24 @@ export function outsAt(outs: Partial<Record<FieldPosition, number>> | undefined,
   return at.reduce((n, p) => n + (outs[p] ?? 0), 0)
 }
 
+/** A hitter's or pitcher's totals with their priced season on, or as they are without one. */
+const withValue = <T extends object>(t: T, by: Map<string, WpblValueTotals> | null, id: string): T =>
+  (by ? { ...t, value: by.get(id) ?? null } : t)
+
 /** The table's rows, sorted: one per player on Players (any side), one per team on Teams. */
 export function buildRows({ mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams,
   teamById, teamId, qualified, qual, activeCol, sortAsc, onOpenPlayer, onOpenTeam, playerLink, lobByGameTeam,
-  games, scope, positionIndex, pos, teamDp, armCs, fieldOutsBy = null, roster = null, rosterStatuses = null, teamSitu = null }: {
+  games, scope, positionIndex, pos, teamDp, armCs, fieldOutsBy = null, roster = null, rosterStatuses = null, teamSitu = null,
+  valueOn = false }: {
   mode: Mode
   side: Side
   players: WpblPlayer[]
   lines: { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }
   fielding: WpblFieldingLine[] | null
   valueSeasons: PlayerValueSeason<WpblPlayer>[] | null
+  /** Join each hitter's or pitcher's priced season on, for the Win Prob view. Off on the last-games
+   *  cut, whose lines are a few games while the priced season is all of them. */
+  valueOn?: boolean
   batSeasons: ReturnType<typeof aggregateBatting>
   pitSeasons: ReturnType<typeof aggregatePitching>
   teams: WpblTeam[]
@@ -176,9 +184,9 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
       link: playerLink(s.player, onOpenPlayer),
     }))
   } else {
-    const valueBy = side === 'fielding' && valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
+    const valueBy = (side === 'fielding' || valueOn) && valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
     const seasons = side === 'hitting'
-      ? batSeasons.map(s => ({ player: s.player, totals: s.totals as Totals, qualified: plateAppearances(s.totals) >= qual.minPa }))
+      ? batSeasons.map(s => ({ player: s.player, totals: withValue(s.totals, valueBy, s.player.id) as Totals, qualified: plateAppearances(s.totals) >= qual.minPa }))
       : side === 'fielding'
       ? aggregateFielding(players, fielding ?? [], lines.batting, lines.pitching, games, scope).map(s => {
         const sba = steals().byPlayer.get(s.player.id)
@@ -189,7 +197,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         const totals = { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, fieldOuts }
         return { player: s.player, totals: totals as Totals, qualified: s.totals.g >= qual.minG }
       })
-      : pitSeasons.map(s => ({ player: s.player, totals: s.totals as Totals, qualified: s.totals.outs >= qual.minOuts }))
+      : pitSeasons.map(s => ({ player: s.player, totals: withValue(s.totals, valueBy, s.player.id) as Totals, qualified: s.totals.outs >= qual.minOuts }))
     let list = seasons
     if (teamId) list = list.filter(s => s.player.team_id === teamId)
     if (roster) list = list.filter(s => onRoster(s.player.id))

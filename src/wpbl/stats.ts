@@ -1,3 +1,4 @@
+import type { WpblValueTotals } from './derive/playerValue'
 import { avgOf, obpOf, opsOf, perInnings, slgOf, totalBasesOf, whipOf } from '../league/rates'
 import type { WpblPlayer, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, WpblGame, WpblTeam } from './types'
 import { countsInStandings, scopedLines, isPostseasonGame,
@@ -98,6 +99,9 @@ export interface WpblBattingTotals {
   lob: number | null
   /** How the balls in play left the bat (`BattedBalls`), and each kind's share of them. */
   batted?: BattedBalls
+  /** The player's priced season (derive/playerValue.ts), joined on by the Players board for the
+   *  Value view's columns. Absent everywhere else, where those columns dash. */
+  value?: WpblValueTotals | null
   gbPct: number | null
   ldPct: number | null
   fbPct: number | null
@@ -438,6 +442,8 @@ export function gamesAppeared(
 export interface WpblPitchingTotals {
   g: number; outs: number; h: number; r: number; er: number; bb: number; so: number; hr: number
   w: number; l: number; s: number
+  /** As on the batting totals: the priced season, for the Value view. */
+  value?: WpblValueTotals | null
   /** All five arrive on every pitching line and are summed so the boards can say how much work
    *  an outing was, not only what it gave up. `gs` separates a starter from a reliever, which
    *  nothing else here does. */

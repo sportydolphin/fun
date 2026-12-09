@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { inView, orderForView, parseView, viewFor, viewsFor } from '../stats/axes'
-import { PIT_COLS } from '../statColumns'
+import { HIT_COLS, PIT_COLS } from '../statColumns'
 
 describe('the season table views', () => {
-  it('gives Pitching Relief and Situational, Hitting Situational, and Fielding one view', () => {
-    expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational'])
-    expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational'])
+  it('gives Pitching Relief and Situational, Hitting Situational, both Win Prob, and Fielding one view', () => {
+    expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational', 'winprob'])
+    expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational', 'winprob'])
     expect(viewsFor('fielding')).toEqual(['standard'])
+  })
+
+  it('keeps Win Prob off the Teams board, where wins added is the record', () => {
+    expect(viewsFor('hitting', 'teams')).toEqual(['standard', 'advanced', 'situational'])
+    expect(viewsFor('pitching', 'teams')).not.toContain('winprob')
+  })
+
+  it('names every Win Prob column in that view, in FanGraphs’ order', () => {
+    expect(orderForView('hitting', 'winprob', HIT_COLS).map(c => c.key)).toEqual(
+      ['pa', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'])
+    expect(viewFor('hitting', 'clutch', 'standard')).toBe('winprob')
+    expect(inView('pitching', 'standard', 're24')).toBe(false)
   })
 
   it('opens the view that holds the sort, keeping the current one when it does', () => {

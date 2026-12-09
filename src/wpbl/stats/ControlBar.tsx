@@ -243,10 +243,10 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
           <Box ref={slotRef(6)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
             {fits[6] ? (
               <Box ref={slotRef(3)} sx={{ display: 'flex', alignItems: 'center' }}>
-                <PillGroup options={viewOptions(side)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
+                <PillGroup options={viewOptions(side, mode)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
               </Box>
             ) : (
-              <FilterSelect value={view} options={viewOptions(side)} onChange={v => switchView(v as View)}
+              <FilterSelect value={view} options={viewOptions(side, mode)} onChange={v => switchView(v as View)}
                 active={view !== 'standard'} ariaLabel="View" />
             )}
           </Box>

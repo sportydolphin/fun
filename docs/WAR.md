@@ -39,6 +39,11 @@ freely available players wins 29.4% of its games, which puts 1,000 WAR across an
 appearances and 43% among pitchers by innings. So 1 WAR is a very good WPBL season and 2 is an MVP
 case: the scale is the league's length, not its quality.
 
+**Published on the site** since Dec 2026: Run value opens with a Constants card
+(`src/wpbl/LeagueConstantsCard.tsx`, built by `derive/leagueConstants.ts` from the rates WAR was
+priced at, `WarRates`), so a reader can check a wOBA, FIP or WAR by hand. The positional
+adjustments there come from the same `positionalRuns` WAR charges.
+
 ## Batting
 
 wRAA, FanGraphs' batting runs: `(wOBA - league wOBA) / wOBA scale * PA`. The weights are this
@@ -164,10 +169,13 @@ innings, the league's own basis; see `ERA_BASIS_CANONICAL`.
 Wins added (WPA) prices every play by the scoreboard: a two-run double in a tie game in the 6th is
 worth many times the same double in a rout. WAR deliberately ignores the score. So WAR is who
 played best, and wins added is who swung close games; where they disagree is where clutch is
-argued about. WAR is the Overall side's headline. Wins added is the last column on Players, and
-has its own boards on Run value, by side or both ways together, beside the win-probability model
-that explains it. It is kept off the Overall leader cards, where beside WAR it read as a rival
-total rather than a different question.
+argued about. WAR is the Overall side's headline, with WPA beside it, both ways together.
+
+Hitting and Pitching each have a **Win Prob** view (Dec 2026), FanGraphs' Win Probability tab:
+RE24, REW (RE24 over runs per win), WPA, its two halves (+WPA and −WPA), pLI, WPA/LI (each play's
+wins over the leverage it came in at) and Clutch (WPA/pLI less WPA/LI). All are sums stored on the
+player's priced season (`WpblValueTotals`, `re24Bat`, `wpaLiPit` and the rest), so two slices add.
+They replaced Run value's top-ten lists, which ranked ten players and nobody else.
 
 ## The playoffs
 
