@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.338.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL answer pages: in search results, with the top three in shared links',
+        full:  "This season's league leaders in every stat, at their /wpbl/ask address, are listed for search engines, and a shared link names the top three.",
+      },
+    ],
+  },
+  {
     version: '1.337.0',
     date:    '2026-12-08',
     changes: [

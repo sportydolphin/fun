@@ -60,10 +60,12 @@ export default [
   // tables) took it 93 B over: an owner-only lazy chunk, first load unchanged at 374 kB.
   // Raised to 1350 kB on Dec 8, 2026, when /admin's Awards tab and the league awards read took it
   // 404 B over: mostly an owner-only lazy chunk, first load 375.3 kB of 377.
+  // Raised to 1380 kB on Dec 8, 2026, when the answer pages' indexed set and descriptions took it 71 B
+  // over (about 270 B in AskPage's and the search box's lazy chunks); first load 376.7 kB of 377, up 39 B.
   // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
   // size of everything a reader downloads would otherwise use this budget up in one step and hide
   // the next real growth behind a raised limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1350 kB' },
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1380 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

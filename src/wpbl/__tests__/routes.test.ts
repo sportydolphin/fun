@@ -24,6 +24,8 @@ import wpblAppSource from '../WpblApp.tsx?raw'
 // reachable from the pages that promise it exists.
 import legalSource from '../../LegalPages.tsx?raw'
 import sitemap from '../../../public/sitemap.xml?raw'
+import askPreviewsRaw from '../../../public/wpbl-ask.json?raw'
+import { askClubs, askIndexed, askIndexedPages, askSlugFor, readAskSlug, type AskPreviews } from '../ask'
 import playersIndexSource from '../PlayersIndex.tsx?raw'
 import seoSource from '../../seo.ts?raw'
 import fanVoteSource from '../FanVote.tsx?raw'
@@ -1297,10 +1299,35 @@ describe('/wpbl/ask, answer pages', () => {
     expect(wpblAppOwnsPath('/wpbl/ask/most-home-runs-2026')).toBe(false)
   })
 
-  // Out of the index until the curated set is chosen: no answer page in the sitemap yet, and the
-  // fallback tags (before the page reads its question) say noindex.
-  it('stays out of the sitemap and the index for now', () => {
-    expect(sitemap).not.toContain(`${WPBL_ASK_BASE}/`)
+  // Only the curated set is in the sitemap, and it is exactly what `askIndexed` lets the page and the
+  // edge index: each listed address is its own canonical spelling of a league-wide ranking in the
+  // board's order, all of one season. The fallback tags (before the page reads its question) still
+  // say noindex.
+  it('lists the indexed set in the sitemap and nothing else', () => {
+    const listed = [...sitemap.matchAll(new RegExp(`<loc>https://sportydolphin.fun${WPBL_ASK_BASE}/([^<]+)</loc>`, 'g'))].map(m => m[1])
+    expect(listed.length).toBeGreaterThan(90)
+    const clubs = askClubs(Object.values(WPBL_TEAMS))
+    const seasons = new Set<number>()
+    for (const slug of listed) {
+      const r = readAskSlug(slug, clubs)
+      expect(r, slug).not.toBeNull()
+      expect(askSlugFor(r!, clubs), slug).toBe(slug)
+      seasons.add(r!.season)
+      expect(askIndexed(r!, r!.season), slug).toBe(true)
+    }
+    expect(seasons.size).toBe(1)
+    expect(listed.sort()).toEqual(askIndexedPages(clubs, [...seasons][0]).map(p => p.slug).sort())
     expect(seoSource).toMatch(/const WPBL_ASK_SEO: Seo = \{[^}]*noindex: true/)
+  })
+
+  // The edge reads the top three for an indexed page from this file; one missing is a page shared
+  // with the title alone. A ranking nobody qualifies for yet is the one honest gap.
+  it('has a preview for nearly every page in the sitemap', () => {
+    const listed = [...sitemap.matchAll(new RegExp(`<loc>https://sportydolphin.fun${WPBL_ASK_BASE}/([^<]+)</loc>`, 'g'))].map(m => m[1])
+    const previews = JSON.parse(askPreviewsRaw) as AskPreviews
+    const covered = listed.filter(slug => previews.pages[slug]?.top.length)
+    expect(covered.length / listed.length).toBeGreaterThan(0.9)
+    for (const slug of Object.keys(previews.pages)) expect(listed, slug).toContain(slug)
+    expect(wpblEdgeSource).toContain('readAskPreviews(context)')
   })
 })

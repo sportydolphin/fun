@@ -71,6 +71,10 @@ export interface EdgeBody {
   canonical?: string
   /** A complete <script type="application/ld+json"> element, appended to <head>. */
   jsonLdScript?: string
+  /** True for a page the app marks noindex, so the first pass a crawler reads already says so.
+   *  index.html carries no robots tag (it is served for every route), and seo.ts updates this
+   *  one in place once the app runs. */
+  noindex?: boolean
   /** Text for the fallback's <h1>, which index.html sets to the site's name on every page. */
   h1?: string
   /** Markup inserted right after that <h1>. The rest of the fallback (the boot status line the
@@ -83,8 +87,9 @@ export interface EdgeBody {
 export function rewriteEdgeBody(page: Response, body: EdgeBody): Response {
   if (typeof HTMLRewriter === 'undefined') return page
   let rw = new HTMLRewriter()
-  if (body.canonical || body.jsonLdScript) {
+  if (body.canonical || body.jsonLdScript || body.noindex) {
     const head = (body.canonical ? `<link rel="canonical" href="${body.canonical.replace(/"/g, '&quot;')}" />` : '')
+      + (body.noindex ? '<meta name="robots" content="noindex, nofollow" />' : '')
       + (body.jsonLdScript ?? '')
     rw = rw.on('head', { element(el) { el.append(head, { html: true }) } })
   }

@@ -20,8 +20,10 @@ import { resolve } from 'node:path'
 import {
   WPBL_VIEW_PATHS, WPBL_PLAYERS_BASE, wpblPlayerSlug, type WpblSluggable,
   wpblGameSlug, type WpblSluggableGame, type WpblSluggableTeam,
-  WPBL_TEAMS_BASE, teamSlug, wpblSeriesPaths, WPBL_RECAP_YEARS, wpblSeasonPath,
+  WPBL_TEAMS_BASE, teamSlug, wpblSeriesPaths, WPBL_RECAP_YEARS, wpblSeasonPath, wpblAskPath,
 } from '../src/wpbl/routes'
+import { askClubs, askIndexedPages, type AskTeam } from '../src/wpbl/ask'
+import { currentSeason } from '../src/wpbl/season'
 import { slugifyName } from '../src/wpbl/slug'
 import { MLB_VIEW_PATHS, MLB_CLUBS, MLB_TEAMS_BASE, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, MLB_SERIES_SLUGS, MLB_FIRST_BRACKET_SEASON, MLB_POSTSEASON_BASE, mlbSeriesPath, mlbPostseasonPath, type MlbSeriesId } from '../src/mlb/routes'
 
@@ -111,7 +113,7 @@ async function readRoster(): Promise<WpblSluggable[]> {
  * churn for no gain. A game earns its entry by having been played, and the daily cron picks
  * it up the morning after.
  */
-async function readSchedule(): Promise<{ games: WpblSluggableGame[]; teams: WpblSluggableTeam[] }> {
+async function readSchedule(): Promise<{ games: (WpblSluggableGame & { status: string | null })[]; teams: (WpblSluggableTeam & AskTeam)[] }> {
   const base = process.env.VITE_SUPABASE_URL
   const key = process.env.VITE_SUPABASE_ANON_KEY
   if (!base || !key) {
@@ -131,7 +133,8 @@ async function readSchedule(): Promise<{ games: WpblSluggableGame[]; teams: Wpbl
     read<WpblSluggableGame & { status: string | null }>(
       'wpbl_games?select=id,game_date,home_team_id,away_team_id,status&order=game_date.asc',
     ),
-    read<WpblSluggableTeam>('wpbl_teams?select=id,name'),
+    // `city` for the answer pages, whose addresses read a team by any of its names.
+    read<WpblSluggableTeam & AskTeam>('wpbl_teams?select=id,city,name'),
   ])
   return { games, teams }
 }
@@ -204,6 +207,16 @@ const gameEntries: Entry[] = played.map(g => ({
   priority: '0.6',
 }))
 
+// The answer pages in the indexed set (src/wpbl/ask.ts, `askIndexed`), the same rule that takes
+// `noindex` off the page and fills its preview at the edge, so the three cannot disagree. Daily: a
+// ranking moves with every game in season.
+const askSeason = currentSeason(schedule.games)
+const askEntries: Entry[] = askSeason == null ? [] : askIndexedPages(askClubs(schedule.teams), askSeason).map(({ slug }) => ({
+  loc: wpblAskPath(slug),
+  changefreq: 'daily',
+  priority: '0.5',
+}))
+
 // Guard against the tab list and this file drifting apart. The test pins the sitemap's
 // CONTENTS, but only this can catch a tab that exists and was never given an entry.
 const missing = WPBL_VIEW_PATHS.filter(p => !STATIC.some(e => e.loc === p))
@@ -267,7 +280,7 @@ async function readMlbSeries(existingXml: string): Promise<Entry[]> {
 const existingXml = existsSync(OUT) ? readFileSync(OUT, 'utf8') : ''
 const seriesEntries = await readMlbSeries(existingXml)
 
-const entries = [...STATIC, ...teamEntries, ...wpblSeriesEntries, ...players, ...gameEntries, ...mlbEntries, ...seriesEntries]
+const entries = [...STATIC, ...teamEntries, ...wpblSeriesEntries, ...players, ...gameEntries, ...askEntries, ...mlbEntries, ...seriesEntries]
 
 // Rewrite ONLY when the set of URLs actually changed.
 //
@@ -287,5 +300,5 @@ if (existing && locsIn(existing) === wanted) {
 } else {
   const lastmod = new Date().toISOString().slice(0, 10)
   writeFileSync(OUT, xml(entries, lastmod), 'utf8')
-  console.log(`sitemap: ${entries.length} URLs (${teamEntries.length} teams, ${wpblSeriesEntries.length} team series, ${players.length} players, ${gameEntries.length} games, ${seriesEntries.length} MLB series) -> public/sitemap.xml`)
+  console.log(`sitemap: ${entries.length} URLs (${teamEntries.length} teams, ${wpblSeriesEntries.length} team series, ${players.length} players, ${gameEntries.length} games, ${askEntries.length} answers, ${seriesEntries.length} MLB series) -> public/sitemap.xml`)
 }

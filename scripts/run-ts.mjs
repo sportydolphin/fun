@@ -30,6 +30,11 @@ await build({
   format: 'esm',
   packages: 'external',
   outfile,
+  // Vite's env object, for a script that runs the app's own reads (build-ask-previews.ts): the
+  // Supabase client reads its URL and key from it at load, and Node has no `import.meta.env`, so
+  // without this the import throws before the script starts. `--env` and CI put the same
+  // VITE_ names in process.env; PROD and DEV stay unset, which is what a script wants.
+  define: { 'import.meta.env': 'process.env' },
   logLevel: 'warning',
 })
 

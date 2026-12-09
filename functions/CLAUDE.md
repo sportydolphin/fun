@@ -84,7 +84,8 @@
   hand-edit is lost on the next run. Change the art, rerun the script, commit the lot.
 
 - **`public/sitemap.xml` is generated.** `npm run sitemap` rebuilds it from the roster (one
-  URL per player). A hand-edit is lost on the next run.
+  URL per player). A hand-edit is lost on the next run. So is `public/wpbl-ask.json`
+  (`npm run ask-previews`), the answer pages' top three that the edge reads.
 
 - **SEO:** `robots.txt`, `sitemap.xml`, and per-route meta plus JSON-LD via
   [`src/seo.ts`](../src/seo.ts), which runs after React mounts and so never reaches an
