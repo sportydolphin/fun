@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.339.0',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'WPBL search: players to compare with',
+        full:  "Type a player's name and \"vs\" in the WPBL search, or pick Compare with… on a player page, and the box offers the three players closest to them on OPS, or ERA for a pitcher, each with both figures. The search's example comparisons are now two players worth weighing: Benites vs Lansdell, and Benites against Sato at bat.",
+      },
+    ],
+  },
+  {
     version: '1.338.1',
     date:    '2026-12-08',
     changes: [

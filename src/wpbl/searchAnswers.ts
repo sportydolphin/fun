@@ -345,6 +345,46 @@ export function wpblPlayerSeries(player: WpblPlayer, ask: PlayerStatAsk, board: 
   return out.length >= 3 && last && cell(col, last) === value ? out : null
 }
 
+/** The figure a player is matched on for "X vs": the one stat that sums up a side. */
+const PEER_COLUMN = { hitting: 'ops', pitching: 'era' } as const
+
+/** One player to set beside another: who, and the figure they were matched on (".854 OPS"). */
+export interface WpblPeer { player: WpblPlayer; shown: string }
+
+/**
+ * "Benites vs": who to set beside a player, the qualified players nearest them on their main side's
+ * headline figure (OPS, or ERA), nearest first. "Whitmore vs Ibarra" was the box's own example of a
+ * comparison until Dec 8, 2026: the league's best two-way player beside a 3-for-27 hitter, two names
+ * with nothing to weigh against each other. The side is the bigger sample, as a name's own line
+ * picks it (`wpblPlayerLine`), so a two-way player is matched where they played most. Ranked from
+ * the board's own qualified pool, so every name offered is on the table the comparison opens beside.
+ * Empty for a player with no line in the span.
+ */
+export function wpblComparePeers(player: WpblPlayer, players: readonly WpblPlayer[], board: WpblBoard, n = 3): { side: 'hitting' | 'pitching'; self: string; peers: WpblPeer[] } | null {
+  const bat = board.batting.get(player.id)
+  const pit = board.pitching.get(player.id)
+  const pa = bat ? plateAppearances(bat) : 0
+  const bf = battersFaced(pit)
+  if (!pa && !bf) return null
+  const side = bf > pa ? 'pitching' : 'hitting'
+  const col = column(board, side, PEER_COLUMN[side])
+  const mine = side === 'hitting' ? bat : pit
+  const v = col && mine ? col.value(mine) : null
+  if (!col || !mine || v == null) return null
+  const byId = new Map(players.map(p => [p.id, p]))
+  const ranked = rankedRows(board, players, side, col, null).filter(r => r.id !== player.id)
+  // Nearest on the figure, the board's own order breaking a tie, so a tie offers the bigger sample.
+  const near = ranked.map((r, i) => ({ r, i, d: Math.abs(r.v - v) })).sort((x, y) => x.d - y.d || x.i - y.i)
+  return {
+    side,
+    self: `${cell(col, mine)} ${col.label}`,
+    peers: near.slice(0, n).flatMap(({ r }) => {
+      const p = byId.get(r.id)
+      return p ? [{ player: p, shown: `${cell(col, r.totals)} ${col.label}` }] : []
+    }),
+  }
+}
+
 /**
  * "Kelsie Whitmore 11 HR · Ayami Sato 2 HR · 2026": two players on one stat, from the board, both on
  * ONE side: the word's lean when both have a line there, else the side both have. Never Whitmore's

@@ -242,8 +242,13 @@ export interface SearchBridgeState {
   /** One recent out, by its row's key: the × on a Recent row. */
   removeRecentSearch: ((rowKey: string) => void) | null
   /** Two names typed as "A vs B", resolved against the section's players. Null when either half
-   *  names nobody, or before a section has registered. A promise because MLB's is a network call. */
-  resolveCompare: ((a: string, b: string, season: number | null, stat?: CompareStat) => Promise<CompareRow | null>) | null
+   *  names nobody, or before a section has registered. A promise because MLB's is a network call.
+   *  `bare` is two words typed with nothing joining them ("whitmore sato"), a pair only when each is a
+   *  whole word of a different player's name: WPBL's alone. */
+  resolveCompare: ((a: string, b: string, season: number | null, stat?: CompareStat, bare?: boolean) => Promise<CompareRow | null>) | null
+  /** "Benites vs": the players to set beside one name, nearest on their main figure first, each a
+   *  compare row. Empty when the name finds nobody. WPBL's; MLB leaves it null. */
+  resolveComparePeers: ((name: string, season: number | null) => Promise<CompareRow[]>) | null
   /** "SF vs NY sep 9", "Dodgers last night": the games asked for, from the section's schedule. */
   resolveGames: ((q: GameQuery) => Promise<CompareRow[]>) | null
   /** "today", "live", "scores": every game on that day, live ones first. With none, one `note` row
@@ -326,6 +331,7 @@ const DEFAULT: SearchBridgeState = {
   removeRecentSearch: null,
   liveNowRows: [],
   resolveCompare: null,
+  resolveComparePeers: null,
   resolveGames: null,
   resolveSlate: null,
   resolveLeader: null,

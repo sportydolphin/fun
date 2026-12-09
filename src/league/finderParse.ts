@@ -2025,6 +2025,48 @@ export function parseCompareText(text: string): { a: string; b: string; season: 
   return { a, b, season: year.season }
 }
 
+/** Words typed beside a name that ask about it, which `parseBarePair` never takes for a second name. */
+const NOT_A_SURNAME: ReadonlySet<string> = new Set(['today', 'tonight', 'yesterday', 'tomorrow', 'career', 'playoffs', 'playoff',
+  'postseason', 'splits', 'fielding', 'roster', 'schedule', 'home', 'road', 'away', 'last', 'next', 'first', 'versus', 'compare',
+  'rookie', 'stats', 'profile', 'page', 'card', 'bio', 'news', 'photos', 'videos', 'highlights', 'awards'])
+
+/**
+ * "whitmore sato": two words and nothing joining them, which readers type for a comparison (a miss
+ * they left twice in the 60 days to Dec 8, 2026). Only a guess at two surnames: the section takes it
+ * as a pair only when each word is a whole word of a different player's name and no one player's name
+ * holds both, so "kelsie whitmore" stays one player. Null for anything else: a stat, a number, a
+ * word too short to be a name.
+ */
+export function parseBarePair(text: string): { a: string; b: string; season: number | null } | null {
+  const year = takeYear(` ${normalize(text)} `)
+  const words = year.rest.trim().split(/\s+/)
+  if (words.length !== 2 || words.some(w => w.length < 3 || /[^a-z'-]/.test(w))) return null
+  if (words.some(w => [...` ${w} `.matchAll(STAT_ONE)].some(s => s[1].length >= 2))) return null
+  // A word the box reads as part of a question is no surname: "sato pitching" asks about Sato, and a
+  // pair lookup for it would only hold the list a beat for nothing.
+  if (words.some(w => WHOLE_WORDS.has(w) || NOT_A_SURNAME.has(w)) || typedPart(text) != null || typedDay(text) != null) return null
+  return { a: words[0], b: words[1], season: year.season }
+}
+
+/**
+ * "Benites vs", "compare sato with": one name and the word that asks for a second, which the box
+ * answers with the players to set beside it. "sato vs" was a miss readers left twice in the 60 days
+ * to Dec 8, 2026. Only "vs" and the comparing words: "off" and "against" ask for an opponent at bat
+ * ("hr off"), not a comparison. Null for a stat ("hr vs", which is a split on its way) or a number.
+ */
+export function parseCompareOpen(text: string): { a: string; season: number | null } | null {
+  const year = takeYear(` ${normalize(text)} `)
+  const m = /^\s*(?:compare\s+)?(.+?)\s+(?:vs\.?|versus|v\.|compared\s+(?:to|with)|with|to)\s*$/.exec(year.rest)
+  if (!m) return null
+  const verb = /^\s*compare\s/.test(year.rest)
+  // "with" and "to" ask for a second name only after "compare": "sato with" is no question.
+  if (!verb && /\s(?:with|to)\s*$/.test(year.rest) && !/compared\s+(?:to|with)\s*$/.test(year.rest)) return null
+  const a = m[1].trim().replace(/\s+/g, ' ')
+  if (a.length < 2 || /\d/.test(a)) return null
+  if ([...` ${a} `.matchAll(STAT_ONE)].some(s => s[1].length >= 2)) return null
+  return { a, season: year.season }
+}
+
 // "Who has more", "fewer", "higher": which way the comparison asks. "Who has" alone is filler.
 const COMPARATIVE = /(?<![a-z])(?:who(?:'s| has| had| have)?\s+(?:got\s+)?)?(more|most|fewer|less|least|higher|highest|lower|lowest|better|best|worse|worst)(?![a-z])/g
 const WHO_HAS = /(?<![a-z])who(?:'s| has| had| have)?(?:\s+got)?(?![a-z])/g
