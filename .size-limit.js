@@ -34,8 +34,12 @@ export default [
   // league awards card began reading its winners from the database (wpbl_league_award_winners) and
   // took it 280 B over in CI (a Windows build reads about 0.8 kB more): main had grown back to the
   // limit since Dec 2, and a reveal that needs no pull request is worth the read. Moving that read
-  // behind a dynamic import cost more in chunk glue than it saved.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '377 kB' },
+  // behind a dynamic import cost more in chunk glue than it saved. Raised to 380 kB on Dec 9, 2026
+  // for the steadied run-expectancy table (src/league/reModel.ts, about 2 kB brotlied), which rides
+  // in because Home's MVP race builds the table for the ballot's shortlists. If this needs room
+  // again, that race can load on demand, but its slot then needs a pending state of its own or the
+  // compare card jumps when it lands.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '380 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
