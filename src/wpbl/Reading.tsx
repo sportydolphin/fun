@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { TeamBadge, CARD_BORDER, CARD_FILL, chromePx, hoverOnly, NewTag, TextGhost } from './ui'
 import { SectionHead, ShowMoreButton, useRankInk } from './cardParts'
+import { BLOCK_GAP } from '../ui/playerCard'
 import { readMinutes, sourceOf, sourcePhoto, coverAt, type SubstackSource } from './derive/articles'
 import { recapThumb, PUBLICATION_NAME as RECAP_PUBLICATION } from './derive/recaps'
 import type { WpblArticle, WpblGameRecap, WpblTeam } from './types'
@@ -520,7 +521,7 @@ export function WrittenAbout({ articles, title, jumpLabel, limit = 8, from = 'pl
   const shown = open ? all : all.slice(0, WRITTEN_ABOUT_INITIAL)
   const hidden = all.length - shown.length
   return (
-    <Box sx={{ mt: title ? 2 : 0 }}>
+    <Box sx={{ mt: title ? BLOCK_GAP : 0 }}>
       {/* The player card's heading and show-more button (cardParts), so the last block on the
           card is drawn in the same hand as every block above it. */}
       {title && <SectionHead title={title} jumpLabel={jumpLabel} sx={{ mb: 0.5 }} />}

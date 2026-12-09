@@ -8,7 +8,7 @@ import type { EraBasis } from '../stats'
 import { TapTip, chromePx, hoverOnly } from '../ui'
 import { SectionHead } from '../cardParts'
 import {
-  isZeroStat, ZERO_SX, bleedSx, BLOCK_GAP,
+  isZeroStat, ZERO_SX, bleedSx, BLOCK_GAP, SHRINK_COL_SX,
   useCollapsibleTable, ExpandToggle, thSx, tdSx, LOG_MAX_H, LOG_MAX_H_XS, TIP_Z,
 } from '../../ui/playerCard'
 import { STAT_TERMS, statFull, statPlain } from '../glossary'
@@ -255,8 +255,9 @@ export function MatchupTable({ player, side, lines, players, scope, accent }: {
           <Box component="thead">
             <Box component="tr">
               <Box component="th" sx={{ ...thSx, textAlign: 'left' }}>{side === 'batting' ? 'Pitcher' : 'Batter'}</Box>
+              {/* The name takes the slack, as the season tables' lead does (StatTable). */}
               {heads.map(h => (
-                <TapTip key={h} title={statTip(h, eraBasis)} component="th" popperZIndex={TIP_Z} sx={thSx}>{h}</TapTip>
+                <TapTip key={h} title={statTip(h, eraBasis)} component="th" popperZIndex={TIP_Z} sx={{ ...thSx, ...SHRINK_COL_SX }}>{h}</TapTip>
               ))}
             </Box>
           </Box>

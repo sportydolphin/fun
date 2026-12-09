@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { supabase } from '../../lib/supabase'
 import { EVENTS, track } from '../../lib/analytics'
-import { RoleHeading } from '../../ui/playerCard'
+import { RoleHeading, SectionLevelContext } from '../../ui/playerCard'
 import { safe } from '../api/core'
 import { ERA_BASIS_CANONICAL } from '../stats'
 import { useEraBasis } from '../EraBasisContext'
@@ -125,9 +125,13 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
       <RoleHeading title="World Cup" kind="page" first={first} caption={
         <>Source:{' '}<Box component="a" href="https://www.wbsc.org" target="_blank" rel="noopener" sx={SOURCE_LINK_SX}>WBSC</Box></>
       } />
-      {/* Stored on the league's basis, as every ERA on the site, so the reader's setting rescales it. */}
-      <WorldCupCareerTables events={events ?? sampleEvents(shape)} placeholder={placeholder} accent={accent}
-        eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra} onOpen={openEvent(playerId)} hrefOf={hrefOf} />
+      {/* Its tables sit under the World Cup's h2 wherever the page puts it. Left to the page's level,
+          a phone's pane (level 2) made Batting an h2 beside the World Cup's own. */}
+      <SectionLevelContext.Provider value={3}>
+        {/* Stored on the league's basis, as every ERA on the site, so the reader's setting rescales it. */}
+        <WorldCupCareerTables events={events ?? sampleEvents(shape)} placeholder={placeholder} accent={accent}
+          eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra} onOpen={openEvent(playerId)} hrefOf={hrefOf} />
+      </SectionLevelContext.Provider>
       {!sameName && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
           WBSC name: {names.join(' · ')}

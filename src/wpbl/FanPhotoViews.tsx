@@ -3,6 +3,7 @@ import { Box, Typography, Skeleton } from '@mui/material'
 import { ModalShell, SectionCard, CARD_BORDER, useRailPaging, RailArrow, RailScroller, hoverOnly, chromePx, TextGhost, CARD_LINK_SX } from './ui'
 import { fanPhotoTeamName, type FanPhotoWithSubjects, type FanPhotoIndex } from './fanPhotos'
 import { SectionHead } from './cardParts'
+import { BLOCK_GAP } from '../ui/playerCard'
 import { fetchWpblFanPhotoIndex, fetchWpblAllPlayers, getCachedWpblFanPhotoIndex, getCachedWpblAllPlayers, FAN_PHOTOS_CHANGED_EVENT } from './api'
 import type { WpblPlayer } from './types'
 import { WPBL_PHOTOS_PAGE, WPBL_PHOTO_TAG_PAGE, WPBL_PHOTO_SUBMIT_PAGE, wpblPhotoPath } from './routes'
@@ -686,7 +687,7 @@ export function FanPhotoPlayerStrip({ playerId, players }: { playerId: string; p
   if (photos.length === 0) return null
   const subjectName = nameById.get(playerId)
   return (
-    <Box sx={{ mt: 2 }}>
+    <Box sx={{ mt: BLOCK_GAP }}>
       <SectionHead title="Gallery" />
       <FanPhotoStrip photos={photos} resolveNames={resolveNames} from="player" subject={subjectName} />
     </Box>

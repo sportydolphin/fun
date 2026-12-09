@@ -163,6 +163,11 @@ export const CARD_TYPE = {
   body: { fontSize: { xs: TYPE_SCALE.meta, sm: TYPE_SCALE.body }, fontWeight: 600 },
   label: { fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.5) },
   micro: { fontSize: TYPE_SCALE.caption, fontWeight: 700 },
+  /** A label over a figure: a table's column heads, and every label drawn like one (the band's
+   *  Hometown and Drafted, Pitch mix's Taken, Pull and Oppo). A player page had six all-caps label
+   *  styles until Dec 2026, from 0.5 to 0.68rem at three letter spacings; now it has this and
+   *  `label`, the block's own heading. */
+  column: { fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.4) },
 } as const
 /** A block's plain heading where it has no caption: the season label, a role's name. */
 export const CARD_SECTION_SX = { ...CARD_TYPE.label, color: 'text.secondary', mb: 1 } as const

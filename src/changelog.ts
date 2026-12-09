@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.338.1',
+    date:    '2026-12-08',
+    changes: [
+      {
+        short: 'Player pages: even spacing and one label style',
+        full:  "On WPBL player pages every block sits the same distance apart, the photos and articles get their own break below the World Cup, and in both sections the season tables keep each figure beside its neighbors. Labels share one size, and the RBI table's names and the extra-awards chip match the type around them.",
+      },
+    ],
+  },
+  {
     version: '1.338.0',
     date:    '2026-12-08',
     changes: [
