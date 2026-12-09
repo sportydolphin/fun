@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   classifyCaption, playerIndex, fold, toRows, resignMessage, tokenWarning, ACCOUNTS, plannedMoves, etDate,
   needsReview, rosterSurnames, reviewMessage, tradeMessage, repeatsTrade, tradePushes, newTrades,
-  isPostable, postMessage, embedLink, classifyAward, plannedAward, awardMessage,
+  isPostable, postMessage, embedLink, escapeCaption, classifyAward, plannedAward, awardMessage,
 } from '../../scripts/watch-wpbl-instagram.mjs'
 import { ROSTERS_2026 } from '../wpbl/offseason2027'
 
@@ -22,6 +22,7 @@ const players = [
   { id: '00000000-0000-0000-0000-000000000006', name: 'Mo Li' },
 ]
 const index = playerIndex(players)
+const NL = String.fromCharCode(10)
 
 describe('classifyCaption: real re-signings', () => {
   it('reads a player tagged by handle', () => {
@@ -372,15 +373,38 @@ describe('the highlights channel', () => {
     expect(isPostable(post({ caption: 'Official on-field jerseys are BACK!! Adult & youth sizes available now.' }))).toBe(false)
   })
 
-  it('posts only the account linked to the post, and pings nobody', () => {
-    const msg = postMessage(post({ caption: '“GAME 5 ✋BABY!”\n🎥: win cam @everyone', team_id: 'SF' }))
-    expect(msg.content).toBe('📸 [San Francisco Firebells](https://www.kkinstagram.com/reel/abc/)')
+  it('posts the team, the whole caption and both links, and pings nobody', () => {
+    const msg = postMessage(post({ caption: ['“GAME 5 ✋BABY!”', '🎥: win cam @everyone'].join(NL), team_id: 'SF' }))
+    expect(msg.content.split(NL)).toEqual([
+      '📸 **San Francisco Firebells**',
+      '“GAME 5 ✋BABY!”',
+      '🎥: win cam @everyone',
+      '[Instagram](<https://www.instagram.com/reel/abc/>) · [Media](https://www.kkinstagram.com/reel/abc/)',
+    ])
     expect(msg.allowed_mentions).toEqual({ parse: [] })
   })
 
-  it('names the league account WPBL', () => {
-    expect(postMessage(post({ account: 'wpbl_official', team_id: null })).content)
-      .toBe('📸 [WPBL](https://www.kkinstagram.com/reel/abc/)')
+  it('names the league account WPBL, and leaves out an empty caption', () => {
+    expect(postMessage(post({ account: 'wpbl_official', team_id: null, caption: null })).content.split(NL)).toEqual([
+      '📸 **WPBL**',
+      '[Instagram](<https://www.instagram.com/reel/abc/>) · [Media](https://www.kkinstagram.com/reel/abc/)',
+    ])
+  })
+
+  // Handles are full of underscores, which Discord reads as italics.
+  it('shows the caption as written, not as Discord markdown', () => {
+    const BS = String.fromCharCode(92)
+    expect(escapeCaption('Thank you wpbl_queens and wpbl_heights! *wow*'))
+      .toBe(`Thank you wpbl${BS}_queens and wpbl${BS}_heights! ${BS}*wow${BS}*`)
+    expect(escapeCaption(['# 1 pick', '> quote', '- list', '#WPBL'].join(NL)).split(NL))
+      .toEqual([`${BS}# 1 pick`, `${BS}> quote`, `${BS}- list`, '#WPBL'])
+  })
+
+  it('cuts a caption too long for Discord at a word, and keeps both links', () => {
+    const content = postMessage(post({ caption: 'word '.repeat(600) })).content
+    expect(content.length).toBeLessThanOrEqual(2000)
+    expect(content.split(NL).slice(-2)[0].endsWith('word…')).toBe(true)
+    expect(content.split(NL).at(-1)).toMatch(/^\[Instagram\]/)
   })
 
   // The server's embed bot ignores webhook messages, so the link has to preview by itself.

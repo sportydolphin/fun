@@ -48,7 +48,8 @@
  *
  * EVERY POST GOES TO THE HIGHLIGHTS CHANNEL. Every new photo, carousel and reel from all five
  * accounts, merch aside, is posted once to DISCORD_HIGHLIGHTS_WEBHOOK_URL and stamped in
- * discord_posted_at, as the account's name linked to the post through kkinstagram (embedLink).
+ * discord_posted_at, as the team's name, the whole caption, a link to the post on Instagram, and the
+ * same post through kkinstagram (embedLink), which is what Discord previews.
  *
  * Usage:
  *   npm run instagram-watch                 # read, record, announce what is due
@@ -605,14 +606,36 @@ export function embedLink(permalink) {
   }
 }
 
+// Discord refuses a message over 2000 characters, and a long caption would take the post with it.
+const DISCORD_LIMIT = 2000
+
 /**
- * The account's name linked to the post, and nothing else: the preview is the video or the photo
- * alone, and the team name says whose it is.
+ * A caption as plain text in Discord. Captions are full of handles like "wpbl_queens and
+ * wpbl_heights", whose underscores Discord reads as italics, and a line starting "# " or "> " turns
+ * into a heading or a quote. Every one of these is ASCII punctuation, which Discord shows without
+ * its backslash. Pure.
+ */
+export function escapeCaption(text) {
+  return String(text ?? '')
+    .replace(/[\\*_~`|[\]]/g, '\\$&')
+    .replace(/^(\s*)(#{1,3} |-# |> |>>> |- |\d+\. )/gm, '$1\\$2')
+}
+
+/**
+ * The team's name, the whole caption, and two links: the post on Instagram, which readers click,
+ * and the same post through EMBED_HOST, which Discord previews as the video or the photo. The
+ * Instagram link is in angle brackets so it draws no preview of its own: Discord's Instagram
+ * preview does not play, and two previews of one post read as two posts.
  */
 export function postMessage(row) {
   const team = row.team_id ? TEAM_NAMES[row.team_id] ?? row.account : 'WPBL'
+  const head = `📸 **${team}**`
+  const links = `[Instagram](<${row.permalink}>) · [Media](${embedLink(row.permalink)})`
+  let caption = escapeCaption(String(row.caption ?? '').trim())
+  const room = DISCORD_LIMIT - head.length - links.length - 4
+  if (caption.length > room) caption = `${caption.slice(0, room - 1).replace(/\s+\S*$/, '')}…`
   return {
-    content: `📸 [${team}](${embedLink(row.permalink)})`,
+    content: [head, caption, links].filter(Boolean).join('\n'),
     allowed_mentions: { parse: [] },
   }
 }
