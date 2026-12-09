@@ -1244,6 +1244,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       label={player.name}
       onClose={onClose}
       searchable
+      // What a search pick grows into, the band's photo and name flying on top (src/ui/pickMorph.tsx).
+      pickId={`player-${player.id}`}
       // A fixed pair rather than a value derived from the content, so the dialog cannot resize under
       // the reader as the season totals land. The widest block on the card is the batting season
       // line (about 666px), then the batting game log (about 600), both comfortably inside the md

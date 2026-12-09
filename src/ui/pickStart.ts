@@ -2,7 +2,7 @@
 // built in. The why is in pickMorph.tsx; this half loads with the search box, its one caller.
 import { addTransitionType, startTransition } from 'react'
 import { prefersReducedMotion } from '../lib/motion'
-import { PANEL_PICK_TYPE, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart } from './pickMorph'
+import { PANEL_PICK_TYPE, PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart } from './pickMorph'
 
 /** Whether a pick may move at all: the browser can, and the reader has not asked for less motion. */
 export function canMorph(): boolean {
@@ -43,13 +43,96 @@ function textRect(el: HTMLElement): DOMRect {
 
 const rectOf = (r: DOMRect) => ({ left: r.left, top: r.top, width: r.width, height: r.height })
 
-function capture(row: Element, id: string): Ghost | null {
-  const badge = row.querySelector<HTMLElement>('[data-pick-badge]')
-  const name = row.querySelector<HTMLElement>('[data-pick-name]')
+/** What a card's copy keeps of each element: its box and its ink. The list's and the pane's styles
+ *  reach the original through selectors the copy, outside the box, no longer matches. */
+const BOX_PROPS = [
+  'display', 'box-sizing', 'width', 'height', 'min-width', 'min-height', 'max-width',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+  'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+  'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
+  'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',
+  'border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius',
+  'background-color', 'background-image', 'box-shadow', 'opacity', 'overflow',
+  'flex-direction', 'flex-wrap', 'flex-grow', 'flex-shrink', 'flex-basis', 'align-items', 'align-self',
+  'justify-content', 'row-gap', 'column-gap', 'grid-template-columns', 'grid-template-rows',
+  'color', 'fill', 'font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric',
+  'line-height', 'letter-spacing', 'text-align', 'text-transform', 'text-overflow', 'white-space',
+  'vertical-align', 'object-fit',
+] as const
+
+/**
+ * A whole card copied as it looks, for the part that grows: every element's box and ink written
+ * onto it. The photo and the name fly on their own, so their places in the copy are left empty
+ * rather than drawn twice. Built once, on the pick, so its cost (a few ms for a row, more for the
+ * desktop card) is paid where the box is closing anyway.
+ */
+function copyCard(el: HTMLElement, flying: Element[]): HTMLElement {
+  // A part's frame goes with it: the desktop card rings its photo in a wrapper of its own, which
+  // left in the copy is an empty circle where the photo was.
+  const own = flying.flatMap(e => (e.parentElement && e.parentElement !== el && e.parentElement.children.length === 1 ? [e, e.parentElement] : [e]))
+  const copy = el.cloneNode(true) as HTMLElement
+  const from = [el, ...el.querySelectorAll<HTMLElement>('*')]
+  const to = [copy, ...copy.querySelectorAll<HTMLElement>('*')]
+  from.forEach((src, i) => {
+    const cs = getComputedStyle(src)
+    const dst = to[i]
+    for (const p of BOX_PROPS) dst.style.setProperty(p, cs.getPropertyValue(p))
+    for (const a of ['id', 'data-pick-badge', 'data-pick-name', 'data-pick-card', 'role', 'aria-selected']) dst.removeAttribute(a)
+    if (dst instanceof HTMLImageElement) dst.removeAttribute('loading')
+    if (own.includes(src)) dst.style.visibility = 'hidden'
+  })
+  copy.style.margin = '0'
+  copy.scrollTop = el.scrollTop
+  return copy
+}
+
+/** What the card stands on: the nearest solid background at or under it. A lit row's own is a
+ *  tint, which the copy keeps on top; alone, over a box that is closing, it shows the page through. */
+function surfaceOf(el: Element): string {
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const bg = getComputedStyle(e).backgroundColor
+    const alpha = /rgba?\([^)]*,\s*([\d.]+)\)$/.exec(bg)
+    if (bg && bg !== 'transparent' && (!alpha || Number(alpha[1]) >= 1)) return bg
+  }
+  return 'Canvas'
+}
+
+/**
+ * Where a pick grows from. On a desktop the lit row has its card beside the list, which is already
+ * the picture, the name and the figures the panel opens on, so the card is what grows (the picked
+ * row is always the lit one: Enter takes it, and a pointer lights a row before it clicks it). On a
+ * phone, and wherever there is no card, the row itself.
+ */
+function sourceOf(row: Element): HTMLElement {
+  const card = row.getAttribute('aria-selected') === 'true'
+    ? row.closest('[role="dialog"]')?.querySelector<HTMLElement>('[data-pick-card]')
+    : null
+  return card && card.getBoundingClientRect().width > 0 ? card : row as HTMLElement
+}
+
+function capture(row: Element, id: string, card: boolean): Ghost | null {
+  const from = sourceOf(row)
+  const badge = from.querySelector<HTMLElement>('[data-pick-badge]') ?? row.querySelector<HTMLElement>('[data-pick-badge]')
+  const name = from.querySelector<HTMLElement>('[data-pick-name]') ?? row.querySelector<HTMLElement>('[data-pick-name]')
   if (!name) return null
-  // A row with an icon rather than a photo (a game) morphs by its name alone.
-  const parts: GhostPart[] = [{ part: 'name', node: copyOf(name), rect: rectOf(textRect(name)) }]
-  if (badge) parts.unshift({ part: 'badge', node: copyOf(badge), rect: rectOf(badge.getBoundingClientRect()) })
+  // The name flies on its own beside a photo, into a header that sets it the same way. A row with an
+  // icon instead (a game) names its line in a few words and lands on a line score many times wider,
+  // which stretched the words across the panel; where the card grows, the card carries it alone.
+  const flying = badge || !card ? [badge, name].filter(e => e != null) : []
+  const parts: GhostPart[] = flying.map(e => e === badge
+    ? { part: 'badge' as const, node: copyOf(e), rect: rectOf(e.getBoundingClientRect()) }
+    : { part: 'name' as const, node: copyOf(e), rect: rectOf(textRect(e)) })
+  // First, so the photo and the name are drawn over it in the flight as well as before it.
+  if (card) {
+    const surface = surfaceOf(from)
+    // The flight's own ground (pickMorph.css): the pseudo-elements inherit it from the root.
+    document.documentElement.style.setProperty('--pick-surface', surface)
+    parts.unshift({
+      part: 'card', node: copyCard(from, flying), rect: rectOf(from.getBoundingClientRect()),
+      surface, radius: getComputedStyle(from).borderTopLeftRadius,
+    })
+  }
   return { key: pickShell.nextKey(), id, parts }
 }
 
@@ -66,7 +149,7 @@ function capture(row: Element, id: string): Ghost | null {
 export function pickTransition(run: () => void, hero?: { row: Element | null; id: string } | null, opts?: { handoff?: boolean; panel?: boolean }): boolean {
   if (!canMorph()) return false
   const set = pickShell.setGhost()
-  const ghost = hero?.row && set && !pickShell.isMounted(hero.id) ? capture(hero.row, hero.id) : null
+  const ghost = hero?.row && set && !pickShell.isMounted(hero.id) ? capture(hero.row, hero.id, !!opts?.panel) : null
   pickShell.picked()
   if (ghost && set) set(ghost)
   const handoff = !!opts?.handoff
@@ -81,9 +164,14 @@ export function pickTransition(run: () => void, hero?: { row: Element | null; id
     // Outside it: the page has not come, so the ghost goes without it.
     window.setTimeout(() => {
       pickShell.giveUp(ghost.key)
-      set(g => (g?.key === ghost.key ? { ...g, fading: true } : g))
+      // Only while it is still up: a ghost already gone landed, and its shell has mounted.
+      set(g => {
+        if (g?.key !== ghost.key) return g
+        pickShell.missed()
+        return { ...g, fading: true }
+      })
       window.setTimeout(() => set(g => (g?.key === ghost.key ? null : g)), PICK_FADE_MS)
-    }, PICK_WAIT_MS)
+    }, ghost.parts[0]?.part === 'card' ? PICK_CARD_WAIT_MS : PICK_WAIT_MS)
   }
   return true
 }

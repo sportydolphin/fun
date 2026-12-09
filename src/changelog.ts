@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.341.0',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Search: a picked player or game grows into its card',
+        full:  "Pick a WPBL player or game in the search box and the result grows into the card it opens, with the photo and name moving into place. On a phone the row grows into the sheet, which used to rise from the bottom. On a computer the preview beside the results grows into the side panel. The motion is a little longer and easier to see. Nothing moves with reduced motion on.",
+      },
+    ],
+  },
+  {
     version: '1.340.0',
     date:    '2026-12-09',
     changes: [
