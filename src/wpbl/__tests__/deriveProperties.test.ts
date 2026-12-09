@@ -8,6 +8,7 @@ import { baserunningEvents, baserunningLeaders, runnerIds } from '../derive/base
 import { catcherArmLeaders, catcherIndex } from '../derive/catching'
 import { defenseIndex, fieldingLedger } from '../derive/fielding'
 import { warSeason, type WarInput } from '../derive/war'
+import { playerValueSeasons, type WpblValueTotals } from '../derive/playerValue'
 import { BATTING_COUNT_KEYS, aggregateBatting, sumBatting, sumPitching } from '../stats'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
 import { countsInStandings } from '../../league/season'
@@ -236,6 +237,40 @@ for (const season of archivedSeasons()) {
           for (const l of lines) expect(again.lines.get(l.playerId)!.war, l.playerId).toBeCloseTo(l.war, 9)
         },
       ), { numRuns: 5 })
+    })
+  })
+}
+
+// ── The Win Prob view, on every archived season ────────────────────────────────
+
+for (const season of archivedSeasons()) {
+  describe(`Win Prob adds up, ${season}`, () => {
+    const input = warInput(season)
+    const plays = applyPlayCorrections(
+      archiveTable<WpblRunValuePlay>('wpbl_game_plays', [season]),
+      archiveTable<WpblPlayCorrection>('wpbl_play_corrections', [season]),
+    ).sort((a, b) => (a.game_id < b.game_id ? -1 : a.game_id > b.game_id ? 1 : a.sequence - b.sequence))
+    const { seasons, context } = playerValueSeasons(plays, input.games, input.players, { batting: input.batting, pitching: input.pitching })
+    const rows = seasons.map(s => s.totals)
+    const sum = (f: (t: WpblValueTotals) => number) => rows.reduce((n, t) => n + f(t), 0)
+
+    // Each side's two halves are the side, and the two sides are the Overall column beside them.
+    it('splits wins added into its sides and its halves on every row', () => {
+      for (const t of rows) {
+        expect(t.wpaBat + t.wpaPit).toBeCloseTo(t.wpa, 9)
+        expect(t.wpaPlusBat + t.wpaMinusBat).toBeCloseTo(t.wpaBat, 9)
+        expect(t.wpaPlusPit + t.wpaMinusPit).toBeCloseTo(t.wpaPit, 9)
+        expect(t.wpaPlusBat).toBeGreaterThanOrEqual(0)
+        expect(t.wpaMinusPit).toBeLessThanOrEqual(0)
+        expect(t.liPaBat + t.liPaPit).toBe(t.liPa)
+      }
+    })
+
+    // A plate appearance is +x to its batter and the pitcher's sign is flipped, so the two sides
+    // cancel across the league: what hitters added, pitchers gave up.
+    it('balances RE24 between the hitters and the pitchers', () => {
+      expect(sum(t => t.re24Bat) + sum(t => t.re24Pit)).toBeCloseTo(0, 6)
+      for (const t of rows) expect(t.rewBat * context!.runsPerWin).toBeCloseTo(t.re24Bat, 9)
     })
   })
 }

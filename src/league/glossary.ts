@@ -53,7 +53,8 @@ export const termPlain = (terms: GlossaryTerms, k: string): string | null => ter
  *  Symbols spelled out and case kept, since they are what tell terms apart: wRC+ from wRC, ERA-
  *  from ERA, and MLB's POS (a game's position) from Pos (a season's). */
 export const glossaryTermKey = (k: string): string =>
-  `term-${k.replace(/\+/g, '-plus').replace(/-$/, '-minus').replace(/%/g, '-pct').replace(/\//g, '-per-').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+  // A leading minus is a term of its own (−WPA beside WPA), so it is spelled out like a trailing one.
+  `term-${k.replace(/^[-−]/, 'minus-').replace(/\+/g, '-plus').replace(/-$/, '-minus').replace(/%/g, '-pct').replace(/\//g, '-per-').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
 
 /** The scroll request's name for a rule, and so the anchor the glossary draws above it. Not the
  *  rule's own id, which is already its anchor for a plain `#qualifying` link and stays one. */

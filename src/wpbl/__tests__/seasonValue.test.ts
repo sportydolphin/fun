@@ -11,7 +11,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTeam 
 type P = { id: string; name: string }
 const p = (id: string): P => ({ id, name: id })
 const wpa = (player: P | null, v: number, name = player?.name ?? '?'): WpaLine<P> =>
-  ({ player, name, teamId: 'SF', pa: 10, wpa: v })
+  ({ player, name, teamId: 'SF', pa: 10, wpa: v, plus: Math.max(v, 0), minus: Math.min(v, 0), wpaLi: v })
 const bases = (player: P | null, bsr: number): BaserunningRuns<P> => ({
   player, name: player?.name ?? 'Unresolved Runner', teamId: 'SF',
   sb: 2, cs: 0, pickoffs: 0, chances: 3, extra: 2, thrownOut: 0,

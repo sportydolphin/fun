@@ -5,7 +5,7 @@ import { PillGroup,
 import type { WpblTeam } from '../types'
 import type { WpblPlayerLinkProps } from '../LinkContext'
 import type { Totals, Source, View } from './axes'
-import { viewOptions, type Side } from './axes'
+import { viewOptions, type Mode, type Side } from './axes'
 import { ExportLinks, type ExportKind } from '../../ui/ExportLinks'
 
 export type { ExportKind }
@@ -63,10 +63,11 @@ export interface Row {
 
 /** The board's foot: the population in words and, on a phone, the way into the grid and back. Shared
  *  by the ranked list and the table so the count and the view switch cannot drift apart. */
-export function BoardFooter({ footText, phoneTable, hasViews, side, view, switchView, isNarrow, source, toggleFullTable, fullTable, onExport }: {
+export function BoardFooter({ footText, phoneTable, hasViews, side, mode = 'players', view, switchView, isNarrow, source, toggleFullTable, fullTable, onExport }: {
   footText: string
   phoneTable: boolean
   hasViews: boolean
+  mode?: Mode
   side: Side
   view: View
   switchView: (v: View) => void
@@ -99,7 +100,7 @@ export function BoardFooter({ footText, phoneTable, hasViews, side, view, switch
           press it to find out what it does. */}
       {phoneTable && hasViews && (
         <Box sx={{ flexShrink: 0 }}>
-          <PillGroup options={viewOptions(side)} value={view} onChange={v => switchView(v as View)} />
+          <PillGroup options={viewOptions(side, mode)} value={view} onChange={v => switchView(v as View)} />
         </Box>
       )}
       {onExport && <ExportLinks onExport={onExport} isNarrow={isNarrow} />}

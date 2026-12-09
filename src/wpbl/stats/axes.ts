@@ -77,8 +77,12 @@ export function axesOf(g: Group): { side?: Side; source: Source } {
 // those names in one word each. The play log's mound counts (derive/mound.ts) brought fifteen columns
 // to a side whose Advanced view already held twenty-four, and a reliever's line (SV, HLD, BS, SD, MD,
 // IR) read beside a starter's K% is a column of dashes for half the rows either way.
-export type View = 'standard' | 'advanced' | 'relief' | 'situational'
-type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[] }
+//
+// WIN PROB IS THE FIFTH (Dec 2026), FanGraphs' Win Probability tab on both ball sides: RE24 and WPA
+// were ten-row lists on Run value, which ranked ten players and nobody else. Players only: a team's
+// wins added is its record, so the Teams board does not offer it (`viewsFor`).
+export type View = 'standard' | 'advanced' | 'relief' | 'situational' | 'winprob'
+type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[]; winprob?: readonly string[] }
 export const VIEW_ORDER: Record<Side, ViewOrder> = {
   // FanGraphs' order: playing time, then the runs a player made (batting, the bases, the glove, the
   // position, pitching), then WAR last, the one-number answer, with wins added after it as the
@@ -94,6 +98,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
       'gbPct', 'ldPct', 'fbPct', 'puPct', 'pPerPa', 'swingPct', 'whiffPct', 'sbPct', 'woba', 'wrcPlus'],
     // LOB is a team column (the Teams board's), and drops out of a player's view with no gap.
     situational: ['pa', 'rispPa', 'rispAvg', 'rispOps', 'r3', 'r3s', 'r3Pct', 'rbi', 'rbi2', 'gdp', 'lob'],
+    winprob: ['pa', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
@@ -103,6 +108,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     relief: ['g', 'gs', 'ip', 'sv', 'hld', 'bs', 'sd', 'md', 'ir', 'irsPct', 'era', 'whip'],
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
       'sbA', 'csA', 'sbPctA', 'pko', 'po'],
+    winprob: ['ip', 'bf', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
   },
   // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
@@ -111,19 +117,20 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     advanced: [],
   },
 }
-const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational' }
-const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational']
-/** The views a side has, in switch order: Standard always, and each other one that names columns. */
-export function viewsFor(side: Side): View[] {
-  return ALL_VIEWS.filter(v => v === 'standard' || (VIEW_ORDER[side][v]?.length ?? 0) > 0)
+const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob' }
+const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational', 'winprob']
+/** The views a side has, in switch order: Standard always, and each other one that names columns.
+ *  Win Prob is a player's, so the Teams board leaves it out. */
+export function viewsFor(side: Side, mode: Mode = 'players'): View[] {
+  return ALL_VIEWS.filter(v => v === 'standard' || ((VIEW_ORDER[side][v]?.length ?? 0) > 0 && !(mode === 'teams' && v === 'winprob')))
 }
-export const viewOptions = (side: Side) => viewsFor(side).map(v => ({ value: v, label: VIEW_LABELS[v] }))
+export const viewOptions = (side: Side, mode: Mode = 'players') => viewsFor(side, mode).map(v => ({ value: v, label: VIEW_LABELS[v] }))
 /** A `cols=` value read back: a view's name, or Standard for anything else. */
 /** Where a view opens when the sort is not in it: the side's headline where the view has it, or
  *  this. Situational has no ERA, and a sort the view cannot show bounces the reader back out. */
 const VIEW_HEAD: Partial<Record<Side, Partial<Record<View, string>>>> = {
-  hitting: { situational: 'rispOps' },
-  pitching: { situational: 'loOnPct' },
+  hitting: { situational: 'rispOps', winprob: 'wpa' },
+  pitching: { situational: 'loOnPct', winprob: 'wpa' },
 }
 export const viewHead = (side: Side, view: View): string | undefined => VIEW_HEAD[side]?.[view]
 export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'

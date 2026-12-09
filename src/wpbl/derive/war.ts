@@ -61,6 +61,20 @@ const MLB_DH_PA = 680
 export const WAR_PER_TEAM_GAME = 1000 / 2430 / 2
 export const POSITION_SHARE = 0.57
 
+/**
+ * A position's adjustment over some playing time: outs in the field, or a designated hitter's
+ * plate appearances. FanGraphs' scale, resized to this league's runs per out (or per plate
+ * appearance for the DH). One formula for WAR and for the Run value tab's constants card, so the
+ * card prints what WAR charges.
+ */
+export function positionalRuns(
+  pos: FieldPosition | 'dh', r: Pick<WarRates, 'runsPerOut' | 'runsPerPa'>, time: number,
+): number {
+  return pos === 'dh'
+    ? (POSITIONAL_RUNS_MLB.dh / MLB_DH_PA) * (r.runsPerPa / MLB_RUNS_PER_PA) * time
+    : (POSITIONAL_RUNS_MLB[pos] / MLB_OUTS_PER_SEASON) * (r.runsPerOut / MLB_RUNS_PER_OUT) * time
+}
+
 /** Runs per win at this run environment: Pythagenpat's slope at .500. `r` is runs per team-game. */
 export function runsPerWin(r: number): number {
   const x = Math.pow(2 * r, 0.287)
@@ -364,7 +378,7 @@ function priceLines(input: WarInput, r: WarRates, scope: SeasonScope): Map<strin
     if (c.pos === 'p') l.fldP += err + dp + c.rangeRuns
     l.ofArm += c.armRuns - (s && s.chances > 0 ? (s.arm * c.armChances) / s.chances : 0)
     if (c.pos === 'c') l.cBlk += r.blockRate * c.pitches - c.wpPbRuns
-    l.pos += (POSITIONAL_RUNS_MLB[c.pos] / MLB_OUTS_PER_SEASON) * (r.runsPerOut / MLB_RUNS_PER_OUT) * c.outs
+    l.pos += positionalRuns(c.pos, r, c.outs)
   }
   for (const a of arm) line(a.playerId).cArm += a.runs
 
@@ -382,7 +396,7 @@ function priceLines(input: WarInput, r: WarRates, scope: SeasonScope): Map<strin
     }
   }
   for (const [id, n] of dhPa) {
-    line(id).pos += (POSITIONAL_RUNS_MLB.dh / MLB_DH_PA) * (r.runsPerPa / MLB_RUNS_PER_PA) * n
+    line(id).pos += positionalRuns('dh', r, n)
   }
 
   // ── Pitching: ifFIP against the league ────────────────────────────────────────

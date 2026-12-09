@@ -89,6 +89,12 @@ const HIT_NAMES: Record<string, string> = {
   rispOps: 'OPS with runners in scoring position', r3: 'Runner on third, fewer than two out',
   r3s: 'Runner on third, fewer than two out: scored', r3Pct: 'Runner on third, fewer than two out: share scored',
   rbi2: 'RBI with two out',
+  re24: 'Run value: runs added at the plate against the average, counting the runners on and the outs',
+  rew: 'RE24 in wins', wpa: 'Win probability added: each play priced by the score, the inning, the outs and the runners',
+  wpaMinus: 'Win probability lost on the plays that hurt', wpaPlus: 'Win probability added on the plays that helped',
+  pli: 'Average leverage index of the plate appearances: 1.00 is average stakes',
+  wpaLi: 'Win probability added with every moment counted as an average one',
+  clutch: 'WPA over pLI, less WPA/LI: better or worse in big moments than in small ones',
 }
 const PIT_NAMES: Record<string, string> = {
   era: 'Earned run average', whip: 'Walks + hits per inning', eraPlus: 'ERA vs the league',
@@ -111,6 +117,12 @@ const PIT_NAMES: Record<string, string> = {
   hld: 'Holds: entered with a save chance, got an out, left with the lead, did not finish',
   bs: 'Blown saves: entered with a save chance and the lead was lost',
   sd: 'Shutdowns: relief outings that added 0.06 wins or more', md: 'Meltdowns: relief outings that cost 0.06 wins or more',
+  re24: 'Run value: runs kept off the board against the average, counting the runners on and the outs',
+  rew: 'RE24 in wins', wpa: 'Win probability added: each plate appearance faced priced by the score, the inning, the outs and the runners',
+  wpaMinus: 'Win probability lost on the plate appearances that hurt', wpaPlus: 'Win probability added on the plate appearances that helped',
+  pli: 'Average leverage index of the batters faced: 1.00 is average stakes',
+  wpaLi: 'Win probability added with every moment counted as an average one',
+  clutch: 'WPA over pLI, less WPA/LI: better or worse in big moments than in small ones',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
@@ -126,7 +138,7 @@ const OVR_NAMES: Record<string, string> = {
   pitWar: 'WAR on the mound', bat: 'Batting runs against an average hitter (wRAA)',
   bsr: 'Baserunning runs, double plays hit into included', fld: 'Fielding runs against an average fielder at the position',
   pos: 'Positional adjustment: harder positions earn runs, easier ones give them', pit: 'Pitching runs against an average pitcher, from FIP with infield flies counted as strikeouts',
-  wpa: 'Wins added: each play priced by the score, which WAR ignores, so it records who swung close games',
+  wpa: 'Win probability added: each play priced by the score, which WAR ignores, so it records who swung close games',
   pli: 'Average leverage index of every plate appearance batted or faced: 1.00 is average stakes',
   gmli: 'Leverage index when entering in relief, averaged over relief appearances',
   ir: 'Inherited runners: on base when entering in relief', irsPct: 'Inherited runners who scored', rng: 'Range: outs made on balls hit to the zone, against the average',
