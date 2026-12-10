@@ -4,6 +4,7 @@ import { fetchWpblAwardResults, getCachedWpblAwardResults, fanAwardsWon } from '
 import type { WpblAward } from '../awards'
 import type { WpblBoard, WpblBoardInput } from '../searchAnswers'
 import type { WpblLogPlay } from '../api/plays'
+import { latestSeason, seasonsPlayed } from '../season'
 import type { WpblPlayer, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, WpblArticle } from '../types'
 
 // The player card's reads. Each is seeded from the session caches on the card's first render, so
@@ -60,6 +61,39 @@ export function usePlayerAwards(playerId: string): WpblAward[] {
     return () => { cancelled = true }
   }, [playerId])
   return awards
+}
+
+/** Every official-feed id the player has held, joined: the pitch-location read's key (usePlayerLines). */
+const playerFeedKey = (player: WpblPlayer): string =>
+  [...new Set([...(player.api_ids ?? []), player.api_id].filter(Boolean))].sort().join(',')
+
+/**
+ * THE CARD'S READS, STARTED BEFORE THE CARD: the search box's lit player row (useWpblSearch's
+ * `warmPick`). Each lands in the session cache the hooks below seed from, so a pick a moment later
+ * opens the card finished, where cold it drew skeletons until reads it only started once mounted
+ * (Nov 30, 2026; Dec 10, 2026 on a phone, where the desktop's preview card never read them). The
+ * reads are cached and deduped, so a row lit twice reads once. Not the season's play log or the
+ * board: both are large, and the card already draws them after itself.
+ */
+export function warmPlayer(player: WpblPlayer, board?: Omit<BoardBase, 'season'>): void {
+  const lines = fetchWpblPlayerLines(player.id)
+  void lines.catch(() => {})
+  void fetchWpblPlayerMatchupPlays(player).catch(() => {})
+  const feedKey = playerFeedKey(player)
+  if (feedKey) void fetchWpblPitcherLocations(feedKey).catch(() => {})
+  void fetchWpblAwardResults().catch(() => {})
+  // The league's lines, which the wOBA and wRC+ cells price against beside the board (useLeagueReads).
+  // Most visits have them from Home; one that does not left those two cells waiting after the rest.
+  void fetchWpblAllLines().catch(() => {})
+  // The card's board too, for the season it opens on (the player's newest, as PlayerDetail picks it):
+  // its wOBA, wRC+ and WAR cells were the last thing a picked card waited on, about a second after
+  // the pick at 4x (Dec 10, 2026). Built here while the reader looks at the row, not after the pick.
+  if (board) {
+    void lines.then(({ batting, pitching, fielding }) => {
+      const season = seasonsPlayed([...batting, ...pitching, ...fielding], board.schedule)[0] ?? latestSeason(board.schedule)
+      return playerBoard({ ...board, season })
+    }).catch(() => {})
+  }
 }
 
 export function usePlayerMatchupPlays(player: WpblPlayer) {
@@ -128,7 +162,7 @@ export function usePlayerLines(player: WpblPlayer, onSwap: () => void) {
   // CURRENT team, and the feed mints a new one per team. The joined string IS the value passed on:
   // it is stable across re-renders where an array would not be, and it is the cache key on the
   // other side, so the two ends agree by construction.
-  const feedKey = [...new Set([...(player.api_ids ?? []), player.api_id].filter(Boolean))].sort().join(',')
+  const feedKey = playerFeedKey(player)
 
   // ─── Reopening a player is instant ─────────────────────────────────────────
   //
@@ -194,10 +228,8 @@ export function usePlayerLines(player: WpblPlayer, onSwap: () => void) {
  * out of the card's chunk, and kept per span for the session, so swapping players down a list in
  * the side panel builds it once.
  */
-export function usePlayerBoard(base: Omit<WpblBoardInput, 'lines' | 'env' | 'plays'> | null): WpblBoard | null | undefined {
-  const key = base && base.schedule.length > 0 && base.players.length > 0
-    ? `${base.season ?? 'career'}:${base.schedule.length}:${base.players.length}:${base.eraBasis}`
-    : null
+export function usePlayerBoard(base: BoardBase | null): WpblBoard | null | undefined {
+  const key = base ? boardKey(base) : null
   const [read, setRead] = useState<{ key: string; board: WpblBoard | null } | null>(() => {
     const done = key ? boardsDone.get(key) : undefined
     return key && done !== undefined ? { key, board: done } : null
@@ -205,23 +237,36 @@ export function usePlayerBoard(base: Omit<WpblBoardInput, 'lines' | 'env' | 'pla
   useEffect(() => {
     if (!key || !base) return
     let cancelled = false
-    let p = boardsInFlight.get(key)
-    if (!p) {
-      p = import('../searchAnswers')
-        .then(m => m.loadWpblBoard(base, { weights: true, plays: true }))
-        .catch(() => null)
-        // A failure is not kept: the next card to open tries again rather than dashing for the visit.
-        .then(b => { if (b) boardsDone.set(key, b); else boardsInFlight.delete(key); return b })
-      boardsInFlight.set(key, p)
-    }
-    p.then(board => { if (!cancelled) lateUpdate(() => setRead({ key, board })) })
+    playerBoard(base)?.then(board => { if (!cancelled) lateUpdate(() => setRead({ key, board })) })
     return () => { cancelled = true }
     // `base` is rebuilt every render; the key is everything in it that changes the board.
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return read && read.key === key ? read.board : undefined
 }
+type BoardBase = Omit<WpblBoardInput, 'lines' | 'env' | 'plays'>
 const boardsInFlight = new Map<string, Promise<WpblBoard | null>>()
 const boardsDone = new Map<string, WpblBoard | null>()
+/** Everything in a card's board input that changes the board; null before the section's data. */
+function boardKey(base: BoardBase): string | null {
+  return base.schedule.length > 0 && base.players.length > 0
+    ? `${base.season ?? 'career'}:${base.schedule.length}:${base.players.length}:${base.eraBasis}`
+    : null
+}
+/** The board for a card's span, built once however many cards and warms ask for it. */
+function playerBoard(base: BoardBase): Promise<WpblBoard | null> | null {
+  const key = boardKey(base)
+    if (!key) return null
+  let p = boardsInFlight.get(key)
+  if (!p) {
+    p = import('../searchAnswers')
+      .then(m => m.loadWpblBoard(base, { weights: true, plays: true }))
+      .catch(() => null)
+      // A failure is not kept: the next card to open tries again rather than dashing for the visit.
+      .then(b => { if (b) boardsDone.set(key, b); else boardsInFlight.delete(key); return b })
+    boardsInFlight.set(key, p)
+  }
+  return p
+}
 
 /**
  * The season's play log, for the splits table: the read the pitch profile already makes for the

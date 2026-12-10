@@ -224,36 +224,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
   const reload = useCallback((withSpinner = false) => {
     if (withSpinner) setLoading(true)
     let cancelled = false
-    Promise.all([
-      // THE WHOLE LEAGUE, not the two teams. Every line and play on this sheet carries a
-      // `player_id` and nothing else; the name comes from this map, and built from the two teams'
-      // CURRENT rosters it would ask a question about NOW to answer one about THEN. A player whose
-      // roster row has since moved would simply be absent, and `nameOf` would fall through to the
-      // no-value dash for a winning pitcher, a Star of the Game and a portrait. This is the trap
-      // CLAUDE.md states as "team_id on a roster row means now, never then", one step further on:
-      // it is not only the TEAM that has to come off the line, it is the fact that the line's player
-      // is on the sheet at all.
-      //
-      // Cheap: the section fetches this list anyway for search and for the slug rules, and it
-      // is cached app-wide, so in practice this is a map lookup rather than a request.
-      fetchWpblAllPlayers(),
-      // Kept underneath it, because the league list is the one read here that can come back
-      // EMPTY on a cold failure (`safe` answers with `[]`), and these two are the rosters this
-      // modal cannot do without. Layered over the top, so where they overlap they agree.
-      away ? fetchWpblRoster(away.id) : Promise.resolve([]),
-      home ? fetchWpblRoster(home.id) : Promise.resolve([]),
-      fetchWpblGameLines(seed.id),
-      fetchWpblGamePlays(seed.id),
-      fetchWpblGameTracking(seed.id),
-      // The transcribed extras (first pitch, length, crew, weather). Null for any game
-      // RetroWPBL has not written up yet, which is every recent one, so it rides along with
-      // the rest of the load rather than gating anything on it.
-      fetchWpblGameDetails(seed.id),
-      // What the league changed after this game went final. Finals only: on anything else the
-      // table is empty by construction, since a game has to be stored final before the drift
-      // check will ever re-read it.
-      seed.status === 'final' ? fetchWpblGameRevisions(seed.id) : Promise.resolve([]),
-    ]).then(([all, a, h, l, pl, tr, det, rev]) => {
+    readGame(seed, away?.id ?? null, home?.id ?? null).then(([all, a, h, l, pl, tr, det, rev]) => {
       const names = new Map([...all, ...a, ...h].map(p => [p.id, p]))
       // KEEP WHAT WE HOLD OVER AN EMPTY READ. The plays and box lines are a mirror the ingest
       // deletes and reinserts wholesale each pass, and the realtime subscription below reloads on
@@ -891,3 +862,67 @@ const gameCache = new Map<string, {
   details: WpblGameDetails | null
   revisions: WpblGameRevision[]
 }>()
+
+/**
+ * A read `warmGame` started, handed once to the sheet that opens on that game, so a pick a moment
+ * after the row lit joins it rather than starting a second set. Once only: every later reload (a
+ * live game's poll, a realtime change) reads afresh, never a copy that began before the change.
+ */
+const warming = new Map<string, ReturnType<typeof readGameNow>>()
+function readGame(seed: Pick<WpblGame, 'id' | 'status'>, awayId: string | null, homeId: string | null) {
+  const warm = warming.get(seed.id)
+  warming.delete(seed.id)
+  return warm ?? readGameNow(seed, awayId, homeId)
+}
+function readGameNow(seed: Pick<WpblGame, 'id' | 'status'>, awayId: string | null, homeId: string | null) {
+  return Promise.all([
+    // THE WHOLE LEAGUE, not the two teams. Every line and play on this sheet carries a
+    // `player_id` and nothing else; the name comes from this map, and built from the two teams'
+    // CURRENT rosters it would ask a question about NOW to answer one about THEN. A player whose
+    // roster row has since moved would simply be absent, and `nameOf` would fall through to the
+    // no-value dash for a winning pitcher, a Star of the Game and a portrait. This is the trap
+    // CLAUDE.md states as "team_id on a roster row means now, never then", one step further on:
+    // it is not only the TEAM that has to come off the line, it is the fact that the line's player
+    // is on the sheet at all.
+    //
+    // Cheap: the section fetches this list anyway for search and for the slug rules, and it
+    // is cached app-wide, so in practice this is a map lookup rather than a request.
+    fetchWpblAllPlayers(),
+    // Kept underneath it, because the league list is the one read here that can come back
+    // EMPTY on a cold failure (`safe` answers with `[]`), and these two are the rosters this
+    // modal cannot do without. Layered over the top, so where they overlap they agree.
+    awayId ? fetchWpblRoster(awayId) : Promise.resolve([]),
+    homeId ? fetchWpblRoster(homeId) : Promise.resolve([]),
+    fetchWpblGameLines(seed.id),
+    fetchWpblGamePlays(seed.id),
+    fetchWpblGameTracking(seed.id),
+    // The transcribed extras (first pitch, length, crew, weather). Null for any game
+    // RetroWPBL has not written up yet, which is every recent one, so it rides along with
+    // the rest of the load rather than gating anything on it.
+    fetchWpblGameDetails(seed.id),
+    // What the league changed after this game went final. Finals only: on anything else the
+    // table is empty by construction, since a game has to be stored final before the drift
+    // check will ever re-read it.
+    seed.status === 'final' ? fetchWpblGameRevisions(seed.id) : Promise.resolve([]),
+  ])
+}
+
+/**
+ * A GAME'S SHEET, READ BEFORE IT IS OPENED: the search box's lit game row (useWpblSearch's
+ * `warmPick`), and the chart's code. On a phone at 4x a picked game waited 1.2s for that chunk and
+ * then its reads (Dec 10, 2026); warmed, the sheet's first reload takes the finished read.
+ *
+ * NOT WRITTEN INTO `gameCache`. Seeded, the sheet drew the whole box score in the frames it slides
+ * up in, and a pick settled later than one that rose on its spinner and filled a beat after.
+ */
+export function warmGame(game: Pick<WpblGame, 'id' | 'status' | 'home_team_id' | 'away_team_id'>): void {
+  preloadWinProb()
+  // A live game's sheet polls from the moment it opens; a copy read early would only be behind it.
+  if (gameCache.has(game.id) || warming.has(game.id) || game.status === 'live') return
+  const read = readGameNow(game, game.away_team_id, game.home_team_id)
+  warming.set(game.id, read)
+  // Dropped after a minute unopened, so a sheet opened later reads the game as it is then.
+  setTimeout(() => { if (warming.get(game.id) === read) warming.delete(game.id) }, 60_000)
+  read.catch(() => { warming.delete(game.id) })
+}
+
