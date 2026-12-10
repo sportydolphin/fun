@@ -374,6 +374,17 @@ never failed, they were 7.5 of `layout extras`' 19 minutes, the longest job in t
 search pull request waited on them; they run only at night now. Budgets are unchanged; a key over in the comment is still worth a look before
 merging, and the nightly run is where it becomes a failure.
 
+**Nothing outside the box renders while a reader types** (Dec 9, 2026). The same pass counts
+renders: an init script stands in for the React DevTools hook, which the production build calls
+after each commit, and every component that rendered and draws an element outside the box's Modal
+is a finding, named by where it sits on the page ("OUTSIDE" in the log, "rendered outside the box"
+in the comment). It counts from half a second after the box opens to the last phrase, untimed first
+phrase included. It is not timing, so `--timing-advisory` does not soften it and a retry does not
+clear it: it fails the pull request. A component that draws nothing is not judged (`WpblSearch`
+answers every key and returns null). The hidden Scores tab built under the first letters (#498) was
+this and only the timing saw it, through the noise. A pull request that touches no search file skips
+the step (below), so a shell or tab change that breaks this is caught by the nightly run instead.
+
 **Only when search changed** (Dec 4, 2026). The `changes` job sets `search` for a pull request
 that touches a file under `src/` named for search, finder, palette or glossary, `src/App.tsx`, the
 sweep or its fixtures, `package.json`, the lockfile or `vite.config.js`; otherwise the speed
