@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 // A plain .mjs cron script with no type declarations, imported rather than reimplemented:
 // describeChange IS the job. A copy living in the test would keep passing while the script
 // it mirrors drifted, which is the failure mode this whole watcher exists to avoid.
-import { describeChange } from '../../scripts/watch-wpbl-tracking.mjs'
+import { describeChange, describeUpstream } from '../../scripts/watch-wpbl-tracking.mjs'
 
 // The league published TrackMan for two games and then stopped. The Home card that used to
 // show it hid itself automatically once publishing fell behind, so nothing was left watching
@@ -78,5 +78,31 @@ describe('describeChange', () => {
     const msg = describeChange(snap(null, 0), snap('2026-08-02', 2, null))
     expect(msg).toContain('TrackMan data has landed')
     expect(msg).not.toContain('behind')
+  })
+})
+
+// The league API half. Once the season is over the ingest stops reopening finals for TrackMan,
+// so a late batch shows up only here. It must alert once per batch, not twice a day while the
+// same games wait for a backfill.
+describe('describeUpstream', () => {
+  const g = (date: string) => ({ apiGameId: `id-${date}`, date })
+
+  it('says nothing while the league has nothing we lack', () => {
+    expect(describeUpstream(0, [])).toBeNull()
+  })
+
+  it('announces games the league has tracking for and we do not', () => {
+    const msg = describeUpstream(0, [g('2026-08-05'), g('2026-08-06'), g('2026-08-09')])
+    expect(msg).toContain('TrackMan data is back on the league API')
+    expect(msg).toContain('3 finals with no pitch tracking here now have it upstream (2026-08-05 to 2026-08-09)')
+    expect(msg).toContain('"force":true')
+  })
+
+  it('stays quiet while the same games wait for a backfill', () => {
+    expect(describeUpstream(2, [g('2026-08-05'), g('2026-08-06')])).toBeNull()
+  })
+
+  it('agrees on number for a single game', () => {
+    expect(describeUpstream(0, [g('2026-09-09')])).toContain('1 final with no pitch tracking here now has it upstream (2026-09-09)')
   })
 })

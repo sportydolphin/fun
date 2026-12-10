@@ -2,11 +2,11 @@ name: WPBL Tracking Watch
 
 on:
   schedule:
-    # Daily, after the overnight jobs. The league publishes TrackMan in batches that land
-    # days after a game, so there is nothing an hourly check would catch sooner. This exists
-    # to notice a feed that has been dead for weeks waking up, which is a "tell me this week"
-    # event, not a "tell me within the hour" one.
-    - cron: '30 8 * * *'
+    # Twice a day. The job also asks the league's /activity route about every untracked final,
+    # because the ingest stops reopening a final for TrackMan after 21 days and a batch landing
+    # in the offseason would otherwise reach nobody. Forty limit=1 reads; twice a day is plenty
+    # for a "tell me this week" event and light enough on the league's API.
+    - cron: '30 8,20 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -47,6 +47,9 @@ jobs:
           # shows the state, so the job stays useful while the webhook is being set up.
           DISCORD_ALERTS_WEBHOOK_URL:   ${{ secrets.DISCORD_ALERTS_WEBHOOK_URL }}
           DISCORD_TRACKING_MENTION:     ${{ vars.DISCORD_TRACKING_MENTION }}
+          # The league's partner key. Without it /activity answers 401 for every game, and the
+          # script fails the run rather than report silence it never checked.
+          WPBL_API_KEY:                 ${{ secrets.WPBL_API_KEY }}
           MODE:                         ${{ inputs.mode }}
         # A scheduled run has no `inputs`, so MODE is empty and falls through to the real
         # check. Only an explicit choice from the Actions tab does anything else.

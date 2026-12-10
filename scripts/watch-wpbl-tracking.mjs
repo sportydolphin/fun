@@ -35,7 +35,8 @@
  * to Postgres directly rather than through PostgREST, because it is three queries and one row
  * of owner-only bookkeeping, and a laptop that can run migrations can then run this too
  * without a service-role key sitting in .env.
- * Optional: DISCORD_ALERTS_WEBHOOK_URL (where the alert goes), DISCORD_TRACKING_MENTION.
+ * Optional: DISCORD_ALERTS_WEBHOOK_URL (where the alert goes), DISCORD_TRACKING_MENTION, and
+ * WPBL_API_KEY, which turns on the league API check (required in CI).
  */
 
 import pg from 'pg'
@@ -57,6 +58,11 @@ const WEBHOOK = (process.env.DISCORD_ALERTS_WEBHOOK_URL ?? '').trim()
 const MENTION = (process.env.DISCORD_TRACKING_MENTION ?? '').trim()
 
 const TRACKING_URL = 'https://sportydolphin.fun/wpbl'
+
+// The league's TrackMan route. It needs the partner key (Dec 8, 2026); without it every game
+// answers 401 and the probe below would only ever report a refusal.
+const FEED = 'https://stats.womensprobaseballleague.com/v1'
+const API_KEY = (process.env.WPBL_API_KEY ?? '').trim()
 
 // ─── Reading the state of play ──────────────────────────────────────────────
 
@@ -80,6 +86,58 @@ const SNAPSHOT_SQL = `
     (select count(distinct t.game_id) from public.wpbl_pitch_tracking t)    as tracked_games,
     (select max(game_date) from public.wpbl_games where status = 'final')   as final_through
 `
+
+// Finals we hold no pitch tracking for: the games a late TrackMan batch would land on.
+const UNTRACKED_SQL = `
+  select g.api_game_id, g.game_date
+    from public.wpbl_games g
+   where g.status = 'final' and g.api_game_id is not null
+     and not exists (select 1 from public.wpbl_pitch_tracking t where t.game_id = g.id)
+   order by g.game_date, g.api_game_id
+`
+
+/**
+ * Which of those games the league's /activity route now has rows for.
+ *
+ * WHY ASK THE LEAGUE AT ALL. The ingest reopens a final for TrackMan only while it is under 21
+ * days old, so after the season a late batch never reaches wpbl_pitch_tracking and the table
+ * check above stays quiet forever. This asks the source directly, one `limit=1` read per game.
+ *
+ * A refusal THROWS rather than reading as "no data": a revoked key or a moved route would
+ * otherwise look exactly like the silence we are waiting out, and the job would report nothing
+ * for months. A red run pages through workflow-failure-alert.yml.
+ */
+async function probeUpstream(games) {
+  const ready = []
+  for (const g of games) {
+    const res = await fetch(`${FEED}/games/${g.apiGameId}/activity?limit=1`, { headers: { 'X-API-Key': API_KEY } })
+    if (!res.ok) throw new Error(`TrackMan /activity for ${g.apiGameId} answered ${res.status}: ${(await res.text()).slice(0, 120)}`)
+    const body = await res.json()
+    if (!Array.isArray(body?.activity)) throw new Error(`TrackMan /activity for ${g.apiGameId} has no \`activity\` array; the shape changed`)
+    if (body.activity.length > 0) ready.push(g)
+  }
+  return ready
+}
+
+/**
+ * The alert for games the league has tracking for and we do not. Pure, like describeChange.
+ * Alerts only when the set grew past what the last alert covered, so games waiting on a backfill
+ * do not repeat twice a day.
+ */
+export function describeUpstream(beforeCount, ready) {
+  if (ready.length <= beforeCount) return null
+  const n = ready.length
+  const dates = [...new Set(ready.map(g => g.date))]
+  const span = dates.length === 1 ? dates[0] : `${dates[0]} to ${dates[dates.length - 1]}`
+  return [
+    '**WPBL TrackMan data is back on the league API.**',
+    n === 1
+      ? `1 final with no pitch tracking here now has it upstream (${span}).`
+      : `${n} finals with no pitch tracking here now have it upstream (${span}).`,
+    'The ingest only backfills finals under 21 days old, so these need a forced re-ingest: ' +
+      '`{"mode":"active","force":true}` to wpbl-ingest, or `"gameId"` for one game.',
+  ].join('\n')
+}
 
 /** ISO date (or null) from whatever the driver hands back for a `date` column. */
 function isoDate(v) {
@@ -189,7 +247,7 @@ async function main() {
             trackedThrough: isoDate(state.last_tracked_game_date),
             trackedGames: state.tracked_game_count,
             lastChecked: state.last_checked_at, lastAdvanced: state.last_advanced_at,
-            lastNotified: state.last_notified_at,
+            lastNotified: state.last_notified_at, upstreamReadyGames: state.upstream_ready_games,
           })
         : '(no state row yet; the next real run seeds it)')
       return
@@ -213,10 +271,33 @@ async function main() {
       console.log('No change since the last check.')
     }
 
+    // The upstream half. Skipped without a key on a laptop; in CI a missing key is a broken
+    // job, not a quiet one, since the table half alone cannot see a post-season batch.
+    let ready = null
+    if (API_KEY) {
+      const { rows } = await client.query(UNTRACKED_SQL)
+      ready = await probeUpstream(rows.map(r => ({ apiGameId: r.api_game_id, date: isoDate(r.game_date) })))
+      console.log(`League API: ${ready.length} of ${rows.length} untracked finals have TrackMan rows upstream.`)
+    } else if (process.env.CI) {
+      throw new Error('WPBL_API_KEY is not set, so the league API cannot be asked. Add it to the workflow env.')
+    } else {
+      console.log('WPBL_API_KEY is not set; skipping the league API check.')
+    }
+    const upstream = ready && !seeding ? describeUpstream(state?.upstream_ready_games ?? 0, ready) : null
+    if (upstream) console.log('\n' + upstream + '\n')
+
     if (DRY_RUN) { console.log('(dry run, nothing written or sent)'); return }
 
     let notified = false
     if (change) notified = await post(change)
+    if (upstream) notified = (await post(upstream)) || notified
+    // Always the current count, not a high-water mark: once a backfill brings those games in,
+    // it drops to zero and the next batch alerts again.
+    if (ready) {
+      await client.query(
+        `insert into public.wpbl_tracking_watch (id, upstream_ready_games) values (true, $1)
+         on conflict (id) do update set upstream_ready_games = excluded.upstream_ready_games`, [ready.length])
+    }
 
     // `last_advanced_at` moves only when the watermark did, so a long quiet stretch is
     // visible as a stale advance beside a fresh check rather than as no data at all.
@@ -236,7 +317,7 @@ async function main() {
          updated_at             = now()`,
       [now.trackedThrough, now.trackedGames, now.finalThrough, !!change, notified])
 
-    console.log(change ? (notified ? '✅  Alert sent and watermark recorded.' : '✅  Watermark recorded (no webhook configured).')
+    console.log(change || upstream ? (notified ? '✅  Alert sent and watermark recorded.' : '✅  Watermark recorded (no webhook configured).')
                        : '✅  Checked, nothing to report.')
   } finally {
     await client.end()
