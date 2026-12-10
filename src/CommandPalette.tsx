@@ -924,6 +924,15 @@ const PALETTE_SLOTS = {
   narrow: { backdrop: { className: 'cmdk-backdrop' }, paper: { className: 'cmdk-paper', sx: PAPER_IN } },
   wide: { backdrop: { className: 'cmdk-backdrop' }, paper: { className: 'cmdk-paper cmdk-wide', sx: PAPER_IN } },
 } as const
+// A `?search=` LINK OPENS THE BOX AS PART OF THE PAGE, not in answer to a tap, so it is drawn in
+// place with no drop as well as no fade (`instant`). With the drop, a box that mounted late on a
+// slow load moved its footer about 10px down and 5px left after first paint, which the replayed
+// shift sweep failed on CI's runner (#499 at 960px, #500 at 760px). `instant` is set at each open
+// and holds while the box is open, so the drop never starts partway through.
+const PALETTE_SLOTS_INSTANT = {
+  narrow: { backdrop: PALETTE_SLOTS.narrow.backdrop, paper: { className: 'cmdk-paper' } },
+  wide: { backdrop: PALETTE_SLOTS.wide.backdrop, paper: { className: 'cmdk-paper cmdk-wide' } },
+} as const
 
 const SEARCH_ICON = <Search sx={{ fontSize: ICON_SIZE.md, color: 'text.secondary', flexShrink: 0 }} />
 const PALETTE_FOOTER = (
@@ -2285,7 +2294,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       className="cmdk-root"
       // Quicker than MUI's 225/195: the box answers a tap, and a long fade reads as lag.
       transitionDuration={{ enter: instant ? 0 : 180, exit: 120 }}
-      slotProps={PALETTE_SLOTS[previewing ? 'wide' : 'narrow']}
+      slotProps={(instant ? PALETTE_SLOTS_INSTANT : PALETTE_SLOTS)[previewing ? 'wide' : 'narrow']}
     >
       <PaletteStyles />
       <div className="cmdk-head">
