@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.343.2',
+    date:    '2026-12-10',
+    changes: [
+      {
+        short: 'Search: a picked player or game opens sooner',
+        full:  "The row lit in the search box starts loading its page before it is picked: a game's box score and win probability chart, and a player's pitches, awards and the wOBA, wRC+ and WAR on their card. On a phone a picked player's card is ready in about half the time.",
+      },
+    ],
+  },
+  {
     version: '1.343.1',
     date:    '2026-12-09',
     changes: [

@@ -39,7 +39,10 @@ export default [
   // in because Home's MVP race builds the table for the ballot's shortlists. If this needs room
   // again, that race can load on demand, but its slot then needs a pending state of its own or the
   // compare card jumps when it lands.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '380 kB' },
+  // Raised to 381 kB on Dec 10, 2026, when warming the lit search row's sheet before Enter (#502) took
+  // it about 130 B over, spread across the entry and a dozen chunks: main had under 100 B left. The
+  // warming itself loads on demand (src/wpbl/warmSheet.ts); what stays is the bridge's field and prop.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '381 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).

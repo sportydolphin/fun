@@ -226,6 +226,9 @@ const foldTyped = (t: string) => t.toLowerCase().replace(/\s+/g, ' ')
  *  types a key every 150 to 250ms; past that is a pause. */
 const PHONE_PREVIEW_DELAY_MS = 250
 const PREVIEW_AHEAD = 4
+/** How long a row stays lit before its sheet is warmed. Past the phone's typing pause: on a slow
+ *  phone a key's own work stretches the gap after it past 250ms, and a mid-word row got read. */
+const WARM_DELAY_MS = 400
 /** Marks a ranking row's preview key, which is its board link, apart from a row key. */
 const BOARD_PREVIEW = 'board'
 const FIND_PREVIEW = 'find'
@@ -943,7 +946,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveComparePeers, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveComparePeers, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, warmPick, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -984,6 +987,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   /** "7 times · last Sep 2" for a row that opens Find, from the search bridge (WPBL only). */
   resolveFindAnswer?: SearchBridgeState['resolveFindAnswer']
   warmQuestions?: SearchBridgeState['warmQuestions']
+  warmPick?: SearchBridgeState['warmPick']
   resolvePreview?: SearchBridgeState['resolvePreview']
   resolveBoardPreview?: SearchBridgeState['resolveBoardPreview']
   resolveFindPreview?: SearchBridgeState['resolveFindPreview']
@@ -2054,6 +2058,18 @@ export default function CommandPalette({ open, onClose, section, results: result
   } : null), [resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview])
   const previews = useKeyedAnswers(previewKeys, askPreview, previewing ? PREVIEW_DELAY_MS : PHONE_PREVIEW_DELAY_MS, askPreview)
   const litPreviewKey = previewKeyOf(litItem)
+  // THE LIT ROW'S SHEET, WARMED BEFORE ENTER, on every width: its reads and its code, so the pick
+  // opens it finished. A game row has no preview card to start them, and a player's card waited on
+  // its board and the league's lines, which no preview reads: on a phone at 2x a picked player was
+  // ready about 1s after Enter, under 0.4s warmed (Dec 10, 2026). The lit row only, after a pause
+  // longer than any gap between keys (`WARM_DELAY_MS`): each warm starts real reads, and a row a name
+  // lights on its way to the one wanted, or the arrows pass over, should not cost them.
+  const litHref = litItem?.kind !== 'example' ? litItem?.href ?? litItem?.tabHref ?? null : null
+  useEffect(() => {
+    if (!open || !litHref || !warmPick) return
+    const t = window.setTimeout(() => warmPick(litHref), WARM_DELAY_MS)
+    return () => window.clearTimeout(t)
+  }, [open, litHref, warmPick])
 
   // Keep the lit row in view as the arrows move it. Optional, since jsdom has no scrollIntoView.
   useEffect(() => {

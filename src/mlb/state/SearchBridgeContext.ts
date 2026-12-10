@@ -286,6 +286,10 @@ export interface SearchBridgeState {
    *  read (the play log's plate appearances) while the reader is still typing, rather than in one
    *  long task the moment they stop. Null where nothing needs warming. */
   warmQuestions: (() => void) | null
+  /** Told the link of the row Enter would open, once it has been lit a moment, so the section can
+   *  start that sheet's reads and code before the pick (a game's box score, a player's pitches).
+   *  Null where nothing needs warming. */
+  warmPick: ((href: string) => void) | null
   /** The page at this address as a group for the empty box, or null for a page with none. Asked
    *  once, as the box opens: the address cannot change while it is open. */
   resolveContext: ((pathname: string) => PaletteContext | null) | null
@@ -344,6 +348,7 @@ const DEFAULT: SearchBridgeState = {
   resolvePlayerQuestion: null,
   resolveFindAnswer: null,
   warmQuestions: null,
+  warmPick: null,
   resolveContext: null,
   resolvePreview: null,
   resolveBoardPreview: null,
