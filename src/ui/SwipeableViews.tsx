@@ -55,7 +55,9 @@ function watchInput() {
   if (inputWatched || typeof window === 'undefined') return
   inputWatched = true
   const mark = () => { lastInputAt = performance.now() }
-  for (const e of ['touchstart', 'touchmove', 'scroll', 'wheel'] as const) {
+  // Keys too: typing in the search box is reading, and a hidden tab built between two keys holds
+  // the second one up (below).
+  for (const e of ['touchstart', 'touchmove', 'scroll', 'wheel', 'keydown'] as const) {
     window.addEventListener(e, mark, { passive: true, capture: true })
   }
 }
@@ -374,7 +376,11 @@ export default function SwipeableViews({ index, panels, onIndexChange, minHeight
       // reader is not about to swipe tabs. A pager INSIDE a sheet (the player card's roles) is the
       // exception to the second: it is what the reader is looking at.
       const sinceInput = performance.now() - lastInputAt
-      if (sinceInput < WARM_QUIET_MS || (!paneMode && anyShellOpen())) {
+      //
+      // ANY DIALOG, NOT ONLY A SHELL. The search box is an MUI Dialog, and the tap that opens it is
+      // the first touch that unlocks the warm-up, so the Scores tab was built under the box while
+      // the first letters went in: one task of 460ms at 4x CPU on a phone (Dec 9, 2026).
+      if (sinceInput < WARM_QUIET_MS || (!paneMode && (anyShellOpen() || document.querySelector('[role="dialog"]')))) {
         wait = window.setTimeout(step, Math.max(250, WARM_QUIET_MS - sinceInput))
         return
       }

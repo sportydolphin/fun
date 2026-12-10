@@ -60,6 +60,25 @@ const loadFinder = loader(() => import('../../league/finder'))
 const loadFinderParse = loader(() => import('../../league/finderParse'))
 const loadFirsts = loader(() => import('../../league/firsts'))
 const loadInningLines = loader(() => import('../../league/inningLines'))
+
+/**
+ * One season's games for the firsts, the same array from one key to the next. The lines built over
+ * them are kept by the arrays' identity (`plateAppearanceLines`), and a slice cut afresh on every key
+ * built the season again on every key: 60 to 80ms each at 2x CPU on "first grand slam" (Dec 9, 2026).
+ * Kept per schedule, so a new read of the schedule starts over.
+ */
+const slices = new WeakMap<WpblGame[], Map<string, WpblGame[]>>()
+function keptSlice(schedule: WpblGame[], key: string, cut: WpblGame[]): WpblGame[] {
+  let bySlice = slices.get(schedule)
+  if (!bySlice) slices.set(schedule, bySlice = new Map())
+  const kept = bySlice.get(key)
+  if (kept) return kept
+  bySlice.set(key, cut)
+  return cut
+}
+
+/** A pause that lets the reader's next key in, between steps of a season's plate appearances. */
+const betweenKeys = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 const loadPaRecords = loader(() => import('../../league/paRecords'))
 const loadSeason = loader(() => import('../../league/season'))
 const loadPlays = loader(() => import('../api/plays'))
@@ -865,14 +884,14 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       owners = (whole.length ? whole : players.filter(p => foldName(p.name).split(' ').pop() === who)).slice(0, 3)
       if (!owners.length) return []
     }
-    const [{ fetchWpblPlayLog }, { plateAppearanceLines }, firsts, { WPBL_LEAGUE }, { parseFinderText }, link, { scopedGames }, { postseasonRounds, pairKey }] = await Promise.all([
+    const [{ fetchWpblPlayLog }, { plateAppearanceLinesInSteps }, firsts, { WPBL_LEAGUE }, { parseFinderText }, link, { scopedGames }, { postseasonRounds, pairKey }] = await Promise.all([
       loadPlays(), loadInningLines(), loadFirsts(), loadLeague(),
       loadFinderParse(), loadFinderLink(), loadSeason(), loadSeries(),
     ])
     const { occurrences, occurrenceTitle, firstKind } = firsts
     type Phase = NonNullable<FirstQuestion['phase']>
     // Each season's lines built once per slice, whichever owners and kinds ask for it.
-    const built = new Map<string, Promise<{ yearGames: WpblGame[]; plays: Awaited<ReturnType<typeof fetchWpblPlayLog>>; lines: ReturnType<typeof plateAppearanceLines> }>>()
+    const built = new Map<string, Promise<{ yearGames: WpblGame[]; plays: Awaited<ReturnType<typeof fetchWpblPlayLog>>; lines: Awaited<ReturnType<typeof plateAppearanceLinesInSteps>> }>>()
     const season = (year: number, phase: Phase | undefined) => {
       const at = `${year}-${phase ?? 'regular'}`
       let b = built.get(at)
@@ -886,8 +905,10 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
           const rounds = postseasonRounds(yearGames)
           yearGames = yearGames.filter(g => rounds.get(pairKey(g.home_team_id, g.away_team_id)) === phase)
         }
-        const slice = yearGames
-        b = fetchWpblPlayLog(year).then(plays => ({ yearGames: slice, plays, lines: plateAppearanceLines(WPBL_LEAGUE, plays, slice) }))
+        const slice = keptSlice(games, at, yearGames)
+        b = fetchWpblPlayLog(year).then(async plays => ({
+          yearGames: slice, plays, lines: await plateAppearanceLinesInSteps(WPBL_LEAGUE, plays, slice, betweenKeys),
+        }))
         built.set(at, b)
       }
       return b
@@ -971,12 +992,12 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     const seasons = seasonsOnRecord(games)
     const season = ask.season === 'all' ? null : ask.season ?? currentSeason(games)
     if (season != null && !seasons.includes(season)) return []
-    const [{ fetchWpblPlayLog }, { plateAppearanceLines }, { runFinder }, { measureText }, { WPBL_LEAGUE }, { wpblFinderHref }] = await Promise.all([
+    const [{ fetchWpblPlayLog }, { plateAppearanceLinesInSteps }, { runFinder }, { measureText }, { WPBL_LEAGUE }, { wpblFinderHref }] = await Promise.all([
       loadPlays(), loadInningLines(), loadFinder(), loadPaRecords(),
       loadLeague(), loadFinderLink(),
     ])
     const pool = season == null ? games : seasonGames(games, season)
-    const lines = plateAppearanceLines(WPBL_LEAGUE, await fetchWpblPlayLog(season), pool)
+    const lines = await plateAppearanceLinesInSteps(WPBL_LEAGUE, await fetchWpblPlayLog(season), pool, betweenKeys)
     const { measure } = ask
     const result = runFinder(measure.side, [], [], players, pool,
       { conditions: ask.conditions, teamId: ask.teamId, oppId: ask.oppId, venue: ask.venue, scope: ask.scope, per: 'pa' },

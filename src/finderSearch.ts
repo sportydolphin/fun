@@ -29,6 +29,10 @@ import { STAT_TERMS, WPBL_RULES } from './wpbl/glossary'
 import type { GlossaryRule } from './league/glossary'
 import type { LeaderAsk, LeaderPeek, PlayerQuestionRow } from './mlb/state/SearchBridgeContext'
 import { BATTED_SHARES, boardColumn, boardFields, leaderTitle, type FinderSection } from './league/leaderBoard'
+// Each group's reader the box runs on every key is kept per question (src/lib/textMemo.ts): an
+// export answering `cached(...Fresh)` is its `...Fresh` twin, read once. Not `matchupSuggestions`,
+// whose "last night" moves with the clock.
+import { cached } from './lib/textMemo'
 
 export type { FinderSection }
 export { boardColumn, boardFields, leaderTitle }
@@ -53,7 +57,8 @@ function clubLabel(section: FinderSection, id: string): string {
  * measure are read by the Find parser as a plate-appearance question, so a record means what the same
  * words mean on the Find board, and a remainder it cannot place in full (a player's name) is no record.
  */
-export function paRecordQuestion(section: FinderSection, text: string): PaRecordQuestion | null {
+export function paRecordQuestion(...args: Parameters<typeof paRecordQuestionFresh>): ReturnType<typeof paRecordQuestionFresh> { return cached(paRecordQuestionFresh, ...args) }
+function paRecordQuestionFresh(section: FinderSection, text: string): PaRecordQuestion | null {
   if (section !== 'wpbl') return null
   return parsePaRecord(text, (rest, side) => {
     if (!rest) return { conditions: [], teamId: null, oppId: null, venue: 'any' }
@@ -367,7 +372,8 @@ export function playerQuestionRows(
 }
 
 /** Every reading of `text` as a question for this section's Find board, best first. */
-export function finderSuggestions(section: FinderSection, text: string): FinderSuggestion[] {
+export function finderSuggestions(...args: Parameters<typeof finderSuggestionsFresh>): ReturnType<typeof finderSuggestionsFresh> { return cached(finderSuggestionsFresh, ...args) }
+function finderSuggestionsFresh(section: FinderSection, text: string): FinderSuggestion[] {
   // "Batting 9th" is the lineup's 9th spot, not the 9th inning (src/league/lineupSpot.ts).
   if (parseLineupSpot(text)) return []
   const record = section === 'wpbl' ? inningRecord(text) : null
@@ -449,7 +455,8 @@ export interface ListSuggestion {
 const LIST_SYMBOL: Record<ListAsk['op'], string> = { gt: '>', gte: '≥', lt: '<', lte: '≤' }
 
 /** "Hunters players over .300": the board for the team sorted on the stat, the passing rows first. */
-export function listSuggestions(section: FinderSection, text: string): ListSuggestion[] {
+export function listSuggestions(...args: Parameters<typeof listSuggestionsFresh>): ReturnType<typeof listSuggestionsFresh> { return cached(listSuggestionsFresh, ...args) }
+function listSuggestionsFresh(section: FinderSection, text: string): ListSuggestion[] {
   if (section !== 'wpbl') return []
   const p = parseListAsk(text, WPBL_FINDER_CLUBS)
   const sort = p ? boardColumn(section, p.side, p.field) : null
@@ -543,7 +550,8 @@ export function leaderHref(section: FinderSection, p: ParsedLeader, opts: Leader
   return `/wpbl/stats?${params}`
 }
 
-export function leaderSuggestions(section: FinderSection, text: string, opts: LeaderOptions = {}): LeaderSuggestion[] {
+export function leaderSuggestions(...args: Parameters<typeof leaderSuggestionsFresh>): ReturnType<typeof leaderSuggestionsFresh> { return cached(leaderSuggestionsFresh, ...args) }
+function leaderSuggestionsFresh(section: FinderSection, text: string, opts: LeaderOptions = {}): LeaderSuggestion[] {
   const rows = parseLeaderText(text).flatMap(p => {
     const sort = boardColumn(section, p.side, p.field)
     const href = leaderHref(section, p, opts)
@@ -619,7 +627,8 @@ function teamLobRow(section: FinderSection, text: string): TeamRankSuggestion | 
   return { key: `team-rank-${href}-`, title: `${fewest ? 'Fewest' : 'Most'} runners left on base by a team`, subtitle: 'Team stats · Hitting · This season', href }
 }
 
-export function teamRankSuggestions(section: FinderSection, text: string): TeamRankSuggestion[] {
+export function teamRankSuggestions(...args: Parameters<typeof teamRankSuggestionsFresh>): ReturnType<typeof teamRankSuggestionsFresh> { return cached(teamRankSuggestionsFresh, ...args) }
+function teamRankSuggestionsFresh(section: FinderSection, text: string): TeamRankSuggestion[] {
   const lob = teamLobRow(section, text)
   if (lob) return [lob]
   const rows = parseTeamRankText(text, sectionClubs(section)).flatMap(({ leader: p, clubIds, pair }) => {
@@ -673,7 +682,8 @@ function fieldingRankRow(section: FinderSection, text: string): Omit<LeaderSugge
   return { key: `fld-rank-${href}`, title: `${low ? 'Lowest' : 'Highest'} fielding percentage`, subtitle: 'Fielding · This season', href }
 }
 
-export function positionRankSuggestions(section: FinderSection, text: string): Omit<LeaderSuggestion, 'parsed' | 'ask' | 'side' | 'span'>[] {
+export function positionRankSuggestions(...args: Parameters<typeof positionRankSuggestionsFresh>): ReturnType<typeof positionRankSuggestionsFresh> { return cached(positionRankSuggestionsFresh, ...args) }
+function positionRankSuggestionsFresh(section: FinderSection, text: string): Omit<LeaderSuggestion, 'parsed' | 'ask' | 'side' | 'span'>[] {
   const fpct = fieldingRankRow(section, text)
   if (fpct) return [fpct]
   return parsePositionRank(text).flatMap(({ pos, leader: p }) => {
@@ -736,7 +746,8 @@ const BEST_BOARDS: Record<FinderSide, Record<string, { key: string; label: strin
 /** The fields that are 0 or 1 in any one game, so a one-game record of them is everyone tied at 1. */
 const ONCE_A_GAME: ReadonlySet<string> = new Set(['g', 'gs', 'gp', 'gf', 'cg', 'sho', 'w', 'l', 'sv', 'hld', 'bs', 'qs'])
 
-export function recordSuggestions(section: FinderSection, text: string): RecordSuggestion[] {
+export function recordSuggestions(...args: Parameters<typeof recordSuggestionsFresh>): ReturnType<typeof recordSuggestionsFresh> { return cached(recordSuggestionsFresh, ...args) }
+function recordSuggestionsFresh(section: FinderSection, text: string): RecordSuggestion[] {
   // A stat typed bare is the season's most only when Find has no reading of its own.
   if (bareStatText(text) && finderSuggestions(section, text).length) return []
   const seen = new Set<string>()
@@ -846,7 +857,8 @@ function situationWords(situation: FinderCondition[]): string[] {
  * Beside the team-total row the same words also read as ("Boston Hunters team home runs"), since
  * either could be meant.
  */
-export function scopedRankSuggestions(section: FinderSection, text: string): RecordSuggestion[] {
+export function scopedRankSuggestions(...args: Parameters<typeof scopedRankSuggestionsFresh>): ReturnType<typeof scopedRankSuggestionsFresh> { return cached(scopedRankSuggestionsFresh, ...args) }
+function scopedRankSuggestionsFresh(section: FinderSection, text: string): RecordSuggestion[] {
   const rows = parseScopedRank(text, sectionClubs(section), section === 'wpbl' ? WPBL_FINDER_OPTS : {}).flatMap(r => {
     const field = finderFields(r.side, 'season', true, !!r.byClub).find(f => f.key === r.field)
     const parsed = scopedRankFinder(r)
@@ -941,7 +953,8 @@ const PART_LABEL: Record<ClubPagePart, string> = {
 }
 
 /** "SF schedule", "Dodgers roster": the team's page, opened at that part of it. */
-export function clubPageSuggestions(section: FinderSection, text: string): ClubPageSuggestion[] {
+export function clubPageSuggestions(...args: Parameters<typeof clubPageSuggestionsFresh>): ReturnType<typeof clubPageSuggestionsFresh> { return cached(clubPageSuggestionsFresh, ...args) }
+function clubPageSuggestionsFresh(section: FinderSection, text: string): ClubPageSuggestion[] {
   const clubs = section === 'mlb' ? MLB_FINDER_CLUBS : WPBL_FINDER_CLUBS
   return parseClubPage(text, clubs).flatMap<ClubPageSuggestion>(({ clubId, part }) => {
     if (section === 'mlb') {
