@@ -23,6 +23,7 @@ import { AuthProvider, useAuth } from './AuthContext'
 import { UnitsProvider } from './UnitsContext'
 import { EraBasisProvider } from './wpbl/EraBasisContext'
 import { navigate, linkTo, NAVIGATED_EVENT, UNSTYLED_LINK, isModified } from './nav'
+import { scrollPageToTop } from './lib/motion'
 import { landsAtTop } from './lib/pageScroll'
 import { withLoadTimeout } from './lib/staleBuild'
 import { ExperimentsProvider } from './ExperimentsContext'
@@ -1082,6 +1083,18 @@ function AppInner() {
   // and home is /wpbl for them; everywhere else it stays /mlb, which is where the brand link has
   // always pointed and the one place non-section pages have a real link back into an app.
   const brandHome = isWpblSection(path) ? '/wpbl' : '/mlb'
+  // On that home already, the lockup takes the page to its top and pushes nothing, as a tap on the
+  // current tab does. A navigate() there stacked a copy of the page on the history, one per tap.
+  const brandLink = {
+    component: 'a' as const,
+    href: brandHome,
+    onClick: (e: React.MouseEvent) => {
+      if (isModified(e)) return
+      e.preventDefault()
+      if (window.location.pathname === brandHome) scrollPageToTop()
+      else navigate(brandHome)
+    },
+  }
 
   // The theme switch, as a row of the account menu rather than a toolbar icon. In the bar it was
   // a yellow sun, the most saturated thing on every page, for a setting most readers make once;
@@ -1179,7 +1192,7 @@ function AppInner() {
                 Wrapped in an anchor rather than given an onClick because an <img> cannot carry
                 an href. */}
             <Box
-              {...linkTo(brandHome)}
+              {...brandLink}
               sx={{ ...UNSTYLED_LINK, display: 'flex', alignItems: 'center', flexShrink: 0 }}
             >
               <Box
@@ -1214,7 +1227,7 @@ function AppInner() {
                 note at BRAND_WORDMARK_MIN. */}
             <Typography
               variant="h6"
-              {...linkTo(brandHome)}
+              {...brandLink}
               sx={{
                 ...UNSTYLED_LINK,
                 minWidth: 0, fontWeight: 700, cursor: 'pointer', userSelect: 'none',

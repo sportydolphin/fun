@@ -11,7 +11,7 @@
 // click is the app's, through the row's own handler when the section has one (MLB opens a board
 // inside a tab without reloading it) and a navigate() when it does not.
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Box, Popover, SwipeableDrawer, Typography } from '@mui/material'
 import { navigate, isModified } from '../nav'
 import { track } from '../lib/analytics'
@@ -48,7 +48,11 @@ export function groupMoreRows<T extends { group: string }>(rows: readonly T[]): 
   return [...out.values()]
 }
 
-function RowLink({ row, close, size }: { row: MoreRow; close: () => void; size: 'panel' | 'sheet' }) {
+/** Closes the menu, then runs the row's move once it may. The panel can move at once; the sheet
+ *  first gives back its own history entry (see useBackCloses). */
+type Leave = (then: () => void) => void
+
+function RowLink({ row, leave, size }: { row: MoreRow; leave: Leave; size: 'panel' | 'sheet' }) {
   const sheet = size === 'sheet'
   return (
     <Box
@@ -59,9 +63,10 @@ function RowLink({ row, close, size }: { row: MoreRow; close: () => void; size: 
         if (isModified(e)) return
         e.preventDefault()
         if (row.event) track(row.event, row.eventProps ?? {})
-        close()
-        if (row.onSelect) row.onSelect()
-        else navigate(row.href)
+        leave(() => {
+          if (row.onSelect) row.onSelect()
+          else navigate(row.href)
+        })
       }}
       sx={{
         ...FOCUS_RING,
@@ -123,7 +128,7 @@ export function MorePanel({ id, anchor, onClose, rows }: {
       }}>
         {groups.map(g => (
           <Group key={g.group} group={g.group}>
-            {g.rows.map(r => <RowLink key={r.key} row={r} close={onClose} size="panel" />)}
+            {g.rows.map(r => <RowLink key={r.key} row={r} leave={then => { onClose(); then() }} size="panel" />)}
           </Group>
         ))}
       </Box>
@@ -132,7 +137,61 @@ export function MorePanel({ id, anchor, onClose, rows }: {
 }
 
 /** The phone's sheet, raised by the bottom bar's More slot. */
+/** Marks the history entry the open sheet pushed. */
+const SHEET_ENTRY_KEY = 'sdMoreSheet'
+/** How long a row waits for the Back that removes the sheet's entry before it moves anyway. */
+const BACK_WAIT_MS = 400
+
+/**
+ * BACK CLOSES THE SHEET, as it does every other sheet on the site. A phone's Back (Android's
+ * button, the edge swipe) left the page under the open sheet until Dec 2026, because the sheet had
+ * no history entry of its own. Opening pushes one at the same address, carrying the entry's state
+ * so the sections restore exactly the page under it; a Back off that entry closes the sheet.
+ *
+ * Every other way out gives the entry back with `history.back()`, or Back would need a second press.
+ * A row's move waits for that Back to land: a navigation pushed first would be the entry the Back
+ * then removed.
+ */
+function useBackCloses(open: boolean, onClose: () => void): { dismiss: () => void; leave: Leave } {
+  const onEntry = useRef(false)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+  useEffect(() => {
+    if (!open) return
+    window.history.pushState({ ...window.history.state, [SHEET_ENTRY_KEY]: true }, '', window.location.href)
+    onEntry.current = true
+    const onPop = () => {
+      if (!onEntry.current || window.history.state?.[SHEET_ENTRY_KEY]) return
+      onEntry.current = false
+      closeRef.current()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [open])
+  const giveBack = (then?: () => void) => {
+    if (!onEntry.current || !window.history.state?.[SHEET_ENTRY_KEY]) { onEntry.current = false; then?.(); return }
+    onEntry.current = false
+    if (then) {
+      let done = false
+      const run = () => {
+        if (done) return
+        done = true
+        window.removeEventListener('popstate', run)
+        then()
+      }
+      window.addEventListener('popstate', run)
+      window.setTimeout(run, BACK_WAIT_MS)
+    }
+    window.history.back()
+  }
+  return {
+    dismiss: () => { giveBack(); closeRef.current() },
+    leave: then => { closeRef.current(); giveBack(then) },
+  }
+}
+
 export function MoreSheet({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: readonly MoreRow[] }) {
+  const { dismiss, leave } = useBackCloses(open, onClose)
   // NOT MOUNTED UNTIL FIRST ASKED FOR. SwipeableDrawer keeps its sheet mounted while closed, and
   // the Slide inside measures itself on mount (getBoundingClientRect, getComputedStyle), which
   // forced a layout in the middle of every page's first render: about 170ms on a throttled phone
@@ -151,7 +210,7 @@ export function MoreSheet({ open, onClose, rows }: { open: boolean; onClose: () 
     <SwipeableDrawer
       anchor="bottom"
       open={open && ready}
-      onClose={onClose}
+      onClose={dismiss}
       // SwipeableDrawer, not Drawer, so a phone can flick the sheet down to dismiss it (the grabber
       // is the affordance). onOpen is required by the type but never fires: the sheet is only ever
       // opened by the bar's More slot, never by an edge swipe.
@@ -171,7 +230,7 @@ export function MoreSheet({ open, onClose, rows }: { open: boolean; onClose: () 
         <Box component="nav" aria-label="More pages" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {groupMoreRows(rows).map(g => (
             <Group key={g.group} group={g.group}>
-              {g.rows.map(r => <RowLink key={r.key} row={r} close={onClose} size="sheet" />)}
+              {g.rows.map(r => <RowLink key={r.key} row={r} leave={leave} size="sheet" />)}
             </Group>
           ))}
         </Box>

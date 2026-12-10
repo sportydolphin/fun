@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.344.0',
+    date:    '2026-12-10',
+    changes: [
+      {
+        short: 'Tabs: tap again to go to the top',
+        full:  "Tapping the tab you are on takes the page back to its top, on a phone as well as a desktop, and the logo does the same on Home. On a team page, tapping Teams returns to all four teams; with a player or game open beside the page, it closes. These taps no longer add steps to Back, and on a phone Back now closes the More sheet instead of leaving the page.",
+      },
+    ],
+  },
+  {
     version: '1.343.2',
     date:    '2026-12-10',
     changes: [

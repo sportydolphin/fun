@@ -68,6 +68,20 @@ describe('WpblBottomNav optimistic selection', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  // A tap on the tab on screen reaches the parent, which takes it to the tab's top or out of a team
+  // page. Swallowed here until Dec 2026, which left a phone with no way back to the team grid.
+  it('hands a tap on the current tab to the parent', () => {
+    const onChange = vi.fn()
+    render(<WpblBottomNav items={ITEMS} value="teams" onChange={onChange} />)
+
+    act(() => { screen.getByRole('tab', { name: 'Teams' }).click() })
+    act(() => { screen.getByRole('tab', { name: 'Teams' }).click() })
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange).toHaveBeenLastCalledWith('teams')
+    expect(selectedLabel()).toBe('Teams')
+  })
+
   it('names a badged tab so the dot is not purely visual', () => {
     render(<WpblBottomNav
       items={[{ key: 'home', label: 'Home' }, { key: 'teams', label: 'Teams', badge: true }]}
