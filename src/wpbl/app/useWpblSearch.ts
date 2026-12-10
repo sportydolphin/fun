@@ -82,9 +82,7 @@ const betweenKeys = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 const loadPaRecords = loader(() => import('../../league/paRecords'))
 const loadSeason = loader(() => import('../../league/season'))
 const loadPlays = loader(() => import('../api/plays'))
-// The sheets' own modules, which the section has warmed at idle (WpblApp's usePreloadGameDetail).
-const loadGameDetail = loader(() => import('../gameDetail/GameDetailModal'))
-const loadPlayerReads = loader(() => import('../player/usePlayerReads'))
+const loadWarmSheet = loader(() => import('../warmSheet'))
 const loadFindAnswer = loader(() => import('../findAnswer'))
 const loadFinderLink = loader(() => import('../finderLink'))
 const loadLeague = loader(() => import('../league'))
@@ -1075,22 +1073,9 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   const warmQuestions = useCallback(() => {
     void loadFindAnswer().then(m => m.warmWpblFindAnswers(games))
   }, [games])
-  // The lit row's sheet, before Enter (CommandPalette's `warmPick`): a game's box score and chart
-  // code, a player's card reads. By the row's link, which is all a game row carries. The links are
-  // built once per roster and schedule, on the first row lit, since each slug is judged against all.
-  const sheetByHref = useRef<{ games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]; at: Map<string, { game?: WpblGame; player?: WpblPlayer }> } | null>(null)
+  // The lit row's sheet, before Enter (CommandPalette's `warmPick`): see warmSheet.ts.
   const warmPick = useCallback((href: string) => {
-    let held = sheetByHref.current
-    if (!held || held.games !== games || held.players !== players || held.teams !== teams) {
-      const at = new Map<string, { game?: WpblGame; player?: WpblPlayer }>()
-      for (const g of games) at.set(wpblGamePath(g, teams, games), { game: g })
-      for (const p of players) at.set(wpblPlayerPath(p, players), { player: p })
-      sheetByHref.current = held = { games, players, teams, at }
-    }
-    const hit = held.at.get(href.split(/[?#]/)[0])
-    const { game, player } = hit ?? {}
-    if (game) void loadGameDetail().then(m => m.warmGame(game)).catch(() => {})
-    if (player) void loadPlayerReads().then(m => m.warmPlayer(player, { schedule: games, players, teams, fmtEra, eraBasis })).catch(() => {})
+    void loadWarmSheet().then(m => m.warmSheet(href, { games, players, teams, fmtEra, eraBasis })).catch(() => {})
   }, [games, players, teams, fmtEra, eraBasis])
   // A team ranking's or a position ranking's card, read off the board link the row opens.
   const resolveLinkPreview = useCallback(async (href: string, title: string) => {
