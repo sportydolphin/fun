@@ -2,7 +2,7 @@ import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { plateAppearances, fmtRate } from './stats'
-import { scopedLines, inSeason, seasonsPlayed, latestSeason, gamesInSeason, type SeasonScope } from './season'
+import { scopedLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, type SeasonScope } from './season'
 import { COUNT_RANK_MIN_FIELD, type WpblStatRank } from './percentiles'
 import { useEraBasis } from './EraBasisContext'
 import { wpblAccent, wpblColor, wpblSecondary, wpblFullName, outsToIp } from './constants'
@@ -206,7 +206,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const fielding = useMemo(() => thisSeason(allFielding), [allFielding, games, season, career]) // eslint-disable-line react-hooks/exhaustive-deps
   // That year's games, for whatever measures a season by its schedule: the qualifying bar under
   // the ranks. The schedule handed to a sum stays whole, since the lines are already cut.
-  const seasonGames = useMemo(() => (career || season == null ? games : gamesInSeason(games, season)), [games, season, career])
+  // The kept slice (`seasonSlice`), the array the play-log engines are keyed on (below).
+  const seasonGames = useMemo(() => (career || season == null ? games : seasonSlice(games, season)), [games, season, career])
 
 
   // The team that season was played for, off the lines, which carry the team of each game: the band
@@ -259,13 +260,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const { leagueLines, articles } = useLeagueReads()
 
   // THE SPLITS, off Find's own plate-appearance lines over the season's play log (derive/splits.ts),
-  // so a split here and the same question asked of Find agree. Built over the whole schedule, the
-  // same arrays the pitch profile and Find hand in, so the lines are built once per log and shared.
+  // so a split here and the same question asked of Find agree. Built over the season's log and the
+  // kept slice of its games (`seasonGames`), the arrays Find, the search box and the card's own board
+  // (searchAnswers.ts) hand in, so the season's lines are built once and shared. Over the whole
+  // schedule, as until Dec 2026, the card and its board each built the same season's lines.
   const playLog = useSeasonPlayLog(career ? null : season)
   const splits = useMemo(() => {
     if (!playLog) return null
     if (playLog === 'failed') return 'failed' as const
-    const mine = scopedLines(thisSeason(plateAppearanceLines(WPBL_LEAGUE, playLog, games)), games, scope)
+    const mine = scopedLines(thisSeason(plateAppearanceLines(WPBL_LEAGUE, playLog, seasonGames)), games, scope)
     const byId = new Map(players.map(p => [p.id, p]))
     const handOf = (id: string | null, key: 'bats' | 'throws') => (id ? byId.get(id)?.[key] ?? null : null)
     // Who caught each of a pitcher's plate appearances, from the box score's catchers and the play
@@ -282,15 +285,17 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       batting: playerSplits('batting', mine.filter(l => l.batter_id === player.id), handOf, scopedLines(batting, games, scope)),
       pitching: playerSplits('pitching', mine.filter(l => l.pitcher_id === player.id), handOf, [], catcherOf),
     }
-  }, [playLog, games, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playLog, games, seasonGames, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Who this hitter drove in and who drove them in, off the same play log as the splits. The
-  // league's pairs are built whole because "driven in by" is everyone else's RBI.
+  // league's pairs are built whole because "driven in by" is everyone else's RBI. The log uncut, as
+  // the splits hand it over: it is already the one year's, and the same array reads the lines the
+  // splits built rather than building them again (derive/situational.ts).
   const rbiPairsMine = useMemo(() => {
     if (!playLog || playLog === 'failed') return null
     const byId = new Map(players.map(p => [p.id, p.name]))
-    return rbiPairsOf(rbiPairs(thisSeason(playLog), games, players, scope), player.id, id => byId.get(id))
-  }, [playLog, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    return rbiPairsOf(rbiPairs(playLog, seasonGames, players, scope), player.id, id => byId.get(id))
+  }, [playLog, seasonGames, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different player also resets the scroll position (see usePlayerLines for the rest): the next
   // player opens at their name, not

@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.343.1',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Player cards: steadier while the season updates',
+        full:  "Between a game going final and the hourly season totals catching up, a player card and a stat asked of search build the season from the play log. That build now shares the plate appearances the card's splits already read, and runs in shorter pieces, so the page no longer freezes for half a second while a card opens.",
+      },
+    ],
+  },
+  {
     version: '1.343.0',
     date:    '2026-12-09',
     changes: [

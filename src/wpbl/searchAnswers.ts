@@ -19,10 +19,12 @@
 
 import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
 import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, seasonClubs, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
-import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
+import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonCut, seasonGames, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
 import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
 import { playCountsBy, withPlayCounts } from './derive/playCounts'
+import { plateAppearanceLinesInSteps } from '../league/inningLines'
+import { WPBL_LEAGUE } from './league'
 import { compareRows, overallSample } from './leaderOrder'
 import type { WobaWeights } from './derive/linearWeights'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
@@ -85,28 +87,64 @@ export interface WpblBoardInput {
 
 /** The board for one span, from data already read. Pure, so a test can hand it everything. */
 export function buildWpblBoard(i: WpblBoardInput): WpblBoard {
+  const steps = boardSteps(i)
+  for (;;) {
+    const r = steps.next()
+    if (r.done) return r.value
+  }
+}
+
+/**
+ * `buildWpblBoard` with `pause()` between its engines, and the season's plate-appearance lines built a
+ * few games at a time first (`plateAppearanceLinesInSteps`), into the store the engines read.
+ *
+ * WHERE A READER IS WAITING ON SOMETHING ELSE. Built from the play log, the board is the run values,
+ * WAR, the play-log counts and the aggregates, about 300ms in one task on a desktop and well past
+ * half a second on a phone (Dec 9, 2026), and the player card asks for it while its own reads are
+ * landing, so that task held up the card. Each engine is still one task; the longest is WAR's.
+ */
+export async function buildWpblBoardInSteps(i: WpblBoardInput, pause: () => Promise<void>): Promise<WpblBoard> {
+  const steps = boardSteps(i)
+  for (;;) {
+    const r = steps.next()
+    if (r.done === true) return r.value
+    const warm: BoardStep = r.value
+    if (warm) await plateAppearanceLinesInSteps(WPBL_LEAGUE, warm.plays, warm.games, pause)
+    else await pause()
+  }
+}
+
+/** The build, yielding between engines: null for a pause, or the plays and games to warm the lines on. */
+type BoardStep = { plays: WpblRunValuePlay[]; games: WpblGame[] } | null
+function* boardSteps(i: WpblBoardInput): Generator<BoardStep, WpblBoard> {
   const cut = (ls: WpblLines): WpblLines => i.season == null ? ls
     : { batting: inSeason(ls.batting, i.schedule, i.season), pitching: inSeason(ls.pitching, i.schedule, i.season) }
   const lines = cut(i.lines)
-  const games = i.season == null ? i.schedule : gamesInSeason(i.schedule, i.season)
+  // The kept slices (`seasonGames`, `seasonCut`), so the play-log engines below read the lines the
+  // search box and Find already built on the same arrays rather than building their own.
+  const games = i.season == null ? i.schedule : seasonGames(i.schedule, i.season)
   // EVERY SEASON IS THE TABLE'S "ALL SEASONS", which reads no play log (StatsView's `needPlays`): no
   // run values, so wOBA, wRC+ and FIP dash, no batted-ball shares and no WAR. Read here, they would
   // answer a figure the board the row opens never shows.
   const every = everySeason(i.season, i.schedule)
-  const plays = every ? null : i.plays && i.season != null ? inSeason(i.plays, i.schedule, i.season) : i.plays
+  const plays = every ? null : i.plays && i.season != null ? seasonCut(i.plays, i.schedule, i.season) : i.plays
+  if (plays?.length) yield { plays, games }
   // As StatsView picks them: the stored row when it describes this schedule, else the plays.
   const current = !every && runEnvironmentCurrent(i.env, games)
   const values = !current && plays?.length ? playRunValues(plays, games, buildRunExpectancy(plays, games)) : null
+  if (values) yield null
   const wWeights = current ? i.env!.woba_weights : values ? wobaWeights(values) : null
   const fWeights = current ? i.env!.fip_weights : values ? fipWeights(values) : null
   const scope = i.scope ?? 'regular'
   const value = plays?.length
     ? new Map(playerValueSeasons(plays, games, i.players, lines, scope).seasons.map(s => [s.player.id, s.totals]))
     : null
+  if (value) yield null
   // Batted balls, the pitch mix and inherited runners, from the same plays and the same count as the
   // stored rows (derive/playCounts.ts); without the plays they stay null, which ranks nobody rather
   // than everybody at 0%.
   const counts = plays?.length ? playCountsBy(plays, games, scope) : null
+  if (counts) yield null
   const both = <T extends WpblBattingTotals | WpblPitchingTotals>(t: T, side: 'batting' | 'pitching', id: string | null): T =>
     (counts ? withPlayCounts(t, counts, side, id) : t)
   const league = leagueLine(lines.batting, lines.pitching, games, scope)
@@ -197,11 +235,27 @@ export async function loadWpblBoard(base: Omit<WpblBoardInput, 'lines' | 'env' |
     fetchWpblAllLines(),
     need.weights ? fetchWpblRunEnvironment().catch(() => null) : Promise.resolve(null),
   ])
-  const games = base.season == null ? base.schedule : gamesInSeason(base.schedule, base.season)
+  const games = base.season == null ? base.schedule : seasonGames(base.schedule, base.season)
   const readPlays = need.plays || (need.weights && !runEnvironmentCurrent(env, games))
   // An empty log on failure: the weighted columns and WAR then read as a dash, and offer nothing.
   const plays = readPlays ? await fetchWpblAllRunValuePlays(base.season).catch(() => []) : null
-  return buildWpblBoard({ ...base, lines, env, plays })
+  return plays?.length
+    ? buildWpblBoardInSteps({ ...base, lines, env, plays }, nextTask)
+    : buildWpblBoard({ ...base, lines, env, plays })
+}
+
+/**
+ * A new task as soon as the page has none waiting. Not `setTimeout(0)`: nested past five deep, the
+ * browser holds each one at least 4ms, and the board's two dozen pauses then added a tenth of a
+ * second to a player card that waits on the board (its rank bar) before it is drawn.
+ */
+function nextTask(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise(resolve => setTimeout(resolve, 0))
+  return new Promise(resolve => {
+    const ch = new MessageChannel()
+    ch.port1.onmessage = () => { ch.port1.close(); resolve() }
+    ch.port2.postMessage(null)
+  })
 }
 
 /** The span a question asks about: the year typed, the current season, or null for every season. */
