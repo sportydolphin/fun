@@ -1223,6 +1223,72 @@ function reportBehavior(results) {
   return problems
 }
 
+/**
+ * NOTHING OUTSIDE THE BOX RENDERS WHILE A READER TYPES (Dec 9, 2026). Runs in the page, before React:
+ * it stands in for the React DevTools hook, which React's production build calls after every commit,
+ * and notes each component that rendered whose output is not inside the box's dialog, by where it
+ * sits on the page. The timing budget could not catch the hidden Scores tab being built under the
+ * first letters (#498): GitHub's runners move a key's time by a factor of ten, so that gate only
+ * reports. A render is a render on any machine, so this one fails a pull request. Undo it and a
+ * change that makes the shell, a tab or Home re-render per key merges green again.
+ *
+ * A component rendered in a commit when it mounted or carries PerformedWork (flag 1), which React
+ * clears on every fiber it reuses. A subtree React skipped keeps an earlier commit's fibers (its
+ * child is the alternate's child), so the walk does not go into it. Names are minified in production,
+ * so a component is named by its place: its first element.
+ */
+function countRendersOutsideTheBox() {
+  const COMPONENT = new Set([0, 1, 11, 15]) // function, class, forwardRef, simple memo
+  const HOST = new Set([5, 26, 27]) // element, hoistable, singleton
+  const state = (window.__renders = { on: false, outside: {} })
+  const firstElement = fiber => {
+    const stack = [fiber.child]
+    while (stack.length) {
+      const f = stack.pop()
+      if (!f) continue
+      if (HOST.has(f.tag)) return f.stateNode
+      if (f.tag === 6) return f.stateNode.parentElement
+      stack.push(f.sibling, f.child)
+    }
+    return null
+  }
+  const name = el => {
+    const parts = []
+    for (let e = el; e && e !== document.body && parts.length < 3; e = e.parentElement) {
+      const label = e.getAttribute('aria-label') || e.getAttribute('role') || e.id || [...e.classList].find(c => !/^(css-|Mui.*-root$)/.test(c))
+      parts.unshift(label ? `${e.localName}[${label}]` : e.localName)
+    }
+    return parts.join(' > ') || el?.localName || '(nothing on the page)'
+  }
+  // The box is its Modal's root, which holds the backdrop beside the dialog, not the dialog alone.
+  const inBox = el => !!el.closest('.MuiModal-root, [role="dialog"]')?.querySelector('input')
+  const walk = root => {
+    const stack = [root]
+    while (stack.length) {
+      const f = stack.pop()
+      if (COMPONENT.has(f.tag) && (f.alternate === null || (f.flags & 1))) {
+        const el = firstElement(f)
+        // A component that draws no element is not judged: WpblSearch renders on every key by
+        // design (it answers the query and returns null), and so does emotion's style Insertion.
+        // Neither lays anything out; anything under one that draws is still walked and judged.
+        if (el && !inBox(el)) { const k = name(el); state.outside[k] = (state.outside[k] ?? 0) + 1 }
+      }
+      if (f.alternate && f.alternate.child === f.child) continue
+      for (let c = f.child; c; c = c.sibling) stack.push(c)
+    }
+  }
+  window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    renderers: new Map(),
+    supportsFiber: true,
+    isDisabled: false,
+    inject(renderer) { const id = this.renderers.size + 1; this.renderers.set(id, renderer); return id },
+    onCommitFiberRoot(_id, root) { if (state.on) walk(root.current) },
+    onCommitFiberUnmount() {},
+    onPostCommitFiberRoot() {},
+    checkDCE() {},
+  }
+}
+
 /** The --search-speed pass at one width: the box opened on WPBL Home, then every phrase typed into
  *  it. A phone opens it from the toolbar's icon with a tap, as a reader does. */
 async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
@@ -1263,6 +1329,7 @@ async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
       .observe({ type: 'event', durationThreshold: 16 })
     new PerformanceObserver(l => l.getEntries().forEach(e => window.__long.push(e.duration))).observe({ type: 'longtask' })
   })
+  await ctx.addInitScript(countRendersOutsideTheBox)
   const page = await ctx.newPage()
   const rows = []
   try {
@@ -1295,12 +1362,19 @@ async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
     else await page.keyboard.press('/')
     const box = page.locator('[role="dialog"] input').first()
     await box.waitFor({ timeout: 15_000 })
-    rows.push({ phrase: '(open the box)', width, open: await page.evaluate(() => window.__opened) })
+    const opened = await page.evaluate(() => window.__opened)
     if (CPU > 1) await openCdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    // Renders are counted from here: the box is up, so whatever the open itself re-rendered is done,
+    // and the first keys below are where the hidden Scores tab was built (#498).
+    await page.waitForTimeout(500)
+    const outside = () => page.evaluate(() => { const o = window.__renders.outside; window.__renders.outside = {}; return o })
+    await outside()
+    await page.evaluate(() => { window.__renders.on = true })
     // One untimed phrase first: the first keys load the box's lazy readers and the roster.
     await box.pressSequentially(SEARCH_PHRASES[0], { delay: SEARCH_KEY_DELAY_MS })
     await page.waitForTimeout(1500)
     await box.fill('')
+    rows.push({ phrase: '(open the box)', width, open: opened, outside: await outside() })
     const cdp = CHROME ? await ctx.newCDPSession(page) : null
     if (cdp) await cdp.send('Performance.enable')
     if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
@@ -1311,6 +1385,7 @@ async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
     for (const phrase of phrases) {
       await page.waitForTimeout(500)
       await page.evaluate(() => { window.__keys = []; window.__long = [] })
+      await outside()
       const from = await busy()
       await box.pressSequentially(phrase, { delay: SEARCH_KEY_DELAY_MS })
       // The answers that wait for the typing to settle land in this, and their tasks count.
@@ -1324,7 +1399,7 @@ async function runSearchSpeed(browser, width, phrases = SEARCH_PHRASES) {
         .sort((a, b) => a - b)
       rows.push({ phrase, width, work, p90: times[Math.min(times.length - 1, Math.floor(times.length * 0.9))], worst: times[times.length - 1] ?? 0,
         // Firefox and WebKit report no long tasks, so the column is a dash, not a 0 that reads as none.
-        longTask: !CHROME ? null : Math.round(Math.max(0, ...long)), answered: await page.locator('[role="option"]').count() })
+        longTask: !CHROME ? null : Math.round(Math.max(0, ...long)), answered: await page.locator('[role="option"]').count(), outside: await outside() })
       await box.fill('')
     }
   } catch (err) {
@@ -1519,6 +1594,14 @@ function reportSearchSpeed(rows, table) {
   for (const r of rows) {
     if (r.error) { console.log(`  ERROR ${r.error}`); broken++; table.push({ over: true, what: `${r.width}px`, numbers: `error: ${r.error}` }); continue }
     if (r.width !== width) { width = r.width; console.log(`\n  ${width < 768 ? 'Phone' : 'Desktop'}, ${width}px${timingJudged(r) ? '' : ` (${BROWSER}: shown, not judged)`}`) }
+    // Not timing, so it fails under --timing-advisory too, and a retry does not clear it.
+    const outside = Object.entries(r.outside ?? {}).sort((a, b) => b[1] - a[1])
+    if (outside.length) {
+      broken++
+      const list = outside.map(([where, n]) => `${where} ×${n}`).join('; ')
+      console.log(`  OUTSIDE  "${r.phrase}" rendered outside the box: ${list}`)
+      table.push({ over: true, what: `"${r.phrase}" at ${r.width}px`, numbers: list, why: 'rendered outside the box' })
+    }
     // OPEN: "/" or the tap to the field on screen, after the preload. Shown, not judged: on live data
     // it is steady (146 to 154ms on a desktop, 265 to 364ms on a phone at 4x, Nov 30, 2026), but on
     // the replay CI runs it moved from 184 to 367ms and from 502 to 1,925ms between runs of one build.
