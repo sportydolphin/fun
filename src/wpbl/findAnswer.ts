@@ -9,7 +9,7 @@
 // qualifying bar. A second reading of the typed words could drift from what the link opens.
 
 import { decodeFinderByClub, decodeFinderCuts, displayFinderValue, finderColumns, finderRecord, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
-import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, playTotals, teamInningLines } from '../league/inningLines'
+import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, plateAppearanceLinesInSteps, playTotals, teamInningLines } from '../league/inningLines'
 import type { SeasonScope } from '../league/season'
 import { fetchWpblAllFielding, fetchWpblAllLines } from './api'
 import { fetchWpblPlayLog, type WpblLogPlay } from './api/plays'
@@ -84,6 +84,10 @@ type FindContext = { schedule: WpblGame[]; players: WpblPlayer[]; teams: WpblTea
  * moment the reader stopped typing "hr with risp" (Nov 30, 2026). The same calls readFind makes, on
  * the same arrays, so `plateAppearanceLines` hands readFind this copy rather than building its own.
  * Once a session; a failed read tries again on the next question.
+ *
+ * IN STEPS, A FEW GAMES PER IDLE MOMENT (`plateAppearanceLinesInSteps`). Built whole in an idle
+ * callback, the task still could not be cut short, and the reader was still typing: the keys after
+ * "hr w" waited on it, a 230ms task at 4x CPU in the search-speed sweep (Dec 9, 2026).
  */
 let warming: WpblGame[] | null = null
 export function warmWpblFindAnswers(schedule: WpblGame[]): void {
@@ -92,10 +96,11 @@ export function warmWpblFindAnswers(schedule: WpblGame[]): void {
   if (season == null) return
   warming = schedule
   fetchWpblPlayLog(season)
-    .then(plays => whenIdle(() => {
+    .then(plays => {
       if (warming !== schedule) return
-      plateAppearanceLines(WPBL_LEAGUE, seasonCut(plays, schedule, season), seasonGames(schedule, season))
-    }))
+      return plateAppearanceLinesInSteps(WPBL_LEAGUE, seasonCut(plays, schedule, season), seasonGames(schedule, season),
+        () => new Promise<void>(resolve => whenIdle(resolve)))
+    })
     .catch(() => { if (warming === schedule) warming = null })
 }
 
@@ -264,6 +269,12 @@ async function readFind(href: string, ctx: FindContext): Promise<FindRead | null
     fine ? fetchWpblPlayLog(season) : Promise.resolve<WpblLogPlay[] | null>(null),
   ])
   const log = plays ? cut(plays) : null
+  // THE PLATE APPEARANCES IN STEPS, between the reader's keys, when this question reads them (both
+  // directly and through `playTotals`). A row's answer is read while the reader is still typing, and
+  // nothing warms these for a plain name: "whitmore" built them in one task of 345ms at 4x CPU on a
+  // phone, with the totals on top (Dec 9, 2026). Built here, the store hands the same lines below.
+  const pas = !!log && (query.per === 'pa' || seasonFromPas(side, query) || query.per === 'game' || query.per === 'season' || query.per === 'club')
+  if (log && pas) await plateAppearanceLinesInSteps(WPBL_LEAGUE, log, games, () => new Promise<void>(resolve => setTimeout(resolve, 0)))
   const fielders = log && query.per === 'inning' && side === 'fielding'
     ? await wpblFielderSource(ctx.teams, ctx.players, [lines.batting, lines.pitching, fielding]) : null
   const result = runFinder(side, cut(lines.batting), cut(lines.pitching), ctx.players, games, query, Infinity, null, {

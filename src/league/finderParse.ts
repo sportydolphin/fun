@@ -3,6 +3,10 @@ import type { FinderBoardSide, FinderCondition, FinderOp, FinderPer, FinderQuery
 import { editDistance } from '../lib/fuzzyName'
 import type { PlayerPart } from '../lib/playerParts'
 import { positionFilterDef, type PositionFilter } from './positionFilter'
+// THE READERS THE SEARCH BOX RUNS ON EVERY KEY ARE KEPT PER TEXT (src/lib/textMemo.ts): each export below
+// that answers `cached(...Fresh)` is its `...Fresh` twin, read once per question. Not the readers of a
+// day (`parseGameQuery`, `parseSlateQuery`, `typedDay`), whose answer moves with the clock.
+import { cached } from '../lib/textMemo'
 
 /**
  * A finder question typed as words: "5 strikeouts no walks", "3+ hits vs SF", "4-for-4 at home".
@@ -1335,7 +1339,8 @@ function takeVenue(rest: string, venue: FinderVenue): { rest: string; venue: Fin
  * is left once a player's name is taken out of "Sato vs hunters", which the Find parser reads as no
  * question since it names no stat. Null when anything else is left, or when no team or venue is named.
  */
-export function parseClubScope(text: string, clubs: readonly FinderClubAlias[]):
+export function parseClubScope(...args: Parameters<typeof parseClubScopeFresh>): ReturnType<typeof parseClubScopeFresh> { return cached(parseClubScopeFresh, ...args) }
+function parseClubScopeFresh(text: string, clubs: readonly FinderClubAlias[]):
   { teamIds: (string | null)[]; oppIds: (string | null)[]; venue: FinderVenue; season: number | null; per: FinderPer | null } & Cuts | null {
   const year = takeYear(` ${normalize(text)} `)
   // A span, the last N games or an arm is a scope too: "Whitmore in September", "Whitmore last game".
@@ -1360,7 +1365,8 @@ export function parseClubScope(text: string, clubs: readonly FinderClubAlias[]):
  * (`finderAnswerText`). Needs one team and something that narrows its games, since the team alone is
  * its page and "Firebells last game" is the game itself.
  */
-export function parseClubRecord(text: string, clubs: readonly FinderClubAlias[]):
+export function parseClubRecord(...args: Parameters<typeof parseClubRecordFresh>): ReturnType<typeof parseClubRecordFresh> { return cached(parseClubRecordFresh, ...args) }
+function parseClubRecordFresh(text: string, clubs: readonly FinderClubAlias[]):
   { teamId: string; oppId: string | null; venue: FinderVenue; season: number | null } & Cuts | null {
   const year = takeYear(` ${normalize(text)} `)
   const cut = takeCuts(year.rest)
@@ -1408,7 +1414,8 @@ export function isQuestionWord(word: string): boolean {
  * reads its plays has the inning grain, and asked of one that does not, an inning question reads as
  * nothing rather than as the game question it is not.
  */
-export function parseFinderText(
+export function parseFinderText(...args: Parameters<typeof parseFinderTextFresh>): ReturnType<typeof parseFinderTextFresh> { return cached(parseFinderTextFresh, ...args) }
+function parseFinderTextFresh(
   text: string, clubs: readonly FinderClubAlias[] = [],
   sides: readonly FinderBoardSide[] = ['hitting', 'pitching'],
   { plays = false, regulationInnings = 9 }: { plays?: boolean; regulationInnings?: number } = {},
@@ -1864,7 +1871,8 @@ const PLAYER_KINDS: { re: RegExp; side: RankSide; field: string }[] = [
   { re: /^(?:the\s+)?(?:best|top)\s+(?:players?|position\s+players?)$|^(?:the\s+)?most\s+valuable(?:\s+players?)?$|^mvp(?:\s+race)?$/, side: 'overall', field: 'war' },
 ]
 
-export function parseLeaderText(text: string): ParsedLeader[] {
+export function parseLeaderText(...args: Parameters<typeof parseLeaderTextFresh>): ReturnType<typeof parseLeaderTextFresh> { return cached(parseLeaderTextFresh, ...args) }
+function parseLeaderTextFresh(text: string): ParsedLeader[] {
   let rest = ` ${fixStatTypos(normalize(text))} `
   if (!rest.trim()) return []
   {
@@ -2136,7 +2144,8 @@ const LIST_FILLER = new Set(['with', 'who', 'that', 'have', 'has', 'had', 'are',
  * a word for the players, so "over .300" alone, or a name ("Whitmore over .300"), is not read: any
  * word left over makes it no list. Which players are in the pool, and on what team, is the board's.
  */
-export function parseListAsk(text: string, clubs: readonly FinderClubAlias[] = []): ListAsk | null {
+export function parseListAsk(...args: Parameters<typeof parseListAskFresh>): ReturnType<typeof parseListAskFresh> { return cached(parseListAskFresh, ...args) }
+function parseListAskFresh(text: string, clubs: readonly FinderClubAlias[] = []): ListAsk | null {
   const year = takeYear(` ${normalize(text)} `)
   let rest = year.rest
   let teamId: string | null = null
@@ -2244,7 +2253,8 @@ const LEAGUE_FILLER = /(?<![a-z])(?:the|a|an|of|in|on|by|for|what|whats|what's|i
  */
 const LEAGUE_OVERALL = new Set(['pli', 'gmli', 'ir', 'irsPct'])
 
-export function parseLeagueText(text: string, clubs: readonly FinderClubAlias[] = []): LeagueStatAsk | null {
+export function parseLeagueText(...args: Parameters<typeof parseLeagueTextFresh>): ReturnType<typeof parseLeagueTextFresh> { return cached(parseLeagueTextFresh, ...args) }
+function parseLeagueTextFresh(text: string, clubs: readonly FinderClubAlias[] = []): LeagueStatAsk | null {
   let rest = ` ${fixStatTypos(normalize(text))} `
   // "Hunters runs per game": one team's count over its own games. Only per game: a team's total
   // ("Hunters runs") is the Team stats board's (parseTeamRankText), which ranks it among the teams.
@@ -2329,7 +2339,8 @@ const CLUB_PAGE_WORDS: { re: RegExp; part: ClubPagePart }[] = [
  * of the other readers ("3 hits vs SF" is the finder's), so nothing else may be left over. A name
  * two teams share ("Chicago") yields one reading per team, as in the finder.
  */
-export function parseClubPage(text: string, clubs: readonly FinderClubAlias[]): { clubId: string; part: ClubPagePart }[] {
+export function parseClubPage(...args: Parameters<typeof parseClubPageFresh>): ReturnType<typeof parseClubPageFresh> { return cached(parseClubPageFresh, ...args) }
+function parseClubPageFresh(text: string, clubs: readonly FinderClubAlias[]): { clubId: string; part: ClubPagePart }[] {
   let rest = ` ${normalize(text)} `
   let part: ClubPagePart | null = null
   for (const w of CLUB_PAGE_WORDS) {
@@ -2373,7 +2384,8 @@ const LONGEST_OUTING = /(?<![a-z])longest\s+(scoreless\s+)?(?:outings?|starts?|a
  * `field` is the finder's, plus two the Bests board has and the finder does not: `outs` for the
  * longest outing and `scoreless` for the longest scoreless one.
  */
-export function parseRecordText(text: string): { side: RankSide; field: string }[] {
+export function parseRecordText(...args: Parameters<typeof parseRecordTextFresh>): ReturnType<typeof parseRecordTextFresh> { return cached(parseRecordTextFresh, ...args) }
+function parseRecordTextFresh(text: string): { side: RankSide; field: string }[] {
   const rest = ` ${fixStatTypos(normalize(text))} `
   const longest = rest.match(LONGEST_OUTING)
   if (longest) return [{ side: 'pitching', field: longest[1] ? 'scoreless' : 'outs' }]
@@ -2430,7 +2442,8 @@ export function bareStatText(text: string): boolean {
   return isBare(` ${fixStatTypos(normalize(text))} `)
 }
 
-export function parseRecordQuestion(text: string, clubs: readonly FinderClubAlias[], { season: seasons = false, plays = false }: { season?: boolean; plays?: boolean } = {}): ParsedRecord[] {
+export function parseRecordQuestion(...args: Parameters<typeof parseRecordQuestionFresh>): ReturnType<typeof parseRecordQuestionFresh> { return cached(parseRecordQuestionFresh, ...args) }
+function parseRecordQuestionFresh(text: string, clubs: readonly FinderClubAlias[], { season: seasons = false, plays = false }: { season?: boolean; plays?: boolean } = {}): ParsedRecord[] {
   const clubWords = new Set(clubs.flatMap(c => c.names.flatMap(n => normalize(n).split(' '))))
   // A RECORD EVER is the same record over every season: "most hr in a game ever" read "ever" as a
   // word too many, and answered only from the box's Closest group (Dec 3, 2026). A year beside it
@@ -2588,7 +2601,8 @@ export interface ParsedScopedRank {
  * the Queens' own team average and no player. Needs an opponent or a place; the team alone ("Boston
  * hr") is the team's total, which `parseTeamRankText` answers.
  */
-export function parseScopedRank(text: string, clubs: readonly FinderClubAlias[],
+export function parseScopedRank(...args: Parameters<typeof parseScopedRankFresh>): ReturnType<typeof parseScopedRankFresh> { return cached(parseScopedRankFresh, ...args) }
+function parseScopedRankFresh(text: string, clubs: readonly FinderClubAlias[],
   { plays = false, regulationInnings = 9 }: { plays?: boolean; regulationInnings?: number } = {}): ParsedScopedRank[] {
   const clubWords = new Set(clubs.flatMap(c => c.names.flatMap(n => normalize(n).split(' '))))
   const year = takeYear(` ${fixStatTypos(normalize(text), clubWords)} `)
@@ -2731,7 +2745,8 @@ const RANK_ONLY = /^(?:the\s+)?(?:best|top(?:\s+(?:\d+|five|ten|twenty))?|leadin
  * board's own headline column); a word saying it is a ranking is not, since "catchers" alone is as
  * likely a roster question. One position per question: "catchers and shortstops" offers nothing.
  */
-export function parsePositionRank(text: string): { pos: PositionFilter; leader: ParsedLeader | null }[] {
+export function parsePositionRank(...args: Parameters<typeof parsePositionRankFresh>): ReturnType<typeof parsePositionRankFresh> { return cached(parsePositionRankFresh, ...args) }
+function parsePositionRankFresh(text: string): { pos: PositionFilter; leader: ParsedLeader | null }[] {
   let rest = ` ${fixStatTypos(normalize(text))} `
   const found: PositionFilter[] = []
   for (const w of POSITION_WORDS) {
@@ -2783,7 +2798,8 @@ function takeClubName(rest: string, clubs: readonly FinderClubAlias[]): { rest: 
  * the reader is asking about; the board still ranks every team, which is how "SF team ERA" is
  * answered: by where SF sits. Never career, which no team board has.
  */
-export function parseTeamRankText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[]; pair?: true }[] {
+export function parseTeamRankText(...args: Parameters<typeof parseTeamRankTextFresh>): ReturnType<typeof parseTeamRankTextFresh> { return cached(parseTeamRankTextFresh, ...args) }
+function parseTeamRankTextFresh(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; clubIds: string[]; pair?: true }[] {
   let rest = ` ${normalize(text)} `
   // A TEAM'S OWN LEADER is a ranking of its players ("who leads the Hunters in hr"), not its total.
   if (parseTeamLeaderText(text, clubs).length) return []
@@ -2828,7 +2844,8 @@ const TEAM_LEADER_ASKED = /(?<![a-z])(?:leads?|leaders?|leading|led|top|best|wor
 const TEAM_LEADER_SUPERLATIVE = /(?<![a-z])(?:highest|lowest|most|fewest|least|who\s+(?:has|had|have))(?![a-z])/
 const TEAM_LEADER_TIES = /(?<![a-z])(?:who|whos|is|on|for|of|in|the|team|has|had|have|by|with|player|players)(?![a-z])/g
 
-export function parseTeamLeaderText(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; teamId: string }[] {
+export function parseTeamLeaderText(...args: Parameters<typeof parseTeamLeaderTextFresh>): ReturnType<typeof parseTeamLeaderTextFresh> { return cached(parseTeamLeaderTextFresh, ...args) }
+function parseTeamLeaderTextFresh(text: string, clubs: readonly FinderClubAlias[]): { leader: ParsedLeader; teamId: string }[] {
   const t = ` ${normalize(text)} `
   const teamSaid = /(?<![a-z])(?:teams?|clubs?)(?![a-z])/.test(t)
   if (!TEAM_LEADER_ASKED.test(t) && (teamSaid || !TEAM_LEADER_SUPERLATIVE.test(t))) return []

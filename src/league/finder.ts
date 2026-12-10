@@ -2,6 +2,7 @@ import { ipToOuts, outsToIp } from './innings'
 import type { FieldingInningLine, InningPitchingLine, PitchTally, PitchTallyKey, PlateAppearanceLine, PlayTotals, TeamInningLine } from './inningLines'
 import { ordinal, shortDate } from '../lib/format'
 import { scopedLines, type SeasonScope } from './season'
+import { cached } from '../lib/textMemo'
 import type { BattingGameLine, FieldingGameLine, LeagueGame, LeaguePlayer, PitchingGameLine } from './types'
 
 /**
@@ -719,8 +720,13 @@ function askable(side: FinderBoardSide, f: Field<never>, per: FinderPer, plays =
 }
 
 /** The fields one side can be asked about, in the order the pickers list them. A season can be
- *  asked everything a game can, and then its games and its rates. */
-export function finderFields(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false): { key: string; label: string; unit: string }[] {
+ *  asked everything a game can, and then its games and its rates.
+ *
+ *  KEPT PER ARGUMENTS: the readers ask for the same list to label each row, about 80 times a key in
+ *  the search box, and building it ran `askable` 7,600 times a key (Dec 9, 2026). The fields are
+ *  constants, so the list for a side and grain never changes. */
+export function finderFields(...args: Parameters<typeof finderFieldsFresh>): ReturnType<typeof finderFieldsFresh> { return cached(finderFieldsFresh, ...args) }
+function finderFieldsFresh(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false): { key: string; label: string; unit: string }[] {
   return allFields(side)
     .filter(f => askable(side, f, per, plays, byClub))
     .map(f => ({ key: f.key, label: f.label, unit: f.unit }))

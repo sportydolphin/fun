@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.343.0',
+    date:    '2026-12-09',
+    changes: [
+      {
+        short: 'Search: steadier while typing',
+        full:  "The search box does about a third less work per key. Each question is read once, not dozens of times a key; a hidden tab no longer builds under the open box; and the season's plate appearances behind firsts and Find answers build a few games at a time between keys, so typing no longer stalls on a phone. A player or game picked from search opens faster too.",
+      },
+    ],
+  },
+  {
     version: '1.342.0',
     date:    '2026-12-09',
     changes: [

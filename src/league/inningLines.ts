@@ -579,8 +579,22 @@ function rbiOnPlay(p: RunValuePlay, runs: number): number {
  *  game ended (for the walk-off); a play whose game is missing is skipped, as above. */
 function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games: LeagueGame[]): PlateAppearanceLine[] {
   const gameById = new Map(games.map(g => [g.id, g]))
-  const sorted = inOrder(plays, gameById)
+  const lines = gameLines(league, inOrder(plays, gameById), gameById)
+  markHitRuns(lines, gameById)
+  return lines
+}
 
+/**
+ * The plate appearances of plays already in order, every pass but the hit streaks.
+ *
+ * ONE GAME AT A TIME GIVES THE SAME LINES. Everything here starts over at a game's end: the outs
+ * and the runs charged go by half-inning, the times through the order and the rows in a row by game,
+ * and a game's last row ends its last half. Only `hitrow` runs across games, so `markHitRuns` is left
+ * to the caller, over every line at once. That is what lets the search box build a season's lines a
+ * few games per idle moment (`plateAppearanceLinesInSteps`) instead of in one task a phone spends a
+ * fifth of a second on, which landed on whatever key was typed next.
+ */
+function gameLines(league: League, sorted: RunValuePlay[], gameById: Map<string, LeagueGame>): PlateAppearanceLine[] {
   // Each game's last run-scoring row, and its last half-inning.
   const lastRun = new Map<string, number>()
   const lastHalf = lastHalves(sorted)
@@ -663,7 +677,6 @@ function buildPlateAppearanceLines(league: League, plays: RunValuePlay[], games:
   }
   chargeRuns(league, sorted, out, lastHalf, gameById)
   markOrder(out)
-  markHitRuns(out, gameById)
   markRuns(out, l => `${l.game_id}|${l.inning}|${l.half}`, l => l.hr > 0, 'hrrow')
   const byPitcher = (l: PlateAppearanceLine) => (l.pitcher_id ? `${l.game_id}|${l.pitcher_id}` : null)
   markRuns(out, byPitcher, l => l.so > 0, 'krow')
@@ -1118,13 +1131,17 @@ function buildTeamInningLines(league: League, plays: RunValuePlay[], games: Leag
 // would change what every other surface sees.
 type Built = Map<unknown, unknown>
 const built = new WeakMap<readonly unknown[], WeakMap<readonly unknown[], Built>>()
-function remembered<R>(build: unknown, extra: object, plays: readonly unknown[], games: readonly unknown[], make: () => R): R {
+function slot<R>(build: unknown, plays: readonly unknown[], games: readonly unknown[]): WeakMap<object, R> {
   let byGames = built.get(plays)
   if (!byGames) { byGames = new WeakMap(); built.set(plays, byGames) }
   let byBuild = byGames.get(games)
   if (!byBuild) { byBuild = new Map(); byGames.set(games, byBuild) }
   let byExtra = byBuild.get(build) as WeakMap<object, R> | undefined
   if (!byExtra) { byExtra = new WeakMap(); byBuild.set(build, byExtra) }
+  return byExtra
+}
+function remembered<R>(build: unknown, extra: object, plays: readonly unknown[], games: readonly unknown[], make: () => R): R {
+  const byExtra = slot<R>(build, plays, games)
   if (byExtra.has(extra)) return byExtra.get(extra)!
   const out = make()
   byExtra.set(extra, out)
@@ -1137,6 +1154,53 @@ export function inningPitchingLines(league: League, plays: RunValuePlay[], games
 
 export function plateAppearanceLines(league: League, plays: RunValuePlay[], games: LeagueGame[]): PlateAppearanceLine[] {
   return remembered(buildPlateAppearanceLines, league, plays, games, () => buildPlateAppearanceLines(league, plays, games))
+}
+
+/**
+ * `plateAppearanceLines`, built a few games at a time with `pause()` between, into the same store:
+ * a reader asking for the same plays and games afterward gets these lines and builds nothing.
+ *
+ * FOR WARMING, WHERE NOBODY IS WAITING. A season's lines are one long task, about a fifth of a second
+ * at a phone's speed (Dec 9, 2026), and the search box warms them as a question starts to look like
+ * one, so that task landed on the next key typed. In steps of `STEP_MS` the keys get in between. A
+ * reader that needs the lines before the steps finish builds them whole as before, and the steps then
+ * hand back that copy rather than keep a second one.
+ */
+export async function plateAppearanceLinesInSteps(league: League, plays: RunValuePlay[], games: LeagueGame[],
+  pause: () => Promise<void>): Promise<PlateAppearanceLine[]> {
+  const store = slot<PlateAppearanceLine[]>(buildPlateAppearanceLines, plays, games)
+  const done = store.get(league)
+  if (done) return done
+  const gameById = new Map(games.map(g => [g.id, g]))
+  const sorted = inOrder(plays, gameById)
+  const lines: PlateAppearanceLine[] = []
+  let from = 0
+  while (from < sorted.length) {
+    // Whole games only (`gameLines`), at least one and as many as fit in a step.
+    const started = performance.now()
+    do {
+      const end = endOfGame(sorted, from)
+      for (const l of gameLines(league, sorted.slice(from, end), gameById)) lines.push(l)
+      from = end
+    } while (from < sorted.length && performance.now() - started < STEP_MS)
+    if (from < sorted.length) {
+      await pause()
+      const meanwhile = store.get(league)
+      if (meanwhile) return meanwhile
+    }
+  }
+  markHitRuns(lines, gameById)
+  const meanwhile = store.get(league)
+  if (meanwhile) return meanwhile
+  store.set(league, lines)
+  return lines
+}
+const STEP_MS = 8
+/** The index just past the last row of `sorted[i]`'s game. */
+function endOfGame(sorted: RunValuePlay[], i: number): number {
+  let j = i + 1
+  while (j < sorted.length && sorted[j].game_id === sorted[i].game_id) j++
+  return j
 }
 
 export function playTotals(league: League, plays: RunValuePlay[], games: LeagueGame[]): Map<string, PlayTotals> {
