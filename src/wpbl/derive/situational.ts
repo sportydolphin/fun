@@ -12,12 +12,27 @@
 // scored"), which is how the log credits every run. Over 2026's regular season that was 237
 // chances and 137 runs, 58%.
 //
+// THE LINES ARE THE STORE'S. They are asked for on the plays and games exactly as handed in, and the
+// slice is cut from the lines afterward, so a board reading the season's log shares the lines the
+// search box, Find and the player page already built (inningLines.ts keeps them by the identity of
+// both arrays). Cut first, as this did until Dec 2026, every call built a whole season again: half a
+// second at a phone's speed each time the search box answered a stat. A line is one game's, so the
+// cut afterward counts the same plate appearances.
+//
 // No runtime imports beyond pure modules, for the job's bundle.
 import { NO_SITU, type Situ } from '../stats'
 import { scopedGames, type SeasonScope } from '../../league/season'
 import { plateAppearanceLines } from '../../league/inningLines'
 import { WPBL_LEAGUE } from '../league'
 import type { WpblGame, WpblRunValuePlay } from '../types'
+
+/** The plays by a line's id (`game|sequence`), kept per log like the lines it is read beside. */
+const byKey = new WeakMap<readonly WpblRunValuePlay[], Map<string, WpblRunValuePlay>>()
+export function playsByKey(plays: readonly WpblRunValuePlay[]): Map<string, WpblRunValuePlay> {
+  let m = byKey.get(plays)
+  if (!m) { m = new Map(plays.map(p => [`${p.game_id}|${p.sequence}`, p])); byKey.set(plays, m) }
+  return m
+}
 
 const on = (name: string | null | undefined) => !!name?.trim()
 
@@ -28,15 +43,15 @@ export interface SituBy {
   league: Situ
 }
 
+/** `keepBatter` narrows to each batter's own games (derive/recent.ts's last N). */
 export function situationalCounts(
   plays: readonly WpblRunValuePlay[],
   games: WpblGame[],
   scope: SeasonScope = 'regular',
+  keepBatter?: (batterId: string, gameId: string) => boolean,
 ): SituBy {
-  const scoped = scopedGames([...games], scope).filter(g => g.status === 'final')
-  const inScope = new Set(scoped.map(g => g.id))
-  const mine = plays.filter(p => inScope.has(p.game_id))
-  const playAt = new Map(mine.map(p => [`${p.game_id}|${p.sequence}`, p]))
+  const inScope = new Set(scopedGames([...games], scope).filter(g => g.status === 'final').map(g => g.id))
+  const playAt = playsByKey(plays)
   const batting = new Map<string, Situ>()
   const team = new Map<string, Situ>()
   const league = { ...NO_SITU }
@@ -46,7 +61,9 @@ export function situationalCounts(
     return r
   }
 
-  for (const l of plateAppearanceLines(WPBL_LEAGUE, mine as WpblRunValuePlay[], scoped)) {
+  for (const l of plateAppearanceLines(WPBL_LEAGUE, plays as WpblRunValuePlay[], games)) {
+    if (!inScope.has(l.game_id)) continue
+    if (keepBatter && !(l.batter_id && keepBatter(l.batter_id, l.game_id))) continue
     const p = playAt.get(l.id)
     if (!p) continue
     const rows = [league]

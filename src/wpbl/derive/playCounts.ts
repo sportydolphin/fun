@@ -68,7 +68,9 @@ export function playCountsBy(
     batted: { batting: b.batting, pitching: bp.pitching, league: b.league },
     mix: { batting: m.batting, pitching: mp.pitching, league: m.league },
     inherited, leagueInherited, mound, leagueMound,
-    situ: situationalCounts(bat, games, scope),
+    // The whole log with a filter rather than `bat`, which is a new array each call and so would
+    // build its own plate-appearance lines instead of reading the season's (situational.ts).
+    situ: situationalCounts(plays, games, scope, (id, game) => !!keep.batting.get(id)?.has(game)),
   }
 }
 
