@@ -163,9 +163,14 @@ export default function BottomNav({ items, value, onChange, onMore, moreOpen = f
   const index = Math.max(0, items.findIndex(i => i.key === (moreCurrent && !pending ? MORE_KEY : shown)))
 
   const select = (key: string) => {
-    // `shown`, not `value`: while a selection is pending, tapping the tab we are already
-    // traveling to is a no-op rather than a second navigation.
-    if (key === shown) return
+    // While a selection is pending, tapping the tab we are already traveling to is a no-op rather
+    // than a second navigation.
+    if (pending !== null && key === pending) return
+    // A tap on the tab already on screen still reaches the parent, at once and with nothing
+    // pending: it is how a reader gets back to the tab's top, or out of a team page to the tab's
+    // own page, as every app's tab bar does. Swallowing it here (until Dec 2026) left a phone with
+    // no way from a team page back to the four-team grid, the case the sections' handlers exist for.
+    if (key === value) { onChange(key); return }
     setPending(key)
     // Recovery for a navigation that never lands. If `pending` were cleared only by the parent
     // confirming a new `value`, a stalled onChange would leave `shown` pointing at a tab never

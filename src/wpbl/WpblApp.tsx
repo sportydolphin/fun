@@ -18,6 +18,7 @@ import { track, EVENTS } from '../lib/analytics'
 import { NAVIGATED_EVENT } from '../nav'
 import { useSwipeNav } from '../AccessibilityContext'
 import { useFeatureDots } from '../lib/seen'
+import { scrollPageToTop } from '../lib/motion'
 import WpblHome, { homeLandingReadsLines } from './home/WpblHome'
 import { WpblHomeSkeleton } from './home/Skeletons'
 import FanAwardsSheet from './FanAwardsSheet'
@@ -516,9 +517,17 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // opened from the Stats table is the stuck case: Back goes to Stats, and the Teams pill would
     // just re-open the same team.
     const backToRoot = v === view && via === 'pill'
+    // Already on the tab's own page with nothing open over it: the tap means "to the top", and
+    // nothing moves, so it pushes no history entry. Each one used to, so Back took one press per
+    // tap before it left the page.
+    const overTab = !!detailGame || !!detailPlayer || awardsOpen || (v === 'teams' && !!selectedTeam)
+    if (backToRoot && !overTab) { scrollPageToTop(); return }
     push({ view: v, team: backToRoot ? null : selectedTeam, game: null, player: null })
-    toPageTop()
-  }, [push, selectedTeam, toPageTop, view])
+    // Back to the tab's own page starts at its top even under the phone's pager, which otherwise
+    // keeps each tab's depth: the depth it kept was the team page's.
+    if (backToRoot) requestAnimationFrame(() => window.scrollTo({ top: 0 }))
+    else toPageTop()
+  }, [push, selectedTeam, toPageTop, view, detailGame, detailPlayer, awardsOpen])
   // THE TOOLBAR'S TABS ABOVE A PHONE. The shell draws them (src/sectionNav.ts); this says which is
   // lit, carries the Stats dot, and routes a tap through selectTab so it is tracked as a pill and
   // a second tap on Teams still returns to the grid. The handler goes through a ref so the publish

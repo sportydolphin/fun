@@ -35,9 +35,10 @@ import { MlbTabTitle } from './mlb/components/PageHeading'
 import SwipeableViews from './ui/SwipeableViews'
 import { useSwipeNav } from './AccessibilityContext'
 import { AppErrorBoundary } from './AppErrorBoundary'
-import { pushEntry, sheetOpenAt, stackNextPanel } from './mlb/state/sheetHistory'
+import { pushEntry, sheetOpen, sheetOpenAt, stackNextPanel } from './mlb/state/sheetHistory'
 import { usePlayerPanel, closePlayerPanel, usePlayerPanelRestore } from './mlb/state/playerPanel'
-import { gamePageShowing } from './mlb/state/gamePage'
+import { gamePageOf, gamePageShowing } from './mlb/state/gamePage'
+import { scrollPageToTop } from './lib/motion'
 import { panelShiftSx, useSidePanelOpen, useOpensAsPanel } from './ui/ModalShell'
 import { PanelActiveContext, useSectionActive, useSectionSearch } from './lib/panelActive'
 import { publishSectionNav, clearSectionNav } from './sectionNav'
@@ -265,7 +266,15 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   const tabView = (k: NavKey): MlbView => k === 'stats' ? lastBoard.current : k
   const goTab = (k: NavKey, via: 'pill' | 'swipe' = 'pill') => {
     const target = tabView(k)
-    if (target === state.view) return
+    if (target === state.view) {
+      // A tap on the tab already on screen. With a player or game open beside or over it, that
+      // closes and the tab is what is left (go's pushEntry takes the panel's own entry, so Back
+      // does not reopen it); otherwise it is back to the top, with no history entry. It did nothing
+      // at all until Dec 2026, so a desktop panel stayed open under a Home tap.
+      if (sheetOpen() || gamePageOf(window.history.state)) go(target, via)
+      else scrollPageToTop()
+      return
+    }
     go(target, via)
   }
 

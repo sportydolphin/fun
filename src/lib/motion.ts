@@ -36,3 +36,10 @@ export function prefersReducedMotion(): boolean {
 export function scrollBehavior(): ScrollBehavior {
   return prefersReducedMotion() ? 'auto' : 'smooth'
 }
+
+/** A tap on the tab or the logo already on screen: back to the page's top, gliding unless the
+ *  reader asked for less motion. A no-op at the top already, so a third tap does nothing. */
+export function scrollPageToTop(): void {
+  if (typeof window === 'undefined' || window.scrollY === 0) return
+  window.scrollTo({ top: 0, behavior: scrollBehavior() })
+}
