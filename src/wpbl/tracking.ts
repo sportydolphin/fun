@@ -158,7 +158,7 @@ export function contactFromBalls(balls: WpblContactBall[]): ContactLine {
 /** One pitch type, one pitcher, over the season: the league's pitch-type table. */
 export interface PitchTypeRow { player: WpblPlayer | null; name: string; teamId: string | null; type: string; count: number; avgVelo: number; avgSpin: number | null; avgBreak: number | null }
 export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string }
-export interface BattedBall { player: WpblPlayer | null; name: string; teamId: string | null; exit: number | null; distance: number | null; launch: number | null; hitType: string | null; gameId: string }
+export interface BattedBall { player: WpblPlayer | null; name: string; teamId: string | null; exit: number | null; distance: number | null; launch: number | null; hitType: string | null; gameId: string; activityId: string }
 
 export interface TrackingBoard {
   pitchCount: number
@@ -370,7 +370,7 @@ export function aggregateTracking(
       name: player?.name ?? (r.batter_name ? fmtFeedName(r.batter_name) : 'Unknown'),
       teamId: player?.team_id ?? null,
       exit: r.exit_speed, distance: r.distance, launch: r.launch_angle, hitType: prettyType(r.hit_type),
-      gameId: r.game_id,
+      gameId: r.game_id, activityId: r.activity_id,
     }
   }
   // Fair balls only: a highlight row can be here for its pitch speed and be a foul.

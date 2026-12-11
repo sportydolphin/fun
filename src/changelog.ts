@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.347.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Results by pitch type',
+        full:  "A pitcher's page shows what each pitch type did: whiff rate, at-bats, batting average and slugging against, and strikeouts, from every tracked pitch tied to its play.",
+      },
+      {
+        short: 'Batted-ball results',
+        full:  "The Tracking board's hardest-hit and longest batted balls name each play's result, such as Flyout, Double play or Home run, in place of the radar's line drive or fly ball.",
+      },
+    ],
+  },
+  {
     version: '1.346.2',
     date:    '2026-12-11',
     changes: [

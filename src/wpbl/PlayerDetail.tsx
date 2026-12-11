@@ -753,7 +753,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} /></Box>
+      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null} /></Box>
       : null,
   }
 
