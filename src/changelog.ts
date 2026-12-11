@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.350.1',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Pitch popup contrast',
+        full:  "In the play-by-play, each at-bat's pitch popup sits on a solid dark panel with lighter call colors and dark numbers on the zone's dots, and the pitch letters beside each play read clearly in both themes.",
+      },
+    ],
+  },
+  {
     version: '1.350.0',
     date:    '2026-12-11',
     changes: [

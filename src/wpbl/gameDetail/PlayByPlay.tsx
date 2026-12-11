@@ -37,15 +37,26 @@ const writePbpExpandAll = (on: boolean) => {
 // per pitch. The letters are cryptic on their own (and the feed's own `type`/`description`
 // are unreliable: it tags 'K' as "Unknown pitch code" and 'P' as "Pitchout"), so we decode
 // them ourselves: color each pip and spell the full sequence out in a hover tooltip.
-const PITCH_CODES: Record<string, { label: string; color: string }> = {
-  B: { label: 'Ball',            color: '#16a34a' }, // green
-  K: { label: 'Called strike',   color: '#dc2626' }, // red
-  S: { label: 'Swinging strike', color: '#dc2626' }, // red
-  T: { label: 'Foul tip',        color: '#dc2626' }, // red: a strike, like S
-  F: { label: 'Foul',            color: '#d97706' }, // amber
-  H: { label: 'Hit by pitch',    color: '#9333ea' }, // purple
-  P: { label: 'In play',         color: '#2563eb' }, // blue
+//
+// THREE INKS PER CALL, each held to 4.5:1 where it is drawn. One mid-tone for everything measured
+// 1.0 to 2.1:1 in the tooltip (MUI's gray behind red, blue and purple text) and 3.0 to 3.9:1 as a
+// pip on the page in one theme or the other. `light` is the pip on a light card, `dark` the pip on
+// a dark one and every use inside the tooltip, which is a dark surface in both themes (PITCH_TIP).
+const PITCH_CODES: Record<string, { label: string; light: string; dark: string }> = {
+  B: { label: 'Ball',            light: '#166534', dark: '#4ade80' }, // green
+  K: { label: 'Called strike',   light: '#b91c1c', dark: '#f87171' }, // red
+  S: { label: 'Swinging strike', light: '#b91c1c', dark: '#f87171' }, // red
+  T: { label: 'Foul tip',        light: '#b91c1c', dark: '#f87171' }, // red: a strike, like S
+  F: { label: 'Foul',            light: '#92400e', dark: '#fbbf24' }, // amber
+  H: { label: 'Hit by pitch',    light: '#7e22ce', dark: '#d8b4fe' }, // purple
+  P: { label: 'In play',         light: '#1d4ed8', dark: '#93c5fd' }, // blue
 }
+
+/** The pitch tooltip's surface: InfoDot's solid dark, in both themes, rather than MUI's translucent
+ *  gray, which no single set of call colors can clear 4.5:1 on and which lets the page show through
+ *  the zone. The secondary ink is the pitch numbers'. The edge holds 3:1 on the darkest page, where
+ *  the surface alone sits barely lighter than what is behind it. */
+const PITCH_TIP = { bg: '#2a2e35', ink: '#ffffff', muted: '#b4b9c2', edge: '#6b7280' }
 
 function PitchSequence({ seq, calledThirdStrike, tracked }: {
   seq: string
@@ -58,7 +69,7 @@ function PitchSequence({ seq, calledThirdStrike, tracked }: {
 }) {
   const byIndex = new Map((tracked ?? []).map(t => [t.index, t]))
   const pitches = [...seq].map((code, i) => ({
-    code, i, ...(PITCH_CODES[code] ?? { label: code, color: 'inherit' }), tracked: byIndex.get(i + 1),
+    code, i, ...(PITCH_CODES[code] ?? { label: code, light: 'inherit', dark: 'inherit' }), tracked: byIndex.get(i + 1),
   }))
   // The pitch the glyph is about says what it is, so the tooltip explains the mirroring rather
   // than leaving it as a typographic in-joke: every other K in the list reads "Called strike".
@@ -66,13 +77,13 @@ function PitchSequence({ seq, calledThirdStrike, tracked }: {
   if (calledThirdStrike && last?.code === 'K') last.label = 'Called third strike'
   // Where each pitch crossed the plate, numbered as the list is, for an at-bat the radar placed.
   const located = pitches.flatMap(p => p.tracked?.side != null && p.tracked.height != null
-    ? [{ n: p.i + 1, side: p.tracked.side, height: p.tracked.height, color: p.color }] : [])
+    ? [{ n: p.i + 1, side: p.tracked.side, height: p.tracked.height, color: p.dark }] : [])
   const tip = (
     <Box sx={{ py: 0.25 }}>
       {pitches.map(p => (
         <Box key={p.i} sx={{ fontSize: TYPE_SCALE.meta, lineHeight: 1.5, whiteSpace: 'nowrap' }}>
-          <Box component="span" sx={{ color: 'text.disabled', mr: 0.75 }}>{p.i + 1}.</Box>
-          <Box component="span" sx={{ color: p.color, fontWeight: 700 }}>{p.label}</Box>
+          <Box component="span" sx={{ color: PITCH_TIP.muted, mr: 0.75, fontVariantNumeric: 'tabular-nums' }}>{p.i + 1}.</Box>
+          <Box component="span" sx={{ color: p.dark, fontWeight: 700 }}>{p.label}</Box>
           {/* Type and speed after the call, in the order a broadcast reads a pitch. A pitch the radar
               missed has neither, and says nothing rather than a dash per line. */}
           {p.tracked && (p.tracked.type || p.tracked.speed != null) && <PitchReading pitch={p.tracked} />}
@@ -80,13 +91,17 @@ function PitchSequence({ seq, calledThirdStrike, tracked }: {
       ))}
       {located.length > 0 && (
         <Box sx={{ mt: 0.75 }}>
-          <PitchZone pitches={located} label={`Pitch locations, catcher's view: ${located.length} of ${pitches.length}`} />
+          <PitchZone pitches={located} label={`Pitch locations, catcher's view: ${located.length} of ${pitches.length}`}
+            surface={PITCH_TIP.bg} />
         </Box>
       )}
     </Box>
   )
   return (
-    <TapTip title={tip} sx={{
+    <TapTip title={tip} tipSx={{
+      bgcolor: PITCH_TIP.bg, color: PITCH_TIP.ink, px: 1.25, py: 0.75, border: `1px solid ${PITCH_TIP.edge}`,
+      '& .MuiTooltip-arrow': { color: PITCH_TIP.bg },
+    }} sx={{
       display: 'flex', gap: '2px', flexShrink: 0,
       fontFamily: 'monospace', fontSize: TYPE_SCALE.micro, fontWeight: 700, lineHeight: 1.6,
     }}>
@@ -95,7 +110,7 @@ function PitchSequence({ seq, calledThirdStrike, tracked }: {
           // mirrored. Mirroring every K would put the notation on far more pitches than the few that earn
           // it, and a single on 0-2 would read as a strikeout.
           <Box key={p.i} component="span" sx={{
-            color: p.color,
+            color: t => t.palette.mode === 'dark' ? p.dark : p.light,
             ...(calledThirdStrike && p.i === pitches.length - 1 && p.code === 'K'
               && { display: 'inline-block', transform: 'scaleX(-1)' }),
           }}>{p.code}</Box>
