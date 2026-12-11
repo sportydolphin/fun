@@ -234,6 +234,17 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
     }))
   }, [plays, game.away_line, game.home_line, game.status])
 
+  // THE WALK-OFF, which the feed never names: its sentence for a game-ending grand slam is the
+  // same "homered to center field" as any other. A final whose last half is the home team's,
+  // won in that half from level or behind, ended on that half's last scoring play.
+  const walkOffSeq = useMemo(() => {
+    const last = groups[groups.length - 1]
+    if (game.status !== 'final' || !last || !last.key.endsWith('-bottom')) return null
+    if (last.homeTo <= last.awayTo || last.homeTo - last.runs > last.awayTo) return null
+    const scoring = last.plays.filter(p => runsOnPlay(p) > 0)
+    return scoring.length ? scoring[scoring.length - 1].sequence : null
+  }, [groups, game.status])
+
   // ONLY THE PLAYS THAT SCORED, and only the half-innings that had one. A play log is the one
   // surface where "what actually happened" and "everything that happened" are different
   // questions, and the second answer is 80 rows: a reader catching up on a game they missed
@@ -564,7 +575,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                   // Hidden, not absent: `shown` keeps every play of the half so the neighbor
                   // reads below still land on the right row. See the note on that memo.
                   if (g.hidden?.has(i)) return null
-                  const parsed = parsePlay(p.narrative, p.batter_name)
+                  const parsed = parsePlay(p.narrative, p.batter_name, undefined, { walkOff: p.sequence === walkOffSeq })
                   // THE PITCHING CHANGE WE WORKED OUT OURSELVES, drawn where the league wrote one and REPLACING
                   // its sentence rather than sitting beside it. Two lines disagreeing about one change is worse
                   // than either alone, and they would disagree: the league often announces a change as a bare

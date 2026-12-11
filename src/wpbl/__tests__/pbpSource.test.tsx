@@ -95,7 +95,7 @@ describe('a play the league did not account for', () => {
     await openPlays(PLAYS)
     // The mark is a dagger, which is invisible to a screen reader and useless to anybody who
     // cannot see an 8px glyph, so the sentence is in the accessible name beside it.
-    const row = screen.getByText(/singled to ss/).closest('div')!
+    const row = screen.getByText(/singled to shortstop/).closest('div')!
     expect(row.textContent).toMatch(/transcribed by RetroWPBL/i)
     // And not as a bare symbol: the words are in the DOM, not only in a title attribute.
     expect(saidOn(/transcribed by RetroWPBL/i).length).toBeGreaterThan(1)

@@ -302,7 +302,7 @@ describe('the last play', () => {
       narrative: 'Isabella Villareal singled to center field (3-1 BBKB); Sarah Edwards advanced to third.',
     })])
     expect(screen.getByText('Isabella Villareal')).toBeTruthy()
-    expect(screen.getByText(/singled to center field/)).toBeTruthy()
+    expect(screen.getByText(/singled to center/)).toBeTruthy()
     // The count in its own column, and the raw pitch letters gone with the brackets. 3-1 rather
     // than 1-2 only so it cannot collide with a batter's hits-for-at-bats elsewhere on the card.
     expect(screen.getByText('3-1')).toBeTruthy()

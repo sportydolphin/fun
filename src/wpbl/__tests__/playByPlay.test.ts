@@ -13,7 +13,7 @@ describe('parsePlay', () => {
   it('splits the batter, the outcome and the count apart', () => {
     const p = parsePlay('Kelsie Whitmore grounded out to 3b (0-0).', 'Kelsie Whitmore', shorten)
     expect(p.who).toBe('Kelsie Whitmore')
-    expect(p.what).toBe('grounded out to 3b')
+    expect(p.what).toBe('grounded out to third')
     expect(p.count).toBe('0-0')
     expect(p.detail).toBeNull()
   })
@@ -28,10 +28,10 @@ describe('parsePlay', () => {
       "Kylee Lahners reached on a fielder's choice, RBI (0-0); Denae Benites out at second ss to 2b; Elodie Ciamarro scored on an error by 2b, unearned.",
       'Kylee Lahners', shorten)
     expect(p.who).toBe('Kylee Lahners')
-    expect(p.what).toBe("reached on a fielder's choice, RBI")
+    expect(p.what).toBe("reached on a fielder's choice")
     // "unearned" stays: it is the league's own scoring, the only place a reader can see it, and
     // the reason a run on the board is not on the pitcher.
-    expect(p.detail).toBe('Benites out at 2nd, ss to 2b · Ciamarro scored on an error by 2b, unearned')
+    expect(p.detail).toBe('Benites out at 2nd, shortstop to second · Ciamarro scored on an error by the second baseman, unearned')
     expect(p.kind).toBe('play')
   })
 
@@ -39,23 +39,23 @@ describe('parsePlay', () => {
   // only place the by-whom is.
   it('keeps a fielding sequence in a runner clause, punctuated as the aside it is', () => {
     const p = parsePlay('X Y singled (0-0); Madison Willan out at home p to c.', 'X Y', shorten)
-    expect(p.detail).toBe('Madison Willan out at home, p to c')
+    expect(p.detail).toBe('Madison Willan out at home, pitcher to catcher')
   })
 
   // The other spelling of the same fact, which has no "to" for the sequence rule to see.
   it('punctuates the unassisted spelling too', () => {
     const p = parsePlay("A B reached on a fielder's choice (0-0); Keira Izumi out at second 2b unassisted.", 'A B', shorten)
-    expect(p.detail).toBe('Keira Izumi out at 2nd, 2b unassisted')
+    expect(p.detail).toBe('Keira Izumi out at 2nd, second baseman unassisted')
   })
 
   // The feed names a fielder two ways in one game, and the second collided with the base-name
   // shortening to produce "singled to 3rd base", which is not English and was ours.
   it('says a fielder one way, and never turns one into a base', () => {
     const f = (n: string) => parsePlay(n, 'Jua Park', shorten).what
-    expect(f('Jua Park singled to third base (3-1 BBKB).')).toBe('singled to 3b')
-    expect(f('Jua Park singled to second base (2-1 KBB).')).toBe('singled to 2b')
-    expect(f("Jua Park reached on a fielder's choice to shortstop (0-0).")).toBe("reached on a fielder's choice to ss")
-    expect(f('Jua Park singled to pitcher (0-0).')).toBe('singled to p')
+    expect(f('Jua Park singled to third base (3-1 BBKB).')).toBe('singled to third')
+    expect(f('Jua Park singled to second base (2-1 KBB).')).toBe('singled to second')
+    expect(f("Jua Park reached on a fielder's choice to shortstop (0-0).")).toBe("grounded into a fielder's choice to shortstop")
+    expect(f('Jua Park singled to pitcher (0-0).')).toBe('singled to pitcher')
     // The runner's base is still a base.
     expect(parsePlay('Kylee Lahners advanced to third on a wild pitch.', null, shorten).what)
       .toBe('Kylee Lahners advanced to 3rd on a wild pitch')
@@ -107,9 +107,9 @@ describe('parsePlay', () => {
   it('gives a dropped foul ball to the fielder who dropped it', () => {
     const p = parsePlay('Ashton Lansdell Dropped foul ball, E3 (0-0).', 'Ashton Lansdell', shorten)
     expect(p.who).toBeNull()
-    expect(p.what).toBe('Foul ball dropped by 1b')
+    expect(p.what).toBe('Foul ball dropped by the first baseman')
     expect(parsePlay('Lexi Hastings Dropped foul ball, E2 (0-0).', 'Lexi Hastings', shorten).what)
-      .toBe('Foul ball dropped by c')
+      .toBe('Foul ball dropped by the catcher')
   })
 
   // One clause in the season, on a two-RBI double where the feed lost the second runner's verb.
@@ -124,7 +124,7 @@ describe('parsePlay', () => {
   // sequence rule cannot see it.
   it('punctuates a double play turned by one fielder', () => {
     expect(parsePlay('Kelsie Whitmore lined into double play 2b (1-0 B).', 'Kelsie Whitmore', shorten).what)
-      .toBe('lined into double play, 2b')
+      .toBe('lined into a double play, second baseman unassisted')
   })
 
   // The guard that keeps the two rules above off real plays: every one of them has a lowercase
@@ -144,15 +144,15 @@ describe('parsePlay', () => {
     const p = parsePlay(
       'Skylar Kaplan grounded into double play ss to 2b to 1b (1-0 B); Kelsie Whitmore out on the play.',
       'Skylar Kaplan', shorten)
-    expect(p.what).toBe('grounded into double play, ss to 2b to 1b')
+    expect(p.what).toBe('grounded into a double play, shortstop to second to first')
     expect(p.detail).toBe('Kelsie Whitmore out on the play')
   })
 
   it('keeps it on the two-fielder kind too, and on a triple play the league has yet to turn', () => {
     expect(parsePlay('Kate Blunt lined into double play 2b to ss (1-1 KB).', 'Kate Blunt', shorten).what)
-      .toBe('lined into double play, 2b to ss')
+      .toBe('lined into a double play, second to shortstop')
     expect(parsePlay('X Y grounded into triple play 3b to 2b to 1b (0-0).', 'X Y', shorten).what)
-      .toBe('grounded into triple play, 3b to 2b to 1b')
+      .toBe('grounded into a triple play, third to second to first')
   })
 
   // Three spellings in the feed, and the old rule caught one of them, so the same game printed
@@ -160,24 +160,78 @@ describe('parsePlay', () => {
   it('names the position on every spelling of an error', () => {
     const err = (n: string) => parsePlay(n, 'Andreanne Leblanc', shorten).what
     expect(err('Andreanne Leblanc reached first on an error by 3b (1-1 KB).'))
-      .toBe('reached first on an error by 3b')
+      .toBe('reached on an error by the third baseman')
     expect(err('Andreanne Leblanc reached first on a throwing error by 1b (1-1 BF).'))
-      .toBe('reached first on a throwing error by 1b')
+      .toBe('reached on a throwing error by the first baseman')
     expect(err('Andreanne Leblanc reached first on a fielding error by ss (0-2 SK).'))
-      .toBe('reached first on a fielding error by ss')
+      .toBe('reached on a fielding error by the shortstop')
   })
 
-  it('keeps "out to ss" in the outcome: that is not a fielding sequence', () => {
+  it('keeps "out to shortstop" in the outcome: that is not a fielding sequence', () => {
     expect(parsePlay('Claire Eccles lined out to ss (1-2 KFB).', 'Claire Eccles', shorten).what)
-      .toBe('lined out to ss')
+      .toBe('lined out to shortstop')
   })
 
   it('shortens the long multi-runner case to something readable', () => {
     const p = parsePlay(
       'Denver Bryant doubled to right field, advanced to third on an error by 2b, 2 RBI (1-0 B); Hyeonah Kim scored; Alli Schroder scored, unearned; Ticara Geldenhuis scored, unearned.',
       'Denver Bryant', shorten)
-    expect(p.what).toBe('doubled to right field, advanced to 3rd on an error by 2b, 2 RBI')
-    expect(p.detail).toBe('Kim scored · Schroder scored, unearned · Geldenhuis scored, unearned')
+    expect(p.what).toBe('doubled to right, advanced to 3rd on an error by the second baseman')
+    expect(p.detail).toBe('Kim scored · Schroder and Geldenhuis scored, unearned')
+  })
+
+  // The wording MLB and ESPN use for the same plays: the outcome, where the ball went, then who
+  // scored. RBI and the scorer's tags leave the sentence; the counts are read from the raw text.
+  describe('wording', () => {
+    const LEBLANC = 'Andreanne Leblanc homered to center field, unearned, 4 RBI (3-2 BBKBK); Joely Leguizamon scored, unearned; Kelsie Whitmore scored, unearned; Samantha Gutierrez scored, unearned.'
+
+    it('names a grand slam, and says the unearned runs once', () => {
+      const p = parsePlay(LEBLANC, 'Andreanne Leblanc', shorten)
+      expect(p.what).toBe('hit a grand slam to center')
+      expect(p.detail).toBe('Joely Leguizamon, Kelsie Whitmore and Samantha Gutierrez scored · all 4 runs unearned')
+    })
+
+    it('names a walk-off when the caller says the play ended the game', () => {
+      expect(parsePlay(LEBLANC, 'Andreanne Leblanc', shorten, { walkOff: true }).what)
+        .toBe('hit a walk-off grand slam to center')
+      const w = (n: string) => parsePlay(n, 'Jua Park', shorten, { walkOff: true }).what
+      expect(w('Jua Park singled to left field, RBI (0-0); Kate Blunt scored.')).toBe('hit a walk-off single to left')
+      expect(w('Jua Park homered to left center, RBI (0-0).')).toBe('hit a walk-off home run to left center')
+      expect(w('Jua Park walked, RBI (3-0 BBBB); Kate Blunt scored.')).toBe('drew a walk-off walk')
+      expect(w('Jua Park reached first on an error by ss, RBI (0-0); Kate Blunt scored, unearned.'))
+        .toBe('reached on an error by the shortstop to win the game')
+    })
+
+    it('keeps an unearned solo home run, which has no runner to tag', () => {
+      const p = parsePlay('Jua Park homered to left field, unearned, RBI (0-0).', 'Jua Park', shorten)
+      expect(p.what).toBe('homered to left')
+      expect(p.detail).toBe('unearned run')
+    })
+
+    it('reads the scorer\'s tags as words', () => {
+      const f = (n: string) => parsePlay(n, 'Jua Park', shorten).what
+      expect(f('Jua Park flied out to lf, sacrifice fly, RBI (0-0); Kate Blunt scored.')).toBe('hit a sacrifice fly to left')
+      expect(f('Jua Park grounded out to p, SAC, bunt (0-0); Kate Blunt advanced to second.')).toBe('sacrificed to pitcher')
+      expect(f('Jua Park singled to pitcher, bunt (0-0).')).toBe('bunted for a single to pitcher')
+      expect(f('Jua Park doubled to left center, ground-rule (0-0).')).toBe('hit a ground-rule double to left center')
+      expect(f('Jua Park infield fly to 2b (0-0).')).toBe('popped out to second on an infield fly')
+      expect(f('Jua Park popped up to ss (0-0).')).toBe('popped out to shortstop')
+      expect(f('Jua Park flied out to cf to left center (0-0).')).toBe('flied out to left center')
+      expect(f('Jua Park grounded out to 1b unassisted (0-0).')).toBe('grounded out to first')
+      expect(f('Jua Park out at first 1b to p (0-0).')).toBe('grounded out, first to pitcher')
+      expect(f('Jua Park doubled down the lf line (0-0).')).toBe('doubled down the left field line')
+      expect(f('Jua Park struck out swinging, reached first on a wild pitch (0-0).')).toBe('struck out swinging, reached on a wild pitch')
+    })
+
+    it('names an outfielder in a throw as a fielder, not a direction', () => {
+      expect(parsePlay('Jua Park singled to right field, out at second rf to ss (0-0).', 'Jua Park', shorten).what)
+        .toBe('singled to right, out at 2nd, right fielder to shortstop')
+    })
+
+    it('groups the earned and the unearned runners apart when a play has both', () => {
+      expect(parsePlay('Jua Park singled to right field, 2 RBI (0-0); Kate Blunt scored; Hyeonah Kim scored, unearned.', 'Jua Park', shorten).detail)
+        .toBe('Kate Blunt scored · Kim scored, unearned')
+    })
   })
 
   it('leaves a runner-only play unattributed rather than guessing a batter', () => {
