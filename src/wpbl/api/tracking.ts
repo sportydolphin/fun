@@ -4,7 +4,7 @@ import { rosterSpeller } from '../feedNames'
 import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import type {
-  WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackHighlight, WpblTrackingBoardRows,
+  WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
 } from '../types'
 import {
   safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull,
@@ -74,10 +74,11 @@ export function fetchWpblTrackedGameCount(): Promise<number | null> {
 
 // ─── The season board ─────────────────────────────────────────────────────────
 
-// Three views, each one row per group rather than per pitch. On the 2026 rows they are 16 KB where
+// Four views, each one row per group rather than per pitch. On the 2026 rows they are 16 KB where
 // the rows were 277 KB, and they grow with games and pitchers rather than with pitches.
 const BOARD_GAMES = 'game_id,season,pitches,batted'
-const BOARD_PITCHERS = 'game_id,season,pitcher_id,pitcher_name,pitches,velo_sum,velo_max,spins,spin_sum,spin_max'
+const BOARD_PITCHERS = 'game_id,season,pitcher_id,pitcher_name,pitches,velo_sum,velo_max,spins,spin_sum,spin_max,fastballs,fb_velo_sum'
+const BOARD_BATTERS = 'game_id,season,batter_id,batter_name,balls,exit_sum,exit_max'
 const BOARD_HIGHLIGHTS = 'activity_id,game_id,season,pitcher_id,pitcher_name,batter_id,batter_name,' +
   'release_speed,pitch_type,exit_speed,launch_angle,distance,hit_type'
 
@@ -114,10 +115,12 @@ export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrac
   const held = boardCache.get(key)
   if (isFreshSlow(held ?? null)) return Promise.resolve(held!.data)
   return once(`trackingBoard:${key}`, async () => {
-    const [games, pitchers, highlights, spell] = await Promise.all([
+    const [games, pitchers, batters, highlights, spell] = await Promise.all([
       readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracked_games', BOARD_GAMES, ['game_id'], season),
       readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracking_pitchers', BOARD_PITCHERS,
         ['game_id', 'pitcher_id', 'pitcher_name'], season),
+      readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracking_batters', BOARD_BATTERS,
+        ['game_id', 'batter_id', 'batter_name'], season),
       readView<Record<string, unknown>>('fetchWpblTrackingBoard', 'wpbl_tracking_highlights', BOARD_HIGHLIGHTS,
         ['activity_id'], season),
       trackSpeller(),
@@ -134,6 +137,12 @@ export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrac
         pitches: numOrNull(d.pitches) ?? 0,
         velo_sum: numOrNull(d.velo_sum) ?? 0, velo_max: numOrNull(d.velo_max) ?? 0,
         spins: numOrNull(d.spins) ?? 0, spin_sum: numOrNull(d.spin_sum), spin_max: numOrNull(d.spin_max),
+        fastballs: numOrNull(d.fastballs) ?? 0, fb_velo_sum: numOrNull(d.fb_velo_sum),
+      })),
+      batters: batters.map((d): WpblTrackBatter => ({
+        game_id: String(d.game_id), season: Number(d.season),
+        batter_id: str(d.batter_id), batter_name: spell(str(d.batter_name)),
+        balls: numOrNull(d.balls) ?? 0, exit_sum: numOrNull(d.exit_sum) ?? 0, exit_max: numOrNull(d.exit_max) ?? 0,
       })),
       highlights: highlights.map((d): WpblTrackHighlight => ({
         activity_id: String(d.activity_id), game_id: String(d.game_id), season: Number(d.season),
@@ -213,6 +222,8 @@ export interface WpblPitchLoc {
   release_speed: number | null
   side: number | null
   height: number | null
+  spin: number | null               // trustedSpin: a doubled reading is null
+  hbreak: number | null             // inches; + toward third base, so arm side for a right-hander
 }
 
 // Every tracked pitch thrown by one pitcher. Empty for non-pitchers and for players the feed has
@@ -227,7 +238,8 @@ export interface WpblPitchLoc {
 async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]> {
   const ids = idsKey ? idsKey.split(',') : []
   if (ids.length === 0) return []
-  const SELECT = 'game_id,release_speed,pitch_type,side:raw->>plate_location_side,height:plate_location_height'
+  const SELECT = 'game_id,release_speed,pitch_type,spin_rate_rpm,side:raw->>plate_location_side,height:plate_location_height,' +
+    'hbreak:raw->>horizontal_break'
   const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblPitcherLocations', (from, to) =>
     supabase.from('wpbl_pitch_tracking').select(SELECT)
       .eq('kind', 'pitch').in('pitcher_id', ids)
@@ -242,5 +254,7 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
     release_speed: numOrNull(d.release_speed),
     side: numOrNull(d.side),
     height: numOrNull(d.height),
+    spin: trustedSpin(numOrNull(d.spin_rate_rpm)),
+    hbreak: numOrNull(d.hbreak),
   }))
 }

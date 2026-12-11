@@ -631,6 +631,20 @@ export interface WpblTrackPitcher {
   spins: number                     // pitches with a spin reading; the sum and max are over these
   spin_sum: number | null
   spin_max: number | null
+  fastballs: number                 // the pitches pitchTypeKey calls a fastball (migration 20261211024617)
+  fb_velo_sum: number | null
+}
+
+/** One batter's tracked balls in play in one game, summed (`wpbl_tracking_batters`): balls with an
+ *  exit velocity the radar did not misread. */
+export interface WpblTrackBatter {
+  game_id: string
+  season: number
+  batter_id: string | null
+  batter_name: string | null
+  balls: number
+  exit_sum: number
+  exit_max: number
 }
 
 /** A row the board lists by itself (`wpbl_tracking_highlights`): among the 12 fastest pitches,
@@ -654,6 +668,7 @@ export interface WpblTrackHighlight {
 export interface WpblTrackingBoardRows {
   games: WpblTrackedGame[]
   pitchers: WpblTrackPitcher[]
+  batters: WpblTrackBatter[]
   highlights: WpblTrackHighlight[]
 }
 

@@ -72,6 +72,7 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   // change exactly when it does and take its policy.
   wpbl_tracked_games: 'live',
   wpbl_tracking_pitchers: 'live',
+  wpbl_tracking_batters: 'live',
   wpbl_tracking_highlights: 'live',
   wpbl_pitching_usage: 'live',
   wpbl_lineup_history: 'live',

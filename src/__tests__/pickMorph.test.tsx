@@ -45,15 +45,29 @@ function row() {
   return el
 }
 
+// A pick's give-up timer, left running by a test on real timers, fired after the file's jsdom was
+// torn down and set React state with no `window`: every test passed and the run still failed on the
+// unhandled "window is not defined" (main, Dec 11, 2026). Each test's timers are cleared at its end.
+const realSetTimeout = window.setTimeout
+const pending = new Set<number>()
+
 beforeEach(() => {
   doc.startViewTransition = () => { throw new Error('no view transitions here') }
   gate = newGate()
+  vi.spyOn(window, 'setTimeout').mockImplementation(((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+    const id = realSetTimeout(fn, ms, ...args)
+    pending.add(id)
+    return id
+  }) as typeof window.setTimeout)
 })
 afterEach(() => {
   delete doc.startViewTransition
   localStorage.clear()
   document.documentElement.removeAttribute('data-reduce-motion')
   vi.useRealTimers()
+  for (const id of pending) window.clearTimeout(id)
+  pending.clear()
+  vi.restoreAllMocks()
   document.body.innerHTML = ''
 })
 

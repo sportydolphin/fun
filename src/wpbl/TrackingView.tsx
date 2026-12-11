@@ -10,7 +10,7 @@ import { aggregateTracking } from './tracking'
 import { seasonClubs, withSeasonClubs } from './stats'
 import type { WpblBattingLine } from './types'
 import { countsInStandings, seasonOf, type WpblDatedSeasonGame } from './season'
-import type { TrackingBoard, VeloLeader, SpinLeader, BattedBall } from './tracking'
+import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall } from './tracking'
 
 type TrackingRows = {
   track: Parameters<typeof aggregateTracking>[0]
@@ -18,7 +18,8 @@ type TrackingRows = {
   pitching: Parameters<typeof aggregateTracking>[2]
   batting: WpblBattingLine[]
 }
-import { WPBL_ACCENT } from './constants'
+import { WPBL_ACCENT, wpblAccentFg } from './constants'
+import { useDark } from '../ui/useDark'
 import { SectionCard, LeaderRow, leaderPlaces, CARD_BORDER, chromePx } from './ui'
 import { useUnits } from '../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../lib/units'
@@ -94,7 +95,10 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
       // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
       // roster's, which is where they are now and moves in the offseason.
       const players = withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), pitching, rows.players))
-      const track = { games: cut(rows.track.games), pitchers: cut(rows.track.pitchers), highlights: cut(rows.track.highlights) }
+      const track = {
+        games: cut(rows.track.games), pitchers: cut(rows.track.pitchers),
+        batters: cut(rows.track.batters), highlights: cut(rows.track.highlights),
+      }
       return aggregateTracking(track, players, pitching, games)
     },
     [rows, games, cut])
@@ -131,6 +135,10 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   [games, season])
 
   const accent = WPBL_ACCENT
+  // Text in the accent takes its foreground step: the raw accent is 2.4:1 on the light page, which
+  // the sweep caught on every value and rank here once it covered the board (Dec 2026). The raw
+  // one stays for the coverage strip's border and wash, where it is ornament, not ink.
+  const fg = wpblAccentFg(useDark())
   const { units } = useUnits()
   const bests = useMemo(() => {
     if (!board) return []
@@ -157,37 +165,38 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {/* Coverage note: pinned to the top, restated whenever the tracked-game count changes, and
-          "Partial" only while the radar covers fewer games than the season has finished.
-          A label and a count, with the why behind the info dot (house rule, Oct 21, 2026: labels,
-          not narration). It was a paragraph in first person until then. */}
-      <Box sx={{
-        display: 'flex', alignItems: 'center', gap: 1.25, p: 1.5, borderRadius: 2,
+      {/* Coverage note: a label and a count, with the why behind the info dot (house rule, Oct 21,
+          2026: labels, not narration). A highlighted strip while the radar covers only part of the
+          season, since that changes how every list below reads; a plain line once it covers every
+          game (Dec 2026), when it is a caption and not a warning. */}
+      <Box sx={whole ? { display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' } : {
+        display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', p: 1.5, borderRadius: 2,
         border: '1px solid', borderColor: edge(accent),
         background: `linear-gradient(135deg, ${accent}26 0%, ${accent}0d 70%)`,
       }}>
-        <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: accent }}>
-            {whole ? 'Tracking data' : 'Partial tracking data'}
+        {!whole && (
+          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: fg }}>
+            Partial tracking data
           </Typography>
-          <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>
-            {whole || finals == null ? board.gameCount : `${board.gameCount} of ${finals}`} {(whole || finals == null ? board.gameCount : finals) === 1 ? 'game' : 'games'}
-          </Typography>
-          <InfoDot text={[
-            whole
-              ? "Tracking from the league's in-park radar, for every regular-season game."
-              : "Tracking from the league's in-park radar, for the games the league has published so far.",
-            'The radar cannot follow a ball out of the field, so home runs often have no distance or exit velocity and do not rank here.',
-            'Readings the radar got wrong are left out: a spin rate read at twice its true rate, or a ball driven into the ground read as the hardest hit.',
-            'Some pitches carry no pitcher when the feed omits the name.',
-          ]} />
-        </Box>
+        )}
+        <Typography sx={{ fontSize: whole ? TYPE_SCALE.meta : TYPE_SCALE.body, color: 'text.secondary' }}>
+          {whole ? `Tracking data · ${board.gameCount} ${board.gameCount === 1 ? 'game' : 'games'}`
+            : `${finals == null ? board.gameCount : `${board.gameCount} of ${finals}`} ${(finals ?? board.gameCount) === 1 ? 'game' : 'games'}`}
+        </Typography>
+        <InfoDot text={[
+          whole
+            ? "Tracking from the league's in-park radar, for every regular-season game."
+            : "Tracking from the league's in-park radar, for the games the league has published so far.",
+          'The radar cannot follow a ball out of the field, so home runs often have no distance or exit velocity and do not rank here.',
+          'Readings the radar got wrong are left out: a spin rate read at twice its true rate, or a ball driven into the ground read as the hardest hit.',
+          'Some pitches carry no pitcher when the feed omits the name.',
+        ]} />
       </Box>
 
       {/* League bests */}
       {bests.length > 0 && (
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          {bests.map(t => <BestTile key={t.label} {...t} accent={accent} />)}
+          {bests.map(t => <BestTile key={t.label} {...t} accent={fg} />)}
         </Box>
       )}
 
@@ -200,9 +209,21 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
               ? <EmptyState title="No velocity data" />
               : board.veloLeaders.slice(0, 10).map((l: VeloLeader, i, top) => (
                   <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => fmtSpeed(x.maxVelo, units)))[i]} player={l.player} name={l.name} teamId={l.teamId}
-                    value={fmtSpeed(l.maxVelo, units)} unit={speedUnit(units)} sub={`avg ${fmtSpeed(l.avgVelo, units)} · ${l.count} pitches`} accent={accent} onOpen={openPlayer} />
+                    value={fmtSpeed(l.maxVelo, units)} unit={speedUnit(units)} sub={`avg ${fmtSpeed(l.avgVelo, units)} · ${l.count} pitches`} accent={fg} onOpen={openPlayer} />
                 ))}
           </SectionCard>
+
+          {board.fastballLeaders.length > 0 && (
+            <SectionCard bare title="Fastball velocity" titleAdornment={<InfoDot text={[
+              "Each pitcher's average fastball velocity on tracked pitches.",
+              `Minimum ${board.minPitches} tracked fastballs.`,
+            ]} />}>
+              {board.fastballLeaders.slice(0, 8).map((l: FastballLeader, i, top) => (
+                <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => fmtSpeed(x.avgFb, units)))[i]} player={l.player} name={l.name} teamId={l.teamId}
+                  value={fmtSpeed(l.avgFb, units)} unit={speedUnit(units)} sub={`${l.count} fastballs`} accent={fg} onOpen={openPlayer} />
+              ))}
+            </SectionCard>
+          )}
 
           {board.spinLeaders.length > 0 && (
             <SectionCard bare title="Most spin" titleAdornment={<InfoDot text={[
@@ -211,7 +232,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
             ]} />}>
               {board.spinLeaders.slice(0, 8).map((l: SpinLeader, i, top) => (
                 <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => String(Math.round(x.avgSpin))))[i]} player={l.player} name={l.name} teamId={l.teamId}
-                  value={String(Math.round(l.avgSpin))} unit="rpm" sub={`max ${Math.round(l.maxSpin)} · ${l.count} pitches`} accent={accent} onOpen={openPlayer} />
+                  value={String(Math.round(l.avgSpin))} unit="rpm" sub={`max ${Math.round(l.maxSpin)} · ${l.count} pitches`} accent={fg} onOpen={openPlayer} />
               ))}
             </SectionCard>
           )}
@@ -227,10 +248,22 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
               ]} />}>
                 {board.hardestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                   <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtSpeed(x.exit ?? 0, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}
-                    value={fmtSpeed(b.exit ?? 0, units)} unit={speedUnit(units)} accent={accent} onOpen={openPlayer}
+                    value={fmtSpeed(b.exit ?? 0, units)} unit={speedUnit(units)} accent={fg} onOpen={openPlayer}
                     sub={[b.hitType, b.distance != null ? `${fmtDistance(b.distance, units)} ${distanceUnit(units)}` : null].filter(Boolean).join(' · ') || undefined} />
                 ))}
               </SectionCard>
+
+              {board.exitLeaders.length > 0 && (
+                <SectionCard bare title="Average exit velocity" titleAdornment={<InfoDot text={[
+                  "Each batter's average exit velocity on tracked balls in play.",
+                  `Minimum ${board.minBalls} tracked balls in play.`,
+                ]} />}>
+                  {board.exitLeaders.slice(0, 8).map((l: ExitLeader, i, top) => (
+                    <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => fmtSpeed(x.avgExit, units)))[i]} player={l.player} name={l.name} teamId={l.teamId}
+                      value={fmtSpeed(l.avgExit, units)} unit={speedUnit(units)} sub={`max ${fmtSpeed(l.maxExit, units)} · ${l.count} balls`} accent={fg} onOpen={openPlayer} />
+                  ))}
+                </SectionCard>
+              )}
 
               {board.longestHits.length > 0 && (
                 <SectionCard bare title="Longest tracked hits" titleAdornment={<InfoDot text={[
@@ -239,7 +272,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
                 ]} />}>
                   {board.longestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                     <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtDistance(x.distance!, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}
-                      value={fmtDistance(b.distance!, units)} unit={distanceUnit(units)} accent={accent} onOpen={openPlayer}
+                      value={fmtDistance(b.distance!, units)} unit={distanceUnit(units)} accent={fg} onOpen={openPlayer}
                       sub={[b.hitType, b.exit != null ? `${fmtSpeed(b.exit, units)} ${speedUnit(units)} EV` : null].filter(Boolean).join(' · ') || undefined} />
                   ))}
                 </SectionCard>

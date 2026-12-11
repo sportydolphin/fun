@@ -213,6 +213,9 @@ const DEFAULT_ROUTES = [
   '/wpbl/stats?board=charts', '/wpbl/stats?board=charts&side=pitching',
   // The draft-pick scatter, which printed every label at 6px on a phone until Oct 2026.
   '/wpbl/stats?board=draft', '/wpbl/stats?board=umpires',
+  // The radar boards, both sides, once every 2026 game carried tracking (Dec 2026): until then
+  // nothing guarded them, and three of their reads had no answer in the fixture.
+  '/wpbl/stats?board=tracked', '/wpbl/stats?board=tracked&side=hitting',
   // The Players board on a side with Qualified, its widest control row, which wrapped at every
   // desktop width once Overall joined it (Nov 9, 2026). Its [data-one-row] check runs here.
   '/wpbl/stats?board=players&side=hitting',
@@ -1199,8 +1202,17 @@ async function runBehavior(browser, { route, steps }) {
         await page.waitForTimeout(500)
         now = await state()
       }
-      const lost = set.controls.filter(c => !now.controls.includes(c))
-      const gained = now.controls.filter(c => !set.controls.includes(c))
+      // A SELECT ON SCREEN IN ONE READ AND FOLDED AWAY IN THE OTHER is the row's fit, not the
+      // board's state: at 1440 on CI's fonts the Players row sits at the edge of folding its Team
+      // and Position selects into the Filters sheet, and a return by Back drew them inline after a
+      // fresh load had folded them, at the same address with the same team (Dec 11, 2026). A
+      // select on screen both times must agree, and any change of address is still a finding.
+      const selectName = c => (c.includes('=') ? c.slice(0, c.indexOf('=')) : null)
+      const namesIn = cs => new Set(cs.map(selectName).filter(n => n != null))
+      const setNames = namesIn(set.controls), nowNames = namesIn(now.controls)
+      const folded = (c, other) => now.url === set.url && selectName(c) != null && !other.has(selectName(c))
+      const lost = set.controls.filter(c => !now.controls.includes(c) && !folded(c, nowNames))
+      const gained = now.controls.filter(c => !set.controls.includes(c) && !folded(c, setNames))
       if (lost.length || gained.length) {
         lines.push(`  ${label}: lost ${lost.map(c => `"${c}"`).join(', ') || 'nothing'}; now ${gained.map(c => `"${c}"`).join(', ') || 'nothing new'}`)
         lines.push(`    address ${set.url} became ${now.url}`)
@@ -1292,10 +1304,20 @@ async function runNav(browser, { section, label, team, width, height, phone }) {
     for (let t = 0; t < 20 && (await page.evaluate(probeLoading, LOADING_SELECTOR)).length; t++) await page.waitForTimeout(500)
     await settle(page, 400)
   }
+  // Home drawn before the scroll, and the scroll asked again for up to 5s. Taken 600ms after the
+  // load, MLB's Home was sometimes still a screen tall on a slow runner, so "did not scroll" failed
+  // a different tab-bar case on each of three runs in a row (Dec 11, 2026) while the page, drawn,
+  // is 2,400px.
   const scrollDown = async page => {
-    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
-    await page.waitForTimeout(300)
-    return page.evaluate(() => scrollY)
+    await loaded(page)
+    for (let t = 0; t < 10; t++) {
+      await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
+      await page.waitForTimeout(300)
+      const y = await page.evaluate(() => scrollY)
+      if (y > 0) return y
+      await page.waitForTimeout(200)
+    }
+    return 0
   }
   const run = async (name, route, body) => {
     const { ctx, page } = await open(route)
@@ -1987,13 +2009,20 @@ async function hasRing(page, rect) {
     height: Math.min(vp.height, rect.y + rect.height + pad) - Math.max(0, rect.y - pad),
   }
   if (clip.width < 2 || clip.height < 2) return true
-  const focused = await page.screenshot({ clip, animations: 'disabled' })
   const handle = await page.evaluateHandle(() => document.activeElement)
-  await page.evaluate(el => el.blur(), handle)
-  const blurred = await page.screenshot({ clip, animations: 'disabled' })
-  // Back to where it was, as a keyboard focus, so :focus-visible and the next Tab start from it.
-  await page.evaluate(el => el.focus({ focusVisible: true, preventScroll: true }), handle)
-  return !focused.equals(blurred)
+  // Asked twice before it is a finding. A frame shot before the ring painted matches the blurred
+  // one: the toolbar's Search and Account buttons "lost" their rings on one CI run at 640px and
+  // had them on every other (Dec 11, 2026). A ring that is really missing is missing both times.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) await page.waitForTimeout(250)
+    const focused = await page.screenshot({ clip, animations: 'disabled' })
+    await page.evaluate(el => el.blur(), handle)
+    const blurred = await page.screenshot({ clip, animations: 'disabled' })
+    // Back to where it was, as a keyboard focus, so :focus-visible and the next Tab start from it.
+    await page.evaluate(el => el.focus({ focusVisible: true, preventScroll: true }), handle)
+    if (!focused.equals(blurred)) return true
+  }
+  return false
 }
 
 async function runKeyboard(browser, route, width) {

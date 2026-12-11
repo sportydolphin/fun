@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.344.3',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Tracking: season averages',
+        full:  "The Tracking board ranks pitchers by average fastball velocity and batters by average exit velocity, each over a minimum of tracked pitches or balls in play, beside the single fastest pitches and hardest hits. Once every game is tracked, the board's coverage note is a plain line.",
+      },
+      {
+        short: 'Pitch types on pitcher pages',
+        full:  "A pitcher's page lists each pitch type with how often it was thrown, its average velocity and spin, and its sideways break toward the arm or glove side.",
+      },
+      {
+        short: 'Pitch locations: a clearer chart',
+        full:  "The pitch location chart on a pitcher's page keeps true proportions, with the strike zone at this league's height. Pitches far off the plate are counted under the chart instead of piled on its edge, pitch names are written in full, the colors can be told apart by colorblind readers, and a pitch type needs 10 pitches for its own small chart.",
+      },
+      {
+        short: 'Pitch data: first hit, last pitches',
+        full:  "On a game's Pitch Data tab the first hit shows its inning with the batter's full name under it, and a finished game's pitch list is labeled as its last pitches rather than recent ones.",
+      },
+    ],
+  },
+  {
     version: '1.344.2',
     date:    '2026-12-11',
     changes: [

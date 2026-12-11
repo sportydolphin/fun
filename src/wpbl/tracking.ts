@@ -1,5 +1,5 @@
 import { regularSeasonLines, type WpblSeasonGame } from './season'
-import { pitchTypeKey } from './trackingReadings'
+import { pitchTypeKey, pitchTypeLabel } from './trackingReadings'
 import type { WpblTrackingBoardRows, WpblTrackHighlight, WpblPlayer, WpblPitchingLine } from './types'
 
 // Season-wide aggregation of the feed's TrackMan tracking into velocity / spin / batted-ball
@@ -41,7 +41,7 @@ const namesMatch = (a: string, b: string): boolean => {
 // ("LineDrive" → "Line Drive").
 export function prettyType(t: string | null): string | null {
   const k = pitchTypeKey(t)
-  return k && k.replace(/([a-z])([A-Z])/g, '$1 $2')
+  return k && pitchTypeLabel(k)
 }
 
 // ── Is there enough tracking to show? ────────────────────────────────────────────
@@ -80,8 +80,20 @@ export function trackedMinPitches(trackedGames: number): number {
   return Math.max(TRACKED_MIN_PITCHES_FLOOR, Math.round(TRACKED_PITCHES_PER_GAME * trackedGames))
 }
 
+// The same idea for a batter's average exit velocity: one tracked ball in play a game, 30 over 2026's
+// regular season, which 41 of its 74 tracked batters reach. A regular puts two or three a game in play.
+export const TRACKED_BALLS_PER_GAME = 1
+export const TRACKED_MIN_BALLS_FLOOR = 10
+
+/** The fewest tracked balls in play a batter's average exit velocity needs to rank. */
+export function trackedMinBalls(trackedGames: number): number {
+  return Math.max(TRACKED_MIN_BALLS_FLOOR, Math.round(TRACKED_BALLS_PER_GAME * trackedGames))
+}
+
 export interface VeloLeader { player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }
 export interface SpinLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgSpin: number; maxSpin: number; count: number }
+export interface FastballLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgFb: number; count: number }
+export interface ExitLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgExit: number; maxExit: number; count: number }
 export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string }
 export interface BattedBall { player: WpblPlayer | null; name: string; teamId: string | null; exit: number | null; distance: number | null; launch: number | null; hitType: string | null; gameId: string }
 
@@ -91,13 +103,19 @@ export interface TrackingBoard {
   gameCount: number              // distinct games with any tracking data (drives the coverage note)
   veloLeaders: VeloLeader[]      // pitchers ranked by their hardest pitch
   spinLeaders: SpinLeader[]      // pitchers ranked by average spin, at least `minPitches` of it
+  fastballLeaders: FastballLeader[] // pitchers ranked by average fastball, at least `minPitches` fastballs
+  exitLeaders: ExitLeader[]      // batters ranked by average exit velocity, at least `minBalls` balls
   minPitches: number             // the floor for an average to rank (trackedMinPitches)
+  minBalls: number               // the floor for a batter's average (trackedMinBalls)
   fastestPitches: PitchHit[]     // the single fastest pitches in the league
   hardestHits: BattedBall[]      // batted balls ranked by exit velocity
   longestHits: BattedBall[]      // batted balls ranked by distance
 }
 
-const EMPTY: TrackingBoard = { pitchCount: 0, hitCount: 0, gameCount: 0, veloLeaders: [], spinLeaders: [], minPitches: 0, fastestPitches: [], hardestHits: [], longestHits: [] }
+const EMPTY: TrackingBoard = {
+  pitchCount: 0, hitCount: 0, gameCount: 0, veloLeaders: [], spinLeaders: [], fastballLeaders: [], exitLeaders: [],
+  minPitches: 0, minBalls: 0, fastestPitches: [], hardestHits: [], longestHits: [],
+}
 
 /**
  * `games` IS REQUIRED, for the reason `sumBatting` and friends take it (see season.ts). These
@@ -117,6 +135,7 @@ export function aggregateTracking(
   const tracked = regularSeasonLines(data.games, games)
   const groups = regularSeasonLines(data.pitchers, games)
   const highlights = regularSeasonLines(data.highlights, games)
+  const batterGroups = regularSeasonLines(data.batters, games)
   // The box lines are the per-game "unnamed starter" rescue below, so they have to be cut to
   // the same set of games or the rescue can reach into a postseason box score.
   pitching = regularSeasonLines(pitching, games)
@@ -174,11 +193,12 @@ export function aggregateTracking(
   for (const a of groupAtt) if (!a.pid) a.pid = rescued.get(a.g.game_id) ?? null
 
   // ── Per-pitcher velo / spin aggregates ──
-  const agg = new Map<string, { n: number; veloSum: number; veloMax: number; spins: number; spinSum: number; spinMax: number }>()
+  const agg = new Map<string, { n: number; veloSum: number; veloMax: number; spins: number; spinSum: number; spinMax: number; fb: number; fbSum: number }>()
   for (const { g, pid } of groupAtt) {
     if (!pid) continue
-    const a = agg.get(pid) ?? { n: 0, veloSum: 0, veloMax: 0, spins: 0, spinSum: 0, spinMax: 0 }
+    const a = agg.get(pid) ?? { n: 0, veloSum: 0, veloMax: 0, spins: 0, spinSum: 0, spinMax: 0, fb: 0, fbSum: 0 }
     a.n += g.pitches; a.veloSum += g.velo_sum; a.veloMax = Math.max(a.veloMax, g.velo_max)
+    if (g.fastballs > 0) { a.fb += g.fastballs; a.fbSum += g.fb_velo_sum ?? 0 }
     if (g.spins > 0) { a.spins += g.spins; a.spinSum += g.spin_sum ?? 0; a.spinMax = Math.max(a.spinMax, g.spin_max ?? 0) }
     agg.set(pid, a)
   }
@@ -200,6 +220,35 @@ export function aggregateTracking(
       return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
     })
     .sort((a, b) => b.avgSpin - a.avgSpin)
+
+  // A pitcher's average over every pitch ranks one who throws more breaking balls slower for it,
+  // so the velocity average is the fastball's alone, on the same floor as spin.
+  const fastballLeaders: FastballLeader[] = [...agg.entries()]
+    .filter(([, a]) => a.fb >= minPitches)
+    .map(([pid, a]) => {
+      const p = pById.get(pid) ?? null
+      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgFb: a.fbSum / a.fb, count: a.fb }
+    })
+    .sort((a, b) => b.avgFb - a.avgFb)
+
+  // ── Batters' exit velocity, per group: id, then name. No rescue: a ball in play always names
+  //    its batter; the unnamed rows are pitchers'. ──
+  const minBalls = trackedMinBalls(gameCount)
+  const bat = new Map<string, { n: number; sum: number; max: number }>()
+  for (const g of batterGroups) {
+    const pid = resolve(g.batter_id, g.batter_name)?.id
+    if (!pid) continue
+    const a = bat.get(pid) ?? { n: 0, sum: 0, max: 0 }
+    a.n += g.balls; a.sum += g.exit_sum; a.max = Math.max(a.max, g.exit_max)
+    bat.set(pid, a)
+  }
+  const exitLeaders: ExitLeader[] = [...bat.entries()]
+    .filter(([, a]) => a.n >= minBalls)
+    .map(([pid, a]) => {
+      const p = pById.get(pid) ?? null
+      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n }
+    })
+    .sort((a, b) => b.avgExit - a.avgExit)
 
   // ── The lists of single events, from the highlight rows: the server keeps each season's and
   //    each kind of game's top 12 of every list, so the top 12 of the games that count are here. ──
@@ -241,5 +290,5 @@ export function aggregateTracking(
   const pitchCount = tracked.reduce((n, g) => n + g.pitches, 0)
   const hitCount = tracked.reduce((n, g) => n + g.batted, 0)
 
-  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, minPitches, fastestPitches, hardestHits, longestHits }
+  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, fastballLeaders, exitLeaders, minPitches, minBalls, fastestPitches, hardestHits, longestHits }
 }

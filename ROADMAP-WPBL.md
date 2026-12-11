@@ -876,6 +876,14 @@ them partial and all of them owned by somebody else:
      per pitch, not per plate appearance, and in the two 2026 games 11 of 28 half-innings hold a
      different number of tracked pitches than the play log's pitch sequences, so it is an alignment
      by batter, designed and checked against the whole season rather than two games.
+  6. **Catcher pop times** (158 throws, 1.74 to 3.66 s) carry no catcher, and only 51 fall on a
+     steal and 19 on a pickoff; 64 fall on strikeouts, the throw after the play, at 2.7 s on
+     average. A pop-time board needs the throws on steal attempts alone, each credited to the
+     catcher in that game's box score. Left out of Phase 1 (Dec 11, 2026) until that holds.
+  7. **The umpires' wide zone.** Half of 2026's taken pitches at mid-height were called strikes out
+     to 1.4 feet from center, where the rulebook zone ends at 0.83. The radar's scale checks out
+     (hit batters at 1.9 feet, 90% of balls in play within 1.0, both about MLB's), so it is the
+     calls. It belongs on the Umpires board, per umpire, not in the pitch-location chart's box.
 - **RetroWPBL: 20 of 25 finals**, a stranger's hand transcription, incomplete, and **no license,
   so all rights reserved by default**. `wpbl-retro-sync` is also year-round. The license is the
   problem, not the clock: it can be read to check our own rows and cannot be republished, which

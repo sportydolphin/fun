@@ -32,3 +32,10 @@ export function pitchTypeKey(t: string | null): string | null {
   if (/^(FourSeam|TwoSeam)(FastBall)?$/i.test(t)) return 'Fastball'
   return t
 }
+
+/** A pitch type key as a reader writes it: "ChangeUp" is "Changeup", the rest are spaced out of the
+ *  feed's CamelCase ("FourSeamFastBall" never gets here; pitchTypeKey folds it first). */
+export function pitchTypeLabel(key: string): string {
+  if (key === 'ChangeUp') return 'Changeup'
+  return key.replace(/([a-z])([A-Z])/g, '$1 $2')
+}

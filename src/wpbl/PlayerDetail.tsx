@@ -729,13 +729,13 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         />
       </>
     ),
-    // ONLY WITH HALF THE PITCHER'S GAMES TRACKED. The league's radar reached the first couple of
-    // games of the season and stopped, so for nearly every pitcher this plot was a handful of
-    // pitches from one outing (13 pitches, 1 of 9 games), collapsed because it could not be
-    // trusted and still taking a row to say so. The pitch profile above reads every game.
+    // ONLY WITH HALF THE PITCHER'S GAMES TRACKED. Until Dec 2026 the league's radar had reached
+    // the first couple of games of the season, so for nearly every pitcher this plot was a handful
+    // of pitches from one outing (13 pitches, 1 of 9 games). Every 2026 game is tracked now; the
+    // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} /></Box>
+      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} /></Box>
       : null,
   }
 
