@@ -379,14 +379,14 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
             subOf={p => `${fmtPct(p.swingPct)} swing rate · ${p.swings} swings`}
           />
           <RateBoard
-            title="Pitches seen" explain="Pitches seen per plate appearance."
+            title="Pitches per plate appearance" explain="Pitches seen per plate appearance."
             qualifier={qualifier} league={(league.pitchesPerPa ?? 0).toFixed(2)} accent={accent} onOpenPlayer={onOpenPlayer}
             rows={rankBy(pool, 'pitchesPerPa', min, false, league)}
             valueOf={p => (p.pitchesPerPa ?? 0).toFixed(2)}
             subOf={p => `${fmtPct(p.swingPct)} swing rate · ${p.pa} PA`}
           />
           <RateBoard
-            title="Hardest to strike out" explain="Strikeouts over plate appearances that reached two strikes. Lowest first."
+            title="Lowest putaway rate" explain="Strikeouts over plate appearances that reached two strikes. Lowest first."
             qualifier={qualifier} league={fmtPct(league.putawayPct)} accent={accent} onOpenPlayer={onOpenPlayer}
             rows={rankBy(pool, 'putawayPct', min, true, league)}
             valueOf={p => fmtPct(p.putawayPct)}

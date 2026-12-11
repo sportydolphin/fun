@@ -311,7 +311,7 @@ export function FilterBody({ teams, teamId, onTeam, pos, posChoices, onPos, rost
         </SheetGroup>
       )}
 
-      {showQualified && <SheetGroup title="Who to include">
+      {showQualified && <SheetGroup title="Players">
         <Box sx={rows}>
           <OptionRow label="Qualified" on={qualified} hint={bar ? `${bar} or more` : undefined}
             onClick={() => { if (!qualified) onQualified() }} />

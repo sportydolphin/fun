@@ -194,7 +194,7 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
     </Box>
   )
   const highlights = [
-    hardestPitch && { l: 'Hardest pitch', v: `${fmtSpeed(hardestPitch.release_speed, units)} ${unit}`, s: labelFor(hardestPitch), n: 's' as const },
+    hardestPitch && { l: 'Fastest pitch', v: `${fmtSpeed(hardestPitch.release_speed, units)} ${unit}`, s: labelFor(hardestPitch), n: 's' as const },
     hardestHit   && { l: 'Hardest hit',   v: `${fmtSpeed(hardestHit.exit, units)} ${unit}`,          s: hardestHit.batter ?? '—', n: hardestHit.batter ? 's' as const : undefined },
     // The inning is the figure and the batter its caption, as in the two tiles beside it. The name
     // was the figure until Dec 2026, and at a heading's size a third of a phone cut it to "A. Gianell…".
@@ -212,7 +212,7 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
       <Box sx={{ display: 'flex', gap: 1.5, mb: 2.5, flexWrap: 'wrap' }}>
         {tile('Pitches', String(pitches.length))}
         {tile(`Avg ${unit}`, fmtSpeed(avg(speeds), units))}
-        {tile(`Top ${unit}`, speeds.length ? fmtSpeed(Math.max(...speeds), units) : '—')}
+        {tile(`Max ${unit}`, speeds.length ? fmtSpeed(Math.max(...speeds), units) : '—')}
         {tile('Avg spin', avg(spins) != null ? `${Math.round(avg(spins)!)}` : '—')}
       </Box>
 

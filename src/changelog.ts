@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.346.2',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Stat labels',
+        full:  'More WPBL boards are named for what they rank: Pitches per plate appearance, Lowest putaway rate and Run value on takes and swings. A game\'s pitch data shows Fastest pitch and Max speed, and the stat picker names rate stats as shares, such as Share of swings missed.',
+      },
+    ],
+  },
+  {
     version: '1.346.1',
     date:    '2026-12-11',
     changes: [

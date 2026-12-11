@@ -117,7 +117,7 @@ export default function TakeSwingBoard({ rows, side, accent, isNarrow, expanded,
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <SectionCard title="Taking and swinging"
+      <SectionCard title="Run value on takes and swings"
         titleAdornment={<InfoDot text={[
           'Every pitch is worth what it did to the count: a ball that turns 1-1 into 2-1 is worth the 2-1 value minus the 1-1 value, from Run value by count. The last pitch is worth however the plate appearance ended, minus the count it was thrown in.',
           pitching
