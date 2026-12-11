@@ -25,7 +25,7 @@ export {
 export {
   getCachedWpblTrackingBoard, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations,
   getCachedWpblPitcherLocations, fetchWpblTrackedGameCount, fetchWpblTrackingBoard,
-  fetchWpblTrackedGameIds, fetchWpblGameTracking, type WpblPitchLoc,
+  fetchWpblTrackedGameIds, fetchWpblGameTracking, fetchWpblPitchPlaces, type WpblPitchLoc,
   fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes,
   type WpblContactBall
 } from './api/tracking'

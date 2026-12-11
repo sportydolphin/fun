@@ -32,6 +32,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         short: 'Results by pitch type',
         full:  "A pitcher's page shows what each pitch type did: whiff rate, at-bats, batting average and slugging against, and strikeouts, from every tracked pitch tied to its play.",
       },
+      {
+        short: 'Batted-ball results',
+        full:  "The Tracking board's hardest-hit and longest batted balls name each play's result, such as Flyout, Double play or Home run, in place of the radar's line drive or fly ball.",
+      },
     ],
   },
   {

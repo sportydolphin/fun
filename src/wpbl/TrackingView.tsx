@@ -6,7 +6,8 @@ import {
   getCachedWpblTrackingBoard, getCachedWpblAllPlayers, getCachedWpblAllLines, wpblTrackingCacheAgeMs,
 } from './api'
 import { aggregateTracking, hardHitText } from './tracking'
-import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes } from './api'
+import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes, fetchWpblPitchPlaces, fetchWpblPlayLog } from './api'
+import { ballOutcome } from './ballOutcome'
 import { breakText, pitchTypeLabel } from './trackingReadings'
 import type { WpblTrackPitchType } from './types'
 import { PillGroup } from './ui'
@@ -171,6 +172,31 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   // one stays for the coverage strip's border and wash, where it is ornament, not ink.
   const fg = wpblAccentFg(useDark())
   const { units } = useUnits()
+
+  // Each listed batted ball's result ("Flyout", "Home run"), from its play: the pitch's link names the
+  // play, and the corrected play log says what came of it. Read once the hitting lists are on screen,
+  // and only for the balls they show; the radar's hit type stands in until then, and for a ball the
+  // linker could not place.
+  const shownBalls = useMemo(() => side !== 'hitting' || !board ? []
+    : [...new Set([...board.hardestHits.slice(0, 10), ...board.longestHits.slice(0, 10)].map(b => b.activityId))],
+  [board, side])
+  const [outcomes, setOutcomes] = useState<Map<string, string>>(() => new Map())
+  useEffect(() => {
+    if (shownBalls.length === 0) return
+    let cancelled = false
+    Promise.all([fetchWpblPitchPlaces(shownBalls), fetchWpblPlayLog(season)]).then(([places, log]) => {
+      if (cancelled) return
+      const playAt = new Map(log.map(p => [`${p.game_id}:${p.sequence}`, p]))
+      const next = new Map<string, string>()
+      for (const [id, at] of places) {
+        const play = playAt.get(`${at.game_id}:${at.play_sequence}`)
+        const label = play ? ballOutcome(play) : null
+        if (label) next.set(id, label)
+      }
+      setOutcomes(next)
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [shownBalls, season])
   if (loading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
   }
@@ -260,7 +286,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
                 {board.hardestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                   <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtSpeed(x.exit ?? 0, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}
                     value={fmtSpeed(b.exit ?? 0, units)} unit={speedUnit(units)} accent={fg} onOpen={openPlayer}
-                    sub={[b.hitType, b.distance != null ? `${fmtDistance(b.distance, units)} ${distanceUnit(units)}` : null].filter(Boolean).join(' · ') || undefined} />
+                    sub={[outcomes.get(b.activityId) ?? b.hitType, b.distance != null ? `${fmtDistance(b.distance, units)} ${distanceUnit(units)}` : null].filter(Boolean).join(' · ') || undefined} />
                 ))}
               </SectionCard>
 
@@ -295,7 +321,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
                   {board.longestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                     <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtDistance(x.distance!, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}
                       value={fmtDistance(b.distance!, units)} unit={distanceUnit(units)} accent={fg} onOpen={openPlayer}
-                      sub={[b.hitType, b.exit != null ? `${fmtSpeed(b.exit, units)} ${speedUnit(units)} EV` : null].filter(Boolean).join(' · ') || undefined} />
+                      sub={[outcomes.get(b.activityId) ?? b.hitType, b.exit != null ? `${fmtSpeed(b.exit, units)} ${speedUnit(units)} EV` : null].filter(Boolean).join(' · ') || undefined} />
                   ))}
                 </SectionCard>
               )}

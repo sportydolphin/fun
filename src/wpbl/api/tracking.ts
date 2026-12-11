@@ -362,3 +362,19 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
 
 const linkPlace = (l: WpblPitchLink | null) =>
   ({ play_sequence: l?.play_sequence ?? null, pitch_index: l?.pitch_index ?? null })
+
+/** Where a few tracked pitches sit in the play log (`wpbl_pitch_links`), by activity id: the game and
+ *  the play's sequence. For the board's batted balls, whose outcome is the play's. A pitch the linker
+ *  could not place is absent. */
+export async function fetchWpblPitchPlaces(ids: readonly string[]): Promise<Map<string, { game_id: string; play_sequence: number }>> {
+  const out = new Map<string, { game_id: string; play_sequence: number }>()
+  if (ids.length === 0) return out
+  const rows = await safe<Record<string, unknown>[]>('fetchWpblPitchPlaces', () =>
+    supabase.from('wpbl_pitch_links').select('activity_id,game_id,play_sequence').in('activity_id', [...ids]) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>, [])
+  for (const r of rows) {
+    const seq = numOrNull(r.play_sequence)
+    if (seq != null) out.set(String(r.activity_id), { game_id: String(r.game_id), play_sequence: seq })
+  }
+  return out
+}
