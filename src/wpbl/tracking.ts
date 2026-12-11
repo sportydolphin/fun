@@ -72,7 +72,7 @@ export function trackingWorthShowing(trackedGames: number, finalGames: number): 
 }
 
 // An average ranks only over enough pitches to mean something. With every 2026 game tracked,
-// a reliever's 4 pitches ranked beside a starter's 600 on "Most spin". Scaled with the games
+// a reliever's 4 pitches ranked beside a starter's 600 on "Highest average spin rate". Scaled with the games
 // tracked, as the batting title's bar scales with games played, so April's board is not empty:
 // 2.5 a tracked game is 75 pitches over 2026's 30 regular-season games: about two starts.
 export const TRACKED_PITCHES_PER_GAME = 2.5

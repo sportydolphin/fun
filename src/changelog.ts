@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.346.1',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Tracking board labels',
+        full:  'The Tracking board names each list by what it ranks: Fastest pitches, Average fastball velocity, Highest average spin rate, Average velocity by pitch type and Longest batted balls. The league-best tiles above the lists are gone, since each repeated the top of a list.',
+      },
+    ],
+  },
+  {
     version: '1.346.0',
     date:    '2026-12-11',
     changes: [
