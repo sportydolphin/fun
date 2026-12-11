@@ -818,8 +818,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       ),
     }
   }
-  // THE DESKTOP WAITS FOR THE CLIPS TOO, because it draws them above the role sections and has to
-  // know whether there is a row to make room for. Both reads are cached app-wide and usually land
+  // THE DESKTOP WAITS FOR THE CLIPS TOO, because it draws them above the World Cup, the photos and
+  // the reading, and has to know whether there is a row to make room for. Both reads are cached app-wide and usually land
   // before the player's lines; when they do not, the skeleton simply stays a moment longer.
   const hasClips = usePlayerHasClips(player.id)
   const deskSkeleton = loading || (wide && hasClips == null)
@@ -869,9 +869,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    *   1. THE SEASON: the picker and Regular / Playoffs / Both, page-level because they re-slice
    *      every number below.
    *   2. A SECTION PER ROLE under a real heading (RoleHeading) carrying the sample: the season as a
-   *      stat table with All stats under it, then the game log, the clips (under the first role's
-   *      log), the matchups, the pitch profile and the charts.
-   *      Then Fielding as a section of its own, then the photos and the reading.
+   *      stat table with All stats under it, then the game log, the matchups, the pitch profile
+   *      and the charts.
+   *   3. The video, the World Cup, then the photos and the reading.
    *
    * THE SAME ORDER AS A PHONE'S PANE, block for block, so the card is one card at two widths.
    *
@@ -899,12 +899,6 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {/* WHAT THEY DID, THEN HOW: the games, the record against each opponent, then the pitch
             profile and the charts, which explain the numbers above them. */}
         {pane.log}
-        {/* THE CLIPS UNDER THE FIRST ROLE'S GAME LOG, the phone's place for them too. They sat between
-            the season table and the log until Nov 2026, where one poster from a player with a single
-            clip was a 300px row with nothing beside it, pushing the log below the fold. Drawn only
-            once the page knows whether there are any (see deskSkeleton): a row of posters arriving
-            late would push every section under it down by its own height. */}
-        {first && !deskSkeleton && hasClips && <PlayerClips playerId={player.id} />}
         {pane.matchups}
         {pane.splits}
         {/* One color key per page: a two-way player's second pitch mix is a scroll below the
@@ -1051,9 +1045,6 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {/* Everything under the log is below the first screen of a phone, so it mounts once the
             sheet has finished rising instead of during it. See AfterShellEnters. */}
         <AfterShellEnters>
-          {/* Right under the log, as on a desktop. They were last on a phone, under the charts, the
-              World Cup and the gallery, the place the desktop had moved them out of. */}
-          <PlayerClips playerId={player.id} />
           {pane.matchups}
           {pane.splits}
           {pane.profile()}
@@ -1062,6 +1053,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo,
               which has no season table to put it under. */}
           {hasFielding && !hasBatting && !hasPitching && <FieldingLine ft={ft} />}
+          {/* After the stats and before the World Cup, as on a desktop (see the desktop's note). */}
+          <PlayerClips playerId={player.id} />
           {worldCupSection()}
           {/* Rendered even for a player with no line yet (see the no-stats branch below): someone
               who has been written about but has not logged a game is exactly the case where this
@@ -1218,6 +1211,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                   <RoleHeading title="Fielding" part="fielding" />
                   <FieldingLine ft={ft} bare />
                 </>
+              )}
+              {/* THE VIDEO AFTER THE STATS, the phone's place for it too. Under the first role's log
+                  (Nov to Dec 2026) its two rails were the tallest block on the card and split the
+                  log from the matchups and splits that read with it; before that it sat between the
+                  season table and the log. Drawn only once the page knows whether there is any (see
+                  deskSkeleton): posters arriving late would push every section under them down. */}
+              {/* A section of the player's own, so an h2 and a chip on the jump bar, as the World Cup is. */}
+              {!deskSkeleton && hasClips && (
+                <SectionLevelContext.Provider value={2}><PlayerClips playerId={player.id} /></SectionLevelContext.Provider>
               )}
               {!deskSkeleton && worldCupSection()}
               {/* NOT UNTIL THE LINES ARE IN. These fetch on their own and land first, and the season

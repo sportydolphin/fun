@@ -14,7 +14,7 @@ import React, { createContext, isValidElement, useContext, useLayoutEffect, useM
 import { Box, Skeleton, Typography, type Theme } from '@mui/material'
 import { TapTip } from './TapTip'
 import { useEdgeFade } from './edgeFade'
-import { useFitColumns } from './fitColumns'
+import { useFitColumns, SUMMARY_DROP_ORDER } from './fitColumns'
 import { PickTarget } from './pickMorph'
 import { TAPPABLE, hoverOnly } from './interaction'
 import { chromePx, typePx } from './scale'
@@ -229,7 +229,7 @@ export function StatTable({ title, caption, part, row, league, reserveRanks, pla
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const fade = useEdgeFade(scrollRef)
   const labels = useMemo(() => row.cols.map(c => c.label), [row.cols])
-  const fit = useFitColumns(scrollRef, labels, placeholder ? 'loading' : 'loaded')
+  const fit = useFitColumns(scrollRef, labels, placeholder ? 'loading' : 'loaded', quietFit ? SUMMARY_DROP_ORDER : undefined)
   const cols = row.cols.filter((_, j) => fit.keep[j])
   return (
     <Box id={part ? playerPartAnchor(part) : undefined} sx={{ ...(title && !flush ? { mt: BLOCK_GAP } : null), ...(part ? PART_SCROLL_SX : null) }}>
@@ -266,8 +266,10 @@ export function StatTable({ title, caption, part, row, league, reserveRanks, pla
             </Box>
             {league && (
               <Box component="tr" sx={STRIPE_SX}>
+                {/* "League", not "Avg": the row sits under an AVG column, and "Avg" in the lead
+                    read as that column's name rather than whose row it is. */}
                 <Box component="td" sx={{ ...tdSx, ...LEAD_SX, ...LEAD_TINT_SX, textAlign: 'left', color: 'text.secondary' }}>
-                  Avg
+                  League
                 </Box>
                 {cols.map(c => (
                   <Box component="td" key={c.label} sx={{ ...tdSx, color: 'text.secondary' }}>
@@ -630,16 +632,10 @@ export function TableToggles({ children }: { children: React.ReactNode }) {
  * career (Year, Team), a set of splits (Split). Built as the per-game log and still drawn exactly
  * as one, so every row table on the card reads in the same dialect.
  *
- * Cell padding tightens under sm because at full padding the hitting log is wider than a phone's
- * box and silently clips its last columns. The horizontal scroll is the fallback for anything
- * narrower, but it is a POOR one on a phone, where the scrollbar is an overlay that appears only
- * once a finger is already moving: a reader who never tries has no way to know the row
- * continues. So the target is that the widest line FITS a 375px phone outright.
- *
- * 0.3 horizontal padding: fourteen columns at 0.4 measure 345px against the 341px a 375px sheet
- * leaves, silently clipping the TB column. 0.3 brings it to 323 with about 18px of slack, about
- * one more character of POS: enough for a player who moved twice in a game ("LF/CF/P"), and the
- * number to re-measure against if a column is ever added here again.
+ * Cell padding is narrower under sm, but only to CELL_PX's floor, and what does not fit gives way
+ * (useFitColumns) behind "Show N more columns" rather than scrolling. The horizontal scroll is a
+ * POOR fallback on a phone, where the scrollbar is an overlay that appears only once a finger is
+ * already moving, so a reader who never tries has no way to know the row continues.
  */
 export interface StatLogRow {
   /** The lead cells, one per `leadHeaders` entry. */
@@ -903,11 +899,21 @@ export const SHRINK_COL_SX = { width: '1px', minWidth: STAT_COL_MIN } as const
  *  able to reach it, which is what the control is for. It folds back up: see useCollapsibleTable. */
 export const LOG_PREVIEW = 5
 
+/**
+ * THE HORIZONTAL PADDING OF EVERY CARD TABLE CELL, and its floor on a phone. It was 0.22 (under 2px
+ * a side) so a fourteen-column log fit a 375px phone outright, which it did as one run of digits:
+ * a splits row read "57 46 19 2 0 9 8 5 .413 .491 1.043 1.535", with nothing to say where one
+ * figure ended (Dec 11, 2026). Since useFitColumns, a table that does not fit drops its least-read
+ * columns with a control to bring them back, so the padding no longer has to buy the fit. Lower it
+ * again and the fit stops dropping anything, because every column squeezes in.
+ */
+export const CELL_PX = { xs: 0.6, sm: 0.85 } as const
+
 /** The log's season row. The rule above it is the team's color and the row's own background
  *  is the paper, because it has to stay legible over whichever game row it comes to rest on
  *  while the log scrolls under it. */
 export const totalTdSx = {
-  ...TYPE.body, fontWeight: 800, py: 0.6, px: { xs: 0.22, sm: 0.85 },
+  ...TYPE.body, fontWeight: 800, py: 0.6, px: CELL_PX,
   textAlign: 'center', whiteSpace: 'nowrap',
   position: 'sticky', bottom: 0, zIndex: 1, bgcolor: 'background.paper',
   boxShadow: (t: Theme) => `inset 0 2px 0 ${t.palette.divider}`,
@@ -942,11 +948,11 @@ export const LOG_MAX_H_XS = '50vh'
 // the log is not capped: a sticky cell in a container that never scrolls never moves.
 export const thSx = {
   ...TYPE.column,
-  color: 'text.disabled', py: 0.6, px: { xs: 0.22, sm: 0.85 }, textAlign: 'center', whiteSpace: 'nowrap',
+  color: 'text.disabled', py: 0.6, px: CELL_PX, textAlign: 'center', whiteSpace: 'nowrap',
   position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.paper',
   boxShadow: (t: Theme) => `inset 0 -1px 0 ${t.palette.divider}`,
 } as const
-export const tdSx = { ...TYPE.body, py: 0.55, px: { xs: 0.22, sm: 0.85 }, textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap' } as const
+export const tdSx = { ...TYPE.body, py: 0.55, px: CELL_PX, textAlign: 'center', borderTop: '1px solid', borderColor: 'divider', whiteSpace: 'nowrap' } as const
 
 // ─── The team band ───────────────────────────────────────────────────────────────
 
