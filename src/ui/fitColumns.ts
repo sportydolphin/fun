@@ -27,11 +27,19 @@ const KEEP = new Set([
   'WAR', 'Pos WAR', 'Pit WAR', 'POS', 'DEC', 'Pos',
 ])
 
-/** `headers` in the order they leave: unnamed ones from the right, then DROP_ORDER. */
-export function dropSequence(headers: string[]): string[] {
-  const named = new Set(DROP_ORDER)
+/**
+ * What a table that repeats a fuller one may give up after DROP_ORDER, least needed first: the
+ * season summary, whose every column is also in the tables under All stats. At readable cell
+ * padding its nine KEEP columns are wider than a phone, so without these the last one (the WAR)
+ * was cut at the edge. wOBA and FIP go first because wRC+ and ERA sit beside them.
+ */
+export const SUMMARY_DROP_ORDER = ['wOBA', 'FIP', 'PA', 'BF', 'OBP', 'WHIP']
+
+/** `headers` in the order they leave: unnamed ones from the right, then DROP_ORDER, then `extra`. */
+export function dropSequence(headers: string[], extra: readonly string[] = []): string[] {
+  const named = new Set([...DROP_ORDER, ...extra])
   const unnamed = headers.filter(h => !named.has(h) && !KEEP.has(h)).reverse()
-  return [...unnamed, ...DROP_ORDER.filter(h => headers.includes(h))]
+  return [...unnamed, ...DROP_ORDER.filter(h => headers.includes(h)), ...extra.filter(h => headers.includes(h))]
 }
 
 /**
@@ -42,8 +50,8 @@ export function dropSequence(headers: string[]): string[] {
  * when it or the box's width changes, the drop is measured again from every column.
  * Each step is a layout effect, so the columns settle before the browser paints.
  */
-export function useFitColumns(scrollerRef: RefObject<HTMLElement | null>, headers: string[], shape: string) {
-  const droppable = useMemo(() => dropSequence(headers), [headers])
+export function useFitColumns(scrollerRef: RefObject<HTMLElement | null>, headers: string[], shape: string, extra?: readonly string[]) {
+  const droppable = useMemo(() => dropSequence(headers, extra), [headers, extra])
   const [drop, setDrop] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const [width, setWidth] = useState(0)

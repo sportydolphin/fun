@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.351.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Player tables on a phone',
+        full:  "A player's season, game log and splits tables have room between their figures on a phone, and the columns that do not fit sit behind \"Show more columns\" instead of squeezing in.",
+      },
+      {
+        short: 'Video after the stats',
+        full:  "A player's clips and videos are one Video section after the stats, so the game log, matchups and splits read together.",
+      },
+      {
+        short: 'League row',
+        full:  "The row under a player's season line is labeled League.",
+      },
+    ],
+  },
+  {
     version: '1.350.1',
     date:    '2026-12-11',
     changes: [

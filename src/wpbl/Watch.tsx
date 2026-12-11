@@ -280,7 +280,9 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all, wide }:
   labelFor: (v: WpblVideo) => string | null
   /** For WPBL_HIGHLIGHT_PLAYED: 'game' or 'player'. */
   from: string
-  title?: string
+  /** The heading, or null for a rail continuing the section above it (a player's videos under
+   *  the clips, one "Video" section rather than two). */
+  title?: string | null
   /** The whole list, on the Watch page. */
   all?: { href: string; label: string }
   /** Landscape videos (a podcast episode, a compilation): a 16:9 poster with the title under it. */
@@ -296,8 +298,8 @@ export function ClipStrip({ clips, labelFor, from, title = 'Clips', all, wide }:
   return (
     // A player page's blocks are BLOCK_GAP apart; at 2 the clips and videos sat 5px closer to
     // the log above them than any other block. The game and team pages keep their own rhythm.
-    <Box sx={{ mt: from === 'player' ? BLOCK_GAP : 2 }}>
-      <SectionHead title={title} />
+    <Box sx={{ mt: title === null ? 1.5 : from === 'player' ? BLOCK_GAP : 2 }}>
+      {title !== null && <SectionHead title={title} />}
       <Box sx={{ position: 'relative' }}>
         <RailScroller scrollRef={scrollRef} onScroll={syncEdges}>
           {clips.map((v, i) => {
@@ -419,11 +421,14 @@ export function PlayerClips({ playerId }: { playerId: string }) {
   }, [])
   const me = roster.find(p => p.id === playerId)
   const all = me ? { href: `${WPBL_WATCH_PAGE}#players/${wpblPlayerSlug(me, roster)}`, label: 'All videos ›' } : undefined
+  // ONE SECTION, "Video", with the Shorts first and the long videos under them. As two sections
+  // ("Clips", then "Videos") they were two headings for one kind of thing, and the pair made the
+  // tallest block between the stats on the card (Dec 11, 2026).
   return (
     <>
-      <ClipStrip clips={mine} from="player" labelFor={v => clipLabel(tags.get(v.video_id), gameById, teamById)}
+      <ClipStrip clips={mine} from="player" title="Video" labelFor={v => clipLabel(tags.get(v.video_id), gameById, teamById)}
         all={theirs.length === 0 ? all : undefined} />
-      <ClipStrip wide clips={theirs} from="player" title="Videos" labelFor={videoLine} all={all} />
+      <ClipStrip wide clips={theirs} from="player" title={mine.length > 0 ? null : 'Video'} labelFor={videoLine} all={all} />
     </>
   )
 }
