@@ -355,13 +355,13 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
         </Box>
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 4, rowGap: 2 }}>
-        <Board title="Batter Edge" empty="No clear edge" skeleton={!matchupLines}>
+        <Board title="Batter edge" empty="No clear edge" skeleton={!matchupLines}>
           {batterEdge.map(l => (
             <MatchupRow key={`${l.batterId}|${l.pitcherId}`} l={l} lead="batter" clubs={clubs} ink={ink}
               href={pairHref(l, 'batter', playerById, players)} onNavigate={onNavigate} />
           ))}
         </Board>
-        <Board title="Pitcher Edge" empty="No clear edge" skeleton={!matchupLines}>
+        <Board title="Pitcher edge" empty="No clear edge" skeleton={!matchupLines}>
           {pitcherEdge.map(l => (
             <MatchupRow key={`${l.batterId}|${l.pitcherId}`} l={l} lead="pitcher" clubs={clubs} ink={ink}
               href={pairHref(l, 'pitcher', playerById, players)} onNavigate={onNavigate} />

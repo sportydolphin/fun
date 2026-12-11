@@ -578,7 +578,7 @@ export default function WpblRunValueView({ side, teams, games, battingLines, pit
 
       SPLIT BY WHAT THE CARDS ARE ABOUT, WHICH IS ALSO WHAT BALANCES THEM. The left column is
       the season (its constants and its best games); the right is the prices, which are
-      measured over the whole league, and Taking and swinging, which is priced off the count
+      measured over the whole league, and Run value on takes and swings, which is priced off the count
       table directly above it, so it reads as that table's consequence. On Pitching it sits on
       the left instead, where the two columns come out closer in height.
 
