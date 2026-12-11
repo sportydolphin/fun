@@ -30,8 +30,8 @@ import type { WpblGamePlay } from './types'
  * count had got ("Amira Hondras to 2b (1-2 KFB)."); that prefix places it among the pitches.
  * One without a prefix is placed before them, the only safe guess.
  *
- * NO PITCH LOCATION OR BATTED BALL. TrackMan published two games of radar and no hit locations
- * at all, so `capabilities` says so and the drawing leaves them out.
+ * NO PITCH LOCATION OR BATTED BALL. TrackMan arrives in batches days or weeks after a game, not
+ * live, so `capabilities` says so and the drawing leaves them out.
  */
 
 /** The box score's batting lines, as the starting lineup reads them. */

@@ -1178,7 +1178,17 @@ async function runBehavior(browser, { route, steps }) {
       await settle(page, 400)
     }
     await recordImages(page)
-    const set = await state()
+    // The snapshot waits for the filters to hold still, as the compare below waits for them to
+    // return: a board that rebuilds after its last filter (the Players board draws in steps) can
+    // be read mid-draw with some selects missing, and every later read then "gains" them. That
+    // failed this check on every run of one branch while nothing was lost (Dec 11, 2026).
+    let set = await state()
+    for (let t = 0; t < 20; t++) {
+      await page.waitForTimeout(500)
+      const again = await state()
+      if (again.url === set.url && again.controls.join() === set.controls.join()) break
+      set = again
+    }
     if (set.controls.join() === start.controls.join()) lines.push('  the filters did not change the board, so nothing was checked')
     const same = now => now.url === set.url && now.controls.join() === set.controls.join()
     const compare = async label => {

@@ -83,8 +83,9 @@ describe('the contract catches what the ingest would mirror quietly', () => {
   })
 })
 
-// TrackMan, against every payload the league ever published: the 766 `/activity` events of the
-// two tracked games (as the archive holds them) and their 150 `/hits` balls.
+// TrackMan, against every payload the league ever published: every 2026 game's `/activity` events
+// as the archive holds them (10,849 across 40 games since Dec 10, 2026), and the 150 `/hits` balls of
+// the two August games, the ones the contract was first written against.
 const activityByGame = () => {
   const by = new Map<string, Record<string, unknown>[]>()
   for (const r of JSON.parse(readFileSync('archive/wpbl-2026/wpbl_pitch_tracking.json', 'utf8'))) {
@@ -96,10 +97,13 @@ const activityByGame = () => {
 const hitsByGame = () => new Map(Object.entries(load('hits') as Record<string, Record<string, unknown>[]>))
 
 describe('the 2026 TrackMan payloads meet the contract', () => {
-  it('both games are in each fixture', () => {
-    expect([...activityByGame().keys()].sort()).toEqual([...hitsByGame().keys()].sort())
-    expect([...activityByGame().values()].flat()).toHaveLength(766)
+  it('holds the two August games whole, inside every game of the season', () => {
+    const activity = activityByGame()
+    for (const game of hitsByGame().keys()) expect(activity.has(game), game).toBe(true)
+    // 766 until the December batch added four rows with no reading to them, all with a batter.
+    expect([...hitsByGame().keys()].flatMap(g => activity.get(g) ?? [])).toHaveLength(770)
     expect([...hitsByGame().values()].flat()).toHaveLength(150)
+    expect(activity.size).toBe(40)
   })
 
   it.each([...activityByGame()])('/activity %s', (game, rows) => {
@@ -117,8 +121,12 @@ describe('the 2026 TrackMan payloads meet the contract', () => {
 })
 
 describe('the TrackMan contract catches what the ingest would store as null', () => {
-  // Fresh per test: each one breaks the rows its own way.
-  const first = () => [...activityByGame()][0]
+  // Fresh per test: each one breaks the rows its own way. An August game, which carries its
+  // warmups; some of December's batch arrived without them.
+  const first = () => {
+    const august = hitsByGame()
+    return [...activityByGame()].find(([game]) => august.has(game))!
+  }
 
   it('a renamed release_speed: every row passes alone, the game does not', () => {
     const [game, rows] = first()

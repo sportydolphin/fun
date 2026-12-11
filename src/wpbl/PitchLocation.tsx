@@ -5,6 +5,7 @@ import { fmtSpeed, speedUnit } from '../lib/units'
 import type { WpblPitchLoc } from './api'
 import { chromePx, AccentPanel } from './ui'
 import { TYPE_SCALE } from '../ui/card'
+import { pitchTypeKey } from './trackingReadings'
 
 // Pitch-location plots for a pitcher: one combined strike zone (all pitches, colored by
 // pitch type) plus small multiples: a mini zone per pitch type. Locations come from the
@@ -21,11 +22,10 @@ const PITCH_COLORS: Record<string, string> = {
 // Fixed legend/plot order regardless of how the feed happens to list them.
 const TYPE_ORDER = ['Fastball', 'Slider', 'Curveball', 'ChangeUp', 'Splitter', 'Other']
 
-// Collapse the feed's label variants to our display buckets.
+// The feed's label, folded once for every surface (pitchTypeKey), then to the colors drawn here.
 function normType(t: string | null): string {
-  if (!t) return 'Other'
-  if (t === 'FourSeamFastBall' || t === 'FourSeam' || t === 'TwoSeamFastBall') return 'Fastball'
-  return PITCH_COLORS[t] ? t : 'Other'
+  const k = pitchTypeKey(t)
+  return k && PITCH_COLORS[k] ? k : 'Other'
 }
 const colorOf = (t: string): string => PITCH_COLORS[t] ?? PITCH_COLORS.Other
 

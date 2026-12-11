@@ -3,9 +3,9 @@ import type { PlayRunValue } from './runExpectancy'
 
 // ─── What a count is worth ────────────────────────────────────────────────────
 //
-// THE COUNT IS THE ONE THING THIS FEED RECORDS ABOUT EVERY PITCH. There is no velocity, no
-// location and no pitch type outside the 766 TrackMan rows from two games in August, but
-// `pitch_sequence` is on 2,222 of the season's plate appearances and it says, in order, what
+// THE COUNT IS THE ONE THING THIS FEED RECORDS ABOUT EVERY PITCH OF EVERY SEASON. TrackMan's
+// velocity, location and pitch type came for two games of 2026 until all 40 arrived in December,
+// and arrive in batches, but `pitch_sequence` is on 2,222 of the season's plate appearances and it says, in order, what
 // each pitch did. That is enough to answer a question nothing else in the section answers:
 // what is a 1-0 worth in this league, and what does 0-2 cost.
 //

@@ -102,10 +102,10 @@ const TABLES: Table[] = [
   { name: 'wpbl_pitching_lines', order: 'id', perSeason: true },
   { name: 'wpbl_fielding_lines', order: 'id', perSeason: true },
   { name: 'wpbl_game_plays', order: 'id', perSeason: true },
-  // Pitch tracking. Two games' worth, from a batch the league published once and stopped, which
-  // is exactly why it is worth keeping: nobody else has a copy either.
+  // Pitch tracking, published by the league in batches (two games of 2026 in August, the other 38
+  // on Dec 8-10), which is exactly why it is worth keeping: nobody else has a copy either.
   { name: 'wpbl_pitch_tracking', order: 'activity_id', perSeason: true },
-  // TrackMan's batted balls (distance, spray angle, hang time), from the same two games, read
+  // TrackMan's batted balls (distance, spray angle, hang time), from the same sessions, read
   // through the league's partner key since Dec 8, 2026.
   { name: 'wpbl_batted_balls', order: 'hit_id', perSeason: true },
   // Our own work on top of the feed, and the part that would be hardest to reproduce: the

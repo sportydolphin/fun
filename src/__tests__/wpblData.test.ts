@@ -43,6 +43,21 @@ describe('the open-data download', () => {
     }
   })
 
+  // Cloudflare Pages refuses any file over 25 MiB, and a refused file stops the whole deploy, not
+  // just the download. All 40 games of 2026's TrackMan came to 19.7 MiB of JSON (Dec 10, 2026), and a
+  // tracked 2027 is about twice the rows, so a season's pitch file will cross it. The bar sits under
+  // the limit so this fails in the pull request that adds the rows, not on main.
+  it('keeps every published file under the host\'s per-file limit', () => {
+    const LIMIT = 24 * 1024 * 1024
+    for (const name of readdirSync(ARCHIVE)) {
+      if (!publishedFolder(name)) continue
+      for (const file of readdirSync(path.join(ARCHIVE, name))) {
+        const bytes = statSync(path.join(ARCHIVE, name, file)).size
+        expect(bytes, `${name}/${file}`).toBeLessThan(LIMIT)
+      }
+    }
+  })
+
   it('writes each table as CSV from the JSON beside it, and only a table', () => {
     expect(resolveCsvSource(ARCHIVE, '/data/wpbl/2026/wpbl_games.csv')).toBe(path.join(ARCHIVE, 'wpbl-2026', 'wpbl_games.json'))
     expect(resolveCsvSource(ARCHIVE, '/data/wpbl/2026/manifest.csv')).toBeNull()

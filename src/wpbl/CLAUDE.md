@@ -227,3 +227,12 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   the league's runs (`resolveHalf`), and `LEAGUE_HOLDS` names the rest by hand, each with why. The
   pitcher is Chadwick's `RESP_PIT_ID`, the one charged with the batter (rule 9.16(h)), not `PIT_ID`.
   `eventAudit` and `liveField` are the checks: run both after a resolver run and `npm run archive`.
+
+- **Some TrackMan readings are the radar's mistakes, and its break is not what MLB prints.** Spin
+  at or above 3,000 rpm is a ball read twice (51 of 2026's, each about double the pitcher's norm),
+  and an exit speed over 105 mph below -20 degrees is a ball driven into the ground (113.7 mph that
+  went 8 feet topped the season's hardest hits, and a fan-award shortlist, until Dec 2026). The board's
+  views drop both (`wpbl_tracking_events`); anything reading `wpbl_pitch_tracking` directly runs
+  `trustedSpin` / `trustedExit` from `trackingReadings.ts`, and names a pitch with `pitchTypeKey`.
+  `vertical_break` and `horizontal_break` are inches though `distance_unit` says feet, and the
+  vertical one is total break with gravity in it (a fastball averages -44.8), not induced break.

@@ -24,7 +24,7 @@ import { TYPE_SCALE } from '../ui/card'
 //
 // It sits beside Tracked on the Stats tab's source axis rather than inside it, because the two
 // answer the same kind of question from opposite ends: TrackMan measures how a pitch moved and
-// covers two games, this counts what the pitch DID and covers all of them. Keeping them as
+// covers the games the league has published, this counts what the pitch DID and covers all of them. Keeping them as
 // peers is what makes the coverage note on each one meaningful.
 
 // ── Pitch outcomes ───────────────────────────────────────────────────────────────

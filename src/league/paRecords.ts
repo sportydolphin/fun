@@ -17,8 +17,9 @@ import type { SeasonScope } from './season'
  * the Find parser cannot read in full ("longest at-bat by Whitmore", where it would drop the name)
  * offers no record rather than a record of something else.
  *
- * ONLY WHAT THE PLAY LOG STATES. Pitch speed, exit velocity and distance are TrackMan's, which has
- * two games of data, so "longest home run" and "fastest pitch" are not records here.
+ * ONLY WHAT THE PLAY LOG STATES. Pitch speed, exit velocity and distance are TrackMan's, which
+ * the Tracking board ranks (src/wpbl/tracking.ts), so "longest home run" and "fastest pitch" are
+ * not records here: two lists of the same thing would need to agree, and only one reads the radar.
  */
 
 /** What a record ranks: a field of the plate-appearance line, on the side that holds it. */

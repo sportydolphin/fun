@@ -121,7 +121,8 @@ export function validationStatus(run: WpblValidationRow): Status {
 
 // TrackMan publishing health. Unlike the two above this is not about OUR job failing: the
 // watcher runs nightly and will keep reporting whatever it finds. It is about the LEAGUE,
-// which published pitch tracking for two games and then stopped.
+// which published pitch tracking for two games of 2026, stopped, and published the other 38 at
+// once on Dec 8-10, 2026.
 //
 // So "behind" is the normal state and is deliberately not red. Red would train the eye to
 // ignore this row over the weeks it is expected to sit there. What earns attention is the

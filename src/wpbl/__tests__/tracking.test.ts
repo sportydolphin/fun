@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { aggregateTracking } from '../tracking'
+import { aggregateTracking, prettyType, trackedMinPitches, TRACKED_MIN_PITCHES_FLOOR } from '../tracking'
+import { pitchTypeKey, trustedExit, trustedSpin } from '../trackingReadings'
 import type { WpblSeasonGame } from '../season'
 import type { WpblPlayer, WpblPitchingLine, WpblTrackHighlight, WpblTrackingBoardRows } from '../types'
 
@@ -9,8 +10,8 @@ import type { WpblPlayer, WpblPitchingLine, WpblTrackHighlight, WpblTrackingBoar
 // nothing else about its game. It cost nothing only because the league published tracking for
 // Aug 1 and Aug 2 and then stopped for five weeks. This pins the argument that fixes it.
 //
-// There is no other test file for this module; these cover the postseason rule and the
-// attribution it depends on, not the leaderboard arithmetic.
+// There is no other test file for this module; these cover the postseason rule, the attribution
+// it depends on, the spin board's floor and which readings to believe.
 
 const player = (over: Partial<WpblPlayer>): WpblPlayer => ({
   id: 'p1', name: 'Kate Blunt', team_id: 'BOS', position: 'RHP',
@@ -123,8 +124,59 @@ describe('the TrackMan boards and the postseason', () => {
   })
 
   it('averages spin over the pitches that carry one', () => {
-    const rows = [pitch({ spin_rate_rpm: 2000 }), pitch({ spin_rate_rpm: null }), pitch({ spin_rate_rpm: 1000 })]
+    const rows = [
+      ...Array.from({ length: 10 }, () => pitch({ spin_rate_rpm: 2000 })),
+      pitch({ spin_rate_rpm: null }),
+      ...Array.from({ length: 10 }, () => pitch({ spin_rate_rpm: 1000 })),
+    ]
     const [leader] = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF).spinLeaders
-    expect([leader.avgSpin, leader.maxSpin, leader.count]).toEqual([1500, 2000, 2])
+    expect([leader.avgSpin, leader.maxSpin, leader.count]).toEqual([1500, 2000, 20])
+  })
+})
+
+// With every 2026 game tracked, a reliever's 4 pitches averaged 1,748 rpm and ranked beside
+// starters' 600. An average needs enough pitches under it, and the bar grows with the games.
+describe('the spin board floor', () => {
+  it('scales with the games tracked, from a floor', () => {
+    expect(trackedMinPitches(1)).toBe(TRACKED_MIN_PITCHES_FLOOR)
+    expect(trackedMinPitches(30)).toBe(75)
+  })
+
+  it('leaves an average under the floor off the board', () => {
+    const blunt = player({ id: 'p1', api_id: 'feed-blunt' })
+    const lane = player({ id: 'p2', name: 'Lilly Lane', api_id: 'feed-lane' })
+    const rows = [
+      ...Array.from({ length: TRACKED_MIN_PITCHES_FLOOR }, () => pitch({ spin_rate_rpm: 1700 })),
+      ...Array.from({ length: 4 }, () => pitch({ pitcher_id: 'feed-lane', pitcher_name: 'Lane, Lilly', spin_rate_rpm: 2600 })),
+    ]
+    const board = aggregateTracking(views(rows), [blunt, lane], NO_PITCHING, PLAYOFF)
+    expect(board.spinLeaders.map(l => l.player?.id)).toEqual(['p1'])
+    expect(board.veloLeaders.map(l => l.player?.id).sort()).toEqual(['p1', 'p2'])
+  })
+})
+
+// Two kinds of reading in the 2026 season are the radar's mistakes, and the game page reads them
+// straight off the table. The board's views drop the same ones (migration 20261211014120).
+describe('TrackMan readings', () => {
+  it('drops a spin rate read twice over', () => {
+    expect(trustedSpin(1750)).toBe(1750)
+    expect(trustedSpin(3557)).toBeNull()
+    expect(trustedSpin(0)).toBeNull()
+    expect(trustedSpin(null)).toBeNull()
+  })
+
+  it('drops an exit speed on a ball driven into the ground, and keeps hard honest contact', () => {
+    expect(trustedExit(113.7, -26.7)).toBeNull()
+    expect(trustedExit(104.9, 13.5)).toBe(104.9)
+    expect(trustedExit(102.5, -10.4)).toBe(102.5)
+    expect(trustedExit(110, null)).toBe(110)
+  })
+
+  it('gives each pitch one name', () => {
+    expect(['FourSeamFastBall', 'TwoSeamFastBall', 'Fastball'].map(pitchTypeKey)).toEqual(['Fastball', 'Fastball', 'Fastball'])
+    expect(['Undefined', 'Other', '', null].map(pitchTypeKey)).toEqual([null, null, null, null])
+    expect(pitchTypeKey('Sinker')).toBe('Sinker')
+    expect(prettyType('ChangeUp')).toBe('Change Up')
+    expect(prettyType('TwoSeamFastBall')).toBe('Fastball')
   })
 })

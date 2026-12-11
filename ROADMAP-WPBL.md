@@ -854,11 +854,13 @@ that is not also written to the play log. The archive is a build-whenever job.
 **WHAT IS ACTUALLY AT RISK, in order.** Not the feed's own data. The things AROUND it, all of
 them partial and all of them owned by somebody else:
 
-- **TrackMan: 2 of 25 finals.** 766 pitch rows, from a batch the league published once and
-  stopped. Not a coverage gap we can close, and `wpbl-tracking-watch` runs daily **year-round**
-  (checked: no season window), so a resumption in November is still caught. Nothing to do.
-  **When the league publishes 2026's tracking for every game** (expected after Dec 8, 2026), it lands
-  on its own: the nightly drift check re-ingests every final whose `/activity` or `/hits` ids we do
+- **TrackMan: every 2026 final, since Dec 10, 2026.** 10,849 pitch rows across all 40 (30 regular season, 10 playoff), published
+  by the league on Dec 8-10 after two games in August; `wpbl-tracking-watch` runs daily
+  **year-round**. Checked Dec 10: steps 1-4 below are done (the tracking-phase0 branch), and the
+  validator's `trackingCoverage` lists 6 games more than 5 pitches off their box score, 4 over and
+  2 short. On Sep 9 the box score matches the play log pitch for pitch and TrackMan holds 33 more,
+  so the extra rows are TrackMan's, not the scorer's. Not yet in the baseline. When the league
+  publishes a season's tracking, it lands on its own: the nightly drift check re-ingests every final whose `/activity` or `/hits` ids we do
   not all hold, at any age, the ingest's TrackMan reads wait out the league's throttle, and the
   contract and the validator's `trackingCoverage` check say whether what arrived is whole. Then:
   1. `npm run tracking-watch -- --status` and the drift run's `tracking_repaired` list: every final
@@ -1561,8 +1563,9 @@ worth doing:
     `src/league/paRecords.ts`). The measure is read there; every other word goes to the Find parser as
     a plate-appearance filter, and the Find engine ranks, so the record is the board's first row. Each
     opens its play; a record shared by more than three plays lists three, then Find. Regular season
-    unless the playoffs are named. TrackMan records (fastest pitch, hardest hit, longest home run) wait
-    for more than two games of TrackMan data.
+    unless the playoffs are named. TrackMan records (fastest pitch, hardest hit, longest home run) are
+    the Tracking board's, which has every 2026 game since Dec 10, 2026; a records entry for them reads
+    that board rather than a second list.
 11. ✅ **Questions in Recent** (Oct 14). A ranking, a Find question or a glossary term run from the
     box comes back in Recent, merged with the players and teams by when each was opened
     (`src/lib/recentQuestions.ts`). On this device only: the sections' synced recents are typed as
@@ -2385,9 +2388,10 @@ The fourth, umpire scorecards, has its own section below.
 ## Umpire scorecards (scoped Dec 7, 2026) 🔬
 
 Umpire Scorecards (umpscorecards.com) grades every MLB plate umpire's calls against the pitch's
-tracked location: accuracy, expected accuracy, and runs each call moved toward one team. **We do not
-have location**: TrackMan's `plate_location_side` and `plate_location_height` exist for 766 pitches in
-two games (`wpbl_pitch_tracking.raw`). So version one measures **how big the zone played**, not
+tracked location: accuracy, expected accuracy, and runs each call moved toward one team. **We did not
+have location** when this was built: TrackMan's `plate_location_side` and `plate_location_height`
+existed for 766 pitches in two games, and since Dec 10, 2026 exist for every 2026 game
+(`wpbl_pitch_tracking.raw`), which is what version two needs. So version one measures **how big the zone played**, not
 whether a call was right, and says so in its labels. Version two adds accuracy when location exists.
 
 ### What the data holds (measured Dec 7, 2026)
@@ -2482,8 +2486,8 @@ location nothing here knows whether a call was right.
 
 ### Version two: accuracy, when location exists
 
-Once pitches carry a location (TrackMan through the live socket in 2027, or the two tracked games
-now), grade each take against the rulebook zone the way Umpire Scorecards does: correct and
+Once pitches carry a location (every 2026 game since Dec 10, 2026, and TrackMan through the
+live socket in 2027), grade each take against the rulebook zone the way Umpire Scorecards does: correct and
 incorrect calls, expected accuracy, and favor from the calls that were wrong. Batter height is not
 in the feed, so the zone's top and bottom need a decision first (TrackMan's per-pitch zone if it
 sends one, else a league-wide zone). The same engine could later run on the World Cup, whose play

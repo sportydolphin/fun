@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { writeSeed } from '../seed'
 import { rosterSpeller } from '../feedNames'
+import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackHighlight, WpblTrackingBoardRows,
@@ -11,8 +12,8 @@ import {
 
 // TrackMan: which games carry it, the season board, one game's pitches and one pitcher's.
 //
-// SIZED FOR A TRACKED SEASON. 2026 left 766 rows from two games; a tracked 2027 is about 380 events
-// a game, some 20k rows. So nothing here reads wpbl_pitch_tracking whole: the list of tracked games
+// SIZED FOR A TRACKED SEASON. 2026 had 766 rows from two games until Dec 8, 2026, then 10,849 from
+// all 40; a tracked 2027 is about 380 events a game, some 20k rows. So nothing here reads wpbl_pitch_tracking whole: the list of tracked games
 // and the board come from views that group it on the server (migration 20261208213618), each read
 // one season at a time, and the two per-game and per-pitcher reads are filtered on indexed columns.
 
@@ -174,12 +175,15 @@ export function fetchWpblTrackedGameIds(): Promise<string[]> {
 
 // ─── One game, one pitcher ────────────────────────────────────────────────────
 
-/** What Pitch Data reads: the columns it uses and four fields of the payload, never `raw` itself,
- *  which a live game would otherwise ship whole every few seconds. */
+/** What Pitch Data reads: the columns it uses and five fields of the payload, never `raw` itself,
+ *  which a live game would otherwise ship whole every few seconds. The launch angle is read only to
+ *  test the exit speed (`trustedExit`). */
 const GAME_PITCH_SELECT = 'activity_id,game_id,play_id,kind,sequence,occurred_at,release_speed,spin_rate_rpm,' +
-  'pitch_type,pitcher_name:raw->>pitcher_name,batter_name:raw->>batter_name,exit_speed:raw->>exit_speed'
+  'pitch_type,pitcher_name:raw->>pitcher_name,batter_name:raw->>batter_name,exit_speed:raw->>exit_speed,' +
+  'launch_angle:raw->>launch_angle_deg'
 
-/** TrackMan pitch/hit tracking for one game (chronological), names spelled the roster's way. */
+/** TrackMan pitch/hit tracking for one game (chronological), names spelled the roster's way, with
+ *  the radar's misreads dropped the way the board's views drop them (trackingReadings.ts). */
 export async function fetchWpblGameTracking(gameId: string): Promise<WpblGamePitch[]> {
   const [rows, spell] = await Promise.all([
     safe<Record<string, unknown>[]>('fetchWpblGameTracking', () =>
@@ -193,9 +197,10 @@ export async function fetchWpblGameTracking(gameId: string): Promise<WpblGamePit
   return rows.map(d => ({
     activity_id: String(d.activity_id), game_id: String(d.game_id), play_id: str(d.play_id),
     kind: str(d.kind), sequence: numOrNull(d.sequence), occurred_at: str(d.occurred_at),
-    release_speed: numOrNull(d.release_speed), spin_rate_rpm: numOrNull(d.spin_rate_rpm),
+    release_speed: numOrNull(d.release_speed), spin_rate_rpm: trustedSpin(numOrNull(d.spin_rate_rpm)),
     pitch_type: str(d.pitch_type), pitcher_name: spell(str(d.pitcher_name)),
-    batter_name: spell(str(d.batter_name)), exit_speed: numOrNull(d.exit_speed),
+    batter_name: spell(str(d.batter_name)),
+    exit_speed: trustedExit(numOrNull(d.exit_speed), numOrNull(d.launch_angle)),
   }))
 }
 

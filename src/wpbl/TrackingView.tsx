@@ -9,7 +9,7 @@ import {
 import { aggregateTracking } from './tracking'
 import { seasonClubs, withSeasonClubs } from './stats'
 import type { WpblBattingLine } from './types'
-import type { WpblSeasonGame } from './season'
+import { countsInStandings, seasonOf, type WpblDatedSeasonGame } from './season'
 import type { TrackingBoard, VeloLeader, SpinLeader, BattedBall } from './tracking'
 
 type TrackingRows = {
@@ -63,7 +63,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   teams?: WpblTeam[]
   /** The schedule, so the boards below can be season boards. Required by `aggregateTracking`
    *  for the reason season.ts gives: a tracking row cannot say which game it belongs to. */
-  games: WpblSeasonGame[]
+  games: WpblDatedSeasonGame[]
   // Which half of the game to show. Owned by the Stats bar above, not by this view: it used
   // to keep its own Hitting/Pitching SegNav, so a reader who had already chosen a side one
   // level up was asked the same question again the moment they got here.
@@ -124,6 +124,12 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
     return () => { cancelled = true }
   }, [season])
 
+  // The season's regular-season finals, to say whether the radar covered all of them. 2026's was
+  // two games until Dec 8 and all 30 after, so the note above the board cannot be written once.
+  const finals = useMemo(() => season == null ? null : games.filter(g =>
+    g.status === 'final' && countsInStandings(g) && g.game_date != null && seasonOf({ game_date: g.game_date }) === season).length,
+  [games, season])
+
   const accent = WPBL_ACCENT
   const { units } = useUnits()
   const bests = useMemo(() => {
@@ -147,10 +153,12 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   if (!board || board.pitchCount === 0) {
     return <EmptyState title="No tracking data" />
   }
+  const whole = finals != null && finals > 0 && board.gameCount >= finals
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {/* Coverage disclaimer: pinned to the top, restated whenever the tracked-game count changes.
+      {/* Coverage note: pinned to the top, restated whenever the tracked-game count changes, and
+          "Partial" only while the radar covers fewer games than the season has finished.
           A label and a count, with the why behind the info dot (house rule, Oct 21, 2026: labels,
           not narration). It was a paragraph in first person until then. */}
       <Box sx={{
@@ -160,14 +168,17 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
       }}>
         <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
           <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: accent }}>
-            Partial tracking data
+            {whole ? 'Tracking data' : 'Partial tracking data'}
           </Typography>
           <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>
-            {board.gameCount} {board.gameCount === 1 ? 'game' : 'games'}
+            {whole || finals == null ? board.gameCount : `${board.gameCount} of ${finals}`} {(whole || finals == null ? board.gameCount : finals) === 1 ? 'game' : 'games'}
           </Typography>
           <InfoDot text={[
-            `Tracking from the league's in-park radar, for the first ${board.gameCount} ${board.gameCount === 1 ? 'game' : 'games'} of the season only, and incomplete within those.`,
+            whole
+              ? "Tracking from the league's in-park radar, for every regular-season game."
+              : "Tracking from the league's in-park radar, for the games the league has published so far.",
             'The radar cannot follow a ball out of the field, so home runs often have no distance or exit velocity and do not rank here.',
+            'Readings the radar got wrong are left out: a spin rate read at twice its true rate, or a ball driven into the ground read as the hardest hit.',
             'Some pitches carry no pitcher when the feed omits the name.',
           ]} />
         </Box>
@@ -196,6 +207,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
           {board.spinLeaders.length > 0 && (
             <SectionCard bare title="Most spin" titleAdornment={<InfoDot text={[
               "Each pitcher's average spin rate on tracked pitches, in revolutions per minute. Underneath: their highest, and how many pitches were tracked.",
+              `Minimum ${board.minPitches} tracked pitches.`,
             ]} />}>
               {board.spinLeaders.slice(0, 8).map((l: SpinLeader, i, top) => (
                 <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => String(Math.round(x.avgSpin))))[i]} player={l.player} name={l.name} teamId={l.teamId}
