@@ -43,6 +43,14 @@ export interface WpblPlayer {
   birth_date_source: string | null
   /** Generated in the database from birth_date; null when the date is unknown. */
   zodiac_sign: string | null
+  /** Listed height in inches, from scripts/wpbl-heights.json (scripts/set-wpbl-heights.mjs): the
+   *  league's own height field is empty. Sizes the batter's strike zone and prints on the player
+   *  page. Null for anyone not found; a zone then falls back to the league's typical height. */
+  height_in?: number | null
+  /** Where height_in came from: a URL or a named roster. */
+  height_source?: string | null
+  /** 'A' a team, federation or college roster; 'B' the Bullpen wiki alone; 'C' a news story. */
+  height_grade?: 'A' | 'B' | 'C' | null
   active: boolean
   api_id: string | null          // official-feed player id (reconciliation key), the current one
   /** Every feed id this player has held. The feed mints a NEW one per team, so a traded

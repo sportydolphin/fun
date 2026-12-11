@@ -31,6 +31,7 @@
     "discord-commands": "node --env-file=.env scripts/register-wpbl-discord-commands.mjs",
     "giveaway": "node --env-file=.env scripts/draw-discord-giveaway.mjs",
     "birthdays": "node --env-file=.env scripts/ingest-wpbl-birthdays.mjs",
+    "heights": "node --env-file=.env scripts/set-wpbl-heights.mjs",
     "check-functions": "esbuild \"functions/**/*.ts\" --bundle --format=esm --platform=neutral --outdir=node_modules/.cache/functions-check",
     "sitemap": "node scripts/run-ts.mjs --env scripts/build-sitemap.ts",
     "ask-previews": "node scripts/run-ts.mjs --env scripts/build-ask-previews.ts",

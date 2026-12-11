@@ -39,6 +39,7 @@ import { track, EVENTS } from '../lib/analytics'
 import type { WpblTeam, WpblPlayer, WpblGame } from './types'
 import { useRequestedSection, useSectionScroll } from '../lib/sectionScroll'
 import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
+import { formatHeight } from '../lib/height'
 import { leagueLine, OVR_COLS } from './statColumns'
 import { wpblRoleTables, wpblDisciplineCols, wpblFieldingCols, seasonLead, row as statRow, type RankFor } from './player/statTables'
 import {
@@ -463,11 +464,20 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const hands = [player.bats ? `Bats ${player.bats}` : null, player.throws ? `throws ${player.throws}` : null].filter(Boolean).join(', ')
   // Uniform number leads the meta line when the roster carries one (69 of 118 do). It is a
   // fact of identity a reader looks for first, so it goes ahead of position and handedness.
+  // Height only where one was found (scripts/wpbl-heights.json): the league lists none.
+  const height = formatHeight(player.height_in)
+  const age = player.age != null ? String(player.age) : null
+  // HEIGHT AND AGE MOVE WITH THE WIDTH. On a phone they end the meta line, where MLB's band puts
+  // them ("Bats R, throws R · 5' 6" · Age 24"), since a phone's facts are plain lines and "5' 6"" alone
+  // on one would say nothing. On a wide card they are labeled facts beside Hometown: there the
+  // facts take the band's right side, the meta line has a narrow column, and with a height in it
+  // "Age 24" dropped to a line of its own for most players and not for the rest.
   const subParts = [
     player.jersey_number ? `#${player.jersey_number}` : null,
     posText,
     hands ? hands.charAt(0).toUpperCase() + hands.slice(1) : null,
-    player.age != null ? `Age ${player.age}` : null,
+    wide ? null : height,
+    !wide && age ? `Age ${age}` : null,
   ].filter(Boolean)
   // The facts with a label. On a phone they are the lines under the meta, as before; on a wide
   // card they take the band's right-hand side, where the form strip used to repeat the top of the
@@ -477,6 +487,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     : null
   const next = rosterFact(player.id, rosterMoves, Date.now(), getStoredWpblRosterMoves())
   const facts: BandFact[] = [
+    ...(wide && height ? [{ label: 'Height', value: height }] : []),
+    ...(wide && age ? [{ label: 'Age', value: age }] : []),
     ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
     ...(draft ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}` }] : []),
     ...(next ? [next] : []),
