@@ -138,6 +138,17 @@ const mean = (xs: (number | null)[]): number | null => {
 /** A rate to three places, baseball's way: ".250", "1.000", "—" with nothing under it. */
 const rate3 = (n: number, d: number) => (d > 0 ? (n / d).toFixed(3).replace(/^0(?=\.)/, '') : '—')
 
+/**
+ * THE CARD'S PARTS IN PAIRS where there is room: the zone beside the movement, the pitch types
+ * beside their results. Stacked in one column they made the card 1,671px tall on a desktop, beside
+ * a 400px chart, with the rest of that half of the page empty (Dec 11, 2026). Fit to the card's own
+ * width rather than a breakpoint, so a phone and the desktop side panel still stack them.
+ */
+const PARTS_SX = {
+  display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${chromePx(320)}), 1fr))`,
+  columnGap: 4, rowGap: 2, alignItems: 'start',
+} as const
+
 export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }: {
   rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null
   /** The season's play log, for what each pitch type did. Null while it loads: the table waits. */
@@ -228,6 +239,8 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
       sx={{ mb: 2 }}
     >
       <>
+        <Box sx={PARTS_SX}>
+        <Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
           <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>Catcher&apos;s view</Typography>
           <InfoDot label="About the zone" text={[
@@ -264,9 +277,11 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
           )}
         </Box>
 
+        </Box>
+
         {moves.length >= PANEL_MIN && (
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
               <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Movement</Typography>
               <InfoDot label="About movement" text={[
                 'Inches of break, sideways and up or down, with the drop from gravity taken out. Up is a pitch that falls less than gravity alone would make it.',
@@ -282,10 +297,13 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
                 {moveOutside} outside the frame
               </Typography>
             )}
-          </>
+          </Box>
         )}
+        </Box>
 
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
+        <Box sx={{ ...PARTS_SX, mt: 2 }}>
+        <Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
           <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Pitch types</Typography>
           <InfoDot label="About the columns" text={[
             'Avg: average velocity. Spin: average spin rate, in revolutions per minute.',
@@ -325,9 +343,11 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
           </Box>
         </Box>
 
+        </Box>
+
         {results && (
-          <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
               <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Results by pitch type</Typography>
               <InfoDot label="About the results" text={[
                 'Whiff%: swings missed per swing. AVG and SLG: batting average and slugging against, on at-bats that ended on the pitch. K: strikeouts on the pitch.',
@@ -363,8 +383,9 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
                 ))}
               </Box>
             </Box>
-          </>
+          </Box>
         )}
+        </Box>
 
         {panels.length > 1 && (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 1.5, mt: 2 }}>

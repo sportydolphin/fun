@@ -904,12 +904,23 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {/* One color key per page: a two-way player's second pitch mix is a scroll below the
             first, under the same key, so printing it again only repeated it. */}
         {pane.profile(first || !pitchProfiles?.[roles[0]])}
-        {/* The two charts side by side: each is drawn at 400 to 560px, so stacked in a 1,050px
-            column each left half the width empty and the pair took two screens. */}
-        <DesktopPair>
-          {pane.extras}
-          {pane.chart}
-        </DesktopPair>
+        {/* A batter's two blocks side by side: each is drawn at 400 to 560px, so stacked in a
+            1,050px column each left half the width empty and the pair took two screens.
+            A PITCHER'S PITCH LOCATIONS TAKE THE WHOLE WIDTH, its parts paired inside it (PARTS_SX in
+            PitchLocation.tsx), and the K% vs BB% chart follows. Paired with the chart, the card
+            stacked six parts in half the page: 1,671px beside a 400px chart, the rest of that half
+            empty (Dec 11, 2026). The chart caps itself at 560px. */}
+        {r === 'pitching' ? (
+          <>
+            {pane.extras}
+            {pane.chart}
+          </>
+        ) : (
+          <DesktopPair>
+            {pane.extras}
+            {pane.chart}
+          </DesktopPair>
+        )}
       </Box>
     )
   }

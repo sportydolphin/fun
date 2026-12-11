@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.352.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Pitch locations on a desktop',
+        full:  "On a desktop, a pitcher's pitch locations take the full width, with the zone beside the movement and the pitch types beside their results, and K% vs BB% follows.",
+      },
+    ],
+  },
+  {
     version: '1.351.0',
     date:    '2026-12-11',
     changes: [
