@@ -36,6 +36,7 @@ import { Scoreboard } from './LineScore'
 import { TeamBox } from './TeamBox'
 import { PlayByPlay } from './PlayByPlay'
 import { PitchData } from './PitchData'
+import { pitchesByPlay } from '../derive/pitchLinks'
 import { GameCenterPage, TeamHeading, TeamSwitch } from './GameCenterPage'
 import { TYPE_SCALE } from '../../ui/card'
 
@@ -471,6 +472,10 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
     pitches: p.pitches,
   })), [lines.pitching, names, byId])
 
+  // TrackMan's pitches laid on the play log (wpbl_pitch_links), for the play-by-play's pips and its
+  // ball-in-play line. Off the same read Pitch Data uses, so it costs no request.
+  const trackedByPlay = useMemo(() => pitchesByPlay(tracking), [tracking])
+
   // First hit of the game (plays are ordered by sequence): feeds the Pitch Data highlights.
   const firstHit = useMemo(() => {
     const p = plays.find(pl => pl.is_hit)
@@ -642,7 +647,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                     </Box>
                   )
                 })() : v === 'plays' ? (
-                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} />
+                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} tracked={trackedByPlay} />
                 ) : v === 'pitch' ? (
                   <PitchData tracking={tracking} boxPitchers={boxPitchers} firstHit={firstHit} live={live} />
                 ) : null
