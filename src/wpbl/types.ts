@@ -606,6 +606,23 @@ export interface WpblGamePitch {
   pitcher_name: string | null
   batter_name: string | null
   exit_speed: number | null
+  launch_angle: number | null       // degrees, on a batted ball
+  distance: number | null           // feet, on a batted ball the radar followed
+  side: number | null               // plate location, feet from center, catcher's view (+ right)
+  height: number | null             // plate location, feet off the ground
+  /** The logged pitch this one is (wpbl_pitch_links, scripts/link-wpbl-pitches.mjs), or null when
+   *  the alignment could not place it or the game has not been linked yet. */
+  link: WpblPitchLink | null
+}
+
+/** Where a tracked pitch sits in the play log: the play's `sequence`, its 1-based place in that
+ *  play's `pitch_sequence`, and the scorer's letter there. On a 'conflict' TrackMan read the call
+ *  or the batter differently; the letter is the call either way. */
+export interface WpblPitchLink {
+  play_sequence: number
+  pitch_index: number
+  code: string
+  match: 'exact' | 'nocall' | 'conflict'
 }
 
 // The season-wide TrackMan board, read from three views over wpbl_pitch_tracking (migration

@@ -16,6 +16,10 @@ import type { WpblTeam, WpblGame, WpblPlayer, WpblGamePlay, WpblVideo } from '..
 import { EmptyBody } from './shared'
 import { SourceMark, SourceNote } from './PlaySource'
 import { TYPE_SCALE } from '../../ui/card'
+import { useUnits } from '../../UnitsContext'
+import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../../lib/units'
+import { ballInPlay, type LinkedPitch } from '../derive/pitchLinks'
+import { PitchZone } from './PitchZone'
 
 // Whether the reader has asked for every half-inning open. Per reader and per browser, not per
 // game: a fourteen-click expansion is the same nuisance on the next game as on this one.
@@ -43,27 +47,42 @@ const PITCH_CODES: Record<string, { label: string; color: string }> = {
   P: { label: 'In play',         color: '#2563eb' }, // blue
 }
 
-function PitchSequence({ seq, calledThirdStrike }: {
+function PitchSequence({ seq, calledThirdStrike, tracked }: {
   seq: string
   /** Whether the last pitch was a called third strike, which is the one pitch that earns the
    *  scorekeeper's backwards K. See endsInCalledThirdStrike. */
   calledThirdStrike?: boolean
+  /** TrackMan's reading of each pitch, by its 1-based place in `seq` (wpbl_pitch_links). The
+   *  letter stays the call: where the radar read it differently, the scorer is the record. */
+  tracked?: LinkedPitch[]
 }) {
+  const byIndex = new Map((tracked ?? []).map(t => [t.index, t]))
   const pitches = [...seq].map((code, i) => ({
-    code, i, ...(PITCH_CODES[code] ?? { label: code, color: 'inherit' }),
+    code, i, ...(PITCH_CODES[code] ?? { label: code, color: 'inherit' }), tracked: byIndex.get(i + 1),
   }))
   // The pitch the glyph is about says what it is, so the tooltip explains the mirroring rather
   // than leaving it as a typographic in-joke: every other K in the list reads "Called strike".
   const last = pitches[pitches.length - 1]
   if (calledThirdStrike && last?.code === 'K') last.label = 'Called third strike'
+  // Where each pitch crossed the plate, numbered as the list is, for an at-bat the radar placed.
+  const located = pitches.flatMap(p => p.tracked?.side != null && p.tracked.height != null
+    ? [{ n: p.i + 1, side: p.tracked.side, height: p.tracked.height, color: p.color }] : [])
   const tip = (
     <Box sx={{ py: 0.25 }}>
       {pitches.map(p => (
         <Box key={p.i} sx={{ fontSize: TYPE_SCALE.meta, lineHeight: 1.5, whiteSpace: 'nowrap' }}>
           <Box component="span" sx={{ color: 'text.disabled', mr: 0.75 }}>{p.i + 1}.</Box>
           <Box component="span" sx={{ color: p.color, fontWeight: 700 }}>{p.label}</Box>
+          {/* Type and speed after the call, in the order a broadcast reads a pitch. A pitch the radar
+              missed has neither, and says nothing rather than a dash per line. */}
+          {p.tracked && (p.tracked.type || p.tracked.speed != null) && <PitchReading pitch={p.tracked} />}
         </Box>
       ))}
+      {located.length > 0 && (
+        <Box sx={{ mt: 0.75 }}>
+          <PitchZone pitches={located} label={`Pitch locations, catcher's view: ${located.length} of ${pitches.length}`} />
+        </Box>
+      )}
     </Box>
   )
   return (
@@ -85,8 +104,48 @@ function PitchSequence({ seq, calledThirdStrike }: {
   )
 }
 
-export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH }: {
+// THE UNITS ARE READ ONLY WHERE A READING IS DRAWN, in these two, never in PlayByPlay or
+// PitchSequence themselves: useUnits throws outside its provider, and the play-by-play of a game
+// with no tracking (every test of it, and a season before the league publishes) has no reason to
+// need one.
+
+/** A tracked pitch's type and speed, after its call in the pips' tooltip. */
+function PitchReading({ pitch }: { pitch: LinkedPitch }) {
+  const { units } = useUnits()
+  return (
+    <Box component="span" sx={{ ml: 1, fontVariantNumeric: 'tabular-nums' }}>
+      {[pitch.type, pitch.speed != null ? `${fmtSpeed(pitch.speed, units, 0)} ${speedUnit(units)}` : null]
+        .filter(Boolean).join(' ')}
+    </Box>
+  )
+}
+
+/** THE BALL IN PLAY, as the radar measured it. On the row rather than in the pips' tooltip because
+ *  it is the at-bat's result, and the one TrackMan figure a reader scanning the log is after. Only
+ *  off the pitch the play log puts in play (ballInPlay), so a hard foul two pitches earlier never
+ *  stands in for a soft single. */
+function BallInPlayLine({ ball }: { ball: LinkedPitch }) {
+  const { units } = useUnits()
+  const parts = [
+    ball.exit != null && `Exit ${fmtSpeed(ball.exit, units, 0)} ${speedUnit(units)}`,
+    ball.launch != null && `Launch ${Math.round(ball.launch)}°`,
+    ball.distance != null && `${fmtDistance(ball.distance, units)} ${distanceUnit(units)}`,
+  ].filter(Boolean)
+  return (
+    <Typography sx={{
+      fontSize: TYPE_SCALE.meta, lineHeight: 1.35, color: 'text.secondary', mt: 0.15,
+      fontVariantNumeric: 'tabular-nums',
+    }}>
+      {parts.join(' · ')}
+    </Typography>
+  )
+}
+
+export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked }: {
   plays: WpblGamePlay[]; teams: Map<string, WpblTeam>; game: WpblGame
+  /** TrackMan's pitches by play `sequence` (pitchesByPlay). Empty or absent for an untracked game,
+   *  which then reads exactly as it did before tracking existed. */
+  tracked?: Map<number, LinkedPitch[]>
   /** This game's two rosters, by player id, so the batter each play opens with can be opened.
    *  Resolved on `batter_id` rather than by matching the printed name: the feed fills that
    *  column on all but a couple of percent of plays, and a name match would have to survive
@@ -656,6 +715,10 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                             {parsed.detail}
                           </Typography>
                         )}
+                        {(() => {
+                          const ball = ballInPlay(p.pitch_sequence, tracked?.get(p.sequence))
+                          return ball ? <BallInPlayLine ball={ball} /> : null
+                        })()}
                       </Box>
                       {/* The count sits in the pitch column rather than mid-sentence, so it lines up down the
                           rows. ONE BASELINE, not two nudges: holding the count and the pips level with a margin
@@ -674,6 +737,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                           <PitchSequence
                             seq={p.pitch_sequence}
                             calledThirdStrike={endsInCalledThirdStrike(p.narrative, p.pitch_sequence)}
+                            tracked={tracked?.get(p.sequence)}
                           />
                         )}
                       </Box>

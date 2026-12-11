@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.346.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Pitch tracking in the play-by-play',
+        full:  "Every pitch in a tracked game's play-by-play carries its type and speed, and an at-bat's pitches are plotted over the strike zone, numbered in order. A ball in play shows its exit velocity, launch angle and distance under the play.",
+      },
+    ],
+  },
+  {
     version: '1.345.0',
     date:    '2026-12-11',
     changes: [

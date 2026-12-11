@@ -5,7 +5,7 @@ import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
-  WpblTrackPitchType,
+  WpblTrackPitchType, WpblPitchLink,
 } from '../types'
 import {
   safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull,
@@ -259,12 +259,24 @@ export function fetchWpblTrackedGameIds(): Promise<string[]> {
 
 // ─── One game, one pitcher ────────────────────────────────────────────────────
 
-/** What Pitch Data reads: the columns it uses and five fields of the payload, never `raw` itself,
+/** What Pitch Data and the play-by-play read: the columns they use and a few fields of the payload, never `raw` itself,
  *  which a live game would otherwise ship whole every few seconds. The launch angle is read only to
  *  test the exit speed (`trustedExit`). */
 const GAME_PITCH_SELECT = 'activity_id,game_id,play_id,kind,sequence,occurred_at,release_speed,spin_rate_rpm,' +
   'pitch_type,pitcher_name:raw->>pitcher_name,batter_name:raw->>batter_name,exit_speed:raw->>exit_speed,' +
-  'launch_angle:raw->>launch_angle_deg'
+  'launch_angle:raw->>launch_angle_deg,distance:raw->>distance,side:raw->>plate_location_side,height:plate_location_height,' +
+  // Its place in the play log, embedded through the link's key on activity_id: one row or none.
+  'link:wpbl_pitch_links(play_sequence,pitch_index,code,match)'
+
+/** The embedded link, which PostgREST sends as an object on a one-to-one key and as a list on an
+ *  older server, so either is read. */
+function readLink(v: unknown): WpblPitchLink | null {
+  const r = (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | null | undefined
+  const seq = numOrNull(r?.play_sequence), at = numOrNull(r?.pitch_index)
+  if (!r || seq == null || at == null || typeof r.code !== 'string') return null
+  const match = r.match === 'exact' || r.match === 'nocall' || r.match === 'conflict' ? r.match : 'conflict'
+  return { play_sequence: seq, pitch_index: at, code: r.code, match }
+}
 
 /** TrackMan pitch/hit tracking for one game (chronological), names spelled the roster's way, with
  *  the radar's misreads dropped the way the board's views drop them (trackingReadings.ts). */
@@ -285,6 +297,9 @@ export async function fetchWpblGameTracking(gameId: string): Promise<WpblGamePit
     pitch_type: str(d.pitch_type), pitcher_name: spell(str(d.pitcher_name)),
     batter_name: spell(str(d.batter_name)),
     exit_speed: trustedExit(numOrNull(d.exit_speed), numOrNull(d.launch_angle)),
+    launch_angle: numOrNull(d.launch_angle), distance: numOrNull(d.distance),
+    side: numOrNull(d.side), height: numOrNull(d.height),
+    link: readLink(d.link),
   }))
 }
 
