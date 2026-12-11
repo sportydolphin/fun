@@ -25,6 +25,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.345.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Quality of contact on batter pages',
+        full:  "A batter's page sets average exit velocity, hard-hit rate, launch angle and mix of ground balls, line drives, fly balls and popups against the league's, from the radar's fair balls. Hit locations gains a Radar view of where each tracked ball landed, and the OBP vs SLG chart leaves the batter's page.",
+      },
+      {
+        short: 'Pitch movement on pitcher pages',
+        full:  "A pitcher's page plots each pitch by its sideways and up-and-down movement, with gravity's drop taken out, so each pitch type shows as its own cluster. Pitches the radar left without a type take the type of the same pitcher's most similar typed pitches, marked as estimated.",
+      },
+      {
+        short: 'Tracking: hard-hit rate and pitch types',
+        full:  "The Tracking board ranks batters by hard-hit rate, the share of fair balls hit 85 mph or harder, and compares every pitcher's fastballs, sliders, curveballs and changeups by velocity, spin and break. It is now the first board under Analysis, and where the tab opens.",
+      },
+      {
+        short: 'Tracking: foul balls left out',
+        full:  "Exit velocity averages and the hardest and longest hit lists now count fair balls only. The radar reads fouls too, and a third of its readings were fouls.",
+      },
+    ],
+  },
+  {
     version: '1.344.3',
     date:    '2026-12-11',
     changes: [

@@ -884,6 +884,20 @@ them partial and all of them owned by somebody else:
      to 1.4 feet from center, where the rulebook zone ends at 0.83. The radar's scale checks out
      (hit batters at 1.9 feet, 90% of balls in play within 1.0, both about MLB's), so it is the
      calls. It belongs on the Umpires board, per umpire, not in the pitch-location chart's box.
+  8. **Phase 2, the player pages (Dec 11, 2026, v1.345.0).** A batter's page has quality of contact
+     (exit velocity, hard-hit, launch angle and its four bands against the league, and a spray
+     chart of the radar's own direction and distance); a pitcher's has a movement chart, with
+     gravity's drop estimated out of the radar's total vertical break (`pitchEstimate.ts`, which
+     says why its figures sit a few inches above MLB's). The 1,793 untyped pitches, 1,588 of them
+     six whole games, take the type of the pitcher's own nearest typed pitches on the pitcher's page only,
+     marked as estimated (81% agreement with the radar on held-out games). The board gained
+     hard-hit rate and a league pitch-type table. **Fouls were counted as balls in play** on the
+     board until this phase: 1,018 of 2,908 exit speeds, `play_result` 'Undefined' in /hits.
+     Hard-hit is 85 mph (`WPBL_HARD_HIT_MPH`), about the top quarter of fair balls; MLB's 95 is
+     reached by almost none. **Next, Phase 3**: speed and location on every pitch in the play-by-play,
+     which needs item 5's pitch-to-play alignment; whiff rate by pitch type and catcher pop times
+     (item 6) both wait on the same alignment. **Then Phase 4**: each umpire's zone on the Umpires
+     board (item 7, needs no alignment, so it can come earlier) and search answers on tracking.
 - **RetroWPBL: 20 of 25 finals**, a stranger's hand transcription, incomplete, and **no license,
   so all rights reserved by default**. `wpbl-retro-sync` is also year-round. The license is the
   problem, not the clock: it can be read to check our own rows and cannot be republished, which

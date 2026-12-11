@@ -1,6 +1,9 @@
 import { regularSeasonLines, type WpblSeasonGame } from './season'
+import { fmtSpeed } from '../lib/units'
+import type { UnitSystem } from '../UnitsContext'
 import { pitchTypeKey, pitchTypeLabel } from './trackingReadings'
-import type { WpblTrackingBoardRows, WpblTrackHighlight, WpblPlayer, WpblPitchingLine } from './types'
+import type { WpblTrackingBoardRows, WpblTrackHighlight, WpblPlayer, WpblPitchingLine, WpblTrackBatter } from './types'
+import type { WpblContactBall } from './api/tracking'
 
 // Season-wide aggregation of the feed's TrackMan tracking into velocity / spin / batted-ball
 // leaderboards, from the server's per-game groups (WpblTrackingBoardRows; the views group and
@@ -93,7 +96,67 @@ export function trackedMinBalls(trackedGames: number): number {
 export interface VeloLeader { player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }
 export interface SpinLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgSpin: number; maxSpin: number; count: number }
 export interface FastballLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgFb: number; count: number }
-export interface ExitLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgExit: number; maxExit: number; count: number }
+export interface ExitLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgExit: number; maxExit: number; count: number; hard: number }
+
+// ─── Quality of contact ────────────────────────────────────────────────────────
+
+/** A hard-hit ball, in mph. MLB's is 95, which 13 of this league's 1,890 fair balls in 2026
+ *  reached; 85 is about its top quarter (437, 23%). The SQL twin is `hard` in
+ *  wpbl_tracking_batters (migration 20261211044659): change both or neither. */
+export const WPBL_HARD_HIT_MPH = 85
+
+/** The cutoff as a reader sees it: "85", not fmtSpeed's "85.0". */
+export const hardHitText = (u: UnitSystem): string => fmtSpeed(WPBL_HARD_HIT_MPH, u, 0)
+
+/** Statcast's launch-angle bands, by the radar's angle rather than its hit_type, which is
+ *  'Undefined' on every foul. The SQL twin is the band counts in wpbl_tracking_batters. */
+export const ANGLE_BANDS = { liner: 10, fly: 25, popup: 50 } as const
+
+/** Fair balls summed: one batter's, or the league's. */
+export interface ContactLine {
+  balls: number
+  exitSum: number
+  hard: number
+  angles: number
+  angleSum: number
+  grounders: number
+  liners: number
+  flies: number
+  popups: number
+}
+
+export const EMPTY_CONTACT: ContactLine = { balls: 0, exitSum: 0, hard: 0, angles: 0, angleSum: 0, grounders: 0, liners: 0, flies: 0, popups: 0 }
+
+/** The board's per-game batter rows summed (any subset: one batter's, or everyone's). */
+export function contactFromGroups(rows: WpblTrackBatter[]): ContactLine {
+  const c = { ...EMPTY_CONTACT }
+  for (const r of rows) {
+    c.balls += r.balls; c.exitSum += r.exit_sum; c.hard += r.hard
+    c.angles += r.angles; c.angleSum += r.angle_sum
+    c.grounders += r.grounders; c.liners += r.liners; c.flies += r.flies; c.popups += r.popups
+  }
+  return c
+}
+
+/** One batter's fair balls summed, the same arithmetic as the view's. */
+export function contactFromBalls(balls: WpblContactBall[]): ContactLine {
+  const c = { ...EMPTY_CONTACT }
+  for (const b of balls) {
+    c.balls++; c.exitSum += b.exit
+    if (b.exit >= WPBL_HARD_HIT_MPH) c.hard++
+    if (b.launch != null) {
+      c.angles++; c.angleSum += b.launch
+      if (b.launch < ANGLE_BANDS.liner) c.grounders++
+      else if (b.launch < ANGLE_BANDS.fly) c.liners++
+      else if (b.launch < ANGLE_BANDS.popup) c.flies++
+      else c.popups++
+    }
+  }
+  return c
+}
+
+/** One pitch type, one pitcher, over the season: the league's pitch-type table. */
+export interface PitchTypeRow { player: WpblPlayer | null; name: string; teamId: string | null; type: string; count: number; avgVelo: number; avgSpin: number | null; avgBreak: number | null }
 export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string }
 export interface BattedBall { player: WpblPlayer | null; name: string; teamId: string | null; exit: number | null; distance: number | null; launch: number | null; hitType: string | null; gameId: string }
 
@@ -105,6 +168,10 @@ export interface TrackingBoard {
   spinLeaders: SpinLeader[]      // pitchers ranked by average spin, at least `minPitches` of it
   fastballLeaders: FastballLeader[] // pitchers ranked by average fastball, at least `minPitches` fastballs
   exitLeaders: ExitLeader[]      // batters ranked by average exit velocity, at least `minBalls` balls
+  hardHitLeaders: ExitLeader[]   // the same batters ranked by their share of hard-hit balls
+  league: ContactLine            // every fair ball of the season's games that count
+  pitchTypes: PitchTypeRow[]     // each pitcher's feed-typed pitches, by type (rows.pitchTypes)
+  minTyped: number               // the floor for one pitcher's pitch type to rank
   minPitches: number             // the floor for an average to rank (trackedMinPitches)
   minBalls: number               // the floor for a batter's average (trackedMinBalls)
   fastestPitches: PitchHit[]     // the single fastest pitches in the league
@@ -114,6 +181,7 @@ export interface TrackingBoard {
 
 const EMPTY: TrackingBoard = {
   pitchCount: 0, hitCount: 0, gameCount: 0, veloLeaders: [], spinLeaders: [], fastballLeaders: [], exitLeaders: [],
+  hardHitLeaders: [], league: EMPTY_CONTACT, pitchTypes: [], minTyped: 0,
   minPitches: 0, minBalls: 0, fastestPitches: [], hardestHits: [], longestHits: [],
 }
 
@@ -234,21 +302,49 @@ export function aggregateTracking(
   // ── Batters' exit velocity, per group: id, then name. No rescue: a ball in play always names
   //    its batter; the unnamed rows are pitchers'. ──
   const minBalls = trackedMinBalls(gameCount)
-  const bat = new Map<string, { n: number; sum: number; max: number }>()
+  const bat = new Map<string, { n: number; sum: number; max: number; hard: number }>()
   for (const g of batterGroups) {
     const pid = resolve(g.batter_id, g.batter_name)?.id
     if (!pid) continue
-    const a = bat.get(pid) ?? { n: 0, sum: 0, max: 0 }
-    a.n += g.balls; a.sum += g.exit_sum; a.max = Math.max(a.max, g.exit_max)
+    const a = bat.get(pid) ?? { n: 0, sum: 0, max: 0, hard: 0 }
+    a.n += g.balls; a.sum += g.exit_sum; a.max = Math.max(a.max, g.exit_max); a.hard += g.hard
     bat.set(pid, a)
   }
   const exitLeaders: ExitLeader[] = [...bat.entries()]
     .filter(([, a]) => a.n >= minBalls)
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n }
+      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n, hard: a.hard }
     })
     .sort((a, b) => b.avgExit - a.avgExit)
+  const hardHitLeaders = [...exitLeaders].sort((a, b) => b.hard / b.count - a.hard / a.count || b.avgExit - a.avgExit)
+  const league = contactFromGroups(batterGroups)
+
+  // ── The league's pitch types: each pitcher's sliders, curveballs and the rest, from the feed's
+  //    own types. Attributed like the velocity groups, the unnamed-starter rescue included. A third
+  //    of the pitch floor, since a type is a share of what a pitcher throws. ──
+  const minTyped = Math.max(10, Math.round(minPitches / 3))
+  const typeAgg = new Map<string, { pid: string; type: string; n: number; velo: number; spins: number; spin: number; breaks: number; hb: number }>()
+  for (const r of regularSeasonLines(data.pitchTypes ?? [], games)) {
+    const pid = resolve(r.pitcher_id, r.pitcher_name)?.id ?? rescued.get(r.game_id)
+    const type = pitchTypeKey(r.pitch_type)
+    if (!pid || !type) continue
+    const k = `${pid}|${type}`
+    const a = typeAgg.get(k) ?? { pid, type, n: 0, velo: 0, spins: 0, spin: 0, breaks: 0, hb: 0 }
+    a.n += r.pitches; a.velo += r.velo_sum; a.spins += r.spins; a.spin += r.spin_sum ?? 0
+    a.breaks += r.breaks; a.hb += r.hbreak_sum ?? 0
+    typeAgg.set(k, a)
+  }
+  const pitchTypes: PitchTypeRow[] = [...typeAgg.values()]
+    .filter(a => a.n >= minTyped)
+    .map(a => {
+      const p = pById.get(a.pid) ?? null
+      return {
+        player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, type: a.type, count: a.n,
+        avgVelo: a.velo / a.n, avgSpin: a.spins ? a.spin / a.spins : null, avgBreak: a.breaks ? a.hb / a.breaks : null,
+      }
+    })
+    .sort((a, b) => b.avgVelo - a.avgVelo)
 
   // ── The lists of single events, from the highlight rows: the server keeps each season's and
   //    each kind of game's top 12 of every list, so the top 12 of the games that count are here. ──
@@ -277,11 +373,12 @@ export function aggregateTracking(
       gameId: r.game_id,
     }
   }
+  // Fair balls only: a highlight row can be here for its pitch speed and be a foul.
   const hardestHits = highlights
-    .filter(r => r.exit_speed != null && r.exit_speed > 0)
+    .filter(r => r.fair && r.exit_speed != null && r.exit_speed > 0)
     .map(toBall).sort((a, b) => (b.exit ?? 0) - (a.exit ?? 0)).slice(0, 12)
   const longestHits = highlights
-    .filter(r => r.distance != null && r.distance > 0)
+    .filter(r => r.fair && r.distance != null && r.distance > 0)
     .map(toBall).sort((a, b) => (b.distance ?? 0) - (a.distance ?? 0)).slice(0, 12)
 
   // The counts come from the per-game totals, not the lists: a pitch is a board pitch, a batted
@@ -290,5 +387,8 @@ export function aggregateTracking(
   const pitchCount = tracked.reduce((n, g) => n + g.pitches, 0)
   const hitCount = tracked.reduce((n, g) => n + g.batted, 0)
 
-  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, fastballLeaders, exitLeaders, minPitches, minBalls, fastestPitches, hardestHits, longestHits }
+  return {
+    pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, fastballLeaders, exitLeaders, hardHitLeaders, league,
+    pitchTypes, minTyped, minPitches, minBalls, fastestPitches, hardestHits, longestHits,
+  }
 }

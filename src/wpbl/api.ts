@@ -25,7 +25,9 @@ export {
 export {
   getCachedWpblTrackingBoard, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations,
   getCachedWpblPitcherLocations, fetchWpblTrackedGameCount, fetchWpblTrackingBoard,
-  fetchWpblTrackedGameIds, fetchWpblGameTracking, type WpblPitchLoc
+  fetchWpblTrackedGameIds, fetchWpblGameTracking, type WpblPitchLoc,
+  fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes,
+  type WpblContactBall
 } from './api/tracking'
 export {
   getCachedWpblRunEnvironment, fetchWpblRunEnvironment, fetchWpblPlayLog, getCachedWpblPlayLog, isBattedBall,

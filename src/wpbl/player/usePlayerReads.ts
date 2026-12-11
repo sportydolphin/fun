@@ -1,11 +1,12 @@
 import { startTransition, useEffect, useState } from 'react'
-import { fetchWpblPlayerLines, fetchWpblPitcherLocations, getSeedWpblPlayerLines, getCachedWpblPitcherLocations, fetchWpblArticles, getCachedWpblArticles, fetchWpblAllLines, getCachedWpblAllLines, fetchWpblPlayerMatchupPlays, getCachedWpblPlayerMatchupPlays, fetchWpblPlayLog, getCachedWpblPlayLog, type WpblPitchLoc } from '../api'
+import { fetchWpblPlayerLines, fetchWpblPitcherLocations, getSeedWpblPlayerLines, getCachedWpblPitcherLocations, fetchWpblArticles, getCachedWpblArticles, fetchWpblAllLines, getCachedWpblAllLines, fetchWpblPlayerMatchupPlays, getCachedWpblPlayerMatchupPlays, fetchWpblPlayLog, getCachedWpblPlayLog, type WpblPitchLoc,
+  fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingBoard, getCachedWpblTrackingBoard, type WpblContactBall } from '../api'
 import { fetchWpblAwardResults, getCachedWpblAwardResults, fanAwardsWon } from '../awardVotes'
 import type { WpblAward } from '../awards'
 import type { WpblBoard, WpblBoardInput } from '../searchAnswers'
 import type { WpblLogPlay } from '../api/plays'
 import { latestSeason, seasonsPlayed } from '../season'
-import type { WpblPlayer, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, WpblArticle } from '../types'
+import type { WpblPlayer, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, WpblArticle, WpblTrackBatter } from '../types'
 
 // The player card's reads. Each is seeded from the session caches on the card's first render, so
 // it can draw its finished shape at once, and revalidated behind that.
@@ -66,6 +67,40 @@ export function usePlayerAwards(playerId: string): WpblAward[] {
 /** Every official-feed id the player has held, joined: the pitch-location read's key (usePlayerLines). */
 const playerFeedKey = (player: WpblPlayer): string =>
   [...new Set([...(player.api_ids ?? []), player.api_id].filter(Boolean))].sort().join(',')
+
+/**
+ * Every fair ball the player hit that the radar tracked, under every feed id the player has held, and the
+ * league's fair balls by game for the season on the card (null: every season), to compare against.
+ * Undefined until each lands. Kept for the session by the reads themselves, so reopening is instant.
+ */
+export function useBatterContact(player: WpblPlayer, season: number | null): {
+  balls: WpblContactBall[] | undefined
+  league: WpblTrackBatter[] | undefined
+} {
+  const feedKey = playerFeedKey(player)
+  const [balls, setBalls] = useState<{ key: string; rows: WpblContactBall[] } | null>(() => {
+    const held = getCachedWpblBatterContact(feedKey)
+    return held ? { key: feedKey, rows: held } : null
+  })
+  const [league, setLeague] = useState<{ season: number | null; rows: WpblTrackBatter[] } | null>(() => {
+    const held = getCachedWpblTrackingBoard(season)
+    return held ? { season, rows: held.batters } : null
+  })
+  useEffect(() => {
+    let cancelled = false
+    fetchWpblBatterContact(feedKey).then(rows => { if (!cancelled) lateUpdate(() => setBalls({ key: feedKey, rows })) })
+    return () => { cancelled = true }
+  }, [feedKey])
+  useEffect(() => {
+    let cancelled = false
+    fetchWpblTrackingBoard(season).then(b => { if (!cancelled) lateUpdate(() => setLeague({ season, rows: b.batters })) })
+    return () => { cancelled = true }
+  }, [season])
+  return {
+    balls: balls?.key === feedKey ? balls.rows : undefined,
+    league: league?.season === season ? league.rows : undefined,
+  }
+}
 
 /**
  * THE CARD'S READS, STARTED BEFORE THE CARD: the search box's lit player row (useWpblSearch's

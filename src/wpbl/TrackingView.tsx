@@ -6,11 +6,15 @@ import {
   fetchWpblTrackingBoard, fetchWpblAllPlayers, fetchWpblAllLines,
   getCachedWpblTrackingBoard, getCachedWpblAllPlayers, getCachedWpblAllLines, wpblTrackingCacheAgeMs,
 } from './api'
-import { aggregateTracking } from './tracking'
+import { aggregateTracking, hardHitText } from './tracking'
+import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes } from './api'
+import { breakText, pitchTypeLabel } from './trackingReadings'
+import type { WpblTrackPitchType } from './types'
+import { PillGroup } from './ui'
 import { seasonClubs, withSeasonClubs } from './stats'
 import type { WpblBattingLine } from './types'
 import { countsInStandings, seasonOf, type WpblDatedSeasonGame } from './season'
-import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall } from './tracking'
+import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall, PitchTypeRow } from './tracking'
 
 type TrackingRows = {
   track: Parameters<typeof aggregateTracking>[0]
@@ -52,6 +56,44 @@ function BestTile({ label, value, unit, name, accent }: {
   )
 }
 
+// THE LEAGUE'S PITCH TYPES: one type at a time, every pitcher who throws enough of it, fastest
+// first, so a reader can set one pitcher's slider against everyone else's. The feed's own types
+// only (wpbl_tracking_pitch_types); a pitcher's page estimates the ones it left untyped, a league
+// table does not. Break is named arm or glove side from each pitcher's hand (breakText).
+const TYPE_PILLS = ['Fastball', 'Slider', 'Curveball', 'ChangeUp', 'Splitter']
+/** "18 glove" as a reader says it: "18 in glove side". */
+const breakPhrase = (t: string) => {
+  const [n, side] = t.split(' ')
+  return side ? `${n} in ${side} side` : `${n} in`
+}
+
+function PitchTypeTable({ rows, min, accent, onOpen }: {
+  rows: PitchTypeRow[]; min: number; accent: string; onOpen: (p: WpblPlayer) => void
+}) {
+  const { units } = useUnits()
+  const types = TYPE_PILLS.filter(t => rows.some(r => r.type === t))
+  const [picked, setPicked] = useState<string | null>(null)
+  const type = picked && types.includes(picked) ? picked : types[0]
+  if (!type) return null
+  const shown = rows.filter(r => r.type === type).slice(0, 10)
+  return (
+    <SectionCard bare title="Pitch types" titleAdornment={<InfoDot text={[
+      "Each pitcher's average velocity on one pitch type. Underneath: spin in revolutions per minute, sideways break in inches toward the arm or glove side, and how many were tracked.",
+      `Minimum ${min} tracked pitches of the type.`,
+    ]} />}>
+      <PillGroup mb={1} value={type} onChange={setPicked}
+        options={types.map(t => ({ value: t, label: pitchTypeLabel(t) }))} />
+      {shown.map((r, i, top) => (
+        <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(top.map(x => fmtSpeed(x.avgVelo, units)))[i]} player={r.player} name={r.name} teamId={r.teamId}
+          value={fmtSpeed(r.avgVelo, units)} unit={speedUnit(units)} accent={accent} onOpen={onOpen}
+          sub={[r.avgSpin != null ? `${Math.round(r.avgSpin)} rpm` : null,
+            r.avgBreak != null ? breakPhrase(breakText(r.avgBreak, r.player?.throws)) : null,
+            `${r.count} pitches`].filter(Boolean).join(' · ')} />
+      ))}
+    </SectionCard>
+  )
+}
+
 function EmptyState({ title }: { title: string }) {
   return (
     <Box sx={{ textAlign: 'center', py: 5, px: 2, color: 'text.secondary' }}>
@@ -86,6 +128,14 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
     const tr = getCachedWpblTrackingBoard(season), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
     return tr && pl && ln ? { track: tr, players: pl, pitching: ln.pitching, batting: ln.batting } : null
   })
+  // The league's pitch types, read apart from the board (only this side draws them) and merged into
+  // it once they land, so the board draws first and the table joins it.
+  const [pitchTypes, setPitchTypes] = useState<WpblTrackPitchType[] | null>(() => getCachedWpblTrackingPitchTypes(season))
+  useEffect(() => {
+    let cancelled = false
+    fetchWpblTrackingPitchTypes(season).then(r => { if (!cancelled) setPitchTypes(r) })
+    return () => { cancelled = true }
+  }, [season])
   // Cut to the year on screen first: the lines are every season's, and the board is when the
   // schedule had not yet said which season is on screen.
   const board = useMemo<TrackingBoard | null>(
@@ -98,10 +148,11 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
       const track = {
         games: cut(rows.track.games), pitchers: cut(rows.track.pitchers),
         batters: cut(rows.track.batters), highlights: cut(rows.track.highlights),
+        pitchTypes: cut(pitchTypes ?? []),
       }
       return aggregateTracking(track, players, pitching, games)
     },
-    [rows, games, cut])
+    [rows, games, cut, pitchTypes])
   // The player page is about now, so a click hands it the roster's own record, not the relabeled one.
   const rosterById = useMemo(() => new Map((rows?.players ?? []).map(p => [p.id, p])), [rows])
   const openPlayer = useCallback((p: WpblPlayer) => onOpenPlayer(rosterById.get(p.id) ?? p), [onOpenPlayer, rosterById])
@@ -187,9 +238,8 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
           whole
             ? "Tracking from the league's in-park radar, for every regular-season game."
             : "Tracking from the league's in-park radar, for the games the league has published so far.",
-          'The radar cannot follow a ball out of the field, so home runs often have no distance or exit velocity and do not rank here.',
-          'Readings the radar got wrong are left out: a spin rate read at twice its true rate, or a ball driven into the ground read as the hardest hit.',
-          'Some pitches carry no pitcher when the feed omits the name.',
+          'Readings that look like tracking errors are left out.',
+          'Some pitches have no pitcher listed because the feed leaves out the name.',
         ]} />
       </Box>
 
@@ -225,6 +275,10 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
             </SectionCard>
           )}
 
+          {board.pitchTypes.length > 0 && (
+            <PitchTypeTable rows={board.pitchTypes} min={board.minTyped} accent={fg} onOpen={openPlayer} />
+          )}
+
           {board.spinLeaders.length > 0 && (
             <SectionCard bare title="Most spin" titleAdornment={<InfoDot text={[
               "Each pitcher's average spin rate on tracked pitches, in revolutions per minute. Underneath: their highest, and how many pitches were tracked.",
@@ -244,7 +298,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
           ) : (
             <>
               <SectionCard bare title="Hardest-hit balls" titleAdornment={<InfoDot text={[
-                'Tracked balls in play, by exit velocity: how fast the ball left the bat.',
+                'Tracked fair balls, by exit velocity: how fast the ball left the bat.',
               ]} />}>
                 {board.hardestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                   <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtSpeed(x.exit ?? 0, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}
@@ -255,8 +309,8 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
 
               {board.exitLeaders.length > 0 && (
                 <SectionCard bare title="Average exit velocity" titleAdornment={<InfoDot text={[
-                  "Each batter's average exit velocity on tracked balls in play.",
-                  `Minimum ${board.minBalls} tracked balls in play.`,
+                  "Each batter's average exit velocity on tracked fair balls.",
+                  `Minimum ${board.minBalls} tracked fair balls.`,
                 ]} />}>
                   {board.exitLeaders.slice(0, 8).map((l: ExitLeader, i, top) => (
                     <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => fmtSpeed(x.avgExit, units)))[i]} player={l.player} name={l.name} teamId={l.teamId}
@@ -265,10 +319,21 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
                 </SectionCard>
               )}
 
+              {board.hardHitLeaders.length > 0 && (
+                <SectionCard bare title="Hard-hit rate" titleAdornment={<InfoDot text={[
+                  `Share of each batter's tracked fair balls hit ${hardHitText(units)} ${speedUnit(units)} or harder, about the hardest quarter of the league's.`,
+                  `League: ${Math.round(100 * board.league.hard / Math.max(1, board.league.balls))}%. Minimum ${board.minBalls} tracked fair balls.`,
+                ]} />}>
+                  {board.hardHitLeaders.slice(0, 8).map((l: ExitLeader, i, top) => (
+                    <LeaderRow key={l.player?.id ?? l.name} {...leaderPlaces(top.map(x => `${Math.round(100 * x.hard / x.count)}`))[i]} player={l.player} name={l.name} teamId={l.teamId}
+                      value={`${Math.round(100 * l.hard / l.count)}`} unit="%" sub={`${l.hard} of ${l.count} balls`} accent={fg} onOpen={openPlayer} />
+                  ))}
+                </SectionCard>
+              )}
+
               {board.longestHits.length > 0 && (
                 <SectionCard bare title="Longest tracked hits" titleAdornment={<InfoDot text={[
-                  'Tracked balls in play, by distance.',
-                  'Home runs often have no distance, since the radar loses a ball once it leaves the field.',
+                  'Tracked fair balls, by distance.',
                 ]} />}>
                   {board.longestHits.slice(0, 10).map((b: BattedBall, i, top) => (
                     <LeaderRow key={i} {...leaderPlaces(top.map(x => fmtDistance(x.distance!, units)))[i]} player={b.player} name={b.name} teamId={b.teamId}

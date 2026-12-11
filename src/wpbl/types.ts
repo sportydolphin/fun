@@ -642,9 +642,32 @@ export interface WpblTrackBatter {
   season: number
   batter_id: string | null
   batter_name: string | null
-  balls: number
+  balls: number                     // fair balls with an exit speed; fouls are out (migration 20261211044659)
   exit_sum: number
   exit_max: number
+  hard: number                      // at or above WPBL_HARD_HIT_MPH
+  angles: number                    // fair balls with a launch angle; the sum and bands are over these
+  angle_sum: number
+  grounders: number                 // under 10 degrees
+  liners: number                    // 10 to 25
+  flies: number                     // 25 to 50
+  popups: number                    // 50 and up
+}
+
+/** One pitcher's pitches of one type in one game, summed (`wpbl_tracking_pitch_types`). The
+ *  feed's own types only: a pitch it left untyped is not here, estimated or not. */
+export interface WpblTrackPitchType {
+  game_id: string
+  season: number
+  pitcher_id: string | null
+  pitcher_name: string | null
+  pitch_type: string
+  pitches: number
+  velo_sum: number
+  spins: number
+  spin_sum: number | null
+  breaks: number
+  hbreak_sum: number | null         // inches, + toward third base (arm side for a right-hander)
 }
 
 /** A row the board lists by itself (`wpbl_tracking_highlights`): among the 12 fastest pitches,
@@ -663,6 +686,7 @@ export interface WpblTrackHighlight {
   launch_angle: number | null       // degrees
   distance: number | null           // feet
   hit_type: string | null           // GroundBall / FlyBall / LineDrive / ... or 'Undefined'
+  fair: boolean                     // false for a foul: listed for its pitch speed, never as a hit
 }
 
 export interface WpblTrackingBoardRows {
@@ -670,6 +694,9 @@ export interface WpblTrackingBoardRows {
   pitchers: WpblTrackPitcher[]
   batters: WpblTrackBatter[]
   highlights: WpblTrackHighlight[]
+  /** The feed-typed pitches by pitcher, for the league's pitch-type table. Read separately
+   *  (fetchWpblTrackingPitchTypes) and absent until then. */
+  pitchTypes?: WpblTrackPitchType[]
 }
 
 /** The facts about a game that the league's feed does not carry, transcribed by RetroWPBL and

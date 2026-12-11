@@ -7,7 +7,8 @@ import { chromePx, AccentPanel } from './ui'
 import { TYPE_SCALE } from '../ui/card'
 import { InfoDot } from '../ui/InfoDot'
 import { typePx } from '../ui/scale'
-import { pitchTypeKey, pitchTypeLabel } from './trackingReadings'
+import { pitchTypeKey, pitchTypeLabel, breakText } from './trackingReadings'
+import { inducedBreak } from './pitchEstimate'
 import { StatHead, StatCell, tableSx, nameHeadSx, nameCellSx } from './gameDetail/shared'
 
 // Pitch-location plots for a pitcher: one zone with every pitch, colored by type, then one small
@@ -58,7 +59,8 @@ const SIDE_MIN = -2.75, SIDE_MAX = 2.75, H_MIN = -0.5, H_MAX = 5.25
 const ZONE_HALF = 0.83, ZONE_BOT = 1.4, ZONE_TOP = 3.4
 const PLATE_HALF = 17 / 24
 
-interface Pt { side: number; height: number; color: string; title: string }
+// `est`: the pitch's type is estimated (pitchEstimate.ts), drawn as a ring with no fill.
+interface Pt { side: number; height: number; color: string; title: string; est?: boolean }
 
 const inFrame = (p: WpblPitchLoc) =>
   p.side! >= SIDE_MIN && p.side! <= SIDE_MAX && p.height! >= H_MIN && p.height! <= H_MAX
@@ -89,10 +91,51 @@ function Zone({ points, r, label }: { points: Pt[]; r: number; label: string }) 
         )
       })}
       {points.map((p, i) => (
-        <circle key={i} cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} fillOpacity={0.4} stroke={p.color} strokeOpacity={0.85} strokeWidth={r * 0.18}>
+        <circle key={i} cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} fillOpacity={p.est ? 0 : 0.4} stroke={p.color} strokeOpacity={0.85} strokeWidth={r * 0.18}>
           <title>{p.title}</title>
         </circle>
       ))}
+    </Box>
+  )
+}
+
+// THE MOVEMENT CHART: sideways break against up-and-down, one dot per pitch, so each pitch type
+// shows as its own cluster. Inches, the same scale both ways. Sideways is from the pitcher's hand
+// (arm side to the right, the way the table names it); up-and-down is induced break, the radar's
+// total break with gravity's estimated drop taken out (inducedBreak), so a fastball sits high and a
+// curveball low. The frame holds 2026's pitches; anything past it is counted, not clamped.
+const MV_X = 30, MV_TOP = 35, MV_BOT = -25
+
+interface MovePt { x: number; y: number; color: string; title: string; est: boolean }
+
+function Movement({ points, label, xLabel }: { points: MovePt[]; label: string; xLabel: [string, string] }) {
+  const W = MV_X * 2, H = MV_TOP - MV_BOT, r = 0.9, pad = 1.5
+  const px = (x: number) => x + MV_X
+  const py = (y: number) => MV_TOP - y
+  return (
+    <Box>
+      <Box component="svg" role="img" aria-label={label} viewBox={`${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`}
+        sx={{ width: '100%', height: 'auto', display: 'block', color: 'text.secondary' }}>
+        <rect x={0} y={0} width={W} height={H} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.2} />
+        <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="currentColor" strokeOpacity={0.45} strokeWidth={0.2} />
+        <line x1={px(0)} x2={px(0)} y1={0} y2={H} stroke="currentColor" strokeOpacity={0.45} strokeWidth={0.2} />
+        {[-20, -10, 10, 20].map(v => (
+          <g key={v} stroke="currentColor" strokeOpacity={0.15} strokeWidth={0.15}>
+            <line x1={px(v)} x2={px(v)} y1={0} y2={H} />
+            {v > MV_BOT && v < MV_TOP && <line x1={0} x2={W} y1={py(v)} y2={py(v)} />}
+          </g>
+        ))}
+        {[30].map(v => <line key={v} x1={0} x2={W} y1={py(v)} y2={py(v)} stroke="currentColor" strokeOpacity={0.15} strokeWidth={0.15} />)}
+        {points.map((p, i) => (
+          <circle key={i} cx={px(p.x)} cy={py(p.y)} r={r} fill={p.color} fillOpacity={p.est ? 0 : 0.4} stroke={p.color} strokeOpacity={0.85} strokeWidth={0.2}>
+            <title>{p.title}</title>
+          </circle>
+        ))}
+      </Box>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.25 }}>
+        <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>{xLabel[0]}</Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>{xLabel[1]}</Typography>
+      </Box>
     </Box>
   )
 }
@@ -102,30 +145,20 @@ const mean = (xs: (number | null)[]): number | null => {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
 }
 
-// THE BREAK'S SIDE, from the pitcher's hand. TrackMan signs horizontal break toward third base,
-// checked on 2026's pitchers: right-handers' fastballs average +5.3 inches and their breaking balls
-// -14.0, left-handers' -8.9 and +4.6. A raw sign would read backwards for every lefty, so the table
-// names the side instead. Unknown hand: inches alone.
-function breakText(hb: number | null, throws: string | null | undefined): string {
-  if (hb == null) return '—'
-  const n = Math.round(Math.abs(hb))
-  if (throws !== 'R' && throws !== 'L') return `${n}`
-  if (n === 0) return '0'
-  const arm = throws === 'R' ? hb > 0 : hb < 0
-  return `${n} ${arm ? 'arm' : 'glove'}`
-}
-
 // `gamesPitched` (the pitcher's season game count) lets the card show tracking coverage, "6 of 6
 // games". The card opens by itself only when tracking reaches every game the pitcher threw in; a
 // partial sample starts closed.
-export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows: WpblPitchLoc[]; accent: string; gamesPitched?: number; throws?: string | null }) {
+export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null }) {
   const { units } = useUnits()
   const mode = useTheme().palette.mode
   const colorOf = (t: string): string => (PITCH_COLORS[t] ?? PITCH_COLORS.Other)[mode]
+  // The caller has already given the untyped pitches an estimated type (estimatePitchTypes, over
+  // every pitch on the card, before the page cut them to a season or the playoffs).
+  const estimated = useMemo(() => rows.filter(r => r.estimated).length, [rows])
 
   // Group located pitches by type, in the fixed display order.
   const groups = useMemo(() => {
-    const m = new Map<string, WpblPitchLoc[]>()
+    const m = new Map<string, typeof rows>()
     for (const r of rows) {
       if (r.side == null || r.height == null) continue
       const t = normType(r.pitch_type)
@@ -137,7 +170,7 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows
 
   // The table reads every pitch, located or not: velocity, spin and break do not need a location.
   const byType = useMemo(() => {
-    const m = new Map<string, WpblPitchLoc[]>()
+    const m = new Map<string, typeof rows>()
     for (const r of rows) {
       const t = normType(r.pitch_type)
       const list = m.get(t) ?? []
@@ -159,13 +192,26 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows
     : `${trackedGames} game${trackedGames === 1 ? '' : 's'}`
   const summary = `${total} pitch${total === 1 ? '' : 'es'} · ${coverage}`
 
-  const ptsOf = (t: string, ps: WpblPitchLoc[]): Pt[] => ps.filter(inFrame).map(p => ({
-    side: p.side!, height: p.height!, color: colorOf(t),
+  const ptsOf = (t: string, ps: typeof rows): Pt[] => ps.filter(inFrame).map(p => ({
+    side: p.side!, height: p.height!, color: colorOf(t), est: p.estimated,
     title: p.release_speed != null ? `${labelOf(t)} · ${fmtSpeed(p.release_speed, units)} ${speedUnit(units)}` : labelOf(t),
   }))
   const allPoints = groups.flatMap(([t, ps]) => ptsOf(t, ps))
   const panels = groups.filter(([, ps]) => ps.length >= PANEL_MIN)
-  const avgVelo = (ps: WpblPitchLoc[]): number | null => {
+  // Movement, from the pitcher's hand: arm side is + whichever hand throws (breakText
+  // says why the raw sign is not), and a pitcher with no hand on file keeps the radar's sign.
+  const hand = throws === 'R' || throws === 'L' ? throws : null
+  const moves: MovePt[] = []
+  let moveOutside = 0
+  for (const [t, ps] of byType) for (const p of ps) {
+    const y = inducedBreak(p.vbreak, p.release_speed, p.extension)
+    if (p.hbreak == null || y == null) continue
+    const x = hand === 'L' ? -p.hbreak : p.hbreak
+    if (Math.abs(x) > MV_X || y > MV_TOP || y < MV_BOT) { moveOutside++; continue }
+    moves.push({ x, y, color: colorOf(t), est: !!p.estimated,
+      title: `${labelOf(t)}: ${Math.round(Math.abs(x))} in ${x >= 0 ? (hand ? 'arm side' : 'toward 3B') : (hand ? 'glove side' : 'toward 1B')}, ${Math.round(y)} in ${y >= 0 ? 'up' : 'down'}` })
+  }
+  const avgVelo = (ps: typeof rows): number | null => {
     const v = ps.map(p => p.release_speed).filter((x): x is number => x != null)
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
   }
@@ -205,7 +251,38 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows
               <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ps.length}</Typography>
             </Box>
           ))}
+          {estimated > 0 && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 0.75, py: 0.35 }}>
+              <Box sx={{ width: 9, height: 9, borderRadius: '50%', border: '1.5px solid', borderColor: 'text.secondary', flexShrink: 0 }} />
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Estimated type</Typography>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{estimated}</Typography>
+              <InfoDot label="About estimated types" text={[
+                'The radar left these pitches without a type. Each takes the type of the most similar typed pitches from the same pitcher, by velocity, spin and movement.',
+              ]} />
+            </Box>
+          )}
         </Box>
+
+        {moves.length >= PANEL_MIN && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Movement</Typography>
+              <InfoDot label="About movement" text={[
+                'Inches of break, sideways and up or down, with the drop from gravity taken out. Up is a pitch that falls less than gravity alone would make it.',
+                "Gravity's drop is estimated from each pitch's speed, so the figures are approximate.",
+              ]} />
+            </Box>
+            <Box sx={{ maxWidth: chromePx(260), mx: 'auto' }}>
+              <Movement points={moves} label={`${moves.length} pitches by movement`}
+                xLabel={hand ? ['Glove side', 'Arm side'] : ['Toward 1B', 'Toward 3B']} />
+            </Box>
+            {moveOutside > 0 && (
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>
+                {moveOutside} outside the frame
+              </Typography>
+            )}
+          </>
+        )}
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
           <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Pitch types</Typography>

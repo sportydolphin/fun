@@ -128,7 +128,7 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap(f => {
 const src = files(ROOT).map(p => ({ path: relative(ROOT, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
 
 // The tables, and the TrackMan board's views, which a read names as a string beside its select.
-const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)|'(wpbl_tracked_games|wpbl_tracking_pitchers|wpbl_tracking_batters|wpbl_tracking_highlights|wpbl_tracking_events)'/
+const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)|'(wpbl_tracked_games|wpbl_tracking_pitchers|wpbl_tracking_batters|wpbl_tracking_highlights|wpbl_tracking_events|wpbl_tracking_pitch_types)'/
 
 /** Functions in the api that read those tables and hand over no name, or hand it to a caller
  *  that spells it. Each says which. */
@@ -136,6 +136,7 @@ const NO_NAMES: Record<string, string> = {
   fetchMatchupPlaysByKey: 'its one caller, fetchWpblPlayerMatchupPlays, spells what it returns',
   fetchWpblTrackedGameIds: 'game ids only',
   readWpblPitcherLocations: 'pitch locations only',
+  readWpblBatterContact: 'batted-ball readings only',
 }
 /** What spelling looks like inside a read. */
 const SPELLED = /inRosterSpelling\(|trackSpeller\(/

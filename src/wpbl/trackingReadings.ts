@@ -39,3 +39,16 @@ export function pitchTypeLabel(key: string): string {
   if (key === 'ChangeUp') return 'Changeup'
   return key.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
+
+// THE BREAK'S SIDE, from the pitcher's hand. TrackMan signs horizontal break toward third base,
+// checked on 2026's pitchers: right-handers' fastballs average +5.3 inches and their breaking balls
+// -14.0, left-handers' -8.9 and +4.6. A raw sign would read backwards for every lefty, so the table
+// names the side instead. Unknown hand: inches alone.
+export function breakText(hb: number | null, throws: string | null | undefined): string {
+  if (hb == null) return '—'
+  const n = Math.round(Math.abs(hb))
+  if (throws !== 'R' && throws !== 'L') return `${n}`
+  if (n === 0) return '0'
+  const arm = throws === 'R' ? hb > 0 : hb < 0
+  return `${n} ${arm ? 'arm' : 'glove'}`
+}

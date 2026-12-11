@@ -3,6 +3,10 @@ import { Box, Typography, useTheme } from '@mui/material'
 import { sprayProfile, pullProfile, OUTFIELD_ZONES } from './derive/spray'
 import type { SprayZone, ZoneTally } from './derive/spray'
 import type { WpblSprayPlay } from './types'
+import type { WpblContactBall } from './api'
+import { WPBL_HARD_HIT_MPH, hardHitText } from './tracking'
+import { useUnits } from '../UnitsContext'
+import { fmtSpeed, speedUnit, fmtDistance, distanceUnit } from '../lib/units'
 import { TYPE_SCALE, chromePx } from './ui'
 import { CARD_TYPE } from '../ui/playerCard'
 import { InfoDot } from '../ui/InfoDot'
@@ -116,11 +120,45 @@ const BASES: ReadonlyArray<[number, number]> = [
 type Mode = 'all' | 'hits' | 'outs'
 const MODES: ReadonlyArray<[Mode, string]> = [['all', 'All'], ['hits', 'Hits'], ['outs', 'Outs']]
 
+// Two views of where a batter hits the ball: the scorer's zones, every ball in play, and the radar's
+// points, the balls it tracked. The zones stay first, since they cover every game and every ball.
+type Source = 'zones' | 'radar'
+const SOURCES: ReadonlyArray<[Source, string]> = [['zones', 'Zones'], ['radar', 'Radar']]
+
+/** One row of pills, the chart's own small switch. */
+function Pills<T extends string>({ options, value, onChange }: {
+  options: ReadonlyArray<[T, string]>; value: T; onChange: (v: T) => void
+}) {
+  return (
+    <Box sx={{ display: 'flex', gap: 0.5 }}>
+      {options.map(([m, text]) => (
+        <Box key={m} onClick={() => onChange(m)} role="button" tabIndex={0} aria-pressed={value === m}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(m) } }}
+          sx={{
+            px: 1.1, py: 0.35, borderRadius: 999, cursor: 'pointer',
+            border: '1px solid', borderColor: value === m ? 'transparent' : 'outline',
+            bgcolor: value === m ? 'text.primary' : 'transparent',
+            // 22px suits a cursor, not a thumb: taller on a touch screen only, as SegNav does.
+            '@media (pointer: coarse)': { py: 0.75 },
+          }}>
+          <Typography sx={{
+            fontSize: TYPE_SCALE.caption, fontWeight: 800,
+            color: value === m ? 'background.paper' : 'text.secondary',
+          }}>{text}</Typography>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
 const valueOf = (t: ZoneTally | undefined, mode: Mode): number =>
   !t ? 0 : mode === 'hits' ? t.hits : mode === 'outs' ? t.outs : t.total
 
-export default function SprayChart({ plays, bats, maxWidth = 520 }: {
+export default function SprayChart({ plays, bats, maxWidth = 520, radar }: {
   plays: readonly WpblSprayPlay[]
+  /** The radar's fair balls, for the Radar view beside the zones. Left out, or too few to draw, and
+   *  the chart is the zones alone with no switch. */
+  radar?: readonly WpblContactBall[]
   /** From the roster. Null or 'S' means no pull rate is claimed; see spraySide. */
   bats?: string | null
   /** SIZED BY WIDTH, NOT HEIGHT. A fixed height letterboxes the fan inside a wide column and
@@ -128,7 +166,10 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
   maxWidth?: number
 }) {
   const [mode, setMode] = useState<Mode>('all')
+  const [source, setSource] = useState<Source>('zones')
   const theme = useTheme()
+  const radarBalls = useMemo(() => (radar ?? []).filter(b => b.spray != null && b.distance != null && b.distance > 0), [radar])
+  const hasRadar = radarBalls.length >= RADAR_MIN
 
   const profile = useMemo(() => sprayProfile(plays), [plays])
   /**
@@ -161,6 +202,20 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
   const placedInMode = useMemo(
     () => profile.zones.reduce((n, z) => n + valueOf(z, mode), 0),
     [profile, mode])
+
+  // The switch between the scorer's zones and the radar's points: one row of pills, the view first
+  // and the zones' filter after it, so both charts open on the same line.
+  const sourcePills = hasRadar && (
+    <Pills<Source> options={SOURCES} value={source} onChange={setSource} />
+  )
+  if (hasRadar && (source === 'radar' || profile.placed === 0)) {
+    return (
+      <Box>
+        <Box sx={{ display: 'flex', gap: 1.5, mb: 1, flexWrap: 'wrap' }}>{sourcePills}</Box>
+        <RadarView balls={radarBalls} bats={bats} maxWidth={maxWidth} />
+      </Box>
+    )
+  }
 
   if (profile.placed === 0) {
     return (
@@ -222,23 +277,9 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', gap: 0.5, mb: 1 }}>
-        {MODES.map(([m, text]) => (
-          <Box key={m} onClick={() => setMode(m)} role="button" tabIndex={0}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMode(m) } }}
-            sx={{
-              px: 1.1, py: 0.35, borderRadius: 999, cursor: 'pointer',
-              border: '1px solid', borderColor: mode === m ? 'transparent' : 'outline',
-              bgcolor: mode === m ? 'text.primary' : 'transparent',
-              // 22px suits a cursor, not a thumb: taller on a touch screen only, as SegNav does.
-              '@media (pointer: coarse)': { py: 0.75 },
-            }}>
-            <Typography sx={{
-              fontSize: TYPE_SCALE.caption, fontWeight: 800,
-              color: mode === m ? 'background.paper' : 'text.secondary',
-            }}>{text}</Typography>
-          </Box>
-        ))}
+      <Box sx={{ display: 'flex', gap: 1.5, mb: 1, flexWrap: 'wrap' }}>
+        {sourcePills}
+        <Pills<Mode> options={MODES} value={mode} onChange={setMode} />
       </Box>
 
       {/* THE PICTURE, AND BESIDE IT ON A DESKTOP WHAT THE PICTURE CANNOT SAY: pull / center /
@@ -395,6 +436,115 @@ export default function SprayChart({ plays, bats, maxWidth = 520 }: {
       <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.5, lineHeight: 1.5 }}>
         Source: play descriptions, not measured locations
         {profile.unplaced > 0 && ` · ${profile.unplaced} not placed`}
+      </Typography>
+    </Box>
+  )
+}
+
+// ─── The radar's view ──────────────────────────────────────────────────────────
+//
+// WHERE EACH TRACKED BALL LANDED, from the league's in-park radar: its direction off the bat
+// (degrees from straight away center, negative toward third base) and its distance. Unlike the
+// zones these are measured coordinates, so they are drawn as points, at true scale: the field is the
+// same 440 box and fan, with the fence arc at FENCE_FT and the diamond 90 feet a side. No real fence
+// is drawn: the league's parks differ and the feed does not say where theirs stand, so the arc is a
+// distance ring like the two inside it.
+
+/** Tracked balls a batter needs before the Radar view is offered. */
+const RADAR_MIN = 10
+const FENCE_FT = 350
+const PX_PER_FT = R_OUT / FENCE_FT
+
+function RadarView({ balls, bats, maxWidth }: { balls: readonly WpblContactBall[]; bats?: string | null; maxWidth: number }) {
+  const theme = useTheme()
+  const { units } = useUnits()
+  const heat = theme.palette.mode === 'dark' ? '#ef4444' : '#d92020'
+  const line = theme.palette.divider
+  const faint = theme.palette.text.disabled
+  const inFrame = (b: WpblContactBall) => b.distance! <= FENCE_FT && Math.abs(b.spray!) <= SPAN + 5
+  const shown = balls.filter(inFrame)
+  const outside = balls.length - shown.length
+  const hard = balls.filter(b => b.exit >= WPBL_HARD_HIT_MPH).length
+  // Pull and opposite field by the radar's angle, Statcast's thirds: within 15 degrees of center is
+  // center. A right-handed batter pulls toward third base. No side for a switch hitter (spraySide).
+  const side = bats === 'R' || bats === 'L' ? bats : null
+  let pull = 0, center = 0, oppo = 0
+  for (const b of balls) {
+    if (Math.abs(b.spray!) < 15) center++
+    else if ((b.spray! < 0) === (side === 'R')) pull++
+    else oppo++
+  }
+  const [lfx, lfy] = polar(R_OUT, -SPAN)
+  const [rfx, rfy] = polar(R_OUT, SPAN)
+  const base = 90 * PX_PER_FT
+  const bases: ReadonlyArray<[number, number]> = [[base, 45], [base * Math.SQRT2, 0], [base, -45]]
+  const pctOf = (n: number) => `${Math.round(100 * n / balls.length)}%`
+  return (
+    <Box>
+      <Box sx={{
+        display: 'flex', flexDirection: { xs: 'column', md: 'row' }, flexWrap: { md: 'wrap' },
+        alignItems: { md: 'center' }, gap: { xs: 1, md: 2.5 },
+      }}>
+        {/* Cut at home plate: the zones' box runs on below it for the catcher's ground, which no
+            fair ball reaches, and kept here it was an empty band under the field. */}
+        <Box component="svg" viewBox={`0 0 ${VW} ${CY + 8}`} role="img"
+          aria-label={`${balls.length} tracked fair balls by where they landed`}
+          sx={{ width: '100%', maxWidth, height: 'auto', display: 'block', mx: { xs: 'auto', md: 0 }, flex: { md: '0 1 auto' }, minWidth: 0 }}>
+          <path d={sector(-SPAN, SPAN, 0, R_OUT)} fill={faint} opacity={0.06} />
+          <path d={`M${CX} ${CY} ${bases.map(([r, a]) => { const [x, y] = polar(r, a); return `L${x} ${y}` }).join(' ')} Z`}
+            fill={faint} fillOpacity={0.12} stroke={line} strokeWidth={1.5} />
+          <line x1={CX} y1={CY} x2={lfx} y2={lfy} stroke={line} strokeWidth={1.5} />
+          <line x1={CX} y1={CY} x2={rfx} y2={rfy} stroke={line} strokeWidth={1.5} />
+          {[100, 200, 300, FENCE_FT].map(ft => {
+            const r = ft * PX_PER_FT
+            const [x1, y1] = polar(r, -SPAN), [x2, y2] = polar(r, SPAN)
+            const [tx, ty] = polar(r + 4, SPAN)
+            return (
+              <g key={ft}>
+                <path d={`M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}`} fill="none" stroke={line}
+                  strokeWidth={ft === FENCE_FT ? 1.5 : 1} strokeDasharray={ft === FENCE_FT ? undefined : '4 4'} />
+                {ft !== FENCE_FT && (
+                  <text x={tx + 4} y={ty} dominantBaseline="central" fontSize={ZONE_FONT} fontWeight={800}
+                    fill={theme.palette.text.secondary}>{fmtDistance(ft, units)}</text>
+                )}
+              </g>
+            )
+          })}
+          {shown.map((b, i) => {
+            const [x, y] = polar(b.distance! * PX_PER_FT, b.spray!)
+            const isHard = b.exit >= WPBL_HARD_HIT_MPH
+            return (
+              <circle key={i} cx={x} cy={y} r={5} fill={heat} fillOpacity={isHard ? 0.85 : 0} stroke={heat} strokeWidth={1.5}>
+                <title>{`${fmtDistance(b.distance!, units)} ${distanceUnit(units)}, ${fmtSpeed(b.exit, units)} ${speedUnit(units)}`}</title>
+              </circle>
+            )
+          })}
+        </Box>
+
+        <Box sx={{ flex: { md: '0 0 auto' }, width: { md: chromePx(210) }, minWidth: 0 }}>
+          {side && (
+            <Box sx={{ display: 'flex', gap: 1.5, mb: 1 }}>
+              {([['Pull', pull], ['Center', center], ['Oppo', oppo]] as const).map(([label, n]) => (
+                <Box key={label} sx={{ minWidth: 0 }}>
+                  <Typography sx={{ ...CARD_TYPE.column, color: 'text.disabled' }}>{label}</Typography>
+                  <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 900, fontVariantNumeric: 'tabular-nums' }}>{pctOf(n)}</Typography>
+                </Box>
+              ))}
+            </Box>
+          )}
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75 }}>
+            <Box sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: heat, flexShrink: 0 }} />
+            <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled' }}>
+              Hard-hit, {hardHitText(units)}+ {speedUnit(units)}: {hard}
+            </Typography>
+          </Box>
+          <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.5, display: 'block' }}>
+            {balls.length} tracked balls
+          </Typography>
+        </Box>
+      </Box>
+      <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.5, lineHeight: 1.5 }}>
+        Source: the league&apos;s in-park radar{outside > 0 && ` · ${outside} outside the frame`}
       </Typography>
     </Box>
   )
