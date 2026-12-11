@@ -500,9 +500,11 @@ async function ingestBoxscore(
 
   // TrackMan: sourced from the uncapped /activity endpoint (merged over the boxscore's
   // capped copy), upsert on activity_id (stable per event).
-  const activity = await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY'))
+  // A refused or missing key goes in `breaks`, so the run is not ok: see fetchTracking.
+  const refused = (problem: string) => { breaks.push(problem) }
+  const activity = await fetchTracking(apiGameId, box.tracking_activity ?? [], Deno.env.get('WPBL_API_KEY'), refused)
   // TrackMan's batted balls, a separate record from /activity's hit events (see fetchHits).
-  const hits = await fetchHits(apiGameId, Deno.env.get('WPBL_API_KEY'))
+  const hits = await fetchHits(apiGameId, Deno.env.get('WPBL_API_KEY'), refused)
   // Reported and still written, like the box score's breaks: see the TrackMan note in feed-contract.ts.
   // The per-game half waits for a final: a live game's first rows are warmups, with no inning and
   // no pitcher, and paging on them every pregame would teach the owner to ignore the alarm.
@@ -772,7 +774,9 @@ Deno.serve(async (req) => {
       try {
         const box = await ingestBoxscore(db, up.id, apiGameId, gameRow.game_date, teamSlug, resolver, s(fg.completed_at))
         summary.boxscores++
-        summary.errors.push(...box.breaks)
+        // Identical lines once: a refused TrackMan key says the same thing for every game, and the
+        // pager's signature is the first errors' text, so one game-free line pages once.
+        for (const b of box.breaks) if (!summary.errors.includes(b)) summary.errors.push(b)
         // A game we were already tracking has just finished: announce it to Discord now,
         // rather than leaving it for the scheduled poster's next quarter-hour. Deliberately
         // requires a `prior` row: a game first SEEN as final (a backfill, `mode: "all"`, a

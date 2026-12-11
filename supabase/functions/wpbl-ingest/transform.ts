@@ -377,6 +377,8 @@ export async function boxscoreRows(
 // with a wall clock: three retries at 4, 8 and 16 s, a Retry-After honored up to 20 s. A read still
 // failing after that falls back as before, and the drift check asks again the next night.
 const TRACKMAN_RETRIES = [4, 8, 16]
+/** The league turning our key away, as opposed to being busy or down. */
+const isRefusal = (status: number) => status === 401 || status === 403
 export async function trackmanFetch(url: string, init: RequestInit,
   wait: (ms: number) => Promise<unknown> = ms => new Promise(r => setTimeout(r, ms))): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
@@ -402,9 +404,16 @@ export async function trackmanFetch(url: string, init: RequestInit,
 // us a key on Dec 8, 2026. It is a parameter rather than read here because this module runs
 // under both Deno (the ingest, `Deno.env`) and Node (the rehearsal, `process.env`). Without it
 // the fetch still runs and falls back to the box score, which is what the ingest did all fall.
-export async function fetchTracking(apiGameId: string, fromBox: any[], apiKey?: string): Promise<any[]> {
+//
+// `refused` hears a missing key and a 401 or 403. The fallback alone let the ingest log `ok: true`
+// with no tracking at all, and the box score's copy is gone, so a revoked key or an unset secret
+// stored a game day with no pitches until the nightly drift check went red (Dec 11, 2026). A
+// throttle or an outage stays a warning: it passes on its own, and the drift check asks again.
+export async function fetchTracking(apiGameId: string, fromBox: any[], apiKey?: string,
+  refused?: (problem: string) => void): Promise<any[]> {
   const merged = new Map<string, any>()
   for (const t of fromBox) if (t?.activity_id) merged.set(s(t.activity_id), t)
+  if (!apiKey) refused?.('trackman: no WPBL_API_KEY')
 
   const LIMIT = 1000
   const headers: Record<string, string> = apiKey ? { 'X-API-Key': apiKey } : {}
@@ -413,6 +422,7 @@ export async function fetchTracking(apiGameId: string, fromBox: any[], apiKey?: 
       const res = await trackmanFetch(`${FEED}/games/${apiGameId}/activity?limit=${LIMIT}&offset=${offset}`, { headers })
       if (!res.ok) { // fall back to whatever the boxscore gave us
         if (offset === 0) console.warn(`[wpbl-ingest] activity ${apiGameId} → ${res.status}, using boxscore tracking`)
+        if (apiKey && isRefusal(res.status)) refused?.(`trackman: /activity refused the key (${res.status})`)
         break
       }
       const items: any[] = (await res.json()).activity ?? []
@@ -448,7 +458,10 @@ export function trackingRows(tracking: readonly any[], gameUuid: string): Record
 // only: without the key there is nothing to ask, so no request is made. A failed read returns
 // nothing, and the caller writes only when there is something, so a bad night never deletes
 // what we hold (the same guard as tracking; see the feed row in ARCHITECTURE §8).
-export async function fetchHits(apiGameId: string, apiKey?: string): Promise<any[]> {
+// A missing key is fetchTracking's to report, once per game; `refused` here hears a 401 or 403,
+// since the key could be scoped to one endpoint and not the other.
+export async function fetchHits(apiGameId: string, apiKey?: string,
+  refused?: (problem: string) => void): Promise<any[]> {
   if (!apiKey) return []
   const out: any[] = []
   const LIMIT = 1000
@@ -457,6 +470,7 @@ export async function fetchHits(apiGameId: string, apiKey?: string): Promise<any
       const res = await trackmanFetch(`${FEED}/games/${apiGameId}/hits?limit=${LIMIT}&offset=${offset}`, { headers: { 'X-API-Key': apiKey } })
       if (!res.ok) {
         console.warn(`[wpbl-ingest] hits ${apiGameId} → ${res.status}`)
+        if (isRefusal(res.status)) refused?.(`trackman: /hits refused the key (${res.status})`)
         return []
       }
       const items: any[] = (await res.json()).hits ?? []

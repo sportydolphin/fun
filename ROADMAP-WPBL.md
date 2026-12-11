@@ -859,7 +859,9 @@ them partial and all of them owned by somebody else:
   **year-round**. Checked Dec 10: steps 1-4 below are done (the tracking-phase0 branch), and the
   validator's `trackingCoverage` lists 6 games more than 5 pitches off their box score, 4 over and
   2 short. On Sep 9 the box score matches the play log pitch for pitch and TrackMan holds 33 more,
-  so the extra rows are TrackMan's, not the scorer's. Not yet in the baseline. When the league
+  so the extra rows are TrackMan's, not the scorer's. In the validator's baseline since Dec 11, 2026,
+  with the 2 games holding more than 5 unlinked pitches and the 10 plate appearances where TrackMan
+  names another batter, so a new gap is the only thing the nightly run reports. When the league
   publishes a season's tracking, it lands on its own: the nightly drift check re-ingests every final whose `/activity` or `/hits` ids we do
   not all hold, at any age, the ingest's TrackMan reads wait out the league's throttle, and the
   contract and the validator's `trackingCoverage` check say whether what arrived is whole. Then:

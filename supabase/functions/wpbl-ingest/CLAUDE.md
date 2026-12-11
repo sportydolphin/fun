@@ -100,19 +100,21 @@ What the league feed does that it never says, and what the ingest does about it.
   contradicts itself rather than simply going stale.
   [`scripts/check-wpbl-drift.mjs`](../../../scripts/check-wpbl-drift.mjs) is what closes this, nightly.
 
-- **TrackMan needs an API key, and the ingest would not say if it stopped working.**
+- **TrackMan needs an API key, and until Dec 11, 2026 the ingest would not say if it stopped working.**
   `/games/<id>/activity` answered with no key all season and answers `401 missing api key` since
   at least Nov 6, 2026; the box score's own capped copy (`tracking_activity`) was gone from it
   before then. The league's IT gave us a key on Dec 8, 2026: `WPBL_API_KEY`, a Supabase secret
   for the ingest and a `.env` line for the rehearsal, sent as `X-API-Key`. Only `/activity` needs
-  it; `/games` and the box score stay open. `fetchTracking` still falls back to the box score with
-  a `console.warn` and nothing in `summary.errors`, so a revoked key or a missing secret would
-  ingest `ok: true` with no pitch tracking at all. A 429 or 5xx is retried first (`trackmanFetch`,
+  it; `/games` and the box score stay open. `fetchTracking` still falls back to the box score, which
+  no longer carries any tracking, so a revoked key or a missing secret used to ingest `ok: true`
+  with no pitch tracking at all. Now a missing key, or a 401 or 403 from `/activity` or `/hits`,
+  lands in `summary.errors` for each game read (the `refused` callback), so the run is red within
+  two minutes. A throttle, an outage or a 404 still only warns. A 429 or 5xx is retried first (`trackmanFetch`,
   4, 8 and 16 s, sized for an edge function's wall clock): the league throttles a few hundred
   requests in a few minutes, and a season published at once is caught up by the drift check
   re-ingesting every game back to back. A refused write to either TrackMan table does land in
   `summary.errors`. `npm run rehearse` prints the endpoint's status
-  and whether it sent the key; check it before Opening Day. The nightly drift check is what goes
+  and whether it sent the key; check it before Opening Day. The nightly drift check also goes
   red on a refused key, and it re-ingests any game the league published tracking for after the
   21-day backfill window here stopped asking.
 
