@@ -129,7 +129,7 @@ first when you are working on what the line describes, even from somewhere else 
 - The postseason is a separate presto season with no timezone twins; the league's own calendar outranks the feed's start times.
 - A game's status goes backwards; `completed_at` outranks the status string.
 - `/games` caps at 50 in silence: always pass `?limit=` and compare against `count`.
-- TrackMan's `/activity` needs `WPBL_API_KEY` (Dec 2026), and a refused key only warns; `npm run rehearse` reports it.
+- TrackMan's `/activity` needs `WPBL_API_KEY` (Dec 2026); a missing or refused key fails the run (`summary.errors`), and `npm run rehearse` reports it.
 - A final is read-only to the ingest while the league keeps editing it; `check-wpbl-drift.mjs` closes that.
 - Unnamed TrackMan pitches are named by `wpbl_tracking_fills` through a trigger on `raw`; never write names into `raw` directly.
 - A TrackMan pitch's play is `wpbl_pitch_links` (by alignment), never its `play_id` or a count from the at-bat's start; on a `conflict` the scorer's letter wins.

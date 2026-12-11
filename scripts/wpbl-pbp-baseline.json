@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-01T19:58:13.591Z",
+  "updated_at": "2026-12-11T17:40:30.316Z",
   "accepted": [
     "missingBatters:{\"game_date\":\"2026-08-20\",\"team\":\"NY\",\"player\":\"Jaida Lee\",\"ab\":\"1\",\"h\":\"0\",\"bb\":\"0\"}",
     "missingBatters:{\"game_date\":\"2026-08-27\",\"team\":\"LA\",\"player\":\"Mo'ne Davis\",\"ab\":\"2\",\"h\":\"1\",\"bb\":\"0\"}",
@@ -20,6 +20,24 @@
     "paCounts:{\"game_date\":\"2026-09-03\",\"team\":\"NY\",\"player\":\"Suzu Narasaki\",\"box_score_pa\":\"5\",\"play_log_pa\":\"4\"}",
     "outs:{\"game_date\":\"2026-08-20\",\"inning\":6,\"half\":\"top\",\"max_outs_before\":0,\"plays\":\"6\",\"issue\":\"never reached two outs, so the half-inning looks incomplete\"}",
     "outs:{\"game_date\":\"2026-08-20\",\"inning\":7,\"half\":\"top\",\"max_outs_before\":0,\"plays\":\"7\",\"issue\":\"never reached two outs, so the half-inning looks incomplete\"}",
-    "runs:{\"game_date\":\"2026-08-20\",\"team\":\"NY\",\"runs_in_play_log\":\"8\",\"final_score\":9}"
+    "runs:{\"game_date\":\"2026-08-20\",\"team\":\"NY\",\"runs_in_play_log\":\"8\",\"final_score\":9}",
+    "trackingCoverage:{\"game_date\":\"2026-09-04\",\"game\":\"SF@NY\",\"tracked_pitches\":241,\"box_pitches\":234}",
+    "trackingCoverage:{\"game_date\":\"2026-09-09\",\"game\":\"BOS@SF\",\"tracked_pitches\":246,\"box_pitches\":213}",
+    "trackingCoverage:{\"game_date\":\"2026-09-10\",\"game\":\"LA@NY\",\"tracked_pitches\":279,\"box_pitches\":265}",
+    "trackingCoverage:{\"game_date\":\"2026-09-12\",\"game\":\"NY@LA\",\"tracked_pitches\":250,\"box_pitches\":237}",
+    "trackingCoverage:{\"game_date\":\"2026-09-14\",\"game\":\"LA@NY\",\"tracked_pitches\":285,\"box_pitches\":296}",
+    "trackingCoverage:{\"game_date\":\"2026-09-17\",\"game\":\"LA@SF\",\"tracked_pitches\":230,\"box_pitches\":281}",
+    "pitchLinks:{\"game_date\":\"2026-09-09\",\"game\":\"BOS@SF\",\"tracked_pitches\":246,\"linked\":238}",
+    "pitchLinks:{\"game_date\":\"2026-09-12\",\"game\":\"NY@LA\",\"tracked_pitches\":250,\"linked\":244}",
+    "pitchLinkBatters:{\"game_date\":\"2026-08-01\",\"game\":\"LA@NY\",\"inning\":7,\"half\":\"top\",\"log_batter\":\"Maggie Fox\",\"trackman_batter\":\"Meidlinger, Meggie\",\"pitches\":4}",
+    "pitchLinkBatters:{\"game_date\":\"2026-08-07\",\"game\":\"SF@LA\",\"inning\":5,\"half\":\"top\",\"log_batter\":\"Peyton Coria\",\"trackman_batter\":\"Park, Jua\",\"pitches\":5}",
+    "pitchLinkBatters:{\"game_date\":\"2026-08-08\",\"game\":\"LA@SF\",\"inning\":5,\"half\":\"bottom\",\"log_batter\":\"Jill Albayati\",\"trackman_batter\":\"Eckert, Niki\",\"pitches\":6}",
+    "pitchLinkBatters:{\"game_date\":\"2026-08-08\",\"game\":\"BOS@NY\",\"inning\":6,\"half\":\"bottom\",\"log_batter\":\"Elodie Ciamarro\",\"trackman_batter\":\"Izumi, Keira\",\"pitches\":5}",
+    "pitchLinkBatters:{\"game_date\":\"2026-08-14\",\"game\":\"LA@SF\",\"inning\":6,\"half\":\"bottom\",\"log_batter\":\"Andreanne Leblanc\",\"trackman_batter\":\"Beppu, Hinano\",\"pitches\":4}",
+    "pitchLinkBatters:{\"game_date\":\"2026-09-04\",\"game\":\"SF@NY\",\"inning\":4,\"half\":\"bottom\",\"log_batter\":\"Claire Eccles\",\"trackman_batter\":\"Yonetani, Natsuki\",\"pitches\":3}",
+    "pitchLinkBatters:{\"game_date\":\"2026-09-10\",\"game\":\"LA@NY\",\"inning\":7,\"half\":\"top\",\"log_batter\":\"Diana Ibarra\",\"trackman_batter\":\"Eynon, Caitlin\",\"pitches\":6}",
+    "pitchLinkBatters:{\"game_date\":\"2026-09-22\",\"game\":\"LA@SF\",\"inning\":7,\"half\":\"top\",\"log_batter\":\"Sarah Edwards\",\"trackman_batter\":\"Shimano, Ayuri\",\"pitches\":4}",
+    "pitchLinkBatters:{\"game_date\":\"2026-09-22\",\"game\":\"LA@SF\",\"inning\":7,\"half\":\"top\",\"log_batter\":\"Diana Ibarra\",\"trackman_batter\":\"Lansdell, Ashton\",\"pitches\":1}",
+    "pitchLinkBatters:{\"game_date\":\"2026-09-22\",\"game\":\"LA@SF\",\"inning\":7,\"half\":\"top\",\"log_batter\":\"Mo'ne Davis\",\"trackman_batter\":\"Mackay, Jamie\",\"pitches\":3}"
   ]
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows, hitRows, fetchHits, trackmanFetch } from '../../../supabase/functions/wpbl-ingest/transform'
+import { boxscoreRows, gameRowOf, phantomGameIds, trackingRows, hitRows, fetchHits, fetchTracking, trackmanFetch } from '../../../supabase/functions/wpbl-ingest/transform'
 import { normName } from '../../../supabase/functions/wpbl-ingest/names'
 
 // TrackMan's batted balls (`/hits`). The shape is the one the league sent for the Aug 3, 2026 game.
@@ -71,6 +71,45 @@ describe('trackmanFetch', () => {
     const fetchMock = respond([401])
     expect((await trackmanFetch('u', {}, async () => {})).status).toBe(401)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+// The fallback to the box score's copy kept a refused key at `ok: true` with no tracking stored.
+describe('a refused TrackMan key is reported', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const answer = (status: number, body: unknown = {}) =>
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })))
+  const heard = () => { const problems: string[] = []; return { problems, refused: (p: string) => { problems.push(p) } } }
+
+  it('a 401 from /activity and from /hits', async () => {
+    answer(401)
+    const { problems, refused } = heard()
+    await fetchTracking('g1', [], 'key', refused)
+    await fetchHits('g1', 'key', refused)
+    expect(problems).toEqual(['trackman: /activity refused the key (401)', 'trackman: /hits refused the key (401)'])
+  })
+
+  it('no key at all, once per game', async () => {
+    answer(401)
+    const { problems, refused } = heard()
+    await fetchTracking('g1', [], undefined, refused)
+    await fetchHits('g1', undefined, refused)
+    expect(problems).toEqual(['trackman: no WPBL_API_KEY'])
+  })
+
+  it('a game with no tracking yet is not a refusal', async () => {
+    answer(200, { activity: [], hits: [] })
+    const { problems, refused } = heard()
+    expect(await fetchTracking('g1', [], 'key', refused)).toEqual([])
+    expect(await fetchHits('g1', 'key', refused)).toEqual([])
+    expect(problems).toEqual([])
+  })
+
+  it('a 404 is not a refusal either', async () => {
+    answer(404)
+    const { problems, refused } = heard()
+    await fetchTracking('g1', [], 'key', refused)
+    expect(problems).toEqual([])
   })
 })
 
