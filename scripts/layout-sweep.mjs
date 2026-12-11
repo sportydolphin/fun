@@ -66,6 +66,10 @@
  *    select's value (probeControls), so a filter added to a listed board is covered without a
  *    change here. Its reads are in the fixture like any page's, and every --record runs this pass
  *    too (on the boards among its routes), so re-recording keeps them.
+ *    The same pass checks the tab bar on each section at a phone and a desktop width (NAV_CASES):
+ *    a tap on the current tab or the logo goes to the top with no history entry, Teams leaves a
+ *    team page, the current tab closes a desktop player panel, and Back closes the phone's More
+ *    sheet (sportydolphin/fun#503).
  *
  * 6. SEARCH SPEED (--search-speed), in place of the checks above. Types real questions into the
  *    search box, a key at a time, and fails over SEARCH_BUDGET: the main-thread work each key costs,
@@ -803,6 +807,18 @@ async function wireContext(ctx, route) {
         }
       } catch { /* a redirect or an aborted poll has no body; the next copy of it will */ }
     })
+    // A MERGE ANSWERS FROM THE FIXTURE what the fixture already holds, so the page draws what the
+    // replay will draw and a click lands where the replay's will. Live, the tab bar pass clicked
+    // MLB Home's first player link on today's data, recorded that player, and the replay, drawing
+    // October's Home, clicked another one it had no reads for (Dec 2026).
+    if (MERGE) {
+      await ctx.route(url => !isApp(url.href), async handle => {
+        const req = handle.request()
+        const hit = ['fetch', 'xhr'].includes(req.resourceType()) && fixture.loaded.has(requestKey(req)) && fixture.responses[requestKey(req)]
+        if (!hit) return handle.continue()
+        return handle.fulfill({ status: hit.status, headers: hit.headers, body: hit.text ?? Buffer.from(hit.base64, 'base64') })
+      })
+    }
     return
   }
   await ctx.route(url => !isApp(url.href), async handle => {
@@ -844,7 +860,9 @@ function probeImages() {
 async function recordImages(page) {
   if (!RECORD) return
   for (const [src, w, h] of await page.evaluate(probeImages)) {
-    if (!isApp(src)) fixture.images[imageKey(src)] = [w, h]
+    // A merge only adds, as it does responses: MLB serves a headshot 636px tall today that was 640
+    // in October, and rewriting it put 33 unrelated lines in a one-page record's diff.
+    if (!isApp(src) && !(MERGE && imageKey(src) in fixture.images)) fixture.images[imageKey(src)] = [w, h]
   }
 }
 
@@ -1208,6 +1226,165 @@ async function runBehavior(browser, { route, steps }) {
     await ctx.close()
   }
   return { route, steps, lines }
+}
+
+// THE TAB BAR, checked by --behavior beside the boards (Dec 2026). Until sportydolphin/fun#503 a tap
+// on the tab already on screen did nothing on a phone, so a team page had no way back to the teams
+// list and Home never went to its top; MLB ignored it at every width and left a desktop player
+// panel open; a desktop tap or the logo stacked a history entry per tap; and Back left the page
+// under the phone's open More sheet. Unit tests cover the bar and the sheet one at a time, and every
+// one of these broke in the wiring between them, which only a page with real history shows.
+// Each section at a phone and a desktop width; the team pages are the default sweep's, so their
+// reads are already in the fixture.
+const NAV_SECTIONS = [
+  { section: 'wpbl', label: 'WPBL sections', team: '/wpbl/teams/hunters' },
+  { section: 'mlb', label: 'MLB sections', team: '/mlb/teams/mariners' },
+]
+const NAV_WIDTHS = [{ width: 390, height: 844, phone: true }, { width: 1280, height: 900, phone: false }]
+const NAV_CASES = NAV_SECTIONS.flatMap(s => NAV_WIDTHS.map(w => ({ ...s, ...w })))
+
+/**
+ * One section at one width: the five tab-bar cases, each on a fresh page so one's history cannot
+ * pass or fail the next. Returns the findings as lines; none is a pass.
+ */
+async function runNav(browser, { section, label, team, width, height, phone }) {
+  const home = `/${section}`
+  const lines = []
+  // A tab, by its name. On a phone the bottom bar's (its items take the pointer on a child, so a
+  // plain click is refused as intercepted, and WPBL's are not anchors); above that the toolbar's
+  // anchors, of which a hidden copy sits in the bar, so only the one on screen. A tab with news is
+  // named "Home, updated".
+  const tab = (page, name) => (phone
+    ? page.locator(`nav[aria-label="${label}"] [role=tab][aria-label^="${name}"]`)
+    : page.locator(`nav[aria-label="${label}"] a:visible`).filter({ hasText: new RegExp(`^\\s*${name}\\s*$`) })
+  ).first()
+  const tap = el => el.click({ force: phone })
+  const path = page => new URL(page.url()).pathname
+  const historyLength = page => page.evaluate(() => history.length)
+  // A smooth scroll takes a few frames, so the top is asked for until it is reached or 3s pass.
+  const atTop = async page => {
+    for (let t = 0; t < 15; t++) {
+      if ((await page.evaluate(() => scrollY)) === 0) return true
+      await page.waitForTimeout(200)
+    }
+    return false
+  }
+  const open = async route => {
+    const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' })
+    await wireContext(ctx, route)
+    const page = await openPage(ctx)
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 600)
+    return { ctx, page }
+  }
+  const loaded = async page => {
+    await settle(page, 400)
+    for (let t = 0; t < 20 && (await page.evaluate(probeLoading, LOADING_SELECTOR)).length; t++) await page.waitForTimeout(500)
+    await settle(page, 400)
+  }
+  const scrollDown = async page => {
+    await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }))
+    await page.waitForTimeout(300)
+    return page.evaluate(() => scrollY)
+  }
+  const run = async (name, route, body) => {
+    const { ctx, page } = await open(route)
+    try { await body(page, msg => lines.push(`  ${name}: ${msg}`)) } catch (err) {
+      lines.push(`  ${name}: ERROR ${String(err?.message ?? err).split('\n')[0]}`)
+    } finally {
+      await recordImages(page).catch(() => {})
+      await ctx.close()
+    }
+  }
+  // A tap on what is already on screen: to the top, the same address, and no new history entry.
+  // Twice, the second straight after the first: the phone bar marks a tab it is traveling to as
+  // pending and ignores a second tap on it for 2s, so a tap on the current tab that went through
+  // that path instead of straight to the section would pass once and swallow the next.
+  const toTop = (name, target) => run(name, home, async (page, fail) => {
+    const before = await historyLength(page)
+    for (const which of ['first', 'second']) {
+      if (!(await scrollDown(page))) return fail('the page did not scroll, so nothing was checked')
+      await tap(target(page))
+      if (!(await atTop(page))) return fail(`the ${which} tap stayed at scrollY ${await page.evaluate(() => scrollY)}`)
+      if (path(page) !== home) return fail(`the ${which} tap went to ${path(page)}`)
+    }
+    const after = await historyLength(page)
+    if (after !== before) fail(`history grew from ${before} to ${after} over two taps`)
+  })
+
+  await toTop('current tab', page => tab(page, 'Home'))
+  // The logo: on a phone the toolbar tucks away as the page scrolls, so it is the one on screen
+  // that a reader scrolling up a little would reach; a forced click reaches it either way.
+  await toTop('logo', page => page.locator(`header a[href="${home}"]:has(img)`).first())
+
+  await run('Teams on a team page', team, async (page, fail) => {
+    await tap(tab(page, 'Teams'))
+    await page.waitForURL(u => u.pathname === `${home}/teams`, { timeout: 5_000 }).catch(() => {})
+    if (path(page) !== `${home}/teams`) fail(`stayed on ${path(page)}`)
+  })
+
+  if (!phone) {
+    // A player panel opened from Home, then Home: the panel closes and Home is what is left.
+    await run('current tab under a player panel', home, async (page, fail) => {
+      const player = page.locator(`a[href^="${home}/players/"]:visible`).first()
+      if (!(await player.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false))) {
+        return fail(`no player link on ${home} to open a panel from`)
+      }
+      // Home drawn in full before the pick, and the panel before the tap. Home's first player link
+      // is a different player while its cards are still landing (4x CPU picked another), and a read
+      // the panel makes late (MLB's pitch mix waits on the player's roles) would be in the fixture
+      // or not by the timing of the run.
+      await loaded(page)
+      await player.click()
+      await page.waitForURL(u => u.pathname.startsWith(`${home}/players/`), { timeout: 5_000 }).catch(() => {})
+      if (!path(page).startsWith(`${home}/players/`)) return fail(`the player link went to ${path(page)}, not a player panel`)
+      await loaded(page)
+      await tap(tab(page, 'Home'))
+      await page.waitForURL(u => u.pathname === home, { timeout: 5_000 }).catch(() => {})
+      if (path(page) !== home) fail(`the panel stayed open at ${path(page)}`)
+    })
+  } else {
+    const more = page => page.locator(`nav[aria-label="${label}"] [role=button][aria-haspopup]`).first()
+    const sheet = page => page.locator('nav[aria-label="More pages"]')
+    const openSheet = async (page, fail) => {
+      await tap(more(page))
+      if (await sheet(page).waitFor({ state: 'visible', timeout: 5_000 }).then(() => true, () => false)) return true
+      fail('More did not open the sheet')
+      return false
+    }
+    await run('Back with More open', home, async (page, fail) => {
+      if (!(await openSheet(page, fail))) return
+      await page.goBack({ waitUntil: 'commit' }).catch(() => {})
+      await page.waitForTimeout(600)
+      if (await sheet(page).isVisible()) fail('the sheet stayed open')
+      if (path(page) !== home) fail(`Back left the page for ${path(page)}`)
+    })
+    await run('a More row, then Back', home, async (page, fail) => {
+      if (!(await openSheet(page, fail))) return
+      const row = sheet(page).locator(`a[href^="/${section}/"]`).first()
+      const href = await row.getAttribute('href')
+      await row.click()
+      await page.waitForURL(u => u.pathname === href, { timeout: 5_000 }).catch(() => {})
+      if (path(page) !== href) return fail(`the row did not go to ${href}; on ${path(page)}`)
+      await settle(page, 300)
+      await page.goBack({ waitUntil: 'commit' }).catch(() => {})
+      await page.waitForURL(u => u.pathname === home, { timeout: 5_000 }).catch(() => {})
+      if (path(page) !== home) fail(`one Back from ${href} landed on ${path(page)}, not ${home}`)
+    })
+  }
+  return { section, width, lines }
+}
+
+/** The tab bar's report. Returns the number of findings. */
+function reportNav(results) {
+  let problems = 0
+  for (const r of results) {
+    if (!r.lines.length) continue
+    problems += r.lines.length
+    console.log(`\n/${r.section}  ${r.width}px  tab bar`)
+    for (const l of r.lines) console.log(l)
+  }
+  return problems
 }
 
 /** The --behavior report. Returns the number of findings. */
@@ -2051,24 +2228,36 @@ async function main() {
   }
 
   const boards = BEHAVIOR || opt('routes', '') ? BEHAVIOR_BOARDS.filter(b => ROUTES.includes(b.route)) : BEHAVIOR_BOARDS
-  if (BEHAVIOR && !boards.length) {
-    console.error(`--behavior checks only these boards: ${BEHAVIOR_BOARDS.map(b => b.route).join(', ')}`)
+  // The tab bar's cases, by the routes they start on: all of them under a plain --behavior, and on a
+  // record or a narrowed --behavior those whose Home or team page is among the routes, so the record
+  // command a replay prints for one of them records what the taps read.
+  const navCases = NAV_CASES.filter(c => (SECTION === 'all' || c.section === SECTION)
+    && ((BEHAVIOR && !opt('routes', '')) || ROUTES.includes(`/${c.section}`) || ROUTES.includes(c.team)))
+  if (BEHAVIOR && !boards.length && !navCases.length) {
+    console.error(`--behavior checks only these boards: ${BEHAVIOR_BOARDS.map(b => b.route).join(', ')}, and the tab bar from ${NAV_SECTIONS.flatMap(s => [`/${s.section}`, s.team]).join(', ')}`)
     process.exit(2)
   }
   const behavior = []
+  const nav = []
   if (RUN_BEHAVIOR) {
-    let nextBoard = 0
+    const jobs = [...boards.map(b => () => runBehavior(browser, b).then(r => behavior.push(r))),
+      ...navCases.map(c => () => runNav(browser, c).then(r => nav.push(r)))]
+    let next = 0
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-      while (nextBoard < boards.length) behavior.push(await runBehavior(browser, boards[nextBoard++]))
+      while (next < jobs.length) await jobs[next++]()
     }))
     const at = r => boards.findIndex(b => b.route === r.route)
     behavior.sort((a, b) => at(a) - at(b))
+    const navAt = r => navCases.findIndex(c => c.section === r.section && c.width === r.width)
+    nav.sort((a, b) => navAt(a) - navAt(b))
   }
   if (BEHAVIOR) {
     await browser.close()
     if (RECORD) saveFixture()
-    const problems = reportBehavior(behavior) + reportMisses()
-    console.log(problems ? `\n${problems} finding(s) across ${behavior.length} board(s).` : `\nClean: ${behavior.length} board(s) kept their filters.`)
+    const problems = reportBehavior(behavior) + reportNav(nav) + reportMisses()
+    console.log(problems
+      ? `\n${problems} finding(s) across ${behavior.length} board(s) and ${nav.length} tab bar(s).`
+      : `\nClean: ${behavior.length} board(s) kept their filters, ${nav.length} tab bar(s) went where they should.`)
     process.exit(problems ? 1 : 0)
   }
 

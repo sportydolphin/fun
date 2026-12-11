@@ -314,7 +314,7 @@ Flags worth knowing:
 | `--experiments` | with the experiments flag on; CI sweeps the flagged routes this way in the `layout extras` slice |
 | `--cpu 4` | slow Chrome down to CI's speed |
 | `--shots dir` | save the before and after frame of every case that shifts |
-| `--behavior` | the filter check below, in place of the layout checks |
+| `--behavior` | the filter and tab bar checks below, in place of the layout checks |
 | `--seasons` | the WPBL with a second season (below), on its own list of routes |
 | `--search-speed` | the search box's speed budget (below), in place of the layout checks |
 | `--browser firefox` | the same checks in your installed Firefox, replaying Chrome's recording ([below](#firefox-zoom-and-the-keyboard)) |
@@ -509,6 +509,25 @@ a filter to the address, or stopped reading it back. "No control" means the boar
 changed: fix the clicks in `BEHAVIOR_BOARDS`. Its reads are in the same fixture, and every
 `--record` runs this pass on the boards among its routes, so the record command a miss prints
 covers it.
+
+The same pass checks the tab bar (`NAV_CASES`), on each section at 390px (touch) and 1280px, each
+case on a fresh page:
+
+- **Current tab**: scrolled down, a tap on the tab on screen goes to the top, and so does a second
+  tap straight after; the address stays and `history.length` does not grow.
+- **Logo**: the same, from the logo on Home.
+- **Teams on a team page**: lands on the teams list.
+- **Under a player panel** (1280): a player link on Home opens the panel, and Home closes it.
+- **Back with More open** (390): closes the sheet and leaves the address. **A More row, then
+  Back**: one press returns to the page the sheet was opened on.
+
+sportydolphin/fun#503 fixed all of these; until then a phone's tap on the current tab did nothing,
+MLB ignored it at every width, a desktop tap or the logo pushed a history entry each time, and Back
+left the page under the sheet. The second tap is what catches a tap on the current tab routed
+through the bar's pending state: that path reaches the section once, then ignores the same tab for
+2s. A finding names the case and what happened instead. The cases start on `/wpbl`, `/mlb` and
+their team pages, so `--record --merge --routes wpbl` records what the taps read. A merge answers
+from the fixture what the fixture holds, so the page it clicks through is the replay's.
 
 ## Firefox, zoom and the keyboard
 
