@@ -116,6 +116,15 @@ What the league feed does that it never says, and what the ingest does about it.
   red on a refused key, and it re-ingests any game the league published tracking for after the
   21-day backfill window here stopped asking.
 
+- **A TrackMan row can come with no batter, no pitcher and no inning, and the boards then skip
+  it.** Every pitch of the Sep 14, 16 and 17, 2026 playoff games did (825 rows), and their
+  `play_id` joins to nothing of ours. `scripts/fill-wpbl-tracking-gaps.mjs` matches each pitch to
+  its at-bat in the play log and writes `wpbl_tracking_fills`; a BEFORE trigger on
+  `wpbl_pitch_tracking` (`wpbl_tracking_fill_raw`) lays the fill into `raw` on every write, so the
+  ingest's upsert keeps it. Do not drop the trigger, and do not write names into `raw` some other
+  way: the next re-ingest erases them. Fills only take keys the feed left empty, and the rows list
+  them in `raw.filled_keys`, with `raw.filled_from` saying how.
+
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
   refuses.** Every `/games` row, box score and TrackMan read (`/activity`, `/hits`) is checked with valibot against the shape the 2026
   feed actually sent (all 71 box scores and the list passed; fixtures in
