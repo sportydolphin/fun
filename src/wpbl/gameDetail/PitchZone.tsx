@@ -2,7 +2,8 @@ import { Box } from '@mui/material'
 import { chromePx } from '../ui'
 import { ZONE_HALF, ZONE_BOT, ZONE_TOP, PLATE_HALF } from '../zoneGeometry'
 
-/** One pitch to draw: where it crossed the plate, its number in the at-bat, its call's color. */
+/** One pitch to draw: where it crossed the plate, its number in the at-bat, its call's color (a
+ *  light tint: the numeral on it is dark). */
 export interface ZonePitch { n: number; side: number; height: number; color: string }
 
 // One at-bat's pitches over the zone, catcher's view, numbered in the order thrown. Feet both
@@ -16,10 +17,16 @@ export interface ZonePitch { n: number; side: number; height: number; color: str
 // its true place, so ball four three feet outside (Aug 27, 2026's first walk) is drawn there; only
 // a reading past REACH, a misread rather than a pitch, is left off, never pinned to the edge where
 // it would read as thrown there. Its line in the list still says what it was.
+//
+// DRAWN FOR A DARK SURFACE, the pitch tooltip's in both themes (PITCH_TIP in PlayByPlay.tsx). The
+// dots are the calls' light tints with a near-black numeral (6.7:1 at the worst, red), where white
+// on the old mid-tones read 3.2:1 on amber and green. Each dot is ringed in the surface's own color,
+// so two pitches in the same spot stay two dots rather than one blot with a clipped number.
 const MARGIN = 0.55
 const REACH = { side: 4, low: -1, high: 6.5 }
-export function PitchZone({ pitches, label }: { pitches: ZonePitch[]; label: string }) {
-  const r = 0.28
+const NUMERAL = '#111317'
+export function PitchZone({ pitches, label, surface }: { pitches: ZonePitch[]; label: string; surface: string }) {
+  const r = 0.3
   const shown = pitches.filter(p => Math.abs(p.side) <= REACH.side && p.height >= REACH.low && p.height <= REACH.high)
   const x0 = Math.min(-ZONE_HALF - MARGIN, ...shown.map(p => p.side - r))
   const x1 = Math.max(ZONE_HALF + MARGIN, ...shown.map(p => p.side + r))
@@ -33,12 +40,13 @@ export function PitchZone({ pitches, label }: { pitches: ZonePitch[]; label: str
       sx={{ width: chromePx(150), maxHeight: chromePx(190), height: 'auto', display: 'block', color: 'inherit' }}>
       <polygon points={[[-PLATE_HALF, -0.12], [PLATE_HALF, -0.12], [PLATE_HALF, -0.22], [0, -0.34], [-PLATE_HALF, -0.22]]
         .map(([x, y]) => `${px(x)},${py(y)}`).join(' ')}
-        fill="currentColor" fillOpacity={0.2} stroke="currentColor" strokeWidth={0.03} />
-      <rect x={zx1} y={zyT} width={zx2 - zx1} height={zyB - zyT} fill="none" stroke="currentColor" strokeWidth={0.04} />
+        fill="currentColor" fillOpacity={0.25} stroke="currentColor" strokeWidth={0.03} />
+      <rect x={zx1} y={zyT} width={zx2 - zx1} height={zyB - zyT} fill="currentColor" fillOpacity={0.06}
+        stroke="currentColor" strokeWidth={0.05} />
       {[1, 2].map(i => {
         const x = zx1 + (zx2 - zx1) * i / 3, y = zyT + (zyB - zyT) * i / 3
         return (
-          <g key={i} stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.02}>
+          <g key={i} stroke="currentColor" strokeOpacity={0.45} strokeWidth={0.025}>
             <line x1={x} y1={zyT} x2={x} y2={zyB} />
             <line x1={zx1} y1={y} x2={zx2} y2={y} />
           </g>
@@ -47,9 +55,9 @@ export function PitchZone({ pitches, label }: { pitches: ZonePitch[]; label: str
       {/* Later pitches on top, so the last one, the one the at-bat ended on, is never hidden. */}
       {shown.map(p => (
         <g key={p.n}>
-          <circle cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} stroke="#fff" strokeWidth={0.03} />
+          <circle cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} stroke={surface} strokeWidth={0.06} />
           <text x={px(p.side)} y={py(p.height)} textAnchor="middle" dominantBaseline="central"
-            fontSize={0.34} fontWeight={800} fill="#fff">{p.n}</text>
+            fontSize={0.36} fontWeight={800} fill={NUMERAL} style={{ fontVariantNumeric: 'tabular-nums' }}>{p.n}</text>
         </g>
       ))}
     </Box>
