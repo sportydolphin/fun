@@ -41,6 +41,7 @@
     "check-retro": "node --env-file=.env scripts/check-wpbl-retro-stats.mjs",
     "check-roster-forks": "node --env-file=.env scripts/check-wpbl-roster-forks.mjs",
     "fill-play-gaps": "node --env-file=.env scripts/fill-wpbl-play-gaps.mjs",
+    "fill-tracking": "node --env-file=.env scripts/fill-wpbl-tracking-gaps.mjs",
     "archive": "node scripts/run-ts.mjs --env scripts/export-wpbl-archive.ts",
     "freeze-mlb-lines": "node --env-file=.env scripts/freeze-mlb-lines.mjs",
     "rehearse": "node scripts/run-ts.mjs --env scripts/rehearse-wpbl-feed.ts",

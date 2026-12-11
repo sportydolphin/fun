@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.344.1',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Pitch tracking for three playoff games',
+        full:  "The league sent pitch tracking for the Sep 14, 16 and 17 playoff games without the batter or pitcher, so none of those 750 pitches were counted. Each pitch is now matched to its at-bat in the play by play, using its timing and whether the ball was hit. On games where the league did name them, the match gets the batter right 99% of the time.",
+      },
+    ],
+  },
+  {
     version: '1.344.0',
     date:    '2026-12-10',
     changes: [
