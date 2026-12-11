@@ -63,6 +63,14 @@ jobs:
           WPBL_API_KEY: ${{ secrets.WPBL_API_KEY }}
         run: node scripts/check-wpbl-drift.mjs --repair
 
+      # After the repair, which is what brings in late tracking and re-reads edited finals. Each
+      # game's links are rewritten only when they changed, so a quiet night writes nothing.
+      - name: Tie tracked pitches to the play log
+        if: always()
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/link-wpbl-pitches.mjs
+
       # A repair rewrote a game's lines and plays, so the stored player seasons no longer match and
       # every reader is back on the slow path. Retotal now instead of at the next hourly run.
       # always(): the check exits 1 when drift survives, and a game it did repair still counts.

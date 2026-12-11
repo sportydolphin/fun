@@ -872,10 +872,18 @@ them partial and all of them owned by somebody else:
   4. The prose that says "two games" goes stale: `derive/countValue.ts`, `derive/umpires.ts`,
      `derive/spray.ts`, the TrackMan lines in ARCHITECTURE, and the records item below that waits
      for "more than two games".
-  5. Still to build on it: the link from a tracked pitch to its play. TrackMan's `play_id` is one
-     per pitch, not per plate appearance, and in the two 2026 games 11 of 28 half-innings hold a
-     different number of tracked pitches than the play log's pitch sequences, so it is an alignment
-     by batter, designed and checked against the whole season rather than two games.
+  5. ✅ **The link from a tracked pitch to its play** (Dec 11, 2026). `wpbl_pitch_links`, written
+     nightly by `scripts/link-wpbl-pitches.mjs`: a whole-game alignment on the corrected play log
+     (the fill job's timing and contact costs, plus each pitch's call, batter and inning). 10,539 of
+     10,849 tracked pitches linked, 98.9% of the 10,654 logged: 9,641 with the same call, 775 with
+     no call from TrackMan, 123 where the call or batter disagrees. With the calls and batters
+     hidden, 99.1% still land on the same pitch, so the three unnamed playoff games link as well as
+     the rest. `validate-pbp` gained `pitchLinks` and `pitchLinkBatters`; the second found 10
+     plate appearances where TrackMan names another batter, three of them Sep 22's seventh, a slot
+     apart. Next on it, in order: the play-by-play (Phase 3), results by pitch type (whiff rate,
+     AVG/SLG against, the strikeout pitch, with the scorer's letter filling TrackMan's missing
+     calls), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then records and
+     search answers.
   6. **Catcher pop times** (158 throws, 1.74 to 3.66 s) carry no catcher, and only 51 fall on a
      steal and 19 on a pickoff; 64 fall on strikeouts, the throw after the play, at 2.7 s on
      average. A pop-time board needs the throws on steal attempts alone, each credited to the
