@@ -48,6 +48,7 @@ import {
   isWpblScorigamiPage,
   isWpblAskPage, WPBL_ASK_BASE,
   isWpblMatchupsPage,
+  isWpblPitchesPage,
   isWpblReadingPage,
   isWpblNewsPage, isWpblNewsDeskPage, WPBL_NEWS_PAGE, WPBL_NEWS_DESK_PAGE,
   isWpblWatchPage,
@@ -924,6 +925,37 @@ describe('/wpbl/matchups, the batter-vs-pitcher board', () => {
 
   it('is linked from the site footer', () => {
     expectInFooter('WPBL_MATCHUPS_PAGE')
+  })
+})
+
+// Owner only while it is checked on production (PitchExplorerPage): noindex, out of the sitemap and
+// out of the menu and footer. Ungating flips these three.
+describe('/wpbl/pitches, the pitch explorer', () => {
+  it('has a 200 rewrite and a trailing-slash 301 in public/_redirects', () => {
+    expect(redirects).toMatch(/^\/wpbl\/pitches\s+\/\s+200\s*$/m)
+    expect(redirects).toMatch(/^\/wpbl\/pitches\/\s+\/wpbl\/pitches\s+301\s*$/m)
+  })
+
+  it('has its own title in seo.ts, kept out of search while owner only', () => {
+    expect(seoSource).toMatch(/'\/wpbl\/pitches':\s*\{[^}]*title:/)
+    expect(seoSource).toMatch(/'\/wpbl\/pitches':\s*\{[^}]*noindex: true/)
+  })
+
+  it('is out of the sitemap while owner only', () => {
+    expect(sitemap).not.toContain('/wpbl/pitches')
+  })
+
+  it('is recognized as itself and not as a tab', () => {
+    expect(isWpblPitchesPage('/wpbl/pitches')).toBe(true)
+    expect(isWpblPitchesPage('/wpbl/pitches/')).toBe(true)
+    expect(isWpblPitchesPage('/wpbl/pitch')).toBe(false)
+    expect(isWpblPitchesPage('/wpbl/pitches/extra')).toBe(false)
+    expect(wpblViewFromPath('/wpbl/pitches')).toBeNull()
+    expect(wpblAppOwnsPath('/wpbl/pitches')).toBe(false)
+  })
+
+  it('is out of the menu and footer while owner only', () => {
+    expect(morePagesSource).not.toContain('WPBL_PITCHES_PAGE')
   })
 })
 

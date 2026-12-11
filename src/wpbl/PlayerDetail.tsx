@@ -24,11 +24,13 @@ import { FanPhotoPlayerStrip } from './FanPhotoViews'
 import { PlayerClips, usePlayerHasClips } from './Watch'
 import { WorldCupSection, hasWorldCup, useWorldCupEvents } from './player/WorldCup'
 import { PitchLocationCard } from './PitchLocation'
+import { explorerPathFor } from './pitchExplorerUrl'
+import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
 import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { displayPosition, positionName } from './positions'
-import { wpblPlayerShortPath, WPBL_AWARDS_PATH } from './routes'
+import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
 import { useLeagueAwardWinners } from './useLeagueAwards'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
@@ -119,6 +121,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   onExpand?: () => void
 }) {
   const isDark = useDark()
+  // The pitch explorer is owner only for now (PitchExplorerPage), so its link is too.
+  const explorerOpen = useIsAdmin()
 
   // The fan awards this player won, for the ribbon under their name. See usePlayerAwards.
   const awards = usePlayerAwards(player.id)
@@ -765,7 +769,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null} /></Box>
+      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
+        explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} /></Box>
       : null,
   }
 

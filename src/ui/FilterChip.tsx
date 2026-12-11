@@ -95,6 +95,10 @@ export function ChipRow({ mb, children }: { mb: number; children: React.ReactNod
       // section's and the page's), and this reaches the screen edge whatever they add up to.
       mx: { xs: 'calc(50% - 50vw)', sm: 0 }, px: { xs: 'calc(50vw - 50%)', sm: 0 },
       scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' },
+      // The containing block for a disabled chip's visually hidden hint (position: absolute). Without
+      // it the hint is placed against the page, outside this scroller's clip, and a disabled chip
+      // past the right edge widened the whole page on a phone (/wpbl/pitches, Dec 11, 2026).
+      position: 'relative',
     }}>
       {children}
     </Box>

@@ -137,6 +137,7 @@ const NO_NAMES: Record<string, string> = {
   fetchWpblTrackedGameIds: 'game ids only',
   readWpblPitcherLocations: 'pitch locations only',
   readWpblBatterContact: 'batted-ball readings only',
+  readWpblExplorerPitches: 'feed ids and readings; the explorer names players from fetchWpblAllPlayers',
 }
 /** What spelling looks like inside a read. */
 const SPELLED = /inRosterSpelling\(|trackSpeller\(/

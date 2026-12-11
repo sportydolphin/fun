@@ -3,88 +3,30 @@ import { Box, Typography, useTheme } from '@mui/material'
 import { useUnits } from '../UnitsContext'
 import { fmtSpeed, speedUnit } from '../lib/units'
 import type { WpblPitchLoc } from './api'
-import { chromePx, AccentPanel } from './ui'
+import { chromePx, AccentPanel, FOCUS_RING } from './ui'
+import { linkTo } from '../nav'
 import { TYPE_SCALE } from '../ui/card'
 import { InfoDot } from '../ui/InfoDot'
 import { typePx } from '../ui/scale'
-import { pitchTypeKey, pitchTypeLabel, breakText } from './trackingReadings'
+import { breakText } from './trackingReadings'
+import { PITCH_COLORS, TYPE_ORDER, normType, labelOf } from './pitchPalette'
+import { Zone, inFrame as inZoneFrame, type ZonePt } from './ZonePlot'
 import { inducedBreak } from './pitchEstimate'
 import { StatHead, StatCell, tableSx, nameHeadSx, nameCellSx } from './gameDetail/shared'
 import { resultsByPitchType, type ResultPlay } from './derive/pitchResults'
-import { SIDE_MIN, SIDE_MAX, H_MIN, H_MAX, ZONE_HALF, ZONE_BOT, ZONE_TOP, PLATE_HALF } from './zoneGeometry'
 
 // Pitch-location plots for a pitcher: one zone with every pitch, colored by type, then one small
 // zone per pitch type. Locations are the radar's plate_location_side/height, on every tracked
 // pitch. Translucent dots rather than a density surface: a pitcher has a few hundred pitches, and
 // overlaps darkening into clusters reads more honestly than a smoothed heatmap would. Drawn from
-// the catcher's view.
-
-// The categorical slots of the dataviz reference palette, in its fixed order, one step per theme
-// (validated Dec 11, 2026: CVD separation and the normal-vision floor pass in both; on white the
-// light steps sit under 3:1, so every color is also named in the legend and on each panel). Until
-// then this was red, blue and green, the pair a red-green colorblind reader cannot separate.
-const PITCH_COLORS: Record<string, { light: string; dark: string }> = {
-  Fastball: { light: '#257de0', dark: '#338ced' },
-  Slider: { light: '#f47230', dark: '#e76624' },
-  Curveball: { light: '#00b894', dark: '#00a888' },
-  ChangeUp: { light: '#f2a600', dark: '#d28e05' },
-  Splitter: { light: '#ee7fac', dark: '#e24d8b' },
-  Other: { light: '#8a8a8a', dark: '#9c9c9c' },
-}
-// Fixed legend/plot order regardless of how the feed happens to list them. A pitch outside it (a
-// cutter, a sinker, a knuckleball: 16 of 2026's 10,849) or with no type at all is "Other".
-const TYPE_ORDER = ['Fastball', 'Slider', 'Curveball', 'ChangeUp', 'Splitter', 'Other']
-
-function normType(t: string | null): string {
-  const k = pitchTypeKey(t)
-  return k && PITCH_COLORS[k] ? k : 'Other'
-}
-const labelOf = (t: string) => t === 'Other' ? 'Other' : pitchTypeLabel(t)
+// the catcher's view. The palette is pitchPalette.ts and the zone frame ZonePlot.tsx, shared with
+// /wpbl/pitches.
 
 // A small zone for a pitch type needs enough pitches to show a shape; fewer is a dot or two in an
 // empty box. They stay in the combined zone and the legend.
 const PANEL_MIN = 10
 
-
-// `est`: the pitch's type is estimated (pitchEstimate.ts), drawn as a ring with no fill.
-interface Pt { side: number; height: number; color: string; title: string; est?: boolean }
-
-const inFrame = (p: WpblPitchLoc) =>
-  p.side! >= SIDE_MIN && p.side! <= SIDE_MAX && p.height! >= H_MIN && p.height! <= H_MAX
-
-// One zone panel, in feet: x and y are the same scale, so the box keeps its true shape.
-function Zone({ points, r, label }: { points: Pt[]; r: number; label: string }) {
-  const W = SIDE_MAX - SIDE_MIN, H = H_MAX - H_MIN
-  const px = (s: number) => s - SIDE_MIN
-  const py = (h: number) => H_MAX - h
-  const zx1 = px(-ZONE_HALF), zx2 = px(ZONE_HALF), zyT = py(ZONE_TOP), zyB = py(ZONE_BOT)
-  const pad = r * 1.2
-  return (
-    <Box component="svg" role="img" aria-label={label} viewBox={`${-pad} ${-pad} ${W + pad * 2} ${H + pad * 2}`}
-      sx={{ width: '100%', height: 'auto', display: 'block', color: 'text.secondary' }}>
-      <line x1={0} x2={W} y1={py(0)} y2={py(0)} stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.03} />
-      {/* The plate, seen from behind it: its 17-inch front edge, then the point toward the catcher. */}
-      <polygon points={[[-PLATE_HALF, -0.12], [PLATE_HALF, -0.12], [PLATE_HALF, -0.22], [0, -0.34], [-PLATE_HALF, -0.22]]
-        .map(([x, y]) => `${px(x)},${py(y)}`).join(' ')}
-        fill="currentColor" fillOpacity={0.15} stroke="currentColor" strokeOpacity={0.5} strokeWidth={0.025} />
-      <rect x={zx1} y={zyT} width={zx2 - zx1} height={zyB - zyT} fill="none" stroke="currentColor" strokeOpacity={0.7} strokeWidth={0.035} />
-      {[1, 2].map(i => {
-        const x = zx1 + (zx2 - zx1) * i / 3, y = zyT + (zyB - zyT) * i / 3
-        return (
-          <g key={i} stroke="currentColor" strokeOpacity={0.2} strokeWidth={0.02}>
-            <line x1={x} y1={zyT} x2={x} y2={zyB} />
-            <line x1={zx1} y1={y} x2={zx2} y2={y} />
-          </g>
-        )
-      })}
-      {points.map((p, i) => (
-        <circle key={i} cx={px(p.side)} cy={py(p.height)} r={r} fill={p.color} fillOpacity={p.est ? 0 : 0.4} stroke={p.color} strokeOpacity={0.85} strokeWidth={r * 0.18}>
-          <title>{p.title}</title>
-        </circle>
-      ))}
-    </Box>
-  )
-}
+const inFrame = (p: WpblPitchLoc) => inZoneFrame(p.side!, p.height!)
 
 // THE MOVEMENT CHART: sideways break against up-and-down, one dot per pitch, so each pitch type
 // shows as its own cluster. Inches, the same scale both ways. Sideways is from the pitcher's hand
@@ -149,8 +91,11 @@ const PARTS_SX = {
   columnGap: 4, rowGap: 2, alignItems: 'start',
 } as const
 
-export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }: {
+export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays, explorerHref }: {
   rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null
+  /** This pitcher in /wpbl/pitches, where the same pitches filter by count, result and hand. Absent
+   *  until the roster is in, since the address needs the canonical slug. */
+  explorerHref?: string
   /** The season's play log, for what each pitch type did. Null while it loads: the table waits. */
   plays?: readonly ResultPlay[] | null
 }) {
@@ -204,7 +149,7 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
     : `${trackedGames} game${trackedGames === 1 ? '' : 's'}`
   const summary = `${total} pitch${total === 1 ? '' : 'es'} · ${coverage}`
 
-  const ptsOf = (t: string, ps: typeof rows): Pt[] => ps.filter(inFrame).map(p => ({
+  const ptsOf = (t: string, ps: typeof rows): ZonePt[] => ps.filter(inFrame).map(p => ({
     side: p.side!, height: p.height!, color: colorOf(t), est: p.estimated,
     title: p.release_speed != null ? `${labelOf(t)} · ${fmtSpeed(p.release_speed, units)} ${speedUnit(units)}` : labelOf(t),
   }))
@@ -406,6 +351,14 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }:
                 </Box>
               )
             })}
+          </Box>
+        )}
+        {explorerHref && (
+          <Box {...linkTo(explorerHref)} sx={{
+            display: 'inline-block', mt: 1.5, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.primary',
+            textDecoration: 'underline', textUnderlineOffset: '0.2em', borderRadius: 0.5, ...FOCUS_RING,
+          }}>
+            Pitch explorer ›
           </Box>
         )}
       </>

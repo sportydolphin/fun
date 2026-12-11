@@ -40,6 +40,7 @@
 /wpbl/season/2026/ /wpbl/season/2026 301
 /wpbl/scorigami/ /wpbl/scorigami  301
 /wpbl/matchups/  /wpbl/matchups   301
+/wpbl/pitches/   /wpbl/pitches    301
 /wpbl/photos/    /wpbl/photos     301
 /wpbl/photos/tag/  /wpbl/photos/tag  301
 /wpbl/photos/submit/  /wpbl/photos/submit  301
@@ -155,6 +156,8 @@
 /wpbl/scorigami  /  200
 # The batter-vs-pitcher board. Not a tab: see WPBL_MATCHUPS_PAGE in src/wpbl/routes.ts.
 /wpbl/matchups   /  200
+# The pitch explorer. Not a tab: see WPBL_PITCHES_PAGE in src/wpbl/routes.ts.
+/wpbl/pitches    /  200
 # The fan photos gallery. Not a tab: see WPBL_PHOTOS_PAGE in src/wpbl/routes.ts.
 /wpbl/photos     /  200
 # Naming who is in a fan photo. Not a tab: see WPBL_PHOTO_TAG_PAGE in src/wpbl/routes.ts.

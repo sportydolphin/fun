@@ -740,6 +740,17 @@ export const WPBL_MATCHUPS_PAGE = `${WPBL_BASE}/matchups`
 export const isWpblMatchupsPage = (pathname: string) =>
   pathname.replace(/\/+$/, '') === WPBL_MATCHUPS_PAGE
 
+// ─── The pitch explorer ─────────────────────────────────────────────────────────
+//
+// Every tracked pitch a chosen pitcher threw or batter saw, on the zone, filtered by type, count,
+// result, hand and speed. One indexable URL; who is in it and every filter ride the query string
+// (pitchExplorerUrl.ts), never the path, since each combination is a view of the page rather than
+// a page of its own. See PitchExplorerPage.tsx.
+export const WPBL_PITCHES_PAGE = `${WPBL_BASE}/pitches`
+
+export const isWpblPitchesPage = (pathname: string) =>
+  pathname.replace(/\/+$/, '') === WPBL_PITCHES_PAGE
+
 // ─── The fan photos gallery ─────────────────────────────────────────────────────
 //
 // A sixth sibling, on the same footing as the league, glossary, sources, season and scorigami
