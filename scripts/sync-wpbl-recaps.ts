@@ -84,7 +84,11 @@ async function main() {
   })
   if (!res.ok) throw new Error(`feed ${FEED_URL} → ${res.status}`)
   const posts = parseRecapFeed(await res.text())
-  if (posts.length === 0) throw new Error('feed parsed to zero posts, refusing to continue')
+  // A moved feed answers 200 with their HTML home page, so name the content type: "text/html"
+  // here means the URL is stale (see FEED_URL), not that they stopped writing.
+  if (posts.length === 0) {
+    throw new Error(`feed parsed to zero posts (${res.headers.get('content-type')}), refusing to continue`)
+  }
 
   // ── our games ──────────────────────────────────────────────────────────────
   // Explicit limit and order, per the paging rule in CLAUDE.md: a bare select caps at 1000
