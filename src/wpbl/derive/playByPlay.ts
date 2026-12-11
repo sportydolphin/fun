@@ -196,8 +196,195 @@ function shortenBases(s: string): string {
 function condense(clause: string, shorten: (name: string) => string): string {
   // "advanced to 2nd" → "to 2nd": in a list of runners the verb is the same every time and
   // carries nothing. It stays in the batter's line, which is read as a sentence.
-  const s = shortenBases(tidy(clause)).replace(/\badvanced to\b/g, 'to')
+  const s = plainPositions(shortenBases(tidy(clause))).replace(/\badvanced to\b/g, 'to')
   return squash(shorten(s))
+}
+
+// THE WORDING, read the way MLB's and ESPN's play-by-play read rather than the way a scorer
+// writes. The feed's sentence is scoresheet shorthand ("flied out to cf, sacrifice fly, RBI",
+// "homered to center field, unearned, 4 RBI"), and both of those sites print the same plays as
+// plain sentences: the outcome, where the ball went, then who scored. Only the display changes;
+// every count (RBI, earned runs, runs on the play) is read from the raw narrative elsewhere.
+
+/** A fielder as the direction of a batted ball or a step in a sequence: "to shortstop",
+ *  "third to second to first". ESPN's words, which never name a player who might have moved. */
+const POS_WORD: Record<string, string> = {
+  p: 'pitcher', c: 'catcher', '1b': 'first', '2b': 'second', '3b': 'third',
+  ss: 'shortstop', lf: 'left', cf: 'center', rf: 'right', dh: 'designated hitter',
+}
+/** An outfielder in a throw: "right to second to third" reads as a direction, not a fielder. */
+const SEQ_WORD: Record<string, string> = { lf: 'left fielder', cf: 'center fielder', rf: 'right fielder' }
+/** A fielder as a person: the one charged with an error, or the one who made a play alone. */
+const POS_ROLE: Record<string, string> = {
+  p: 'pitcher', c: 'catcher', '1b': 'first baseman', '2b': 'second baseman', '3b': 'third baseman',
+  ss: 'shortstop', lf: 'left fielder', cf: 'center fielder', rf: 'right fielder', dh: 'designated hitter',
+}
+const SEQ_RE = new RegExp(String.raw`\b(?:${POS})(?:\s+to\s+(?:${POS}))+\b`, 'g')
+const BY_POS_RE = new RegExp(String.raw`\bby (${POS})\b`, 'g')
+const UNASSISTED_POS_RE = new RegExp(String.raw`\b(${POS}) unassisted\b`, 'g')
+const LONE_PLAY_RE = new RegExp(String.raw`\b(play), (${POS})\b(?!\s+to\b)`, 'g')
+const TO_POS_RE = new RegExp(String.raw`\bto (${POS})\b`, 'g')
+
+/**
+ * The scorer's position abbreviations as words. RUNS AFTER `shortenBases`, which turns "to
+ * second" into "to 2nd": run before it, "grounded out to second" would become "to 2nd" and read
+ * as a base. The two vocabularies then stay apart, a base as "2nd" and a fielder as "second".
+ */
+function plainPositions(s: string): string {
+  return s
+    .replace(SEQ_RE, m => m.split(/\s+to\s+/).map(p => SEQ_WORD[p] ?? POS_WORD[p]).join(' to '))
+    .replace(BY_POS_RE, (_, p: string) => `by the ${POS_ROLE[p]}`)
+    .replace(UNASSISTED_POS_RE, (_, p: string) => `${POS_ROLE[p]} unassisted`)
+    .replace(LONE_PLAY_RE, (_, w: string, p: string) => `${w}, ${POS_ROLE[p]} unassisted`)
+    .replace(/\binto (double|triple) play\b/g, 'into a $1 play')
+    .replace(/\bdown the (lf|rf) line\b/g, (_, p: string) => `down the ${p === 'lf' ? 'left' : 'right'} field line`)
+    .replace(/\bdown the (1b|3b) line\b/g, (_, p: string) => `down the ${p === '1b' ? 'first' : 'third'} base line`)
+    .replace(TO_POS_RE, (_, p: string) => `to ${POS_WORD[p]}`)
+    // "singled to left", as both sites print it: "field" says nothing "left" did not.
+    .replace(/\bto (left|center|right) field\b/g, 'to $1')
+}
+
+export interface PlayContext {
+  /** This play ended the game in the home team's last at-bat. The feed never says so, so the
+   *  caller works it out from the score; see PlayByPlay's `walkOffSeq`. */
+  walkOff?: boolean
+}
+
+const HIT_NOUN: Record<string, string> = { singled: 'single', doubled: 'double', tripled: 'triple' }
+
+/** The walk-off version of the batter's sentence, as MLB's headlines put it. */
+function walkOffWords(main: string): { main: string; said: boolean } {
+  const hit = main.match(/^(singled|doubled|tripled)\b(.*)$/)
+  if (hit) return { main: `hit a walk-off ${HIT_NOUN[hit[1]]}${hit[2]}`, said: true }
+  const rules: [RegExp, string][] = [
+    [/^hit a grand slam\b/, 'hit a walk-off grand slam'],
+    [/^homered\b/, 'hit a walk-off home run'],
+    [/^hit a ground-rule double\b/, 'hit a walk-off ground-rule double'],
+    [/^hit a sacrifice fly\b/, 'hit a walk-off sacrifice fly'],
+    [/^walked$/, 'drew a walk-off walk'],
+  ]
+  for (const [re, to] of rules) if (re.test(main)) return { main: main.replace(re, to), said: true }
+  return { main, said: false }
+}
+
+/**
+ * The batter's own clause, rebuilt from the feed's comma-separated tags.
+ *
+ * "RBI" GOES because the runner line below already names everyone who scored, and neither MLB
+ * nor ESPN prints it in a play. The box score keeps the count. "UNEARNED" leaves the sentence
+ * for the same quieter line (see `runnerDetail`), where it is said once for the whole play.
+ *
+ * A GRAND SLAM is read off the runners: a home run with three "scored" clauses behind it.
+ * `runs_scored` would say the same (see `runsOnPlay`), but this function only sees the prose.
+ */
+function batterSentence(raw: string, runnersScored: number, ctx: PlayContext): { text: string; unearned: boolean; homer: boolean } {
+  const [first, ...tags] = raw.split(/,\s*/)
+  let main = first.trim()
+  let unearned = false, sacFly = false, sac = false, bunt = false, groundRule = false
+  const kept: string[] = []
+  for (const t of tags.map(x => x.trim())) {
+    if (/^(?:\d+ )?RBI$/.test(t)) continue
+    if (t === 'unearned') unearned = true
+    else if (t === 'sacrifice fly') sacFly = true
+    else if (t === 'SAC') sac = true
+    else if (/^bunt(?: unassisted)?$/.test(t)) bunt = true
+    else if (t === 'ground-rule') groundRule = true
+    else kept.push(t)
+  }
+
+  for (const [re, to] of FIELDER_WORDS) main = main.replace(re, to)
+  main = main
+    .replace(/^popped up to\b/, 'popped out to')
+    .replace(/^infield fly to (\S+)$/, 'popped out to $1 on an infield fly')
+    // "flied out to cf to left center": the fielder, then where they caught it. The second is
+    // the one a reader can picture, and the first is implied by it.
+    .replace(new RegExp(String.raw`^(flied out|lined out|popped out) to (?:${POS}) to (.+)$`), '$1 to $2')
+    // Implied by the direction: a grounder to first that first fielded alone.
+    .replace(new RegExp(String.raw`^(grounded out to (?:${POS})) unassisted$`), '$1')
+    .replace(/^was intentionally walked$/, 'intentionally walked')
+    // "out at first 1b to p": only ever a ball on the ground fielded and thrown to the cover.
+    .replace(new RegExp(String.raw`^out at first (?=(?:${POS}) to )`), 'grounded out ')
+
+  const dir = main.match(/ to (\S+(?: center)?)$/)?.[1] ?? null
+  if (sacFly) main = `hit a sacrifice fly${dir ? ` to ${dir}` : ''}`
+  else if (sac && /^grounded out to /.test(main)) main = `sacrificed to ${dir}`
+  else if (sac) main += bunt ? ' on a sacrifice bunt' : ' on a sacrifice'
+  else if (bunt) {
+    if (/^singled to /.test(main)) main = `bunted for a single to ${dir}`
+    else if (/^reached on a fielder's choice/.test(main)) main = main.replace(/^reached on/, 'bunted into')
+    else if (/^grounded out\b/.test(main)) main = main.replace(/^grounded out/, 'bunted out')
+    else kept.push('bunt')
+  }
+  if (groundRule) main = main.replace(/^doubled\b/, 'hit a ground-rule double')
+  if (!bunt) main = main.replace(/^reached on a fielder's choice to /, "grounded into a fielder's choice to ")
+
+  const homer = /^homered\b/.test(main)
+  if (homer && runnersScored >= 3) main = main.replace(/^homered\b/, 'hit a grand slam')
+  let tail = ''
+  if (ctx.walkOff) {
+    const w = walkOffWords(main)
+    main = w.main
+    if (!w.said) tail = ' to win the game'
+  }
+  const text = ([main, ...kept].join(', ') + tail).replace(/\breached first on /g, 'reached on ')
+  return { text, unearned, homer }
+}
+
+const NAME_LEAD = /^((?:\p{Lu}\S*)(?: (?:de|del|la|van|von|di|da|\p{Lu}\S*))*) (.+)$/u
+
+const listOf = (names: string[]) =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+
+/**
+ * The runners' line: who scored, grouped as ESPN groups them ("Leguizamon, Whitmore and
+ * Gutierrez scored"), then everyone else's movement in the feed's order.
+ *
+ * "UNEARNED" IS KEPT AND SAID ONCE. It is the league's scoring and the only place on the site
+ * that shows which runs did not count against the pitcher, so it is not dropped, but tagged on
+ * every runner it read like a stutter: four "unearned" on one grand slam. When every run on the
+ * play was unearned the line ends "all 4 runs unearned"; when only some were, the tag rides
+ * those runners. A batter's own unearned run (a home run after an error extended the inning)
+ * has no runner clause to ride, so it is named in that closing note.
+ */
+function runnerDetail(
+  clauses: string[], shorten: (s: string) => string,
+  batter: { name: string | null; unearned: boolean; homer: boolean },
+): string | null {
+  const rows = clauses
+    .map(c => condense(c, shorten))
+    // A clause with no verb in it says nothing about anybody. The feed produced exactly one,
+    // "Samaria Benitez Samaria Benitez", on a two-RBI double where it lost the second
+    // runner's verb, and it renders as a name printed twice, which reads as a fault. Every
+    // real clause has a lowercase verb, so a run of capitalized words is the whole test.
+    .filter(c => c && !NAME_ONLY.test(c))
+    .map(c => {
+      const unearned = /, unearned$/.test(c)
+      const text = c.replace(/, unearned$/, '')
+      const m = text.match(NAME_LEAD)
+      return { text, unearned, name: m?.[1] ?? null, plain: m?.[2] === 'scored', scored: /\bscored\b/.test(text) }
+    })
+  const batterRun = batter.homer || batter.unearned ? 1 : 0
+  const total = rows.filter(r => r.scored).length + batterRun
+  const unearnedRuns = rows.filter(r => r.scored && r.unearned).length + (batter.unearned ? 1 : 0)
+  // One run, on a runner: the inline tag is already as short as a note would be.
+  const allUnearned = total > 1 && unearnedRuns === total
+  const tag = (u: boolean) => (u && !allUnearned ? ', unearned' : '')
+
+  const out: string[] = []
+  const groups = new Map<boolean, { at: number; names: string[] }>()
+  for (const r of rows) {
+    if (r.plain && r.name) {
+      const key = r.unearned && !allUnearned
+      const g = groups.get(key)
+      if (g) g.names.push(r.name)
+      else { groups.set(key, { at: out.length, names: [r.name] }); out.push('') }
+    } else out.push(r.text + tag(r.unearned))
+  }
+  for (const [key, g] of groups) out[g.at] = `${listOf(g.names)} scored${tag(key)}`
+
+  if (allUnearned) out.push(total === 2 ? 'both runs unearned' : `all ${total} runs unearned`)
+  else if (batter.unearned && batter.name) out.push(total === 1 ? 'unearned run' : `${shorten(batter.name)}'s run unearned`)
+  return out.length ? out.join(' · ') : null
 }
 
 /**
@@ -377,6 +564,7 @@ export function parsePlay(
   narrative: string,
   batterName: string | null,
   shorten: (text: string) => string = t => t,
+  ctx: PlayContext = {},
 ): ParsedPlay {
   const clean = (narrative ?? '').trim().replace(/\.$/, '')
   // The feed sends 16 plays with no narrative at all, half of them with no batter either. They
@@ -406,7 +594,14 @@ export function parsePlay(
     what = what.slice(batterName.length).trim()
   }
 
-  what = shortenBases(tidy(what))
+  const runnersScored = rest.filter(c => /\bscored\b/.test(c)).length
+  let batter = { unearned: false, homer: false }
+  if (who) {
+    const b = batterSentence(what, runnersScored, ctx)
+    what = b.text
+    batter = { unearned: b.unearned, homer: b.homer }
+  }
+  what = plainPositions(shortenBases(tidy(what)))
 
   // THE EXTRA-INNINGS RUNNER, and the second line in this feed that names two people and says
   // neither did anything to the other. From the 8th on, the league writes "Kate Blunt Hyeonah
@@ -423,20 +618,12 @@ export function parsePlay(
   const foul = what.match(DROPPED_FOUL_RE)
   if (foul) {
     who = null
-    what = `Foul ball dropped by ${SCORER_POSITIONS[Number(foul[1]) - 1]}`
+    what = `Foul ball dropped by the ${POS_ROLE[SCORER_POSITIONS[Number(foul[1]) - 1]]}`
   }
 
-  const detail = rest.length
-    ? rest.map(c => condense(c, shorten))
-        // A clause with no verb in it says nothing about anybody. The feed produced exactly one,
-        // "Samaria Benitez Samaria Benitez", on a two-RBI double where it lost the second
-        // runner's verb, and it renders as a name printed twice, which reads as a fault. Every
-        // real clause has a lowercase verb, so a run of capitalized words is the whole test.
-        .filter(c => c && !NAME_ONLY.test(c))
-        .join(' · ')
-    : null
+  const detail = runnerDetail(rest, shorten, { name: who, ...batter })
 
-  return { who, what, count, detail: detail || null, kind: 'play' }
+  return { who, what, count, detail, kind: 'play' }
 }
 
 /**

@@ -109,14 +109,14 @@ describe('opening the whole play-by-play at once', () => {
   it('opens every half-inning, and says what it will do next', async () => {
     await openPlays()
     // Collapsed: the headings are there and the plays under them are not.
-    expect(screen.queryByText(/singled to left field/)).toBeNull()
+    expect(screen.queryByText(/singled to left/)).toBeNull()
 
     await userEvent.click(screen.getByText('Expand all'))
-    expect(screen.getByText(/singled to left field/)).toBeTruthy()
+    expect(screen.getByText(/singled to left/)).toBeTruthy()
     expect(screen.getByText(/doubled to right center/)).toBeTruthy()
 
     await userEvent.click(screen.getByText('Collapse all'))
-    expect(screen.queryByText(/singled to left field/)).toBeNull()
+    expect(screen.queryByText(/singled to left/)).toBeNull()
   })
 
   // The half that makes it worth having: fourteen half-innings to click is the same nuisance on
@@ -134,7 +134,7 @@ describe('opening the whole play-by-play at once', () => {
   it('opens expanded when that is how it was left', async () => {
     localStorage.setItem('wpbl_pbp_expand_all', '1')
     await openPlays()
-    expect(screen.getByText(/singled to left field/)).toBeTruthy()
+    expect(screen.getByText(/singled to left/)).toBeTruthy()
     expect(screen.getByText('Collapse all')).toBeTruthy()
   })
 })
