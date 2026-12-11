@@ -2,7 +2,7 @@ import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { plateAppearances, fmtRate } from './stats'
-import { scopedLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, type SeasonScope } from './season'
+import { scopedLines, regularSeasonLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, type SeasonScope } from './season'
 import { COUNT_RANK_MIN_FIELD, type WpblStatRank } from './percentiles'
 import { useEraBasis } from './EraBasisContext'
 import { wpblAccent, wpblColor, wpblSecondary, wpblFullName, outsToIp } from './constants'
@@ -48,7 +48,10 @@ import {
 import { createBandStore, BandAwareEyebrow, useBandObserver } from './player/bandStore'
 import { rbiPairs } from './derive/rbiPairs'
 import { DroveInTable, rbiPairsOf } from './player/DroveIn'
-import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog } from './player/usePlayerReads'
+import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog, useBatterContact } from './player/usePlayerReads'
+import { QualityOfContact } from './QualityOfContact'
+import { estimatePitchTypes } from './pitchEstimate'
+import { contactFromGroups } from './tracking'
 import { SplitsTable } from './player/Splits'
 import { playerSplits } from './derive/splits'
 import { catcherIndex } from './derive/catching'
@@ -240,8 +243,16 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // under every feed id the player has held, which is right for finding them and wrong for
   // plotting them: the card sits beside a pitching line that follows the same scope, and its own
   // caption counts `pt.g` games from that same total.
-  const seasonPitchLocs = useMemo(() => scopedLines(thisSeason(pitchLocs), games, scope), [pitchLocs, games, season, career, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Untyped pitches get their estimated type from EVERY pitch on record, before the cut: a
+  // postseason alone can be too few typed pitches to estimate from (pitchEstimate.ts).
+  const typedPitchLocs = useMemo(() => estimatePitchTypes(pitchLocs), [pitchLocs])
+  const seasonPitchLocs = useMemo(() => scopedLines(thisSeason(typedPitchLocs), games, scope), [typedPitchLocs, games, season, career, scope]) // eslint-disable-line react-hooks/exhaustive-deps
   const trackedPitchGames = useMemo(() => new Set(seasonPitchLocs.map(r => r.game_id)).size, [seasonPitchLocs])
+  // The radar's fair balls, cut like the pitches above, and the league's for the same span: the
+  // regular season's, whatever the scope, since a postseason is too few balls to be a baseline.
+  const contact = useBatterContact(player, career ? null : season)
+  const seasonContact = useMemo(() => scopedLines(thisSeason(contact.balls ?? []), games, scope), [contact.balls, games, season, career, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  const leagueContact = useMemo(() => contact.league ? contactFromGroups(regularSeasonLines(thisSeason(contact.league), games)) : null, [contact.league, games, season, career]) // eslint-disable-line react-hooks/exhaustive-deps
   const matchupPlays = usePlayerMatchupPlays(player)
   // Follows the scope toggle like every other number on the card.
   const matchups = useMemo(
@@ -328,8 +339,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     [leagueLines, games, season, career]) // eslint-disable-line react-hooks/exhaustive-deps
   // Drawn off the player's own lines, which are in before the league's, so the frame holds its place
   // from the first paint rather than arriving under the reader.
-  const leagueChart = (r: 'batting' | 'pitching') => {
-    if (career || (r === 'batting' ? scopedLines(batting, games, 'regular') : scopedLines(pitching, games, 'regular')).length === 0) return null
+  const leagueChart = (r: 'pitching') => {
+    if (career || scopedLines(pitching, games, 'regular').length === 0) return null
     return (
       <Box sx={{ mt: BLOCK_GAP }}>
         <LeagueChart role={r} player={player} players={players} teams={teams} seasonGames={seasonGames}
@@ -668,18 +679,25 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         rows={newestFirst(battingLog).map(l => ({ ...logRow(l.game_id, l.team_id), cells: [gamePosition(l.position), l.ab, l.r, l.h, l.doubles, l.triples, l.hr, l.rbi, l.sb, l.bb, l.so, l.tb] }))}
       />
     ),
-    chart: leagueChart('batting'),
+    // No OBP vs SLG chart on a batter's page (Dec 11, 2026): the season line already prints both,
+    // and the quality-of-contact and hit-location blocks fill the row it shared.
+    chart: null,
     /** What follows the pitch profile. */
-    extras: myBattedBalls.length > 0
-      ? (
-        <Box sx={{ mt: BLOCK_GAP }}>
-          <SectionHead title="Hit locations" part="spray" />
-          {/* Narrower than the chart's own default: at 520 it was the tallest block on the page, about
-              500px for eleven percentages. */}
-          <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} />
+    extras: (
+      <>
+        <Box sx={{ mt: BLOCK_GAP, '&:empty': { display: 'none' } }}>
+          <QualityOfContact balls={seasonContact} league={leagueContact} />
         </Box>
-      )
-      : null,
+        {(myBattedBalls.length > 0 || seasonContact.length > 0) && (
+          <Box sx={{ mt: BLOCK_GAP }}>
+            <SectionHead title="Hit locations" part="spray" />
+            {/* Narrower than the chart's own default: at 520 it was the tallest block on the page, about
+                500px for eleven percentages. The radar's fair balls are its second view. */}
+            <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} radar={seasonContact} />
+          </Box>
+        )}
+      </>
+    ),
   }
 
   const pitchingPane = {

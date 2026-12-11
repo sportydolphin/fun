@@ -5,6 +5,7 @@ import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
+  WpblTrackPitchType,
 } from '../types'
 import {
   safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull,
@@ -78,9 +79,10 @@ export function fetchWpblTrackedGameCount(): Promise<number | null> {
 // the rows were 277 KB, and they grow with games and pitchers rather than with pitches.
 const BOARD_GAMES = 'game_id,season,pitches,batted'
 const BOARD_PITCHERS = 'game_id,season,pitcher_id,pitcher_name,pitches,velo_sum,velo_max,spins,spin_sum,spin_max,fastballs,fb_velo_sum'
-const BOARD_BATTERS = 'game_id,season,batter_id,batter_name,balls,exit_sum,exit_max'
+const BOARD_BATTERS = 'game_id,season,batter_id,batter_name,balls,exit_sum,exit_max,hard,angles,angle_sum,' +
+  'grounders,liners,flies,popups'
 const BOARD_HIGHLIGHTS = 'activity_id,game_id,season,pitcher_id,pitcher_name,batter_id,batter_name,' +
-  'release_speed,pitch_type,exit_speed,launch_angle,distance,hit_type'
+  'release_speed,pitch_type,exit_speed,launch_angle,distance,hit_type,fair'
 
 const boardCache = new Map<string, { data: WpblTrackingBoardRows; at: number }>()
 
@@ -143,6 +145,9 @@ export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrac
         game_id: String(d.game_id), season: Number(d.season),
         batter_id: str(d.batter_id), batter_name: spell(str(d.batter_name)),
         balls: numOrNull(d.balls) ?? 0, exit_sum: numOrNull(d.exit_sum) ?? 0, exit_max: numOrNull(d.exit_max) ?? 0,
+        hard: numOrNull(d.hard) ?? 0, angles: numOrNull(d.angles) ?? 0, angle_sum: numOrNull(d.angle_sum) ?? 0,
+        grounders: numOrNull(d.grounders) ?? 0, liners: numOrNull(d.liners) ?? 0,
+        flies: numOrNull(d.flies) ?? 0, popups: numOrNull(d.popups) ?? 0,
       })),
       highlights: highlights.map((d): WpblTrackHighlight => ({
         activity_id: String(d.activity_id), game_id: String(d.game_id), season: Number(d.season),
@@ -150,7 +155,7 @@ export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrac
         batter_id: str(d.batter_id), batter_name: spell(str(d.batter_name)),
         release_speed: numOrNull(d.release_speed), pitch_type: str(d.pitch_type),
         exit_speed: numOrNull(d.exit_speed), launch_angle: numOrNull(d.launch_angle),
-        distance: numOrNull(d.distance), hit_type: str(d.hit_type),
+        distance: numOrNull(d.distance), hit_type: str(d.hit_type), fair: d.fair !== false,
       })),
     }
     // Last-good: a transient empty must not clobber a board that drew.
@@ -158,6 +163,76 @@ export function fetchWpblTrackingBoard(season: WpblTrackScope): Promise<WpblTrac
     return data
   })
 }
+
+// ─── The league's pitch types ─────────────────────────────────────────────────
+
+const PITCH_TYPES_SELECT = 'game_id,season,pitcher_id,pitcher_name,pitch_type,pitches,velo_sum,spins,spin_sum,breaks,hbreak_sum'
+const pitchTypesCache = new Map<string, { data: WpblTrackPitchType[]; at: number }>()
+
+export function getCachedWpblTrackingPitchTypes(season: WpblTrackScope): WpblTrackPitchType[] | null {
+  return pitchTypesCache.get(scopeKey(season))?.data ?? null
+}
+
+/** Every pitcher's pitch types for one season (`wpbl_tracking_pitch_types`), for the board's
+ *  league table. Its own read rather than part of the board's, since only the pitching side of the
+ *  Tracking board draws it and the player page reads the board too. */
+export function fetchWpblTrackingPitchTypes(season: WpblTrackScope): Promise<WpblTrackPitchType[]> {
+  const key = scopeKey(season)
+  const held = pitchTypesCache.get(key)
+  if (isFreshSlow(held ?? null)) return Promise.resolve(held!.data)
+  return once(`trackingPitchTypes:${key}`, async () => {
+    const [rows, spell] = await Promise.all([
+      readView<Record<string, unknown>>('fetchWpblTrackingPitchTypes', 'wpbl_tracking_pitch_types', PITCH_TYPES_SELECT,
+        ['game_id', 'pitcher_id', 'pitcher_name', 'pitch_type'], season),
+      trackSpeller(),
+    ])
+    const str = (v: unknown) => (v == null ? null : String(v))
+    const data = rows.map((d): WpblTrackPitchType => ({
+      game_id: String(d.game_id), season: Number(d.season),
+      pitcher_id: str(d.pitcher_id), pitcher_name: spell(str(d.pitcher_name)), pitch_type: String(d.pitch_type),
+      pitches: numOrNull(d.pitches) ?? 0, velo_sum: numOrNull(d.velo_sum) ?? 0,
+      spins: numOrNull(d.spins) ?? 0, spin_sum: numOrNull(d.spin_sum),
+      breaks: numOrNull(d.breaks) ?? 0, hbreak_sum: numOrNull(d.hbreak_sum),
+    }))
+    if (data.length > 0 || !held) pitchTypesCache.set(key, { data, at: Date.now() })
+    return data
+  })
+}
+
+// ─── One batter's balls in play ───────────────────────────────────────────────
+
+/** One fair ball a batter hit, from the radar. Fouls are not here (`fair` in
+ *  wpbl_tracking_events), and the exit speed is the events view's, with the misreads out. */
+export interface WpblContactBall {
+  game_id: string
+  season: number
+  exit: number
+  launch: number | null             // degrees
+  distance: number | null           // feet
+  spray: number | null              // degrees from center field, negative toward third base
+}
+
+async function readWpblBatterContact(idsKey: string): Promise<WpblContactBall[]> {
+  const ids = idsKey ? idsKey.split(',') : []
+  if (ids.length === 0) return []
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblBatterContact', (from, to) =>
+    supabase.from('wpbl_tracking_events').select('activity_id,game_id,season,exit_speed,launch_angle,distance,spray_angle')
+      .in('batter_id', ids).gt('exit_speed', 0).eq('fair', true)
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  return rows.map(d => ({
+    game_id: String(d.game_id), season: Number(d.season), exit: numOrNull(d.exit_speed) ?? 0,
+    launch: numOrNull(d.launch_angle), distance: numOrNull(d.distance), spray: numOrNull(d.spray_angle),
+  }))
+}
+
+const contactCache = keyedCache('batterContact', readWpblBatterContact, emptyList)
+
+/** Every fair ball one batter hit, under every feed id the player has held (the same comma-joined key as
+ *  `fetchWpblPitcherLocations`, for the same reason). */
+export const fetchWpblBatterContact = contactCache.fetch
+export const getCachedWpblBatterContact = contactCache.get
 
 /**
  * Just the distinct game ids that carry tracking, for Home's "new tracking batch" banner, which
@@ -224,6 +299,8 @@ export interface WpblPitchLoc {
   height: number | null
   spin: number | null               // trustedSpin: a doubled reading is null
   hbreak: number | null             // inches; + toward third base, so arm side for a right-hander
+  vbreak: number | null             // inches, TOTAL break: gravity's drop is in it (see inducedBreak)
+  extension: number | null          // feet in front of the rubber at release
 }
 
 // Every tracked pitch thrown by one pitcher. Empty for non-pitchers and for players the feed has
@@ -239,7 +316,7 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
   const ids = idsKey ? idsKey.split(',') : []
   if (ids.length === 0) return []
   const SELECT = 'game_id,release_speed,pitch_type,spin_rate_rpm,side:raw->>plate_location_side,height:plate_location_height,' +
-    'hbreak:raw->>horizontal_break'
+    'hbreak:raw->>horizontal_break,vbreak:vertical_break,extension'
   const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblPitcherLocations', (from, to) =>
     supabase.from('wpbl_pitch_tracking').select(SELECT)
       .eq('kind', 'pitch').in('pitcher_id', ids)
@@ -256,5 +333,7 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
     height: numOrNull(d.height),
     spin: trustedSpin(numOrNull(d.spin_rate_rpm)),
     hbreak: numOrNull(d.hbreak),
+    vbreak: numOrNull(d.vbreak),
+    extension: numOrNull(d.extension),
   }))
 }

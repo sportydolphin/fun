@@ -22,9 +22,10 @@ const BOARD_TABS: { key: string; label: string }[] = [
 // ranking a season by a stat. Behind one tab with a row of their own under it, so the row above
 // stays the five things every visit is for.
 export const ANALYSIS_TABS: { key: Source; label: string }[] = [
-  // First, and where the tab opens. Not behind the experiments switch: the board most likely to be
-  // misread should not be shown only to the readers least likely to misread it. What it needs is
-  // the sentence above the table saying what a "run" means here.
+  // First when Tracked is not offered (StatsView puts Tracked ahead of it), and where the tab opens
+  // then. Not behind the experiments switch: the board most likely to be misread should not be shown
+  // only to the readers least likely to misread it. What it needs is the sentence above the table
+  // saying what a "run" means here.
   { key: 'runs', label: 'Run value' },
   // Every player on two stats at once: the season tables drawn, so it sits next to the boards that
   // explain the numbers it plots.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { aggregateTracking, prettyType, trackedMinBalls, trackedMinPitches, TRACKED_MIN_PITCHES_FLOOR } from '../tracking'
+import { aggregateTracking, contactFromBalls, prettyType, trackedMinBalls, trackedMinPitches, TRACKED_MIN_PITCHES_FLOOR, WPBL_HARD_HIT_MPH } from '../tracking'
 import { pitchTypeKey, trustedExit, trustedSpin } from '../trackingReadings'
 import type { WpblSeasonGame } from '../season'
 import type { WpblPlayer, WpblPitchingLine, WpblTrackHighlight, WpblTrackingBoardRows } from '../types'
@@ -25,7 +25,7 @@ let seq = 0
 const pitch = (over: Partial<Row>): Row => ({
   game_id: 'reg1', release_speed: 70, spin_rate_rpm: 1800, pitch_type: 'Fastball',
   pitcher_id: 'feed-blunt', pitcher_name: 'Blunt, Kate', batter_id: 'feed-b', batter_name: 'Someone, A',
-  exit_speed: null, launch_angle: null, distance: null, hit_type: null,
+  exit_speed: null, launch_angle: null, distance: null, hit_type: null, fair: true,
   ...over,
 })
 
@@ -58,16 +58,23 @@ function views(rows: Row[]): WpblTrackingBoardRows {
   })
   // The batter view groups balls with an exit velocity, as wpbl_tracking_batters does.
   const bgroups = new Map<string, Row[]>()
-  for (const r of rows.filter(r => (r.exit_speed ?? 0) > 0)) {
+  for (const r of rows.filter(r => (r.exit_speed ?? 0) > 0 && r.fair)) {
     const k = `${r.game_id}|${r.batter_id}|${r.batter_name}`
     bgroups.set(k, [...(bgroups.get(k) ?? []), r])
   }
   const batters = [...bgroups.values()].map(g => ({
     game_id: g[0].game_id, season: 2026, batter_id: g[0].batter_id, batter_name: g[0].batter_name,
     balls: g.length, exit_sum: g.reduce((n, r) => n + r.exit_speed!, 0), exit_max: Math.max(...g.map(r => r.exit_speed!)),
+    ...viewContact(g),
   }))
   const highlights = rows.map(({ spin_rate_rpm: _spin, ...r }) => ({ ...r, activity_id: `a${++seq}`, season: 2026 }))
   return { games, pitchers, batters, highlights }
+}
+/** The contact columns of wpbl_tracking_batters (migration 20261211044659), from the same sums
+ *  the batter page makes in contactFromBalls. */
+function viewContact(g: Row[]) {
+  const c = contactFromBalls(g.map(r => ({ game_id: r.game_id, season: 2026, exit: r.exit_speed!, launch: r.launch_angle, distance: r.distance, spray: null })))
+  return { hard: c.hard, angles: c.angles, angle_sum: c.angleSum, grounders: c.grounders, liners: c.liners, flies: c.flies, popups: c.popups }
 }
 function fastballs(g: Row[]) {
   const fb = g.filter(r => pitchTypeKey(r.pitch_type) === 'Fastball')
@@ -206,6 +213,41 @@ describe('the season averages', () => {
     expect(board.exitLeaders[0]).toMatchObject({ name: 'Maggie Foxx', avgExit: 75, maxExit: 80, count: 10 })
     const short = aggregateTracking(views(rows.slice(1)), [blunt, fox], NO_PITCHING, PLAYOFF)
     expect(short.exitLeaders).toEqual([])
+  })
+
+  // 1,018 of 2026's 2,908 exit speeds were fouls, which the board counted as balls in play until
+  // migration 20261211044659: a batter who fouled off a lot of pitches ranked low on the average,
+  // and a long foul could top the longest hits.
+  it('leaves fouls out of the average, the hard-hit count and the hardest and longest hits', () => {
+    const ball = (exit: number, over: Partial<Row> = {}) =>
+      pitch({ batter_id: 'feed-fox', batter_name: 'Foxx, Maggie', exit_speed: exit, launch_angle: 15, ...over })
+    const rows = [
+      ...Array.from({ length: 10 }, () => ball(70)),
+      ...Array.from({ length: 2 }, () => ball(WPBL_HARD_HIT_MPH)),
+      ball(99, { fair: false, distance: 400 }),
+    ]
+    const board = aggregateTracking(views(rows), [blunt, fox], NO_PITCHING, PLAYOFF)
+    expect(board.exitLeaders[0]).toMatchObject({ count: 12, hard: 2, maxExit: WPBL_HARD_HIT_MPH })
+    expect(board.hardestHits[0].exit).toBe(WPBL_HARD_HIT_MPH)
+    expect(board.longestHits).toEqual([])
+    expect(board.league).toMatchObject({ balls: 12, hard: 2, liners: 12 })
+  })
+
+  it('bands launch angles the way Statcast does', () => {
+    const c = contactFromBalls([-5, 9.9, 10, 24.9, 25, 49.9, 50, null].map(launch =>
+      ({ game_id: 'g', season: 2026, exit: 70, launch, distance: null, spray: null })))
+    expect(c).toMatchObject({ balls: 8, angles: 7, grounders: 2, liners: 2, flies: 2, popups: 1 })
+  })
+
+  it("compares every pitcher's pitch types, from the feed's types alone", () => {
+    const sl = (n: number, pitcher: string, velo: number) => Array.from({ length: n }, () => ({
+      game_id: 'reg1', season: 2026, pitcher_id: pitcher, pitcher_name: null, pitch_type: 'Slider',
+      pitches: 1, velo_sum: velo, spins: 1, spin_sum: 2200, breaks: 1, hbreak_sum: -10,
+    }))
+    const rows = { ...views([pitch({})]), pitchTypes: [...sl(12, 'feed-blunt', 62), ...sl(12, 'feed-fox', 64), ...sl(3, 'feed-fox', 70)] }
+    const board = aggregateTracking(rows, [blunt, fox], NO_PITCHING, PLAYOFF)
+    expect(board.pitchTypes.map(r => [r.name, r.type, r.count])).toEqual([['Maggie Foxx', 'Slider', 15], ['Kate Blunt', 'Slider', 12]])
+    expect(board.pitchTypes[1]).toMatchObject({ avgVelo: 62, avgSpin: 2200, avgBreak: -10 })
   })
 })
 

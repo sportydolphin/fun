@@ -1039,13 +1039,18 @@ export default function WpblStatsView({
   }, [rosterOffered, rosterMap, batSeasons, pitSeasons, rosterCut, teams, teamById, side])
 
   // Tracked joins Analysis while the league has published radar for enough games, and stays for the
-  // session once a link has opened it anyway. See trackedOffered.
-  const analysisBoards = trackedOffered ? [...ANALYSIS_TABS, { key: 'tracked' as Source, label: 'Tracked' }] : ANALYSIS_TABS
+  // session once a link has opened it anyway. See trackedOffered. FIRST, and where the tab opens, since
+  // Dec 11, 2026: the radar's boards (velocity, exit speed, pitch types, the movement and contact on
+  // each player's page) are the deepest thing the section has, and last in the row it read as an extra.
+  const analysisBoards = trackedOffered ? [{ key: 'tracked' as Source, label: 'Tracked' }, ...ANALYSIS_TABS] : ANALYSIS_TABS
   const isAnalysis = ANALYSIS_SOURCES.has(source)
   const activeBoard = source === 'season' ? mode : isAnalysis ? 'analysis' : source
   // Which Analysis board the tab returns to: the last one read, for the session.
-  const [lastAnalysis, setLastAnalysis] = useState<Source>(() => (ANALYSIS_SOURCES.has(source) ? source : 'runs'))
+  // Null until one is read: the first board then, which is Tracked once the radar's games arrive. A
+  // default fixed at mount would be Run value forever, since the tracked count loads after it.
+  const [readAnalysis, setLastAnalysis] = useState<Source | null>(() => (ANALYSIS_SOURCES.has(source) ? source : null))
   useEffect(() => { if (ANALYSIS_SOURCES.has(source)) setLastAnalysis(source) }, [source])
+  const lastAnalysis = readAnalysis ?? analysisBoards[0].key
   // The chosen tab is kept in view by PageTabs itself.
   const selectBoard = (k: string) => {
     const target: Source = k === 'players' || k === 'teams' ? 'season' : k === 'analysis' ? lastAnalysis : k as Source
