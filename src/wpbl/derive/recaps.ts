@@ -19,7 +19,13 @@
  *  and the `author` meta on every post. There is no personal byline anywhere on the site, so
  *  the publication IS the credit; do not invent one from the contact address. */
 export const PUBLICATION_NAME = 'This is Women’s Baseball'
-export const FEED_URL = 'https://thisiswomensbaseball.com/f.rss'
+/**
+ * The feed lives under the blog page's own path. They moved the blog to /latest-coverage on
+ * Dec 9, 2026, and the old /f.rss then answered 200 with the home page's HTML, so a move shows
+ * up as "zero posts" rather than a 404. If that error comes back, find the blog's path in
+ * SITEMAP_URL and put `f.rss` after it.
+ */
+export const FEED_URL = 'https://thisiswomensbaseball.com/latest-coverage/f.rss'
 /**
  * Every post they have published, which the feed does not give you.
  *
