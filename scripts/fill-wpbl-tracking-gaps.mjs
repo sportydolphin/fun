@@ -109,9 +109,29 @@ export function atBats(plays) {
  * `distance`, sorted by time; returns, per row, the index into `bats` or null.
  */
 export function alignPitches(rows, bats, w = WEIGHTS) {
+  const { codes, at } = alignCodes(rows, bats, w)
+  const out = at.map(j => (j == null ? null : codes[j].bi))
+  // A row left over between two pitches of one at-bat is that at-bat's.
+  for (let k = 0; k < out.length; k++) {
+    if (out[k] != null) continue
+    let a = k - 1; while (a >= 0 && out[a] == null) a--
+    let b = k + 1; while (b < out.length && out[b] == null) b++
+    if (a >= 0 && b < out.length && out[a] === out[b]) out[k] = out[a]
+  }
+  return out
+}
+
+/**
+ * The alignment under alignPitches, one logged pitch per row: `codes` is every logged pitch in
+ * order (`bi` its at-bat, `k` its place in the at-bat) and `at[i]` the code row i was paired
+ * with, or null. `extra(i, j)` adds to the cost of pairing row i with code j: what a caller
+ * knows that this job does not, such as link-wpbl-pitches.mjs's call letters and batters on
+ * rows the league did name. Without it the costs are exactly this job's.
+ */
+export function alignCodes(rows, bats, w = WEIGHTS, extra = null) {
   const codes = []
   bats.forEach((b, bi) => [...b.codes].forEach((c, k) => codes.push({
-    c, bi, first: k === 0, half: k === 0 && b.halfStart,
+    c, bi, k, first: k === 0, half: k === 0 && b.halfStart,
   })))
   const pitches = rows.map((r, i) => {
     const prev = i ? Date.parse(rows[i - 1].occurred_at) : -Infinity
@@ -147,7 +167,7 @@ export function alignPitches(rows, bats, w = WEIGHTS) {
     for (let j = 0; j <= m; j++) {
       const here = cost[i * width + j]
       if (here === Infinity) continue
-      if (i < n && j < m) relax((i + 1) * width + j + 1, here + pair(pitches[i], codes[j]), 1)
+      if (i < n && j < m) relax((i + 1) * width + j + 1, here + pair(pitches[i], codes[j]) + (extra ? extra(i, j) : 0), 1)
       // A pitcher's warmup tosses: no contact, before the first pitch of a half-inning.
       const warm = i < n && !pitches[i].contact && (j === m || codes[j].half) && pitches[i].sinceBreak <= w.warmupWindow
       if (i < n) relax((i + 1) * width + j, here + (warm ? w.warmup : w.skipRow), 2)
@@ -155,21 +175,14 @@ export function alignPitches(rows, bats, w = WEIGHTS) {
     }
   }
 
-  const out = new Array(n).fill(null)
+  const at = new Array(n).fill(null)
   for (let i = n, j = m; i > 0 || j > 0;) {
     const s = step[i * width + j]
-    if (s === 1) { out[i - 1] = codes[j - 1].bi; i--; j-- }
+    if (s === 1) { at[i - 1] = j - 1; i--; j-- }
     else if (s === 2) i--
     else j--
   }
-  // A row left over between two pitches of one at-bat is that at-bat's.
-  for (let k = 0; k < n; k++) {
-    if (out[k] != null) continue
-    let a = k - 1; while (a >= 0 && out[a] == null) a--
-    let b = k + 1; while (b < n && out[b] == null) b++
-    if (a >= 0 && b < n && out[a] === out[b]) out[k] = out[a]
-  }
-  return out
+  return { codes, at }
 }
 
 /** "Alexia Jorge" as the feed writes names, "Jorge, Alexia", so a filled row reads like the

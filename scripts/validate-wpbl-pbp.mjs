@@ -308,6 +308,58 @@ const sql = {
     left join wpbl_teams h on h.id = g.home_team_id
     where g.status = 'final' and abs(trk.tracked - box.box_pitches) > 5
     order by g.game_date`,
+
+  // ─── 8. TrackMan pitches tied to the play log ─────────────────────────────────
+  //
+  // scripts/link-wpbl-pitches.mjs ties each tracked pitch to its logged pitch (wpbl_pitch_links).
+  // In-game pitches (with an inning) left unlinked are ones the alignment could not place: the
+  // radar's extra pitches account for a few a game, so the bar is more than 5. A tracked final with
+  // none linked at all is the nightly link step not running. Against the in-game rows rather than
+  // the play log's letters, because the log's letters need wpbl_play_corrections laid over first.
+  pitchLinks: `
+    with trk as (
+      select game_id, count(*) filter (where raw->>'inning' is not null) as tracked
+      from wpbl_pitch_tracking group by 1
+    ), lk as (
+      select game_id, count(*) as linked from wpbl_pitch_links group by 1
+    )
+    select g.game_date::text as game_date, coalesce(a.abbr, '?') || '@' || coalesce(h.abbr, '?') as game,
+           trk.tracked::int as tracked_pitches, coalesce(lk.linked, 0)::int as linked
+    from trk
+    join wpbl_games g on g.id = trk.game_id
+    left join lk on lk.game_id = trk.game_id
+    left join wpbl_teams a on a.id = g.away_team_id
+    left join wpbl_teams h on h.id = g.home_team_id
+    where g.status = 'final' and trk.tracked - coalesce(lk.linked, 0) > 5
+    order by g.game_date`,
+
+  // A plate appearance whose linked pitches TrackMan credits to a different batter than the play
+  // log does (corrections laid over). The calls line up pitch for pitch, so one source's batter is
+  // wrong: the radar operator's lineup a slot behind after a substitution, or a pinch hitter the
+  // scorer missed. This is the independent account "WHAT THIS CANNOT CATCH" above asks for, on
+  // every tracked game. Only the league's own batter, never one the fill job supplied.
+  pitchLinkBatters: `
+    select g.game_date::text as game_date, coalesce(a.abbr, '?') || '@' || coalesce(h.abbr, '?') as game,
+           p.inning, p.half, coalesce(cn.new_value, p.batter_name) as log_batter,
+           t.raw->>'batter_name' as trackman_batter, count(*)::int as pitches
+    from wpbl_pitch_links l
+    join wpbl_pitch_tracking t on t.activity_id = l.activity_id
+    join wpbl_game_plays p on p.game_id = l.game_id and p.sequence = l.play_sequence
+    join wpbl_games g on g.id = l.game_id
+    left join wpbl_teams a on a.id = g.away_team_id
+    left join wpbl_teams h on h.id = g.home_team_id
+    left join lateral (select new_value from wpbl_play_corrections c
+      where c.game_id = p.game_id and c.sequence = p.sequence and c.field = 'batter_id'
+      order by c.created_at desc, c.id desc limit 1) cb on true
+    left join lateral (select new_value from wpbl_play_corrections c
+      where c.game_id = p.game_id and c.sequence = p.sequence and c.field = 'batter_name'
+      order by c.created_at desc, c.id desc limit 1) cn on true
+    left join wpbl_players tp on tp.api_id = t.raw->>'batter_id' or t.raw->>'batter_id' = any(tp.api_ids)
+    where not coalesce(t.raw->'filled_keys', '[]'::jsonb) ? 'batter_id'
+      and t.raw->>'batter_id' is not null
+      and tp.id::text is distinct from coalesce(cb.new_value, p.batter_id::text)
+    group by g.game_date, a.abbr, h.abbr, p.inning, p.half, p.sequence, cn.new_value, p.batter_name, t.raw->>'batter_name'
+    order by g.game_date, p.sequence`,
 }
 
 const CHECKS = [
@@ -335,6 +387,12 @@ const CHECKS = [
   { key: 'trackingCoverage', severity: 'medium',
     title: 'Tracked games whose TrackMan pitches do not add up to the box score',
     note: 'Off by more than 5. Far short: the league published part of the game. Close but off: check the box score pitch counts.' },
+  { key: 'pitchLinks', severity: 'medium',
+    title: 'Tracked games with TrackMan pitches not tied to the play log',
+    note: 'More than 5 in-game pitches unlinked. None linked: run npm run link-pitches.' },
+  { key: 'pitchLinkBatters', severity: 'low',
+    title: 'Plate appearances where TrackMan names a different batter',
+    note: 'The pitches line up, so one batter is wrong. A run a slot apart is the radar lineup lagging a substitution.' },
 ]
 
 async function main() {

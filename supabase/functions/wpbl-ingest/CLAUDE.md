@@ -125,6 +125,17 @@ What the league feed does that it never says, and what the ingest does about it.
   way: the next re-ingest erases them. Fills only take keys the feed left empty, and the rows list
   them in `raw.filled_keys`, with `raw.filled_from` saying how.
 
+- **A TrackMan pitch's place in the play log is `wpbl_pitch_links`, and nothing simpler.** Its
+  `play_id` is one per pitch and names no play of ours, and counting pitches from the start of an
+  at-bat goes wrong at the first gap: in 2026, 11% of (half-inning, batter) groups hold a different
+  number of tracked pitches than the scorer logged. `scripts/link-wpbl-pitches.mjs` aligns the
+  whole game on the fill job's costs plus each pitch's call, batter and inning (98.9% of 2026's
+  logged pitches linked; 99.1% land on the same pitch with the calls and batters hidden), runs
+  nightly after the drift check, and keys each link on the play's `(game_id, sequence)`. `match`
+  says how far to trust it: on a `conflict` the scorer's `code` is the call, the radar's numbers
+  are the measurement. A new call name from TrackMan reads as no call (`TRACKMAN_LETTER`) until
+  it is added there; `npm run validate-pbp`'s `pitchLinks` check shows a game that stops linking.
+
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
   refuses.** Every `/games` row, box score and TrackMan read (`/activity`, `/hits`) is checked with valibot against the shape the 2026
   feed actually sent (all 71 box scores and the list passed; fixtures in
