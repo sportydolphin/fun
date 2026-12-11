@@ -178,6 +178,12 @@ describe('game details questions', () => {
     expect(parseGameDetailAsk('who has the longest game by time', CLUBS)).toBeNull()
     expect(parseGameDetailAsk('Sato strike zone', CLUBS)).toBeNull()
   })
+  it('reads graded calls before the zone and the crew', () => {
+    expect(parseGameDetailAsk('most accurate umpire', CLUBS)).toEqual({ kind: 'calls', pick: 'best', season: null })
+    expect(parseGameDetailAsk('worst umpire 2026', CLUBS)).toEqual({ kind: 'calls', pick: 'worst', season: 2026 })
+    expect(parseGameDetailAsk('umpire accuracy', CLUBS)).toEqual({ kind: 'calls', pick: null, season: null })
+    expect(parseGameDetailAsk('missed calls', CLUBS)).toEqual({ kind: 'calls', pick: null, season: null })
+  })
   it('leaves a name, a stat beside the words and an opponent to the other readers', () => {
     expect(parseGameDetailAsk('jua park', CLUBS)).toBeNull()
     expect(parseGameDetailAsk('ela day', CLUBS)).toBeNull()

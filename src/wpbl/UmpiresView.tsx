@@ -3,7 +3,10 @@ import { Box, Typography } from '@mui/material'
 import {
   fetchWpblAllRunValuePlays, getCachedWpblAllRunValuePlays,
   fetchWpblAllGameDetails, getCachedWpblAllGameDetails,
+  fetchWpblCalledPitches, getCachedWpblCalledPitches, fetchWpblAllPlayers, getCachedWpblAllPlayers,
+  type WpblCalledPitch,
 } from './api'
+import { umpireCallLines, callTotals, heightsByFeedId, fmtCorrect, type CallTotals } from './derive/umpireCalls'
 import { fmtRunValue } from './derive/runExpectancy'
 import { umpireSeason, plateUmpireMap, plateUmpiresIn, UMPIRE_MIN_GAMES, type UmpireLine, type TeamFavor } from './derive/umpires'
 import { SectionCard, TYPE_SCALE, TextGhost, usePhoneLayout, BOARD_COLUMN, TeamBadge } from './ui'
@@ -42,6 +45,31 @@ const COLS: { key: string; head: string; phone: boolean; ghost: string }[] = [
   { key: 'bb', head: 'BB%', phone: false, ghost: '00.0' },
   { key: 'rg', head: 'R/G', phone: false, ghost: '00.0' },
 ]
+
+/** The Calls by location table: each ball and called strike graded against the batter's own zone
+ *  (derive/umpireCalls.ts). `phone` as in COLS. */
+const CALL_COLS: { key: string; head: string; phone: boolean; ghost: string }[] = [
+  { key: 'g', head: 'G', phone: true, ghost: '00' },
+  { key: 'calls', head: 'Calls', phone: false, ghost: '0,000' },
+  { key: 'pct', head: 'Correct%', phone: true, ghost: '00.0' },
+  { key: 'out', head: 'Str out', phone: true, ghost: '000' },
+  { key: 'wide', head: 'Wide', phone: false, ghost: '000' },
+  { key: 'high', head: 'High', phone: false, ghost: '00' },
+  { key: 'low', head: 'Low', phone: false, ghost: '00' },
+  { key: 'in', head: 'Balls in', phone: true, ghost: '00' },
+]
+function callCell(key: string, t: CallTotals): string {
+  switch (key) {
+    case 'calls': return t.calls.toLocaleString()
+    case 'pct': return fmtCorrect(t)
+    case 'out': return String(t.strikesOutside)
+    case 'wide': return String(t.wide)
+    case 'high': return String(t.high)
+    case 'low': return String(t.low)
+    case 'in': return String(t.ballsInside)
+    default: return '—'
+  }
+}
 
 /** The By team table: the season's zone split by which team it was called on. */
 const TEAM_COLS: { key: 'pitching' | 'batting' | 'net'; head: string; ghost: string }[] = [
@@ -113,6 +141,25 @@ export default function UmpiresView({ games, teams, scope }: {
     return () => { cancelled = true }
   }, [season])
 
+  // The located calls, for Calls by location: the season's finals only, which is every game the
+  // radar can have. Read apart from the play log, so either table draws when its own data lands.
+  const finalIds = useMemo(() => seasonGames.filter(g => g.status === 'final').map(g => g.id), [seasonGames])
+  const [called, setCalled] = useState<{ key: string; pitches: WpblCalledPitch[] } | null>(() => {
+    const hit = getCachedWpblCalledPitches(finalIds)
+    return hit ? { key: finalIds.join(), pitches: hit } : null
+  })
+  const [players, setPlayers] = useState(() => getCachedWpblAllPlayers())
+  const [callsFailed, setCallsFailed] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    const key = finalIds.join()
+    Promise.all([fetchWpblCalledPitches(finalIds), fetchWpblAllPlayers()])
+      .then(([pitches, ps]) => { if (!cancelled) { setCalled({ key, pitches }); setPlayers(ps) } })
+      .catch(() => { if (!cancelled) setCallsFailed(true) })
+    return () => { cancelled = true }
+  }, [finalIds])
+  const pitches = called?.key === finalIds.join() ? called.pitches : null
+
   // Only the season on screen: a crew from another year names a game this season's plays do not
   // have, and would add its games to that umpire's count.
   const seasonIds = useMemo(() => new Set(seasonGames.map(g => g.id)), [seasonGames])
@@ -122,6 +169,14 @@ export default function UmpiresView({ games, teams, scope }: {
   // game, summed over the bar's slice (umpireSeason says why).
   const zone = useMemo(() => (plays ? umpireSeason(plays, games, umps, scope) : null), [plays, games, umps, scope])
   const lines = zone?.lines ?? null
+
+  const heightOf = useMemo(() => heightsByFeedId(players ?? []), [players])
+  const crews = useMemo(() => plateUmpiresIn(umps, games, scope), [umps, games, scope])
+  const callLines = useMemo(
+    () => (pitches && players ? umpireCallLines(pitches, crews, heightOf) : null), [pitches, players, crews, heightOf])
+  const league = useMemo(
+    () => (pitches && players ? callTotals(pitches.filter(p => crews.has(p.game_id)), heightOf) : null),
+    [pitches, players, crews, heightOf])
 
   // The rows as the crews alone give them, for the table's shape while the plays are in flight.
   const shells = useMemo<Shell[]>(() => {
@@ -150,6 +205,7 @@ export default function UmpiresView({ games, teams, scope }: {
   // Before the crews arrive there is nothing to size the table by; three rows hold its place.
   const ghostRows = details == null ? 3 : 0
   const cols = COLS.filter(c => !phone || c.phone)
+  const callCols = CALL_COLS.filter(c => !phone || c.phone)
 
   const row = (r: UmpireLine | Shell, i: number) => {
     const full = 'takes' in r ? r : null
@@ -177,7 +233,7 @@ export default function UmpiresView({ games, teams, scope }: {
           'Runs: what those extra strikes cost hitters, priced by the count.',
           'K%, BB% and R/G: strikeouts and walks per plate appearance, and runs per game, in their games.',
           `Umpires with ${UMPIRE_MIN_GAMES} or more games behind the plate.`,
-          'No pitch locations, so these measure how the zone played, not whether a call was right. Ball and strike codes are the official scorer\'s.',
+          'These measure how the zone played, from the count alone. Calls by location grades each call against the pitch\'s location. Ball and strike codes are the official scorer\'s.',
         ]} />}>
         <Typography sx={{ ...SECTION_CAPTION_SX, mb: 1 }}>
           {'Crews via '}
@@ -204,6 +260,59 @@ export default function UmpiresView({ games, teams, scope }: {
                   </Box>
                 ))}
                 {rows.map(row)}
+              </Box>
+            </Box>
+          </Box>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Calls by location"
+        titleAdornment={<InfoDot text={[
+          'Calls: balls and called strikes the radar located. Intentional balls are left out.',
+          'Correct%: calls that match the zone. Each batter\'s zone runs from 27% to 53.5% of the batter\'s height, over the 17-inch plate, and any part of the ball counts.',
+          'A call within 2 inches of the edge counts as correct either way.',
+          'Str out: called strikes outside the zone, by the edge they were past (Wide, High, Low). Balls in: balls called on pitches inside it.',
+          'Heights from team, college and national-team rosters. A batter with none uses 5\' 6".',
+          `Umpires with ${UMPIRE_MIN_GAMES} or more games behind the plate.`,
+        ]} />}>
+        <Typography sx={{ ...SECTION_CAPTION_SX, mb: 1 }}>TrackMan</Typography>
+        {callLines && callLines.filter(l => l.games >= UMPIRE_MIN_GAMES).length === 0 ? (
+          <Typography sx={{ color: 'text.secondary', fontSize: TYPE_SCALE.body, py: 3 }}>No data</Typography>
+        ) : (
+          <Box sx={scrollerSx}>
+            <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
+              <Box component="thead">
+                <Box component="tr">
+                  <Box component="th" sx={{ ...thSx, ...nameSx }}>Umpire</Box>
+                  {callCols.map(c => <Box component="th" key={c.key} sx={thSx}>{c.head}</Box>)}
+                </Box>
+              </Box>
+              <Box component="tbody" aria-busy={(callLines == null && !callsFailed) || undefined}>
+                {((callLines ?? shells) as ({ umpire: string; games: number } & Partial<CallTotals>)[])
+                  .filter(r => r.games >= UMPIRE_MIN_GAMES)
+                  .map((r, i) => (
+                    <Box component="tr" key={r.umpire} sx={rowStripe(i)}>
+                      <Box component="td" sx={{ ...tdSx, ...nameSx }}>
+                        <NameText name={r.umpire} component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, display: 'block' }} />
+                      </Box>
+                      {callCols.map(c => (
+                        <Box component="td" key={c.key} sx={tdSx}>
+                          {c.key === 'g' ? r.games : r.calls != null ? callCell(c.key, r as CallTotals) : callsFailed ? '—' : <TextGhost>{c.ghost}</TextGhost>}
+                        </Box>
+                      ))}
+                    </Box>
+                  ))}
+                {(league || (!callsFailed && details != null)) && (
+                  <Box component="tr" sx={{ '& td': { fontWeight: 800 } }}>
+                    <Box component="td" sx={{ ...tdSx, ...nameSx }}>League</Box>
+                    {callCols.map(c => (
+                      <Box component="td" key={c.key} sx={tdSx}>
+                        {c.key === 'g' ? (league ? new Set(pitches!.filter(p => crews.has(p.game_id)).map(p => p.game_id)).size : <TextGhost>{c.ghost}</TextGhost>)
+                          : league ? callCell(c.key, league) : <TextGhost>{c.ghost}</TextGhost>}
+                      </Box>
+                    ))}
+                  </Box>
+                )}
               </Box>
             </Box>
           </Box>

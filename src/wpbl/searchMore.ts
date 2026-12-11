@@ -278,6 +278,7 @@ export type GameDetailAsk =
   | { kind: 'daynight'; pick: 'day' | 'night'; teamId?: string; season: number | null }
   | { kind: 'umpires'; teamId?: string; season: number | null }
   | { kind: 'zone'; pick: 'big' | 'small' | null; teamId?: string; season: number | null }
+  | { kind: 'calls'; pick: 'best' | 'worst' | null; season: number | null }
   | { kind: 'park'; teamId?: string; season: number | null }
 
 /** The words a zone question can carry around its own: "which umpire has the biggest strike zone". */
@@ -289,6 +290,10 @@ const ZONE_FILLER = /^(?:umpires?|umps?|which|who|with|has|had|have|calls?|calle
 const DETAIL_WORDS: { re: RegExp; ask: (m: RegExpMatchArray) => Omit<GameDetailAsk, 'teamId' | 'season'>; filler?: RegExp }[] = [
   // The zone before the crew: "umpire scorecards" and "umpire with the biggest zone" carry the
   // crew's word too, and the size of the zone is what they ask.
+  // Graded calls before the zone and the crew, whose words "umpire" and "calls" these carry too.
+  { re: /(?<![a-z])(?:most\s+accurate|best)\s+(?:umpires?|umps?)(?![a-z])/, ask: () => ({ kind: 'calls', pick: 'best' }), filler: ZONE_FILLER },
+  { re: /(?<![a-z])(?:least\s+accurate|worst)\s+(?:umpires?|umps?)(?![a-z])/, ask: () => ({ kind: 'calls', pick: 'worst' }), filler: ZONE_FILLER },
+  { re: /(?<![a-z])(?:(?:umpires?|umps?)\s+accuracy|(?:missed|blown|correct|wrong|bad)\s+calls|call\s+accuracy|accuracy\s+of\s+(?:the\s+)?(?:umpires?|umps?))(?![a-z])/, ask: () => ({ kind: 'calls', pick: null }), filler: ZONE_FILLER },
   { re: /(?<![a-z])(?:biggest|largest|widest|most\s+generous)\s+(?:strike\s+)?zones?(?![a-z])/, ask: () => ({ kind: 'zone', pick: 'big' }), filler: ZONE_FILLER },
   { re: /(?<![a-z])(?:smallest|tightest|narrowest)\s+(?:strike\s+)?zones?(?![a-z])/, ask: () => ({ kind: 'zone', pick: 'small' }), filler: ZONE_FILLER },
   { re: /(?<![a-z])(?:(?:umpires?|umps?)\s*score\s*cards?|strike\s+zones?|umpires?\s+zones?)(?![a-z])/, ask: () => ({ kind: 'zone', pick: null }), filler: ZONE_FILLER },

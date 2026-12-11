@@ -25,6 +25,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.349.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Umpire calls by location',
+        full:  "The Umpires board grades each plate umpire's balls and called strikes against the batter's own strike zone, sized to the batter's height, with strikes outside the zone split into wide, high and low.",
+      },
+      {
+        short: 'Calls on the game page',
+        full:  "A final's game info shows how many of the plate umpire's calls were correct, and search answers \"most accurate umpire\" and \"missed calls\".",
+      },
+    ],
+  },
+  {
     version: '1.348.0',
     date:    '2026-12-11',
     changes: [

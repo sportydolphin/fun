@@ -1,7 +1,7 @@
 // The rows for searchMore.ts's four questions: the reads, and the words each row says. Split from
 // the parsers so those stay pure and a test needs no database. Loaded on the first ask.
 
-import { fetchWpblAllGameDetails, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblVideoTags, fetchWpblVideos } from './api'
+import { fetchWpblAllGameDetails, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblVideoTags, fetchWpblVideos, fetchWpblCalledPitches, fetchWpblAllPlayers } from './api'
 import { fmtRunValue } from './derive/runExpectancy'
 import { STATS_PATH } from './stats/address'
 import { fetchWpblPlayLog } from './api/plays'
@@ -85,7 +85,7 @@ export async function wpblMoreAnswers(text: string, ctx: MoreContext): Promise<A
   if (detail) {
     const rows = await detailRows(detail, ctx)
     // The zone's rows open the Umpires board, not a game, and say so.
-    if (rows.length) out.push(detail.kind === 'zone'
+    if (rows.length) out.push(detail.kind === 'zone' || detail.kind === 'calls'
       ? { label: 'Umpires', icon: 'umpires', rows, whole: true }
       : { label: 'Game details', icon: 'game', rows, whole: true })
   }
@@ -383,6 +383,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 async function detailRows(ask: GameDetailAsk, ctx: MoreContext): Promise<PlayAnswer[]> {
   if (ask.kind === 'zone') return zoneRows(ask, ctx)
+  if (ask.kind === 'calls') return callRows(ask, ctx)
   const all = await fetchWpblAllGameDetails()
   const byId = new Map(ctx.games.map(g => [g.id, g]))
   const has = (g: WpblGame) => !ask.teamId || g.home_team_id === ask.teamId || g.away_team_id === ask.teamId
@@ -511,6 +512,43 @@ async function umpireZone(season: number, ctx: MoreContext) {
   return { ...engine.umpireSeason(inSeason(plays, ctx.games, season), ctx.games, umps, 'regular'), min: engine.UMPIRE_MIN_GAMES }
 }
 
+/** Each plate umpire's calls graded on location (derive/umpireCalls.ts), over the regular season's
+ *  located calls, as the board opens. Only the umpires the board lists. */
+async function umpireCalls(season: number, ctx: MoreContext) {
+  const finals = seasonGames(ctx.games, season).filter(g => g.status === 'final')
+  const [crews, called, players, engine, grader] = await Promise.all([
+    fetchWpblAllGameDetails(), fetchWpblCalledPitches(finals.map(g => g.id)), fetchWpblAllPlayers(),
+    import('./derive/umpires'), import('./derive/umpireCalls'),
+  ])
+  const ids = new Set(finals.map(g => g.id))
+  const umps = engine.plateUmpiresIn(engine.plateUmpireMap(crews.filter(d => ids.has(d.game_id))), ctx.games, 'regular')
+  return {
+    lines: grader.umpireCallLines(called, umps, grader.heightsByFeedId(players)).filter(l => l.games >= engine.UMPIRE_MIN_GAMES),
+    fmt: grader.fmtCorrect,
+  }
+}
+
+/** "most accurate umpire", "worst umpire", "missed calls", "umpire accuracy". */
+async function callRows(ask: Extract<GameDetailAsk, { kind: 'calls' }>, ctx: MoreContext): Promise<PlayAnswer[]> {
+  const season = ask.season ?? currentSeason(ctx.games)
+  if (season == null) return []
+  const got = await umpireCalls(season, ctx).catch(() => null)
+  if (!got?.lines.length) return []
+  const { lines, fmt } = got
+  const row = (l: (typeof lines)[number], title = l.umpire): PlayAnswer => ({
+    key: `calls-${title}`, title,
+    detail: `${fmt(l)}% correct · ${l.strikesOutside} strikes outside · ${l.ballsInside} balls inside · ${l.games} G · ${season}`,
+    href: UMPIRES_BOARD, open: noop,
+  })
+  if (ask.pick === 'best') return lines.slice(0, 3).map(l => row(l))
+  if (ask.pick === 'worst') return lines.slice(-3).reverse().map(l => row(l))
+  const best = lines[0], worst = lines[lines.length - 1]
+  return [
+    row(best, `Most correct calls, ${season}`),
+    ...(worst !== best ? [row(worst, `Fewest correct calls, ${season}`)] : []),
+  ]
+}
+
 /** "biggest strike zone", "smallest strike zone", "umpire scorecards", "Hunters strike zone". The
  *  board's figures, for the umpires it lists: one game behind the plate is not a zone. */
 async function zoneRows(ask: Extract<GameDetailAsk, { kind: 'zone' }>, ctx: MoreContext): Promise<PlayAnswer[]> {
@@ -582,13 +620,17 @@ export async function umpireNameRows(text: string, ctx: MoreContext): Promise<Pl
   if (!worked.size) return []
 
   const season = currentSeason(ctx.games)
-  const zone = season == null ? null : await umpireZone(season, ctx).catch(() => null)
+  const [zone, calls] = season == null ? [null, null] : await Promise.all([
+    umpireZone(season, ctx).catch(() => null), umpireCalls(season, ctx).catch(() => null),
+  ])
   return [...worked].slice(0, 3).map(([name, w]) => {
     const l = zone?.lines.find(x => x.umpire === name)
+    const c = calls?.lines.find(x => x.umpire === name)
     const listed = !!(l && zone && l.games >= zone.min)
     return {
       key: `umpire-${name}`, title: name,
       detail: [
+        c ? `${calls!.fmt(c)}% correct` : null,
         l ? `${fmtRunValue(l.aboveExpected)} strikes above expected · ${l.games} G · ${season}` : null,
         `${plural(w.games, 'game')} worked`,
       ].filter(Boolean).join(' · '),

@@ -24,6 +24,13 @@ const crew = (game_id: string, home: string): WpblGameDetails => ({
 } as unknown as WpblGameDetails)
 const details = [crew('g1', 'Bea Wide'), crew('g2', 'Bea Wide'), crew('g3', 'Ann Even'), crew('g4', 'Ann Even'), crew('g5', 'Cal Tight'), crew('g6', 'Cal Tight')]
 
+// Located calls: Bea Wide calls two strikes a foot and a half off the plate in each game; the rest
+// call every pitch right.
+const called = ids.flatMap(g => Array.from({ length: 10 }, (_, i) => ({
+  game_id: g, batter_id: 'b1', code: i < 5 ? 'K' : 'B',
+  side: i < 5 ? ((g === 'g1' || g === 'g2') && i < 2 ? 1.5 : 0) : 2.5, height: 2.5,
+})))
+
 const reads = { details: 0 }
 vi.mock('../api', () => ({
   fetchWpblAllGameDetails: async () => { reads.details++; return details },
@@ -31,6 +38,8 @@ vi.mock('../api', () => ({
   fetchWpblAllLines: async () => ({ batting: [], pitching: [] }),
   fetchWpblVideos: async () => [],
   fetchWpblVideoTags: async () => new Map(),
+  fetchWpblCalledPitches: async () => called,
+  fetchWpblAllPlayers: async () => [],
 }))
 vi.mock('../api/plays', () => ({ fetchWpblPlayLog: async () => plays }))
 
@@ -46,7 +55,7 @@ describe('an umpire typed by name', () => {
     const rows = await umpireNameRows('Bea Wide', ctx)
     expect(rows).toHaveLength(1)
     expect(rows[0].title).toBe('Bea Wide')
-    expect(rows[0].detail).toMatch(/^\+\d+\.\d strikes above expected · 2 G · 2026 · 2 games worked$/)
+    expect(rows[0].detail).toMatch(/^80\.0% correct · \+\d+\.\d strikes above expected · 2 G · 2026 · 2 games worked$/)
     expect(rows[0].href).toBe('/wpbl/stats?board=umpires')
   })
 
@@ -79,5 +88,16 @@ describe('the zone questions', () => {
     const team = (await wpblMoreAnswers('Queens strike zone', ctx)).find(g => g.label === 'Umpires')
     expect(team?.rows[0].title).toBe('Queens strike zone, 2026')
     expect(team?.rows[0].detail).toMatch(/^Net runs /)
+  })
+})
+
+describe('graded calls', () => {
+  it('names the most and fewest correct, from the located calls', async () => {
+    const groups = await wpblMoreAnswers('most accurate umpire', ctx)
+    const rows = groups.find(g => g.label === 'Umpires')?.rows ?? []
+    expect(rows.map(r => r.title)).toEqual(['Ann Even', 'Cal Tight', 'Bea Wide'])
+    expect(rows[2].detail).toBe('80.0% correct · 4 strikes outside · 0 balls inside · 2 G · 2026')
+    const both = (await wpblMoreAnswers('missed calls', ctx)).find(g => g.label === 'Umpires')?.rows ?? []
+    expect(both.map(r => r.title)).toEqual(['Most correct calls, 2026', 'Fewest correct calls, 2026'])
   })
 })
