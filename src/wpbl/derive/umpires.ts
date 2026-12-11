@@ -8,8 +8,9 @@ import { scopedLines, type SeasonScope } from '../season'
 // ─── Umpire scorecards: how big each plate umpire's zone played ──────────────────
 //
 // WHAT THIS CAN AND CANNOT SAY. Umpire Scorecards grades MLB umpires against each pitch's tracked
-// location. This league has location for two games (TrackMan, closed since Sep 2026), so nothing
-// here knows whether a call was RIGHT. What it can measure is how often a plate umpire called a
+// location. This league had location for two games when this was written (TrackMan has every
+// 2026 game since Dec 2026, and grading calls against it is a separate board), so nothing here
+// knows whether a call was RIGHT. What it can measure is how often a plate umpire called a
 // taken pitch a strike, against how often the same pitches would have been called strikes by the
 // league as a whole. That is the size of the zone as it played, and the board's words say that
 // and nothing more: "Strikes above expected", never "missed calls" or "accuracy".

@@ -8,10 +8,9 @@ export type { PitchKind } from './types'
  * character per pitch that a league's play log carries in `pitch_sequence`.
  *
  * WHY THIS EXISTS (written for WPBL, where it started). WPBL's other pitch-level surface is the
- * TrackMan board, and the league has published radar for two games. This reads a string that is present on every
- * plate appearance of every game, so it covers the whole season: roughly 3.8 pitches per PA,
- * thousands of pitches against 766 tracked rows. Same kind of question, many times the sample,
- * and no new ingest.
+ * TrackMan board, and through 2026 the league published radar for two games (all 40 arrived on
+ * Dec 8-10). This reads a string that is present on every plate appearance of every game, so it
+ * covers the whole season, roughly 3.8 pitches per PA, and a league's whose radar is partial.
  *
  * DECODE THE LETTER, NEVER THE FEED'S LABEL, and the letters are the LEAGUE'S. WPBL's feed
  * mislabels two of its six codes, and the same letter means different things in the two leagues:

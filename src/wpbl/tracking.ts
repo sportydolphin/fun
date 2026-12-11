@@ -1,4 +1,5 @@
 import { regularSeasonLines, type WpblSeasonGame } from './season'
+import { pitchTypeKey } from './trackingReadings'
 import type { WpblTrackingBoardRows, WpblTrackHighlight, WpblPlayer, WpblPitchingLine } from './types'
 
 // Season-wide aggregation of the feed's TrackMan tracking into velocity / spin / batted-ball
@@ -35,17 +36,18 @@ const namesMatch = (a: string, b: string): boolean => {
   return (al === bl || within1(al, bl)) && firstOk
 }
 
-// Tidy the feed's pitch-type / hit-type labels: drop "Undefined", fold the alternate
-// fastball spelling, and space out CamelCase ("LineDrive" → "Line Drive").
+// Tidy the feed's pitch-type / hit-type labels: drop "Undefined" and "Other", fold the alternate
+// fastball spellings (pitchTypeKey, which the location map shares), and space out CamelCase
+// ("LineDrive" → "Line Drive").
 export function prettyType(t: string | null): string | null {
-  if (!t || t === 'Undefined') return null
-  return t.replace(/FourSeamFastBall/i, 'Fastball').replace(/([a-z])([A-Z])/g, '$1 $2')
+  const k = pitchTypeKey(t)
+  return k && k.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
 
 // ── Is there enough tracking to show? ────────────────────────────────────────────
 //
-// The league published TrackMan for two games in early August and then stopped
-// (scripts/watch-wpbl-tracking.mjs runs daily to notice if that changes). Two games of radar,
+// The league published TrackMan for two games in early August 2026 and then nothing until all
+// 40 arrived on Dec 8-10 (scripts/watch-wpbl-tracking.mjs runs daily to notice). Two games of radar,
 // ranked as season leaderboards beside a board covering all sixteen, invites a comparison that
 // is not there: a hitter's "hardest hit" is the hardest of the two games anyone measured.
 //
@@ -66,6 +68,18 @@ export function trackingWorthShowing(trackedGames: number, finalGames: number): 
   return trackedGames >= TRACKED_MIN_SHARE * finalGames
 }
 
+// An average ranks only over enough pitches to mean something. With every 2026 game tracked,
+// a reliever's 4 pitches ranked beside a starter's 600 on "Most spin". Scaled with the games
+// tracked, as the batting title's bar scales with games played, so April's board is not empty:
+// 2.5 a tracked game is 75 pitches over 2026's 30 regular-season games: about two starts.
+export const TRACKED_PITCHES_PER_GAME = 2.5
+export const TRACKED_MIN_PITCHES_FLOOR = 20
+
+/** The fewest tracked pitches a pitcher's average needs to rank on the board. */
+export function trackedMinPitches(trackedGames: number): number {
+  return Math.max(TRACKED_MIN_PITCHES_FLOOR, Math.round(TRACKED_PITCHES_PER_GAME * trackedGames))
+}
+
 export interface VeloLeader { player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }
 export interface SpinLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgSpin: number; maxSpin: number; count: number }
 export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string }
@@ -76,13 +90,14 @@ export interface TrackingBoard {
   hitCount: number
   gameCount: number              // distinct games with any tracking data (drives the coverage note)
   veloLeaders: VeloLeader[]      // pitchers ranked by their hardest pitch
-  spinLeaders: SpinLeader[]      // pitchers ranked by average spin
+  spinLeaders: SpinLeader[]      // pitchers ranked by average spin, at least `minPitches` of it
+  minPitches: number             // the floor for an average to rank (trackedMinPitches)
   fastestPitches: PitchHit[]     // the single fastest pitches in the league
   hardestHits: BattedBall[]      // batted balls ranked by exit velocity
   longestHits: BattedBall[]      // batted balls ranked by distance
 }
 
-const EMPTY: TrackingBoard = { pitchCount: 0, hitCount: 0, gameCount: 0, veloLeaders: [], spinLeaders: [], fastestPitches: [], hardestHits: [], longestHits: [] }
+const EMPTY: TrackingBoard = { pitchCount: 0, hitCount: 0, gameCount: 0, veloLeaders: [], spinLeaders: [], minPitches: 0, fastestPitches: [], hardestHits: [], longestHits: [] }
 
 /**
  * `games` IS REQUIRED, for the reason `sumBatting` and friends take it (see season.ts). These
@@ -176,8 +191,10 @@ export function aggregateTracking(
     })
     .sort((a, b) => b.maxVelo - a.maxVelo || b.avgVelo - a.avgVelo)
 
+  const gameCount = tracked.filter(g => g.pitches > 0 || g.batted > 0).length
+  const minPitches = trackedMinPitches(gameCount)
   const spinLeaders: SpinLeader[] = [...agg.entries()]
-    .filter(([, a]) => a.spins > 0)
+    .filter(([, a]) => a.spins >= minPitches)
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
       return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
@@ -223,7 +240,6 @@ export function aggregateTracking(
   // carry either, so it stays honest as the feed adds games.
   const pitchCount = tracked.reduce((n, g) => n + g.pitches, 0)
   const hitCount = tracked.reduce((n, g) => n + g.batted, 0)
-  const gameCount = tracked.filter(g => g.pitches > 0 || g.batted > 0).length
 
-  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, fastestPitches, hardestHits, longestHits }
+  return { pitchCount, hitCount, gameCount, veloLeaders, spinLeaders, minPitches, fastestPitches, hardestHits, longestHits }
 }

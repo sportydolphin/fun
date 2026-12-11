@@ -3,14 +3,14 @@
   "league": "Women's Pro Baseball League",
   "source": "https://sportydolphin.fun, mirrored from stats.womensprobaseballleague.com",
   "note": "The public record of the 2026 WPBL season: every row keyed to a game played that year. Plain JSON arrays of rows, one file per table, keys sorted. NOT a database backup: it is what the anonymous client can read, which is what the website serves. See scripts/export-wpbl-archive.ts.",
-  "exported_at": "2026-12-09T03:52:30.315Z",
-  "total_rows": 7437,
+  "exported_at": "2026-12-11T01:46:26.396Z",
+  "total_rows": 20278,
   "tables": [
     {
       "table": "wpbl_games",
       "rows": 40,
-      "sha256": "7c9b857e4f7eb7b4",
-      "bytes": 68690
+      "sha256": "f9edab75d0e98442",
+      "bytes": 68694
     },
     {
       "table": "wpbl_batting_lines",
@@ -38,15 +38,15 @@
     },
     {
       "table": "wpbl_pitch_tracking",
-      "rows": 766,
-      "sha256": "e1529eca14772893",
-      "bytes": 1345202
+      "rows": 10849,
+      "sha256": "bb66e25fe0a852f1",
+      "bytes": 20695518
     },
     {
       "table": "wpbl_batted_balls",
-      "rows": 150,
-      "sha256": "7f15dad541de5a39",
-      "bytes": 196660
+      "rows": 2908,
+      "sha256": "38def4d82bf6fbfe",
+      "bytes": 3796423
     },
     {
       "table": "wpbl_play_corrections",
@@ -63,8 +63,8 @@
     {
       "table": "wpbl_game_details",
       "rows": 40,
-      "sha256": "91ceaf01bc4a8cad",
-      "bytes": 25904
+      "sha256": "5c11d68d756983a1",
+      "bytes": 25907
     }
   ]
 }

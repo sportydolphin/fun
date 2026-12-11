@@ -242,20 +242,18 @@ export default function WpblApiDocs() {
         2026 season is on Central time with no daylight-saving change, so a flat one-hour shift is
         exact. Check this yourself if you read this in a later season.
       </Note>
-      <Note title="Pitch tracking closed on Sep 1, 2026">
-        This page used to tell you to page <Code>/games/{'{id}'}/activity</Code> for full TrackMan
-        tracking, because the box score's own <Code>tracking_activity</Code> array is capped at 200
-        events and a game has closer to 380. That is no longer readable: the endpoint answers
-        <Code>401 missing api key</Code>, so does <Code>/games/{'{id}'}/pitches</Code>, and the box
-        score's embedded array now comes back EMPTY even for the two games that have tracking. The
-        stats site's own root went behind a login the same day. Games, teams and box scores are
-        still open, which is everything else on this page.
+      <Note title="Pitch tracking needs an API key">
+        Full TrackMan tracking is <Code>/games/{'{id}'}/activity</Code>, paged, because the box
+        score's own <Code>tracking_activity</Code> array is capped at 200 events and a game has
+        closer to 380. Since Sep 1, 2026 that endpoint, and <Code>/games/{'{id}'}/pitches</Code>,
+        answer <Code>401 missing api key</Code> without a key from the league, sent as
+        <Code>X-API-Key</Code>, and the box score's embedded array comes back empty. Games, teams and
+        box scores are still open, which is everything else on this page.
       </Note>
-      <Note title="Tracking only ever covered two games anyway">
-        TrackMan tracking (pitch velocity, spin, hit distance) was published for the first two games
-        of the season and then stopped, so the endpoint above closed over data that had not grown
-        since Aug 2. Treat a game with no tracking as the normal case, not an error, and don't count
-        on pitch or hit data for any of the schedule.
+      <Note title="Tracking arrives in batches">
+        TrackMan tracking (pitch velocity, spin, hit distance) for 2026 was published for the first
+        two games, then for the other 38 at once in December. Treat a game with no tracking as
+        normal, not an error: it may be published weeks after the game.
       </Note>
       <Note title="Team stats are summed over the CURRENT roster">
         <Code>/teams/{'{id}'}/stats</Code> reports <Code>aggregation: "roster_player_sums"</Code>,

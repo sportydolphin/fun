@@ -25,6 +25,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.344.2',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Tracking: every 2026 game',
+        full:  "The league published its pitch tracking for every 2026 game, and the Tracking board now covers all 30 regular-season games instead of the first two. Two kinds of radar misreading are left out: a spin rate read at about twice its true rate, and a ball driven into the ground read as the hardest hit of the year. Most spin now needs a minimum number of tracked pitches, which grows with the games tracked.",
+      },
+    ],
+  },
+  {
     version: '1.344.1',
     date:    '2026-12-11',
     changes: [

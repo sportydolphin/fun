@@ -3,8 +3,8 @@ import type { WpblPlayer, WpblSprayPlay } from '../types'
 // ─── Where the ball went ──────────────────────────────────────────────────────
 //
 // THE FEED PUBLISHES NO HIT LOCATION AT ALL. There is no coordinate anywhere in it: not on
-// the play, not on the box-score line, and the one source that would carry one (TrackMan) is
-// 766 rows from two games in early August. What there IS, in the play's own narrative, is the
+// the play, not on the box-score line, and TrackMan, which has a spray angle and a distance for
+// every 2026 game since Dec 2026, was 766 rows from two games when this was written. What there IS, in the play's own narrative, is the
 // scorer's English: "singled to left field", "flied out to rf", "homered down the lf line",
 // "grounded out p to ss to 1b". That is a DIRECTION. 742 plays carried one when this was written;
 // by Dec 2, 2026, with the scoring corrected, 98.7% of ground balls do and the rest nearly all.

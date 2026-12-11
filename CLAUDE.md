@@ -119,6 +119,7 @@ first when you are working on what the line describes, even from somewhere else 
 - Modules shared with Deno carry `.ts` on runtime imports and never import `constants.ts`.
 - The fan-awards ballot has no audience gate, and nothing may add one.
 - RetroWPBL outranks the feed through `retrowpbl` corrections the resolver owns; Retrosheet is read by Chadwick, never by hand.
+- TrackMan misreads spin (doubled) and exit speed (into the ground): `trackingReadings.ts`; break is inches, gravity included.
 
 [`supabase/functions/wpbl-ingest/CLAUDE.md`](supabase/functions/wpbl-ingest/CLAUDE.md), the feed and the ingest:
 - `wpbl_game_plays` is a mirror: corrections go in `wpbl_play_corrections`. `wpbl_game_revisions` is the opposite, append-only and irreplaceable.
