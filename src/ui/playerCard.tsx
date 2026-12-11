@@ -1021,7 +1021,9 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, p: { xs: 1.75, sm: 2.25 } }}>
         {pickId && isValidElement(portrait) ? <PickTarget part="badge" id={pickId}>{portrait}</PickTarget> : portrait}
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        {/* The name's column keeps room for a name and the meta line before the facts beside it take
+            any: with five facts held whole at 960px it fell to a column a word wide. */}
+        <Box sx={{ flex: '1 1 0', minWidth: facts && facts.length > 0 ? { xs: 0, md: '15rem' } : 0 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
             <Typography component={nameAs} sx={{ fontSize: { xs: TYPE_SCALE.display, sm: TYPE_SCALE.page }, fontWeight: 800, lineHeight: 1.15, color: ink.name, m: 0 }}>
               {/* Inline-block, so the box is the letters' and never splits across lines, which a view
@@ -1064,13 +1066,21 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
           {chips}
         </Box>
         {facts && facts.length > 0 && (
-          <Box component="dl" sx={{ display: { xs: 'none', md: 'flex' }, flexShrink: 0, gap: 3, m: 0, px: 1.5 }}>
+          // A GRID OF AT MOST THREE COLUMNS: a WPBL player with a height and an age has five facts, and
+          // in one row they took the name's room even at 1440px. Wrapped by flex they fell into a
+          // ragged second row; a grid keeps the columns aligned, and three or fewer stay one row.
+          <Box component="dl" sx={{
+            display: { xs: 'none', md: 'grid' }, gridTemplateColumns: `repeat(${Math.min(facts.length, 3)}, auto)`,
+            flex: '0 1 auto', minWidth: 0, columnGap: 3, rowGap: 1, m: 0, px: 1.5,
+          }}>
             {facts.map(f => (
               <Box key={f.label} sx={{ minWidth: 0 }}>
                 <Typography component="dt" sx={{ ...TYPE.column, color: ink.line }}>
                   {f.label}
                 </Typography>
-                <Typography component="dd" sx={{ m: 0, fontSize: TYPE_SCALE.body, fontWeight: 700, color: ink.name, whiteSpace: 'nowrap' }}>
+                {/* Wraps between words when the band runs out of room (960px with large text spilled a
+                    hometown 40px past the band); with room, each column takes its value's width. */}
+                <Typography component="dd" sx={{ m: 0, fontSize: TYPE_SCALE.body, fontWeight: 700, color: ink.name }}>
                   {f.value}
                 </Typography>
               </Box>

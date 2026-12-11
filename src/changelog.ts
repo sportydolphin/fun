@@ -25,6 +25,34 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.349.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Umpire calls by location',
+        full:  "The Umpires board grades each plate umpire's balls and called strikes against the batter's own strike zone, sized to the batter's height, with strikes outside the zone split into wide, high and low.",
+      },
+      {
+        short: 'Calls on the game page',
+        full:  "A final's game info shows how many of the plate umpire's calls were correct, and search answers \"most accurate umpire\" and \"missed calls\".",
+      },
+    ],
+  },
+  {
+    version: '1.348.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Player heights',
+        full:  "A WPBL player's page shows the player's height where a roster lists one, for 35 players so far.",
+      },
+      {
+        short: 'Player facts in a grid',
+        full:  "On a wide screen a WPBL player's height and age sit with the hometown and draft as labeled facts, in a grid of up to three columns, so the name and position keep their room.",
+      },
+    ],
+  },
+  {
     version: '1.347.0',
     date:    '2026-12-11',
     changes: [

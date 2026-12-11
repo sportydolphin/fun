@@ -98,7 +98,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:33.667+00:00",
-  "updated_at": "2026-12-11T00:31:33.539+00:00",
+  "updated_at": "2026-12-11T18:00:04.404+00:00",
   "venue": null
  },
  {
@@ -200,7 +200,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:10.713+00:00",
-  "updated_at": "2026-12-11T00:31:10.604+00:00",
+  "updated_at": "2026-12-11T18:00:02.817+00:00",
   "venue": null
  },
  {
@@ -302,7 +302,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:27.612+00:00",
-  "updated_at": "2026-12-11T00:31:27.479+00:00",
+  "updated_at": "2026-12-11T18:00:03.992+00:00",
   "venue": null
  },
  {
@@ -404,7 +404,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:43.846+00:00",
-  "updated_at": "2026-12-11T00:31:43.753+00:00",
+  "updated_at": "2026-12-11T18:00:04.946+00:00",
   "venue": null
  },
  {
@@ -506,7 +506,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:44.876+00:00",
-  "updated_at": "2026-12-11T00:31:44.777+00:00",
+  "updated_at": "2026-12-11T18:00:05.023+00:00",
   "venue": null
  },
  {
@@ -608,7 +608,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:41.596+00:00",
-  "updated_at": "2026-12-11T00:31:41.503+00:00",
+  "updated_at": "2026-12-11T18:00:04.856+00:00",
   "venue": null
  },
  {
@@ -710,7 +710,7 @@
   "status": "final",
   "status_detail": "Final - Weather Delay",
   "tracking_checked_at": "2026-12-11T00:31:45.934+00:00",
-  "updated_at": "2026-12-11T00:31:45.838+00:00",
+  "updated_at": "2026-12-11T18:00:05.081+00:00",
   "venue": null
  },
  {
@@ -812,7 +812,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:28.928+00:00",
-  "updated_at": "2026-12-11T00:31:28.834+00:00",
+  "updated_at": "2026-12-11T18:00:04.052+00:00",
   "venue": null
  },
  {
@@ -914,7 +914,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:03.61+00:00",
-  "updated_at": "2026-12-11T00:31:03.396+00:00",
+  "updated_at": "2026-12-11T18:00:02.271+00:00",
   "venue": null
  },
  {
@@ -1016,7 +1016,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:18.589+00:00",
-  "updated_at": "2026-12-11T00:31:18.482+00:00",
+  "updated_at": "2026-12-11T18:00:03.42+00:00",
   "venue": null
  },
  {
@@ -1118,7 +1118,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:05.798+00:00",
-  "updated_at": "2026-12-11T00:31:05.669+00:00",
+  "updated_at": "2026-12-11T18:00:02.447+00:00",
   "venue": "Robin Roberts"
  },
  {
@@ -1220,7 +1220,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:38.956+00:00",
-  "updated_at": "2026-12-11T00:31:38.832+00:00",
+  "updated_at": "2026-12-11T18:00:04.719+00:00",
   "venue": null
  },
  {
@@ -1322,7 +1322,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:19.744+00:00",
-  "updated_at": "2026-12-11T00:31:19.648+00:00",
+  "updated_at": "2026-12-11T18:00:03.527+00:00",
   "venue": null
  },
  {
@@ -1424,7 +1424,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:49.417+00:00",
-  "updated_at": "2026-12-11T00:31:49.307+00:00",
+  "updated_at": "2026-12-11T18:00:05.314+00:00",
   "venue": "Robin Roberts Stadium"
  },
  {
@@ -1526,7 +1526,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:37.266+00:00",
-  "updated_at": "2026-12-11T00:31:37.16+00:00",
+  "updated_at": "2026-12-11T18:00:04.657+00:00",
   "venue": null
  },
  {
@@ -1636,7 +1636,7 @@
   "status": "final",
   "status_detail": "Final - 8 innings",
   "tracking_checked_at": "2026-12-11T00:31:42.77+00:00",
-  "updated_at": "2026-12-11T00:31:42.674+00:00",
+  "updated_at": "2026-12-11T18:00:04.897+00:00",
   "venue": null
  },
  {
@@ -1738,7 +1738,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:51.656+00:00",
-  "updated_at": "2026-12-11T00:31:51.567+00:00",
+  "updated_at": "2026-12-11T18:00:05.419+00:00",
   "venue": null
  },
  {
@@ -1840,7 +1840,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:16.09+00:00",
-  "updated_at": "2026-12-11T00:31:15.996+00:00",
+  "updated_at": "2026-12-11T18:00:03.237+00:00",
   "venue": null
  },
  {
@@ -1942,7 +1942,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:26.119+00:00",
-  "updated_at": "2026-12-11T00:31:25.973+00:00",
+  "updated_at": "2026-12-11T18:00:03.848+00:00",
   "venue": null
  },
  {
@@ -2044,7 +2044,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:12.137+00:00",
-  "updated_at": "2026-12-11T00:31:12.019+00:00",
+  "updated_at": "2026-12-11T18:00:02.919+00:00",
   "venue": null
  },
  {
@@ -2146,7 +2146,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:35.997+00:00",
-  "updated_at": "2026-12-11T00:31:35.902+00:00",
+  "updated_at": "2026-12-11T18:00:04.592+00:00",
   "venue": null
  },
  {
@@ -2256,7 +2256,7 @@
   "status": "final",
   "status_detail": "Final - 8 innings",
   "tracking_checked_at": "2026-12-11T00:31:23.061+00:00",
-  "updated_at": "2026-12-11T00:31:22.908+00:00",
+  "updated_at": "2026-12-11T18:00:03.623+00:00",
   "venue": null
  },
  {
@@ -2358,7 +2358,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:54.174+00:00",
-  "updated_at": "2026-12-11T00:31:54.071+00:00",
+  "updated_at": "2026-12-11T18:00:05.51+00:00",
   "venue": null
  },
  {
@@ -2468,7 +2468,7 @@
   "status": "final",
   "status_detail": "Final - 8 innings",
   "tracking_checked_at": "2026-12-11T00:31:30.18+00:00",
-  "updated_at": "2026-12-11T00:31:30.08+00:00",
+  "updated_at": "2026-12-11T18:00:04.223+00:00",
   "venue": null
  },
  {
@@ -2570,7 +2570,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:50.623+00:00",
-  "updated_at": "2026-12-11T00:31:50.527+00:00",
+  "updated_at": "2026-12-11T18:00:05.359+00:00",
   "venue": null
  },
  {
@@ -2672,7 +2672,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:21.205+00:00",
-  "updated_at": "2026-12-11T00:31:21.059+00:00",
+  "updated_at": "2026-12-11T18:00:03.584+00:00",
   "venue": null
  },
  {
@@ -2774,7 +2774,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:48.185+00:00",
-  "updated_at": "2026-12-11T00:31:48.094+00:00",
+  "updated_at": "2026-12-11T18:00:05.26+00:00",
   "venue": null
  },
  {
@@ -2876,7 +2876,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:31.425+00:00",
-  "updated_at": "2026-12-11T00:31:31.331+00:00",
+  "updated_at": "2026-12-11T18:00:04.25+00:00",
   "venue": null
  },
  {
@@ -2970,7 +2970,7 @@
   "status": "final",
   "status_detail": "Final - 6 innings",
   "tracking_checked_at": "2026-12-11T00:31:24.639+00:00",
-  "updated_at": "2026-12-11T00:31:24.546+00:00",
+  "updated_at": "2026-12-11T18:00:03.695+00:00",
   "venue": null
  },
  {
@@ -3072,7 +3072,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:17.299+00:00",
-  "updated_at": "2026-12-11T00:31:17.192+00:00",
+  "updated_at": "2026-12-11T18:00:03.326+00:00",
   "venue": null
  },
  {
@@ -3174,7 +3174,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:34.803+00:00",
-  "updated_at": "2026-12-11T00:31:34.696+00:00",
+  "updated_at": "2026-12-11T18:00:04.548+00:00",
   "venue": null
  },
  {
@@ -3276,7 +3276,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:09.3+00:00",
-  "updated_at": "2026-12-11T00:31:09.14+00:00",
+  "updated_at": "2026-12-11T18:00:02.684+00:00",
   "venue": null
  },
  {
@@ -3378,7 +3378,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:32.455+00:00",
-  "updated_at": "2026-12-11T00:31:32.359+00:00",
+  "updated_at": "2026-12-11T18:00:04.348+00:00",
   "venue": null
  },
  {
@@ -3480,7 +3480,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:55.672+00:00",
-  "updated_at": "2026-12-11T00:31:55.561+00:00",
+  "updated_at": "2026-12-11T18:00:05.579+00:00",
   "venue": null
  },
  {
@@ -3582,7 +3582,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:13.595+00:00",
-  "updated_at": "2026-12-11T00:31:13.492+00:00",
+  "updated_at": "2026-12-11T18:00:03.036+00:00",
   "venue": null
  },
  {
@@ -3684,7 +3684,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:07.609+00:00",
-  "updated_at": "2026-12-11T00:31:07.511+00:00",
+  "updated_at": "2026-12-11T18:00:02.571+00:00",
   "venue": "Robin Roberts"
  },
  {
@@ -3786,7 +3786,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:52.938+00:00",
-  "updated_at": "2026-12-11T00:31:52.844+00:00",
+  "updated_at": "2026-12-11T18:00:05.469+00:00",
   "venue": null
  },
  {
@@ -3888,7 +3888,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:47.134+00:00",
-  "updated_at": "2026-12-11T00:31:47.037+00:00",
+  "updated_at": "2026-12-11T18:00:05.144+00:00",
   "venue": null
  },
  {
@@ -3990,7 +3990,7 @@
   "status": "final",
   "status_detail": "Final",
   "tracking_checked_at": "2026-12-11T00:31:40.243+00:00",
-  "updated_at": "2026-12-11T00:31:40.102+00:00",
+  "updated_at": "2026-12-11T18:00:04.76+00:00",
   "venue": null
  },
  {
@@ -4100,7 +4100,7 @@
   "status": "final",
   "status_detail": "Final - 8 innings",
   "tracking_checked_at": "2026-12-11T00:31:14.848+00:00",
-  "updated_at": "2026-12-11T00:31:14.749+00:00",
+  "updated_at": "2026-12-11T18:00:03.126+00:00",
   "venue": null
  }
 ]

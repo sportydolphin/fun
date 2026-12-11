@@ -378,3 +378,48 @@ export async function fetchWpblPitchPlaces(ids: readonly string[]): Promise<Map<
   }
   return out
 }
+
+// ─── Called pitches, for the umpire board ─────────────────────────────────────
+
+/** One ball or called strike the radar located, with who was batting. `code` is the scorer's letter
+ *  at that place in the play (`wpbl_pitch_links`), so the call is the play log's, not TrackMan's. */
+export interface WpblCalledPitch {
+  game_id: string
+  code: 'K' | 'B'
+  /** The feed's batter id, which `api_ids` maps to a player. */
+  batter_id: string | null
+  side: number
+  height: number
+}
+
+async function readWpblCalledPitches(gamesKey: string): Promise<WpblCalledPitch[]> {
+  const games = gamesKey ? gamesKey.split(',') : []
+  if (games.length === 0) return []
+  // From the link, which carries the call, embedding its pitch (many to one on activity_id).
+  // The intentional ball is the umpire's by rule, not by zone, so it is left out here.
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblCalledPitches', (from, to) =>
+    supabase.from('wpbl_pitch_links')
+      .select('activity_id,game_id,code,t:wpbl_pitch_tracking(batter_id,side:raw->>plate_location_side,height:plate_location_height,decision:raw->>strike_zone_decision)')
+      .in('game_id', games).in('code', ['K', 'B'])
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  const out: WpblCalledPitch[] = []
+  for (const r of rows) {
+    const t = (Array.isArray(r.t) ? r.t[0] : r.t) as Record<string, unknown> | null | undefined
+    const side = numOrNull(t?.side), height = numOrNull(t?.height)
+    if (!t || side == null || height == null || t.decision === 'BallIntentional') continue
+    out.push({
+      game_id: String(r.game_id), code: r.code === 'K' ? 'K' : 'B',
+      batter_id: t.batter_id == null ? null : String(t.batter_id), side, height,
+    })
+  }
+  return out
+}
+
+const calledCache = keyedCache('calledPitches', readWpblCalledPitches, emptyList)
+
+/** Every located ball and called strike in these games. Keyed on the sorted, comma-joined game ids,
+ *  so a season's read is one request set however many surfaces ask (board, game card, search). */
+export const fetchWpblCalledPitches = (gameIds: readonly string[]) => calledCache.fetch([...gameIds].sort().join(','))
+export const getCachedWpblCalledPitches = (gameIds: readonly string[]) => calledCache.get([...gameIds].sort().join(','))

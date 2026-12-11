@@ -599,6 +599,13 @@ Feed identity is reconciled by `api_id` (games) and fuzzy roster matching in the
 function, so our readable team slugs / player UUIDs stay stable across feed spelling
 variants.
 
+**Heights are ours, not the feed's.** `wpbl_players.height_in` (with `height_source` and
+`height_grade`) is written by `npm run heights` (`scripts/set-wpbl-heights.mjs`) from
+`scripts/wpbl-heights.json`, gathered by hand from team, federation and college rosters and the
+Bullpen wiki, because the league's own height field is empty in both its stats API and its website.
+The file is the whole truth: a player it drops goes back to no height. The player page prints it,
+and it sizes each batter's strike zone.
+
 **A player's feed id is not the player.** The league mints a NEW `player_id` when someone
 changes team, flags both ACTIVE and links them with nothing, so `wpbl_players.api_ids` holds
 every id a person has ever had (`api_id` is whichever is current) and the ingest matches on

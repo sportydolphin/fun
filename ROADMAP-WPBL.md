@@ -2526,6 +2526,19 @@ in the feed, so the zone's top and bottom need a decision first (TrackMan's per-
 sends one, else a league-wide zone). The same engine could later run on the World Cup, whose play
 logs have pitch by pitch from 2023 on.
 
+✅ **Built Dec 11, 2026 (v1.349.0)**: [`derive/umpireCalls.ts`](src/wpbl/derive/umpireCalls.ts). Each located
+ball and called strike (6,207 in 2026, intentional balls out) is graded against the batter's own zone:
+ABS's 27% and 53.5% of standing height, the plate plus the ball's radius, and 2 inches either side
+that never count against the umpire. Heights are `wpbl_players.height_in` (v1.348.0, 35 players,
+about three quarters of the takes); the rest use 5' 6". The umpires adjusted for height in 2026, which
+is why one league zone was not used. The board gains **Calls by location** (Correct%, strikes outside
+by edge, balls inside, and a League row: 88.5%, 401 of 522 wrong strikes wide); a final's game info
+reads "Calls 133 of 154 correct (86.4%) · 21 strikes outside · 0 balls inside"; search answers "most
+accurate umpire", "missed calls", "umpire accuracy" and adds Correct% to an umpire's name. Version
+one's copy rule still holds for its own columns. **Left**: expected accuracy (a call's difficulty
+from its distance to the edge) and favor from the wrong calls, a missed-call location chart, and
+measuring at mid-plate rather than TrackMan's front edge.
+
 ---
 
 ## Owner notes, Dec 7, 2026: search and Watch 🎯
