@@ -14,8 +14,8 @@ import { TYPE_SCALE } from '../ui/card'
 // The pitch profile on a player page: what the league's pitch-by-pitch log says about how this
 // player pitched, or how this player hit. One component, two sides.
 //
-// FROM EVERY GAME, which is the point of it. The pitch-location plot it replaces on most pages is
-// built from the league's radar, which reached the first couple of games and stopped; the
+// FROM EVERY GAME, which is the point of it. The pitch-location plot beside it is built from the
+// league's radar, which the league publishes in batches (two games of 2026 until December); the
 // pitch-by-pitch codes (ball, called strike, whiff, foul, in play) are in the play log for every
 // plate appearance of the season. The numbers are the Pitches board's (derive/pitches.ts), read
 // for one player.

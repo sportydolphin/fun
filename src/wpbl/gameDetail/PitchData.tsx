@@ -196,7 +196,9 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
   const highlights = [
     hardestPitch && { l: 'Hardest pitch', v: `${fmtSpeed(hardestPitch.release_speed, units)} ${unit}`, s: labelFor(hardestPitch), n: 's' as const },
     hardestHit   && { l: 'Hardest hit',   v: `${fmtSpeed(hardestHit.exit, units)} ${unit}`,          s: hardestHit.batter ?? '—', n: hardestHit.batter ? 's' as const : undefined },
-    firstHit     && { l: 'First hit',      v: firstHit.batter ?? '—', s: `${firstHit.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(firstHit.inning)}`, n: firstHit.batter ? 'v' as const : undefined },
+    // The inning is the figure and the batter its caption, as in the two tiles beside it. The name
+    // was the figure until Dec 2026, and at a heading's size a third of a phone cut it to "A. Gianell…".
+    firstHit     && { l: 'First hit',      v: `${firstHit.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(firstHit.inning)}`, s: firstHit.batter ?? '—', n: firstHit.batter ? 's' as const : undefined },
   ].filter(Boolean) as { l: string; v: string; s: string; n?: 'v' | 's' }[]
 
   return (
@@ -225,7 +227,7 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
                 '@keyframes wpblpulse': { '0%': { opacity: 1 }, '50%': { opacity: 0.3 }, '100%': { opacity: 1 } },
               }} />
             )}
-            {sectionLabel(live ? 'Live pitches' : 'Recent pitches')}
+            {sectionLabel(live ? 'Live pitches' : `Last ${pitchLog.length} pitches`)}
           </Box>
           <Box>
             {pitchLog.map((p, i) => (

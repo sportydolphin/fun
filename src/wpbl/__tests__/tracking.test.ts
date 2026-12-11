@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { aggregateTracking, prettyType, trackedMinPitches, TRACKED_MIN_PITCHES_FLOOR } from '../tracking'
+import { aggregateTracking, prettyType, trackedMinBalls, trackedMinPitches, TRACKED_MIN_PITCHES_FLOOR } from '../tracking'
 import { pitchTypeKey, trustedExit, trustedSpin } from '../trackingReadings'
 import type { WpblSeasonGame } from '../season'
 import type { WpblPlayer, WpblPitchingLine, WpblTrackHighlight, WpblTrackingBoardRows } from '../types'
@@ -29,8 +29,8 @@ const pitch = (over: Partial<Row>): Row => ({
   ...over,
 })
 
-/** The three views of migration 20261208213618 over a handful of events: per-game totals,
- *  per-game pitcher groups, and the highlight rows (here every event, a superset of the server's
+/** The views of migrations 20261208213618 and 20261211024617 over a handful of events: per-game
+ *  totals, per-game pitcher and batter groups, and the highlight rows (here every event, a superset of the server's
  *  top 12s, which the board must sort and cut for itself either way). */
 function views(rows: Row[]): WpblTrackingBoardRows {
   const board = (r: Row) => (r.release_speed ?? 0) > 0 && r.batter_name != null
@@ -53,10 +53,25 @@ function views(rows: Row[]): WpblTrackingBoardRows {
       velo_max: Math.max(...g.map(r => r.release_speed!)),
       spins: spins.length, spin_sum: spins.length ? spins.reduce((a, b) => a + b, 0) : null,
       spin_max: spins.length ? Math.max(...spins) : null,
+      ...fastballs(g),
     }
   })
+  // The batter view groups balls with an exit velocity, as wpbl_tracking_batters does.
+  const bgroups = new Map<string, Row[]>()
+  for (const r of rows.filter(r => (r.exit_speed ?? 0) > 0)) {
+    const k = `${r.game_id}|${r.batter_id}|${r.batter_name}`
+    bgroups.set(k, [...(bgroups.get(k) ?? []), r])
+  }
+  const batters = [...bgroups.values()].map(g => ({
+    game_id: g[0].game_id, season: 2026, batter_id: g[0].batter_id, batter_name: g[0].batter_name,
+    balls: g.length, exit_sum: g.reduce((n, r) => n + r.exit_speed!, 0), exit_max: Math.max(...g.map(r => r.exit_speed!)),
+  }))
   const highlights = rows.map(({ spin_rate_rpm: _spin, ...r }) => ({ ...r, activity_id: `a${++seq}`, season: 2026 }))
-  return { games, pitchers, highlights }
+  return { games, pitchers, batters, highlights }
+}
+function fastballs(g: Row[]) {
+  const fb = g.filter(r => pitchTypeKey(r.pitch_type) === 'Fastball')
+  return { fastballs: fb.length, fb_velo_sum: fb.length ? fb.reduce((n, r) => n + r.release_speed!, 0) : null }
 }
 
 const PLAYOFF: WpblSeasonGame[] = [
@@ -157,6 +172,43 @@ describe('the spin board floor', () => {
 
 // Two kinds of reading in the 2026 season are the radar's mistakes, and the game page reads them
 // straight off the table. The board's views drop the same ones (migration 20261211014120).
+describe('the season averages', () => {
+  const blunt = player({ id: 'p1', api_id: 'feed-blunt' })
+  const fox = player({ id: 'p2', api_id: 'feed-fox', name: 'Maggie Foxx' })
+
+  it('averages fastballs alone, so breaking balls do not slow a pitcher down', () => {
+    const rows = [
+      ...Array.from({ length: 20 }, () => pitch({ release_speed: 72 })),
+      ...Array.from({ length: 20 }, () => pitch({ release_speed: 60, pitch_type: 'Curveball' })),
+    ]
+    const board = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF)
+    expect(board.fastballLeaders).toHaveLength(1)
+    expect(board.fastballLeaders[0].avgFb).toBe(72)
+    expect(board.fastballLeaders[0].count).toBe(20)
+    expect(board.veloLeaders[0].avgVelo).toBe(66)
+  })
+
+  it('ranks a fastball average only over the floor', () => {
+    const rows = Array.from({ length: 19 }, () => pitch({ release_speed: 80 }))
+    expect(aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF).fastballLeaders).toEqual([])
+  })
+
+  it("averages a batter's exit velocity over balls in play, past the floor, in the regular season", () => {
+    const ball = (exit: number, game_id = 'reg1') =>
+      pitch({ game_id, batter_id: 'feed-fox', batter_name: 'Foxx, Maggie', exit_speed: exit })
+    const rows = [
+      ...Array.from({ length: 5 }, () => ball(70)), ...Array.from({ length: 5 }, () => ball(80)),
+      ball(104, 'post1'),
+    ]
+    const board = aggregateTracking(views(rows), [blunt, fox], NO_PITCHING, PLAYOFF)
+    expect(board.minBalls).toBe(trackedMinBalls(1))
+    expect(board.exitLeaders).toHaveLength(1)
+    expect(board.exitLeaders[0]).toMatchObject({ name: 'Maggie Foxx', avgExit: 75, maxExit: 80, count: 10 })
+    const short = aggregateTracking(views(rows.slice(1)), [blunt, fox], NO_PITCHING, PLAYOFF)
+    expect(short.exitLeaders).toEqual([])
+  })
+})
+
 describe('TrackMan readings', () => {
   it('drops a spin rate read twice over', () => {
     expect(trustedSpin(1750)).toBe(1750)
@@ -176,7 +228,8 @@ describe('TrackMan readings', () => {
     expect(['FourSeamFastBall', 'TwoSeamFastBall', 'Fastball'].map(pitchTypeKey)).toEqual(['Fastball', 'Fastball', 'Fastball'])
     expect(['Undefined', 'Other', '', null].map(pitchTypeKey)).toEqual([null, null, null, null])
     expect(pitchTypeKey('Sinker')).toBe('Sinker')
-    expect(prettyType('ChangeUp')).toBe('Change Up')
+    expect(prettyType('ChangeUp')).toBe('Changeup')
+    expect(prettyType('LineDrive')).toBe('Line Drive')
     expect(prettyType('TwoSeamFastBall')).toBe('Fastball')
   })
 })

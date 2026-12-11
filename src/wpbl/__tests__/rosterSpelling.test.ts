@@ -51,6 +51,9 @@ const tables: Record<string, unknown[]> = {
   wpbl_tracking_pitchers: [
     { game_id: 'g1', season: 2026, pitcher_id: 'feed-1', pitcher_name: 'Saki, Emi', pitches: 1, velo_sum: 70, velo_max: 70 },
   ],
+  wpbl_tracking_batters: [
+    { game_id: 'g1', season: 2026, batter_id: 'feed-2', batter_name: 'Fox, Maggie', balls: 1, exit_sum: 80, exit_max: 80 },
+  ],
   wpbl_tracking_highlights: [{
     activity_id: 'a1', game_id: 'g1', season: 2026, pitcher_id: 'feed-1', pitcher_name: 'Saki, Emi',
     batter_id: 'feed-2', batter_name: 'Fox, Maggie', release_speed: 70,
@@ -125,7 +128,7 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap(f => {
 const src = files(ROOT).map(p => ({ path: relative(ROOT, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
 
 // The tables, and the TrackMan board's views, which a read names as a string beside its select.
-const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)|'(wpbl_tracked_games|wpbl_tracking_pitchers|wpbl_tracking_highlights|wpbl_tracking_events)'/
+const NAMED_TABLES = /from\('(wpbl_game_plays|wpbl_pitch_tracking)'\)|'(wpbl_tracked_games|wpbl_tracking_pitchers|wpbl_tracking_batters|wpbl_tracking_highlights|wpbl_tracking_events)'/
 
 /** Functions in the api that read those tables and hand over no name, or hand it to a caller
  *  that spells it. Each says which. */

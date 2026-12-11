@@ -516,7 +516,7 @@ flowchart TB
         t_pit["wpbl_pitching_lines"]
         t_field["wpbl_fielding_lines"]
         t_plays["wpbl_game_plays<br/>(play-by-play)"]
-        t_track["wpbl_pitch_tracking<br/>(TrackMan; pitcher_id, batter_id, pitch_type generated from raw)<br/>+ wpbl_tracked_games, wpbl_tracking_pitchers, wpbl_tracking_highlights<br/>(VIEWS: the Tracking board and Home's banner, grouped, keyed by season)<br/>+ wpbl_tracking_fills (batter and pitcher for unnamed pitches, laid into raw by a trigger)"]
+        t_track["wpbl_pitch_tracking<br/>(TrackMan; pitcher_id, batter_id, pitch_type generated from raw)<br/>+ wpbl_tracked_games, wpbl_tracking_pitchers, wpbl_tracking_batters, wpbl_tracking_highlights<br/>(VIEWS: the Tracking board and Home's banner, grouped, keyed by season)<br/>+ wpbl_tracking_fills (batter and pitcher for unnamed pitches, laid into raw by a trigger)"]
         t_batted["wpbl_batted_balls<br/>(TrackMan batted balls: distance, spray angle, hang time)"]
         t_runs["wpbl_ingest_runs<br/>(ingest health)"]
         t_pbpval["wpbl_pbp_validation_runs<br/>(scoring-check health)"]
