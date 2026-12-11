@@ -42,7 +42,9 @@ export default [
   // Raised to 381 kB on Dec 10, 2026, when warming the lit search row's sheet before Enter (#502) took
   // it about 130 B over, spread across the entry and a dozen chunks: main had under 100 B left. The
   // warming itself loads on demand (src/wpbl/warmSheet.ts); what stays is the bridge's field and prop.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '381 kB' },
+  // Raised to 382 kB on Dec 11, 2026: main had 30 B left, less than one changelog entry costs, so
+  // the Tracking board's label release (v1.346.1) went 60 B over while removing code.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '382 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).

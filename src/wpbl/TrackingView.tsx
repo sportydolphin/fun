@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { NameText } from '../ui/NameText'
 import { edge } from '../ui/card'
 import { Box, Typography, CircularProgress } from '@mui/material'
 import {
@@ -24,7 +23,7 @@ type TrackingRows = {
 }
 import { WPBL_ACCENT, wpblAccentFg } from './constants'
 import { useDark } from '../ui/useDark'
-import { SectionCard, LeaderRow, leaderPlaces, CARD_BORDER, chromePx } from './ui'
+import { SectionCard, LeaderRow, leaderPlaces } from './ui'
 import { useUnits } from '../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../lib/units'
 import type { WpblTeam, WpblPlayer } from './types'
@@ -36,25 +35,6 @@ import { TYPE_SCALE } from '../ui/card'
 // The section's TrackMan showcase: season-wide velocity, spin, and batted-ball leaderboards
 // derived from the feed's pitch tracking (the distinctive data the WPBL feed carries that
 // even the MLB app has no equivalent for). Self-contained: fetches + aggregates on mount.
-
-// A big league-best callout tile (fastest pitch / hardest hit / longest hit).
-function BestTile({ label, value, unit, name, accent }: {
-  label: string; value: string; unit: string; name: string; accent: string
-}) {
-  return (
-    <Box sx={{
-      flex: 1, minWidth: chromePx(130), p: 1.25, borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
-      background: `linear-gradient(135deg, ${accent}1f 0%, transparent 70%)`,
-    }}>
-      <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), color: 'text.secondary' }}>{label}</Typography>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.4, mt: 0.25 }}>
-        <Typography sx={{ fontSize: TYPE_SCALE.page, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: accent }}>{value}</Typography>
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>{unit}</Typography>
-      </Box>
-      <NameText name={name} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, mt: 0.4 }} />
-    </Box>
-  )
-}
 
 // THE LEAGUE'S PITCH TYPES: one type at a time, every pitcher who throws enough of it, fastest
 // first, so a reader can set one pitcher's slider against everyone else's. The feed's own types
@@ -77,7 +57,7 @@ function PitchTypeTable({ rows, min, accent, onOpen }: {
   if (!type) return null
   const shown = rows.filter(r => r.type === type).slice(0, 10)
   return (
-    <SectionCard bare title="Pitch types" titleAdornment={<InfoDot text={[
+    <SectionCard bare title="Average velocity by pitch type" titleAdornment={<InfoDot text={[
       "Each pitcher's average velocity on one pitch type. Underneath: spin in revolutions per minute, sideways break in inches toward the arm or glove side, and how many were tracked.",
       `Minimum ${min} tracked pitches of the type.`,
     ]} />}>
@@ -191,21 +171,6 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   // one stays for the coverage strip's border and wash, where it is ornament, not ink.
   const fg = wpblAccentFg(useDark())
   const { units } = useUnits()
-  const bests = useMemo(() => {
-    if (!board) return []
-    const fp = board.fastestPitches[0]
-    const hh = board.hardestHits[0]
-    const lh = board.longestHits[0]
-    const tiles: { label: string; value: string; unit: string; name: string }[] = []
-    if (side === 'pitching') {
-      if (fp) tiles.push({ label: 'Fastest pitch', value: fmtSpeed(fp.velo, units), unit: speedUnit(units), name: fp.name })
-    } else {
-      if (hh && hh.exit != null) tiles.push({ label: 'Hardest hit', value: fmtSpeed(hh.exit, units), unit: `${speedUnit(units)} EV`, name: hh.name })
-      if (lh && lh.distance != null) tiles.push({ label: 'Longest hit', value: fmtDistance(lh.distance, units), unit: distanceUnit(units), name: lh.name })
-    }
-    return tiles
-  }, [board, units, side])
-
   if (loading) {
     return <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
   }
@@ -239,20 +204,12 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
             ? "Tracking from the league's in-park radar, for every regular-season game."
             : "Tracking from the league's in-park radar, for the games the league has published so far.",
           'Readings that look like tracking errors are left out.',
-          'Some pitches have no pitcher listed because the feed leaves out the name.',
         ]} />
       </Box>
 
-      {/* League bests */}
-      {bests.length > 0 && (
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          {bests.map(t => <BestTile key={t.label} {...t} accent={fg} />)}
-        </Box>
-      )}
-
       {side === 'pitching' ? (
         <>
-          <SectionCard bare title="Fastest pitchers" titleAdornment={<InfoDot text={[
+          <SectionCard bare title="Fastest pitches" titleAdornment={<InfoDot text={[
             "Each pitcher's fastest tracked pitch. Underneath: their average velocity, and how many pitches were tracked.",
           ]} />}>
             {board.veloLeaders.length === 0
@@ -264,7 +221,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
           </SectionCard>
 
           {board.fastballLeaders.length > 0 && (
-            <SectionCard bare title="Fastball velocity" titleAdornment={<InfoDot text={[
+            <SectionCard bare title="Average fastball velocity" titleAdornment={<InfoDot text={[
               "Each pitcher's average fastball velocity on tracked pitches.",
               `Minimum ${board.minPitches} tracked fastballs.`,
             ]} />}>
@@ -280,7 +237,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
           )}
 
           {board.spinLeaders.length > 0 && (
-            <SectionCard bare title="Most spin" titleAdornment={<InfoDot text={[
+            <SectionCard bare title="Highest average spin rate" titleAdornment={<InfoDot text={[
               "Each pitcher's average spin rate on tracked pitches, in revolutions per minute. Underneath: their highest, and how many pitches were tracked.",
               `Minimum ${board.minPitches} tracked pitches.`,
             ]} />}>
@@ -332,7 +289,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
               )}
 
               {board.longestHits.length > 0 && (
-                <SectionCard bare title="Longest tracked hits" titleAdornment={<InfoDot text={[
+                <SectionCard bare title="Longest batted balls" titleAdornment={<InfoDot text={[
                   'Tracked fair balls, by distance.',
                 ]} />}>
                   {board.longestHits.slice(0, 10).map((b: BattedBall, i, top) => (
