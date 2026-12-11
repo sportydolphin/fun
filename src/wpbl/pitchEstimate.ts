@@ -15,7 +15,9 @@ import { pitchTypeKey } from './trackingReadings'
 // pitches from the rest: the radar's own type 81% of the time, and 86% on the 87% of pitches where
 // five of the seven neighbors agree. Only those are given a type; the rest stay untyped.
 //
-// WHERE IT MAY GO: one pitcher's own page, where an estimate is marked as one. Never a league
+// WHERE IT MAY GO: one pitcher's own page, and the pitch explorer's pitcher view (/wpbl/pitches),
+// which runs it per pitcher over that pitcher's whole record; both mark an estimate as one. Never
+// the explorer's batter view, where one batter's pitches come from many arms. Never a league
 // board or a count of the radar's types: `wpbl_tracking_pitch_types` and the fastball average
 // read the feed's types alone, and nothing here writes anywhere.
 

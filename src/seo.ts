@@ -220,6 +220,15 @@ const ROUTES: Record<string, Seo> = {
     description:
       "Every Women's Pro Baseball League batter's record against each pitcher faced at least three times, with the most lopsided matchups for batters and for pitchers.",
   },
+  // Every tracked pitch a pitcher threw or a batter saw, on the strike zone. The filters live in the
+  // query string, so this one entry covers every view of it. Owner only for now (PitchExplorerPage),
+  // so noindex and out of the sitemap until it opens.
+  '/wpbl/pitches': {
+    title: "WPBL pitch locations and pitch tracking explorer | sportydolphin.fun",
+    description:
+      "Where every Women's Pro Baseball League pitcher's pitches crossed the plate, from TrackMan: by pitch type, count, result, batter hand and speed, with whiff, chase and zone rates.",
+    noindex: true,
+  },
   // Fan photographs of this season's players, tagged by who is in them. Written for the reader
   // who wants to see the league, not read about it: photos, not a stat line. Every one carries
   // the photographer's credit, and the same photos also sit on each player's own page.

@@ -219,7 +219,7 @@ const DEFAULT_ROUTES = [
   // The Players board on a side with Qualified, its widest control row, which wrapped at every
   // desktop width once Overall joined it (Nov 9, 2026). Its [data-one-row] check runs here.
   '/wpbl/stats?board=players&side=hitting',
-  '/wpbl/players', '/wpbl/league', '/wpbl/season', '/wpbl/matchups', '/wpbl/awards', '/wpbl/compare',
+  '/wpbl/players', '/wpbl/league', '/wpbl/season', '/wpbl/matchups', '/wpbl/pitches', '/wpbl/awards', '/wpbl/compare',
   // A season series that went on to meet in the final, the longest shape the page takes.
   '/wpbl/series/firebells-vs-queens',
   // Answer pages: a league ranking with its qualifying bar, and a team's (Dec 7, 2026).
@@ -778,8 +778,17 @@ function saveFixture() {
 const isApp = url => url.startsWith(BASE)
 const TEXTUAL = /json|text|javascript|xml|csv/
 
+/** Pages drawn for the site owner alone while they are checked on production. The sweep signs in
+ *  as nobody, so it opens these in the dev build's owner view (`sdForceOwner`, src/lib/admin.ts),
+ *  or it would sweep "Not available" and the page itself would be checked by nothing. Take a route
+ *  off when its gate comes off. */
+const OWNER_ROUTES = new Set(['/wpbl/pitches'])
+
 /** Wire a context for --record or --replay; a plain sweep leaves the network alone. */
 async function wireContext(ctx, route) {
+  if (OWNER_ROUTES.has(route)) {
+    await ctx.addInitScript(() => { try { localStorage.setItem('sdForceOwner', '1') } catch { /* private mode */ } })
+  }
   if (!RECORD && !REPLAY) return
   await ctx.clock.setFixedTime(fixture.recordedAt)
   // And seed the dice: MLB's home feed picks its featured teams and players at random, and a

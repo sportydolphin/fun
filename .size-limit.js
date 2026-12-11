@@ -74,10 +74,14 @@ export default [
   // 404 B over: mostly an owner-only lazy chunk, first load 375.3 kB of 377.
   // Raised to 1380 kB on Dec 8, 2026, when the answer pages' indexed set and descriptions took it 71 B
   // over (about 270 B in AskPage's and the search box's lazy chunks); first load 376.7 kB of 377, up 39 B.
+  // Raised to 1400 kB on Dec 11, 2026, when the pitch explorer (/wpbl/pitches) took it 16.4 kB over:
+  // its own lazy chunk (14.4 kB, most of it MUI's Slider, which nothing else used) and the zone
+  // drawing split out of the player card's chunk to be shared (4.1 kB). Owner only for now, and lazy
+  // when it opens; first load unchanged.
   // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
   // size of everything a reader downloads would otherwise use this budget up in one step and hide
   // the next real growth behind a raised limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1380 kB' },
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1400 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

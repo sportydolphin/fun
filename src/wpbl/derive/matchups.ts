@@ -12,7 +12,7 @@ import { isSacBunt } from '../../league/sacrifice.ts'
 
 // A plate-appearance outcome distilled from one play. null = the play is NOT a plate
 // appearance (a steal, wild pitch, pickoff, substitution: mid-PA or between-PA noise).
-interface PaOutcome { ab: number; h: number; hr: number; xbh: number; bb: number; so: number }
+export interface PaOutcome { ab: number; h: number; hr: number; xbh: number; bb: number; so: number }
 
 const HIT_EVENTS    = new Set(['single', 'double', 'triple', 'home_run'])
 const OUT_EVENTS    = new Set(['groundout', 'flyout', 'popup', 'lineout', 'foul_out', 'out', 'strikeout', 'fielders_choice'])

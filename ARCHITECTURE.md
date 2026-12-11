@@ -114,6 +114,7 @@ flowchart LR
         wseason["/wpbl/season, /wpbl/season/2026<br/>SeasonPage.tsx (recap per year)"]
         wscori["/wpbl/scorigami<br/>Scorigami.tsx + derive/scorigami.ts"]
         wmatch["/wpbl/matchups<br/>MatchupsPage.tsx + derive/matchups.ts"]
+        wpitch["/wpbl/pitches<br/>PitchExplorerPage.tsx + derive/pitchExplorer.ts"]
         wseries["/wpbl/series/&lt;a&gt;-vs-&lt;b&gt; (six)<br/>SeriesPage.tsx + derive/seasonSeries.ts"]
         wcmp["/wpbl/compare<br/>+ /wpbl/compare/&lt;a&gt;-vs-&lt;b&gt;"]
         wgames["/wpbl/games/&lt;date&gt;-&lt;away&gt;-at-&lt;home&gt;"]
@@ -434,6 +435,15 @@ flowchart LR
   ONLY: the play id columns are typed uuid, and a feed id in the list makes Postgres reject the
   whole query, which `safe` turns into an empty table. It also pulls in any play a correction
   moves onto her, since a filter on the mirror's ids cannot see those.
+  The pitch explorer is `/wpbl/pitches` ([`PitchExplorerPage.tsx`](src/wpbl/PitchExplorerPage.tsx)),
+  owner only for now (noindex, out of the menu and sitemap; the sweep opens it in the owner view):
+  up to four chosen pitchers or batters (never the whole league), their tracked pitches on the zone,
+  filtered by type, opposing hand, count, result and speed, as dots or a 13-zone grid, split into
+  small multiples, with a summary table. One read, `fetchWpblExplorerPitches`, filters
+  `wpbl_pitch_tracking` on the chosen players' feed ids (`pitcher_id` / `batter_id`, both indexed)
+  with each pitch's `wpbl_pitch_links` row embedded; the call, count and result come from that link
+  into the season's play log (`derive/pitchExplorer.ts`), and every choice rides the address
+  ([`pitchExplorerUrl.ts`](src/wpbl/pitchExplorerUrl.ts)). A pitcher's Pitch locations card links to it, for the owner.
   The league-wide board is `/wpbl/matchups` ([`MatchupsPage.tsx`](src/wpbl/MatchupsPage.tsx)):
   three views from `matchupBoard` (batter edge, pitcher edge, most faced), a team filter on the
   teams each side played for IN those at-bats, and the scope toggle. Its own read,
