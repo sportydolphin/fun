@@ -49,7 +49,10 @@ export default [
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
   // 10.8 kB that day.
-  { name: 'index.html', path: 'dist/index.html', limit: '11.6 kB' },
+  // Raised to 11.7 kB on Dec 11, 2026: main sat 10 B under 11.6, and the asset hashes in the
+  // preload links alone move the brotli size by 20 B, so a change that added nothing to the page
+  // (results by pitch type, v1.347.0) failed on new file names.
+  { name: 'index.html', path: 'dist/index.html', limit: '11.7 kB' },
   { name: 'Entry chunk', path: 'dist/assets/index-*.js', limit: '119 kB' },
   // Raised from 1130 kB on Nov 13, when /admin's live notes console took it 379 B over: a lazy
   // chunk only the owner downloads, so no reader's load moved. Main had grown to the old limit since

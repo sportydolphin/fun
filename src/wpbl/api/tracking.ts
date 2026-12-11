@@ -316,6 +316,10 @@ export interface WpblPitchLoc {
   hbreak: number | null             // inches; + toward third base, so arm side for a right-hander
   vbreak: number | null             // inches, TOTAL break: gravity's drop is in it (see inducedBreak)
   extension: number | null          // feet in front of the rubber at release
+  /** Its play in the log (`wpbl_pitch_links`): the play's `sequence` in this game, and the pitch's
+   *  1-based place in that play's `pitch_sequence`. Null for a pitch the linker could not place. */
+  play_sequence: number | null
+  pitch_index: number | null
 }
 
 // Every tracked pitch thrown by one pitcher. Empty for non-pitchers and for players the feed has
@@ -331,7 +335,9 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
   const ids = idsKey ? idsKey.split(',') : []
   if (ids.length === 0) return []
   const SELECT = 'game_id,release_speed,pitch_type,spin_rate_rpm,side:raw->>plate_location_side,height:plate_location_height,' +
-    'hbreak:raw->>horizontal_break,vbreak:vertical_break,extension'
+    'hbreak:raw->>horizontal_break,vbreak:vertical_break,extension,' +
+    // Its place in the play log, for results by pitch type: one row or none on activity_id.
+    'link:wpbl_pitch_links(play_sequence,pitch_index,code,match)'
   const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblPitcherLocations', (from, to) =>
     supabase.from('wpbl_pitch_tracking').select(SELECT)
       .eq('kind', 'pitch').in('pitcher_id', ids)
@@ -350,5 +356,9 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
     hbreak: numOrNull(d.hbreak),
     vbreak: numOrNull(d.vbreak),
     extension: numOrNull(d.extension),
+    ...linkPlace(readLink(d.link)),
   }))
 }
+
+const linkPlace = (l: WpblPitchLink | null) =>
+  ({ play_sequence: l?.play_sequence ?? null, pitch_index: l?.pitch_index ?? null })

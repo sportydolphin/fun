@@ -880,9 +880,10 @@ them partial and all of them owned by somebody else:
      hidden, 99.1% still land on the same pitch, so the three unnamed playoff games link as well as
      the rest. `validate-pbp` gained `pitchLinks` and `pitchLinkBatters`; the second found 10
      plate appearances where TrackMan names another batter, three of them Sep 22's seventh, a slot
-     apart. Next on it, in order: the play-by-play (Phase 3), results by pitch type (whiff rate,
-     AVG/SLG against, the strikeout pitch, with the scorer's letter filling TrackMan's missing
-     calls), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then records and
+     apart. Next on it, in order: ✅ the play-by-play (Phase 3, v1.346.0), ✅ results by pitch type
+     (v1.347.0, Dec 11, 2026: whiff rate, AB, AVG/SLG against and strikeouts per type on a pitcher's
+     page, `derive/pitchResults.ts`, the call read from the scorer's letter so TrackMan's missing
+     calls are filled), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then records and
      search answers.
   6. **Catcher pop times** (158 throws, 1.74 to 3.66 s) carry no catcher, and only 51 fall on a
      steal and 19 on a pickoff; 64 fall on strikeouts, the throw after the play, at 2.7 s on

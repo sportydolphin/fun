@@ -10,6 +10,7 @@ import { typePx } from '../ui/scale'
 import { pitchTypeKey, pitchTypeLabel, breakText } from './trackingReadings'
 import { inducedBreak } from './pitchEstimate'
 import { StatHead, StatCell, tableSx, nameHeadSx, nameCellSx } from './gameDetail/shared'
+import { resultsByPitchType, type ResultPlay } from './derive/pitchResults'
 import { SIDE_MIN, SIDE_MAX, H_MIN, H_MAX, ZONE_HALF, ZONE_BOT, ZONE_TOP, PLATE_HALF } from './zoneGeometry'
 
 // Pitch-location plots for a pitcher: one zone with every pitch, colored by type, then one small
@@ -134,7 +135,14 @@ const mean = (xs: (number | null)[]): number | null => {
 // `gamesPitched` (the pitcher's season game count) lets the card show tracking coverage, "6 of 6
 // games". The card opens by itself only when tracking reaches every game the pitcher threw in; a
 // partial sample starts closed.
-export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null }) {
+/** A rate to three places, baseball's way: ".250", "1.000", "—" with nothing under it. */
+const rate3 = (n: number, d: number) => (d > 0 ? (n / d).toFixed(3).replace(/^0(?=\.)/, '') : '—')
+
+export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays }: {
+  rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null
+  /** The season's play log, for what each pitch type did. Null while it loads: the table waits. */
+  plays?: readonly ResultPlay[] | null
+}) {
   const { units } = useUnits()
   const mode = useTheme().palette.mode
   const colorOf = (t: string): string => (PITCH_COLORS[t] ?? PITCH_COLORS.Other)[mode]
@@ -165,6 +173,13 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows
     return [...m.entries()].sort((a, b) => TYPE_ORDER.indexOf(a[0]) - TYPE_ORDER.indexOf(b[0]))
   }, [rows])
   const thrown = rows.length
+  // Swings, misses and results per type, through each pitch's link to its play. Only once the play
+  // log is here, and only when some pitch reached a play, or the table would be a row of dashes.
+  const results = useMemo(() => {
+    if (!plays) return null
+    const r = resultsByPitchType(rows.map(p => ({ ...p, pitch_type: normType(p.pitch_type) })), plays, TYPE_ORDER)
+    return r.some(x => x.linked > 0) ? r : null
+  }, [rows, plays])
 
   const total = groups.reduce((n, [, ps]) => n + ps.length, 0)
   const outside = groups.reduce((n, [, ps]) => n + ps.filter(p => !inFrame(p)).length, 0)
@@ -309,6 +324,47 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws }: { rows
             })}
           </Box>
         </Box>
+
+        {results && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2, mb: 0.5 }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Results by pitch type</Typography>
+              <InfoDot label="About the results" text={[
+                'Whiff%: swings missed per swing. AVG and SLG: batting average and slugging against, on at-bats that ended on the pitch. K: strikeouts on the pitch.',
+                "The call on each pitch is the official scorer's.",
+              ]} />
+            </Box>
+            <Box component="table" sx={tableSx}>
+              <Box component="thead">
+                <Box component="tr">
+                  <Box component="th" sx={nameHeadSx}>Pitch</Box>
+                  <StatHead w={44}>Whiff%</StatHead>
+                  <StatHead w={30}>AB</StatHead>
+                  <StatHead w={40}>AVG</StatHead>
+                  <StatHead w={40}>SLG</StatHead>
+                  <StatHead w={28}>K</StatHead>
+                </Box>
+              </Box>
+              <Box component="tbody">
+                {results.map(r => (
+                  <Box component="tr" key={r.type} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Box component="td" sx={nameCellSx}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(r.type), flexShrink: 0 }} />
+                        <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{labelOf(r.type)}</Typography>
+                      </Box>
+                    </Box>
+                    <StatCell bold>{r.swings > 0 ? Math.round(100 * r.whiffs / r.swings) : '—'}</StatCell>
+                    <StatCell>{r.ab}</StatCell>
+                    <StatCell>{rate3(r.h, r.ab)}</StatCell>
+                    <StatCell>{rate3(r.tb, r.ab)}</StatCell>
+                    <StatCell>{r.so}</StatCell>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </>
+        )}
 
         {panels.length > 1 && (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 1.5, mt: 2 }}>
