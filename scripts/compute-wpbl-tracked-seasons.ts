@@ -28,9 +28,8 @@ import {
   fetchWpblRunEnvironment, fetchWpblSchedule, fetchWpblTrackingBoard, fetchWpblTrackingPitchTypes,
 } from '../src/wpbl/api'
 import { inSeason, seasonOf, type SeasonScope } from '../src/wpbl/season'
-import {
-  TRACKED_SEASONS_VERSION, fitExpected, trackedPitches, trackedSeasonRows, type TrackedSeasonRow,
-} from '../src/wpbl/derive/trackedSeason'
+import { fitExpected, trackedPitches, trackedSeasonRows } from '../src/wpbl/derive/trackedSeason'
+import { TRACKED_SEASONS_VERSION, type TrackedSeasonRow } from '../src/wpbl/derive/trackedSeasonRow'
 
 const DRY_RUN = process.argv.includes('--dry-run') || process.env.DRY_RUN === 'true'
 const FORCE = process.argv.includes('--force') || process.env.FORCE === 'true'
@@ -120,9 +119,9 @@ async function write(rows: (TrackedSeasonRow & { stamp: string; inputs_at: strin
     await client.query('begin')
     await client.query('delete from wpbl_tracked_seasons')
     await client.query(
-      `insert into wpbl_tracked_seasons (season, scope, player_id, role, stats, stamp, inputs_at, version, computed_at)
-       select season, scope, player_id, role, stats, stamp, inputs_at, version, $2::timestamptz
-       from jsonb_to_recordset($1::jsonb) as r(season int, scope text, player_id text, role text, stats jsonb,
+      `insert into wpbl_tracked_seasons (season, scope, player_id, role, stats, splits, stamp, inputs_at, version, computed_at)
+       select season, scope, player_id, role, stats, splits, stamp, inputs_at, version, $2::timestamptz
+       from jsonb_to_recordset($1::jsonb) as r(season int, scope text, player_id text, role text, stats jsonb, splits jsonb,
          stamp text, inputs_at timestamptz, version int)`,
       [JSON.stringify(rows), computed_at])
     await client.query('commit')
@@ -199,6 +198,8 @@ async function main() {
   if (DRY_RUN) {
     const sample = rows.find(r => r.scope === 'regular' && r.role === 'pitching' && r.stats.length >= 5)
     if (sample) console.log('\nsample:', JSON.stringify(sample.stats))
+    const hitter = rows.find(r => r.scope === 'regular' && r.role === 'hitting' && (r.splits?.length ?? 0) === 3)
+    if (hitter) console.log('splits:', JSON.stringify(hitter.splits))
     console.log(`\n--dry-run: ${rows.length} rows, nothing written. Stamp ${stamp}.`)
     return
   }

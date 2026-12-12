@@ -23,7 +23,7 @@ export {
   fetchWpblGameLines, fetchWpblLinesForGames, fetchWpblLiveLines
 } from './api/lines'
 export {
-  getCachedWpblTrackingBoard, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations,
+  getCachedWpblTrackingBoard, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations, fetchWpblTrackedSeasons, getCachedWpblTrackedSeasons, type WpblTrackedSeasonsRead,
   getCachedWpblPitcherLocations, fetchWpblTrackedGameCount, fetchWpblTrackingBoard,
   fetchWpblTrackedGameIds, fetchWpblGameTracking, fetchWpblPitchPlaces, type WpblPitchLoc,
   fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes,

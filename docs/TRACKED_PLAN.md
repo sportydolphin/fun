@@ -139,11 +139,13 @@ never reads the season's pitches. Two pull requests:
   hard-hit, xwOBA, Chase%, Z-Contact% (hitting); fastball velocity, spin, xwOBA against, Zone%,
   Chase%, expected whiff rate (pitching). Current by `wpbl_tracked_inputs`, a marker triggers keep
   on every input table (the migration says why not a reader-side fingerprint: 600 ms).
-- **3b, the page.** The Tracked strip under the percentile strip (a figure and its sample where the
-  player is below a gate), and batter vs pitch type: fastball, breaking, offspeed, with pitches seen,
-  Swing%, Whiff% and results on balls in play, from the batter's own pitches (an indexed read the
-  page already makes for pitchers) and the season's play log. Unranked. Feed types only: a batter's
-  pitches come from many pitchers, too few of each to estimate an untyped one (83% are typed).
+- **3b, the page (v1.358.0).** Tracked, after the splits (`player/Tracked.tsx`): each figure with
+  its percentile, or its sample against the gate below it. Then By pitch type for a hitter:
+  fastball, breaking, offspeed, with pitches, Swing%, Whiff% and the plate appearances ended on
+  each. Stored too (`splits`, version 2), so the page reads one row and no pitches. Unranked. Feed
+  types only: a batter's pitches come from many pitchers, too few of each to estimate an untyped one
+  (83% are typed). The marker moved to a strictly increasing mark set once per writing transaction
+  (a long write that began before a shorter one committed could skip it).
 
 ### 4. The full board
 

@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.358.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Player pages: Tracked percentiles and pitch types',
+        full:  "New on WPBL player pages: Tracked, with each hitter's exit velocity, hard-hit%, xwOBA, Chase% and Z-Contact%, and each pitcher's fastball velocity, spin, xwOBA against, Zone%, Chase% and expected whiff rate, each with its percentile among the players past the Tracked board's minimum. Below the minimum, the figure and its sample. Hitters also get their season by pitch type: fastballs, breaking balls and offspeed.",
+      },
+    ],
+  },
+  {
     version: '1.357.0',
     date:    '2026-12-12',
     changes: [
