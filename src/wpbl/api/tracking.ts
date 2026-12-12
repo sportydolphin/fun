@@ -378,10 +378,15 @@ export interface WpblExplorerPitchRow extends WpblPitchLoc {
   /** trustedExit: a ball driven into the ground reads null. */
   exit_speed: number | null
   launch_angle: number | null
+  /** When TrackMan saw it, ISO: the order pitches are stepped through in. */
+  occurred_at: string | null
+  /** The half-inning by TrackMan, for a pitch the linker could not place: whose pitcher it was. */
+  half: 'top' | 'bottom' | null
 }
 
-/** Whose pitches a read is for: the ones a pitcher threw, or the ones a batter saw. */
-export type WpblExplorerRole = 'pitcher' | 'batter'
+/** Whose pitches a read is for: the ones a pitcher threw, the ones a batter saw, or every pitch in
+ *  the league (the baseline and a team's view, read only when one is asked for). */
+export type WpblExplorerRole = 'pitcher' | 'batter' | 'league'
 
 // THE SAME INDEXED READ AS THE PLAYER CARD'S, on `pitcher_id` or `batter_id` (both generated from
 // the payload and indexed), for every feed id each chosen player has held. A selection is a few
@@ -389,20 +394,22 @@ export type WpblExplorerRole = 'pitcher' | 'batter'
 // table, which is what keeps "every pitcher at once" out of it.
 const EXPLORER_SELECT = 'activity_id,game_id,pitcher_id,batter_id,release_speed,pitch_type,spin_rate_rpm,' +
   'side:raw->>plate_location_side,height:plate_location_height,hbreak:raw->>horizontal_break,vbreak:vertical_break,' +
-  'extension,exit:raw->>exit_speed,la:raw->>launch_angle_deg,' +
+  'extension,exit:raw->>exit_speed,la:raw->>launch_angle_deg,at:raw->>occurred_at,half:raw->>half,' +
   'link:wpbl_pitch_links(play_sequence,pitch_index,code,match)'
 
 /** `key` is `<role>:<feed ids, comma-joined>`, the cache key, so one string names the read. */
 async function readWpblExplorerPitches(key: string): Promise<WpblExplorerPitchRow[]> {
   const [role, idsKey = ''] = key.split(':')
   const ids = idsKey ? idsKey.split(',') : []
-  if (ids.length === 0 || (role !== 'pitcher' && role !== 'batter')) return []
-  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblExplorerPitches', (from, to) =>
-    supabase.from('wpbl_pitch_tracking').select(EXPLORER_SELECT)
-      .eq('kind', 'pitch').in(role === 'pitcher' ? 'pitcher_id' : 'batter_id', ids)
+  const league = role === 'league'
+  if (!league && (ids.length === 0 || (role !== 'pitcher' && role !== 'batter'))) return []
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblExplorerPitches', (from, to) => {
+    const q = supabase.from('wpbl_pitch_tracking').select(EXPLORER_SELECT).eq('kind', 'pitch')
+    return (league ? q : q.in(role === 'pitcher' ? 'pitcher_id' : 'batter_id', ids))
       .order('activity_id', { ascending: true })
       .range(from, to) as unknown as
-      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>
+  })
   const str = (v: unknown) => (v == null ? null : String(v))
   return rows.map(d => {
     const la = numOrNull(d.la)
@@ -421,6 +428,8 @@ async function readWpblExplorerPitches(key: string): Promise<WpblExplorerPitchRo
       extension: numOrNull(d.extension),
       exit_speed: trustedExit(numOrNull(d.exit), la),
       launch_angle: la,
+      occurred_at: str(d.at),
+      half: d.half === 'top' || d.half === 'bottom' ? d.half : null,
       ...linkPlace(readLink(d.link)),
     }
   })

@@ -437,13 +437,17 @@ flowchart LR
   moves onto her, since a filter on the mirror's ids cannot see those.
   The pitch explorer is `/wpbl/pitches` ([`PitchExplorerPage.tsx`](src/wpbl/PitchExplorerPage.tsx)),
   owner only for now (noindex, out of the menu and sitemap; the sweep opens it in the owner view):
-  up to four chosen pitchers or batters (never the whole league), their tracked pitches on the zone,
-  filtered by type, opposing hand, count, result and speed, as dots or a 13-zone grid, split into
-  small multiples, with a summary table. One read, `fetchWpblExplorerPitches`, filters
+  up to four chosen pitchers or batters, or one team's, their tracked pitches on the zone, filtered
+  by type, opposing hand, count, result, speed, one opponent and one game, as dots or a 13-zone grid,
+  split into small multiples, with a summary table, the pitch mix by count, and previous and next
+  through the pitches in the order thrown. Each batter's height places the pitch against their own
+  zone (`zoneGeometry.ts`). The read, `fetchWpblExplorerPitches`, filters
   `wpbl_pitch_tracking` on the chosen players' feed ids (`pitcher_id` / `batter_id`, both indexed)
   with each pitch's `wpbl_pitch_links` row embedded; the call, count and result come from that link
   into the season's play log (`derive/pitchExplorer.ts`), and every choice rides the address
-  ([`pitchExplorerUrl.ts`](src/wpbl/pitchExplorerUrl.ts)). A pitcher's Pitch locations card links to it, for the owner.
+  ([`pitchExplorerUrl.ts`](src/wpbl/pitchExplorerUrl.ts)). The league's figures (`?league=1`) and a
+  team's view (`?team=`) read every pitch once, the same select with no player filter (about 11,000
+  rows in 2026, cached). A pitcher's Pitch locations card links to it, for the owner.
   The league-wide board is `/wpbl/matchups` ([`MatchupsPage.tsx`](src/wpbl/MatchupsPage.tsx)):
   three views from `matchupBoard` (batter edge, pitcher edge, most faced), a team filter on the
   teams each side played for IN those at-bats, and the scope toggle. Its own read,

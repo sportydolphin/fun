@@ -80,10 +80,12 @@ export default [
   // its own lazy chunk (14.4 kB, most of it MUI's Slider, which nothing else used) and the zone
   // drawing split out of the player card's chunk to be shared (4.1 kB). Owner only for now, and lazy
   // when it opens; first load unchanged.
+  // Raised to 1410 kB on Dec 11, 2026, when the explorer's league figures, team view, step-through and
+  // count mix left it 30 B under here: all in the explorer's owner-only lazy chunk; first load unchanged.
   // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
   // size of everything a reader downloads would otherwise use this budget up in one step and hide
   // the next real growth behind a raised limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1400 kB' },
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1410 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

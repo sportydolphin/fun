@@ -12,10 +12,12 @@ describe('pitch explorer address', () => {
   it('round-trips every choice', () => {
     const st: ExplorerUrlState = {
       role: 'pitcher', players: ['ayami-sato', 'rakyung-kim'], types: ['Fastball', 'ChangeUp'], hand: 'L',
-      count: 'two', result: 'whiff', speed: [55, 70], scope: 'all', color: 'result', split: 'type', view: 'zones', metric: 'whiff',
+      count: 'two', result: 'whiff', speed: [55, 70], scope: 'all', color: 'result', split: 'type', view: 'zones', metric: 'hard',
+      vs: 'kelsie-whitmore', game: '2026-08-01-queens-at-heights', team: 'ny', league: true,
     }
     expect(round(st)).toEqual(st)
     expect(explorerSearch('', st)).toContain('pitchers=ayami-sato,rakyung-kim')
+    expect(explorerSearch('', st)).toContain('league=1')
   })
 
   it('keeps an empty list empty, and the batter default its own', () => {

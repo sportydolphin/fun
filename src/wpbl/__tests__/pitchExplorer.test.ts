@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   explorerPitches, countBefore, batterSideOf, applyFilters, NO_FILTERS, zoneOf, summarize, resultKey,
-  countMatches, type ExplorerRow, type ExplorerPlay, type ExplorerPlayer,
+  countMatches, chronological, pitchingTeamOf, battingTeamOf, mixByCount, type ExplorerRow, type ExplorerPlay, type ExplorerPlayer,
 } from '../derive/pitchExplorer'
 
 const row = (over: Partial<ExplorerRow> = {}): ExplorerRow => ({
@@ -146,5 +146,49 @@ describe('summarize', () => {
     ], [play()], players, { estimate: false })
     const s = summarize(ps)
     expect(s).toMatchObject({ pitches: 3, called: 3, located: 3, inZone: 1, outCalled: 2, swings: 1, chases: 1, calledStrikes: 1, pa: 1, ab: 1, h: 1, tb: 1, exits: 1 })
+  })
+})
+
+describe('chronological, teams and the count mix', () => {
+  it('orders by the clock, then by play and pitch where the clock is missing', () => {
+    const ps = explorerPitches([
+      row({ activity_id: 'c', pitch_index: 3, occurred_at: '2026-08-01T19:02:00Z' }),
+      row({ activity_id: 'a', pitch_index: 1, occurred_at: '2026-08-01T19:00:00Z' }),
+      row({ activity_id: 'b', pitch_index: 2, occurred_at: null }),
+    ], [play()], players, { estimate: false })
+    expect(chronological(ps.filter(p => p.at)).map(p => p.id)).toEqual(['a', 'c'])
+    expect(chronological(ps.filter(p => p.id !== 'c')).map(p => p.id)).toEqual(['a', 'b'])
+  })
+
+  it('puts the home team on the mound in the top of an inning', () => {
+    const games = new Map([['g1', { home_team_id: 'H', away_team_id: 'A' }]])
+    expect(pitchingTeamOf({ game_id: 'g1', half: 'top' }, games)).toBe('H')
+    expect(battingTeamOf({ game_id: 'g1', half: 'top' }, games)).toBe('A')
+    expect(pitchingTeamOf({ game_id: 'g1', half: 'bottom' }, games)).toBe('A')
+    expect(pitchingTeamOf({ game_id: 'g1', half: null }, games)).toBeNull()
+    expect(pitchingTeamOf({ game_id: 'nope', half: 'top' }, games)).toBeNull()
+  })
+
+  it('takes the half from TrackMan for a pitch with no play', () => {
+    const [p] = explorerPitches([row({ play_sequence: null, pitch_index: null, half: 'bottom' })], [], players, { estimate: false })
+    expect(p.half).toBe('bottom')
+  })
+
+  it('counts each count\'s pitches by type, in broadcast order', () => {
+    const ps = explorerPitches([
+      row({ activity_id: 'a1', pitch_index: 1, pitch_type: 'Fastball' }),
+      row({ activity_id: 'a2', pitch_index: 2, pitch_type: 'Slider' }),
+      row({ activity_id: 'a3', pitch_index: 3, pitch_type: 'Slider' }),
+    ], [play({ pitch_sequence: 'BBK' })], players, { estimate: false })
+    const mix = mixByCount(ps)
+    expect(mix.map(r => r.count)).toEqual(['0-0', '1-0', '2-0'])
+    expect(mix[1].byType.get('Slider')).toBe(1)
+  })
+
+  it('counts hard-hit balls in play', () => {
+    const ps = explorerPitches([
+      row({ activity_id: 'a3', pitch_index: 3, exit_speed: 90 }),
+    ], [play()], players, { estimate: false })
+    expect(summarize(ps)).toMatchObject({ exits: 1, hard: 1 })
   })
 })
