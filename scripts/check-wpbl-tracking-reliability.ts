@@ -37,9 +37,13 @@
  */
 import pg from 'pg'
 import { ANGLE_BANDS, WPBL_HARD_HIT_MPH, trackedMinBalls, trackedMinPitches } from '../src/wpbl/tracking'
-import { pitchTypeKey } from '../src/wpbl/trackingReadings'
+import { pitchTypeKey, trustedSpin } from '../src/wpbl/trackingReadings'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
 import { explorerPitches, type ExplorerPlay, type ExplorerPlayer, type ExplorerRow } from '../src/wpbl/derive/pitchExplorer'
+import { buildRunExpectancy, playRunValues, type RunValueGame } from '../src/wpbl/derive/runExpectancy'
+import { countValues } from '../src/wpbl/derive/countValue'
+import { pitchWorthKey, pitchWorths } from '../src/wpbl/derive/pitchValue'
+import type { WpblRunValuePlay } from '../src/wpbl/types'
 import { DISCIPLINE_GATES, DISCIPLINE_RATES, disciplineMin, readPitch, type DisciplineRate } from '../src/wpbl/derive/discipline'
 
 interface Ev { id: string; player: string; v: number }
@@ -168,6 +172,8 @@ async function main() {
     `select t.activity_id, t.game_id, t.pitcher_id as pitcher_feed_id, t.batter_id as batter_feed_id, t.pitch_type,
             t.release_speed::float8 as release_speed, public.wpbl_num(t.raw->>'plate_location_side')::float8 as side,
             t.plate_location_height::float8 as height, t.raw->>'half' as half,
+            t.spin_rate_rpm::float8 as spin, public.wpbl_num(t.raw->>'horizontal_break')::float8 as hbreak,
+            t.vertical_break::float8 as vbreak, t.extension::float8 as extension,
             (t.raw->>'strike_zone_decision') = 'BallIntentional' as intentional,
             l.play_sequence, l.pitch_index
      from wpbl_pitch_tracking t
@@ -183,6 +189,7 @@ async function main() {
   const { rows: corrections } = await client.query<WpblPlayCorrection>(
     'select * from wpbl_play_corrections where game_id = any($1)', [gameIds])
   const { rows: people } = await client.query<ExplorerPlayer>('select id, api_id, api_ids, bats, throws, height_in from wpbl_players')
+  const { rows: gameRows } = await client.query<RunValueGame>('select * from wpbl_games where id = any($1)', [gameIds])
   await client.end()
 
   const games = new Set(rows.map(r => r.game_id)).size
@@ -217,11 +224,15 @@ async function main() {
     batter_feed_id: r.batter_feed_id == null ? null : String(r.batter_feed_id),
     pitch_type: (r.pitch_type as string | null) ?? null, release_speed: num(r.release_speed as string | null),
     side: num(r.side as string | null), height: num(r.height as string | null),
-    spin: null, hbreak: null, vbreak: null, extension: null, exit_speed: null, launch_angle: null,
+    spin: trustedSpin(num(r.spin as string | null)), hbreak: num(r.hbreak as string | null),
+    vbreak: num(r.vbreak as string | null), extension: num(r.extension as string | null), exit_speed: null, launch_angle: null,
     play_sequence: num(r.play_sequence as string | null), pitch_index: num(r.pitch_index as string | null),
     half: r.half === 'top' || r.half === 'bottom' ? r.half : null, intentional: r.intentional === true,
   }))
-  const pitches = explorerPitches(rowsIn, applyPlayCorrections(rawPlays, corrections), people, { estimate: false })
+  const plays = applyPlayCorrections(rawPlays, corrections)
+  // Typed as the board types them: the feed's type, else the pitcher's own estimate. Every row of a
+  // season is each pitcher's whole record, which the estimate needs.
+  const pitches = explorerPitches(rowsIn, plays, people, { estimate: true })
   type Side = 'hitting' | 'pitching'
   const disc: Record<Side, Record<DisciplineRate, Ev[]>> = {
     hitting: { zone: [], swing: [], chase: [], zoneSwing: [], zoneContact: [], whiff: [], csw: [] },
@@ -249,6 +260,19 @@ async function main() {
       gate: DISCIPLINE_GATES[side][k] ? disciplineMin(side, k, games) : null,
     })))
 
+  // ── Pitch value by type (derive/pitchValue.ts): runs saved per pitch, one pitcher's one type a
+  //    "player". Priced off the regular season's plays, so the playoffs measure nothing here. ──
+  const values = playRunValues(plays as unknown as WpblRunValuePlay[], gameRows, buildRunExpectancy(plays as unknown as WpblRunValuePlay[], gameRows))
+  const worths = pitchWorths(values, countValues(values))
+  const typeValue: Ev[] = [], pitcherValue: Ev[] = []
+  for (const pt of pitches) {
+    if (!pt.pitcherId || pt.playSequence == null || pt.pitchIndex == null) continue
+    const w = worths.get(pitchWorthKey(pt.game_id, pt.playSequence, pt.pitchIndex))
+    if (w == null) continue
+    typeValue.push({ id: pt.id, player: `${pt.pitcherId}:${pt.type}`, v: -w })
+    pitcherValue.push({ id: pt.id, player: pt.pitcherId, v: -w })
+  }
+
   const stats: Stat[] = [
     { name: 'Average exit velocity', unit: 'balls', events: balls },
     { name: 'Hard-hit rate', unit: 'balls', events: hard },
@@ -257,6 +281,8 @@ async function main() {
     { name: 'Fastball velocity', unit: 'pitches', events: velo },
     { name: 'Fastball spin', unit: 'pitches', events: spin },
     ...discStats,
+    { name: 'Pit value, one type', unit: 'pitches', events: typeValue, gate: null },
+    { name: 'Pit value, all pitches', unit: 'pitches', events: pitcherValue, gate: null },
   ]
   // A pitcher's gate counts every pitch, the stat only its fastballs: the gate in the stat's own
   // events is the gate times the league's share of them.

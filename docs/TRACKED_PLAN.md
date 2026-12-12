@@ -54,6 +54,8 @@ Analysis > Tracked), drawn by `src/wpbl/TrackingView.tsx`. Read this file, `CLAU
   | Pitcher Chase% | 151 out-of-zone pitches | 303 | **1** |
   | Pitcher Whiff% | 173 swings | 175 | (already on Pitch by pitch) |
   | Pitcher CSW% | 742 pitches | 703 | (already on Pitch by pitch) |
+  | Pitcher run value, one type | 123 pitches | 2,375 (1,018 for 0.5) | **0**: not ranked (step 2) |
+  | Pitcher run value, all pitches | 639 pitches | 3,040 | **0** |
 
   Launch angle and ground-ball rate still must not rank on the 30-ball gate. The two methods
   disagree on them by 3x, so re-measure with 2027's data before giving them a gate. The playoffs
@@ -101,37 +103,40 @@ board, and repeating them on Tracked would be two leaderboards of one number.
 - **Slice:** the postseason is read by `game_type`: the feed marks 2026's playoff games
   `counts_in_standings: true` (trap in `src/wpbl/CLAUDE.md`).
 
-### 2. Pitch value by type, then a stuff grade
+### 2. Stuff grade: expected whiff rate (v1.357.0)
 
-The first half exists: `derive/pitchValue.ts` prices every pitch by the change in the count's run
-value, and its pitches sum exactly to each plate appearance's value. Build on it, not on
-`playRunValues`:
+Planned as runs by pitch type and then a stuff grade fit to them. Both were measured first, and
+neither holds on 2026 (decided with the owner, Dec 12, 2026):
 
-- **Runs by pitcher and pitch type** ("this slider saved 4.1 runs"): sum `pitchValue`'s worths by
-  the pitch type from TrackMan (`pitchTypeKey`, `estimatePitchTypes` for the untyped), joined
-  through `wpbl_pitch_links`. Show it beside the pitch-type table on the pitching side.
-- **Carry `pitchValue.ts`'s warning:** within a count a called strike and a whiff are priced alike
-  by construction, and whiffs only average more because more of them are strike three. A stuff
-  grade fit to these values must not be read as "misses are worth more".
-- **Then the stuff grade:** fit velocity, spin, movement and release against that value, to this
-  league's own pitches, as expected stats are; validate with a script like `expected-check`
-  (held-out games, calibration). With 2026's 10,849 pitches split by type, check each type's
-  sample before fitting it; a type with too few may borrow from the league's fastball or breaking
-  ball as a whole.
-- **Gates:** a pitch type's run value is a sum, not a rate: rank it per 100 pitches with a gate from
-  the reliability script, like any rate.
+- **Runs by pitcher and pitch type are noise.** `derive/pitchValue.ts`'s `pitchWorths` prices each
+  pitch, filed under its letter in the sequence (the index `wpbl_pitch_links` uses). Summed by
+  pitcher and type they need about 1,000 pitches for 0.5 reliability by the analysis of variance,
+  and the busiest arm threw 461. Not ranked anywhere; both checks still measure them.
+- **A stuff grade fit to run value knows nothing:** out-of-sample R² below zero at every setting
+  (`npm run stuff-check -- --target runs`).
+- **Fit to whiffs it holds.** `derive/stuff.ts` grades a pitch by the league's whiff rate on swings
+  at pitches with the same speed, spin, arm-side break, vertical break, extension and (off a
+  fastball) gap to the pitcher's fastball, a kernel average per group as expected stats are.
+  Out-of-sample R² +0.72%; fit to half the season's games, a pitcher's grade predicts their Whiff% in
+  the other half at r = 0.64, against 0.37 from their actual whiffs (`npm run stuff-check`).
+- **Shipped in v1.357.0** as `src/wpbl/StuffCard.tsx` on the pitching side: one type at a time, the
+  velocity table's gate (`minTyped`), five pitchers or the type stays off. Feed types only, like the
+  velocity table. The model is fit to the season's swings, both kinds of game; the slice picks which
+  pitches are graded.
+- **Next for it:** run value on top once 2027 adds pitches (rerun `--target runs` first); release
+  height and side if the feed ever carries them.
 
 ### 3. Player pages: percentiles and batter vs pitch type
 
 A ranked percentile column on batter and pitcher pages (exit velocity, xwOBA, chase rate, whiff
-rate, velocity, spin) against qualified players, where a stat whose gate nobody clears (batters'
+rate, expected whiff rate, velocity, spin) against qualified players, where a stat whose gate nobody clears (batters'
 Chase% in 2026) shows the player's figure and sample with no percentile, and a batter's results and whiffs against
 fastballs, breaking balls and offspeed. Reuses steps 1 and 2. Gates as above.
 
 ### 4. The full board
 
 Turn Tracked from leader cards into a sortable table per side, like Players: qualified gate, team
-filter, slice. Pitching: velocity, spin, movement, whiff, CSW, chase, pitch value. Hitting: exit
+filter, slice. Pitching: velocity, spin, movement, whiff, expected whiff, CSW, chase. Hitting: exit
 velocity, hard-hit, xBA/xwOBA, chase, in-zone contact. The cards stay as the Leaders-style view.
 Open questions to settle with the owner before building: whether it stays under Analysis or becomes
 a view of Players (`View` in `src/wpbl/stats/axes.ts`), and its URL. A board change touches
