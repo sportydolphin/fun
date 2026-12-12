@@ -13,8 +13,9 @@ import { PLATE_HALF, DEFAULT_HEIGHT_IN, ZONE_BOTTOM_SHARE, ZONE_TOP_SHARE, BALL_
 // strike on 32% of takes to batters 5'4" or shorter and 70% to those 5'5" to 5'6"), so one zone for
 // everybody would charge the short hitters' umpires with calls they got right.
 //
-// HEIGHTS ARE OURS (wpbl_players.height_in, scripts/wpbl-heights.json), found for 35 players who
-// see about three quarters of the takes. Everyone else gets 5'6", about the league's middle.
+// HEIGHTS ARE OURS (wpbl_players.height_in, scripts/wpbl-heights.json), found for 55 players from
+// rosters, the Bullpen wiki and RetroWPBL's biofile. The dozen batters still without one get 5'6",
+// about the league's middle.
 //
 // ANY PART OF THE BALL IS A STRIKE, so each edge moves out by the ball's radius. And a call within
 // two inches of the edge is never counted against the umpire either way: the radar's error, the
