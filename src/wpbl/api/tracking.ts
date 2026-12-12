@@ -462,6 +462,39 @@ export async function fetchWpblPitchPlaces(ids: readonly string[]): Promise<Map<
   return out
 }
 
+// ─── Every priced ball in play, for expected stats ────────────────────────────
+
+/** A radar reading of a ball in play, tied to its play: the input to derive/expectedStats.ts. */
+export interface WpblPricedBallRow { game_id: string; play_sequence: number; exit: number; launch: number }
+
+async function readWpblPricedBalls(): Promise<WpblPricedBallRow[]> {
+  // From the link (code P: the pitch the scorer wrote as put in play), embedding the events view's
+  // reading, which already drops the radar's misread exit speeds and foul balls. Every season and
+  // both kinds of game, since the model is fit to all of them (expectedStats.ts says why). About
+  // 1,800 rows a season, 15 KB a page gzipped.
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblPricedBalls', (from, to) =>
+    supabase.from('wpbl_pitch_links')
+      .select('game_id,play_sequence,e:wpbl_tracking_events!inner(exit:exit_speed,launch:launch_angle)')
+      .eq('code', 'P').eq('e.fair', true).gt('e.exit_speed', 0).not('e.launch_angle', 'is', null)
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  const out: WpblPricedBallRow[] = []
+  for (const r of rows) {
+    const e = (Array.isArray(r.e) ? r.e[0] : r.e) as Record<string, unknown> | null | undefined
+    const exit = numOrNull(e?.exit), launch = numOrNull(e?.launch), seq = numOrNull(r.play_sequence)
+    if (exit == null || launch == null || seq == null || exit <= 0) continue
+    out.push({ game_id: String(r.game_id), play_sequence: seq, exit, launch })
+  }
+  return out
+}
+
+const pricedCache = keyedCache('pricedBalls', readWpblPricedBalls, emptyList)
+
+/** Every tracked ball in play the league has, each with its play. */
+export const fetchWpblPricedBalls = () => pricedCache.fetch('all')
+export const getCachedWpblPricedBalls = () => pricedCache.get('all')
+
 // ─── Called pitches, for the umpire board ─────────────────────────────────────
 
 /** One ball or called strike the radar located, with who was batting. `code` is the scorer's letter
