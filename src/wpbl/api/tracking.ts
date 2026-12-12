@@ -316,6 +316,8 @@ export interface WpblPitchLoc {
   hbreak: number | null             // inches; + toward third base, so arm side for a right-hander
   vbreak: number | null             // inches, TOTAL break: gravity's drop is in it (see inducedBreak)
   extension: number | null          // feet in front of the rubber at release
+  /** The batter's feed id, for the batter's own zone (zoneGeometry's `toZoneHeight`). */
+  batter_feed_id: string | null
   /** Its play in the log (`wpbl_pitch_links`): the play's `sequence` in this game, and the pitch's
    *  1-based place in that play's `pitch_sequence`. Null for a pitch the linker could not place. */
   play_sequence: number | null
@@ -334,7 +336,7 @@ export interface WpblPitchLoc {
 async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]> {
   const ids = idsKey ? idsKey.split(',') : []
   if (ids.length === 0) return []
-  const SELECT = 'game_id,release_speed,pitch_type,spin_rate_rpm,side:raw->>plate_location_side,height:plate_location_height,' +
+  const SELECT = 'game_id,batter_id,release_speed,pitch_type,spin_rate_rpm,side:raw->>plate_location_side,height:plate_location_height,' +
     'hbreak:raw->>horizontal_break,vbreak:vertical_break,extension,' +
     // Its place in the play log, for results by pitch type: one row or none on activity_id.
     'link:wpbl_pitch_links(play_sequence,pitch_index,code,match)'
@@ -356,6 +358,7 @@ async function readWpblPitcherLocations(idsKey: string): Promise<WpblPitchLoc[]>
     hbreak: numOrNull(d.hbreak),
     vbreak: numOrNull(d.vbreak),
     extension: numOrNull(d.extension),
+    batter_feed_id: d.batter_id == null ? null : String(d.batter_id),
     ...linkPlace(readLink(d.link)),
   }))
 }
@@ -372,7 +375,6 @@ export interface WpblExplorerPitchRow extends WpblPitchLoc {
   activity_id: string
   /** The FEED's ids, which `api_ids` maps to players. A linked pitch's play names our own. */
   pitcher_feed_id: string | null
-  batter_feed_id: string | null
   /** trustedExit: a ball driven into the ground reads null. */
   exit_speed: number | null
   launch_angle: number | null

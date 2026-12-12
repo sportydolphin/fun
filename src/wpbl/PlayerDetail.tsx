@@ -25,6 +25,8 @@ import { PlayerClips, usePlayerHasClips } from './Watch'
 import { WorldCupSection, hasWorldCup, useWorldCupEvents } from './player/WorldCup'
 import { PitchLocationCard } from './PitchLocation'
 import { explorerPathFor } from './pitchExplorerUrl'
+import { toZoneHeight } from './zoneGeometry'
+import { heightsByFeedId } from './derive/umpireCalls'
 import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
 import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
@@ -250,7 +252,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // caption counts `pt.g` games from that same total.
   // Untyped pitches get their estimated type from EVERY pitch on record, before the cut: a
   // postseason alone can be too few typed pitches to estimate from (pitchEstimate.ts).
-  const typedPitchLocs = useMemo(() => estimatePitchTypes(pitchLocs), [pitchLocs])
+  // Each pitch's height moved onto the drawn box from its batter's own zone (zoneGeometry.ts), so a
+  // pitch at the top of a short batter's zone is drawn at the top of the box.
+  const heightOf = useMemo(() => heightsByFeedId(players), [players])
+  const typedPitchLocs = useMemo(() => estimatePitchTypes(pitchLocs).map(r => (
+    r.height == null ? r : { ...r, height: toZoneHeight(r.height, heightOf(r.batter_feed_id)) }
+  )), [pitchLocs, heightOf])
   const seasonPitchLocs = useMemo(() => scopedLines(thisSeason(typedPitchLocs), games, scope), [typedPitchLocs, games, season, career, scope]) // eslint-disable-line react-hooks/exhaustive-deps
   const trackedPitchGames = useMemo(() => new Set(seasonPitchLocs.map(r => r.game_id)).size, [seasonPitchLocs])
   // The radar's fair balls, cut like the pitches above, and the league's for the same span: the

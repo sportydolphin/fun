@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.353.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: "Each batter's own strike zone",
+        full:  "Pitch location charts draw each batter's own strike zone, from the knee to midway up the torso by their height, as the umpire board grades calls. On a pitcher's chart every pitch is placed relative to the zone of the batter it was thrown to; on a game's at-bat, the box is that batter's.",
+      },
+    ],
+  },
+  {
     version: '1.352.0',
     date:    '2026-12-11',
     changes: [

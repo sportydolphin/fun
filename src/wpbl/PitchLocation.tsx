@@ -189,7 +189,7 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays, e
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
           <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>Catcher&apos;s view</Typography>
           <InfoDot label="About the zone" text={[
-            'The box is the strike zone: the width of the plate plus a ball, from 1.4 to 3.4 feet up.',
+            "The box is each batter's own strike zone: the plate plus a ball wide, and from the knee to midway up the torso by the batter's height (5'6\" where it is not known). Pitches are placed relative to that batter's zone.",
             'Locations are from the league\'s in-park radar.',
           ]} />
         </Box>

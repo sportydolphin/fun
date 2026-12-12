@@ -56,6 +56,15 @@ describe('explorerPitches', () => {
     expect(resultKey(c)).toBe('hit')
   })
 
+  it("places the height against the batter's own zone", () => {
+    const short = players.map(p => (p.id === 'bat' ? { ...p, height_in: 60 } : p))
+    const [tall] = explorerPitches([row({ height: 3.0 })], [play()], players, { estimate: false })
+    const [low] = explorerPitches([row({ height: 3.0 })], [play()], short, { estimate: false })
+    expect(tall.plateHeight).toBe(3.0)
+    expect(zoneOf(0, tall.height!)).toBeLessThan(10)
+    expect(zoneOf(0, low.height!)).toBeGreaterThan(10)
+  })
+
   it('takes the players from the play over the feed ids, and the hands from them', () => {
     const [p] = explorerPitches([row({ batter_feed_id: 'fo' })], [play()], players, { estimate: false })
     expect(p.batterId).toBe('bat')
@@ -116,7 +125,7 @@ describe('filters', () => {
 
 describe('zoneOf', () => {
   it('numbers the box like a page from the catcher\'s top left', () => {
-    expect(zoneOf(-0.7, 3.3)).toBe(1)
+    expect(zoneOf(-0.7, 3.0)).toBe(1)
     expect(zoneOf(0, 2.4)).toBe(5)
     expect(zoneOf(0.7, 1.5)).toBe(9)
   })

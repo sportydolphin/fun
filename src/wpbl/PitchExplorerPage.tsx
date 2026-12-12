@@ -574,7 +574,8 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
                 {multi ? (role === 'pitcher' ? 'By pitcher' : 'By batter') : 'By pitch type'}
               </Typography>
               <InfoDot label="About the columns" text={[
-                'Zone%: located pitches inside the rulebook box. Swing%: swings per pitch. Chase%: swings at pitches outside the box.',
+                "Zone%: located pitches inside the batter's own strike zone, any part of the ball. Swing%: swings per pitch. Chase%: swings at pitches outside the zone.",
+                "Each batter's zone runs from the knee to midway up the torso by their height (5'6\" where it is not known). Pitches are drawn relative to it, on one box.",
                 'Whiff%: misses per swing. CSW%: called strikes and whiffs per pitch.',
                 'AVG and SLG: on at-bats that ended on these pitches. K and BB: plate appearances they ended.',
                 "Calls are the official scorer's. Pitches with no call count toward Pitches, Velo and Zone% only.",

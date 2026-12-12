@@ -1,4 +1,4 @@
-import { PLATE_HALF } from '../zoneGeometry'
+import { PLATE_HALF, DEFAULT_HEIGHT_IN, ZONE_BOTTOM_SHARE, ZONE_TOP_SHARE, BALL_RADIUS } from '../zoneGeometry'
 
 // ─── Umpire calls graded against each batter's zone ──────────────────────────────
 //
@@ -23,15 +23,11 @@ import { PLATE_HALF } from '../zoneGeometry'
 //
 // THE CALL IS THE SCORER'S LETTER at that place in the play (wpbl_pitch_links), as everywhere else.
 
-/** A ball's radius in feet: 2.9 inches across. */
-export const BALL_RADIUS = 2.9 / 24
+// The zone's proportions, the default height and the ball live in zoneGeometry.ts, which every
+// chart draws from, so the board and the charts cannot drift apart.
+export { BALL_RADIUS, DEFAULT_HEIGHT_IN, ZONE_BOTTOM_SHARE, ZONE_TOP_SHARE } from '../zoneGeometry'
 /** The allowance either side of the edge, in feet. */
 export const CALL_ALLOWANCE = 2 / 12
-/** The height used where none was found, in inches. */
-export const DEFAULT_HEIGHT_IN = 66
-/** The zone's bottom and top as shares of standing height. */
-export const ZONE_BOTTOM_SHARE = 0.27
-export const ZONE_TOP_SHARE = 0.535
 
 export interface CalledPitch {
   game_id: string
