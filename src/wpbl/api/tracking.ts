@@ -409,7 +409,10 @@ async function readWpblExplorerPitches(key: string): Promise<WpblExplorerPitchRo
       .order('activity_id', { ascending: true })
       .range(from, to) as unknown as
       PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>
-  })
+  // EVERY PITCH IS ELEVEN PAGES (10,849 in Dec 2026), each joined to its link, and one after another
+  // they kept a team's view on its skeleton for several seconds. Six at a time is two round trips.
+  // A few players' pitches fit a page or two, where a speculative second request would be wasted.
+  }, league ? 6 : 1)
   const str = (v: unknown) => (v == null ? null : String(v))
   return rows.map(d => {
     const la = numOrNull(d.la)
