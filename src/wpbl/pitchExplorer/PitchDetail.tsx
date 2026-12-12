@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, speedUnit } from '../../lib/units'
@@ -30,8 +31,13 @@ const breakPhrase = (t: string) => {
   return side ? `${n} in ${side} side` : `${n} in`
 }
 
-export function PitchDetail({ pitch: p, games, teams, players, role, onClose, onNavigate }: {
+export function PitchDetail({ pitch: p, games, teams, players, role, onClose, onNavigate, step, scrollIntoView }: {
   pitch: ExplorerPitch
+  /** Its place among the view's pitches in the order thrown, and the way to the one before or after:
+   *  the keyboard's way through the chart, whose dots are not tab stops. */
+  step?: { at: number; of: number; onStep: (d: -1 | 1) => void }
+  /** Bring the panel into view when the pitch changes: on a phone it sits under the chart. */
+  scrollIntoView?: boolean
   games: WpblGame[]
   teams: WpblTeam[]
   players: WpblPlayer[]
@@ -40,6 +46,10 @@ export function PitchDetail({ pitch: p, games, teams, players, role, onClose, on
   onNavigate: (to: string) => void
 }) {
   const { units } = useUnits()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (scrollIntoView) box.current?.scrollIntoView({ block: 'nearest' })
+  }, [p.id, scrollIntoView])
   const game = games.find(g => g.id === p.game_id)
   const abbr = (id: string | null | undefined) => teams.find(t => t.id === id)?.abbr ?? ''
   const pitcher = players.find(x => x.id === p.pitcherId)
@@ -69,7 +79,7 @@ export function PitchDetail({ pitch: p, games, teams, players, role, onClose, on
   ]
 
   return (
-    <Box sx={{ border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1.5, mb: 2, position: 'relative' }}>
+    <Box ref={box} sx={{ border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1.5, mb: 2, position: 'relative', scrollMarginBottom: chromePx(80) }}>
       <Box component="button" type="button" aria-label="Close pitch" onClick={onClose} sx={{
         position: 'absolute', top: chromePx(6), right: chromePx(6), border: 'none', bgcolor: 'transparent', color: 'text.secondary',
         cursor: 'pointer', font: 'inherit', fontSize: TYPE_SCALE.body, lineHeight: 1, p: 0.75, borderRadius: 999, ...FOCUS_RING,
@@ -93,6 +103,26 @@ export function PitchDetail({ pitch: p, games, teams, players, role, onClose, on
       }}>
         {facts.map(([k, v]) => [<dt key={`k${k}`}>{k}</dt>, <dd key={`v${k}`}>{v}</dd>])}
       </Box>
+      {step && (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mt: 1.25 }}>
+          <StepButton label="Previous pitch" disabled={step.at <= 1} onClick={() => step.onStep(-1)}>‹ Previous</StepButton>
+          <Typography aria-live="polite" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+            {step.at} of {step.of}
+          </Typography>
+          <StepButton label="Next pitch" disabled={step.at >= step.of} onClick={() => step.onStep(1)}>Next ›</StepButton>
+        </Box>
+      )}
     </Box>
+  )
+}
+
+function StepButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <Box component="button" type="button" aria-label={label} disabled={disabled} onClick={onClick} sx={{
+      border: '1px solid', borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', cursor: 'pointer',
+      font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, px: 1.25, py: 0.5, borderRadius: 999, ...FOCUS_RING,
+      ...hoverOnly({ bgcolor: 'action.hover' }),
+      '&:disabled': { cursor: 'default', color: 'text.disabled', borderColor: 'divider' },
+    }}>{children}</Box>
   )
 }

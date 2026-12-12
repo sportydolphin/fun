@@ -17,7 +17,7 @@ export type ExplorerRole = 'pitcher' | 'batter'
 export type ColorBy = 'type' | 'result' | 'player'
 export type SplitBy = 'none' | 'player' | 'type'
 export type ExplorerView = 'dots' | 'zones'
-export type ZoneMetric = 'pitches' | 'swing' | 'whiff' | 'avg'
+export type ZoneMetric = 'pitches' | 'swing' | 'whiff' | 'avg' | 'ev' | 'hard'
 
 /** The most players a view compares. Past four, a color per player stops being told apart, and the
  *  small multiples stop fitting a phone two across. */
@@ -37,17 +37,26 @@ export interface ExplorerUrlState {
   split: SplitBy
   view: ExplorerView
   metric: ZoneMetric
+  /** One opponent's slug: only the pitches against that batter (or from that pitcher). */
+  vs: string | null
+  /** One game, by the last part of its path (`2026-08-01-queens-at-heights`). */
+  game: string | null
+  /** A team's abbreviation, lowercased: every pitcher (or batter) of that team, in place of players. */
+  team: string | null
+  /** The league's figures beside the view's, under the same filters. */
+  league: boolean
 }
 
 export const DEFAULT_STATE: ExplorerUrlState = {
   role: 'pitcher', players: null, types: null, hand: 'all', count: 'all', result: 'all', speed: null,
   scope: 'regular', color: 'type', split: 'none', view: 'dots', metric: 'pitches',
+  vs: null, game: null, team: null, league: false,
 }
 
 const COLORS: readonly ColorBy[] = ['type', 'result', 'player']
 const SPLITS: readonly SplitBy[] = ['none', 'player', 'type']
 const VIEWS: readonly ExplorerView[] = ['dots', 'zones']
-const METRICS: readonly ZoneMetric[] = ['pitches', 'swing', 'whiff', 'avg']
+const METRICS: readonly ZoneMetric[] = ['pitches', 'swing', 'whiff', 'avg', 'ev', 'hard']
 
 const oneOf = <T extends string>(v: string | null, list: readonly T[], fallback: T): T =>
   v != null && (list as readonly string[]).includes(v) ? v as T : fallback
@@ -62,6 +71,7 @@ export function readExplorerUrl(search: string): ExplorerUrlState {
     const v = q.get(k)
     return v == null ? null : v.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
   }
+  const one = (k: string) => q.get(k)?.trim().toLowerCase() || null
   const batters = list('batters'), pitchers = list('pitchers')
   const role: ExplorerRole = pitchers == null && (batters != null || q.get('role') === 'batter') ? 'batter' : 'pitcher'
   const players = (role === 'batter' ? batters : pitchers)
@@ -83,6 +93,10 @@ export function readExplorerUrl(search: string): ExplorerUrlState {
     split: oneOf(q.get('split'), SPLITS, 'none'),
     view: oneOf(q.get('view'), VIEWS, 'dots'),
     metric: oneOf(q.get('metric'), METRICS, 'pitches'),
+    vs: one('vs'),
+    game: one('game'),
+    team: one('team'),
+    league: q.get('league') === '1',
   }
 }
 
@@ -105,6 +119,10 @@ export function explorerSearch(search: string, st: ExplorerUrlState): string {
   set('split', st.split === 'none' ? null : st.split)
   set('view', st.view === 'dots' ? null : st.view)
   set('metric', st.metric === 'pitches' ? null : st.metric)
+  set('vs', st.vs)
+  set('game', st.game)
+  set('team', st.team)
+  set('league', st.league ? '1' : null)
   // URLSearchParams escapes the commas; a list of names reads better with them bare.
   const str = q.toString().replace(/%2C/gi, ',')
   return str ? `?${str}` : ''

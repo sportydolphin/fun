@@ -6,9 +6,10 @@
 // does this hitter chase. Those need the pitches cut by count, result, hand and speed, and more
 // than one player side by side, which a card on someone's page cannot hold.
 //
-// CHOSEN PLAYERS ONLY, never "every pitcher at once" (owner's call, Dec 11, 2026). A selection is a
-// few players and an indexed read of their pitches (fetchWpblExplorerPitches); the whole table is
-// never asked for. MAX_PLAYERS caps a view at four.
+// CHOSEN PLAYERS OR ONE TEAM, never "every pitcher at once" (owner's call, Dec 11, 2026). A
+// selection is a few players and an indexed read of their pitches (fetchWpblExplorerPitches).
+// MAX_PLAYERS caps a view at four. The whole table is read only when the reader asks for the
+// league's figures beside their own (`?league=1`) or for a team (`?team=`): every pitch, once, cached.
 //
 // EVERYTHING RIDES THE ADDRESS (pitchExplorerUrl.ts), so a view can be sent and Back restores it.
 // The season is the section's `?season=` through WpblAddressSeasonProvider, as /wpbl/compare's is.
@@ -26,8 +27,8 @@ import {
 } from './api'
 import type { WpblLogPlay } from './api/plays'
 import {
-  explorerPitches, applyFilters, typeCounts, summarize, summarizeBy, zoneSummaries, resultKey,
-  COUNT_FILTERS, RESULT_FILTERS, RESULT_KEYS, type ExplorerPitch, type ExplorerFilters, type ResultKey,
+  explorerPitches, applyFilters, typeCounts, summarize, summarizeBy, zoneSummaries, resultKey, chronological,
+  pitchingTeamOf, battingTeamOf, mixByCount, COUNT_FILTERS, RESULT_FILTERS, RESULT_KEYS, type ExplorerPitch, type ExplorerFilters, type ResultKey,
 } from './derive/pitchExplorer'
 import {
   readExplorerUrl, explorerSearch, MAX_PLAYERS,
@@ -37,11 +38,13 @@ import { PITCH_COLORS, SERIES_COLORS, TYPE_ORDER, labelOf, pitchColor } from './
 import { DotChart, ZoneGrid, type ChartDot } from './pitchExplorer/ExplorerChart'
 import { ExplorerTable, type TableRow } from './pitchExplorer/ExplorerTable'
 import { PitchDetail } from './pitchExplorer/PitchDetail'
+import { CountMixTable } from './pitchExplorer/CountMixTable'
 import { inFrame } from './ZonePlot'
 import { WpblAddressSeasonProvider, useWpblSeason } from './SeasonContext'
 import { SeasonMenu } from './SeasonMenu'
 import { scopedGames, scopedLines, type SeasonScope } from './season'
-import { isWpblPitchesPage, wpblPlayerSlug, findWpblPlayerBySlug } from './routes'
+import { isWpblPitchesPage, wpblPlayerSlug, findWpblPlayerBySlug, wpblGamePath } from './routes'
+import { shortDate } from '../lib/format'
 import { SegNav, TeamBadge, TYPE_SCALE, TextGhost, FOCUS_RING, hoverOnly, chromePx } from './ui'
 import { SECTION_CAPTION_SX } from './cardParts'
 import WpblPage from './WpblPage'
@@ -82,6 +85,17 @@ const ZONE_KEY: Record<ZoneMetric, string> = {
   swing: 'Swing%, of the pitches in each zone',
   whiff: 'Whiff%, of the swings in each zone',
   avg: 'AVG, and at-bats ending in each zone',
+  ev: 'Average exit speed, and balls in play in each zone',
+  hard: 'Hard-hit%, of the balls in play in each zone',
+}
+/** The same, with the league's figure under each zone's. */
+const ZONE_KEY_LEAGUE: Record<ZoneMetric, string> = {
+  pitches: 'Share of pitches in each zone; lg: the league',
+  swing: 'Swing% in each zone; lg: the league',
+  whiff: 'Whiff% in each zone; lg: the league',
+  avg: 'AVG in each zone; lg: the league',
+  ev: 'Average exit speed in each zone; lg: the league',
+  hard: 'Hard-hit% in each zone; lg: the league',
 }
 
 /** The accent the zone grid's ramp runs to: the palette's blue, the one slot every theme reads. */
@@ -159,6 +173,10 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   const [split, setSplit] = useState<SplitBy>(initial.split)
   const [view, setView] = useState<ExplorerView>(initial.view)
   const [metric, setMetric] = useState<ZoneMetric>(initial.metric)
+  const [vs, setVs] = useState<string | null>(initial.vs)
+  const [gameSlug, setGameSlug] = useState<string | null>(initial.game)
+  const [teamAbbr, setTeamAbbr] = useState<string | null>(initial.team)
+  const [league, setLeague] = useState(initial.league)
   const [selected, setSelected] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
 
@@ -185,10 +203,12 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   }, [plays, players, role])
 
   // A bare address shows the season's busiest pitcher (or batter); an empty list is the reader's.
+  const team = useMemo(() => (teamAbbr ? teams.find(t => t.abbr.toLowerCase() === teamAbbr) ?? null : null), [teams, teamAbbr])
   const chosen: WpblPlayer[] = useMemo(() => {
+    if (teamAbbr) return []
     if (slugs == null) return candidates[0] ? [candidates[0].player] : []
     return slugs.map(s => findWpblPlayerBySlug(s, players)).filter((p): p is WpblPlayer => p != null)
-  }, [slugs, candidates, players])
+  }, [slugs, candidates, players, teamAbbr])
   const chosenIds = useMemo(() => chosen.map(p => p.id), [chosen])
   const slugOf = useCallback((p: WpblPlayer) => wpblPlayerSlug(p, players), [players])
 
@@ -209,34 +229,100 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
     return () => { cancelled = true }
   }, [role, feedKey, readKey])
 
-  const ready = rows?.key === readKey && plays != null && players.length > 0
+  // EVERY PITCH, for the league's figures or a team's view: read once, when either is asked for.
+  const wantLeague = league || !!teamAbbr
+  const [leagueRows, setLeagueRows] = useState<WpblExplorerPitchRow[] | null>(() => getCachedWpblExplorerPitches('league', '') ?? null)
+  useEffect(() => {
+    if (!wantLeague) return
+    let cancelled = false
+    fetchWpblExplorerPitches('league', '').then(r => { if (!cancelled) setLeagueRows(r) })
+      .catch(() => { if (!cancelled) setLeagueRows([]) })
+    return () => { cancelled = true }
+  }, [wantLeague])
+  const gameById = useMemo(() => new Map(games.map(g => [g.id, g])), [games])
+
+  const ready = rows?.key === readKey && plays != null && players.length > 0 && (!teamAbbr || (leagueRows != null && teams.length > 0))
   const skeleton = !ready
 
   // Every pitch of the chosen players, in the season and slice on screen. The estimate runs before
   // the cut, over the pitcher's whole record (pitchEstimate.ts needs the mix), as the player card's.
   // A pitch the scorer filed under someone else (TrackMan named another batter on 10 plate
   // appearances of 2026) is that player's, not the chosen one's, so it is left out here.
+  // The league's pitches: every pitcher's types estimated over their whole record, which a read of
+  // everything can do for a batter's view too.
+  const leagueAll = useMemo(() => {
+    if (!leagueRows || plays == null || players.length === 0) return null
+    return scopedLines(cut(explorerPitches(leagueRows, log?.plays ?? [], players, { estimate: true })), schedule, scope)
+  }, [leagueRows, plays, log, players, cut, schedule, scope])
+
   const scoped = useMemo(() => {
     if (!ready || !rows) return []
+    if (team) {
+      const side = role === 'pitcher' ? pitchingTeamOf : battingTeamOf
+      return (leagueAll ?? []).filter(p => side(p, gameById) === team.id)
+    }
     const all = explorerPitches(rows.rows, log?.plays ?? [], players, { estimate: role === 'pitcher' })
     const ids = new Set(chosenIds)
     const mine = all.filter(p => ids.has((role === 'pitcher' ? p.pitcherId : p.batterId) ?? ''))
     return scopedLines(cut(mine), schedule, scope)
-  }, [ready, rows, log, players, role, chosenIds, cut, schedule, scope])
+  }, [ready, rows, log, players, role, chosenIds, cut, schedule, scope, team, leagueAll, gameById])
 
-  const typeSet = useMemo(() => (types ? new Set(types) : null), [types])
-  const filters: ExplorerFilters = useMemo(() => ({ types: typeSet, hand, count, result, speed }), [typeSet, hand, count, result, speed])
-  const filtered = useMemo(() => applyFilters(scoped, filters, role), [scoped, filters, role])
-  // The type chips count what every OTHER filter leaves, so a chip says what picking it would show.
-  const chipCounts = useMemo(() => {
-    const m = new Map(typeCounts(applyFilters(scoped, { ...filters, types: null }, role)).map(t => [t.type, t.n]))
-    return m
-  }, [scoped, filters, role])
+  // ONE OPPONENT AND ONE GAME narrow the pitches before the filters, so the speed range and the type
+  // chips describe what is left. Each list offers only who (and what) the pitches already hold.
+  const opponentOf = useCallback((p: ExplorerPitch) => (role === 'pitcher' ? p.batterId : p.pitcherId), [role])
+  const opponents = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const p of scoped) { const id = opponentOf(p); if (id) n.set(id, (n.get(id) ?? 0) + 1) }
+    const byId = new Map(players.map(p => [p.id, p]))
+    return [...n.entries()].map(([id, k]) => ({ player: byId.get(id), n: k }))
+      .filter((o): o is { player: WpblPlayer; n: number } => !!o.player)
+      .sort((a, b) => b.n - a.n || a.player.name.localeCompare(b.player.name))
+  }, [scoped, opponentOf, players])
+  const vsPlayer = useMemo(() => (vs ? findWpblPlayerBySlug(vs, players) ?? null : null), [vs, players])
+  const gameSlugOf = useCallback((g: WpblGame) => (teams.length > 0 ? wpblGamePath(g, teams, games).split('/').pop() ?? g.id : g.id), [teams, games])
+  const gamesIn = useMemo(() => {
+    const ids = new Set(scoped.map(p => p.game_id))
+    return games.filter(g => ids.has(g.id)).sort((a, b) => a.game_date.localeCompare(b.game_date))
+  }, [scoped, games])
+  const pickedGame = useMemo(() => (gameSlug ? gamesIn.find(g => gameSlugOf(g) === gameSlug) ?? null : null), [gameSlug, gamesIn, gameSlugOf])
+  const pool = useMemo(() => scoped.filter(p =>
+    (!vsPlayer || opponentOf(p) === vsPlayer.id) && (!pickedGame || p.game_id === pickedGame.id)),
+  [scoped, vsPlayer, pickedGame, opponentOf])
+
   const speedBounds = useMemo((): [number, number] | null => {
-    const v = scoped.map(p => p.speed).filter((x): x is number => x != null)
+    const v = pool.map(p => p.speed).filter((x): x is number => x != null)
     if (v.length === 0) return null
     return [Math.floor(Math.min(...v)), Math.ceil(Math.max(...v))]
-  }, [scoped])
+  }, [pool])
+  // A range kept from another player can miss this one's speeds entirely; it is no filter then, not
+  // an empty chart.
+  const effSpeed = speed && speedBounds && speed[0] <= speedBounds[1] && speed[1] >= speedBounds[0] ? speed : null
+  const typeSet = useMemo(() => (types ? new Set(types) : null), [types])
+  const filters: ExplorerFilters = useMemo(() => ({ types: typeSet, hand, count, result, speed: effSpeed }), [typeSet, hand, count, result, effSpeed])
+  const filtered = useMemo(() => applyFilters(pool, filters, role), [pool, filters, role])
+  // The type chips count what every OTHER filter leaves, so a chip says what picking it would show.
+  const chipCounts = useMemo(() => {
+    const m = new Map(typeCounts(applyFilters(pool, { ...filters, types: null }, role)).map(t => [t.type, t.n]))
+    return m
+  }, [pool, filters, role])
+  // The pitches a count or result filter leaves out for having no call: said under the chart, so a
+  // short count is not read as the player's.
+  const noCallOut = useMemo(() => (count === 'all' && result === 'all' ? 0
+    : applyFilters(pool, { ...filters, count: 'all', result: 'all' }, role).filter(p => !p.call).length), [pool, filters, count, result, role])
+  // The view's pitches in the order thrown, for stepping through them.
+  const ordered = useMemo(() => chronological(filtered), [filtered])
+  // The mix in each count: every count, whatever the count filter says.
+  const countMix = useMemo(() => mixByCount(applyFilters(pool, { ...filters, count: 'all' }, role)), [pool, filters, role])
+  const mixTypes = useMemo(() => TYPE_ORDER.filter(t => countMix.some(r => r.byType.has(t))), [countMix])
+
+  // THE LEAGUE under the same filters, over the season on screen (never narrowed to one opponent or
+  // one game, which would leave the league a handful of pitches).
+  const leagueFiltered = useMemo(() => (league && leagueAll ? applyFilters(leagueAll, filters, role) : null), [league, leagueAll, filters, role])
+  const leagueTotal = useMemo(() => (leagueFiltered ? summarize(leagueFiltered) : null), [leagueFiltered])
+  const leagueZones = useMemo(() => (leagueFiltered ? {
+    zones: zoneSummaries(leagueFiltered),
+    located: leagueFiltered.filter(p => p.side != null && p.height != null).length,
+  } : null), [leagueFiltered])
 
   const hasPostseason = useMemo(() => scopedGames(seasonGames, 'postseason').length > 0, [seasonGames])
   const effScope: SeasonScope = hasPostseason ? scope : 'regular'
@@ -244,6 +330,9 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
 
   // With one player, "by player" is the same as no split and one color; it reads as the type view.
   const multi = chosen.length > 1
+  // A team's view groups its table by player, but has no color or panel per player: there can be a
+  // dozen of them.
+  const byPlayer = multi || !!team
   const effColor: ColorBy = color === 'player' && !multi ? 'type' : color
   const effSplit: SplitBy = split === 'player' && !multi ? 'none' : split
 
@@ -252,10 +341,10 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   // the history state is carried through.
   useEffect(() => {
     if (!isWpblPitchesPage(window.location.pathname)) return
-    const st: ExplorerUrlState = { role, players: slugs, types, hand, count, result, speed, scope, color, split, view, metric }
+    const st: ExplorerUrlState = { role, players: slugs, types, hand, count, result, speed, scope, color, split, view, metric, vs, game: gameSlug, team: teamAbbr, league }
     const url = window.location.pathname + explorerSearch(window.location.search, st)
     if (url !== window.location.pathname + window.location.search) window.history.replaceState(window.history.state, '', url)
-  }, [role, slugs, types, hand, count, result, speed, scope, color, split, view, metric])
+  }, [role, slugs, types, hand, count, result, speed, scope, color, split, view, metric, vs, gameSlug, teamAbbr, league])
 
   // ─── Coloring ──────────────────────────────────────────────────────────────
   const playerColor = useCallback((id: string | null) => {
@@ -300,7 +389,8 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   const located = filtered.filter(p => p.side != null && p.height != null)
   const outside = located.filter(p => !inFrame(p.side!, p.height!)).length
   const gamesShown = new Set(filtered.map(p => p.game_id)).size
-  const sel = selected ? filtered.find(p => p.id === selected) ?? null : null
+  const selAt = selected ? ordered.findIndex(p => p.id === selected) : -1
+  const sel = selAt >= 0 ? ordered[selAt] : null
 
   // The legend: whatever the dots are colored by, as it appears on the chart.
   const legend = useMemo(() => {
@@ -319,24 +409,39 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
 
   // The table: per player when there are several, else per pitch type.
   const tableRows: TableRow[] = useMemo(() => {
-    if (multi) {
-      const by = summarizeBy(filtered, p => whoOf(p) ?? '', chosenIds)
-      return by.filter(r => r.key).map(r => ({ key: r.key, label: <NameText component="span" name={nameOf(r.key)} sx={{ fontSize: 'inherit', fontWeight: 'inherit' }} />, dot: playerColor(r.key), summary: r.summary }))
+    if (byPlayer) {
+      // A team's players by how many pitches each threw (or saw), the busiest first.
+      const by = summarizeBy(filtered, p => whoOf(p) ?? '', team ? [] : chosenIds)
+      return by.filter(r => r.key).map(r => ({
+        key: r.key, label: <NameText component="span" name={nameOf(r.key)} sx={{ fontSize: 'inherit', fontWeight: 'inherit' }} />,
+        dot: team ? undefined : playerColor(r.key), summary: r.summary,
+      }))
     }
     return summarizeBy(filtered, p => p.type, TYPE_ORDER)
       .map(r => ({ key: r.key, label: labelOf(r.key), dot: pitchColor(r.key, mode), summary: r.summary }))
-  }, [multi, filtered, whoOf, chosenIds, nameOf, playerColor, mode])
+  }, [byPlayer, team, filtered, whoOf, chosenIds, nameOf, playerColor, mode])
   const total = useMemo(() => summarize(filtered), [filtered])
 
   // ─── Changing things ───────────────────────────────────────────────────────
-  const anyFilter = types != null || hand !== 'all' || count !== 'all' || result !== 'all' || speed != null
-  const resetFilters = () => { setTypes(null); setHand('all'); setCount('all'); setResult('all'); setSpeed(null); used('reset') }
-  const setPlayersTo = (ps: WpblPlayer[]) => { setSlugs(ps.map(slugOf)); setSelected(null) }
+  const anyFilter = types != null || hand !== 'all' || count !== 'all' || result !== 'all' || speed != null || vs != null || gameSlug != null
+  const resetFilters = () => {
+    setTypes(null); setHand('all'); setCount('all'); setResult('all'); setSpeed(null); setVs(null); setGameSlug(null); used('reset')
+  }
+  // A new set of players keeps the filters that mean the same for anyone, and drops the two that
+  // name someone else's opponent or game.
+  const setPlayersTo = (ps: WpblPlayer[]) => { setSlugs(ps.map(slugOf)); setSelected(null); setVs(null); setGameSlug(null) }
+  // The other side of the plate: who is picked, which hand faces them, which speeds they see and who
+  // they face all mean something else, so they start over.
   const switchRole = (r: ExplorerRole) => {
     if (r === role) return
-    setRole(r); setSlugs(null); setHand('all'); setSelected(null); setRows(null); used('role')
+    setRole(r); setSlugs(null); setHand('all'); setSpeed(null); setVs(null); setGameSlug(null); setSelected(null); setRows(null); used('role')
     if (color === 'player') setColor('type')
   }
+  const pickTeam = (abbr: string | null) => {
+    setTeamAbbr(abbr); setSelected(null); setVs(null); setGameSlug(null); used('team')
+    if (abbr) { if (color === 'player') setColor('type'); if (split === 'player') setSplit('none') }
+  }
+  const step = sel ? { at: selAt + 1, of: ordered.length, onStep: (d: -1 | 1) => { const n = ordered[selAt + d]; if (n) setSelected(n.id) } } : undefined
   const toggleType = (t: string) => {
     const present = TYPE_ORDER.filter(x => chipCounts.has(x))
     const on = types ?? present
@@ -367,11 +472,13 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   const caption = skeleton
     ? <TextGhost>000 pitches · 00 games</TextGhost>
     : <>{filtered.length} {filtered.length === 1 ? 'pitch' : 'pitches'} · {gamesShown} {gamesShown === 1 ? 'game' : 'games'}
-      {view === 'dots' && outside > 0 ? ` · ${outside} off the chart` : ''}</>
+      {view === 'dots' && outside > 0 ? ` · ${outside} off the chart` : ''}
+      {noCallOut > 0 ? ` · ${noCallOut} with no call left out` : ''}</>
+  const speedText = useCallback((mph: number) => fmtSpeed(mph, units), [units])
 
   const chart = (pitches: ExplorerPitch[], label: string, small: boolean) => view === 'zones'
     ? <ZoneGrid zones={zoneSummaries(pitches)} metric={metric} located={pitches.filter(p => p.side != null && p.height != null).length}
-        accent={GRID_ACCENT[mode]} label={label} small={small} />
+        accent={GRID_ACCENT[mode]} label={label} small={small} speed={speedText} league={leagueZones} />
     : <DotChart dots={pitches.map(dotOf)} label={label} small={small} selected={selected} onSelect={id => { setSelected(id); if (id) used('pitch') }} />
 
   return (
@@ -387,6 +494,13 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
               mb={0}
             />
             <SeasonMenu label="season" />
+            {/* Players, or one team's whole staff (or lineup). */}
+            <FilterSelect ariaLabel="Players or a team" value={teamAbbr ?? 'players'} active={!!teamAbbr} fitChoice
+              options={[
+                { value: 'players', label: role === 'pitcher' ? 'Picked pitchers' : 'Picked batters' },
+                ...[...teams].sort((a, b) => a.name.localeCompare(b.name)).map(t => ({ value: t.abbr.toLowerCase(), label: t.name })),
+              ]}
+              onChange={v => pickTeam(v === 'players' ? null : v)} />
           </Box>
           {(hasPostseason || skeleton) && (
             <SegNav
@@ -400,7 +514,7 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
         </Box>
 
         {/* WHO: a chip per player, colored when the dots are colored by player, and the way to add one. */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
+        {!teamAbbr && <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, mb: 1.5 }}>
           {/* Until the players are known, a ghost chip for each one coming: one for a bare address,
               which shows the busiest player, so "+ Add" does not slide over when the name lands. */}
           {skeleton && chosen.length === 0 && (slugs == null || slugs.length > 0)
@@ -435,7 +549,7 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
           {chosen.length >= MAX_PLAYERS && (
             <Typography component="span" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>{MAX_PLAYERS} max</Typography>
           )}
-        </Box>
+        </Box>}
 
         {/* THE FILTERS, one row that scrolls sideways on a phone (ChipRow), as every board's do. The
             type chips are always all drawn, a type nobody threw disabled, so the row keeps its shape
@@ -462,13 +576,30 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
             onChange={v => { setCount(v as ExplorerFilters['count']); used('count') }} fitChoice />
           <FilterSelect ariaLabel="Result" value={result} active={result !== 'all'} options={RESULT_FILTERS.map(r => ({ ...r }))}
             onChange={v => { setResult(v as ExplorerFilters['result']); used('result') }} fitChoice />
+          <FilterSelect ariaLabel={role === 'pitcher' ? 'Batter faced' : 'Pitcher faced'} value={vsPlayer ? vs! : 'all'} active={!!vsPlayer} fitChoice
+            options={[
+              { value: 'all', label: role === 'pitcher' ? 'Any batter' : 'Any pitcher' },
+              ...(vsPlayer && !opponents.some(o => o.player.id === vsPlayer.id) ? [{ value: vs!, label: `vs ${vsPlayer.name}` }] : []),
+              ...opponents.map(o => ({ value: slugOf(o.player), label: `vs ${o.player.name}` })),
+            ]}
+            onChange={v => { setVs(v === 'all' ? null : v); setSelected(null); used('vs') }} />
+          <FilterSelect ariaLabel="Game" value={pickedGame ? gameSlug! : 'all'} active={!!pickedGame} fitChoice
+            options={[
+              { value: 'all', label: 'All games' },
+              ...gamesIn.map(g => {
+                const ab = (id: string) => teams.find(t => t.id === id)?.abbr ?? ''
+                return { value: gameSlugOf(g), label: `${shortDate(g.game_date)} · ${ab(g.away_team_id)} at ${ab(g.home_team_id)}` }
+              }),
+            ]}
+            onChange={v => { setGameSlug(v === 'all' ? null : v); setSelected(null); used('game') }} />
+          <FilterChip active={league} onClick={() => { setLeague(!league); used('league') }}>vs League</FilterChip>
           {anyFilter && <FilterChip active={false} onClick={resetFilters}>Reset</FilterChip>}
         </ChipRow>
 
         {/* Speed: a range, in the reader's units. Bounded by what the chosen players threw. */}
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2, maxWidth: chromePx(460) }}>
           <Typography component="span" id="pitch-speed-label" sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', flexShrink: 0 }}>Speed</Typography>
-          <SpeedRange bounds={speedBounds} value={speed} disabled={skeleton}
+          <SpeedRange bounds={speedBounds} value={effSpeed} disabled={skeleton}
             onCommit={v => { setSpeed(v); used('speed') }} />
         </Box>
 
@@ -501,6 +632,8 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
                     { value: 'swing', label: 'Swing%' },
                     { value: 'whiff', label: 'Whiff%' },
                     { value: 'avg', label: 'AVG' },
+                    { value: 'ev', label: 'Exit speed' },
+                    { value: 'hard', label: 'Hard-hit%' },
                   ]}
                   onChange={v => { setMetric(v as ZoneMetric); used('metric') }} />
               )}
@@ -512,7 +645,21 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
                 ]}
                 onChange={v => { setSplit(v as SplitBy); used('split') }} />
             </Box>
-            <Typography sx={{ ...SECTION_CAPTION_SX, mb: 0.75 }}>{caption}</Typography>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
+              <Typography sx={{ ...SECTION_CAPTION_SX, mb: 0, minWidth: 0 }}>{caption}</Typography>
+              {/* The keyboard's way into the chart: the first pitch thrown, then Next from there. */}
+              {view === 'dots' && (
+                <Box component="button" type="button" disabled={skeleton || ordered.length === 0}
+                  onClick={() => { setSelected(ordered[0]?.id ?? null); used('step') }}
+                  sx={{
+                    font: 'inherit', fontSize: TYPE_SCALE.caption, fontWeight: 700, color: 'text.primary', bgcolor: 'transparent',
+                    border: 'none', p: 0.5, borderRadius: 1, cursor: 'pointer', flexShrink: 0, textDecoration: 'underline',
+                    ...FOCUS_RING, '&:disabled': { color: 'text.disabled', cursor: 'default', textDecoration: 'none' },
+                  }}>
+                  First pitch ›
+                </Box>
+              )}
+            </Box>
 
             {effSplit === 'none' || skeleton ? (
               // The grid is cropped to its zones, so it is drawn narrower to stand about as tall.
@@ -558,7 +705,7 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
             )}
             {view === 'zones' && (
               <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary', textAlign: 'center', mt: 1 }}>
-                {ZONE_KEY[metric]}
+                {(leagueZones ? ZONE_KEY_LEAGUE : ZONE_KEY)[metric]}
               </Typography>
             )}
           </Box>
@@ -567,23 +714,38 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
           <Box sx={{ minWidth: 0 }}>
             {sel && (
               <PitchDetail pitch={sel} games={schedule} teams={teams} players={players} role={role}
-                onClose={() => setSelected(null)} onNavigate={onNavigate} />
+                onClose={() => setSelected(null)} onNavigate={onNavigate} step={step} scrollIntoView={phone} />
             )}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
               <Typography component="h2" sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary' }}>
-                {multi ? (role === 'pitcher' ? 'By pitcher' : 'By batter') : 'By pitch type'}
+                {byPlayer ? (role === 'pitcher' ? 'By pitcher' : 'By batter') : 'By pitch type'}
               </Typography>
               <InfoDot label="About the columns" text={[
                 "Zone%: located pitches inside the batter's own strike zone, any part of the ball. Swing%: swings per pitch. Chase%: swings at pitches outside the zone.",
                 "Each batter's zone runs from the knee to midway up the torso by their height (5'6\" where it is not known). Pitches are drawn relative to it, on one box.",
-                'Whiff%: misses per swing. CSW%: called strikes and whiffs per pitch.',
+                'Whiff%: misses per swing. CSW%: called strikes and whiffs per pitch. EV: average exit speed of balls in play.',
                 'AVG and SLG: on at-bats that ended on these pitches. K and BB: plate appearances they ended.',
                 "Calls are the official scorer's. Pitches with no call count toward Pitches, Velo and Zone% only.",
               ]} />
             </Box>
-            <ExplorerTable head={multi ? (role === 'pitcher' ? 'Pitcher' : 'Batter') : 'Pitch'} rows={tableRows} total={total} skeleton={skeleton} />
-            {!skeleton && chosen.length === 0 && (
+            <ExplorerTable head={byPlayer ? (role === 'pitcher' ? 'Pitcher' : 'Batter') : 'Pitch'} rows={tableRows} total={total}
+              league={league ? leagueTotal ?? 'loading' : null} skeleton={skeleton} />
+            {!skeleton && chosen.length === 0 && !team && (
               <Typography sx={{ color: 'text.secondary', fontSize: TYPE_SCALE.body, py: 2 }}>No {who} picked</Typography>
+            )}
+            {!skeleton && countMix.length > 0 && (
+              <>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 2.5, mb: 0.5 }}>
+                  <Typography component="h2" sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.secondary' }}>
+                    Pitch mix by count
+                  </Typography>
+                  <InfoDot label="About the pitch mix" text={[
+                    "Each count's pitches by type, as a share of that count's pitches. Every count, whatever the count filter.",
+                    'Pitches with no call have no count and are not here.',
+                  ]} />
+                </Box>
+                <CountMixTable rows={countMix} types={mixTypes} mode={mode} />
+              </>
             )}
           </Box>
         </Box>

@@ -88,40 +88,58 @@ const OUTER: Record<number, { pts: [number, number][]; at: [number, number] }> =
   14: { pts: [[OX, MID], [OX, OB], [0, OB], [0, ZONE_BOT], [ZONE_HALF, ZONE_BOT], [ZONE_HALF, MID]], at: [(OX + ZONE_HALF) / 2, (OB + ZONE_BOT) / 2] },
 }
 
-/** A zone's figure for a metric: the number printed, the share of the ramp it lights (0 to 1), and
- *  the count it stands on. Null value with nothing under it. */
-/** A zone's figure and the count under it, each written so it reads on its own: a rate carries its
- *  % sign and the count says what it counts ("of 20" under "50%", "3 AB" under ".333"), so two
- *  bare numbers stacked in a box never leave a reader guessing which is which. */
-export function zoneFigure(s: ExplorerSummary | undefined, metric: ZoneMetric, located: number): { text: string; t: number; n: number; under: string | null } {
-  if (!s) return { text: metric === 'pitches' ? '0%' : '—', t: 0, n: 0, under: null }
+/** A zone's figure for a metric, as printed, and the share of the ramp it lights (0 to 1). Speeds
+ *  are written by `speed` in the reader's units. Null text with nothing under it. */
+function metricFigure(s: ExplorerSummary | undefined, metric: ZoneMetric, located: number, speed: (mph: number) => string): { text: string; t: number } {
+  const rate = (v: number | null, top: number) => ({ text: v == null ? '—' : `${v}%`, t: v == null ? 0 : Math.min(1, v / top) })
+  if (!s) return metric === 'pitches' ? { text: '0%', t: 0 } : { text: '—', t: 0 }
   switch (metric) {
-    case 'pitches': {
-      const v = pct(s.located, located)
-      return { text: v == null ? '—' : `${v}%`, t: v == null ? 0 : Math.min(1, v / 25), n: s.located, under: null }
-    }
-    case 'swing': {
-      const v = pct(s.swings, s.called)
-      return { text: v == null ? '—' : `${v}%`, t: (v ?? 0) / 100, n: s.called, under: s.called > 0 ? `of ${s.called}` : null }
-    }
-    case 'whiff': {
-      const v = pct(s.whiffs, s.swings)
-      return { text: v == null ? '—' : `${v}%`, t: Math.min(1, (v ?? 0) / 60), n: s.swings, under: s.swings > 0 ? `of ${s.swings}` : null }
-    }
-    case 'avg': {
-      if (s.ab === 0) return { text: '—', t: 0, n: 0, under: null }
-      const v = s.h / s.ab
-      return { text: fmtRate(v), t: Math.min(1, v / 0.6), n: s.ab, under: `${s.ab} AB` }
+    case 'pitches': return rate(pct(s.located, located), 25)
+    case 'swing': return rate(pct(s.swings, s.called), 100)
+    case 'whiff': return rate(pct(s.whiffs, s.swings), 60)
+    case 'hard': return rate(pct(s.hard, s.exits), 60)
+    case 'avg': return s.ab === 0 ? { text: '—', t: 0 } : { text: fmtRate(s.h / s.ab), t: Math.min(1, s.h / s.ab / 0.6) }
+    case 'ev': {
+      if (s.exits === 0) return { text: '—', t: 0 }
+      const v = s.exitSum / s.exits
+      return { text: speed(v), t: Math.max(0, Math.min(1, (v - 45) / 40)) }
     }
   }
 }
 
+/** A zone's figure and the line under it, each written so it reads on its own: a rate carries its
+ *  % sign and the count says what it counts ("of 20" under "50%", "3 AB" under ".333"), so two
+ *  bare numbers stacked in a box never leave a reader guessing which is which. With the league's
+ *  zone beside it, the line under is the league's figure instead ("lg 42%"). */
+export function zoneFigure(s: ExplorerSummary | undefined, metric: ZoneMetric, located: number,
+  opts: { speed?: (mph: number) => string; league?: { s: ExplorerSummary | undefined; located: number } } = {},
+): { text: string; t: number; under: string | null } {
+  const speed = opts.speed ?? (v => v.toFixed(1))
+  const f = metricFigure(s, metric, located, speed)
+  if (opts.league) {
+    const lg = metricFigure(opts.league.s, metric, opts.league.located, speed)
+    return { ...f, under: lg.text === '—' ? null : `lg ${lg.text}` }
+  }
+  if (!s) return { ...f, under: null }
+  const under = metric === 'swing' ? (s.called > 0 ? `of ${s.called}` : null)
+    : metric === 'whiff' ? (s.swings > 0 ? `of ${s.swings}` : null)
+      : metric === 'hard' ? (s.exits > 0 ? `of ${s.exits}` : null)
+        : metric === 'ev' ? (s.exits > 0 ? `${s.exits} in play` : null)
+          : metric === 'avg' ? (s.ab > 0 ? `${s.ab} AB` : null)
+            : null
+  return { ...f, under }
+}
+
 /** The thirteen zones, each shaded by its figure on one ramp from the surface to `accent`. The
  *  count each rate stands on is printed under it: a zone that saw three swings reads "of 3". */
-export function ZoneGrid({ zones, metric, located, accent, label, small = false }: {
+export function ZoneGrid({ zones, metric, located, accent, label, small = false, speed, league }: {
   zones: Map<number, ExplorerSummary>
   metric: ZoneMetric
   located: number
+  /** A speed in the reader's units, for the exit-speed figure. */
+  speed?: (mph: number) => string
+  /** The league's zones under the same filters: its figure is printed under each zone's. */
+  league?: { zones: Map<number, ExplorerSummary>; located: number } | null
   accent: string
   label: string
   small?: boolean
@@ -137,7 +155,9 @@ export function ZoneGrid({ zones, metric, located, accent, label, small = false 
   // tabular digits are about 0.62 of the font size wide; the cell keeps a little air either side.
   const fit = (text: string, base: number) => Math.min(base, (w * 0.88) / (text.length * 0.62))
   const figure = (z: number, x: number, y: number) => {
-    const f = zoneFigure(zones.get(z), metric, located)
+    const f = zoneFigure(zones.get(z), metric, located, {
+      speed, league: league ? { s: league.zones.get(z), located: league.located } : undefined,
+    })
     const c = cellOf(f.t)
     const big = fit(f.text, fs)
     return { f, c, text: (

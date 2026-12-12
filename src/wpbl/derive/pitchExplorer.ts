@@ -18,7 +18,8 @@ import { classifyPa, type PaOutcome } from './matchups'
 import { estimatePitchTypes } from '../pitchEstimate'
 import { normType, TYPE_ORDER } from '../pitchPalette'
 import { ZONE_HALF, ZONE_BOT, ZONE_TOP, toZoneHeight } from '../zoneGeometry'
-import type { WpblGamePlay, WpblPlayer } from '../types'
+import { WPBL_HARD_HIT_MPH } from '../tracking'
+import type { WpblGame, WpblGamePlay, WpblPlayer } from '../types'
 import type { PitchKind } from '../../league/types'
 
 /** One tracked pitch as the explorer's fetch returns it (api/tracking.ts, `WpblExplorerPitchRow`). */
@@ -39,6 +40,9 @@ export interface ExplorerRow {
   launch_angle: number | null
   play_sequence: number | null
   pitch_index: number | null
+  occurred_at?: string | null
+  /** TrackMan's half-inning, for a pitch with no play. */
+  half?: 'top' | 'bottom' | null
 }
 
 export type ExplorerPlay = Pick<WpblGamePlay,
@@ -79,6 +83,10 @@ export interface ExplorerPitch {
   /** The count the pitch was thrown in. Null with no call. */
   balls: number | null
   strikes: number | null
+  /** When TrackMan saw it, ISO; the order of `chronological`. */
+  at: string | null
+  /** Its place in the play's pitch sequence, from 1. */
+  pitchIndex: number | null
   /** This pitch ended the plate appearance. */
   final: boolean
   /** On a final pitch, what the plate appearance came to (classifyPa), and its event. */
@@ -191,12 +199,14 @@ export function explorerPitches(
       call,
       balls: count?.balls ?? null,
       strikes: count?.strikes ?? null,
+      at: r.occurred_at ?? null,
+      pitchIndex: r.pitch_index,
       final,
       pa,
       event: final ? play?.event_type ?? null : null,
       playSequence: play ? play.sequence : null,
       inning: play?.inning ?? null,
-      half: play?.half ?? null,
+      half: play?.half ?? r.half ?? null,
       narrative: final ? play?.narrative ?? null : null,
     }
   })
@@ -360,12 +370,14 @@ export interface ExplorerSummary {
   speeds: number
   exitSum: number
   exits: number
+  /** Balls in play at WPBL_HARD_HIT_MPH or harder, of `exits`. */
+  hard: number
 }
 
 export function summarize(pitches: readonly ExplorerPitch[]): ExplorerSummary {
   const s: ExplorerSummary = {
     pitches: 0, called: 0, located: 0, inZone: 0, outCalled: 0, swings: 0, whiffs: 0, chases: 0, calledStrikes: 0,
-    pa: 0, ab: 0, h: 0, tb: 0, so: 0, bb: 0, speedSum: 0, speeds: 0, exitSum: 0, exits: 0,
+    pa: 0, ab: 0, h: 0, tb: 0, so: 0, bb: 0, speedSum: 0, speeds: 0, exitSum: 0, exits: 0, hard: 0,
   }
   for (const p of pitches) {
     s.pitches++
@@ -380,7 +392,10 @@ export function summarize(pitches: readonly ExplorerPitch[]): ExplorerSummary {
     if (p.call === 'swinging') s.whiffs++
     if (p.call === 'called') s.calledStrikes++
     if (located && !zone) { s.outCalled++; if (swing) s.chases++ }
-    if (p.call === 'inplay' && p.exitSpeed != null) { s.exitSum += p.exitSpeed; s.exits++ }
+    if (p.call === 'inplay' && p.exitSpeed != null) {
+      s.exitSum += p.exitSpeed; s.exits++
+      if (p.exitSpeed >= WPBL_HARD_HIT_MPH) s.hard++
+    }
     if (p.final && p.pa) {
       s.pa++; s.ab += p.pa.ab; s.h += p.pa.h; s.so += p.pa.so; s.bb += p.pa.bb
       s.tb += totalBases(p)
@@ -425,4 +440,51 @@ export function zoneSummaries(pitches: readonly ExplorerPitch[]): Map<number, Ex
     g.push(p); groups.set(z, g)
   }
   return new Map([...groups].map(([z, ps]) => [z, summarize(ps)]))
+}
+
+// ─── Order, teams and counts ──────────────────────────────────────────────────
+
+/** Pitches in the order they were thrown: TrackMan's clock, then the game, play and pitch for the
+ *  few with no time. Stepping through a view goes in this order. */
+export function chronological(pitches: readonly ExplorerPitch[]): ExplorerPitch[] {
+  return [...pitches].sort((a, b) =>
+    (a.at && b.at ? a.at.localeCompare(b.at) : 0)
+    || a.game_id.localeCompare(b.game_id)
+    || (a.playSequence ?? 0) - (b.playSequence ?? 0)
+    || (a.pitchIndex ?? 0) - (b.pitchIndex ?? 0)
+    || a.id.localeCompare(b.id))
+}
+
+/** The team on the mound for a pitch: the home team pitches the top of an inning. A pitch whose
+ *  half or game is unknown has none, and stays out of a team's view rather than guessing. */
+export function pitchingTeamOf(p: Pick<ExplorerPitch, 'game_id' | 'half'>, gameById: ReadonlyMap<string, Pick<WpblGame, 'home_team_id' | 'away_team_id'>>): string | null {
+  const g = gameById.get(p.game_id)
+  if (!g || (p.half !== 'top' && p.half !== 'bottom')) return null
+  return p.half === 'top' ? g.home_team_id : g.away_team_id
+}
+
+/** The batting team, the other side of `pitchingTeamOf`. */
+export function battingTeamOf(p: Pick<ExplorerPitch, 'game_id' | 'half'>, gameById: ReadonlyMap<string, Pick<WpblGame, 'home_team_id' | 'away_team_id'>>): string | null {
+  const g = gameById.get(p.game_id)
+  if (!g || (p.half !== 'top' && p.half !== 'bottom')) return null
+  return p.half === 'top' ? g.away_team_id : g.home_team_id
+}
+
+/** Every count a pitch can be thrown in, in the order a broadcast reads them. */
+export const ALL_COUNTS: readonly string[] = ['0-0', '1-0', '0-1', '2-0', '1-1', '0-2', '3-0', '2-1', '1-2', '3-1', '2-2', '3-2']
+
+/** The pitch mix in each count: how many pitches, and how many of each type. Counts nobody threw
+ *  in are left out. Pitches with no call have no count and are not in it. */
+export function mixByCount(pitches: readonly ExplorerPitch[]): { count: string; n: number; byType: Map<string, number> }[] {
+  const m = new Map<string, Map<string, number>>()
+  for (const p of pitches) {
+    if (p.balls == null || p.strikes == null) continue
+    const k = `${p.balls}-${p.strikes}`
+    const t = m.get(k) ?? new Map<string, number>()
+    t.set(p.type, (t.get(p.type) ?? 0) + 1); m.set(k, t)
+  }
+  return ALL_COUNTS.filter(c => m.has(c)).map(c => {
+    const byType = m.get(c)!
+    return { count: c, n: [...byType.values()].reduce((a, b) => a + b, 0), byType }
+  })
 }
