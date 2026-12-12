@@ -17,7 +17,7 @@ import { PITCH_CODES } from '../league'
 import { classifyPa, type PaOutcome } from './matchups'
 import { estimatePitchTypes } from '../pitchEstimate'
 import { normType, TYPE_ORDER } from '../pitchPalette'
-import { ZONE_HALF, ZONE_BOT, ZONE_TOP } from '../zoneGeometry'
+import { ZONE_HALF, ZONE_BOT, ZONE_TOP, toZoneHeight } from '../zoneGeometry'
 import type { WpblGamePlay, WpblPlayer } from '../types'
 import type { PitchKind } from '../../league/types'
 
@@ -44,7 +44,7 @@ export interface ExplorerRow {
 export type ExplorerPlay = Pick<WpblGamePlay,
   'game_id' | 'sequence' | 'inning' | 'half' | 'batter_id' | 'pitcher_id' | 'event_type' | 'narrative' | 'pitch_sequence'>
 
-export type ExplorerPlayer = Pick<WpblPlayer, 'id' | 'bats' | 'throws'> & Partial<Pick<WpblPlayer, 'api_id' | 'api_ids'>>
+export type ExplorerPlayer = Pick<WpblPlayer, 'id' | 'bats' | 'throws'> & Partial<Pick<WpblPlayer, 'api_id' | 'api_ids' | 'height_in'>>
 
 export type Hand = 'L' | 'R'
 
@@ -68,7 +68,10 @@ export interface ExplorerPitch {
   vbreak: number | null
   extension: number | null
   side: number | null
+  /** The height on the drawn box (zoneGeometry's `toZoneHeight`): moved from the batter's own zone,
+   *  so every zone test and every chart reads it against the one box. `plateHeight` is the radar's. */
   height: number | null
+  plateHeight: number | null
   exitSpeed: number | null
   launchAngle: number | null
   /** The scorer's call, or null for a pitch the linker could not place. */
@@ -181,7 +184,8 @@ export function explorerPitches(
       vbreak: r.vbreak,
       extension: r.extension,
       side: r.side,
-      height: r.height,
+      height: r.height == null ? null : toZoneHeight(r.height, batter?.height_in),
+      plateHeight: r.height,
       exitSpeed: r.exit_speed,
       launchAngle: r.launch_angle,
       call,
@@ -308,8 +312,10 @@ export function resultKey(p: Pick<ExplorerPitch, 'call' | 'pa'>): ResultKey {
   }
 }
 
-// ─── The rulebook box and the zones around it ─────────────────────────────────
+// ─── The batter's zone and the zones around it ────────────────────────────────
 
+/** Inside the batter's own zone, any part of the ball. Takes a pitch's `height`, which is already
+ *  on the drawn box, so the one box answers for every batter. */
 export const inZone = (side: number, height: number) =>
   Math.abs(side) <= ZONE_HALF && height >= ZONE_BOT && height <= ZONE_TOP
 

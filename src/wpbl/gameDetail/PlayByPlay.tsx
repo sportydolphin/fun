@@ -58,8 +58,10 @@ const PITCH_CODES: Record<string, { label: string; light: string; dark: string }
  *  the surface alone sits barely lighter than what is behind it. */
 const PITCH_TIP = { bg: '#2a2e35', ink: '#ffffff', muted: '#b4b9c2', edge: '#6b7280' }
 
-function PitchSequence({ seq, calledThirdStrike, tracked }: {
+function PitchSequence({ seq, calledThirdStrike, tracked, heightIn }: {
   seq: string
+  /** The batter's height, for their own zone on the at-bat's plot. */
+  heightIn?: number | null
   /** Whether the last pitch was a called third strike, which is the one pitch that earns the
    *  scorekeeper's backwards K. See endsInCalledThirdStrike. */
   calledThirdStrike?: boolean
@@ -92,7 +94,7 @@ function PitchSequence({ seq, calledThirdStrike, tracked }: {
       {located.length > 0 && (
         <Box sx={{ mt: 0.75 }}>
           <PitchZone pitches={located} label={`Pitch locations, catcher's view: ${located.length} of ${pitches.length}`}
-            surface={PITCH_TIP.bg} />
+            surface={PITCH_TIP.bg} heightIn={heightIn} />
         </Box>
       )}
     </Box>
@@ -764,6 +766,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                             seq={p.pitch_sequence}
                             calledThirdStrike={endsInCalledThirdStrike(p.narrative, p.pitch_sequence)}
                             tracked={tracked?.get(p.sequence)}
+                            heightIn={p.batter_id ? names.get(p.batter_id)?.height_in : null}
                           />
                         )}
                       </Box>

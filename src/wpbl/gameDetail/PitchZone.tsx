@@ -1,6 +1,6 @@
 import { Box } from '@mui/material'
 import { chromePx } from '../ui'
-import { ZONE_HALF, ZONE_BOT, ZONE_TOP, PLATE_HALF } from '../zoneGeometry'
+import { PLATE_HALF, strikeZone } from '../zoneGeometry'
 
 /** One pitch to draw: where it crossed the plate, its number in the at-bat, its call's color (a
  *  light tint: the numeral on it is dark). */
@@ -25,8 +25,14 @@ export interface ZonePitch { n: number; side: number; height: number; color: str
 const MARGIN = 0.55
 const REACH = { side: 4, low: -1, high: 6.5 }
 const NUMERAL = '#111317'
-export function PitchZone({ pitches, label, surface }: { pitches: ZonePitch[]; label: string; surface: string }) {
+export function PitchZone({ pitches, label, surface, heightIn }: {
+  pitches: ZonePitch[]; label: string; surface: string
+  /** The batter's height in inches: the box drawn is this batter's own zone (zoneGeometry.ts), and
+   *  the pitches stay at the heights the radar read. Null draws a 5'6" batter's. */
+  heightIn?: number | null
+}) {
   const r = 0.3
+  const { half: ZONE_HALF, bottom: ZONE_BOT, top: ZONE_TOP } = strikeZone(heightIn)
   const shown = pitches.filter(p => Math.abs(p.side) <= REACH.side && p.height >= REACH.low && p.height <= REACH.high)
   const x0 = Math.min(-ZONE_HALF - MARGIN, ...shown.map(p => p.side - r))
   const x1 = Math.max(ZONE_HALF + MARGIN, ...shown.map(p => p.side + r))
