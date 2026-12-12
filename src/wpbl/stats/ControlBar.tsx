@@ -279,7 +279,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
 
             ONLY WHERE IT DOES SOMETHING, and only once a postseason game has actually
             finished. Every board whose slice is 'pick' in BOARD_CONTROLS filters what it counts
-            through `scopedLines` or the same rule; the rest (Run value, Draft, Tracked, and Overall
+            through `scopedLines` or the same rule; the rest (Run value, Draft, and Overall
             anywhere) count one fixed slice, and the bar names it instead of offering chips that
             would silently do nothing.
 

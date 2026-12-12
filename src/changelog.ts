@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.354.0',
+    date:    '2026-12-11',
+    changes: [
+      {
+        short: 'Tracked: playoffs',
+        full:  'The Tracked board takes the Regular season, Playoffs and Both filter. The radar covered all 10 playoff games of 2026.',
+      },
+    ],
+  },
+  {
     version: '1.353.0',
     date:    '2026-12-11',
     changes: [

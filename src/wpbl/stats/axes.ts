@@ -199,8 +199,8 @@ export const BOARD_CONTROLS: Record<BoardKey, BoardControls> = {
   // Expected rates come from every game whatever the slice; the slice picks which takes are summed
   // (derive/umpires.ts).
   umpires: { sides: [], sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
-  // A handful of games with radar, all of them regular season.
-  tracked: { sides: BALL, sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
+  // The radar covered the playoffs too (10 games in 2026), each slice its own board.
+  tracked: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
 }
 export const boardKey = (source: Source, mode: Mode = 'players'): BoardKey => (source === 'season' ? mode : source)
 /** The board's names as the tab rows draw them, for the hints that list them. */

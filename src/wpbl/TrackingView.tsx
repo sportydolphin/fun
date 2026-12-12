@@ -13,7 +13,7 @@ import type { WpblTrackPitchType } from './types'
 import { PillGroup } from './ui'
 import { seasonClubs, withSeasonClubs } from './stats'
 import type { WpblBattingLine } from './types'
-import { countsInStandings, seasonOf, type WpblDatedSeasonGame } from './season'
+import { scopedGames, seasonOf, type SeasonScope, type WpblDatedSeasonGame } from './season'
 import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall, PitchTypeRow } from './tracking'
 
 type TrackingRows = {
@@ -83,7 +83,7 @@ function EmptyState({ title }: { title: string }) {
   )
 }
 
-export default function WpblTrackingView({ side, games, onOpenPlayer }: {
+export default function WpblTrackingView({ side, games, scope = 'regular', onOpenPlayer }: {
   teams?: WpblTeam[]
   /** The schedule, so the boards below can be season boards. Required by `aggregateTracking`
    *  for the reason season.ts gives: a tracking row cannot say which game it belongs to. */
@@ -92,6 +92,8 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
   // to keep its own Hitting/Pitching SegNav, so a reader who had already chosen a side one
   // level up was asked the same question again the moment they got here.
   side: 'hitting' | 'pitching'
+  /** The Stats bar's slice: the regular season, the playoffs, or both. */
+  scope?: SeasonScope
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
   // The year on screen. The board is read one season at a time (null, before the schedule has
@@ -131,9 +133,9 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
         batters: cut(rows.track.batters), highlights: cut(rows.track.highlights),
         pitchTypes: cut(pitchTypes ?? []),
       }
-      return aggregateTracking(track, players, pitching, games)
+      return aggregateTracking(track, players, pitching, games, scope)
     },
-    [rows, games, cut, pitchTypes])
+    [rows, games, cut, pitchTypes, scope])
   // The player page is about now, so a click hands it the roster's own record, not the relabeled one.
   const rosterById = useMemo(() => new Map((rows?.players ?? []).map(p => [p.id, p])), [rows])
   const openPlayer = useCallback((p: WpblPlayer) => onOpenPlayer(rosterById.get(p.id) ?? p), [onOpenPlayer, rosterById])
@@ -160,11 +162,11 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
     return () => { cancelled = true }
   }, [season])
 
-  // The season's regular-season finals, to say whether the radar covered all of them. 2026's was
-  // two games until Dec 8 and all 30 after, so the note above the board cannot be written once.
-  const finals = useMemo(() => season == null ? null : games.filter(g =>
-    g.status === 'final' && countsInStandings(g) && g.game_date != null && seasonOf({ game_date: g.game_date }) === season).length,
-  [games, season])
+  // The slice's finals, to say whether the radar covered all of them. 2026's was two games until
+  // Dec 8 and all 30 after, so the note above the board cannot be written once.
+  const finals = useMemo(() => season == null ? null : scopedGames(games, scope).filter(g =>
+    g.status === 'final' && g.game_date != null && seasonOf({ game_date: g.game_date }) === season).length,
+  [games, season, scope])
 
   const accent = WPBL_ACCENT
   // Text in the accent takes its foreground step: the raw accent is 2.4:1 on the light page, which
@@ -227,7 +229,7 @@ export default function WpblTrackingView({ side, games, onOpenPlayer }: {
         </Typography>
         <InfoDot text={[
           whole
-            ? "Tracking from the league's in-park radar, for every regular-season game."
+            ? `Tracking from the league's in-park radar, for every ${scope === 'postseason' ? 'playoff' : scope === 'all' ? '' : 'regular-season '}game.`
             : "Tracking from the league's in-park radar, for the games the league has published so far.",
           'Readings that look like tracking errors are left out.',
         ]} />

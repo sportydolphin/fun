@@ -98,6 +98,11 @@ describe('the TrackMan boards and the postseason', () => {
     const board = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF)
     expect(board.pitchCount).toBe(3)
     expect(board.fastestPitches[0].velo).toBe(68)
+    // The playoffs are their own board when the slice asks for them, and both together when it asks for all.
+    const post = aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF, 'postseason')
+    expect(post.pitchCount).toBe(1)
+    expect(post.fastestPitches[0].velo).toBe(95)
+    expect(aggregateTracking(views(rows), [blunt], NO_PITCHING, PLAYOFF, 'all').pitchCount).toBe(4)
     expect(board.veloLeaders[0].maxVelo).toBe(68)
     expect(board.gameCount).toBe(1)
   })

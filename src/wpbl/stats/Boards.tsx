@@ -133,7 +133,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
 }) {
   return source === 'tracked' ? (
     <Suspense fallback={<SubViewFallback />}>
-      <WpblTrackingView side={boardSide} games={games} onOpenPlayer={onOpenPlayer} />
+      <WpblTrackingView side={boardSide} games={games} scope={scope} onOpenPlayer={onOpenPlayer} />
     </Suspense>
   ) : (!linesIn && (source === 'bests' || source === 'find' || source === 'draft' || source === 'runs'))
     || (source === 'find' && side === 'fielding' && fielding == null) ? (
