@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.355.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Tracked: expected stats',
+        full:  "The Tracked board prices every tracked ball in play by its exit velocity and launch angle, from the league's own balls hit like it. New on Hitting: xwOBA, wOBA − xwOBA, the highest-xBA outs and the lowest-xBA hits. On Pitching: xwOBA against and wOBA − xwOBA against.",
+      },
+    ],
+  },
+  {
     version: '1.354.0',
     date:    '2026-12-11',
     changes: [

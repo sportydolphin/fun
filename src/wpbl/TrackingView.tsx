@@ -4,6 +4,8 @@ import { Box, Typography, CircularProgress } from '@mui/material'
 import {
   fetchWpblTrackingBoard, fetchWpblAllPlayers, fetchWpblAllLines,
   getCachedWpblTrackingBoard, getCachedWpblAllPlayers, getCachedWpblAllLines, wpblTrackingCacheAgeMs,
+  fetchWpblPricedBalls, getCachedWpblPricedBalls, getCachedWpblPlayLog, fetchWpblRunEnvironment, getCachedWpblRunEnvironment,
+  type WpblPricedBallRow,
 } from './api'
 import { aggregateTracking, hardHitText } from './tracking'
 import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes, fetchWpblPitchPlaces, fetchWpblPlayLog } from './api'
@@ -13,7 +15,14 @@ import type { WpblTrackPitchType } from './types'
 import { PillGroup } from './ui'
 import { seasonClubs, withSeasonClubs } from './stats'
 import type { WpblBattingLine } from './types'
-import { scopedGames, seasonOf, type SeasonScope, type WpblDatedSeasonGame } from './season'
+import { scopedGames, scopedLines, seasonOf, countsInStandings, type SeasonScope } from './season'
+import { expectedStats, fitContactModel, joinBalls } from './derive/expectedStats'
+import { wobaWeights } from './derive/linearWeights'
+import { buildRunExpectancy, playRunValues } from './derive/runExpectancy'
+import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
+import { trackedMinBalls } from './tracking'
+import type { WpblLogPlay } from './api/plays'
+import ExpectedCards from './ExpectedCards'
 import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall, PitchTypeRow } from './tracking'
 
 type TrackingRows = {
@@ -21,13 +30,20 @@ type TrackingRows = {
   players: Parameters<typeof aggregateTracking>[1]
   pitching: Parameters<typeof aggregateTracking>[2]
   batting: WpblBattingLine[]
+  /** For the expected stats: every season's play log and priced balls (expectedStats.ts says why
+   *  every season), and the stored run environment for the wOBA weights. Read with the board, so
+   *  the cards are there when it draws rather than arriving under the reader. Empty on a failed read,
+   *  which leaves the cards out and the board as it was. */
+  plays: WpblLogPlay[]
+  priced: WpblPricedBallRow[]
+  env: WpblRunEnvironment | null
 }
 import { WPBL_ACCENT, wpblAccentFg } from './constants'
 import { useDark } from '../ui/useDark'
 import { SectionCard, LeaderRow, leaderPlaces } from './ui'
 import { useUnits } from '../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../lib/units'
-import type { WpblTeam, WpblPlayer } from './types'
+import type { WpblTeam, WpblPlayer, WpblGame } from './types'
 import { typePx } from '../ui/scale'
 import { InfoDot } from '../ui/InfoDot'
 import { useWpblSeason } from './SeasonContext'
@@ -87,7 +103,7 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   teams?: WpblTeam[]
   /** The schedule, so the boards below can be season boards. Required by `aggregateTracking`
    *  for the reason season.ts gives: a tracking row cannot say which game it belongs to. */
-  games: WpblDatedSeasonGame[]
+  games: WpblGame[]
   // Which half of the game to show. Owned by the Stats bar above, not by this view: it used
   // to keep its own Hitting/Pitching SegNav, so a reader who had already chosen a side one
   // level up was asked the same question again the moment they got here.
@@ -109,7 +125,10 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   // grew later never reached it.
   const [rows, setRows] = useState<TrackingRows | null>(() => {
     const tr = getCachedWpblTrackingBoard(season), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
-    return tr && pl && ln ? { track: tr, players: pl, pitching: ln.pitching, batting: ln.batting } : null
+    const plays = getCachedWpblPlayLog(null), priced = getCachedWpblPricedBalls()
+    return tr && pl && ln && plays && priced
+      ? { track: tr, players: pl, pitching: ln.pitching, batting: ln.batting, plays, priced, env: getCachedWpblRunEnvironment() }
+      : null
   })
   // The league's pitch types, read apart from the board (only this side draws them) and merged into
   // it once they land, so the board draws first and the table joins it.
@@ -119,28 +138,30 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
     fetchWpblTrackingPitchTypes(season).then(r => { if (!cancelled) setPitchTypes(r) })
     return () => { cancelled = true }
   }, [season])
+  // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
+  // roster's, which is where they are now and moves in the offseason.
+  const seasonPlayers = useMemo(() => (rows
+    ? withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), cut(rows.pitching), rows.players)) : []),
+  [rows, cut])
   // Cut to the year on screen first: the lines are every season's, and the board is when the
   // schedule had not yet said which season is on screen.
   const board = useMemo<TrackingBoard | null>(
     () => {
       if (!rows) return null
       const pitching = cut(rows.pitching)
-      // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
-      // roster's, which is where they are now and moves in the offseason.
-      const players = withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), pitching, rows.players))
       const track = {
         games: cut(rows.track.games), pitchers: cut(rows.track.pitchers),
         batters: cut(rows.track.batters), highlights: cut(rows.track.highlights),
         pitchTypes: cut(pitchTypes ?? []),
       }
-      return aggregateTracking(track, players, pitching, games, scope)
+      return aggregateTracking(track, seasonPlayers, pitching, games, scope)
     },
-    [rows, games, cut, pitchTypes, scope])
+    [rows, games, cut, pitchTypes, scope, seasonPlayers])
   // The player page is about now, so a click hands it the roster's own record, not the relabeled one.
   const rosterById = useMemo(() => new Map((rows?.players ?? []).map(p => [p.id, p])), [rows])
   const openPlayer = useCallback((p: WpblPlayer) => onOpenPlayer(rosterById.get(p.id) ?? p), [onOpenPlayer, rosterById])
-  const [loading, setLoading] = useState(
-    () => !(getCachedWpblTrackingBoard(season) && getCachedWpblAllPlayers() && getCachedWpblAllLines()))
+  const [loading, setLoading] = useState(() => !(getCachedWpblTrackingBoard(season) && getCachedWpblAllPlayers()
+    && getCachedWpblAllLines() && getCachedWpblPlayLog(null) && getCachedWpblPricedBalls()))
 
   // Revalidate on mount and on a change of season, but skip the round trip when the cache is
   // still fresh. Tracking is a slow, manually-published league batch (it barely moves within a
@@ -149,13 +170,19 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   useEffect(() => {
     const TRACK_STALE_MS = 60_000
     const held = getCachedWpblTrackingBoard(season), pl = getCachedWpblAllPlayers(), ln = getCachedWpblAllLines()
-    if (held && pl && ln) setRows({ track: held, players: pl, pitching: ln.pitching, batting: ln.batting })
-    if (wpblTrackingCacheAgeMs(season) < TRACK_STALE_MS) return
+    const heldPlays = getCachedWpblPlayLog(null), heldPriced = getCachedWpblPricedBalls()
+    if (held && pl && ln && heldPlays && heldPriced) {
+      setRows({ track: held, players: pl, pitching: ln.pitching, batting: ln.batting, plays: heldPlays, priced: heldPriced, env: getCachedWpblRunEnvironment() })
+    }
+    if (wpblTrackingCacheAgeMs(season) < TRACK_STALE_MS && heldPlays && heldPriced) return
     let cancelled = false
-    Promise.all([fetchWpblTrackingBoard(season), fetchWpblAllPlayers(), fetchWpblAllLines()])
-      .then(([track, players, lines]) => {
+    Promise.all([
+      fetchWpblTrackingBoard(season), fetchWpblAllPlayers(), fetchWpblAllLines(),
+      fetchWpblPlayLog(null).catch(() => []), fetchWpblPricedBalls().catch(() => []), fetchWpblRunEnvironment().catch(() => null),
+    ])
+      .then(([track, players, lines, plays, priced, env]) => {
         if (cancelled) return
-        setRows({ track, players, pitching: lines.pitching, batting: lines.batting })
+        setRows({ track, players, pitching: lines.pitching, batting: lines.batting, plays, priced, env })
         setLoading(false)
       })
       .catch(() => { if (!cancelled) setLoading(false) })
@@ -167,6 +194,36 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   const finals = useMemo(() => season == null ? null : scopedGames(games, scope).filter(g =>
     g.status === 'final' && g.game_date != null && seasonOf({ game_date: g.game_date }) === season).length,
   [games, season, scope])
+
+  // ── Expected stats (derive/expectedStats.ts). The model is fit once to every ball the league has
+  //    tracked, both kinds of game, so a slice is priced by the same contact; the slice only picks
+  //    which plate appearances are summed. ──
+  const expected = useMemo(() => {
+    if (!rows || rows.plays.length === 0 || rows.priced.length === 0) return null
+    const joined = joinBalls(rows.plays, rows.priced)
+    const keys = [...joined.keys()]
+    const index = new Map(keys.map((k, i) => [k, i]))
+    const model = fitContactModel(keys.map(k => { const j = joined.get(k)!; return { exit: j.ball.exit, launch: j.ball.launch, result: j.result } }))
+    return { joined, index, model }
+  }, [rows])
+  const xstats = useMemo(() => {
+    if (!expected || !rows) return null
+    const seasonPlays = cut(rows.plays)
+    // The wOBA weights the Players board uses: the stored table while it is current for this season,
+    // else priced from the season's own regular-season plays, the same rule as StatsView's.
+    const seasonGames = season == null ? games : games.filter(g => g.game_date != null && seasonOf({ game_date: g.game_date }) === season)
+    const byId = new Map(seasonGames.map(g => [g.id, g]))
+    const regular = seasonPlays.filter(p => { const g = byId.get(p.game_id); return g ? countsInStandings(g) : true })
+    const w = runEnvironmentCurrent(rows.env, seasonGames) && rows.env
+      ? rows.env.woba_weights
+      : wobaWeights(playRunValues(regular, seasonGames, buildRunExpectancy(regular, seasonGames)))
+    if (!w) return null
+    return expectedStats(scopedLines(seasonPlays, games, scope), expected.joined, expected.model, w, k => expected.index.get(k))
+  }, [expected, rows, cut, games, season, scope])
+  const outcomeOf = useCallback((b: { game_id: string; sequence: number }) => {
+    const play = expected?.joined.get(`${b.game_id}:${b.sequence}`)?.play
+    return play ? ballOutcome(play as Parameters<typeof ballOutcome>[0]) : null
+  }, [expected])
 
   const accent = WPBL_ACCENT
   // Text in the accent takes its foreground step: the raw accent is 2.4:1 on the light page, which
@@ -275,6 +332,11 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
               ))}
             </SectionCard>
           )}
+
+          {xstats && (
+            <ExpectedCards side="pitching" stats={xstats} players={seasonPlayers} min={trackedMinBalls(board.gameCount)}
+              accent={fg} outcomeOf={outcomeOf} onOpen={openPlayer} />
+          )}
         </>
       ) : (
         <>
@@ -326,6 +388,11 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
                       sub={[outcomes.get(b.activityId) ?? b.hitType, b.exit != null ? `${fmtSpeed(b.exit, units)} ${speedUnit(units)} EV` : null].filter(Boolean).join(' · ') || undefined} />
                   ))}
                 </SectionCard>
+              )}
+
+              {xstats && (
+                <ExpectedCards side="hitting" stats={xstats} players={seasonPlayers} min={trackedMinBalls(board.gameCount)}
+                  accent={fg} outcomeOf={outcomeOf} onOpen={openPlayer} />
               )}
             </>
           )}
