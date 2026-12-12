@@ -91,7 +91,7 @@ board, and repeating them on Tracked would be two leaderboards of one number.
   the reliability script measuring every discipline rate with the board's own functions.
 - **The bar is 0.5 for these, by the owner's decision (Dec 12, 2026).** 2026 is over and was 15
   games a team: at 0.7 no batter qualified for either hitting card and one pitcher for Chase%.
-  At 0.5 (gates in `DISCIPLINE_GATES`, from the "0.5/g" column): Chase% 33 batters, Z-Contact% 32,
+  At 0.5 (gates in `DISCIPLINE_GATES`, from the "0.5/g" column, re-measured after #528's heights): Chase% 28 batters, Z-Contact% 32,
   Zone% 28 pitchers, Chase% 20. **The season's sample is what we use**: a finished season does not
   get longer, so a gate that waits for more data only hides the card.
 - **Rule for the cards:** a card draws only when at least 5 players clear its gate, so an early

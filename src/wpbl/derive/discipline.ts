@@ -198,12 +198,13 @@ export function rateOf(c: DisciplineCounts, rate: DisciplineRate): number | null
 // either hitting card and one pitcher for Chase%. A season's sample is what the league played, and
 // a board that waits for a longer one shows nothing. At 0.5 a rate is half skill and half the
 // bounces, which the gate line under each card states in its count. Measured by
-// `npm run tracking-reliability` (analysis of variance, "n 0.5"), 2026 regular season, 30 games:
+// `npm run tracking-reliability` (analysis of variance, "n 0.5"), 2026 regular season, 30 games,
+// after RetroWPBL's heights gave 55 more batters their own zone (#528):
 //
-//   Hitting Chase%       0.50 at 82 pitches out of the zone  → 2.7 a game   (33 batters)
-//   Hitting Z-Contact%   0.50 at 30 swings in the zone       → 1.0 a game   (32 batters)
-//   Pitching Zone%       0.50 at 105 located pitches         → 3.5 a game   (28 pitchers)
-//   Pitching Chase%      0.50 at 130 pitches out of the zone → 4.3 a game   (20 pitchers)
+//   Hitting Chase%       0.50 at 87 pitches out of the zone  → 2.9 a game   (28 batters)
+//   Hitting Z-Contact%   0.50 at 29 swings in the zone       → 1.0 a game   (32 batters)
+//   Pitching Zone%       0.50 at 102 located pitches         → 3.4 a game   (28 pitchers)
+//   Pitching Chase%      0.50 at 132 pitches out of the zone → 4.4 a game   (20 pitchers)
 //
 // Re-measure after each season with the script, and move these with it, not by eye: a longer season
 // can afford the 0.7 bar ("0.7/g"). The playoff slice scales down with its 10 games, on purpose:
@@ -213,12 +214,12 @@ export interface DisciplineGate { perGame: number; floor: number }
 
 export const DISCIPLINE_GATES: Readonly<Record<'hitting' | 'pitching', Partial<Record<DisciplineRate, DisciplineGate>>>> = {
   hitting: {
-    chase: { perGame: 2.7, floor: 20 },
+    chase: { perGame: 2.9, floor: 20 },
     zoneContact: { perGame: 1, floor: 10 },
   },
   pitching: {
-    zone: { perGame: 3.5, floor: 30 },
-    chase: { perGame: 4.3, floor: 30 },
+    zone: { perGame: 3.4, floor: 30 },
+    chase: { perGame: 4.4, floor: 30 },
   },
 }
 
