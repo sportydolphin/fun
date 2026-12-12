@@ -30,7 +30,7 @@ concurrency:
 jobs:
   total:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
 
@@ -43,7 +43,7 @@ jobs:
       - name: Install dependencies
         uses: ./.github/actions/script-deps
         with:
-          packages: '@supabase/supabase-js pg esbuild'
+          packages: '@supabase/supabase-js @supabase/postgrest-js pg esbuild'
 
       - name: Total every player's season
         env:
@@ -57,4 +57,23 @@ jobs:
             npm run player-seasons -- --dry-run
           else
             npm run player-seasons
+          fi
+
+      # After the seasons and on the same schedule: the player page's Tracked strip
+      # (scripts/compute-wpbl-tracked-seasons.ts). Its inputs are the app's own reads, so it needs
+      # the anon key too. A run whose inputs did not really change only marks the rows current.
+      - name: Compute every player's tracked figures
+        if: always()
+        env:
+          SUPABASE_URL:              ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          VITE_SUPABASE_URL:         ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY:    ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          DRY_RUN:                   ${{ inputs.dry_run }}
+          FORCE:                     ${{ inputs.force }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            npm run tracked-seasons -- --dry-run
+          else
+            npm run tracked-seasons
           fi

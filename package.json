@@ -83,7 +83,8 @@
     "expected-check": "node scripts/run-ts.mjs --env scripts/check-wpbl-expected.ts",
     "check-answers": "node scripts/check-search-answers.mjs",
     "search-score": "node --env-file-if-exists=.env scripts/search-score.mjs",
-    "stuff-check": "node scripts/run-ts.mjs --env scripts/check-wpbl-stuff.ts"
+    "stuff-check": "node scripts/run-ts.mjs --env scripts/check-wpbl-stuff.ts",
+    "tracked-seasons": "node scripts/run-ts.mjs --env scripts/compute-wpbl-tracked-seasons.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

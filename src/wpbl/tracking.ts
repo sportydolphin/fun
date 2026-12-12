@@ -204,6 +204,9 @@ export function aggregateTracking(
   pitching: WpblPitchingLine[],
   games: WpblSeasonGame[],
   scope: SeasonScope = 'regular',
+  /** Every player's average, below the gates too: the stored tracked seasons print a figure for a
+   *  player who does not qualify (derive/trackedSeason.ts). The board never asks for it. */
+  { ungated = false }: { ungated?: boolean } = {},
 ): TrackingBoard {
   // The Stats bar's slice. The postseason is its own board, never folded in unasked: the same
   // rule as every season total, and `scopedLines` fails closed on it (season.ts says why).
@@ -290,7 +293,7 @@ export function aggregateTracking(
   const gameCount = tracked.filter(g => g.pitches > 0 || g.batted > 0).length
   const minPitches = trackedMinPitches(gameCount)
   const spinLeaders: SpinLeader[] = [...agg.entries()]
-    .filter(([, a]) => a.spins >= minPitches)
+    .filter(([, a]) => a.spins > 0 && (ungated || a.spins >= minPitches))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
       return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
@@ -300,7 +303,7 @@ export function aggregateTracking(
   // A pitcher's average over every pitch ranks one who throws more breaking balls slower for it,
   // so the velocity average is the fastball's alone, on the same floor as spin.
   const fastballLeaders: FastballLeader[] = [...agg.entries()]
-    .filter(([, a]) => a.fb >= minPitches)
+    .filter(([, a]) => a.fb > 0 && (ungated || a.fb >= minPitches))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
       return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgFb: a.fbSum / a.fb, count: a.fb }
@@ -319,7 +322,7 @@ export function aggregateTracking(
     bat.set(pid, a)
   }
   const exitLeaders: ExitLeader[] = [...bat.entries()]
-    .filter(([, a]) => a.n >= minBalls)
+    .filter(([, a]) => a.n > 0 && (ungated || a.n >= minBalls))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
       return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n, hard: a.hard }

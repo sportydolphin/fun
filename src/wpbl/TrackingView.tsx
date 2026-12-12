@@ -7,34 +7,28 @@ import {
   fetchWpblPricedBalls, getCachedWpblPricedBalls, getCachedWpblPlayLog, fetchWpblRunEnvironment, getCachedWpblRunEnvironment,
   type WpblPricedBallRow,
 } from './api'
-import { aggregateTracking, hardHitText } from './tracking'
 import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes, fetchWpblPitchPlaces, fetchWpblPlayLog } from './api'
 import { fetchWpblGamesPitches, getCachedWpblGamesPitches, type WpblExplorerPitchRow } from './api'
-import { explorerPitches } from './derive/pitchExplorer'
-import { tallyDisciplineBy } from './derive/discipline'
 import DisciplineCards from './DisciplineCards'
+import { hardHitText } from './tracking'
+import { fitExpected, trackedBoard, trackedDiscipline, trackedPitches, trackedPlayers, trackedStuff, trackedXStats } from './derive/trackedSeason'
 import StuffCard from './StuffCard'
-import { stuffByPitchType } from './derive/stuff'
 import { ballOutcome } from './ballOutcome'
 import { breakText, pitchTypeLabel } from './trackingReadings'
 import type { WpblTrackPitchType } from './types'
 import { PillGroup } from './ui'
-import { seasonClubs, withSeasonClubs } from './stats'
-import type { WpblBattingLine } from './types'
-import { scopedGames, scopedLines, seasonOf, countsInStandings, type SeasonScope } from './season'
-import { expectedStats, fitContactModel, joinBalls } from './derive/expectedStats'
-import { wobaWeights } from './derive/linearWeights'
-import { buildRunExpectancy, playRunValues } from './derive/runExpectancy'
-import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
+import type { WpblBattingLine, WpblPitchingLine, WpblTrackingBoardRows } from './types'
+import { scopedGames, seasonOf, type SeasonScope } from './season'
+import { type WpblRunEnvironment } from './derive/runEnvironment'
 import { trackedMinBalls } from './tracking'
 import type { WpblLogPlay } from './api/plays'
 import ExpectedCards from './ExpectedCards'
 import type { TrackingBoard, VeloLeader, SpinLeader, FastballLeader, ExitLeader, BattedBall, PitchTypeRow } from './tracking'
 
 type TrackingRows = {
-  track: Parameters<typeof aggregateTracking>[0]
-  players: Parameters<typeof aggregateTracking>[1]
-  pitching: Parameters<typeof aggregateTracking>[2]
+  track: WpblTrackingBoardRows
+  players: WpblPlayer[]
+  pitching: WpblPitchingLine[]
   batting: WpblBattingLine[]
   /** For the expected stats: every season's play log and priced balls (expectedStats.ts says why
    *  every season), and the stored run environment for the wOBA weights. Read with the board, so
@@ -146,21 +140,18 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   }, [season])
   // Each leader wears the team they threw or hit for that season (`seasonClubs`), not the
   // roster's, which is where they are now and moves in the offseason.
-  const seasonPlayers = useMemo(() => (rows
-    ? withSeasonClubs(rows.players, seasonClubs(cut(rows.batting), cut(rows.pitching), rows.players)) : []),
+  const seasonPlayers = useMemo(() => (rows ? trackedPlayers(rows.players, cut(rows.batting), cut(rows.pitching)) : []),
   [rows, cut])
   // Cut to the year on screen first: the lines are every season's, and the board is when the
   // schedule had not yet said which season is on screen.
   const board = useMemo<TrackingBoard | null>(
     () => {
       if (!rows) return null
-      const pitching = cut(rows.pitching)
       const track = {
         games: cut(rows.track.games), pitchers: cut(rows.track.pitchers),
         batters: cut(rows.track.batters), highlights: cut(rows.track.highlights),
-        pitchTypes: cut(pitchTypes ?? []),
       }
-      return aggregateTracking(track, seasonPlayers, pitching, games, scope)
+      return trackedBoard(track, cut(pitchTypes ?? []), seasonPlayers, cut(rows.pitching), games, scope)
     },
     [rows, games, cut, pitchTypes, scope, seasonPlayers])
   // The player page is about now, so a click hands it the roster's own record, not the relabeled one.
@@ -201,31 +192,12 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
     g.status === 'final' && g.game_date != null && seasonOf({ game_date: g.game_date }) === season).length,
   [games, season, scope])
 
-  // ── Expected stats (derive/expectedStats.ts). The model is fit once to every ball the league has
-  //    tracked, both kinds of game, so a slice is priced by the same contact; the slice only picks
-  //    which plate appearances are summed. ──
-  const expected = useMemo(() => {
-    if (!rows || rows.plays.length === 0 || rows.priced.length === 0) return null
-    const joined = joinBalls(rows.plays, rows.priced)
-    const keys = [...joined.keys()]
-    const index = new Map(keys.map((k, i) => [k, i]))
-    const model = fitContactModel(keys.map(k => { const j = joined.get(k)!; return { exit: j.ball.exit, launch: j.ball.launch, result: j.result } }))
-    return { joined, index, model }
-  }, [rows])
-  const xstats = useMemo(() => {
-    if (!expected || !rows) return null
-    const seasonPlays = cut(rows.plays)
-    // The wOBA weights the Players board uses: the stored table while it is current for this season,
-    // else priced from the season's own regular-season plays, the same rule as StatsView's.
-    const seasonGames = season == null ? games : games.filter(g => g.game_date != null && seasonOf({ game_date: g.game_date }) === season)
-    const byId = new Map(seasonGames.map(g => [g.id, g]))
-    const regular = seasonPlays.filter(p => { const g = byId.get(p.game_id); return g ? countsInStandings(g) : true })
-    const w = runEnvironmentCurrent(rows.env, seasonGames) && rows.env
-      ? rows.env.woba_weights
-      : wobaWeights(playRunValues(regular, seasonGames, buildRunExpectancy(regular, seasonGames)))
-    if (!w) return null
-    return expectedStats(scopedLines(seasonPlays, games, scope), expected.joined, expected.model, w, k => expected.index.get(k))
-  }, [expected, rows, cut, games, season, scope])
+  // ── Expected stats (derive/expectedStats.ts, through derive/trackedSeason.ts). The model is fit
+  //    once to every ball the league has tracked; the slice only picks which plate appearances are summed. ──
+  const expected = useMemo(() => (rows ? fitExpected(rows.plays, rows.priced) : null), [rows])
+  const xstats = useMemo(
+    () => (expected && rows ? trackedXStats(expected, cut(rows.plays), games, season, scope, rows.env) : null),
+    [expected, rows, cut, games, season, scope])
   // ── Plate discipline (derive/discipline.ts): every pitch of the season's finals, both kinds of
   //    game, read by its games so the read stays one season as the years pile up, and cut to the
   //    slice like the rest. Read after the board, which it does not hold up; the cards are the
@@ -252,23 +224,13 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
   // season's rows. Feed pitch types only, as the pitch-type table reads them.
   const seasonPitches = useMemo(() => {
     if (!rows || !pitchRows || pitchRows.key !== gamesKey || rows.plays.length === 0) return null
-    return cut(explorerPitches(pitchRows.rows, rows.plays, rows.players, { estimate: false }))
+    return cut(trackedPitches(pitchRows.rows, rows.plays, rows.players))
   }, [rows, pitchRows, gamesKey, cut])
-  const discipline = useMemo(() => {
-    if (!seasonPitches) return null
-    const pitches = scopedLines(seasonPitches, games, scope)
-    return {
-      hitting: tallyDisciplineBy(pitches, p => p.batterId),
-      pitching: tallyDisciplineBy(pitches, p => p.pitcherId),
-    }
-  }, [seasonPitches, games, scope])
-  // ── The stuff grade (derive/stuff.ts): fit to the whole season's swings, graded over the slice.
-  //    Pitching side only, so the other side never pays for the fit. ──
-  const stuff = useMemo(() => {
-    if (!seasonPitches || side !== 'pitching' || !rows) return null
-    const throws = new Map(rows.players.map(p => [p.id, p.throws]))
-    return stuffByPitchType(seasonPitches, scopedLines(seasonPitches, games, scope), id => throws.get(id))
-  }, [seasonPitches, side, rows, games, scope])
+  const discipline = useMemo(() => (seasonPitches ? trackedDiscipline(seasonPitches, games, scope) : null), [seasonPitches, games, scope])
+  // ── The stuff grade (derive/stuff.ts): pitching side only, so the other side never pays for the fit. ──
+  const stuff = useMemo(
+    () => (seasonPitches && side === 'pitching' && rows ? trackedStuff(seasonPitches, games, scope, rows.players) : null),
+    [seasonPitches, side, rows, games, scope])
 
   const outcomeOf = useCallback((b: { game_id: string; sequence: number }) => {
     const play = expected?.joined.get(`${b.game_id}:${b.sequence}`)?.play

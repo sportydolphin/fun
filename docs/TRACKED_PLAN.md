@@ -128,10 +128,22 @@ neither holds on 2026 (decided with the owner, Dec 12, 2026):
 
 ### 3. Player pages: percentiles and batter vs pitch type
 
-A ranked percentile column on batter and pitcher pages (exit velocity, xwOBA, chase rate, whiff
-rate, expected whiff rate, velocity, spin) against qualified players, where a stat whose gate nobody clears (batters'
-Chase% in 2026) shows the player's figure and sample with no percentile, and a batter's results and whiffs against
-fastballs, breaking balls and offspeed. Reuses steps 1 and 2. Gates as above.
+A stored table, by the owner's rule (Dec 12, 2026): speed on the reader's end first, so a player page
+never reads the season's pitches. Two pull requests:
+
+- **3a, the table (no UI).** `wpbl_tracked_seasons`, one row per season, slice (regular, postseason,
+  all), player and role, each stat as `{ key, value, n, gate, rank, of, pct }` with rank and
+  percentile only past the board's own gate. Written by `npm run tracked-seasons`
+  (`scripts/compute-wpbl-tracked-seasons.ts`), hourly after the player seasons, from the board's own
+  code: `derive/trackedSeason.ts`, which TrackingView now draws from too. Stats: exit velocity,
+  hard-hit, xwOBA, Chase%, Z-Contact% (hitting); fastball velocity, spin, xwOBA against, Zone%,
+  Chase%, expected whiff rate (pitching). Current by `wpbl_tracked_inputs`, a marker triggers keep
+  on every input table (the migration says why not a reader-side fingerprint: 600 ms).
+- **3b, the page.** The Tracked strip under the percentile strip (a figure and its sample where the
+  player is below a gate), and batter vs pitch type: fastball, breaking, offspeed, with pitches seen,
+  Swing%, Whiff% and results on balls in play, from the batter's own pitches (an indexed read the
+  page already makes for pitchers) and the season's play log. Unranked. Feed types only: a batter's
+  pitches come from many pitchers, too few of each to estimate an untyped one (83% are typed).
 
 ### 4. The full board
 
