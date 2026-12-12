@@ -382,11 +382,14 @@ export interface WpblExplorerPitchRow extends WpblPitchLoc {
   occurred_at: string | null
   /** The half-inning by TrackMan, for a pitch the linker could not place: whose pitcher it was. */
   half: 'top' | 'bottom' | null
+  /** TrackMan called it `BallIntentional`: kept out of Zone% and Chase% (derive/discipline.ts). */
+  intentional: boolean
 }
 
-/** Whose pitches a read is for: the ones a pitcher threw, the ones a batter saw, or every pitch in
- *  the league (the baseline and a team's view, read only when one is asked for). */
-export type WpblExplorerRole = 'pitcher' | 'batter' | 'league'
+/** Whose pitches a read is for: the ones a pitcher threw, the ones a batter saw, every pitch in
+ *  the league (the baseline and a team's view, read only when one is asked for), or every pitch of
+ *  the games named (one season's, for the Tracked board's discipline cards). */
+export type WpblExplorerRole = 'pitcher' | 'batter' | 'league' | 'games'
 
 // THE SAME INDEXED READ AS THE PLAYER CARD'S, on `pitcher_id` or `batter_id` (both generated from
 // the payload and indexed), for every feed id each chosen player has held. A selection is a few
@@ -394,7 +397,7 @@ export type WpblExplorerRole = 'pitcher' | 'batter' | 'league'
 // table, which is what keeps "every pitcher at once" out of it.
 const EXPLORER_SELECT = 'activity_id,game_id,pitcher_id,batter_id,release_speed,pitch_type,spin_rate_rpm,' +
   'side:raw->>plate_location_side,height:plate_location_height,hbreak:raw->>horizontal_break,vbreak:vertical_break,' +
-  'extension,exit:raw->>exit_speed,la:raw->>launch_angle_deg,at:raw->>occurred_at,half:raw->>half,' +
+  'extension,exit:raw->>exit_speed,la:raw->>launch_angle_deg,at:raw->>occurred_at,half:raw->>half,decision:raw->>strike_zone_decision,' +
   'link:wpbl_pitch_links(play_sequence,pitch_index,code,match)'
 
 /** `key` is `<role>:<feed ids, comma-joined>`, the cache key, so one string names the read. */
@@ -402,17 +405,20 @@ async function readWpblExplorerPitches(key: string): Promise<WpblExplorerPitchRo
   const [role, idsKey = ''] = key.split(':')
   const ids = idsKey ? idsKey.split(',') : []
   const league = role === 'league'
-  if (!league && (ids.length === 0 || (role !== 'pitcher' && role !== 'batter'))) return []
+  if (!league && (ids.length === 0 || (role !== 'pitcher' && role !== 'batter' && role !== 'games'))) return []
+  // A season is read by its games, the way the umpire board's called pitches are: the table has no
+  // season column, and "every pitch" grows by a season's worth each year while one season does not.
+  const column = role === 'pitcher' ? 'pitcher_id' : role === 'batter' ? 'batter_id' : 'game_id'
   const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblExplorerPitches', (from, to) => {
     const q = supabase.from('wpbl_pitch_tracking').select(EXPLORER_SELECT).eq('kind', 'pitch')
-    return (league ? q : q.in(role === 'pitcher' ? 'pitcher_id' : 'batter_id', ids))
+    return (league ? q : q.in(column, ids))
       .order('activity_id', { ascending: true })
       .range(from, to) as unknown as
       PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>
   // EVERY PITCH IS ELEVEN PAGES (10,849 in Dec 2026), each joined to its link, and one after another
   // they kept a team's view on its skeleton for several seconds. Six at a time is two round trips.
   // A few players' pitches fit a page or two, where a speculative second request would be wasted.
-  }, league ? 6 : 1)
+  }, league || role === 'games' ? 6 : 1)
   const str = (v: unknown) => (v == null ? null : String(v))
   return rows.map(d => {
     const la = numOrNull(d.la)
@@ -433,6 +439,7 @@ async function readWpblExplorerPitches(key: string): Promise<WpblExplorerPitchRo
       launch_angle: la,
       occurred_at: str(d.at),
       half: d.half === 'top' || d.half === 'bottom' ? d.half : null,
+      intentional: d.decision === 'BallIntentional',
       ...linkPlace(readLink(d.link)),
     }
   })
@@ -445,6 +452,13 @@ export const fetchWpblExplorerPitches = (role: WpblExplorerRole, feedIdsKey: str
   explorerCache.fetch(`${role}:${feedIdsKey}`)
 export const getCachedWpblExplorerPitches = (role: WpblExplorerRole, feedIdsKey: string) =>
   explorerCache.get(`${role}:${feedIdsKey}`)
+
+/** Every tracked pitch of these games, keyed on the sorted ids so one season is one read however
+ *  many surfaces ask. */
+export const fetchWpblGamesPitches = (gameIds: readonly string[]) =>
+  explorerCache.fetch(`games:${[...gameIds].sort().join(',')}`)
+export const getCachedWpblGamesPitches = (gameIds: readonly string[]) =>
+  explorerCache.get(`games:${[...gameIds].sort().join(',')}`)
 
 /** Where a few tracked pitches sit in the play log (`wpbl_pitch_links`), by activity id: the game and
  *  the play's sequence. For the board's batted balls, whose outcome is the play's. A pitch the linker

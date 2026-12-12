@@ -9,6 +9,10 @@ import {
 } from './api'
 import { aggregateTracking, hardHitText } from './tracking'
 import { fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes, fetchWpblPitchPlaces, fetchWpblPlayLog } from './api'
+import { fetchWpblGamesPitches, getCachedWpblGamesPitches, type WpblExplorerPitchRow } from './api'
+import { explorerPitches } from './derive/pitchExplorer'
+import { tallyDisciplineBy } from './derive/discipline'
+import DisciplineCards from './DisciplineCards'
 import { ballOutcome } from './ballOutcome'
 import { breakText, pitchTypeLabel } from './trackingReadings'
 import type { WpblTrackPitchType } from './types'
@@ -220,6 +224,37 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
     if (!w) return null
     return expectedStats(scopedLines(seasonPlays, games, scope), expected.joined, expected.model, w, k => expected.index.get(k))
   }, [expected, rows, cut, games, season, scope])
+  // ── Plate discipline (derive/discipline.ts): every pitch of the season's finals, both kinds of
+  //    game, read by its games so the read stays one season as the years pile up, and cut to the
+  //    slice like the rest. Read after the board, which it does not hold up; the cards are the
+  //    last on each side, so arriving later moves nothing above them. ──
+  const seasonGameIds = useMemo(() => season == null ? [] : games
+    .filter(g => g.status === 'final' && g.game_date != null && seasonOf({ game_date: g.game_date }) === season)
+    .map(g => g.id), [games, season])
+  const gamesKey = seasonGameIds.join(',')
+  const [pitchRows, setPitchRows] = useState<{ key: string; rows: WpblExplorerPitchRow[] } | null>(() => {
+    const held = seasonGameIds.length ? getCachedWpblGamesPitches(seasonGameIds) : null
+    return held ? { key: gamesKey, rows: held } : null
+  })
+  useEffect(() => {
+    if (!gamesKey) return
+    let cancelled = false
+    fetchWpblGamesPitches(gamesKey.split(','))
+      .then(r => { if (!cancelled) setPitchRows({ key: gamesKey, rows: r }) })
+      .catch(() => { /* the cards stay off; the board is unaffected */ })
+    return () => { cancelled = true }
+  }, [gamesKey])
+  const discipline = useMemo(() => {
+    if (!rows || !pitchRows || pitchRows.key !== gamesKey || rows.plays.length === 0) return null
+    // The roster's records, for their feed ids and heights (each batter's own zone); the play names
+    // who threw and who batted wherever there is one. The cut is free on one season's rows.
+    const pitches = scopedLines(cut(explorerPitches(pitchRows.rows, rows.plays, rows.players, { estimate: false })), games, scope)
+    return {
+      hitting: tallyDisciplineBy(pitches, p => p.batterId),
+      pitching: tallyDisciplineBy(pitches, p => p.pitcherId),
+    }
+  }, [rows, pitchRows, gamesKey, cut, games, scope])
+
   const outcomeOf = useCallback((b: { game_id: string; sequence: number }) => {
     const play = expected?.joined.get(`${b.game_id}:${b.sequence}`)?.play
     return play ? ballOutcome(play as Parameters<typeof ballOutcome>[0]) : null
@@ -337,6 +372,11 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
             <ExpectedCards side="pitching" stats={xstats} players={seasonPlayers} min={trackedMinBalls(board.gameCount)}
               accent={fg} outcomeOf={outcomeOf} onOpen={openPlayer} />
           )}
+
+          {discipline && (
+            <DisciplineCards side="pitching" counts={discipline.pitching} players={seasonPlayers}
+              trackedGames={board.gameCount} accent={fg} onOpen={openPlayer} />
+          )}
         </>
       ) : (
         <>
@@ -393,6 +433,11 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
               {xstats && (
                 <ExpectedCards side="hitting" stats={xstats} players={seasonPlayers} min={trackedMinBalls(board.gameCount)}
                   accent={fg} outcomeOf={outcomeOf} onOpen={openPlayer} />
+              )}
+
+              {discipline && (
+                <DisciplineCards side="hitting" counts={discipline.hitting} players={seasonPlayers}
+                  trackedGames={board.gameCount} accent={fg} onOpen={openPlayer} />
               )}
             </>
           )}
