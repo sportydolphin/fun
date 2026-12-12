@@ -360,6 +360,38 @@ const sql = {
       and tp.id::text is distinct from coalesce(cb.new_value, p.batter_id::text)
     group by g.game_date, a.abbr, h.abbr, p.inning, p.half, p.sequence, cn.new_value, p.batter_name, t.raw->>'batter_name'
     order by g.game_date, p.sequence`,
+
+  // ─── 9. The radar's speed against each pitcher's own norm ─────────────────────
+  //
+  // A radar out of calibration reads every arm in the game fast or slow, and nothing else here would
+  // see it: the pitches still add up and still link. Each pitcher's top speed in a game (the 90th
+  // percentile, so it needs no pitch types: six 2026 games have none) is set against the same
+  // pitcher's average across the season's other games, and a game where its pitchers sit off by
+  // more than 1.5 mph on average is flagged. Measured on 2026 (Dec 12): games spread 0.43 mph
+  // against 0.28 of noise, about 0.3 mph of real offset, the largest 1.0, and confounded with arms
+  // gaining speed from early to late August, so no game is corrected; 1.5 is five times the noise.
+  // Needs three pitchers with 15 pitches each who threw in at least three games that season.
+  trackingCalibration: `
+    with p as (
+      select season, game_id, pitcher_id, release_speed::float as v from wpbl_tracking_events
+      where board_pitch and release_speed > 30 and pitcher_id is not null
+    ), pg as (
+      select season, game_id, pitcher_id, percentile_cont(0.9) within group (order by v) as top
+      from p group by 1, 2, 3 having count(*) >= 15
+    ), pm as (
+      select season, pitcher_id, avg(top) as norm from pg group by 1, 2 having count(*) >= 3
+    ), gm as (
+      select pg.game_id, count(*) as pitchers, avg(pg.top - pm.norm) as off
+      from pg join pm using (season, pitcher_id) group by 1 having count(*) >= 3
+    )
+    select g.game_date::text as game_date, coalesce(a.abbr, '?') || '@' || coalesce(h.abbr, '?') as game,
+           gm.pitchers::int as pitchers, round(gm.off::numeric, 1)::float as mph_off
+    from gm
+    join wpbl_games g on g.id = gm.game_id
+    left join wpbl_teams a on a.id = g.away_team_id
+    left join wpbl_teams h on h.id = g.home_team_id
+    where abs(gm.off) > 1.5
+    order by g.game_date`,
 }
 
 const CHECKS = [
@@ -393,6 +425,9 @@ const CHECKS = [
   { key: 'pitchLinkBatters', severity: 'low',
     title: 'Plate appearances where TrackMan names a different batter',
     note: 'The pitches line up, so one batter is wrong. A run a slot apart is the radar lineup lagging a substitution.' },
+  { key: 'trackingCalibration', severity: 'medium',
+    title: 'Tracked games where the radar reads every pitcher fast or slow',
+    note: 'Off their own norm by more than 1.5 mph on average. Check its speeds against the broadcast radar before trusting them.' },
 ]
 
 async function main() {

@@ -85,6 +85,10 @@ export function trackedMinPitches(trackedGames: number): number {
 
 // The same idea for a batter's average exit velocity: one tracked ball in play a game, 30 over 2026's
 // regular season, which 41 of its 74 tracked batters reach. A regular puts two or three a game in play.
+// Measured by `npm run tracking-reliability` (Dec 12, 2026): 30 balls makes exit velocity 0.63
+// reliable and hard-hit rate 0.81, and the pitchers' 75 pitches are far past what speed and spin
+// need. Launch angle is 0.20 at 30 balls, so a launch-angle column needs a gate of its own. A new
+// column takes its gate from that script, not from these.
 export const TRACKED_BALLS_PER_GAME = 1
 export const TRACKED_MIN_BALLS_FLOOR = 10
 

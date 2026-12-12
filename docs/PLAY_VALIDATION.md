@@ -105,6 +105,7 @@ The 6 gaps left are the scorer crediting a hit or a strikeout to different playe
 | `homeRuns` | medium | A home run whose `runs_scored` does not equal the number of occupied bases. The field excludes the batter, so those two have to agree. |
 | `pitchers` | low | A pitcher in one view and not the other. |
 | `trackingCoverage` | medium | A tracked final whose in-game TrackMan pitches (rows with an inning; the rest are warmups) are more than 5 off the box score's pitch total. Far short is a game the league published only part of; close but off points at the box score's pitch counts. The two 2026 games came to 288 of 289 and 289 of 289, and single pitchers differ by up to 2 at a pitching change, which is why it is per game. Silent on a game with no tracking at all. |
+| `trackingCalibration` | medium | A tracked game whose pitchers' top speeds (each one's 90th percentile, so no pitch types needed) sit more than 1.5 mph off the same pitchers' averages in their other games that season: a radar out of calibration. In 2026 games spread about 0.3 mph past the noise and the largest was 1.0, mixed with arms gaining speed through August, so nothing is corrected. Needs three pitchers with 15 pitches each and three games apiece. |
 
 Three of these were wrong when first written, and the reasons are worth keeping:
 
