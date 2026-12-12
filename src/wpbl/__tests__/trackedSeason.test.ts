@@ -1,0 +1,42 @@
+import { describe, it, expect } from 'vitest'
+import { rankTracked } from '../derive/trackedSeason'
+
+type Fig = Map<string, { gate: number; byPlayer: Map<string, { value: number; n: number }> }>
+const fig = (key: string, gate: number, rows: [string, number, number][]): Fig =>
+  new Map([[key, { gate, byPlayer: new Map(rows.map(([id, value, n]) => [id, { value, n }])) }]])
+
+describe('rankTracked', () => {
+  it('ranks the qualified only, and prints the rest with no percentile', () => {
+    const rows = rankTracked({ hitting: fig('exit', 30, [['a', 75, 40], ['b', 70, 35], ['c', 90, 5]]), pitching: new Map() }, 2026, 'regular')
+    const stat = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
+    expect(stat('a')).toMatchObject({ rank: 1, of: 2, pct: 1 })
+    expect(stat('b')).toMatchObject({ rank: 2, of: 2, pct: 0 })
+    // The fastest number, on five balls: shown, not ranked, and not counted in anyone's field.
+    expect(stat('c')).toMatchObject({ value: 90, n: 5, rank: null, pct: null, of: 2 })
+  })
+
+  it('reads a low-is-better stat the right way round', () => {
+    const rows = rankTracked({ hitting: fig('chase', 10, [['a', 0.2, 20], ['b', 0.3, 20], ['c', 0.4, 20]]), pitching: new Map() }, 2026, 'regular')
+    const a = rows.find(r => r.player_id === 'a')!.stats[0]
+    expect(a.rank).toBe(1)
+    expect(a.pct).toBe(1)
+  })
+
+  it('ties at the printed precision, sharing the better rank and the middle of the block', () => {
+    // 0.3001 and 0.2999 both print as 30.0%: the same figure to a reader, so the same place.
+    const rows = rankTracked({
+      hitting: new Map(),
+      pitching: fig('zone', 10, [['a', 0.3001, 20], ['b', 0.2999, 20], ['c', 0.5, 20]]),
+    }, 2026, 'regular')
+    const s = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
+    expect(s('c').rank).toBe(1)
+    expect(s('a').rank).toBe(2)
+    expect(s('b').rank).toBe(2)
+    expect(s('a').pct).toBeCloseTo(0.25)
+  })
+
+  it("keeps a two-way player's roles apart", () => {
+    const rows = rankTracked({ hitting: fig('exit', 1, [['a', 70, 5]]), pitching: fig('spin', 1, [['a', 2000, 5]]) }, 2026, 'all')
+    expect(rows.map(r => `${r.player_id}:${r.role}:${r.scope}`)).toEqual(['a:hitting:all', 'a:pitching:all'])
+  })
+})
