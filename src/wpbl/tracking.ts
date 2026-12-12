@@ -1,4 +1,4 @@
-import { regularSeasonLines, type WpblSeasonGame } from './season'
+import { scopedLines, type SeasonScope, type WpblSeasonGame } from './season'
 import { fmtSpeed } from '../lib/units'
 import type { UnitSystem } from '../UnitsContext'
 import { pitchTypeKey, pitchTypeLabel } from './trackingReadings'
@@ -199,14 +199,18 @@ export function aggregateTracking(
   players: WpblPlayer[],
   pitching: WpblPitchingLine[],
   games: WpblSeasonGame[],
+  scope: SeasonScope = 'regular',
 ): TrackingBoard {
-  const tracked = regularSeasonLines(data.games, games)
-  const groups = regularSeasonLines(data.pitchers, games)
-  const highlights = regularSeasonLines(data.highlights, games)
-  const batterGroups = regularSeasonLines(data.batters, games)
+  // The Stats bar's slice. The postseason is its own board, never folded in unasked: the same
+  // rule as every season total, and `scopedLines` fails closed on it (season.ts says why).
+  const cutTo = <T extends { game_id: string }>(rows: T[]) => scopedLines(rows, games, scope)
+  const tracked = cutTo(data.games)
+  const groups = cutTo(data.pitchers)
+  const highlights = cutTo(data.highlights)
+  const batterGroups = cutTo(data.batters)
   // The box lines are the per-game "unnamed starter" rescue below, so they have to be cut to
-  // the same set of games or the rescue can reach into a postseason box score.
-  pitching = regularSeasonLines(pitching, games)
+  // the same set of games or the rescue can reach into a box score of the other slice.
+  pitching = cutTo(pitching)
   if (tracked.length === 0 && groups.length === 0 && highlights.length === 0) return EMPTY
 
   const byApi = new Map<string, WpblPlayer>()
@@ -325,7 +329,7 @@ export function aggregateTracking(
   //    of the pitch floor, since a type is a share of what a pitcher throws. ──
   const minTyped = Math.max(10, Math.round(minPitches / 3))
   const typeAgg = new Map<string, { pid: string; type: string; n: number; velo: number; spins: number; spin: number; breaks: number; hb: number }>()
-  for (const r of regularSeasonLines(data.pitchTypes ?? [], games)) {
+  for (const r of cutTo(data.pitchTypes ?? [])) {
     const pid = resolve(r.pitcher_id, r.pitcher_name)?.id ?? rescued.get(r.game_id)
     const type = pitchTypeKey(r.pitch_type)
     if (!pid || !type) continue
