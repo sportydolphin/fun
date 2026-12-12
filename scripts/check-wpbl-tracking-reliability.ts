@@ -10,6 +10,13 @@
  * a gate of their own. Each new column on the Tracked board needs its gate from here, and each
  * season's sample moves these numbers, so they are measured rather than guessed or copied from MLB.
  *
+ * PLATE DISCIPLINE (src/wpbl/derive/discipline.ts) is measured from the same pitches the board
+ * reads: TrackMan's location on the batter's own zone, the corrected play log's call through
+ * `wpbl_pitch_links`, each read by the board's own functions (`explorerPitches`, `readPitch`), so
+ * the script cannot measure a different Chase% from the one the board ranks. Each rate is measured
+ * in its own denominator (Chase% in pitches out of the zone), and "At gate" is `disciplineMin`'s.
+ * A rate with no gate yet prints a dash there: add one to `DISCIPLINE_GATES` before it ranks.
+ *
  * THE PLAYOFFS ARE TOO FEW TO MEASURE THEMSELVES: 2026's 10 games give 18 batters about six balls
  * a half, and a ground-ball rate correlating below zero. Read the regular season's "n" for them
  * instead; at the playoff slice's 10-ball gate that is 0.36 for exit velocity and 0.56 for hard-hit.
@@ -31,6 +38,9 @@
 import pg from 'pg'
 import { ANGLE_BANDS, WPBL_HARD_HIT_MPH, trackedMinBalls, trackedMinPitches } from '../src/wpbl/tracking'
 import { pitchTypeKey } from '../src/wpbl/trackingReadings'
+import { applyPlayCorrections, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
+import { explorerPitches, type ExplorerPlay, type ExplorerPlayer, type ExplorerRow } from '../src/wpbl/derive/pitchExplorer'
+import { DISCIPLINE_GATES, DISCIPLINE_RATES, disciplineMin, readPitch, type DisciplineRate } from '../src/wpbl/derive/discipline'
 
 interface Ev { id: string; player: string; v: number }
 interface Stat {
@@ -38,6 +48,8 @@ interface Stat {
   /** Balls in play or pitches: which gate the board ranks it by. */
   unit: 'balls' | 'pitches'
   events: Ev[]
+  /** The board's gate in this stat's own events, when it is not one of the two above. Null: none yet. */
+  gate?: number | null
 }
 
 const args = process.argv.slice(2)
@@ -68,6 +80,36 @@ function pearson(xs: number[], ys: number[]): number {
   return sxx && syy ? sxy / Math.sqrt(sxx * syy) : NaN
 }
 
+/**
+ * The same question by one-way analysis of variance, every event at once and no random splits: the
+ * spread between players' averages, less what their sample sizes alone would spread them by, is the
+ * spread of the skill (the unbalanced-groups estimator). Returns the per-event signal-to-noise k
+ * the split-half method estimates, so the two read on one scale.
+ *
+ * WHY A SECOND METHOD. Split halves need each player in both halves, and a board of 40 players is
+ * few enough that the answer moved with the cutoff: batters' Chase% needed 480 out-of-zone pitches
+ * for 0.7 at one cutoff and 3,000 at another (Dec 12, 2026). This one is deterministic and weighs a
+ * player by their sample, so the gates are set from it and the split halves stay as a check.
+ */
+function anova(events: Ev[]): { k: number; players: number } | null {
+  const by = new Map<string, number[]>()
+  for (const e of events) (by.get(e.player) ?? by.set(e.player, []).get(e.player)!).push(e.v)
+  const groups = [...by.values()].filter(g => g.length >= 2 * MIN_HALF)
+  if (groups.length < 8) return null
+  let N = 0, sumSq = 0, within = 0, sum = 0
+  for (const g of groups) {
+    const m = g.reduce((a, b) => a + b, 0) / g.length
+    N += g.length; sumSq += g.length ** 2; sum += m * g.length
+    for (const v of g) within += (v - m) ** 2
+  }
+  const mu = sum / N
+  let between = 0
+  for (const g of groups) between += g.length * (g.reduce((a, b) => a + b, 0) / g.length - mu) ** 2
+  const sw = within / (N - groups.length)
+  const tau = (between - (groups.length - 1) * sw) / (N - sumSq / N)
+  return { k: sw > 0 && tau > 0 ? tau / sw : 0, players: groups.length }
+}
+
 /** Mean split-half correlation, the mean half size it was measured at, and the players in it. */
 function splitHalf(events: Ev[]): { r: number; m: number; players: number } | null {
   const by = new Map<string, Ev[]>()
@@ -87,7 +129,12 @@ function splitHalf(events: Ev[]): { r: number; m: number; players: number } | nu
     if (a.length < 8) continue
     const r = pearson(a, b)
     if (!Number.isFinite(r)) continue
-    rs.push(r); ms.push(sizes.reduce((x, y) => x + y, 0) / sizes.length); players = Math.max(players, a.length)
+    // The HARMONIC mean of the half sizes, not the plain one. A half's noise variance goes as 1/m, so
+    // the correlation's noise is the average of 1/m across players, and a board that mixes ten-pitch
+    // relievers with 300-pitch starters is as noisy as the harmonic mean says. The plain mean let
+    // the starters' big halves stand for the relievers' small ones, and read Swing% at 0.15 where a
+    // direct check of the regulars put it near 0.6 (Dec 12, 2026). It moves every row a little.
+    rs.push(r); ms.push(sizes.length / sizes.reduce((x, y) => x + 1 / y, 0)); players = Math.max(players, a.length)
   }
   if (!rs.length) return null
   return { r: rs.reduce((x, y) => x + y, 0) / rs.length, m: ms.reduce((x, y) => x + y, 0) / ms.length, players }
@@ -114,6 +161,28 @@ async function main() {
      where season = $1 and (coalesce(game_type, '') ilike '%post%' or counts_in_standings is false) = $2`,
     [season, playoffs],
   )
+
+  // Every pitch of the slice's finals with its link, and the corrected plays and the players the
+  // board reads them with. The postseason by game type, as above.
+  const { rows: pitchRows } = await client.query<Record<string, unknown>>(
+    `select t.activity_id, t.game_id, t.pitcher_id as pitcher_feed_id, t.batter_id as batter_feed_id, t.pitch_type,
+            t.release_speed::float8 as release_speed, public.wpbl_num(t.raw->>'plate_location_side')::float8 as side,
+            t.plate_location_height::float8 as height, t.raw->>'half' as half,
+            (t.raw->>'strike_zone_decision') = 'BallIntentional' as intentional,
+            l.play_sequence, l.pitch_index
+     from wpbl_pitch_tracking t
+     join wpbl_games g on g.id = t.game_id
+     left join wpbl_pitch_links l on l.activity_id = t.activity_id
+     where t.kind = 'pitch' and g.status = 'final' and extract(year from g.game_date)::int = $1
+       and (coalesce(g.game_type, '') ilike '%post%' or g.counts_in_standings is false) = $2`,
+    [season, playoffs],
+  )
+  const gameIds = [...new Set(pitchRows.map(r => String(r.game_id)))]
+  const { rows: rawPlays } = await client.query<ExplorerPlay & { id: string }>(
+    'select * from wpbl_game_plays where game_id = any($1)', [gameIds])
+  const { rows: corrections } = await client.query<WpblPlayCorrection>(
+    'select * from wpbl_play_corrections where game_id = any($1)', [gameIds])
+  const { rows: people } = await client.query<ExplorerPlayer>('select id, api_id, api_ids, bats, throws, height_in from wpbl_players')
   await client.end()
 
   const games = new Set(rows.map(r => r.game_id)).size
@@ -141,6 +210,45 @@ async function main() {
       }
     }
   }
+  // ── Plate discipline: one event per pitch, in each rate's own denominator. ──
+  const rowsIn: ExplorerRow[] = pitchRows.map(r => ({
+    activity_id: String(r.activity_id), game_id: String(r.game_id),
+    pitcher_feed_id: r.pitcher_feed_id == null ? null : String(r.pitcher_feed_id),
+    batter_feed_id: r.batter_feed_id == null ? null : String(r.batter_feed_id),
+    pitch_type: (r.pitch_type as string | null) ?? null, release_speed: num(r.release_speed as string | null),
+    side: num(r.side as string | null), height: num(r.height as string | null),
+    spin: null, hbreak: null, vbreak: null, extension: null, exit_speed: null, launch_angle: null,
+    play_sequence: num(r.play_sequence as string | null), pitch_index: num(r.pitch_index as string | null),
+    half: r.half === 'top' || r.half === 'bottom' ? r.half : null, intentional: r.intentional === true,
+  }))
+  const pitches = explorerPitches(rowsIn, applyPlayCorrections(rawPlays, corrections), people, { estimate: false })
+  type Side = 'hitting' | 'pitching'
+  const disc: Record<Side, Record<DisciplineRate, Ev[]>> = {
+    hitting: { zone: [], swing: [], chase: [], zoneSwing: [], zoneContact: [], whiff: [], csw: [] },
+    pitching: { zone: [], swing: [], chase: [], zoneSwing: [], zoneContact: [], whiff: [], csw: [] },
+  }
+  for (const pt of pitches) {
+    const r = readPitch(pt)
+    for (const [side, player] of [['hitting', pt.batterId], ['pitching', pt.pitcherId]] as const) {
+      if (!player) continue
+      const push = (k: DisciplineRate, v: boolean) => disc[side][k].push({ id: pt.id, player, v: v ? 1 : 0 })
+      if (r.zone != null) push('zone', r.zone)
+      if (r.swing == null) continue
+      push('swing', r.swing)
+      push('csw', r.calledStrike || r.whiff)
+      if (r.swing) push('whiff', r.whiff)
+      if (r.zone === true) { push('zoneSwing', r.swing); if (r.swing) push('zoneContact', !r.whiff) }
+      if (r.zone === false) push('chase', r.swing)
+    }
+  }
+  const discStats: Stat[] = (['hitting', 'pitching'] as const).flatMap(side =>
+    (Object.keys(DISCIPLINE_RATES) as DisciplineRate[]).map(k => ({
+      name: `${side === 'hitting' ? 'Bat' : 'Pit'} ${DISCIPLINE_RATES[k].label}`,
+      unit: 'pitches' as const,
+      events: disc[side][k],
+      gate: DISCIPLINE_GATES[side][k] ? disciplineMin(side, k, games) : null,
+    })))
+
   const stats: Stat[] = [
     { name: 'Average exit velocity', unit: 'balls', events: balls },
     { name: 'Hard-hit rate', unit: 'balls', events: hard },
@@ -148,6 +256,7 @@ async function main() {
     { name: 'Ground-ball rate', unit: 'balls', events: grounders },
     { name: 'Fastball velocity', unit: 'pitches', events: velo },
     { name: 'Fastball spin', unit: 'pitches', events: spin },
+    ...discStats,
   ]
   // A pitcher's gate counts every pitch, the stat only its fastballs: the gate in the stat's own
   // events is the gate times the league's share of them.
@@ -158,19 +267,33 @@ async function main() {
   const ballGate = trackedMinBalls(games), pitchGate = trackedMinPitches(games)
   console.log(`${season} ${playoffs ? 'playoffs' : 'regular season'}: ${games} tracked games. Gates: ${ballGate} balls in play, ${pitchGate} pitches.\n`)
   const pad = (s: string | number, w: number) => String(s).padStart(w)
-  console.log(`${'Stat'.padEnd(24)}${pad('Players', 8)}${pad('Half r', 8)}${pad('n 0.5', 8)}${pad('n 0.7', 8)}${pad('At gate', 9)}`)
+  console.log(`${''.padEnd(24)}${'── split halves ──'.padStart(32)}${'──────── analysis of variance ────────'.padStart(47)}`)
+  console.log(`${'Stat'.padEnd(24)}${pad('Players', 8)}${pad('Half r', 8)}${pad('n 0.5', 8)}${pad('n 0.7', 8)}${pad('n 0.5', 8)}${pad('n 0.7', 8)}${pad('0.5/g', 8)}${pad('0.7/g', 8)}${pad('Gate', 7)}${pad('At gate', 9)}${pad('Ranked', 8)}`)
+  // How many players the gate lets onto the board: a gate nobody clears is a card with no rows.
+  const ranked = (events: Ev[], gate: number) => {
+    const n = new Map<string, number>()
+    for (const e of events) n.set(e.player, (n.get(e.player) ?? 0) + 1)
+    return [...n.values()].filter(c => c >= gate).length
+  }
+  const nFor = (k: number, rel: number) => (k ? String(Math.ceil(rel / (1 - rel) / k)) : '—')
   for (const st of stats) {
     const sh = splitHalf(st.events)
-    if (!sh) { console.log(`${st.name.padEnd(24)}  too few players with ${MIN_HALF}+ in each half`); continue }
-    const r = Math.min(sh.r, 0.999)
-    const k = r > 0 ? r / (sh.m * (1 - r)) : 0
-    const n50 = k ? String(Math.ceil(1 / k)) : '—'
-    const n70 = k ? String(Math.ceil(0.7 / 0.3 / k)) : '—'
-    const gate = st.unit === 'balls' ? ballGate : pitchGate * (share[st.name] ?? 1)
-    const atGate = k ? (gate * k) / (1 + gate * k) : 0
-    console.log(`${st.name.padEnd(24)}${pad(sh.players, 8)}${pad(sh.r.toFixed(2), 8)}${pad(n50, 8)}${pad(n70, 8)}${pad(atGate.toFixed(2), 9)}`)
+    const av = anova(st.events)
+    if (!sh && !av) { console.log(`${st.name.padEnd(24)}  too few players with ${2 * MIN_HALF}+ events`); continue }
+    const r = sh ? Math.min(sh.r, 0.999) : 0
+    const k = sh && r > 0 ? r / (sh.m * (1 - r)) : 0
+    const ka = av?.k ?? 0
+    const gate = st.gate !== undefined ? st.gate : st.unit === 'balls' ? ballGate : pitchGate * (share[st.name] ?? 1)
+    const atGate = gate == null ? '—' : (ka ? (gate * ka) / (1 + gate * ka) : 0).toFixed(2)
+    const perGame = (rel: number) => (ka ? (rel / (1 - rel) / ka / games).toFixed(1) : '—')
+    console.log(`${st.name.padEnd(24)}${pad(Math.max(sh?.players ?? 0, av?.players ?? 0), 8)}${pad(sh ? sh.r.toFixed(2) : '—', 8)}`
+      + `${pad(nFor(k, 0.5), 8)}${pad(nFor(k, 0.7), 8)}${pad(nFor(ka, 0.5), 8)}${pad(nFor(ka, 0.7), 8)}${pad(perGame(0.5), 8)}${pad(perGame(0.7), 8)}`
+      + `${pad(gate == null ? '—' : Math.round(gate), 7)}${pad(atGate, 9)}${pad(gate == null ? '—' : ranked(st.events, gate), 8)}`)
   }
-  console.log(`\nn is in the stat's own events: balls in play, or fastballs for a pitcher. "At gate" is the reliability at the board's gate.`)
+  console.log(`\nn is in the stat's own events: balls in play, fastballs for a pitcher, and each discipline rate's own`)
+  console.log(`denominator (Chase%: pitches out of the zone; Z-Contact%: swings in the zone). "0.5/g" and "0.7/g" are n per tracked`)
+  console.log(`game by analysis of variance, the number a gate's perGame takes (discipline gates use 0.5, the others 0.7). "Gate" is the board's gate and "At gate" the`)
+  console.log(`reliability there, by analysis of variance. A dash in n: no spread between players beyond chance.`)
 }
 
 main().catch(e => { console.error(e); process.exit(1) })

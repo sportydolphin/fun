@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.356.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Tracked: plate discipline',
+        full:  "The Tracked board reads where each pitch crossed the plate against the batter's own strike zone. New on Hitting: Chase% and Z-Contact%. On Pitching: Zone% and Chase%. Intentional balls are left out of Zone% and Chase% here and on the pitch explorer.",
+      },
+    ],
+  },
+  {
     version: '1.355.0',
     date:    '2026-12-12',
     changes: [

@@ -18,6 +18,7 @@ import { classifyPa, type PaOutcome } from './matchups'
 import { estimatePitchTypes } from '../pitchEstimate'
 import { normType, TYPE_ORDER } from '../pitchPalette'
 import { ZONE_HALF, ZONE_BOT, ZONE_TOP, toZoneHeight } from '../zoneGeometry'
+import { inZone, readPitch } from './discipline'
 import { WPBL_HARD_HIT_MPH } from '../tracking'
 import type { WpblGame, WpblGamePlay, WpblPlayer } from '../types'
 import type { PitchKind } from '../../league/types'
@@ -43,6 +44,8 @@ export interface ExplorerRow {
   occurred_at?: string | null
   /** TrackMan's half-inning, for a pitch with no play. */
   half?: 'top' | 'bottom' | null
+  /** TrackMan's `strike_zone_decision` read `BallIntentional`: out of Zone% and Chase% (discipline.ts). */
+  intentional?: boolean
 }
 
 export type ExplorerPlay = Pick<WpblGamePlay,
@@ -98,6 +101,8 @@ export interface ExplorerPitch {
   half: string | null
   /** The play's own words, for the detail's result line ("Smith singles to center"). */
   narrative: string | null
+  /** An intentional ball, thrown wide by order: left out of the zone and chase counts. */
+  intentional: boolean
 }
 
 const BASES: Record<string, number> = { single: 1, double: 2, triple: 3, home_run: 4 }
@@ -208,6 +213,7 @@ export function explorerPitches(
       inning: play?.inning ?? null,
       half: play?.half ?? r.half ?? null,
       narrative: final ? play?.narrative ?? null : null,
+      intentional: r.intentional ?? false,
     }
   })
 }
@@ -324,10 +330,8 @@ export function resultKey(p: Pick<ExplorerPitch, 'call' | 'pa'>): ResultKey {
 
 // ─── The batter's zone and the zones around it ────────────────────────────────
 
-/** Inside the batter's own zone, any part of the ball. Takes a pitch's `height`, which is already
- *  on the drawn box, so the one box answers for every batter. */
-export const inZone = (side: number, height: number) =>
-  Math.abs(side) <= ZONE_HALF && height >= ZONE_BOT && height <= ZONE_TOP
+// `inZone` is discipline.ts's, the one definition the Tracked board and the reliability script share.
+export { inZone }
 
 /**
  * Which of thirteen zones a location is in, the grid Statcast draws: 1-9 inside the box, read like a
@@ -382,16 +386,15 @@ export function summarize(pitches: readonly ExplorerPitch[]): ExplorerSummary {
   for (const p of pitches) {
     s.pitches++
     if (p.speed != null) { s.speedSum += p.speed; s.speeds++ }
-    const located = p.side != null && p.height != null
-    const zone = located && inZone(p.side!, p.height!)
-    if (located) { s.located++; if (zone) s.inZone++ }
-    if (!p.call) continue
+    // Swing, whiff, zone and chase are discipline.ts's, so this page and the Tracked board agree.
+    const r = readPitch(p)
+    if (r.zone != null) { s.located++; if (r.zone) s.inZone++ }
+    if (r.swing == null) continue
     s.called++
-    const swing = p.call === 'swinging' || p.call === 'foul' || p.call === 'inplay'
-    if (swing) s.swings++
-    if (p.call === 'swinging') s.whiffs++
-    if (p.call === 'called') s.calledStrikes++
-    if (located && !zone) { s.outCalled++; if (swing) s.chases++ }
+    if (r.swing) s.swings++
+    if (r.whiff) s.whiffs++
+    if (r.calledStrike) s.calledStrikes++
+    if (r.zone === false) { s.outCalled++; if (r.swing) s.chases++ }
     if (p.call === 'inplay' && p.exitSpeed != null) {
       s.exitSum += p.exitSpeed; s.exits++
       if (p.exitSpeed >= WPBL_HARD_HIT_MPH) s.hard++

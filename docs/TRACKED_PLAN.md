@@ -1,0 +1,158 @@
+# Tracked board: enrichment plan
+
+Written Dec 12, 2026 as a handoff; revised the same day against `main` and a new measurement (below). The Tracked board is `/wpbl/stats?board=tracked` (Stats >
+Analysis > Tracked), drawn by `src/wpbl/TrackingView.tsx`. Read this file, `CLAUDE.md`, and
+`src/wpbl/CLAUDE.md` (the TrackMan traps) before starting.
+
+## Where it stands (on `main`)
+
+- **Data:** every 2026 final is tracked: 40 games (30 regular season, 10 playoff), 10,849 pitch rows.
+  `wpbl_tracking_events` is the view to read: it drops the radar's misreads (doubled spin, exit
+  speeds driven into the ground; `src/wpbl/trackingReadings.ts`). Pitches tie to plays through
+  `wpbl_pitch_links` (98.9% linked); the call is the scorer's letter (`derive/pitchResults.ts`).
+- **Board today:** velocity, spin, pitch-type table, exit velocity, hard-hit rate (85 mph,
+  `WPBL_HARD_HIT_MPH`), distance, and expected stats (xBA/xSLG/xwOBA, `derive/expectedStats.ts`,
+  `src/wpbl/ExpectedCards.tsx`, v1.355.0). Takes the Stats bar's slice: Regular season, Playoffs, Both.
+- **Already built elsewhere, so not to be built again:** Whiff%, CSW%, SwStr%, Swing% and Contact%
+  from the play log on the Pitch by pitch board (`board=pitches`, `src/wpbl/PitchView.tsx`); Zone%,
+  Swing%, Chase%, Whiff% and CSW% for any selection on the pitch explorer (`/wpbl/pitches`,
+  `derive/pitchExplorer.ts`); each pitch priced by the count it moved to (`derive/pitchValue.ts`,
+  the Run value board).
+- **Plate discipline's one definition:** `src/wpbl/derive/discipline.ts` (swing, whiff, in the
+  batter's own zone, chase, intentional balls left out of the zone rates; every rate with its own
+  numerator, denominator and gate). The explorer's `summarize` and the reliability script read it.
+- **Checks:** `npm run validate-pbp` has `trackingCoverage`, `pitchLinks`, `pitchLinkBatters` and
+  `trackingCalibration` (a game whose radar reads every arm >1.5 mph off their norm).
+  `npm run expected-check` re-derives the expected-stats model.
+  `npm run tracking-reliability` measures how many balls or pitches each stat needs.
+
+## Measured facts to build on (Dec 12, 2026)
+
+- **No radar correction needed.** Game-to-game radar offset is about 0.3 mph, the largest 1.0, mixed
+  with arms gaining speed through August. The calibration check guards 2027 instead.
+- **2026 was small: 30 regular-season games, 15 a team.** The busiest batter saw 265 pitches
+  (67 plate appearances); the busiest pitcher threw 461. Every gate below is measured against that.
+- **Reliability** (`npm run tracking-reliability`, regular season). The script now reports two
+  methods: split halves (as before, with the harmonic mean of the half sizes, which the plain mean
+  overstated for rates) and one-way analysis of variance (deterministic, weighs each player by
+  their sample). With about 40 players the split halves moved with the cutoff (batters' Chase%
+  needed 480 to 3,000 pitches for 0.7 depending on it), so **gates are set from the analysis of
+  variance** and the split halves stay as a check. Events are the stat's own denominator.
+
+  | Stat | n for 0.7, split halves | n for 0.7, ANOVA | Players past that n |
+  |---|---|---|---|
+  | Exit velocity | 36 balls | 26 balls | (gate 30) |
+  | Hard-hit rate | 15 balls | 21 balls | (gate 30) |
+  | Launch angle | 236 balls | 71 balls | none ranked |
+  | Ground-ball rate | 156 balls | 79 balls | none ranked |
+  | Fastball speed / spin | 1-2 fastballs | 1-2 fastballs | (gate 45 pitches) |
+  | Batter Chase% | 597 out-of-zone pitches | 190 | **0** |
+  | Batter Z-Contact% | 37 swings in the zone | 70 | **0** |
+  | Batter Whiff% | 121 swings | 62 | (already on Pitch by pitch) |
+  | Batter Zone% | no spread | 1,255 | a batter does not choose it |
+  | Pitcher Zone% | 337 located pitches | 244 | **15** |
+  | Pitcher Chase% | 151 out-of-zone pitches | 303 | **1** |
+  | Pitcher Whiff% | 173 swings | 175 | (already on Pitch by pitch) |
+  | Pitcher CSW% | 742 pitches | 703 | (already on Pitch by pitch) |
+
+  Launch angle and ground-ball rate still must not rank on the 30-ball gate. The two methods
+  disagree on them by 3x, so re-measure with 2027's data before giving them a gate. The playoffs
+  are too few games to measure on their own; use the regular season's numbers. The playoff slice
+  keeps its 10-ball gate on purpose (decided Dec 12): small samples are normal for playoff boards.
+- **2026's season is over, and what it holds is the sample.** Every stat in steps 2 to 5 is gated
+  on the finished 2026 season. Where 0.7 leaves a card nearly empty, use the "0.5/g" column and
+  say so in the gate's comment, as plate discipline does; do not wait for more data.
+- **Every new stat gets its gate from that script.** Add the stat to
+  `scripts/check-wpbl-tracking-reliability.ts`, run it, and set the gate where reliability reaches
+  about 0.7 by the analysis of variance ("0.7/g" is the per-game figure a gate takes; plate discipline uses 0.5, below). Cite the
+  number in a comment next to the gate. The "Ranked" column says how many players clear it: a card
+  draws only when enough do (step 1), so a gate set honestly can leave a card off for a season.
+
+## Order of work
+
+One pull request per step. Ideas already on `ROADMAP-WPBL.md`'s TrackMan list (catcher pop times,
+item 6; the umpires' zone, item 7; pitch mix by count; records and search answers) stay there and can
+slot in between.
+
+### 1. Plate discipline (v1.356.0)
+
+Only what the board does not already have elsewhere: Whiff% and CSW% are on the Pitch by pitch
+board, and repeating them on Tracked would be two leaderboards of one number.
+
+| Hitting | Pitching |
+|---|---|
+| Chase% | Zone% |
+| Z-Contact% (contact on swings in the zone) | Chase% (induced) |
+
+- **Done on the branch:** `derive/discipline.ts` with unit tests (`__tests__/discipline.test.ts`),
+  the explorer's `summarize` reading it, intentional balls (`strike_zone_decision`
+  `BallIntentional`, 32 in 2026) left out of Zone% and Chase% on both surfaces, a per-season read of
+  every pitch by its games (`fetchWpblGamesPitches`, so the read does not grow with each year), and
+  the reliability script measuring every discipline rate with the board's own functions.
+- **The bar is 0.5 for these, by the owner's decision (Dec 12, 2026).** 2026 is over and was 15
+  games a team: at 0.7 no batter qualified for either hitting card and one pitcher for Chase%.
+  At 0.5 (gates in `DISCIPLINE_GATES`, from the "0.5/g" column, re-measured after #528's heights): Chase% 28 batters, Z-Contact% 32,
+  Zone% 28 pitchers, Chase% 20. **The season's sample is what we use**: a finished season does not
+  get longer, so a gate that waits for more data only hides the card.
+- **Rule for the cards:** a card draws only when at least 5 players clear its gate, so an early
+  April shows nothing rather than a list of two. The InfoDot states the gate and the league rate.
+- **Shipped in v1.356.0** (`src/wpbl/DisciplineCards.tsx`, last on each side of the board, fed by
+  `fetchWpblGamesPitches` and cut through `scopedLines` like the rest).
+- **Slice:** the postseason is read by `game_type`: the feed marks 2026's playoff games
+  `counts_in_standings: true` (trap in `src/wpbl/CLAUDE.md`).
+
+### 2. Pitch value by type, then a stuff grade
+
+The first half exists: `derive/pitchValue.ts` prices every pitch by the change in the count's run
+value, and its pitches sum exactly to each plate appearance's value. Build on it, not on
+`playRunValues`:
+
+- **Runs by pitcher and pitch type** ("this slider saved 4.1 runs"): sum `pitchValue`'s worths by
+  the pitch type from TrackMan (`pitchTypeKey`, `estimatePitchTypes` for the untyped), joined
+  through `wpbl_pitch_links`. Show it beside the pitch-type table on the pitching side.
+- **Carry `pitchValue.ts`'s warning:** within a count a called strike and a whiff are priced alike
+  by construction, and whiffs only average more because more of them are strike three. A stuff
+  grade fit to these values must not be read as "misses are worth more".
+- **Then the stuff grade:** fit velocity, spin, movement and release against that value, to this
+  league's own pitches, as expected stats are; validate with a script like `expected-check`
+  (held-out games, calibration). With 2026's 10,849 pitches split by type, check each type's
+  sample before fitting it; a type with too few may borrow from the league's fastball or breaking
+  ball as a whole.
+- **Gates:** a pitch type's run value is a sum, not a rate: rank it per 100 pitches with a gate from
+  the reliability script, like any rate.
+
+### 3. Player pages: percentiles and batter vs pitch type
+
+A ranked percentile column on batter and pitcher pages (exit velocity, xwOBA, chase rate, whiff
+rate, velocity, spin) against qualified players, where a stat whose gate nobody clears (batters'
+Chase% in 2026) shows the player's figure and sample with no percentile, and a batter's results and whiffs against
+fastballs, breaking balls and offspeed. Reuses steps 1 and 2. Gates as above.
+
+### 4. The full board
+
+Turn Tracked from leader cards into a sortable table per side, like Players: qualified gate, team
+filter, slice. Pitching: velocity, spin, movement, whiff, CSW, chase, pitch value. Hitting: exit
+velocity, hard-hit, xBA/xwOBA, chase, in-zone contact. The cards stay as the Leaders-style view.
+Open questions to settle with the owner before building: whether it stays under Analysis or becomes
+a view of Players (`View` in `src/wpbl/stats/axes.ts`), and its URL. A board change touches
+`stats/axes.ts` (`BOARD_CONTROLS`), `stats/Boards.tsx`, `stats/ControlBar.tsx`, `stats/address.ts`.
+
+### 5. Outfield defense (research first)
+
+Catch probability from each batted ball's direction, distance and hang time (`wpbl_batted_balls`,
+from `/hits`), credited to the fielder standing there (`src/wpbl/fielders.ts`); outs made minus
+expected. First prove the radar's direction is good enough for defense.
+
+## How to ship each step
+
+- Work on a branch off `origin/main` (the main checkout may be stale; compare first).
+- Tests (`npm run test`), typecheck (`npx tsc -b`), lint (`npm run lint`, must print nothing).
+- Layout sweep on the Tracked routes, both sides:
+  `npm run sweep -- --routes "wpbl/stats?board=tracked,wpbl/stats?board=tracked&side=pitching" --shift`
+  against the sweep dev server (`sweep-dev` in `.claude/launch.json`). A new Supabase read, or a changed select, needs
+  its fixture recorded: `npm run sweep:record -- --merge --routes <route>`, and the new
+  `scripts/fixtures/layout-sweep/*.json.gz` files committed.
+- A visible change bumps `src/version.ts` and adds an entry at the top of `src/changelog.ts`.
+- Copy follows the house rules: labels, not narration; definitions in an `InfoDot`; American
+  English; no em dashes; "team", never the other word. `src/__tests__/houseRules.test.ts` enforces it.
+- Open as a draft, `gh pr ready` once, `gh pr merge --auto --squash`. One PR in CI at a time.

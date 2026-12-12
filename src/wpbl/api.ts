@@ -28,7 +28,8 @@ export {
   fetchWpblTrackedGameIds, fetchWpblGameTracking, fetchWpblPitchPlaces, type WpblPitchLoc,
   fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes,
   type WpblContactBall, fetchWpblCalledPitches, getCachedWpblCalledPitches, type WpblCalledPitch,
-  fetchWpblExplorerPitches, getCachedWpblExplorerPitches, type WpblExplorerPitchRow, type WpblExplorerRole,
+  fetchWpblExplorerPitches, getCachedWpblExplorerPitches, fetchWpblGamesPitches, getCachedWpblGamesPitches,
+  type WpblExplorerPitchRow, type WpblExplorerRole,
   fetchWpblPricedBalls, getCachedWpblPricedBalls, type WpblPricedBallRow,
 } from './api/tracking'
 export {
