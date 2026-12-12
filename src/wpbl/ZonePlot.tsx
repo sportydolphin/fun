@@ -21,7 +21,7 @@ export const inFrame = (side: number, height: number) =>
 /** The plate, the zone and its thirds, under whatever `children` draws. `pad` is room around the
  *  frame for a mark at its edge (a dot's radius). `under` draws beneath the zone's lines (a grid's
  *  fills), `children` above them (dots). */
-export function ZoneFrame({ label, pad, under, children, onClick, crop }: {
+export function ZoneFrame({ label, pad, under, children, onClick, onMouseMove, onMouseLeave, crop }: {
   label: string
   pad: number
   /** Draw only this part of the frame, in feet (catcher's view): the zone grid, whose marks never
@@ -31,13 +31,16 @@ export function ZoneFrame({ label, pad, under, children, onClick, crop }: {
   children?: ReactNode
   /** A click anywhere on the plot: the explorer picks the nearest dot from it. */
   onClick?: (e: MouseEvent<SVGSVGElement>) => void
+  /** The pointer over the plot: the explorer names the nearest dot from it. */
+  onMouseMove?: (e: MouseEvent<SVGSVGElement>) => void
+  onMouseLeave?: () => void
 }) {
   const zx1 = px(-ZONE_HALF), zx2 = px(ZONE_HALF), zyT = py(ZONE_TOP), zyB = py(ZONE_BOT)
   return (
     <Box component="svg" role="img" aria-label={label} viewBox={crop
       ? `${px(crop.side[0]) - pad} ${py(crop.height[1]) - pad} ${crop.side[1] - crop.side[0] + pad * 2} ${crop.height[1] - crop.height[0] + pad * 2}`
       : `${-pad} ${-pad} ${FRAME_W + pad * 2} ${FRAME_H + pad * 2}`}
-      onClick={onClick}
+      onClick={onClick} onMouseMove={onMouseMove} onMouseLeave={onMouseLeave}
       sx={{ width: '100%', height: 'auto', display: 'block', color: 'text.secondary' }}>
       {under}
       <line x1={0} x2={FRAME_W} y1={py(0)} y2={py(0)} stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.03} />

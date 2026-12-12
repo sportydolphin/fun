@@ -1,5 +1,6 @@
-import type { MouseEvent } from 'react'
-import { useTheme } from '@mui/material'
+import { useState, type MouseEvent } from 'react'
+import { Box, useTheme } from '@mui/material'
+import { TYPE_SCALE } from '../ui'
 import { ZoneFrame, px, py, inFrame } from '../ZonePlot'
 import { ZONE_HALF, ZONE_BOT, ZONE_TOP } from '../zoneGeometry'
 import { mixHex, heatCell } from '../../lib/contrast'
@@ -22,53 +23,96 @@ export function dotRadius(n: number, small: boolean): number {
   return small ? r * 1.35 : r
 }
 
-export function DotChart({ dots, label, small = false, selected, onSelect }: {
+export function DotChart({ dots, label, small = false, selected, onSelect, focus }: {
   dots: ChartDot[]
   label: string
   small?: boolean
   selected: string | null
   onSelect: (id: string | null) => void
+  /** The pitches a hovered or pinned row, count or type stands for: drawn on top, the rest faded
+   *  back. Null when nothing is highlighted. */
+  focus?: ((p: ExplorerPitch) => boolean) | null
 }) {
-  const ink = useTheme().palette.text.primary
+  const theme = useTheme()
+  const ink = theme.palette.text.primary
+  const ground = theme.palette.background.default
   const r = dotRadius(dots.length, small)
   const shown = dots.filter(d => inFrame(d.p.side!, d.p.height!))
   const sel = selected ? shown.find(d => d.p.id === selected) : undefined
+  const [hover, setHover] = useState<{ d: ChartDot; x: number; y: number; w: number } | null>(null)
+  const lit = focus ? shown.filter(d => focus(d.p)) : shown
+  const faded = focus ? shown.filter(d => !focus(d.p)) : []
 
-  // ONE CLICK HANDLER FOR THE WHOLE PLOT, picking the nearest dot within a thumb's reach, rather
-  // than a handler per circle. A dot is a few pixels wide on a phone; hit-testing the circle itself
-  // made a tap that landed a pixel off select nothing, and a few hundred focusable circles would be
-  // a few hundred tab stops. The table under the chart carries every figure for the keyboard.
-  const pick = (e: MouseEvent<SVGSVGElement>) => {
+  // ONE HANDLER FOR THE WHOLE PLOT, picking the nearest dot within a thumb's reach, rather than a
+  // handler per circle. A dot is a few pixels wide on a phone; hit-testing the circle itself made a
+  // tap that landed a pixel off select nothing, and a few hundred focusable circles would be a few
+  // hundred tab stops. The table beside the chart carries every figure for the keyboard. While a
+  // highlight is on, only its pitches are reachable: the faded ones are not what the reader is after.
+  const nearest = (e: MouseEvent<SVGSVGElement>): ChartDot | null => {
     const m = e.currentTarget.getScreenCTM()
-    if (!m) return
+    if (!m) return null
     const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
     // A thumb is about 0.2 feet on a phone-width zone; never less than three radii.
     const reach = Math.max(r * 3, 0.2)
     let best: ChartDot | null = null, bestD = reach * reach
-    for (const d of shown) {
+    for (const d of lit) {
       const dx = px(d.p.side!) - pt.x, dy = py(d.p.height!) - pt.y
       const dd = dx * dx + dy * dy
       if (dd < bestD) { best = d; bestD = dd }
     }
+    return best
+  }
+  const pick = (e: MouseEvent<SVGSVGElement>) => {
+    const best = nearest(e)
     onSelect(best && best.p.id !== selected ? best.p.id : null)
   }
+  const move = (e: MouseEvent<SVGSVGElement>) => {
+    const d = nearest(e)
+    const box = e.currentTarget.getBoundingClientRect()
+    setHover(d ? { d, x: e.clientX - box.left, y: e.clientY - box.top, w: box.width } : null)
+  }
+  // Filled dots carry a hairline of the page's own color, so a cluster reads as dots rather than
+  // one blot, and solid enough that a type's color is still its color where two overlap.
+  // Thinner as the cloud thickens: a team's two thousand pitches at full strength are one blot,
+  // and the overlaps darkening is what shows where they cluster.
+  const solid = dots.length > 1500 ? 0.55 : dots.length > 600 ? 0.7 : 0.85
+  const dot = (d: ChartDot, faint: boolean) => (
+    <circle key={d.p.id} cx={px(d.p.side!)} cy={py(d.p.height!)} r={r}
+      fill={d.color} fillOpacity={d.ring ? 0 : faint ? 0.12 : solid}
+      stroke={d.ring ? d.color : ground} strokeOpacity={faint ? 0.2 : 1} strokeWidth={d.ring ? r * 0.3 : r * 0.22} />
+  )
+  const hd = hover && lit.includes(hover.d) ? hover : null
 
   return (
-    <ZoneFrame label={label} pad={r * 1.6} onClick={pick}>
-        {shown.map(d => (
-          <circle key={d.p.id} cx={px(d.p.side!)} cy={py(d.p.height!)} r={r}
-            fill={d.color} fillOpacity={d.ring ? 0 : 0.45} stroke={d.color} strokeOpacity={0.9} strokeWidth={r * 0.2}>
-            <title>{d.label}</title>
-          </circle>
-        ))}
-        {sel && (
-          // The picked pitch on top of the cloud, ringed in the page's ink so it shows on any color.
-          <g pointerEvents="none">
-            <circle cx={px(sel.p.side!)} cy={py(sel.p.height!)} r={r * 2.1} fill="none" stroke={ink} strokeWidth={r * 0.45} />
-            <circle cx={px(sel.p.side!)} cy={py(sel.p.height!)} r={r * 1.2} fill={sel.color} stroke={sel.color} strokeWidth={r * 0.2} />
+    <Box sx={{ position: 'relative' }}>
+      <ZoneFrame label={label} pad={r * 1.6} onClick={pick} onMouseMove={move} onMouseLeave={() => setHover(null)}>
+        <g>{faded.map(d => dot(d, true))}</g>
+        <g>{lit.map(d => dot(d, false))}</g>
+        {[hd?.d, sel].map((d, i) => d && (
+          // The hovered and the picked pitch on top of the cloud, ringed in the page's ink so either
+          // shows on any color.
+          <g key={i} pointerEvents="none">
+            <circle cx={px(d.p.side!)} cy={py(d.p.height!)} r={r * 2.1} fill="none" stroke={ink} strokeWidth={r * (i === 1 ? 0.45 : 0.3)} />
+            <circle cx={px(d.p.side!)} cy={py(d.p.height!)} r={r * 1.2} fill={d.color} stroke={ground} strokeWidth={r * 0.2} />
           </g>
-        )}
-    </ZoneFrame>
+        ))}
+      </ZoneFrame>
+      {hd && (
+        // A mouse only: a touch is a click, which opens the pitch's detail instead.
+        <Box aria-hidden sx={{
+          position: 'absolute', pointerEvents: 'none', zIndex: 1,
+          left: hd.x, top: hd.y,
+          transform: `translate(${hd.x > hd.w / 2 ? 'calc(-100% - 12px)' : '12px'}, -50%)`,
+          bgcolor: 'background.paper', border: '1px solid', borderColor: 'outline', borderRadius: 1,
+          px: 1, py: 0.5, boxShadow: 2, whiteSpace: 'nowrap',
+          fontSize: TYPE_SCALE.caption, lineHeight: 1.45, fontVariantNumeric: 'tabular-nums',
+        }}>
+          {hd.d.label.split(' · ').map((line, i) => (
+            <Box key={i} sx={{ fontWeight: i === 0 ? 800 : 500, color: i === 0 ? 'text.primary' : 'text.secondary' }}>{line}</Box>
+          ))}
+        </Box>
+      )}
+    </Box>
   )
 }
 
