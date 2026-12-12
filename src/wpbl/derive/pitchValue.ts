@@ -263,3 +263,46 @@ export function takeSwingSplit(
 
   return [...rows.values()].sort((a, b) => b.taking - a.taking)
 }
+
+// ── By pitch type ───────────────────────────────────────────────────────────────
+
+/** The key `pitchWorths` files a pitch under: its play and its place in the play's pitch sequence,
+ *  from 1, counting every letter of the sequence as `wpbl_pitch_links.pitch_index` does. */
+export const pitchWorthKey = (gameId: string, playSequence: number, pitchIndex: number): string =>
+  `${gameId}:${playSequence}:${pitchIndex}`
+
+/**
+ * Every priced pitch of the season, in runs for the BATTING side, by `pitchWorthKey`.
+ *
+ * THE INDEX IS THE SEQUENCE'S LETTER, NOT THE DECOMPOSITION'S PITCH. A TrackMan pitch is tied to
+ * its play by `wpbl_pitch_links`, whose `pitch_index` counts letters of the corrected sequence,
+ * and `paDecomposition` skips a letter it does not know. Read by the decomposition's own position,
+ * every pitch after an unknown letter would take the price of the one before it, and nothing
+ * would say so.
+ *
+ * NO 0-0 BASELINE HERE, unlike `takeSwingSplit`. That card adds it to the first pitch so its two
+ * columns sum to the run-value total printed beside it; summed by pitch type, a hundredth of a run
+ * on every first pitch would go to whichever type opens the at-bat, which is mostly the fastball.
+ *
+ * NOT ON THE BOARD, ON PURPOSE. Summed by pitcher and pitch type these are what the Tracked plan
+ * meant to rank, and measured on 2026 they are noise: one pitcher's one type needs about 1,000
+ * pitches to reach 0.5 reliability, against 461 for the season's busiest arm, and a stuff grade fit
+ * to them predicted held-out pitches worse than the league average (`npm run stuff-check -- --target
+ * runs`, Dec 12, 2026). The two checks read them; the board grades stuff by whiffs (stuff.ts).
+ */
+export function pitchWorths(values: readonly PlayRunValue[], counts: readonly CountValue[]): Map<string, number> {
+  const at = countValueAt(counts)
+  const out = new Map<string, number>()
+  for (const v of values) {
+    const seq = v.play.pitch_sequence
+    if (!seq) continue
+    const parts = paDecomposition(seq, v.value, at)
+    if (parts.length === 0) continue
+    let j = 0
+    for (let i = 0; i < seq.length && j < parts.length; i++) {
+      if (!PITCH_CODES[seq[i]]) continue
+      out.set(pitchWorthKey(v.play.game_id, v.play.sequence, i + 1), parts[j++].worth)
+    }
+  }
+  return out
+}

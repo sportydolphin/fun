@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.357.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Tracked: expected whiff rate',
+        full:  "New on the Tracked board's Pitching side: expected whiff rate by pitch type. Each pitch is graded by how often the league missed pitches with the same velocity, spin, break and extension, wherever it was thrown. Shown beside each pitcher's actual whiffs on swings.",
+      },
+    ],
+  },
+  {
     version: '1.356.0',
     date:    '2026-12-12',
     changes: [

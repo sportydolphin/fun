@@ -13,6 +13,8 @@ import { fetchWpblGamesPitches, getCachedWpblGamesPitches, type WpblExplorerPitc
 import { explorerPitches } from './derive/pitchExplorer'
 import { tallyDisciplineBy } from './derive/discipline'
 import DisciplineCards from './DisciplineCards'
+import StuffCard from './StuffCard'
+import { stuffByPitchType } from './derive/stuff'
 import { ballOutcome } from './ballOutcome'
 import { breakText, pitchTypeLabel } from './trackingReadings'
 import type { WpblTrackPitchType } from './types'
@@ -244,16 +246,29 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
       .catch(() => { /* the cards stay off; the board is unaffected */ })
     return () => { cancelled = true }
   }, [gamesKey])
-  const discipline = useMemo(() => {
+  // The season's pitches, each tied to its play and its players: read once for the discipline cards
+  // and the stuff grade. The roster's records, for their feed ids and heights (each batter's own
+  // zone); the play names who threw and who batted wherever there is one. The cut is free on one
+  // season's rows. Feed pitch types only, as the pitch-type table reads them.
+  const seasonPitches = useMemo(() => {
     if (!rows || !pitchRows || pitchRows.key !== gamesKey || rows.plays.length === 0) return null
-    // The roster's records, for their feed ids and heights (each batter's own zone); the play names
-    // who threw and who batted wherever there is one. The cut is free on one season's rows.
-    const pitches = scopedLines(cut(explorerPitches(pitchRows.rows, rows.plays, rows.players, { estimate: false })), games, scope)
+    return cut(explorerPitches(pitchRows.rows, rows.plays, rows.players, { estimate: false }))
+  }, [rows, pitchRows, gamesKey, cut])
+  const discipline = useMemo(() => {
+    if (!seasonPitches) return null
+    const pitches = scopedLines(seasonPitches, games, scope)
     return {
       hitting: tallyDisciplineBy(pitches, p => p.batterId),
       pitching: tallyDisciplineBy(pitches, p => p.pitcherId),
     }
-  }, [rows, pitchRows, gamesKey, cut, games, scope])
+  }, [seasonPitches, games, scope])
+  // ── The stuff grade (derive/stuff.ts): fit to the whole season's swings, graded over the slice.
+  //    Pitching side only, so the other side never pays for the fit. ──
+  const stuff = useMemo(() => {
+    if (!seasonPitches || side !== 'pitching' || !rows) return null
+    const throws = new Map(rows.players.map(p => [p.id, p.throws]))
+    return stuffByPitchType(seasonPitches, scopedLines(seasonPitches, games, scope), id => throws.get(id))
+  }, [seasonPitches, side, rows, games, scope])
 
   const outcomeOf = useCallback((b: { game_id: string; sequence: number }) => {
     const play = expected?.joined.get(`${b.game_id}:${b.sequence}`)?.play
@@ -371,6 +386,11 @@ export default function WpblTrackingView({ side, games, scope = 'regular', onOpe
           {xstats && (
             <ExpectedCards side="pitching" stats={xstats} players={seasonPlayers} min={trackedMinBalls(board.gameCount)}
               accent={fg} outcomeOf={outcomeOf} onOpen={openPlayer} />
+          )}
+
+          {stuff && (
+            <StuffCard rows={stuff.rows} league={stuff.league} players={seasonPlayers} min={board.minTyped}
+              accent={fg} onOpen={openPlayer} />
           )}
 
           {discipline && (
