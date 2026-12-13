@@ -25,10 +25,11 @@ const crew = (game_id: string, home: string): WpblGameDetails => ({
 const details = [crew('g1', 'Bea Wide'), crew('g2', 'Bea Wide'), crew('g3', 'Ann Even'), crew('g4', 'Ann Even'), crew('g5', 'Cal Tight'), crew('g6', 'Cal Tight')]
 
 // Located calls: Bea Wide calls two strikes a foot and a half off the plate in each game; the rest
-// call every pitch right.
+// call every pitch right. Each is the first pitch of one of the game's plays, for the batting team.
 const called = ids.flatMap(g => Array.from({ length: 10 }, (_, i) => ({
   game_id: g, batter_id: 'b1', code: i < 5 ? 'K' : 'B',
   side: i < 5 ? ((g === 'g1' || g === 'g2') && i < 2 ? 1.5 : 0) : 2.5, height: 2.5,
+  play_sequence: plays.filter(p => p.game_id === g)[i].sequence, pitch_index: 1,
 })))
 
 const reads = { details: 0 }

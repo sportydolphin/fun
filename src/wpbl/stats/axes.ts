@@ -196,8 +196,8 @@ export const BOARD_CONTROLS: Record<BoardKey, BoardControls> = {
   pitches: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
   // One question about one season's draft, asked of the regular season.
   draft: { sides: BALL, sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
-  // Expected rates come from every game whatever the slice; the slice picks which takes are summed
-  // (derive/umpires.ts).
+  // Expected rates come from every game whatever the slice; the slice picks which calls are summed
+  // (derive/umpireCalls.ts).
   umpires: { sides: [], sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
   // The radar covered the playoffs too (10 games in 2026), each slice its own board.
   tracked: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },

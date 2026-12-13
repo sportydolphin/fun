@@ -1,130 +1,123 @@
 import { describe, it, expect } from 'vitest'
-import { umpireTakes, umpireLines, umpireSeason, plateUmpireMap, scoreTakes, umpireGame, teamFavor, type UmpirePlay } from '../derive/umpires'
+import {
+  scoreCalls, umpireLines, umpireGame, umpireSeason, teamFavor, plateUmpireMap, countBefore,
+  type CalledPitch,
+} from '../derive/umpireCalls'
 
-let n = 0
-const pa = (game: string, seq: string, event: string | null = null, pitcher = 'p1', batter = `b${n++ % 7}`): UmpirePlay => ({
-  game_id: game, pitch_sequence: seq, pitcher_id: pitcher, batter_id: batter, event_type: event,
-})
-const many = (k: number, make: () => UmpirePlay) => Array.from({ length: k }, make)
+// The zone's size from where the pitches were (derive/umpireCalls.ts, Dec 12, 2026): each call
+// against the other umpires' calls on pitches in the same place, relative to the batter's zone.
 
-describe('umpireTakes', () => {
-  it('records each ball and called strike at the count it was thrown in', () => {
-    const takes = umpireTakes([pa('g1', 'BKFFBP')], new Map([['g1', 'A. Umpire']]))
-    expect(takes.map(t => [`${t.count.balls}-${t.count.strikes}`, t.called])).toEqual([
-      ['0-0', false], ['1-0', true], ['1-2', false],
-    ])
-  })
+const heightOf = () => 66
+/** A call on the inside corner (an inch inside the edge, ball counted), at the middle of the zone. */
+const EDGE = 17 / 24 + 2.9 / 24
+const pitch = (game_id: string, code: 'K' | 'B', side: number, extra: Partial<CalledPitch> = {}): CalledPitch =>
+  ({ game_id, code, batter_id: 'b', side, height: 2.5, ...extra })
+const many = (k: number, make: (i: number) => CalledPitch) => Array.from({ length: k }, (_, i) => make(i))
 
-  it('skips swings, hit batters, unknown letters and games with no plate umpire', () => {
-    const umps = new Map([['g1', 'A. Umpire']])
-    expect(umpireTakes([pa('g1', 'SFH')], umps)).toEqual([])
-    expect(umpireTakes([pa('g2', 'BBBB')], umps)).toEqual([])
+describe('countBefore', () => {
+  it('walks the sequence up to the pitch, fouls stopping at two strikes', () => {
+    expect(countBefore('BKFFBP', 1)).toEqual({ balls: 0, strikes: 0 })
+    expect(countBefore('BKFFBP', 5)).toEqual({ balls: 1, strikes: 2 })
     // An unknown letter does not move the count.
-    expect(umpireTakes([pa('g1', 'BXK')], umps).map(t => t.count)).toEqual([{ balls: 0, strikes: 0 }, { balls: 1, strikes: 0 }])
+    expect(countBefore('BXK', 3)).toEqual({ balls: 1, strikes: 0 })
   })
 })
 
-describe('umpireLines', () => {
-  it('finds the umpire who calls more strikes than the league on the same pitches', () => {
-    // Three umpires see the same kind of plate appearance: a take at 0-0 and one at 1-0 or 0-1.
-    // Big calls the 0-0 take a strike every time; the other two call it a ball.
-    const plays = [
-      ...many(60, () => pa('big1', 'KBP')), ...many(60, () => pa('big2', 'KBP')),
-      ...many(60, () => pa('a1', 'BKP')), ...many(60, () => pa('a2', 'BKP')),
-      ...many(60, () => pa('c1', 'BKP')), ...many(60, () => pa('c2', 'BKP')),
+describe('scoreCalls', () => {
+  it('finds the umpire who calls more strikes than the others on pitches in the same place', () => {
+    // Every umpire sees the same mix: half on the edge, half down the middle. Big calls the edge a
+    // strike; the others call it a ball. All call the middle a strike.
+    const games = (g: string, edgeCode: 'K' | 'B') => [
+      ...many(60, () => pitch(g, edgeCode, EDGE - 0.02)), ...many(60, () => pitch(g, 'K', 0)),
     ]
-    const umps = new Map([['big1', 'Big'], ['big2', 'Big'], ['a1', 'Ames'], ['a2', 'Ames'], ['c1', 'Cole'], ['c2', 'Cole']])
-    const lines = umpireLines(plays, umps)
-    expect(lines[0].umpire).toBe('Big')
-    expect(lines[0].aboveExpected).toBeGreaterThan(50)
-    expect(lines[0].games).toBe(2)
-    expect(lines[0].takes).toBe(240)
-    for (const l of lines.slice(1)) expect(l.aboveExpected).toBeLessThan(0)
+    const calls = [...games('big1', 'K'), ...games('big2', 'K'), ...games('a1', 'B'), ...games('c1', 'B')]
+    const umps = new Map([['big1', 'Big'], ['big2', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']])
+    const lines = umpireLines(scoreCalls(calls, umps, heightOf), heightOf)
+    const big = lines.find(l => l.umpire === 'Big')!
+    expect(big.aboveExpected).toBeGreaterThan(100)
+    expect(big.games).toBe(2)
+    expect(big.calls).toBe(240)
+    for (const l of lines.filter(x => x.umpire !== 'Big')) expect(l.aboveExpected).toBeLessThan(0)
   })
 
-  it('does not charge an umpire for the counts their games happened to reach', () => {
-    // Everyone calls a 0-0 take a ball and a 1-0 take a strike. Busy's games reach 1-0 far more
-    // often, so its raw called-strike rate is much higher, and it is the count's doing.
-    const plays = [
-      ...many(150, () => pa('u1', 'BKP')),
-      ...many(30, () => pa('v1', 'BKP')), ...many(120, () => pa('v1', 'BP')),
-      ...many(30, () => pa('w1', 'BKP')), ...many(120, () => pa('w1', 'BP')),
+  it('does not charge an umpire for where the pitches in their games happened to be', () => {
+    // Everyone calls the middle a strike and a foot outside a ball. Busy's games have far more
+    // pitches down the middle, so its raw called-strike rate is much higher, and it is the
+    // pitchers' doing.
+    const calls = [
+      ...many(150, () => pitch('u1', 'K', 0)), ...many(30, () => pitch('u1', 'B', 2)),
+      ...many(30, () => pitch('v1', 'K', 0)), ...many(150, () => pitch('v1', 'B', 2)),
+      ...many(30, () => pitch('w1', 'K', 0)), ...many(150, () => pitch('w1', 'B', 2)),
     ]
-    const umps = new Map([['u1', 'Busy'], ['v1', 'Vale'], ['w1', 'Webb']])
-    const lines = umpireLines(plays, umps)
-    const busy = lines.find(l => l.umpire === 'Busy')!
-    const vale = lines.find(l => l.umpire === 'Vale')!
-    expect(busy.called / busy.takes - vale.called / vale.takes).toBeGreaterThan(0.3)
-    for (const l of lines) expect(Math.abs(l.aboveExpected)).toBeLessThan(0.1 * l.takes)
+    const lines = umpireLines(scoreCalls(calls, new Map([['u1', 'Busy'], ['v1', 'Vale'], ['w1', 'Webb']]), heightOf), heightOf)
+    const busy = lines.find(l => l.umpire === 'Busy')!, vale = lines.find(l => l.umpire === 'Vale')!
+    expect(busy.called / busy.calls - vale.called / vale.calls).toBeGreaterThan(0.6)
+    for (const l of lines) expect(Math.abs(l.aboveExpected)).toBeLessThan(1)
   })
 
-  it('prices strikes above expected by the count, and reads the games for the context columns', () => {
-    const plays = [
-      ...many(40, () => pa('x1', 'KKK', 'strikeout')),
-      ...many(40, () => pa('y1', 'BBBB', 'walk')),
-      ...many(40, () => pa('z1', 'BKBKBK', 'strikeout')),
+  it('reads the place against the batter, so a high strike to a short hitter is a high pitch', () => {
+    // 3.3 feet up is inside a 6-footer's zone and over a 5'2" hitter's. The others call it a strike
+    // on the tall hitter and a ball on the short one; Tall calls it a strike on both.
+    const h = (id: string | null) => (id === 'short' ? 62 : 72)
+    const at = (g: string, batter: string, code: 'K' | 'B') => many(40, () => pitch(g, code, 0, { batter_id: batter, height: 3.3 }))
+    const calls = [
+      ...at('t1', 'tall', 'K'), ...at('t1', 'short', 'K'),
+      ...at('a1', 'tall', 'K'), ...at('a1', 'short', 'B'), ...at('c1', 'tall', 'K'), ...at('c1', 'short', 'B'),
     ]
-    const umps = new Map([['x1', 'Xu'], ['y1', 'Young'], ['z1', 'Zane']])
-    const costs = new Map(['0-0', '0-1', '0-2', '1-0', '1-1', '2-1', '2-2', '1-2', '3-0', '3-1', '2-0', '3-2'].map(k => [k, 0.1]))
-    const lines = umpireLines(plays, umps, { costs, runsByGame: new Map([['x1', 9]]) })
-    const xu = lines.find(l => l.umpire === 'Xu')!
-    expect(xu.runImpact).not.toBeNull()
-    // More strikes than expected, each worth a tenth of a run to the batting side.
-    expect(xu.runImpact!).toBeCloseTo(xu.aboveExpected * 0.1, 6)
-    expect(xu.pa).toBe(40)
-    expect(xu.strikeouts).toBe(40)
-    expect(xu.runs).toBe(9)
-    expect(xu.scoredGames).toBe(1)
-    const young = lines.find(l => l.umpire === 'Young')!
-    expect(young.walks).toBe(40)
-    expect(young.scoredGames).toBe(0)
-    // No cost table, no run impact.
-    expect(umpireLines(plays, umps)[0].runImpact).toBeNull()
+    const lines = umpireLines(scoreCalls(calls, new Map([['t1', 'Tall'], ['a1', 'Ames'], ['c1', 'Cole']]), h), h)
+    const tall = lines.find(l => l.umpire === 'Tall')!
+    expect(tall.aboveExpected).toBeGreaterThan(30)
+    expect(tall.strikesOutside).toBe(40)
+    expect(tall.high).toBe(40)
   })
 
-  it('sums to about zero across the league, since every umpire is measured against the rest', () => {
-    const seqs = ['BKP', 'KBP', 'BBKP', 'KKBK', 'BKBBP', 'BBBB']
-    const plays = Array.from({ length: 600 }, (_, i) => pa(`g${i % 12}`, seqs[(i * 7 + (i % 12)) % seqs.length], null, `p${i % 5}`, `b${i % 9}`))
-    const umps = new Map(Array.from({ length: 12 }, (_, i) => [`g${i}`, `Ump ${i % 4}`] as [string, string]))
-    const total = umpireLines(plays, umps).reduce((a, l) => a + l.aboveExpected, 0)
-    const takes = umpireLines(plays, umps).reduce((a, l) => a + l.takes, 0)
-    expect(Math.abs(total)).toBeLessThan(0.05 * takes)
+  it('prices each strike above expected by the count it came in', () => {
+    const calls = [
+      ...many(40, () => pitch('big1', 'K', EDGE - 0.02, { play_sequence: 1, pitch_index: 1 })),
+      ...many(40, () => pitch('a1', 'B', EDGE - 0.02, { play_sequence: 1, pitch_index: 1 })),
+    ]
+    const scored = scoreCalls(calls, new Map([['big1', 'Big'], ['a1', 'Ames']]), heightOf, {
+      countOf: () => ({ balls: 0, strikes: 0 }), costs: new Map([['0-0', 0.05]]),
+    })
+    const big = umpireLines(scored, heightOf).find(l => l.umpire === 'Big')!
+    expect(big.runImpact).toBeCloseTo(big.aboveExpected * 0.05, 9)
+    expect(umpireLines(scoreCalls(calls, new Map([['big1', 'Big']]), heightOf), heightOf)[0].runImpact).toBeNull()
+  })
+
+  it('skips games with no plate umpire, baseline included', () => {
+    expect(scoreCalls([pitch('g9', 'K', 0)], new Map([['g1', 'Ann']]), heightOf)).toEqual([])
   })
 })
 
 describe('umpireGame', () => {
-  it('is the umpire line summed over one game, from the same scored takes', () => {
-    const plays = [
-      ...many(40, () => pa('big1', 'KBP')), ...many(40, () => pa('big2', 'KBP')),
-      ...many(40, () => pa('a1', 'BKP')), ...many(40, () => pa('c1', 'BKP')),
+  it('is the umpire line summed over one game, from the same scored calls', () => {
+    const calls = [
+      ...many(30, () => pitch('g1', 'K', EDGE - 0.02)), ...many(30, () => pitch('g2', 'B', EDGE - 0.02)),
+      ...many(30, () => pitch('g3', 'B', EDGE - 0.02)), ...many(30, () => pitch('g3', 'K', 0)),
     ]
-    const umps = new Map([['big1', 'Big'], ['big2', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']])
-    const scored = scoreTakes(plays, umps)
-    const one = umpireGame(scored, 'big1')!
-    const two = umpireGame(scored, 'big2')!
-    const season = umpireLines(plays, umps).find(l => l.umpire === 'Big')!
-    expect(one.umpire).toBe('Big')
-    expect(one.takes).toBe(80)
-    expect(one.aboveExpected + two.aboveExpected).toBeCloseTo(season.aboveExpected, 9)
-    expect(umpireGame(scored, 'nope')).toBeNull()
+    const scored = scoreCalls(calls, new Map([['g1', 'Ann'], ['g2', 'Ann'], ['g3', 'Bea']]), heightOf)
+    const ann = umpireLines(scored, heightOf).find(l => l.umpire === 'Ann')!
+    expect(umpireGame(scored, 'g1', heightOf)!.aboveExpected + umpireGame(scored, 'g2', heightOf)!.aboveExpected)
+      .toBeCloseTo(ann.aboveExpected, 9)
+    expect(umpireGame(scored, 'g9', heightOf)).toBeNull()
   })
 })
 
 describe('teamFavor', () => {
-  // Two teams, every game between them. Big calls the 0-0 take a strike; the others a ball. Big's
-  // games put Hawks on the mound for twice as many takes, so the extra strikes go Hawks' way.
-  const half = (game: string, bat: string, seq: string, k: number) =>
-    many(k, () => ({ ...pa(game, seq, null, bat === 'H' ? 'pO' : 'pH'), team_id: bat }))
-  const plays = [
-    ...half('big1', 'O', 'KBP', 60), ...half('big1', 'H', 'KBP', 30),
-    ...half('a1', 'O', 'BKP', 45), ...half('a1', 'H', 'BKP', 45),
-    ...half('c1', 'O', 'BKP', 45), ...half('c1', 'H', 'BKP', 45),
+  // Two teams. Big calls the edge a strike; the others a ball. Big's game puts Hawks on the mound
+  // for twice as many edge pitches, so the extra strikes go Hawks' way.
+  const half = (g: string, bat: 'H' | 'O', code: 'K' | 'B', k: number) =>
+    many(k, () => pitch(g, code, EDGE - 0.02, { batter_id: bat }))
+  const calls = [
+    ...half('big1', 'O', 'K', 60), ...half('big1', 'H', 'K', 30),
+    ...half('a1', 'O', 'B', 45), ...half('a1', 'H', 'B', 45),
+    ...half('c1', 'O', 'B', 45), ...half('c1', 'H', 'B', 45),
   ]
-  const umps = new Map([['big1', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']])
-  const scored = scoreTakes(plays, umps, new Map([['0-0', 0.1], ['1-0', 0.1], ['0-1', 0.1]]))
-  const bat = (t: { battingTeam: string | null }) => t.battingTeam
-  const pitch = (t: { battingTeam: string | null }) => (t.battingTeam === 'H' ? 'O' : t.battingTeam === 'O' ? 'H' : null)
-  const favor = teamFavor(scored, bat, pitch)
+  const teams = (p: CalledPitch) => ({ batting: p.batter_id!, pitching: p.batter_id === 'H' ? 'O' : 'H' })
+  const scored = scoreCalls(calls, new Map([['big1', 'Big'], ['a1', 'Ames'], ['c1', 'Cole']]), heightOf, {
+    teamsOf: teams, countOf: () => ({ balls: 0, strikes: 0 }), costs: new Map([['0-0', 0.1]]),
+  })
+  const favor = teamFavor(scored)
 
   it('gives the net to the team that pitched more of the big zone', () => {
     expect(favor.map(f => f.teamId)).toEqual(['H', 'O'])
@@ -137,11 +130,11 @@ describe('teamFavor', () => {
     expect(sum(x => x.pitching.aboveExpected)).toBeCloseTo(0, 9)
     expect(sum(x => x.batting.aboveExpected)).toBeCloseTo(0, 9)
     expect(sum(x => x.pitching.runs)).toBeCloseTo(0, 9)
-    expect(favor.find(x => x.teamId === 'H')!.pitching.takes).toBe(plays.filter(p => p.team_id === 'O').length * 2)
+    expect(favor.find(x => x.teamId === 'H')!.pitching.calls).toBe(150)
   })
 
-  it('leaves out takes whose teams it cannot name', () => {
-    expect(teamFavor(scored, () => null, pitch)).toEqual([])
+  it('leaves out calls whose teams it cannot name', () => {
+    expect(teamFavor(scoreCalls(calls, new Map([['big1', 'Big']]), heightOf))).toEqual([])
   })
 })
 
@@ -162,39 +155,41 @@ describe('umpireSeason by slice', () => {
   ].map(g => ({
     ...g, status: 'final', counts_in_standings: g.game_type === 'regular', home_team_id: 'H', away_team_id: 'A',
     home_score: 3, away_score: 2,
-  })) as unknown as Parameters<typeof umpireSeason>[1]
+  })) as unknown as Parameters<typeof umpireSeason>[2]
   const umps = new Map([['r1', 'Ann'], ['p1', 'Ann'], ['r2', 'Bea'], ['p2', 'Bea'], ['r3', 'Cal'], ['r4', 'Cal']])
-  let seq = 0
-  const plays = games.flatMap(g => Array.from({ length: 40 }, (_, i) => ({
-    game_id: g.id, sequence: seq++, inning: 1 + Math.floor(i / 6), half: i % 2 ? 'bottom' : 'top', team_id: i % 2 ? 'H' : 'A',
-    batter_id: `b${i % 9}`, batter_name: null, pitcher_id: i % 2 ? 'pa' : 'ph', pitcher_name: null,
-    outs: i % 3, first_base: null, second_base: null, third_base: null,
-    event_type: i % 4 === 0 ? 'walk' : 'strikeout', runs_scored: 0, narrative: null,
-    pitch_sequence: (g.id === 'r1' || g.id === 'p2') ? 'KBKBC' : 'BKBBKS',
-  }))) as unknown as Parameters<typeof umpireSeason>[0]
+  const calls = games.flatMap(g => many(40, i => pitch(g.id, (g.id === 'r1' || g.id === 'p2') === (i % 2 === 0) ? 'K' : 'B', EDGE - 0.02)))
 
   it('sums only the slice, against expected rates from every game', () => {
-    const both = umpireSeason(plays, games, umps, 'all')
-    const regular = umpireSeason(plays, games, umps, 'regular')
-    const post = umpireSeason(plays, games, umps, 'postseason')
-    expect(new Set(regular.scored.map(t => t.gameId))).toEqual(new Set(['r1', 'r2', 'r3', 'r4']))
-    expect(new Set(post.scored.map(t => t.gameId))).toEqual(new Set(['p1', 'p2']))
-    // The same take, the same expected rate, whichever slice it is summed in.
-    const exp = (s: typeof both) => s.scored.filter(t => t.gameId === 'r1').map(t => t.expected)
+    const both = umpireSeason(calls, null, games, umps, 'all', heightOf)
+    const regular = umpireSeason(calls, null, games, umps, 'regular', heightOf)
+    const post = umpireSeason(calls, null, games, umps, 'postseason', heightOf)
+    expect(new Set(regular.calls.map(c => c.game_id))).toEqual(new Set(['r1', 'r2', 'r3', 'r4']))
+    expect(new Set(post.calls.map(c => c.game_id))).toEqual(new Set(['p1', 'p2']))
+    // The same call, the same expected rate, whichever slice it is summed in.
+    const exp = (s: typeof both) => s.calls.filter(c => c.game_id === 'r1').map(c => c.expected)
     expect(exp(regular)).toEqual(exp(both))
     expect(regular.lines.find(l => l.umpire === 'Ann')!.games).toBe(1)
     expect(both.lines.find(l => l.umpire === 'Ann')!.games).toBe(2)
     expect(post.lines.map(l => l.umpire).sort()).toEqual(['Ann', 'Bea'])
+    // No play log: no teams to split by.
+    expect(both.favor).toEqual([])
   })
 
   it("adds a game's figure up to its umpire's line under any slice that holds it", () => {
     for (const scope of ['regular', 'postseason', 'all'] as const) {
-      const zone = umpireSeason(plays, games, umps, scope)
+      const zone = umpireSeason(calls, null, games, umps, scope, heightOf)
       for (const line of zone.lines) {
-        const ids = [...new Set(zone.scored.filter(t => t.umpire === line.umpire).map(t => t.gameId))]
-        const sum = ids.reduce((a, id) => a + umpireGame(zone.scored, id)!.aboveExpected, 0)
+        const ids = [...new Set(zone.calls.filter(c => c.umpire === line.umpire).map(c => c.game_id))]
+        const sum = ids.reduce((a, id) => a + umpireGame(zone.calls, id, heightOf)!.aboveExpected, 0)
         expect(sum).toBeCloseTo(line.aboveExpected, 9)
       }
     }
+  })
+
+  it('reads the count and the batting team off the play log when it has one', () => {
+    const plays = games.map(g => ({ game_id: g.id, sequence: 1, team_id: 'A', pitch_sequence: 'BKP' })) as unknown as Parameters<typeof umpireSeason>[1]
+    const located = games.map(g => pitch(g.id, 'K', 0, { play_sequence: 1, pitch_index: 2 }))
+    const zone = umpireSeason(located, plays, games, umps, 'all', heightOf)
+    expect(zone.favor.map(f => f.teamId).sort()).toEqual(['A', 'H'])
   })
 })
