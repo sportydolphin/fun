@@ -31,6 +31,7 @@ import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
 import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
+import { PitchTypeSplits, TrackedStrip, useTrackedSeason } from './player/Tracked'
 import { displayPosition, positionName } from './positions'
 import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
@@ -337,6 +338,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       if (el.scrollTop > 0) el.scrollTop = 0
     }
   }, [player.id])
+
+  const trackedRow = useTrackedSeason(player.id, season, scope, career)
 
   const {
     bt, pt, ft, battingLog, pitchingLog, hasPostseason, hasBatting, hasPitching,
@@ -654,8 +657,24 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // is true about their year, `log` is the record of the games it came out of. On anything
   // narrower they simply stack in this order and nothing about the reading changes.
 
+  // Where each tracked figure stands in the league, and a hitter's season by pitch group: one stored
+  // row (wpbl_tracked_seasons), drawn empty while it loads and left out where there is none.
+  const trackedBlock = (r: Role) => {
+    const row = trackedRow(r === 'pitching' ? 'pitching' : 'hitting')
+    if (row === null) return null
+    return (
+      <>
+        {(row === undefined || row.stats.length > 0) && (
+          <TrackedStrip role={r === 'pitching' ? 'pitching' : 'hitting'} stats={row?.stats ?? null} color={color} />
+        )}
+        {r !== 'pitching' && <PitchTypeSplits splits={row === undefined ? null : row.splits ?? []} />}
+      </>
+    )
+  }
+
   const battingPane = {
     hasLog: battingLog.length > 0,
+    tracked: trackedBlock('batting'),
     /** Between the season line and the log: how the season was hit, from every pitch seen. */
     profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} anchored={!twoWay} />,
     /** Under the profile: the line against every pitcher faced. */
@@ -725,6 +744,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
+    tracked: trackedBlock('pitching'),
     /** Between the season line and the log: how the season was pitched, from every pitch thrown. */
     profile: (legend = true) => <PitchProfileBlock side="pitching" profile={pitchProfiles?.pitching} legend={legend} />,
     /** Under the profile: what every batter faced did against this pitcher. */
@@ -803,6 +823,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     const logCells = r === 'pitching' ? ['W', '5.0', '5', '2', '2', '1', '2', '5', '80'] : ['CF', '4', '1', '1', '1', '1', '1', '1', '1', '1', '1', '2']
     return {
       hasLog: true,
+      tracked: null,
       profile: () => null,
       matchups: null,
       splits: null,
@@ -913,6 +934,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         {pane.log}
         {pane.matchups}
         {pane.splits}
+        {pane.tracked}
         {/* One color key per page: a two-way player's second pitch mix is a scroll below the
             first, under the same key, so printing it again only repeated it. */}
         {pane.profile(first || !pitchProfiles?.[roles[0]])}
@@ -1070,6 +1092,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         <AfterShellEnters>
           {pane.matchups}
           {pane.splits}
+          {pane.tracked}
           {pane.profile()}
           {pane.extras}
           {pane.chart}

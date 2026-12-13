@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { rankTracked } from '../derive/trackedSeason'
+import { rankTracked, trackedSplits } from '../derive/trackedSeason'
+import { TRACKED_SEASONS_VERSION, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
+import type { ExplorerPitch } from '../derive/pitchExplorer'
+import type { WpblGame } from '../types'
 
 type Fig = Map<string, { gate: number; byPlayer: Map<string, { value: number; n: number }> }>
 const fig = (key: string, gate: number, rows: [string, number, number][]): Fig =>
@@ -38,5 +41,41 @@ describe('rankTracked', () => {
   it("keeps a two-way player's roles apart", () => {
     const rows = rankTracked({ hitting: fig('exit', 1, [['a', 70, 5]]), pitching: fig('spin', 1, [['a', 2000, 5]]) }, 2026, 'all')
     expect(rows.map(r => `${r.player_id}:${r.role}:${r.scope}`)).toEqual(['a:hitting:all', 'a:pitching:all'])
+  })
+})
+
+describe('trackedSplits', () => {
+  const games = [{ id: 'g1', game_date: '2026-07-01', status: 'final', game_type: 'regular' }] as unknown as WpblGame[]
+  const pitch = (o: Partial<ExplorerPitch>): ExplorerPitch => ({
+    id: Math.random().toString(), game_id: 'g1', batterId: 'b', type: 'Fastball', estimated: false,
+    call: 'ball', final: false, pa: null, event: null, ...o,
+  }) as ExplorerPitch
+
+  it('counts swings, whiffs and the plate appearance under the pitch it ended on', () => {
+    const out = trackedSplits([
+      pitch({ call: 'swinging' }),
+      pitch({ call: 'foul' }),
+      pitch({ type: 'Slider', call: 'inplay', final: true, pa: { ab: 1, h: 1, hr: 0, xbh: 1, bb: 0, so: 0 }, event: 'double' }),
+      pitch({ type: 'Curveball', call: null }),
+    ], games, 'regular').get('b')!
+    expect(out.map(t => t.group)).toEqual(['fastball', 'breaking'])
+    expect(out[0]).toMatchObject({ pitches: 2, called: 2, swings: 2, whiffs: 1, ab: 0 })
+    expect(out[1]).toMatchObject({ pitches: 2, called: 1, swings: 1, ab: 1, h: 1, tb: 2 })
+  })
+
+  it('leaves out an estimated type and anything outside the three groups', () => {
+    const out = trackedSplits([pitch({ estimated: true }), pitch({ type: 'Other' }), pitch({ type: 'Knuckleball' })], games, 'regular')
+    expect(out.size).toBe(0)
+  })
+})
+
+describe('trackedSeasonsCurrent', () => {
+  const row = (inputs_at: string, version = TRACKED_SEASONS_VERSION) => ({ version, inputs_at })
+  it('holds only while every row was read at or past the marker, at this version', () => {
+    expect(trackedSeasonsCurrent([row('2026-12-12T22:18:22.713Z')], '2026-12-12T22:18:22.713535+00:00')).toBe(true)
+    expect(trackedSeasonsCurrent([row('2026-12-12T22:18:22.713Z')], '2026-12-12T22:19:00Z')).toBe(false)
+    expect(trackedSeasonsCurrent([row('2026-12-12T22:19:00Z', TRACKED_SEASONS_VERSION - 1)], '2026-12-12T22:18:00Z')).toBe(false)
+    expect(trackedSeasonsCurrent([], '2026-12-12T22:18:00Z')).toBe(false)
+    expect(trackedSeasonsCurrent([row('2026-12-12T22:19:00Z')], null)).toBe(false)
   })
 })

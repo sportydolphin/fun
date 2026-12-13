@@ -82,6 +82,11 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   // reader falls back to the lines, which costs speed, never a wrong number.
   wpbl_player_seasons: 'live',
   wpbl_player_season_stamp: 'live',
+  // Every player's tracked figures (scripts/compute-wpbl-tracked-seasons.ts) and the marker they
+  // are checked against, on one policy for the same reason: a stale pair hides the strip, never
+  // prints a stale figure.
+  wpbl_tracked_seasons: 'live',
+  wpbl_tracked_inputs: 'live',
 }
 
 /** Seconds an answer is served as current, and how long past that it may be served stale. */

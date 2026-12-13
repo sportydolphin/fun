@@ -5,7 +5,10 @@ import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './runEnvironment'
 import { explorerPitches, type ExplorerPitch } from './pitchExplorer'
 import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type DisciplineCounts, type DisciplineRate } from './discipline'
-import { stuffByPitchType, type StuffRow } from './stuff'
+import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from './stuff'
+import { TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
+import { isSwing } from './discipline'
+import { totalBases } from './pitchExplorer'
 import { countsInStandings, scopedLines, seasonOf, type SeasonScope } from '../season'
 import { seasonClubs, withSeasonClubs } from '../stats'
 import type { WpblLogPlay } from '../api/plays'
@@ -100,60 +103,38 @@ export function trackedStuff(seasonPitches: ExplorerPitch[], games: WpblGame[], 
 
 // ─── Each player's figures and percentiles, for the stored seasons ────────────────
 
-/** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
- *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 1
+const SPLIT_GROUPS: readonly PitchGroup[] = ['fastball', 'breaking', 'offspeed']
 
-export type TrackedRole = 'hitting' | 'pitching'
-
-export interface TrackedStatDef {
-  key: string
-  role: TrackedRole
-  label: string
-  better: 'high' | 'low'
-  /** Decimal places the figure prints at; ties are ranked at that precision, as percentiles.ts
-   *  ranks them at their printed form. A share is stored from 0 to 1 and printed as a percent. */
-  places: number
-  percent?: boolean
-  /** What `n` counts. */
-  unit: string
-}
-
-/** The strip's stats, in render order. Only what the Tracked board ranks, by its own gates. */
-export const TRACKED_STATS: readonly TrackedStatDef[] = [
-  { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play' },
-  { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play' },
-  { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play' },
-  { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone' },
-  { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone' },
-  { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs' },
-  { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches' },
-  { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play' },
-  { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches' },
-  { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone' },
-  { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches' },
-]
-
-/** One stat for one player. `rank`, `of` and `pct` are null below the gate: a figure with its
- *  sample and no percentile, since there is no honest one (percentiles.ts says why). */
-export interface TrackedStat {
-  key: string
-  value: number
-  n: number
-  gate: number
-  rank: number | null
-  of: number
-  /** 0 = worst of the qualified, 1 = best; direction-aware, as percentiles.ts's. */
-  pct: number | null
-}
-
-/** One player's role in one slice of one season. */
-export interface TrackedSeasonRow {
-  season: number
-  scope: SeasonScope
-  player_id: string
-  role: TrackedRole
-  stats: TrackedStat[]
+/**
+ * Each hitter's season by the group of the pitch: the pitches seen and swung at, and every plate
+ * appearance by the pitch it ended on. FEED TYPES ONLY: a hitter's pitches come from every pitcher
+ * they faced, too few of any one to estimate an untyped pitch from, so an untyped one is left out
+ * rather than guessed (83% of 2026's carry a type).
+ */
+export function trackedSplits(seasonPitches: readonly ExplorerPitch[], games: WpblGame[], scope: SeasonScope): Map<string, TrackedSplit[]> {
+  const by = new Map<string, Map<PitchGroup, TrackedSplit>>()
+  for (const p of scopedLines([...seasonPitches], games, scope)) {
+    if (!p.batterId || p.estimated) continue
+    const group = pitchGroupOf(p.type)
+    if (!group) continue
+    const mine = by.get(p.batterId) ?? new Map<PitchGroup, TrackedSplit>()
+    const t = mine.get(group) ?? { group, pitches: 0, called: 0, swings: 0, whiffs: 0, ab: 0, h: 0, hr: 0, bb: 0, so: 0, tb: 0 }
+    t.pitches++
+    if (p.call) {
+      t.called++
+      if (isSwing(p.call)) t.swings++
+      if (p.call === 'swinging') t.whiffs++
+    }
+    if (p.final && p.pa) {
+      t.ab += p.pa.ab; t.h += p.pa.h; t.hr += p.pa.hr; t.bb += p.pa.bb; t.so += p.pa.so
+      t.tb += totalBases(p)
+    }
+    mine.set(group, t)
+    by.set(p.batterId, mine)
+  }
+  const out = new Map<string, TrackedSplit[]>()
+  for (const [pid, m] of by) out.set(pid, SPLIT_GROUPS.flatMap(g => m.get(g) ?? []))
+  return out
 }
 
 /** Raw figures per stat key, per player, with each stat's gate. */
@@ -264,5 +245,19 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     for (const [pid, a] of byPitcher) put(pitching, 'xWhiff', gate, pid, a.sum / a.n, a.n)
   }
 
-  return rankTracked({ hitting, pitching }, i.season, i.scope)
+  const rows = rankTracked({ hitting, pitching }, i.season, i.scope)
+  if (i.seasonPitches.length > 0) {
+    const splits = trackedSplits(i.seasonPitches, i.games, i.scope)
+    for (const r of rows) {
+      if (r.role !== 'hitting') continue
+      const mine = splits.get(r.player_id)
+      if (mine) r.splits = mine
+      splits.delete(r.player_id)
+    }
+    // A hitter with typed pitches and no ranked figure still has the split.
+    for (const [player_id, mine] of splits) {
+      rows.push({ season: i.season, scope: i.scope, player_id, role: 'hitting', stats: [], splits: mine })
+    }
+  }
+  return rows
 }

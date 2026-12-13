@@ -3,6 +3,7 @@ import { writeSeed } from '../seed'
 import { rosterSpeller } from '../feedNames'
 import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
+import { trackedSeasonsCurrent, type TrackedSeasonRow } from '../derive/trackedSeasonRow'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -553,3 +554,28 @@ const calledCache = keyedCache('calledPitches', readWpblCalledPitches, emptyList
  *  so a season's read is one request set however many surfaces ask (board, game card, search). */
 export const fetchWpblCalledPitches = (gameIds: readonly string[]) => calledCache.fetch([...gameIds].sort().join(','))
 export const getCachedWpblCalledPitches = (gameIds: readonly string[]) => calledCache.get([...gameIds].sort().join(','))
+
+// One player's tracked figures, percentiles and pitch-group splits, every season and slice, from
+// `wpbl_tracked_seasons` (scripts/compute-wpbl-tracked-seasons.ts). A few rows by an index, in
+// place of the season's pitches and play log. Shown only while `current`: the marker beside them
+// says whether any input has changed since the job read it (the migration explains the marker).
+export interface WpblTrackedSeasonsRead { rows: StoredTrackedRow[]; current: boolean }
+type StoredTrackedRow = TrackedSeasonRow & { version: number; inputs_at: string }
+const trackedSeasonsCache = keyedCache('trackedSeasons', readWpblTrackedSeasons, r => r.rows.length === 0)
+async function readWpblTrackedSeasons(playerId: string): Promise<WpblTrackedSeasonsRead> {
+  const [rows, marker] = await Promise.all([
+    safe<StoredTrackedRow[]>('fetchWpblTrackedSeasons', () =>
+      supabase.from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,splits,version,inputs_at')
+        .eq('player_id', playerId)
+        .order('season', { ascending: true }).order('scope', { ascending: true }).order('role', { ascending: true }) as unknown as
+        PromiseLike<{ data: StoredTrackedRow[] | null; error: unknown }>,
+      []),
+    safe<{ changed_at: string }[]>('fetchWpblTrackedInputs', () =>
+      supabase.from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
+        PromiseLike<{ data: { changed_at: string }[] | null; error: unknown }>,
+      []),
+  ])
+  return { rows, current: trackedSeasonsCurrent(rows, marker[0]?.changed_at ?? null) }
+}
+export const fetchWpblTrackedSeasons = trackedSeasonsCache.fetch
+export const getCachedWpblTrackedSeasons = trackedSeasonsCache.get
