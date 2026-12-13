@@ -23,6 +23,11 @@ export interface Col<T> {
   display?: (t: T) => string          // cell text (defaults to the value)
   rate?: boolean                      // rate stat → dash when null, eligible for the qualified filter
   lowerBetter?: boolean               // ERA/WHIP sort ascending by default
+  /** The column's own sample bar, where it has one: Qualified follows it while this column is the
+   *  sort, in place of the side's PA or innings bar (the Tracked view's). */
+  qualifies?: (t: T) => boolean
+  /** That bar in words for a row that carries it ("30 balls in play"), for the board's footer. */
+  barOf?: (t: T) => string | null
 }
 
 // THE VALUE VIEW, on Hitting and Pitching (Dec 2026): FanGraphs' Win Probability tab, one side of

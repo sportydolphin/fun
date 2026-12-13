@@ -31,6 +31,7 @@ vi.mock('../api', async (importOriginal) => ({
 }))
 
 const { default: StatsView } = await import('../stats/StatsView')
+const { UnitsProvider } = await import('../../UnitsContext')
 
 const TEAMS: WpblTeam[] = (['SF', 'BOS'] as const).map((id, i) => ({
   id, city: id, name: id, abbr: id, color: null, color_secondary: null,
@@ -79,7 +80,7 @@ const openFielding = async () => {
   fireEvent.click(screen.getByText('Fielding'))
 }
 const draw = () => render(
-  <StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} />
+  <UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
 )
 const bodyRows = () => Array.from(document.querySelectorAll('tbody tr'))
 const headers = () => Array.from(document.querySelectorAll('thead th')).map(h => h.textContent ?? '')

@@ -46,7 +46,11 @@ export default [
   // the Tracking board's label release (v1.346.1) went 60 B over while removing code.
   // Raised to 383 kB on Dec 11, 2026, when each batter's own strike zone (v1.353.0) went 6 B over in
   // CI: its changelog entry, which the entry chunk carries, is most of it.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '383 kB' },
+  // Raised to 384 kB on Dec 12, 2026 for the Players table's Tracked view (v1.360.0), which took it
+  // 832 B over in CI with main about 400 B under. The column builder moved out of statColumns.ts into
+  // the Stats page's own chunk (stats/trackedColumns.ts), which saved 0.4 kB; what is left is the
+  // view's switch option and sort keys in axes.ts, which a link needs on first load, and the changelog entry.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '384 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -85,7 +89,9 @@ export default [
   // Everything but the chart maker's runtime, which has its own line below: an owner-only chunk the
   // size of everything a reader downloads would otherwise use this budget up in one step and hide
   // the next real growth behind a raised limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1410 kB' },
+  // Raised to 1413 kB on Dec 12, 2026 for the Players table's Tracked view (v1.360.0), 1.4 kB over in CI:
+  // its columns, read and Qualified rule, mostly in the Stats page's lazy chunk.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1413 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

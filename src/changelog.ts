@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.360.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Players: Tracked view',
+        full:  "The WPBL Players table has a Tracked view on Hitting and Pitching, beside Win Prob. Hitting: BIP, EV, Max EV, Hard-hit%, xBA, xSLG, xwOBA, Chase% and Z-Contact%. Pitching: tracked pitches, FB Velo, Max Velo, Spin, xWhiff%, Zone%, Chase%, xBA, xSLG and xwOBA. Qualified follows the sorted column's own minimum, such as 30 balls in play for EV, not the PA or innings bar. One season at a time: the view is off for All seasons and the last-games cuts.",
+      },
+    ],
+  },
+  {
     version: '1.359.0',
     date:    '2026-12-12',
     changes: [

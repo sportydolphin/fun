@@ -28,12 +28,15 @@ vi.mock('../api', async (importOriginal) => ({
   wpblStatsCacheAgeMs: () => 0,
   fetchWpblAllRunValuePlays: () => Promise.resolve([]),
   getCachedWpblAllRunValuePlays: () => null,
+  fetchWpblTrackedBoard: () => Promise.resolve({ rows: TRACKED, current: true }),
+  getCachedWpblTrackedBoard: () => null,
 }))
 
 // Flipped per test: the phone's table folds the league into its headers and hides the site footer.
 let PHONE = false
 
 const { default: StatsView } = await import('../stats/StatsView')
+const { UnitsProvider } = await import('../../UnitsContext')
 
 const TEAMS: WpblTeam[] = (['SF', 'BOS'] as const).map((id, i) => ({
   id, city: id, name: id, abbr: id, color: null, color_secondary: null,
@@ -65,11 +68,20 @@ const LINES = [
   bat('g1', 'c', 'SF', 3, 0),
 ]
 
+// Exit velocity's gate is 30 balls in play. Cam is under the PA bar and past this one; Bea the
+// other way round, so the Tracked view's Qualified must follow the column, not the PA bar.
+const exit = (n: number, value: number) => ({ key: 'exit', value, n, gate: 30, rank: null, of: 2, pct: null })
+const TRACKED = [
+  { season: 2026, scope: 'regular' as const, player_id: 'a', role: 'hitting' as const, stats: [exit(41, 80.1)] },
+  { season: 2026, scope: 'regular' as const, player_id: 'b', role: 'hitting' as const, stats: [exit(6, 90.4)] },
+  { season: 2026, scope: 'regular' as const, player_id: 'c', role: 'hitting' as const, stats: [exit(31, 82.7)] },
+]
+
 // On the Players board, which is the one these rows are on: a bare /wpbl/stats opens Leaders.
 const draw = () => {
   window.history.replaceState({}, '', '/wpbl/stats?board=players&side=hitting')
   return render(
-    <StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} />
+    <UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
   )
 }
 const bodyRows = () => Array.from(document.querySelectorAll('tbody tr'))
@@ -117,6 +129,29 @@ describe('the season board rows', () => {
     expect(faded).toHaveLength(1)
     expect(faded[0].textContent).toContain('Cam Cole')
     expect(document.querySelector('[data-board-foot]')?.textContent).toContain('faded: under 7 PA')
+  })
+})
+
+describe('the Tracked view', () => {
+  const drawTracked = () => {
+    window.history.replaceState({}, '', '/wpbl/stats?board=players&side=hitting&cols=tracked&sort=ev')
+    return render(
+      <UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
+    )
+  }
+  const names = () => bodyRows().map(r => r.textContent ?? '')
+
+  it('qualifies by the sorted column\'s own gate, and says which bar faded a row', async () => {
+    drawTracked()
+    await screen.findByText('82.7')
+    // Bea's 90.4 is on six balls in play: off the qualified board. Cam's 3 PA do not matter here.
+    expect(names()).toHaveLength(2)
+    expect(names()[0]).toContain('Cam Cole')
+    expect(names()[1]).toContain('Alex Able')
+    fireEvent.click(screen.getByText('✓ Qualified'))
+    const faded = bodyRows().filter(r => r.hasAttribute('data-faded'))
+    expect(faded.map(r => r.textContent)).toEqual([expect.stringContaining('Bea Baker')])
+    expect(document.querySelector('[data-board-foot]')?.textContent).toContain('faded: under 30 balls in play')
   })
 })
 
@@ -186,7 +221,7 @@ describe('the teams board on a phone', () => {
   afterEach(() => { PHONE = false; localStorage.removeItem('wpbl_stats_full_table') })
 
   it('leaves the site footer alone', async () => {
-    render(<StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', mode: 'teams', token: 1 }} onOpenPlayer={() => {}} />)
+    render(<UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', mode: 'teams', token: 1 }} onOpenPlayer={() => {}} /></UnitsProvider>)
     await screen.findByText('Hitting')
     expect(document.documentElement.hasAttribute('data-wpbl-stats-table')).toBe(false)
   })

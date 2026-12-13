@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { inView, orderForView, parseView, viewFor, viewsFor } from '../stats/axes'
+import { TRACKED_SORTS, defaultSort, inView, orderForView, parseView, trackedOffHint, viewFor, viewOptions, viewsFor } from '../stats/axes'
 import { HIT_COLS, PIT_COLS } from '../statColumns'
+import { trackedColumns, type TrackedOn } from '../stats/trackedColumns'
+import type { TrackedStat } from '../derive/trackedSeasonRow'
 
 describe('the season table views', () => {
-  it('gives Pitching Relief and Situational, Hitting Situational, both Win Prob, and Fielding one view', () => {
-    expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational', 'winprob'])
-    expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational', 'winprob'])
+  it('gives Pitching Relief and Situational, Hitting Situational, both Win Prob and Tracked, and Fielding one view', () => {
+    expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational', 'winprob', 'tracked'])
+    expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational', 'winprob', 'tracked'])
     expect(viewsFor('fielding')).toEqual(['standard'])
   })
 
@@ -43,5 +45,54 @@ describe('the season table views', () => {
     expect(parseView('relief')).toBe('relief')
     expect(parseView('nonsense')).toBe('standard')
     expect(parseView(null)).toBe('standard')
+  })
+})
+
+describe('the Tracked view', () => {
+  const stat = (key: string, value: number, n: number, gate: number): TrackedStat =>
+    ({ key, value, n, gate, rank: n >= gate ? 1 : null, of: 1, pct: n >= gate ? 1 : null })
+  const hitter = (stats: TrackedStat[]): TrackedOn => ({ tracked: new Map(stats.map(s => [s.key, s])) })
+
+  it('is a player view only, in the order the plan gives', () => {
+    expect(viewsFor('hitting', 'teams')).not.toContain('tracked')
+    const cols = trackedColumns<TrackedOn>('hitting', 'imperial')
+    expect(orderForView('hitting', 'tracked', [...HIT_COLS, ...cols] as { key: string }[]).map(c => c.key)).toEqual(
+      ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct'])
+    expect(orderForView('pitching', 'tracked', [...PIT_COLS, ...trackedColumns<TrackedOn>('pitching', 'imperial')] as { key: string }[]).map(c => c.key)).toEqual(
+      ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba'])
+    // Never appended to Standard, and a link can sort by one.
+    expect(inView('hitting', 'standard', 'ev')).toBe(false)
+    expect(defaultSort('pitching', 'xwoba')).toEqual({ key: 'xwoba', asc: true })
+    expect(viewFor('hitting', 'ev', 'standard')).toBe('tracked')
+  })
+
+  it('gives every column a direction a link can use, and no direction to a column that is not there', () => {
+    for (const side of ['hitting', 'pitching'] as const) {
+      const keys = trackedColumns<TrackedOn>(side, 'imperial').map(c => c.key)
+      expect(Object.keys(TRACKED_SORTS[side]).sort()).toEqual([...keys].sort())
+    }
+  })
+
+  it('draws the view disabled on every season at once and on a last-games cut', () => {
+    expect(trackedOffHint(false, false)).toBeNull()
+    const off = trackedOffHint(true, false)
+    expect(viewOptions('hitting', 'players', off).find(o => o.value === 'tracked')).toMatchObject({ disabled: true, hint: off })
+    expect(viewOptions('hitting', 'players', null).find(o => o.value === 'tracked')).not.toHaveProperty('disabled')
+  })
+
+  it('prints a figure below its gate but qualifies only past it, and dashes a player with no row', () => {
+    const cols = trackedColumns<TrackedOn>('hitting', 'imperial')
+    const ev = cols.find(c => c.key === 'ev')!
+    const thin = hitter([stat('exit', 81.24, 6, 30)])
+    const full = hitter([stat('exit', 79.9, 41, 30), stat('hardHit', 0.25, 41, 30)])
+    expect(ev.display!(thin)).toBe('81.2')
+    expect(ev.qualifies!(thin)).toBe(false)
+    expect(ev.qualifies!(full)).toBe(true)
+    expect(cols.find(c => c.key === 'hardHitPct')!.display!(full)).toBe('25.0%')
+    expect(cols.find(c => c.key === 'bip')!.display!(full)).toBe('41')
+    expect(ev.display!({ tracked: null })).toBe('—')
+    expect(cols.find(c => c.key === 'bip')!.display!({ tracked: null })).toBe('—')
+    // Speeds print in the reader's units.
+    expect(trackedColumns<TrackedOn>('hitting', 'metric').find(c => c.key === 'ev')!.display!(full)).toBe('128.6')
   })
 })

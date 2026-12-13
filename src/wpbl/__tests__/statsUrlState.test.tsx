@@ -34,6 +34,7 @@ vi.mock('../api', async (importOriginal) => ({
 }))
 
 const { default: StatsView } = await import('../stats/StatsView')
+const { UnitsProvider } = await import('../../UnitsContext')
 const { STATS_URL_PARAMS, carryStatsParams } = await import('../stats/address')
 
 const TEAMS: WpblTeam[] = [{
@@ -43,7 +44,7 @@ const TEAMS: WpblTeam[] = [{
 
 const at = (url: string) => window.history.replaceState({ wpbl: { view: 'stats' } }, '', url)
 const draw = () => render(
-  <StatsView teams={TEAMS} games={[]} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} />
+  <UnitsProvider><StatsView teams={TEAMS} games={[]} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
 )
 const url = () => window.location.pathname + window.location.search
 
@@ -183,8 +184,8 @@ describe('the stats view in the address bar', () => {
   it('stays out of the address bar while it is not the tab on screen', async () => {
     at('/wpbl/schedule')
     render(
-      <StatsView teams={TEAMS} games={[]} active={false}
-        focus={{ group: 'pitching', token: 0 }} onOpenPlayer={() => {}} />
+      <UnitsProvider><StatsView teams={TEAMS} games={[]} active={false}
+        focus={{ group: 'pitching', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
     )
     await screen.findByText('Hitting')
     expect(url()).toBe('/wpbl/schedule')

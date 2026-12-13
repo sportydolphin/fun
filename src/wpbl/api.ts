@@ -31,6 +31,7 @@ export {
   fetchWpblExplorerPitches, getCachedWpblExplorerPitches, fetchWpblGamesPitches, getCachedWpblGamesPitches,
   type WpblExplorerPitchRow, type WpblExplorerRole,
   fetchWpblPricedBalls, getCachedWpblPricedBalls, type WpblPricedBallRow,
+  fetchWpblTrackedBoard, getCachedWpblTrackedBoard, type WpblTrackedBoardRead,
 } from './api/tracking'
 export {
   getCachedWpblRunEnvironment, fetchWpblRunEnvironment, fetchWpblPlayLog, getCachedWpblPlayLog, isBattedBall,
