@@ -83,6 +83,17 @@ export const fullBleedStickySx = {
   px: { xs: `${FULL_BLEED_GUTTER}px`, sm: 0 },
 } as const
 
+// THE PHONE'S FULL TABLE RUNS EDGE TO EDGE, like the control bar above it. Inset by the gutter, its
+// two margins and two side borders took 26px of a 390px screen, more than half a stat column (Dec 13,
+// 2026). The rows end at the screen, so the side borders go and the top and bottom rules stay. The
+// skeleton draws the same box when the reader has chosen the grid, or the board would widen on landing.
+export const PHONE_BOARD_W = BAR_W
+export const phoneBoardSx = {
+  width: PHONE_BOARD_W,
+  marginLeft: `calc(50% - (${PHONE_BOARD_W}) / 2)`,
+  borderLeft: 0, borderRight: 0, borderRadius: 0,
+} as const
+
 // The two frozen columns are separate table cells, so the join between them is a seam, and a
 // fractional device pixel can open it into a 1px window onto the stats scrolling underneath.
 //
@@ -136,7 +147,13 @@ export const FROZEN_EDGE = {
 // numbers are the same number by construction (see the note above on the frozen columns' seam:
 // the pinned column's `left` is precisely the name cell's own offsetLeft), so they have to
 // scale together or the two frozen columns drift apart and overlap the name under a scroll.
-export const NAME_W = '9.375rem'
+// 9.625 since the phone's table went edge to edge (Dec 13, 2026): the name cell's left padding is the
+// page gutter there (NAME_PAD_LEFT), 4px more than the 8px it had inside the card.
+export const NAME_W = '9.625rem'
+/** The name cell's left padding. On a phone it is the 12px gutter: the table runs to the screen's
+ *  edge, and a tied rank ("T-14") overflows left into this padding, which at 8px put it 3px from the
+ *  edge of the glass. */
+export const NAME_PAD_LEFT = { phone: 1.5, wide: 1 } as const
 // NAME_W minus rank + badge + gaps + padding, so the column can't grow past NAME_W.
 //
 // An APPROXIMATION, deliberately on the safe side. What is subtracted is not all type: the
@@ -146,8 +163,11 @@ export const NAME_W = '9.375rem'
 // of a name than it strictly must. That is the right direction to be wrong in: too small only
 // ellipsizes a hair early, while too large lets the column outgrow NAME_W and take the sticky
 // offset with it.
-// 5.125 since the rank column grew by 0.125rem for tied ranks; the two move together.
-export const NAME_INNER_MAX = '5.125rem'
+// 5.125 since the rank column grew by 0.125rem for tied ranks; the two move together. 5.375 since the
+// two gaps beside the badge went from 6px to 4px (NAME_GAP) and handed the name what they gave up.
+export const NAME_INNER_MAX = '5.375rem'
+/** The gap between rank, badge and name, in MUI spacing (structure, so chrome-scaled): 4px. */
+export const NAME_GAP = 0.5
 /** The table's rank column. In rem, since it reserves room for a number (see NAME_W). */
 export const RANK_W = '1.25rem'
 /** The focus ring for a column heading, drawn INSIDE the cell: the headings sit at the top of a
@@ -160,7 +180,7 @@ export const HEAD_FOCUS = {
 // dead space here, and every pixel of it is a stat column pushed off a phone screen.
 // No rank number in this mode (see the row), so the budget is padding + badge + gap + label.
 export const TEAM_NAME_W = '6.5rem'
-export const TEAM_NAME_INNER_MAX = '3.875rem'
+export const TEAM_NAME_INNER_MAX = '4rem'
 
 /**
  * THE TEAMS BOARD IS SHORTER THAN A SCREEN, and the section floors every tab at a screen's height

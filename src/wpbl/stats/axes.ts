@@ -279,6 +279,19 @@ export function orderForView<C extends { key: string }>(side: Side, view: View, 
   if (view !== 'standard') return named
   return [...named, ...cols.filter(c => !namedAnywhere(side, c.key))]
 }
+// ON A PHONE, PLAYING TIME GOES TO THE END OF HITTING'S STANDARD. B-Ref's order opens on G, PA and
+// AB, and a phone shows about five columns beside the name and the sorted one, so the board's first
+// screen was three columns of playing time and none of production (Dec 13, 2026). PA stays in front:
+// it is the count a reader checks a rate against. A desktop shows the whole row and keeps B-Ref's.
+const PHONE_TAIL: Partial<Record<Side, Partial<Record<View, readonly string[]>>>> = {
+  hitting: { standard: ['g', 'ab'] },
+}
+/** A view's columns in the order a phone draws them: PHONE_TAIL's keys moved to the end. */
+export function phoneOrder<C extends { key: string }>(side: Side, view: View, cols: C[]): C[] {
+  const tail = PHONE_TAIL[side]?.[view]
+  if (!tail) return cols
+  return [...cols.filter(c => !tail.includes(c.key)), ...cols.filter(c => tail.includes(c.key))]
+}
 /** The view a sort column lives in, preferring the one already showing, then the switch's order. */
 export function viewFor(side: Side, key: string, current: View): View {
   if (viewsFor(side).includes(current) && inView(side, current, key)) return current
