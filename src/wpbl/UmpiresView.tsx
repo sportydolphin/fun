@@ -93,8 +93,11 @@ const tdSx = {
   fontVariantNumeric: 'tabular-nums',
 } as const
 /** The name column takes whatever the figures leave, and the name shortens to fit it. Its left
- *  padding is the card's, from `edgeRowsSx`, so the names sit under the card's title. */
-const nameSx = { textAlign: 'left', width: '100%', maxWidth: 0 } as const
+ *  padding is the card's, from `edgeRowsSx`, so the names sit under the card's title. Never less
+ *  than a shortened name ("F. Last"), in rem so it grows with the type: with no floor, a 24px
+ *  browser font left the figures the whole row and "Umpire" and "League" spilled 73px out of a
+ *  column of nothing (CI's zoom sweep, Dec 12, 2026). Past that the table scrolls sideways. */
+const nameSx = { textAlign: 'left', width: '100%', maxWidth: 0, minWidth: '7.5rem' } as const
 /** Each table runs its stripes and rules to the card's border (tableRows.ts). */
 const scrollerSx = { overflowX: 'auto', ...edgeRowsSx(CARD_PAD_X) } as const
 
