@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.364.1',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: the Tracked view stays filled',
+        full:  'The Players table’s Tracked view no longer shows "No qualified players" for hours at a time between updates.',
+      },
+    ],
+  },
+  {
     version: '1.364.0',
     date:    '2026-12-13',
     changes: [

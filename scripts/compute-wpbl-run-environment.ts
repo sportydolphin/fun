@@ -22,7 +22,7 @@
  */
 import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
-import { priceRunEnvironment, RUN_VALUE_PLAY_SELECT } from '../src/wpbl/derive/runEnvironment'
+import { priceRunEnvironment, RUN_VALUE_PLAY_SELECT, sameRunEnvironment, type WpblRunEnvironment } from '../src/wpbl/derive/runEnvironment'
 import { applyPlayCorrections, CORRECTION_SELECT, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
 import { settleGames } from '../src/wpbl/gameOver'
 import { currentSeason, gamesInSeason, inSeason } from '../src/wpbl/season'
@@ -88,8 +88,22 @@ async function main() {
   console.log('FIP weights: ', JSON.stringify(env.fip_weights))
   console.log('Table method:', env.method)
 
+  // WRITTEN ONLY WHEN THE FIGURES CHANGE. This table is one of the inputs `wpbl_tracked_inputs`
+  // watches, and an upsert carrying a fresh `computed_at` is a changed row even when every weight is
+  // the same. So each hourly run moved the marker, every stored Tracked row read as stale, and the
+  // Players table's Tracked view showed "No qualified players" until the Tracked job happened to run
+  // after it, which GitHub's skipped schedules left for hours (Dec 13, 2026).
+  const { data: stored, error: storedError } = await db.from('wpbl_run_environment')
+    .select('scope,woba_weights,fip_weights,final_games,plays,method').eq('scope', env.scope).maybeSingle()
+  if (storedError) throw new Error(`wpbl_run_environment read failed: ${storedError.message}`)
+  const unchanged = sameRunEnvironment(stored as WpblRunEnvironment | null, env)
+
   if (DRY_RUN) {
-    console.log('\n--dry-run: nothing written.')
+    console.log(`\n--dry-run: nothing written (a real run would ${unchanged ? 'skip, unchanged' : 'write'}).`)
+    return
+  }
+  if (unchanged) {
+    console.log('\nunchanged: nothing written')
     return
   }
   const row = { ...env, computed_at: new Date().toISOString() }

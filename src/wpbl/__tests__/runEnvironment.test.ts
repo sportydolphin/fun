@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { runEnvironmentCurrent, regularFinals, type WpblRunEnvironment } from '../derive/runEnvironment'
+import { runEnvironmentCurrent, regularFinals, sameRunEnvironment, type WpblRunEnvironment } from '../derive/runEnvironment'
 import { RE_METHOD } from '../derive/runExpectancy'
 
 type G = { id: string; status: 'scheduled' | 'live' | 'final'; game_type: string | null; counts_in_standings: boolean | null }
@@ -33,5 +33,20 @@ describe('the priced run environment', () => {
     const games = [g('a', 'final')]
     expect(runEnvironmentCurrent(env(1), games)).toBe(true)
     expect(runEnvironmentCurrent({ ...env(1), method: RE_METHOD - 1 }, games)).toBe(false)
+  })
+})
+
+// The job writes only when this is false, because every write moves the Tracked marker and a
+// rewrite of the same weights blanked the Tracked view each hour.
+describe('an unchanged run environment', () => {
+  const priced = { ...env(4), plays: 900, woba_weights: { bb: 0.7, hr: 2.1 } } as unknown as WpblRunEnvironment
+  it('is the same whatever the time it was priced and the key order jsonb returns', () => {
+    const stored = { ...env(4), plays: 900, woba_weights: { hr: 2.1, bb: 0.7 }, computed_at: '2026-12-13T06:00:00Z' } as unknown as WpblRunEnvironment
+    expect(sameRunEnvironment(stored, priced)).toBe(true)
+  })
+  it('differs on any figure, and with nothing stored', () => {
+    expect(sameRunEnvironment({ ...priced, plays: 901 }, priced)).toBe(false)
+    expect(sameRunEnvironment({ ...priced, woba_weights: { bb: 0.71, hr: 2.1 } } as unknown as WpblRunEnvironment, priced)).toBe(false)
+    expect(sameRunEnvironment(null, priced)).toBe(false)
   })
 })
