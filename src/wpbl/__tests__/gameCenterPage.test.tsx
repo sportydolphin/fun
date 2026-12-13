@@ -143,3 +143,6 @@ describe('the full-page Game Center before a game', () => {
     expect(screen.queryByText('Not played')).toBeNull()
   })
 })
+
+// The game sheet's stored balls (api/trackedBalls.ts): none here.
+vi.mock('../api/trackedBalls', () => ({ fetchWpblGameBalls: () => Promise.resolve([]) }))

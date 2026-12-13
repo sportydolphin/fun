@@ -54,3 +54,6 @@ export function titleCase(s: string): string {
 export function titleCaseNode<T>(node: T): T | string {
   return typeof node === 'string' ? titleCase(node) : node
 }
+
+/** A rate printed the way a batting average is: three places, no leading zero (".312", "1.000"). */
+export const rate3 = (v: number): string => v.toFixed(3).replace(/^0(?=\.)/, '')

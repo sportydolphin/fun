@@ -137,3 +137,6 @@ describe('a play the league did not account for', () => {
     expect(notes.some(t => /1 play corrected against the league.s own box score/i.test(t))).toBe(true)
   })
 })
+
+// The game sheet's stored balls (api/trackedBalls.ts): none here.
+vi.mock('../api/trackedBalls', () => ({ fetchWpblGameBalls: () => Promise.resolve([]) }))

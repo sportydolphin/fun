@@ -97,3 +97,6 @@ describe('the pitching half of a box score adds itself up', () => {
     expect(rowCells('Totals')[1]).toBe('4.0')
   })
 })
+
+// The game sheet's stored balls (api/trackedBalls.ts): none here.
+vi.mock('../api/trackedBalls', () => ({ fetchWpblGameBalls: () => Promise.resolve([]) }))

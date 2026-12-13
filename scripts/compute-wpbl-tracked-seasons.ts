@@ -2,7 +2,9 @@
  * compute-wpbl-tracked-seasons.ts: every player's Tracked-board figures and percentiles, once, for
  * every reader. Stored in `wpbl_tracked_seasons`; the migration
  * (scripts/migrations/20261212221206_wpbl_tracked_seasons.sql) says why, and how a reader decides
- * the rows are current.
+ * the rows are current. With them, every tracked ball in play and its xBA in `wpbl_tracked_balls`
+ * (migration 20261213210837), from the same fit, under the same stamp, marker and version, in the
+ * same transaction: a game page's xBA and the board's lists come from one model run.
  *
  * THE BOARD'S OWN CODE OVER THE BOARD'S OWN READS. The figures are src/wpbl/derive/trackedSeason.ts,
  * which the Tracked board draws from, and the inputs are the app's own reads (src/wpbl/api), run
@@ -31,6 +33,8 @@ import {
   fetchWpblPlayLog, fetchWpblPricedBalls, fetchWpblRunEnvironment, fetchWpblSchedule, fetchWpblTrackingBoard,
   fetchWpblTrackingPitchTypes,
 } from '../src/wpbl/api'
+import { fetchWpblBallReadings } from '../src/wpbl/api/trackedBalls'
+import { trackedBallRows, type TrackedBallRow } from '../src/wpbl/derive/trackedBalls'
 import { fitCatchModel } from '../src/wpbl/derive/trackedFielding'
 import { inSeason, seasonOf, type SeasonScope } from '../src/wpbl/season'
 import { fitExpected, trackedPitches, trackedSeasonRows, trackedTeamRows } from '../src/wpbl/derive/trackedSeason'
@@ -85,27 +89,36 @@ async function readStamp(): Promise<string> {
   return r.stamp
 }
 
-async function storedState(): Promise<{ stamp: string; version: number }[]> {
-  if (db) {
-    const { data, error } = await db.from('wpbl_tracked_seasons').select('stamp,version').limit(5000)
-    if (error) throw new Error(`stored read failed: ${error.message}`)
-    return (data ?? []) as { stamp: string; version: number }[]
-  }
-  return sql('select distinct stamp, version from wpbl_tracked_seasons')
+/** Both tables' stamps and versions. Either one empty is not current: the balls table began empty
+ *  (Dec 13, 2026) under seasons rows whose stamp already matched, and would have stayed so. */
+async function storedState(): Promise<{ stamp: string; version: number }[][]> {
+  return Promise.all(['wpbl_tracked_seasons', 'wpbl_tracked_balls'].map(async table => {
+    if (db) {
+      const { data, error } = await db.from(table).select('stamp,version').limit(10000)
+      if (error) throw new Error(`${table} stored read failed: ${error.message}`)
+      return (data ?? []) as { stamp: string; version: number }[]
+    }
+    return sql<{ stamp: string; version: number }>(`select distinct stamp, version from ${table}`)
+  }))
 }
 
 /** The fingerprint still matches: the marker moved for churn (the ingest's identical rewrites).
  *  Only `inputs_at` moves, so readers see the rows again. */
 async function recertify(inputsAt: string): Promise<void> {
   if (db) {
-    const { error } = await db.from('wpbl_tracked_seasons').update({ inputs_at: inputsAt }).lt('inputs_at', inputsAt)
-    if (error) throw new Error(`recertify failed: ${error.message}`)
+    for (const table of ['wpbl_tracked_seasons', 'wpbl_tracked_balls']) {
+      const { error } = await db.from(table).update({ inputs_at: inputsAt }).lt('inputs_at', inputsAt)
+      if (error) throw new Error(`${table} recertify failed: ${error.message}`)
+    }
     return
   }
   await sql('update wpbl_tracked_seasons set inputs_at = $1 where inputs_at < $1', [inputsAt])
+  await sql('update wpbl_tracked_balls set inputs_at = $1 where inputs_at < $1', [inputsAt])
 }
 
-async function write(rows: (TrackedSeasonRow & { stamp: string; inputs_at: string; version: number })[]): Promise<void> {
+type Stored<T> = T & { stamp: string; inputs_at: string; version: number }
+
+async function write(rows: Stored<TrackedSeasonRow>[], balls: Stored<TrackedBallRow>[]): Promise<void> {
   const computed_at = new Date().toISOString()
   if (db) {
     // Upsert, then drop what this run did not write. Each row is ranked against this run's set and
@@ -119,6 +132,15 @@ async function write(rows: (TrackedSeasonRow & { stamp: string; inputs_at: strin
     const stamp = rows[0]?.stamp ?? ''
     const { error } = await db.from('wpbl_tracked_seasons').delete().neq('stamp', stamp)
     if (error) throw new Error(`wpbl_tracked_seasons cleanup failed: ${error.message}`)
+    // The balls the same way. Not one transaction over the API, but a reader of either table holds
+    // rows only where its own `inputs_at` is current, so a moment between the two shows nothing old.
+    for (let i = 0; i < balls.length; i += 1000) {
+      const { error: e } = await db.from('wpbl_tracked_balls')
+        .upsert(balls.slice(i, i + 1000).map(b => ({ ...b, computed_at })), { onConflict: 'game_id,play_sequence' })
+      if (e) throw new Error(`wpbl_tracked_balls upsert failed: ${e.message}`)
+    }
+    const { error: e } = await db.from('wpbl_tracked_balls').delete().neq('stamp', stamp)
+    if (e) throw new Error(`wpbl_tracked_balls cleanup failed: ${e.message}`)
     return
   }
   const client = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } })
@@ -132,6 +154,16 @@ async function write(rows: (TrackedSeasonRow & { stamp: string; inputs_at: strin
        from jsonb_to_recordset($1::jsonb) as r(season int, scope text, player_id text, role text, stats jsonb, splits jsonb,
          stamp text, inputs_at timestamptz, version int)`,
       [JSON.stringify(rows), computed_at])
+    await client.query('delete from wpbl_tracked_balls')
+    await client.query(
+      `insert into wpbl_tracked_balls (game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
+         exit, launch, distance, xba, stamp, inputs_at, version, computed_at)
+       select game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
+         exit, launch, distance, xba, stamp, inputs_at, version, $2::timestamptz
+       from jsonb_to_recordset($1::jsonb) as r(game_id text, play_sequence int, season int, postseason boolean,
+         batter_id text, team_id text, result text, batter_out boolean, exit real, launch real, distance real, xba real,
+         stamp text, inputs_at timestamptz, version int)`,
+      [JSON.stringify(balls), computed_at])
     await client.query('commit')
   } catch (err) {
     await client.query('rollback')
@@ -147,23 +179,24 @@ async function main() {
 
   if (!FORCE && !DRY_RUN) {
     const stored = await storedState()
-    if (stored.length > 0 && stored.every(r => r.stamp === stamp && r.version === TRACKED_SEASONS_VERSION)) {
+    if (stored.every(t => t.length > 0 && t.every(r => r.stamp === stamp && r.version === TRACKED_SEASONS_VERSION))) {
       await recertify(inputsAt)
       console.log(`Stored rows already match stamp ${stamp}; marked current as of ${inputsAt}.`)
       return
     }
   }
 
-  const [games, players, lines, plays, priced, env, fielded, throws] = await Promise.all([
+  const [games, players, lines, plays, priced, env, fielded, throws, readings] = await Promise.all([
     fetchWpblSchedule(), fetchWpblAllPlayers(), fetchWpblAllLines(), fetchWpblPlayLog(null),
     fetchWpblPricedBalls(), fetchWpblRunEnvironment(), fetchWpblFieldedBalls(), fetchWpblCatcherThrows(),
+    fetchWpblBallReadings(),
   ])
   // The app's reads answer an empty list rather than throw, so an empty one is a failed read here,
   // and writing from it would rank every player against nobody.
   if (games.length === 0 || players.length === 0 || lines.batting.length === 0 || plays.length === 0 || priced.length === 0
-    || fielded.length === 0) {
+    || fielded.length === 0 || readings.length < priced.length) {
     throw new Error(`empty read (${games.length} games, ${players.length} players, ${lines.batting.length} batting lines, `
-      + `${plays.length} plays, ${priced.length} priced balls, ${fielded.length} fielded balls); nothing written`)
+      + `${plays.length} plays, ${priced.length} priced balls, ${fielded.length} fielded balls, ${readings.length} readings); nothing written`)
   }
   const live = games.filter(g => g.status === 'live')
   if (live.length > 0 && !DRY_RUN) {
@@ -209,6 +242,15 @@ async function main() {
     }
   }
   if (rows.length === 0) throw new Error('no rows computed; nothing written')
+  const balls = trackedBallRows(fit, plays, readings, games, lines.batting)
+    .map(b => ({ ...b, stamp, inputs_at: inputsAt, version: TRACKED_SEASONS_VERSION }))
+  for (const b of balls) {
+    if (b.xba != null && !(b.xba >= 0 && b.xba <= 1)) throw new Error(`${b.game_id}:${b.play_sequence} xBA is ${b.xba}; nothing written`)
+  }
+  // Every priced ball is a row with its xBA: the readings are a superset of the priced read.
+  const xbaRows = balls.filter(b => b.xba != null).length
+  if (xbaRows !== (fit?.joined.size ?? 0)) throw new Error(`${xbaRows} balls priced against ${fit?.joined.size ?? 0} in the fit; nothing written`)
+  console.log(`balls: ${balls.length} rows, ${xbaRows} with xBA, ${balls.filter(b => b.result === 'hr' && b.distance != null).length} home runs with a distance`)
 
   if (DRY_RUN) {
     const sample = rows.find(r => r.scope === 'regular' && r.role === 'pitching' && r.stats.length >= 5)
@@ -225,11 +267,13 @@ async function main() {
       writeFileSync(OUT, JSON.stringify(rows))
       console.log(`rows saved to ${OUT}`)
     }
-    console.log(`\n--dry-run: ${rows.length} rows, nothing written. Stamp ${stamp}.`)
+    const longest = balls.filter(b => b.result === 'hr' && b.distance != null).sort((a, b) => b.distance! - a.distance!)[0]
+    if (longest) console.log('longest home run:', JSON.stringify(longest))
+    console.log(`\n--dry-run: ${rows.length} rows and ${balls.length} balls, nothing written. Stamp ${stamp}.`)
     return
   }
-  await write(rows)
-  console.log(`\nwrote ${rows.length} rows; stamp ${stamp}, current as of ${inputsAt}`)
+  await write(rows, balls)
+  console.log(`\nwrote ${rows.length} rows and ${balls.length} balls; stamp ${stamp}, current as of ${inputsAt}`)
 }
 
 main().catch(err => {

@@ -97,6 +97,11 @@ vi.mock('../api', async (importOriginal) => {
   }
 })
 
+// The stored xBA of Lansdell's single (wpbl_tracked_balls); the strikeout has no ball.
+vi.mock('../api/trackedBalls', () => ({
+  fetchWpblGameBalls: () => Promise.resolve([{ game_id: 'g1', play_sequence: 1, xba: 0.812 }]),
+}))
+
 const { default: GameDetailModal } = await import('../gameDetail/GameDetailModal')
 
 describe('the play-by-play', () => {
@@ -104,7 +109,7 @@ describe('the play-by-play', () => {
     render(<UnitsProvider><GameDetailModal game={GAME} teams={[NY, LA]} games={[GAME]} onClose={() => {}} /></UnitsProvider>)
     await userEvent.click(await screen.findByText('Play-by-Play'))
     await userEvent.click(await screen.findByText(/Top 1st/i))
-    expect(await screen.findByText('Exit 98 mph · Launch 16° · 257 ft')).toBeTruthy()
+    expect(await screen.findByText('Exit 98 mph · Launch 16° · 257 ft · xBA .812')).toBeTruthy()
     expect(screen.queryByText(/Exit 74/)).toBeNull()
     expect(screen.queryByText(/Exit 66/)).toBeNull()
   })

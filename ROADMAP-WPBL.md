@@ -889,7 +889,10 @@ them partial and all of them owned by somebody else:
      search answers (v1.366.0, Dec 13, 2026: `src/wpbl/searchTracking.ts`, fastest pitch, hardest-hit
      and longest ball from the board's lists, and EV, hard-hit, fastball velocity and spin from the
      stored seasons; with a Tracked view on the Teams table from team rows in `wpbl_tracked_seasons`).
-     Not yet: "longest home run", which needs each ball's play result read beside its distance.
+     ✅ "Longest home run" (v1.367.0, Dec 13, 2026), from `wpbl_tracked_balls`: each tracked ball tied
+     to its play and its batter's team on the box-score line, written by the tracked-seasons job; the
+     same rows put each ball's xBA on the play-by-play and the hardest-hit and unluckiest outs on a
+     game's recap.
   6. ✅ **Catcher pop times** (v1.365.0, Dec 13, 2026): the Players table's Fielding Tracked view,
      with throws on steals of second alone (`stealThrows` in `derive/trackedFielding.ts`), each
      credited to the catcher at that play. 36 of 2026's throws qualify; ranked from 5 throws, which
