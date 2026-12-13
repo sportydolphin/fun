@@ -19,7 +19,7 @@ import type { RosterControl } from './shared'
 
 /** Which board, which side, and how to cut it: the board rows and the pinned control bar under them. */
 export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, analysisBoards, source, isNarrow,
-  stuckMarkRef, barRef, barStuck, mode, side, pickSide, hasViews, view, switchView, canFilter, sheetOpen,
+  stuckMarkRef, barRef, barStuck, mode, side, pickSide, hasViews, view, trackedOff = null, switchView, canFilter, sheetOpen,
   setSheetOpen, activeCol, filtersSet, hasPostseason, controls, scope, setScope, teamId, teamChips, filterTeam,
   qualified, toggleQualified, pos, posChoices, filterPos, roster = null, multiSeason = false }: {
   newBoards?: ReadonlySet<string>
@@ -37,6 +37,8 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   pickSide: (s: Side) => void
   hasViews: boolean
   view: View
+  /** Why the Tracked view is off on this slice (axes.ts), or null. */
+  trackedOff?: string | null
   switchView: (v: View) => void
   canFilter: boolean
   sheetOpen: null | 'sort' | 'filter'
@@ -243,10 +245,10 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
           <Box ref={slotRef(6)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
             {fits[6] ? (
               <Box ref={slotRef(3)} sx={{ display: 'flex', alignItems: 'center' }}>
-                <PillGroup options={viewOptions(side, mode)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
+                <PillGroup options={viewOptions(side, mode, trackedOff)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
               </Box>
             ) : (
-              <FilterSelect value={view} options={viewOptions(side, mode)} onChange={v => switchView(v as View)}
+              <FilterSelect value={view} options={viewOptions(side, mode, trackedOff)} onChange={v => switchView(v as View)}
                 active={view !== 'standard'} ariaLabel="View" />
             )}
           </Box>

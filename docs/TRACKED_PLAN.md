@@ -172,6 +172,12 @@ the view ships. Three pull requests:
   six balls in play. A cell below its gate prints its figure; only a cell past it is ranked. All
   seasons and Last 5/10 have no stored rows, so the view is disabled there with a hint. URL:
   `?board=season&cols=tracked`; `?board=tracked` keeps working.
+  **Shipped in v1.360.0.** `trackedColumns` in `statColumns.ts` builds the columns; a column's own
+  bar is `Col.qualifies`, which `rows.ts` uses in place of the side's while that column is the sort,
+  and the footer names it (`barOf`). The read is `fetchWpblTrackedBoard(season, scope)`, rows
+  without `splits`, shown only while current. The League avg cell stays blank under these columns:
+  the stored rows are players', and the mean of their figures is not the league's. A link names a
+  column (`?board=players&sort=ev`) and the view follows the sort.
 - **4c, the board.** The per-player cards come off; the pitch-type picker becomes one table
   (pitcher, type, count, usage, velocity, spin, both breaks, xWhiff%, Whiff%).
 

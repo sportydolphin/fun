@@ -8,7 +8,10 @@ import {
   fetchWpblRunEnvironment, getCachedWpblRunEnvironment,
   fetchWpblAllFielding, getCachedWpblAllFielding,
   fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons,
+  fetchWpblTrackedBoard, getCachedWpblTrackedBoard, type WpblTrackedBoardRead,
 } from '../api'
+import type { TrackedStat } from '../derive/trackedSeasonRow'
+import { useUnits } from '../../UnitsContext'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
 import { catcherEra, playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
 import { runEnvironmentCurrent } from '../derive/runEnvironment'
@@ -35,13 +38,13 @@ import { TabTitle } from '../PageHeading'
 import { useWpblSeason } from '../SeasonContext'
 import { GameYearContext } from '../../ui/gameLine'
 import { useEraBasis } from '../EraBasisContext'
-import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col } from '../statColumns'
+import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, trackedColumns, type Col } from '../statColumns'
 import { TABLE_CAP } from '../../ui/ExpandRow'
 import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, viewFor, defaultSort } from './axes'
+import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, viewFor, defaultSort, trackedOffHint } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
@@ -408,7 +411,16 @@ export default function WpblStatsView({
       const next = inView(side, v, head.key) || !to ? head : defaultSort(side, to)
       setSortKey(next.key); setSortAsc(next.asc)
     }
-  }
+  }  // The Tracked view is one stored season's (axes.ts): a reader on it who picks All seasons or a
+  // last-games cut lands on Standard, sorted by the side's headline, rather than on a table of dashes.
+  const trackedOff = trackedOffHint(everySeason, recentN != null)
+  useEffect(() => {
+    if (!trackedOff || view !== 'tracked') return
+    setView('standard')
+    const head = defaultSort(side)
+    setSortKey(head.key); setSortAsc(head.asc)
+  }, [trackedOff, view, side])
+
 
   // ── What board is being read ─────────────────────────────────────────────────
   // Stats is the most-opened tab in the section, and a path count cannot tell its boards apart,
@@ -547,7 +559,7 @@ export default function WpblStatsView({
   // so the Teams board reads the plays for it whatever the stored seasons say.
   const teamPlays = source === 'season' && mode === 'teams' && view === 'situational'
   const needPlays = !everySeason && !rvPlays && storedSettled && (teamPlays || ((!storedCurrent || recentN != null)
-    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || view !== 'standard'
+    && ((runEnvAsked && !runEnvCurrent) || side === 'overall' || side === 'fielding' || (view !== 'standard' && view !== 'tracked')
       || (source === 'charts' && side === 'pitching'))))
   useEffect(() => {
     if (!needPlays) return
@@ -664,11 +676,34 @@ export default function WpblStatsView({
     }
   }, [source, stored, linesIn, players, lines, games, fWeights, chartCounts, scope])
 
+  // THE TRACKED VIEW'S FIGURES: every player's stored row for the season and slice showing, read
+  // only once the view is asked for. Held with the key it was read for, so a season or slice
+  // switch dashes the columns until its own rows land rather than showing the last ones.
+  const trackedKey = view === 'tracked' && !trackedOff && season != null && source === 'season' && mode === 'players'
+    ? `${season}:${scope}` : null
+  const [trackedRead, setTrackedRead] = useState<{ key: string; read: WpblTrackedBoardRead } | null>(() => {
+    const read = trackedKey && season != null ? getCachedWpblTrackedBoard(season, scope) : null
+    return trackedKey && read ? { key: trackedKey, read } : null
+  })
+  useEffect(() => {
+    if (!trackedKey || season == null) return
+    let cancelled = false
+    fetchWpblTrackedBoard(season, scope).then(read => { if (!cancelled) setTrackedRead({ key: trackedKey, read }) })
+    return () => { cancelled = true }
+  }, [trackedKey, season, scope])
+  const trackedBy = useMemo(() => {
+    if (!trackedRead || trackedRead.key !== trackedKey || !trackedRead.read.current) return null
+    const by = { hitting: new Map<string, Map<string, TrackedStat>>(), pitching: new Map<string, Map<string, TrackedStat>>() }
+    for (const r of trackedRead.read.rows) by[r.role].set(r.player_id, new Map(r.stats.map(st => [st.key, st])))
+    return by
+  }, [trackedRead, trackedKey])
+  const { units } = useUnits()
+
   // The hitting and pitching columns, the league-relative ones included (OPS+, wOBA, wRC+, ERA+,
   // FIP and the reader's K and HR rates), are built in statColumns.ts, where the search box builds
   // the same ones to name a leader. The baseline is the same slice as the rows it ranks.
   const hitCols = useMemo<Col<WpblBattingTotals>[]>(() => {
-    const cols = hittingColumns({ league, wWeights, fWeights, fmtEra, eraBasis })
+    const cols: Col<WpblBattingTotals>[] = [...hittingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }), ...trackedColumns<WpblBattingTotals>('hitting', units)]
     // Team rows only. Player LOB isn't reported by the feed, so on the player board this
     // column would be a solid stripe of dashes pretending to be a stat.
     if (mode === 'teams') {
@@ -681,10 +716,10 @@ export default function WpblStatsView({
       })
     }
     return cols
-  }, [league, mode, wWeights, fWeights, fmtEra, eraBasis])
+  }, [league, mode, wWeights, fWeights, fmtEra, eraBasis, units])
   const pitCols = useMemo<Col<WpblPitchingTotals>[]>(
-    () => pitchingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }),
-    [league, wWeights, fWeights, fmtEra, eraBasis])
+    () => [...pitchingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }), ...trackedColumns<WpblPitchingTotals>('pitching', units)],
+    [league, wWeights, fWeights, fmtEra, eraBasis, units])
 
   const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? withEraBasis(mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS, fmtEra) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
     [side, mode, hitCols, pitCols, fmtEra])
@@ -959,7 +994,8 @@ export default function WpblStatsView({
     qualified, qual, activeCol, sortAsc, onOpenPlayer: openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope,
     positionIndex, pos: posOn, teamDp, armCs, fieldOutsBy, roster: rosterOn, rosterStatuses: rosterMap, teamSitu,
     valueOn: view === 'winprob' && recentN == null,
-  }), [view, recentN, teamSitu, mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
+    trackedBy: view === 'tracked' ? trackedBy : null,
+  }), [view, recentN, trackedBy, teamSitu, mode, side, players, lines, fielding, valueSeasons, batSeasons, pitSeasons, teams, teamById, teamId, qualified, qual, activeCol, sortAsc, openPlayer, onOpenTeam, playerLink, lobByGameTeam, games, scope, positionIndex, posOn, teamDp, armCs, fieldOutsBy, rosterOn, rosterMap])
   // THE LIST DROPS A ROW WITH NO NUMBER FOR ITS ONE STAT. It shows that stat alone, so a pitcher
   // with no WAR was a name beside a dash, and with ten of them the board's tail was a column of
   // dashes. The table keeps them: there the row has fifteen other columns to read.
@@ -999,7 +1035,9 @@ export default function WpblStatsView({
   // RATES ONLY. A league total of home runs is not an average of anything a row here holds,
   // and a per-player mean would be dragged down by every pitcher's empty batting line, so the
   // counting cells are left empty rather than holding a number that means something else.
-  const leagueCell = (c: Col<Totals>) => (c.rate ? cellText(c, leagueTotals) : '')
+  // Blank under a Tracked column (one with a bar of its own): the stored rows are players', and an
+  // average of their figures is not the league's, which counts every ball rather than every player.
+  const leagueCell = (c: Col<Totals>) => (c.rate && !c.qualifies ? cellText(c, leagueTotals) : '')
 
   const teamChips = [...teams].sort((a, b) => a.abbr.localeCompare(b.abbr))
 
@@ -1229,7 +1267,10 @@ export default function WpblStatsView({
   const rosterWord = rosterOn ? rosterChoiceOf(rosterOn).shown : null
   // What the faded rows are, in the bar's own unit. The only place the qualifying bar is ever
   // stated as a number, so it is also the answer to "why is this player not on the qualified board".
-  const qualBar = side === 'hitting' ? `${qual.minPa} PA`
+  // A column with a bar of its own (the Tracked view's) names that one: its rows are faded by it.
+  const colBar = activeCol.barOf && side !== 'fielding'
+    ? rows.map(r => activeCol.barOf!(r.totals)).find(b => b != null) ?? null : null
+  const qualBar = colBar ? colBar : side === 'hitting' ? `${qual.minPa} PA`
     : side === 'fielding' ? `${qual.minG} G` : `${outsToIp(qual.minOuts)} IP`
   const fadedWord = mode === 'players' && rows.some(r => !r.qualified)
     ? `faded: under ${qualBar}`
@@ -1293,7 +1334,7 @@ export default function WpblStatsView({
   }
 
   const boardFooter = (
-    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} mode={mode} view={view}
+    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} mode={mode} view={view} trackedOff={trackedOff}
       switchView={switchView} isNarrow={isNarrow} source={source} toggleFullTable={toggleFullTable}
       fullTable={fullTable} onExport={source === 'season' ? exportBoard : undefined} />
   )
@@ -1357,7 +1398,7 @@ export default function WpblStatsView({
       <ControlBar newBoards={newBoards} activeBoard={activeBoard} selectBoard={selectBoard} isAnalysis={isAnalysis}
         analysisBoards={analysisBoards} source={source} isNarrow={isNarrow} stuckMarkRef={stuckMarkRef}
         barRef={barRef} barStuck={barStuck} mode={mode} side={side} pickSide={pickSide} hasViews={hasViews}
-        view={view} switchView={switchView} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
+        view={view} trackedOff={trackedOff} switchView={switchView} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
         activeCol={activeCol} filtersSet={filtersSet} hasPostseason={hasPostseason} controls={controls}
         scope={slice} setScope={pickSlice} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
         qualified={qualified} toggleQualified={toggleQualified} pos={posOn} posChoices={posChoices} filterPos={filterPos}

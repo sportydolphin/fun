@@ -114,7 +114,7 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
    *  words while the option is picked, where they differ from the list's (`fitChoice` only): the
    *  list says "Boston" under its Team heading, and the closed chip, with no heading beside it,
    *  says "2027: Boston". A plain select can only ever show the option's own text. */
-  options: { value: string; label: string; group?: string; shown?: string }[]
+  options: { value: string; label: string; group?: string; shown?: string; disabled?: boolean; hint?: string }[]
   onChange: (v: string) => void
   active: boolean
   ariaLabel: string
@@ -135,7 +135,10 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
     if (last && last.group === o.group) last.items.push(o)
     else runs.push({ group: o.group, items: [o] })
   }
-  const opt = (o: (typeof options)[number]) => <option key={o.value} value={o.value}>{o.label}</option>
+  // A disabled option names why in its own text, the one place an open native list can say it.
+  const opt = (o: (typeof options)[number]) => (
+    <option key={o.value} value={o.value} disabled={o.disabled}>{o.disabled && o.hint ? `${o.label} (${o.hint})` : o.label}</option>
+  )
   const pad = { py: 0.4, pl: 1, pr: 2.25 } as const
   return (
     <Box title={disabled ? hint : undefined} sx={{

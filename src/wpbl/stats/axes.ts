@@ -2,7 +2,7 @@ import type { WpblValueTotals } from '../derive/playerValue'
 import {
   type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals,
 } from '../stats'
-import { HIT_COLS, PIT_COLS, OVR_COLS, type Col } from '../statColumns'
+import { HIT_COLS, PIT_COLS, OVR_COLS, trackedSorts, type Col } from '../statColumns'
 import { FLD_COLS } from './columns'
 
 // This tab has two independent axes, not one list of boards.
@@ -81,8 +81,13 @@ export function axesOf(g: Group): { side?: Side; source: Source } {
 // WIN PROB IS THE FIFTH (Dec 2026), FanGraphs' Win Probability tab on both ball sides: RE24 and WPA
 // were ten-row lists on Run value, which ranked ten players and nobody else. Players only: a team's
 // wins added is its record, so the Teams board does not offer it (`viewsFor`).
-export type View = 'standard' | 'advanced' | 'relief' | 'situational' | 'winprob'
-type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[]; winprob?: readonly string[] }
+//
+// TRACKED IS THE SIXTH (Dec 2026): each player's TrackMan season, read from `wpbl_tracked_seasons`
+// (statColumns.ts, `trackedColumns`), the way FanGraphs puts Statcast in a tab of its main
+// leaderboard. Players only, and one stored season at a time: there are no stored rows for every
+// season at once or a last-games cut, so the switch draws it disabled there (`viewOptions`).
+export type View = 'standard' | 'advanced' | 'relief' | 'situational' | 'winprob' | 'tracked'
+type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[]; winprob?: readonly string[]; tracked?: readonly string[] }
 export const VIEW_ORDER: Record<Side, ViewOrder> = {
   // FanGraphs' order: playing time, then the runs a player made (batting, the bases, the glove, the
   // position, pitching), then WAR last, the one-number answer, with wins added after it as the
@@ -99,6 +104,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     // LOB is a team column (the Teams board's), and drops out of a player's view with no gap.
     situational: ['pa', 'rispPa', 'rispAvg', 'rispOps', 'r3', 'r3s', 'r3Pct', 'rbi', 'rbi2', 'gdp', 'lob'],
     winprob: ['pa', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
+    tracked: ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
@@ -109,6 +115,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
       'sbA', 'csA', 'sbPctA', 'pko', 'po'],
     winprob: ['ip', 'bf', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
+    tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba'],
   },
   // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
   // the empty list is what hides the view switch.
@@ -117,20 +124,31 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     advanced: [],
   },
 }
-const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob' }
-const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational', 'winprob']
+const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob', tracked: 'Tracked' }
+const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational', 'winprob', 'tracked']
+/** Views that are a player's alone: a team's wins added is its record, and the tracked figures are
+ *  stored per player. */
+const PLAYER_VIEWS: ReadonlySet<View> = new Set(['winprob', 'tracked'])
 /** The views a side has, in switch order: Standard always, and each other one that names columns.
- *  Win Prob is a player's, so the Teams board leaves it out. */
+ *  Win Prob and Tracked are a player's, so the Teams board leaves them out. */
 export function viewsFor(side: Side, mode: Mode = 'players'): View[] {
-  return ALL_VIEWS.filter(v => v === 'standard' || ((VIEW_ORDER[side][v]?.length ?? 0) > 0 && !(mode === 'teams' && v === 'winprob')))
+  return ALL_VIEWS.filter(v => v === 'standard' || ((VIEW_ORDER[side][v]?.length ?? 0) > 0 && !(mode === 'teams' && PLAYER_VIEWS.has(v))))
 }
-export const viewOptions = (side: Side, mode: Mode = 'players') => viewsFor(side, mode).map(v => ({ value: v, label: VIEW_LABELS[v] }))
+/** Why the Tracked view is off on this slice, or null where it is on. */
+export const trackedOffHint = (everySeason: boolean, recent: boolean): string | null =>
+  everySeason ? 'One season only' : recent ? 'Full season only' : null
+/** The switch's options. A view the slice cannot show stays drawn, disabled with `off` as its hint,
+ *  so the switch keeps its width as the season menu moves. */
+export const viewOptions = (side: Side, mode: Mode = 'players', trackedOff: string | null = null) =>
+  viewsFor(side, mode).map(v => (v === 'tracked' && trackedOff
+    ? { value: v, label: VIEW_LABELS[v], disabled: true, hint: trackedOff }
+    : { value: v, label: VIEW_LABELS[v] }))
 /** A `cols=` value read back: a view's name, or Standard for anything else. */
 /** Where a view opens when the sort is not in it: the side's headline where the view has it, or
  *  this. Situational has no ERA, and a sort the view cannot show bounces the reader back out. */
 const VIEW_HEAD: Partial<Record<Side, Partial<Record<View, string>>>> = {
-  hitting: { situational: 'rispOps', winprob: 'wpa' },
-  pitching: { situational: 'loOnPct', winprob: 'wpa' },
+  hitting: { situational: 'rispOps', winprob: 'wpa', tracked: 'xwoba' },
+  pitching: { situational: 'loOnPct', winprob: 'wpa', tracked: 'xWhiffPct' },
 }
 export const viewHead = (side: Side, view: View): string | undefined => VIEW_HEAD[side]?.[view]
 export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'
@@ -279,8 +297,8 @@ export function viewFor(side: Side, key: string, current: View): View {
 // A team's record (TEAM_RECORD_COLS), which leads the Teams board on every side but Overall.
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
-  hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TEAM_RECORD_SORTS },
-  pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...TEAM_RECORD_SORTS },
+  hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...trackedSorts('hitting'), ...TEAM_RECORD_SORTS },
+  pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...trackedSorts('pitching'), ...TEAM_RECORD_SORTS },
   fielding: { der: false, ...TEAM_RECORD_SORTS },
   overall: {},
 }

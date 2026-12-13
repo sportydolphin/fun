@@ -4,6 +4,7 @@ import { rosterSpeller } from '../feedNames'
 import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import { trackedSeasonsCurrent, type TrackedSeasonRow } from '../derive/trackedSeasonRow'
+import type { SeasonScope } from '../season'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -583,3 +584,29 @@ async function readWpblTrackedSeasons(playerId: string): Promise<WpblTrackedSeas
 }
 export const fetchWpblTrackedSeasons = trackedSeasonsCache.fetch
 export const getCachedWpblTrackedSeasons = trackedSeasonsCache.get
+
+// Every player's tracked figures for one season and slice, for the Players table's Tracked view.
+// About a hundred rows, paged anyway because the view means all of them. Without `splits`: the
+// table draws none of them, and they are most of a row's size. Shown only while current, as the
+// player page's are, so the table and the page a click away never disagree.
+export interface WpblTrackedBoardRead { rows: TrackedSeasonRow[]; current: boolean }
+type StoredBoardRow = TrackedSeasonRow & { version: number; inputs_at: string }
+const trackedBoardCache = keyedCache('trackedBoard', readWpblTrackedBoard, r => r.rows.length === 0)
+async function readWpblTrackedBoard(key: string): Promise<WpblTrackedBoardRead> {
+  const [season, scope] = key.split(':')
+  const [rows, marker] = await Promise.all([
+    fetchAllPaged<StoredBoardRow>('fetchWpblTrackedBoard', (from, to) =>
+      supabase.from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,version,inputs_at')
+        .eq('season', Number(season)).eq('scope', scope)
+        .order('role', { ascending: true }).order('player_id', { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: StoredBoardRow[] | null; error: unknown }>),
+    safe<{ changed_at: string }[]>('fetchWpblTrackedInputs', () =>
+      supabase.from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
+        PromiseLike<{ data: { changed_at: string }[] | null; error: unknown }>,
+      []),
+  ])
+  return { rows, current: trackedSeasonsCurrent(rows, marker[0]?.changed_at ?? null) }
+}
+const boardKey = (season: number, scope: SeasonScope) => `${season}:${scope}`
+export const fetchWpblTrackedBoard = (season: number, scope: SeasonScope) => trackedBoardCache.fetch(boardKey(season, scope))
+export const getCachedWpblTrackedBoard = (season: number, scope: SeasonScope) => trackedBoardCache.get(boardKey(season, scope))

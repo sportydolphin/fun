@@ -63,13 +63,15 @@ export interface Row {
 
 /** The board's foot: the population in words and, on a phone, the way into the grid and back. Shared
  *  by the ranked list and the table so the count and the view switch cannot drift apart. */
-export function BoardFooter({ footText, phoneTable, hasViews, side, mode = 'players', view, switchView, isNarrow, source, toggleFullTable, fullTable, onExport }: {
+export function BoardFooter({ footText, phoneTable, hasViews, side, mode = 'players', view, trackedOff = null, switchView, isNarrow, source, toggleFullTable, fullTable, onExport }: {
   footText: string
   phoneTable: boolean
   hasViews: boolean
   mode?: Mode
   side: Side
   view: View
+  /** Why the Tracked view is off on this slice (axes.ts), or null. */
+  trackedOff?: string | null
   switchView: (v: View) => void
   isNarrow: boolean
   source: Source
@@ -100,7 +102,7 @@ export function BoardFooter({ footText, phoneTable, hasViews, side, mode = 'play
           press it to find out what it does. */}
       {phoneTable && hasViews && (
         <Box sx={{ flexShrink: 0 }}>
-          <PillGroup options={viewOptions(side, mode)} value={view} onChange={v => switchView(v as View)} />
+          <PillGroup options={viewOptions(side, mode, trackedOff)} value={view} onChange={v => switchView(v as View)} />
         </Box>
       )}
       {onExport && <ExportLinks onExport={onExport} isNarrow={isNarrow} />}

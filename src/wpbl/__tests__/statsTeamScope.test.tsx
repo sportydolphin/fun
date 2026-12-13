@@ -40,6 +40,7 @@ vi.mock('../api', async (importOriginal) => ({
 }))
 
 const { default: StatsView } = await import('../stats/StatsView')
+const { UnitsProvider } = await import('../../UnitsContext')
 
 const TEAMS: WpblTeam[] = (['SF', 'BOS'] as const).map((id, i) => ({
   id, city: id, name: id, abbr: id, color: null, color_secondary: null,
@@ -70,7 +71,7 @@ function draw() {
   // `focus` seeds the axes; 'hitting' is the season board, which is the one with the teams
   // view on it.
   return render(
-    <StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 1 }} onOpenPlayer={() => {}} />
+    <UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 1 }} onOpenPlayer={() => {}} /></UnitsProvider>
   )
 }
 

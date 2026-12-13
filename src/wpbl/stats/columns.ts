@@ -95,6 +95,11 @@ const HIT_NAMES: Record<string, string> = {
   pli: 'Average leverage index of the plate appearances: 1.00 is average stakes',
   wpaLi: 'Win probability added with every moment counted as an average one',
   clutch: 'WPA over pLI, less WPA/LI: better or worse in big moments than in small ones',
+  bip: 'Balls in play tracked by TrackMan', ev: 'Average exit velocity on balls in play',
+  maxEv: 'Hardest-hit ball in play', hardHitPct: 'Share of balls in play hit 85 mph or harder',
+  xba: 'Expected batting average from exit velocity and launch angle', xslg: 'Expected slugging from exit velocity and launch angle',
+  xwoba: 'Expected wOBA from exit velocity and launch angle, with walks and strikeouts as they happened',
+  chasePct: 'Share of pitches out of the zone swung at', zContactPct: 'Share of swings in the zone that made contact',
 }
 const PIT_NAMES: Record<string, string> = {
   era: 'Earned run average', whip: 'Walks + hits per inning', eraPlus: 'ERA vs the league',
@@ -123,6 +128,11 @@ const PIT_NAMES: Record<string, string> = {
   pli: 'Average leverage index of the batters faced: 1.00 is average stakes',
   wpaLi: 'Win probability added with every moment counted as an average one',
   clutch: 'WPA over pLI, less WPA/LI: better or worse in big moments than in small ones',
+  tPitches: 'Pitches tracked by TrackMan', fbVelo: 'Average fastball velocity', maxVelo: 'Fastest pitch',
+  spin: 'Average spin rate, rpm', xWhiffPct: 'Expected whiff rate: the league\'s whiff rate on swings at pitches with the same speed, spin, break and extension',
+  zonePct: 'Share of located pitches in the zone', chasePct: 'Share of pitches out of the zone that drew a swing',
+  xba: 'Expected batting average allowed, from exit velocity and launch angle', xslg: 'Expected slugging allowed, from exit velocity and launch angle',
+  xwoba: 'Expected wOBA allowed, from exit velocity and launch angle, with walks and strikeouts as they happened',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',
