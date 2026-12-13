@@ -98,7 +98,11 @@ export default [
   // Raised to 1417 kB on Dec 13, 2026 for TrackMan in the search box and the Teams Tracked view
   // (v1.366.0), 2.9 kB over in CI: searchTracking.ts, its own lazy chunk loaded on the first search,
   // and the team join in the Stats page's lazy chunk. First load 385.1 kB of 386, unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1417 kB' },
+  // Raised to 1420 kB on Dec 13, 2026 for xBA on the play-by-play, the recap's tracked outs and the
+  // longest home run in search (v1.367.0), 1.35 kB over on Windows: api/trackedBalls.ts and
+  // gameDetail/TrackedOuts.tsx, both off the first load on purpose (the game sheet's and the search
+  // box's lazy chunks). First load 385.70 kB against main's 385.74 kB, unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1420 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

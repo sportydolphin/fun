@@ -141,7 +141,7 @@ export function LazyWinProbCard(props: {
   return <Suspense fallback={<WinProbFallback game={props.game} teams={props.teams} />}><WinProbView {...props} /></Suspense>
 }
 
-export function GameRecapView({ game, teams, batting, pitching, plays, names, games = [], videos = [], onOpenPlayer }: {
+export function GameRecapView({ game, teams, batting, pitching, plays, names, games = [], videos = [], onOpenPlayer, trackedOuts }: {
   game: WpblGame
   teams: Map<string, WpblTeam>
   batting: WpblBattingLine[]
@@ -151,6 +151,10 @@ export function GameRecapView({ game, teams, batting, pitching, plays, names, ga
   games?: WpblGame[]   // full schedule, so the recap verbs calibrate to the league's run environment
   videos?: WpblVideo[]   // this game's videos, league reel first (gameVideos): see the note where they render
   onOpenPlayer?: (p: WpblPlayer) => void
+  /** The hardest-hit and unluckiest outs (gameDetail/TrackedOuts.tsx), drawn under the decisions.
+   *  A slot rather than drawn here: this module rides in Home's first load for LastGameCard, and
+   *  the outs are only ever shown in the game sheet, which loads on demand. */
+  trackedOuts?: React.ReactNode
 }) {
   const nameOf = useMemo(() => (id: string) => names.get(id)?.name ?? '—', [names])
   const playerLink = useWpblPlayerLink()
@@ -222,6 +226,8 @@ export function GameRecapView({ game, teams, batting, pitching, plays, names, ga
           ))}
         </Box>
       )}
+
+      {trackedOuts}
 
       {/* This game's videos (the league's reel, then a fan's condensed game), at the foot of the recap.
       Not in the modal's fixed header, above the tab row, where it would cost every tab

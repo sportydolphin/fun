@@ -32,8 +32,22 @@ describe('parseTrackingAsk', () => {
     expect(parseTrackingAsk('whitmore exit velo')).toMatchObject({ kind: 'average', stat: 'ev', who: 'whitmore' })
   })
 
+  it('reads the longest home run, apart from the longest ball', () => {
+    for (const t of ['longest home run', 'Longest homer?', 'longest HR', 'farthest home runs', 'longest homerun', 'deepest homer']) {
+      expect(parseTrackingAsk(t), t).toEqual({ kind: 'record', stat: 'homeRun', season: null, post: false })
+    }
+    expect(parseTrackingAsk('longest home run 2026')).toEqual({ kind: 'record', stat: 'homeRun', season: 2026, post: false })
+    expect(parseTrackingAsk('hunters longest home run')).toEqual({ kind: 'record', stat: 'homeRun', teamId: 'BOS', season: null, post: false })
+    expect(parseTrackingAsk('whitmore longest homer')).toEqual({ kind: 'record', stat: 'homeRun', season: null, who: 'whitmore', post: false })
+    expect(parseTrackingAsk('longest hr in the playoffs')).toEqual({ kind: 'record', stat: 'homeRun', season: null, post: true })
+    // Any fair ball, as before: a long fly caught at the wall is still the longest ball.
+    expect(parseTrackingAsk('longest ball')).toEqual({ kind: 'record', stat: 'distance', season: null, post: false })
+    expect(parseTrackingAsk('longest hit')).toMatchObject({ kind: 'record', stat: 'distance' })
+  })
+
   it('leaves alone what other answers own', () => {
-    for (const t of ['fastest player', 'fastest game', 'longest game', 'longest hitting streak', 'hits', 'whitmore', 'hunters', 'hunters vs queens fastest pitch', 'whitmore hunters exit velocity']) {
+    for (const t of ['fastest player', 'fastest game', 'longest game', 'longest home run streak', 'longest homer streak',
+      'most home runs', 'home run leaders', 'hunters home runs', 'longest hitting streak', 'hits', 'whitmore', 'hunters', 'hunters vs queens fastest pitch', 'whitmore hunters exit velocity']) {
       expect(parseTrackingAsk(t), t).toBeNull()
     }
   })

@@ -87,6 +87,8 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   // prints a stale figure.
   wpbl_tracked_seasons: 'live',
   wpbl_tracked_inputs: 'live',
+  // Every tracked ball's xBA and distance, from the same job under the same marker: the same pair.
+  wpbl_tracked_balls: 'live',
 }
 
 /** Seconds an answer is served as current, and how long past that it may be served stale. */

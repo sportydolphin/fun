@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.367.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Play-by-play: xBA on every tracked ball',
+        full:  "A WPBL game's play-by-play shows each tracked ball in play's xBA beside its exit speed, launch angle and distance, the same figure the Tracked board prices it at.",
+      },
+      {
+        short: 'Recap: hardest-hit and unluckiest outs',
+        full:  "A tracked WPBL game's recap names its hardest-hit out and its unluckiest out, the out with the highest xBA.",
+      },
+      {
+        short: 'Search: longest home run',
+        full:  'The WPBL search box answers "longest home run" for the league, a team or a player, in the regular season or the playoffs, and opens the play. "Longest ball" still means any fair ball.',
+      },
+    ],
+  },
+  {
     version: '1.366.0',
     date:    '2026-12-13',
     changes: [

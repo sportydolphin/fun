@@ -127,3 +127,6 @@ describe('the scoring changelog', () => {
     expect(screen.queryByText('Scoring changes')).toBeNull()
   })
 })
+
+// The game sheet's stored balls (api/trackedBalls.ts): none here.
+vi.mock('../api/trackedBalls', () => ({ fetchWpblGameBalls: () => Promise.resolve([]) }))

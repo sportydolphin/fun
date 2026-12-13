@@ -129,3 +129,6 @@ describe('the game info block', () => {
     expect(screen.getByText('Umpires')).toBeTruthy()
   })
 })
+
+// The game sheet's stored balls (api/trackedBalls.ts): none here.
+vi.mock('../api/trackedBalls', () => ({ fetchWpblGameBalls: () => Promise.resolve([]) }))

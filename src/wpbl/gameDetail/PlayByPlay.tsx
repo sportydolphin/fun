@@ -20,6 +20,8 @@ import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../../lib/units'
 import { ballInPlay, type LinkedPitch } from '../derive/pitchLinks'
 import { PitchZone } from './PitchZone'
+import { InfoDot } from '../../ui/InfoDot'
+import { rate3 } from '../../lib/format'
 
 // Whether the reader has asked for every half-inning open. Per reader and per browser, not per
 // game: a fourteen-click expansion is the same nuisance on the next game as on this one.
@@ -141,13 +143,17 @@ function PitchReading({ pitch }: { pitch: LinkedPitch }) {
  *  it is the at-bat's result, and the one TrackMan figure a reader scanning the log is after. Only
  *  off the pitch the play log puts in play (ballInPlay), so a hard foul two pitches earlier never
  *  stands in for a soft single. */
-function BallInPlayLine({ ball }: { ball: LinkedPitch }) {
+function BallInPlayLine({ ball, xba }: { ball: LinkedPitch; xba?: number }) {
   const { units } = useUnits()
   const parts = [
     ball.exit != null && `Exit ${fmtSpeed(ball.exit, units, 0)} ${speedUnit(units)}`,
     ball.launch != null && `Launch ${Math.round(ball.launch)}°`,
     ball.distance != null && `${fmtDistance(ball.distance, units)} ${distanceUnit(units)}`,
-  ].filter(Boolean)
+    // Last: the figure the readings add up to. Stored (wpbl_tracked_balls), never priced here.
+    xba != null && `xBA ${rate3(xba)}`,
+    // Each reading kept whole: on a phone the line wraps, and a break inside one left "xBA" at the
+    // end of a line and its figure alone on the next.
+  ].filter((x): x is string => Boolean(x)).map(x => x.replace(/ /g, '\u00a0'))
   return (
     <Typography sx={{
       fontSize: TYPE_SCALE.meta, lineHeight: 1.35, color: 'text.secondary', mt: 0.15,
@@ -158,8 +164,15 @@ function BallInPlayLine({ ball }: { ball: LinkedPitch }) {
   )
 }
 
-export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked }: {
+/** The xBA definition, once, at the foot of a log that prints one. */
+export const XBA_DEFINITION = 'Expected batting average (xBA): the share of balls this league hit at that exit speed and '
+  + 'launch angle that fell for hits, from every tracked ball, both kinds of game, this one left out.'
+
+export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked, xba }: {
   plays: WpblGamePlay[]; teams: Map<string, WpblTeam>; game: WpblGame
+  /** Each tracked ball's stored xBA, by play `sequence` (wpbl_tracked_balls). Absent where the job has
+   *  not priced the game, or its rows are not current: the line then reads as it did before. */
+  xba?: Map<number, number>
   /** TrackMan's pitches by play `sequence` (pitchesByPlay). Empty or absent for an untracked game,
    *  which then reads exactly as it did before tracking existed. */
   tracked?: Map<number, LinkedPitch[]>
@@ -745,7 +758,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                         )}
                         {(() => {
                           const ball = ballInPlay(p.pitch_sequence, tracked?.get(p.sequence))
-                          return ball ? <BallInPlayLine ball={ball} /> : null
+                          return ball ? <BallInPlayLine ball={ball} xba={xba?.get(p.sequence)} /> : null
                         })()}
                       </Box>
                       {/* The count sits in the pitch column rather than mid-sentence, so it lines up down the
@@ -825,6 +838,12 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
         )
       })}
       <SourceNote plays={visiblePlays} />
+      {xba && xba.size > 0 && tracked && tracked.size > 0 && (
+        <Box sx={{ mt: 0.5, px: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', lineHeight: 1.5 }}>xBA</Typography>
+          <InfoDot text={XBA_DEFINITION} label="xBA" />
+        </Box>
+      )}
       {clipPlaying && <HighlightLightbox video={clipPlaying} onClose={() => setClipPlaying(null)} />}
     </Box>
   )
