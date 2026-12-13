@@ -84,8 +84,9 @@ export function axesOf(g: Group): { side?: Side; source: Source } {
 //
 // TRACKED IS THE SIXTH (Dec 2026): each player's TrackMan season, read from `wpbl_tracked_seasons`
 // (statColumns.ts, `trackedColumns`), the way FanGraphs puts Statcast in a tab of its main
-// leaderboard. Players only, and one stored season at a time: there are no stored rows for every
-// season at once or a last-games cut, so the switch draws it disabled there (`viewOptions`).
+// leaderboard. On Teams too since Dec 13, 2026, Hitting and Pitching only (each team's rows are
+// stored beside the players', `trackedTeamRows`). One stored season at a time: there are no stored
+// rows for every season at once or a last-games cut, so the switch draws it disabled there (`viewOptions`).
 export type View = 'standard' | 'advanced' | 'relief' | 'situational' | 'winprob' | 'tracked'
 type ViewOrder = { standard: readonly string[]; advanced: readonly string[]; relief?: readonly string[]; situational?: readonly string[]; winprob?: readonly string[]; tracked?: readonly string[] }
 export const VIEW_ORDER: Record<Side, ViewOrder> = {
@@ -127,13 +128,15 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
 }
 const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob', tracked: 'Tracked' }
 const ALL_VIEWS: readonly View[] = ['standard', 'advanced', 'relief', 'situational', 'winprob', 'tracked']
-/** Views that are a player's alone: a team's wins added is its record, and the tracked figures are
- *  stored per player. */
-const PLAYER_VIEWS: ReadonlySet<View> = new Set(['winprob', 'tracked'])
+/** Views that are a player's alone: a team's wins added is its record. */
+const PLAYER_VIEWS: ReadonlySet<View> = new Set(['winprob'])
+/** Whether the Teams board has a view on a side. Tracked fielding is a player's: the catch figures
+ *  rank nobody, and a team's pop time is one or two catchers'. */
+const teamHas = (side: Side, v: View) => !PLAYER_VIEWS.has(v) && !(v === 'tracked' && side === 'fielding')
 /** The views a side has, in switch order: Standard always, and each other one that names columns.
- *  Win Prob and Tracked are a player's, so the Teams board leaves them out. */
+ *  Win Prob is a player's, so the Teams board leaves it out, and Tracked on Fielding. */
 export function viewsFor(side: Side, mode: Mode = 'players'): View[] {
-  return ALL_VIEWS.filter(v => v === 'standard' || ((VIEW_ORDER[side][v]?.length ?? 0) > 0 && !(mode === 'teams' && PLAYER_VIEWS.has(v))))
+  return ALL_VIEWS.filter(v => v === 'standard' || ((VIEW_ORDER[side][v]?.length ?? 0) > 0 && (mode !== 'teams' || teamHas(side, v))))
 }
 /** Why the Tracked view is off on this slice, or null where it is on. */
 export const trackedOffHint = (everySeason: boolean, recent: boolean): string | null =>

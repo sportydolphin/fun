@@ -8,9 +8,9 @@ import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type Discip
 import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from './stuff'
 import { defenseIndex } from './fielding'
 import { MIN_POP_THROWS, outfieldLines, popLines, type CatchModel, type CatcherThrow, type FieldedBall } from './trackedFielding'
-import { TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
+import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
 import { isSwing } from './discipline'
-import { totalBases } from './pitchExplorer'
+import { battingTeamOf, pitchingTeamOf, totalBases } from './pitchExplorer'
 import { countsInStandings, scopedLines, seasonOf, type SeasonScope } from '../season'
 import { seasonClubs, withSeasonClubs } from '../stats'
 import type { WpblLogPlay } from '../api/plays'
@@ -38,7 +38,7 @@ export const trackedPlayers = (players: WpblPlayer[], batting: WpblBattingLine[]
 /** The board's leader lists. Every row is one season's already (cut by the caller). */
 export function trackedBoard(
   track: WpblTrackingBoardRows, pitchTypes: WpblTrackPitchType[], players: WpblPlayer[], pitching: WpblPitchingLine[],
-  games: WpblGame[], scope: SeasonScope, opts: { ungated?: boolean } = {},
+  games: WpblGame[], scope: SeasonScope, opts: Parameters<typeof aggregateTracking>[5] = {},
 ): TrackingBoard {
   return aggregateTracking({ ...track, pitchTypes }, players, pitching, games, scope, opts)
 }
@@ -68,6 +68,9 @@ export function fitExpected(plays: readonly WpblLogPlay[], priced: readonly Wpbl
 export function trackedXStats(
   fit: ExpectedFit, seasonPlays: WpblLogPlay[], games: WpblGame[], season: number | null,
   scope: SeasonScope, env: WpblRunEnvironment | null,
+  /** Who each play is filed under: its batter and pitcher, or for the team rows their teams. The
+   *  wOBA weights are priced from the plays as they are, whoever they are filed under. */
+  relabel?: (p: WpblLogPlay) => WpblLogPlay,
 ): ExpectedStats | null {
   const sGames = seasonGames(games, season)
   const byId = new Map(sGames.map(g => [g.id, g]))
@@ -76,7 +79,8 @@ export function trackedXStats(
     ? env.woba_weights
     : wobaWeights(playRunValues(regular, sGames, buildRunExpectancy(regular, sGames)))
   if (!w) return null
-  return expectedStats(scopedLines(seasonPlays, games, scope), fit.joined, fit.model, w, k => fit.index.get(k))
+  const sliced = scopedLines(seasonPlays, games, scope)
+  return expectedStats(relabel ? sliced.map(relabel) : sliced, fit.joined, fit.model, w, k => fit.index.get(k))
 }
 
 /** The season's pitches, each tied to its play and its players. Feed pitch types only, as the
@@ -98,9 +102,12 @@ export function trackedDiscipline(seasonPitches: ExplorerPitch[], games: WpblGam
 }
 
 /** The stuff grade (stuff.ts): fit to the whole season's swings, graded over the slice. */
-export function trackedStuff(seasonPitches: ExplorerPitch[], games: WpblGame[], scope: SeasonScope, players: WpblPlayer[]) {
+export function trackedStuff(
+  seasonPitches: ExplorerPitch[], games: WpblGame[], scope: SeasonScope, players: WpblPlayer[],
+  groupOf?: (p: ExplorerPitch) => string | null,
+) {
   const throws = new Map(players.map(p => [p.id, p.throws]))
-  return stuffByPitchType(seasonPitches, scopedLines(seasonPitches, games, scope), id => throws.get(id))
+  return stuffByPitchType(seasonPitches, scopedLines(seasonPitches, games, scope), id => throws.get(id), undefined, groupOf)
 }
 
 // ─── Each player's figures and percentiles, for the stored seasons ────────────────
@@ -295,4 +302,88 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     }
   }
   return rows
+}
+
+// ─── Each team's figures, for the Teams table's Tracked view ──────────────────────
+//
+// THE SAME FUNCTIONS, FILED UNDER THE TEAM. Every pitch, ball and play is attributed exactly as for
+// the players (named, then rescued), and then filed under the team that player was on in that game:
+// the box-score line's team, the one fact about a team on a date the feed gets right (src/wpbl/CLAUDE.md).
+// A play or pitch with no line to read falls back to its half-inning, the way the pitch explorer files
+// a pitch. A team's season is not its players' seasons added up: a traded player's figures belong to
+// two teams, and a rate or an expected stat does not add across players anyway.
+//
+// NO GATES. A team's season is every ball its hitters put in play, about 400 in 2026, far past every
+// player gate (`npm run tracking-reliability`), so every team prints and ranks among the four.
+
+/**
+ * Every team's tracked figures for one season and slice, as `team_hitting` and `team_pitching` rows
+ * whose `player_id` is the team's id. Fielding has no team row: the catch figures rank nobody, and a
+ * team's pop times are one or two catchers'.
+ */
+export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
+  const players = trackedPlayers(i.players, i.batting, i.pitching)
+  const teamAt = new Map<string, string>()
+  for (const l of [...i.batting, ...i.pitching]) if (l.team_id) teamAt.set(`${l.player_id}|${l.game_id}`, l.team_id)
+  const gameById = new Map(i.games.map(g => [g.id, g]))
+  const lineTeam = (pid: string | null | undefined, gameId: string) => (pid ? teamAt.get(`${pid}|${gameId}`) ?? null : null)
+  const battingTeam = (pid: string | null | undefined, p: { game_id: string; half: string | null }) =>
+    lineTeam(pid, p.game_id) ?? battingTeamOf(p, gameById)
+  const pitchingTeam = (pid: string | null | undefined, p: { game_id: string; half: string | null }) =>
+    lineTeam(pid, p.game_id) ?? pitchingTeamOf(p, gameById)
+
+  const board = trackedBoard(i.track, i.pitchTypes, players, i.pitching, i.games, i.scope, { ungated: true, keyOf: lineTeam })
+  if (board.gameCount === 0) return []
+  const hitting: Figures = new Map(), pitching: Figures = new Map()
+  const put = (fig: Figures, key: string, teamId: string | null, value: number | null, n: number) => {
+    if (!teamId || value == null || !Number.isFinite(value) || n <= 0) return
+    const f = fig.get(key) ?? { gate: 0, byPlayer: new Map() }
+    f.byPlayer.set(teamId, { value, n })
+    fig.set(key, f)
+  }
+
+  for (const l of board.exitLeaders) {
+    put(hitting, 'exit', l.key, l.avgExit, l.count)
+    put(hitting, 'hardHit', l.key, l.hard / l.count, l.count)
+    put(hitting, 'maxExit', l.key, l.maxExit, l.count)
+  }
+  for (const l of board.fastballLeaders) put(pitching, 'fbVelo', l.key, l.avgFb, l.count)
+  for (const l of board.veloLeaders) put(pitching, 'maxVelo', l.key, l.maxVelo, l.count)
+  for (const l of board.spinLeaders) put(pitching, 'spin', l.key, l.avgSpin, l.count)
+
+  if (i.fit) {
+    const relabel = (p: WpblLogPlay): WpblLogPlay =>
+      ({ ...p, batter_id: battingTeam(p.batter_id, p) ?? '', pitcher_id: pitchingTeam(p.pitcher_id, p) ?? '' })
+    const x = trackedXStats(i.fit, i.seasonPlays, i.games, i.season, i.scope, i.env, relabel)
+    if (x) {
+      for (const [fig, m] of [[hitting, x.batting], [pitching, x.pitching]] as const) {
+        for (const [teamId, t] of m) {
+          const r = xRates(t, x.scale)
+          put(fig, 'xwoba', teamId, r.xwoba, t.bip)
+          put(fig, 'xba', teamId, r.xba, t.bip)
+          put(fig, 'xslg', teamId, r.xslg, t.bip)
+        }
+      }
+    }
+  }
+
+  if (i.seasonPitches.length > 0) {
+    const pitches = scopedLines(i.seasonPitches, i.games, i.scope)
+    const batTeam = (p: ExplorerPitch) => battingTeam(p.batterId, p)
+    const pitTeam = (p: ExplorerPitch) => pitchingTeam(p.pitcherId, p)
+    const hit = tallyDisciplineBy(pitches, batTeam), pit = tallyDisciplineBy(pitches, pitTeam)
+    for (const [fig, counts, k] of [[hitting, hit, 'chase'], [hitting, hit, 'zoneContact'], [pitching, pit, 'zone'], [pitching, pit, 'chase']] as const) {
+      for (const [teamId, c] of counts) put(fig, k, teamId, rateOf(c, k), DISCIPLINE_RATES[k].den(c))
+    }
+    const byTeam = new Map<string, { n: number; sum: number }>()
+    for (const r of trackedStuff(i.seasonPitches, i.games, i.scope, i.players, pitTeam).rows as StuffRow[]) {
+      const a = byTeam.get(r.pitcherId) ?? { n: 0, sum: 0 }
+      a.n += r.pitches; a.sum += r.xWhiff * r.pitches
+      byTeam.set(r.pitcherId, a)
+    }
+    for (const [teamId, a] of byTeam) put(pitching, 'xWhiff', teamId, a.sum / a.n, a.n)
+  }
+
+  return rankTracked({ hitting, pitching, fielding: new Map() }, i.season, i.scope)
+    .map(r => ({ ...r, role: TEAM_ROLE[r.role as 'hitting' | 'pitching'] }))
 }

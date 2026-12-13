@@ -5,9 +5,15 @@ import type { PitchGroup } from './stuff'
 
 /** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
  *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 4
+export const TRACKED_SEASONS_VERSION = 5
 
 export type TrackedRole = 'hitting' | 'pitching' | 'fielding'
+/** A stored row's role: a player's, or a team's hitting or pitching (`trackedTeamRows`), whose
+ *  `player_id` holds the team's id. Kept apart from the players' roles so no reader of players'
+ *  rows can take a team for a player. */
+export type TrackedTeamRole = 'team_hitting' | 'team_pitching'
+export type TrackedRowRole = TrackedRole | TrackedTeamRole
+export const TEAM_ROLE: Record<'hitting' | 'pitching', TrackedTeamRole> = { hitting: 'team_hitting', pitching: 'team_pitching' }
 
 export interface TrackedStatDef {
   key: string
@@ -81,12 +87,13 @@ export interface TrackedStat {
   pct: number | null
 }
 
-/** One player's role in one slice of one season. */
+/** One player's role in one slice of one season, or a team's (`TrackedTeamRole`). */
 export interface TrackedSeasonRow {
   season: number
   scope: SeasonScope
+  /** The player, or on a team row the team. */
   player_id: string
-  role: TrackedRole
+  role: TrackedRowRole
   stats: TrackedStat[]
   /** A hitter's season against each group of pitches. Unranked: a split is a description. */
   splits?: TrackedSplit[]

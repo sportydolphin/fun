@@ -280,3 +280,25 @@ describe('TrackMan readings', () => {
     expect(prettyType('TwoSeamFastBall')).toBe('Fastball')
   })
 })
+
+describe('grouping on something other than the player', () => {
+  it('files each game under what keyOf names, after attribution, so a traded pitcher counts for both teams', () => {
+    const blunt = player({ id: 'p1', api_id: 'feed-blunt' })
+    const games: WpblSeasonGame[] = [
+      { id: 'g1', game_type: 'regular', counts_in_standings: true },
+      { id: 'g2', game_type: 'regular', counts_in_standings: true },
+    ]
+    const rows = [
+      pitch({ game_id: 'g1', release_speed: 66 }), pitch({ game_id: 'g1', release_speed: 68 }),
+      pitch({ game_id: 'g2', release_speed: 72 }),
+    ]
+    const teamOf = (pid: string, gameId: string) => (pid === 'p1' ? (gameId === 'g1' ? 'NY' : 'BOS') : null)
+    const board = aggregateTracking(views(rows), [blunt], NO_PITCHING, games, 'regular', { ungated: true, keyOf: teamOf })
+    const by = new Map(board.veloLeaders.map(l => [l.key, l]))
+    expect([...by.keys()].sort()).toEqual(['BOS', 'NY'])
+    expect(by.get('NY')).toMatchObject({ count: 2, maxVelo: 68, avgVelo: 67 })
+    expect(by.get('BOS')).toMatchObject({ count: 1, maxVelo: 72 })
+    // Without it, one row on the player.
+    expect(aggregateTracking(views(rows), [blunt], NO_PITCHING, games, 'regular', { ungated: true }).veloLeaders.map(l => l.key)).toEqual(['p1'])
+  })
+})

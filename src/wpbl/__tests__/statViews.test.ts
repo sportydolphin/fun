@@ -12,9 +12,10 @@ describe('the season table views', () => {
     expect(viewsFor('fielding', 'teams')).toEqual(['standard'])
   })
 
-  it('keeps Win Prob off the Teams board, where wins added is the record', () => {
-    expect(viewsFor('hitting', 'teams')).toEqual(['standard', 'advanced', 'situational'])
+  it('keeps Win Prob off the Teams board, where wins added is the record, and gives it Tracked on Hitting and Pitching', () => {
+    expect(viewsFor('hitting', 'teams')).toEqual(['standard', 'advanced', 'situational', 'tracked'])
     expect(viewsFor('pitching', 'teams')).not.toContain('winprob')
+    expect(viewsFor('pitching', 'teams')).toContain('tracked')
   })
 
   it('names every Win Prob column in that view, in FanGraphs’ order', () => {
@@ -66,8 +67,8 @@ describe('the Tracked view', () => {
     ({ key, value, n, gate, rank: n >= gate ? 1 : null, of: 1, pct: n >= gate ? 1 : null })
   const hitter = (stats: TrackedStat[]): TrackedOn => ({ tracked: new Map(stats.map(s => [s.key, s])) })
 
-  it('is a player view only, in the order the plan gives', () => {
-    expect(viewsFor('hitting', 'teams')).not.toContain('tracked')
+  it('keeps Fielding a player view, in the order the plan gives', () => {
+    expect(viewsFor('fielding', 'teams')).not.toContain('tracked')
     const cols = trackedColumns<TrackedOn>('hitting', 'imperial')
     expect(orderForView('hitting', 'tracked', [...HIT_COLS, ...cols] as { key: string }[]).map(c => c.key)).toEqual(
       ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct'])

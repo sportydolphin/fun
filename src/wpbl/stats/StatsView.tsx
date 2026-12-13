@@ -10,7 +10,7 @@ import {
   fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons,
   fetchWpblTrackedBoard, getCachedWpblTrackedBoard, type WpblTrackedBoardRead,
 } from '../api'
-import type { TrackedStat } from '../derive/trackedSeasonRow'
+import type { TrackedRowRole, TrackedStat } from '../derive/trackedSeasonRow'
 import { useUnits } from '../../UnitsContext'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
 import { catcherEra, playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
@@ -677,10 +677,11 @@ export default function WpblStatsView({
     }
   }, [source, stored, linesIn, players, lines, games, fWeights, chartCounts, scope])
 
-  // THE TRACKED VIEW'S FIGURES: every player's stored row for the season and slice showing, read
-  // only once the view is asked for. Held with the key it was read for, so a season or slice
-  // switch dashes the columns until its own rows land rather than showing the last ones.
-  const trackedKey = view === 'tracked' && !trackedOff && season != null && source === 'season' && mode === 'players'
+  // THE TRACKED VIEW'S FIGURES: every player's and team's stored row for the season and slice
+  // showing, read only once the view is asked for, one read for Players and Teams alike. Held with
+  // the key it was read for, so a season or slice switch dashes the columns until its own rows land
+  // rather than showing the last ones.
+  const trackedKey = view === 'tracked' && !trackedOff && season != null && source === 'season'
     ? `${season}:${scope}` : null
   const [trackedRead, setTrackedRead] = useState<{ key: string; read: WpblTrackedBoardRead } | null>(() => {
     const read = trackedKey && season != null ? getCachedWpblTrackedBoard(season, scope) : null
@@ -694,8 +695,10 @@ export default function WpblStatsView({
   }, [trackedKey, season, scope])
   const trackedBy = useMemo(() => {
     if (!trackedRead || trackedRead.key !== trackedKey || !trackedRead.read.current) return null
-    const by = { hitting: new Map<string, Map<string, TrackedStat>>(), pitching: new Map<string, Map<string, TrackedStat>>(), fielding: new Map<string, Map<string, TrackedStat>>() }
-    for (const r of trackedRead.read.rows) by[r.role].set(r.player_id, new Map(r.stats.map(st => [st.key, st])))
+    const by: Record<TrackedRowRole, Map<string, Map<string, TrackedStat>>> = {
+      hitting: new Map(), pitching: new Map(), fielding: new Map(), team_hitting: new Map(), team_pitching: new Map(),
+    }
+    for (const r of trackedRead.read.rows) by[r.role]?.set(r.player_id, new Map(r.stats.map(st => [st.key, st])))
     return by
   }, [trackedRead, trackedKey])
   const { units } = useUnits()

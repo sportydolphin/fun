@@ -95,7 +95,10 @@ export default [
   // the next real growth behind a raised limit.
   // Raised to 1413 kB on Dec 12, 2026 for the Players table's Tracked view (v1.360.0), 1.4 kB over in CI:
   // its columns, read and Qualified rule, mostly in the Stats page's lazy chunk.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1413 kB' },
+  // Raised to 1417 kB on Dec 13, 2026 for TrackMan in the search box and the Teams Tracked view
+  // (v1.366.0), 2.9 kB over in CI: searchTracking.ts, its own lazy chunk loaded on the first search,
+  // and the team join in the Stats page's lazy chunk. First load 385.1 kB of 386, unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1417 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

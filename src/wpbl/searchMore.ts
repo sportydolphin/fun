@@ -31,7 +31,7 @@ const FILLER = new Set(['the', 'a', 'an', 'of', 'in', 'ever', 'wpbl', 'league', 
  * What is left of the text once a phrase is taken out: a team, an opponent ("vs", "against", "over"),
  * a year, and any words nothing placed, which the caller reads as a name or as no question.
  */
-function takeOwners(rest: string, clubs: Clubs): { teamId?: string; oppId?: string; season: number | null; words: string[] } | null {
+export function takeOwners(rest: string, clubs: Clubs): { teamId?: string; oppId?: string; season: number | null; words: string[] } | null {
   let text = ` ${rest} `
   let season: number | null = null
   const y = text.match(YEAR)

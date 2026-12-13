@@ -99,10 +99,12 @@ export function trackedMinBalls(trackedGames: number): number {
   return Math.max(TRACKED_MIN_BALLS_FLOOR, Math.round(TRACKED_BALLS_PER_GAME * trackedGames))
 }
 
-export interface VeloLeader { player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }
-export interface SpinLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgSpin: number; maxSpin: number; count: number }
-export interface FastballLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgFb: number; count: number }
-export interface ExitLeader { player: WpblPlayer | null; name: string; teamId: string | null; avgExit: number; maxExit: number; count: number; hard: number }
+// `key` is what a leader was grouped on: the player's id, or under `keyOf` whatever it returned (the
+// stored team rows group on the team the player was on in each game).
+export interface VeloLeader { key: string; player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }
+export interface SpinLeader { key: string; player: WpblPlayer | null; name: string; teamId: string | null; avgSpin: number; maxSpin: number; count: number }
+export interface FastballLeader { key: string; player: WpblPlayer | null; name: string; teamId: string | null; avgFb: number; count: number }
+export interface ExitLeader { key: string; player: WpblPlayer | null; name: string; teamId: string | null; avgExit: number; maxExit: number; count: number; hard: number }
 
 // ─── Quality of contact ────────────────────────────────────────────────────────
 
@@ -208,8 +210,15 @@ export function aggregateTracking(
   scope: SeasonScope = 'regular',
   /** Every player's average, below the gates too: the stored tracked seasons print a figure for a
    *  player who does not qualify (derive/trackedSeason.ts). The board never asks for it. */
-  { ungated = false }: { ungated?: boolean } = {},
+  { ungated = false, keyOf }: {
+    ungated?: boolean
+    /** Group the velocity and exit-speed figures on something other than the player: called with the
+     *  player each group was attributed to and its game, after attribution, so a team's figures take
+     *  the same named and rescued pitches a player's do. Null drops the group. */
+    keyOf?: (playerId: string, gameId: string) => string | null
+  } = {},
 ): TrackingBoard {
+  const keyed = (pid: string, gameId: string) => (keyOf ? keyOf(pid, gameId) : pid)
   // The Stats bar's slice. The postseason is its own board, never folded in unasked: the same
   // rule as every season total, and `scopedLines` fails closed on it (season.ts says why).
   const cutTo = <T extends { game_id: string }>(rows: T[]) => scopedLines(rows, games, scope)
@@ -275,7 +284,8 @@ export function aggregateTracking(
 
   // ── Per-pitcher velo / spin aggregates ──
   const agg = new Map<string, { n: number; veloSum: number; veloMax: number; spins: number; spinSum: number; spinMax: number; fb: number; fbSum: number }>()
-  for (const { g, pid } of groupAtt) {
+  for (const { g, pid: who } of groupAtt) {
+    const pid = who ? keyed(who, g.game_id) : null
     if (!pid) continue
     const a = agg.get(pid) ?? { n: 0, veloSum: 0, veloMax: 0, spins: 0, spinSum: 0, spinMax: 0, fb: 0, fbSum: 0 }
     a.n += g.pitches; a.veloSum += g.velo_sum; a.veloMax = Math.max(a.veloMax, g.velo_max)
@@ -288,7 +298,7 @@ export function aggregateTracking(
     .filter(([, a]) => a.n > 0)
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, maxVelo: a.veloMax, avgVelo: a.veloSum / a.n, count: a.n }
+      return { key: pid, player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, maxVelo: a.veloMax, avgVelo: a.veloSum / a.n, count: a.n }
     })
     .sort((a, b) => b.maxVelo - a.maxVelo || b.avgVelo - a.avgVelo)
 
@@ -298,7 +308,7 @@ export function aggregateTracking(
     .filter(([, a]) => a.spins > 0 && (ungated || a.spins >= minPitches))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
+      return { key: pid, player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgSpin: a.spinSum / a.spins, maxSpin: a.spinMax, count: a.spins }
     })
     .sort((a, b) => b.avgSpin - a.avgSpin)
 
@@ -308,7 +318,7 @@ export function aggregateTracking(
     .filter(([, a]) => a.fb > 0 && (ungated || a.fb >= minPitches))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgFb: a.fbSum / a.fb, count: a.fb }
+      return { key: pid, player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgFb: a.fbSum / a.fb, count: a.fb }
     })
     .sort((a, b) => b.avgFb - a.avgFb)
 
@@ -317,7 +327,8 @@ export function aggregateTracking(
   const minBalls = trackedMinBalls(gameCount)
   const bat = new Map<string, { n: number; sum: number; max: number; hard: number }>()
   for (const g of batterGroups) {
-    const pid = resolve(g.batter_id, g.batter_name)?.id
+    const who = resolve(g.batter_id, g.batter_name)?.id
+    const pid = who ? keyed(who, g.game_id) : null
     if (!pid) continue
     const a = bat.get(pid) ?? { n: 0, sum: 0, max: 0, hard: 0 }
     a.n += g.balls; a.sum += g.exit_sum; a.max = Math.max(a.max, g.exit_max); a.hard += g.hard
@@ -327,7 +338,7 @@ export function aggregateTracking(
     .filter(([, a]) => a.n > 0 && (ungated || a.n >= minBalls))
     .map(([pid, a]) => {
       const p = pById.get(pid) ?? null
-      return { player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n, hard: a.hard }
+      return { key: pid, player: p, name: p?.name ?? '—', teamId: p?.team_id ?? null, avgExit: a.sum / a.n, maxExit: a.max, count: a.n, hard: a.hard }
     })
     .sort((a, b) => b.avgExit - a.avgExit)
   const hardHitLeaders = [...exitLeaders].sort((a, b) => b.hard / b.count - a.hard / a.count || b.avgExit - a.avgExit)

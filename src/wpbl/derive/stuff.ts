@@ -150,6 +150,7 @@ export interface StuffPitch {
 
 /** One pitcher's grade on one pitch type. */
 export interface StuffRow {
+  /** The pitcher, or whatever `groupOf` grouped on. */
   pitcherId: string
   type: string
   /** Pitches of the type with every trait read. */
@@ -170,9 +171,12 @@ const swingOf = (call: string | null) => call === 'swinging' || call === 'foul' 
  * league as a July one. `season` is also what each pitcher's fastball speed is read from, and it has
  * to hold their whole season for that. Each training swing is graded without itself.
  */
-export function stuffByPitchType(
-  season: readonly StuffPitch[], slice: readonly StuffPitch[],
+export function stuffByPitchType<P extends StuffPitch>(
+  season: readonly StuffPitch[], slice: readonly P[],
   throwsOf: (pitcherId: string) => string | null | undefined, opts: StuffOptions = STUFF_MODEL,
+  /** What a row is: the pitcher (the default), or for the stored team rows the team on the mound.
+   *  The model and each pitch's traits are the pitcher's either way. Null leaves the pitch out. */
+  groupOf: (p: P) => string | null = p => p.pitcherId,
 ): { rows: StuffRow[]; league: Record<PitchGroup, number> } {
   const fb = new Map<string, { n: number; s: number }>()
   for (const p of season) {
@@ -199,9 +203,10 @@ export function stuffByPitchType(
   const acc = new Map<string, StuffRow>()
   for (const p of slice) {
     const traits = traitsOf(p)
-    if (!traits || !p.pitcherId) continue
-    const k = `${p.pitcherId}:${p.type}`
-    const a = acc.get(k) ?? { pitcherId: p.pitcherId, type: p.type, pitches: 0, xWhiff: 0, swings: 0, whiffs: 0 }
+    const owner = groupOf(p)
+    if (!traits || !owner) continue
+    const k = `${owner}:${p.type}`
+    const a = acc.get(k) ?? { pitcherId: owner, type: p.type, pitches: 0, xWhiff: 0, swings: 0, whiffs: 0 }
     a.pitches++
     a.xWhiff += model.predict(traits, trainedAt.get(p.id))
     if (swingOf(p.call)) { a.swings++; if (p.call === 'swinging') a.whiffs++ }
