@@ -18,7 +18,7 @@ import { matchesRosterFilter, type RosterFilter, type RosterStatus } from '../of
 import type { Side, Totals, Mode } from './axes'
 import type { Row } from './shared'
 import { FIELD_POSITIONS, type FieldPosition } from '../derive/fielding'
-import type { TrackedStat } from '../derive/trackedSeasonRow'
+import type { TrackedRole, TrackedStat } from '../derive/trackedSeasonRow'
 
 // The ledger's positions each filter covers. DH fields nowhere, so a DH filter reads zero innings,
 // which is the truth about the role.
@@ -58,7 +58,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
    *  cut, whose lines are a few games while the priced season is all of them. */
   valueOn?: boolean
   /** Each player's stored tracked figures by role, for the Tracked view; null off it. */
-  trackedBy?: Record<'hitting' | 'pitching', Map<string, Map<string, TrackedStat>>> | null
+  trackedBy?: Record<TrackedRole, Map<string, Map<string, TrackedStat>>> | null
   batSeasons: ReturnType<typeof aggregateBatting>
   pitSeasons: ReturnType<typeof aggregatePitching>
   teams: WpblTeam[]
@@ -202,13 +202,13 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         const fieldOuts = fieldOutsBy ? outsAt(fieldOutsBy.get(s.player.id), pos) : null
         const v = valueBy?.get(s.player.id)
         const totals = { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, fieldOuts }
-        return { player: s.player, totals: totals as Totals, qualified: s.totals.g >= qual.minG }
+        return { player: s.player, totals: withTracked(totals, trackedBy?.fielding ?? null, s.player.id) as Totals, qualified: s.totals.g >= qual.minG }
       })
       : pitSeasons.map(s => ({ player: s.player, totals: withTracked(withValue(s.totals, valueBy, s.player.id), trackedBy?.pitching ?? null, s.player.id) as Totals, qualified: s.totals.outs >= qual.minOuts }))
     // A column with a sample bar of its own (the Tracked view's) qualifies a row by that bar while it
     // is the sort, as Savant's leaderboards take a minimum of the stat's own events: the PA bar would
     // rank a hitter on six balls in play, and keep off one with forty who sat a week.
-    let list = activeCol.qualifies && side !== 'fielding'
+    let list = activeCol.qualifies
       ? seasons.map(s => ({ ...s, qualified: activeCol.qualifies!(s.totals) }))
       : seasons
     if (teamId) list = list.filter(s => s.player.team_id === teamId)

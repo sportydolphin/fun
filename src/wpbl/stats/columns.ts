@@ -145,6 +145,11 @@ const FLD_NAMES: Record<string, string> = {
   g: 'Games played, in any role',
   inn: 'Innings in the field, at the position filtered to',
   cera: 'Catcher ERA: the ERA of the innings caught',
+  ofChances: 'Fly balls and liners tracked by TrackMan landing in this fielder\'s part of the outfield',
+  catchPct: 'Share of outfield chances caught', xCatchPct: 'Share of outfield chances the average outfielder catches',
+  popThrows: 'Throws to second on steal attempts timed by TrackMan',
+  pop: 'Pop time: seconds from the pitch reaching the glove to the throw reaching second',
+  exchange: 'Exchange: seconds from catching the pitch to releasing the throw',
 }
 
 const OVR_NAMES: Record<string, string> = {

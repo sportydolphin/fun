@@ -5,9 +5,9 @@ import type { PitchGroup } from './stuff'
 
 /** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
  *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 3
+export const TRACKED_SEASONS_VERSION = 4
 
-export type TrackedRole = 'hitting' | 'pitching'
+export type TrackedRole = 'hitting' | 'pitching' | 'fielding'
 
 export interface TrackedStatDef {
   key: string
@@ -24,6 +24,10 @@ export interface TrackedStatDef {
    *  only: the strip is a short read of where a player stands, and a max or a second expected rate
    *  beside the ones it has would make it longer without saying anything new. */
   strip: boolean
+  /** False for a figure that prints and sorts but ranks nobody: one whose season sample does not
+   *  measure the player (the outfield's catch rates, derive/trackedFielding.ts). Stored with no rank,
+   *  percentile or gate, so a reader shows it beside the side's own qualifying bar. */
+  ranked?: false
 }
 
 /** Every stored stat, in the strip's render order. Each ranked by the Tracked board's own gates. */
@@ -48,6 +52,20 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'maxVelo', role: 'pitching', label: 'Max velocity', better: 'high', places: 1, unit: 'pitches', strip: false },
   { key: 'xba', role: 'pitching', label: 'xBA against', better: 'low', places: 3, unit: 'balls in play', strip: false },
   { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play', strip: false },
+  // The radar's fielding (derive/trackedFielding.ts). The outfield figures rank nobody: in 2026 a
+  // player's odd-numbered chances said nothing about their even-numbered ones (split-half r -0.12 at
+  // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. A
+  // season of 40-odd games will not grow that much, so this is how they stay. Outs above average is
+  // stored, since the Chances column reads its sample, but never shown: as a signed number it reads
+  // as a verdict on the fielder, and a sortable column of it would crown whoever was luckiest.
+  // Catch% and xCatch% print so a season's catches and their difficulty can be read.
+  { key: 'oaa', role: 'fielding', label: 'Outs above average', better: 'high', places: 1, unit: 'outfield chances', strip: false, ranked: false },
+  { key: 'catchPct', role: 'fielding', label: 'Catch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
+  { key: 'xCatchPct', role: 'fielding', label: 'xCatch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
+  // Pop time is a catcher's arm and feet, steady from throw to throw, so Savant's floor of five
+  // throws to second ranks it.
+  { key: 'pop', role: 'fielding', label: 'Pop time', better: 'low', places: 2, unit: 'throws to second', strip: false },
+  { key: 'exchange', role: 'fielding', label: 'Exchange', better: 'low', places: 2, unit: 'throws to second', strip: false },
 ]
 
 /** One stat for one player. `rank`, `of` and `pct` are null below the gate: a figure with its

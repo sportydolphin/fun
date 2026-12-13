@@ -117,11 +117,12 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     winprob: ['ip', 'bf', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
     tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba'],
   },
-  // One view: thirteen columns fit any desktop. Inn comes from the play log rather than the line, and
-  // the empty list is what hides the view switch.
+  // Inn comes from the play log rather than the line. Tracked (Dec 2026) is the radar's: outfield
+  // catches against the league's catch model, and catchers' pop times (derive/trackedFielding.ts).
   fielding: {
     standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'der', 'pb', 'sba', 'cs', 'csPct', 'cera'],
     advanced: [],
+    tracked: ['g', 'inn', 'ofChances', 'catchPct', 'xCatchPct', 'popThrows', 'pop', 'exchange'],
   },
 }
 const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob', tracked: 'Tracked' }
@@ -149,6 +150,7 @@ export const viewOptions = (side: Side, mode: Mode = 'players', trackedOff: stri
 const VIEW_HEAD: Partial<Record<Side, Partial<Record<View, string>>>> = {
   hitting: { situational: 'rispOps', winprob: 'wpa', tracked: 'xwoba' },
   pitching: { situational: 'loOnPct', winprob: 'wpa', tracked: 'xWhiffPct' },
+  fielding: { tracked: 'ofChances' },
 }
 export const viewHead = (side: Side, view: View): string | undefined => VIEW_HEAD[side]?.[view]
 export const parseView = (v: string | null): View => (ALL_VIEWS as readonly string[]).includes(v ?? '') ? v as View : 'standard'
@@ -310,15 +312,16 @@ export function viewFor(side: Side, key: string, current: View): View {
 // A team's record (TEAM_RECORD_COLS), which leads the Teams board on every side but Overall.
 /** The Tracked view's columns (trackedColumns.ts) and their directions, true for ascending: here so a
  *  link can sort by one without the first load carrying the columns themselves. */
-export const TRACKED_SORTS: Record<'hitting' | 'pitching', Record<string, boolean>> = {
+export const TRACKED_SORTS: Record<'hitting' | 'pitching' | 'fielding', Record<string, boolean>> = {
   hitting: { bip: false, ev: false, maxEv: false, hardHitPct: false, xba: false, xslg: false, xwoba: false, chasePct: true, zContactPct: false },
   pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true },
+  fielding: { ofChances: false, catchPct: false, xCatchPct: false, popThrows: false, pop: true, exchange: true },
 }
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {
   hitting: { lob: false, opsPlus: false, woba: false, wrcPlus: false, ...TRACKED_SORTS.hitting, ...TEAM_RECORD_SORTS },
   pitching: { eraPlus: false, fip: true, k9: false, hr9: true, ...TRACKED_SORTS.pitching, ...TEAM_RECORD_SORTS },
-  fielding: { der: false, ...TEAM_RECORD_SORTS },
+  fielding: { der: false, ...TRACKED_SORTS.fielding, ...TEAM_RECORD_SORTS },
   overall: {},
 }
 // The column each side opens on. ONE NAME, read by the cold load, the side switch and the view

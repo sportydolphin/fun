@@ -887,10 +887,11 @@ them partial and all of them owned by somebody else:
      page, `derive/pitchResults.ts`, the call read from the scorer's letter so TrackMan's missing
      calls are filled), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then records and
      search answers.
-  6. **Catcher pop times** (158 throws, 1.74 to 3.66 s) carry no catcher, and only 51 fall on a
-     steal and 19 on a pickoff; 64 fall on strikeouts, the throw after the play, at 2.7 s on
-     average. A pop-time board needs the throws on steal attempts alone, each credited to the
-     catcher in that game's box score. Left out of Phase 1 (Dec 11, 2026) until that holds.
+  6. ✅ **Catcher pop times** (v1.365.0, Dec 13, 2026): the Players table's Fielding Tracked view,
+     with throws on steals of second alone (`stealThrows` in `derive/trackedFielding.ts`), each
+     credited to the catcher at that play. 36 of 2026's throws qualify; ranked from 5 throws, which
+     3 catchers reach. Outfield catch probability shipped with it, unranked (docs/TRACKED_PLAN.md
+     step 5).
   7. **The umpires' wide zone.** Half of 2026's taken pitches at mid-height were called strikes out
      to 1.4 feet from center, where the rulebook zone ends at 0.83. The radar's scale checks out
      (hit batters at 1.9 feet, 90% of balls in play within 1.0, both about MLB's), so it is the
