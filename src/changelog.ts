@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.359.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Umpires: one table, graded on location',
+        full:  "The WPBL Umpires board is one table per umpire: Correct%, strikes outside and balls inside, and Above, now called strikes against what the other umpires called on pitches in the same place rather than in the same count. The count-based table is gone, along with its K%, BB% and R/G. By team and a game's umpire rows use the same figures.",
+      },
+    ],
+  },
+  {
     version: '1.358.0',
     date:    '2026-12-12',
     changes: [

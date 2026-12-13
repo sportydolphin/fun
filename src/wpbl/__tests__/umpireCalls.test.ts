@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  batterZone, gradeCall, callTotals, umpireCallLines, heightsByFeedId, BALL_RADIUS, CALL_ALLOWANCE, DEFAULT_HEIGHT_IN,
+  batterZone, gradeCall, callTotals, umpireLines, scoreCalls, heightsByFeedId, BALL_RADIUS, CALL_ALLOWANCE, DEFAULT_HEIGHT_IN,
 } from '../derive/umpireCalls'
 
 // Calls graded against each batter's zone (Dec 11, 2026): ABS's 27% and 53.5% of height, the ball's
@@ -39,7 +39,7 @@ describe('the totals', () => {
   it('sums one umpire\'s games, most correct first, and skips a game with no plate umpire', () => {
     const p = (game_id: string, code: 'K' | 'B', side: number) => ({ game_id, code, batter_id: 'old', side, height: 2.2 })
     const pitches = [p('g1', 'K', 0), p('g1', 'K', 2), p('g2', 'B', 2), p('g3', 'K', 2)]
-    const lines = umpireCallLines(pitches, new Map([['g1', 'Wide'], ['g2', 'Even']]), heightOf)
+    const lines = umpireLines(scoreCalls(pitches, new Map([['g1', 'Wide'], ['g2', 'Even']]), heightOf), heightOf)
     expect(lines.map(l => [l.umpire, l.calls, l.correct, l.wide])).toEqual([['Even', 1, 1, 0], ['Wide', 2, 1, 1]])
     expect(callTotals(pitches, heightOf).measured).toBe(4)
   })

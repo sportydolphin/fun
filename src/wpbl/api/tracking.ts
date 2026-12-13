@@ -521,6 +521,9 @@ export interface WpblCalledPitch {
   batter_id: string | null
   side: number
   height: number
+  /** The play and the 1-based place in its `pitch_sequence`, for the count and the batting team. */
+  play_sequence: number
+  pitch_index: number
 }
 
 async function readWpblCalledPitches(gamesKey: string): Promise<WpblCalledPitch[]> {
@@ -530,7 +533,7 @@ async function readWpblCalledPitches(gamesKey: string): Promise<WpblCalledPitch[
   // The intentional ball is the umpire's by rule, not by zone, so it is left out here.
   const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblCalledPitches', (from, to) =>
     supabase.from('wpbl_pitch_links')
-      .select('activity_id,game_id,code,t:wpbl_pitch_tracking(batter_id,side:raw->>plate_location_side,height:plate_location_height,decision:raw->>strike_zone_decision)')
+      .select('activity_id,game_id,play_sequence,pitch_index,code,t:wpbl_pitch_tracking(batter_id,side:raw->>plate_location_side,height:plate_location_height,decision:raw->>strike_zone_decision)')
       .in('game_id', games).in('code', ['K', 'B'])
       .order('activity_id', { ascending: true })
       .range(from, to) as unknown as
@@ -543,6 +546,7 @@ async function readWpblCalledPitches(gamesKey: string): Promise<WpblCalledPitch[
     out.push({
       game_id: String(r.game_id), code: r.code === 'K' ? 'K' : 'B',
       batter_id: t.batter_id == null ? null : String(t.batter_id), side, height,
+      play_sequence: Number(r.play_sequence), pitch_index: Number(r.pitch_index),
     })
   }
   return out

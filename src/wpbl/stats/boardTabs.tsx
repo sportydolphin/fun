@@ -33,7 +33,7 @@ export const ANALYSIS_TABS: { key: Source; label: string }[] = [
   { key: 'pitches', label: 'Pitch by pitch' },
   // One question about one season's draft, answered once.
   { key: 'draft', label: 'Draft' },
-  // The plate umpires' zones, from the same pitch letters as Pitch by pitch (derive/umpires.ts).
+  // The plate umpires' calls, graded on location (derive/umpireCalls.ts).
   { key: 'umpires', label: 'Umpires' },
 ]
 /** The boards behind the Analysis tab: ANALYSIS_TABS, and Tracked when it is offered. */

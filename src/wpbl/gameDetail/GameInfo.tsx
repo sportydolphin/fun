@@ -6,34 +6,32 @@ import type { WpblGame, WpblGameDetails } from '../types'
 import { TYPE_SCALE, TextGhost } from '../../ui/card'
 import { linkTo, UNSTYLED_LINK } from '../../nav'
 import { fmtRunValue } from '../derive/runExpectancy'
-import { UMPIRE_MIN_GAMES } from '../derive/umpires'
-import { fmtCorrect } from '../derive/umpireCalls'
+import { fmtCorrect, UMPIRE_MIN_GAMES } from '../derive/umpireCalls'
 import { STATS_PATH } from '../stats/address'
 import { useGameZone, type GameZone } from './useGameZone'
 
 /** The Umpires board, which lists an umpire once they have two games behind the plate. */
 const UMPIRES_PATH = `${STATS_PATH}?board=umpires`
 
-/** The two umpire rows' values, or ghosts the same length while the season's plays load. */
+/** The three umpire rows' values, or ghosts the same length while the season's calls load. */
 function zoneFacts(zone: Exclude<GameZone, { state: 'none' }>): { label: string; value: ReactNode }[] {
   if (zone.state === 'loading') {
     return [
       { label: 'Calls', value: <TextGhost>000 of 000 correct (00.0%) · 00 strikes outside · 0 balls inside</TextGhost> },
-      { label: 'Called strikes', value: <TextGhost>00 of 000 takes · 00.0 expected (+0.0)</TextGhost> },
+      { label: 'Called strikes', value: <TextGhost>00 of 000 calls · 00.0 expected (+0.0)</TextGhost> },
       { label: 'Plate umpire', value: <TextGhost>Plate umpire: +00.0 above expected in 0 G</TextGhost> },
     ]
   }
-  if (zone.state === 'failed') return [{ label: 'Called strikes', value: 'No data' }, { label: 'Plate umpire', value: 'No data' }]
+  if (zone.state === 'failed') return [{ label: 'Calls', value: 'No data' }, { label: 'Plate umpire', value: 'No data' }]
   const g = zone.game
   const s = zone.season
   const season = `${s.umpire}: ${fmtRunValue(s.aboveExpected)} above expected in ${s.games} G`
-  const c = zone.calls
   return [
-    ...(c ? [{
+    {
       label: 'Calls',
-      value: `${c.correct} of ${c.calls} correct (${fmtCorrect(c)}%) · ${c.strikesOutside} ${c.strikesOutside === 1 ? 'strike' : 'strikes'} outside · ${c.ballsInside} ${c.ballsInside === 1 ? 'ball' : 'balls'} inside`,
-    }] : []),
-    { label: 'Called strikes', value: `${g.called} of ${g.takes} takes · ${g.expected.toFixed(1)} expected (${fmtRunValue(g.aboveExpected)})` },
+      value: `${g.correct} of ${g.calls} correct (${fmtCorrect(g)}%) · ${g.strikesOutside} ${g.strikesOutside === 1 ? 'strike' : 'strikes'} outside · ${g.ballsInside} ${g.ballsInside === 1 ? 'ball' : 'balls'} inside`,
+    },
+    { label: 'Called strikes', value: `${g.called} of ${g.calls} calls · ${g.expected.toFixed(1)} expected (${fmtRunValue(g.aboveExpected)})` },
     {
       label: 'Plate umpire',
       // A link only where the board lists them: one game is not on it (UMPIRE_MIN_GAMES).
@@ -84,9 +82,8 @@ export function GameInfo({ game, games, details }: { game: WpblGame; games: read
   // game's third official off the list entirely.
   const crew = details?.umpire_crew?.filter(Boolean) ?? []
   if (crew.length) facts.push({ label: crew.length > 1 ? 'Umpires' : 'Umpire', value: crew.join(', ') })
-  // Under the crew: the plate umpire's zone in this game and over the season, from the play log.
-  // Calls is graded on location (derive/umpireCalls.ts); Called strikes, from the count alone,
-  // says above expected and never "missed": it does not know where a pitch was (derive/umpires.ts).
+  // Under the crew: the plate umpire's calls in this game and their season, graded on location
+  // (derive/umpireCalls.ts).
   if (zone.state !== 'none') facts.push(...zoneFacts(zone))
   /** Whether anything above came from RetroWPBL, which is what the credit is for. */
   const transcribed = facts.length > 0

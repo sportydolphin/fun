@@ -2539,6 +2539,14 @@ one's copy rule still holds for its own columns. **Left**: expected accuracy (a 
 from its distance to the edge) and favor from the wrong calls, a missed-call location chart, and
 measuring at mid-plate rather than TrackMan's front edge.
 
+✅ **One model, Dec 12, 2026 (v1.359.0)**: version one is deleted. With 98% of 2026's takes located
+(6,188 of 6,297), its count-based expected rate measured as the less accurate one: an umpire whose
+games saw more pitches in the zone read as a big zone (Pullano +6.5 a game by the count, +3.4 by
+location; Dine −5.2 and −8.5). Strikes above expected now come from the other umpires' calls on
+pitches in the same place, by inch from that batter's zone edge, in `derive/umpireCalls.ts`, and the
+board is one umpire table (Correct%, Str out by edge, Balls in, Above, Per G, Runs) plus By team.
+K%, BB% and R/G went with the old table.
+
 ---
 
 ## Owner notes, Dec 7, 2026: search and Watch 🎯
