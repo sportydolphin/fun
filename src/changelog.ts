@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.364.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: shorter Sort and Filters sheets',
+        full:  "On a phone, the WPBL Stats Sort sheet puts Best first and Worst first at the top and groups the stats by view (Standard, Advanced and the rest), with the view on screen open and the others folded. The Filters sheet leads with Qualified and Everyone and lays every choice out two to a row, about half its old height. Each filter that is on shows as a chip above the board, and a tap on the chip clears it. Sort and Filters each open their own sheet.",
+      },
+    ],
+  },
+  {
     version: '1.363.0',
     date:    '2026-12-13',
     changes: [

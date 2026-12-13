@@ -45,7 +45,7 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, phoneOrder, viewFor, defaultSort, trackedOffHint } from './axes'
+import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, phoneOrder, viewFor, viewOptions, defaultSort, trackedOffHint } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
@@ -758,6 +758,22 @@ export default function WpblStatsView({
     : orderForView(side, view, cols)
   const hasViews = viewsFor(side, mode).length > 1
   const scrollCols = pinActive ? phoneOrder(side, tableView, viewCols).filter(c => c.key !== activeCol.key) : viewCols
+  // The sort sheet's stats, under the name of the view that shows each, the one on screen first and
+  // the rest in the switch's order; a stat in two views (the slash line) is listed in the first. Any
+  // column no view names joins the first group, so nothing sortable drops out of the sheet.
+  // Built only while the sheet is open, so not worth a memo.
+  const sortGroups = () => {
+    const labels = new Map(viewOptions(side, mode).map(o => [o.value, o.label]))
+    const views = viewsFor(side, mode)
+    const seen = new Set<string>()
+    const groups = [tableView, ...views.filter(v => v !== tableView)].map(v => {
+      const list = (v === tableView ? viewCols : orderForView(side, v, sideCols)).filter(c => !seen.has(c.key))
+      for (const c of list) seen.add(c.key)
+      return { title: labels.get(v) ?? 'Stats', cols: list }
+    })
+    groups[0].cols.push(...cols.filter(c => !seen.has(c.key)))
+    return groups.filter(g => g.cols.length > 0)
+  }
 
   // Flipping sides re-sorts on that side's headline stat. Safe to do even while the tracked
   // boards are showing: it leaves the table sorted sensibly for when the reader switches back.
@@ -1165,7 +1181,25 @@ export default function WpblStatsView({
   const overall = side === 'overall'
   const filtersSet = season !== current || recentN != null || (controls.slice === 'pick' && scope !== 'regular')
     || (controls.filters && (teamId !== null || posOn !== null || rosterOn !== null || (controls.qualified && qualified !== qual.active)))
-  // Whether the phone's sheet has a Filter tab: the team and the qualifying bar where the board has
+  // ON A PHONE EVERY FILTER THAT IS ON SAYS SO ABOVE THE BOARD, as a chip that clears it. The dot on
+  // the Filters pill was the only sign until Dec 13, 2026: a board cut to New York read "7 players"
+  // with nothing saying why, and clearing it took four taps through a three-screen sheet. The same
+  // conditions as `filtersSet`, one chip each, so the dot and the chips cannot disagree.
+  const activeFilters: { key: string; label: string; clear: () => void }[] = [
+    ...(everySeason ? [{ key: 'season', label: 'All seasons', clear: () => pickSeason(null) }]
+      : season !== current ? [{ key: 'season', label: String(season), clear: () => pickSeason(null) }] : []),
+    ...(recentN != null ? [{ key: 'games', label: `Last ${recentN} games`, clear: () => pickSlice('regular') }]
+      : controls.slice === 'pick' && scope !== 'regular'
+        ? [{ key: 'games', label: scope === 'postseason' ? 'Playoffs' : 'Regular season and playoffs', clear: () => pickSlice('regular') }] : []),
+    ...(controls.filters ? [
+      ...(teamId !== null ? [{ key: 'team', label: teamById.get(teamId)?.abbr ?? teamId.toUpperCase(), clear: () => filterTeam(null) }] : []),
+      ...(posOn !== null ? [{ key: 'pos', label: positionFilterDef(posOn).label, clear: () => filterPos(null) }] : []),
+      ...(rosterControl && rosterControl.value !== ''
+        ? [{ key: 'roster', label: rosterControl.choices.find(c => c.value === rosterControl.value)?.shown ?? '2027', clear: () => rosterControl.onChange('') }] : []),
+      ...(controls.qualified && qualified !== qual.active ? [{ key: 'qualified', label: qualified ? 'Qualified' : 'Everyone', clear: toggleQualified }] : []),
+    ] : []),
+  ]
+  // Whether the board has a Filters sheet: the team and the qualifying bar where the board has
   // them, the year once there is more than one, and the season slice or the cut wherever they do
   // something, the slice once there is a postseason.
   const canFilter = controls.filters || multiSeason || (controls.slice === 'pick' && hasPostseason) || recentOkHere
@@ -1408,12 +1442,12 @@ export default function WpblStatsView({
         roster={rosterControl}
         multiSeason={multiSeason} />
 
-      {/* ON A PHONE THE POSITION SAYS SO ABOVE THE TABLE: its picker is in the Filters sheet, and a
-          board of four catchers with nothing on screen saying why reads as a board missing players.
-          The desktop's own select already shows it. */}
-      {source === 'season' && mode === 'players' && posOn && isNarrow && (
-        <Box sx={{ display: 'flex', mb: 1 }}>
-          <ActiveFilterChip label={positionFilterDef(posOn).label} onClear={() => filterPos(null)} />
+      {/* ON A PHONE EACH FILTER THAT IS ON SAYS SO ABOVE THE BOARD (activeFilters): the pickers are in
+          the Filters sheet, and a board of four catchers with nothing on screen saying why reads as a
+          board missing players. The desktop's own selects already show them. */}
+      {isNarrow && canFilter && source !== 'find' && activeFilters.length > 0 && (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 1 }}>
+          {activeFilters.map(f => <ActiveFilterChip key={f.key} label={f.label} onClear={f.clear} />)}
         </Box>
       )}
 
@@ -1465,12 +1499,12 @@ export default function WpblStatsView({
       )}
 
       {sheetOpen && (
-        <StatsSheet tab={source === 'season' ? sheetOpen : 'filter'} onTab={setSheetOpen} side={side}
+        <StatsSheet tab={source === 'season' ? sheetOpen : 'filter'} side={side}
           onClose={() => setSheetOpen(null)}
           // No Sort tab on a desktop, where the sheet opens only once the filters fold into it
           // and the column headers already sort.
           sort={source === 'season' && isNarrow ? (
-            <SortBody cols={cols} sortKey={sortKey} side={side} eraBasis={eraBasis} bestFirst={bestFirst}
+            <SortBody groups={sortGroups()} sortKey={sortKey} side={side} eraBasis={eraBasis} bestFirst={bestFirst}
               onPick={pickSort} onDirection={best => setSortAsc(best ? bestAsc : !bestAsc)} />
           ) : null}
           filter={canFilter ? (
@@ -1485,7 +1519,7 @@ export default function WpblStatsView({
               showWho={controls.filters} showQualified={controls.qualified}
               bar={qual.active ? qualBar : null} />
           ) : null}
-          filtersSet={filtersSet} />
+          />
       )}
 
     </Box>

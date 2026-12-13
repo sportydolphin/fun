@@ -142,7 +142,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
       }}
     />
   )
-  // The sort and the filters are two pills, each opening the one sheet on its own tab. They were one
+  // The sort and the filters are two pills, each opening its own sheet. They were one
   // pill reading "Sort OPS" until Dec 13, 2026, with the team, the position and the qualifying bar a
   // tab inside it, and a dot the only sign they existed. NO SORT ON LEADERS, BESTS OR FIND: each of
   // their boards ranks by its own stat and says so in its own title.
