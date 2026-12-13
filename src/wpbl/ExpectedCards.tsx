@@ -7,8 +7,9 @@ import { fmtSpeed, speedUnit } from '../lib/units'
 import { xRates, type ExpectedStats, type PricedBall, type XLine } from './derive/expectedStats'
 import type { WpblPlayer } from './types'
 
-// The Tracked board's expected-stats cards (derive/expectedStats.ts): who hit the ball well, who
-// got more or less than their contact earned, and the single balls furthest from their worth.
+// The Tracked board's expected-stats cards (derive/expectedStats.ts): who got more or less than
+// their contact earned, and the single balls furthest from their worth. Each player's xwOBA itself
+// is a column of the Players table's Tracked view since Dec 2026, so it has no list here.
 
 /** A rate gap as a box score would print it: "+.087", "−.042" (a minus sign, not a hyphen). */
 const fmtGap = (v: number) => `${v >= 0 ? '+' : '−'}${fmtRate(Math.abs(v))}`
@@ -48,8 +49,6 @@ export default function ExpectedCards({ side, stats, players, min, accent, outco
   const lg = xRates(stats.league, stats.scale)
   const league = `League: xwOBA ${fmtRate(lg.xwoba)}, wOBA ${fmtRate(lg.woba)}.`
   const against = side === 'pitching' ? ' against' : ''
-  // Best first: the highest for a batter, the lowest for a pitcher.
-  const byX = [...rows].sort((a, b) => (side === 'hitting' ? b.xwoba - a.xwoba : a.xwoba - b.xwoba)).slice(0, 8)
   const gaps = [...rows].sort((a, b) => (above === 'above' ? (b.woba - b.xwoba) - (a.woba - a.xwoba) : (a.woba - a.xwoba) - (b.woba - b.xwoba)))
     .filter(r => (above === 'above' ? r.woba > r.xwoba : r.woba < r.xwoba)).slice(0, 8)
   const player = (id: string | null) => (id ? byId.get(id) ?? null : null)
@@ -67,18 +66,12 @@ export default function ExpectedCards({ side, stats, players, min, accent, outco
   if (rows.length === 0) return null
   return (
     <>
-      <SectionCard bare title={`xwOBA${against}`} titleAdornment={<InfoDot text={[DEFINITION, `Minimum ${min} tracked balls in play. ${league}`]} />}>
-        {byX.map((r, i, top) => (
-          <LeaderRow key={r.player?.id ?? r.name} {...leaderPlaces(top.map(x => fmtRate(x.xwoba)))[i]} player={r.player} name={r.name} teamId={r.teamId}
-            value={fmtRate(r.xwoba)} sub={`wOBA ${fmtRate(r.woba)} · ${r.t.bip} balls`} accent={accent} onOpen={onOpen} />
-        ))}
-      </SectionCard>
-
       <SectionCard bare title={`wOBA − xwOBA${against}`} titleAdornment={<InfoDot text={[
         side === 'hitting'
           ? 'How far actual wOBA ran ahead of or behind expected wOBA: the part of a line set by where the ball went rather than how it was hit.'
           : 'How far the wOBA a pitcher allowed ran ahead of or behind the expected wOBA of the contact allowed. Above is worse for the pitcher.',
-        `Minimum ${min} tracked balls in play.`,
+        DEFINITION,
+        `Minimum ${min} tracked balls in play. ${league}`,
       ]} />}>
         <PillGroup mb={1} value={above} onChange={v => setAbove(v as 'above' | 'below')}
           options={[{ value: 'above', label: 'Above expected' }, { value: 'below', label: 'Below expected' }]} />

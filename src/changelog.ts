@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.361.0',
+    date:    '2026-12-12',
+    changes: [
+      {
+        short: 'Tracked board: Pitch types table',
+        full:  "The WPBL Tracked board's pitching side has a Pitch types table: one row per pitcher and pitch type with pitches, usage, velocity, spin, horizontal and vertical break, xWhiff% and Whiff%, sortable by any column. It replaces the one-type-at-a-time velocity and expected whiff rate cards. The per-player lists (average fastball velocity, spin, exit velocity, hard-hit rate, xwOBA and plate discipline) are gone from the board; those figures are in the Players table's Tracked view. Fastest pitches, hardest-hit and longest balls, wOBA minus xwOBA and the xBA lists stay.",
+      },
+    ],
+  },
+  {
     version: '1.360.0',
     date:    '2026-12-12',
     changes: [

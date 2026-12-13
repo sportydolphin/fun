@@ -180,6 +180,11 @@ the view ships. Three pull requests:
   column (`?board=players&sort=ev`) and the view follows the sort.
 - **4c, the board.** The per-player cards come off; the pitch-type picker becomes one table
   (pitcher, type, count, usage, velocity, spin, both breaks, xWhiff%, Whiff%).
+  **Shipped in v1.361.0.** `PitchArsenalTable.tsx` over `derive/pitchArsenal.ts`, from the per-pitch
+  read the board already made (feed types only, `trustedSpin`), so the server's pitch-type view is no
+  longer read here. Opens on the pitcher, busiest pitch first; any header re-sorts. Kept: fastest
+  pitches, hardest-hit and longest balls, wOBA minus xwOBA (no column holds it) and the xBA lists.
+  `DisciplineCards` and `StuffCard` are deleted; the season's pitches are read on Pitching only.
 
 ### 5. Outfield defense (research first)
 
