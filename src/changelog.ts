@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.365.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: a Tracked view for Fielding',
+        full:  "WPBL Stats Fielding gets a Tracked view from TrackMan. Outfielders: Chances, OAA (outs above average: catches made minus the catches the average outfielder makes, from where each ball landed and how long it hung), Catch% and xCatch%. OAA prints for every outfielder but is unranked, since one season holds too few chances to measure a fielder. Catchers: Throws, Pop and Exch on steals of second, ranked from 5 throws.",
+      },
+    ],
+  },
+  {
     version: '1.364.1',
     date:    '2026-12-13',
     changes: [

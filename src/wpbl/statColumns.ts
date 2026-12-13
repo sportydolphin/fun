@@ -28,6 +28,9 @@ export interface Col<T> {
   qualifies?: (t: T) => boolean
   /** That bar in words for a row that carries it ("30 balls in play"), for the board's footer. */
   barOf?: (t: T) => string | null
+  /** False where the League avg row stays blank: a figure stored per player (the Tracked view's),
+   *  whose average over players is not the league's. */
+  league?: false
 }
 
 // THE VALUE VIEW, on Hitting and Pitching (Dec 2026): FanGraphs' Win Probability tab, one side of

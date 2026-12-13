@@ -5,10 +5,11 @@ import { trackedColumns, type TrackedOn } from '../stats/trackedColumns'
 import type { TrackedStat } from '../derive/trackedSeasonRow'
 
 describe('the season table views', () => {
-  it('gives Pitching Relief and Situational, Hitting Situational, both Win Prob and Tracked, and Fielding one view', () => {
+  it('gives Pitching Relief and Situational, Hitting Situational, Win Prob and Tracked on both, and Fielding Tracked', () => {
     expect(viewsFor('pitching')).toEqual(['standard', 'advanced', 'relief', 'situational', 'winprob', 'tracked'])
     expect(viewsFor('hitting')).toEqual(['standard', 'advanced', 'situational', 'winprob', 'tracked'])
-    expect(viewsFor('fielding')).toEqual(['standard'])
+    expect(viewsFor('fielding')).toEqual(['standard', 'tracked'])
+    expect(viewsFor('fielding', 'teams')).toEqual(['standard'])
   })
 
   it('keeps Win Prob off the Teams board, where wins added is the record', () => {

@@ -5,6 +5,7 @@ import { trustedExit, trustedSpin } from '../trackingReadings'
 import { fetchWpblAllPlayers } from './players'
 import { trackedSeasonsCurrent, type TrackedSeasonRow } from '../derive/trackedSeasonRow'
 import type { SeasonScope } from '../season'
+import type { CatcherThrow, FieldedBall } from '../derive/trackedFielding'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -510,6 +511,56 @@ const pricedCache = keyedCache('pricedBalls', readWpblPricedBalls, emptyList)
 /** Every tracked ball in play the league has, each with its play. */
 export const fetchWpblPricedBalls = () => pricedCache.fetch('all')
 export const getCachedWpblPricedBalls = () => pricedCache.get('all')
+
+// ─── The radar's fielding: balls with hang time, and the catchers' throws ────────
+
+async function readWpblFieldedBalls(): Promise<FieldedBall[]> {
+  // The balls the scorer wrote as put in play, with where each came down and how long it was up
+  // (derive/trackedFielding.ts). Every season and both kinds of game: the catch model is fit to all
+  // of them. Fair only, as the priced balls are; a foul caught for an out is fair here.
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblFieldedBalls', (from, to) =>
+    supabase.from('wpbl_pitch_links')
+      .select('game_id,play_sequence,e:wpbl_tracking_events!inner(spray:spray_angle,distance,hang:hang_time,launch:launch_angle)')
+      .eq('code', 'P').eq('e.fair', true).gt('e.hang_time', 0).not('e.spray_angle', 'is', null)
+      .not('e.distance', 'is', null).not('e.launch_angle', 'is', null)
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  const out: FieldedBall[] = []
+  for (const r of rows) {
+    const e = (Array.isArray(r.e) ? r.e[0] : r.e) as Record<string, unknown> | null | undefined
+    const seq = numOrNull(r.play_sequence), spray = numOrNull(e?.spray), distance = numOrNull(e?.distance)
+    const hang = numOrNull(e?.hang), launch = numOrNull(e?.launch)
+    if (seq == null || spray == null || distance == null || hang == null || launch == null) continue
+    out.push({ game_id: String(r.game_id), play_sequence: seq, spray, distance, hang, launch })
+  }
+  return out
+}
+const fieldedCache = keyedCache('fieldedBalls', readWpblFieldedBalls, emptyList)
+/** Every tracked ball in play with its landing and hang time, each with its play. */
+export const fetchWpblFieldedBalls = () => fieldedCache.fetch('all')
+
+async function readWpblCatcherThrows(): Promise<CatcherThrow[]> {
+  // Every throw the radar timed from the plate, on the pitch it followed. About 160 a season.
+  const rows = await fetchAllPaged<Record<string, unknown>>('fetchWpblCatcherThrows', (from, to) =>
+    supabase.from('wpbl_pitch_links')
+      .select('game_id,play_sequence,pitch_index,e:wpbl_tracking_events!inner(pop:pop_time,exchange:exchange_time)')
+      .not('e.pop_time', 'is', null)
+      .order('activity_id', { ascending: true })
+      .range(from, to) as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>)
+  const out: CatcherThrow[] = []
+  for (const r of rows) {
+    const e = (Array.isArray(r.e) ? r.e[0] : r.e) as Record<string, unknown> | null | undefined
+    const seq = numOrNull(r.play_sequence), idx = numOrNull(r.pitch_index)
+    if (seq == null || idx == null) continue
+    out.push({ game_id: String(r.game_id), play_sequence: seq, pitch_index: idx, pop: numOrNull(e?.pop), exchange: numOrNull(e?.exchange) })
+  }
+  return out
+}
+const throwsCache = keyedCache('catcherThrows', readWpblCatcherThrows, emptyList)
+/** Every throw the radar timed from the plate, each with its pitch. */
+export const fetchWpblCatcherThrows = () => throwsCache.fetch('all')
 
 // ─── Called pitches, for the umpire board ─────────────────────────────────────
 

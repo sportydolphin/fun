@@ -186,11 +186,28 @@ the view ships. Three pull requests:
   pitches, hardest-hit and longest balls, wOBA minus xwOBA (no column holds it) and the xBA lists.
   `DisciplineCards` and `StuffCard` are deleted; the season's pitches are read on Pitching only.
 
-### 5. Outfield defense (research first)
+### 5. Outfield defense and pop time
 
 Catch probability from each batted ball's direction, distance and hang time (`wpbl_batted_balls`,
-from `/hits`), credited to the fielder standing there (`src/wpbl/fielders.ts`); outs made minus
-expected. First prove the radar's direction is good enough for defense.
+from `/hits`), credited to the fielder standing there; outs made minus expected.
+
+**Shipped in v1.365.0 (Dec 13, 2026)** as a Tracked view on Fielding, from
+`derive/trackedFielding.ts` through the stored seasons (role `fielding`, version 4). Measured first:
+- The radar's direction holds. Of 285 caught fly balls, the left fielders' middle 80% sat from -37 to
+  -18 degrees, the center fielders' from -16 to 4, the right fielders' from 7 to 25.
+- The catch model (logistic in the speed needed and the hang time, the distance taken from each
+  position's average spot since the radar never saw the fielders) fits: Brier 0.13 against 0.25 for
+  the base rate, every decile within a few points. 653 chances over 2026, 474 in the regular season.
+- OAA does not yet measure the fielder: split-half r -0.12 at 10 chances or more, 48 the most any
+  outfielder had. So OAA, Catch% and xCatch% print and rank nobody (`ranked: false`). Re-measure on
+  2027 and rank once a season passes 0.5.
+- Pop time counts only a throw in a plate appearance with one attempt at second and that one throw,
+  no pickoff beside it and no strikeout on the pitch: 36 of 2026's 143 linked throws. Ranked from
+  5 throws (Savant's floor), which 3 catchers reach.
+
+Next: a fielding block on the player page; infield ground balls (exit speed and direction against
+the zone's out rate) if the outfield figures become reliable; catch probability in WAR's range only
+as its own decision.
 
 ## How to ship each step
 

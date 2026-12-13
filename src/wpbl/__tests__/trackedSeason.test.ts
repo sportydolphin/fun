@@ -10,7 +10,7 @@ const fig = (key: string, gate: number, rows: [string, number, number][]): Fig =
 
 describe('rankTracked', () => {
   it('ranks the qualified only, and prints the rest with no percentile', () => {
-    const rows = rankTracked({ hitting: fig('exit', 30, [['a', 75, 40], ['b', 70, 35], ['c', 90, 5]]), pitching: new Map() }, 2026, 'regular')
+    const rows = rankTracked({ hitting: fig('exit', 30, [['a', 75, 40], ['b', 70, 35], ['c', 90, 5]]), pitching: new Map(), fielding: new Map() }, 2026, 'regular')
     const stat = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
     expect(stat('a')).toMatchObject({ rank: 1, of: 2, pct: 1 })
     expect(stat('b')).toMatchObject({ rank: 2, of: 2, pct: 0 })
@@ -19,7 +19,7 @@ describe('rankTracked', () => {
   })
 
   it('reads a low-is-better stat the right way round', () => {
-    const rows = rankTracked({ hitting: fig('chase', 10, [['a', 0.2, 20], ['b', 0.3, 20], ['c', 0.4, 20]]), pitching: new Map() }, 2026, 'regular')
+    const rows = rankTracked({ hitting: fig('chase', 10, [['a', 0.2, 20], ['b', 0.3, 20], ['c', 0.4, 20]]), pitching: new Map(), fielding: new Map() }, 2026, 'regular')
     const a = rows.find(r => r.player_id === 'a')!.stats[0]
     expect(a.rank).toBe(1)
     expect(a.pct).toBe(1)
@@ -30,6 +30,7 @@ describe('rankTracked', () => {
     const rows = rankTracked({
       hitting: new Map(),
       pitching: fig('zone', 10, [['a', 0.3001, 20], ['b', 0.2999, 20], ['c', 0.5, 20]]),
+      fielding: new Map(),
     }, 2026, 'regular')
     const s = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
     expect(s('c').rank).toBe(1)
@@ -38,8 +39,23 @@ describe('rankTracked', () => {
     expect(s('a').pct).toBeCloseTo(0.25)
   })
 
+  it('prints an unranked stat for everyone and ranks nobody on it', () => {
+    // Outs above average: 2026's sample does not measure the fielder yet (trackedSeasonRow.ts).
+    const rows = rankTracked({ hitting: new Map(), pitching: new Map(), fielding: fig('oaa', 10, [['a', 2.1, 40], ['b', -1, 30]]) }, 2026, 'regular')
+    for (const r of rows) expect(r.stats[0]).toMatchObject({ rank: null, pct: null, of: 0, gate: 0 })
+    expect(rows.find(r => r.player_id === 'a')!.stats[0].value).toBe(2.1)
+  })
+
+  it('ranks pop time low to high past its five throws', () => {
+    const rows = rankTracked({ hitting: new Map(), pitching: new Map(), fielding: fig('pop', 5, [['a', 2.2, 8], ['b', 2.5, 11], ['c', 1.9, 2]]) }, 2026, 'regular')
+    const s = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
+    expect(s('a')).toMatchObject({ rank: 1, of: 2 })
+    expect(s('b')).toMatchObject({ rank: 2, of: 2 })
+    expect(s('c')).toMatchObject({ rank: null, n: 2 })
+  })
+
   it("keeps a two-way player's roles apart", () => {
-    const rows = rankTracked({ hitting: fig('exit', 1, [['a', 70, 5]]), pitching: fig('spin', 1, [['a', 2000, 5]]) }, 2026, 'all')
+    const rows = rankTracked({ hitting: fig('exit', 1, [['a', 70, 5]]), pitching: fig('spin', 1, [['a', 2000, 5]]), fielding: new Map() }, 2026, 'all')
     expect(rows.map(r => `${r.player_id}:${r.role}:${r.scope}`)).toEqual(['a:hitting:all', 'a:pitching:all'])
   })
 })

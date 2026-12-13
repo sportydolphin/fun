@@ -24,9 +24,11 @@
 import { createClient } from '@supabase/supabase-js'
 import pg from 'pg'
 import {
-  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGamesPitches, fetchWpblPlayLog, fetchWpblPricedBalls,
-  fetchWpblRunEnvironment, fetchWpblSchedule, fetchWpblTrackingBoard, fetchWpblTrackingPitchTypes,
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblFieldedBalls, fetchWpblGamesPitches,
+  fetchWpblPlayLog, fetchWpblPricedBalls, fetchWpblRunEnvironment, fetchWpblSchedule, fetchWpblTrackingBoard,
+  fetchWpblTrackingPitchTypes,
 } from '../src/wpbl/api'
+import { fitCatchModel } from '../src/wpbl/derive/trackedFielding'
 import { inSeason, seasonOf, type SeasonScope } from '../src/wpbl/season'
 import { fitExpected, trackedPitches, trackedSeasonRows } from '../src/wpbl/derive/trackedSeason'
 import { TRACKED_SEASONS_VERSION, type TrackedSeasonRow } from '../src/wpbl/derive/trackedSeasonRow'
@@ -148,15 +150,16 @@ async function main() {
     }
   }
 
-  const [games, players, lines, plays, priced, env] = await Promise.all([
+  const [games, players, lines, plays, priced, env, fielded, throws] = await Promise.all([
     fetchWpblSchedule(), fetchWpblAllPlayers(), fetchWpblAllLines(), fetchWpblPlayLog(null),
-    fetchWpblPricedBalls(), fetchWpblRunEnvironment(),
+    fetchWpblPricedBalls(), fetchWpblRunEnvironment(), fetchWpblFieldedBalls(), fetchWpblCatcherThrows(),
   ])
   // The app's reads answer an empty list rather than throw, so an empty one is a failed read here,
   // and writing from it would rank every player against nobody.
-  if (games.length === 0 || players.length === 0 || lines.batting.length === 0 || plays.length === 0 || priced.length === 0) {
+  if (games.length === 0 || players.length === 0 || lines.batting.length === 0 || plays.length === 0 || priced.length === 0
+    || fielded.length === 0) {
     throw new Error(`empty read (${games.length} games, ${players.length} players, ${lines.batting.length} batting lines, `
-      + `${plays.length} plays, ${priced.length} priced balls); nothing written`)
+      + `${plays.length} plays, ${priced.length} priced balls, ${fielded.length} fielded balls); nothing written`)
   }
   const live = games.filter(g => g.status === 'live')
   if (live.length > 0 && !DRY_RUN) {
@@ -165,6 +168,8 @@ async function main() {
   }
 
   const fit = fitExpected(plays, priced)
+  const catchModel = fitCatchModel(fielded, plays)
+  if (catchModel) console.log(`catch model: ${catchModel.n} outfield chances`)
   const years = [...new Set(games.filter(g => g.status === 'final').map(seasonOf).filter((y): y is number => y != null))].sort()
   const rows: (TrackedSeasonRow & { stamp: string; inputs_at: string; version: number })[] = []
   for (const season of years) {
@@ -181,6 +186,7 @@ async function main() {
       season, games, players, pitchTypes: cut(pitchTypes),
       track: { games: cut(track.games), pitchers: cut(track.pitchers), batters: cut(track.batters), highlights: cut(track.highlights) },
       batting: cut(lines.batting), pitching: cut(lines.pitching), seasonPlays, seasonPitches, fit, env,
+      fielded: cut(fielded), throws: cut(throws), catchModel,
     }
     for (const scope of SCOPES) {
       const built = trackedSeasonRows({ ...base, scope })
@@ -192,7 +198,9 @@ async function main() {
       }
       rows.push(...built.map(r => ({ ...r, stamp, inputs_at: inputsAt, version: TRACKED_SEASONS_VERSION })))
       const ranked = (role: string) => built.filter(r => r.role === role && r.stats.some(s => s.rank != null)).length
-      console.log(`${season} ${scope}: ${built.length} rows; ${ranked('hitting')} hitters and ${ranked('pitching')} pitchers ranked on something`)
+      const fielders = built.filter(r => r.role === 'fielding').length
+      console.log(`${season} ${scope}: ${built.length} rows; ${ranked('hitting')} hitters and ${ranked('pitching')} pitchers ranked on something; `
+        + `${fielders} fielders, ${ranked('fielding')} ranked on pop time`)
     }
   }
   if (rows.length === 0) throw new Error('no rows computed; nothing written')
@@ -202,6 +210,8 @@ async function main() {
     if (sample) console.log('\nsample:', JSON.stringify(sample.stats))
     const hitter = rows.find(r => r.scope === 'regular' && r.role === 'hitting' && (r.splits?.length ?? 0) === 3)
     if (hitter) console.log('splits:', JSON.stringify(hitter.splits))
+    const fielder = rows.find(r => r.scope === 'regular' && r.role === 'fielding' && r.stats.length >= 3)
+    if (fielder) console.log('fielding:', JSON.stringify(fielder.stats))
     console.log(`\n--dry-run: ${rows.length} rows, nothing written. Stamp ${stamp}.`)
     return
   }

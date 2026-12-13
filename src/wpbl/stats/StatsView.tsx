@@ -694,7 +694,7 @@ export default function WpblStatsView({
   }, [trackedKey, season, scope])
   const trackedBy = useMemo(() => {
     if (!trackedRead || trackedRead.key !== trackedKey || !trackedRead.read.current) return null
-    const by = { hitting: new Map<string, Map<string, TrackedStat>>(), pitching: new Map<string, Map<string, TrackedStat>>() }
+    const by = { hitting: new Map<string, Map<string, TrackedStat>>(), pitching: new Map<string, Map<string, TrackedStat>>(), fielding: new Map<string, Map<string, TrackedStat>>() }
     for (const r of trackedRead.read.rows) by[r.role].set(r.player_id, new Map(r.stats.map(st => [st.key, st])))
     return by
   }, [trackedRead, trackedKey])
@@ -722,8 +722,10 @@ export default function WpblStatsView({
     () => [...pitchingColumns({ league, wWeights, fWeights, fmtEra, eraBasis }), ...trackedColumns<WpblPitchingTotals>('pitching', units)],
     [league, wWeights, fWeights, fmtEra, eraBasis, units])
 
-  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? withEraBasis(mode === 'teams' ? FLD_TEAM_COLS : FLD_COLS, fmtEra) : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
-    [side, mode, hitCols, pitCols, fmtEra])
+  const fldCols = useMemo(() => (mode === 'teams' ? withEraBasis(FLD_TEAM_COLS, fmtEra)
+    : [...withEraBasis(FLD_COLS, fmtEra), ...trackedColumns('fielding', units)]), [mode, fmtEra, units])
+  const sideCols = useMemo(() => (side === 'hitting' ? hitCols : side === 'fielding' ? fldCols : side === 'overall' ? OVR_COLS : pitCols) as Col<Totals>[],
+    [side, hitCols, pitCols, fldCols])
   // A team's record leads the Teams board on every side (TEAM_RECORD_COLS), and sorts like any column.
   const cols = useMemo(() => (mode === 'teams' ? [...TEAM_RECORD_COLS as Col<Totals>[], ...sideCols] : sideCols), [mode, sideCols])
   const activeCol = cols.find(c => c.key === sortKey) ?? cols[0]
@@ -1052,9 +1054,9 @@ export default function WpblStatsView({
   // RATES ONLY. A league total of home runs is not an average of anything a row here holds,
   // and a per-player mean would be dragged down by every pitcher's empty batting line, so the
   // counting cells are left empty rather than holding a number that means something else.
-  // Blank under a Tracked column (one with a bar of its own): the stored rows are players', and an
-  // average of their figures is not the league's, which counts every ball rather than every player.
-  const leagueCell = (c: Col<Totals>) => (c.rate && !c.qualifies ? cellText(c, leagueTotals) : '')
+  // Blank under a Tracked column (`league: false`): the stored rows are players', and an average of
+  // their figures is not the league's, which counts every ball rather than every player.
+  const leagueCell = (c: Col<Totals>) => (c.rate && c.league !== false ? cellText(c, leagueTotals) : '')
 
   const teamChips = [...teams].sort((a, b) => a.abbr.localeCompare(b.abbr))
 
@@ -1303,7 +1305,7 @@ export default function WpblStatsView({
   // What the faded rows are, in the bar's own unit. The only place the qualifying bar is ever
   // stated as a number, so it is also the answer to "why is this player not on the qualified board".
   // A column with a bar of its own (the Tracked view's) names that one: its rows are faded by it.
-  const colBar = activeCol.barOf && side !== 'fielding'
+  const colBar = activeCol.barOf
     ? rows.map(r => activeCol.barOf!(r.totals)).find(b => b != null) ?? null : null
   const qualBar = colBar ? colBar : side === 'hitting' ? `${qual.minPa} PA`
     : side === 'fielding' ? `${qual.minG} G` : `${outsToIp(qual.minOuts)} IP`

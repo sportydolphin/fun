@@ -6,6 +6,8 @@ import { runEnvironmentCurrent, type WpblRunEnvironment } from './runEnvironment
 import { explorerPitches, type ExplorerPitch } from './pitchExplorer'
 import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type DisciplineCounts, type DisciplineRate } from './discipline'
 import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from './stuff'
+import { defenseIndex } from './fielding'
+import { MIN_POP_THROWS, outfieldLines, popLines, type CatchModel, type CatcherThrow, type FieldedBall } from './trackedFielding'
 import { TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
 import { isSwing } from './discipline'
 import { totalBases } from './pitchExplorer'
@@ -149,13 +151,15 @@ export function rankTracked(figures: Record<TrackedRole, Figures>, season: numbe
     const f = figures[def.role].get(def.key)
     if (!f) continue
     const shown = (v: number) => round(def.percent ? 100 * v : v, def.places)
-    const field = [...f.byPlayer.values()].filter(x => x.n >= f.gate).map(x => shown(x.value))
+    const ranks = def.ranked !== false
+    const gate = ranks ? f.gate : 0
+    const field = ranks ? [...f.byPlayer.values()].filter(x => x.n >= f.gate).map(x => shown(x.value)) : []
     for (const [pid, x] of f.byPlayer) {
       const k = `${pid}|${def.role}`
       const row = rows.get(k) ?? { season, scope, player_id: pid, role: def.role, stats: [] }
       rows.set(k, row)
       let rank: number | null = null, pct: number | null = null
-      if (x.n >= f.gate) {
+      if (ranks && x.n >= f.gate) {
         const mine = shown(x.value)
         const better = field.filter(v => (def.better === 'high' ? v > mine : v < mine)).length
         const worse = field.filter(v => (def.better === 'high' ? v < mine : v > mine)).length
@@ -163,7 +167,7 @@ export function rankTracked(figures: Record<TrackedRole, Figures>, season: numbe
         rank = better + 1
         pct = field.length <= 1 ? 1 : Math.max(0, Math.min(1, (worse + 0.5 * tied) / (field.length - 1)))
       }
-      row.stats.push({ key: def.key, value: x.value, n: x.n, gate: f.gate, rank, of: field.length, pct })
+      row.stats.push({ key: def.key, value: x.value, n: x.n, gate, rank, of: field.length, pct })
     }
   }
   return [...rows.values()].sort((a, b) => a.player_id.localeCompare(b.player_id) || a.role.localeCompare(b.role))
@@ -185,6 +189,11 @@ export interface TrackedSeasonInputs {
   seasonPitches: ExplorerPitch[]
   fit: ExpectedFit | null
   env: WpblRunEnvironment | null
+  /** The season's tracked balls in play with their hang time, and the throws the radar timed. */
+  fielded?: FieldedBall[]
+  throws?: CatcherThrow[]
+  /** The league's catch model, fit on every season (`fitCatchModel`). */
+  catchModel?: CatchModel | null
 }
 
 /**
@@ -197,7 +206,7 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
   const gated = trackedBoard(i.track, i.pitchTypes, players, i.pitching, i.games, i.scope)
   const g = gated.gameCount
   if (g === 0) return []
-  const hitting: Figures = new Map(), pitching: Figures = new Map()
+  const hitting: Figures = new Map(), pitching: Figures = new Map(), fielding: Figures = new Map()
   const put = (fig: Figures, key: string, gate: number, pid: string | undefined | null, value: number | null, n: number) => {
     if (!pid || value == null || !Number.isFinite(value) || n <= 0) return
     const f = fig.get(key) ?? { gate, byPlayer: new Map() }
@@ -232,7 +241,7 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
 
   if (i.seasonPitches.length > 0) {
     const d = trackedDiscipline(i.seasonPitches, i.games, i.scope)
-    const rate = (fig: Figures, role: TrackedRole, counts: Map<string, DisciplineCounts>, k: DisciplineRate) => {
+    const rate = (fig: Figures, role: 'hitting' | 'pitching', counts: Map<string, DisciplineCounts>, k: DisciplineRate) => {
       const gate = disciplineMin(role, k, g)
       for (const [pid, c] of counts) put(fig, k, gate, pid, rateOf(c, k), DISCIPLINE_RATES[k].den(c))
     }
@@ -253,7 +262,25 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     for (const [pid, a] of byPitcher) put(pitching, 'xWhiff', gate, pid, a.sum / a.n, a.n)
   }
 
-  const rows = rankTracked({ hitting, pitching }, i.season, i.scope)
+  // The radar's fielding: outfield chances against the league's catch model, and pop times on
+  // steals of second. Both credit whoever the box score and the log put at the position.
+  const plays = scopedLines(i.seasonPlays, i.games, i.scope)
+  if (i.catchModel && i.fielded?.length) {
+    const fielderAt = defenseIndex(i.batting, i.seasonPlays, i.players)
+    for (const [pid, l] of outfieldLines(i.catchModel, scopedLines(i.fielded, i.games, i.scope), plays, i.games, fielderAt)) {
+      put(fielding, 'oaa', 0, pid, l.outs - l.expected, l.chances)
+      put(fielding, 'catchPct', 0, pid, l.outs / l.chances, l.chances)
+      put(fielding, 'xCatchPct', 0, pid, l.expected / l.chances, l.chances)
+    }
+  }
+  if (i.throws?.length) {
+    for (const [pid, l] of popLines(scopedLines(i.throws, i.games, i.scope), plays, i.games, i.batting, i.players)) {
+      put(fielding, 'pop', MIN_POP_THROWS, pid, l.pop, l.throws)
+      if (l.exchange != null) put(fielding, 'exchange', MIN_POP_THROWS, pid, l.exchange, l.exchanges)
+    }
+  }
+
+  const rows = rankTracked({ hitting, pitching, fielding }, i.season, i.scope)
   if (i.seasonPitches.length > 0) {
     const splits = trackedSplits(i.seasonPitches, i.games, i.scope)
     for (const r of rows) {
