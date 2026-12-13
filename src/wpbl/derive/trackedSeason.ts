@@ -208,8 +208,11 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
   for (const l of board.exitLeaders) {
     put(hitting, 'exit', gated.minBalls, l.player?.id, l.avgExit, l.count)
     put(hitting, 'hardHit', gated.minBalls, l.player?.id, l.hard / l.count, l.count)
+    put(hitting, 'maxExit', gated.minBalls, l.player?.id, l.maxExit, l.count)
   }
   for (const l of board.fastballLeaders) put(pitching, 'fbVelo', gated.minPitches, l.player?.id, l.avgFb, l.count)
+  // Every pitch, not just fastballs: a pitcher's top speed is whatever they threw hardest.
+  for (const l of board.veloLeaders) put(pitching, 'maxVelo', gated.minPitches, l.player?.id, l.maxVelo, l.count)
   for (const l of board.spinLeaders) put(pitching, 'spin', gated.minPitches, l.player?.id, l.avgSpin, l.count)
 
   if (i.fit) {
@@ -217,7 +220,12 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     const minBip = trackedMinBalls(g)
     if (x) {
       for (const [role, m] of [['hitting', x.batting], ['pitching', x.pitching]] as const) {
-        for (const [pid, t] of m) put(role === 'hitting' ? hitting : pitching, 'xwoba', minBip, pid, xRates(t, x.scale).xwoba, t.bip)
+        for (const [pid, t] of m) {
+          const fig = role === 'hitting' ? hitting : pitching, r = xRates(t, x.scale)
+          put(fig, 'xwoba', minBip, pid, r.xwoba, t.bip)
+          put(fig, 'xba', minBip, pid, r.xba, t.bip)
+          put(fig, 'xslg', minBip, pid, r.xslg, t.bip)
+        }
       }
     }
   }

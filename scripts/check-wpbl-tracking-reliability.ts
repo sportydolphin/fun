@@ -4,8 +4,8 @@
  *
  * WHY. A board ranks averages, and an average over a handful of balls ranks luck. The gates in
  * src/wpbl/tracking.ts (`trackedMinPitches`, `trackedMinBalls`) were set by eye; measured on
- * 2026's regular season (Dec 12) they hold: exit velocity 0.63 at the 30-ball gate, hard-hit rate
- * 0.81, a pitcher's fastball speed and spin 0.99 by the second fastball. Launch angle (0.20) and
+ * 2026's regular season (Dec 12) they hold: exit velocity 0.73 at the 30-ball gate, hard-hit rate
+ * 0.78, a pitcher's fastball speed and spin 0.99 by the second fastball. Launch angle (0.20) and
  * ground-ball rate (0.28) do not, and need 120 to 180 balls, so they stay off a ranked board until
  * a gate of their own. Each new column on the Tracked board needs its gate from here, and each
  * season's sample moves these numbers, so they are measured rather than guessed or copied from MLB.
@@ -195,6 +195,10 @@ async function main() {
   const games = new Set(rows.map(r => r.game_id)).size
   const num = (s: string | null) => (s == null ? null : Number(s))
   const balls: Ev[] = [], hard: Ev[] = [], launch: Ev[] = [], grounders: Ev[] = []
+  // The same balls by who threw them. Measured, not ranked: on 2026's regular season (Dec 12) exit
+  // velocity against needed 71 fair balls for 0.5 and hard-hit against 70, and the most any pitcher
+  // allowed was 83. A batter decides how hard a ball is hit far more than the pitcher does.
+  const ballsAgainst: Ev[] = [], hardAgainst: Ev[] = []
   const velo: Ev[] = [], spin: Ev[] = []
   let boardPitches = 0, fastballs = 0, spun = 0
   for (const r of rows) {
@@ -202,6 +206,10 @@ async function main() {
     if (r.batted && r.fair && r.batter_id && exit != null) {
       balls.push({ id: r.activity_id, player: r.batter_id, v: exit })
       hard.push({ id: r.activity_id, player: r.batter_id, v: exit >= WPBL_HARD_HIT_MPH ? 1 : 0 })
+      if (r.pitcher_id) {
+        ballsAgainst.push({ id: r.activity_id, player: r.pitcher_id, v: exit })
+        hardAgainst.push({ id: r.activity_id, player: r.pitcher_id, v: exit >= WPBL_HARD_HIT_MPH ? 1 : 0 })
+      }
       if (la != null) {
         launch.push({ id: r.activity_id, player: r.batter_id, v: la })
         grounders.push({ id: r.activity_id, player: r.batter_id, v: la < ANGLE_BANDS.liner ? 1 : 0 })
@@ -278,6 +286,8 @@ async function main() {
     { name: 'Hard-hit rate', unit: 'balls', events: hard },
     { name: 'Average launch angle', unit: 'balls', events: launch },
     { name: 'Ground-ball rate', unit: 'balls', events: grounders },
+    { name: 'Exit velocity against', unit: 'balls', events: ballsAgainst, gate: null },
+    { name: 'Hard-hit rate against', unit: 'balls', events: hardAgainst, gate: null },
     { name: 'Fastball velocity', unit: 'pitches', events: velo },
     { name: 'Fastball spin', unit: 'pitches', events: spin },
     ...discStats,

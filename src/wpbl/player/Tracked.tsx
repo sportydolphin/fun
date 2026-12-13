@@ -93,7 +93,7 @@ function TrackedLine({ def, stat, color, loading }: { def: TrackedStatDef; stat:
  * then (the loading rule in src/CLAUDE.md).
  */
 export function TrackedStrip({ role, stats, color }: { role: TrackedRole; stats: readonly TrackedStat[] | null; color: string }) {
-  const defs = TRACKED_STATS.filter(d => d.role === role)
+  const defs = TRACKED_STATS.filter(d => d.role === role && d.strip)
   const loading = stats == null
   return (
     <Box sx={{ mt: BLOCK_GAP }}>

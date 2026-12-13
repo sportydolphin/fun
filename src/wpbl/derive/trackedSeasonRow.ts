@@ -5,7 +5,7 @@ import type { PitchGroup } from './stuff'
 
 /** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
  *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 2
+export const TRACKED_SEASONS_VERSION = 3
 
 export type TrackedRole = 'hitting' | 'pitching'
 
@@ -20,21 +20,34 @@ export interface TrackedStatDef {
   percent?: boolean
   /** What `n` counts. */
   unit: string
+  /** Drawn on the player page's strip. The rest are stored for the Players table's Tracked view
+   *  only: the strip is a short read of where a player stands, and a max or a second expected rate
+   *  beside the ones it has would make it longer without saying anything new. */
+  strip: boolean
 }
 
-/** The strip's stats, in render order. Only what the Tracked board ranks, by its own gates. */
+/** Every stored stat, in the strip's render order. Each ranked by the Tracked board's own gates. */
 export const TRACKED_STATS: readonly TrackedStatDef[] = [
-  { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play' },
-  { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play' },
-  { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play' },
-  { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone' },
-  { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone' },
-  { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs' },
-  { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches' },
-  { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play' },
-  { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches' },
-  { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone' },
-  { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches' },
+  { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play', strip: true },
+  { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: true },
+  { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play', strip: true },
+  { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone', strip: true },
+  { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone', strip: true },
+  // A max is one ball, so it needs no sample of its own; it ranks on the average's gate so a
+  // batter with three balls in play cannot top the column on one swing.
+  { key: 'maxExit', role: 'hitting', label: 'Max exit velocity', better: 'high', places: 1, unit: 'balls in play', strip: false },
+  // Expected stats share xwOBA's gate, so a hitter has all three or none.
+  { key: 'xba', role: 'hitting', label: 'xBA', better: 'high', places: 3, unit: 'balls in play', strip: false },
+  { key: 'xslg', role: 'hitting', label: 'xSLG', better: 'high', places: 3, unit: 'balls in play', strip: false },
+  { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs', strip: true },
+  { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches', strip: true },
+  { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play', strip: true },
+  { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches', strip: true },
+  { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone', strip: true },
+  { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches', strip: true },
+  { key: 'maxVelo', role: 'pitching', label: 'Max velocity', better: 'high', places: 1, unit: 'pitches', strip: false },
+  { key: 'xba', role: 'pitching', label: 'xBA against', better: 'low', places: 3, unit: 'balls in play', strip: false },
+  { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play', strip: false },
 ]
 
 /** One stat for one player. `rank`, `of` and `pct` are null below the gate: a figure with its
