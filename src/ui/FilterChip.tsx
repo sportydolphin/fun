@@ -1,10 +1,15 @@
 import React from 'react'
 import { Box } from '@mui/material'
-import { pressable, hoverOnly, FOCUS_RING, FOCUS_WITHIN_RING } from './interaction'
-import { CARD_BORDER, ACCENT_EDGE, TYPE_SCALE } from './card'
+import { pressable, FOCUS_WITHIN_RING } from './interaction'
+import { ACCENT_EDGE, TYPE_SCALE } from './card'
 import { chromePx } from './scale'
 import { TapTip } from './TapTip'
 import { VISUALLY_HIDDEN } from './heading'
+import { filterChipSx } from './filterChipBase'
+
+// The chip's look and the clear-a-filter chip live in filterChipBase.tsx, which pulls in no tooltip, so
+// the Stats skeleton on the first load can draw one (Dec 13, 2026: 1.5 kB over the /wpbl budget).
+export { filterChipSx, ActiveFilterChip } from './filterChipBase'
 
 // A FILTER on the board in front of the reader: a team, a slice of the season, the qualifying
 // bar. Moved out of WPBL's StatsView in Oct 2026 for MLB's stats table, which drew its qualifying
@@ -12,29 +17,6 @@ import { VISUALLY_HIDDEN } from './heading'
 // for pages, PillGroup for a switch, this for a filter. WPBL's browse pages (the gallery, Reading,
 // Watch) had a second chip, filled solid and a size larger, until Oct 2026; it is this one now,
 // with its row and its new-item dot, so a filter reads the same on every page of both sections.
-
-/** Both sections' accent, raw, for the 7% tint. The EDGE takes the foreground-safe var with the
- *  text: raw #60a5fa measured 2.37:1 on the light page, under the 3:1 an outline needs (CLAUDE.md,
- *  "Borders"), and the var is the same blue in dark mode, where it already passed. */
-const ACCENT = '#60a5fa'
-
-/** The chip's look, for the two controls in the same row that are not toggles: a select (the
- *  season) and a button that opens a picker. Until Oct 2026 MLB drew those as pills of their own,
- *  a size and a border weight larger, so its control row read as two sets of controls. */
-export const filterChipSx = (active: boolean) => ({
-  ...FOCUS_RING,
-  display: 'inline-flex', alignItems: 'center', cursor: 'pointer', userSelect: 'none',
-  flexShrink: 0, whiteSpace: 'nowrap',
-  px: 1, py: 0.4, borderRadius: 999, fontSize: TYPE_SCALE.meta, fontWeight: 700,
-  border: '1px solid', transition: 'all 0.15s',
-  borderColor: active ? ACCENT_EDGE : CARD_BORDER,
-  color: active ? 'var(--wpbl-accent-fg)' : 'text.secondary',
-  bgcolor: active ? `${ACCENT}12` : 'transparent',
-  ...hoverOnly({ borderColor: ACCENT_EDGE }),
-  // 25px tall suits a cursor and not a thumb, and these rows are how a browse page is narrowed on
-  // a phone. Taller on a touch screen only, so a desktop row stays compact.
-  '@media (pointer: coarse)': { py: 0.7 },
-}) as const
 
 /** `dot` marks a chip with something new behind it (newSince.ts). `disabled` keeps a chip DRAWN
  *  where the board cannot take it, so a row of filters is the same shape on every board: a dotted
@@ -169,19 +151,6 @@ export function FilterSelect({ value, options, onChange, active, ariaLabel, disa
           : r.items.map(opt))}
       </Box>
       <Box component="span" aria-hidden sx={{ position: 'absolute', right: chromePx(8), fontSize: TYPE_SCALE.caption, pointerEvents: 'none' }}>▾</Box>
-    </Box>
-  )
-}
-
-/** A filter that is ON and has no picker of its own on the board, said in words with a way out:
- *  "Catchers ✕". The search sets these (`?pos=` from "best catcher"), and a board narrowed by
- *  something the reader cannot see would read as a board missing most of its players. */
-export function ActiveFilterChip({ label, onClear }: { label: string; onClear: () => void }) {
-  return (
-    <Box component="button" type="button" onClick={onClear} aria-label={`${label}: remove filter`}
-      sx={{ ...filterChipSx(true), font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, gap: 0.5 }}>
-      {label}
-      <Box component="span" aria-hidden sx={{ fontSize: '0.9em', lineHeight: 1 }}>✕</Box>
     </Box>
   )
 }

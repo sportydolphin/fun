@@ -10,6 +10,7 @@ import { axesFromQuery } from './address'
 import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, useShortStatsPage } from './layout'
 import { breakoutSx } from '../layoutWidths'
 import { readFullTable } from '../../ui/fullTable'
+import { ActiveFilterChip } from '../../ui/filterChipBase'
 import { getCachedWpblTeams } from '../api'
 
 // The loaded desktop board: two header rows, TABLE_CAP body rows (each with a 1px rule), the
@@ -60,6 +61,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
   // the ranked list, which keeps the gutter.
   const phoneGrid = source === 'season' && readFullTable()
   const phoneBleed = breakoutSx(PHONE_BOARD_W)
+  // A phone draws a chip for each filter that is on, under the bar (StatsView's `activeFilters`), so
+  // an address that names one reserves that row. Only the filters the address carries: a past
+  // season is the season menu's to say, and arrives before the board does.
+  const phoneChips = source !== 'find' && (!!q.games || q.recent != null
+    || (board === 'players' && (!!q.team || !!q.pos || !!q.roster || !!q.everyone)))
   return (
     <Box sx={{ flexGrow: 1 }}>
       <TabTitle sx={{ ...fullBleedSx, mb: 1 }}>WPBL Stats</TabTitle>
@@ -75,6 +81,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
           above one, the switch's chrome-scaled height and the row's foot. The table's top border
           tucks under its last pixel. */}
       <Skeleton variant="rounded" sx={{ ...fullBleedSx, height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` }, borderRadius: 2 }} />
+      {phoneChips && (
+        <Box aria-hidden inert sx={{ display: { xs: 'flex', sm: 'none' }, mb: 1, visibility: 'hidden' }}>
+          <ActiveFilterChip label="Filter" onClear={() => {}} />
+        </Box>
+      )}
       {source === 'leaders' ? (
         <Box sx={fullBleedSx}>
           <Box>
