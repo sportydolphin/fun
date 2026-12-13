@@ -17,6 +17,9 @@
  * in its own denominator (Chase% in pitches out of the zone), and "At gate" is `disciplineMin`'s.
  * A rate with no gate yet prints a dash there: add one to `DISCIPLINE_GATES` before it ranks.
  *
+ * THE PERCENTILE PANEL'S RATES (docs/SAVANT_PLAN.md): Barrel% off the stored balls' prices, Sweet-spot%,
+ * K% and BB% per plate appearance, and extension, each with its gate in the source that ranks it.
+ *
  * THE PLAYOFFS ARE TOO FEW TO MEASURE THEMSELVES: 2026's 10 games give 18 batters about six balls
  * a half, and a ground-ball rate correlating below zero. Read the regular season's "n" for them
  * instead; at the playoff slice's 10-ball gate that is 0.36 for exit velocity and 0.56 for hard-hit.
@@ -36,7 +39,7 @@
  * Needs SUPABASE_DB_URL. Reads `wpbl_tracking_events`, which already drops the radar's misreads.
  */
 import pg from 'pg'
-import { ANGLE_BANDS, WPBL_HARD_HIT_MPH, trackedMinBalls, trackedMinPitches } from '../src/wpbl/tracking'
+import { ANGLE_BANDS, SWEET_SPOT, WPBL_HARD_HIT_MPH, trackedMinBalls, trackedMinPitches } from '../src/wpbl/tracking'
 import { pitchTypeKey, trustedSpin } from '../src/wpbl/trackingReadings'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
 import { explorerPitches, type ExplorerPlay, type ExplorerPlayer, type ExplorerRow } from '../src/wpbl/derive/pitchExplorer'
@@ -44,6 +47,9 @@ import { buildRunExpectancy, playRunValues, type RunValueGame } from '../src/wpb
 import { countValues } from '../src/wpbl/derive/countValue'
 import { pitchWorthKey, pitchWorths } from '../src/wpbl/derive/pitchValue'
 import type { WpblRunValuePlay } from '../src/wpbl/types'
+import { isBarrel } from '../src/wpbl/derive/expectedStats'
+import { classifyPa } from '../src/wpbl/derive/matchups'
+import { isPlateAppearance } from '../src/wpbl/league'
 import { DISCIPLINE_GATES, DISCIPLINE_RATES, disciplineMin, readPitch, type DisciplineRate } from '../src/wpbl/derive/discipline'
 
 interface Ev { id: string; player: string; v: number }
@@ -190,6 +196,11 @@ async function main() {
     'select * from wpbl_play_corrections where game_id = any($1)', [gameIds])
   const { rows: people } = await client.query<ExplorerPlayer>('select id, api_id, api_ids, bats, throws, height_in from wpbl_players')
   const { rows: gameRows } = await client.query<RunValueGame>('select * from wpbl_games where id = any($1)', [gameIds])
+  // The stored balls' prices (compute-wpbl-tracked-seasons.ts), for Barrel%: each ball is priced
+  // once by the league's contact model, and a barrel is read off its xBA and xSLG.
+  const { rows: priced } = await client.query<{ game_id: string; play_sequence: number; batter_id: string | null; xba: number | null; xslg: number | null }>(
+    'select game_id, play_sequence, batter_id, xba, xslg from wpbl_tracked_balls where season = $1 and postseason = $2 and xba is not null',
+    [season, playoffs])
   await client.end()
 
   const games = new Set(rows.map(r => r.game_id)).size
@@ -200,6 +211,7 @@ async function main() {
   // allowed was 83. A batter decides how hard a ball is hit far more than the pitcher does.
   const ballsAgainst: Ev[] = [], hardAgainst: Ev[] = []
   const velo: Ev[] = [], spin: Ev[] = []
+  const sweet: Ev[] = [], groundersAgainst: Ev[] = []
   let boardPitches = 0, fastballs = 0, spun = 0
   for (const r of rows) {
     const exit = num(r.exit_speed), la = num(r.launch_angle)
@@ -213,6 +225,8 @@ async function main() {
       if (la != null) {
         launch.push({ id: r.activity_id, player: r.batter_id, v: la })
         grounders.push({ id: r.activity_id, player: r.batter_id, v: la < ANGLE_BANDS.liner ? 1 : 0 })
+        sweet.push({ id: r.activity_id, player: r.batter_id, v: la >= SWEET_SPOT.min && la <= SWEET_SPOT.max ? 1 : 0 })
+        if (r.pitcher_id) groundersAgainst.push({ id: r.activity_id, player: r.pitcher_id, v: la < ANGLE_BANDS.liner ? 1 : 0 })
       }
     }
     if (r.board_pitch && r.pitcher_id) {
@@ -281,6 +295,29 @@ async function main() {
     pitcherValue.push({ id: pt.id, player: pt.pitcherId, v: -w })
   }
 
+  // ── The percentile panel's rates (docs/SAVANT_PLAN.md). Barrels by who hit and who threw them;
+  //    K% and BB% per plate appearance off the corrected log; extension per pitch. ──
+  const playAt = new Map(plays.map(p => [`${p.game_id}:${p.sequence}`, p]))
+  const barrel: Ev[] = [], barrelAgainst: Ev[] = []
+  for (const b of priced) {
+    const v = b.xba != null && b.xslg != null && isBarrel(b.xba, b.xslg) ? 1 : 0
+    const id = `${b.game_id}:${b.play_sequence}`
+    if (b.batter_id) barrel.push({ id, player: b.batter_id, v })
+    const pid = playAt.get(id)?.pitcher_id
+    if (pid) barrelAgainst.push({ id, player: pid, v })
+  }
+  const kBat: Ev[] = [], bbBat: Ev[] = [], kPit: Ev[] = [], bbPit: Ev[] = []
+  for (const p of plays) {
+    if (!isPlateAppearance(p)) continue
+    const pa = classifyPa(p)
+    if (!pa) continue
+    const id = `${p.game_id}:${p.sequence}`
+    if (p.batter_id) { kBat.push({ id, player: p.batter_id, v: pa.so }); bbBat.push({ id, player: p.batter_id, v: pa.bb }) }
+    if (p.pitcher_id) { kPit.push({ id, player: p.pitcher_id, v: pa.so }); bbPit.push({ id, player: p.pitcher_id, v: pa.bb }) }
+  }
+  const extension: Ev[] = []
+  for (const pt of pitches) if (pt.pitcherId && pt.extension != null && pt.extension > 0) extension.push({ id: pt.id, player: pt.pitcherId, v: pt.extension })
+
   const stats: Stat[] = [
     { name: 'Average exit velocity', unit: 'balls', events: balls },
     { name: 'Hard-hit rate', unit: 'balls', events: hard },
@@ -291,6 +328,15 @@ async function main() {
     { name: 'Fastball velocity', unit: 'pitches', events: velo },
     { name: 'Fastball spin', unit: 'pitches', events: spin },
     ...discStats,
+    { name: 'Sweet-spot rate', unit: 'balls', events: sweet, gate: null },
+    { name: 'Barrel rate', unit: 'balls', events: barrel, gate: null },
+    { name: 'Barrel rate against', unit: 'balls', events: barrelAgainst, gate: null },
+    { name: 'Ground-ball rate against', unit: 'balls', events: groundersAgainst, gate: null },
+    { name: 'Bat K%', unit: 'pitches', events: kBat, gate: null },
+    { name: 'Bat BB%', unit: 'pitches', events: bbBat, gate: null },
+    { name: 'Pit K%', unit: 'pitches', events: kPit, gate: null },
+    { name: 'Pit BB%', unit: 'pitches', events: bbPit, gate: null },
+    { name: 'Extension', unit: 'pitches', events: extension, gate: null },
     { name: 'Pit value, one type', unit: 'pitches', events: typeValue, gate: null },
     { name: 'Pit value, all pitches', unit: 'pitches', events: pitcherValue, gate: null },
   ]

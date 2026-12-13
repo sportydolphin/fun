@@ -295,7 +295,17 @@ export interface PricedBall {
   xba: number
   /** Its expected wOBA value, on the stretched scale. */
   xwoba: number
+  /** Its expected total bases. */
+  xslg: number
 }
+
+// A BARREL is a ball whose own price is at least a .500 average and a 1.500 slugging, Savant's rule
+// under its speed table (docs/SAVANT_PLAN.md). MLB's table starts at 98 mph, which almost no WPBL ball
+// reaches, so the rule is read off this league's contact model instead: 75 of 2026's 1,306
+// regular-season balls (5.7%), averaging 91.7 mph at 28 degrees, 65 of them hits (Dec 13, 2026).
+export const BARREL_MIN_XBA = 0.5
+export const BARREL_MIN_XSLG = 1.5
+export const isBarrel = (xba: number, xslg: number): boolean => xba >= BARREL_MIN_XBA && xslg >= BARREL_MIN_XSLG
 
 export interface ExpectedStats {
   batting: Map<string, XLine>
@@ -360,7 +370,7 @@ export function expectedStats(
           d.xwNum = w.single * pr.single + w.double * pr.double + w.triple * pr.triple + w.hr * pr.hr
           balls.push({
             game_id: p.game_id, sequence: p.sequence, batter_id: p.batter_id, pitcher_id: p.pitcher_id,
-            exit: tracked.ball.exit, launch: tracked.ball.launch, result, xba: d.xh, xwoba: d.xwNum,
+            exit: tracked.ball.exit, launch: tracked.ball.launch, result, xba: d.xh, xwoba: d.xwNum, xslg: d.xtb,
           })
         } else {
           d.xh = d.h; d.xtb = d.tb; d.xwNum = d.wNum

@@ -5,7 +5,7 @@ import type { PitchGroup } from './stuff'
 
 /** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
  *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 5
+export const TRACKED_SEASONS_VERSION = 6
 
 export type TrackedRole = 'hitting' | 'pitching' | 'fielding'
 /** A stored row's role: a player's, or a team's hitting or pitching (`trackedTeamRows`), whose
@@ -49,6 +49,14 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   // Expected stats share xwOBA's gate, so a hitter has all three or none.
   { key: 'xba', role: 'hitting', label: 'xBA', better: 'high', places: 3, unit: 'balls in play', strip: false },
   { key: 'xslg', role: 'hitting', label: 'xSLG', better: 'high', places: 3, unit: 'balls in play', strip: false },
+  // The percentile panel's rows (docs/SAVANT_PLAN.md), off the strip until the panel replaces it.
+  // Barrel% ranks on the exit gate: 0.70 reliable at 26 balls (Dec 13, 2026).
+  { key: 'barrel', role: 'hitting', label: 'Barrel%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: false },
+  // Unranked: no spread between hitters beyond chance in 2026 (94 balls for 0.5; the most is 48).
+  { key: 'sweetSpot', role: 'hitting', label: 'Sweet-spot%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: false, ranked: false },
+  { key: 'whiff', role: 'hitting', label: 'Whiff%', better: 'low', places: 1, percent: true, unit: 'swings', strip: false },
+  { key: 'kPct', role: 'hitting', label: 'K%', better: 'low', places: 1, percent: true, unit: 'plate appearances', strip: false },
+  { key: 'bbPct', role: 'hitting', label: 'BB%', better: 'high', places: 1, percent: true, unit: 'plate appearances', strip: false, ranked: false },
   { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs', strip: true },
   { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches', strip: true },
   { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play', strip: true },
@@ -58,6 +66,11 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'maxVelo', role: 'pitching', label: 'Max velocity', better: 'high', places: 1, unit: 'pitches', strip: false },
   { key: 'xba', role: 'pitching', label: 'xBA against', better: 'low', places: 3, unit: 'balls in play', strip: false },
   { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play', strip: false },
+  { key: 'whiff', role: 'pitching', label: 'Whiff%', better: 'high', places: 1, percent: true, unit: 'swings', strip: false },
+  { key: 'kPct', role: 'pitching', label: 'K%', better: 'high', places: 1, percent: true, unit: 'batters faced', strip: false },
+  { key: 'bbPct', role: 'pitching', label: 'BB%', better: 'low', places: 1, percent: true, unit: 'batters faced', strip: false },
+  // Feet from the rubber at release; 0.99 reliable by a pitcher's second pitch, so the pitch gate.
+  { key: 'extension', role: 'pitching', label: 'Extension', better: 'high', places: 1, unit: 'pitches', strip: false },
   // The radar's fielding (derive/trackedFielding.ts). The outfield figures rank nobody: in 2026 a
   // player's odd-numbered chances said nothing about their even-numbered ones (split-half r -0.12 at
   // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. A

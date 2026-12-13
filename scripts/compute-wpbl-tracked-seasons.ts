@@ -157,11 +157,11 @@ async function write(rows: Stored<TrackedSeasonRow>[], balls: Stored<TrackedBall
     await client.query('delete from wpbl_tracked_balls')
     await client.query(
       `insert into wpbl_tracked_balls (game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
-         exit, launch, distance, xba, stamp, inputs_at, version, computed_at)
+         exit, launch, distance, xba, xslg, stamp, inputs_at, version, computed_at)
        select game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
-         exit, launch, distance, xba, stamp, inputs_at, version, $2::timestamptz
+         exit, launch, distance, xba, xslg, stamp, inputs_at, version, $2::timestamptz
        from jsonb_to_recordset($1::jsonb) as r(game_id text, play_sequence int, season int, postseason boolean,
-         batter_id text, team_id text, result text, batter_out boolean, exit real, launch real, distance real, xba real,
+         batter_id text, team_id text, result text, batter_out boolean, exit real, launch real, distance real, xba real, xslg real,
          stamp text, inputs_at timestamptz, version int)`,
       [JSON.stringify(balls), computed_at])
     await client.query('commit')
@@ -246,6 +246,7 @@ async function main() {
     .map(b => ({ ...b, stamp, inputs_at: inputsAt, version: TRACKED_SEASONS_VERSION }))
   for (const b of balls) {
     if (b.xba != null && !(b.xba >= 0 && b.xba <= 1)) throw new Error(`${b.game_id}:${b.play_sequence} xBA is ${b.xba}; nothing written`)
+    if ((b.xslg == null) !== (b.xba == null) || (b.xslg != null && !(b.xslg >= 0 && b.xslg <= 4))) throw new Error(`${b.game_id}:${b.play_sequence} xSLG is ${b.xslg}; nothing written`)
   }
   // Every priced ball is a row with its xBA: the readings are a superset of the priced read.
   const xbaRows = balls.filter(b => b.xba != null).length

@@ -216,10 +216,14 @@ export const DISCIPLINE_GATES: Readonly<Record<'hitting' | 'pitching', Partial<R
   hitting: {
     chase: { perGame: 2.9, floor: 20 },
     zoneContact: { perGame: 1, floor: 10 },
+    // Measured Dec 13, 2026 for the percentile panel: 0.50 at 27 swings.
+    whiff: { perGame: 0.9, floor: 10 },
   },
   pitching: {
     zone: { perGame: 3.4, floor: 30 },
     chase: { perGame: 4.4, floor: 30 },
+    // Measured Dec 13, 2026 for the percentile panel: 0.50 at 75 swings.
+    whiff: { perGame: 2.5, floor: 25 },
   },
 }
 

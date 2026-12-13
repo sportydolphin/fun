@@ -99,6 +99,32 @@ export function trackedMinBalls(trackedGames: number): number {
   return Math.max(TRACKED_MIN_BALLS_FLOOR, Math.round(TRACKED_BALLS_PER_GAME * trackedGames))
 }
 
+/** Savant's sweet spot, in degrees of launch, both ends in. */
+export const SWEET_SPOT = { min: 8, max: 32 } as const
+
+// K% and BB% for the percentile panel (docs/SAVANT_PLAN.md), per plate appearance for a hitter and
+// per batter faced for a pitcher, off the box score. Gated per game PLAYED, since neither needs the
+// radar. Measured by `npm run tracking-reliability` on 2026's regular season (Dec 13, 2026), at the
+// 0.5 bar because 0.7 ranks one player or none (the owner's rule, Dec 12):
+//
+//   Hitting K%    0.50 at 33 plate appearances → 1.1 a game   (33 hitters)
+//   Pitching K%   0.50 at 56 batters faced     → 1.9 a game   (17 pitchers)
+//   Pitching BB%  0.50 at 59 batters faced     → 2.0 a game   (17 pitchers)
+//
+// A hitter's BB% showed no spread between hitters beyond chance (1,373 plate appearances for 0.5),
+// so it is stored unranked. Re-measure each season with the script.
+export const OUTCOME_GATES = {
+  hitting: { kPct: { perGame: 1.1, floor: 10 } },
+  pitching: { kPct: { perGame: 1.9, floor: 20 }, bbPct: { perGame: 2, floor: 20 } },
+} as const satisfies Record<'hitting' | 'pitching', Partial<Record<'kPct' | 'bbPct', { perGame: number; floor: number }>>>
+
+/** The fewest plate appearances (batters faced, for a pitcher) a K% or BB% needs to rank. */
+export function outcomeMin(side: 'hitting' | 'pitching', key: 'kPct' | 'bbPct', gamesPlayed: number): number {
+  const g = (OUTCOME_GATES[side] as Partial<Record<'kPct' | 'bbPct', { perGame: number; floor: number }>>)[key]
+  if (!g) throw new Error(`No ${side} gate for ${key}: measure one with npm run tracking-reliability first.`)
+  return Math.max(g.floor, Math.round(g.perGame * gamesPlayed))
+}
+
 // `key` is what a leader was grouped on: the player's id, or under `keyOf` whatever it returned (the
 // stored team rows group on the team the player was on in each game).
 export interface VeloLeader { key: string; player: WpblPlayer | null; name: string; teamId: string | null; maxVelo: number; avgVelo: number; count: number }

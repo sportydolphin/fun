@@ -35,6 +35,8 @@ export interface TrackedBallRow {
   launch: number | null
   distance: number | null
   xba: number | null
+  /** Expected total bases on the ball, priced with xBA. */
+  xslg: number | null
 }
 
 // The two ways a batter reaches on a ball the scorer still files as an out for batting average.
@@ -64,13 +66,15 @@ export function trackedBallRows(
     if (!result || season == null) continue
     seen.add(key)
     const i = fit?.index.get(key)
-    const xba = fit && i != null && fit.joined.has(key) ? 1 - fit.model.predict(fit.joined.get(key)!.ball.exit, fit.joined.get(key)!.ball.launch, i).out : null
+    const ball = fit && i != null ? fit.joined.get(key)?.ball : undefined
+    const pr = ball ? fit!.model.predict(ball.exit, ball.launch, i) : null
     const et = play.event_type ?? ''
     out.push({
       game_id: r.game_id, play_sequence: r.play_sequence, season, postseason: !countsInStandings(game),
       batter_id: play.batter_id, team_id: play.batter_id ? teamAt.get(`${play.batter_id}|${r.game_id}`) ?? null : null,
       result, batter_out: result === 'out' && et !== 'fielders_choice' && !REACHED.test(play.narrative ?? ''),
-      exit: r.exit, launch: r.launch, distance: r.distance, xba,
+      exit: r.exit, launch: r.launch, distance: r.distance,
+      xba: pr ? 1 - pr.out : null, xslg: pr ? pr.single + 2 * pr.double + 3 * pr.triple + 4 * pr.hr : null,
     })
   }
   return out

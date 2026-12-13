@@ -1,5 +1,5 @@
-import { aggregateTracking, trackedMinBalls, trackedMinPitches, type TrackingBoard } from '../tracking'
-import { expectedStats, fitContactModel, joinBalls, xRates, type ContactModel, type ExpectedStats } from './expectedStats'
+import { SWEET_SPOT, aggregateTracking, outcomeMin, trackedMinBalls, trackedMinPitches, type TrackingBoard } from '../tracking'
+import { expectedStats, fitContactModel, isBarrel, joinBalls, xRates, type ContactModel, type ExpectedStats, type PricedBall } from './expectedStats'
 import { wobaWeights } from './linearWeights'
 import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './runEnvironment'
@@ -12,7 +12,7 @@ import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type
 import { isSwing } from './discipline'
 import { battingTeamOf, pitchingTeamOf, totalBases } from './pitchExplorer'
 import { countsInStandings, scopedLines, seasonOf, type SeasonScope } from '../season'
-import { seasonClubs, withSeasonClubs } from '../stats'
+import { plateAppearances, seasonClubs, withSeasonClubs } from '../stats'
 import type { WpblLogPlay } from '../api/plays'
 import type { WpblExplorerPitchRow, WpblPricedBallRow } from '../api/tracking'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTrackingBoardRows, WpblTrackPitchType } from '../types'
@@ -148,6 +148,67 @@ export function trackedSplits(seasonPitches: readonly ExplorerPitch[], games: Wp
 
 /** Raw figures per stat key, per player, with each stat's gate. */
 type Figures = Map<string, { gate: number; byPlayer: Map<string, { value: number; n: number }> }>
+export type Put = (fig: Figures, key: string, gate: number, id: string | null | undefined, value: number | null, n: number) => void
+
+/**
+ * The percentile panel's rates (docs/SAVANT_PLAN.md), filed by `keyOf` under a player or a team:
+ * Barrel% and Sweet-spot% over the priced balls, Whiff% over the swings, K% and BB% off the box
+ * score, extension over the pitches. `gate` is the side's bar for a stat, or 0 for the team rows.
+ */
+export function panelRates(
+  put: Put, fig: { hitting: Figures; pitching: Figures },
+  src: {
+    balls: readonly PricedBall[] | null
+    discipline: { hitting: Map<string, DisciplineCounts>; pitching: Map<string, DisciplineCounts> } | null
+    batting: readonly WpblBattingLine[]; pitching: readonly WpblPitchingLine[]
+    pitches: readonly ExplorerPitch[]
+    lineKey: (l: Pick<WpblBattingLine, 'player_id' | 'team_id'>) => string | null
+    pitchKey: (p: ExplorerPitch) => string | null
+  },
+  gate: (stat: 'barrel' | 'whiffHit' | 'whiffPit' | 'kHit' | 'kPit' | 'bbPit' | 'extension') => number,
+) {
+  const tally = <T>(rows: Iterable<T>, keyOf: (r: T) => string | null | undefined, add: (a: number[], r: T) => void, size: number) => {
+    const m = new Map<string, number[]>()
+    for (const r of rows) {
+      const k = keyOf(r)
+      if (!k) continue
+      add(m.get(k) ?? m.set(k, new Array(size).fill(0)).get(k)!, r)
+    }
+    return m
+  }
+  if (src.balls) {
+    // [balls, barrels, sweet spots]. Filed by the ball's batter, which the team rows have already
+    // relabeled to the batter's team.
+    const byBatter = tally(src.balls, b => b.batter_id, (a, b) => {
+      a[0]++
+      if (isBarrel(b.xba, b.xslg)) a[1]++
+      if (b.launch >= SWEET_SPOT.min && b.launch <= SWEET_SPOT.max) a[2]++
+    }, 3)
+    for (const [k, [n, barrels, sweet]] of byBatter) {
+      put(fig.hitting, 'barrel', gate('barrel'), k, barrels / n, n)
+      put(fig.hitting, 'sweetSpot', 0, k, sweet / n, n)
+    }
+  }
+  if (src.discipline) {
+    for (const [k, c] of src.discipline.hitting) put(fig.hitting, 'whiff', gate('whiffHit'), k, rateOf(c, 'whiff'), DISCIPLINE_RATES.whiff.den(c))
+    for (const [k, c] of src.discipline.pitching) put(fig.pitching, 'whiff', gate('whiffPit'), k, rateOf(c, 'whiff'), DISCIPLINE_RATES.whiff.den(c))
+  }
+  // [plate appearances, strikeouts, walks]
+  for (const [k, [pa, so, bb]] of tally<WpblBattingLine>(src.batting, src.lineKey, (a, l) => { a[0] += plateAppearances(l); a[1] += l.so; a[2] += l.bb }, 3)) {
+    put(fig.hitting, 'kPct', gate('kHit'), k, so / pa, pa)
+    put(fig.hitting, 'bbPct', 0, k, bb / pa, pa)
+  }
+  // [batters faced, strikeouts, walks]. A line without its batters faced is left out whole, so the
+  // strikeouts are never over a short denominator (2026 has none).
+  for (const [k, [bf, so, bb]] of tally<WpblPitchingLine>(src.pitching.filter(l => l.bf != null), src.lineKey, (a, l) => { a[0] += l.bf ?? 0; a[1] += l.so; a[2] += l.bb }, 3)) {
+    put(fig.pitching, 'kPct', gate('kPit'), k, so / bf, bf)
+    put(fig.pitching, 'bbPct', gate('bbPit'), k, bb / bf, bf)
+  }
+  // [pitches, feet]
+  for (const [k, [n, feet]] of tally(src.pitches.filter(p => p.extension != null && p.extension > 0), src.pitchKey, (a, p) => { a[0]++; a[1] += p.extension! }, 2)) {
+    put(fig.pitching, 'extension', gate('extension'), k, feet / n, n)
+  }
+}
 
 const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places
 
@@ -231,8 +292,9 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
   for (const l of board.veloLeaders) put(pitching, 'maxVelo', gated.minPitches, l.player?.id, l.maxVelo, l.count)
   for (const l of board.spinLeaders) put(pitching, 'spin', gated.minPitches, l.player?.id, l.avgSpin, l.count)
 
+  let x: ExpectedStats | null = null
   if (i.fit) {
-    const x = trackedXStats(i.fit, i.seasonPlays, i.games, i.season, i.scope, i.env)
+    x = trackedXStats(i.fit, i.seasonPlays, i.games, i.season, i.scope, i.env)
     const minBip = trackedMinBalls(g)
     if (x) {
       for (const [role, m] of [['hitting', x.batting], ['pitching', x.pitching]] as const) {
@@ -246,8 +308,26 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     }
   }
 
-  if (i.seasonPitches.length > 0) {
-    const d = trackedDiscipline(i.seasonPitches, i.games, i.scope)
+  const d = i.seasonPitches.length > 0 ? trackedDiscipline(i.seasonPitches, i.games, i.scope) : null
+  // K% and BB% gate on the games played, not the games tracked: the box score has every one.
+  const batting = scopedLines(i.batting, i.games, i.scope), pitchingLines = scopedLines(i.pitching, i.games, i.scope)
+  const played = new Set(batting.map(l => l.game_id)).size
+  panelRates(put, { hitting, pitching }, {
+    balls: x?.balls ?? null, discipline: d, batting, pitching: pitchingLines,
+    pitches: scopedLines(i.seasonPitches, i.games, i.scope), lineKey: l => l.player_id, pitchKey: p => p.pitcherId,
+  }, stat => {
+    switch (stat) {
+      case 'barrel': return trackedMinBalls(g)
+      case 'whiffHit': return disciplineMin('hitting', 'whiff', g)
+      case 'whiffPit': return disciplineMin('pitching', 'whiff', g)
+      case 'kHit': return outcomeMin('hitting', 'kPct', played)
+      case 'kPit': return outcomeMin('pitching', 'kPct', played)
+      case 'bbPit': return outcomeMin('pitching', 'bbPct', played)
+      case 'extension': return trackedMinPitches(g)
+    }
+  })
+
+  if (d) {
     const rate = (fig: Figures, role: 'hitting' | 'pitching', counts: Map<string, DisciplineCounts>, k: DisciplineRate) => {
       const gate = disciplineMin(role, k, g)
       for (const [pid, c] of counts) put(fig, k, gate, pid, rateOf(c, k), DISCIPLINE_RATES[k].den(c))
@@ -351,10 +431,11 @@ export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
   for (const l of board.veloLeaders) put(pitching, 'maxVelo', l.key, l.maxVelo, l.count)
   for (const l of board.spinLeaders) put(pitching, 'spin', l.key, l.avgSpin, l.count)
 
+  let x: ExpectedStats | null = null
   if (i.fit) {
     const relabel = (p: WpblLogPlay): WpblLogPlay =>
       ({ ...p, batter_id: battingTeam(p.batter_id, p) ?? '', pitcher_id: pitchingTeam(p.pitcher_id, p) ?? '' })
-    const x = trackedXStats(i.fit, i.seasonPlays, i.games, i.season, i.scope, i.env, relabel)
+    x = trackedXStats(i.fit, i.seasonPlays, i.games, i.season, i.scope, i.env, relabel)
     if (x) {
       for (const [fig, m] of [[hitting, x.batting], [pitching, x.pitching]] as const) {
         for (const [teamId, t] of m) {
@@ -383,6 +464,15 @@ export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     }
     for (const [teamId, a] of byTeam) put(pitching, 'xWhiff', teamId, a.sum / a.n, a.n)
   }
+  const pitches = scopedLines(i.seasonPitches, i.games, i.scope)
+  panelRates((fig, k, _gate, id, v, n) => put(fig, k, id ?? null, v, n), { hitting, pitching }, {
+    balls: x?.balls ?? null,
+    discipline: pitches.length > 0
+      ? { hitting: tallyDisciplineBy(pitches, p => battingTeam(p.batterId, p)), pitching: tallyDisciplineBy(pitches, p => pitchingTeam(p.pitcherId, p)) }
+      : null,
+    batting: scopedLines(i.batting, i.games, i.scope), pitching: scopedLines(i.pitching, i.games, i.scope),
+    pitches, lineKey: l => l.team_id ?? null, pitchKey: p => pitchingTeam(p.pitcherId, p),
+  }, () => 0)
 
   return rankTracked({ hitting, pitching, fielding: new Map() }, i.season, i.scope)
     .map(r => ({ ...r, role: TEAM_ROLE[r.role as 'hitting' | 'pitching'] }))
