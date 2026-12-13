@@ -1,10 +1,9 @@
 import { TYPE_SCALE } from '../../ui/card'
 import { Box, Typography } from '@mui/material'
-import { PillGroup,
-  CARD_BORDER, pressable, FOCUS_RING } from '../ui'
+import { PageTabs } from '../../ui/PageTabs'
 import type { WpblTeam } from '../types'
 import type { WpblPlayerLinkProps } from '../LinkContext'
-import type { Totals, Source, View } from './axes'
+import type { Totals, View } from './axes'
 import { viewOptions, type Mode, type Side } from './axes'
 import { ExportLinks, type ExportKind } from '../../ui/ExportLinks'
 
@@ -61,60 +60,44 @@ export interface Row {
   link?: WpblPlayerLinkProps
 }
 
-/** The board's foot: the population in words and, on a phone, the way into the grid and back. Shared
- *  by the ranked list and the table so the count and the view switch cannot drift apart. */
-export function BoardFooter({ footText, phoneTable, hasViews, side, mode = 'players', view, trackedOff = null, switchView, isNarrow, source, toggleFullTable, fullTable, onExport }: {
+/** The board's foot: the population in words and the export links. Shared by the ranked list and the
+ *  table so the count cannot drift between them. The phone's view switch and its list/table button
+ *  lived here until Dec 13, 2026; both are the View select in the bar now (ControlBar). */
+export function BoardFooter({ footText, phoneTable, isNarrow, onExport }: {
   footText: string
   phoneTable: boolean
-  hasViews: boolean
-  mode?: Mode
-  side: Side
-  view: View
-  /** Why the Tracked view is off on this slice (axes.ts), or null. */
-  trackedOff?: string | null
-  switchView: (v: View) => void
   isNarrow: boolean
-  source: Source
-  toggleFullTable: () => void
-  fullTable: boolean
   /** The board as a file or as pasteable cells; only the Players and Teams table offers it. */
   onExport?: (kind: ExportKind) => Promise<boolean>
 }) {
+  if (!footText && !onExport) return null
   return (
     <Box data-board-foot="" sx={{
       px: 1.5, py: 1, borderTop: '1px solid', borderColor: 'divider',
       display: 'flex', alignItems: 'center', gap: 1, flexWrap: phoneTable ? 'wrap' : undefined,
     }}>
       {footText && (
-        // On the phone's table the words take a line of their own: beside two controls they
-        // were a column of single words.
-        <Typography sx={{
-          fontSize: TYPE_SCALE.micro, color: 'text.disabled', fontWeight: 600, minWidth: 0,
-          flexBasis: phoneTable ? '100%' : undefined,
-        }}>{footText}</Typography>
-      )}
-      {/* The way into the grid and back out. At the foot rather than in the control bar: it is
-          a preference someone sets once, not a control they work with, and every pixel of the
-          bar is taken from the board. It reads as a foot because the list is capped.
-
-          The row above it adds PLAYERS and this one adds COLUMNS. The label names what it
-          switches to, a table, rather than what it gets you, so a reader does not have to
-          press it to find out what it does. */}
-      {phoneTable && hasViews && (
-        <Box sx={{ flexShrink: 0 }}>
-          <PillGroup options={viewOptions(side, mode, trackedOff)} value={view} onChange={v => switchView(v as View)} />
-        </Box>
+        <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', fontWeight: 600, minWidth: 0 }}>{footText}</Typography>
       )}
       {onExport && <ExportLinks onExport={onExport} isNarrow={isNarrow} />}
-      {isNarrow && source === 'season' && (
-        <Box {...pressable(toggleFullTable)} sx={{
-          ...FOCUS_RING, ml: onExport ? 0.5 : 'auto', flexShrink: 0, cursor: 'pointer', whiteSpace: 'nowrap',
-          display: 'inline-flex', alignItems: 'center', gap: 0.4,
-          minHeight: 34, px: 1.25, borderRadius: 999,
-          border: '1px solid', borderColor: CARD_BORDER,
-          fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)',
-        }}>{fullTable ? 'Ranked list' : 'Full table'}</Box>
-      )}
+    </Box>
+  )
+}
+
+/** The desktop table's column sets, as tabs on the table's own top edge: the choice changes this
+ *  table's columns, so it sits on the table, where FanGraphs and Savant put it. It was a pill row (and,
+ *  short of room, a select) in the control bar until Dec 13, 2026, the widest control in a row that
+ *  folded its filters away to make room for it. */
+export function ViewTabs({ side, mode, view, trackedOff = null, switchView }: {
+  side: Side
+  mode: Mode
+  view: View
+  trackedOff?: string | null
+  switchView: (v: View) => void
+}) {
+  return (
+    <Box sx={{ px: 1.5, pt: 0.75 }}>
+      <PageTabs sub mb={0} options={viewOptions(side, mode, trackedOff)} value={view} onChange={v => switchView(v as View)} />
     </Box>
   )
 }
