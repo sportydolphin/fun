@@ -30,6 +30,20 @@ export interface WpblRunEnvironment {
   computed_at?: string
 }
 
+/** Whether a stored row already holds these figures, `computed_at` aside. The job writes only when
+ *  this is false: the table moves the Tracked marker (`wpbl_tracked_inputs`) on any changed row, and
+ *  a rewrite of the same weights under a new time blanked the Tracked view every hour. Keys sorted,
+ *  since jsonb does not keep the order they were written in. */
+export function sameRunEnvironment(stored: WpblRunEnvironment | null, next: WpblRunEnvironment): boolean {
+  if (!stored) return false
+  const canon = (v: unknown): unknown => Array.isArray(v) ? v.map(canon)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon((v as Record<string, unknown>)[k])]))
+    : v
+  const figures = (r: WpblRunEnvironment) => JSON.stringify(canon(
+    { scope: r.scope, woba_weights: r.woba_weights, fip_weights: r.fip_weights, final_games: r.final_games, plays: r.plays, method: r.method }))
+  return figures(stored) === figures(next)
+}
+
 /** Regular-season games that are final, counted exactly as the job counts them. */
 export function regularFinals(games: Pick<WpblGame, 'id' | 'status' | 'game_type' | 'counts_in_standings'>[]): number {
   return games.filter(g => g.status === 'final' && countsInStandings(g)).length
