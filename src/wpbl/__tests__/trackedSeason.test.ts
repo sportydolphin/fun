@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { rankTracked, trackedSplits } from '../derive/trackedSeason'
-import { TRACKED_SEASONS_VERSION, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
+import { TRACKED_SEASONS_VERSION, TRACKED_STATS, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
 import type { WpblGame } from '../types'
 
@@ -41,6 +41,19 @@ describe('rankTracked', () => {
   it("keeps a two-way player's roles apart", () => {
     const rows = rankTracked({ hitting: fig('exit', 1, [['a', 70, 5]]), pitching: fig('spin', 1, [['a', 2000, 5]]) }, 2026, 'all')
     expect(rows.map(r => `${r.player_id}:${r.role}:${r.scope}`)).toEqual(['a:hitting:all', 'a:pitching:all'])
+  })
+})
+
+describe('TRACKED_STATS', () => {
+  it('names each stat once per role, since a row finds its figure by key', () => {
+    const ids = TRACKED_STATS.map(d => `${d.role}:${d.key}`)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('keeps the player strip to the figures it had, with the table-only ones stored beside them', () => {
+    const strip = (role: string) => TRACKED_STATS.filter(d => d.role === role && d.strip).map(d => d.key)
+    expect(strip('hitting')).toEqual(['exit', 'hardHit', 'xwoba', 'chase', 'zoneContact'])
+    expect(strip('pitching')).toEqual(['fbVelo', 'spin', 'xwoba', 'zone', 'chase', 'xWhiff'])
   })
 })
 

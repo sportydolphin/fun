@@ -147,14 +147,33 @@ never reads the season's pitches. Two pull requests:
   (83% are typed). The marker moved to a strictly increasing mark set once per writing transaction
   (a long write that began before a shorter one committed could skip it).
 
-### 4. The full board
+### 4. The full board: a Tracked view on Players
 
-Turn Tracked from leader cards into a sortable table per side, like Players: qualified gate, team
-filter, slice. Pitching: velocity, spin, movement, whiff, expected whiff, CSW, chase. Hitting: exit
-velocity, hard-hit, xBA/xwOBA, chase, in-zone contact. The cards stay as the Leaders-style view.
-Open questions to settle with the owner before building: whether it stays under Analysis or becomes
-a view of Players (`View` in `src/wpbl/stats/axes.ts`), and its URL. A board change touches
-`stats/axes.ts` (`BOARD_CONTROLS`), `stats/Boards.tsx`, `stats/ControlBar.tsx`, `stats/address.ts`.
+Decided with the owner (Dec 12, 2026): each player's season figures become a **Tracked view of the
+Players table** (`View` in `src/wpbl/stats/axes.ts`, beside Standard, Advanced and Win Prob), the way
+Win Prob took RE24 and WPA off Run value's ten-row lists, and the way FanGraphs puts Statcast and
+plate discipline in tabs of its main leaderboard. The Tracked board stays under Analysis for what a
+Players row cannot hold: single events (fastest pitches, hardest-hit and longest balls) and pitch
+types (one row per pitcher and type, Savant's Pitch Arsenals). Its per-player cards come off once
+the view ships. Three pull requests:
+
+- **4a, the store (no UI).** `TRACKED_STATS` gains max exit velocity, xBA and xSLG (hitting) and max
+  velocity, xBA and xSLG against (pitching), each flagged `strip: false` so the player page's strip
+  keeps its eleven. Version 3. The gates stay: at 30 fair balls exit velocity is 0.73 reliable and
+  hard-hit 0.78 (`npm run tracking-reliability`), so 17 batters rank in 2026's regular season. EV and
+  hard-hit against for pitchers are measured by the script and left out: each needs about 70 fair
+  balls for 0.5 (the most any pitcher allowed was 83), and xwOBA against already reads contact
+  quality. Check them again on 2027's sample. Launch angle needs 71 balls for 0.7, more than anyone had.
+- **4b, the view.** Columns: hitting PA, balls in play, EV, max EV, Hard-hit%, xBA, xSLG, xwOBA,
+  Chase%, Z-Contact%; pitching IP, pitches, FB velocity, max velocity, spin, xWhiff%, Zone%, Chase%,
+  xBA, xSLG and xwOBA against. Read from `wpbl_tracked_seasons` by season and slice (about 100 rows).
+  **Qualified follows the sorted column's own gate** (its stored `gate` and `n`), as Savant's
+  leaderboards take a minimum of the stat's own events: the Players PA bar would rank hitters on
+  six balls in play. A cell below its gate prints its figure; only a cell past it is ranked. All
+  seasons and Last 5/10 have no stored rows, so the view is disabled there with a hint. URL:
+  `?board=season&cols=tracked`; `?board=tracked` keeps working.
+- **4c, the board.** The per-player cards come off; the pitch-type picker becomes one table
+  (pitcher, type, count, usage, velocity, spin, both breaks, xWhiff%, Whiff%).
 
 ### 5. Outfield defense (research first)
 
