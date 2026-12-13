@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.362.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: view and filters at the top',
+        full:  "On a phone, the WPBL Stats boards keep every control above the board: the side of the game on its own row, then a View menu (Ranked list, Standard, Advanced and the rest), Sort and Filters. The view switch and the Full table button at the bottom of the board are gone. On a desktop, the column sets are tabs on the table itself, and the season slice, team, position and 2027 roster filters are menus on every board.",
+      },
+    ],
+  },
+  {
     version: '1.361.0',
     date:    '2026-12-12',
     changes: [

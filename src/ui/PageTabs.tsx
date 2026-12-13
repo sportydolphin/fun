@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react'
 import { Box } from '@mui/material'
 import { linkPress, pressable, FOCUS_RING } from './interaction'
 import { TYPE_SCALE } from './card'
+import { TapTip } from './TapTip'
+import { VISUALLY_HIDDEN } from './heading'
 
 // THE ROW THAT PICKS A PAGE WITHIN A TAB: WPBL Stats' boards, MLB Stats' boards, MLB Standings'
 // modes. Moved out of WPBL's StatsView in Oct 2026, when MLB's equivalents were still a centered
@@ -27,6 +29,11 @@ export interface PageTab {
   ariaLabel?: string
   /** A hover tooltip: what the adornment means, where it is a dot. */
   title?: string
+  /** Drawn, in the disabled ink and unpressable, with `hint` saying why on hover, focus and tap, as
+   *  PillGroup does: a tab that comes and goes would move every tab after it (Tracked on a slice the
+   *  radar does not cover). */
+  disabled?: boolean
+  hint?: string
 }
 
 export function PageTabs({ options, value, onChange, mb = 1.25, sub = false }: {
@@ -62,26 +69,33 @@ export function PageTabs({ options, value, onChange, mb = 1.25, sub = false }: {
     }}>
       {options.map(o => {
         const on = o.value === value
-        const press = o.href ? linkPress(o.href, () => onChange(o.value)) : pressable(() => onChange(o.value))
-        return (
+        const off = !!o.disabled && !on
+        // Focusable when off, so a keyboard reaches the hint the way a mouse does on hover.
+        const press = off ? { role: 'button', tabIndex: 0, 'aria-disabled': true }
+          : o.href ? linkPress(o.href, () => onChange(o.value)) : pressable(() => onChange(o.value))
+        const tab = (
           // aria-current on a plain button too: it is the page indicator either way, and it is what
           // the keep-in-view effect above looks for.
           <Box key={o.value} {...press} aria-current={on ? 'page' : undefined} aria-label={o.ariaLabel} title={o.title} sx={{
             ...FOCUS_RING,
-            pb: sub ? 0.75 : 1, mb: '-1px', flexShrink: 0, cursor: 'pointer', userSelect: 'none',
+            pb: sub ? 0.75 : 1, mb: '-1px', flexShrink: 0, cursor: off ? 'not-allowed' : 'pointer', userSelect: 'none',
             whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center',
             textDecoration: 'none',
             borderBottom: '2px solid', borderColor: on ? UNDERLINE : 'transparent',
-            color: on ? 'text.primary' : 'text.secondary',
+            color: on ? 'text.primary' : off ? 'text.disabled' : 'text.secondary',
             // Tightened on a phone so WPBL's five fit 375px without the last one hanging off the edge.
             fontSize: sub ? TYPE_SCALE.body : { xs: TYPE_SCALE.body, sm: TYPE_SCALE.title },
             fontWeight: on ? 800 : 600, transition: 'color 0.15s',
-            '&:hover': { color: 'text.primary' },
+            '&:hover': off ? {} : { color: 'text.primary' },
           }}>
             {o.label}
+            {off && o.hint && <span style={VISUALLY_HIDDEN}>, {o.hint}</span>}
             {o.adornment}
           </Box>
         )
+        return off && o.hint
+          ? <TapTip key={o.value} title={o.hint} sx={{ display: 'flex', cursor: 'not-allowed' }}>{tab}</TapTip>
+          : tab
       })}
     </Box>
   )

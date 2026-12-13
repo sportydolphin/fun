@@ -55,7 +55,7 @@ import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
 import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, useShortStatsPage } from './layout'
 import type { RankMark, Row } from './shared'
-import { BoardFooter, type ExportKind } from './shared'
+import { BoardFooter, ViewTabs, type ExportKind } from './shared'
 import { copyText, downloadCsv, exportFilename, toCsv, toTsv, type ExportCol } from '../../ui/exportTable'
 import { SubViewFallback, StatsSkeleton } from './Skeleton'
 import { StatsSheet, SortBody, FilterBody } from './Sheets'
@@ -967,7 +967,6 @@ export default function WpblStatsView({
   const bestAsc = activeCol.lowerBetter ?? false
   const bestFirst = sortAsc === bestAsc
 
-  const toggleFullTable = () => setFullTable(!fullTable)
 
   // Team LOB, keyed `${gameId}|${teamId}`. It has to come off the game row: the feed sends a
   // per-player `lob` but never fills it in, and summing the players wouldn't give the team
@@ -1334,10 +1333,12 @@ export default function WpblStatsView({
     return how !== 'failed'
   }
 
+  // The desktop table's column sets, on the table's own top edge (the phone's are the View select).
+  const viewTabs = source === 'season' && !isNarrow && hasViews
+    ? <ViewTabs side={side} mode={mode} view={view} trackedOff={trackedOff} switchView={switchView} /> : null
   const boardFooter = (
-    <BoardFooter footText={footText} phoneTable={phoneTable} hasViews={hasViews} side={side} mode={mode} view={view} trackedOff={trackedOff}
-      switchView={switchView} isNarrow={isNarrow} source={source} toggleFullTable={toggleFullTable}
-      fullTable={fullTable} onExport={source === 'season' ? exportBoard : undefined} />
+    <BoardFooter footText={footText} phoneTable={phoneTable} isNarrow={isNarrow}
+      onExport={source === 'season' ? exportBoard : undefined} />
   )
 
   // THE SITE FOOTER STEPS ASIDE FOR THE PHONE'S FULL PLAYER TABLE. The board there is pinned under the bar
@@ -1399,7 +1400,7 @@ export default function WpblStatsView({
       <ControlBar newBoards={newBoards} activeBoard={activeBoard} selectBoard={selectBoard} isAnalysis={isAnalysis}
         analysisBoards={analysisBoards} source={source} isNarrow={isNarrow} stuckMarkRef={stuckMarkRef}
         barRef={barRef} barStuck={barStuck} mode={mode} side={side} pickSide={pickSide} hasViews={hasViews}
-        view={view} trackedOff={trackedOff} switchView={switchView} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
+        view={view} trackedOff={trackedOff} switchView={switchView} listView={listView} setFullTable={setFullTable} canFilter={canFilter} sheetOpen={sheetOpen} setSheetOpen={setSheetOpen}
         activeCol={activeCol} filtersSet={filtersSet} hasPostseason={hasPostseason} controls={controls}
         scope={slice} setScope={pickSlice} teamId={teamId} teamChips={teamChips} filterTeam={filterTeam}
         qualified={qualified} toggleQualified={toggleQualified} pos={posOn} posChoices={posChoices} filterPos={filterPos}
@@ -1434,9 +1435,14 @@ export default function WpblStatsView({
         // lines a board needs and the stored seasons do not carry.
         <SubViewFallback />
       ) : rows.length === 0 ? (
-        <Box sx={{ textAlign: 'center', py: 6, color: 'text.secondary' }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>{qualified ? 'No qualified players' : 'No stats'}</Typography>
-        </Box>
+        <>
+          {/* The view tabs stay over an empty board: they live on the table, and a view with no rows
+              (a slice the radar did not cover) would otherwise leave no way back to Standard. */}
+          {viewTabs}
+          <Box sx={{ textAlign: 'center', py: 6, color: 'text.secondary' }}>
+            <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>{qualified ? 'No qualified players' : 'No stats'}</Typography>
+          </Box>
+        </>
       ) : listView ? (
         // No inner scroller here, unlike the table: a vertical list inside a vertical page is
         // two scrolls under one thumb, and the one your finger lands on is never the one you
@@ -1453,6 +1459,7 @@ export default function WpblStatsView({
           sortAsc={sortAsc} scrollCols={scrollCols} leagueCell={leagueCell} visibleRows={visibleRows} ranks={ranks}
           pickedId={pickedId} pickedRef={pickedRef} pickedTint={pickedTint} clickHeader={clickHeader} scrollX={scrollX}
           tableCapped={tableCapped} listCap={listCap} capped={capped} setExpanded={setExpanded} collapse={collapse}
+          viewTabs={viewTabs}
           boardFooter={boardFooter} />
       )}
 

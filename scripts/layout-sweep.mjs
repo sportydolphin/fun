@@ -263,20 +263,17 @@ const DEFAULT_ROUTES = [
   '/wpbl?search=whitmore', '/wpbl?search=whitmore%202%20hit%20games', '/mlb?search=ohtani',
 ]
 // THE BOARDS --behavior checks, and the filters it changes on each: a string clicks the pressable
-// control with exactly that text, `{ select, value }` picks an option in the select of that label.
+// control with exactly that text, `{ select, value }` picks an option (by value or label) in the select
+// of that label, and `{ tab }` clicks the underline tab of that name (the desktop table's View tabs).
 // Every board here has filters a reader sets and expects to find again; the side tabs (Hitting,
 // Pitching) are in the steps too, since a reload that lands on the wrong side loses the rest with it.
 const BEHAVIOR_BOARDS = [
-  // The scope is a select here: with Situational beside Standard and Advanced (v1.313.0) the 1440 bar
-  // folds Regular, Playoffs and Both into one, as useRowFit does whenever the row is full.
-  { route: '/wpbl/stats?board=players&side=hitting', steps: [{ select: 'Season slice', value: 'postseason' }, { select: 'Team', value: 'LA' }, '✓ Qualified'] },
-  // The teams as chips here: the row measures itself (useRowFit in ControlBar), and with the Position
-  // menu naming positions ("Designated hitter", not "Designated hitters") the chips fit beside it at
-  // 1440 again. If this says there is no control "NY", the row got wider and the teams are a select:
-  // step `{ select: 'Club', value: 'NY' }` instead.
-  { route: '/wpbl/stats?board=players&side=fielding', steps: ['Both', 'NY', { select: 'Position', value: 'SS' }, '✓ Qualified'] },
-  { route: '/wpbl/stats?board=teams', steps: ['Pitching', 'Playoffs', 'Advanced'] },
-  { route: '/wpbl/stats?side=hitting', steps: ['Pitching', 'Both'] },
+  // The slice, the team and the position are selects on every board and at every width since Dec 13,
+  // 2026 (one form per control, docs/CONTROLS_PLAN.md); the view is a tab on the table.
+  { route: '/wpbl/stats?board=players&side=hitting', steps: [{ select: 'Season slice', value: 'postseason' }, { select: 'Team', value: 'LA' }, '✓ Qualified', { tab: 'Advanced' }] },
+  { route: '/wpbl/stats?board=players&side=fielding', steps: [{ select: 'Season slice', value: 'all' }, { select: 'Team', value: 'NY' }, { select: 'Position', value: 'SS' }, '✓ Qualified'] },
+  { route: '/wpbl/stats?board=teams', steps: ['Pitching', { select: 'Season slice', value: 'postseason' }, { tab: 'Advanced' }] },
+  { route: '/wpbl/stats?side=hitting', steps: ['Pitching', { select: 'Season slice', value: 'all' }] },
   { route: '/mlb/stats', steps: ['Pitching', '✓ Qualified', 'Advanced', { select: 'Season', value: '2025' }] },
   { route: '/wpbl/stats?board=charts', steps: ['Pitching', 'Qualified', 'BOS'] },
   { route: '/mlb/fielding', steps: ['SS', 'Both', '✓ Qualified'] },
@@ -1142,7 +1139,7 @@ async function showScheme(page, scheme) {
 function probeControls() {
   const shown = el => el.getBoundingClientRect().width > 0 && !el.closest('[aria-hidden="true"]')
   const name = el => (el.textContent ?? '').trim().replace(/\s+/g, ' ')
-  const pressed = [...document.querySelectorAll('[aria-pressed="true"]')].filter(shown).map(name)
+  const pressed = [...document.querySelectorAll('[aria-pressed="true"], [aria-current="page"]')].filter(shown).map(name)
   const selects = [...document.querySelectorAll('select')].filter(shown)
     .map(s => `${s.getAttribute('aria-label') ?? s.name ?? 'select'}=${s.value}`)
   return [...pressed, ...selects].sort()
@@ -1176,17 +1173,19 @@ async function runBehavior(browser, { route, steps }) {
     const start = await state()
     for (const step of steps) {
       // Matched on the whole text, so "Playoffs" is not the "Playoffs" inside a longer label.
+      const exact = t => new RegExp(`^\\s*${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`)
       const target = typeof step === 'string'
-        ? page.locator('[aria-pressed]').filter({ hasText: new RegExp(`^\\s*${step.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) }).first()
-        : page.locator(`select[aria-label="${step.select}"]`).first()
+        ? page.locator('[aria-pressed]').filter({ hasText: exact(step) }).first()
+        : step.tab ? page.locator('[role="button"]').filter({ hasText: exact(step.tab) }).first()
+          : page.locator(`select[aria-label="${step.select}"]`).first()
       // A board draws its filters once its data lands, which on a cold or slow run is well after
       // the network first goes quiet.
       if (!(await target.waitFor({ state: 'visible', timeout: 15_000 }).then(() => true, () => false))) {
-        lines.push(`  no control "${typeof step === 'string' ? step : step.select}" to change; the board changed, so fix BEHAVIOR_BOARDS`)
+        lines.push(`  no control "${typeof step === 'string' ? step : step.tab ?? step.select}" to change; the board changed, so fix BEHAVIOR_BOARDS`)
         continue
       }
-      if (typeof step === 'string') await target.click()
-      else await target.selectOption(step.value)
+      if (typeof step === 'string' || step.tab) await target.click()
+      else await target.selectOption(step.value).catch(() => target.selectOption({ label: step.value }))
       await settle(page, 400)
     }
     await recordImages(page)

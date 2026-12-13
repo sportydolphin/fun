@@ -18,6 +18,10 @@ const DESKTOP_BOARD_SKELETON = `calc(${TABLE_CAP} * (1.56rem + ${chromePx(8.06)}
 // The header's league row, which a board with no rate on it (Overall) does not draw (SeasonTable).
 // Measured at 15.05px on the 16px root and 18.69px on the desktop's 20px.
 const LEAGUE_ROW = `(0.66rem + ${chromePx(4.5)})`
+// The desktop table's View tabs (ViewTabs) over the Players and Teams tables, on every side but
+// Fielding, which has one view: the strip's top padding, a line of body type, the tab's foot and its
+// 2px underline. Measured at 41px on the desktop's 20px root.
+const VIEW_TABS = `(1.2rem + ${chromePx(12)} + 2px)`
 // The Teams board: one row per team, no "Show all" row, the same head and foot. Four teams until the
 // cache says otherwise.
 const teamsBoardSkeleton = (clubs: number) => `calc(${clubs} * (1.56rem + ${chromePx(8.06)} + 1px)`
@@ -47,6 +51,9 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
   // The Teams board lifts the section's screen-tall floor (useShortStatsPage); so does its skeleton,
   // or the footer would sit a screen down and then jump up when the four rows landed.
   useShortStatsPage(board === 'teams')
+  // Find draws its side in its question card and Umpires has no side, so each has one row on a phone.
+  const side = q.side ?? defaultSide(source, q.mode)
+  const phoneRows = source === 'find' || source === 'umpires' ? 1 : 2
   return (
     <Box sx={{ flexGrow: 1 }}>
       <TabTitle sx={{ ...fullBleedSx, mb: 1 }}>WPBL Stats</TabTitle>
@@ -57,10 +64,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
         <PageTabs options={boardTabOptions(newBoards)} value={board} onChange={() => {}} />
         {analysis && <PageTabs sub options={ANALYSIS_TABS.map(b => ({ value: b.key, label: b.label }))} value={source} onChange={() => {}} />}
       </Box>
-      {/* The controls row: on a phone the bar's 4px top, the 34px pill and its 8px foot; above
-          one, the switch's chrome-scaled height and the row's foot. The table's top border tucks
-          under its last pixel. */}
-      <Skeleton variant="rounded" sx={{ ...fullBleedSx, height: { xs: '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` }, borderRadius: 2 }} />
+      {/* The controls: on a phone the bar's 4px top, two 34px rows 8px apart (the side switch, then
+          the view, sort and filters) and the 8px foot, or one row on the boards with no side switch;
+          above one, the switch's chrome-scaled height and the row's foot. The table's top border
+          tucks under its last pixel. */}
+      <Skeleton variant="rounded" sx={{ ...fullBleedSx, height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` }, borderRadius: 2 }} />
       {source === 'leaders' ? (
         <Box sx={fullBleedSx}>
           <Box>
@@ -75,8 +83,9 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
           ...fullBleedSx, borderRadius: 2, mt: '-1px',
           height: {
             xs: '593px',
-            sm: board === 'teams' ? teamsBoardSkeleton(getCachedWpblTeams()?.length || 4)
-              : (q.side ?? defaultSide(source, q.mode)) === 'overall' ? `calc(${DESKTOP_BOARD_SKELETON} - ${LEAGUE_ROW})` : DESKTOP_BOARD_SKELETON,
+            sm: `calc(${board === 'teams' ? teamsBoardSkeleton(getCachedWpblTeams()?.length || 4)
+              : side === 'overall' ? `${DESKTOP_BOARD_SKELETON} - ${LEAGUE_ROW}` : DESKTOP_BOARD_SKELETON}`
+              + `${(board === 'players' || board === 'teams') && side !== 'fielding' ? ` + ${VIEW_TABS}` : ''})`,
           },
         }} />
       )}

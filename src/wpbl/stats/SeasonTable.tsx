@@ -21,7 +21,7 @@ import { RankText, FADED } from './shared'
 export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSiteFooter, nameW, nameInnerMax,
   teamsNarrow, rows, noun, mode, headProps, activeCol, sortKey, sortAsc, scrollCols, leagueCell, visibleRows, ranks,
   pickedId, pickedRef, pickedTint, clickHeader, scrollX, tableCapped, listCap, capped, setExpanded, collapse,
-  boardFooter }: {
+  viewTabs = null, boardFooter }: {
   listRef: React.RefObject<HTMLDivElement | null>
   pinActive: boolean
   scrollRef: React.RefObject<HTMLDivElement | null>
@@ -57,6 +57,8 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
   capped: boolean
   setExpanded: (expanded: boolean) => void
   collapse: () => void
+  /** The desktop's column sets, drawn on the table's top edge (ViewTabs). */
+  viewTabs?: React.ReactNode
   boardFooter: React.ReactNode
 }) {
   const hasLeague = !!activeCol.rate || scrollCols.some(c => c.rate)
@@ -128,6 +130,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
       // the bleed (hitting Standard) still scrolls inside it.
       ...(!pinActive && { width: 'fit-content', maxWidth: fullBleedStickyCardSx.width }),
     }}>
+      {viewTabs}
       <Box sx={{ position: 'relative' }}>
       {/* On a phone, a capped inner scroll so the column headers stay sticky (top:0) as you
           scroll the rows, which hands its vertical scroll to the page until the board pins
