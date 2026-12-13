@@ -40,10 +40,10 @@ describe('rankTracked', () => {
   })
 
   it('prints an unranked stat for everyone and ranks nobody on it', () => {
-    // Outs above average: 2026's sample does not measure the fielder yet (trackedSeasonRow.ts).
-    const rows = rankTracked({ hitting: new Map(), pitching: new Map(), fielding: fig('oaa', 10, [['a', 2.1, 40], ['b', -1, 30]]) }, 2026, 'regular')
+    // The outfield's catch rates: one season's chances do not measure the fielder (trackedSeasonRow.ts).
+    const rows = rankTracked({ hitting: new Map(), pitching: new Map(), fielding: fig('catchPct', 10, [['a', 0.9, 40], ['b', 0.7, 30]]) }, 2026, 'regular')
     for (const r of rows) expect(r.stats[0]).toMatchObject({ rank: null, pct: null, of: 0, gate: 0 })
-    expect(rows.find(r => r.player_id === 'a')!.stats[0].value).toBe(2.1)
+    expect(rows.find(r => r.player_id === 'a')!.stats[0].value).toBe(0.9)
   })
 
   it('ranks pop time low to high past its five throws', () => {

@@ -198,15 +198,16 @@ from `/hits`), credited to the fielder standing there; outs made minus expected.
 - The catch model (logistic in the speed needed and the hang time, the distance taken from each
   position's average spot since the radar never saw the fielders) fits: Brier 0.13 against 0.25 for
   the base rate, every decile within a few points. 653 chances over 2026, 474 in the regular season.
-- OAA does not yet measure the fielder: split-half r -0.12 at 10 chances or more, 48 the most any
-  outfielder had. So OAA, Catch% and xCatch% print and rank nobody (`ranked: false`). Re-measure on
-  2027 and rank once a season passes 0.5.
+- OAA does not measure the fielder: split-half r -0.12 at 10 chances or more, 48 the most any
+  outfielder had, and a short season will not reach the few hundred chances that would. So OAA is
+  stored (Chances reads its sample) but not shown; Catch% and xCatch% print and rank nobody
+  (`ranked: false`).
 - Pop time counts only a throw in a plate appearance with one attempt at second and that one throw,
   no pickoff beside it and no strikeout on the pitch: 36 of 2026's 143 linked throws. Ranked from
   5 throws (Savant's floor), which 3 catchers reach.
 
-Next: a fielding block on the player page; infield ground balls (exit speed and direction against
-the zone's out rate) if the outfield figures become reliable; catch probability in WAR's range only
+Next: a fielding block on the player page; no infield ground-ball version, since it would share the
+outfield's sample problem; catch probability in WAR's range only
 as its own decision.
 
 ## How to ship each step

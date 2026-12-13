@@ -24,8 +24,8 @@ export interface TrackedStatDef {
    *  only: the strip is a short read of where a player stands, and a max or a second expected rate
    *  beside the ones it has would make it longer without saying anything new. */
   strip: boolean
-  /** False for a figure that prints and sorts but ranks nobody: one whose season sample does not yet
-   *  measure the player (derive/trackedFielding.ts's outs above average). Stored with no rank,
+  /** False for a figure that prints and sorts but ranks nobody: one whose season sample does not
+   *  measure the player (the outfield's catch rates, derive/trackedFielding.ts). Stored with no rank,
    *  percentile or gate, so a reader shows it beside the side's own qualifying bar. */
   ranked?: false
 }
@@ -54,9 +54,11 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play', strip: false },
   // The radar's fielding (derive/trackedFielding.ts). The outfield figures rank nobody: in 2026 a
   // player's odd-numbered chances said nothing about their even-numbered ones (split-half r -0.12 at
-  // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. They
-  // print so a season's catches and their difficulty can be read. Rank them once a season's OAA
-  // passes the 0.5 bar by the split-half method in scripts/check-wpbl-tracking-reliability.ts.
+  // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. A
+  // season of 40-odd games will not grow that much, so this is how they stay. Outs above average is
+  // stored, since the Chances column reads its sample, but never shown: as a signed number it reads
+  // as a verdict on the fielder, and a sortable column of it would crown whoever was luckiest.
+  // Catch% and xCatch% print so a season's catches and their difficulty can be read.
   { key: 'oaa', role: 'fielding', label: 'Outs above average', better: 'high', places: 1, unit: 'outfield chances', strip: false, ranked: false },
   { key: 'catchPct', role: 'fielding', label: 'Catch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
   { key: 'xCatchPct', role: 'fielding', label: 'xCatch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },

@@ -122,7 +122,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
   fielding: {
     standard: ['g', 'inn', 'tc', 'po', 'a', 'e', 'dp', 'fpct', 'der', 'pb', 'sba', 'cs', 'csPct', 'cera'],
     advanced: [],
-    tracked: ['g', 'inn', 'ofChances', 'oaa', 'catchPct', 'xCatchPct', 'popThrows', 'pop', 'exchange'],
+    tracked: ['g', 'inn', 'ofChances', 'catchPct', 'xCatchPct', 'popThrows', 'pop', 'exchange'],
   },
 }
 const VIEW_LABELS: Record<View, string> = { standard: 'Standard', advanced: 'Advanced', relief: 'Relief', situational: 'Situational', winprob: 'Win Prob', tracked: 'Tracked' }
@@ -315,7 +315,7 @@ export function viewFor(side: Side, key: string, current: View): View {
 export const TRACKED_SORTS: Record<'hitting' | 'pitching' | 'fielding', Record<string, boolean>> = {
   hitting: { bip: false, ev: false, maxEv: false, hardHitPct: false, xba: false, xslg: false, xwoba: false, chasePct: true, zContactPct: false },
   pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true },
-  fielding: { ofChances: false, oaa: false, catchPct: false, xCatchPct: false, popThrows: false, pop: true, exchange: true },
+  fielding: { ofChances: false, catchPct: false, xCatchPct: false, popThrows: false, pop: true, exchange: true },
 }
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }
 const DERIVED_SORTS: Record<Side, Record<string, boolean>> = {

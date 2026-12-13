@@ -31,7 +31,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     changes: [
       {
         short: 'Stats: a Tracked view for Fielding',
-        full:  "WPBL Stats Fielding gets a Tracked view from TrackMan. Outfielders: Chances, OAA (outs above average: catches made minus the catches the average outfielder makes, from where each ball landed and how long it hung), Catch% and xCatch%. OAA prints for every outfielder but is unranked, since one season holds too few chances to measure a fielder. Catchers: Throws, Pop and Exch on steals of second, ranked from 5 throws.",
+        full:  "WPBL Stats Fielding gets a Tracked view from TrackMan. Outfielders: Chances, Catch% and xCatch% (the share the average outfielder catches, from where each ball landed and how long it hung), unranked. Catchers: Throws, Pop and Exch on steals of second, ranked from 5 throws.",
       },
     ],
   },

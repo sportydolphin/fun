@@ -146,7 +146,6 @@ const FLD_NAMES: Record<string, string> = {
   inn: 'Innings in the field, at the position filtered to',
   cera: 'Catcher ERA: the ERA of the innings caught',
   ofChances: 'Fly balls and liners tracked by TrackMan landing in this fielder\'s part of the outfield',
-  oaa: 'Outs above average: catches made minus the catches the average outfielder makes, from where each ball landed and how long it hung. Unranked: a season holds too few chances to measure a fielder',
   catchPct: 'Share of outfield chances caught', xCatchPct: 'Share of outfield chances the average outfielder catches',
   popThrows: 'Throws to second on steal attempts timed by TrackMan',
   pop: 'Pop time: seconds from the pitch reaching the glove to the throw reaching second',

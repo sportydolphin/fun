@@ -18,7 +18,7 @@ const count = (v: number | null) => (v == null ? '—' : String(v))
 // draws these. Each column's direction is axes.ts's TRACKED_SORTS, which links need on first load.
 export type TrackedOn = { tracked?: ReadonlyMap<string, TrackedStat> | null }
 export type TrackedSide = 'hitting' | 'pitching' | 'fielding'
-type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'pct' | 'whole' | 'runs' | 'secs' | 'count' }
+type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'pct' | 'whole' | 'secs' | 'count' }
 const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
   hitting: [
     { key: 'bip', stored: 'exit', label: 'BIP', kind: 'count' },
@@ -47,7 +47,6 @@ const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
   // catcher no chances, so each figure sits beside the count it was taken over.
   fielding: [
     { key: 'ofChances', stored: 'oaa', label: 'Chances', kind: 'count' },
-    { key: 'oaa', stored: 'oaa', label: 'OAA', kind: 'runs' },
     { key: 'catchPct', stored: 'catchPct', label: 'Catch%', kind: 'pct' },
     { key: 'xCatchPct', stored: 'xCatchPct', label: 'xCatch%', kind: 'pct' },
     { key: 'popThrows', stored: 'pop', label: 'Throws', kind: 'count' },
@@ -60,12 +59,6 @@ const unitOf = (side: TrackedSide, stored: string) =>
   TRACKED_STATS.find(d => d.role === side && d.key === stored)?.unit ?? ''
 const rankedOn = (side: TrackedSide, stored: string) =>
   TRACKED_STATS.find(d => d.role === side && d.key === stored)?.ranked !== false
-/** One decimal with a true minus, as the board's other signed figures draw it. */
-const signedTenths = (v: number) => {
-  const r = Math.round(v * 10) / 10
-  return r > 0 ? `+${r.toFixed(1)}` : r < 0 ? `\u2212${(-r).toFixed(1)}` : '0.0'
-}
-
 /** The Tracked view's columns for a side: each sample count, then the figures taken over it. Speeds
  *  print in the reader's units and sort in mph, as everywhere else. */
 export function trackedColumns<T extends object>(side: TrackedSide, units: UnitSystem): Col<T>[] {
@@ -84,12 +77,11 @@ export function trackedColumns<T extends object>(side: TrackedSide, units: UnitS
       if (c.kind === 'speed') return fmtSpeed(v, units)
       if (c.kind === 'pct') return fmtPct(v)
       if (c.kind === 'whole') return String(Math.round(v))
-      if (c.kind === 'runs') return signedTenths(v)
       if (c.kind === 'secs') return v.toFixed(2)
       return fmtRate(v)
     }
     const col: Col<T> = { key: c.key, label: c.label, value, display, rate: true, lowerBetter: TRACKED_SORTS[side][c.key], league: false }
-    // A figure that ranks nobody (outs above average, on 2026's sample) qualifies by the side's own
+    // A figure that ranks nobody (the outfield's catch rates) qualifies by the side's own
     // bar, as any other column does: a bar of its own would claim a sample that measures the player.
     if (!rankedOn(side, c.stored)) return col
     return {
