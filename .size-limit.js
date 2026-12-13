@@ -50,7 +50,11 @@ export default [
   // 832 B over in CI with main about 400 B under. The column builder moved out of statColumns.ts into
   // the Stats page's own chunk (stats/trackedColumns.ts), which saved 0.4 kB; what is left is the
   // view's switch option and sort keys in axes.ts, which a link needs on first load, and the changelog entry.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '384 kB' },
+  // Raised to 386 kB on Dec 13, 2026, when the phone's filter chips (v1.364.0) went 1.5 kB over in CI: the
+  // Stats skeleton on first load reserves their row with a real chip, and two changelog entries landed
+  // the same day. The chip moved into src/ui/filterChipBase.tsx, away from FilterChip's tooltip, which
+  // saved 0.3 kB of that.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '386 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).

@@ -10,7 +10,7 @@ import { axesFromQuery } from './address'
 import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, useShortStatsPage } from './layout'
 import { breakoutSx } from '../layoutWidths'
 import { readFullTable } from '../../ui/fullTable'
-import { ActiveFilterChip } from '../../ui/FilterChip'
+import { ActiveFilterChip } from '../../ui/filterChipBase'
 import { getCachedWpblTeams } from '../api'
 
 // The loaded desktop board: two header rows, TABLE_CAP body rows (each with a 1px rule), the
