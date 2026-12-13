@@ -61,9 +61,11 @@ async function readMarker(): Promise<string> {
     if (error || !data?.[0]) throw new Error(`marker read failed: ${error?.message ?? 'no row'}`)
     return data[0].changed_at as string
   }
-  const [r] = await sql<{ changed_at: Date }>('select changed_at from wpbl_tracked_inputs')
+  // As text: pg hands a timestamptz back as a JS Date, which keeps milliseconds, and the marker is
+  // kept to the microsecond. Rounded down, every row would sit just behind the mark it was read at.
+  const [r] = await sql<{ changed_at: string }>('select changed_at::text as changed_at from wpbl_tracked_inputs')
   if (!r) throw new Error('marker read failed: no row')
-  return r.changed_at.toISOString()
+  return r.changed_at
 }
 
 async function readStamp(): Promise<string> {
