@@ -66,8 +66,8 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
   multiSeason?: boolean
 }) {
   // [0] the team chips, [1] the season slice, [2] the side switch's padding, [3] the view switch's
-  // padding, [4] the desktop filters folding into the Filters sheet, [5] the season menu folding into
-  // that sheet too, [6] the view switch becoming a select: the order they give way in.
+  // padding, [4] the view switch becoming a select, [5] the desktop filters folding into the Filters
+  // sheet, [6] the season menu folding into that sheet too: the order they give way in.
   const { rowRef, slotRef, fits } = useRowFit(7, !isNarrow)
   const sidePill = (dense: boolean) => (
     <PillGroup
@@ -236,14 +236,15 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
         {/* Desktop only. A phone's ranked list shows one stat, so there is nothing to switch; its
             full table carries the same switch in the footer, where the bar has no room left. */}
         {source === 'season' && !isNarrow && hasViews && (
-          /* Dense once both selects and the side switch have given way (slot 3), before the filters
-              fold into their sheet (slot 4). */
-          /* A SELECT AS THE VERY LAST STEP (slot 6). Pitching's four views, dense, beside a second
-              season's menu folded away, still came to 882px of controls in the 873 a 960 row keeps
-              free, and the Filters pill wrapped under the pinned bar (CI's --seasons sweep, Dec 5,
-              2026). The views are a choice of one, which a select says as well as a pill. */
-          <Box ref={slotRef(6)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-            {fits[6] ? (
+          /* Dense once both selects and the side switch have given way (slot 3). */
+          /* THEN A SELECT (slot 4), BEFORE THE FILTERS FOLD. It was the very last step from Dec 5,
+              2026, when Pitching's four views, dense, beside a folded season menu, came to 882px of
+              controls in the 873 a 960 row keeps free. With Tracked a sixth view (Dec 12, 2026) the
+              pills alone pushed Team and Qualified into the Filters sheet at 1440, the widest desktop,
+              and the CI behavior sweep could not find them. Those filters are pressed far more than a
+              view is switched, and the views are a choice of one, which a select says as well as a pill. */
+          <Box ref={slotRef(4)} sx={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+            {fits[4] ? (
               <Box ref={slotRef(3)} sx={{ display: 'flex', alignItems: 'center' }}>
                 <PillGroup options={viewOptions(side, mode, trackedOff)} value={view} onChange={v => switchView(v as View)} dense={!fits[3]} />
               </Box>
@@ -294,15 +295,15 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
             behind the bar. They are in the Filters sheet there, which is what they are. */}
         {/* THE YEAR, on every board, since every board sums one: before the season slice, because it
             is the wider cut of the two. Not drawn at all until there is a second year to pick. */}
-        {/* THE VERY LAST TO GIVE WAY (slot 5), and only where the Filters pill is drawn, whose sheet
+        {/* THE VERY LAST TO GIVE WAY (slot 6), and only where the Filters pill is drawn, whose sheet
             lists the seasons too: at 960 on Players, "All seasons" took the row to about 920px of
             controls in 900 with every other slot already compact (Nov 21, 2026). Its compact form is
             an empty box, so the row can measure the room to bring it back. */}
         {/* Folded, the box is `display: contents` and holds nothing, so it is no flex item and adds no
             gap: an empty item would take the row's 8px gap and nudge every control after it. */}
         {!isNarrow && (controls.filters && multiSeason ? (
-          <Box ref={slotRef(5)} sx={{ display: fits[5] ? 'flex' : 'contents', alignItems: 'center', flexShrink: 0 }}>
-            {fits[5] && <SeasonMenu all={controls.allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />}
+          <Box ref={slotRef(6)} sx={{ display: fits[6] ? 'flex' : 'contents', alignItems: 'center', flexShrink: 0 }}>
+            {fits[6] && <SeasonMenu all={controls.allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />}
           </Box>
         ) : <SeasonMenu all={controls.allSeasons} sx={{ flexShrink: 0, alignItems: 'center' }} />)}
         {/* A FIXED SLICE IS A LABEL, in the slot the chips take elsewhere. From Nov 7, 2026 to Dec 7
@@ -338,18 +339,18 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
         )}
 
         {/* Desktop: the filters themselves, no sheet in the way, until even their selects do not
-            fit. Then, as the last thing to give way (slot 4), they fold into the phone's Filters
+            fit. Then, next to last (slot 5), they fold into the phone's Filters
             pill and sheet. The Position menu took the row at 960 to 1031px of controls in 900px
             with every other slot already compact, and the filters wrapped onto a second line
             under the pinned bar (Nov 12, 2026). */}
-        {controls.filters && !isNarrow && !fits[4] && (
-          <Box ref={slotRef(4)} sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        {controls.filters && !isNarrow && !fits[5] && (
+          <Box ref={slotRef(5)} sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
             <SheetTrigger label="Filters" set={filtersSet} open={sheetOpen != null}
               onOpen={() => setSheetOpen('filter')} ariaLabel={`Filters${filtersSet ? ', on' : ''}`} />
           </Box>
         )}
-        {controls.filters && !isNarrow && fits[4] && (
-          <Box ref={slotRef(4)} sx={{ ml: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
+        {controls.filters && !isNarrow && fits[5] && (
+          <Box ref={slotRef(5)} sx={{ ml: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.75 }}>
             {/* CHIPS WHEN THEY FIT, A SELECT WHEN THEY DO NOT, decided by measuring the row. This
                 was a CSS breakpoint (chips from `lg`), sized to the row as it stood; then Overall
                 added a fourth side and the row came to 1315px in a 1260px column, and the teams

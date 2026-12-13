@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSort, inView, orderForView, parseView, trackedOffHint, viewFor, viewOptions, viewsFor } from '../stats/axes'
-import { HIT_COLS, PIT_COLS, trackedColumns, type TrackedOn } from '../statColumns'
+import { TRACKED_SORTS, defaultSort, inView, orderForView, parseView, trackedOffHint, viewFor, viewOptions, viewsFor } from '../stats/axes'
+import { HIT_COLS, PIT_COLS } from '../statColumns'
+import { trackedColumns, type TrackedOn } from '../stats/trackedColumns'
 import type { TrackedStat } from '../derive/trackedSeasonRow'
 
 describe('the season table views', () => {
@@ -63,6 +64,13 @@ describe('the Tracked view', () => {
     expect(inView('hitting', 'standard', 'ev')).toBe(false)
     expect(defaultSort('pitching', 'xwoba')).toEqual({ key: 'xwoba', asc: true })
     expect(viewFor('hitting', 'ev', 'standard')).toBe('tracked')
+  })
+
+  it('gives every column a direction a link can use, and no direction to a column that is not there', () => {
+    for (const side of ['hitting', 'pitching'] as const) {
+      const keys = trackedColumns<TrackedOn>(side, 'imperial').map(c => c.key)
+      expect(Object.keys(TRACKED_SORTS[side]).sort()).toEqual([...keys].sort())
+    }
   })
 
   it('draws the view disabled on every season at once and on a last-games cut', () => {
