@@ -26,6 +26,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.366.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: a Tracked view for Teams',
+        full:  "WPBL Stats Teams gets the Tracked view on Hitting and Pitching: each team's EV, Max EV, Hard-hit%, xBA, xSLG, xwOBA, Chase% and Z-Contact% at the plate, and FB Velo, Max Velo, Spin, xWhiff%, Zone%, Chase% and xBA, xSLG and xwOBA against on the mound.",
+      },
+      {
+        short: 'Search: TrackMan answers',
+        full:  "The WPBL search box answers TrackMan questions: fastest pitch, hardest-hit ball and longest ball, for the league, a team or a player, and exit velocity, hard-hit rate, fastball velocity and spin rate leaders, with a team's or a player's own figure and rank.",
+      },
+    ],
+  },
+  {
     version: '1.365.0',
     date:    '2026-12-13',
     changes: [

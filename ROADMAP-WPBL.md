@@ -885,8 +885,11 @@ them partial and all of them owned by somebody else:
      apart. Next on it, in order: ✅ the play-by-play (Phase 3, v1.346.0), ✅ results by pitch type
      (v1.347.0, Dec 11, 2026: whiff rate, AB, AVG/SLG against and strikeouts per type on a pitcher's
      page, `derive/pitchResults.ts`, the call read from the scorer's letter so TrackMan's missing
-     calls are filled), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then records and
-     search answers.
+     calls are filled), pitch mix by count, pop times (item 6), the umpires' zone (item 7), then ✅ records and
+     search answers (v1.366.0, Dec 13, 2026: `src/wpbl/searchTracking.ts`, fastest pitch, hardest-hit
+     and longest ball from the board's lists, and EV, hard-hit, fastball velocity and spin from the
+     stored seasons; with a Tracked view on the Teams table from team rows in `wpbl_tracked_seasons`).
+     Not yet: "longest home run", which needs each ball's play result read beside its distance.
   6. ✅ **Catcher pop times** (v1.365.0, Dec 13, 2026): the Players table's Fielding Tracked view,
      with throws on steals of second alone (`stealThrows` in `derive/trackedFielding.ts`), each
      credited to the catcher at that play. 36 of 2026's throws qualify; ranked from 5 throws, which

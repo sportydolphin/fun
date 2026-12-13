@@ -17,6 +17,9 @@
  *   npm run tracked-seasons              # compute and write, unless the stored fingerprint matches
  *   npm run tracked-seasons -- --force   # write even so
  *   npm run tracked-seasons -- --dry-run # compute and print, write nothing
+ *   npm run tracked-seasons -- --dry-run --out rows.json
+ *                                        # and save the rows, to check a reader against them before
+ *                                        # the job writes them for every reader
  *
  * Reads with VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY (the app's reads). The fingerprint and the
  * write need SUPABASE_SERVICE_ROLE_KEY (CI) or SUPABASE_DB_URL (by hand).
@@ -30,11 +33,12 @@ import {
 } from '../src/wpbl/api'
 import { fitCatchModel } from '../src/wpbl/derive/trackedFielding'
 import { inSeason, seasonOf, type SeasonScope } from '../src/wpbl/season'
-import { fitExpected, trackedPitches, trackedSeasonRows } from '../src/wpbl/derive/trackedSeason'
+import { fitExpected, trackedPitches, trackedSeasonRows, trackedTeamRows } from '../src/wpbl/derive/trackedSeason'
 import { TRACKED_SEASONS_VERSION, type TrackedSeasonRow } from '../src/wpbl/derive/trackedSeasonRow'
 
 const DRY_RUN = process.argv.includes('--dry-run') || process.env.DRY_RUN === 'true'
 const FORCE = process.argv.includes('--force') || process.env.FORCE === 'true'
+const OUT = process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] ?? null : null
 const SUPABASE_URL = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? ''
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
 const DB_URL = process.env.SUPABASE_DB_URL ?? ''
@@ -189,7 +193,8 @@ async function main() {
       fielded: cut(fielded), throws: cut(throws), catchModel,
     }
     for (const scope of SCOPES) {
-      const built = trackedSeasonRows({ ...base, scope })
+      // The teams' rows from the same inputs, for the Teams table's Tracked view.
+      const built = [...trackedSeasonRows({ ...base, scope }), ...trackedTeamRows({ ...base, scope })]
       for (const r of built) {
         for (const s of r.stats) {
           // JSON cannot carry NaN or Infinity: either would arrive as null and print as a dash.
@@ -200,7 +205,7 @@ async function main() {
       const ranked = (role: string) => built.filter(r => r.role === role && r.stats.some(s => s.rank != null)).length
       const fielders = built.filter(r => r.role === 'fielding').length
       console.log(`${season} ${scope}: ${built.length} rows; ${ranked('hitting')} hitters and ${ranked('pitching')} pitchers ranked on something; `
-        + `${fielders} fielders, ${ranked('fielding')} ranked on pop time`)
+        + `${fielders} fielders, ${ranked('fielding')} ranked on pop time; ${built.filter(r => r.role === 'team_hitting').length} teams`)
     }
   }
   if (rows.length === 0) throw new Error('no rows computed; nothing written')
@@ -212,6 +217,14 @@ async function main() {
     if (hitter) console.log('splits:', JSON.stringify(hitter.splits))
     const fielder = rows.find(r => r.scope === 'regular' && r.role === 'fielding' && r.stats.length >= 3)
     if (fielder) console.log('fielding:', JSON.stringify(fielder.stats))
+    for (const r of rows.filter(r => r.scope === 'regular' && r.role.startsWith('team_'))) {
+      console.log(`${r.role} ${r.player_id}:`, r.stats.map(s => `${s.key}=${Number(s.value.toFixed(3))}/${s.n}`).join(' '))
+    }
+    if (OUT) {
+      const { writeFileSync } = await import('node:fs')
+      writeFileSync(OUT, JSON.stringify(rows))
+      console.log(`rows saved to ${OUT}`)
+    }
     console.log(`\n--dry-run: ${rows.length} rows, nothing written. Stamp ${stamp}.`)
     return
   }

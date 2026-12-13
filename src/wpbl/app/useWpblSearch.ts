@@ -5,6 +5,7 @@ import {
 import { formatGameTime, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill, wpblFullName } from '../constants'
 import type { WpblBoard } from '../searchAnswers'
 import { useEraBasis } from '../EraBasisContext'
+import { useUnits } from '../../UnitsContext'
 import { wpblPortrait, wpblPortraitSet } from '../portraits'
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from '../positions'
 import { useSearchBridgeQuery, useSearchBridgeQuerySeason, useSearchBridgeQueryTyped, updateSearchBridge, setSearchQuery, onFirstSearchFocus, releaseSearchBridge } from '../../mlb/state/SearchBridgeContext'
@@ -96,6 +97,7 @@ const loadSearchLineup = loader(() => import('../searchLineup'))
 const loadSearchMoreAnswers = loader(() => import('../searchMoreAnswers'))
 const loadSearchPitchRates = loader(() => import('../searchPitchRates'))
 const loadSearchRoster = loader(() => import('../searchRoster'))
+const loadSearchTracking = loader(() => import('../searchTracking'))
 const loadSeries = loader(() => import('../derive/series'))
 
 const NO_ROWS: SearchResultRow[] = []
@@ -540,6 +542,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // the first ask, so the column builders and the WAR engine stay out of this chunk. A board is
   // built once per span and per what it had to read, and kept until the data under it changes.
   const { fmtEra, basis: eraBasis } = useEraBasis()
+  const { units } = useUnits()
   const loadBoard = useMemo(() => {
     const boards = new Map<string, Promise<WpblBoard>>()
     return (season: number | null, need: { weights: boolean; plays: boolean }, post = false) => {
@@ -1043,12 +1046,14 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // with the section's own data, loaded on the first ask.
   const resolveMore = useCallback(async (text: string): Promise<AnswerGroup[]> => {
     const ctx = { games, players, teams }
-    const [{ wpblMoreAnswers }, { wpblPitchRateAnswers, parsePitchRateText }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, league] = await Promise.all([
-      loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), leagueAnswers(text)])
-    const [more, pitch, lineup, big, rosters] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
+    const [{ wpblMoreAnswers }, { wpblPitchRateAnswers, parsePitchRateText }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, { wpblTrackingAnswers }, league] = await Promise.all([
+      loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), loadSearchTracking(), leagueAnswers(text)])
+    const [more, pitch, lineup, big, rosters, tracking] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
       wpblLineupAnswers(text, ctx).catch(() => []), wpblBigPlayAnswers(text, ctx).then(withClips).catch(() => []),
-      wpblRosterAnswers(text, ctx).catch(() => [])])
+      wpblRosterAnswers(text, ctx).catch(() => []), wpblTrackingAnswers(text, { ...ctx, units }).catch(() => [])])
     return [
+      // TrackMan's records and averages (searchTracking.ts): whole questions, so first.
+      ...tracking,
       ...(rosters.length ? [{ label: '2027 rosters', icon: 'roster' as const, rows: rosters }] : []),
       ...(big.length ? [{ label: 'Plays', icon: 'game' as const, rows: big }] : []),
       ...(lineup.length ? [{ label: 'Lineup', icon: 'lineup' as const, rows: lineup }] : []),
@@ -1057,7 +1062,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       ...(league.length ? [{ label: 'League', icon: 'league' as const, rows: league }] : []),
       ...more,
     ]
-  }, [games, players, teams, leagueAnswers, withClips])
+  }, [games, players, teams, units, leagueAnswers, withClips])
   // "Sato vs hunters", "Whitmore off Schroder", "Whitmore 2-hit games" (src/league/playerQuestion.ts):
   // the roster with who has hit and who has pitched, from every season's lines, which decides who is
   // the batter in a matchup and which side a player's question is asked on.

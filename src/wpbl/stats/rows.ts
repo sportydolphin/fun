@@ -18,7 +18,7 @@ import { matchesRosterFilter, type RosterFilter, type RosterStatus } from '../of
 import type { Side, Totals, Mode } from './axes'
 import type { Row } from './shared'
 import { FIELD_POSITIONS, type FieldPosition } from '../derive/fielding'
-import type { TrackedRole, TrackedStat } from '../derive/trackedSeasonRow'
+import type { TrackedRowRole, TrackedStat } from '../derive/trackedSeasonRow'
 
 // The ledger's positions each filter covers. DH fields nowhere, so a DH filter reads zero innings,
 // which is the truth about the role.
@@ -58,7 +58,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
    *  cut, whose lines are a few games while the priced season is all of them. */
   valueOn?: boolean
   /** Each player's stored tracked figures by role, for the Tracked view; null off it. */
-  trackedBy?: Record<TrackedRole, Map<string, Map<string, TrackedStat>>> | null
+  trackedBy?: Record<TrackedRowRole, Map<string, Map<string, TrackedStat>>> | null
   batSeasons: ReturnType<typeof aggregateBatting>
   pitSeasons: ReturnType<typeof aggregatePitching>
   teams: WpblTeam[]
@@ -170,9 +170,11 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
           Object.assign(totals, { situ: c, ...situRates(c) })
         }
       }
+      // The Tracked view's figures: the team's own stored row, never its players' added up.
+      const tracked = withTracked(totals, trackedBy?.[side === 'hitting' ? 'team_hitting' : 'team_pitching'] ?? null, team.id)
       return {
         key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
-        totals: withRecord(totals, team.id), qualified: true,
+        totals: withRecord(tracked, team.id), qualified: true,
         onClick: onOpenTeam ? () => onOpenTeam(team) : undefined,
       }
     })
