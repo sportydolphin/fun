@@ -45,7 +45,7 @@ import { printedRanks } from '../../ui/leaders'
 import { ActiveFilterChip } from '../../ui/FilterChip'
 import { parsePositionFilter, positionFilterDef, positionOnSide, positionOptions, type PositionFilter } from '../../league/positionFilter'
 import type { Side, BallSide, Totals, Source, Mode, Group, View } from './axes'
-import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, viewFor, defaultSort, trackedOffHint } from './axes'
+import { axesOf, viewHead, viewsFor, sideOn, controlsOn, SLICE_LABEL, defaultSide, inView, orderForView, phoneOrder, viewFor, defaultSort, trackedOffHint } from './axes'
 import { FLD_COLS, FLD_TEAM_COLS, withEraBasis, statNames, cellText, CONTEXT_KEYS, OVERALL_PARTS, TEAM_RECORD_COLS, TEAM_RECORD_KEYS } from './columns'
 import { teamDoublePlays } from '../derive/fielding'
 import { playCountsBy, withPlayCounts } from '../derive/playCounts'
@@ -751,12 +751,13 @@ export default function WpblStatsView({
   const nameW = teamsNarrow ? TEAM_NAME_W : NAME_W
   const nameInnerMax = teamsNarrow ? TEAM_NAME_INNER_MAX : NAME_INNER_MAX
   // The record first in both views; `orderForView` would file keys it does not know under Standard's end.
+  const tableView = mode === 'teams' && !viewsFor(side, 'teams').includes(view) ? 'standard' : view
   const viewCols = mode === 'teams'
     // A team's pitching W and L are its record again, so W-L stands for them.
-    ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, viewsFor(side, 'teams').includes(view) ? view : 'standard', sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
+    ? [...cols.filter(c => TEAM_RECORD_KEYS.has(c.key)), ...orderForView(side, tableView, sideCols).filter(c => side !== 'pitching' || (c.key !== 'w' && c.key !== 'l'))]
     : orderForView(side, view, cols)
   const hasViews = viewsFor(side, mode).length > 1
-  const scrollCols = pinActive ? viewCols.filter(c => c.key !== activeCol.key) : viewCols
+  const scrollCols = pinActive ? phoneOrder(side, tableView, viewCols).filter(c => c.key !== activeCol.key) : viewCols
 
   // Flipping sides re-sorts on that side's headline stat. Safe to do even while the tracked
   // boards are showing: it leaves the table sorted sensibly for when the reader switches back.

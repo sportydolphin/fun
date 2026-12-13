@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TRACKED_SORTS, defaultSort, inView, orderForView, parseView, trackedOffHint, viewFor, viewOptions, viewsFor } from '../stats/axes'
+import { TRACKED_SORTS, defaultSort, inView, orderForView, parseView, phoneOrder, trackedOffHint, viewFor, viewOptions, viewsFor } from '../stats/axes'
 import { HIT_COLS, PIT_COLS } from '../statColumns'
 import { trackedColumns, type TrackedOn } from '../stats/trackedColumns'
 import type { TrackedStat } from '../derive/trackedSeasonRow'
@@ -21,6 +21,18 @@ describe('the season table views', () => {
       ['pa', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'])
     expect(viewFor('hitting', 'clutch', 'standard')).toBe('winprob')
     expect(inView('pitching', 'standard', 're24')).toBe(false)
+  })
+
+  it('moves G and AB to the end of Hitting Standard on a phone, and nothing else anywhere', () => {
+    const standard = orderForView('hitting', 'standard', HIT_COLS)
+    const phone = phoneOrder('hitting', 'standard', standard).map(c => c.key)
+    expect(phone.slice(0, 3)).toEqual(['pa', 'r', 'h'])
+    expect(phone.slice(-2)).toEqual(['g', 'ab'])
+    expect(phone.length).toBe(standard.length)
+    const advanced = orderForView('hitting', 'advanced', HIT_COLS)
+    expect(phoneOrder('hitting', 'advanced', advanced)).toEqual(advanced)
+    const pitching = orderForView('pitching', 'standard', PIT_COLS)
+    expect(phoneOrder('pitching', 'standard', pitching)).toEqual(pitching)
   })
 
   it('opens the view that holds the sort, keeping the current one when it does', () => {

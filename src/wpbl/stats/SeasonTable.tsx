@@ -12,7 +12,7 @@ import { typePx } from '../../ui/scale'
 import { HEAD_LABEL_SX, HEAD_LEAGUE_SX, HEAD_LEAGUE_TINT } from '../../ui/statsTableHead'
 import type { Totals, Mode } from './axes'
 import { cellText } from './columns'
-import { PINNED_CHROME, BOARD_TOP, BOARD_TAIL_PX, BOARD_TAIL_BARE_PX, MIN_BOARD_PX, fullBleedStickyCardSx, SEAM_COVER, FROZEN_EDGE, RANK_W, HEAD_FOCUS } from './layout'
+import { PINNED_CHROME, BOARD_TOP, BOARD_TAIL_PX, BOARD_TAIL_BARE_PX, MIN_BOARD_PX, fullBleedStickyCardSx, phoneBoardSx, SEAM_COVER, FROZEN_EDGE, RANK_W, NAME_GAP, NAME_PAD_LEFT, HEAD_FOCUS } from './layout'
 import type { RankMark, Row } from './shared'
 import { RankText, FADED } from './shared'
 
@@ -72,22 +72,31 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
     fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4),
     color: 'text.disabled', py: 0.75, px: 0.5, whiteSpace: 'nowrap' as const, userSelect: 'none' as const,
   }
+  // ON A PHONE, ROW RULES ONLY. The two frozen columns drew a vertical rule each, and with a rule
+  // under every row the board read as a grid of boxes (Dec 13, 2026). The sorted column's tint
+  // already marks where the frozen part ends, and FROZEN_EDGE's shadow does once it scrolls. Above a
+  // phone there is no sorted column frozen, and the name's rule is the only edge the frozen column has.
+  const frozenRule = pinActive ? {} : { borderRight: '1px solid', borderColor: 'divider' }
+  const seamCover = pinActive ? { ...SEAM_COVER, borderRight: 0 } : SEAM_COVER
+  // On a phone the columns size to their figures: 2.875rem held a two-digit count in a box twice
+  // its width, and that slack, across the row, was a column pushed off the screen.
+  const colMin = pinActive ? '2.25rem' : '2.875rem'
   // The body cells, shared by every player row.
   const nameCellSx = {
     position: 'sticky', left: 0, zIndex: 2, bgcolor: 'background.paper',
-    textAlign: 'left', fontWeight: 400, py: 0.5, px: 1,
+    textAlign: 'left', fontWeight: 400, py: 0.5, px: 1, pl: pinActive ? NAME_PAD_LEFT.phone : NAME_PAD_LEFT.wide,
     width: pinActive ? nameW : undefined, minWidth: nameW, maxWidth: pinActive ? nameW : undefined,
-    borderTop: '1px solid', borderRight: '1px solid', borderColor: 'divider',
+    borderTop: '1px solid', borderColor: 'divider', ...frozenRule,
     touchAction: pinActive ? 'pan-y' : undefined,
   } as const
   const pinnedCellSx = {
     position: 'sticky', left: nameW, zIndex: 3, touchAction: 'pan-y',
     textAlign: 'center', py: 0.5, px: 0.5,
-    borderTop: '1px solid', borderRight: '1px solid', borderColor: 'divider',
+    borderTop: '1px solid', borderColor: 'divider', ...frozenRule,
     fontSize: TYPE_SCALE.body, fontWeight: 800, color: 'var(--wpbl-accent-fg)',
     backgroundColor: 'background.paper',
     backgroundImage: `linear-gradient(${WPBL_ACCENT}12, ${WPBL_ACCENT}12)`,
-    '&::before': SEAM_COVER,
+    '&::before': seamCover,
     '&::after': scrollX.atStart ? undefined : FROZEN_EDGE,
     whiteSpace: 'nowrap',
   } as const
@@ -124,6 +133,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
       scrollMarginTop: BOARD_TOP,
       border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, overflow: 'hidden',
       ...fullBleedStickyCardSx,
+      ...(pinActive && phoneBoardSx),
       // ABOVE A PHONE, AS WIDE AS ITS COLUMNS, left-aligned under the board tabs. Stretched to the
       // bleed, Overall's eleven columns spread over 1540px with a 410px name column, and the numbers
       // sat a hand's width from the names they belonged to (Nov 7, 2026 audit). A table wider than
@@ -188,7 +198,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
               {/* TWO ROWS, the labels and then the league (src/ui/statsTableHead.ts). On a phone
                   the count follows "League avg" to the right, since a lone left-aligned line over
                   a right-aligned one read as a mistake in a cell that narrow. */}
-              <Box component="th" data-swipe-handle="" sx={{ ...thBase, ...HEAD_LABEL_SX, textTransform: 'uppercase', left: 0, zIndex: 4, textAlign: pinActive ? 'right' : 'left', width: pinActive ? nameW : undefined, minWidth: nameW, maxWidth: pinActive ? nameW : undefined, borderRight: '1px solid', borderColor: 'divider', px: 1, touchAction: pinActive ? 'pan-y' : undefined }}>
+              <Box component="th" data-swipe-handle="" sx={{ ...thBase, ...HEAD_LABEL_SX, textTransform: 'uppercase', left: 0, zIndex: 4, textAlign: pinActive ? 'right' : 'left', width: pinActive ? nameW : undefined, minWidth: nameW, maxWidth: pinActive ? nameW : undefined, ...frozenRule, px: 1, touchAction: pinActive ? 'pan-y' : undefined }}>
                 {/* On a phone the count lives here, since the board's footer gave up its line
                     of words for the height; see boardFooter. */}
                 {pinActive ? `${rows.length} ${noun}` : mode === 'teams' ? 'Team' : 'Player'}
@@ -197,11 +207,11 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                 <Box component="th" data-swipe-handle="" {...headProps(activeCol)} sx={{
                   ...HEAD_FOCUS,
                   ...thBase, ...HEAD_LABEL_SX, position: 'sticky', left: nameW, zIndex: 5, touchAction: 'pan-y',
-                  textAlign: 'center', cursor: 'pointer', minWidth: '3.125rem', px: 0.5,
+                  textAlign: 'center', cursor: 'pointer', minWidth: '2.75rem', px: 0.5,
                   color: 'var(--wpbl-accent-fg)',
                   backgroundImage: `linear-gradient(${WPBL_ACCENT}24, ${WPBL_ACCENT}24)`,
-                  borderRight: '1px solid', borderColor: 'divider',
-                  '&::before': SEAM_COVER,
+                  ...frozenRule,
+                  '&::before': seamCover,
                   '&::after': scrollX.atStart ? undefined : FROZEN_EDGE,
                 }}>
                   <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.2 }}>
@@ -216,7 +226,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                   <Box component="th" key={c.key} {...headProps(c)}
                     data-active={active ? 'true' : undefined}
                     sx={{
-                      ...thBase, ...HEAD_LABEL_SX, ...HEAD_FOCUS, textAlign: 'center', cursor: 'pointer', minWidth: '2.875rem',
+                      ...thBase, ...HEAD_LABEL_SX, ...HEAD_FOCUS, textAlign: 'center', cursor: 'pointer', minWidth: colMin,
                       color: active ? 'var(--wpbl-accent-fg)' : 'text.disabled',
                       // The sorted column's tint rides on backgroundImage over the opaque
                       // paper thBase already sets. As a bgcolor it would REPLACE that paper
@@ -243,14 +253,14 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
               <Box component="th" data-swipe-handle="" sx={{
                 ...thBase, ...HEAD_LEAGUE_SX, left: 0, zIndex: 4, textAlign: 'right', px: 1,
                 backgroundImage: HEAD_LEAGUE_TINT,
-                borderRight: '1px solid', borderColor: 'divider', touchAction: pinActive ? 'pan-y' : undefined,
+                ...frozenRule, touchAction: pinActive ? 'pan-y' : undefined,
               }}><span data-league-head="">League avg</span></Box>
               {pinActive && (
                 <Box component="th" data-swipe-handle="" sx={{
                   ...thBase, ...HEAD_LEAGUE_SX, left: nameW, zIndex: 5, touchAction: 'pan-y', textAlign: 'center', px: 0.5,
                   backgroundImage: `linear-gradient(${WPBL_ACCENT}24, ${WPBL_ACCENT}24), ${HEAD_LEAGUE_TINT}`,
-                  borderRight: '1px solid', borderColor: 'divider',
-                  '&::before': SEAM_COVER,
+                  ...frozenRule,
+                  '&::before': seamCover,
                   '&::after': scrollX.atStart ? undefined : FROZEN_EDGE,
                 }}><span data-league-head="">{leagueCell(activeCol)}</span></Box>
               )}
@@ -296,7 +306,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                     },
                   }}>
                   <Box component="th" data-swipe-handle="" sx={nameCellSx}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, opacity: faded ? FADED : undefined }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: NAME_GAP, opacity: faded ? FADED : undefined }}>
                       {/* Four rows, already in sorted order, with the sorted column
                           arrowed in the header: the rank digit restates all of that and
                           costs 24px that a nickname needs to render whole.

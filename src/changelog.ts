@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.363.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Stats: more columns on a phone',
+        full:  "On a phone, the WPBL Stats Players and Teams tables run edge to edge, with narrower stat columns and row rules only, so about five columns show beside the sorted one instead of three. Hitting's Standard view leads with PA, R and H there, with G and AB at the end. Names get a little more room and shorten less often.",
+      },
+    ],
+  },
+  {
     version: '1.362.0',
     date:    '2026-12-13',
     changes: [

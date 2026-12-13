@@ -7,7 +7,9 @@ import { LeadersBoardSkeleton } from '../LeadersBoard'
 import { defaultSide } from './axes'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES, boardTabOptions } from './boardTabs'
 import { axesFromQuery } from './address'
-import { fullBleedSx, fullBleedStickySx, useShortStatsPage } from './layout'
+import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, useShortStatsPage } from './layout'
+import { breakoutSx } from '../layoutWidths'
+import { readFullTable } from '../../ui/fullTable'
 import { getCachedWpblTeams } from '../api'
 
 // The loaded desktop board: two header rows, TABLE_CAP body rows (each with a 1px rule), the
@@ -54,6 +56,10 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
   // Find draws its side in its question card and Umpires has no side, so each has one row on a phone.
   const side = q.side ?? defaultSide(source, q.mode)
   const phoneRows = source === 'find' || source === 'umpires' ? 1 : 2
+  // A phone draws the Players or Teams grid edge to edge (phoneBoardSx) when the reader chose it over
+  // the ranked list, which keeps the gutter.
+  const phoneGrid = source === 'season' && readFullTable()
+  const phoneBleed = breakoutSx(PHONE_BOARD_W)
   return (
     <Box sx={{ flexGrow: 1 }}>
       <TabTitle sx={{ ...fullBleedSx, mb: 1 }}>WPBL Stats</TabTitle>
@@ -81,6 +87,12 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
         // type plus chrome, so the box tracks the reader's text size: measured at two text scales.
         <Skeleton variant="rounded" sx={{
           ...fullBleedSx, borderRadius: 2, mt: '-1px',
+          ...(phoneGrid && {
+            width: { xs: phoneBleed.width, sm: fullBleedSx.width },
+            marginLeft: { xs: phoneBleed.marginLeft, sm: fullBleedSx.marginLeft },
+            marginRight: { xs: phoneBleed.marginRight, sm: fullBleedSx.marginRight },
+            borderRadius: { xs: 0, sm: 2 },
+          }),
           height: {
             xs: '593px',
             sm: `calc(${board === 'teams' ? teamsBoardSkeleton(getCachedWpblTeams()?.length || 4)
