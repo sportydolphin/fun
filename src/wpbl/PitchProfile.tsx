@@ -6,10 +6,12 @@ import { aggregatePitchCodes, pitchQualifiers, fmtPct, type PitchCounts } from '
 import type { PitchProfile } from '../league/pitches'
 import { BLOCK_GAP, CARD_TYPE } from '../ui/playerCard'
 import { wpblQualifiers } from './stats'
-import { SectionHead, SECTION_CAPTION_SX, useRankInk } from './cardParts'
+import { SectionHead, SECTION_CAPTION_SX } from './cardParts'
 import { inSeason, gamesInSeason, type SeasonScope } from './season'
 import type { WpblGame, WpblPitchPlay, WpblPlayer, WpblTeam } from './types'
 import { TYPE_SCALE } from '../ui/card'
+import { percentileTone } from './player/percentileTone'
+import { textTone } from '../lib/contrast'
 
 // The pitch profile on a player page: what the league's pitch-by-pitch log says about how this
 // player pitched, or how this player hit. One component, two sides.
@@ -33,8 +35,10 @@ import { TYPE_SCALE } from '../ui/card'
 // of their own; they are the Plate discipline table now, in the same cells as every other rate on
 // the card, and this file reads the pitches for both (usePitchProfiles).
 //
-// ONE MEANING PER COLOR. A row notably better than the league is the section's own blue, worse is
-// amber, and an outcome with no better direction (a foul, a ball in play) is never colored at all.
+// ONE MEANING PER COLOR. A row notably better than the league is the percentile panel's red, worse
+// is its blue (percentileTone.ts), and an outcome with no better direction (a foul, a ball in play)
+// is never colored at all. It was the site blue for better and amber for worse until Dec 13, 2026,
+// which a few inches under the panel said the opposite of it.
 // An early version lit a hitter's high whiff rate green, which read as an achievement.
 //
 // NOTHING HERE USES THE TEAM'S COLOR, because "better" cannot depend on which team you play
@@ -49,7 +53,7 @@ type Better = 'high' | 'low' | null
 const MIX: { key: keyof PitchCounts; label: string; swung: boolean; batting: Better; pitching: Better }[] = [
   { key: 'ball', label: 'Ball', swung: false, batting: 'high', pitching: 'low' },
   { key: 'called', label: 'Called strike', swung: false, batting: 'low', pitching: 'high' },
-  { key: 'swinging', label: 'Whiff', swung: true, batting: 'low', pitching: 'high' },
+  { key: 'swinging', label: 'Swinging strike', swung: true, batting: 'low', pitching: 'high' },
   { key: 'foul', label: 'Foul', swung: true, batting: null, pitching: null },
   { key: 'inplay', label: 'In play', swung: true, batting: null, pitching: null },
 ]
@@ -58,9 +62,6 @@ const MIX: { key: keyof PitchCounts; label: string; swung: boolean; batting: Bet
  *  difference stops being rounding and one short season's sample. */
 const NOTABLE_POINTS = 0.03
 
-/** Worse than the league: amber, the one warning color this section uses, in the shade that
- *  clears contrast on each theme (the light one is text on white). */
-const amberFor = (dark: boolean) => (dark ? '#f59e0b' : '#b45309')
 
 type Verdict = 'good' | 'bad' | null
 function verdict(v: number | null, league: number | null, better: Better, threshold: number): Verdict {
@@ -68,25 +69,32 @@ function verdict(v: number | null, league: number | null, better: Better, thresh
   return (v > league) === (better === 'high') ? 'good' : 'bad'
 }
 
+/** The smallest half-width of the scale, in points of share. Without it a player within a point of
+ *  the league on every row would draw full-length bars, and the block would shout about nothing. */
+const MIN_SPAN = 0.08
+
 /**
- * The pitch outcomes as DOT ROWS against the league: one row per outcome, the player a dot and the
- * league a tick on the same line.
+ * The pitch outcomes as BARS FROM THE LEAGUE: one row per outcome, the center line the league's
+ * share, a bar growing right when the player's share is above it and left when below, the share
+ * itself at the end of the row. One scale for every row, set by the widest gap, so a bar's length
+ * means the same thing as its neighbor's.
  *
- * NOT A PAIR OF STACKED BARS, which is what this replaced. Two stacked bars only share their left
- * end, so every segment after the first starts somewhere different on each and cannot be compared
- * by eye, and six shades needed a legend to decode. Here every comparison is made in place, on one
- * axis, with the label on the row.
+ * NOT DOTS ON A LINE, which this replaced on Dec 13, 2026 (owner's pick): the player's dot and the
+ * league's tick sat a few pixels apart on most rows, so how far from the league, the one thing the
+ * block is for, was the hardest thing to see. Before the dots it was a pair of stacked bars, whose
+ * segments after the first start somewhere different on each and cannot be compared by eye.
+ * Red and blue are told apart by every common color-vision deficiency, and the label says it too.
  */
-function MixRows({ me, league, side, better, amber }: {
-  me: PitchCounts; league: PitchCounts; side: Side; better: string; amber: string
+function MixRows({ me, league, side, better, worse, neutral, text }: {
+  me: PitchCounts; league: PitchCounts; side: Side; better: string; worse: string; neutral: string
+  /** The two colors as text shades: the dark theme's red is a fill at 3:1, not text at 4.5:1. */
+  text: { better: string; worse: string }
 }) {
   // Shares of EVERY pitch, hit-by-pitch included, so a row reads the same as the Pitches board.
   const total = (c: PitchCounts) => c.ball + c.called + c.hbp + c.swinging + c.foul + c.inplay
   const tMe = total(me), tLg = total(league)
   if (tMe === 0 || tLg === 0) return null
-  // One scale for every row, set by the largest share on either side, so a row's position means
-  // the same thing as its neighbor's. A little headroom keeps the biggest dot off the track's end.
-  const max = Math.max(...MIX.flatMap(m => [me[m.key] / tMe, league[m.key] / tLg])) * 1.1
+  const span = Math.max(MIN_SPAN, ...MIX.map(m => Math.abs(me[m.key] / tMe - league[m.key] / tLg)))
   const group = (swung: boolean) => (
     <Box sx={{ minWidth: 0 }}>
       <Typography sx={{ ...CARD_TYPE.column, color: 'text.disabled', mb: 0.25 }}>
@@ -95,26 +103,25 @@ function MixRows({ me, league, side, better, amber }: {
       {MIX.filter(m => m.swung === swung).map(m => {
         const v = me[m.key] / tMe, lg = league[m.key] / tLg
         const call = verdict(v, lg, m[side], NOTABLE_POINTS)
-        const ink = call === 'good' ? better : call === 'bad' ? amber : null
+        const fill = call === 'good' ? better : call === 'bad' ? worse : neutral
+        const textInk = call === 'good' ? text.better : call === 'bad' ? text.worse : null
+        const d = v - lg
+        const w = (Math.abs(d) / span) * 50
+        const gap = Math.round(Math.abs(d) * 100)
         return (
           <Box key={m.key} role="img"
-            aria-label={`${m.label}: ${fmtPct(v, 0)}, league ${fmtPct(lg, 0)}${call === 'good' ? ', better than the league' : call === 'bad' ? ', worse than the league' : ''}`}
-            sx={{ display: 'grid', gridTemplateColumns: '5.5rem minmax(0, 1fr) 2.25rem', alignItems: 'center', columnGap: 1, height: '1.35rem' }}>
+            aria-label={`${m.label}: ${fmtPct(v, 0)}, league ${fmtPct(lg, 0)}${gap ? `, ${gap} ${gap === 1 ? 'point' : 'points'} ${d > 0 ? 'above' : 'below'}` : ''}${call === 'good' ? ', better than the league' : call === 'bad' ? ', worse than the league' : ''}`}
+            sx={{ display: 'grid', gridTemplateColumns: '6.75rem minmax(0, 1fr) 2.25rem', alignItems: 'center', columnGap: 1, height: '1.5rem' }}>
             <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', whiteSpace: 'nowrap' }}>{m.label}</Typography>
-            <Box sx={{ position: 'relative', height: '2px', bgcolor: 'divider' }}>
-              {/* The league, as a tick the dot can sit on. */}
-              <Box sx={{ position: 'absolute', top: '50%', left: `${(lg / max) * 100}%`, width: '2px', height: 12, bgcolor: 'text.disabled', transform: 'translate(-50%, -50%)' }} />
-              {/* Worse than the league is a RING, not only a color, so the verdict survives a
-                  reader who cannot tell amber from the team's green. */}
+            <Box sx={{ position: 'relative', height: 14 }}>
+              {/* The league: the line every bar starts from. */}
+              <Box sx={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: '1px', bgcolor: 'text.secondary' }} />
               <Box sx={{
-                position: 'absolute', top: '50%', left: `${(v / max) * 100}%`, width: 10, height: 10, borderRadius: '50%',
-                transform: 'translate(-50%, -50%)', boxSizing: 'border-box',
-                ...(call === 'bad'
-                  ? { border: `2px solid ${amber}`, bgcolor: 'background.paper' }
-                  : { bgcolor: ink ?? 'text.secondary' }),
+                position: 'absolute', top: 2, height: 10, borderRadius: '2px', bgcolor: fill,
+                left: d < 0 ? `${50 - w}%` : '50%', width: `${w}%`,
               }} />
             </Box>
-            <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: ink ?? 'text.primary' }}>
+            <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: textInk ?? 'text.primary' }}>
               {fmtPct(v, 0)}
             </Typography>
           </Box>
@@ -206,9 +213,11 @@ export default function PitchProfileBlock({ side, profile, legend = true, anchor
   legend?: boolean
 }) {
   const dark = useDark()
-  const amber = amberFor(dark)
-  // Better than the league: the section's own blue, the same for every team.
-  const better = useRankInk()
+  // The panel's two ends, the same for every team.
+  const better = percentileTone(100, dark).fill
+  const worse = percentileTone(0, dark).fill
+  const neutral = percentileTone(50, dark).fill
+  const text = { better: textTone(better, dark), worse: textTone(worse, dark) }
   if (!profile) return null
   const { me, league } = profile
   const outs = me.groundOuts + me.airOuts
@@ -219,12 +228,12 @@ export default function PitchProfileBlock({ side, profile, legend = true, anchor
   return (
     <Box sx={{ mt: BLOCK_GAP }}>
       <SectionHead title="Pitch mix" part={anchored ? 'pitches' : undefined} caption={coverage} />
-      <MixRows me={me.counts} league={league.counts} side={side} better={better} amber={amber} />
+      <MixRows me={me.counts} league={league.counts} side={side} better={better} worse={worse} neutral={neutral} text={text} />
       {legend && (
         <Typography sx={{ mt: 0.5, fontSize: TYPE_SCALE.caption, color: 'text.disabled' }}>
-          Share of pitches {side === 'pitching' ? 'thrown' : 'seen'} · Tick: league ·{' '}
-          <Box component="span" sx={{ color: better, fontWeight: 700 }}>Blue</Box>: better ·{' '}
-          <Box component="span" sx={{ color: amber, fontWeight: 700 }}>Amber</Box>: worse
+          Share of pitches {side === 'pitching' ? 'thrown' : 'seen'} · Center: league ·{' '}
+          <Box component="span" sx={{ color: text.better, fontWeight: 700 }}>Red</Box>: better ·{' '}
+          <Box component="span" sx={{ color: text.worse, fontWeight: 700 }}>Blue</Box>: worse
         </Typography>
       )}
       {/* OUTS IN PLAY, AND IT SAYS SO. A hit in the play text reads "singled to center field"

@@ -91,8 +91,8 @@ const PARTS_SX = {
   columnGap: 4, rowGap: 2, alignItems: 'start',
 } as const
 
-export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays, explorerHref }: {
-  rows: (WpblPitchLoc & { estimated?: boolean })[]; accent: string; gamesPitched?: number; throws?: string | null
+export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerHref }: {
+  rows: (WpblPitchLoc & { estimated?: boolean })[]; gamesPitched?: number; throws?: string | null
   /** This pitcher in /wpbl/pitches, where the same pitches filter by count, result and hand. Absent
    *  until the roster is in, since the address needs the canonical slug. */
   explorerHref?: string
@@ -179,7 +179,6 @@ export function PitchLocationCard({ rows, accent, gamesPitched, throws, plays, e
     <AccentPanel
       label="Pitch locations"
       summary={summary}
-      accent={accent}
       defaultOpen={complete}
       sx={{ mb: 2 }}
     >

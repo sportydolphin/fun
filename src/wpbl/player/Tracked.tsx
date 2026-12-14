@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Skeleton, Typography } from '@mui/material'
-import { fmtRate } from '../stats'
+import { Box, Skeleton, Typography, alpha } from '@mui/material'
+import { fmtRate, scaleToBasis, type EraBasis } from '../stats'
+import { useEraBasis } from '../EraBasisContext'
+import { useDark } from '../../ui/useDark'
+import { percentileTone } from './percentileTone'
+import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
 import { InfoDot } from '../../ui/InfoDot'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
@@ -13,8 +17,8 @@ import {
   TRACKED_STATS, type TrackedSeasonRow, type TrackedRole, type TrackedSplit, type TrackedStat, type TrackedStatDef,
 } from '../derive/trackedSeasonRow'
 
-// The player page's two Tracked blocks: where each tracked figure stands in the league, and a
-// hitter's season by the group of the pitch. Both read one stored row (wpbl_tracked_seasons), never
+// The player page's two Tracked blocks: the percentile panel, where each ranked tracked stat stands
+// in the league, and a hitter's season by the group of the pitch. Both read one stored row (wpbl_tracked_seasons), never
 // the season's pitches.
 
 /**
@@ -41,10 +45,12 @@ export function useTrackedSeason(playerId: string, season: number | null, scope:
   }
 }
 
-const fmtFigure = (def: TrackedStatDef, v: number): string => {
+const fmtFigure = (def: TrackedStatDef, v: number, basis: EraBasis): string => {
   if (def.percent) return `${(v * 100).toFixed(def.places)}%`
-  if (def.key === 'xwoba') return fmtRate(v)
-  return v.toLocaleString('en-US', { minimumFractionDigits: def.places, maximumFractionDigits: def.places })
+  if (def.eraBasis) return (scaleToBasis(v, basis) ?? v).toFixed(def.places)
+  if (def.places === 3) return fmtRate(v)
+  const text = v.toLocaleString('en-US', { minimumFractionDigits: def.places, maximumFractionDigits: def.places })
+  return def.signed && v > 0 ? `+${text}` : text
 }
 
 const ordinal = (n: number): string => {
@@ -53,61 +59,170 @@ const ordinal = (n: number): string => {
   return `${n}${suffix}`
 }
 
-const LABEL_W = '8.5rem'
-const VALUE_W = '3.75rem'
-const PCT_W = '2.5rem'
+const defFor = (role: TrackedRole, key: string): TrackedStatDef => {
+  const def = TRACKED_STATS.find(d => d.role === role && d.key === key)
+  if (!def) throw new Error(`No tracked stat ${role}:${key}`)
+  return def
+}
 
-/** One stat: its label, the figure, then the percentile bar, or the sample against the board's
- *  minimum where the player is short of it. The same four columns as RankProgress. */
-function TrackedLine({ def, stat, color, loading }: { def: TrackedStatDef; stat: TrackedStat | null; color: string; loading: boolean }) {
-  const pct = stat?.pct
+/** The sample's unit in the panel's words. The stored ones are the Tracked board's, and three of
+ *  them are its own jargon: "located" and "graded" pitches are, to a reader, pitches the radar
+ *  caught. Agreed with the owner Dec 13, 2026; the board and the search answers keep theirs. */
+const PANEL_UNIT: Record<string, string> = {
+  'pitches out of the zone': 'pitches outside the zone',
+  'swings in the zone': 'swings at strikes',
+  pitches: 'tracked pitches',
+  'located pitches': 'tracked pitches',
+  'graded pitches': 'tracked pitches',
+}
+
+const LABEL_W = '7.75rem'
+const VALUE_W = '3.5rem'
+/** The circle holds a number up to 100, so it is type-sized. */
+const DOT = '1.5rem'
+
+/** Where the circle's left edge sits: inside the track at both ends. Positioned by `left` alone,
+ *  never a centering transform (Firefox widens the page by where a transformed box stood). */
+const dotLeft = (pct: number) => `calc((100% - ${DOT}) * ${pct.toFixed(3)})`
+
+/** The empty track and the tick at the league's middle, under every row's fill. */
+function TrackBase() {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: '1.6rem' }}>
-      <Typography sx={{ width: LABEL_W, flexShrink: 0, fontSize: TYPE_SCALE.caption, fontWeight: 700, color: 'text.secondary' }}>
-        {def.label}
-      </Typography>
-      <Typography sx={{ width: VALUE_W, flexShrink: 0, fontSize: TYPE_SCALE.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-        {loading ? <Skeleton variant="text" sx={{ width: '2.5em' }} /> : stat ? fmtFigure(def, stat.value) : '—'}
-      </Typography>
-      {pct != null && !loading ? (
-        <>
-          <Box sx={{ flex: 1, minWidth: 0, height: 6, borderRadius: 999, bgcolor: 'action.hover', overflow: 'hidden' }}>
-            <Box sx={{ width: `${Math.max(2, Math.round(pct * 100))}%`, height: '100%', bgcolor: color, borderRadius: 999 }} />
-          </Box>
-          <Typography sx={{ width: PCT_W, flexShrink: 0, textAlign: 'right', fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-            {ordinal(Math.max(1, Math.round(pct * 100)))}
-          </Typography>
-        </>
-      ) : (
-        <Typography sx={{ flex: 1, minWidth: 0, fontSize: TYPE_SCALE.micro, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-          {loading ? <Skeleton variant="text" sx={{ width: '7em' }} /> : stat ? `${stat.n} of ${stat.gate} ${def.unit}` : 'No data'}
-        </Typography>
+    <>
+      <Box sx={{ position: 'absolute', left: 0, right: 0, top: '50%', height: 6, mt: '-3px', borderRadius: 999, bgcolor: 'action.hover' }} />
+      <Box sx={{ position: 'absolute', left: '50%', top: '22%', bottom: '22%', width: '1px', bgcolor: 'text.disabled' }} />
+    </>
+  )
+}
+
+/** A qualified stat: color filling from the left to a circle at the percentile, the number in it. */
+function PercentileTrack({ pct, isDark }: { pct: number; isDark: boolean }) {
+  const shown = Math.max(1, Math.round(pct * 100))
+  const { fill, ink } = percentileTone(shown, isDark)
+  return (
+    <Box role="img" aria-label={`${ordinal(shown)} percentile`} sx={{ position: 'relative', height: DOT }}>
+      <TrackBase />
+      <Box sx={{ position: 'absolute', left: 0, top: '50%', height: 6, mt: '-3px', borderRadius: 999, bgcolor: fill, width: `calc(${dotLeft(pct)} + ${DOT} / 2)` }} />
+      <Box sx={{
+        position: 'absolute', top: 0, left: dotLeft(pct), width: DOT, height: DOT,
+        borderRadius: '50%', bgcolor: fill, color: ink, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        fontSize: TYPE_SCALE.caption, fontWeight: 800, fontVariantNumeric: 'tabular-nums',
+      }}>
+        {shown}
+      </Box>
+    </Box>
+  )
+}
+
+/** A faded fill: the panel's mark for a stat short of its minimum (the key under the panel says so). */
+const faded = (fill: string, isDark: boolean) => alpha(fill, isDark ? 0.5 : 0.42)
+
+/** A stat short of its minimum: a faded bar, in its color, to where the figure would sit among the
+ *  qualified, with no circle and no number, so it never reads as a rank (owner's call, Dec 13, 2026,
+ *  after a hollow numbered circle and a sample line on every row read as too much). Below half the
+ *  minimum the track is empty: a handful of balls can sit anywhere. The sample is in the label
+ *  for a screen reader, which has no key to read. */
+function ProvisionalTrack({ def, stat, isDark }: { def: TrackedStatDef; stat: TrackedStat; isDark: boolean }) {
+  const p = stat.provisional
+  const fill = p != null ? percentileTone(Math.max(1, Math.round(p * 100)), isDark).fill : null
+  return (
+    <Box role="img" aria-label={`Not qualified: ${stat.n} of ${stat.gate} ${PANEL_UNIT[def.unit] ?? def.unit}`}
+      sx={{ position: 'relative', height: DOT }}>
+      <TrackBase />
+      {p != null && fill != null && (
+        <Box sx={{ position: 'absolute', left: 0, top: '50%', height: 10, mt: '-5px', borderRadius: 999, bgcolor: faded(fill, isDark), width: `calc(${dotLeft(p)} + ${DOT} / 2)` }} />
       )}
     </Box>
   )
 }
 
+/** One stat: its label, the track, the figure. */
+function PanelLine({ def, stat, loading, isDark, basis }: {
+  def: TrackedStatDef; stat: TrackedStat | null; loading: boolean; isDark: boolean; basis: EraBasis
+}) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, height: '1.75rem' }}>
+      <Typography sx={{ width: LABEL_W, flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
+        {def.label}
+      </Typography>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        {loading ? <Skeleton variant="text" sx={{ width: '7em', fontSize: TYPE_SCALE.micro }} />
+          : stat?.pct != null ? <PercentileTrack pct={stat.pct} isDark={isDark} />
+          : stat ? <ProvisionalTrack def={def} stat={stat} isDark={isDark} />
+          : <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>No data</Typography>}
+      </Box>
+      <Typography sx={{ width: VALUE_W, flexShrink: 0, textAlign: 'right', fontSize: TYPE_SCALE.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+        {loading ? <Skeleton variant="text" sx={{ width: '2.5em', ml: 'auto' }} /> : stat ? fmtFigure(def, stat.value, basis) : '—'}
+      </Typography>
+    </Box>
+  )
+}
+
+/** The scale's three words over the track column, once above the rows. */
+function ScaleHead() {
+  return (
+    <Box aria-hidden sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+      <Box sx={{ width: LABEL_W, flexShrink: 0 }} />
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'space-between', fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>
+        <span>Poor</span><span>Average</span><span>Great</span>
+      </Box>
+      <Box sx={{ width: VALUE_W, flexShrink: 0 }} />
+    </Box>
+  )
+}
+
+/** The key for the faded bar, drawn under every panel so the panel's height never depends on
+ *  whether a row is short of its minimum (the loading panel cannot know). */
+function FadedKey({ isDark }: { isDark: boolean }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75 }}>
+      <Box sx={{ width: '1.4rem', height: 10, borderRadius: 999, bgcolor: faded(percentileTone(75, isDark).fill, isDark), flexShrink: 0 }} />
+      <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>Faded: not qualified</Typography>
+    </Box>
+  )
+}
+
 /**
- * Tracked figures for one role, each with its percentile among the players past the Tracked board's
- * minimum for it. `stats` is null while the row loads, and the block is drawn with its real labels
- * then (the loading rule in src/CLAUDE.md).
+ * Where a player stands in the league on each ranked tracked stat, Value and Hitting (with a
+ * catcher's Fielding) or Pitching. `rows` gives each role's stored stats, null while the row loads,
+ * when the panel is drawn with its real labels (the loading rule in src/CLAUDE.md). `catcher`
+ * reserves the Fielding block while loading; once loaded it shows where the row has a catcher's
+ * stats.
  */
-export function TrackedStrip({ role, stats, color }: { role: TrackedRole; stats: readonly TrackedStat[] | null; color: string }) {
-  const defs = TRACKED_STATS.filter(d => d.role === role && d.strip)
-  const loading = stats == null
+export function PercentilePanel({ side, rows, catcher }: {
+  side: 'hitting' | 'pitching'
+  rows: Partial<Record<TrackedRole, readonly TrackedStat[] | null>>
+  catcher: boolean
+}) {
+  const isDark = useDark()
+  const { basis } = useEraBasis()
+  const loading = rows[side] == null
+  const sections = PANEL_SECTIONS[side].filter(s => {
+    if (s.role !== 'fielding') return true
+    if (loading) return catcher
+    return (rows.fielding ?? []).some(st => s.keys.includes(st.key))
+  })
   return (
     <Box sx={{ mt: BLOCK_GAP }}>
-      <SectionHead title="Tracked" caption={
-        <InfoDot label="About the Tracked percentiles" text={[
-          'Percentile among players past the Tracked board\'s minimum for each stat, 100th the best. Below the minimum: the figure and its sample.',
-          'From TrackMan pitches and the play log. Chase% for a hitter is better low; for a pitcher, high.',
-        ]} />
+      <SectionHead title="Percentiles" caption={
+        <InfoDot label="About the percentiles"
+          text="Percentile among qualified players, red above average, blue below. A faded bar hasn't qualified." />
       } />
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-        {defs.map(d => (
-          <TrackedLine key={d.key} def={d} stat={stats?.find(s => s.key === d.key) ?? null} color={color} loading={loading} />
-        ))}
-      </Box>
+      <ScaleHead />
+      {sections.map(s => (
+        <Box key={s.title}>
+          {sections.length > 1 && (
+            <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, mt: 1, mb: 0.25, pb: 0.25, borderBottom: 1, borderColor: 'divider' }}>
+              {s.title}
+            </Typography>
+          )}
+          {s.keys.map(key => (
+            <PanelLine key={key} def={defFor(s.role, key)} isDark={isDark} basis={basis} loading={rows[s.role] == null && loading}
+              stat={rows[s.role]?.find(st => st.key === key) ?? null} />
+          ))}
+        </Box>
+      ))}
+      <FadedKey isDark={isDark} />
     </Box>
   )
 }

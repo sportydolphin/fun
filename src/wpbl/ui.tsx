@@ -649,8 +649,9 @@ export function CopyLinkButton(props: { url: string; title?: string; onCopy?: ()
 // ModalShell lives in src/ui/ModalShell.tsx (shared with MLB); re-exported above.
 
 /**
- * The player card's secondary block: a rule of the team's color, a label, a line of summary,
- * and optionally something that opens.
+ * The player card's secondary block: a label, a line of summary, and optionally something that
+ * opens. It had a 3px rule of the team's color down its left edge until Dec 13, 2026, which the
+ * owner found read as decoration rather than meaning, and no other block on the site carried.
  *
  * ONE COMPONENT for every such block on the card (`CameoBlock`, `FieldingLine`,
  * `PitchLocationCard`), so they cannot answer the same questions three ways: one disclosure
@@ -665,13 +666,12 @@ export function CopyLinkButton(props: { url: string; title?: string; onCopy?: ()
  * it. Fielding spends it on the positions those numbers came from, which is the difference
  * between a fielding line and a claim about the player's glove at the position the tab implies.
  */
-export function AccentPanel({ label, summary, meta, accent, defaultOpen = false, ariaLabel, children, sx }: {
+export function AccentPanel({ label, summary, meta, defaultOpen = false, ariaLabel, children, sx }: {
   label: string
   /** The gist, beside the label. Carries the block when it is closed, so it has to stand alone. */
   summary?: React.ReactNode
   /** Right-aligned, before the disclosure. Scope rather than value. */
   meta?: React.ReactNode
-  accent: string
   defaultOpen?: boolean
   ariaLabel?: string
   /** Omit entirely for a block with nothing to open, which then draws no control at all. */
@@ -698,14 +698,8 @@ export function AccentPanel({ label, summary, meta, accent, defaultOpen = false,
         } : {})}
         sx={{
           display: 'flex', alignItems: 'baseline', gap: 1, px: 1.5, py: 1,
-          // ORDER MATTERS AND IT IS NOT OBVIOUS. A shorthand `borderColor` would repaint the left edge
-          // too, turning the team's rule the divider's gray and losing the only thing tying the panel to
-          // the team. The long-hand bottom color leaves the left edge alone. Check the computed style
-          // after touching this rather than the look: at a glance a 3px gray rule still reads as a
-          // deliberate border.
           borderBottom: open ? '1px solid' : 'none',
           borderBottomColor: 'divider',
-          borderLeft: `3px solid ${accent}`,
           ...(canOpen ? { cursor: 'pointer', ...TAPPABLE } : {}),
           '&:focus-visible': { outline: '2px solid', outlineColor: 'text.primary', outlineOffset: -2 },
         }}

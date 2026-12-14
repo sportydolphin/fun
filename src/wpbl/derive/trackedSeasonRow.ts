@@ -26,10 +26,6 @@ export interface TrackedStatDef {
   percent?: boolean
   /** What `n` counts. */
   unit: string
-  /** Drawn on the player page's strip. The rest are stored for the Players table's Tracked view
-   *  only: the strip is a short read of where a player stands, and a max or a second expected rate
-   *  beside the ones it has would make it longer without saying anything new. */
-  strip: boolean
   /** False for a figure that prints and sorts but ranks nobody: one whose season sample does not
    *  measure the player (the outfield's catch rates, derive/trackedFielding.ts). Stored with no rank,
    *  percentile or gate, so a reader shows it beside the side's own qualifying bar. */
@@ -37,60 +33,63 @@ export interface TrackedStatDef {
   /** Stored per `ERA_BASIS_CANONICAL` innings, like `era`: a reader rescales it with `scaleToBasis`
    *  at display, and never ranks or sorts the rescaled figure differently (it is linear). */
   eraBasis?: true
+  /** A run value: printed with its sign, since zero is average and the sign is the reading. */
+  signed?: true
 }
 
-/** Every stored stat, in the strip's render order. Each ranked by the Tracked board's own gates. */
+/** Every stored stat. Each ranked by the Tracked board's own gates; the player page's percentile
+ *  panel picks and orders its own rows (`PANEL_SECTIONS` in player/Tracked.tsx). */
 export const TRACKED_STATS: readonly TrackedStatDef[] = [
-  { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play', strip: true },
-  { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: true },
-  { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play', strip: true },
-  { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone', strip: true },
-  { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone', strip: true },
+  { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play' },
+  { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play' },
+  { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play' },
+  { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone' },
+  { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone' },
   // A max is one ball, so it needs no sample of its own; it ranks on the average's gate so a
   // batter with three balls in play cannot top the column on one swing.
-  { key: 'maxExit', role: 'hitting', label: 'Max exit velocity', better: 'high', places: 1, unit: 'balls in play', strip: false },
+  { key: 'maxExit', role: 'hitting', label: 'Max exit velocity', better: 'high', places: 1, unit: 'balls in play' },
   // Expected stats share xwOBA's gate, so a hitter has all three or none.
-  { key: 'xba', role: 'hitting', label: 'xBA', better: 'high', places: 3, unit: 'balls in play', strip: false },
-  { key: 'xslg', role: 'hitting', label: 'xSLG', better: 'high', places: 3, unit: 'balls in play', strip: false },
-  // The percentile panel's rows (docs/SAVANT_PLAN.md), off the strip until the panel replaces it.
+  { key: 'xba', role: 'hitting', label: 'xBA', better: 'high', places: 3, unit: 'balls in play' },
+  { key: 'xslg', role: 'hitting', label: 'xSLG', better: 'high', places: 3, unit: 'balls in play' },
+  // The rest of the percentile panel's rows (docs/SAVANT_PLAN.md).
   // Barrel% ranks on the exit gate: 0.70 reliable at 26 balls (Dec 13, 2026).
-  { key: 'barrel', role: 'hitting', label: 'Barrel%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: false },
+  { key: 'barrel', role: 'hitting', label: 'Barrel%', better: 'high', places: 1, percent: true, unit: 'balls in play' },
   // Unranked: no spread between hitters beyond chance in 2026 (94 balls for 0.5; the most is 48).
-  { key: 'sweetSpot', role: 'hitting', label: 'Sweet-spot%', better: 'high', places: 1, percent: true, unit: 'balls in play', strip: false, ranked: false },
-  { key: 'whiff', role: 'hitting', label: 'Whiff%', better: 'low', places: 1, percent: true, unit: 'swings', strip: false },
-  { key: 'kPct', role: 'hitting', label: 'K%', better: 'low', places: 1, percent: true, unit: 'plate appearances', strip: false },
-  { key: 'bbPct', role: 'hitting', label: 'BB%', better: 'high', places: 1, percent: true, unit: 'plate appearances', strip: false, ranked: false },
+  { key: 'sweetSpot', role: 'hitting', label: 'Sweet-spot%', better: 'high', places: 1, percent: true, unit: 'balls in play', ranked: false },
+  { key: 'whiff', role: 'hitting', label: 'Whiff%', better: 'low', places: 1, percent: true, unit: 'swings' },
+  { key: 'kPct', role: 'hitting', label: 'K%', better: 'low', places: 1, percent: true, unit: 'plate appearances' },
+  { key: 'bbPct', role: 'hitting', label: 'BB%', better: 'high', places: 1, percent: true, unit: 'plate appearances', ranked: false },
   // The panel's Value rows are WAR's own parts (derive/war.ts), so they match the Overall board to
   // the run: batting runs are wRAA, linear weights against an average hitter, which is what Savant's
   // batting run value is. 0.50 reliable at 49 plate appearances (tracking.ts's OUTCOME_GATES).
-  { key: 'batRuns', role: 'hitting', label: 'Batting run value', better: 'high', places: 1, unit: 'plate appearances', strip: false },
+  { key: 'batRuns', role: 'hitting', label: 'Batting run value', better: 'high', places: 1, unit: 'plate appearances', signed: true },
   // Unranked: no spread between runners beyond chance in 2026.
-  { key: 'bsrRuns', role: 'hitting', label: 'Baserunning run value', better: 'high', places: 1, unit: 'plate appearances', strip: false, ranked: false },
-  { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs', strip: true },
-  { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches', strip: true },
-  { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play', strip: true },
-  { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches', strip: true },
-  { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone', strip: true },
-  { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches', strip: true },
-  { key: 'maxVelo', role: 'pitching', label: 'Max velocity', better: 'high', places: 1, unit: 'pitches', strip: false },
-  { key: 'xba', role: 'pitching', label: 'xBA against', better: 'low', places: 3, unit: 'balls in play', strip: false },
-  { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play', strip: false },
-  { key: 'whiff', role: 'pitching', label: 'Whiff%', better: 'high', places: 1, percent: true, unit: 'swings', strip: false },
-  { key: 'kPct', role: 'pitching', label: 'K%', better: 'high', places: 1, percent: true, unit: 'batters faced', strip: false },
-  { key: 'bbPct', role: 'pitching', label: 'BB%', better: 'low', places: 1, percent: true, unit: 'batters faced', strip: false },
+  { key: 'bsrRuns', role: 'hitting', label: 'Baserunning run value', better: 'high', places: 1, unit: 'plate appearances', signed: true, ranked: false },
+  { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs' },
+  { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches' },
+  { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play' },
+  { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches' },
+  { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone' },
+  { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches' },
+  { key: 'maxVelo', role: 'pitching', label: 'Max velocity', better: 'high', places: 1, unit: 'pitches' },
+  { key: 'xba', role: 'pitching', label: 'xBA against', better: 'low', places: 3, unit: 'balls in play' },
+  { key: 'xslg', role: 'pitching', label: 'xSLG against', better: 'low', places: 3, unit: 'balls in play' },
+  { key: 'whiff', role: 'pitching', label: 'Whiff%', better: 'high', places: 1, percent: true, unit: 'swings' },
+  { key: 'kPct', role: 'pitching', label: 'K%', better: 'high', places: 1, percent: true, unit: 'batters faced' },
+  { key: 'bbPct', role: 'pitching', label: 'BB%', better: 'low', places: 1, percent: true, unit: 'batters faced' },
   // Feet from the rubber at release; 0.99 reliable by a pitcher's second pitch, so the pitch gate.
-  { key: 'extension', role: 'pitching', label: 'Extension', better: 'high', places: 1, unit: 'pitches', strip: false },
+  { key: 'extension', role: 'pitching', label: 'Extension', better: 'high', places: 1, unit: 'pitches' },
   // Expected runs per out on the ERA scale (`xEra`), off the same balls as xwOBA against, so its gate.
-  { key: 'xera', role: 'pitching', label: 'xERA', better: 'low', places: 2, unit: 'balls in play', strip: false, eraBasis: true },
+  { key: 'xera', role: 'pitching', label: 'xERA', better: 'low', places: 2, unit: 'balls in play', eraBasis: true },
   // Linear weights against an average pitcher over every batter faced, the mirror of batting run
   // value: Savant's pitching run value, not WAR's pitching runs, which are FIP's. Unranked: 209
   // batters faced for 0.5 in 2026, against a high of 133.
-  { key: 'pitRuns', role: 'pitching', label: 'Pitching run value', better: 'high', places: 1, unit: 'batters faced', strip: false, ranked: false },
+  { key: 'pitRuns', role: 'pitching', label: 'Pitching run value', better: 'high', places: 1, unit: 'batters faced', signed: true, ranked: false },
   // Each pitch's run value off the count it moved (derive/pitchValue.ts), summed by group. Unranked:
   // one pitcher's one group needs about 1,260 pitches for 0.5 (Dec 13, 2026).
-  { key: 'fbRuns', role: 'pitching', label: 'Fastball run value', better: 'high', places: 1, unit: 'fastballs', strip: false, ranked: false },
-  { key: 'brRuns', role: 'pitching', label: 'Breaking run value', better: 'high', places: 1, unit: 'breaking balls', strip: false, ranked: false },
-  { key: 'osRuns', role: 'pitching', label: 'Offspeed run value', better: 'high', places: 1, unit: 'offspeed pitches', strip: false, ranked: false },
+  { key: 'fbRuns', role: 'pitching', label: 'Fastball run value', better: 'high', places: 1, unit: 'fastballs', signed: true, ranked: false },
+  { key: 'brRuns', role: 'pitching', label: 'Breaking run value', better: 'high', places: 1, unit: 'breaking balls', signed: true, ranked: false },
+  { key: 'osRuns', role: 'pitching', label: 'Offspeed run value', better: 'high', places: 1, unit: 'offspeed pitches', signed: true, ranked: false },
   // The radar's fielding (derive/trackedFielding.ts). The outfield figures rank nobody: in 2026 a
   // player's odd-numbered chances said nothing about their even-numbered ones (split-half r -0.12 at
   // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. A
@@ -98,15 +97,15 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   // stored, since the Chances column reads its sample, but never shown: as a signed number it reads
   // as a verdict on the fielder, and a sortable column of it would crown whoever was luckiest.
   // Catch% and xCatch% print so a season's catches and their difficulty can be read.
-  { key: 'oaa', role: 'fielding', label: 'Outs above average', better: 'high', places: 1, unit: 'outfield chances', strip: false, ranked: false },
-  { key: 'catchPct', role: 'fielding', label: 'Catch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
-  { key: 'xCatchPct', role: 'fielding', label: 'xCatch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
+  { key: 'oaa', role: 'fielding', label: 'Outs above average', better: 'high', places: 1, unit: 'outfield chances', ranked: false },
+  { key: 'catchPct', role: 'fielding', label: 'Catch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', ranked: false },
+  { key: 'xCatchPct', role: 'fielding', label: 'xCatch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', ranked: false },
   // WAR's fielding runs. Unranked for the outfield's reason above: its range part is the same chances.
-  { key: 'fldRuns', role: 'fielding', label: 'Fielding run value', better: 'high', places: 1, unit: 'plate appearances', strip: false, ranked: false },
+  { key: 'fldRuns', role: 'fielding', label: 'Fielding run value', better: 'high', places: 1, unit: 'plate appearances', signed: true, ranked: false },
   // Pop time is a catcher's arm and feet, steady from throw to throw, so Savant's floor of five
   // throws to second ranks it.
-  { key: 'pop', role: 'fielding', label: 'Pop time', better: 'low', places: 2, unit: 'throws to second', strip: false },
-  { key: 'exchange', role: 'fielding', label: 'Exchange', better: 'low', places: 2, unit: 'throws to second', strip: false },
+  { key: 'pop', role: 'fielding', label: 'Pop time', better: 'low', places: 2, unit: 'throws to second' },
+  { key: 'exchange', role: 'fielding', label: 'Exchange', better: 'low', places: 2, unit: 'throws to second' },
 ]
 
 /** One stat for one player. `rank`, `of` and `pct` are null below the gate: a figure with its
@@ -120,6 +119,9 @@ export interface TrackedStat {
   of: number
   /** 0 = worst of the qualified, 1 = best; direction-aware, as percentiles.ts's. */
   pct: number | null
+  /** Below the gate but at half of it or more: where the figure would sit among the qualified, on
+   *  `pct`'s scale. The panel's hollow circle; not a rank, so no board reads it. */
+  provisional?: number
 }
 
 /** One player's role in one slice of one season, or a team's (`TrackedTeamRole`). */

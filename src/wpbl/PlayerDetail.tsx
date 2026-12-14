@@ -31,7 +31,7 @@ import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
 import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
-import { PitchTypeSplits, TrackedStrip, useTrackedSeason } from './player/Tracked'
+import { PercentilePanel, PitchTypeSplits, useTrackedSeason } from './player/Tracked'
 import { displayPosition, positionName } from './positions'
 import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
@@ -660,12 +660,17 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // Where each tracked figure stands in the league, and a hitter's season by pitch group: one stored
   // row (wpbl_tracked_seasons), drawn empty while it loads and left out where there is none.
   const trackedBlock = (r: Role) => {
-    const row = trackedRow(r === 'pitching' ? 'pitching' : 'hitting')
+    const side = r === 'pitching' ? 'pitching' : 'hitting'
+    const row = trackedRow(side)
     if (row === null) return null
+    // A catcher's pop time and exchange sit in the hitting panel, as Savant's fielding rows do; the
+    // fielding row arrives in the same read, so it is loading exactly when this one is.
+    const fieldingRow = side === 'hitting' ? trackedRow('fielding') : null
     return (
       <>
         {(row === undefined || row.stats.length > 0) && (
-          <TrackedStrip role={r === 'pitching' ? 'pitching' : 'hitting'} stats={row?.stats ?? null} color={color} />
+          <PercentilePanel side={side} catcher={fieldedPositions.includes('c')}
+            rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }} />
         )}
         {r !== 'pitching' && <PitchTypeSplits splits={row === undefined ? null : row.splits ?? []} />}
       </>
@@ -796,7 +801,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} accent={color} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
+      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
         explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} /></Box>
       : null,
   }

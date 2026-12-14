@@ -344,16 +344,23 @@ export function rankTracked(figures: Record<TrackedRole, Figures>, season: numbe
       const k = `${pid}|${def.role}`
       const row = rows.get(k) ?? { season, scope, player_id: pid, role: def.role, stats: [] }
       rows.set(k, row)
-      let rank: number | null = null, pct: number | null = null
+      let rank: number | null = null, pct: number | null = null, provisional: number | undefined
+      const mine = shown(x.value)
+      const better = field.filter(v => (def.better === 'high' ? v > mine : v < mine)).length
+      const worse = field.filter(v => (def.better === 'high' ? v < mine : v > mine)).length
       if (ranks && x.n >= f.gate) {
-        const mine = shown(x.value)
-        const better = field.filter(v => (def.better === 'high' ? v > mine : v < mine)).length
-        const worse = field.filter(v => (def.better === 'high' ? v < mine : v > mine)).length
         const tied = Math.max(0, field.length - better - worse - 1)
         rank = better + 1
         pct = field.length <= 1 ? 1 : Math.max(0, Math.min(1, (worse + 0.5 * tied) / (field.length - 1)))
+      } else if (ranks && field.length > 0 && x.n >= f.gate / 2) {
+        // Where the figure would sit among the qualified, for the panel's hollow circle. Half the
+        // gate first: below it a handful of balls ranks anywhere (two balls in play can top the
+        // league), and the panel draws an empty track instead. Never a rank, and never `pct`, so
+        // nothing that sorts or names a leader can read it.
+        const tied = field.length - better - worse
+        provisional = Math.max(0, Math.min(1, (worse + 0.5 * tied) / field.length))
       }
-      row.stats.push({ key: def.key, value: x.value, n: x.n, gate, rank, of: field.length, pct })
+      row.stats.push({ key: def.key, value: x.value, n: x.n, gate, rank, of: field.length, pct, ...(provisional != null ? { provisional } : null) })
     }
   }
   return [...rows.values()].sort((a, b) => a.player_id.localeCompare(b.player_id) || a.role.localeCompare(b.role))
