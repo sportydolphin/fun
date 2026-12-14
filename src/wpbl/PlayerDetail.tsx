@@ -29,7 +29,7 @@ import { toZoneHeight } from './zoneGeometry'
 import { heightsByFeedId } from './derive/umpireCalls'
 import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
-import PitchProfileBlock, { usePitchProfiles } from './PitchProfile'
+import { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { PercentilePanel, PitchTypeSplits, useTrackedSeason } from './player/Tracked'
 import { displayPosition, positionName } from './positions'
@@ -680,9 +680,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const battingPane = {
     hasLog: battingLog.length > 0,
     tracked: trackedBlock('batting'),
-    /** Between the season line and the log: how the season was hit, from every pitch seen. */
-    profile: (legend = true) => <PitchProfileBlock side="batting" profile={pitchProfiles?.batting} legend={legend} anchored={!twoWay} />,
-    /** Under the profile: the line against every pitcher faced. */
+    /** The line against every pitcher faced. */
     matchups: <MatchupTable player={player} side="batting" lines={matchups?.vsPitchers ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : (
       <>
@@ -729,7 +727,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // No OBP vs SLG chart on a batter's page (Dec 11, 2026): the season line already prints both,
     // and the quality-of-contact and hit-location blocks fill the row it shared.
     chart: null,
-    /** What follows the pitch profile. */
+    /** What follows the percentile panel. */
     extras: (
       <>
         <Box sx={{ mt: BLOCK_GAP, '&:empty': { display: 'none' } }}>
@@ -750,9 +748,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
     tracked: trackedBlock('pitching'),
-    /** Between the season line and the log: how the season was pitched, from every pitch thrown. */
-    profile: (legend = true) => <PitchProfileBlock side="pitching" profile={pitchProfiles?.pitching} legend={legend} />,
-    /** Under the profile: what every batter faced did against this pitcher. */
+    /** What every batter faced did against this pitcher. */
     matchups: <MatchupTable player={player} side="pitching" lines={matchups?.vsBatters ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : <SplitsTable side="pitching" groups={splits?.pitching ?? null} accent={color} />,
     line: (scopeControl?: React.ReactNode, caption = true) => (
@@ -801,7 +797,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
     extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      ? <Box sx={{ mt: BLOCK_GAP }}><PitchLocationCard rows={seasonPitchLocs} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
+      // "Pitch mix" in search lands here: the pitch types are this block's table.
+      ? <Box sx={{ mt: BLOCK_GAP }}><PartAnchor part="pitches" /><PitchLocationCard rows={seasonPitchLocs} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
         explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} /></Box>
       : null,
   }
@@ -829,7 +826,6 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     return {
       hasLog: true,
       tracked: null,
-      profile: () => null,
       matchups: null,
       splits: null,
       chart: null,
@@ -907,8 +903,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    *   1. THE SEASON: the picker and Regular / Playoffs / Both, page-level because they re-slice
    *      every number below.
    *   2. A SECTION PER ROLE under a real heading (RoleHeading) carrying the sample: the season as a
-   *      stat table with All stats under it, then the game log, the matchups, the pitch profile
-   *      and the charts.
+   *      stat table with All stats under it, then the game log, the matchups, the percentile
+   *      panel and the charts.
    *   3. The video, the World Cup, then the photos and the reading.
    *
    * THE SAME ORDER AS A PHONE'S PANE, block for block, so the card is one card at two widths.
@@ -934,15 +930,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             one line saying the player also pitched. Capped to a reading measure, because both are
             sentences and a sentence set across 1050px is not read. */}
         <Box sx={{ maxWidth: chromePx(SENTENCE_W) }}>{pane.season}</Box>
-        {/* WHAT THEY DID, THEN HOW: the games, the record against each opponent, then the pitch
-            profile and the charts, which explain the numbers above them. */}
+        {/* WHAT THEY DID, THEN HOW: the games, the record against each opponent, then the
+            percentiles and the charts, which explain the numbers above them. */}
         {pane.log}
         {pane.matchups}
         {pane.splits}
         {pane.tracked}
-        {/* One color key per page: a two-way player's second pitch mix is a scroll below the
-            first, under the same key, so printing it again only repeated it. */}
-        {pane.profile(first || !pitchProfiles?.[roles[0]])}
         {/* A batter's two blocks side by side: each is drawn at 400 to 560px, so stacked in a
             1,050px column each left half the width empty and the pair took two screens.
             A PITCHER'S PITCH LOCATIONS TAKE THE WHOLE WIDTH, its parts paired inside it (PARTS_SX in
@@ -1098,7 +1091,6 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {pane.matchups}
           {pane.splits}
           {pane.tracked}
-          {pane.profile()}
           {pane.extras}
           {pane.chart}
           {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo,
