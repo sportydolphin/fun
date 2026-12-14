@@ -7,6 +7,11 @@ on:
     # plays itself, so a lag costs readers speed, never a wrong number (see the migration). In the
     # offseason a run reads one stamp, finds it matches and writes nothing.
     - cron: '37 * * * *'
+  # The real driver: pg_cron's wpbl_nudge_player_seasons dispatches this once the stored tracked
+  # seasons fall behind the inputs marker. GitHub runs the hourly schedule a few times a day, and
+  # until a run lands the player page shows no percentiles (migration 20261214152742).
+  repository_dispatch:
+    types: [wpbl-player-seasons]
   # Also started by the nightly drift check the moment it repairs a game.
   workflow_dispatch:
     inputs:
