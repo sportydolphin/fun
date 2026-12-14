@@ -86,6 +86,7 @@ select cron.schedule(
 --   wpbl-tracking-listen-nudge  */5   public.wpbl_nudge_tracking_listen()
 --   wpbl-bluesky-start-nudge    */5   public.wpbl_nudge_bluesky_game_start()  -- migration 20260915143000
 --   admin-health-nudge          */15  public.wpbl_nudge_admin_health()  (migration 20260912233000)
+--   wpbl-player-seasons-nudge   */5   public.wpbl_nudge_player_seasons()  (migration 20261214152742)
 --
 -- Measured Sep 7, 2026, over the shop watcher's last sixty scheduled runs: it asks for 144 runs
 -- a day and gets 7.1, median gap 3h23m. `wpbl-youtube-sync` and `wpbl-game-start-reminders` get
