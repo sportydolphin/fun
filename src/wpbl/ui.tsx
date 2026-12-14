@@ -8,7 +8,6 @@ import { useDark } from '../ui/useDark'
 import { printedRanks } from '../ui/leaders'
 import React, { useEffect, useLayoutEffect, useMemo, useCallback, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import type { Theme, SxProps } from '@mui/material'
 import { PORTRAIT_GROUND, wpblAccentFg, wpblColor, wpblSecondary, wpblLogo, wpblLogoFill } from './constants'
 import { wpblPortraitSet, type WpblPortraitSet } from './portraits'
 import type { WpblTeam, WpblPlayer } from './types'
@@ -647,108 +646,6 @@ export function CopyLinkButton(props: { url: string; title?: string; onCopy?: ()
 }
 
 // ModalShell lives in src/ui/ModalShell.tsx (shared with MLB); re-exported above.
-
-/**
- * The player card's secondary block: a label, a line of summary, and optionally something that
- * opens. It had a 3px rule of the team's color down its left edge until Dec 13, 2026, which the
- * owner found read as decoration rather than meaning, and no other block on the site carried.
- *
- * ONE COMPONENT for every such block on the card (`CameoBlock`, `FieldingLine`,
- * `PitchLocationCard`), so they cannot answer the same questions three ways: one disclosure
- * glyph, one label size, one summary placement. Blocks on screen together that differ read as
- * meaning something, and these differences never would.
- *
- * A chevron, not a `+`: a `+` says "add" where the control reveals, and it cannot show its own
- * state without being read. A chevron points at where the content will appear and rotates to
- * say it is already there.
- *
- * `meta` is the right-hand slot, for something true of the whole block rather than a value in
- * it. Fielding spends it on the positions those numbers came from, which is the difference
- * between a fielding line and a claim about the player's glove at the position the tab implies.
- */
-export function AccentPanel({ label, summary, meta, defaultOpen = false, ariaLabel, children, sx }: {
-  label: string
-  /** The gist, beside the label. Carries the block when it is closed, so it has to stand alone. */
-  summary?: React.ReactNode
-  /** Right-aligned, before the disclosure. Scope rather than value. */
-  meta?: React.ReactNode
-  defaultOpen?: boolean
-  ariaLabel?: string
-  /** Omit entirely for a block with nothing to open, which then draws no control at all. */
-  children?: React.ReactNode
-  sx?: SxProps<Theme>
-}) {
-  const [open, setOpen] = useState(defaultOpen)
-  const canOpen = children != null
-  return (
-    <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, overflow: 'hidden', ...sx }}>
-      <Box
-        {...(canOpen ? {
-          onClick: () => setOpen(o => !o),
-          onKeyDown: (e: React.KeyboardEvent) => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(o => !o) }
-          },
-          role: 'button', tabIndex: 0, 'aria-expanded': open,
-          // The summary joins the label when it is plain text, because a screen reader meeting
-          // "Pitch locations, collapsed" has been told nothing about whether it is worth
-          // opening, and "44 pitches, 1 of 5 games" is the whole of that decision.
-          'aria-label': ariaLabel ?? [
-            label, typeof summary === 'string' ? summary : null, open ? 'Collapse' : 'Expand',
-          ].filter(Boolean).join('. ') + '.',
-        } : {})}
-        sx={{
-          display: 'flex', alignItems: 'baseline', gap: 1, px: 1.5, py: 1,
-          borderBottom: open ? '1px solid' : 'none',
-          borderBottomColor: 'divider',
-          ...(canOpen ? { cursor: 'pointer', ...TAPPABLE } : {}),
-          '&:focus-visible': { outline: '2px solid', outlineColor: 'text.primary', outlineOffset: -2 },
-        }}
-      >
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(0.6), flexShrink: 0 }}>
-          {label}
-        </Typography>
-        {summary != null && (
-          <Typography component="div" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', minWidth: 0 }}>
-            {summary}
-          </Typography>
-        )}
-        {meta != null && (
-          /* THE META GIVES WAY FIRST, which is why it carries a shrink factor rather than
-              `flexShrink: 0`. On a 375px phone this row is about twelve pixels wider than the space
-              it has once the fielding line is in it, and without this the SUMMARY is what wraps,
-              splitting the value across two lines while the scope note beside it keeps every pixel
-              of "CF, P". The summary is the row's content and the meta is a caption on it, so the
-              caption is the one that should be squeezed. An absurd shrink factor rather than a
-              bigger one because flex shares a deficit in proportion to base size times factor, and
-              the intent here is not "shrink it more", it is "take all of it from this one".
-              It ellipsizes rather than wrapping for the same reason: a caption clipped to "CF…"
-              still says which positions these numbers cover, and it is already an abbreviation of a
-              longer list (see FieldingLine). The summary never truncates. */
-          <Typography component="div" sx={{
-            ml: 'auto', pl: 1, fontSize: TYPE_SCALE.meta, fontWeight: 700, letterSpacing: typePx(0.3),
-            color: 'text.disabled', flexShrink: 1000000, minWidth: 0,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          }}>
-            {meta}
-          </Typography>
-        )}
-        {canOpen && (
-          /* Alignment is the reason this is a box and not a glyph: the row is baseline-aligned
-             so the label and the summary sit on one line, and a triangle has no baseline to
-             align to. `alignSelf: center` takes it out of that and centers it on the row. */
-          <Box sx={{
-            flexShrink: 0, width: 0, height: 0, alignSelf: 'center',
-            ...(meta == null ? { ml: 'auto' } : { ml: 1 }),
-            borderStyle: 'solid', borderWidth: '5px 4px 0 4px',
-            borderColor: 'currentColor transparent transparent transparent', color: 'text.disabled',
-            transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s',
-          }} />
-        )}
-      </Box>
-      {canOpen && open && <Box sx={{ px: 1.5, pb: 1.5, pt: 1.25 }}>{children}</Box>}
-    </Box>
-  )
-}
 
 /** The "new since your last visit" marker (newSince.ts): a small "New" tag laid over the corner of a picture. Laid OVER rather than
  *  beside, so a card that gains one takes exactly the box it had without it. */

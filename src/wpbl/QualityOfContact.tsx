@@ -27,29 +27,37 @@ const ROW_SX = { fontSize: TYPE_SCALE.meta, lineHeight: '1.6rem' } as const
 
 const pct = (n: number, d: number) => (d > 0 ? `${Math.round(100 * n / d)}%` : '—')
 
-export function QualityOfContact({ balls, league }: {
+export function QualityOfContact({ balls, league, ranked = false }: {
   balls: WpblContactBall[]
   league: ContactLine | null
+  /** The percentile panel above already prints exit velocity and hard-hit, so leave them out here. */
+  ranked?: boolean
 }) {
   const me = useMemo(() => contactFromBalls(balls), [balls])
   // Nothing past this line runs for a batter the radar has not seen enough of, which is most of a
   // page's renders before the read lands, so the section asks for nothing it will not draw.
   if (me.balls < CONTACT_MIN_BALLS) return null
-  return <ContactBody me={me} league={league} />
+  return <ContactBody me={me} league={league} ranked={ranked} />
 }
 
-function ContactBody({ me, league }: {
+function ContactBody({ me, league, ranked }: {
   me: ContactLine
   league: ContactLine | null
+  ranked: boolean
 }) {
   const { units } = useUnits()
 
   const lg = league && league.balls > 0 ? league : null
   const speed = (c: ContactLine) => `${fmtSpeed(c.exitSum / c.balls, units)}`
   const angle = (c: ContactLine) => (c.angles > 0 ? `${Math.round(c.angleSum / c.angles)}°` : '—')
+  // EXIT VELOCITY AND HARD-HIT ONLY WHERE NOTHING ELSE PRINTS THEM. Under the percentile panel they
+  // were the same two figures twice, a screen apart and at two precisions (39.5% and 40%), so
+  // there they go; a career or a season the panel cannot rank still shows them here (Dec 14, 2026).
   const rows: [string, string, string][] = [
-    [`Exit velocity (${speedUnit(units)})`, speed(me), lg ? speed(lg) : '—'],
-    ['Hard-hit', `${pct(me.hard, me.balls)} (${me.hard} of ${me.balls})`, lg ? pct(lg.hard, lg.balls) : '—'],
+    ...(ranked ? [] : [
+      [`Exit velocity (${speedUnit(units)})`, speed(me), lg ? speed(lg) : '—'],
+      ['Hard-hit', `${pct(me.hard, me.balls)} (${me.hard} of ${me.balls})`, lg ? pct(lg.hard, lg.balls) : '—'],
+    ] as [string, string, string][]),
     ['Launch angle', angle(me), lg ? angle(lg) : '—'],
     ['Ground balls', pct(me.grounders, me.angles), lg ? pct(lg.grounders, lg.angles) : '—'],
     ['Line drives', pct(me.liners, me.angles), lg ? pct(lg.liners, lg.angles) : '—'],
@@ -64,8 +72,9 @@ function ContactBody({ me, league }: {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
         <SectionHead title="Quality of contact" caption={`${me.balls} fair balls`} sx={{ mb: 0, flex: 1 }} />
         <InfoDot label="About quality of contact" text={[
-          "Fair balls tracked by the league's in-park radar. Exit velocity: how fast the ball left the bat.",
-          `Hard-hit: ${hardHitText(units)} ${speedUnit(units)} or harder, about the hardest quarter of the league's fair balls.`,
+          ranked ? "Fair balls tracked by the league's in-park radar."
+            : "Fair balls tracked by the league's in-park radar. Exit velocity: how fast the ball left the bat.",
+          ...(ranked ? [] : [`Hard-hit: ${hardHitText(units)} ${speedUnit(units)} or harder, about the hardest quarter of the league's fair balls.`]),
           'Ground balls under 10 degrees, line drives 10 to 25, fly balls 25 to 50, popups above 50.',
         ]} />
       </Box>

@@ -658,28 +658,30 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // narrower they simply stack in this order and nothing about the reading changes.
 
   // Where each tracked figure stands in the league, and a hitter's season by pitch group: one stored
-  // row (wpbl_tracked_seasons), drawn empty while it loads and left out where there is none.
-  const trackedBlock = (r: Role) => {
+  // row (wpbl_tracked_seasons), drawn empty while it loads and left out where there is none. Two
+  // blocks in two places: the percentiles under the season line, the pitch types with the charts.
+  const percentileBlock = (r: Role) => {
     const side = r === 'pitching' ? 'pitching' : 'hitting'
     const row = trackedRow(side)
-    if (row === null) return null
+    if (row === null || (row !== undefined && row.stats.length === 0)) return null
     // A catcher's pop time and exchange sit in the hitting panel, as Savant's fielding rows do; the
     // fielding row arrives in the same read, so it is loading exactly when this one is.
     const fieldingRow = side === 'hitting' ? trackedRow('fielding') : null
     return (
-      <>
-        {(row === undefined || row.stats.length > 0) && (
-          <PercentilePanel side={side} catcher={fieldedPositions.includes('c')}
-            rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }} />
-        )}
-        {r !== 'pitching' && <PitchTypeSplits splits={row === undefined ? null : row.splits ?? []} />}
-      </>
+      <PercentilePanel side={side} catcher={fieldedPositions.includes('c')}
+        rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }} />
     )
   }
+  const hittingRow = trackedRow('hitting')
+  const pitchTypeBlock = hittingRow === null ? null
+    : <PitchTypeSplits splits={hittingRow === undefined ? null : hittingRow.splits ?? []} />
+  // The batting panel prints exit velocity and hard-hit, so Quality of contact leaves them out.
+  const battingRanked = percentileBlock('batting') != null
 
   const battingPane = {
     hasLog: battingLog.length > 0,
-    tracked: trackedBlock('batting'),
+    percentiles: percentileBlock('batting'),
+    pitchTypes: pitchTypeBlock,
     /** The line against every pitcher faced. */
     matchups: <MatchupTable player={player} side="batting" lines={matchups?.vsPitchers ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : (
@@ -731,7 +733,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     extras: (
       <>
         <Box sx={{ mt: BLOCK_GAP, '&:empty': { display: 'none' } }}>
-          <QualityOfContact balls={seasonContact} league={leagueContact} />
+          <QualityOfContact balls={seasonContact} league={leagueContact} ranked={battingRanked} />
         </Box>
         {(myBattedBalls.length > 0 || seasonContact.length > 0) && (
           <Box sx={{ mt: BLOCK_GAP }}>
@@ -747,7 +749,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
-    tracked: trackedBlock('pitching'),
+    percentiles: percentileBlock('pitching'),
+    pitchTypes: null,
     /** What every batter faced did against this pitcher. */
     matchups: <MatchupTable player={player} side="pitching" lines={matchups?.vsBatters ?? []} players={players} scope={scope} accent={color} />,
     splits: splits === 'failed' ? null : <SplitsTable side="pitching" groups={splits?.pitching ?? null} accent={color} />,
@@ -825,7 +828,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     const logCells = r === 'pitching' ? ['W', '5.0', '5', '2', '2', '1', '2', '5', '80'] : ['CF', '4', '1', '1', '1', '1', '1', '1', '1', '1', '1', '2']
     return {
       hasLog: true,
-      tracked: null,
+      // The panel, loading, between the line and the log: the most likely shape (every 2026 game is
+      // tracked), and it sits above the log now, so leaving it out would push the log down on load.
+      percentiles: <PercentilePanel side={r === 'pitching' ? 'pitching' : 'hitting'} catcher={false} rows={{}} />,
+      pitchTypes: null,
       matchups: null,
       splits: null,
       chart: null,
@@ -903,8 +909,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    *   1. THE SEASON: the picker and Regular / Playoffs / Both, page-level because they re-slice
    *      every number below.
    *   2. A SECTION PER ROLE under a real heading (RoleHeading) carrying the sample: the season as a
-   *      stat table with All stats under it, then the game log, the matchups, the percentile
-   *      panel and the charts.
+   *      stat table with All stats under it, the percentile panel, then the game log, the
+   *      matchups, the splits and the charts.
    *   3. The video, the World Cup, then the photos and the reading.
    *
    * THE SAME ORDER AS A PHONE'S PANE, block for block, so the card is one card at two widths.
@@ -930,12 +936,14 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             one line saying the player also pitched. Capped to a reading measure, because both are
             sentences and a sentence set across 1050px is not read. */}
         <Box sx={{ maxWidth: chromePx(SENTENCE_W) }}>{pane.season}</Box>
-        {/* WHAT THEY DID, THEN HOW: the games, the record against each opponent, then the
-            percentiles and the charts, which explain the numbers above them. */}
+        {/* THE PERCENTILES UNDER THE SEASON LINE: they are the season's summary against the league,
+            and after the log, the matchups and the splits they sat four screens down (Dec 14,
+            2026). Then what they did game by game and against whom, then the charts. */}
+        {pane.percentiles}
         {pane.log}
         {pane.matchups}
         {pane.splits}
-        {pane.tracked}
+        {pane.pitchTypes}
         {/* A batter's two blocks side by side: each is drawn at 400 to 560px, so stacked in a
             1,050px column each left half the width empty and the pair took two screens.
             A PITCHER'S PITCH LOCATIONS TAKE THE WHOLE WIDTH, its parts paired inside it (PARTS_SX in
@@ -1083,14 +1091,17 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
         )}
         {pane.line(hasPostseason ? scopeNav : undefined)}
         {pane.season}
-        {/* The desktop's order, for the reason given there. */}
+        {/* The desktop's order, for the reason given there. The panel mounts with the line rather
+            than after the sheet rises: it is thirteen short rows, and deferred, the log under it
+            would move down when it landed. */}
+        {pane.percentiles}
         {pane.log}
         {/* Everything under the log is below the first screen of a phone, so it mounts once the
             sheet has finished rising instead of during it. See AfterShellEnters. */}
         <AfterShellEnters>
           {pane.matchups}
           {pane.splits}
-          {pane.tracked}
+          {pane.pitchTypes}
           {pane.extras}
           {pane.chart}
           {/* Fielding is behind All stats (see statSummary), except for a defensive-only cameo,

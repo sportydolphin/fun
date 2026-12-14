@@ -416,27 +416,25 @@ export default function SprayChart({ plays, bats, maxWidth = 520, radar }: {
         )}
         {/* THE DENOMINATOR, because the field shows shares and a share with no count behind it
             cannot be judged: 100% of one ball and 44% of thirty-two look equally confident. Only
-            the count the shares are of: what could not be placed is on the source line below, so
-            "64 of 64 placed" said nothing, and on Hits it read "22 of 64" as if 42 were missing. */}
-        <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.75, display: 'block' }}>
+            the count the shares are of: "64 of 64 placed" said nothing, and on Hits it read "22 of 64"
+            as if 42 were missing. What could not be placed follows on All only, since it counts
+            every ball and beside "22 hits" would read as missing hits. A div, because the InfoDot
+            inside is one: a <p> holding a <div> is invalid HTML. The source is a definition, so it
+            sits behind the dot, not in a line of prose under the chart (house copy rule). */}
+        {/* Inline, not a flex row: as one flex item the text could not wrap, and at a 24px
+            browser font it spilled the column on the season page. */}
+        <Typography component="div" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.75 }}>
           {placedInMode} {mode === 'hits' ? (placedInMode === 1 ? 'hit' : 'hits')
             : mode === 'outs' ? (placedInMode === 1 ? 'out' : 'outs')
               : placedInMode === 1 ? 'batted ball' : 'batted balls'}
+          {mode === 'all' && profile.unplaced > 0 && ` · ${profile.unplaced} not placed`}
+          <Box sx={{ display: 'inline-flex', verticalAlign: 'middle', ml: 0.5 }}>
+            <InfoDot label="About the zones" text="Zones are read from the play descriptions, not measured locations." />
+          </Box>
         </Typography>
       </Box>
       </Box>
 
-      {/* ONE LINE, AND IT STILL HAS TO SAY THE HONEST THING. The zones are read out of the
-      scorer's words rather than measured, and a reader who takes them for coordinates has
-      been misled by us. Left out: the explanation of WHY the league has none, which is our
-      problem rather than the reader's, and the switch-hitter caveat, which sits on the Pull
-      tiles where the figure it explains is missing. The count that could not be placed
-      stays, because a chart quietly dropping what it cannot read claims a completeness it
-      does not have. */}
-      <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.5, lineHeight: 1.5 }}>
-        Source: play descriptions, not measured locations
-        {profile.unplaced > 0 && ` · ${profile.unplaced} not placed`}
-      </Typography>
     </Box>
   )
 }

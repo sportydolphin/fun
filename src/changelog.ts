@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.370.0',
+    date:    '2026-12-14',
+    changes: [
+      {
+        short: 'Player pages: percentiles first',
+        full:  "On a WPBL player's page the percentiles now sit right under the season line, narrower on a desktop, with Poor, Average and Great on the first group's row and Average over the middle tick. Quality of contact drops exit velocity and hard-hit where the percentiles show them, Pitch locations is an open section like the rest of the page, and the Hit locations source moves into its info dot.",
+      },
+    ],
+  },
+  {
     version: '1.369.0',
     date:    '2026-12-13',
     changes: [
