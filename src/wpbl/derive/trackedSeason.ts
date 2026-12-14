@@ -1,7 +1,10 @@
 import { SWEET_SPOT, aggregateTracking, outcomeMin, trackedMinBalls, trackedMinPitches, type TrackingBoard } from '../tracking'
-import { expectedStats, fitContactModel, isBarrel, joinBalls, xRates, type ContactModel, type ExpectedStats, type PricedBall } from './expectedStats'
+import { expectedStats, fitContactModel, isBarrel, joinBalls, xRates, type ContactModel, type ExpectedStats, type PricedBall, type XLine } from './expectedStats'
 import { wobaWeights } from './linearWeights'
-import { buildRunExpectancy, playRunValues } from './runExpectancy'
+import { buildRunExpectancy, playRunValues, type RunValueGame } from './runExpectancy'
+import { countValues } from './countValue'
+import { pitchWorthKey, pitchWorths } from './pitchValue'
+import type { WpblValueTotals } from './playerValue'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './runEnvironment'
 import { explorerPitches, type ExplorerPitch } from './pitchExplorer'
 import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type DisciplineCounts, type DisciplineRate } from './discipline'
@@ -12,7 +15,7 @@ import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type
 import { isSwing } from './discipline'
 import { battingTeamOf, pitchingTeamOf, totalBases } from './pitchExplorer'
 import { countsInStandings, scopedLines, seasonOf, type SeasonScope } from '../season'
-import { plateAppearances, seasonClubs, withSeasonClubs } from '../stats'
+import { ERA_BASIS_CANONICAL, plateAppearances, seasonClubs, withSeasonClubs } from '../stats'
 import type { WpblLogPlay } from '../api/plays'
 import type { WpblExplorerPitchRow, WpblPricedBallRow } from '../api/tracking'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblTrackingBoardRows, WpblTrackPitchType } from '../types'
@@ -210,6 +213,121 @@ export function panelRates(
   }
 }
 
+// ─── xERA and the run values (docs/SAVANT_PLAN.md, step 1b) ──────────────────────
+
+/** What puts a pitcher's expected line on the ERA scale, for one slice. */
+export interface EraScale {
+  /** The slice's league ERA, per `ERA_BASIS_CANONICAL` innings. */
+  lgEra: number
+  /** Base Runs' advancement multiplier, fit so the league's expected line scores the league's runs. */
+  advance: number
+  /** The league's expected runs per expected out, which `lgEra` stands for. */
+  lgPerOut: number
+}
+
+/** Base Runs' parts from an expected line: runners (A), advancement before the multiplier (B), outs
+ *  (C) and home runs (D). Outs are the plate appearances that neither hit nor reached, so a sacrifice
+ *  counts as one, as it is. */
+function baseRunsParts(t: XLine): { a: number; b: number; c: number; d: number } {
+  return {
+    a: t.xh + t.reach - t.xhr,
+    b: 1.4 * t.xtb - 0.6 * t.xh - 3 * t.xhr + 0.1 * t.reach,
+    c: t.wDen - t.xh - t.reach,
+    d: t.xhr,
+  }
+}
+
+function runsPerOut(t: XLine, advance: number): number | null {
+  const { a, b, c, d } = baseRunsParts(t)
+  const bb = b * advance
+  if (c <= 0 || bb + c <= 0) return null
+  return ((a * bb) / (bb + c) + d) / c
+}
+
+/** The slice's constants, from the box score's innings, runs and batters faced and the league's
+ *  expected line. A pitching line without batters faced is left out whole. */
+export function eraScale(lines: readonly WpblPitchingLine[], x: ExpectedStats): EraScale | null {
+  let er = 0, outs = 0, bf = 0, r = 0
+  for (const l of lines) {
+    if (l.bf == null) continue
+    er += l.er; outs += l.outs; bf += l.bf; r += l.r
+  }
+  if (outs === 0 || bf === 0) return null
+  // The league's runs over the expected line's own plate appearances, at the box score's rate, and the
+  // multiplier that makes Base Runs score exactly that: A·B/(B + C) + D = R, solved for B.
+  const { a, b, c, d } = baseRunsParts(x.league)
+  const target = (r / bf) * x.league.wDen - d
+  if (b <= 0 || target <= 0 || a <= target) return null
+  const advance = (target * c) / (a - target) / b
+  const lgPerOut = runsPerOut(x.league, advance)
+  if (!lgPerOut) return null
+  return { lgEra: (er / (outs / 3)) * ERA_BASIS_CANONICAL, advance, lgPerOut }
+}
+
+/**
+ * xERA: a pitcher's expected runs per out against the league's, on the league's ERA. The runs are Base
+ * Runs over the expected line, each tracked ball counted as its expected hits, total bases and home
+ * runs (the contact model's), the walks, hit batters and strikeouts as they were. The league's own line
+ * comes out at the league's ERA, and the box score's earned share and outs per inning cancel in the ratio.
+ *
+ * NOT A STRAIGHT LINE FROM xwOBA, WHICH IS SAVANT'S SHAPE. In this league's run environment linear
+ * weights reach zero runs near a .250 xwOBA, so a straight line put 2026's best contact against (.254,
+ * a 1.83 ERA) at 0.07 and anything lower below zero. Base Runs scores runners by how many get on and
+ * how far they are moved, so a pitcher who allows few of either is never scored below zero. Its ranks
+ * can differ a little from xwOBA's, since home runs and walks weigh differently in the two.
+ */
+export function xEra(t: XLine, s: EraScale): number | null {
+  const mine = runsPerOut(t, s.advance)
+  return mine == null ? null : (s.lgEra * mine) / s.lgPerOut
+}
+
+/** Runs against an average pitcher over the batters faced, on linear weights: the mirror of WAR's
+ *  batting runs (wRAA), so a batter's run value and the pitcher's add to nothing over the league. */
+export function pitchingRuns(t: XLine, league: XLine): number | null {
+  if (t.wDen <= 0 || league.wDen <= 0) return null
+  return -(t.wNum - (league.wNum / league.wDen) * t.wDen)
+}
+
+const RUN_GROUP_KEY: Record<PitchGroup, string> = { fastball: 'fbRuns', breaking: 'brRuns', offspeed: 'osRuns' }
+
+/**
+ * Each pitcher's run value by group of pitch: every pitch priced off the count it moved
+ * (derive/pitchValue.ts), from the pitcher's side. The run table and the count prices are the regular
+ * season's whatever the slice, as WAR prices the playoffs. Feed types only, like the splits.
+ */
+export function pitchGroupRuns(
+  seasonPlays: readonly WpblLogPlay[], games: WpblGame[], season: number, scope: SeasonScope,
+  seasonPitches: readonly ExplorerPitch[], keyOf: (p: ExplorerPitch) => string | null,
+): Map<string, Map<PitchGroup, { n: number; runs: number }>> {
+  const out = new Map<string, Map<PitchGroup, { n: number; runs: number }>>()
+  const sGames = seasonGames(games, season) as RunValueGame[]
+  const byId = new Map(sGames.map(g => [g.id, g]))
+  const regular = seasonPlays.filter(p => { const g = byId.get(p.game_id); return g ? countsInStandings(g) : false })
+  if (regular.length === 0) return out
+  const table = buildRunExpectancy(regular, sGames)
+  const counts = countValues(playRunValues(regular, sGames, table))
+  // Every game of the slice read as one that counts, so the playoffs are priced too (`playRunValues`
+  // keeps the regular season only).
+  const every = sGames.map(g => ({ ...g, counts_in_standings: true, game_type: 'regular' })) as RunValueGame[]
+  const worths = pitchWorths(playRunValues(scopedLines([...seasonPlays], games, scope), every, table), counts)
+  for (const p of scopedLines([...seasonPitches], games, scope)) {
+    const group = p.estimated ? null : pitchGroupOf(p.type)
+    const key = keyOf(p)
+    if (!group || !key || p.playSequence == null || p.pitchIndex == null) continue
+    const w = worths.get(pitchWorthKey(p.game_id, p.playSequence, p.pitchIndex))
+    if (w == null) continue
+    const mine = out.get(key) ?? new Map<PitchGroup, { n: number; runs: number }>()
+    const t = mine.get(group) ?? { n: 0, runs: 0 }
+    t.n++; t.runs -= w
+    mine.set(group, t)
+    out.set(key, mine)
+  }
+  return out
+}
+
+/** WAR's parts the panel's Value rows read, one player's (`playerValueSeasons`). */
+export type ValueParts = Pick<WpblValueTotals, 'pa' | 'bat' | 'bsr' | 'fld' | 'rng' | 'err' | 'dp' | 'ofArm' | 'cArm' | 'cBlk'>
+
 const round = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places
 
 /** Every player's ranked stats from the raw figures, by `TRACKED_STATS`. */
@@ -262,6 +380,9 @@ export interface TrackedSeasonInputs {
   throws?: CatcherThrow[]
   /** The league's catch model, fit on every season (`fitCatchModel`). */
   catchModel?: CatchModel | null
+  /** Each player's WAR parts for this slice, by id (`playerValueSeasons`, run by the job: the WAR
+   *  engine stays out of the Tracked board's chunk, which shares this file). */
+  value?: ReadonlyMap<string, ValueParts>
 }
 
 /**
@@ -305,6 +426,16 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
           put(fig, 'xslg', minBip, pid, r.xslg, t.bip)
         }
       }
+      const scale = eraScale(scopedLines(i.pitching, i.games, i.scope), x)
+      for (const [pid, t] of x.pitching) {
+        if (scale) put(pitching, 'xera', minBip, pid, xEra(t, scale), t.bip)
+        put(pitching, 'pitRuns', 0, pid, pitchingRuns(t, x.league), t.wDen)
+      }
+    }
+  }
+  if (i.seasonPitches.length > 0) {
+    for (const [pid, m] of pitchGroupRuns(i.seasonPlays, i.games, i.season, i.scope, i.seasonPitches, p => p.pitcherId)) {
+      for (const [group, t] of m) put(pitching, RUN_GROUP_KEY[group], 0, pid, t.runs, t.n)
     }
   }
 
@@ -347,6 +478,16 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     }
     const gate = trackedMinPitches(g)
     for (const [pid, a] of byPitcher) put(pitching, 'xWhiff', gate, pid, a.sum / a.n, a.n)
+  }
+
+  // WAR's parts. Fielding only for a player who fielded: a designated hitter's zero is no figure.
+  if (i.value) {
+    const batGate = outcomeMin('hitting', 'runs', played)
+    for (const [pid, v] of i.value) {
+      put(hitting, 'batRuns', batGate, pid, v.bat, v.pa)
+      put(hitting, 'bsrRuns', 0, pid, v.bsr, v.pa)
+      if (v.rng || v.err || v.dp || v.ofArm || v.cArm || v.cBlk) put(fielding, 'fldRuns', 0, pid, v.fld, v.pa)
+    }
   }
 
   // The radar's fielding: outfield chances against the league's catch model, and pop times on
@@ -444,6 +585,10 @@ export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
           put(fig, 'xba', teamId, r.xba, t.bip)
           put(fig, 'xslg', teamId, r.xslg, t.bip)
         }
+      }
+      const scale = eraScale(scopedLines(i.pitching, i.games, i.scope), x)
+      for (const [teamId, t] of x.pitching) {
+        if (scale) put(pitching, 'xera', teamId, xEra(t, scale), t.bip)
       }
     }
   }

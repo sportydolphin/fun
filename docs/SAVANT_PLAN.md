@@ -20,8 +20,9 @@ and its look.
 | Barrel% | Stored (step 1): a ball whose own xBA is at least .500 and xSLG at least 1.500, from the league's contact model, Savant's own rule under its speed table; MLB's 98 mph floor fits almost nobody here |
 | Extension | Stored (step 1) |
 | GB% | Not stored: a pitcher's needs 92 balls for 0.5 (the most allowed is 83), and it is no hitter row on Savant |
-| xERA | Step 1b: xwOBA against on the ERA scale |
-| Batting, pitching run value; by pitch group | Step 1b: run expectancy and `countValue.ts` |
+| xERA | Stored (step 1b): Base Runs over the expected line, per out, on the league's ERA |
+| Batting, baserunning, fielding run value | Stored (step 1b): WAR's own parts, so they match the Overall board. Batting ranked; the other two unranked |
+| Pitching run value; by pitch group | Stored unranked (step 1b): linear weights against for the total, each pitch off its count for the groups |
 | Outs above average, pop time | Stored; OAA unranked until a season's chances measure the fielder |
 | Bat speed, squared-up, sprint speed, arm strength | Not possible: the league's TrackMan feed has pitches and the balls hit off them, no bat, runner or outfield-throw tracking |
 
@@ -46,7 +47,25 @@ so a rank moves a percentile about 3 points. Gates come from `npm run tracking-r
 
    A hitter's BB% (1,373 PA for 0.5) and Sweet-spot% (94 balls) are stored unranked; barrels and
    ground balls against a pitcher showed no spread beyond chance and are not stored.
-   - **1b.** xERA and the run-value rows.
+   - **1b. Done.** Version 7. xERA is a pitcher's expected runs per out against the league's, on
+     the league's ERA: Base Runs over the expected line (each tracked ball's expected hits, total
+     bases and home runs, the walks and strikeouts as they were), its advancement multiplier fit so
+     the league's line scores the league's runs. Savant's straight line from xwOBA does not survive
+     this run environment: linear weights reach zero runs near a .250 xwOBA, which put 2026's best
+     contact against (.254, a 1.83 ERA) at 0.07. Base Runs puts that pitcher at 1.84.
+
+     | Stat | Bar | Gate | Ranked |
+     |---|---|---|---|
+     | Batting run value | 0.50 at 49 PA | 1.6 a game played | 18 hitters |
+     | xERA | xwOBA against's | the ball gate | 20 pitchers |
+     | Pitching run value | 0.50 needs 209 batters faced, the most is 133 | none | unranked |
+     | Baserunning run value | no spread beyond chance | none | unranked |
+     | Pitch-group run value | about 1,260 pitches for 0.50 | none | unranked |
+     | Fielding run value | the outfield's chances again (`trackedFielding.ts`) | none | unranked |
+
+     The batting, baserunning and fielding figures are the job running `playerValueSeasons` itself,
+     so the Tracked board's chunk never loads the WAR engine. Teams get xERA only; their Value rows
+     wait for step 3. A reader rescales xERA to its ERA basis (`eraBasis` on the definition).
 2. **The panel.** Replaces the Tracked strip: Value, Hitting or Pitching, and Fielding sections; a
    circle per row on a diverging scale (blue low, gray near the 50th, red high) holding the
    percentile number, so color is never the only cue; the figure at the right; a season picker.

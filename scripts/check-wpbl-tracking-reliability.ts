@@ -19,6 +19,8 @@
  *
  * THE PERCENTILE PANEL'S RATES (docs/SAVANT_PLAN.md): Barrel% off the stored balls' prices, Sweet-spot%,
  * K% and BB% per plate appearance, and extension, each with its gate in the source that ranks it.
+ * And the Value rows: runs per plate appearance on linear weights for hitters and pitchers, each
+ * priced baserunning decision, and each pitch's run value by pitcher and group of pitch.
  *
  * THE PLAYOFFS ARE TOO FEW TO MEASURE THEMSELVES: 2026's 10 games give 18 batters about six balls
  * a half, and a ground-ball rate correlating below zero. Read the regular season's "n" for them
@@ -47,7 +49,11 @@ import { buildRunExpectancy, playRunValues, type RunValueGame } from '../src/wpb
 import { countValues } from '../src/wpbl/derive/countValue'
 import { pitchWorthKey, pitchWorths } from '../src/wpbl/derive/pitchValue'
 import type { WpblRunValuePlay } from '../src/wpbl/types'
-import { isBarrel } from '../src/wpbl/derive/expectedStats'
+import { contactResult, isBarrel } from '../src/wpbl/derive/expectedStats'
+import { wobaWeights } from '../src/wpbl/derive/linearWeights'
+import { baserunningEvents, runnerIds } from '../src/wpbl/derive/baserunning'
+import { pitchGroupOf } from '../src/wpbl/derive/stuff'
+import { isSacBunt } from '../src/league/sacrifice'
 import { classifyPa } from '../src/wpbl/derive/matchups'
 import { isPlateAppearance } from '../src/wpbl/league'
 import { DISCIPLINE_GATES, DISCIPLINE_RATES, disciplineMin, readPitch, type DisciplineRate } from '../src/wpbl/derive/discipline'
@@ -194,7 +200,7 @@ async function main() {
     'select * from wpbl_game_plays where game_id = any($1)', [gameIds])
   const { rows: corrections } = await client.query<WpblPlayCorrection>(
     'select * from wpbl_play_corrections where game_id = any($1)', [gameIds])
-  const { rows: people } = await client.query<ExplorerPlayer>('select id, api_id, api_ids, bats, throws, height_in from wpbl_players')
+  const { rows: people } = await client.query<ExplorerPlayer>('select id, name, api_id, api_ids, bats, throws, height_in from wpbl_players')
   const { rows: gameRows } = await client.query<RunValueGame>('select * from wpbl_games where id = any($1)', [gameIds])
   // The stored balls' prices (compute-wpbl-tracked-seasons.ts), for Barrel%: each ball is priced
   // once by the league's contact model, and a barrel is read off its xBA and xSLG.
@@ -315,6 +321,35 @@ async function main() {
     if (p.batter_id) { kBat.push({ id, player: p.batter_id, v: pa.so }); bbBat.push({ id, player: p.batter_id, v: pa.bb }) }
     if (p.pitcher_id) { kPit.push({ id, player: p.pitcher_id, v: pa.so }); bbPit.push({ id, player: p.pitcher_id, v: pa.bb }) }
   }
+  // Run value per plate appearance on the season's linear weights, the unit of WAR's batting runs
+  // (wRAA) and of the panel's pitching run value; intentional walks and sacrifice bunts left out, as
+  // expectedStats leaves them. Baserunning per priced runner decision (derive/baserunning.ts).
+  const w = wobaWeights(values)
+  const lwBat: Ev[] = [], lwPit: Ev[] = []
+  if (w) {
+    for (const p of plays) {
+      if (!isPlateAppearance(p) || isSacBunt(p)) continue
+      const et = p.event_type ?? ''
+      if (et === 'walk' && /\bintentionally walk/i.test(p.narrative ?? '')) continue
+      const r = contactResult(p)
+      const v = et === 'walk' ? w.bb : et === 'hit_by_pitch' ? w.hbp : r && r !== 'out' ? w[r] : classifyPa(p) || et === 'sacrifice' ? 0 : null
+      if (v == null) continue
+      const id = `${p.game_id}:${p.sequence}`
+      if (p.batter_id) lwBat.push({ id, player: p.batter_id, v })
+      if (p.pitcher_id) lwPit.push({ id, player: p.pitcher_id, v: -v })
+    }
+  }
+  const runnerValue: Ev[] = []
+  const rvPlays = plays as unknown as WpblRunValuePlay[]
+  baserunningEvents(rvPlays, gameRows, buildRunExpectancy(rvPlays, gameRows), runnerIds(rvPlays, people.map(x => ({ id: x.id, name: (x as { name?: string }).name ?? '' }))))
+    .forEach((e, i) => { if (e.runnerId) runnerValue.push({ id: `${e.game_id}:${e.sequence}:${i}`, player: e.runnerId, v: e.value }) })
+  const groupValue: Ev[] = []
+  for (const pt of pitches) {
+    const g = pitchGroupOf(pt.type)
+    if (!pt.pitcherId || !g || pt.playSequence == null || pt.pitchIndex == null) continue
+    const v = worths.get(pitchWorthKey(pt.game_id, pt.playSequence, pt.pitchIndex))
+    if (v != null) groupValue.push({ id: pt.id, player: `${pt.pitcherId}:${g}`, v: -v })
+  }
   const extension: Ev[] = []
   for (const pt of pitches) if (pt.pitcherId && pt.extension != null && pt.extension > 0) extension.push({ id: pt.id, player: pt.pitcherId, v: pt.extension })
 
@@ -339,6 +374,10 @@ async function main() {
     { name: 'Extension', unit: 'pitches', events: extension, gate: null },
     { name: 'Pit value, one type', unit: 'pitches', events: typeValue, gate: null },
     { name: 'Pit value, all pitches', unit: 'pitches', events: pitcherValue, gate: null },
+    { name: 'Pit value, one group', unit: 'pitches', events: groupValue, gate: null },
+    { name: 'Bat runs per PA', unit: 'pitches', events: lwBat, gate: null },
+    { name: 'Pit runs per BF', unit: 'pitches', events: lwPit, gate: null },
+    { name: 'Baserunning per event', unit: 'pitches', events: runnerValue, gate: null },
   ]
   // A pitcher's gate counts every pitch, the stat only its fastballs: the gate in the stat's own
   // events is the gate times the league's share of them.

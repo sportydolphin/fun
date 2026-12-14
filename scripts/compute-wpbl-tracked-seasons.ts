@@ -37,7 +37,8 @@ import { fetchWpblBallReadings } from '../src/wpbl/api/trackedBalls'
 import { trackedBallRows, type TrackedBallRow } from '../src/wpbl/derive/trackedBalls'
 import { fitCatchModel } from '../src/wpbl/derive/trackedFielding'
 import { inSeason, seasonOf, type SeasonScope } from '../src/wpbl/season'
-import { fitExpected, trackedPitches, trackedSeasonRows, trackedTeamRows } from '../src/wpbl/derive/trackedSeason'
+import { fitExpected, seasonGames, trackedPitches, trackedSeasonRows, trackedTeamRows } from '../src/wpbl/derive/trackedSeason'
+import { playerValueSeasons } from '../src/wpbl/derive/playerValue'
 import { TRACKED_SEASONS_VERSION, type TrackedSeasonRow } from '../src/wpbl/derive/trackedSeasonRow'
 
 const DRY_RUN = process.argv.includes('--dry-run') || process.env.DRY_RUN === 'true'
@@ -225,9 +226,13 @@ async function main() {
       batting: cut(lines.batting), pitching: cut(lines.pitching), seasonPlays, seasonPitches, fit, env,
       fielded: cut(fielded), throws: cut(throws), catchModel,
     }
+    const sGames = seasonGames(games, season)
     for (const scope of SCOPES) {
+      // WAR's parts for the Value rows, by the Stats tab's own engine over the same plays and lines.
+      const value = new Map(playerValueSeasons(seasonPlays, sGames, players, { batting: base.batting, pitching: base.pitching }, scope)
+        .seasons.map(s => [s.player.id, s.totals]))
       // The teams' rows from the same inputs, for the Teams table's Tracked view.
-      const built = [...trackedSeasonRows({ ...base, scope }), ...trackedTeamRows({ ...base, scope })]
+      const built = [...trackedSeasonRows({ ...base, scope, value }), ...trackedTeamRows({ ...base, scope })]
       for (const r of built) {
         for (const s of r.stats) {
           // JSON cannot carry NaN or Infinity: either would arrive as null and print as a dash.

@@ -3,7 +3,7 @@
 // are read only by the game sheet and the search box, which load on demand.
 import { supabase } from '../../lib/supabase'
 import { safe, keyedCache, emptyList, fetchAllPaged, numOrNull } from './core'
-import { trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
+import { trackedSeasonsCurrent } from '../derive/trackedSeasonsVersion'
 import type { BallReading, TrackedBallRow } from '../derive/trackedBalls'
 
 /** Every fair ball in play the radar read, tied to its play, with the events view's distance: the
