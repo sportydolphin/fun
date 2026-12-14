@@ -113,14 +113,20 @@ export const SWEET_SPOT = { min: 8, max: 32 } as const
 //
 // A hitter's BB% showed no spread between hitters beyond chance (1,373 plate appearances for 0.5),
 // so it is stored unranked. Re-measure each season with the script.
+//
+// Batting run value (WAR's batting runs, per plate appearance) is the same kind of figure and gated
+// the same way: 0.50 at 49 plate appearances → 1.6 a game (18 hitters); 0.7 needs 114, past the most
+// anyone had (69). A pitcher's run value needs 209 batters faced for 0.5 against a high of 133, and
+// baserunning showed no spread beyond chance, so both are stored unranked.
 export const OUTCOME_GATES = {
-  hitting: { kPct: { perGame: 1.1, floor: 10 } },
+  hitting: { kPct: { perGame: 1.1, floor: 10 }, runs: { perGame: 1.6, floor: 15 } },
   pitching: { kPct: { perGame: 1.9, floor: 20 }, bbPct: { perGame: 2, floor: 20 } },
-} as const satisfies Record<'hitting' | 'pitching', Partial<Record<'kPct' | 'bbPct', { perGame: number; floor: number }>>>
+} as const satisfies Record<'hitting' | 'pitching', Partial<Record<OutcomeKey, { perGame: number; floor: number }>>>
+type OutcomeKey = 'kPct' | 'bbPct' | 'runs'
 
-/** The fewest plate appearances (batters faced, for a pitcher) a K% or BB% needs to rank. */
-export function outcomeMin(side: 'hitting' | 'pitching', key: 'kPct' | 'bbPct', gamesPlayed: number): number {
-  const g = (OUTCOME_GATES[side] as Partial<Record<'kPct' | 'bbPct', { perGame: number; floor: number }>>)[key]
+/** The fewest plate appearances (batters faced, for a pitcher) a K%, a BB% or a run value needs to rank. */
+export function outcomeMin(side: 'hitting' | 'pitching', key: OutcomeKey, gamesPlayed: number): number {
+  const g = (OUTCOME_GATES[side] as Partial<Record<OutcomeKey, { perGame: number; floor: number }>>)[key]
   if (!g) throw new Error(`No ${side} gate for ${key}: measure one with npm run tracking-reliability first.`)
   return Math.max(g.floor, Math.round(g.perGame * gamesPlayed))
 }

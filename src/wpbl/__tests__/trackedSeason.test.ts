@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { panelRates, rankTracked, trackedSplits } from '../derive/trackedSeason'
-import { isBarrel, type PricedBall } from '../derive/expectedStats'
+import { eraScale, panelRates, pitchingRuns, rankTracked, trackedSplits, xEra } from '../derive/trackedSeason'
+import { EMPTY_XLINE, isBarrel, type ExpectedStats, type PricedBall, type XLine } from '../derive/expectedStats'
 import { emptyDiscipline } from '../derive/discipline'
 import type { WpblBattingLine, WpblPitchingLine } from '../types'
 import { TRACKED_SEASONS_VERSION, TRACKED_STATS, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
@@ -163,5 +163,41 @@ describe('panelRates', () => {
     expect(r.pit('extension', 'p')).toEqual({ value: 5.5, n: 2 })
     expect(r.hit('whiff', 'a')).toEqual({ value: 0.3, n: 10 })
     expect(r.pit('whiff', 'p')).toEqual({ value: 0.3, n: 10 })
+  })
+})
+
+describe('xERA and pitching run value', () => {
+  // A league line shaped like 2026's: 2,166 batters faced, 605 hits, 277 walks, 57 home runs.
+  const league: XLine = { ...EMPTY_XLINE, pa: 2166, ab: 1850, wDen: 2166, xh: 605, xtb: 860, xhr: 57, reach: 300, wNum: 700, xwNum: 700 }
+  const x = { league, scale: 1.1, batting: new Map(), pitching: new Map(), balls: [] } as unknown as ExpectedStats
+  const lines = [{ bf: 2166, outs: 1224, er: 365, r: 475 }] as WpblPitchingLine[]
+  const line = (f: number, hr = f): XLine => ({
+    ...EMPTY_XLINE, wDen: 60, pa: 60, xh: (605 / 2166) * 60 * f, xtb: (860 / 2166) * 60 * f, xhr: (57 / 2166) * 60 * hr, reach: (300 / 2166) * 60 * f,
+  })
+
+  it("puts the league's own line at the league's ERA", () => {
+    const s = eraScale(lines, x)!
+    expect(s.lgEra).toBeCloseTo((365 / (1224 / 3)) * 7, 6)
+    expect(xEra(league, s)).toBeCloseTo(s.lgEra, 6)
+  })
+
+  it('rises with runners allowed and never goes below zero', () => {
+    const s = eraScale(lines, x)!
+    const eras = [0, 0.2, 0.6, 1, 1.4].map(f => xEra(line(f), s)!)
+    for (let i = 1; i < eras.length; i++) expect(eras[i]).toBeGreaterThan(eras[i - 1])
+    expect(eras[0]).toBe(0)
+    expect(eras[1]).toBeGreaterThan(0)
+  })
+
+  it('has nothing to say without innings or with no outs', () => {
+    expect(eraScale([], x)).toBeNull()
+    const s = eraScale(lines, x)!
+    expect(xEra({ ...EMPTY_XLINE, wDen: 5, xh: 5, xtb: 5 }, s)).toBeNull()
+  })
+
+  it("is runs saved against the league's rate, and nothing for an average pitcher", () => {
+    expect(pitchingRuns({ ...EMPTY_XLINE, wDen: 100, wNum: (700 / 2166) * 100 }, league)).toBeCloseTo(0, 9)
+    expect(pitchingRuns({ ...EMPTY_XLINE, wDen: 100, wNum: (700 / 2166) * 100 - 5 }, league)).toBeCloseTo(5, 9)
+    expect(pitchingRuns(EMPTY_XLINE, league)).toBeNull()
   })
 })

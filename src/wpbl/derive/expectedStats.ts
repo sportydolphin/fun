@@ -273,11 +273,15 @@ export interface XLine {
   bip: number
   h: number; xh: number
   tb: number; xtb: number
+  /** Home runs, expected on a tracked ball: xERA's Base Runs scores a home run apart. */
+  xhr: number
   /** wOBA's numerator before the OBP stretch, and its denominator. */
   wNum: number; xwNum: number; wDen: number
+  /** Walks and hit batters: on base without a hit, so `xh + reach` over `wDen` is an expected OBP. */
+  reach: number
 }
 
-export const EMPTY_XLINE: XLine = { pa: 0, ab: 0, bip: 0, h: 0, xh: 0, tb: 0, xtb: 0, wNum: 0, xwNum: 0, wDen: 0 }
+export const EMPTY_XLINE: XLine = { pa: 0, ab: 0, bip: 0, h: 0, xh: 0, tb: 0, xtb: 0, xhr: 0, wNum: 0, xwNum: 0, wDen: 0, reach: 0 }
 
 const BASES: Record<ContactResult, number> = { out: 0, single: 1, double: 2, triple: 3, hr: 4 }
 const weightOf = (w: WobaWeights, r: ContactResult): number => (r === 'out' ? 0 : w[r])
@@ -345,7 +349,7 @@ export function expectedStats(
     const key = `${p.game_id}:${p.sequence}`
     const tracked = priced.get(key)
     if (et === 'walk' || et === 'hit_by_pitch') {
-      d.pa = 1; d.wDen = 1
+      d.pa = 1; d.wDen = 1; d.reach = 1
       d.wNum = d.xwNum = et === 'walk' ? w.bb : w.hbp
       onBase++; obpDen++
     } else if (et === 'sacrifice') {
@@ -367,13 +371,14 @@ export function expectedStats(
           d.bip = 1
           d.xh = 1 - pr.out
           d.xtb = pr.single + 2 * pr.double + 3 * pr.triple + 4 * pr.hr
+          d.xhr = pr.hr
           d.xwNum = w.single * pr.single + w.double * pr.double + w.triple * pr.triple + w.hr * pr.hr
           balls.push({
             game_id: p.game_id, sequence: p.sequence, batter_id: p.batter_id, pitcher_id: p.pitcher_id,
             exit: tracked.ball.exit, launch: tracked.ball.launch, result, xba: d.xh, xwoba: d.xwNum, xslg: d.xtb,
           })
         } else {
-          d.xh = d.h; d.xtb = d.tb; d.xwNum = d.wNum
+          d.xh = d.h; d.xtb = d.tb; d.xwNum = d.wNum; d.xhr = result === 'hr' ? 1 : 0
         }
       }
     }
@@ -389,8 +394,8 @@ export function expectedStats(
       t = m.get(id) ?? { ...EMPTY_XLINE }
       m.set(id, t)
     }
-    t.pa += d.pa; t.ab += d.ab; t.bip += d.bip; t.h += d.h; t.xh += d.xh; t.tb += d.tb; t.xtb += d.xtb
-    t.wNum += d.wNum; t.xwNum += d.xwNum; t.wDen += d.wDen
+    t.pa += d.pa; t.ab += d.ab; t.bip += d.bip; t.h += d.h; t.xh += d.xh; t.tb += d.tb; t.xtb += d.xtb; t.xhr += d.xhr
+    t.wNum += d.wNum; t.xwNum += d.xwNum; t.wDen += d.wDen; t.reach += d.reach
   }
   for (const { p, d } of rows) {
     add(batting, p.batter_id, d); add(pitching, p.pitcher_id, d); add(null, null, d)

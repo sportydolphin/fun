@@ -3,9 +3,9 @@
 import type { SeasonScope } from '../season'
 import type { PitchGroup } from './stuff'
 
-/** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
- *  of this version, so the strip waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 6
+// The version and the currency check live in trackedSeasonsVersion.ts, apart from the definitions:
+// the data layer needs only those, and it is in the first load, where this list would cost every reader.
+export { TRACKED_SEASONS_VERSION, trackedSeasonsCurrent } from './trackedSeasonsVersion'
 
 export type TrackedRole = 'hitting' | 'pitching' | 'fielding'
 /** A stored row's role: a player's, or a team's hitting or pitching (`trackedTeamRows`), whose
@@ -34,6 +34,9 @@ export interface TrackedStatDef {
    *  measure the player (the outfield's catch rates, derive/trackedFielding.ts). Stored with no rank,
    *  percentile or gate, so a reader shows it beside the side's own qualifying bar. */
   ranked?: false
+  /** Stored per `ERA_BASIS_CANONICAL` innings, like `era`: a reader rescales it with `scaleToBasis`
+   *  at display, and never ranks or sorts the rescaled figure differently (it is linear). */
+  eraBasis?: true
 }
 
 /** Every stored stat, in the strip's render order. Each ranked by the Tracked board's own gates. */
@@ -57,6 +60,12 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'whiff', role: 'hitting', label: 'Whiff%', better: 'low', places: 1, percent: true, unit: 'swings', strip: false },
   { key: 'kPct', role: 'hitting', label: 'K%', better: 'low', places: 1, percent: true, unit: 'plate appearances', strip: false },
   { key: 'bbPct', role: 'hitting', label: 'BB%', better: 'high', places: 1, percent: true, unit: 'plate appearances', strip: false, ranked: false },
+  // The panel's Value rows are WAR's own parts (derive/war.ts), so they match the Overall board to
+  // the run: batting runs are wRAA, linear weights against an average hitter, which is what Savant's
+  // batting run value is. 0.50 reliable at 49 plate appearances (tracking.ts's OUTCOME_GATES).
+  { key: 'batRuns', role: 'hitting', label: 'Batting run value', better: 'high', places: 1, unit: 'plate appearances', strip: false },
+  // Unranked: no spread between runners beyond chance in 2026.
+  { key: 'bsrRuns', role: 'hitting', label: 'Baserunning run value', better: 'high', places: 1, unit: 'plate appearances', strip: false, ranked: false },
   { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs', strip: true },
   { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches', strip: true },
   { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play', strip: true },
@@ -71,6 +80,17 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'bbPct', role: 'pitching', label: 'BB%', better: 'low', places: 1, percent: true, unit: 'batters faced', strip: false },
   // Feet from the rubber at release; 0.99 reliable by a pitcher's second pitch, so the pitch gate.
   { key: 'extension', role: 'pitching', label: 'Extension', better: 'high', places: 1, unit: 'pitches', strip: false },
+  // Expected runs per out on the ERA scale (`xEra`), off the same balls as xwOBA against, so its gate.
+  { key: 'xera', role: 'pitching', label: 'xERA', better: 'low', places: 2, unit: 'balls in play', strip: false, eraBasis: true },
+  // Linear weights against an average pitcher over every batter faced, the mirror of batting run
+  // value: Savant's pitching run value, not WAR's pitching runs, which are FIP's. Unranked: 209
+  // batters faced for 0.5 in 2026, against a high of 133.
+  { key: 'pitRuns', role: 'pitching', label: 'Pitching run value', better: 'high', places: 1, unit: 'batters faced', strip: false, ranked: false },
+  // Each pitch's run value off the count it moved (derive/pitchValue.ts), summed by group. Unranked:
+  // one pitcher's one group needs about 1,260 pitches for 0.5 (Dec 13, 2026).
+  { key: 'fbRuns', role: 'pitching', label: 'Fastball run value', better: 'high', places: 1, unit: 'fastballs', strip: false, ranked: false },
+  { key: 'brRuns', role: 'pitching', label: 'Breaking run value', better: 'high', places: 1, unit: 'breaking balls', strip: false, ranked: false },
+  { key: 'osRuns', role: 'pitching', label: 'Offspeed run value', better: 'high', places: 1, unit: 'offspeed pitches', strip: false, ranked: false },
   // The radar's fielding (derive/trackedFielding.ts). The outfield figures rank nobody: in 2026 a
   // player's odd-numbered chances said nothing about their even-numbered ones (split-half r -0.12 at
   // ten chances or more, 48 the most anyone had), so a percentile would be a ranking of luck. A
@@ -81,6 +101,8 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'oaa', role: 'fielding', label: 'Outs above average', better: 'high', places: 1, unit: 'outfield chances', strip: false, ranked: false },
   { key: 'catchPct', role: 'fielding', label: 'Catch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
   { key: 'xCatchPct', role: 'fielding', label: 'xCatch%', better: 'high', places: 1, percent: true, unit: 'outfield chances', strip: false, ranked: false },
+  // WAR's fielding runs. Unranked for the outfield's reason above: its range part is the same chances.
+  { key: 'fldRuns', role: 'fielding', label: 'Fielding run value', better: 'high', places: 1, unit: 'plate appearances', strip: false, ranked: false },
   // Pop time is a catcher's arm and feet, steady from throw to throw, so Savant's floor of five
   // throws to second ranks it.
   { key: 'pop', role: 'fielding', label: 'Pop time', better: 'low', places: 2, unit: 'throws to second', strip: false },
@@ -127,13 +149,4 @@ export interface TrackedSplit {
   bb: number
   so: number
   tb: number
-}
-
-/** The rows are what the job last wrote for the inputs as they stand: of this version, and read
- *  from inputs no older than the marker the database moves on any change (the migration says why
- *  a marker and not a fingerprint). No rows, or no marker, is not current. */
-export function trackedSeasonsCurrent(rows: readonly { version: number; inputs_at: string }[], marker: string | null): boolean {
-  if (rows.length === 0 || marker == null) return false
-  const at = Date.parse(marker)
-  return rows.every(r => r.version === TRACKED_SEASONS_VERSION && Date.parse(r.inputs_at) >= at)
 }
