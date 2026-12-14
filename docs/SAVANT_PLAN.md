@@ -66,10 +66,20 @@ so a rank moves a percentile about 3 points. Gates come from `npm run tracking-r
      The batting, baserunning and fielding figures are the job running `playerValueSeasons` itself,
      so the Tracked board's chunk never loads the WAR engine. Teams get xERA only; their Value rows
      wait for step 3. A reader rescales xERA to its ERA basis (`eraBasis` on the definition).
-2. **The panel.** Replaces the Tracked strip: Value, Hitting or Pitching, and Fielding sections; a
-   circle per row on a diverging scale (blue low, gray near the 50th, red high) holding the
-   percentile number, so color is never the only cue; the figure at the right; a season picker.
-   The scale's ends hold 3:1 against the card in both themes. Reads the same stored row, so no new
-   fetch, and its loading state is the panel drawn empty.
+2. **The panel. Done (v1.368.0).** `PercentilePanel` in `player/Tracked.tsx` replaces the strip,
+   in the look the owner picked from six mockups on Dec 13, 2026 ("fill bar"): per row the label,
+   a track whose color fills from the left to a circle at the percentile holding the number, and
+   the figure at the right. Blue low, gray near the 50th, red high (`percentileTone.ts`, one set of
+   stops per theme so the circle holds 3:1 against the card and its number 4.5:1 on it). Ranked
+   stats only (`panelSections.ts`): an unranked stat would put a figure with no circle in a
+   ranking, so those stay on the Tracked board. Hitters get Value (batting run value) and Hitting,
+   catchers a Fielding block (pop time, exchange), pitchers Pitching. Below a stat's gate the row
+   carries a faded bar in its color to where the figure would sit among the qualified, with no
+   circle and no number (`provisional`, stored from half the gate, version 8; below half the track is
+   empty, since a handful of balls ranks anywhere), and one key line under the panel says what faded
+   means. Two earlier tries read as too much text: the sample on every row, then a hollow numbered
+   circle with "16 balls in play · 30 to qualify" under it. "Poor, Average, Great" heads the track
+   column and a tick marks the middle of every track. Pitch mix became bars from the league's share in the panel's colors (red better,
+   blue worse). The season picker is the card's own.
 3. **Fielding ranked, and teams.** OAA ranks once a season's outfield chances measure the fielder;
    the team page gets the panel from the `team_hitting` and `team_pitching` rows.

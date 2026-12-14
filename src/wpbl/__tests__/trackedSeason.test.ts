@@ -5,6 +5,7 @@ import { emptyDiscipline } from '../derive/discipline'
 import type { WpblBattingLine, WpblPitchingLine } from '../types'
 import { TRACKED_SEASONS_VERSION, TRACKED_STATS, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
+import { PANEL_SECTIONS } from '../player/panelSections'
 import type { WpblGame } from '../types'
 
 type Fig = Map<string, { gate: number; byPlayer: Map<string, { value: number; n: number }> }>
@@ -19,6 +20,18 @@ describe('rankTracked', () => {
     expect(stat('b')).toMatchObject({ rank: 2, of: 2, pct: 0 })
     // The fastest number, on five balls: shown, not ranked, and not counted in anyone's field.
     expect(stat('c')).toMatchObject({ value: 90, n: 5, rank: null, pct: null, of: 2 })
+  })
+
+  it('places a player at half the gate or more among the qualified, as provisional only', () => {
+    const rows = rankTracked({
+      hitting: fig('exit', 30, [['a', 75, 40], ['b', 70, 35], ['c', 72, 15], ['d', 99, 14]]), pitching: new Map(), fielding: new Map(),
+    }, 2026, 'regular')
+    const stat = (id: string) => rows.find(r => r.player_id === id)!.stats[0]
+    // Between the two qualified hitters, and still no rank or percentile.
+    expect(stat('c')).toMatchObject({ rank: null, pct: null, provisional: 0.5 })
+    // Under half the gate: nothing to place, however good the number.
+    expect(stat('d').provisional).toBeUndefined()
+    expect(stat('a').provisional).toBeUndefined()
   })
 
   it('reads a low-is-better stat the right way round', () => {
@@ -69,10 +82,16 @@ describe('TRACKED_STATS', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it('keeps the player strip to the figures it had, with the table-only ones stored beside them', () => {
-    const strip = (role: string) => TRACKED_STATS.filter(d => d.role === role && d.strip).map(d => d.key)
-    expect(strip('hitting')).toEqual(['exit', 'hardHit', 'xwoba', 'chase', 'zoneContact'])
-    expect(strip('pitching')).toEqual(['fbVelo', 'spin', 'xwoba', 'zone', 'chase', 'xWhiff'])
+  it('draws only ranked stats on the percentile panel, each one stored', () => {
+    for (const sections of Object.values(PANEL_SECTIONS)) {
+      for (const s of sections) {
+        for (const key of s.keys) {
+          const def = TRACKED_STATS.find(d => d.role === s.role && d.key === key)
+          expect(def, `${s.role}:${key}`).toBeDefined()
+          expect(def?.ranked, `${s.role}:${key}`).not.toBe(false)
+        }
+      }
+    }
   })
 })
 

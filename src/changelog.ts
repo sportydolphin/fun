@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.368.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Player pages: percentiles',
+        full:  "A WPBL player's page ranks each tracked stat against the league on a blue-to-red scale, with the percentile in a circle and the figure beside it: Value and Hitting for a hitter (Fielding for a catcher), Pitching for a pitcher. A stat the player hasn't qualified for shows a faded bar to where the figure would rank, with no percentile. It adds batting run value, xBA, xSLG, Barrel%, Whiff% and K% for hitters, and xERA, xBA, extension, Whiff%, K% and BB% for pitchers. It replaces the Tracked strip.",
+      },
+      {
+        short: 'Pitch mix: bars from the league',
+        full:  "A player's Pitch mix draws each outcome as a bar from the league's share, right for more and left for less, red where that is better and blue where it is worse. Whiff reads Swinging strike.",
+      },
+      {
+        short: 'Pitch locations: no colored edge',
+        full:  "The Pitch locations block on a pitcher's page drops the team-colored stripe down its left edge.",
+      },
+    ],
+  },
+  {
     version: '1.367.0',
     date:    '2026-12-13',
     changes: [
