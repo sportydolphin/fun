@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.371.0',
+    date:    '2026-12-14',
+    changes: [
+      {
+        short: 'WPBL 2027 rosters: the draft pool',
+        full:  "The 31 returning players in the league's 2027 draft pool, by position as the league lists them, with 2026 playing time and a link to the league's post. Maria José Valenzuela and Keira Izumi, left out of the pool, read \"Not in draft pool\" here, on their player pages and in the Stats board's 2027 filter. The team cards no longer list players their teams did not keep.",
+      },
+    ],
+  },
+  {
     version: '1.370.1',
     date:    '2026-12-14',
     changes: [

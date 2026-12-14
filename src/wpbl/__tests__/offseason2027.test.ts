@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ROSTERS_2026, DRAFT_ORDER_2027, RESIGN_WINDOW, rosterBoards, rosterStatus, resignPhase, club2026,
   positionMix, moveLabel, transactions, pickLabel, tradedPicks, isPickRow, openPicks, heldPlayers, unplacedStatus,
-  RESIGN_ANNOUNCEMENTS_UNTIL, rosterCount, rosterMakeup, nextMilestone,
+  RESIGN_ANNOUNCEMENTS_UNTIL, rosterCount, rosterMakeup, nextMilestone, DRAFT_POOL_RETURNING, NOT_IN_POOL_2027,
 } from '../offseason2027'
 import { rosterFact } from '../useRosterMoves'
 import { moveChoices } from '../rosterMoveChoices'
@@ -331,5 +331,27 @@ describe("Home's roster line", () => {
     expect(nextMilestone(Date.parse('2026-12-16T05:00:00Z')).label).toBe('Draft eligibility by Jan 22')
     expect(nextMilestone(Date.parse('2027-01-23T05:00:00Z')).label).toBe('Combine: late Feb to early Mar')
     expect(nextMilestone(Date.parse('2027-06-01T00:00:00Z')).label).toBe('Combine: late Feb to early Mar')
+  })
+})
+
+describe('the 2027 draft pool', () => {
+  const AFTER_REVEALS = RESIGN_ANNOUNCEMENTS_UNTIL + 1
+  const ON_2026 = new Set(Object.values(ROSTERS_2026).flat())
+
+  it('lists 31 returning players, each from a 2026 roster, once', () => {
+    const ids = DRAFT_POOL_RETURNING.map(p => p.id)
+    expect(ids).toHaveLength(31)
+    expect(new Set(ids).size).toBe(31)
+    for (const id of ids) expect(ON_2026.has(id)).toBe(true)
+  })
+
+  it('keeps the two the post left out out of the pool', () => {
+    const pool = new Set(DRAFT_POOL_RETURNING.map(p => p.id))
+    for (const id of Object.keys(NOT_IN_POOL_2027)) {
+      expect(ON_2026.has(id)).toBe(true)
+      expect(pool.has(id)).toBe(false)
+      expect(rosterStatus(id, [], AFTER_REVEALS)?.kind).toBe('not-in-pool')
+    }
+    expect(rosterStatus(DRAFT_POOL_RETURNING[0].id, [], AFTER_REVEALS)?.kind).toBe('draft-eligible')
   })
 })

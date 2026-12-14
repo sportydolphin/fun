@@ -49,6 +49,62 @@ export const DRAFT_ORDER_2027 = ['BOS', 'NY', 'SF', 'LA'] as const
 
 export const DRAFT_APPLICATION_URL = 'https://www.womensprobaseballleague.com/2027-player-draft-application/'
 
+export const DRAFT_POOL_URL =
+  'https://www.womensprobaseballleague.com/2026/12/14/2027-wpbl-player-draft-pool-returning-players/'
+
+/** Where the league files a pool player, the post's three headings. */
+export type PoolGroup = 'Pitchers' | 'Infield' | 'Outfield'
+
+export interface PoolPlayer { id: string; group: PoolGroup; pos: string }
+
+/**
+ * THE RETURNING PLAYERS IN THE 2027 DRAFT POOL ARE THE LEAGUE'S LIST, NOT WHOEVER WAS LEFT OVER.
+ * Until Dec 14, 2026 every 2026 player no team kept read as "Draft eligible"; the league's post that
+ * day named 31 of the 33 and left out two (`NOT_IN_POOL_2027`). Pinned by id in the post's order,
+ * with the post's positions, which are the ones the league offers teams for the draft (Maïka Dumais
+ * as a pitcher and outfielder, where the 2026 games say only one). Players the league scouted who
+ * never played in 2026 are named in a later post and are not here.
+ */
+export const DRAFT_POOL_RETURNING: readonly PoolPlayer[] = [
+  { id: '1cee2f7f-4db1-4972-9ffc-477954c7eab3', group: 'Pitchers', pos: 'LHP' }, // Paloma Benach
+  { id: '9b34b6d6-ecb4-4ece-9f71-8ee14b24d8c5', group: 'Pitchers', pos: 'LHP' }, // Olivia Bricker
+  { id: 'e0b033fd-7a99-4f4a-bfb4-fdb08ef02fa4', group: 'Pitchers', pos: 'LHP' }, // Niki Eckert
+  { id: '0fa7be6b-989e-44fd-ad0a-ddd50845a6d0', group: 'Pitchers', pos: 'RHP' }, // Peyton Coria
+  { id: '92d4e669-c64f-4f91-8782-498de8167a0a', group: 'Pitchers', pos: 'RHP/OF' }, // Maïka Dumais
+  { id: '4b51c3fa-02a9-42ad-bde9-15cb993b74d3', group: 'Pitchers', pos: 'RHP' }, // Raine Padgham
+  { id: '1c2e91cc-34d5-4e55-af10-dea215382ac0', group: 'Pitchers', pos: 'RHP' }, // Jacqui Reynolds
+  { id: 'bfbf0385-a657-403a-bb55-39c621480945', group: 'Pitchers', pos: 'RHP' }, // Gigi Schiano
+  { id: 'ed10bc24-6e46-4baf-a2d0-9d97f61c7c6a', group: 'Infield', pos: 'C' }, // Elodie Ciamarro
+  { id: 'f14902db-382c-4eb0-8c27-b85bcb30e083', group: 'Infield', pos: 'C' }, // Beth Greenwood
+  { id: 'bede0e76-5f3b-481f-8970-27c87100cf92', group: 'Infield', pos: 'C' }, // Hyeonah Kim
+  { id: 'aa131d4c-e81a-4fe5-b497-3d317b4e9200', group: 'Infield', pos: '1B' }, // Sarah Edwards
+  { id: 'e26bb4c3-b408-4780-bbe9-5a775703c063', group: 'Infield', pos: '1B' }, // Adelaide Frank (Addie)
+  { id: '07a2c53e-55ad-43f7-a8f2-a2348e9184e8', group: 'Infield', pos: '1B' }, // Sabrina Robinson
+  { id: '5d6c54f5-fc55-466a-a998-6de6a71069d7', group: 'Infield', pos: '1B' }, // London Studer
+  { id: 'c506e491-dad8-4f43-b380-0140029fccfe', group: 'Infield', pos: '2B' }, // Hinano Beppu
+  { id: '86d64944-a010-49ec-9d52-b6e0bce342f3', group: 'Infield', pos: '3B' }, // Ayaka Yamamoto
+  { id: '2b20ed64-3b05-486c-b10d-d46a69d20c60', group: 'Infield', pos: 'SS' }, // Addisyn Baird
+  { id: '75339f9c-e932-4af0-ae61-faf032be0cc1', group: 'Infield', pos: 'SS' }, // Samaria Benítez
+  { id: '53604e8c-0c0c-4ea8-b531-a4a6035754d6', group: 'Infield', pos: 'SS' }, // Caitlin Eynon (Caitlyn)
+  { id: 'a1e5b560-edad-45f1-9416-d1a9675f0253', group: 'Infield', pos: 'SS/OF' }, // Gabrielle Haas (Gabbie)
+  { id: 'c48feb41-9526-460a-8f4f-ae5ac4f708fe', group: 'Infield', pos: 'SS' }, // Thaima Maximiliana
+  { id: 'a278e279-9e77-448d-b3a1-6284930434d6', group: 'Infield', pos: 'SS' }, // Suzuka Yamamoto
+  { id: '8864bf37-ab58-48df-964e-3d6a5f0322d5', group: 'Infield', pos: 'IF/OF' }, // Ela Day-Bédard
+  { id: '0d680c54-82ac-47e9-ae0d-e7fef2947800', group: 'Outfield', pos: 'LF' }, // Katherine Murphy
+  { id: '44bab7d0-a089-4b49-ab40-cbcf3254e579', group: 'Outfield', pos: 'CF' }, // Edith De Leija
+  { id: 'c2c0093d-4394-48a7-9cca-e2fd2b82133b', group: 'Outfield', pos: 'CF' }, // Suzu Narasaki
+  { id: '943cf741-2671-4b65-a425-4db63511e0d8', group: 'Outfield', pos: 'OF' }, // Brittany Apgar
+  { id: 'e824584c-dc60-4bff-a5f2-55592016bbe4', group: 'Outfield', pos: 'OF/RHP' }, // Rosi del Castillo
+  { id: '1d724ef6-4fab-486e-9ad8-34cef2ecf09d', group: 'Outfield', pos: 'OF' }, // Jordan Eyster
+  { id: '7254031e-8d7b-4383-abac-38b93d9367db', group: 'Outfield', pos: 'OF' }, // Diana Ibarra
+]
+
+/** 2026 players no team kept whom the league's pool post leaves out, each with the post's reason. */
+export const NOT_IN_POOL_2027: Readonly<Record<string, string>> = {
+  '4711afcf-b100-4a1b-9d61-68ea705ebb91': 'Knee rehab', // Maria José Valenzuela
+  '3d9e02a6-e25d-45d6-a1bb-dec4ed8ae238': 'Stepping away', // Keira Izumi
+}
+
 /** A step on the road to the 2027 rosters, shown on Home until `until` (ms) passes. */
 export interface OffseasonMilestone { label: string; until: number; href: string }
 
@@ -324,21 +380,24 @@ export function rosterMakeup(b: ClubBoard, picks: number): string {
   return parts.join(' · ')
 }
 
-export type UnplacedStatus = 'unsigned' | 'not-announced' | 'draft-eligible'
+export type UnplacedStatus = 'unsigned' | 'not-announced' | 'draft-eligible' | 'not-in-pool'
 
 /**
  * What a 2026 player no move has placed is, given how many their team has kept. THE WINDOW CLOSING
  * DOES NOT MAKE THEM DRAFT ELIGIBLE: teams revealed re-signings for days after it, and from Nov 21
  * to 22, 2026 the page called players eligible hours before their teams announced them. They are
- * eligible once the team has its 10, or once announcements end.
+ * eligible once the team has its 10, or once announcements end, unless the league's pool post left
+ * them out (`NOT_IN_POOL_2027`).
  */
-export function unplacedStatus(kept: number, now: number): UnplacedStatus {
+export function unplacedStatus(kept: number, now: number, playerId?: string): UnplacedStatus {
   if (resignPhase(now) !== 'closed') return 'unsigned'
-  return kept < MAX_RESIGNED && inResignAnnouncements(now) ? 'not-announced' : 'draft-eligible'
+  if (kept < MAX_RESIGNED && inResignAnnouncements(now)) return 'not-announced'
+  return playerId && NOT_IN_POOL_2027[playerId] ? 'not-in-pool' : 'draft-eligible'
 }
 
 export const UNPLACED_LABELS: Readonly<Record<UnplacedStatus, string>> = {
   'unsigned': 'Not yet re-signed', 'not-announced': 'Not announced', 'draft-eligible': 'Draft eligible',
+  'not-in-pool': 'Not in draft pool',
 }
 
 export type RosterStatus =
@@ -364,7 +423,7 @@ function statusIn(placed: Map<string, Placement>, kept: Map<string, number>, pla
   if (p) return { kind: p.standing === 'kept' ? 're-signed' : p.standing, teamId: p.teamId, move: p.move }
   const team = club2026(playerId)
   if (!team || resignPhase(now) === 'before') return null
-  return { kind: unplacedStatus(kept.get(team) ?? 0, now), teamId: team }
+  return { kind: unplacedStatus(kept.get(team) ?? 0, now, playerId), teamId: team }
 }
 
 /** Every player's status at once, by player id: everyone on a 2026 roster and everyone a move names
@@ -397,7 +456,7 @@ const ON_ROSTER: ReadonlySet<RosterKind> = new Set<RosterKind>(['re-signed', 'tr
 
 /** The order the statuses are offered in: how a player gets onto a roster, then who is still off one. */
 export const ROSTER_KIND_ORDER: readonly RosterKind[] =
-  ['re-signed', 'traded', 'drafted', 'signed', 'released', 'unsigned', 'not-announced', 'draft-eligible']
+  ['re-signed', 'traded', 'drafted', 'signed', 'released', 'unsigned', 'not-announced', 'draft-eligible', 'not-in-pool']
 
 /** As the player card says them, without the team (the filter's other half names that). */
 export const ROSTER_KIND_LABELS: Readonly<Record<RosterKind, string>> = {

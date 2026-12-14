@@ -9,7 +9,7 @@
 // already in memory (Home's card reads them) or this browser's last read. A first visit after the
 // window closed has neither, and draws CLOSED_SHAPE: the collapsed lists no longer hold the height,
 // and the page grew by 2,000px without it.
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery, useTheme, type Theme } from '@mui/material'
 import { SectionCard, TYPE_SCALE, TeamBadge, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from './ui'
 import WpblPage from './WpblPage'
@@ -29,6 +29,7 @@ import { rosterLinePart } from './searchNewcomers'
 import {
   rosterBoards, unplacedStatus, UNPLACED_LABELS, positionMix, tradedPicks, DRAFT_ORDER_2027, DRAFT_ROUNDS, MAX_RESIGNED,
   ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, pickLabel, resignPhase,
+  DRAFT_POOL_RETURNING, DRAFT_POOL_URL, NOT_IN_POOL_2027, type PoolGroup,
 } from './offseason2027'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
 import type { BoardPlayer, ClubBoard } from './offseason2027'
@@ -193,6 +194,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
     // Both closed-window groups start collapsed, Not announced and Draft eligible. While the
     // window is open, who is still unsigned is the news.
     const collapsible = closed && board.unsigned.length > 0
+    const unplacedNow = unplacedStatus(kept, now)
     const showUnsigned = !collapsible || expanded.has(board.teamId)
     const team = teamById.get(board.teamId)
     const title = team ? wpblFullName(team) : CLUB_NAMES_2026[board.teamId] ?? board.teamId
@@ -223,24 +225,30 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
         {placedRows('Drafted, not signed', board.drafted,
           r => r.from ? `From ${r.from}` : r.move.draft_round ? `Rd ${r.move.draft_round}` : undefined)}
         {placedRows('Released', board.released)}
-        <SectionHead title={UNPLACED_LABELS[unplacedStatus(kept, now)]} columns={UNSIGNED_COLS}
-          toggle={collapsible ? {
-            expanded: showUnsigned,
-            count: loading ? undefined : board.unsigned.length,
-            onToggle: () => toggle(board.teamId),
-          } : undefined} />
-        {showUnsigned && (loading ? board.unsigned : byUsage(board.unsigned, usage)).map(id => {
-          const p = playerById.get(id)
-          if (loading || !p) return <RowSkeleton key={id} columns={UNSIGNED_COLS} />
-          const u = usage(id)
-          return (
-            <Row key={id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
-              meta={labelOf(id)} columns={UNSIGNED_COLS}
-              cells={[fmtAmount(u)]} />
-          )
-        })}
-        {!loading && board.unsigned.length === 0 && (
-          <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', px: 0.75, py: 0.75 }}>None</Typography>
+        {/* A TEAM'S UNKEPT PLAYERS ARE ITS OWN NEWS ONLY UNTIL ITS REVEALS END. After that they are the
+            league's draft pool, not the team's, and the pool card lists them by position. */}
+        {unplacedNow !== 'draft-eligible' && (
+          <>
+            <SectionHead title={UNPLACED_LABELS[unplacedNow]} columns={UNSIGNED_COLS}
+              toggle={collapsible ? {
+                expanded: showUnsigned,
+                count: loading ? undefined : board.unsigned.length,
+                onToggle: () => toggle(board.teamId),
+              } : undefined} />
+            {showUnsigned && (loading ? board.unsigned : byUsage(board.unsigned, usage)).map(id => {
+              const p = playerById.get(id)
+              if (loading || !p) return <RowSkeleton key={id} columns={UNSIGNED_COLS} />
+              const u = usage(id)
+              return (
+                <Row key={id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
+                  meta={labelOf(id)} columns={UNSIGNED_COLS}
+                  cells={[fmtAmount(u)]} />
+              )
+            })}
+            {!loading && board.unsigned.length === 0 && (
+              <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', px: 0.75, py: 0.75 }}>None</Typography>
+            )}
+          </>
         )}
       </SectionCard>
     )
@@ -283,6 +291,63 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
     </SectionCard>
   )
 
+  // THE POOL BY POSITION, AS THE LEAGUE LISTS IT, with no 2026 team: a team gave up its claim on these
+  // players when it did not keep them, and the draft is the league's. The post's positions, not our
+  // box scores', since they are what the league offers teams for the draft. Pinned, so the rows are
+  // known before any read and a skeleton holds every one. The two the post left out follow, with
+  // its reasons, since a reader looking for them would otherwise find no line at all. Playing time is
+  // on the side the post files them under first (Rosi del Castillo's PA, not the few innings).
+  const poolCard = (
+    <SectionCard key="pool" title="Draft pool"
+      action={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+        {DRAFT_POOL_RETURNING.length} returning
+      </Typography>}>
+      {/* Two columns on a wide screen, the infield in one and the rest in the other (16 rows against
+          17), so the card spans the page under the teams rather than leaving a hole beside it. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, alignItems: 'start' }}>
+        {POOL_COLUMNS.map((groups, c) => (
+          <Box key={c}>
+            {groups.map(group => (
+              <Fragment key={group}>
+                <SectionHead title={group} columns={UNSIGNED_COLS} />
+                {DRAFT_POOL_RETURNING.filter(r => r.group === group).map(r => {
+                  const p = playerById.get(r.id)
+                  if (loading || !p) return <RowSkeleton key={r.id} columns={UNSIGNED_COLS} metaWidth={POOL_META} />
+                  return (
+                    <Row key={r.id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
+                      meta={r.pos} metaWidth={POOL_META} columns={UNSIGNED_COLS} cells={[fmtAmount(usageOf(season.batting.get(r.id), season.pitching.get(r.id), r.pos.split('/')[0]))]} />
+                  )
+                })}
+              </Fragment>
+            ))}
+            {c === POOL_COLUMNS.length - 1 && (
+              <>
+                <SectionHead title={UNPLACED_LABELS['not-in-pool']} columns={NO_COLS} />
+                {Object.entries(NOT_IN_POOL_2027).map(([id, reason]) => {
+                  const p = playerById.get(id)
+                  if (loading || !p) return <RowSkeleton key={id} columns={NO_COLS} metaWidth={POOL_META} />
+                  return (
+                    <Row key={id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
+                      meta={labelOf(id)} metaWidth={POOL_META} note={reason} columns={NO_COLS} cells={[]} />
+                  )
+                })}
+              </>
+            )}
+          </Box>
+        ))}
+      </Box>
+      <Box component="dl" sx={{ m: 0, mt: 1.5, px: 0.75, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, fontSize: TYPE_SCALE.body }}>
+        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Source</Box>
+        <Box component="dd" sx={{ m: 0 }}>
+          <Box component="a" href={DRAFT_POOL_URL} target="_blank" rel="noopener noreferrer"
+            sx={{ color: 'primary.main', fontWeight: 700, textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }) }}>
+            2027 Draft Pool: Returning Players
+          </Box>
+        </Box>
+      </Box>
+    </SectionCard>
+  )
+
   // TWO STACKS, NOT A GRID OF ROWS, on a wide screen: in a grid the shorter team left a hole as tall
   // as the difference, and expanding one list opened another beside it. The draft card fills out
   // whichever stack is shorter collapsed, so expanding a list never moves it across the page. Split
@@ -304,6 +369,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
           <Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{cards}</Box>
         ))}
       </Box>
+      <Box sx={{ mt: 2 }}>{poolCard}</Box>
     </WpblPage>
   )
 }
@@ -364,6 +430,12 @@ const PLACED_COLS: readonly Column[] = [{ header: 'Announced', width: '4.75rem' 
 // One playing-time column, not G beside it: a narrow games column sat alone mid-row, and PA or IP
 // already says how much each player played.
 const UNSIGNED_COLS: readonly Column[] = [{ header: 'PA / IP', width: '4.75rem' }]
+const NO_COLS: readonly Column[] = []
+
+/** The post's three groups, in two columns of about equal length. */
+const POOL_COLUMNS: readonly (readonly PoolGroup[])[] = [['Infield'], ['Pitchers', 'Outfield']]
+/** The pool's position column holds the league's two-position labels ("RHP/OF"), wider than "UTL". */
+const POOL_META = '3.75em'
 
 // One definition each for a row and its skeleton, so the two cannot drift apart.
 const ROW = {
@@ -423,19 +495,19 @@ const COLUMN_HEAD = { fontSize: TYPE_SCALE.micro, fontWeight: 600, color: 'text.
 // A TRADE'S NOTE ("From NY") SITS ON THE NAME'S LINE, not in the position column, which is sized
 // for "UTL" and wrapped a sentence into five lines, nor on a second line, which would make the row
 // taller than its skeleton. The name measures the room the note leaves and shortens to fit.
-function Row({ id, focus = false, name, href, meta, note, columns, cells, onOpen }: {
+function Row({ id, focus = false, name, href, meta, metaWidth, note, columns, cells, onOpen }: {
   /** The line's anchor, which the search scrolls to for a draft pick it found by name. */
   id?: string
   /** The line the search landed on, outlined in the primary color as a box score's linked line is. */
   focus?: boolean
-  name: string; href?: string; meta: string; note?: string; columns: readonly Column[]; cells: React.ReactNode[]
+  name: string; href?: string; meta: string; metaWidth?: string; note?: string; columns: readonly Column[]; cells: React.ReactNode[]
   onOpen: (href: string, e: React.MouseEvent) => void
 }) {
   return (
     // Landed on from the search, it sits below the pinned header with its group's heading in view.
     <Box id={id} sx={{ ...ROW, ...(href ? TAPPABLE : {}), position: 'relative', scrollMarginTop: `calc(var(--app-header-h, 0px) + ${chromePx(40)})`,
       ...(focus ? { borderRadius: 1, boxShadow: (t: Theme) => `inset 0 0 0 2px ${t.palette.primary.main}` } : {}) }}>
-      <Typography component="span" sx={META}>{meta}</Typography>
+      <Typography component="span" sx={metaWidth ? { ...META, width: metaWidth } : META}>{meta}</Typography>
       <Box sx={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
         <Box sx={{ minWidth: 0, flex: note ? '0 1 auto' : 1 }}>
           <NameText name={name} component="span"
@@ -471,10 +543,10 @@ function Meter({ filled, color, variant }: { filled: number; color: string; vari
   )
 }
 
-function RowSkeleton({ columns }: { columns: readonly Column[] }) {
+function RowSkeleton({ columns, metaWidth }: { columns: readonly Column[]; metaWidth?: string }) {
   return (
     <Box sx={ROW}>
-      <Box sx={META}><Skeleton width="80%" /></Box>
+      <Box sx={metaWidth ? { ...META, width: metaWidth } : META}><Skeleton width="80%" /></Box>
       <Box sx={{ ...NAME, flex: 1 }}><Skeleton width="55%" /></Box>
       <Cells columns={columns}>{() => <Skeleton />}</Cells>
     </Box>
