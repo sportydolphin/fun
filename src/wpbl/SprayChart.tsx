@@ -421,12 +421,16 @@ export default function SprayChart({ plays, bats, maxWidth = 520, radar }: {
             every ball and beside "22 hits" would read as missing hits. A div, because the InfoDot
             inside is one: a <p> holding a <div> is invalid HTML. The source is a definition, so it
             sits behind the dot, not in a line of prose under the chart (house copy rule). */}
-        <Typography component="div" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.75, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        {/* Inline, not a flex row: as one flex item the text could not wrap, and at a 24px
+            browser font it spilled the column on the season page. */}
+        <Typography component="div" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.disabled', mt: 0.75 }}>
           {placedInMode} {mode === 'hits' ? (placedInMode === 1 ? 'hit' : 'hits')
             : mode === 'outs' ? (placedInMode === 1 ? 'out' : 'outs')
               : placedInMode === 1 ? 'batted ball' : 'batted balls'}
           {mode === 'all' && profile.unplaced > 0 && ` · ${profile.unplaced} not placed`}
-          <InfoDot label="About the zones" text="Zones are read from the play descriptions, not measured locations." />
+          <Box sx={{ display: 'inline-flex', verticalAlign: 'middle', ml: 0.5 }}>
+            <InfoDot label="About the zones" text="Zones are read from the play descriptions, not measured locations." />
+          </Box>
         </Typography>
       </Box>
       </Box>
