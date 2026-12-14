@@ -3,7 +3,8 @@ import { Box, Typography, useTheme } from '@mui/material'
 import { useUnits } from '../UnitsContext'
 import { fmtSpeed, speedUnit } from '../lib/units'
 import type { WpblPitchLoc } from './api'
-import { chromePx, AccentPanel, FOCUS_RING } from './ui'
+import { chromePx, FOCUS_RING } from './ui'
+import { SectionHead } from './cardParts'
 import { linkTo } from '../nav'
 import { TYPE_SCALE } from '../ui/card'
 import { InfoDot } from '../ui/InfoDot'
@@ -140,7 +141,6 @@ export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerH
   const total = groups.reduce((n, [, ps]) => n + ps.length, 0)
   const outside = groups.reduce((n, [, ps]) => n + ps.filter(p => !inFrame(p)).length, 0)
   const trackedGames = useMemo(() => new Set(rows.map(r => r.game_id)).size, [rows])
-  const complete = gamesPitched != null && gamesPitched > 0 && trackedGames >= gamesPitched
 
   if (total === 0) return null
 
@@ -174,14 +174,11 @@ export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerH
   }
 
   return (
-    // The shared secondary-block treatment, so this and the fielding line read as one kind of
-    // block. `defaultOpen` stays its own: tracking that reaches every game is worth opening.
-    <AccentPanel
-      label="Pitch locations"
-      summary={summary}
-      defaultOpen={complete}
-      sx={{ mb: 2 }}
-    >
+    // UNFRAMED AND OPEN, as every other block on the card (Dec 14, 2026). It was the one bordered,
+    // collapsible box on the page, closed unless every game was tracked, so a pitcher's main
+    // tracking block read as an aside and hid behind a click.
+    <Box sx={{ mb: 2 }}>
+      <SectionHead title="Pitch locations" caption={summary} />
       <>
         <Box sx={PARTS_SX}>
         <Box>
@@ -361,6 +358,6 @@ export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerH
           </Box>
         )}
       </>
-    </AccentPanel>
+    </Box>
   )
 }

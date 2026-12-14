@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Box, Skeleton, Typography, alpha } from '@mui/material'
 import { fmtRate, scaleToBasis, type EraBasis } from '../stats'
 import { useEraBasis } from '../EraBasisContext'
@@ -8,6 +8,7 @@ import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
 import { InfoDot } from '../../ui/InfoDot'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
+import { chromePx } from '../../ui/scale'
 import { TYPE_SCALE } from '../../ui/card'
 import { rowStripe } from '../../ui/tableRows'
 import { useEdgeFade } from '../../ui/edgeFade'
@@ -78,6 +79,8 @@ const PANEL_UNIT: Record<string, string> = {
 
 const LABEL_W = '7.75rem'
 const VALUE_W = '3.5rem'
+/** The panel's widest, in structure px. */
+const PANEL_MAX_W = 640
 /** The circle holds a number up to 100, so it is type-sized. */
 const DOT = '1.5rem'
 
@@ -158,24 +161,38 @@ function PanelLine({ def, stat, loading, isDark, basis }: {
   )
 }
 
-/** The scale's three words over the track column, once above the rows. */
-function ScaleHead() {
+/** The scale's three words over the track column. A grid, not `space-between`: with the outer
+ *  words of different widths, `space-between` set "Average" off the middle tick it names. */
+function ScaleWords() {
   return (
-    <Box aria-hidden sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
-      <Box sx={{ width: LABEL_W, flexShrink: 0 }} />
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'space-between', fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>
-        <span>Poor</span><span>Average</span><span>Great</span>
-      </Box>
+    <Box aria-hidden sx={{
+      flex: 1, minWidth: 0, display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'baseline',
+      fontSize: TYPE_SCALE.caption, fontWeight: 400, color: 'text.secondary',
+    }}>
+      <Box component="span">Poor</Box>
+      <Box component="span">Average</Box>
+      <Box component="span" sx={{ textAlign: 'right' }}>Great</Box>
+    </Box>
+  )
+}
+
+/** A row in the panel's three columns: the label column, the track column, the figure column. */
+function ScaleRow({ label, words, sx }: { label?: ReactNode; words: boolean; sx?: object }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, ...sx }}>
+      <Box sx={{ width: LABEL_W, flexShrink: 0 }}>{label}</Box>
+      {words ? <ScaleWords /> : <Box sx={{ flex: 1 }} />}
       <Box sx={{ width: VALUE_W, flexShrink: 0 }} />
     </Box>
   )
 }
 
-/** The key for the faded bar, drawn under every panel so the panel's height never depends on
- *  whether a row is short of its minimum (the loading panel cannot know). */
-function FadedKey({ isDark }: { isDark: boolean }) {
+/** The key for the faded bar. Its row is under every panel so the panel's height never depends on
+ *  whether a row is short of its minimum (the loading panel cannot know), but it is only SEEN
+ *  where a bar is faded: on most players it keyed nothing on screen (Dec 14, 2026). */
+function FadedKey({ isDark, shown }: { isDark: boolean; shown: boolean }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75 }}>
+    <Box aria-hidden={!shown || undefined} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, visibility: shown ? 'visible' : 'hidden' }}>
       <Box sx={{ width: '1.4rem', height: 10, borderRadius: 999, bgcolor: faded(percentileTone(75, isDark).fill, isDark), flexShrink: 0 }} />
       <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>Faded: not qualified</Typography>
     </Box>
@@ -202,19 +219,24 @@ export function PercentilePanel({ side, rows, catcher }: {
     if (loading) return catcher
     return (rows.fielding ?? []).some(st => s.keys.includes(st.key))
   })
+  const anyFaded = !loading && sections.some(s =>
+    (rows[s.role] ?? []).some(st => s.keys.includes(st.key) && st.pct == null))
   return (
-    <Box sx={{ mt: BLOCK_GAP }}>
+    // CAPPED ON A DESKTOP: across the full 1,050px column each track was about 700px, a long way
+    // for the eye to travel from a label to its circle and on to the figure (Dec 14, 2026).
+    <Box sx={{ mt: BLOCK_GAP, maxWidth: chromePx(PANEL_MAX_W) }}>
       <SectionHead title="Percentiles" caption={
         <InfoDot label="About the percentiles"
           text="Percentile among qualified players, red above average, blue below. A faded bar hasn't qualified." />
       } />
-      <ScaleHead />
-      {sections.map(s => (
+      {/* The scale's words sit on the first group's title row, over the tracks they label. On a
+          row of their own above "Value" they floated between the heading and the group. */}
+      {sections.length === 1 && <ScaleRow words sx={{ mt: 0.5 }} />}
+      {sections.map((s, i) => (
         <Box key={s.title}>
           {sections.length > 1 && (
-            <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, mt: 1, mb: 0.25, pb: 0.25, borderBottom: 1, borderColor: 'divider' }}>
-              {s.title}
-            </Typography>
+            <ScaleRow words={i === 0} sx={{ mt: 1, mb: 0.25, pb: 0.25, borderBottom: 1, borderColor: 'divider' }}
+              label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>{s.title}</Typography>} />
           )}
           {s.keys.map(key => (
             <PanelLine key={key} def={defFor(s.role, key)} isDark={isDark} basis={basis} loading={rows[s.role] == null && loading}
@@ -222,7 +244,7 @@ export function PercentilePanel({ side, rows, catcher }: {
           ))}
         </Box>
       ))}
-      <FadedKey isDark={isDark} />
+      <FadedKey isDark={isDark} shown={anyFaded} />
     </Box>
   )
 }
