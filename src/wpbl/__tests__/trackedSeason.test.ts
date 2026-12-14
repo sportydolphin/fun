@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { rankTracked, trackedSplits } from '../derive/trackedSeason'
+import { panelRates, rankTracked, trackedSplits } from '../derive/trackedSeason'
+import { isBarrel, type PricedBall } from '../derive/expectedStats'
+import { emptyDiscipline } from '../derive/discipline'
+import type { WpblBattingLine, WpblPitchingLine } from '../types'
 import { TRACKED_SEASONS_VERSION, TRACKED_STATS, trackedSeasonsCurrent } from '../derive/trackedSeasonRow'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
 import type { WpblGame } from '../types'
@@ -106,5 +109,59 @@ describe('trackedSeasonsCurrent', () => {
     expect(trackedSeasonsCurrent([row('2026-12-12T22:19:00Z', TRACKED_SEASONS_VERSION - 1)], '2026-12-12T22:18:00Z')).toBe(false)
     expect(trackedSeasonsCurrent([], '2026-12-12T22:18:00Z')).toBe(false)
     expect(trackedSeasonsCurrent([row('2026-12-12T22:19:00Z')], null)).toBe(false)
+  })
+})
+
+describe('panelRates', () => {
+  const ball = (batter: string, xba: number, xslg: number, launch: number): PricedBall =>
+    ({ game_id: 'g', sequence: 1, batter_id: batter, pitcher_id: 'p', exit: 90, launch, result: 'out', xba, xwoba: 0, xslg })
+  const run = (src: Partial<Parameters<typeof panelRates>[2]>) => {
+    const hitting: Fig = new Map(), pitching: Fig = new Map()
+    const gates: Record<string, number> = {}
+    panelRates((fig, key, gate, id, value, n) => {
+      if (!id || value == null) return
+      const f = fig.get(key) ?? { gate, byPlayer: new Map() }
+      f.byPlayer.set(id, { value, n }); fig.set(key, f); gates[key] = gate
+    }, { hitting, pitching }, {
+      balls: null, discipline: null, batting: [], pitching: [], pitches: [],
+      lineKey: l => l.player_id, pitchKey: p => p.pitcherId, ...src,
+    }, stat => ({ barrel: 30, whiffHit: 27, whiffPit: 75, kHit: 33, kPit: 57, bbPit: 60, extension: 75 })[stat])
+    const at = (f: Fig, key: string, id: string) => f.get(key)?.byPlayer.get(id)
+    return { hit: (k: string, id: string) => at(hitting, k, id), pit: (k: string, id: string) => at(pitching, k, id), gates }
+  }
+
+  it('reads a barrel as xBA .500 and xSLG 1.500, both ends in', () => {
+    expect(isBarrel(0.5, 1.5)).toBe(true)
+    expect(isBarrel(0.499, 2)).toBe(false)
+    expect(isBarrel(0.9, 1.499)).toBe(false)
+  })
+
+  it('counts barrels and sweet spots over each batter\'s priced balls', () => {
+    const r = run({ balls: [ball('a', 0.8, 2.5, 28), ball('a', 0.3, 0.4, 8), ball('a', 0.2, 0.2, -10), ball('a', 0.1, 0.1, 33)] })
+    expect(r.hit('barrel', 'a')).toEqual({ value: 0.25, n: 4 })
+    expect(r.hit('sweetSpot', 'a')).toEqual({ value: 0.5, n: 4 })
+    expect(r.gates.barrel).toBe(30)
+    expect(r.gates.sweetSpot).toBe(0)
+  })
+
+  it('takes K% and BB% off the box score, per plate appearance and per batter faced', () => {
+    const bat = { player_id: 'a', team_id: 'SF', ab: 8, bb: 1, hbp: 0, sf: 1, sh: 0, so: 2 } as WpblBattingLine
+    const pit = (bf: number | null, so: number, bb: number) => ({ player_id: 'p', team_id: 'SF', bf, so, bb }) as WpblPitchingLine
+    const r = run({ batting: [bat, bat], pitching: [pit(20, 5, 2), pit(null, 9, 9)] })
+    expect(r.hit('kPct', 'a')).toEqual({ value: 0.2, n: 20 })
+    expect(r.hit('bbPct', 'a')).toEqual({ value: 0.1, n: 20 })
+    // The line with no batters faced is left out whole, not counted on top of someone else's.
+    expect(r.pit('kPct', 'p')).toEqual({ value: 0.25, n: 20 })
+    expect(r.pit('bbPct', 'p')).toEqual({ value: 0.1, n: 20 })
+    expect(r.gates.bbPct).toBe(60)
+  })
+
+  it('averages extension over the pitches that have one, and Whiff% over swings', () => {
+    const pt = (ext: number | null) => ({ pitcherId: 'p', extension: ext }) as ExplorerPitch
+    const c = { ...emptyDiscipline(), swings: 10, whiffs: 3 }
+    const r = run({ pitches: [pt(6), pt(5), pt(null), pt(0)], discipline: { hitting: new Map([['a', c]]), pitching: new Map([['p', c]]) } })
+    expect(r.pit('extension', 'p')).toEqual({ value: 5.5, n: 2 })
+    expect(r.hit('whiff', 'a')).toEqual({ value: 0.3, n: 10 })
+    expect(r.pit('whiff', 'p')).toEqual({ value: 0.3, n: 10 })
   })
 })
