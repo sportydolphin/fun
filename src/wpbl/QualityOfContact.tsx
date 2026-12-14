@@ -22,7 +22,7 @@ import type { WpblContactBall } from './api'
 /** Fewer fair balls than this and the averages say little; the section is not drawn. */
 export const CONTACT_MIN_BALLS = 10
 
-/** One row's type: the Pitch mix's row height and size. */
+/** One row's type: a meta-size line, roomy enough to scan. */
 const ROW_SX = { fontSize: TYPE_SCALE.meta, lineHeight: '1.6rem' } as const
 
 const pct = (n: number, d: number) => (d > 0 ? `${Math.round(100 * n / d)}%` : '—')
@@ -69,7 +69,7 @@ function ContactBody({ me, league }: {
           'Ground balls under 10 degrees, line drives 10 to 25, fly balls 25 to 50, popups above 50.',
         ]} />
       </Box>
-      {/* Rows in the Pitch mix's type beside it: a meta-size label, the player's figure bold, the league's
+      {/* Rows in the card's quiet type: a meta-size label, the player's figure bold, the league's
           quiet. A box-score table's large figures read as the loudest block on the card here. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto 3.5rem', columnGap: 1.5, alignItems: 'center' }}>
         <Box />

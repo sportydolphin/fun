@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.369.0',
+    date:    '2026-12-13',
+    changes: [
+      {
+        short: 'Player pages: no Pitch mix',
+        full:  "A WPBL player's page drops the Pitch mix block of pitch outcomes under the percentiles. Whiff%, Zone% and Chase% in the percentiles already cover it, and a pitcher's pitch types are in Pitch locations, where a search for a pitch mix now lands.",
+      },
+    ],
+  },
+  {
     version: '1.368.0',
     date:    '2026-12-13',
     changes: [
