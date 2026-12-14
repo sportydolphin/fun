@@ -25,6 +25,7 @@ import { join, resolve } from 'node:path'
 import pg from 'pg'
 import { againstBaseline, auditEventCounts, eventFingerprint, eventTotals, type AcceptedGap, type BoxBatting, type BoxFielding, type BoxPitching, type EventFinding } from '../src/wpbl/derive/eventAudit'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../src/wpbl/playCorrections'
+import { inRosterSpelling } from '../src/wpbl/feedNames'
 import type { LeagueGame, RunValuePlay } from '../src/league/types'
 
 // Relative to the repo root: run-ts bundles this into node_modules/.cache first.
@@ -33,10 +34,14 @@ const BASELINE = join(ROOT, 'scripts', 'wpbl-event-baseline.json')
 const ARCHIVE = process.argv.includes('--archive')
 const UPDATE = process.argv.includes('--update-baseline')
 
-interface Input { plays: RunValuePlay[]; games: LeagueGame[]; batting: BoxBatting[]; pitching: BoxPitching[]; fielding: BoxFielding[]; corrections: WpblPlayCorrection[] }
+interface Input {
+  plays: RunValuePlay[]; games: LeagueGame[]; batting: BoxBatting[]; pitching: BoxPitching[]; fielding: BoxFielding[]; corrections: WpblPlayCorrection[]
+  /** The roster, for the name pass the site runs on every play it reads. The archive has none. */
+  players: { name: string }[]
+}
 
 function fromArchive(): Input {
-  const out: Input = { plays: [], games: [], batting: [], pitching: [], fielding: [], corrections: [] }
+  const out: Input = { plays: [], games: [], batting: [], pitching: [], fielding: [], corrections: [], players: [] }
   const dirs = readdirSync(join(ROOT, 'archive')).filter(d => /^wpbl-\d{4}$/.test(d))
   for (const d of dirs) {
     const read = (f: string) => {
@@ -68,6 +73,7 @@ async function fromDatabase(): Promise<Input> {
       pitching: await all<BoxPitching>('wpbl_pitching_lines'),
       fielding: await all<BoxFielding>('wpbl_fielding_lines'),
       corrections: await all<WpblPlayCorrection>('wpbl_play_corrections'),
+      players: await all<{ name: string }>('wpbl_players'),
     }
   } finally {
     await client.end()
@@ -81,7 +87,10 @@ const input = ARCHIVE ? fromArchive() : await fromDatabase()
 // Finals only: a game in progress has a box score and a log that are both still arriving.
 const finals = input.games.filter(g => g.status === 'final')
 const findings = auditEventCounts({
-  plays: applyPlayCorrections(input.plays, input.corrections),
+  // The plays as the site reads them, names respelled to the roster (`fetchWpblPlayLog`). Audited
+  // raw, the log was right while every surface was wrong: the name pass ate "Dropped" off a dropped
+  // foul ball, and the site counted a plate appearance this audit never saw (Dec 14, 2026).
+  plays: inRosterSpelling(applyPlayCorrections(input.plays, input.corrections), input.players),
   games: finals, batting: input.batting, pitching: input.pitching, fielding: input.fielding,
 })
 const baseline: { accepted: AcceptedGap[] } = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')) : { accepted: [] }

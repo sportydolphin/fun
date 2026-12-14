@@ -883,7 +883,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
         const key = `${l.batter_id}|${l.pitcher_id}`
         const m = matchups.get(key) ?? { pa: 0, ab: 0, h: 0, hr: 0, bb: 0, so: 0 }
         m.pa++
-        m.ab += l.bb || l.hbp || (l.sf ?? 0) || (l.sh ?? 0) ? 0 : 1
+        m.ab += l.bb || l.hbp || (l.sf ?? 0) || (l.sh ?? 0) || (l.ci ?? 0) ? 0 : 1
         m.h += l.h; m.hr += l.hr; m.bb += l.bb; m.so += l.so
         matchups.set(key, m)
       }

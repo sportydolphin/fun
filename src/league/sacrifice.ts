@@ -22,3 +22,14 @@ export function isSacBunt(p: PlayText): boolean {
 export function isBunt(p: PlayText): boolean {
   return /\bbunt/i.test(p.narrative ?? '') || isSacBunt(p)
 }
+
+/**
+ * Catcher's interference: a plate appearance and not an at-bat (rule 9.02(a)(1)), like a walk. The
+ * feed files it as `unknown` ("Jua Park reached on catcher's interference (2-0 BB)", Aug 28, 2026,
+ * the season's only one), so every reader that takes an unknown trip for an at-bat counted it as an
+ * 0-for-1, and batter vs pitcher, which reads only the phrasings it knows, left the trip out. Batter's
+ * interference is an out and an at-bat, and says "batter's".
+ */
+export function isCatcherInterference(p: PlayText): boolean {
+  return /\bcatcher['’]?s interference\b/i.test(p.narrative ?? '')
+}

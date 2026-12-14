@@ -67,7 +67,7 @@ describe('isPlateAppearance', () => {
 describe('auditEventCounts', () => {
   const games: LeagueGame[] = [{ id: 'g', game_date: '2026-08-01', status: 'final', game_type: 'R', counts_in_standings: true,
     home_team_id: 'home', away_team_id: 'away', home_score: 0, away_score: 0 }]
-  const box = (over: object) => ({ game_id: 'g', player_id: 'b', team_id: 'away', h: 0, doubles: 0, triples: 0, hr: 0, bb: 0,
+  const box = (over: object) => ({ game_id: 'g', player_id: 'b', team_id: 'away', ab: 0, h: 0, doubles: 0, triples: 0, hr: 0, bb: 0,
     so: 0, hbp: 0, sb: 0, cs: 0, sf: 0, sh: 0, rbi: 0, ...over })
   const pit = (over: object) => ({ game_id: 'g', player_id: 'p', team_id: 'home', h: 0, hr: 0, bb: 0, so: 0, hbp: 0, wp: 0, bk: 0, ...over })
 
@@ -77,12 +77,23 @@ describe('auditEventCounts', () => {
     expect(f.map(x => `${x.who}:${x.event}:${x.log}:${x.box}`)).toEqual(['batter:hbp:0:1', 'pitcher:hbp:0:1'])
   })
 
+  it('reports a trip the box score never had', () => {
+    // The shape of the dropped foul ball that lost its "Dropped" (Dec 14, 2026): every event right,
+    // one plate appearance too many.
+    const plays = [
+      play({ event_type: 'unknown', narrative: 'Ann Lee foul ball, E3 (0-0).' }),
+      play({ sequence: 1, event_type: 'strikeout', pitch_sequence: 'KKK', narrative: 'Ann Lee struck out looking (0-2 KKK).' }),
+    ]
+    const f = auditEventCounts({ plays, games, batting: [box({ ab: 1, so: 1 })], pitching: [pit({ so: 1 })], fielding: [] })
+    expect(f.map(x => `${x.who}:${x.event}:${x.log}:${x.box}`)).toEqual(['batter:pa:2:1'])
+  })
+
   it('counts a balk the way the box does, once per runner it moved', () => {
     const plays = [
       play({ event_type: 'single', pitch_sequence: 'X', narrative: 'Ann Lee singled (0-0 X).' }),
       play({ sequence: 1, narrative: 'Ann Lee advanced to second on a balk; Bo Diaz scored on a balk.' }),
     ]
-    const f = auditEventCounts({ plays, games, batting: [box({ h: 1 })], pitching: [pit({ h: 1, bk: 2 })], fielding: [] })
+    const f = auditEventCounts({ plays, games, batting: [box({ ab: 1, h: 1 })], pitching: [pit({ h: 1, bk: 2 })], fielding: [] })
     expect(f).toEqual([])
   })
 })

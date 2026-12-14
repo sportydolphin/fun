@@ -94,6 +94,11 @@ describe('classifyPa', () => {
       .toMatchObject({ ab: 1, h: 0 })
   })
 
+  it('counts catcher\'s interference as a trip and not an at-bat', () => {
+    expect(classifyPa({ event_type: 'unknown', narrative: "Jua Park reached on catcher's interference (2-0 BB)." }))
+      .toMatchObject({ ab: 0, h: 0, bb: 0 })
+  })
+
   it('does not charge the batter for a runner out under their name', () => {
     expect(classifyPa({ event_type: 'out', narrative: 'Jua Park out at first c to 1b, picked off.' })).toBeNull()
   })

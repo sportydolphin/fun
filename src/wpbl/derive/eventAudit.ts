@@ -33,7 +33,7 @@ import { WPBL_LEAGUE } from '../league'
  */
 
 export interface BoxBatting { game_id: string; player_id: string; team_id: string | null
-  h: number; doubles: number; triples: number; hr: number; bb: number; so: number; hbp: number
+  ab: number; h: number; doubles: number; triples: number; hr: number; bb: number; so: number; hbp: number
   sb: number; cs: number; sf: number | null; sh: number | null; rbi: number }
 export interface BoxPitching { game_id: string; player_id: string; team_id: string | null
   h: number; hr: number; bb: number; so: number; hbp: number | null; wp: number | null; bk: number | null }
@@ -103,18 +103,23 @@ export function auditEventCounts(input: {
     const key = `${l.game_id}|${l.batter_id}`
     clubOf.set(key, l.batting_team)
     for (const e of BATTER_EVENTS) add(batLog, key, e, (l[e] as number | undefined) ?? 0)
+    // The box score's sum below has no column for catcher's interference, so neither does this one.
+    add(batLog, key, 'pa', l.ci ? 0 : 1)
   }
   for (const l of input.batting) {
     if (!ids.has(l.game_id)) continue
     const key = `${l.game_id}|${l.player_id}`
     if (l.team_id) clubOf.set(key, l.team_id)
     for (const e of BATTER_EVENTS) add(batBox, key, e, l[e] ?? 0)
+    add(batBox, key, 'pa', l.ab + l.bb + l.hbp + (l.sf ?? 0) + (l.sh ?? 0))
   }
   const player = (key: string) => {
     const [game_id, player_id] = key.split('|')
     return { game_id, player_id, team_id: clubOf.get(key) ?? null }
   }
-  compare('batter', BATTER_EVENTS, batLog, batBox, player)
+  // The trips themselves, beside what they came to. Every count above can be right while a row that
+  // was no trip (a dropped foul ball, Dec 14, 2026) is drawn as one, which only this sees.
+  compare('batter', [...BATTER_EVENTS, 'pa'], batLog, batBox, player)
 
   // A pitcher's half-innings, against the pitching line.
   const pitLog: Tally = new Map(), pitBox: Tally = new Map()

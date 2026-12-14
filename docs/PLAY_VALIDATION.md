@@ -73,6 +73,14 @@ batters, sacrifice flies and bunts; a pitcher's hits, home runs, walks, strikeou
 pitches and balks. Per team and game: steals, caught stealing, passed balls. Double plays are left out,
 since the box credits every fielder in the chain.
 
+**Also each batter's plate appearances**, against the box's `ab + bb + hbp + sf + sh` (Dec 14, 2026),
+since every count above can be right while a row that was no trip is drawn as one. **And the log is
+audited as the site reads it**, names respelled to the roster (`inRosterSpelling`): until then it was
+audited raw, and the respelling took "Ashton Lansdell Dropped" for one name, ate "Dropped", and four
+dropped foul balls became plate appearances on every surface while the raw log was fine. The archive
+has no roster, so `-- --archive` audits the raw log. Catcher's interference is in no column of the
+box's batting line, so neither sum counts it; `isCatcherInterference` keeps it out of the at-bats.
+
 **What its first run found.** 41 gaps over 2026. 35 were ours: WPBL counted a row as a plate
 appearance only when it had a pitch sequence, and the feed leaves the sequence off a trip that ended
 0-0 with no pitch recorded, so 52 trips (11 singles, 3 doubles, 3 hit batters, both intentional walks,

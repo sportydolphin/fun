@@ -1,6 +1,6 @@
 import { countsInStandings, scopedLines, type SeasonScope, type WpblSeasonGame } from '../season.ts'
 import type { WpblGamePlay, WpblGame, WpblPlayer } from '../types'
-import { isSacBunt } from '../../league/sacrifice.ts'
+import { isCatcherInterference, isSacBunt } from '../../league/sacrifice.ts'
 
 // Matchup derivations: batter-vs-pitcher lines and team-vs-team head-to-head. Pure:
 // arrays in, plain shapes out (no supabase / React), mirroring stats.ts.
@@ -43,6 +43,8 @@ export function classifyPa(play: Pick<WpblMatchupPlay, 'event_type' | 'narrative
   if (et === 'out' && play.narrative && !PITCH_COUNT.test(play.narrative)) return null
   // A sacrifice bunt is no at-bat, though the feed files it as the groundout or the error it was.
   if (isSacBunt(play)) return { ab: 0, h: 0, hr: 0, xbh: 0, bb: 0, so: 0 }
+  // Catcher's interference, which the feed files as `unknown`: a trip, and no at-bat.
+  if (et === 'unknown' && isCatcherInterference(play)) return { ab: 0, h: 0, hr: 0, xbh: 0, bb: 0, so: 0 }
   if (HIT_EVENTS.has(et))    return { ab: 1, h: 1, hr: et === 'home_run' ? 1 : 0, xbh: et === 'single' ? 0 : 1, bb: 0, so: 0 }
   if (OUT_EVENTS.has(et))    return { ab: 1, h: 0, hr: 0, xbh: 0, bb: 0, so: et === 'strikeout' ? 1 : 0 }
   if (NON_AB_EVENTS.has(et)) return { ab: 0, h: 0, hr: 0, xbh: 0, bb: et === 'walk' ? 1 : 0, so: 0 }
