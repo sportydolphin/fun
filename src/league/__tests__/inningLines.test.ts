@@ -248,6 +248,16 @@ describe('teamInningLines', () => {
     expect(top.ab + top.bb + top.hbp + top.sf + top.sh).toBe(6)
   })
 
+  it('takes catcher\'s interference for a trip and not an at-bat', () => {
+    const ci = play({ outs: 0, event_type: 'unknown', pitch_sequence: 'BBP', narrative: "Batter reached on catcher's interference (2-0 BB)." })
+    const out = play({ outs: 0, event_type: 'groundout', pitch_sequence: 'P', narrative: 'Batter grounded out to ss (0-0).' })
+    const pas = plateAppearanceLines(WPBL_LEAGUE, [ci, out], [game()])
+    expect(pas.map(l => l.ci)).toEqual([1, 0])
+    const [top] = teamInningLines(WPBL_LEAGUE, [ci, out], [game()])
+    // Like the box score, which has no column for it.
+    expect(top.ab).toBe(1)
+  })
+
   it('reads the score the half began in, and whether it took the lead', () => {
     const plays = [
       play({ inning: 1, half: 'top', outs: 0, event_type: 'home_run', pitch_sequence: 'P' }),

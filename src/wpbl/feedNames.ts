@@ -32,9 +32,17 @@ import { editDistance, normalizeName } from './playerSearch.ts'
 
 /** Equal, a prefix either way ("Val" / "Valerie", "Fox" / "Foxx"), or one edit apart
  *  ("Saki" / "Saiki"). Applied to the given name and the surname separately, so a match has to
- *  be close on both halves rather than close on average. */
+ *  be close on both halves rather than close on average.
+ *
+ *  A prefix stops at a space. The prose pass reads a run of capitalized words as one name, and
+ *  the feed opens some sentences with a capitalized verb: "Ashton Lansdell Dropped foul ball" and
+ *  "Sarah Edwards Failed pickoff attempt". With a prefix allowed to run into the next word,
+ *  "lansdell dropped" matched Lansdell and the verb was spelled away, 146 rows of 2026; a dropped
+ *  foul without its "Dropped" then read as a plate appearance of its own (Dec 14, 2026). */
+const extends_ = (long: string, short: string): boolean =>
+  long.startsWith(short) && !long.slice(short.length).includes(' ')
 const near = (a: string, b: string): boolean =>
-  a === b || a.startsWith(b) || b.startsWith(a) || editDistance(a, b, 1) <= 1
+  a === b || extends_(a, b) || extends_(b, a) || editDistance(a, b, 1) <= 1
 
 /**
  * Every roster player the feed's spelling could mean.

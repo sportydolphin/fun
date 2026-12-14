@@ -1,5 +1,5 @@
 import type { League, LeagueGame, PlayDetails, RunValuePlay } from './types'
-import { isBunt, isSacBunt } from './sacrifice'
+import { isBunt, isCatcherInterference, isSacBunt } from './sacrifice'
 
 /**
  * One pitcher's work in one half-inning, built from the play log: the finder's third grain.
@@ -338,6 +338,8 @@ export interface PlateAppearanceLine extends Partial<PitchTally> {
   ifh?: number
   sf?: number
   sh?: number
+  /** Catcher's interference (`isCatcherInterference`): a trip and not an at-bat, like a walk. */
+  ci?: number
   /** The batter's own hits in a row, across games, on the last of the run (`markHitRuns`). A walk, a
    *  hit batter or a sacrifice neither extends the run nor ends it, the way the record book counts. */
   hitrow?: number
@@ -550,7 +552,7 @@ function markHitRuns(lines: PlateAppearanceLine[], gameById: ReadonlyMap<string,
     const close = () => { if (last && n > 0) last.hitrow = n; n = 0; last = null }
     for (const l of list) {
       if (l.h > 0) { n++; last = l; continue }
-      if (l.bb + l.hbp + (l.sf ?? 0) + (l.sh ?? 0) > 0) continue
+      if (l.bb + l.hbp + (l.sf ?? 0) + (l.sh ?? 0) + (l.ci ?? 0) > 0) continue
       close()
     }
     close()
@@ -665,7 +667,7 @@ function gameLines(league: League, sorted: RunValuePlay[], gameById: Map<string,
       hrrow: 0, krow: 0, retired: 0,
       leadoff: first ? 1 : 0, ph: pinchName ? 1 : 0, bunt: isBunt(p) ? 1 : 0,
       ifh: ev === 'single' && (INFIELD_SINGLE.test(text) || isBunt(p)) ? 1 : 0,
-      sf: ev === 'sacrifice' ? 1 : 0, sh: isSacBunt(p) ? 1 : 0,
+      sf: ev === 'sacrifice' ? 1 : 0, sh: isSacBunt(p) ? 1 : 0, ci: isCatcherInterference(p) ? 1 : 0,
       hitrow: 0,
       ...detailFlags(p.details, ftip),
       pull: p.direction === 'pull' ? 1 : 0, ctr: p.direction === 'center' ? 1 : 0, oppo: p.direction === 'oppo' ? 1 : 0,
@@ -1102,7 +1104,9 @@ function buildTeamInningLines(league: League, plays: RunValuePlay[], games: Leag
     // filed every sac fly as a bunt and every bunt as an at-bat.
     else if (ev === 'sacrifice') l.sf++
     else if (isSacBunt(p)) l.sh++
-    else l.ab++
+    // Not an at-bat, and in no column of a box score's batting line either, so the half's
+    // `ab + bb + hbp + sf + sh` leaves it out the way the box score's own sum does.
+    else if (!isCatcherInterference(p)) l.ab++
     if (ev === 'strikeout') l.so++
     if (HITS.has(ev)) {
       l.h++; l.tb += BASES[ev]

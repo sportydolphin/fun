@@ -84,4 +84,14 @@ describe('rosterSpellingsIn', () => {
   it('keeps a run of capitals that is nobody on the roster', () => {
     expect(rosterSpellingsIn('Somebody Unknown walked.', ROSTER)).toBe('Somebody Unknown walked.')
   })
+  // The run takes the capitalized verb with the name. Spelled away, a dropped foul ball read as a
+  // plate appearance of its own in Find and batter vs pitcher.
+  it('keeps a capitalized word that follows a name', () => {
+    expect(rosterSpellingsIn('Kelsie Whitmore Dropped foul ball, E3 (0-0).', ROSTER))
+      .toBe('Kelsie Whitmore Dropped foul ball, E3 (0-0).')
+    expect(rosterSpellingsIn('Maggie Foxx Failed pickoff attempt.', ROSTER)).toBe('Maggie Foxx Failed pickoff attempt.')
+    // The extra-inning runner: two names in one run, and the second one was eaten.
+    expect(rosterSpellingsIn('Kelsie Whitmore Denae Benites placed on second (0-0).', ROSTER))
+      .toBe('Kelsie Whitmore Denae Benites placed on second (0-0).')
+  })
 })

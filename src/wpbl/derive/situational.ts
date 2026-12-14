@@ -76,7 +76,7 @@ export function situationalCounts(
     for (const r of rows) {
       if (l.risp) {
         r.rpa++
-        r.rab += 1 - l.bb - l.hbp - sf - sh
+        r.rab += 1 - l.bb - l.hbp - sf - sh - (l.ci ?? 0)
         r.rh += l.h; r.rtb += l.tb; r.rbb += l.bb; r.rhbp += l.hbp; r.rsf += sf
       }
       if (r3) { r.r3++; if (r3s) r.r3s++ }

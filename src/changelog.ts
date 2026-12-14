@@ -26,6 +26,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.370.1',
+    date:    '2026-12-14',
+    changes: [
+      {
+        short: 'Dropped foul balls are no longer plate appearances',
+        full:  "A dropped foul ball counted as a plate appearance and an at-bat of its own in Find, a batter's splits and the run values built on them. Game Center's play-by-play also lost a word from 146 plays: \"Failed\" from every failed pickoff attempt, \"Dropped\" from every dropped foul ball, and the runner's name from four extra-inning runners.",
+      },
+      {
+        short: "Catcher's interference is not an at-bat",
+        full:  "The season's one catcher's interference counts as a plate appearance and not an at-bat, in Find and batter vs pitcher alike. A sacrifice bunt no longer counts as an at-bat in Find's line over a list of plate appearances.",
+      },
+    ],
+  },
+  {
     version: '1.370.0',
     date:    '2026-12-14',
     changes: [

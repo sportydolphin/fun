@@ -1655,9 +1655,14 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       const f = byKey.get(k)
       if (f) sums[k] = matched.reduce((n, m) => n + (Number(f.value(m.line)) || 0), 0)
     }
-    // A plate appearance has no at-bat field: it is one unless it was a walk, a hit batter or a sacrifice.
+    // A plate appearance has no at-bat field: it is one unless it was a walk, a hit batter, a sacrifice
+    // or catcher's interference. Read off the line's own flags, as the season sums below are: the event
+    // abbreviation alone missed every sacrifice bunt, which the feed files as the out it was.
     if (query.per === 'pa' && sums.ab == null) {
-      sums.ab = matched.filter(m => { const l = m.line as unknown as FineLine; return !l.bb && !l.hbp && l.event !== 'SAC' }).length
+      sums.ab = matched.filter(m => {
+        const l = m.line as unknown as FineLine
+        return !l.bb && !l.hbp && !l.sf && !l.sh && !l.ci
+      }).length
     }
 
     return {
@@ -1848,7 +1853,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
         gs: 0, decision: null, w: 0, l: 0, sv: 0, hld: 0, cg: 0, g: 1, ab: 0, tb: 0, sf: 0 }
       const sf = l.sf ?? 0, sh = l.sh ?? 0
       n.outs += l.outs ?? 0; n.bf! += 1
-      n.ab += 1 - l.bb - l.hbp - sf - sh > 0 ? 1 : 0
+      n.ab += 1 - l.bb - l.hbp - sf - sh - (l.ci ?? 0) > 0 ? 1 : 0
       n.h += l.h; n.hr += l.hr; n.tb += l.tb; n.bb += l.bb; n.so += l.so; n.hbp += l.hbp; n.sf += sf
       n.pitches! += l.pitches; n.strikes! += l.strikes
       n.r += l.rc ?? 0; n.er += l.erc ?? 0
@@ -1900,7 +1905,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       const n = nights.get(key) ?? { id: key, game_id: l.game_id, player_id: who, team_id: l.batting_team,
         ab: 0, r: 0, h: 0, doubles: 0, triples: 0, hr: 0, rbi: 0, bb: 0, so: 0, hbp: 0, sb: 0, cs: 0, sf: 0, sh: 0, tb: 0 }
       const sf = l.sf ?? 0, sh = l.sh ?? 0
-      n.ab += 1 - l.bb - l.hbp - sf - sh > 0 ? 1 : 0
+      n.ab += 1 - l.bb - l.hbp - sf - sh - (l.ci ?? 0) > 0 ? 1 : 0
       n.h += l.h; n.doubles += l.doubles; n.triples += l.triples; n.hr += l.hr; n.tb += l.tb
       n.bb += l.bb; n.so += l.so; n.hbp += l.hbp; n.sf += sf; n.sh += sh; n.rbi += l.rbi
       nights.set(key, n)

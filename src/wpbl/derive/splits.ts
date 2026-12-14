@@ -53,8 +53,9 @@ function addPa(s: SplitLine, l: PlateAppearanceLine) {
   const sf = l.sf ?? 0, sh = l.sh ?? 0
   s.pa++
   // An at-bat is what is left of a trip once walks, hit batters and sacrifices are taken out,
-  // the same arithmetic the inning lines use (inningLines.ts) and the box score's.
-  if (!l.bb && !l.hbp && !sf && !sh) s.ab++
+  // the same arithmetic the inning lines use (inningLines.ts) and the box score's. Catcher's
+  // interference is a trip and not an at-bat too.
+  if (!l.bb && !l.hbp && !sf && !sh && !l.ci) s.ab++
   s.h += l.h; s.doubles += l.doubles; s.triples += l.triples; s.hr += l.hr
   s.bb += l.bb; s.so += l.so; s.hbp += l.hbp; s.sf += sf; s.tb += l.tb
 }
