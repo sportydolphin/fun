@@ -116,7 +116,9 @@ export default [
   // Raised to 1430 kB on Dec 15, 2026 for the percentiles share image (v1.376.0), 3.1 kB over main on
   // Windows: the share sheet and its card, in the player page's lazy chunk. html2canvas still loads only
   // when a reader presses Share.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1430 kB' },
+  // Raised to 1437 kB on Dec 15, 2026 for the scouting hub (v1.377.0), 6.39 kB over in CI: the
+  // /scouting page's own lazy chunk and the Scouting tab in /admin's. First load 386.36 kB of 387.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1437 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
