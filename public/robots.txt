@@ -6,5 +6,6 @@ Allow: /
 # server-side by RLS and the is_site_owner() checks in the admin RPCs — this just keeps a
 # sign-in wall out of the index.
 Disallow: /admin
+Disallow: /scouting
 
 Sitemap: https://sportydolphin.fun/sitemap.xml

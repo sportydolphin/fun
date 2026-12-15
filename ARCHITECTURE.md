@@ -475,6 +475,11 @@ flowchart LR
   Color tokens that have to clear WCAG AA in both themes (`--wpbl-pos`, `--wpbl-neg`,
   `--wpbl-medal-*`, `--wpbl-accent-fg`, `--wpbl-accent-solid`) are defined there too, keyed
   on `[data-theme]`.
+- **`/scouting`**: the private scouting hub ([`src/scouting/`](src/scouting)): stats for every
+  player off a 2027 WPBL roster, for members the owner adds in `/admin` → Scouting. Hidden
+  (noindex, robots, no sitemap, no edge cache), but the lock is the membership check in every
+  `scout_*` RPC, each of which writes `scout_access_log` first. See
+  [`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md).
 - **`/admin`**: the owner's analytics dashboard plus the operational admin tools (they
   used to be a dialog off the account menu; there is deliberately one surface now). Reads
   the `events` table through owner-guarded `security definer` RPCs. Three groups since
@@ -515,6 +520,13 @@ Tables grouped by domain. The pre-runner **baseline** schema is the legacy
 **new** schema changes go through the migration runner
 ([`scripts/migrations/`](scripts/migrations) + `npm run migrate`, see §10). Public reads go
 through **RLS**; service-role actors bypass it to write.
+
+The scouting hub's four tables (`scout_members`, `scout_access_log`, `scout_people`,
+`scout_lines`) have RLS on and **no policies**: the browser reaches them only through the
+`scout_*` definer RPCs, which check membership and log the read, and the owner's two
+`admin_scout_*` RPCs. `scout_people` and `scout_lines` hold the sources other than the WPBL
+(the World Cup today), written by `npm run scouting-load` over `SUPABASE_DB_URL`; WPBL lines are
+read from `wpbl_player_seasons` at call time ([`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md)).
 
 `roadmap_items` is the owner's priority list behind `/admin` → Roadmap
 ([`AdminRoadmap.tsx`](src/AdminRoadmap.tsx)): RLS `is_site_owner()` for every verb, written by

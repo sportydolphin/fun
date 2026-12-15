@@ -15,6 +15,7 @@ const AdminVisuals = lazy(() => import('./wpbl/AdminVisuals'))
 import AdminLiveNotes from './wpbl/AdminLiveNotes'
 import AdminRoadmap from './AdminRoadmap'
 import AdminSearch from './AdminSearch'
+import AdminScouting from './AdminScouting'
 import { SupabaseUsage } from './AdminUsage'
 import { PlayerPortrait } from './wpbl/ui'
 // The gesture the win probability and standings charts already use. It lives under wpbl/
@@ -57,7 +58,7 @@ const palettePicked = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.pic
 // whether the pipelines ran, and the things the owner operates. They share almost nothing:
 // the range and league filters below apply to the first and to nothing else, so they are
 // three groups rather than three runs of cards separated by nothing but a heading.
-type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'roadmap'
+type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'scouting' | 'roadmap'
 const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'audience', label: 'Audience' },
   { value: 'search',   label: 'Search' },
@@ -70,6 +71,7 @@ const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'rosters',  label: 'Rosters' },
   { value: 'projections', label: 'Projections' },
   { value: 'visuals',  label: 'Visuals' },
+  { value: 'scouting', label: 'Scouting' },
   { value: 'roadmap',  label: 'Roadmap' },
 ]
 
@@ -1721,6 +1723,8 @@ export default function AdminPage() {
       {group === 'projections' && <AdminProjections />}
 
       {group === 'visuals' && <Suspense fallback={null}><AdminVisuals /></Suspense>}
+
+      {group === 'scouting' && <AdminScouting />}
 
       {group === 'roadmap' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminRoadmap /></Box>}
     </Box>

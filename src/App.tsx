@@ -153,6 +153,7 @@ const WpblApiDocs = lazy(() => import('./wpbl/ApiDocs'))
 // The owner's dashboard. Its own route rather than a dialog: charts and tables need the
 // room, and it pulls in the analytics RPC layer that nobody else should ever download.
 const AdminPage = lazy(() => import('./AdminPage'))
+const ScoutingPage = lazy(() => import('./scouting/ScoutingPage'))
 
 // Both legal pages come from one module, so these two share a chunk.
 const PrivacyPolicy = lazy(() => import('./LegalPages').then(m => ({ default: m.PrivacyPolicy })))
@@ -207,7 +208,7 @@ const DIALOG_FALLBACK = null
 // because seo.ts and WpblApp need the same list. Adding one there means adding a line in
 // public/_redirects as well, or it 404s in production and works fine in dev. The same goes for
 // MLB's tabs, teams and players under /mlb, which live in mlb/routes.ts (`isMlbPath`).
-type Route = '/' | '/mlb' | '/wpbl' | '/wpbl/api' | '/privacy' | '/terms' | '/delete-account' | '/admin'
+type Route = '/' | '/mlb' | '/wpbl' | '/wpbl/api' | '/privacy' | '/terms' | '/delete-account' | '/admin' | '/scouting'
 
 /** A section kept mounted across a switch to the other one (see keptMlb in App). Hidden with
  *  `display: none`, which also hides its fixed bottom bar; `contents` while shown, so the wrapper
@@ -380,7 +381,7 @@ const isWpblSection = (p: string) =>
   || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p)
 /** Whether some page draws this path; anything else gets the in-app 404. */
 const isKnownPath = (p: string) =>
-  isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/privacy' || p === '/terms' || p === '/delete-account'
+  isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/scouting' || p === '/privacy' || p === '/terms' || p === '/delete-account'
   || isWorldCupPath(p)
 
 // Brand lockup in the toolbar. The logo is sized to the wordmark's line box so the
@@ -1803,6 +1804,11 @@ function AppInner() {
                 <AdminPage />
               </Suspense>
             </Box>
+          )}
+          {path === '/scouting' && (
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
+              <ScoutingPage />
+            </Suspense>
           )}
           {path === '/privacy' && (
             <Box>

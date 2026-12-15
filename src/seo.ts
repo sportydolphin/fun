@@ -416,6 +416,13 @@ const ROUTES: Record<string, Seo> = {
     description: 'Site analytics and admin tools.',
     noindex: true,
   },
+  // Members only (docs/SCOUTING_HUB.md). Hidden from search for the same reason as /admin; the
+  // lock is the membership check in every scouting RPC, not this.
+  '/scouting': {
+    title: 'Scouting | sportydolphin.fun',
+    description: 'Prospect stats for members.',
+    noindex: true,
+  },
   '/privacy': {
     title: 'Privacy Policy | sportydolphin.fun',
     description: 'How sportydolphin.fun handles your data and account information.',

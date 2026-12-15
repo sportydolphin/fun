@@ -1,0 +1,82 @@
+import { supabase } from '../lib/supabase'
+import type { ScoutLine, ScoutPerson } from './lines'
+
+// The scouting hub's reads (docs/SCOUTING_HUB.md). Every one is a definer RPC that writes the
+// access log before it answers, so there is no direct table read anywhere in this section: a
+// read that skipped the RPC would be a read the owner never sees.
+
+/** What the database says when the caller is not a member: an answer, never an error, because
+ *  an error would roll back the log row that records the refusal. */
+interface Denied { denied: true; email?: string | null }
+const isDenied = (x: unknown): x is Denied => !!x && typeof x === 'object' && (x as Denied).denied === true
+
+export type Gate = { state: 'member'; name: string; email: string } | { state: 'denied'; email: string | null }
+
+export async function fetchScoutGate(): Promise<Gate> {
+  const { data, error } = await supabase.rpc('scout_whoami')
+  if (error) throw error
+  if (isDenied(data)) return { state: 'denied', email: data.email ?? null }
+  const d = data as { name: string | null; email: string | null }
+  return { state: 'member', name: d.name ?? '', email: d.email ?? '' }
+}
+
+export interface ProspectData { people: ScoutPerson[]; lines: ScoutLine[] }
+
+export async function fetchProspects(includeRostered: boolean): Promise<ProspectData | null> {
+  const { data, error } = await supabase.rpc('scout_prospects', { p_include_rostered: includeRostered })
+  if (error) throw error
+  if (isDenied(data)) return null
+  return data as ProspectData
+}
+
+export interface PlayerData { person: ScoutPerson | null; lines: ScoutLine[] }
+
+export async function fetchScoutPlayer(id: string): Promise<PlayerData | null> {
+  const { data, error } = await supabase.rpc('scout_player', { p_id: id })
+  if (error) throw error
+  if (isDenied(data)) return null
+  return data as PlayerData
+}
+
+/** Logged before the file is built; a refusal (membership taken back mid-session) stops it. */
+export async function noteExport(what: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('scout_note_export', { p_what: what })
+  if (error) throw error
+  return data === true
+}
+
+// ── The owner's side ────────────────────────────────────────────────────────────────────────
+
+export interface ScoutMember {
+  email: string
+  name: string
+  active: boolean
+  added_at: string
+  has_account: boolean
+  last_seen: string | null
+  reads: number
+}
+
+export interface ScoutLogRow {
+  id: number
+  at: string
+  email: string | null
+  allowed: boolean
+  view: string
+  subject: string | null
+  ip: string | null
+  country: string | null
+  user_agent: string | null
+  first_seen: boolean
+}
+
+export async function fetchScoutAccess(days: number): Promise<{ members: ScoutMember[]; log: ScoutLogRow[] }> {
+  const { data, error } = await supabase.rpc('admin_scout_access', { p_days: days })
+  if (error) throw error
+  return data as { members: ScoutMember[]; log: ScoutLogRow[] }
+}
+
+export async function saveScoutMember(email: string, name: string, active: boolean): Promise<void> {
+  const { error } = await supabase.rpc('admin_scout_member_save', { p_email: email, p_name: name, p_active: active })
+  if (error) throw error
+}
