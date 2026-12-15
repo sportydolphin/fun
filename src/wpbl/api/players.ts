@@ -7,7 +7,7 @@ import type {
 } from '../types'
 import {
   safe, once, overlayKeyed, isList, seeded, isFresh, isFreshSlow, keyedCache, emptyList,
-  fetchAllPaged,
+  fetchAllPaged, readCurrent, type TableReader,
 } from './core'
 import { allLinesCache, allFieldingCache, seedLines } from './lines'
 import { trackedGameIdsCache, seedTrackedIds, wpblTrackingBoardAgeMs, type WpblTrackScope } from './tracking'
@@ -134,20 +134,24 @@ export function fetchWpblPlayerSeasons(season: number): Promise<WpblPlayerSeason
   const own = playerSeasonsCache.get(season)
   if (isFresh(own ?? null)) return Promise.resolve(own!.data)
   return once(`playerSeasons:${season}`, async () => {
-    const [rows, stamps] = await Promise.all([
-      fetchAllPaged<WpblPlayerSeasonRow>('fetchWpblPlayerSeasons', (from, to) =>
-        supabase.from('wpbl_player_seasons').select(PLAYER_SEASON_SELECT).eq('season', season)
-          .order('scope', { ascending: true }).order('player_id', { ascending: true })
-          .range(from, to) as unknown as PromiseLike<{ data: WpblPlayerSeasonRow[] | null; error: unknown }>),
-      safe<{ stamp: string }[]>('fetchWpblPlayerSeasonStamp', () =>
-        supabase.from('wpbl_player_season_stamp').select('stamp').limit(1) as unknown as
-          PromiseLike<{ data: { stamp: string }[] | null; error: unknown }>,
-        []),
-    ])
-    const data = { rows, current: playerSeasonsCurrent(rows, stamps[0]?.stamp ?? null) }
+    // Asked again uncached before falling back to every line (core.ts's readCurrent says why).
+    const data = await readCurrent(table => readWpblPlayerSeasons(table, season), r => r.current || r.rows.length === 0)
     playerSeasonsCache.set(season, { data, at: Date.now() })
     return data
   })
+}
+async function readWpblPlayerSeasons(table: TableReader, season: number): Promise<WpblPlayerSeasonsRead> {
+  const [rows, stamps] = await Promise.all([
+    fetchAllPaged<WpblPlayerSeasonRow>('fetchWpblPlayerSeasons', (from, to) =>
+      table('wpbl_player_seasons').select(PLAYER_SEASON_SELECT).eq('season', season)
+        .order('scope', { ascending: true }).order('player_id', { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: WpblPlayerSeasonRow[] | null; error: unknown }>),
+    safe<{ stamp: string }[]>('fetchWpblPlayerSeasonStamp', () =>
+      table('wpbl_player_season_stamp').select('stamp').limit(1) as unknown as
+        PromiseLike<{ data: { stamp: string }[] | null; error: unknown }>,
+      []),
+  ])
+  return { rows, current: playerSeasonsCurrent(rows, stamps[0]?.stamp ?? null) }
 }
 
 // Lineup history for one team: which slot and position each player filled, game by game.

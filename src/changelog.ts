@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.380.1',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Percentiles no longer vanish when signed out',
+        full:  "After the tracked figures were recomputed, a signed-out reader could get a player's old figures from the site's cache alongside news of the update, and the Percentiles panel hid itself as out of date. The page now checks with the database before hiding it. The same goes for the Players table's Tracked view, pitch-type search and xBA on the play-by-play, and the Stats boards no longer fall back to a slower read for the same reason.",
+      },
+    ],
+  },
+  {
     version: '1.380.0',
     date:    '2026-12-15',
     changes: [

@@ -1,4 +1,5 @@
 import { readSeed } from '../seed'
+import { supabase } from '../../lib/supabase'
 import type { WpblGame, WpblGamePlay } from '../types'
 
 // Reads for the WPBL section. Everything degrades gracefully: if the tables don't
@@ -245,4 +246,25 @@ export async function ownerWrite(label: string, run: () => PromiseLike<{ error: 
     console.error(`${label}:`, e)
     return false
   }
+}
+
+// readCurrent: a stored set read beside the marker it is checked against (wpbl_tracked_seasons and
+// wpbl_tracked_inputs, wpbl_player_seasons and its stamp), asked again of the database itself when
+// the two disagree.
+//
+// WHY. A signed-out reader's reads come from the edge cache (src/lib/edgeTables.ts), which holds each
+// answer on its own clock, stale for up to a day while the league is idle. After the marker moves,
+// one location can serve this player's rows from before the move beside the marker from after it:
+// the set reads as stale, and the percentile panel vanished for signed-out readers while the
+// database held a current one (Dec 15, 2026). Signed in, every read is direct and it never happens.
+// A second disagreement is real (the job has not run yet) and stands.
+
+export type TableReader = typeof supabase.from
+
+/** `read` through the usual client; again, uncached, unless the answer is `settled`. Settled means
+ *  current, or holding no rows: an empty answer has nothing to hide, and asking again for every
+ *  player the job never stored would make every such card cost a trip to Supabase. */
+export async function readCurrent<T>(read: (from: TableReader) => Promise<T>, settled: (r: T) => boolean): Promise<T> {
+  const first = await read(supabase.from)
+  return settled(first) ? first : read(supabase.fromUncached)
 }

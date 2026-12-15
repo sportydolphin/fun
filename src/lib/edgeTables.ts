@@ -78,13 +78,13 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_lineup_history: 'live',
   wpbl_run_environment: 'live',
   // Every player's season (scripts/compute-wpbl-player-seasons.ts) and the stamp a reader checks
-  // them against. Held together on one policy: if either is served stale the two disagree and the
-  // reader falls back to the lines, which costs speed, never a wrong number.
+  // them against. Held together on one policy, but each answer is cached on its own clock, so the two
+  // can still disagree: the reader then asks Supabase directly (readCurrent in src/wpbl/api/core.ts).
   wpbl_player_seasons: 'live',
   wpbl_player_season_stamp: 'live',
   // Every player's tracked figures (scripts/compute-wpbl-tracked-seasons.ts) and the marker they
-  // are checked against, on one policy for the same reason: a stale pair hides the strip, never
-  // prints a stale figure.
+  // are checked against, on one policy for the same reason. A pair that disagrees is read again
+  // uncached before the panel hides (readCurrent in src/wpbl/api/core.ts), and never prints a stale figure.
   wpbl_tracked_seasons: 'live',
   wpbl_tracked_inputs: 'live',
   // Every tracked ball's xBA and distance, from the same job under the same marker: the same pair.

@@ -2,7 +2,7 @@
 // A module of its own, off the `api` barrel: the barrel rides in every reader's first load, and these
 // are read only by the game sheet and the search box, which load on demand.
 import { supabase } from '../../lib/supabase'
-import { safe, keyedCache, emptyList, fetchAllPaged, numOrNull } from './core'
+import { safe, keyedCache, emptyList, fetchAllPaged, numOrNull, readCurrent, type TableReader } from './core'
 import { trackedSeasonsCurrent } from '../derive/trackedSeasonsVersion'
 import type { BallReading, TrackedBallRow } from '../derive/trackedBalls'
 
@@ -31,30 +31,31 @@ export async function fetchWpblBallReadings(): Promise<BallReading[]> {
 const BALL_SELECT = 'game_id,play_sequence,season,postseason,batter_id,team_id,pitcher_id,pitcher_team_id,result,batter_out,exit,launch,distance,xba,version,inputs_at'
 type StoredBall = TrackedBallRow & { version: number; inputs_at: string }
 
-async function readTrackedInputs(): Promise<string | null> {
+async function readTrackedInputs(from: TableReader): Promise<string | null> {
   const marker = await safe<{ changed_at: string }[]>('fetchWpblTrackedInputs', () =>
-    supabase.from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
+    from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
       PromiseLike<{ data: { changed_at: string }[] | null; error: unknown }>,
     [])
   return marker[0]?.changed_at ?? null
 }
 
 /** Stored balls, or none unless every one is current (trackedSeasonsCurrent): a stale xBA is hidden
- *  until the next run, never printed. The version and marker columns are dropped on the way out. */
-const currentBalls = (rows: StoredBall[], marker: string | null): TrackedBallRow[] =>
-  trackedSeasonsCurrent(rows, marker) ? rows.map(({ version: _v, inputs_at: _i, ...b }) => b) : []
+ *  until the next run, never printed. Asked again uncached before hiding (core.ts's readCurrent says why).
+ *  The version and marker columns are dropped on the way out. */
+async function currentBalls(read: (from: TableReader) => Promise<StoredBall[]>): Promise<TrackedBallRow[]> {
+  const { rows, current } = await readCurrent(async from => {
+    const [rows, marker] = await Promise.all([read(from), readTrackedInputs(from)])
+    return { rows, current: trackedSeasonsCurrent(rows, marker) }
+  }, r => r.current || r.rows.length === 0)
+  return current ? rows.map(({ version: _v, inputs_at: _i, ...b }) => b) : []
+}
 
 // One final's balls, for the play-by-play's xBA and the recap's two outs: a few dozen rows by the key.
-const gameBallsCache = keyedCache('gameBalls', async (gameId: string) => {
-  const [rows, marker] = await Promise.all([
-    safe<StoredBall[]>('fetchWpblGameBalls', () =>
-      supabase.from('wpbl_tracked_balls').select(BALL_SELECT).eq('game_id', gameId)
-        .order('play_sequence', { ascending: true }) as unknown as PromiseLike<{ data: StoredBall[] | null; error: unknown }>,
-      []),
-    readTrackedInputs(),
-  ])
-  return currentBalls(rows, marker)
-}, emptyList)
+const gameBallsCache = keyedCache('gameBalls', (gameId: string) => currentBalls(from =>
+  safe<StoredBall[]>('fetchWpblGameBalls', () =>
+    from('wpbl_tracked_balls').select(BALL_SELECT).eq('game_id', gameId)
+      .order('play_sequence', { ascending: true }) as unknown as PromiseLike<{ data: StoredBall[] | null; error: unknown }>,
+    [])), emptyList)
 export const fetchWpblGameBalls = (gameId: string) => gameBallsCache.fetch(gameId)
 
 /** Who a season's top balls are for: the batter's side (`teamId`, `batterIds`) or the pitcher's
@@ -66,9 +67,9 @@ export interface BallOwners { teamId?: string; batterIds?: string[]; pitchingTea
 export async function fetchWpblTopBalls(
   season: number, postseason: boolean, by: 'distance' | 'exit', opts: BallOwners & { homeRuns?: boolean } = {}, limit = 3,
 ): Promise<TrackedBallRow[]> {
-  const [rows, marker] = await Promise.all([
+  return currentBalls(from =>
     safe<StoredBall[]>('fetchWpblTopBalls', () => {
-      let q = supabase.from('wpbl_tracked_balls').select(BALL_SELECT)
+      let q = from('wpbl_tracked_balls').select(BALL_SELECT)
         .eq('season', season).eq('postseason', postseason).not(by, 'is', null)
       if (opts.homeRuns) q = q.eq('result', 'hr')
       if (opts.teamId) q = q.eq('team_id', opts.teamId)
@@ -77,8 +78,5 @@ export async function fetchWpblTopBalls(
       if (opts.pitcherIds) q = q.in('pitcher_id', opts.pitcherIds)
       return q.order(by, { ascending: false }).order('game_id', { ascending: true }).order('play_sequence', { ascending: true })
         .limit(limit) as unknown as PromiseLike<{ data: StoredBall[] | null; error: unknown }>
-    }, []),
-    readTrackedInputs(),
-  ])
-  return currentBalls(rows, marker)
+    }, []))
 }

@@ -108,14 +108,21 @@ function createSiteClient(url: string, key: string, customFetch: Fetch) {
     return data.session?.access_token ?? key
   }
 
-  const authedFetch: Fetch = async (input, init) => {
+  const authed = (send: Fetch): Fetch => async (input, init) => {
     const headers = new Headers(init?.headers)
     if (!headers.has('apikey')) headers.set('apikey', key)
     if (!headers.has('Authorization')) headers.set('Authorization', `Bearer ${await accessToken()}`)
-    return customFetch(input, { ...init, headers })
+    return send(input, { ...init, headers })
   }
+  const authedFetch = authed(customFetch)
 
   const rest = new PostgrestClient(new URL('rest/v1', base).href, { fetch: authedFetch })
+  // The same reads, asked of Supabase itself and never of the edge cache. For a stored set checked
+  // against a marker in a second read (wpbl_tracked_seasons and wpbl_tracked_inputs): the edge keeps
+  // each answer on its own clock, so a signed-out reader can be handed rows from before a change
+  // beside the marker from after it, and the set hides itself as stale while the database holds a
+  // current one (Dec 15, 2026). The reader asks again here before believing that.
+  const uncached = new PostgrestClient(new URL('rest/v1', base).href, { fetch: authed((input, init) => fetch(input, init)) })
 
   // Realtime, on first use. The token follows the session the way createClient's does: set on
   // sign-in and refresh, cleared on sign-out.
@@ -135,6 +142,7 @@ function createSiteClient(url: string, key: string, customFetch: Fetch) {
     auth,
     from: rest.from.bind(rest) as typeof rest.from,
     rpc: rest.rpc.bind(rest) as typeof rest.rpc,
+    fromUncached: uncached.from.bind(uncached) as typeof rest.from,
 
     /** Call `onChange` whenever a row matching any of `specs` changes. Returns the unsubscribe,
      *  which is safe to call before the realtime module has even loaded. */
