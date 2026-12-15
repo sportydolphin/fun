@@ -763,6 +763,12 @@ and /admin → Rosters. A trigger copies the person's World Cup events into `wor
 **`wbsc_person_world_cups`**, a private shelf of every World Cup person with no WPBL row, written by
 `npm run wbsc -- --upload-people` (which re-copies every pool row in the same transaction). On a "no"
 from WBSC, empty the shelf and null `world_cup` beside emptying `wbsc_world_cup_lines`.
+The same trigger copies the row's regional national-team events (migration 20261215233620) into
+`regional` from the scouting hub's `scout_lines` (sources `wbsc-americas`, `wbsc-asia`,
+`wbsc-europe`) for `scout_person_id`, which an insert fills with the one hub person of that exact
+name and /admin → Rosters sets by hand. The page reads only the copy (the National team section in
+[`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)); `scripts/load-scouting.ts` re-copies every
+pool row in its own transaction.
 
 **`wbsc_world_cup_lines` is public** (migration 20261114045004; owner-only from Nov 2 to Nov 13,
 2026). It is the World Cup table on WPBL player pages ([`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)),

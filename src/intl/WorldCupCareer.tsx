@@ -38,7 +38,7 @@ function EventName({ label }: { label: string }) {
   return <>{year} <Box component="span" sx={{ display: { xs: 'block', sm: 'inline' } }}>{stage}</Box></>
 }
 
-export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen, hrefOf, markOf, total = false, placeholder = false }: {
+export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen, hrefOf, markOf, labelOf, total = false, placeholder = false }: {
   /** An event with neither batting nor pitching is a 2004 to 2008 roster (no box scores survive),
    *  listed in a table of its own with the roster's position. */
   events: (InternationalEvent & { roster_position?: string | null })[]
@@ -52,6 +52,8 @@ export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen,
    *  too, and a click on the link reaches the row after the link has navigated, so the row stands
    *  down when the reader is already there: two pushes would make Back return to the same page. */
   hrefOf?: (e: InternationalEvent) => string | null
+  /** The Event column's text, year first; World Cup's `eventLabel` when not given. */
+  labelOf?: (e: InternationalEvent) => string
   /** Drawn after an event's name, such as the medal its team won there. */
   markOf?: (e: InternationalEvent) => ReactNode
   /** A Total row under two or more events. */
@@ -68,7 +70,7 @@ export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen,
     if (placeholder) return oneTeam ? [<EventName key="event" label="2024 Group A" />] : [<EventName key="event" label="2024 Group A" />, 'AAA']
     const href = hrefOf?.(e)
     const mark = markOf?.(e)
-    const label = <EventName label={eventLabel(e.event_key)} />
+    const label = <EventName label={labelOf ? labelOf(e) : eventLabel(e.event_key)} />
     const name = href
       ? <Box key="event" {...linkTo(href)} sx={{ ...UNSTYLED_LINK, '&:hover': { textDecoration: 'underline' } }}>{label}</Box>
       : <Box key="event" component="span">{label}</Box>

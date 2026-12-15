@@ -17,6 +17,10 @@ owner lets in. Private and non-commercial; World Cup data is cleared for use her
   not in `src/lib/edgeTables.ts`, but all of that only keeps it out of sight. The lock is in the
   database: the six tables have RLS on and no policies, and every read is a `security definer`
   RPC that checks `is_scout()`.
+- **One way out, on purpose.** A 2027 draft pool player's public page shows their regional
+  national-team lines (`wbsc-americas`, `wbsc-asia`, `wbsc-europe` only), copied onto their
+  `wpbl_draft_pool_additions` row by a trigger (migration 20261215233620). Nothing else of the
+  hub's is public, and a load re-copies those rows before it commits.
 
 ## The access log
 
