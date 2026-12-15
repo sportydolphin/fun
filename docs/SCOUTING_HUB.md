@@ -117,8 +117,36 @@ questions open, 6 with a same-birthday WPBL candidate); 104 Omyutech disagreemen
 - `scout_match_list()` sends the questions, the candidates' own lines and bios, and the hub
   players' lines from other sources; `scout_match_answer()` saves one answer with who gave it.
   Both log first and answer a refusal with a value, like every scouting RPC.
-- The table has a `source` column so other sources' joins (the WBSC events' looser-rule joins in
-  `review.json`) can become questions later.
+- The table has a `source` column for other sources' joins, but the WBSC events' doubtful joins
+  are not among them (below).
+
+### Why the WBSC events' doubtful joins are not in Matches
+
+Looked at on Dec 15, 2026, and left in `review.json`: they do not fit the matcher's question.
+
+- **The question runs the other way.** A Matches question is one hub person and the players who
+  could be them, with one answer, and a candidate answers one question at most
+  (`scout_matches_one_answer`). A WBSC doubt is one event player and the hub people they could be,
+  and one hub person can take several event players: 14 of the 155 looser-rule targets take two
+  shortened spellings each (28 of the 169 joins). One answer per hub person cannot say "both".
+- **The loader applies these joins itself.** It writes a looser-rule player's event lines under
+  the hub person's id, so there is nothing for an answer to take back. To answer them at read time
+  the loader would have to store each doubtful player under their own id, and `scout_matched()`
+  would carry joins in both directions and in chains (an Omyutech player matched to an event
+  player who is joined to a World Cup person). `scout_all_people()` fills a person's gaps through
+  a join that assumes one matched player per person, so it would list a person twice.
+- **What it would take**: questions keyed by the doubtful event player, with the hub people as
+  candidates and no one-answer index; the loader storing those players under their own ids, with
+  each looser-rule join written as a proposed answer (no `answered_by`) so nothing changes until a
+  matcher says no; `scout_matched()` following one hop of event joins after the Omyutech ones;
+  `scout_all_people()` filling gaps from one matched player per field; and Matches reading a
+  doubtful player's own stored lines rather than `scout_all_lines()`, which would already show
+  them on the hub person. A loader change, two or three function rewrites and a second question
+  layout on Matches.
+- **The one ambiguous name is a World Cup duplicate.** Kyra van Genderen (NED) is two World Cup
+  people, `wbsc:kyra-genderen-van` (2012, 2014) and `wbsc:kyra-van-genderen` (2010, 2016), so her
+  European Championship lines became a third, `wbsc:ned-kyra-genderen-van`. The fix is in the
+  World Cup import's names, not here.
 
 ## Notes
 
