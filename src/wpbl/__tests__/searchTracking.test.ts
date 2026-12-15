@@ -22,7 +22,7 @@ describe('parseTrackingAsk', () => {
   })
 
   it('reads the averages', () => {
-    expect(parseTrackingAsk('exit velocity leaders')).toEqual({ kind: 'average', stat: 'ev', teams: false, season: null, post: false })
+    expect(parseTrackingAsk('exit velocity leaders')).toEqual({ kind: 'average', stat: 'ev', teams: false, order: 'best', season: null, post: false })
     expect(parseTrackingAsk('hard-hit rate')).toMatchObject({ kind: 'average', stat: 'hardHitPct' })
     expect(parseTrackingAsk('fastball velocity')).toMatchObject({ kind: 'average', stat: 'fbVelo' })
     expect(parseTrackingAsk('hardest throwers')).toMatchObject({ kind: 'average', stat: 'fbVelo' })
@@ -30,6 +30,47 @@ describe('parseTrackingAsk', () => {
     expect(parseTrackingAsk('queens exit velocity')).toMatchObject({ kind: 'average', stat: 'ev', teamId: 'LA' })
     expect(parseTrackingAsk('team exit velocity')).toMatchObject({ kind: 'average', stat: 'ev', teams: true })
     expect(parseTrackingAsk('whitmore exit velo')).toMatchObject({ kind: 'average', stat: 'ev', who: 'whitmore' })
+  })
+
+  // Every stored figure a reader can see, not only the first four (Dec 14, 2026).
+  it('reads every stored season figure', () => {
+    const cases: [string, string][] = [
+      ['xwoba leaders', 'xwoba'], ['expected woba', 'xwoba'], ['x-woba', 'xwoba'],
+      ['xba', 'xba'], ['expected batting average', 'xba'], ['xslg leaders', 'xslg'], ['expected slugging', 'xslg'],
+      ['xera', 'xera'], ['expected era leaders', 'xera'],
+      ['barrel rate', 'barrel'], ['most barrels', 'barrel'], ['barrel%', 'barrel'],
+      ['sweet spot rate', 'sweetSpot'], ['chase rate', 'chase'], ['o-swing%', 'chase'],
+      ['z-contact', 'zoneContact'], ['zone contact rate', 'zoneContact'], ['zone rate', 'zone'], ['zone%', 'zone'],
+      ['xwhiff', 'xWhiff'], ['expected whiff rate', 'xWhiff'], ['extension leaders', 'extension'],
+      ['batting run value', 'batRuns'], ['baserunning run value', 'bsrRuns'], ['fastball run value', 'fbRuns'],
+      ['breaking ball run value', 'brRuns'], ['offspeed run value', 'osRuns'], ['pitching run value', 'pitRuns'],
+      ['fielding run value', 'fldRuns'], ['catch rate', 'catchPct'], ['expected catch rate', 'xCatchPct'],
+      ['pop time', 'pop'], ['fastest pop time', 'pop'], ['exchange time', 'exchange'],
+    ]
+    for (const [q, stat] of cases) expect(parseTrackingAsk(q), q).toMatchObject({ kind: 'average', stat })
+  })
+
+  it('puts a stat both sides have on the pitcher only when the words do', () => {
+    expect(parseTrackingAsk('xwoba against')).toMatchObject({ stat: 'xwobaAgainst' })
+    expect(parseTrackingAsk('lowest xba allowed')).toMatchObject({ stat: 'xbaAgainst', order: 'low' })
+    expect(parseTrackingAsk('pitchers xslg')).toMatchObject({ stat: 'xslgAgainst' })
+    expect(parseTrackingAsk('pitcher chase rate')).toMatchObject({ stat: 'chaseInduced' })
+    expect(parseTrackingAsk('chase rate')).toMatchObject({ stat: 'chase' })
+    expect(parseTrackingAsk('whitmore xwoba')).toMatchObject({ stat: 'xwoba', who: 'whitmore' })
+  })
+
+  it('reads which end of the list is asked for', () => {
+    expect(parseTrackingAsk('xera leaders')).toMatchObject({ order: 'best' })
+    expect(parseTrackingAsk('lowest chase rate')).toMatchObject({ order: 'low' })
+    expect(parseTrackingAsk('highest chase rate')).toMatchObject({ order: 'high' })
+    expect(parseTrackingAsk('worst pop time')).toMatchObject({ order: 'worst' })
+    expect(parseTrackingAsk('slowest fastball velocity')).toMatchObject({ order: 'worst' })
+  })
+
+  it('reads a team or a player beside a season figure', () => {
+    expect(parseTrackingAsk('hunters xwoba')).toMatchObject({ stat: 'xwoba', teamId: 'BOS' })
+    expect(parseTrackingAsk('team barrel rate')).toMatchObject({ stat: 'barrel', teams: true })
+    expect(parseTrackingAsk("kelsie whitmore's barrel rate 2026")).toMatchObject({ stat: 'barrel', who: 'kelsie whitmore', season: 2026 })
   })
 
   it('reads the longest home run, apart from the longest ball', () => {
@@ -47,7 +88,9 @@ describe('parseTrackingAsk', () => {
 
   it('leaves alone what other answers own', () => {
     for (const t of ['fastest player', 'fastest game', 'longest game', 'longest home run streak', 'longest homer streak',
-      'most home runs', 'home run leaders', 'hunters home runs', 'longest hitting streak', 'hits', 'whitmore', 'hunters', 'hunters vs queens fastest pitch', 'whitmore hunters exit velocity']) {
+      'most home runs', 'home run leaders', 'hunters home runs', 'longest hitting streak', 'hits', 'whitmore', 'hunters', 'hunters vs queens fastest pitch', 'whitmore hunters exit velocity',
+      // The play log's rates and the boards' own columns, which other answers own.
+      'whiff rate', 'contact rate', 'k%', 'walk rate', 'era', 'ops', 'outs above average']) {
       expect(parseTrackingAsk(t), t).toBeNull()
     }
   })

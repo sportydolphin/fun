@@ -15,8 +15,16 @@
 //            `wpbl_tracked_balls`, where the tracked-seasons job tied each ball to its play
 //            (wpbl_pitch_links) and its batter's team to the box-score line: the season's top few by
 //            an index, never every pitch. "Longest ball" still means any fair ball.
-//   AVERAGES a player's or a team's season, from `wpbl_tracked_seasons`, ranked by the board's own
+//   SEASONS  a player's or a team's season, from `wpbl_tracked_seasons`, ranked by the board's own
 //            gates, so a row names what the Tracked view's first row shows. Shown only while current.
+//            Every stored figure a reader can see answers ("xwOBA leaders", "Whitmore barrel rate",
+//            "lowest xERA", "pop time"), from one list (`SEASON`). Until Dec 14, 2026 only four did,
+//            out of the forty the stored seasons hold. Three stay out on purpose: whiff%, K% and BB%
+//            are the Pitches board's and the stat boards' (searchPitchRates.ts), from the play log,
+//            and a second figure beside theirs would disagree with it; outs above average is stored
+//            but never shown (trackedSeasonRow.ts says why). A figure that ranks nobody (`ranked:
+//            false`) answers for a named player or team, never as a leaders list: a list would rank
+//            luck, the reason it carries no rank.
 //
 // REGULAR SEASON unless the question names the playoffs, the rule every record here follows.
 
@@ -33,21 +41,77 @@ import { fmtDistance, fmtSpeed, distanceUnit, speedUnit } from '../lib/units'
 import { ordinal } from '../lib/format'
 import type { UnitSystem } from '../UnitsContext'
 import type { AnswerGroup, PlayAnswer } from '../mlb/state/SearchBridgeContext'
-import type { TrackedStat } from './derive/trackedSeasonRow'
+import { ERA_BASIS_CANONICAL, fmtRate, scaleToBasis, type EraBasis } from './stats'
+import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedStat, type TrackedStatDef } from './derive/trackedSeasonRow'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 
 type RecordStat = 'pitch' | 'exit' | 'distance' | 'homeRun'
-type AverageStat = 'ev' | 'hardHitPct' | 'fbVelo' | 'spin'
+/** Which end of a season figure a question asks for: the good end unless it names one. */
+export type Order = 'best' | 'worst' | 'high' | 'low'
 
 export type TrackingAsk =
   | { kind: 'record'; stat: RecordStat; teamId?: string; season: number | null; who?: string; post: boolean }
-  | { kind: 'average'; stat: AverageStat; teamId?: string; teams: boolean; season: number | null; who?: string; post: boolean }
+  | { kind: 'average'; stat: string; teams: boolean; order: Order; teamId?: string; season: number | null; who?: string; post: boolean }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]s?(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
 const VELO = String.raw`velo(?:city|cities)?`
 
+const W = (body: string) => new RegExp(String.raw`(?<![a-z])(?:${body})(?![a-z])`)
+const RATE = String.raw`\s*(?:rates?|%|pct|percentage)`
+
+/** A season figure the box answers: the stat a stored row holds, the side it is on, the Players
+ *  table's column that sorts it (none: the Tracked view has no column for it, so each row opens the
+ *  player), and the words that ask for it. A stat on both sides is listed twice with the same words;
+ *  `PITCHER` decides between them. */
+interface SeasonDef { id: string; stored: string; side: TrackedRole; col?: string; words: RegExp }
+const SEASON: readonly SeasonDef[] = [
+  // Each before what its words contain: "expected catch" before catch%, "zone contact" before zone%.
+  { id: 'hardHitPct', stored: 'hardHit', side: 'hitting', col: 'hardHitPct', words: W(String.raw`hard[\s-]*hit(?:${RATE})?`) },
+  { id: 'ev', stored: 'exit', side: 'hitting', col: 'ev', words: W(String.raw`exit\s+(?:${VELO}|speeds?)|ev\s+leaders?|avg\s+ev|average\s+ev`) },
+  { id: 'fbVelo', stored: 'fbVelo', side: 'pitching', col: 'fbVelo',
+    words: W(String.raw`(?:fastball|fb)\s+(?:${VELO}|speeds?)|(?:pitch(?:ing)?\s+)?${VELO}|hardest\s+throw(?:ers?|ing)|throws?\s+(?:the\s+)?hardest`) },
+  { id: 'spin', stored: 'spin', side: 'pitching', col: 'spin', words: W(String.raw`spin(?:\s+rates?)?|rpm`) },
+  { id: 'xwoba', stored: 'xwoba', side: 'hitting', col: 'xwoba', words: W(String.raw`x[\s-]?woba|expected\s+woba`) },
+  { id: 'xwobaAgainst', stored: 'xwoba', side: 'pitching', col: 'xwoba', words: W(String.raw`x[\s-]?woba|expected\s+woba`) },
+  { id: 'xslg', stored: 'xslg', side: 'hitting', col: 'xslg', words: W(String.raw`x[\s-]?slg|expected\s+slug(?:ging)?(?:\s+percentage)?`) },
+  { id: 'xslgAgainst', stored: 'xslg', side: 'pitching', col: 'xslg', words: W(String.raw`x[\s-]?slg|expected\s+slug(?:ging)?(?:\s+percentage)?`) },
+  { id: 'xba', stored: 'xba', side: 'hitting', col: 'xba', words: W(String.raw`xba|expected\s+(?:batting\s+)?(?:average|avg|ba)`) },
+  { id: 'xbaAgainst', stored: 'xba', side: 'pitching', col: 'xba', words: W(String.raw`xba|expected\s+(?:batting\s+)?(?:average|avg|ba)`) },
+  { id: 'xera', stored: 'xera', side: 'pitching', words: W(String.raw`x[\s-]?era|expected\s+era`) },
+  { id: 'barrel', stored: 'barrel', side: 'hitting', words: W(String.raw`barrels?(?:${RATE})?`) },
+  { id: 'sweetSpot', stored: 'sweetSpot', side: 'hitting', words: W(String.raw`sweet[\s-]?spot(?:${RATE})?`) },
+  { id: 'zoneContact', stored: 'zoneContact', side: 'hitting', col: 'zContactPct', words: W(String.raw`z[\s-]?contact(?:${RATE})?|zone\s+contact(?:${RATE})?`) },
+  { id: 'chase', stored: 'chase', side: 'hitting', col: 'chasePct', words: W(String.raw`chase(?:${RATE})?|o[\s-]?swing(?:${RATE})?`) },
+  { id: 'chaseInduced', stored: 'chase', side: 'pitching', col: 'chasePct', words: W(String.raw`chase(?:${RATE})?|o[\s-]?swing(?:${RATE})?`) },
+  { id: 'zone', stored: 'zone', side: 'pitching', col: 'zonePct', words: W(String.raw`zone${RATE}|in[\s-]zone${RATE}|pitches\s+in\s+the\s+zone`) },
+  { id: 'xWhiff', stored: 'xWhiff', side: 'pitching', col: 'xWhiffPct', words: W(String.raw`x[\s-]?whiff(?:${RATE})?|expected\s+whiff(?:${RATE})?`) },
+  { id: 'extension', stored: 'extension', side: 'pitching', words: W(String.raw`(?:release\s+)?extension`) },
+  { id: 'batRuns', stored: 'batRuns', side: 'hitting', words: W(String.raw`batting\s+run\s+values?`) },
+  { id: 'bsrRuns', stored: 'bsrRuns', side: 'hitting', words: W(String.raw`base[\s-]?running\s+run\s+values?`) },
+  { id: 'fbRuns', stored: 'fbRuns', side: 'pitching', words: W(String.raw`fastball\s+run\s+values?`) },
+  { id: 'brRuns', stored: 'brRuns', side: 'pitching', words: W(String.raw`breaking(?:\s+balls?)?\s+run\s+values?`) },
+  { id: 'osRuns', stored: 'osRuns', side: 'pitching', words: W(String.raw`off[\s-]?speed\s+run\s+values?`) },
+  { id: 'pitRuns', stored: 'pitRuns', side: 'pitching', words: W(String.raw`pitching\s+run\s+values?`) },
+  { id: 'fldRuns', stored: 'fldRuns', side: 'fielding', words: W(String.raw`fielding\s+run\s+values?`) },
+  { id: 'xCatchPct', stored: 'xCatchPct', side: 'fielding', col: 'xCatchPct', words: W(String.raw`x[\s-]?catch(?:${RATE})?|expected\s+catch(?:${RATE})?`) },
+  { id: 'catchPct', stored: 'catchPct', side: 'fielding', col: 'catchPct', words: W(String.raw`(?:outfield\s+)?catch${RATE}`) },
+  { id: 'pop', stored: 'pop', side: 'fielding', col: 'pop', words: W(String.raw`pop[\s-]?times?`) },
+  { id: 'exchange', stored: 'exchange', side: 'fielding', col: 'exchange', words: W(String.raw`exchange(?:\s+times?)?`) },
+]
+const SEASON_BY_ID = new Map(SEASON.map(d => [d.id, d]))
+/** The stored stat's definition: its label, its good end, how it prints and whether it ranks. */
+const defOf = (d: SeasonDef): TrackedStatDef => TRACKED_STATS.find(s => s.role === d.side && s.key === d.stored)!
+
+/** Words that put a stat both sides have on the pitcher's: "xwOBA against", "pitchers' chase rate". */
+const PITCHER = /(?<![a-z])(?:against|allowed|pitchers?|pitching|opponents?|opp|induced)(?![a-z])/
+const ORDER: { re: RegExp; order: Order }[] = [
+  { re: /(?<![a-z])(?:worst|bottom|slowest)(?![a-z])/, order: 'worst' },
+  { re: /(?<![a-z])(?:lowest|least|fewest|smallest|shortest)(?![a-z])/, order: 'low' },
+  { re: /(?<![a-z])(?:highest|most|biggest|longest|largest)(?![a-z])/, order: 'high' },
+]
+
 // Records first: "hardest-hit ball" is not the hard-hit rate, and "max exit velocity" not the average.
-const WORDS: { re: RegExp; ask: { kind: 'record'; stat: RecordStat } | { kind: 'average'; stat: AverageStat } }[] = [
+const WORDS: { re: RegExp; ask: { kind: 'record'; stat: RecordStat } | { kind: 'average'; stat: string } }[] = [
   { re: new RegExp(String.raw`(?<![a-z])(?:(?:fastest|hardest|quickest)\s+(?:pitch(?:es)?|throws?)|(?:max(?:imum)?|top|highest|fastest)\s+(?:pitch\s+)?(?:${VELO}|speeds?)|pitch\s+speed\s+records?)(?![a-z])`),
     ask: { kind: 'record', stat: 'pitch' } },
   { re: new RegExp(String.raw`(?<![a-z])(?:hardest[\s-]+hit(?:\s+balls?)?|hardest\s+(?:hits?|balls?)|(?:max(?:imum)?|top|highest|fastest)\s+exit\s+(?:${VELO}|speeds?)|max\s+ev)(?![a-z])`),
@@ -57,19 +121,23 @@ const WORDS: { re: RegExp; ask: { kind: 'record'; stat: RecordStat } | { kind: '
     ask: { kind: 'record', stat: 'homeRun' } },
   { re: /(?<![a-z])(?:(?:longest|farthest|furthest)\s+(?:batted\s+balls?|fly\s*balls?|balls?|hits?|drives?)|(?:longest|farthest|furthest|max(?:imum)?)\s+(?:projected\s+)?distance)(?![a-z])/,
     ask: { kind: 'record', stat: 'distance' } },
-  { re: /(?<![a-z])hard[\s-]*hit\s*(?:rate|%|pct|percentage)?(?![a-z])/, ask: { kind: 'average', stat: 'hardHitPct' } },
-  { re: new RegExp(String.raw`(?<![a-z])(?:exit\s+(?:${VELO}|speeds?)|ev\s+leaders?)(?![a-z])`), ask: { kind: 'average', stat: 'ev' } },
-  { re: new RegExp(String.raw`(?<![a-z])(?:(?:fastball|fb)\s+(?:${VELO}|speeds?)|(?:pitch(?:ing)?\s+)?${VELO}|hardest\s+throw(?:ers?|ing)|throws?\s+(?:the\s+)?hardest)(?![a-z])`),
-    ask: { kind: 'average', stat: 'fbVelo' } },
-  { re: /(?<![a-z])(?:spin(?:\s+rates?)?|rpm)(?![a-z])/, ask: { kind: 'average', stat: 'spin' } },
+  // Then every season figure, a stat on both sides once: `PITCHER` picks the side.
+  ...SEASON.filter(d => !d.id.endsWith('Against') && d.id !== 'chaseInduced').map(d => ({ re: d.words, ask: { kind: 'average' as const, stat: d.id } })),
 ]
 
 /** Words a question can carry around its own without naming anyone. */
-const FILLER = /^(?:leaders?|leaderboards?|best|top|highest|most|who|whos|has|had|have|is|was|were|the|ball|balls|pitch|pitches|average|avg|mean|rate|records?|list|ranking|rankings|rank|ranked|players?|hitters?|batters?|pitchers?|regular|season|playoffs?|postseason|post|mph|what|which|on|at|to|did|does|do|throw|threw|thrown|hit|wpbl)$/
+const FILLER = /^(?:leaders?|leaderboards?|best|top|highest|most|who|whos|has|had|have|is|was|were|the|ball|balls|pitch|pitches|average|avg|mean|rate|records?|list|ranking|rankings|rank|ranked|players?|hitters?|batters?|pitchers?|regular|season|playoffs?|postseason|post|mph|what|which|on|at|to|did|does|do|throw|threw|thrown|hit|wpbl|in|of|by|lowest|least|fewest|smallest|shortest|biggest|largest|longest|worst|bottom|slowest|fastest|quickest|against|allowed|pitching|opponents?|opp|induced|fielders?|catchers?|outfielders?|value|stat|stats)$/
 const POST = /(?<![a-z])(?:playoffs?|postseason|post[\s-]season)(?![a-z])/
 const TEAMS = /(?<![a-z])teams?(?![a-z])/
 /** A run of games ("longest home run streak") is Find's, whatever record words it shares. */
 const STREAK = /(?<![a-z])streaks?(?![a-z])/
+
+/** The pitcher's twin of a stat both sides have, when the words put it on the pitcher. */
+const sideOf = (id: string, t: string) => {
+  if (!PITCHER.test(t)) return id
+  const def = SEASON_BY_ID.get(id)!
+  return SEASON.find(d => d.side === 'pitching' && d.stored === def.stored && d.words.source === def.words.source)?.id ?? id
+}
 
 /** The question, or null for text that is not one of these. Words left over are a player's name. */
 export function parseTrackingAsk(text: string): TrackingAsk | null {
@@ -86,12 +154,14 @@ export function parseTrackingAsk(text: string): TrackingAsk | null {
     if (words.length && owners.teamId) return null
     const who = words.length ? words.join(' ') : undefined
     const base = { ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season, ...(who ? { who } : {}), post }
-    return ask.kind === 'record' ? { kind: 'record', stat: ask.stat, ...base } : { kind: 'average', stat: ask.stat, teams, ...base }
+    if (ask.kind === 'record') return { kind: 'record', stat: ask.stat, ...base }
+    const order = ORDER.find(o => o.re.test(t))?.order ?? 'best'
+    return { kind: 'average', stat: sideOf(ask.stat, t), teams, order, ...base }
   }
   return null
 }
 
-export interface TrackingContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]; units: UnitSystem }
+export interface TrackingContext { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[]; units: UnitSystem; eraBasis?: EraBasis }
 
 const noop = () => {}
 const day = (iso: string | null) => (iso
@@ -102,14 +172,6 @@ const RECORD_LABEL: Record<RecordStat, { one: string; many: string }> = {
   exit: { one: 'Hardest-hit ball', many: 'Hardest-hit balls' },
   distance: { one: 'Longest ball', many: 'Longest balls' },
   homeRun: { one: 'Longest home run', many: 'Longest home runs' },
-}
-
-/** Each average's stored figure, the Players table's column it sorts and how it prints. */
-const AVERAGE: Record<AverageStat, { stored: string; side: 'hitting' | 'pitching'; col: string; label: string; unit: string }> = {
-  ev: { stored: 'exit', side: 'hitting', col: 'ev', label: 'Exit velocity', unit: 'balls in play' },
-  hardHitPct: { stored: 'hardHit', side: 'hitting', col: 'hardHitPct', label: 'Hard-hit%', unit: 'balls in play' },
-  fbVelo: { stored: 'fbVelo', side: 'pitching', col: 'fbVelo', label: 'Fastball velocity', unit: 'fastballs' },
-  spin: { stored: 'spin', side: 'pitching', col: 'spin', label: 'Spin', unit: 'pitches' },
 }
 
 /** The answer groups for `text`, or none. Reads nothing for text that is not one of these. */
@@ -125,7 +187,7 @@ export async function wpblTrackingAnswers(text: string, ctx: TrackingContext): P
     ? await recordRows(ask, season, scope, who, ctx)
     : await averageRows(ask, season, scope, who, ctx)
   if (!rows.length) return []
-  const label = ask.kind === 'record' ? RECORD_LABEL[ask.stat][rows.length === 1 ? 'one' : 'many'] : AVERAGE[ask.stat].label
+  const label = ask.kind === 'record' ? RECORD_LABEL[ask.stat][rows.length === 1 ? 'one' : 'many'] : defOf(SEASON_BY_ID.get(ask.stat)!).label
   return [{ label, icon: 'tracked', rows, whole: true }]
 }
 
@@ -177,40 +239,68 @@ async function recordRows(
   }).slice(0, 1)
 }
 
+const SPEEDS = new Set(['exit', 'maxExit', 'fbVelo', 'maxVelo'])
+const FT_TO_M = 0.3048
+
+/** A stored figure as the player page's percentile panel prints it (player/Tracked.tsx), with the
+ *  reader's units on a speed or a length and their ERA basis on xERA. */
+function figure(def: TrackedStatDef, v: number, ctx: TrackingContext): string {
+  if (SPEEDS.has(def.key)) return speed(v, ctx.units)
+  if (def.percent) return `${(100 * v).toFixed(def.places)}%`
+  if (def.eraBasis) return (scaleToBasis(v, ctx.eraBasis ?? ERA_BASIS_CANONICAL) ?? v).toFixed(def.places)
+  if (def.places === 3) return fmtRate(v)
+  if (def.key === 'spin') return `${Math.round(v).toLocaleString('en-US')} rpm`
+  if (def.key === 'extension') return ctx.units === 'metric' ? `${(v * FT_TO_M).toFixed(2)} m` : `${v.toFixed(1)} ft`
+  if (def.key === 'pop' || def.key === 'exchange') return `${v.toFixed(2)} s`
+  const text = Math.abs(v).toFixed(def.places)
+  return def.signed && v > 0 ? `+${text}` : v < 0 ? `\u2212${text}` : text
+}
+
 async function averageRows(
   ask: Extract<TrackingAsk, { kind: 'average' }>, season: number, scope: SeasonScope, who: WpblPlayer[] | null, ctx: TrackingContext,
 ): Promise<PlayAnswer[]> {
   const read = await fetchWpblTrackedBoard(season, scope)
   if (!read.current) return []
-  const def = AVERAGE[ask.stat]
-  const fmt = (v: number) => (ask.stat === 'hardHitPct' ? `${(100 * v).toFixed(1)}%` : ask.stat === 'spin' ? `${Math.round(v)} rpm` : speed(v, ctx.units))
+  const want = SEASON_BY_ID.get(ask.stat)!
+  const def = defOf(want)
   const stat = (role: string, id: string): TrackedStat | null =>
-    read.rows.find(r => r.role === role && r.player_id === id)?.stats.find(x => x.key === def.stored) ?? null
+    read.rows.find(r => r.role === role && r.player_id === id)?.stats.find(x => x.key === want.stored) ?? null
+  // Which way the list runs: the good end unless the words name one.
+  const high = ask.order === 'high' || (ask.order === 'best' && def.better === 'high') || (ask.order === 'worst' && def.better === 'low')
+  const byValue = (a: TrackedStat, b: TrackedStat) => (high ? b.value - a.value : a.value - b.value)
   const games = ask.post ? '&games=post' : ''
   const seasonParam = ask.season != null ? `&season=${season}` : ''
-  const board = (b: 'players' | 'teams') => `${STATS_PATH}?board=${b}&side=${def.side}&sort=${def.col}${games}${seasonParam}`
+  const board = (b: 'players' | 'teams') => (want.col
+    ? `${STATS_PATH}?board=${b}&side=${want.side}&sort=${want.col}&dir=${high ? 'desc' : 'asc'}${games}${seasonParam}`
+    : `${STATS_PATH}?board=${b}&side=${want.side}${games}${seasonParam}`)
   const tail = (s: TrackedStat) => [s.rank != null ? `${ordinal(s.rank)} of ${s.of}` : null, `${s.n} ${def.unit}`, String(season)].filter(Boolean).join(' · ')
+  const detail = (s: TrackedStat) => `${figure(def, s.value, ctx)} · ${tail(s)}`
 
-  const teamRole = def.side === 'hitting' ? 'team_hitting' : 'team_pitching'
   if (ask.teamId || ask.teams) {
+    if (want.side === 'fielding') return []
+    const teamRole = TEAM_ROLE[want.side]
     const teams = ctx.teams.filter(t => !ask.teamId || t.id === ask.teamId)
     return teams.flatMap(t => { const s = stat(teamRole, t.id); return s ? [{ t, s }] : [] })
-      .sort((a, b) => (a.s.rank ?? 99) - (b.s.rank ?? 99))
-      .map(({ t, s }) => ({ key: `tracking-${ask.stat}-${t.id}`, title: t.name, detail: `${fmt(s.value)} · ${tail(s)}`, href: board('teams'), open: noop }))
+      .sort((a, b) => byValue(a.s, b.s))
+      .map(({ t, s }) => ({ key: `tracking-${ask.stat}-${t.id}`, title: t.name, detail: detail(s), href: board('teams'), open: noop }))
   }
   if (who) {
     return who.flatMap(p => {
-      const s = stat(def.side, p.id)
-      return s ? [{ key: `tracking-${ask.stat}-${p.id}`, title: p.name, detail: `${fmt(s.value)} · ${tail(s)}`, href: wpblPlayerPath(p, ctx.players), open: noop }] : []
+      const s = stat(want.side, p.id)
+      return s ? [{ key: `tracking-${ask.stat}-${p.id}`, title: p.name, detail: detail(s), href: wpblPlayerPath(p, ctx.players), open: noop }] : []
     })
   }
+  // A leaders list ranks only the qualified, and only a figure that ranks anyone at all.
+  if (def.ranked === false) return []
   const byId = new Map(ctx.players.map(p => [p.id, p]))
   return read.rows
-    .filter(r => r.role === def.side)
-    .flatMap(r => { const s = r.stats.find(x => x.key === def.stored); const p = byId.get(r.player_id); return s?.rank != null && p ? [{ p, s }] : [] })
-    .sort((a, b) => a.s.rank! - b.s.rank!)
+    .filter(r => r.role === want.side)
+    .flatMap(r => { const s = r.stats.find(x => x.key === want.stored); const p = byId.get(r.player_id); return s?.rank != null && p ? [{ p, s }] : [] })
+    .sort((a, b) => byValue(a.s, b.s))
     .slice(0, 3)
-    .map(({ p, s }) => ({ key: `tracking-${ask.stat}-${p.id}`, title: p.name, detail: `${fmt(s.value)} · ${tail(s)}`, href: board('players'), open: noop }))
+    // No column for it on the Players table: each row opens the player, whose panel shows it.
+    .map(({ p, s }) => ({ key: `tracking-${ask.stat}-${p.id}`, title: p.name, detail: detail(s),
+      href: want.col ? board('players') : wpblPlayerPath(p, ctx.players), open: noop }))
 }
 
 /** The season's longest home runs, from the stored balls: the team is the box-score line's for that

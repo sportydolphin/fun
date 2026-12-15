@@ -102,7 +102,10 @@ export default [
   // longest home run in search (v1.367.0), 1.35 kB over on Windows: api/trackedBalls.ts and
   // gameDetail/TrackedOuts.tsx, both off the first load on purpose (the game sheet's and the search
   // box's lazy chunks). First load 385.70 kB against main's 385.74 kB, unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1420 kB' },
+  // Raised to 1423 kB on Dec 14, 2026 for every tracked stat in search (v1.372.0), 847 B over in CI:
+  // the word list and the figures' printing in searchTracking.ts's lazy chunk, loaded on the first
+  // search. First load 384.83 kB of 386, unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1423 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

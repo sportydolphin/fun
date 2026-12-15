@@ -1050,7 +1050,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), loadSearchTracking(), leagueAnswers(text)])
     const [more, pitch, lineup, big, rosters, tracking] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
       wpblLineupAnswers(text, ctx).catch(() => []), wpblBigPlayAnswers(text, ctx).then(withClips).catch(() => []),
-      wpblRosterAnswers(text, ctx).catch(() => []), wpblTrackingAnswers(text, { ...ctx, units }).catch(() => [])])
+      wpblRosterAnswers(text, ctx).catch(() => []), wpblTrackingAnswers(text, { ...ctx, units, eraBasis }).catch(() => [])])
     return [
       // TrackMan's records and averages (searchTracking.ts): whole questions, so first.
       ...tracking,
@@ -1062,7 +1062,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       ...(league.length ? [{ label: 'League', icon: 'league' as const, rows: league }] : []),
       ...more,
     ]
-  }, [games, players, teams, units, leagueAnswers, withClips])
+  }, [games, players, teams, units, eraBasis, leagueAnswers, withClips])
   // "Sato vs hunters", "Whitmore off Schroder", "Whitmore 2-hit games" (src/league/playerQuestion.ts):
   // the roster with who has hit and who has pitched, from every season's lines, which decides who is
   // the batter in a matchup and which side a player's question is asked on.
