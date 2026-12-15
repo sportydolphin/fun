@@ -6,6 +6,10 @@ describe('nameStages', () => {
     expect(nameStages('Kelsie Whitmore')).toEqual(['Kelsie Whitmore', 'K. Whitmore'])
   })
 
+  it('never abbreviates a name written family name first in Chinese characters or kana', () => {
+    expect(nameStages('田中 花子')).toEqual(['田中 花子'])
+  })
+
   it('keeps a surname particle with the surname', () => {
     expect(nameStages('Elly De La Cruz')).toEqual(['Elly De La Cruz', 'E. De La Cruz'])
   })

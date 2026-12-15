@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.381.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Scouting hub: Japan',
+        full:  "The scouting hub adds Japan: the 2026 All-Japan Women's Championship, the 2025 and 2026 All-Japan Women's Adult Team Championships, and the 2025 and 2026 Premier Venus League. That is 1,008 more players, with names in kanji and full birthdays, so ages are exact. Japanese names are never cut short.",
+      },
+    ],
+  },
+  {
     version: '1.380.1',
     date:    '2026-12-15',
     changes: [
