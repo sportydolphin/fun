@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { act } from 'react'
-import { requestSectionScroll } from '../../lib/sectionScroll'
+import { cancelSectionScroll, requestSectionScroll } from '../../lib/sectionScroll'
 import { playerPartKey } from '../../lib/playerParts'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 
@@ -163,8 +163,12 @@ const rolePills = () => screen.queryAllByRole('button')
   .filter(el => el.hasAttribute('aria-pressed')
     && (el.textContent === 'Batting' || el.textContent === 'Pitching'))
 
+// The pitch-mix test's scroll request finds no pitch types to scroll to, so it stays live for its
+// whole wait, and every card for the same player id opened in that time reads it as its own: the
+// tab tests below turned back to Pitching after their tap whenever the ask landed a commit late.
 beforeEach(() => {
   lines.batting = []; lines.pitching = []; lines.fielding = []
+  cancelSectionScroll()
 })
 
 describe('PlayerDetail: when the role tabs exist', () => {

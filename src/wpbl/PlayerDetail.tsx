@@ -378,8 +378,18 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // pitcher's card lead with pitching would still hold the old 'batting', and the pager would draw
   // the second pane for a frame before swinging back.
   const [pickedRole, setRole] = useState<Role | null>(null)
+  // The pick is dropped when the primary role changes, IN THIS RENDER rather than in an effect. As
+  // an effect the reset waited for the commit after the lines landed, so a tap on the second pill
+  // made in between (the card already drawn pitching-first) was undone by the reset flushing after
+  // it: the tap was lost, and on a slow CI runner the role-tab tests failed now and then on exactly
+  // that (Dec 15, 2026). Setting state during render is React's own pattern for this: it re-renders
+  // before committing, so no frame ever holds the stale pick and nothing is left pending.
+  const [pickedUnder, setPickedUnder] = useState(pitcherFirst)
+  if (pickedUnder !== pitcherFirst) {
+    setPickedUnder(pitcherFirst)
+    setRole(null)
+  }
   const role: Role = pickedRole ?? (pitcherFirst ? 'pitching' : 'batting')
-  useEffect(() => { setRole(null) }, [pitcherFirst])
   // A PART IN THE OTHER PANE, ON A PHONE: "Sato fielding" or "Sato avg" for a two-way player who
   // leads with pitching. The fielding line and the hit locations are drawn in the Batting pane only,
   // and a pane is not mounted until it is shown, so the scroll waited for a heading that was never
