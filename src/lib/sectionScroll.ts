@@ -32,6 +32,13 @@ export function requestSectionScroll(part: string, wait = WAIT_MS): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(REQUEST_EVENT))
 }
 
+/** Drops a request nothing has met. A request lives at module level for its whole wait, so one made
+ *  for a part a page never drew is still live for the next page that holds it: in a test file, the
+ *  next test's card read the last test's "pitch mix" as its own and turned to Pitching under a tap. */
+export function cancelSectionScroll(): void {
+  pending = null
+}
+
 /** The element id a fresh request is waiting for, or null. For a page that has to change what it
  *  draws before the element can exist (the glossary's term list shows one group at a time). */
 export function pendingSectionScroll(): string | null {
