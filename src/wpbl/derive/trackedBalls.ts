@@ -28,6 +28,10 @@ export interface TrackedBallRow {
   postseason: boolean
   batter_id: string | null
   team_id: string | null
+  /** The play's pitcher, and the team in the field for that half-inning (the schedule's, never the
+   *  roster's now). Null on rows written before Dec 15, 2026 until the job's next run. */
+  pitcher_id: string | null
+  pitcher_team_id: string | null
   result: ContactResult
   /** The batter was put out: not an error, not a fielder's choice. */
   batter_out: boolean
@@ -72,6 +76,8 @@ export function trackedBallRows(
     out.push({
       game_id: r.game_id, play_sequence: r.play_sequence, season, postseason: !countsInStandings(game),
       batter_id: play.batter_id, team_id: play.batter_id ? teamAt.get(`${play.batter_id}|${r.game_id}`) ?? null : null,
+      pitcher_id: play.pitcher_id ?? null,
+      pitcher_team_id: play.half === 'top' ? game.home_team_id : play.half === 'bottom' ? game.away_team_id : null,
       result, batter_out: result === 'out' && et !== 'fielders_choice' && !REACHED.test(play.narrative ?? ''),
       exit: r.exit, launch: r.launch, distance: r.distance,
       xba: pr ? 1 - pr.out : null, xslg: pr ? pr.single + 2 * pr.double + 3 * pr.triple + 4 * pr.hr : null,

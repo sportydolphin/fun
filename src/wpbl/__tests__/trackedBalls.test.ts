@@ -46,6 +46,17 @@ const batting = [
   { game_id: 'g1', player_id: 'b2', team_id: 'NY' },
 ] as WpblBattingLine[]
 
+describe('trackedBallRows: the pitcher\'s side', () => {
+  // The search box's "hardest-hit ball off Sato" and "longest home run allowed by the Hunters" read
+  // these two. The team in the field is the schedule's for the half, never a roster.
+  it('stores the pitcher and the team in the field', () => {
+    const top = { ...play('g1', 'single'), half: 'top', pitcher_id: 'p9' } as WpblLogPlay
+    const bottom = { ...play('g1', 'double'), half: 'bottom', pitcher_id: 'p8' } as WpblLogPlay
+    const out = trackedBallRows(null, [top, bottom], [top, bottom].map(p => ({ game_id: 'g1', play_sequence: p.sequence, exit: 90, launch: 20, distance: 250 })), GAMES, batting)
+    expect(out.map(r => [r.pitcher_id, r.pitcher_team_id])).toEqual([['p9', 'NY'], ['p8', 'BOS']])
+  })
+})
+
 describe('trackedBallRows', () => {
   const fit = fitExpected(plays, priced)!
   const rows = trackedBallRows(fit, plays, readings, GAMES, batting)

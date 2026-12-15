@@ -28,7 +28,7 @@ export async function fetchWpblBallReadings(): Promise<BallReading[]> {
   return out
 }
 
-const BALL_SELECT = 'game_id,play_sequence,season,postseason,batter_id,team_id,result,batter_out,exit,launch,distance,xba,version,inputs_at'
+const BALL_SELECT = 'game_id,play_sequence,season,postseason,batter_id,team_id,pitcher_id,pitcher_team_id,result,batter_out,exit,launch,distance,xba,version,inputs_at'
 type StoredBall = TrackedBallRow & { version: number; inputs_at: string }
 
 async function readTrackedInputs(): Promise<string | null> {
@@ -57,18 +57,25 @@ const gameBallsCache = keyedCache('gameBalls', async (gameId: string) => {
 }, emptyList)
 export const fetchWpblGameBalls = (gameId: string) => gameBallsCache.fetch(gameId)
 
-/** A season's longest home runs in one kind of game, longest first, for a team (the box-score line's)
- *  or for any of a player's ids. A few rows by the index, whatever the season holds. */
-export async function fetchWpblLongestHomeRuns(
-  season: number, postseason: boolean, who: { teamId?: string; batterIds?: string[] } = {}, limit = 3,
+/** Who a season's top balls are for: the batter's side (`teamId`, `batterIds`) or the pitcher's
+ *  (`pitchingTeamId`, `pitcherIds`), each team the one on that game's schedule. */
+export interface BallOwners { teamId?: string; batterIds?: string[]; pitchingTeamId?: string; pitcherIds?: string[] }
+
+/** A season's top balls in one kind of game, by distance (the longest) or exit speed (the hardest),
+ *  home runs only when asked. A few rows by an index, whatever the season holds. */
+export async function fetchWpblTopBalls(
+  season: number, postseason: boolean, by: 'distance' | 'exit', opts: BallOwners & { homeRuns?: boolean } = {}, limit = 3,
 ): Promise<TrackedBallRow[]> {
   const [rows, marker] = await Promise.all([
-    safe<StoredBall[]>('fetchWpblLongestHomeRuns', () => {
+    safe<StoredBall[]>('fetchWpblTopBalls', () => {
       let q = supabase.from('wpbl_tracked_balls').select(BALL_SELECT)
-        .eq('season', season).eq('postseason', postseason).eq('result', 'hr').not('distance', 'is', null)
-      if (who.teamId) q = q.eq('team_id', who.teamId)
-      if (who.batterIds) q = q.in('batter_id', who.batterIds)
-      return q.order('distance', { ascending: false }).order('game_id', { ascending: true }).order('play_sequence', { ascending: true })
+        .eq('season', season).eq('postseason', postseason).not(by, 'is', null)
+      if (opts.homeRuns) q = q.eq('result', 'hr')
+      if (opts.teamId) q = q.eq('team_id', opts.teamId)
+      if (opts.batterIds) q = q.in('batter_id', opts.batterIds)
+      if (opts.pitchingTeamId) q = q.eq('pitcher_team_id', opts.pitchingTeamId)
+      if (opts.pitcherIds) q = q.in('pitcher_id', opts.pitcherIds)
+      return q.order(by, { ascending: false }).order('game_id', { ascending: true }).order('play_sequence', { ascending: true })
         .limit(limit) as unknown as PromiseLike<{ data: StoredBall[] | null; error: unknown }>
     }, []),
     readTrackedInputs(),

@@ -157,12 +157,12 @@ async function write(rows: Stored<TrackedSeasonRow>[], balls: Stored<TrackedBall
       [JSON.stringify(rows), computed_at])
     await client.query('delete from wpbl_tracked_balls')
     await client.query(
-      `insert into wpbl_tracked_balls (game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
+      `insert into wpbl_tracked_balls (game_id, play_sequence, season, postseason, batter_id, team_id, pitcher_id, pitcher_team_id, result, batter_out,
          exit, launch, distance, xba, xslg, stamp, inputs_at, version, computed_at)
-       select game_id, play_sequence, season, postseason, batter_id, team_id, result, batter_out,
+       select game_id, play_sequence, season, postseason, batter_id, team_id, pitcher_id, pitcher_team_id, result, batter_out,
          exit, launch, distance, xba, xslg, stamp, inputs_at, version, $2::timestamptz
        from jsonb_to_recordset($1::jsonb) as r(game_id text, play_sequence int, season int, postseason boolean,
-         batter_id text, team_id text, result text, batter_out boolean, exit real, launch real, distance real, xba real, xslg real,
+         batter_id text, team_id text, pitcher_id text, pitcher_team_id text, result text, batter_out boolean, exit real, launch real, distance real, xba real, xslg real,
          stamp text, inputs_at timestamptz, version int)`,
       [JSON.stringify(balls), computed_at])
     await client.query('commit')

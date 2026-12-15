@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.373.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'WPBL search: tracked records from the pitcher\'s side',
+        full:  "The search box answers the hardest-hit and longest balls a pitcher or a team allowed (\"hardest hit ball off Sato\", \"longest home run allowed by the Hunters\"), the hardest-hit home runs, and max exit velocity and max velocity leaders with one row a player. Each ball opens its play in Game Center.",
+      },
+    ],
+  },
+  {
     version: '1.372.0',
     date:    '2026-12-14',
     changes: [

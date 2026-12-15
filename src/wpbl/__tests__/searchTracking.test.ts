@@ -86,6 +86,34 @@ describe('parseTrackingAsk', () => {
     expect(parseTrackingAsk('longest hit')).toMatchObject({ kind: 'record', stat: 'distance' })
   })
 
+  // The pitcher's side and the hardest-hit home run, from the stored balls (Dec 15, 2026).
+  it('reads a ball from the pitcher\'s side', () => {
+    expect(parseTrackingAsk('hardest hit ball off sato')).toEqual({ kind: 'record', stat: 'exit', season: null, who: 'sato', post: false, allowed: true })
+    expect(parseTrackingAsk('longest home run allowed by the hunters')).toEqual({ kind: 'record', stat: 'homeRun', teamId: 'BOS', season: null, post: false, allowed: true })
+    expect(parseTrackingAsk('longest homer given up by whitmore')).toMatchObject({ stat: 'homeRun', who: 'whitmore', allowed: true })
+    expect(parseTrackingAsk('hardest hit ball against the queens')).toMatchObject({ stat: 'exit', teamId: 'LA', allowed: true })
+    expect(parseTrackingAsk('longest ball allowed')).toMatchObject({ stat: 'distance', allowed: true })
+    expect(parseTrackingAsk('hardest hit ball')).not.toHaveProperty('allowed')
+    // A pitch has no pitcher's side: "off" is left over as a name and finds nobody.
+    expect(parseTrackingAsk('fastest pitch off sato')).not.toHaveProperty('allowed')
+  })
+
+  it('reads the hardest-hit home run apart from the hardest-hit ball', () => {
+    for (const t of ['hardest hit home run', 'hardest-hit homer', 'hardest hit hr', 'max exit velocity on a home run']) {
+      expect(parseTrackingAsk(t), t).toEqual({ kind: 'record', stat: 'homeRunExit', season: null, post: false })
+    }
+    expect(parseTrackingAsk('whitmore hardest hit home run')).toMatchObject({ stat: 'homeRunExit', who: 'whitmore' })
+    expect(parseTrackingAsk('hardest hit home run off sato')).toMatchObject({ stat: 'homeRunExit', who: 'sato', allowed: true })
+  })
+
+  it('reads a record asked as leaders as one row a player', () => {
+    expect(parseTrackingAsk('max exit velocity leaders')).toMatchObject({ kind: 'average', stat: 'maxExit' })
+    expect(parseTrackingAsk('max velo leaders')).toMatchObject({ kind: 'average', stat: 'maxVelo' })
+    expect(parseTrackingAsk('fastest pitch leaderboard')).toMatchObject({ kind: 'average', stat: 'maxVelo' })
+    expect(parseTrackingAsk('max exit velocity')).toMatchObject({ kind: 'record', stat: 'exit' })
+    expect(parseTrackingAsk('longest ball leaders')).toMatchObject({ kind: 'record', stat: 'distance' })
+  })
+
   it('leaves alone what other answers own', () => {
     for (const t of ['fastest player', 'fastest game', 'longest game', 'longest home run streak', 'longest homer streak',
       'most home runs', 'home run leaders', 'hunters home runs', 'longest hitting streak', 'hits', 'whitmore', 'hunters', 'hunters vs queens fastest pitch', 'whitmore hunters exit velocity',
