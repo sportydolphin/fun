@@ -130,7 +130,7 @@ What the league feed does that it never says, and what the ingest does about it.
 - **A TrackMan pitch's type can be ours, not the feed's.** Its "Fastball" label is wrong often
   enough to move a pitcher's fastball velocity by a mile an hour: 28 of Jacqui Reynolds' 2026
   "fastballs" broke glove side at slider speed. `wpbl_pitch_type_fixes` holds a movement
-  rule's answer (migration 20261215150628 has the rule and its checks), and a second BEFORE trigger,
+  rule's answer (migrations 20261215150628 and 20261215153252 have the rule and its checks), and a second BEFORE trigger,
   `wpbl_tracking_pitch_type_raw`, lays it into `raw.pitch_type`, keeping the feed's word in
   `raw.pitch_type_feed`. The generated `pitch_type` is therefore the fixed one everywhere; read
   `pitch_type_feed` when you need TrackMan's own label. A fix applies only while the feed still says
