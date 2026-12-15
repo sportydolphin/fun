@@ -425,6 +425,76 @@ export function classifyAward(caption, index) {
   return null
 }
 
+// ─── Draft pool additions ───────────────────────────────────────────────────
+//
+// From Dec 15, 2026 the league names the players it adds to the 2027 draft pool one post at a time
+// ("Olivia Pichardo has joined the 2027 WPBL Player Draft pool", "Mia Valcke is eligible for
+// selection in the 2027 WPBL Player Draft"). Each becomes a row in wpbl_draft_pool_additions, which
+// gives them a player page, with their World Cups when the shelf (wbsc_person_world_cups) knows them.
+
+// Tested on the caption with curly apostrophes straightened and case folded.
+const POOL_WORDING = [
+  /\bdraft pool\b/,
+  /\beligible for (selection in )?the 20\d\d (wpbl )?(player )?draft\b/,
+]
+
+// The name a pool post is about: the words just before the verb. Read off the caption as written,
+// so capitals mark where the name starts ("A member of Team Canada since 2016, Mia Valcke is
+// eligible ..."). Two to four capitalized words; a particle (de, van) may sit inside.
+const POOL_NAME = /((?:\p{Lu}[\p{L}'.-]+\s+(?:(?:de|del|da|van|von|la|le)\s+)?){1,3}\p{Lu}[\p{L}'.-]+)\s+(?:has (?:joined|entered|been added to)|is (?:now )?(?:eligible|joining|entering)|joins|enters)\b/u
+
+/**
+ * 'pool' and the name a league post adds to the draft pool, or null. A 2026 player is not an
+ * addition: the returning 31 were their own post (Dec 14) and already have pages. Pure.
+ */
+export function classifyPool(caption, index) {
+  const raw = String(caption ?? '').replace(/[‘’]/g, "'")
+  const text = raw.toLowerCase()
+  if (!text || !POOL_WORDING.some(re => re.test(text))) return null
+  // "Team USA's Olivia Pichardo has joined ...": the name starts after the last possessive.
+  const parts = (raw.match(POOL_NAME)?.[1] ?? '').trim().split(/\s+/)
+  const cut = parts.findLastIndex(w => /'s$/.test(w))
+  const name = parts.slice(cut + 1).join(' ')
+  if (name.split(/\s+/).length < 2) return null
+  if (index.has(fold(name)) || namedIn(name.toLowerCase(), index).length) return null
+  return { kind: 'pool', player_ids: [], player_names: [name] }
+}
+
+/**
+ * The wpbl_draft_pool_additions row a pool post earns, or why it earns none. `shelf` is every World
+ * Cup person ({ person_id, name, names, country }); `existing` is the pool rows already held.
+ * A name two people share links no World Cup (the page is the name alone) and says so, for a person
+ * to pick from /admin. Pure.
+ */
+export function plannedPool(row, shelf, existing) {
+  const name = row.player_names[0]
+  if (!name) return { skipped: 'no name in the post' }
+  if (existing.some(e => fold(e.name) === fold(name) || (e.source_url && e.source_url === row.permalink))) return { already: true }
+  const matches = shelf.filter(p => [p.name, ...(p.names ?? [])].some(n => fold(n) === fold(name)))
+  const person = matches.length === 1 ? matches[0] : null
+  return {
+    addition: {
+      name,
+      country: person?.country ?? null,
+      wbsc_person_id: person?.person_id ?? null,
+      source_url: row.permalink,
+      announced_on: etDate(row.posted_at),
+    },
+    person,
+    shared: matches.length > 1 ? matches.length : 0,
+  }
+}
+
+export function poolMessage(row, { addition, person, shared, already, skipped } = {}) {
+  const lines = [`🆕 **Draft pool: ${row.player_names.join(', ')}**${person?.country ? ` (${person.country})` : ''}`]
+  if (addition) lines.push(person ? 'Page added, with their World Cups.' : 'Page added. No World Cup found.')
+  if (shared) lines.push(`${shared} World Cup players share the name: pick one from /admin → Rosters.`)
+  if (already) lines.push('Already in the draft pool.')
+  if (skipped) lines.push(`Not added: ${skipped}. Add it from /admin → Rosters if it is right.`)
+  lines.push(row.permalink)
+  return lines.join('\n')
+}
+
 /** `iso` ('YYYY-MM-DD') moved by `days`. Noon UTC, so no zone moves it onto another day. */
 const addDays = (iso, days) => new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
@@ -486,6 +556,8 @@ export function toRows(account, media, index) {
     // remain with the Queens in 2027", Dec 7, 2026). The awards come weeks after the re-signing
     // window, so no re-signing is lost to this.
     const award = account.team_id == null ? classifyAward(m.caption, index) : null
+    // The league's own account names pool additions; a team cannot add to the draft pool.
+    const pool = account.team_id == null && !award ? classifyPool(m.caption, index) : null
     return {
       media_id: m.id,
       account: account.handle,
@@ -496,6 +568,7 @@ export function toRows(account, media, index) {
       posted_at: m.timestamp,
       ...(award
         ? { kind: 'award', player_ids: [award.player_id], player_names: [award.player_name], award_id: award.award_id }
+        : pool ? { ...pool, award_id: null }
         : { ...classifyCaption(m.caption, index), award_id: null }),
     }
   })
@@ -748,6 +821,24 @@ async function sendPush(notifications, what) {
   }
 }
 
+/** Every World Cup person, for naming a pool addition's World Cups. Paged: 871 people in Dec 2026. */
+async function loadShelf() {
+  const rows = []
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from('wbsc_person_world_cups')
+      .select('person_id, name, names, country').order('person_id').range(from, from + 999)
+    if (error) throw new Error(`Loading World Cup people: ${error.message}`)
+    rows.push(...data)
+    if (data.length < 1000) return rows
+  }
+}
+
+async function loadPool() {
+  const { data, error } = await supabase.from('wpbl_draft_pool_additions').select('name, source_url').order('id')
+  if (error) throw new Error(`Loading the draft pool: ${error.message}`)
+  return data
+}
+
 // "Every row" needs paging and an order: PostgREST stops at 1000 without saying so.
 async function loadPlayers() {
   const rows = []
@@ -954,6 +1045,41 @@ async function main() {
     if (awards) console.log(`Announced ${awards} award post(s).`)
   }
 
+  // Draft pool additions: each added once, then announced, the same order and the same announced_at
+  // as the awards. The page is public within the edge cache's slow window.
+  let pools = 0
+  {
+    let queue = rows.filter(r => r.kind === 'pool' && r.posted_at >= cutoff)
+    if (!DRY_RUN) {
+      const { data, error } = await supabase.from('wpbl_instagram_posts')
+        .select('media_id, account, team_id, permalink, player_ids, player_names, posted_at')
+        .eq('kind', 'pool').is('announced_at', null).gte('posted_at', cutoff)
+        .order('posted_at', { ascending: true })
+      if (error) throw new Error(`Reading pool posts: ${error.message}`)
+      queue = data
+    }
+    if (queue.length) {
+      const [shelf, existing] = await Promise.all([loadShelf(), loadPool()])
+      for (const row of queue) {
+        const plan = plannedPool(row, shelf, existing)
+        if (plan.addition && !DRY_RUN) {
+          const { error } = await supabase.from('wpbl_draft_pool_additions').insert(plan.addition)
+          // 23505: added from /admin between the read and this write, which is a person's row and stays.
+          if (error && error.code !== '23505') throw new Error(`Adding ${plan.addition.name} to the pool: ${error.message}`)
+        }
+        if (plan.addition) existing.push(plan.addition)
+        await post(poolMessage(row, plan), MENTION)
+        if (!DRY_RUN) {
+          const { error } = await supabase.from('wpbl_instagram_posts')
+            .update({ announced_at: new Date().toISOString() }).eq('media_id', row.media_id)
+          if (error) throw new Error(`Marking ${row.media_id} announced: ${error.message}`)
+        }
+        pools++
+      }
+    }
+    if (pools) console.log(`Announced ${pools} draft pool post(s).`)
+  }
+
   // Recorded trades the readers have not been pushed yet (recorded from /admin since the last run).
   if (!DRY_RUN) {
     const { data, error } = await supabase.from('wpbl_roster_moves')
@@ -1058,7 +1184,7 @@ async function main() {
     error: errors.length ? errors.join(' | ').slice(0, 500) : null,
   })
   if (DRY_RUN) console.log('\nDry run: nothing written, nothing sent.')
-  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${awards} award${awards === 1 ? '' : 's'}, ${flagged} flagged, ${shared} to highlights` }
+  return { detail: `${rows.length} posts, ${announced} re-signing${announced === 1 ? '' : 's'} announced, ${trades} trade${trades === 1 ? '' : 's'}, ${awards} award${awards === 1 ? '' : 's'}, ${pools} pool, ${flagged} flagged, ${shared} to highlights` }
 }
 
 if (IS_ENTRYPOINT) {

@@ -7,7 +7,8 @@ import { safe } from '../api/core'
 import { ERA_BASIS_CANONICAL } from '../stats'
 import { useEraBasis } from '../EraBasisContext'
 import type { InternationalBatting, InternationalEvent, InternationalPitching } from '../../intl/wbsc/international'
-import type { WorldCupShape } from '../../intl/wbsc/worldCupShapes'
+import { worldCupShapes, type WorldCupShape } from '../../intl/wbsc/worldCupShapes'
+import { getCachedWpblAllPlayers } from '../api'
 import { editionSlugOf } from '../../intl/wbsc/editions'
 import { WorldCupCareerTables } from '../../intl/WorldCupCareer'
 import SHAPES from '../../intl/wpblWorldCups.json'
@@ -26,14 +27,21 @@ export { eventLabel } from '../../intl/WorldCupCareer'
 
 const shapes = SHAPES as Record<string, WorldCupShape>
 
+// A draft pool addition's World Cups come with the addition itself (src/wpbl/api/pool.ts), in the
+// name pool every player page already holds: no read, and the table is full from the first frame.
+const poolEvents = (playerId: string): InternationalEvent[] | null =>
+  getCachedWpblAllPlayers()?.find(p => p.id === playerId)?.pool?.world_cup ?? null
+
 /** Whether the player has World Cup rows, known before any read. */
-export const hasWorldCup = (playerId: string): boolean => Object.prototype.hasOwnProperty.call(shapes, playerId)
+export const hasWorldCup = (playerId: string): boolean =>
+  Object.prototype.hasOwnProperty.call(shapes, playerId) || poolEvents(playerId) != null
 
 const NONE: InternationalEvent[] = []
 
 /** The player's World Cup rows: null while unread, empty for a player with none. */
 export function useWorldCupEvents(playerId: string): InternationalEvent[] | null {
-  const listed = hasWorldCup(playerId)
+  const pool = poolEvents(playerId)
+  const listed = !pool && hasWorldCup(playerId)
   const [read, setRead] = useState<{ id: string; events: InternationalEvent[] } | null>(null)
   useEffect(() => {
     // A player the shapes do not list has no rows, so nothing is asked.
@@ -52,6 +60,7 @@ export function useWorldCupEvents(playerId: string): InternationalEvent[] | null
       .then(row => { if (alive) setRead({ id: playerId, events: row.events }) })
     return () => { alive = false }
   }, [listed, playerId])
+  if (pool) return pool
   if (!listed) return NONE
   return read?.id === playerId ? read.events : null
 }
@@ -109,7 +118,8 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
   first?: boolean
 }) {
   const { fmtEra } = useEraBasis()
-  const shape = shapes[playerId]
+  const pool = poolEvents(playerId)
+  const shape = shapes[playerId] ?? (pool ? worldCupShapes({ [playerId]: { wpbl_name: playerName, events: pool } })[playerId] : undefined)
   // Read and empty: the table was emptied after this build (a takedown), so nothing is drawn.
   if (!shape || (events && !events.length)) return null
   const placeholder = events == null

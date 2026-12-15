@@ -25,6 +25,7 @@ import {
 import { askClubs, askIndexedPages, type AskTeam } from '../src/wpbl/ask'
 import { currentSeason } from '../src/wpbl/season'
 import { slugifyName } from '../src/wpbl/slug'
+import { poolOffRoster } from '../src/wpbl/shareEdge'
 import { MLB_VIEW_PATHS, MLB_CLUBS, MLB_TEAMS_BASE, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, MLB_SERIES_SLUGS, MLB_FIRST_BRACKET_SEASON, MLB_POSTSEASON_BASE, mlbSeriesPath, mlbPostseasonPath, type MlbSeriesId } from '../src/mlb/routes'
 
 const SITE = 'https://sportydolphin.fun'
@@ -97,11 +98,19 @@ async function readRoster(): Promise<WpblSluggable[]> {
   if (!base || !key) {
     throw new Error('VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are required (try: node --env-file=.env)')
   }
-  const res = await fetch(`${base.replace(/\/+$/, '')}/rest/v1/wpbl_players?select=id,name&order=name.asc`, {
-    headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
-  })
-  if (!res.ok) throw new Error(`postgrest ${res.status}`)
-  return (await res.json()) as WpblSluggable[]
+  const read = async (query: string): Promise<WpblSluggable[]> => {
+    const res = await fetch(`${base.replace(/\/+$/, '')}/rest/v1/${query}`, {
+      headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
+    })
+    if (!res.ok) throw new Error(`postgrest ${res.status}`)
+    return (await res.json()) as WpblSluggable[]
+  }
+  // The draft pool's additions have pages too (src/wpbl/api/pool.ts), less any the roster names.
+  const [roster, pool] = await Promise.all([
+    read('wpbl_players?select=id,name&order=name.asc'),
+    read('wpbl_draft_pool_additions?select=id,name&order=name.asc'),
+  ])
+  return [...roster, ...poolOffRoster(pool, roster)]
 }
 
 /**

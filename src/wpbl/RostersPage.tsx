@@ -297,10 +297,11 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
   // known before any read and a skeleton holds every one. The two the post left out follow, with
   // its reasons, since a reader looking for them would otherwise find no line at all. Playing time is
   // on the side the post files them under first (Rosi del Castillo's PA, not the few innings).
+  const added = players.filter(p => p.pool)
   const poolCard = (
     <SectionCard key="pool" title="Draft pool"
       action={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-        {DRAFT_POOL_RETURNING.length} returning
+        {DRAFT_POOL_RETURNING.length} returning{added.length > 0 ? ` · ${added.length} new` : ''}
       </Typography>}>
       {/* Two columns on a wide screen, the infield in one and the rest in the other (16 rows against
           17), so the card spans the page under the teams rather than leaving a hole beside it. */}
@@ -331,6 +332,17 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
                       meta={labelOf(id)} metaWidth={POOL_META} note={reason} columns={NO_COLS} cells={[]} />
                   )
                 })}
+              </>
+            )}
+            {/* The league's additions, named one post at a time from Dec 15, 2026 (api/pool.ts). Last,
+                so a read that brings one more moves only the source line under it. */}
+            {c === POOL_COLUMNS.length - 1 && added.length > 0 && (
+              <>
+                <SectionHead title="New" columns={NO_COLS} />
+                {added.map(p => (
+                  <Row key={p.id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
+                    meta={p.position ?? '—'} metaWidth={POOL_META} note={p.pool?.country ?? undefined} columns={NO_COLS} cells={[]} />
+                ))}
               </>
             )}
           </Box>

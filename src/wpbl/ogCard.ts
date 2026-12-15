@@ -66,6 +66,15 @@ export function wpblPlayerTitle(name: string, season: number | null): string {
   return `${name} Stats ${season != null ? `${season} ` : ''}| WPBL | sportydolphin.fun`
 }
 
+/** A draft pool addition's description: no WPBL season to tell, so what the page holds. Shared by
+ *  the edge and the app, as the title is. */
+export function wpblPoolDescription(name: string, country: string | null, worldCup: boolean): string {
+  const from = country ? ` (${country})` : ''
+  return worldCup
+    ? `${name}${from}, in the 2027 WPBL Draft pool: Women's Baseball World Cup batting and pitching stats.`
+    : `${name}${from}, in the 2027 WPBL Draft pool.`
+}
+
 // The season line, told the way the player page tells it: lead with the skill the player is
 // actually here for. The rule itself is `leadsWithPitching` in positions.ts, shared with the
 // page and the Discord card, so a starter who also takes at-bats unfurls as a pitcher and

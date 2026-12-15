@@ -12,6 +12,7 @@
  *   npm run wbsc -- --same              the same player across World Cups: rules decide, the rest to review
  *   npm run wbsc -- --confirm-same      move the reviewed answers into same-person.json
  *   npm run wbsc -- --people            people.json, one person per player across every competition
+ *   npm run wbsc -- --upload-people     every World Cup person's tables into wbsc_person_world_cups
  *   npm run wbsc -- --site              the World Cup pages' files, per edition, into archive/wbsc/site/
  *   flags: --refresh (refetch cached games), --offline (cache only, no network),
  *          --check (compare with the files on disk, write nothing)
@@ -43,6 +44,7 @@ import type { WbscBattingLine, WbscGame, WbscPlayer } from '../src/intl/wbsc/gam
 import { buildInternational, type International, type InternationalEventInput } from '../src/intl/wbsc/international'
 import { worldCupShapes } from '../src/intl/wbsc/worldCupShapes'
 import { buildPeople, type PeopleWpblPlayer, type Person } from '../src/intl/people'
+import { personWorldCups } from '../src/intl/wbsc/personWorldCups'
 import type { PersonLookup } from '../src/intl/wbsc/editionLeaders'
 import { wpblPlayerPath } from '../src/wpbl/routes'
 import { buildWorldCupSite, editionSlugOf, type EditionEventInput } from '../src/intl/wbsc/editions'
@@ -533,10 +535,9 @@ function confirmLinks(log: (line: string) => void = console.log): boolean {
 //
 // Gitignored with the rest: it is WBSC's numbers, regrouped.
 
-function buildInternationalFile(): boolean {
-  const crosswalk = readJson<Crosswalk>(CROSSWALK, EMPTY_CROSSWALK)
-  if (!crosswalk.links.length) { console.log(`${CROSSWALK} holds no links. Review and --confirm first.`); return false }
-  const events: InternationalEventInput[] = readdirSync(OUT_DIR, { withFileTypes: true })
+/** Every imported event, as buildInternational reads them. */
+function readEventInputs(): InternationalEventInput[] {
+  return readdirSync(OUT_DIR, { withFileTypes: true })
     .filter(d => d.isDirectory() && existsSync(join(OUT_DIR, d.name, 'manifest.json')))
     .map(d => {
       const dir = join(OUT_DIR, d.name)
@@ -549,6 +550,12 @@ function buildInternationalFile(): boolean {
         pitching: readJson<PitchingGameLine[]>(join(dir, 'pitching_lines.json'), []),
       }
     })
+}
+
+function buildInternationalFile(): boolean {
+  const crosswalk = readJson<Crosswalk>(CROSSWALK, EMPTY_CROSSWALK)
+  if (!crosswalk.links.length) { console.log(`${CROSSWALK} holds no links. Review and --confirm first.`); return false }
+  const events = readEventInputs()
   const roster = new Set(readJson<CrosswalkWpblPlayer[]>(ROSTER, []).map(p => p.id))
   const { international, errors, unplayed } = buildInternational(crosswalk, events, roster)
   if (errors.length) {
@@ -643,6 +650,50 @@ function confirmSame(): boolean {
   writeJson(SAME_PERSON, { decisions: [...file.decisions, ...decisions] } satisfies SamePersonFile)
   writeJson(SAME_REVIEW, { checked_by: review.checked_by, questions: review.questions.filter(q => q.decision === '') } satisfies SameReview)
   console.log(`${answered.length} answered (${decisions.length} pairs), ${review.questions.length - answered.length} still to review. Run --people next.`)
+  return true
+}
+
+// ── wbsc_person_world_cups (src/intl/wbsc/personWorldCups.ts) ─────────────────────
+//
+// Every person with no WPBL row, their World Cup tables, into the private shelf the draft pool's
+// rows copy from (20261215213937). People built afresh, as --people builds them, so a stale
+// people.json never decides who is who. Replaced whole in one transaction; the pool rows that name
+// a person are re-copied in the same one, so a corrected line reaches their pages too.
+
+async function uploadPeople(): Promise<boolean> {
+  const conn = process.env.SUPABASE_DB_URL
+  if (!conn) { console.log('SUPABASE_DB_URL is not set (see scripts/migrations/README.md).'); return false }
+  const roster = readJson<PeopleWpblPlayer[]>(ROSTER, [])
+  if (!roster.length) { console.log(`No ${ROSTER}.`); return false }
+  const imported = importedPlayers()
+  const built = buildPeople(roster, imported, readJson<Crosswalk>(CROSSWALK, EMPTY_CROSSWALK), readJson<SamePersonFile>(SAME_PERSON, EMPTY_SAME_PERSON))
+  const { rows, errors } = built.errors.length
+    ? { rows: [], errors: built.errors }
+    : personWorldCups(built.people, readEventInputs(), new Map(imported.map(p => [p.id, p.full_name])))
+  if (errors.length) {
+    console.log('Nothing uploaded:')
+    for (const e of errors) console.log(`  ${e}`)
+    return false
+  }
+  const client = new pg.Client({ connectionString: conn, ssl: /@(localhost|127.0.0.1)/.test(conn) ? false : { rejectUnauthorized: false } })
+  await client.connect()
+  try {
+    await client.query('begin')
+    await client.query('delete from public.wbsc_person_world_cups')
+    for (const r of rows) {
+      await client.query('insert into public.wbsc_person_world_cups (person_id, name, names, country, events) values ($1, $2, $3, $4, $5)',
+        [r.person_id, r.name, r.names, r.country, JSON.stringify(r.events)])
+    }
+    // Setting the column to itself fires the copy trigger, which reads the rows just written.
+    const refreshed = await client.query('update public.wpbl_draft_pool_additions set wbsc_person_id = wbsc_person_id where wbsc_person_id is not null')
+    await client.query('commit')
+    console.log(`wbsc_person_world_cups: ${rows.length} people. ${refreshed.rowCount ?? 0} draft pool rows re-copied.`)
+  } catch (err) {
+    await client.query('rollback')
+    throw err
+  } finally {
+    await client.end()
+  }
   return true
 }
 
@@ -773,6 +824,7 @@ async function main(): Promise<void> {
   if (flag('people')) { if (!buildPeopleFile()) process.exitCode = 1; return }
   if (flag('site')) { if (!buildSiteFiles()) process.exitCode = 1; return }
   if (flag('upload')) { if (!(await uploadInternational())) process.exitCode = 1; return }
+  if (flag('upload-people')) { if (!(await uploadPeople())) process.exitCode = 1; return }
   if (flag('review')) {
     serveReview({ outDir: OUT_DIR, reviewPath: REVIEW, rosterPath: ROSTER, readJson, writeJson, confirm: confirmLinks, open: !flag('no-open') })
     return

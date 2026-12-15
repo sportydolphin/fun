@@ -18,7 +18,7 @@
 // unexpected shape all return the untouched asset response. The SPA boots and opens the
 // player modal exactly as before either way. This only changes what a crawler reads.
 // The card's wording lives in src/wpbl/ogCard.ts, where it is unit-tested.
-import { wpblPlayerCard, type WpblCardBatting, type WpblCardPitching, type WpblPlayerCard } from '../../src/wpbl/ogCard'
+import { wpblPlayerCard, wpblPlayerTitle, wpblPoolDescription, type WpblCardBatting, type WpblCardPitching, type WpblPlayerCard } from '../../src/wpbl/ogCard'
 import type { WpblDatedSeasonGame } from '../../src/wpbl/season'
 import { askClubs, askDescription, askIndexed, askSlugFor, askTitle, readAskSlug, WPBL_ASK_PREVIEWS_PATH, type AskPreviews, type WpblAskLeader } from '../../src/wpbl/ask'
 // The slug rules come from the app's own module rather than being restated here. Two
@@ -40,7 +40,8 @@ import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblC
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
 // The tag rewrite is shared with the MLB section's function (src/lib/ogTags.ts).
 import { rewriteOgTags, rewriteEdgeBody } from '../../src/lib/ogTags'
-import { readRosterEdge, readScheduleEdge, SITE, DATA_TIMEOUT_MS, type Env } from '../../src/wpbl/shareEdge'
+import { readRosterEdge, readScheduleEdge, SITE, DATA_TIMEOUT_MS, type Env, type EdgePlayer } from '../../src/wpbl/shareEdge'
+import { countryName } from '../../src/intl/countries'
 
 interface Ctx {
   request: Request
@@ -256,7 +257,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
   }
 
   if (slug !== null) {
-    let player: WpblSluggable | null
+    let player: EdgePlayer | null
     try {
       player = findWpblPlayerBySlug(slug, await readRosterEdge(env))
     } catch {
@@ -269,6 +270,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     // this, /wpbl/players/anything would answer 200 and the whole soft-404 problem that
     // public/_redirects exists to close would reopen one directory down.
     if (!player) return notFound(context)
+    if (player.pool) return withPoolCard(context, player, player.pool, url)
     return withCard(context, player.id, url)
   }
 
@@ -488,6 +490,18 @@ async function withCard(context: Ctx, playerId: string, url: URL): Promise<Respo
     h1: card.name,
     afterH1: wpblPlayerFallbackHtml(profile),
   })
+}
+
+/** A draft pool addition's tags: no WPBL card to read, so the name and what the page holds. */
+async function withPoolCard(context: Ctx, player: WpblSluggable, pool: NonNullable<EdgePlayer['pool']>, url: URL): Promise<Response> {
+  const page = await context.next()
+  if (!(page.headers.get('content-type') || '').includes('text/html')) return page
+  const canonical = `${SITE}${url.pathname.replace(/\/+$/, '')}`
+  const description = wpblPoolDescription(player.name, pool.country ? countryName(pool.country) : null, pool.worldCup)
+  return rewriteEdgeBody(rewriteOgTags(page, {
+    title: wpblPlayerTitle(player.name, null), ogTitle: `${player.name} · 2027 Draft pool`, description,
+    url: canonical, image: null, imageAlt: null, ogType: 'profile',
+  }), { canonical, h1: player.name })
 }
 
 /** The site's real 404 page, with a real 404 status. */

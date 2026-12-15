@@ -93,7 +93,8 @@ What that asks of the site, in order, each done before its date:
   2027 team or status, and search's "2027 rosters" group.
 - **The draft hub on `/wpbl/rosters`** (by Dec 15): these dates and the application link, the 40-pick
   board with traded picks, the eligible pool with 2026 lines, each team's positions.
-- **Newcomers** (January): how a player with no feed id gets a page and a World Cup link, how a move
+- **Newcomers** (January): ~~how a player with no feed id gets a page and a World Cup link~~ (Dec 15, v1.384.0: the league's
+  draft pool additions, `wpbl_draft_pool_additions`; a move by name does not yet join one), how a move
   recorded by name joins that player's id, and how both later merge with the feed's player.
 - **Draft night** (by mid-February): fast pick entry, a push per pick, a live board, rehearsed on a
   fake draft.

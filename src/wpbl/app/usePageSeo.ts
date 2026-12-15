@@ -6,7 +6,8 @@ import {
   wpblGamePath,
   type WpblView,
 } from '../routes'
-import { wpblGameCard, wpblPlayerTitle } from '../ogCard'
+import { wpblGameCard, wpblPlayerTitle, wpblPoolDescription } from '../ogCard'
+import { countryName } from '../../intl/countries'
 import { setDynamicSeo, wpblSeasonSeo, WPBL_ROUTES_SEASON } from '../../seo'
 import { currentSeason, seasonsOnRecord } from '../season'
 import { SEASON_VIEWS } from './snapshot'
@@ -46,6 +47,17 @@ export function usePageSeo({ active, detailPlayer, detailGame, players, games, t
   // describing the game or nothing depending on render order.
   useEffect(() => {
     if (!active) return
+    if (detailPlayer?.pool && players.length > 0) {
+      const { country, world_cup } = detailPlayer.pool
+      setDynamicSeo({
+        path: wpblPlayerPath(detailPlayer, players),
+        seo: {
+          title: wpblPlayerTitle(detailPlayer.name, null),
+          description: wpblPoolDescription(detailPlayer.name, country ? countryName(country) : null, world_cup != null),
+        },
+      })
+      return () => setDynamicSeo(null)
+    }
     if (detailPlayer && players.length > 0) {
       const team = teams.find(t => t.id === detailPlayer.team_id)
       const club = team ? wpblFullName(team) : 'the WPBL'

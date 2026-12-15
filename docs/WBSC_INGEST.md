@@ -361,6 +361,14 @@ imported, a WBSC player not in that event, someone off the WPBL roster, or two W
 WPBL player in one event, and nothing is written. A linked player on an event's roster who played
 no game in it gets no row and a line in the run log. Run it again after every `--confirm`.
 
+**The draft pool's shelf.** `npm run wbsc -- --upload-people` builds people afresh (as `--people`
+does) and puts every person with no WPBL row, their World Cups summed per event by the same
+`buildInternational`, into `wbsc_person_world_cups` ([`personWorldCups.ts`](../src/intl/wbsc/personWorldCups.ts)).
+No reader can read it. A `wpbl_draft_pool_additions` row naming a person copies their events from it
+by trigger, which is how a player the league adds to the 2027 draft pool shows their World Cups the
+minute the Instagram watcher reads the post. Run it after `--confirm-same` or an import, so a newly
+joined person's events reach the shelf.
+
 **The player page's rows.** `npm run wbsc -- --upload` puts the file into `wbsc_world_cup_lines`,
 replacing the whole table in one transaction. Owner-only from Nov 2, public since Nov 13, 2026: the
 WPBL player page draws a World Cup section from it for every reader
