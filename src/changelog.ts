@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.384.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'WPBL: pages for the new draft pool players',
+        full:  "Each player the league adds to the 2027 draft pool has a player page, with their Women's Baseball World Cup stats when they played in one. Olivia Pichardo and Mia Valcke are the first two. They are listed under New on the Rosters page's Draft pool card, and search finds them. A player added later gets a page within minutes of the league's post.",
+      },
+    ],
+  },
+  {
     version: '1.383.0',
     date:    '2026-12-15',
     changes: [

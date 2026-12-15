@@ -56,15 +56,40 @@ async function get<T>(base: string, key: string, query: string, signal: AbortSig
  * id prefix). It is 118 rows of two short columns, and it is also the only way to tell a unique
  * name from a shared one and a unique id-prefix from an ambiguous one.
  */
-export async function readRosterEdge(env: Env): Promise<WpblSluggable[]> {
+export async function readRosterEdge(env: Env): Promise<EdgePlayer[]> {
   const { base, key } = creds(env)
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), DATA_TIMEOUT_MS)
   try {
-    return await get<WpblSluggable>(base, key, 'wpbl_players?select=id,name', abort.signal)
+    const [roster, pool] = await Promise.all([
+      get<WpblSluggable>(base, key, 'wpbl_players?select=id,name', abort.signal),
+      get<{ id: string; name: string; country: string | null; wbsc_person_id: string | null }>(
+        base, key, 'wpbl_draft_pool_additions?select=id,name,country,wbsc_person_id', abort.signal),
+    ])
+    return [...roster, ...poolOffRoster(pool, roster)
+      .map(p => ({ id: p.id, name: p.name, pool: { country: p.country, worldCup: p.wbsc_person_id != null } }))]
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** A player the edge can resolve: a rostered one, or a draft pool addition (`pool`), which has no
+ *  row in wpbl_players and so no card of its own to read. */
+export interface EdgePlayer extends WpblSluggable {
+  pool?: { country: string | null; worldCup: boolean }
+}
+
+const foldName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * The draft pool's additions the roster does not already name. When a pick reaches the feed and the
+ * ingest gives them a wpbl_players row, an addition of the same name would make both slugs
+ * ambiguous and the canonical URL a 404 (routes.ts), so the feed's row is the page. One rule for
+ * the app (api/pool.ts), the edge and the sitemap.
+ */
+export function poolOffRoster<T extends { name: string }>(pool: readonly T[], roster: readonly { name: string }[]): T[] {
+  const held = new Set(roster.map(p => foldName(p.name)))
+  return pool.filter(p => !held.has(foldName(p.name)))
 }
 
 /**

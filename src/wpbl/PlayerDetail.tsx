@@ -66,6 +66,8 @@ import { WPBL_LEAGUE } from './league'
 import { usePlayerSeason } from './player/usePlayerSeason'
 import { LeagueChart } from './player/LeagueChart'
 import { useWpblRosterMoves, rosterFact } from './useRosterMoves'
+import { ROSTER_SEASON } from './offseason2027'
+import { countryName } from '../intl/countries'
 import { getStoredWpblRosterMoves } from './api'
 import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
 import { shortDate } from '../lib/format'
@@ -516,6 +518,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
     ...(draft ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}` }] : []),
     ...(next ? [next] : []),
+    // A draft pool addition has no 2026 to place them by, so the band says what they are.
+    ...(player.pool?.country ? [{ label: 'Country', value: countryName(player.pool.country) }] : []),
+    ...(player.pool ? [{ label: String(ROSTER_SEASON), value: 'Draft pool', inline: `${ROSTER_SEASON}: draft pool` }] : []),
   ]
 
   // ── the two panes ──────────────────────────────────────────────────────────

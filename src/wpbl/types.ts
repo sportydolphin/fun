@@ -2,6 +2,7 @@
 // side (StatsAPI-shaped), these are our own Supabase tables, so the types are ours.
 
 import type { PlayDetails } from '../league/types'
+import type { InternationalEvent } from '../intl/wbsc/international'
 
 export type WpblGameStatus = 'scheduled' | 'live' | 'final'
 
@@ -61,6 +62,20 @@ export interface WpblPlayer {
    *  moves a player forward in time, so re-reading an old game cannot undo a trade. */
   team_as_of: string | null
   created_at: string
+  /** Set on a draft pool addition (wpbl_draft_pool_additions), which has no row of its own here:
+   *  the league named them for the 2027 draft before they played a WPBL game (src/wpbl/api/pool.ts). */
+  pool?: WpblPoolFacts
+}
+
+/** What a draft pool addition's page has in place of a WPBL career. */
+export interface WpblPoolFacts {
+  /** IOC code, when known. */
+  country: string | null
+  /** The league's announcement. */
+  source_url: string | null
+  announced_on: string
+  /** Their World Cups, as a WPBL player's come from wbsc_world_cup_lines; null when we hold none. */
+  world_cup: InternationalEvent[] | null
 }
 
 export type WpblHalf = 'top' | 'bottom'

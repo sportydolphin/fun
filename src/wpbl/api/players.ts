@@ -11,6 +11,7 @@ import {
 } from './core'
 import { allLinesCache, allFieldingCache, seedLines } from './lines'
 import { trackedGameIdsCache, seedTrackedIds, wpblTrackingBoardAgeMs, type WpblTrackScope } from './tracking'
+import { poolAsPlayers, readWpblPoolAdditions } from './pool'
 
 // Players: the league pool, each team's roster, lineups and usage, one player's lines and every player's season.
 
@@ -25,6 +26,9 @@ let allPlayersCache:  { data: WpblPlayer[]; at: number } | null = null
 const seedPlayers = () => seeded<WpblPlayer[]>('players', allPlayersCache, isList, data => { allPlayersCache = { data, at: 0 } })
 
 export function getCachedWpblAllPlayers(): WpblPlayer[] | null { seedPlayers(); return allPlayersCache?.data ?? null }
+
+/** After an owner write to the draft pool's additions, which ride in this list (api/pool.ts). */
+export function forgetWpblAllPlayers(): void { allPlayersCache = null }
 
 const rosterCache  = keyedCache('roster', readWpblRoster, emptyList)
 const lineupsCache = keyedCache('lineups', readWpblLineupHistory, emptyList)
@@ -103,13 +107,17 @@ export function wpblHomeCacheAgeMs(): number {
 }
 
 // Every player in the league (all four rosters): the name pool for search, for slugs, and for
-// any surface that names a player off a box-score line.
+// any surface that names a player off a box-score line. The draft pool's additions ride at the end
+// (api/pool.ts says why), so a page for one resolves exactly as a rostered player's does.
 export function fetchWpblAllPlayers(): Promise<WpblPlayer[]> {
   if (isFreshSlow(allPlayersCache)) return Promise.resolve(allPlayersCache!.data)
   return once('allPlayers', async () => {
-    const data = await safe('fetchWpblAllPlayers', () =>
-      supabase.from('wpbl_players').select('*'),
-      [] as WpblPlayer[])
+    const [roster, pool] = await Promise.all([
+      safe('fetchWpblAllPlayers', () => supabase.from('wpbl_players').select('*'), [] as WpblPlayer[]),
+      readWpblPoolAdditions(),
+    ])
+    // No pool without the roster: an addition alone could take a name the roster holds.
+    const data = roster.length > 0 ? [...roster, ...poolAsPlayers(pool, roster)] : roster
     // Don't clobber a good cache with an empty error/timeout fallback; a genuinely
     // empty first load (pre-migration) still seeds so callers stop showing a spinner.
     if (data.length > 0) writeSeed('players', data)

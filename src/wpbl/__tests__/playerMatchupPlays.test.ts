@@ -42,6 +42,8 @@ function builder(table: string) {
     if (table === 'wpbl_games') return db.games
     // The roster the reads spell names against (rosterSpelling.test.ts); none needed here.
     if (table === 'wpbl_players') return []
+    // The draft pool's additions, read beside the roster (api/pool.ts).
+    if (table === 'wpbl_draft_pool_additions') return []
     if (q.or) {
       queries.push(`or:${q.or}`)
       const ids = new Set(/batter_id\.in\.\(([^)]*)\)/.exec(q.or)![1].split(','))

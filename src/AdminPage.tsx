@@ -8,6 +8,7 @@ import { runningBuild } from './lib/staleBuild'
 import AdminPhotos from './wpbl/AdminPhotos'
 import AdminClips from './wpbl/AdminClips'
 import AdminRosterMoves from './wpbl/AdminRosterMoves'
+import AdminDraftPool from './wpbl/AdminDraftPool'
 import AdminLeagueAwards from './wpbl/AdminLeagueAwards'
 import AdminProjections from './wpbl/AdminProjections'
 // Its own chunk: the chart maker brings Vega, which nothing else on /admin needs (AdminVisuals.tsx).
@@ -1718,7 +1719,7 @@ export default function AdminPage() {
 
       {group === 'awards' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminLeagueAwards /></Box>}
 
-      {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminRosterMoves /></Box>}
+      {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW, display: 'flex', flexDirection: 'column', gap: 2 }}><AdminRosterMoves /><AdminDraftPool /></Box>}
 
       {group === 'projections' && <AdminProjections />}
 
