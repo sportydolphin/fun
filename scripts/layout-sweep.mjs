@@ -1427,6 +1427,109 @@ function reportNav(results) {
   return problems
 }
 
+// A SWIPE LANDS ON THE PAGE IT SHOWED, checked by --behavior beside the tab bar (Dec 2026). A swipe draws
+// the next tab before it is the one on screen, so anything that tab sizes off "am I on screen" slides
+// in drawn one way and redraws itself on landing. Until src/ui/paneFooter.tsx the Stats table's
+// footer flag was a page-wide attribute set only while Stats was on screen: Stats slid in with its
+// footer showing and its table cut to 240px, then grew to 604 once it landed, and the tab beside it
+// slid in with no footer, which popped in after. Unit tests cannot see it: it lives between the
+// pager, the shell's footer and a measurement, and only a real touch on a phone-sized page draws it.
+// Chrome only, since the swipe is driven over the DevTools protocol.
+const SWIPE_CASES = [
+  { section: 'wpbl', label: 'WPBL sections', route: '/wpbl/stats?board=players&side=hitting', neighbor: 'standings', fullTableKey: 'wpbl_stats_full_table' },
+  { section: 'mlb', label: 'MLB sections', route: '/mlb/stats', neighbor: 'standings', fullTableKey: 'mlb_stats_full_table' },
+]
+
+/** Every footer, board foot and table's box on the page, by a mark that stays with the element,
+ *  with where it sits and how tall it is. A table is measured by the box that caps it. */
+function probeSwipeMarks() {
+  window.__swipeMarks ??= 0
+  const out = {}
+  for (const el of document.querySelectorAll('footer, [data-board-foot], table')) {
+    el.dataset.swipeMark ??= String(++window.__swipeMarks)
+    let box = el
+    if (el.tagName === 'TABLE') {
+      for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+        if (getComputedStyle(up).overflowY !== 'visible') { box = up; break }
+      }
+    }
+    const r = box.getBoundingClientRect()
+    const name = el.tagName === 'FOOTER' ? 'the site footer' : el.tagName === 'TABLE' ? "a table's box" : "the board's foot"
+    out[el.dataset.swipeMark] = { name, shown: r.height > 0, top: Math.round(r.top), h: Math.round(r.height) }
+  }
+  return out
+}
+
+async function runSwipe(browser, { section, label, route, neighbor, fullTableKey }) {
+  const lines = []
+  const width = 390, height = 844
+  const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })
+  await wireContext(ctx, route)
+  // The phone's full table, the board that sizes itself off the footer. Each section keeps its own.
+  await ctx.addInitScript(key => { try { localStorage.setItem(key, '1') } catch { /* private mode */ } }, fullTableKey)
+  const page = await openPage(ctx)
+  const cdp = await ctx.newCDPSession(page)
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const tabOf = () => new URL(page.url()).pathname.split('/')[2] ?? ''
+  // One finger across the page at a fifth of its height, which is the board on Stats and the
+  // standings table beside it, clear of the standings chart that keeps a drag for itself. Read
+  // halfway across, then once the slide has landed and the page has had a second to redraw.
+  const swipe = async (dir, to) => {
+    const y = height * 0.2
+    const [x0, x1] = dir > 0 ? [width * 0.9, width * 0.1] : [width * 0.1, width * 0.9]
+    await touch('touchStart', x0, y)
+    let mid = null
+    for (let i = 1; i <= 12; i++) {
+      await touch('touchMove', x0 + (x1 - x0) * i / 12, y)
+      await page.waitForTimeout(16)
+      if (i === 6) mid = await page.evaluate(probeSwipeMarks)
+    }
+    await touch('touchEnd')
+    await page.waitForTimeout(1500)
+    const landed = await page.evaluate(probeSwipeMarks)
+    const name = `swipe to ${to}`
+    if (tabOf() !== to) { lines.push(`  ${name}: the swipe did not change the tab (still on ${tabOf() || 'Home'})`); return }
+    // Everything the landed tab shows was on screen mid-swipe, in the same place, the same height.
+    for (const [mark, now] of Object.entries(landed)) {
+      if (!now.shown) continue
+      const then = mid[mark]
+      if (!then?.shown) lines.push(`  ${name}: ${now.name} (${now.h}px at ${now.top}) appeared only after the swipe landed`)
+      else if (Math.abs(then.top - now.top) > 1 || Math.abs(then.h - now.h) > 1) {
+        lines.push(`  ${name}: ${now.name} slid in ${then.h}px tall at ${then.top} and landed ${now.h}px at ${now.top}`)
+      }
+    }
+  }
+  try {
+    await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded' })
+    await settle(page, 600)
+    for (let t = 0; t < 20 && (await page.evaluate(probeLoading, LOADING_SELECTOR)).length; t++) await page.waitForTimeout(500)
+    // A scroll first, as a reader's would be: the pager builds the tabs beside this one only once the
+    // reader has touched or scrolled the page, and a swipe onto a tab not yet built draws it as it
+    // loads, which is a cold start and not what this checks.
+    await page.evaluate(() => { window.scrollTo(0, 40); window.scrollTo(0, 0) })
+    await settle(page, 4000)
+    await swipe(-1, neighbor)
+    await settle(page, 1500)
+    await swipe(1, 'stats')
+  } catch (err) {
+    lines.push(`  ERROR ${String(err?.message ?? err).split('\n')[0]}`)
+  } finally {
+    await ctx.close()
+  }
+  return { section, label, width, lines }
+}
+
+function reportSwipe(results) {
+  let problems = 0
+  for (const r of results) {
+    if (!r.lines.length) continue
+    problems += r.lines.length
+    console.log(`\n/${r.section}  ${r.width}px  swipe between Stats and its neighbor`)
+    for (const l of r.lines) console.log(l)
+  }
+  return problems
+}
+
 /** The --behavior report. Returns the number of findings. */
 function reportBehavior(results) {
   let problems = 0
@@ -2284,11 +2387,16 @@ async function main() {
     console.error(`--behavior checks only these boards: ${BEHAVIOR_BOARDS.map(b => b.route).join(', ')}, and the tab bar from ${NAV_SECTIONS.flatMap(s => [`/${s.section}`, s.team]).join(', ')}`)
     process.exit(2)
   }
+  // The swipe cases start on a Stats board, so they run where that board's route does.
+  const swipeCases = CHROME ? SWIPE_CASES.filter(c => (SECTION === 'all' || c.section === SECTION)
+    && ((BEHAVIOR && !opt('routes', '')) || ROUTES.includes(c.route))) : []
   const behavior = []
   const nav = []
+  const swipes = []
   if (RUN_BEHAVIOR) {
     const jobs = [...boards.map(b => () => runBehavior(browser, b).then(r => behavior.push(r))),
-      ...navCases.map(c => () => runNav(browser, c).then(r => nav.push(r)))]
+      ...navCases.map(c => () => runNav(browser, c).then(r => nav.push(r))),
+      ...swipeCases.map(c => () => runSwipe(browser, c).then(r => swipes.push(r)))]
     let next = 0
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
       while (next < jobs.length) await jobs[next++]()
@@ -2301,10 +2409,10 @@ async function main() {
   if (BEHAVIOR) {
     await browser.close()
     if (RECORD) saveFixture()
-    const problems = reportBehavior(behavior) + reportNav(nav) + reportMisses()
+    const problems = reportBehavior(behavior) + reportNav(nav) + reportSwipe(swipes) + reportMisses()
     console.log(problems
-      ? `\n${problems} finding(s) across ${behavior.length} board(s) and ${nav.length} tab bar(s).`
-      : `\nClean: ${behavior.length} board(s) kept their filters, ${nav.length} tab bar(s) went where they should.`)
+      ? `\n${problems} finding(s) across ${behavior.length} board(s), ${nav.length} tab bar(s) and ${swipes.length} swipe(s).`
+      : `\nClean: ${behavior.length} board(s) kept their filters, ${nav.length} tab bar(s) went where they should, ${swipes.length} swipe(s) landed as drawn.`)
     process.exit(problems ? 1 : 0)
   }
 

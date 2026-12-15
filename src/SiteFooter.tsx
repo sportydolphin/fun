@@ -52,12 +52,8 @@ export function SiteFooter({ onOpenChangelog, onOpenFeedback, onNavigate, isWpbl
       sx={{
         borderTop: '1px solid', borderColor: 'divider',
         mt: 4, px: 2, py: 2.5,
-        // Out of the way of either stats board's full table on a phone, which needs the height to
-        // stay pinned; the attributes' owners (each section's StatsView) explain why that is safe
-        // for crawling.
-        '@media (max-width:600px)': {
-          'html[data-wpbl-stats-table] &, html[data-mlb-stats-table] &': { display: 'none' },
-        },
+        // Either stats board's full table on a phone hides this through the pane it sits in
+        // (src/ui/paneFooter.tsx), not here: a page-wide rule hid every tab's footer at once.
       }}
     >
       {/* COLUMNS UNDER HEADINGS, NOT CENTERED ROWS OF DOTTED WORDS. Three centered rows wrapped

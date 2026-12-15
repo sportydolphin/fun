@@ -22,7 +22,7 @@ import { printedRanks } from '../../ui/leaders'
 import { ExpandRow, TABLE_CAP } from '../../ui/ExpandRow'
 import { StatsBar, STATS_BOARD_ROOT_SX, STATS_BOARD_TOP } from './StatsBar'
 import { BOTTOM_NAV_SPACE } from '../../ui/BottomNav'
-import { usePanelActive } from '../../lib/panelActive'
+import { useFooterAside } from '../../ui/paneFooter'
 import { useAxisLock } from '../../ui/useAxisLock'
 import { HEAD_LABEL_SX, HEAD_LEAGUE_SX, HEAD_LEAGUE_TINT } from '../../ui/statsTableHead'
 import { fetchSeasonSabermetrics, fetchParkFactors } from '../apiSeasonStats'
@@ -254,7 +254,6 @@ export function StatsView({
   const phoneTable = !isDesktop && fullTable
   // The columns that scroll: on a phone, all but the frozen sorted one.
   const scrollDefs = phoneTable ? statDefs.filter(d => d.key !== activeDef.key) : statDefs
-  const panelActive = usePanelActive()
   // Whether the bar is held under the toolbar (StatsBar). Before it is, the table is
   // `overflow-y: hidden`, which passes a drag on it through to the page, which carries the board up
   // until it pins; scrolling back up at the table's top chains to the page again and unpins it. The
@@ -266,12 +265,9 @@ export function StatsView({
   // fit above everything that follows it to stay pinned, and the footer was most of that. Its links
   // are all in the bottom nav's More sheet. Safe for crawling for WPBL's reason: the full table is a
   // stored preference, off by default, so a crawler only ever renders the ranked list.
-  useEffect(() => {
-    if (!(phoneTable && panelActive)) return
-    const root = document.documentElement
-    root.setAttribute('data-mlb-stats-table', '')
-    return () => root.removeAttribute('data-mlb-stats-table')
-  }, [phoneTable, panelActive])
+  // ITS OWN PANE'S FOOTER, whether or not the pane is on screen, so a swipe draws it as it will land
+  // (src/ui/paneFooter.tsx says what the page-wide version did).
+  useFooterAside(phoneTable)
   // The board's foot is the one thing under the scroll box whose height varies (its words wrap, the
   // text size changes it), so it is measured and subtracted from the cap rather than guessed.
   const footRef = useRef<HTMLDivElement | null>(null)

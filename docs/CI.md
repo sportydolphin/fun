@@ -529,6 +529,16 @@ through the bar's pending state: that path reaches the section once, then ignore
 their team pages, so `--record --merge --routes wpbl` records what the taps read. A merge answers
 from the fixture what the fixture holds, so the page it clicks through is the replay's.
 
+The same pass swipes between Stats and Standings (`SWIPE_CASES`) in each section at 390px, with the
+phone's full table on, by real touches over the DevTools protocol (so Chrome only). Halfway across
+it reads every footer, board foot and table's box, and once the swipe has landed it reads them
+again: everything the landed tab shows must have been on screen mid-swipe, in the same place and at
+the same height. Until src/ui/paneFooter.tsx the Stats table's footer flag was set on the whole page
+only while Stats was on screen, so Stats slid in with its table 240px tall and landed at 604, and
+the tab beside it slid in without its footer. A finding names the swipe, the element and both
+readings. A swipe that does not change the tab is a finding too: the touch landed on something that
+keeps the drag for itself, so move it in `runSwipe`.
+
 ## Firefox, zoom and the keyboard
 
 Until Nov 23, 2026 every check here ran in Chrome alone, and the Find table reached production

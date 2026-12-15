@@ -72,6 +72,7 @@ import {
   rosterFilterParam, rosterStatuses, type RosterFilter,
 } from '../offseason2027'
 import { useBoardLayout } from './useBoardLayout'
+import { useFooterAside } from '../../ui/paneFooter'
 
 // Complete season stat table for the WPBL: a sortable board of every hitting and
 // pitching stat aggregated from box-score lines, mirroring the MLB Stats view. Fetches
@@ -1389,14 +1390,15 @@ export default function WpblStatsView({
   //
   // SAFE FOR THE CRAWLER BY CONSTRUCTION: the full table is a preference stored in localStorage and
   // off by default, and Googlebot has neither, so it only ever renders the ranked list and the
-  // footer's links under it. A root attribute rather than a prop, because the footer belongs to the
-  // shell and this board is the only thing that knows when it is in the way. SiteFooter reads it.
+  // footer's links under it. It hides this tab's own footer and no other, whether or not the tab is
+  // on screen, so a swipe draws the board as it will land (src/ui/paneFooter.tsx).
   //
   // PLAYERS ONLY. The teams board is four rows, never meets its cap, and hiding the footer there
   // just ended the page in a blank band above the nav.
   const hideSiteFooter = phoneTable && mode === 'players'
+  useFooterAside(hideSiteFooter)
   const { scrollX, boardPinned } = useBoardLayout({
-    active, hideSiteFooter, loading, pinActive, listView, source, mode, side, view, sortKey, rows,
+    loading, pinActive, listView, source, mode, side, view, sortKey, rows,
     scrollRef, barRef, stuckMarkRef,
   })
 

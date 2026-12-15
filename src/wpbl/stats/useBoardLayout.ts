@@ -6,10 +6,8 @@ import type { Row } from './shared'
 /** Everything the board measures and pins once it is on screen. Returns the two pieces of layout state
  *  the table draws with. The refs are the shell's, so each is the same object on every render: listed in
  *  the effects' dependencies because they arrive as arguments, never re-running one. */
-export function useBoardLayout({ active, hideSiteFooter, loading, pinActive, listView, source, mode, side, view,
+export function useBoardLayout({ loading, pinActive, listView, source, mode, side, view,
   sortKey, rows, scrollRef, barRef, stuckMarkRef }: {
-  active: boolean
-  hideSiteFooter: boolean
   loading: boolean
   pinActive: boolean
   listView: boolean
@@ -26,12 +24,6 @@ export function useBoardLayout({ active, hideSiteFooter, loading, pinActive, lis
   // Horizontal-scroll edges: they drive the frozen-column shadow (not at start) and the
   // right-edge fade (not at end), so it's obvious the table scrolls sideways.
   const [scrollX, setScrollX] = useState({ atStart: true, atEnd: true })
-  useEffect(() => {
-    if (!(active && hideSiteFooter)) return
-    const root = document.documentElement
-    root.setAttribute('data-wpbl-stats-table', '')
-    return () => root.removeAttribute('data-wpbl-stats-table')
-  }, [active, hideSiteFooter])
 
   // The sorted column (OPS / ERA by default) is at the far right, off-screen on a phone
   // where the table scrolls horizontally. Bring the highlighted column into view on load and
@@ -174,19 +166,31 @@ export function useBoardLayout({ active, hideSiteFooter, loading, pinActive, lis
     // Declared before `publish` so it can watch the two footers it finds (see below).
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => publish()) : null
     const publish = () => {
-      // THE ONE THAT IS LAID OUT, and looked up every time rather than held from the first pass.
-      // `/wpbl` keeps its swipe pager's visited tabs mounted, so the page can hold several
-      // `<footer>` elements and `querySelector` may return a hidden tab's, which measures zero; and
-      // the shell's footer is not guaranteed to be in the document when this board first mounts.
-      // Either way a zero would be published, the board would size itself as though nothing were
-      // beneath it, and the headers would slide behind the bar this arrangement exists to stop.
-      const foot = Array.from(document.querySelectorAll('footer'))
-        .find(f => f.getBoundingClientRect().height > 0)
+      // NOTHING WHILE THE TAB IS HIDDEN. The pager keeps it mounted under `display: none`, where the
+      // bar and the footer both measure 0, and publishing those would hand the board a cap for a
+      // page with no bar and no footer the moment it slides back in. The observer on the bar fires
+      // again once it is laid out.
+      if (el.getClientRects().length === 0) return
+      // THIS TAB'S OWN FOOTER on a phone, where each tab's pane carries one (src/ui/paneFooter.tsx),
+      // and never another tab's. Mid-swipe two panes are laid out at once, and the first footer in the
+      // document was the tab sliding out's: arriving from Standings, its 700px came off this board's
+      // cap and the table slid in eight rows tall, then grew on landing (Dec 14, 2026). A footer this
+      // board has hidden measures 0, which is right.
+      //
+      // Elsewhere the footer is the shell's one, so it is the one that is laid out, looked up every
+      // time rather than held from the first pass: the page can hold a hidden section's `<footer>`,
+      // which measures zero, and the shell's is not guaranteed to be in the document when this board
+      // first mounts. Either way a zero would be published, the board would size itself as though
+      // nothing were beneath it, and the headers would slide behind the bar this exists to stop.
+      const pane = el.closest('[data-tab-pane]')
+      const foot = pane
+        ? pane.querySelector('footer')
+        : Array.from(document.querySelectorAll('footer')).find(f => f.getBoundingClientRect().height > 0)
       root.style.setProperty('--wpbl-stats-bar-h', `${el.getBoundingClientRect().height}px`)
       root.style.setProperty('--wpbl-foot-h', `${foot?.getBoundingClientRect().height ?? 0}px`)
-      // The board's own footer, on the same terms: the laid-out one, since the ranked list and
-      // the table each render it, and its height does not depend on the board's.
-      const boardFoot = Array.from(document.querySelectorAll('[data-board-foot]'))
+      // The board's own footer, on the same terms: the laid-out one in this pane, since the ranked
+      // list and the table each render it, and its height does not depend on the board's.
+      const boardFoot = Array.from((pane ?? document).querySelectorAll('[data-board-foot]'))
         .find(f => f.getBoundingClientRect().height > 0)
       root.style.setProperty('--wpbl-board-foot-h', `${boardFoot?.getBoundingClientRect().height ?? 0}px`)
       // WATCH THE FOOTERS THEMSELVES, not only the body. Switching to Large text grows both of

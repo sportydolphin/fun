@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import type { WpblGame, WpblTeam, WpblBattingLine, WpblPlayer } from '../types'
 
 // What the season board says about its rows beyond the numbers in them: which column it opens
@@ -37,6 +38,7 @@ let PHONE = false
 
 const { default: StatsView } = await import('../stats/StatsView')
 const { UnitsProvider } = await import('../../UnitsContext')
+const { PaneWithFooter } = await import('../../ui/paneFooter')
 
 const TEAMS: WpblTeam[] = (['SF', 'BOS'] as const).map((id, i) => ({
   id, city: id, name: id, abbr: id, color: null, color_secondary: null,
@@ -84,6 +86,15 @@ const draw = () => {
     <UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} onOpenPlayer={() => {}} /></UnitsProvider>
   )
 }
+// A phone tab's pane, footer and all, beside a second tab's, as WpblApp lays them out.
+const drawInPanes = (board: ReactNode) => render(
+  <UnitsProvider>
+    <PaneWithFooter minHeight="0" footer={<footer data-testid="stats-foot" />}>{board}</PaneWithFooter>
+    <PaneWithFooter minHeight="0" footer={<footer data-testid="other-foot" />}><p>Standings</p></PaneWithFooter>
+  </UnitsProvider>,
+)
+const footShown = (id: string) => getComputedStyle(screen.getByTestId(id).parentElement!).display !== 'none'
+
 const bodyRows = () => Array.from(document.querySelectorAll('tbody tr'))
 
 describe('the season board rows', () => {
@@ -165,7 +176,6 @@ describe('the season board on a phone, as a full table', () => {
   afterEach(() => {
     PHONE = false
     localStorage.removeItem('wpbl_stats_full_table')
-    document.documentElement.removeAttribute('data-wpbl-stats-table')
   })
 
   it('carries the league in the headers, not in a row of its own', async () => {
@@ -190,12 +200,22 @@ describe('the season board on a phone, as a full table', () => {
     expect(bodyRows()[0].querySelector('th')?.textContent).not.toContain('CF')
   })
 
-  it('asks the site footer to step aside, and takes the request back on the way out', async () => {
-    const { unmount } = draw()
+  // Its OWN pane's footer, whether or not the tab is on screen, and no other tab's: a page-wide flag
+  // set only while Stats was on screen drew every swipe into or out of Stats one way and landed it
+  // another (src/ui/paneFooter.tsx).
+  it("asks its own tab's footer to step aside, and no other's, and takes the request back on the way out", async () => {
+    window.history.replaceState({}, '', '/wpbl/stats?board=players&side=hitting')
+    const { rerender } = drawInPanes(<StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', token: 0 }} active={false} onOpenPlayer={() => {}} />)
     await screen.findByText('Hitting')
-    expect(document.documentElement.hasAttribute('data-wpbl-stats-table')).toBe(true)
-    unmount()
-    expect(document.documentElement.hasAttribute('data-wpbl-stats-table')).toBe(false)
+    expect(footShown('stats-foot')).toBe(false)
+    expect(footShown('other-foot')).toBe(true)
+    rerender(
+      <UnitsProvider>
+        <PaneWithFooter minHeight="0" footer={<footer data-testid="stats-foot" />}><p>Gone</p></PaneWithFooter>
+        <PaneWithFooter minHeight="0" footer={<footer data-testid="other-foot" />}><p>Standings</p></PaneWithFooter>
+      </UnitsProvider>,
+    )
+    expect(footShown('stats-foot')).toBe(true)
   })
 })
 
@@ -221,8 +241,8 @@ describe('the teams board on a phone', () => {
   afterEach(() => { PHONE = false; localStorage.removeItem('wpbl_stats_full_table') })
 
   it('leaves the site footer alone', async () => {
-    render(<UnitsProvider><StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', mode: 'teams', token: 1 }} onOpenPlayer={() => {}} /></UnitsProvider>)
+    drawInPanes(<StatsView teams={TEAMS} games={GAMES} focus={{ group: 'hitting', mode: 'teams', token: 1 }} onOpenPlayer={() => {}} />)
     await screen.findByText('Hitting')
-    expect(document.documentElement.hasAttribute('data-wpbl-stats-table')).toBe(false)
+    expect(footShown('stats-foot')).toBe(true)
   })
 })
