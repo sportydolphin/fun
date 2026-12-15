@@ -45,10 +45,10 @@ export const BOARD_TOP = `calc(${PINNED_CHROME} + var(--wpbl-stats-bar-h, 0px))`
  *  own two borders and the page's bottom gutter, plus two pixels of slack so a rounding error
  *  cannot tip the board past the point where it stays pinned.
  *
- *  TWO VALUES, because the site footer steps aside for the phone's player table (see the effect
- *  that sets `data-wpbl-stats-table`), and the 32 between them is the footer's top margin, which
- *  goes with it. Read off the same flag that hides the footer, so the two cannot be out of step.
- *  `--wpbl-foot-h` measures whatever footer is laid out, and reads 0 while it is hidden.
+ *  TWO VALUES, because the site footer steps aside for the phone's player table (`useFooterAside`
+ *  in StatsView), and the 32 between them is the footer's top margin, which goes with it. Read off
+ *  the same flag that hides the footer, so the two cannot be out of step. `--wpbl-foot-h` measures
+ *  this tab's own footer on a phone, and reads 0 while it is hidden.
  *
  *  THE BOARD'S OWN FOOTER IS NOT IN HERE ANY MORE. It was, as a constant, until v1.98.0 gave the
  *  phone's full table a second row (the Standard/Advanced switch) and the constant came up 25px

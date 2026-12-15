@@ -10,6 +10,7 @@ import { applyLeagueStartTimes } from './startTimes'
 import { chromePx } from './ui'
 import { panelShiftSx, useSidePanelOpen } from '../ui/ModalShell'
 import { pickArrive } from '../ui/pickMorph'
+import { PaneWithFooter } from '../ui/paneFooter'
 import { fetchWpblAwardResults } from './awardVotes'
 import { HOME_WIDE_W, STATS_FULL_BLEED_W, GAME_PAGE_W, PLAYER_PAGE_W } from './layoutWidths'
 import { PHONE_COLUMN_W } from '../ui/layoutWidths'
@@ -1100,13 +1101,16 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
                 // Short tabs (Standings) don't scroll, so the footer pinned to the bottom of this
                 // floored column landed underneath the floating bar. Shorten the floor by the
                 // bar's height when it's on, so the footer comes to rest just above it.
-                <Box sx={{ display: 'flex', flexDirection: 'column',
-                  minHeight: bottomNav
+                // The pane owns its footer, so Stats' full table can hide this one without touching
+                // another tab's (src/ui/paneFooter.tsx).
+                <PaneWithFooter
+                  minHeight={bottomNav
                     ? `calc(100dvh - 24px - (${BOTTOM_NAV_SPACE}) - env(safe-area-inset-bottom, 0px))`
-                    : 'calc(100dvh - 24px)' }}>
+                    : 'calc(100dvh - 24px)'}
+                  footer={renderFooter()}
+                >
                   {content}
-                  <Box sx={{ mt: 'auto' }}>{renderFooter()}</Box>
-                </Box>
+                </PaneWithFooter>
               )
             })}
           />

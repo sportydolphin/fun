@@ -7,6 +7,7 @@ import { ACCENT_TEXT, CURRENT_SEASON } from './mlb/constants'
 import BottomNav, { BOTTOM_NAV_SPACE, MORE_KEY } from './ui/BottomNav'
 import { requestDeepLink, parseDeepLink } from './mlb/state/deepLink'
 import { MoreSheet } from './ui/MoreMenu'
+import { PaneWithFooter } from './ui/paneFooter'
 import { FinalGamesSection } from './mlb/views/FinalGames'
 import { GameRoute } from './mlb/views/GameRoute'
 import { SeriesRoute } from './mlb/views/SeriesRoute'
@@ -378,13 +379,15 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     if (!bottomNav || !renderFooter) return <Suspense fallback={null}>{content}</Suspense>
     return (
       <Suspense fallback={null}>
-        <Box sx={{ display: 'flex', flexDirection: 'column',
-          minHeight: `calc(100dvh - 24px - (${BOTTOM_NAV_SPACE}) - env(safe-area-inset-bottom, 0px))` }}>
+        {/* The pane owns its footer, so the phone's stats table hides this one, gap and all, without
+            touching another tab's (src/ui/paneFooter.tsx). */}
+        <PaneWithFooter
+          minHeight={`calc(100dvh - 24px - (${BOTTOM_NAV_SPACE}) - env(safe-area-inset-bottom, 0px))`}
+          footer={renderFooter()}
+          footerSx={{ pt: 4 }}
+        >
           {content}
-          {/* No gap above a footer that has stepped aside for the phone's stats table (SiteFooter):
-              it would be 32px of nothing the pinned board has to leave room for. */}
-          <Box sx={{ mt: 'auto', pt: 4, 'html[data-mlb-stats-table] &': { pt: 0 } }}>{renderFooter()}</Box>
-        </Box>
+        </PaneWithFooter>
       </Suspense>
     )
   }
@@ -522,7 +525,7 @@ function MlbStats({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
             // The phone's full table: a screen tall, so the section's own screen-tall floor (the box
             // around the pager) has no slack left to put AFTER the board, where the board's height
             // cap cannot know about it and the board would stop pinned short of the page's end.
-            '@media (max-width:599.95px)': { 'html[data-mlb-stats-table] &': { minHeight: '100dvh' } },
+            '@media (max-width:599.95px)': { '[data-footer-aside] &': { minHeight: '100dvh' } },
           }}>
             {/* One title for the three boards, as WPBL's "WPBL Stats" is for its nine: the board row
                 under it names the board, and a title that changed with it ("MLB Stat Leaders", "MLB

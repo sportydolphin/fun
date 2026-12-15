@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.375.1',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Swiping to and from Stats no longer jumps',
+        full:  "On a phone with the full stats table, swiping to Stats showed the table a few rows tall with the footer under it, and it grew once the swipe landed. Swiping away from Stats showed the next tab without its footer, which appeared after. Each tab now shows mid-swipe exactly what it shows once it lands, in WPBL and MLB.",
+      },
+    ],
+  },
+  {
     version: '1.375.0',
     date:    '2026-12-15',
     changes: [
