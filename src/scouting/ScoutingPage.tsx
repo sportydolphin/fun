@@ -16,6 +16,9 @@ import {
   SOURCE_LABELS, type ScoutLine,
 } from './lines'
 import { columnsFor, filterRows, sortRows, type Filters, type Role } from './table'
+import Matcher from './Matcher'
+
+type View = 'players' | 'matches'
 
 // /scouting: stats on every player off a 2027 WPBL roster, for the few people the owner lets in
 // (docs/SCOUTING_HUB.md). The route is hidden and noindex, but none of that is the lock: every
@@ -59,6 +62,8 @@ export default function ScoutingPage() {
   const { user, loading, openAuthDialog } = useAuth()
   const [gate, setGate] = useState<Gate | null>(null)
   const [gateErr, setGateErr] = useState(false)
+  const [view, setView] = useState<View>('players')
+  const [open, setOpen] = useState<string | null>(null)
   const uid = user?.id ?? null
 
   useEffect(() => {
@@ -94,10 +99,27 @@ export default function ScoutingPage() {
       </Shell>
     )
   }
-  return <Hub member={gate?.state === 'member' ? gate : null} />
+  const member = gate?.state === 'member' ? gate : null
+  const nav = member?.canMatch ? (
+    <ToggleButtonGroup size="small" exclusive value={view} onChange={(_, v: View | null) => v && setView(v)} aria-label="View" sx={{ mb: 1.5 }}>
+      <ToggleButton value="players">Players</ToggleButton>
+      <ToggleButton value="matches">Matches</ToggleButton>
+    </ToggleButtonGroup>
+  ) : null
+  if (member?.canMatch && view === 'matches') {
+    return (
+      <Shell>
+        <Title sub={member.name} />
+        {nav}
+        <Matcher me={member.name} onOpenPlayer={setOpen} />
+        {open && <PlayerDialog id={open} onClose={() => setOpen(null)} />}
+      </Shell>
+    )
+  }
+  return <Hub member={member} nav={nav} />
 }
 
-function Hub({ member }: { member: { name: string } | null }) {
+function Hub({ member, nav }: { member: { name: string } | null; nav: React.ReactNode }) {
   const [data, setData] = useState<ProspectData | null>(null)
   const [failed, setFailed] = useState(false)
   const [withRostered, setWithRostered] = useState(false)
@@ -149,6 +171,7 @@ function Hub({ member }: { member: { name: string } | null }) {
   return (
     <Shell>
       <Title info sub={data ? `${summaries.length} players${member?.name ? ` · ${member.name}` : ''}` : ' '} />
+      {nav}
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 1.5 }}>
         <ToggleButtonGroup size="small" exclusive value={filters.role} onChange={(_, v: Role | null) => v && setRole(v)} aria-label="Role">
           <ToggleButton value="hitters">Hitters</ToggleButton>

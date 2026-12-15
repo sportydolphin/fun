@@ -3,9 +3,9 @@
 //
 // Names are kanji, as Omyutech gives them, with no romanization: a machine reading of a given name
 // is wrong often enough to join two people who are not one. So a Japanese player here is joined to
-// a romanized person in the hub (a World Cup or WPBL player) only when the owner has confirmed the
-// pair in the joins file (`japanJoinQuestions` asks them); across Omyutech's own cups a player
-// is the same kanji name with the same birthday.
+// a romanized person in the hub (a World Cup or WPBL player) only when a matcher has answered the
+// question `japanJoinQuestions` asks (scout_matches; the hub's readers apply the answer); across
+// Omyutech's own cups a player is the same kanji name with the same birthday.
 
 export interface JapanCup { cupId: string; event: string; season: number; league?: true }
 
@@ -192,13 +192,8 @@ export function teamPlayers(t: OmyuTeam): { players: JapanPlayer[]; problems: st
 /** "田中 璃奈" and "田中璃奈" are one name: Omyutech spaces family and given names, mostly. */
 export const kanjiKey = (name: string) => name.normalize('NFKC').replace(/\s+/g, '')
 
-/** A confirmed answer from the joins file: this Omyutech person is (or is not) this hub person. */
-export interface JapanJoin { omyu_id: string; hub_id: string; same: boolean | null }
-
 export interface JapanRows {
   people: { id: string; name: string; country: string; wpbl_player_id: string | null }[]
-  /** Hub people Omyutech lines were attached to by a confirmed join. */
-  joined: { id: string; name: string; country: string | null; wpbl_player_id: string | null }[]
   lines: {
     person_id: string; source: string; event_key: string; season: number; event: string; team: string | null
     level: string; batting: Record<string, number> | null; pitching: Record<string, number> | null; url: string | null
@@ -243,22 +238,13 @@ export interface HubPerson {
   birth_year: number | null; birth_date: string | null; bats: string | null; throws: string | null
 }
 
-export function japanRows(people: readonly JapanPerson[], joins: readonly JapanJoin[], hub: readonly HubPerson[]): JapanRows {
-  const hubById = new Map(hub.map(h => [h.id, h]))
-  const to = new Map<string, HubPerson>()
-  for (const j of joins) {
-    if (j.same !== true) continue
-    const h = hubById.get(j.hub_id)
-    if (!h) throw new Error(`The joins file pairs ${j.omyu_id} with ${j.hub_id}, which the hub no longer holds`)
-    if (to.has(j.omyu_id)) throw new Error(`The joins file pairs ${j.omyu_id} with two people`)
-    to.set(j.omyu_id, h)
-  }
-  const out: JapanRows = { people: [], joined: [], lines: [], bios: [] }
+/** Every Omyutech person under their own id, matched or not: an answer is applied when the hub
+ *  reads (scout_all_lines), so taking one back needs no reload. */
+export function japanRows(people: readonly JapanPerson[]): JapanRows {
+  const out: JapanRows = { people: [], lines: [], bios: [] }
   for (const p of people) {
-    const h = to.get(p.id)
-    const id = h?.id ?? p.id
-    if (h) out.joined.push({ id: h.id, name: h.name, country: 'JPN', wpbl_player_id: h.wpbl_player_id })
-    else out.people.push({ id, name: p.name, country: 'JPN', wpbl_player_id: null })
+    const id = p.id
+    out.people.push({ id, name: p.name, country: 'JPN', wpbl_player_id: null })
     const first = <K extends keyof JapanBio>(f: K): JapanBio[K] => p.players.map(x => x.bio[f]).find(v => v !== null) ?? null
     out.bios.push({ id, position: first('position'), bats: first('bats'), throws: first('throws'), birth_date: p.birth_date })
     for (const x of p.players) {
@@ -309,12 +295,9 @@ export function japanJoinQuestions(people: readonly JapanPerson[], hub: readonly
   return out.sort((a, b) => Number(b.candidates[0]?.same_day ?? false) - Number(a.candidates[0]?.same_day ?? false) || a.hub_name.localeCompare(b.hub_name))
 }
 
-/** The answered questions as joins. */
-export const joinsOf = (qs: readonly JoinQuestion[]): JapanJoin[] =>
-  qs.filter(q => q.answer?.startsWith('omyu:')).map(q => ({ omyu_id: q.answer as string, hub_id: q.hub_id, same: true }))
-
-/** Omyutech people held out of the load until their question is answered: those born the same
- *  day as a WPBL player. Loaded unjoined, a player on a 2027 roster would show as a prospect under
- *  their kanji name, which the roster exclusion exists to prevent. */
+/** Omyutech people the hub hides until their question is answered: those born the same day as a
+ *  WPBL player. Shown on their own, a player on a 2027 roster would appear as a prospect under their
+ *  kanji name, which the roster exclusion exists to prevent. The readers apply this
+ *  (`scout_held()`); the loader counts it. */
 export const heldOf = (qs: readonly JoinQuestion[]): Set<string> =>
   new Set(qs.filter(q => q.answer === null && q.hub_id.startsWith('wpbl:')).flatMap(q => q.candidates.filter(c => c.same_day).map(c => c.omyu_id)))

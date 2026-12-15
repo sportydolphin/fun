@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  heldOf, isoBirthday, japanJoinQuestions, japanPeople, japanRows, joinsOf, kanjiKey, levelOf, teamPlayers,
+  heldOf, isoBirthday, japanJoinQuestions, japanPeople, japanRows, kanjiKey, levelOf, teamPlayers,
   type HubPerson, type JapanCup, type JapanPlayer, type OmyuStatRow, type OmyuTeam,
 } from '../omyutech'
 
@@ -92,15 +92,18 @@ describe('joins', () => {
     expect(qs[0].candidates[0].same_day).toBe(true)
   })
 
-  it('holds a same-birthday WPBL candidate out until answered, then joins it to the hub person', () => {
+  it('holds a same-birthday WPBL candidate until answered, and keeps the answer while it is a candidate', () => {
     const qs = japanJoinQuestions(people, [hub('wpbl:x', '2001-02-03', 2001)], [])
     expect([...heldOf(qs)]).toEqual(['omyu:20010203-青木花'])
     const answered = japanJoinQuestions(people, [hub('wpbl:x', '2001-02-03', 2001)], [{ ...qs[0], answer: 'omyu:20010203-青木花' }])
+    expect(answered[0].answer).toBe('omyu:20010203-青木花')
     expect(heldOf(answered).size).toBe(0)
-    const rows = japanRows(people, joinsOf(answered), [hub('wpbl:x', '2001-02-03', 2001)])
-    expect(rows.joined.map(j => j.id)).toEqual(['wpbl:x'])
-    expect(rows.lines.filter(l => l.person_id === 'wpbl:x')).toHaveLength(1)
-    expect(rows.people.map(p => p.id)).toEqual(['omyu:20010909-石井月'])
+  })
+
+  it('loads every person under their own id, matched or not', () => {
+    const rows = japanRows(people)
+    expect(rows.people.map(p => p.id)).toEqual(people.map(p => p.id))
+    expect(new Set(rows.lines.map(l => l.person_id))).toEqual(new Set(people.map(p => p.id)))
   })
 
   it('asks again after "none" only when someone new turns up', () => {
@@ -111,7 +114,7 @@ describe('joins', () => {
   })
 
   it('labels a league line with the team\'s level', () => {
-    const rows = japanRows(japanPeople([player(LEAGUE, 1, '青木 花', '2001-02-03')]), [], [])
+    const rows = japanRows(japanPeople([player(LEAGUE, 1, '青木 花', '2001-02-03')]))
     expect(rows.lines[0]).toMatchObject({ source: 'japan', event_key: 'omyu-2', level: 'League (adult)', event: 'Test League 2025' })
   })
 })

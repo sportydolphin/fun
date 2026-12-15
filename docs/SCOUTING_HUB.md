@@ -10,16 +10,19 @@ owner lets in. Private and non-commercial; World Cup data is cleared for use her
   `scout_members` with `active = true`; turning the switch off ends access at the next read.
 - The email must be confirmed (`auth.users.email_confirmed_at`), so nobody can sign up with a
   member's address and walk in. The site owner is always a member.
+- **Matchers** are members with `can_match` on (the Matcher switch in `/admin` → Scouting). Only
+  they see Matches on `/scouting` and can answer it (`is_scout_matcher()`); the owner always can.
+  The switch does nothing for someone whose access is off.
 - **The route is not the lock.** It is noindex, disallowed in robots.txt, not in the sitemap and
   not in `src/lib/edgeTables.ts`, but all of that only keeps it out of sight. The lock is in the
-  database: the four tables have RLS on and no policies, and every read is a `security definer`
+  database: the five tables have RLS on and no policies, and every read is a `security definer`
   RPC that checks `is_scout()`.
 
 ## The access log
 
 Every scouting RPC calls `scout_log(view, subject)` before it answers, allowed or not, so the log
 holds every read of every page and every refusal. A row is the time, the account (if any), the
-view (`open`, `list`, `player`, `export`), what was read, and the IP, country and user agent
+view (`open`, `list`, `player`, `export`, and the matcher's `matches` and `match`), what was read, and the IP, country and user agent
 from Cloudflare's request headers.
 
 - A refusal returns `{"denied": true}` rather than raising, because an error would roll back the
@@ -90,17 +93,32 @@ joins by the looser rule.
 - **Names stay in kanji.** A machine romanization of a given name is wrong often enough to join two
   people who are not one, so across Omyutech's cups a person is one kanji name with one birthday,
   and nobody is joined to a romanized hub person (World Cup, WBSC or WPBL) by the loader.
-- **Joins are the owner's call**, in `archive/scouting/japan-joins.json` (gitignored). The loader
-  writes one question per hub player from Japan who could be in these cups: a WPBL player's
-  candidates share their exact birthday, anyone else's share the birth year and agree on bats and
-  throws. Set `answer` to the right `omyu:` id, or `"none"`, and run
-  `npm run scouting-load -- --source japan --offline`. An answer stands while its person is still a
-  candidate. Omyutech people born the same day as an unanswered WPBL player are **held** out of the
-  load, so the hub never shows one player twice.
+- **Joins are a matcher's call**, on `/scouting` → Matches (below). The loader writes one
+  question per hub player from Japan who could be in these cups into `scout_matches`: a WPBL
+  player's candidates share their exact birthday, anyone else's share the birth year and agree on
+  bats and throws. A reload keeps an answer while its player is still a candidate, and a "none"
+  until someone new turns up.
 
-Load counts on Dec 15, 2026: 1,886 cup players, 1,015 people; 1,008 loaded as new, 7 held, 0
-joined (41 questions open, 6 with a same-birthday WPBL candidate); 1,874 lines; 104 Omyutech
-disagreements reported.
+Load counts on Dec 15, 2026: 1,886 cup players, 1,015 people, 1,886 lines; 7 held, 0 matched (41
+questions open, 6 with a same-birthday WPBL candidate); 104 Omyutech disagreements reported.
+
+### The matcher
+
+- **The answers are read, never written into the lines.** `scout_lines` keeps every Omyutech
+  player under their own `omyu:` id. `scout_all_lines()` hangs a matched player's lines on the
+  person they were matched to, and `scout_all_people()` drops the matched player as a person of
+  their own and fills the hub person's gaps (a full birthday where WBSC gave a year, a position)
+  from them. So an answer shows at once, and Undo or Reopen takes it back the same way.
+- **Held players**: an Omyutech player born the same day as a WPBL player whose question is open is
+  left out of the hub (`scout_held()`). Shown on their own, a player on a 2027 roster would
+  appear as a prospect under their kanji name.
+- One Omyutech player answers one question at most (a unique index on `answer`); the RPC says
+  which hub player already has them.
+- `scout_match_list()` sends the questions, the candidates' own lines and bios, and the hub
+  players' lines from other sources; `scout_match_answer()` saves one answer with who gave it.
+  Both log first and answer a refusal with a value, like every scouting RPC.
+- The table has a `source` column so other sources' joins (the WBSC events' looser-rule joins in
+  `review.json`) can become questions later.
 
 ## Adding a source
 

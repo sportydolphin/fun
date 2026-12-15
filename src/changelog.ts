@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.382.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Scouting hub: Matches',
+        full:  "Members with matcher access get a Matches view on the scouting hub: for each player the hub knows by a romanized name, the Japanese players born the same day or year, with their teams and numbers. Match one, or choose None of these, and the hub shows one player with every line at once. Undo and Reopen take an answer back. The owner gives matcher access per member in the admin panel.",
+      },
+    ],
+  },
+  {
     version: '1.381.0',
     date:    '2026-12-15',
     changes: [

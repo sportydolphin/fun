@@ -7,8 +7,8 @@
  *   npm run scouting-load -- --source wbsc-events         WBSC's regional events and Venezuela's
  *                                                         national ones, fetched into .wbsc-cache/scouting
  *   npm run scouting-load -- --source japan               Japan's women's cups from Omyutech, fetched into
- *                                                         .omyu-cache; joins to romanized people come only
- *                                                         from archive/scouting/japan-joins.json, answered by hand
+ *                                                         .omyu-cache, and the matcher's questions into
+ *                                                         scout_matches (answered on /scouting, Matches)
  *   flags: --dry (print what would load, write nothing), --offline (cache only), --refresh (refetch)
  *
  * Over SUPABASE_DB_URL, as `npm run wbsc -- --upload` does: the tables have no policies, so no key
@@ -26,7 +26,7 @@ import {
 } from '../src/scouting/wbscEvents'
 import { readWbscEvents } from './lib/wbscEventsFetch'
 import {
-  heldOf, japanJoinQuestions, japanPeople, japanRows, joinsOf, teamPlayers, JAPAN_CUPS, JAPAN_SOURCE,
+  heldOf, japanJoinQuestions, japanPeople, japanRows, teamPlayers, JAPAN_CUPS, JAPAN_SOURCE,
   type HubPerson, type JapanPlayer, type JoinQuestion,
 } from '../src/scouting/omyutech'
 import { readJapanCups } from './lib/omyutechFetch'
@@ -49,7 +49,7 @@ interface Bio { id: string; position: string | null; bats: string | null; throws
 /** What one load writes. `people` are upserted (their name and country are this source's);
  *  `known` are people another source holds, inserted only if missing and never renamed. A bio
  *  fills what this source knows and keeps what another source wrote where this one knows nothing. */
-interface Load { sources: string[]; people: Person[]; known: Person[]; lines: Line[]; bios: Bio[] }
+interface Load { sources: string[]; people: Person[]; known: Person[]; lines: Line[]; bios: Bio[]; matches?: { source: string; questions: JoinQuestion[] } }
 
 function connect(): pg.Client {
   const conn = process.env.SUPABASE_DB_URL
@@ -89,6 +89,20 @@ async function write(client: pg.Client, load: Load): Promise<void> {
          team text, level text, batting jsonb, pitching jsonb, url text)`,
       [JSON.stringify(load.lines)],
     )
+    if (load.matches) {
+      // The questions, with the answers japanJoinQuestions kept. Who answered stays only while the
+      // answer does; a question the loader dropped is left alone, since the answer may still stand.
+      await client.query(
+        `insert into public.scout_matches as m (source, hub_id, hub_name, hub_birth, candidates, answer, updated_at)
+         select $1, x.hub_id, x.hub_name, x.hub_birth, x.candidates, x.answer, now()
+         from jsonb_to_recordset($2::jsonb) as x(hub_id text, hub_name text, hub_birth text, candidates jsonb, answer text)
+         on conflict (source, hub_id) do update set hub_name = excluded.hub_name, hub_birth = excluded.hub_birth,
+           candidates = excluded.candidates, answer = excluded.answer, updated_at = now(),
+           answered_by = case when m.answer is not distinct from excluded.answer then m.answered_by end,
+           answered_at = case when m.answer is not distinct from excluded.answer then m.answered_at end`,
+        [load.matches.source, JSON.stringify(load.matches.questions)],
+      )
+    }
     await client.query('commit')
   } catch (err) {
     await client.query('rollback')
@@ -164,8 +178,6 @@ async function wbscEvents(client: pg.Client): Promise<Load> {
   }
 }
 
-const JOINS = join('archive', 'scouting', 'japan-joins.json')
-
 /** Romanized Japanese people the hub holds: World Cup and WBSC event people, and WPBL players. */
 async function japaneseHub(client: pg.Client): Promise<HubPerson[]> {
   const held = await client.query<HubPerson>(
@@ -197,22 +209,22 @@ async function japan(client: pg.Client): Promise<Load> {
   }
   const people = japanPeople(players)
   const hub = await japaneseHub(client)
-  const questions = japanJoinQuestions(people, hub, existsSync(JOINS) ? readJson<JoinQuestion[]>(JOINS) : [])
+  const previous = await client.query<JoinQuestion>(
+    `select hub_id, hub_name, hub_birth, candidates, answer from public.scout_matches where source = $1`, [JAPAN_SOURCE])
+  const questions = japanJoinQuestions(people, hub, previous.rows)
   const held = heldOf(questions)
-  const rows = japanRows(people.filter(p => !held.has(p.id)), joinsOf(questions), hub)
-  mkdirSync(join(JOINS, '..'), { recursive: true })
-  writeFileSync(JOINS, JSON.stringify(questions, null, 2))
+  const rows = japanRows(people)
   const reportPath = join('.omyu-cache', 'reports.txt')
   writeFileSync(reportPath, reports.join('\n'))
   console.log(
-    `Japan: ${players.length} cup players, ${people.length} people: ${rows.people.length} new, ` +
-    `${rows.joined.length} joined to people already in the hub, ${held.size} held until answered. ${rows.lines.length} lines.`,
+    `Japan: ${players.length} cup players, ${people.length} people, ${rows.lines.length} lines. ` +
+    `${questions.filter(q => q.answer?.startsWith('omyu:')).length} matched to people already in the hub, ${held.size} held until answered.`,
   )
   const open = questions.filter(q => q.answer === null)
-  console.log(`  ${open.length} of ${questions.length} hub players to answer in ${JOINS} ` +
+  console.log(`  ${open.length} of ${questions.length} questions open on /scouting, Matches ` +
     `(${open.filter(q => q.candidates[0]?.same_day).length} with a same-birthday candidate, ` +
     `${open.reduce((a, q) => a + q.candidates.length, 0)} candidates). ${reports.length} Omyutech disagreements: ${reportPath}`)
-  return { sources: [JAPAN_SOURCE], people: rows.people, known: rows.joined, lines: rows.lines, bios: rows.bios }
+  return { sources: [JAPAN_SOURCE], people: rows.people, known: [], lines: rows.lines, bios: rows.bios, matches: { source: JAPAN_SOURCE, questions } }
 }
 
 async function main(): Promise<void> {
