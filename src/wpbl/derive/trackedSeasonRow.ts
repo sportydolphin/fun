@@ -134,6 +134,26 @@ export interface TrackedSeasonRow {
   stats: TrackedStat[]
   /** A hitter's season against each group of pitches. Unranked: a split is a description. */
   splits?: TrackedSplit[]
+  /** A pitcher's pitch types, the Tracked board's pitch-type table (derive/pitchArsenal.ts) stored
+   *  so a reader never reads every pitch for it: the search box's "Sato slider spin". */
+  arsenal?: TrackedArsenalType[]
+}
+
+/** One pitch type of one pitcher's slice: feed types only, at the board's floor (`minTyped`) or more. */
+export interface TrackedArsenalType {
+  /** The feed's type as `pitchTypeKey` gives it ("Fastball", "ChangeUp"). */
+  type: string
+  pitches: number
+  /** Share of the pitcher's feed-typed pitches. */
+  usage: number
+  velo: number | null
+  spin: number | null
+  /** Inches, signed as the feed gives it (toward third base), and total vertical break with gravity. */
+  hbreak: number | null
+  vbreak: number | null
+  /** The stuff grade (derive/stuff.ts), and swings missed over swings by the scorer's calls. */
+  xWhiff: number | null
+  whiff: number | null
 }
 
 /** What a hitter did against one group of pitches. Counts only; a reader takes the rates. */

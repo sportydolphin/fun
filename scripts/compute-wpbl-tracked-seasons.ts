@@ -150,9 +150,9 @@ async function write(rows: Stored<TrackedSeasonRow>[], balls: Stored<TrackedBall
     await client.query('begin')
     await client.query('delete from wpbl_tracked_seasons')
     await client.query(
-      `insert into wpbl_tracked_seasons (season, scope, player_id, role, stats, splits, stamp, inputs_at, version, computed_at)
-       select season, scope, player_id, role, stats, splits, stamp, inputs_at, version, $2::timestamptz
-       from jsonb_to_recordset($1::jsonb) as r(season int, scope text, player_id text, role text, stats jsonb, splits jsonb,
+      `insert into wpbl_tracked_seasons (season, scope, player_id, role, stats, splits, arsenal, stamp, inputs_at, version, computed_at)
+       select season, scope, player_id, role, stats, splits, arsenal, stamp, inputs_at, version, $2::timestamptz
+       from jsonb_to_recordset($1::jsonb) as r(season int, scope text, player_id text, role text, stats jsonb, splits jsonb, arsenal jsonb,
          stamp text, inputs_at timestamptz, version int)`,
       [JSON.stringify(rows), computed_at])
     await client.query('delete from wpbl_tracked_balls')

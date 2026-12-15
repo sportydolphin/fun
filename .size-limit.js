@@ -105,7 +105,10 @@ export default [
   // Raised to 1423 kB on Dec 14, 2026 for every tracked stat in search (v1.372.0), 847 B over in CI:
   // the word list and the figures' printing in searchTracking.ts's lazy chunk, loaded on the first
   // search. First load 384.83 kB of 386, unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1423 kB' },
+  // Raised to 1426 kB on Dec 15, 2026 for pitch types and the pitcher's side in search (v1.373.0,
+  // v1.374.0), 650 B over on Windows: searchPitchTypes.ts and api/trackedArsenals.ts, both in the
+  // search's lazy chunk, and the arsenal in the tracked-seasons code. First load 385.56 kB of 386.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1426 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

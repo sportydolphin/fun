@@ -41,6 +41,7 @@ import { currentSeason, inSeason, type SeasonScope } from './season'
 import { STATS_PATH } from './stats/address'
 import { wpblGamePath, wpblPlayerPath } from './routes'
 import { rosterMatches } from './searchMoreAnswers'
+import { wpblPitchTypeAnswers } from './searchPitchTypes'
 import { takeOwners } from './searchMore'
 import { WPBL_FINDER_CLUBS } from './finderLink'
 import { fmtDistance, fmtSpeed, distanceUnit, speedUnit } from '../lib/units'
@@ -202,6 +203,10 @@ const RECORD_LABEL: Record<RecordStat, { one: string; many: string }> = {
 
 /** The answer groups for `text`, or none. Reads nothing for text that is not one of these. */
 export async function wpblTrackingAnswers(text: string, ctx: TrackingContext): Promise<AnswerGroup[]> {
+  // A pitch type first (searchPitchTypes.ts): "slider spin" is a slider's, where the season figures
+  // below would read spin with "slider" left over as a name and find nobody.
+  const typed = await wpblPitchTypeAnswers(text, ctx)
+  if (typed.length) return typed
   const ask = parseTrackingAsk(text)
   if (!ask) return []
   const season = ask.season ?? currentSeason(ctx.games)
