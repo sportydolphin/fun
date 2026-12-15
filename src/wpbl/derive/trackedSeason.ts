@@ -11,7 +11,8 @@ import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type Discip
 import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from './stuff'
 import { defenseIndex } from './fielding'
 import { MIN_POP_THROWS, outfieldLines, popLines, type CatchModel, type CatcherThrow, type FieldedBall } from './trackedFielding'
-import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
+import { TEAM_ROLE, TRACKED_STATS, type TrackedArsenalType, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
+import { pitchArsenal } from './pitchArsenal'
 import { isSwing } from './discipline'
 import { battingTeamOf, pitchingTeamOf, totalBases } from './pitchExplorer'
 import { countsInStandings, scopedLines, seasonOf, type SeasonScope } from '../season'
@@ -447,6 +448,8 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
   }
 
   const d = i.seasonPitches.length > 0 ? trackedDiscipline(i.seasonPitches, i.games, i.scope) : null
+  // The stuff grade, fit once: a pitcher's xWhiff% below and each pitch type's in the arsenal.
+  const stuff = d ? trackedStuff(i.seasonPitches, i.games, i.scope, i.players).rows as StuffRow[] : []
   // K% and BB% gate on the games played, not the games tracked: the box score has every one.
   const batting = scopedLines(i.batting, i.games, i.scope), pitchingLines = scopedLines(i.pitching, i.games, i.scope)
   const played = new Set(batting.map(l => l.game_id)).size
@@ -478,7 +481,7 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     // A pitcher's expected whiff rate over everything they threw: each type's grade weighted by how
     // many of it, so a mix that leans on breaking balls earns what those breaking balls earn.
     const byPitcher = new Map<string, { n: number; sum: number }>()
-    for (const r of trackedStuff(i.seasonPitches, i.games, i.scope, i.players).rows as StuffRow[]) {
+    for (const r of stuff) {
       const a = byPitcher.get(r.pitcherId) ?? { n: 0, sum: 0 }
       a.n += r.pitches; a.sum += r.xWhiff * r.pitches
       byPitcher.set(r.pitcherId, a)
@@ -527,6 +530,24 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     // A hitter with typed pitches and no ranked figure still has the split.
     for (const [player_id, mine] of splits) {
       rows.push({ season: i.season, scope: i.scope, player_id, role: 'hitting', stats: [], splits: mine })
+    }
+  }
+  // Each pitcher's pitch types, as the Tracked board's table draws them, at its own floor.
+  if (i.seasonPitches.length > 0) {
+    const arsenals = new Map<string, TrackedArsenalType[]>()
+    for (const { pitcherId, ...t } of pitchArsenal(i.seasonPitches, i.games, i.scope, stuff, gated.minTyped)) {
+      const mine = arsenals.get(pitcherId) ?? []
+      mine.push(t)
+      arsenals.set(pitcherId, mine)
+    }
+    for (const r of rows) {
+      if (r.role !== 'pitching') continue
+      const mine = arsenals.get(r.player_id)
+      if (mine) r.arsenal = mine.sort((a, b) => b.pitches - a.pitches)
+      arsenals.delete(r.player_id)
+    }
+    for (const [player_id, mine] of arsenals) {
+      rows.push({ season: i.season, scope: i.scope, player_id, role: 'pitching', stats: [], arsenal: mine.sort((a, b) => b.pitches - a.pitches) })
     }
   }
   return rows

@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.374.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'WPBL search: pitch types',
+        full:  "The search box answers each pitcher's pitch types from the Tracked board's pitch-type table: a pitcher's arsenal (\"Sato arsenal\"), one pitch (\"Sato slider spin\", \"Sato curveball\") and the league's best of a type by velocity, spin, break, usage, Whiff% or xWhiff% (\"fastest curveball\", \"best slider\", \"changeup whiff rate\").",
+      },
+    ],
+  },
+  {
     version: '1.373.0',
     date:    '2026-12-15',
     changes: [

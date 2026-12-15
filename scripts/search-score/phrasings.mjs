@@ -299,6 +299,12 @@ export const PHRASINGS = [
     ['hardest hit home run', /^first \| [\d.]+ (mph|km\/h) \| \/wpbl\/games\/.*#play-/],
     ['whitmore hardest hit homer', /^first \| [\d.]+ (mph|km\/h) \| \/wpbl\/games\/.*#play-/],
     ['max exit velocity leaders', 'hitting', 'maxEv'], ['max velo leaders', 'pitching', 'maxVelo'],
+    // Pitch types, from the stored arsenals (Dec 15, 2026).
+    ['sato slider spin', /^first \| Ayami Sato \| \/wpbl\/players\//], ['sato curveball', /^first \| Ayami Sato \| \/wpbl\/players\//],
+    ['sato arsenal', /^first \| Fastball \| \/wpbl\/players\//], ['sato pitch mix', /^first \| Fastball \| \/wpbl\/players\//],
+    ['fastest curveball', /^first \| .+ \| \/wpbl\/players\//], ['best slider', /^first \| .+ \| \/wpbl\/players\//],
+    ['changeup whiff rate', /^first \| .+ \| \/wpbl\/players\//], ['slider spin leaders', /^first \| .+ \| \/wpbl\/players\//],
+    ['fastball spin', /^first \| .+ \| \/wpbl\/players\//], ['most curveball drop', /^first \| .+ \| \/wpbl\/players\//],
     ['team xwoba', /^first \| .+ \| \/wpbl\/stats\?board=teams&side=hitting&sort=xwoba(&|$)/],
     ['team barrel rate', /^first \| .+ \| \/wpbl\/stats\?board=teams&side=hitting(&|$)/],
   ].map(([q, a, b]) => T(q, a instanceof RegExp ? a : new RegExp(`^first \\| .+ \\| /wpbl/stats\\?board=players&side=${a}&sort=${b}(&|$)`), 'tracked')),
