@@ -12,7 +12,7 @@ import type {
   WpblTrackPitchType, WpblPitchLink,
 } from '../types'
 import {
-  safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull,
+  safe, once, isList, seeded, isFreshSlow, keyedCache, emptyList, fetchAllPaged, numOrNull, readCurrent, type TableReader,
 } from './core'
 
 // TrackMan: which games carry it, the season board, one game's pitches and one pitcher's.
@@ -619,16 +619,19 @@ export const getCachedWpblCalledPitches = (gameIds: readonly string[]) => called
 export interface WpblTrackedSeasonsRead { rows: StoredTrackedRow[]; current: boolean }
 type StoredTrackedRow = TrackedSeasonRow & { version: number; inputs_at: string }
 const trackedSeasonsCache = keyedCache('trackedSeasons', readWpblTrackedSeasons, r => r.rows.length === 0)
-async function readWpblTrackedSeasons(playerId: string): Promise<WpblTrackedSeasonsRead> {
+function readWpblTrackedSeasons(playerId: string): Promise<WpblTrackedSeasonsRead> {
+  return readCurrent(from => readWpblTrackedSeasonsFrom(from, playerId), r => r.current || r.rows.length === 0)
+}
+async function readWpblTrackedSeasonsFrom(from: TableReader, playerId: string): Promise<WpblTrackedSeasonsRead> {
   const [rows, marker] = await Promise.all([
     safe<StoredTrackedRow[]>('fetchWpblTrackedSeasons', () =>
-      supabase.from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,splits,version,inputs_at')
+      from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,splits,version,inputs_at')
         .eq('player_id', playerId)
         .order('season', { ascending: true }).order('scope', { ascending: true }).order('role', { ascending: true }) as unknown as
         PromiseLike<{ data: StoredTrackedRow[] | null; error: unknown }>,
       []),
     safe<{ changed_at: string }[]>('fetchWpblTrackedInputs', () =>
-      supabase.from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
+      from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
         PromiseLike<{ data: { changed_at: string }[] | null; error: unknown }>,
       []),
   ])
@@ -644,16 +647,19 @@ export const getCachedWpblTrackedSeasons = trackedSeasonsCache.get
 export interface WpblTrackedBoardRead { rows: TrackedSeasonRow[]; current: boolean }
 type StoredBoardRow = TrackedSeasonRow & { version: number; inputs_at: string }
 const trackedBoardCache = keyedCache('trackedBoard', readWpblTrackedBoard, r => r.rows.length === 0)
-async function readWpblTrackedBoard(key: string): Promise<WpblTrackedBoardRead> {
+function readWpblTrackedBoard(key: string): Promise<WpblTrackedBoardRead> {
+  return readCurrent(table => readWpblTrackedBoardFrom(table, key), r => r.current || r.rows.length === 0)
+}
+async function readWpblTrackedBoardFrom(table: TableReader, key: string): Promise<WpblTrackedBoardRead> {
   const [season, scope] = key.split(':')
   const [rows, marker] = await Promise.all([
     fetchAllPaged<StoredBoardRow>('fetchWpblTrackedBoard', (from, to) =>
-      supabase.from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,version,inputs_at')
+      table('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,version,inputs_at')
         .eq('season', Number(season)).eq('scope', scope)
         .order('role', { ascending: true }).order('player_id', { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: StoredBoardRow[] | null; error: unknown }>),
     safe<{ changed_at: string }[]>('fetchWpblTrackedInputs', () =>
-      supabase.from('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
+      table('wpbl_tracked_inputs').select('changed_at').limit(1) as unknown as
         PromiseLike<{ data: { changed_at: string }[] | null; error: unknown }>,
       []),
   ])
