@@ -9,7 +9,8 @@
  *   npm run scouting-load -- --source japan               Japan's women's cups from Omyutech, fetched into
  *                                                         .omyu-cache, and the matcher's questions into
  *                                                         scout_matches (answered on /scouting, Matches)
- *   flags: --dry (print what would load, write nothing), --offline (cache only), --refresh (refetch)
+ *   flags: --dry (print what would load, write nothing), --offline (cache only), --refresh (refetch),
+ *          --allow-orphan-notes (load even if a member's note would lose its player)
  *
  * Over SUPABASE_DB_URL, as `npm run wbsc -- --upload` does: the tables have no policies, so no key
  * that ships to a browser can write them. Each source is replaced whole in one transaction, so a
@@ -102,6 +103,19 @@ async function write(client: pg.Client, load: Load): Promise<void> {
            answered_at = case when m.answer is not distinct from excluded.answer then m.answered_at end`,
         [load.matches.source, JSON.stringify(load.matches.questions)],
       )
+    }
+    // A note is stored on the id it was written on (scout_notes), so a reload that rekeys or drops
+    // that person (a new join folding them into someone else, an importer dropping them) hides the
+    // note with nobody told. Stop here and name them; the owner moves or keeps them by hand.
+    const orphans = await client.query<{ id: string; person_id: string; author_name: string; body: string }>(
+      `select n.id::text, n.person_id, n.author_name, left(n.body, 60) as body from public.scout_notes n
+       where n.deleted_at is null and n.person_id not like 'wpbl:%'
+         and not exists (select 1 from public.scout_people p where p.id = n.person_id)`,
+    )
+    if (orphans.rows.length && !flag('allow-orphan-notes')) {
+      throw new Error(`This load would hide ${orphans.rows.length} member note(s) whose player is gone:\n` +
+        orphans.rows.map(o => `  #${o.id} on ${o.person_id} by ${o.author_name}: ${o.body}`).join('\n') +
+        '\nMove each to the player\'s new id (update scout_notes set person_id) or rerun with --allow-orphan-notes.')
     }
     await client.query('commit')
   } catch (err) {

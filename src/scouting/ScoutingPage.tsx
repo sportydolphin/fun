@@ -17,6 +17,7 @@ import {
 } from './lines'
 import { columnsFor, filterRows, sortRows, type Filters, type Role } from './table'
 import Matcher from './Matcher'
+import Notes from './Notes'
 
 type View = 'players' | 'matches'
 
@@ -281,6 +282,7 @@ function PlayerDialog({ id, onClose }: { id: string; onClose: () => void }) {
         {failed && <Typography sx={{ fontSize: TYPE_SCALE.body }}>Could not load.</Typography>}
         {bat.length > 0 && <LineTable title="Batting" lines={bat} kind="bat" />}
         {pit.length > 0 && <LineTable title="Pitching" lines={pit} kind="pit" />}
+        {!failed && <Notes key={d ? 'loaded' : 'loading'} personId={id} notes={d ? (d.notes ?? []) : null} />}
       </DialogContent>
     </Dialog>
   )

@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.383.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Scouting hub: notes',
+        full:  "Members can write notes on any player in the scouting hub. Every member sees them in the player's page, with who wrote each and when. A note's author, or the owner, can delete it. A note written on a Japanese player who is later matched to a hub player moves with the match.",
+      },
+    ],
+  },
+  {
     version: '1.382.0',
     date:    '2026-12-15',
     changes: [
