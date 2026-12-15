@@ -214,6 +214,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   search_finder_picked:      A('Opened a typed stat question on Find', 'Search & sharing'),
   wpbl_share_copied:      A('Copied a share link', 'Search & sharing'),
   wpbl_share_opened:      A('Arrived from a share link', 'Search & sharing'),
+  wpbl_image_shared:      A('Shared a percentiles image', 'Search & sharing'),
 
   wpbl_reading_shown:     I('Reading shown', 'Reading & photos'),
   wpbl_reading_archive:   A('Opened all posts', 'Reading & photos'),

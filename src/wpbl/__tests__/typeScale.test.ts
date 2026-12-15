@@ -113,7 +113,7 @@ describe('the WPBL type scale', () => {
   // Not legacy, and never converting: these draw an IMAGE at a fixed pixel size for html2canvas, so
   // their type must not follow the reader's text or chrome scale, or one result would export at a
   // different size for each reader. Each file's header says the same. Nothing else belongs here.
-  const FIXED_PIXEL_IMAGES = new Set(['src/wpbl/awardShareCard.tsx', 'src/wpbl/AwardsWinnersExport.tsx'])
+  const FIXED_PIXEL_IMAGES = new Set(['src/wpbl/awardShareCard.tsx', 'src/wpbl/AwardsWinnersExport.tsx', 'src/wpbl/player/PercentileShare.tsx'])
 
   it('holds every file off the legacy list to the scale', () => {
     const offenders = sources('src')

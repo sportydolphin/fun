@@ -2,7 +2,7 @@ import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { plateAppearances, fmtRate } from './stats'
-import { scopedLines, regularSeasonLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, type SeasonScope } from './season'
+import { scopedLines, regularSeasonLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, seasonThrough, type SeasonScope } from './season'
 import { COUNT_RANK_MIN_FIELD, type WpblStatRank } from './percentiles'
 import { useEraBasis } from './EraBasisContext'
 import { wpblAccent, wpblColor, wpblSecondary, wpblFullName, outsToIp } from './constants'
@@ -69,6 +69,7 @@ import { useWpblRosterMoves, rosterFact } from './useRosterMoves'
 import { getStoredWpblRosterMoves } from './api'
 import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
 import { shortDate } from '../lib/format'
+import { localIsoDate } from './derive/homePlayers'
 
 
 // Player page: profile, season totals aggregated from box-score lines, where those totals sit
@@ -670,8 +671,20 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // Where each tracked figure stands in the league, and a hitter's season by pitch group: one stored
   // row (wpbl_tracked_seasons), drawn empty while it loads and left out where there is none. Two
   // blocks in two places: the percentiles under the season line, the pitch types with the charts.
+  // For the shared picture: while the season is still being played, the date it runs through, since
+  // a screenshot from May circulates in July (null once it is over, or for a career).
+  const shareThrough = useMemo(() => {
+    if (career || season == null) return null
+    const last = seasonThrough(seasonGames, localIsoDate())
+    return last ? shortDate(last) : null
+  }, [career, season, seasonGames])
   const percentileBlock = (r: Role) => {
     const side = r === 'pitching' ? 'pitching' : 'hitting'
+    // The sample under the percentiles, in the league's ERA basis like every picture that leaves the
+    // site: a 96th percentile from ten innings is not one from sixty.
+    const sample = side === 'pitching'
+      ? [`${outsToIp(pt.outs)} IP`, `${pt.era == null ? '—' : pt.era.toFixed(2)} ERA`]
+      : [`${plateAppearances(bt)} PA`, `${fmtRate(bt.avg)}/${fmtRate(bt.obp)}/${fmtRate(bt.slg)}`]
     const row = trackedRow(side)
     if (row === null || (row !== undefined && row.stats.length === 0)) return null
     // A catcher's pop time and exchange sit in the hitting panel, as Savant's fielding rows do; the
@@ -680,7 +693,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     return (
       <PercentilePanel side={side} catcher={fieldedPositions.includes('c')}
         rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }}
-        credit={season != null && player.name ? { name: player.name, season, postseason: scope === 'postseason' } : undefined} />
+        credit={season != null && player.name ? { name: player.name, season, postseason: scope === 'postseason', teamId: clubId ?? null, teamName: team ? wpblFullName(team) : null, position: posText, sample, through: shareThrough, url: shareUrl } : undefined} />
     )
   }
   const hittingRow = trackedRow('hitting')
