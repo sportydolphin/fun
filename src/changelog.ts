@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.372.0',
+    date:    '2026-12-14',
+    changes: [
+      {
+        short: 'WPBL search: every tracked stat',
+        full:  "The search box answers every TrackMan figure on the Tracked view and the player percentiles: xwOBA, xBA, xSLG and xERA, barrel%, sweet-spot%, chase%, Z-contact%, zone%, xWhiff%, extension, the run values, catch%, pop time and exchange. Ask for leaders (\"xwoba leaders\", \"lowest xera\"), a player (\"Sato extension\") or a team (\"Hunters xwoba\"). \"Against\" or \"pitchers\" asks for the pitching side, and \"lowest\", \"highest\" and \"worst\" pick the end of the list.",
+      },
+    ],
+  },
+  {
     version: '1.371.0',
     date:    '2026-12-14',
     changes: [
