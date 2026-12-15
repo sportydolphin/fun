@@ -1,6 +1,6 @@
 // The prospects table's columns, filters and sort, apart from React so the tests can pin them.
 import {
-  avg, bbPct, era, ip, kPct, obp, pct, rate3, fixed2, slg, whip, ageIn, SOURCE_LABELS,
+  avg, bbPct, era, ip, kPct, obp, pct, rate3, fixed2, slg, whip, ageOf, SOURCE_LABELS,
   type Batting, type Pitching, type ScoutSummary,
 } from './lines'
 import { countryName } from '../intl/countries'
@@ -27,7 +27,7 @@ const COMMON: Column[] = [
   { key: 'country', label: 'Country', value: s => countryName(s.person.country) || null, show: s => countryName(s.person.country) || '—', asc: true, text: true },
   { key: 'sources', label: 'Sources', value: s => s.sources.length, show: s => s.sources.map(x => SOURCE_LABELS[x] ?? x).join(', '), text: true },
   { key: 'years', label: 'Years', value: s => s.last, show: years },
-  { key: 'age', label: 'Age', value: s => ageIn(s.person.birth_date, 2027), show: s => String(ageIn(s.person.birth_date, 2027) ?? '—'), asc: true },
+  { key: 'age', label: 'Age', value: s => ageOf(s.person, 2027), show: s => String(ageOf(s.person, 2027) ?? '—'), asc: true },
 ]
 
 export const HITTER_COLUMNS: Column[] = [

@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.380.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Scouting hub: Asian, Americas, European and Venezuelan events',
+        full:  "The scouting hub adds 16 more WBSC events: the 2023 and 2025 Asian Cups and the 2025 qualifier, the 2022 Americas qualifier, the 2025 Pan American championship and the 2026 qualifying series, the 2022 and 2025 European championships, and Venezuela's league, national championships, national games and youth championship from 2022 to 2026. That is 975 more players, each event a source in the filter. Players already in the hub keep one page with every event, and ages come from each event's roster where the WPBL has none.",
+      },
+    ],
+  },
+  {
     version: '1.379.0',
     date:    '2026-12-15',
     changes: [
