@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Box, Skeleton, Typography, alpha } from '@mui/material'
+import { IosShare } from '@mui/icons-material'
+import { FOCUS_RING, hoverOnly } from '../../ui/interaction'
 import { fmtRate, scaleToBasis, type EraBasis } from '../stats'
 import { useEraBasis } from '../EraBasisContext'
 import { useDark } from '../../ui/useDark'
@@ -8,6 +10,7 @@ import { percentileTone } from './percentileTone'
 import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
 import { InfoDot } from '../../ui/InfoDot'
+import PercentileShareDialog, { preload } from './PercentileShare'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
 import { chromePx } from '../../ui/scale'
 import { TYPE_SCALE } from '../../ui/card'
@@ -47,7 +50,7 @@ export function useTrackedSeason(playerId: string, season: number | null, scope:
   }
 }
 
-const fmtFigure = (def: TrackedStatDef, v: number, basis: EraBasis): string => {
+export const fmtFigure = (def: TrackedStatDef, v: number, basis: EraBasis): string => {
   if (def.percent) return `${(v * 100).toFixed(def.places)}%`
   if (def.eraBasis) return (scaleToBasis(v, basis) ?? v).toFixed(def.places)
   if (def.places === 3) return fmtRate(v)
@@ -61,7 +64,7 @@ const ordinal = (n: number): string => {
   return `${n}${suffix}`
 }
 
-const defFor = (role: TrackedRole, key: string): TrackedStatDef => {
+export const defFor = (role: TrackedRole, key: string): TrackedStatDef => {
   const def = TRACKED_STATS.find(d => d.role === role && d.key === key)
   if (!def) throw new Error(`No tracked stat ${role}:${key}`)
   return def
@@ -119,7 +122,7 @@ function PercentileTrack({ pct, isDark }: { pct: number; isDark: boolean }) {
 }
 
 /** A faded fill: the panel's mark for a stat short of its minimum (the key under the panel says so). */
-const faded = (fill: string, isDark: boolean) => alpha(fill, isDark ? 0.5 : 0.42)
+export const faded = (fill: string, isDark: boolean) => alpha(fill, isDark ? 0.5 : 0.42)
 
 /** A stat short of its minimum: a faded bar, in its color, to where the figure would sit among the
  *  qualified, with no circle and no number, so it never reads as a rank (owner's call, Dec 13, 2026,
@@ -202,8 +205,39 @@ function FadedKey({ isDark }: { isDark: boolean }) {
   )
 }
 
-/** Whose panel and which season, as the panel's footer prints them. */
-export interface PanelCredit { name: string; season: number; postseason: boolean }
+/** Whose panel and which season, as the panel's footer prints them; the team for the shared picture. */
+export interface PanelCredit {
+  name: string; season: number; postseason: boolean
+  /** The team that season was played for (PlayerDetail's `clubId`), and its full name. */
+  teamId: string | null; teamName: string | null
+  /** The page's position line ("Center field / Pitcher"), for the shared picture. */
+  position: string | null
+  /** The season line the percentiles rest on (["24.0 IP", "5.25 ERA"]), the date it runs through
+   *  while the season is being played, and the player's link, all for the shared picture. */
+  sample: readonly string[]; through: string | null; url: string
+}
+
+
+/** The heading's share button: an icon beside the info dot, the same size, so the heading row keeps
+ *  its height and a screenshot of the panel is not dominated by a control. Held invisibly until the
+ *  panel has something to share, so the row does not shift when the stats land. */
+function ShareButton({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
+  // Fetch the sheet's chunk and the capture library on the way to a press, not inside it.
+  const warm = () => preload()
+  return (
+    <Box component="button" type="button" aria-label="Share the percentiles as an image" title="Share as an image"
+      aria-hidden={!shown || undefined} tabIndex={shown ? undefined : -1}
+      onClick={onOpen} onPointerEnter={warm} onFocus={warm} onTouchStart={warm}
+      sx={{
+        visibility: shown ? 'visible' : 'hidden', position: 'relative', border: 'none', bgcolor: 'transparent', p: 0,
+        mr: 1.25, color: 'text.secondary', cursor: 'pointer', display: 'inline-flex', verticalAlign: 'middle', borderRadius: 1,
+        '&::after': { content: '""', position: 'absolute', inset: -10 },
+        ...hoverOnly({ color: 'text.primary' }), ...FOCUS_RING,
+      }}>
+      <IosShare sx={{ fontSize: TYPE_SCALE.heading, display: 'block' }} />
+    </Box>
+  )
+}
 
 /** The credit a screenshot carries: the site's mark, the player, the season, the address. The panel
  *  is the part of the page most often cropped and posted, and a crop of the bars alone said nothing
@@ -253,6 +287,7 @@ export function PercentilePanel({ side, rows, catcher, credit }: {
   })
   const anyFaded = !loading && sections.some(s =>
     (rows[s.role] ?? []).some(st => s.keys.includes(st.key) && st.pct == null))
+  const [sharing, setSharing] = useState(false)
   return (
     // CAPPED ON A DESKTOP: across the full 1,050px column each track was about 700px, a long way
     // for the eye to travel from a label to its circle and on to the figure (Dec 14, 2026).
@@ -260,6 +295,7 @@ export function PercentilePanel({ side, rows, catcher, credit }: {
       <SectionHead title="Percentiles" caption={
         <>
           {anyFaded && <FadedKey isDark={isDark} />}
+          <ShareButton shown={!loading && credit != null} onOpen={() => setSharing(true)} />
           <InfoDot label="About the percentiles"
             text="Percentile among qualified players, red above average, blue below. A faded bar hasn't qualified." />
         </>
@@ -279,6 +315,9 @@ export function PercentilePanel({ side, rows, catcher, credit }: {
         </Box>
       ))}
       <CreditFooter credit={credit} isDark={isDark} />
+      {sharing && credit && (
+        <PercentileShareDialog data={{ sections, rows, credit, isDark }} onClose={() => setSharing(false)} />
+      )}
     </Box>
   )
 }

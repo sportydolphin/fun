@@ -54,7 +54,12 @@ export default [
   // Stats skeleton on first load reserves their row with a real chip, and two changelog entries landed
   // the same day. The chip moved into src/ui/filterChipBase.tsx, away from FilterChip's tooltip, which
   // saved 0.3 kB of that.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '386 kB' },
+  // Raised to 387 kB on Dec 15, 2026 for the percentiles share image (v1.376.0), 0.8 kB over main on
+  // Windows (386.93 against 386.14). None of the image's code is in it: the player chunk now shares the
+  // capture helpers in awardShareCard.tsx with Home, so Rollup splits that module out of Home's chunk
+  // into one of its own, and a chunk costs its glue. Loading the sheet lazily cost 5 kB more on first
+  // load, not less, because it split the shared modules into more chunks still.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '387 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -108,7 +113,10 @@ export default [
   // Raised to 1426 kB on Dec 15, 2026 for pitch types and the pitcher's side in search (v1.373.0,
   // v1.374.0), 650 B over on Windows: searchPitchTypes.ts and api/trackedArsenals.ts, both in the
   // search's lazy chunk, and the arsenal in the tracked-seasons code. First load 385.56 kB of 386.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1426 kB' },
+  // Raised to 1430 kB on Dec 15, 2026 for the percentiles share image (v1.376.0), 3.1 kB over main on
+  // Windows: the share sheet and its card, in the player page's lazy chunk. html2canvas still loads only
+  // when a reader presses Share.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1430 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

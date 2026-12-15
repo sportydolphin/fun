@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.376.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Player percentiles: share as an image',
+        full:  "The share button beside a player's percentiles makes a picture of them, in the reader's light or dark theme: the player's photo, team, position, season line and every percentile, with sportydolphin.fun at the foot. It is 1080 by 1350, the shape Instagram and X show whole. On a phone, Share opens the share sheet with the picture and a link to the player; elsewhere it copies or saves. During a season the picture says the date it runs through.",
+      },
+    ],
+  },
+  {
     version: '1.375.1',
     date:    '2026-12-15',
     changes: [

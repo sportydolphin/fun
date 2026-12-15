@@ -224,6 +224,9 @@ export const EVENTS = {
   // never the crawler fetches that unfurl the card.
   WPBL_SHARE_COPIED:   'wpbl_share_copied',   // copied a short share link, props {kind}
   WPBL_SHARE_OPENED:   'wpbl_share_opened',   // arrived via a short share link, props {kind}
+  // A picture shared from a player page (the percentile panel's Share sheet). `action` is what the
+  // reader did with it: the OS share sheet, a clipboard copy, or a saved file.
+  WPBL_IMAGE_SHARED:   'wpbl_image_shared',   // shared an image, props {kind: percentiles, action: share|copy|save}
   // The MLB section, which until Sep 28, 2026 carried three events (a pick, the pick board, a game
   // opened) and so could not say which of its six tabs or fourteen Home cards anyone used. That
   // is the question the WPBL alignment has to answer before it decides what MLB keeps (see

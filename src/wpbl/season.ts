@@ -247,3 +247,14 @@ export function regularSeasonOver(games: (WpblSeasonGame & Pick<WpblGame, 'statu
   const regular = games.filter(countsInStandings)
   return regular.length > 0 && !regular.some(g => g.status === 'live' || (g.status === 'scheduled' && g.game_date >= today))
 }
+
+/**
+ * The date one season's play runs through while it is still being played (the newest final's
+ * date), or null once nothing is live or scheduled from `today` on. Pass ONE season's games. A
+ * picture of a season in progress carries it, since one made in May is still passed around in July.
+ * The postseason counts as being played: a season's numbers move until its last game.
+ */
+export function seasonThrough(games: Pick<WpblGame, 'status' | 'game_date'>[], today: string): string | null {
+  if (!games.some(g => g.status === 'live' || (g.status === 'scheduled' && g.game_date >= today))) return null
+  return games.filter(g => g.status === 'final').map(g => g.game_date).sort().pop() ?? null
+}
