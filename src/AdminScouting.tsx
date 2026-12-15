@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Button, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 import { TYPE_SCALE } from './ui/card'
 import { rowStripe } from './ui/tableRows'
-import { fetchScoutAccess, saveScoutMember, type ScoutLogRow, type ScoutMember } from './scouting/api'
+import { fetchScoutAccess, saveScoutMatcher, saveScoutMember, type ScoutLogRow, type ScoutMember } from './scouting/api'
 import { deviceOf } from './scouting/device'
 import { InfoDot } from './ui/InfoDot'
 
@@ -58,6 +58,14 @@ export default function AdminScouting() {
       return false
     }
   }
+  const setMatcher = async (e: string, on: boolean) => {
+    try {
+      await saveScoutMatcher(e, on)
+      await load()
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : String(x))
+    }
+  }
   const add = async () => {
     if (await save(email, name, true)) { setEmail(''); setName('') }
   }
@@ -69,11 +77,11 @@ export default function AdminScouting() {
     <Box sx={{ maxWidth: 1180 }}>
       {err && <Typography sx={{ color: 'error.main', fontSize: TYPE_SCALE.body, mb: 1 }}>{err}</Typography>}
 
-      <Heading>Members <InfoDot label="Members" text="A member signs up on the site with this email, or with Google on it, and confirms it. Access ends at their next read when the switch is off." /></Heading>
+      <Heading>Members <InfoDot label="Members" text="A member signs up on the site with this email, or with Google on it, and confirms it. Access ends at their next read when the switch is off. Matcher: answers the Matches questions on /scouting, which join a Japanese player to one the hub already holds. Needs access too." /></Heading>
       <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, overflowX: 'auto', bgcolor: 'background.paper' }}>
         <Box component="table" sx={{ borderCollapse: 'collapse', width: '100%' }}>
           <thead><tr>
-            {['Name', 'Email', 'Account', 'Last read', `Reads (${days}d)`, 'Access'].map(h => <Box key={h} component="th" sx={head}>{h}</Box>)}
+            {['Name', 'Email', 'Account', 'Last read', `Reads (${days}d)`, 'Access', 'Matcher'].map(h => <Box key={h} component="th" sx={head}>{h}</Box>)}
           </tr></thead>
           <tbody>
             {(members ?? []).map((m, i) => (
@@ -87,10 +95,14 @@ export default function AdminScouting() {
                   <Switch size="small" checked={m.active} onChange={e => void save(m.email, m.name, e.target.checked)}
                     slotProps={{ input: { 'aria-label': `${m.active ? 'Remove' : 'Restore'} access for ${m.name}` } }} />
                 </Box>
+                <Box component="td" sx={{ ...cell, py: 0 }}>
+                  <Switch size="small" checked={m.can_match} onChange={e => void setMatcher(m.email, e.target.checked)}
+                    slotProps={{ input: { 'aria-label': `Matcher for ${m.name}` } }} />
+                </Box>
               </Box>
             ))}
             {members && !members.length && (
-              <tr><Box component="td" colSpan={6} sx={{ ...cell, color: 'text.secondary' }}>No members</Box></tr>
+              <tr><Box component="td" colSpan={7} sx={{ ...cell, color: 'text.secondary' }}>No members</Box></tr>
             )}
           </tbody>
         </Box>

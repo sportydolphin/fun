@@ -125,7 +125,10 @@ export default [
   // the changelog entry, nine country names and the hub's age-from-a-year. First load unchanged.
   // Raised to 1440 kB on Dec 15, 2026 for the hub's Japan source (v1.381.0): main already measured
   // 1438.32 kB on Windows, and the branch adds 0.12 kB (the changelog entry and the kanji check below).
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1440 kB' },
+  // Raised to 1442 kB on Dec 15, 2026 for the hub's matcher (v1.382.0), 1.8 kB: the Matches view in
+  // the /scouting chunk and the Matcher switch in /admin's. Imported statically into the page: behind
+  // its own lazy() it cost 0.9 kB of first load, as Rolldown re-split shared MUI helpers into more chunks.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1442 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

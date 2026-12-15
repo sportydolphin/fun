@@ -521,10 +521,11 @@ Tables grouped by domain. The pre-runner **baseline** schema is the legacy
 ([`scripts/migrations/`](scripts/migrations) + `npm run migrate`, see §10). Public reads go
 through **RLS**; service-role actors bypass it to write.
 
-The scouting hub's four tables (`scout_members`, `scout_access_log`, `scout_people`,
-`scout_lines`) have RLS on and **no policies**: the browser reaches them only through the
-`scout_*` definer RPCs, which check membership and log the read, and the owner's two
-`admin_scout_*` RPCs. `scout_people` and `scout_lines` hold the sources other than the WPBL
+The scouting hub's five tables (`scout_members`, `scout_access_log`, `scout_people`,
+`scout_lines`, `scout_matches`) have RLS on and **no policies**: the browser reaches them only
+through the `scout_*` definer RPCs, which check membership (or matcher access, for the matcher's
+two) and log the read, and the owner's three `admin_scout_*` RPCs. `scout_matches` holds the
+questions joining Japan's kanji-named players to romanized hub players, which the readers apply. `scout_people` and `scout_lines` hold the sources other than the WPBL
 (the World Cup, WBSC's Asian, Americas and European events, Venezuela's national events, and
 Japan's Omyutech cups),
 written by `npm run scouting-load` over `SUPABASE_DB_URL`; WPBL lines are

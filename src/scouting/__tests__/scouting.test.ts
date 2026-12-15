@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageIn, battingOf, era, obp, pitchingOf, rate3, slg, summarize, toCsv, type ScoutLine, type ScoutPerson } from '../lines'
+import { ageIn, battingOf, era, lineSummary, obp, pitchingOf, rate3, slg, summarize, toCsv, type ScoutLine, type ScoutPerson } from '../lines'
 import { worldCupRows } from '../worldCupLoad'
 import { filterRows, sortRows, HITTER_COLUMNS, PITCHER_COLUMNS } from '../table'
 import { deviceOf } from '../device'
@@ -67,6 +67,17 @@ describe('summarize', () => {
   })
   it('leaves out a person with no lines at all', () => {
     expect(summarize([person('wbsc:x', 'X')], [])).toEqual([])
+  })
+})
+
+describe('lineSummary', () => {
+  it('sums every line into one batting and one pitching line, and leaves out a side with no time', () => {
+    const lines = [
+      line('a', 2025, 'japan', { pa: 4, ab: 4, h: 2 }),
+      line('a', 2026, 'japan', { pa: 6, ab: 4, h: 1, bb: 2 }, { outs: 7, er: 1 }),
+    ]
+    expect(lineSummary(lines)).toEqual({ bat: '10 PA, .375/.500/.375', pit: '2.1 IP, 3.00 ERA' })
+    expect(lineSummary([line('b', 2026, 'japan', null, { outs: 3, er: 0 })])).toEqual({ bat: null, pit: '1.0 IP, 0.00 ERA' })
   })
 })
 

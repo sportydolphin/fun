@@ -10,14 +10,14 @@ import type { ScoutLine, ScoutPerson } from './lines'
 interface Denied { denied: true; email?: string | null }
 const isDenied = (x: unknown): x is Denied => !!x && typeof x === 'object' && (x as Denied).denied === true
 
-export type Gate = { state: 'member'; name: string; email: string } | { state: 'denied'; email: string | null }
+export type Gate = { state: 'member'; name: string; email: string; canMatch: boolean } | { state: 'denied'; email: string | null }
 
 export async function fetchScoutGate(): Promise<Gate> {
   const { data, error } = await supabase.rpc('scout_whoami')
   if (error) throw error
   if (isDenied(data)) return { state: 'denied', email: data.email ?? null }
-  const d = data as { name: string | null; email: string | null }
-  return { state: 'member', name: d.name ?? '', email: d.email ?? '' }
+  const d = data as { name: string | null; email: string | null; can_match?: boolean }
+  return { state: 'member', name: d.name ?? '', email: d.email ?? '', canMatch: d.can_match === true }
 }
 
 export interface ProspectData { people: ScoutPerson[]; lines: ScoutLine[] }
@@ -45,12 +45,49 @@ export async function noteExport(what: string): Promise<boolean> {
   return data === true
 }
 
+// ── The matcher ─────────────────────────────────────────────────────────────────────────────
+// Members the owner allows answer which Omyutech player, if any, is a player the hub already holds.
+// The readers apply an answer at once (scout_all_lines); nothing is reloaded.
+
+export interface MatchCandidate { omyu_id: string; omyu_name: string; birth_date: string; teams: string[]; same_day: boolean }
+
+export interface MatchQuestion {
+  source: string
+  hub_id: string
+  hub_name: string
+  hub_birth: string | null
+  candidates: MatchCandidate[]
+  /** A candidate's id, "none", or null while open. */
+  answer: string | null
+  answered_by: string | null
+  answered_at: string | null
+}
+
+export interface MatchData { questions: MatchQuestion[]; people: ScoutPerson[]; lines: ScoutLine[] }
+
+export async function fetchMatches(): Promise<MatchData | null> {
+  const { data, error } = await supabase.rpc('scout_match_list')
+  if (error) throw error
+  if (isDenied(data)) return null
+  return data as MatchData
+}
+
+/** An answer, "none", or null to reopen. Resolves to an error to show, or null when saved. */
+export async function answerMatch(source: string, hubId: string, answer: string | null): Promise<string | null> {
+  const { data, error } = await supabase.rpc('scout_match_answer', { p_source: source, p_hub_id: hubId, p_answer: answer })
+  if (error) throw error
+  if (isDenied(data)) return 'No matcher access.'
+  const d = data as { ok?: boolean; error?: string }
+  return d.ok ? null : (d.error ?? 'Could not save.')
+}
+
 // ── The owner's side ────────────────────────────────────────────────────────────────────────
 
 export interface ScoutMember {
   email: string
   name: string
   active: boolean
+  can_match: boolean
   added_at: string
   has_account: boolean
   last_seen: string | null
@@ -78,5 +115,10 @@ export async function fetchScoutAccess(days: number): Promise<{ members: ScoutMe
 
 export async function saveScoutMember(email: string, name: string, active: boolean): Promise<void> {
   const { error } = await supabase.rpc('admin_scout_member_save', { p_email: email, p_name: name, p_active: active })
+  if (error) throw error
+}
+
+export async function saveScoutMatcher(email: string, canMatch: boolean): Promise<void> {
+  const { error } = await supabase.rpc('admin_scout_member_matcher', { p_email: email, p_can_match: canMatch })
   if (error) throw error
 }

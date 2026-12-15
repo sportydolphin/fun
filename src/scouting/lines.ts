@@ -97,6 +97,16 @@ export const rate3 = (x: number | null): string => {
 export const fixed2 = (x: number | null): string => (x === null ? '—' : x.toFixed(2))
 export const pct = (x: number | null): string => (x === null ? '—' : `${(100 * x).toFixed(1)}`)
 
+/** "45 PA, .312/.400/.500" and "20.1 IP, 2.10 ERA" over a person's lines, or null for neither. */
+export function lineSummary(lines: readonly ScoutLine[]): { bat: string | null; pit: string | null } {
+  const b = sumBatting(lines.map(battingOf).filter(x => x !== null))
+  const p = sumPitching(lines.map(pitchingOf).filter(x => x !== null))
+  return {
+    bat: b && b.pa ? `${b.pa} PA, ${rate3(avg(b))}/${rate3(obp(b))}/${rate3(slg(b))}` : null,
+    pit: p && p.outs ? `${ip(p.outs)} IP, ${fixed2(era(p))} ERA` : null,
+  }
+}
+
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   wpbl: 'WPBL',
   wbsc: 'World Cup',
