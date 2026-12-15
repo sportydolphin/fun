@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.377.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Scouting hub for members',
+        full:  "A private page at /scouting with the stats of every player off a 2027 WPBL roster: WPBL 2026 and every Women's Baseball World Cup since 2004, in one table of hitters or pitchers with search, filters, sorting and a CSV export, and a page per player with every line. Members only, and every read is logged.",
+      },
+    ],
+  },
+  {
     version: '1.376.0',
     date:    '2026-12-15',
     changes: [

@@ -24,6 +24,16 @@ export const STRIPE_SX = { bgcolor: 'action.hover' } as const
 export const rowStripe = (i: number) => (i % 2 === 1 ? STRIPE_SX : NO_STRIPE)
 const NO_STRIPE = {} as const
 
+/** The fill for a sticky cell in the row at index `i`. Rows scroll under a sticky cell, so it has
+ *  to be opaque; `action.hover` alone is see-through, so the stripe is laid over the paper instead,
+ *  or the sticky column reads as a separate table beside its rows. */
+export const stickyCellStripe = (i: number) => ({
+  bgcolor: 'background.paper',
+  backgroundImage: i % 2 === 1
+    ? (t: { palette: { action: { hover: string } } }) => `linear-gradient(${t.palette.action.hover}, ${t.palette.action.hover})`
+    : 'none',
+})
+
 const negate = (s: Space): Space =>
   typeof s === 'number' ? -s : Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v ? -v : 0]))
 
