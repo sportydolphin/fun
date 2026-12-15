@@ -26,6 +26,8 @@ export interface ScoutPerson {
   throws: string | null
   position: string | null
   birth_date: string | null
+  /** The year alone, where the source gives no date (WBSC's rosters). */
+  birth_year: number | null
   rostered: boolean
 }
 
@@ -98,6 +100,10 @@ export const pct = (x: number | null): string => (x === null ? '—' : `${(100 *
 export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   wpbl: 'WPBL',
   wbsc: 'World Cup',
+  'wbsc-asia': 'Asia (WBSC)',
+  'wbsc-americas': 'Americas (WBSC)',
+  'wbsc-europe': 'Europe (WBSC)',
+  venezuela: 'Venezuela',
 }
 
 /** What the list shows of one person: every source summed, plus where and when they last played. */
@@ -142,6 +148,12 @@ export function ageIn(birth: string | null, season: number): number | null {
   if (!m) return null
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
   return season - y - (mo > 6 || (mo === 6 && d > 1) ? 1 : 0)
+}
+
+/** Age in `season` from a birth date, or from the year alone (the age reached during that year)
+ *  when that is all the source gives. */
+export function ageOf(p: Pick<ScoutPerson, 'birth_date' | 'birth_year'>, season: number): number | null {
+  return ageIn(p.birth_date, season) ?? (p.birth_year ? season - p.birth_year : null)
 }
 
 /** RFC 4180 CSV: every field quoted, so a name with a comma or a quote survives Excel. */

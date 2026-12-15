@@ -5,7 +5,7 @@ import { filterRows, sortRows, HITTER_COLUMNS, PITCHER_COLUMNS } from '../table'
 import { deviceOf } from '../device'
 
 const person = (id: string, name: string, extra: Partial<ScoutPerson> = {}): ScoutPerson => ({
-  id, name, country: 'CAN', wpbl_player_id: null, bats: null, throws: null, position: null, birth_date: null, rostered: false, ...extra,
+  id, name, country: 'CAN', wpbl_player_id: null, bats: null, throws: null, position: null, birth_date: null, birth_year: null, rostered: false, ...extra,
 })
 const line = (person_id: string, season: number, source: string, batting: ScoutLine['batting'], pitching: ScoutLine['pitching'] = null): ScoutLine => ({
   person_id, source, event_key: `${source}-${season}`, season, event: 'E', team: 'CAN', level: 'National team', batting, pitching, url: null,

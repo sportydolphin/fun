@@ -12,7 +12,7 @@ import { rowStripe, stickyCellStripe } from '../ui/tableRows'
 import { countryName } from '../intl/countries'
 import { fetchProspects, fetchScoutGate, fetchScoutPlayer, noteExport, type Gate, type PlayerData, type ProspectData } from './api'
 import {
-  avg, battingOf, bbPct, era, fixed2, ip, kPct, obp, pct, pitchingOf, rate3, slg, summarize, toCsv, whip, ageIn,
+  avg, battingOf, bbPct, era, fixed2, ip, kPct, obp, pct, pitchingOf, rate3, slg, summarize, toCsv, whip, ageOf,
   SOURCE_LABELS, type ScoutLine,
 } from './lines'
 import { columnsFor, filterRows, sortRows, type Filters, type Role } from './table'
@@ -22,7 +22,7 @@ import { columnsFor, filterRows, sortRows, type Filters, type Role } from './tab
 // read is a definer RPC that checks membership and writes the access log first (api.ts).
 
 const PAGE = 100
-const SINCE = [2004, 2010, 2016, 2018, 2023, 2024, 2026]
+const SINCE = [2004, 2010, 2016, 2018, 2022, 2023, 2024, 2026]
 const MAX_W = 1180
 
 const cellSx = {
@@ -39,7 +39,7 @@ function Title({ sub, info }: { sub?: string; info?: boolean }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, flexWrap: 'wrap', mb: 2 }}>
       <Typography component="h1" sx={{ fontSize: TYPE_SCALE.page, fontWeight: 800 }}>
-        Scouting{info && <> <InfoDot label="Totals" text="Every player off a 2027 WPBL roster. Totals add every line in every source. ERA is per 7 innings for every source." /></>}
+        Scouting{info && <> <InfoDot label="Totals" text="Every player off a 2027 WPBL roster. Totals add every line in every source. ERA is per 7 innings for every source. Age is on June 1, 2027, or the age reached in 2027 when the source gives only a birth year." /></>}
       </Typography>
       {sub && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>{sub}</Typography>}
     </Box>
@@ -155,7 +155,7 @@ function Hub({ member }: { member: { name: string } | null }) {
           <ToggleButton value="pitchers">Pitchers</ToggleButton>
         </ToggleButtonGroup>
         <TextField size="small" label="Search" value={filters.query} onChange={e => set({ query: e.target.value })} sx={{ width: '14rem' }} />
-        <TextField size="small" select label="Source" value={filters.source} onChange={e => set({ source: e.target.value })} sx={{ width: '9rem' }}>
+        <TextField size="small" select label="Source" value={filters.source} onChange={e => set({ source: e.target.value })} sx={{ width: '11rem' }}>
           <MenuItem value="all">All</MenuItem>
           {Object.entries(SOURCE_LABELS).map(([k, v]) => <MenuItem key={k} value={k}>{v}</MenuItem>)}
         </TextField>
@@ -240,7 +240,8 @@ function PlayerDialog({ id, onClose }: { id: string; onClose: () => void }) {
     countryName(person.country),
     person.position,
     person.bats || person.throws ? `B/T ${person.bats ?? '?'}/${person.throws ?? '?'}` : null,
-    ageIn(person.birth_date, 2027) !== null ? `Age ${ageIn(person.birth_date, 2027)} in 2027` : null,
+    ageOf(person, 2027) !== null ? `Age ${ageOf(person, 2027)} in 2027` : null,
+    !person.birth_date && person.birth_year ? `Born ${person.birth_year}` : null,
     person.rostered ? 'On a 2027 roster' : null,
   ].filter(Boolean).join(' · ') : ''
 

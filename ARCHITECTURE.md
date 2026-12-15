@@ -525,7 +525,8 @@ The scouting hub's four tables (`scout_members`, `scout_access_log`, `scout_peop
 `scout_lines`) have RLS on and **no policies**: the browser reaches them only through the
 `scout_*` definer RPCs, which check membership and log the read, and the owner's two
 `admin_scout_*` RPCs. `scout_people` and `scout_lines` hold the sources other than the WPBL
-(the World Cup today), written by `npm run scouting-load` over `SUPABASE_DB_URL`; WPBL lines are
+(the World Cup, WBSC's Asian, Americas and European events, and Venezuela's national events),
+written by `npm run scouting-load` over `SUPABASE_DB_URL`; WPBL lines are
 read from `wpbl_player_seasons` at call time ([`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md)).
 
 `roadmap_items` is the owner's priority list behind `/admin` → Roadmap
