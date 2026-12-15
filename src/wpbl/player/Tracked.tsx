@@ -3,6 +3,7 @@ import { Box, Skeleton, Typography, alpha } from '@mui/material'
 import { fmtRate, scaleToBasis, type EraBasis } from '../stats'
 import { useEraBasis } from '../EraBasisContext'
 import { useDark } from '../../ui/useDark'
+import { NameText } from '../../ui/NameText'
 import { percentileTone } from './percentileTone'
 import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
@@ -187,14 +188,43 @@ function ScaleRow({ label, words, sx }: { label?: ReactNode; words: boolean; sx?
   )
 }
 
-/** The key for the faded bar. Its row is under every panel so the panel's height never depends on
- *  whether a row is short of its minimum (the loading panel cannot know), but it is only SEEN
- *  where a bar is faded: on most players it keyed nothing on screen (Dec 14, 2026). */
-function FadedKey({ isDark, shown }: { isDark: boolean; shown: boolean }) {
+/** The key for the faded bar, beside the info dot on the heading's row, drawn only where a bar is
+ *  faded (on most players it keyed nothing). It had a row of its own under the panel, held open on
+ *  every player so the height never moved, which left a blank band above the credit (Dec 14, 2026).
+ *  The heading row has the room on a phone, so showing it costs no height. Spans throughout: it
+ *  sits inside the caption's paragraph. */
+function FadedKey({ isDark }: { isDark: boolean }) {
   return (
-    <Box aria-hidden={!shown || undefined} sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, visibility: shown ? 'visible' : 'hidden' }}>
-      <Box sx={{ width: '1.4rem', height: 10, borderRadius: 999, bgcolor: faded(percentileTone(75, isDark).fill, isDark), flexShrink: 0 }} />
-      <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>Faded: not qualified</Typography>
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, mr: 1.25, verticalAlign: 'middle' }}>
+      <Box component="span" sx={{ width: '1.4rem', height: 10, borderRadius: 999, bgcolor: faded(percentileTone(75, isDark).fill, isDark), flexShrink: 0 }} />
+      <Box component="span" sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary', whiteSpace: 'nowrap' }}>Faded: not qualified</Box>
+    </Box>
+  )
+}
+
+/** Whose panel and which season, as the panel's footer prints them. */
+export interface PanelCredit { name: string; season: number; postseason: boolean }
+
+/** The credit a screenshot carries: the site's mark, the player, the season, the address. The panel
+ *  is the part of the page most often cropped and posted, and a crop of the bars alone said nothing
+ *  about whose they were or where they came from (Dec 14, 2026). A full-width strip under a rule, its
+ *  ends on the label and figure columns' edges, so it reads as the panel's own footer; right-aligned
+ *  on its own it floated under the last row. Secondary ink, never `opacity`. */
+function CreditFooter({ credit, isDark }: { credit: PanelCredit | undefined; isDark: boolean }) {
+  // The loading page has no credit: the mark and the address draw, the name and year hold their room.
+  const who = credit ? { visibility: 'visible' } : { visibility: 'hidden' }
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.5, pt: 1.25, borderTop: 1, borderColor: 'divider' }}>
+      <Box component="img" src="/logo-mark.png" alt="" width={312} height={168} sx={{
+        height: chromePx(15), width: 'auto', display: 'block', flexShrink: 0, ...(isDark && { filter: 'invert(1)' }),
+      }} />
+      <NameText name={credit?.name ?? 'Player'} component="span" sx={{ ...who, minWidth: 0, fontSize: TYPE_SCALE.meta, fontWeight: 700 }} />
+      <Typography component="span" aria-hidden={!credit || undefined} sx={{ ...who, flexShrink: 0, fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>
+        {credit?.season ?? 2026} WPBL{credit?.postseason ? ' playoffs' : ''}
+      </Typography>
+      <Typography component="span" sx={{ ml: 'auto', pl: 1, flexShrink: 0, fontSize: TYPE_SCALE.caption, fontWeight: 700, color: 'text.secondary' }}>
+        sportydolphin.fun
+      </Typography>
     </Box>
   )
 }
@@ -206,10 +236,12 @@ function FadedKey({ isDark, shown }: { isDark: boolean; shown: boolean }) {
  * reserves the Fielding block while loading; once loaded it shows where the row has a catcher's
  * stats.
  */
-export function PercentilePanel({ side, rows, catcher }: {
+export function PercentilePanel({ side, rows, catcher, credit }: {
   side: 'hitting' | 'pitching'
   rows: Partial<Record<TrackedRole, readonly TrackedStat[] | null>>
   catcher: boolean
+  /** Absent on the loading page, which reserves the footer's row with a blank one. */
+  credit?: PanelCredit
 }) {
   const isDark = useDark()
   const { basis } = useEraBasis()
@@ -226,25 +258,27 @@ export function PercentilePanel({ side, rows, catcher }: {
     // for the eye to travel from a label to its circle and on to the figure (Dec 14, 2026).
     <Box sx={{ mt: BLOCK_GAP, maxWidth: chromePx(PANEL_MAX_W) }}>
       <SectionHead title="Percentiles" caption={
-        <InfoDot label="About the percentiles"
-          text="Percentile among qualified players, red above average, blue below. A faded bar hasn't qualified." />
+        <>
+          {anyFaded && <FadedKey isDark={isDark} />}
+          <InfoDot label="About the percentiles"
+            text="Percentile among qualified players, red above average, blue below. A faded bar hasn't qualified." />
+        </>
       } />
       {/* The scale's words sit on the first group's title row, over the tracks they label. On a
-          row of their own above "Value" they floated between the heading and the group. */}
-      {sections.length === 1 && <ScaleRow words sx={{ mt: 0.5 }} />}
+          row of their own above "Value" they floated between the heading and the group. Every
+          panel titles its groups, one group or three: the pitcher's, a single group, once said
+          "Pitching" nowhere, which a cropped screenshot needs (Dec 14, 2026). */}
       {sections.map((s, i) => (
         <Box key={s.title}>
-          {sections.length > 1 && (
-            <ScaleRow words={i === 0} sx={{ mt: 1, mb: 0.25, pb: 0.25, borderBottom: 1, borderColor: 'divider' }}
-              label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>{s.title}</Typography>} />
-          )}
+          <ScaleRow words={i === 0} sx={{ mt: 1, mb: 0.25, pb: 0.25, borderBottom: 1, borderColor: 'divider' }}
+            label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>{s.title}</Typography>} />
           {s.keys.map(key => (
             <PanelLine key={key} def={defFor(s.role, key)} isDark={isDark} basis={basis} loading={rows[s.role] == null && loading}
               stat={rows[s.role]?.find(st => st.key === key) ?? null} />
           ))}
         </Box>
       ))}
-      <FadedKey isDark={isDark} shown={anyFaded} />
+      <CreditFooter credit={credit} isDark={isDark} />
     </Box>
   )
 }
