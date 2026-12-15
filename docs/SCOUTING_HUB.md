@@ -15,14 +15,14 @@ owner lets in. Private and non-commercial; World Cup data is cleared for use her
   The switch does nothing for someone whose access is off.
 - **The route is not the lock.** It is noindex, disallowed in robots.txt, not in the sitemap and
   not in `src/lib/edgeTables.ts`, but all of that only keeps it out of sight. The lock is in the
-  database: the five tables have RLS on and no policies, and every read is a `security definer`
+  database: the six tables have RLS on and no policies, and every read is a `security definer`
   RPC that checks `is_scout()`.
 
 ## The access log
 
 Every scouting RPC calls `scout_log(view, subject)` before it answers, allowed or not, so the log
 holds every read of every page and every refusal. A row is the time, the account (if any), the
-view (`open`, `list`, `player`, `export`, and the matcher's `matches` and `match`), what was read, and the IP, country and user agent
+view (`open`, `list`, `player`, `export`, `note`, `note-delete`, and the matcher's `matches` and `match`), what was read, and the IP, country and user agent
 from Cloudflare's request headers.
 
 - A refusal returns `{"denied": true}` rather than raising, because an error would roll back the
@@ -120,6 +120,29 @@ questions open, 6 with a same-birthday WPBL candidate); 104 Omyutech disagreemen
 - The table has a `source` column so other sources' joins (the WBSC events' looser-rule joins in
   `review.json`) can become questions later.
 
+## Notes
+
+Members write notes on a player in the player dialog; every member sees every note, with its
+author and time (`scout_notes`).
+
+- **Same lock as the rest.** `scout_player` returns the notes with the lines; `scout_note_add` and
+  `scout_note_delete` write. All three log first (`player`, `note`, `note-delete`) and answer a
+  refusal with `{"denied": true}`; a bad note (empty, over 2,000 characters, on a player the hub
+  no longer shows) comes back as `{"error": ...}`. Both writes answer with the player's notes as
+  they now stand, so the dialog also picks up what others wrote meanwhile.
+- **No editing; delete is soft.** Only the author or the owner deletes, and the row stays with
+  `deleted_at` and `deleted_by`, so the owner can see what was removed and by whom.
+- **A note keeps the id it was written on, and follows matches at read time.** A note on an
+  Omyutech player who is later matched shows on the hub person they were matched to (marked "On
+  <kanji name>"), and goes back with an Undo, the same way their lines do (`scout_notes_of`).
+  Rewriting `person_id` on a match would lose where the note came from, so an Undo could not
+  send it back. A note cannot be written on a player the list no longer shows.
+- **A reload that loses a note's player stops.** The loader rekeys or drops people (a new join, an
+  importer dropping someone), and a note on a gone id would vanish with nobody told. So
+  `npm run scouting-load` refuses, listing the notes; move each with `update scout_notes set
+  person_id = ...`, or pass `--allow-orphan-notes` to load anyway (the notes stay stored and
+  return if the id does).
+
 ## Adding a source
 
 1. Write a pure transform in `src/scouting/` that turns the source's files into `scout_people` and
@@ -127,5 +150,3 @@ questions open, 6 with a same-birthday WPBL candidate); 104 Omyutech disagreemen
 2. Add it to `scripts/load-scouting.ts` and to `SOURCE_LABELS` in `src/scouting/lines.ts`.
 3. Batting keys the summaries read: `g pa ab h doubles triples hr bb hbp sf sh so sb cs r rbi`.
    Pitching: `g gs outs h r er bb hbp so hr bf`. Anything else is kept but not summed.
-
-Next: shared notes.

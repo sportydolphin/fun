@@ -29,7 +29,18 @@ export async function fetchProspects(includeRostered: boolean): Promise<Prospect
   return data as ProspectData
 }
 
-export interface PlayerData { person: ScoutPerson | null; lines: ScoutLine[] }
+/** A member's note on a player, shared with every member. `written_on` is the name it was written
+ *  under when that was a player since matched to this one (the note follows the match). */
+export interface ScoutNote {
+  id: number
+  body: string
+  author: string
+  created_at: string
+  can_delete: boolean
+  written_on: string | null
+}
+
+export interface PlayerData { person: ScoutPerson | null; lines: ScoutLine[]; notes?: ScoutNote[] }
 
 export async function fetchScoutPlayer(id: string): Promise<PlayerData | null> {
   const { data, error } = await supabase.rpc('scout_player', { p_id: id })
@@ -43,6 +54,27 @@ export async function noteExport(what: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('scout_note_export', { p_what: what })
   if (error) throw error
   return data === true
+}
+
+/** A write's answer: the player's notes as they now stand, or an error to show. */
+export type NotesResult = { notes: ScoutNote[] } | { error: string }
+
+function notesResult(data: unknown): NotesResult {
+  if (isDenied(data)) return { error: 'No access.' }
+  const d = data as { ok?: boolean; error?: string; notes?: ScoutNote[] }
+  return d.ok ? { notes: d.notes ?? [] } : { error: d.error ?? 'Could not save.' }
+}
+
+export async function addNote(personId: string, body: string): Promise<NotesResult> {
+  const { data, error } = await supabase.rpc('scout_note_add', { p_person_id: personId, p_body: body })
+  if (error) throw error
+  return notesResult(data)
+}
+
+export async function deleteNote(id: number, personId: string): Promise<NotesResult> {
+  const { data, error } = await supabase.rpc('scout_note_delete', { p_id: id, p_person_id: personId })
+  if (error) throw error
+  return notesResult(data)
 }
 
 // ── The matcher ─────────────────────────────────────────────────────────────────────────────
