@@ -69,7 +69,6 @@ import { useWpblRosterMoves, rosterFact } from './useRosterMoves'
 import { getStoredWpblRosterMoves } from './api'
 import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
 import { shortDate } from '../lib/format'
-import { localIsoDate } from './derive/homePlayers'
 
 
 // Player page: profile, season totals aggregated from box-score lines, where those totals sit
@@ -675,7 +674,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // a screenshot from May circulates in July (null once it is over, or for a career).
   const shareThrough = useMemo(() => {
     if (career || season == null) return null
-    const last = seasonThrough(seasonGames, localIsoDate())
+    // The reader's own calendar day, written out rather than imported from derive/homePlayers, which
+    // would put that module in the player chunk's shared code for one line.
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const last = seasonThrough(seasonGames, today)
     return last ? shortDate(last) : null
   }, [career, season, seasonGames])
   const percentileBlock = (r: Role) => {

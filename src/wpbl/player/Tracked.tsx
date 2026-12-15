@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Box, Skeleton, Typography, alpha } from '@mui/material'
 import { IosShare } from '@mui/icons-material'
 import { FOCUS_RING, hoverOnly } from '../../ui/interaction'
@@ -10,6 +10,7 @@ import { percentileTone } from './percentileTone'
 import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
 import { InfoDot } from '../../ui/InfoDot'
+import PercentileShareDialog, { preload } from './PercentileShare'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
 import { chromePx } from '../../ui/scale'
 import { TYPE_SCALE } from '../../ui/card'
@@ -216,16 +217,13 @@ export interface PanelCredit {
   sample: readonly string[]; through: string | null; url: string
 }
 
-// The share sheet and its card are a chunk of their own: html2canvas alone is about 48 KB gzipped,
-// and almost nobody who opens a player presses Share.
-const PercentileShareDialog = lazy(() => import('./PercentileShare'))
 
 /** The heading's share button: an icon beside the info dot, the same size, so the heading row keeps
  *  its height and a screenshot of the panel is not dominated by a control. Held invisibly until the
  *  panel has something to share, so the row does not shift when the stats land. */
 function ShareButton({ shown, onOpen }: { shown: boolean; onOpen: () => void }) {
   // Fetch the sheet's chunk and the capture library on the way to a press, not inside it.
-  const warm = () => { void import('./PercentileShare').then(m => m.preload()).catch(() => {}) }
+  const warm = () => preload()
   return (
     <Box component="button" type="button" aria-label="Share the percentiles as an image" title="Share as an image"
       aria-hidden={!shown || undefined} tabIndex={shown ? undefined : -1}
@@ -318,9 +316,7 @@ export function PercentilePanel({ side, rows, catcher, credit }: {
       ))}
       <CreditFooter credit={credit} isDark={isDark} />
       {sharing && credit && (
-        <Suspense fallback={null}>
-          <PercentileShareDialog data={{ sections, rows, credit, isDark }} onClose={() => setSharing(false)} />
-        </Suspense>
+        <PercentileShareDialog data={{ sections, rows, credit, isDark }} onClose={() => setSharing(false)} />
       )}
     </Box>
   )
