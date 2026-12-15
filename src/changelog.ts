@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.379.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Fastball labels checked against each pitcher\'s own pitches',
+        full:  "A pitch TrackMan called a fastball that came in 3+ mph under the pitcher's usual fastball and moved more like one of that pitcher's own changeups, sliders or curveballs now counts as an unknown pitch. This catches changeups that break arm side like a sinker, which the glove-side test missed.",
+      },
+    ],
+  },
+  {
     version: '1.378.0',
     date:    '2026-12-15',
     changes: [
