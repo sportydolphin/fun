@@ -15,6 +15,12 @@
 //            `wpbl_tracked_balls`, where the tracked-seasons job tied each ball to its play
 //            (wpbl_pitch_links) and its batter's team to the box-score line: the season's top few by
 //            an index, never every pitch. "Longest ball" still means any fair ball.
+//   ALLOWED  "hardest-hit ball off Sato", "longest home run allowed by the Hunters", "hardest-hit
+//            home run": the same stored balls, which carry the pitcher and the team in the field since
+//            Dec 15, 2026, so the pitcher's side reads a few rows by an index too. The board's lists
+//            name no pitcher. A pitch has no "allowed" side, so "fastest pitch to Kladko" is not one.
+//   LEADERS  "max exit velocity leaders", "max velo leaders": one row a player, from the stored
+//            season's max, where the record would list one hitter's three hardest balls.
 //   SEASONS  a player's or a team's season, from `wpbl_tracked_seasons`, ranked by the board's own
 //            gates, so a row names what the Tracked view's first row shows. Shown only while current.
 //            Every stored figure a reader can see answers ("xwOBA leaders", "Whitmore barrel rate",
@@ -29,7 +35,7 @@
 // REGULAR SEASON unless the question names the playoffs, the rule every record here follows.
 
 import { fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblTrackedBoard, fetchWpblTrackingBoard } from './api'
-import { fetchWpblLongestHomeRuns } from './api/trackedBalls'
+import { fetchWpblTopBalls, type BallOwners } from './api/trackedBalls'
 import { aggregateTracking, type BattedBall, type PitchHit } from './tracking'
 import { currentSeason, inSeason, type SeasonScope } from './season'
 import { STATS_PATH } from './stats/address'
@@ -45,12 +51,12 @@ import { ERA_BASIS_CANONICAL, fmtRate, scaleToBasis, type EraBasis } from './sta
 import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedStat, type TrackedStatDef } from './derive/trackedSeasonRow'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 
-type RecordStat = 'pitch' | 'exit' | 'distance' | 'homeRun'
+type RecordStat = 'pitch' | 'exit' | 'distance' | 'homeRun' | 'homeRunExit'
 /** Which end of a season figure a question asks for: the good end unless it names one. */
 export type Order = 'best' | 'worst' | 'high' | 'low'
 
 export type TrackingAsk =
-  | { kind: 'record'; stat: RecordStat; teamId?: string; season: number | null; who?: string; post: boolean }
+  | { kind: 'record'; stat: RecordStat; teamId?: string; season: number | null; who?: string; post: boolean; allowed?: true }
   | { kind: 'average'; stat: string; teams: boolean; order: Order; teamId?: string; season: number | null; who?: string; post: boolean }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]s?(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
@@ -97,6 +103,10 @@ const SEASON: readonly SeasonDef[] = [
   { id: 'catchPct', stored: 'catchPct', side: 'fielding', col: 'catchPct', words: W(String.raw`(?:outfield\s+)?catch${RATE}`) },
   { id: 'pop', stored: 'pop', side: 'fielding', col: 'pop', words: W(String.raw`pop[\s-]?times?`) },
   { id: 'exchange', stored: 'exchange', side: 'fielding', col: 'exchange', words: W(String.raw`exchange(?:\s+times?)?`) },
+  // One per player, so no words of their own: a record question that asks for leaders becomes these
+  // ("max exit velocity leaders"), since three balls can be one hitter's.
+  { id: 'maxExit', stored: 'maxExit', side: 'hitting', col: 'maxEv', words: /(?!)/ },
+  { id: 'maxVelo', stored: 'maxVelo', side: 'pitching', col: 'maxVelo', words: /(?!)/ },
 ]
 const SEASON_BY_ID = new Map(SEASON.map(d => [d.id, d]))
 /** The stored stat's definition: its label, its good end, how it prints and whether it ranks. */
@@ -114,6 +124,9 @@ const ORDER: { re: RegExp; order: Order }[] = [
 const WORDS: { re: RegExp; ask: { kind: 'record'; stat: RecordStat } | { kind: 'average'; stat: string } }[] = [
   { re: new RegExp(String.raw`(?<![a-z])(?:(?:fastest|hardest|quickest)\s+(?:pitch(?:es)?|throws?)|(?:max(?:imum)?|top|highest|fastest)\s+(?:pitch\s+)?(?:${VELO}|speeds?)|pitch\s+speed\s+records?)(?![a-z])`),
     ask: { kind: 'record', stat: 'pitch' } },
+  // Before the hardest-hit ball, whose words it starts with.
+  { re: new RegExp(String.raw`(?<![a-z])(?:hardest[\s-]+hit\s+(?:home[\s-]*runs?|homers?|hrs?)|(?:max(?:imum)?|top|highest|fastest)\s+exit\s+(?:${VELO}|speeds?)\s+(?:on\s+an?\s+)?(?:home[\s-]*runs?|homers?|hrs?))(?![a-z])`),
+    ask: { kind: 'record', stat: 'homeRunExit' } },
   { re: new RegExp(String.raw`(?<![a-z])(?:hardest[\s-]+hit(?:\s+balls?)?|hardest\s+(?:hits?|balls?)|(?:max(?:imum)?|top|highest|fastest)\s+exit\s+(?:${VELO}|speeds?)|max\s+ev)(?![a-z])`),
     ask: { kind: 'record', stat: 'exit' } },
   // Before the longest ball: "longest home run" is a home run, not any ball.
@@ -131,6 +144,10 @@ const POST = /(?<![a-z])(?:playoffs?|postseason|post[\s-]season)(?![a-z])/
 const TEAMS = /(?<![a-z])teams?(?![a-z])/
 /** A run of games ("longest home run streak") is Find's, whatever record words it shares. */
 const STREAK = /(?<![a-z])streaks?(?![a-z])/
+/** A ball from the pitcher's side: "hardest-hit ball off Sato", "longest home run allowed by the Hunters". */
+const ALLOWED = /(?<![a-z])(?:off(?:\s+of)?|allowed(?:\s+by)?|against|given\s+up(?:\s+by)?|surrendered(?:\s+by)?|served\s+up(?:\s+by)?)(?![a-z])/
+/** A record asked as a list of players: one row each, from the stored season's max. */
+const LEADERS = /(?<![a-z])(?:leaders?|leaderboards?)(?![a-z])/
 
 /** The pitcher's twin of a stat both sides have, when the words put it on the pitcher. */
 const sideOf = (id: string, t: string) => {
@@ -147,14 +164,22 @@ export function parseTrackingAsk(text: string): TrackingAsk | null {
     if (!re.test(t)) continue
     const post = POST.test(t)
     const teams = ask.kind === 'average' && TEAMS.test(t)
-    const owners = takeOwners(t.replace(re, ' ').replace(POST, ' ').replace(TEAMS, ' '), WPBL_FINDER_CLUBS)
+    // A pitch has no pitcher's side to ask from, so only a ball reads "off" or "allowed".
+    const allowed = ask.kind === 'record' && ask.stat !== 'pitch' && ALLOWED.test(t)
+    const rest = t.replace(re, ' ').replace(POST, ' ').replace(TEAMS, ' ')
+    const owners = takeOwners(allowed ? rest.replace(ALLOWED, ' ') : rest, WPBL_FINDER_CLUBS)
     if (!owners || owners.oppId) return null
     const words = owners.words.filter(w => !FILLER.test(w))
     // A name beside a team is two subjects; "Hunters" alone or a name alone is one.
     if (words.length && owners.teamId) return null
     const who = words.length ? words.join(' ') : undefined
     const base = { ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season, ...(who ? { who } : {}), post }
-    if (ask.kind === 'record') return { kind: 'record', stat: ask.stat, ...base }
+    if (ask.kind === 'record') {
+      if (!allowed && !who && !owners.teamId && LEADERS.test(t) && (ask.stat === 'pitch' || ask.stat === 'exit')) {
+        return { kind: 'average', stat: ask.stat === 'pitch' ? 'maxVelo' : 'maxExit', teams: false, order: 'best', ...base }
+      }
+      return { kind: 'record', stat: ask.stat, ...base, ...(allowed ? { allowed: true as const } : {}) }
+    }
     const order = ORDER.find(o => o.re.test(t))?.order ?? 'best'
     return { kind: 'average', stat: sideOf(ask.stat, t), teams, order, ...base }
   }
@@ -172,6 +197,7 @@ const RECORD_LABEL: Record<RecordStat, { one: string; many: string }> = {
   exit: { one: 'Hardest-hit ball', many: 'Hardest-hit balls' },
   distance: { one: 'Longest ball', many: 'Longest balls' },
   homeRun: { one: 'Longest home run', many: 'Longest home runs' },
+  homeRunExit: { one: 'Hardest-hit home run', many: 'Hardest-hit home runs' },
 }
 
 /** The answer groups for `text`, or none. Reads nothing for text that is not one of these. */
@@ -187,7 +213,9 @@ export async function wpblTrackingAnswers(text: string, ctx: TrackingContext): P
     ? await recordRows(ask, season, scope, who, ctx)
     : await averageRows(ask, season, scope, who, ctx)
   if (!rows.length) return []
-  const label = ask.kind === 'record' ? RECORD_LABEL[ask.stat][rows.length === 1 ? 'one' : 'many'] : defOf(SEASON_BY_ID.get(ask.stat)!).label
+  const label = ask.kind === 'record'
+    ? `${RECORD_LABEL[ask.stat][rows.length === 1 ? 'one' : 'many']}${ask.allowed ? ' allowed' : ''}`
+    : defOf(SEASON_BY_ID.get(ask.stat)!).label
   return [{ label, icon: 'tracked', rows, whole: true }]
 }
 
@@ -196,7 +224,9 @@ const speed = (mph: number, u: UnitSystem) => `${fmtSpeed(mph, u)} ${speedUnit(u
 async function recordRows(
   ask: Extract<TrackingAsk, { kind: 'record' }>, season: number, scope: SeasonScope, who: WpblPlayer[] | null, ctx: TrackingContext,
 ): Promise<PlayAnswer[]> {
-  if (ask.stat === 'homeRun') return homeRunRows(ask, season, who, ctx)
+  // From the stored balls: home runs (the board's lists carry no result) and anything asked from the
+  // pitcher's side (the lists carry no pitcher).
+  if (ask.stat === 'homeRun' || ask.stat === 'homeRunExit' || ask.allowed) return ballRows(ask, season, who, ctx)
   const [track, lines, players] = await Promise.all([fetchWpblTrackingBoard(season), fetchWpblAllLines(), fetchWpblAllPlayers()])
   const cut = <T extends { game_id: string }>(r: T[]) => inSeason(r, ctx.games, season)
   const board = aggregateTracking(
@@ -303,22 +333,32 @@ async function averageRows(
       href: want.col ? board('players') : wpblPlayerPath(p, ctx.players), open: noop }))
 }
 
-/** The season's longest home runs, from the stored balls: the team is the box-score line's for that
- *  game, and a player's are found by their id on the play. Empty while the stored rows are not current. */
-async function homeRunRows(
+/** A season's top stored balls: the longest or the hardest-hit, home runs only when asked, for a
+ *  batter or a team at the plate or, with `allowed`, a pitcher or a team in the field. Empty while the
+ *  stored rows are not current. */
+async function ballRows(
   ask: Extract<TrackingAsk, { kind: 'record' }>, season: number, who: WpblPlayer[] | null, ctx: TrackingContext,
 ): Promise<PlayAnswer[]> {
-  const balls = await fetchWpblLongestHomeRuns(season, ask.post,
-    { ...(ask.teamId ? { teamId: ask.teamId } : {}), ...(who ? { batterIds: who.map(p => p.id) } : {}) }, who ? 1 : 3)
+  const by = ask.stat === 'exit' || ask.stat === 'homeRunExit' ? 'exit' : 'distance'
+  const ids = who?.map(p => p.id)
+  const owners: BallOwners = ask.allowed
+    ? { ...(ask.teamId ? { pitchingTeamId: ask.teamId } : {}), ...(ids ? { pitcherIds: ids } : {}) }
+    : { ...(ask.teamId ? { teamId: ask.teamId } : {}), ...(ids ? { batterIds: ids } : {}) }
+  const balls = await fetchWpblTopBalls(season, ask.post, by, { ...owners, homeRuns: ask.stat === 'homeRun' || ask.stat === 'homeRunExit' },
+    who && !ask.allowed ? 1 : 3)
   const gameById = new Map(ctx.games.map(g => [g.id, g]))
   const byId = new Map(ctx.players.map(p => [p.id, p]))
   return balls.map((b, i): PlayAnswer => {
     const g = gameById.get(b.game_id)
+    const v = by === 'exit' ? speed(b.exit ?? 0, ctx.units) : `${fmtDistance(b.distance ?? 0, ctx.units)} ${distanceUnit(ctx.units)}`
+    // Off a named pitcher the batter is the news; asked league-wide, both names.
+    const pitcher = ask.allowed && !who && b.pitcher_id ? byId.get(b.pitcher_id)?.name : null
+    const batter = b.batter_id ? byId.get(b.batter_id)?.name : null
     return {
-      key: `tracking-homeRun-${b.game_id}-${b.play_sequence}-${i}`,
-      title: `${fmtDistance(b.distance ?? 0, ctx.units)} ${distanceUnit(ctx.units)}`,
-      detail: [b.batter_id ? byId.get(b.batter_id)?.name : null, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
-      // To the play itself: a home run is one at-bat, and the log opens on it.
+      key: `tracking-${ask.stat}-${b.game_id}-${b.play_sequence}-${i}`,
+      title: v,
+      detail: [batter && pitcher ? `${batter} off ${pitcher}` : batter, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
+      // To the play itself: one ball is one at-bat, and the log opens on it.
       href: g ? `${wpblGamePath(g, ctx.teams, ctx.games)}#play-${b.play_sequence}` : `${STATS_PATH}?board=tracked`,
       open: noop,
     }
