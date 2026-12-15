@@ -132,6 +132,7 @@ first when you are working on what the line describes, even from somewhere else 
 - TrackMan's `/activity` needs `WPBL_API_KEY` (Dec 2026); a missing or refused key fails the run (`summary.errors`), and `npm run rehearse` reports it.
 - A final is read-only to the ingest while the league keeps editing it; `check-wpbl-drift.mjs` closes that.
 - Unnamed TrackMan pitches are named by `wpbl_tracking_fills` through a trigger on `raw`; never write names into `raw` directly.
+- A pitch's `pitch_type` may be a movement fix (`wpbl_pitch_type_fixes`, a trigger on `raw`); TrackMan's own label is `raw.pitch_type_feed`.
 - A TrackMan pitch's play is `wpbl_pitch_links` (by alignment), never its `play_id` or a count from the at-bat's start; on a `conflict` the scorer's letter wins.
 
 [`src/CLAUDE.md`](src/CLAUDE.md), UI in both sections:

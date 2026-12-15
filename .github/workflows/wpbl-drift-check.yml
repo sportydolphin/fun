@@ -63,6 +63,14 @@ jobs:
           WPBL_API_KEY: ${{ secrets.WPBL_API_KEY }}
         run: node scripts/check-wpbl-drift.mjs --repair
 
+      # After the repair: new or re-read pitches move each pitcher's medians, so the movement rule
+      # for fastball labels is run again. Rows are rewritten only when a fix changed.
+      - name: Check TrackMan's fastball labels against movement
+        if: always()
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/fix-wpbl-pitch-types.mjs
+
       # After the repair, which is what brings in late tracking and re-reads edited finals. Each
       # game's links are rewritten only when they changed, so a quiet night writes nothing.
       - name: Tie tracked pitches to the play log
