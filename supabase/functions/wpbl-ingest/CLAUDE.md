@@ -127,6 +127,16 @@ What the league feed does that it never says, and what the ingest does about it.
   way: the next re-ingest erases them. Fills only take keys the feed left empty, and the rows list
   them in `raw.filled_keys`, with `raw.filled_from` saying how.
 
+- **A TrackMan pitch's type can be ours, not the feed's.** Its "Fastball" label is wrong often
+  enough to move a pitcher's fastball velocity by a mile an hour: 28 of Jacqui Reynolds' 2026
+  "fastballs" broke glove side at slider speed. `wpbl_pitch_type_fixes` holds a movement
+  rule's answer (migration 20261215150628 has the rule and its checks), and a second BEFORE trigger,
+  `wpbl_tracking_pitch_type_raw`, lays it into `raw.pitch_type`, keeping the feed's word in
+  `raw.pitch_type_feed`. The generated `pitch_type` is therefore the fixed one everywhere; read
+  `pitch_type_feed` when you need TrackMan's own label. A fix applies only while the feed still says
+  what it was made from, so a league relabel wins. `npm run fix-pitch-types` reruns the rule, nightly
+  after the drift check; never edit `raw.pitch_type` by hand.
+
 - **A TrackMan pitch's place in the play log is `wpbl_pitch_links`, and nothing simpler.** Its
   `play_id` is one per pitch and names no play of ours, and counting pitches from the start of an
   at-bat goes wrong at the first gap: in 2026, 11% of (half-inning, batter) groups hold a different

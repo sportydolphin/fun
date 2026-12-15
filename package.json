@@ -44,6 +44,7 @@
     "fill-play-gaps": "node --env-file=.env scripts/fill-wpbl-play-gaps.mjs",
     "fill-tracking": "node --env-file=.env scripts/fill-wpbl-tracking-gaps.mjs",
     "link-pitches": "node --env-file=.env scripts/link-wpbl-pitches.mjs",
+    "fix-pitch-types": "node --env-file=.env scripts/fix-wpbl-pitch-types.mjs",
     "archive": "node scripts/run-ts.mjs --env scripts/export-wpbl-archive.ts",
     "freeze-mlb-lines": "node --env-file=.env scripts/freeze-mlb-lines.mjs",
     "rehearse": "node scripts/run-ts.mjs --env scripts/rehearse-wpbl-feed.ts",

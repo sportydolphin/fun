@@ -17,6 +17,8 @@ export const PANEL_SECTIONS: Record<'hitting' | 'pitching', readonly PanelSectio
     { title: 'Fielding', role: 'fielding', keys: ['pop', 'exchange'] },
   ],
   pitching: [
-    { title: 'Pitching', role: 'pitching', keys: ['xera', 'xwoba', 'xba', 'fbVelo', 'spin', 'extension', 'zone', 'chase', 'whiff', 'xWhiff', 'kPct', 'bbPct'] },
+    // Max velocity beside the fastball's average: the fastest pitch of any type, so it needs no
+    // pitch label, and a pitcher whose fastballs TrackMan partly misnamed still shows their top speed.
+    { title: 'Pitching', role: 'pitching', keys: ['xera', 'xwoba', 'xba', 'fbVelo', 'maxVelo', 'spin', 'extension', 'zone', 'chase', 'whiff', 'xWhiff', 'kPct', 'bbPct'] },
   ],
 }

@@ -26,6 +26,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.378.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Max velocity on player percentiles',
+        full:  "A pitcher's percentile panel now ranks max velocity beside fastball velocity.",
+      },
+      {
+        short: 'Fastball labels checked against movement',
+        full:  'A pitch TrackMan called a fastball that broke well to the glove side, 2+ mph under the pitcher\'s usual fastball, now counts as an unknown pitch, and an unlabeled pitch at the fastball\'s speed and movement counts as a fastball. Fastball velocity, pitch mix and every fastball figure use the checked labels.',
+      },
+    ],
+  },
+  {
     version: '1.377.0',
     date:    '2026-12-15',
     changes: [
