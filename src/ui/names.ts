@@ -37,6 +37,10 @@ export function nameStages(name: string): string[] {
   const full = (name ?? '').trim()
   const parts = full.split(/\s+/).filter(Boolean)
   if (parts.length < 2) return [full]   // nothing to abbreviate ("Ichiro")
+  // A name written in Chinese characters or kana puts the family name first, so "F. Last" would
+  // keep the given name and drop the one a reader knows (the scouting hub's Japanese players), and
+  // such a name is a few characters wide anyway.
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(full)) return [full]
   const initial = `${parts[0][0]}.`
   const withRest = `${initial} ${parts.slice(1).join(' ')}`
   const surnameOnly = `${initial} ${surnameOf(parts)}`

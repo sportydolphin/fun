@@ -35,9 +35,11 @@ from Cloudflare's request headers.
 | WPBL | `wpbl_player_seasons` | Read at call time; regular season and postseason are separate lines |
 | World Cup | `scout_lines` (`source = 'wbsc'`) | `npm run scouting-load -- --wbsc <archive/wbsc>`, from the files `npm run wbsc` writes |
 | WBSC regions, Venezuela | `scout_lines` (`wbsc-asia`, `wbsc-americas`, `wbsc-europe`, `venezuela`) | `npm run scouting-load -- --source wbsc-events`: fetches 16 events into `.wbsc-cache/scouting/` (`WBSC_EVENTS` in `src/scouting/wbscEvents.ts`) |
+| Japan | `scout_lines` (`japan`) | `npm run scouting-load -- --source japan`: fetches five Omyutech cups into `.omyu-cache/` (`JAPAN_CUPS` in `src/scouting/omyutech.ts`) |
 
 - People are keyed `wpbl:<uuid>` for anyone the WPBL knows, so their league and World Cup lines
-  hang from one person, and `wbsc:<slug>` for everyone else.
+  hang from one person, `wbsc:<slug>` for WBSC's other players and `omyu:<birthday>-<kanji>` for
+  Japan's.
 - "Off a roster" is the latest 2027 `wpbl_roster_moves` row per player not being `released`
   (`scout_rostered_2027()`). The page can show rostered players too, for comparison.
 - The list sends only each line's top-level numbers (`scout_numbers`); the WPBL seasons' nested
@@ -74,6 +76,32 @@ Load counts on Dec 15, 2026: 2,091 event lines, 1,234 people; 975 new (506 of th
 259 joined to people already in the hub (239 from the World Cup, 20 WPBL players), 169 of those
 joins by the looser rule.
 
+### Japan (`--source japan`)
+
+- **Five Omyutech cups**: the 2026 All-Japan Women's Championship (20260002150), the All-Japan
+  Women's Adult Team Championship (20250000993, 20260022217) and the Premier Venus League
+  (20250024851, 20260007467). The league's cup already counts its interleague games, so the
+  interleague cup (20260007470) is never loaded.
+- **Lines** are each team's `teamStats.action` rows, pitchers' batting included; **bios**
+  (position, hands, full birthday) are `teamPersons.action`. In that JSON `dobNum` is doubles and
+  `dbNum` is hit by pitch. Omyutech's own sums sometimes disagree with themselves (a PA total off
+  its parts, a team row off its players); those go to `.omyu-cache/reports.txt` and do not stop
+  the load.
+- **Names stay in kanji.** A machine romanization of a given name is wrong often enough to join two
+  people who are not one, so across Omyutech's cups a person is one kanji name with one birthday,
+  and nobody is joined to a romanized hub person (World Cup, WBSC or WPBL) by the loader.
+- **Joins are the owner's call**, in `archive/scouting/japan-joins.json` (gitignored). The loader
+  writes one question per hub player from Japan who could be in these cups: a WPBL player's
+  candidates share their exact birthday, anyone else's share the birth year and agree on bats and
+  throws. Set `answer` to the right `omyu:` id, or `"none"`, and run
+  `npm run scouting-load -- --source japan --offline`. An answer stands while its person is still a
+  candidate. Omyutech people born the same day as an unanswered WPBL player are **held** out of the
+  load, so the hub never shows one player twice.
+
+Load counts on Dec 15, 2026: 1,886 cup players, 1,015 people; 1,008 loaded as new, 7 held, 0
+joined (41 questions open, 6 with a same-birthday WPBL candidate); 1,874 lines; 104 Omyutech
+disagreements reported.
+
 ## Adding a source
 
 1. Write a pure transform in `src/scouting/` that turns the source's files into `scout_people` and
@@ -82,7 +110,4 @@ joins by the looser rule.
 3. Batting keys the summaries read: `g pa ab h doubles triples hr bb hbp sf sh so sb cs r rbi`.
    Pitching: `g gs outs h r er bb hbp so hr bf`. Anything else is kept but not summed.
 
-Next: Japan from Omyutech's `teamPersons.action` JSON: the All-Japan Women's Championship, the
-women's amateur team championship (cups 20250000993 and 20260022217) and the Women's Premier Venus
-League (the Premier cup only, never added to the interleague cup it already includes), then
-shared notes.
+Next: shared notes.

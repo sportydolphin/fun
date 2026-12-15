@@ -6,7 +6,10 @@
  *   npm run scouting-load -- --wbsc <dir>                 the same, from another checkout's archive/wbsc
  *   npm run scouting-load -- --source wbsc-events         WBSC's regional events and Venezuela's
  *                                                         national ones, fetched into .wbsc-cache/scouting
- *   flags: --dry (print what would load, write nothing), --offline (cache only), --refresh (refetch games)
+ *   npm run scouting-load -- --source japan               Japan's women's cups from Omyutech, fetched into
+ *                                                         .omyu-cache; joins to romanized people come only
+ *                                                         from archive/scouting/japan-joins.json, answered by hand
+ *   flags: --dry (print what would load, write nothing), --offline (cache only), --refresh (refetch)
  *
  * Over SUPABASE_DB_URL, as `npm run wbsc -- --upload` does: the tables have no policies, so no key
  * that ships to a browser can write them. Each source is replaced whole in one transaction, so a
@@ -19,9 +22,14 @@ import pg from 'pg'
 import { worldCupRows, type InternationalFile, type WorldCupPlayerFile } from '../src/scouting/worldCupLoad'
 import {
   countryOfHometown, eventPlayers, eventRows, EVENT_SOURCES, WBSC_EVENTS,
-  type BioRow, type Candidate, type EventPlayer,
+  type Candidate, type EventPlayer,
 } from '../src/scouting/wbscEvents'
 import { readWbscEvents } from './lib/wbscEventsFetch'
+import {
+  heldOf, japanJoinQuestions, japanPeople, japanRows, joinsOf, teamPlayers, JAPAN_CUPS, JAPAN_SOURCE,
+  type HubPerson, type JapanPlayer, type JoinQuestion,
+} from '../src/scouting/omyutech'
+import { readJapanCups } from './lib/omyutechFetch'
 
 const arg = (name: string): string | undefined => {
   const i = process.argv.indexOf(`--${name}`)
@@ -36,9 +44,12 @@ interface Line {
   level: string; batting: Record<string, unknown> | null; pitching: Record<string, unknown> | null; url: string | null
 }
 
+interface Bio { id: string; position: string | null; bats: string | null; throws: string | null; birth_year?: number | null; birth_date?: string | null }
+
 /** What one load writes. `people` are upserted (their name and country are this source's);
- *  `known` are people another source holds, inserted only if missing and never renamed. */
-interface Load { sources: string[]; people: Person[]; known: Person[]; lines: Line[]; bios: BioRow[] }
+ *  `known` are people another source holds, inserted only if missing and never renamed. A bio
+ *  fills what this source knows and keeps what another source wrote where this one knows nothing. */
+interface Load { sources: string[]; people: Person[]; known: Person[]; lines: Line[]; bios: Bio[] }
 
 function connect(): pg.Client {
   const conn = process.env.SUPABASE_DB_URL
@@ -63,8 +74,10 @@ async function write(client: pg.Client, load: Load): Promise<void> {
     await people(load.known, 'nothing')
     if (load.bios.length) {
       await client.query(
-        `update public.scout_people p set position = x.position, bats = x.bats, throws = x.throws, birth_year = x.birth_year
-         from jsonb_to_recordset($1::jsonb) as x(id text, position text, bats text, throws text, birth_year int)
+        `update public.scout_people p set position = coalesce(x.position, p.position), bats = coalesce(x.bats, p.bats),
+           throws = coalesce(x.throws, p.throws), birth_year = coalesce(x.birth_year, p.birth_year),
+           birth_date = coalesce(x.birth_date, p.birth_date)
+         from jsonb_to_recordset($1::jsonb) as x(id text, position text, bats text, throws text, birth_year int, birth_date date)
          where p.id = x.id`,
         [JSON.stringify(load.bios)],
       )
@@ -151,13 +164,64 @@ async function wbscEvents(client: pg.Client): Promise<Load> {
   }
 }
 
+const JOINS = join('archive', 'scouting', 'japan-joins.json')
+
+/** Romanized Japanese people the hub holds: World Cup and WBSC event people, and WPBL players. */
+async function japaneseHub(client: pg.Client): Promise<HubPerson[]> {
+  const held = await client.query<HubPerson>(
+    `select p.id, p.name, p.wpbl_player_id::text as wpbl_player_id,
+            coalesce(extract(year from w.birth_date)::int, p.birth_year) as birth_year,
+            to_char(w.birth_date, 'YYYY-MM-DD') as birth_date,
+            coalesce(w.bats, p.bats) as bats, coalesce(w.throws, p.throws) as throws
+     from public.scout_people p left join public.wpbl_players w on w.id = p.wpbl_player_id
+     where p.country = 'JPN' and exists (select 1 from public.scout_lines l where l.person_id = p.id and l.source <> $1)`,
+    [JAPAN_SOURCE],
+  )
+  const ids = new Set(held.rows.map(r => r.id))
+  const wpbl = await client.query<HubPerson & { hometown: string | null }>(
+    `select 'wpbl:' || id as id, name, id::text as wpbl_player_id, extract(year from birth_date)::int as birth_year,
+            to_char(birth_date, 'YYYY-MM-DD') as birth_date, bats, throws, hometown
+     from public.wpbl_players`,
+  )
+  return [...held.rows, ...wpbl.rows.filter(w => !ids.has(w.id) && countryOfHometown(w.hometown) === 'JPN')]
+}
+
+async function japan(client: pg.Client): Promise<Load> {
+  const teams = await readJapanCups(JAPAN_CUPS, { offline: flag('offline'), refresh: flag('refresh') })
+  const players: JapanPlayer[] = []
+  const reports: string[] = []
+  for (const t of teams) {
+    const r = teamPlayers(t)
+    players.push(...r.players)
+    reports.push(...r.problems)
+  }
+  const people = japanPeople(players)
+  const hub = await japaneseHub(client)
+  const questions = japanJoinQuestions(people, hub, existsSync(JOINS) ? readJson<JoinQuestion[]>(JOINS) : [])
+  const held = heldOf(questions)
+  const rows = japanRows(people.filter(p => !held.has(p.id)), joinsOf(questions), hub)
+  mkdirSync(join(JOINS, '..'), { recursive: true })
+  writeFileSync(JOINS, JSON.stringify(questions, null, 2))
+  const reportPath = join('.omyu-cache', 'reports.txt')
+  writeFileSync(reportPath, reports.join('\n'))
+  console.log(
+    `Japan: ${players.length} cup players, ${people.length} people: ${rows.people.length} new, ` +
+    `${rows.joined.length} joined to people already in the hub, ${held.size} held until answered. ${rows.lines.length} lines.`,
+  )
+  const open = questions.filter(q => q.answer === null)
+  console.log(`  ${open.length} of ${questions.length} hub players to answer in ${JOINS} ` +
+    `(${open.filter(q => q.candidates[0]?.same_day).length} with a same-birthday candidate, ` +
+    `${open.reduce((a, q) => a + q.candidates.length, 0)} candidates). ${reports.length} Omyutech disagreements: ${reportPath}`)
+  return { sources: [JAPAN_SOURCE], people: rows.people, known: rows.joined, lines: rows.lines, bios: rows.bios }
+}
+
 async function main(): Promise<void> {
   const source = arg('source') ?? 'wbsc'
-  if (source !== 'wbsc' && source !== 'wbsc-events') throw new Error(`Unknown --source ${source}: wbsc or wbsc-events`)
+  if (!['wbsc', 'wbsc-events', 'japan'].includes(source)) throw new Error(`Unknown --source ${source}: wbsc, wbsc-events or japan`)
   const client = connect()
   await client.connect()
   try {
-    const load = source === 'wbsc' ? worldCup() : await wbscEvents(client)
+    const load = source === 'wbsc' ? worldCup() : source === 'japan' ? await japan(client) : await wbscEvents(client)
     if (flag('dry')) { console.log('--dry: nothing written.'); return }
     await write(client, load)
     console.log(`Loaded ${load.sources.join(', ')}.`)

@@ -104,6 +104,7 @@ export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   'wbsc-americas': 'Americas (WBSC)',
   'wbsc-europe': 'Europe (WBSC)',
   venezuela: 'Venezuela',
+  japan: 'Japan',
 }
 
 /** What the list shows of one person: every source summed, plus where and when they last played. */

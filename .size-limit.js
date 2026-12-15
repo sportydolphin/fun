@@ -59,7 +59,10 @@ export default [
   // capture helpers in awardShareCard.tsx with Home, so Rollup splits that module out of Home's chunk
   // into one of its own, and a chunk costs its glue. Loading the sheet lazily cost 5 kB more on first
   // load, not less, because it split the shared modules into more chunks still.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '387 kB' },
+  // Raised to 387.5 kB on Dec 15, 2026 for the scouting hub's Japan source (v1.381.0): main measured
+  // 387.19 on Windows, and nameStages in src/ui/names.ts, on every first load, gained a 30 B check
+  // that keeps kanji and kana names whole.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '387.5 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -120,7 +123,9 @@ export default [
   // /scouting page's own lazy chunk and the Scouting tab in /admin's. First load 386.36 kB of 387.
   // Raised to 1438 kB on Dec 15, 2026 for the scouting hub's WBSC events (v1.380.0), 95 B over in CI:
   // the changelog entry, nine country names and the hub's age-from-a-year. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1438 kB' },
+  // Raised to 1440 kB on Dec 15, 2026 for the hub's Japan source (v1.381.0): main already measured
+  // 1438.32 kB on Windows, and the branch adds 0.12 kB (the changelog entry and the kanji check below).
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1440 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
