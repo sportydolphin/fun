@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.375.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'Player percentiles: credit footer',
+        full:  "The percentile panel on a player page ends in a footer with the site's mark, the player's name, the season and sportydolphin.fun, so a screenshot of it says whose it is. A pitcher's panel has a Pitching row like a hitter's Value and Hitting, and the faded-bar key sits beside the info button when a bar is faded.",
+      },
+    ],
+  },
+  {
     version: '1.374.0',
     date:    '2026-12-15',
     changes: [

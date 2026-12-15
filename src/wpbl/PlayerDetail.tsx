@@ -679,7 +679,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     const fieldingRow = side === 'hitting' ? trackedRow('fielding') : null
     return (
       <PercentilePanel side={side} catcher={fieldedPositions.includes('c')}
-        rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }} />
+        rows={{ [side]: row?.stats ?? null, fielding: fieldingRow?.stats ?? null }}
+        credit={season != null && player.name ? { name: player.name, season, postseason: scope === 'postseason' } : undefined} />
     )
   }
   const hittingRow = trackedRow('hitting')
