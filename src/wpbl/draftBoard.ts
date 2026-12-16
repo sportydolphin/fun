@@ -125,3 +125,34 @@ function intlLine(e: InternationalEvent, pos: string): string | null {
   const parts = (pitcherFirst ? [pit, bat] : [bat, pit]).filter(Boolean)
   return parts.length ? parts.join('; ') : null
 }
+
+/**
+ * The first draft, Nov 20, 2025: six rounds of 20, four teams in a snake (SF, LA, NY, BOS, then
+ * back) that runs straight through the rounds, so round 2 opens with Boston.
+ */
+export const DRAFT_2026 = { year: 2026, order: ['SF', 'LA', 'NY', 'BOS'], rounds: 6, perRound: 20 } as const
+
+/** One pick of a finished draft. `player` is null for a slot no player row records. */
+export interface PastPick { overall: number; round: number; pick: number; teamId: string; player: WpblPlayer | null }
+
+/**
+ * Who took each pick of the 2026 draft. THE TEAM COMES FROM THE ORDER, NOT FROM THE PLAYER: a
+ * player's team is a fact about a date, and five of the 117 recorded picks played elsewhere (Emi
+ * Saiki and Suzu Narasaki went from LA to NY in August, Diana Ibarra the other way, Alyssa
+ * Zettlemoyer to BOS in November, Edith De Leija to BOS before opening day; New York's own draft
+ * release lists De Leija). The order fits the other 112 exactly. The slot is the player row's
+ * round and pick, which the league's player pages carry.
+ */
+export function pastDraft(players: readonly WpblPlayer[]): PastPick[] {
+  const { order, rounds, perRound } = DRAFT_2026
+  const at = new Map<number, WpblPlayer>()
+  for (const p of players) {
+    if (p.draft_round == null || p.draft_pick == null || p.pool) continue
+    at.set((p.draft_round - 1) * perRound + p.draft_pick, p)
+  }
+  return Array.from({ length: rounds * perRound }, (_, i) => {
+    const pass = Math.floor(i / order.length), seat = i % order.length
+    const teamId = pass % 2 === 0 ? order[seat] : order[order.length - 1 - seat]
+    return { overall: i + 1, round: Math.floor(i / perRound) + 1, pick: i % perRound + 1, teamId, player: at.get(i + 1) ?? null }
+  })
+}

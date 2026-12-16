@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.388.0',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'WPBL: the 2026 draft, all 120 picks',
+        full:  "The first WPBL Draft has a page at /wpbl/draft/2026, with a year switch beside the 2027 draft. Every pick is listed in order with the team that made it, the player's position and their 2026 season, and the four who played the season for another team are marked. A player page's draft line now links to it.",
+      },
+    ],
+  },
+  {
     version: '1.387.0',
     date:    '2026-12-16',
     changes: [

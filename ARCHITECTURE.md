@@ -111,7 +111,7 @@ flowchart LR
         mcmp["/mlb/compare<br/>+ /mlb/compare/&lt;name&gt;-&lt;id&gt;-vs-&lt;name&gt;-&lt;id&gt;<br/>mlb/ComparePage.tsx + compare.ts"]
         wsrc["/wpbl/sources<br/>SourcesPage.tsx + sources.ts"]
         wrost["/wpbl/rosters<br/>RostersPage.tsx + offseason2027.ts"]
-        wdraft["/wpbl/draft<br/>DraftPage.tsx + draftBoard.ts"]
+        wdraft["/wpbl/draft, /wpbl/draft/2026<br/>DraftPage.tsx + draftBoard.ts"]
         wseason["/wpbl/season, /wpbl/season/2026<br/>SeasonPage.tsx (recap per year)"]
         wscori["/wpbl/scorigami<br/>Scorigami.tsx + derive/scorigami.ts"]
         wmatch["/wpbl/matchups<br/>MatchupsPage.tsx + derive/matchups.ts"]

@@ -224,7 +224,7 @@ const DEFAULT_ROUTES = [
   '/wpbl/series/firebells-vs-queens',
   // Answer pages: a league ranking with its qualifying bar, and a team's (Dec 7, 2026).
   '/wpbl/ask/highest-batting-average-2026', '/wpbl/ask/most-strikeouts-hunters-2026',
-  '/wpbl/reading', '/wpbl/watch', '/wpbl/glossary', '/wpbl/data', '/wpbl/rosters', '/wpbl/draft', ...samplePages(),
+  '/wpbl/reading', '/wpbl/watch', '/wpbl/glossary', '/wpbl/data', '/wpbl/rosters', '/wpbl/draft', '/wpbl/draft/2026', ...samplePages(),
   // A video page in both shapes: a game's reel and a Short, which is its own viewer on a phone.
   '/wpbl/watch/m4GsxVjMhEY', '/wpbl/watch/dmPLhFEquWQ',
   // Naming who is in a photo, on the dev queue (src/wpbl/dev/devPhotoTagging.ts): the real queue is

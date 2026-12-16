@@ -23,18 +23,19 @@ import {
   fetchWpblTeams, fetchWpblAllPlayers, fetchWpblRosterMoves, fetchWpblPlayerSeasons, getCachedWpblRosterMoves,
 } from './api'
 import { fetchNewsFeed, type NewsStory } from './api/news'
-import { wpblPlayerPath } from './routes'
+import { wpblPlayerPath, wpblDraftYearFromPath, wpblDraftPath, WPBL_DRAFT_PAGE, WPBL_DRAFT_YEARS } from './routes'
 import { NEWS_PAGE } from './news/paths'
 import { NameText } from '../ui/NameText'
 import { usePhoneLayout } from '../ui/ModalShell'
 import { useDark } from '../ui/useDark'
 import { wpblAccent } from './constants'
-import { linkTo } from '../nav'
+import { linkTo, UNSTYLED_LINK } from '../nav'
+import { filterChipSx } from '../ui/filterChipBase'
 import {
   DRAFT_POOL_RETURNING, DRAFT_POOL_URL, DRAFT_ORDER_2027, DRAFT_ROUNDS, club2026,
   ROSTER_SEASON, NOT_IN_POOL_2027, UNPLACED_LABELS, type PoolGroup,
 } from './offseason2027'
-import { draftBoard, poolStatLine, type BoardCell, type DraftBoard } from './draftBoard'
+import { draftBoard, pastDraft, poolStatLine, DRAFT_2026, type BoardCell, type DraftBoard, type PastPick } from './draftBoard'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
 import type { WpblBattingCounts, WpblPitchingCounts } from './stats'
 
@@ -45,7 +46,9 @@ const POOL_COLUMNS: readonly (readonly PoolGroup[])[] = [['Infield'], ['Pitchers
 
 interface Season2026 { batting: Map<string, WpblBattingCounts>; pitching: Map<string, WpblPitchingCounts> }
 
-export default function DraftPage({ onNavigate }: { onNavigate: (to: string) => void }) {
+export default function DraftPage({ path, onNavigate }: { path: string; onNavigate: (to: string) => void }) {
+  /** A finished draft's year, or null for the draft being built (the bare path). */
+  const year = wpblDraftYearFromPath(path)
   const [teams, setTeams] = useState<WpblTeam[]>([])
   const [players, setPlayers] = useState<WpblPlayer[]>([])
   const [moves, setMoves] = useState<WpblRosterMove[] | null>(() => getCachedWpblRosterMoves())
@@ -79,6 +82,7 @@ export default function DraftPage({ onNavigate }: { onNavigate: (to: string) => 
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const added = useMemo(() => players.filter(p => p.pool), [players])
   const board = useMemo(() => draftBoard(moves ?? [], players), [moves, players])
+  const past = useMemo(() => pastDraft(players), [players])
   const storiesOf = useMemo(() => {
     const out = new Map<string, NewsStory[]>()
     for (const s of stories) for (const t of s.tags) {
@@ -144,8 +148,33 @@ export default function DraftPage({ onNavigate }: { onNavigate: (to: string) => 
     )
   }
 
+  // EVERY DRAFT FROM ONE PAGE: the year chips are links, so each draft keeps its own address and a
+  // shared link opens the year it was sent from.
+  const yearSwitch = (
+    <Box component="nav" aria-label="Draft year" sx={{ display: 'flex', gap: 0.75, flexShrink: 0 }}>
+      {[ROSTER_SEASON, ...WPBL_DRAFT_YEARS].map(y => {
+        const href = y === ROSTER_SEASON ? WPBL_DRAFT_PAGE : wpblDraftPath(y)
+        const active = (year ?? ROSTER_SEASON) === y
+        return (
+          <Box key={y} {...linkTo(href, open(href))} aria-current={active ? 'page' : undefined}
+            sx={{ ...UNSTYLED_LINK, ...filterChipSx(active) }}>
+            {y}
+          </Box>
+        )
+      })}
+    </Box>
+  )
+
+  if (year != null) {
+    return (
+      <WpblPage title={`${year} WPBL Draft`} maxWidth={1100} aside={yearSwitch}>
+        <PastDraftCard picks={past} loading={loading} teamById={teamById} season={season} players={players} open={open} />
+      </WpblPage>
+    )
+  }
+
   return (
-    <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} maxWidth={1100}>
+    <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} maxWidth={1100} aside={yearSwitch}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <SectionCard title="Picks" action={<Typography sx={META}>{
           board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`
@@ -342,6 +371,72 @@ function ListRow({ cell, next, ...props }: CellProps & { cell: BoardCell; next: 
       <Typography component="span" sx={{ ...MICRO, flexShrink: 0 }}>
         {[traded && `Via ${cell.original}`, next && 'Next'].filter(Boolean).join(' · ')}
       </Typography>
+    </Box>
+  )
+}
+
+/**
+ * A finished draft, every pick in order under its round's heading. A list rather than the grid at
+ * every width: twenty picks a round in a snake has no fixed column per team. Each row carries the
+ * player's 2026 season, which is what keeps a draft's page worth opening after draft day, and the
+ * team they played for when it was not the one that drafted them.
+ */
+function PastDraftCard({ picks, loading, teamById, season, players, open }: {
+  picks: readonly PastPick[]; loading: boolean; teamById: Map<string, WpblTeam>; season: Season2026
+  players: readonly WpblPlayer[]; open: (href: string) => (plain: boolean) => void
+}) {
+  const known = picks.filter(p => p.player).length
+  return (
+    <SectionCard title="Picks" action={<Typography sx={META}>{loading ? '\u00a0' : `${known} of ${picks.length} recorded`}</Typography>}>
+      {Array.from({ length: DRAFT_2026.rounds }, (_, r) => r + 1).map(round => (
+        <Box key={round}>
+          <Typography component="h3" sx={{ ...GROUP, mt: round === 1 ? 0 : 1.5 }}>Round {round}</Typography>
+          <Box component="ol" sx={LIST}>
+            {picks.filter(p => p.round === round).map(pk => (
+              <PastRow key={pk.overall} pick={pk} loading={loading} team={teamById.get(pk.teamId)} season={season} players={players} open={open} />
+            ))}
+          </Box>
+        </Box>
+      ))}
+    </SectionCard>
+  )
+}
+
+function PastRow({ pick, loading, team, season, players, open }: {
+  pick: PastPick; loading: boolean; team: WpblTeam | undefined; season: Season2026
+  players: readonly WpblPlayer[]; open: (href: string) => (plain: boolean) => void
+}) {
+  const p = pick.player
+  const pos = p?.position ?? ''
+  const stat = p ? poolStatLine(p, season.batting.get(p.id), season.pitching.get(p.id), pos)?.replace(/^2026: /, '') ?? 'No games' : null
+  const playedFor = p ? club2026(p.id) : null
+  const moved = playedFor && playedFor !== pick.teamId ? `Played for ${playedFor}` : null
+  const href = p ? wpblPlayerPath(p, players) : null
+  return (
+    <Box component="li" sx={{ ...LIST_ROW, py: 0.5, alignItems: { xs: 'flex-start', sm: 'center' } }}>
+      <Box component="span" sx={{ ...META, width: '2.25rem', flexShrink: 0, pt: { xs: 0.25, sm: 0 } }}>#{pick.overall}</Box>
+      {team ? <TeamBadge team={team} size={22} /> : <Box sx={{ width: chromePx(22), height: chromePx(22), flexShrink: 0 }} />}
+      <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { sm: 'baseline' }, columnGap: 1.5 }}>
+        <Box sx={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
+          {loading ? <Skeleton width="40%" sx={{ fontSize: TYPE_SCALE.meta }} />
+            : p && href ? <NameText name={p.name} component="span" sx={{ ...NAME, fontSize: TYPE_SCALE.meta, ...NAME_LINK }} linkProps={linkTo(href, open(href))} />
+            : <Typography component="span" sx={META}>—</Typography>}
+          {!loading && pos && <Typography component="span" sx={META}>{pos}</Typography>}
+          {!loading && moved && <Typography component="span" sx={{ ...MICRO, flexShrink: 0 }}>{moved}</Typography>}
+        </Box>
+        {/* ONE LINE ON A PHONE, its main side only: a two-way line ran to two there, so rows
+            differed in height and the list moved as it loaded. The skeleton holds that line. */}
+        {loading ? <Skeleton width="55%" sx={{ fontSize: TYPE_SCALE.meta, display: { xs: 'block', sm: 'none' } }} />
+          // An unrecorded pick keeps the phone's second line empty, so its row stays the height
+          // the skeleton gave it.
+          : !stat ? <Typography component="span" aria-hidden sx={{ ...DETAIL, display: { xs: 'block', sm: 'none' } }}>{'\u00a0'}</Typography>
+          : (
+            <>
+              <Typography component="span" sx={{ ...DETAIL, flexShrink: 0, display: { xs: 'none', sm: 'inline' } }}>{stat}</Typography>
+              <Typography component="span" sx={{ ...DETAIL, display: { xs: 'block', sm: 'none' } }}>{stat.split('; ')[0]}</Typography>
+            </>
+          )}
+      </Box>
     </Box>
   )
 }
