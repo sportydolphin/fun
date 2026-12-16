@@ -9,7 +9,7 @@
 // already in memory (Home's card reads them) or this browser's last read. A first visit after the
 // window closed has neither, and draws CLOSED_SHAPE: the collapsed lists no longer hold the height,
 // and the page grew by 2,000px without it.
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery, useTheme, type Theme } from '@mui/material'
 import { SectionCard, TYPE_SCALE, TeamBadge, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from './ui'
 import WpblPage from './WpblPage'
@@ -19,7 +19,8 @@ import {
 } from './api'
 import { wpblFullName, wpblAccent } from './constants'
 import { useDark } from '../ui/useDark'
-import { wpblPlayerPath } from './routes'
+import { wpblPlayerPath, WPBL_DRAFT_PAGE } from './routes'
+import { draftBoard } from './draftBoard'
 import { NameText } from '../ui/NameText'
 import { isModified } from '../nav'
 import { track, EVENTS } from '../lib/analytics'
@@ -27,9 +28,9 @@ import { scrollBehavior } from '../lib/motion'
 import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
 import { rosterLinePart } from './searchNewcomers'
 import {
-  rosterBoards, unplacedStatus, UNPLACED_LABELS, positionMix, tradedPicks, DRAFT_ORDER_2027, DRAFT_ROUNDS, MAX_RESIGNED,
+  rosterBoards, unplacedStatus, UNPLACED_LABELS, positionMix, tradedPicks, MAX_RESIGNED,
   ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, pickLabel, resignPhase,
-  DRAFT_POOL_RETURNING, DRAFT_POOL_URL, NOT_IN_POOL_2027, type PoolGroup,
+  DRAFT_POOL_RETURNING,
 } from './offseason2027'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
 import type { BoardPlayer, ClubBoard } from './offseason2027'
@@ -254,15 +255,28 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
     )
   })
 
+  const added = players.filter(p => p.pool)
+  const draft = draftBoard(moves ?? [], players)
   const draftCard = (
-    <SectionCard key="draft" title={`${ROSTER_SEASON} WPBL Draft`}>
+    <SectionCard key="draft" title={`${ROSTER_SEASON} WPBL Draft`} action={
+      <Box component="a" href={WPBL_DRAFT_PAGE} onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onNavigate(WPBL_DRAFT_PAGE) } }} sx={{
+        fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }),
+      }}>
+        Draft board ›
+      </Box>
+    }>
+      {/* THE POOL AND THE PICKS LIVE ON THE DRAFT PAGE. This card says where the draft stands and
+          points there; a second copy of the pool here drifted from the board's within a day. */}
       <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.75, fontSize: TYPE_SCALE.body }}>
-        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Order</Box>
-        <Box component="dd" sx={{ m: 0 }}>
-          {DRAFT_ORDER_2027.map(id => teamById.get(id)?.city ?? id).join(', ')}, every round
+        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Picks</Box>
+        <Box component="dd" sx={{ m: 0, fontVariantNumeric: 'tabular-nums' }}>
+          {draft.cells.filter(c => c.taken).length} of {draft.cells.length}
+          {draft.next && ` · Next #${draft.next.overall} ${CLUB_CITIES[draft.next.holder] ?? draft.next.holder}`}
         </Box>
-        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Rounds</Box>
-        <Box component="dd" sx={{ m: 0 }}>{DRAFT_ROUNDS}</Box>
+        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Pool</Box>
+        <Box component="dd" sx={{ m: 0 }}>
+          {DRAFT_POOL_RETURNING.length} returning{added.length > 0 ? ` · ${added.length} new` : ''}
+        </Box>
         {/* Every pick that changed hands, from the trades: the order above is whose pick it
             was, not who makes it. Only drawn once there is one, so a load never adds a line
             to a card that had none. */}
@@ -291,75 +305,6 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
     </SectionCard>
   )
 
-  // THE POOL BY POSITION, AS THE LEAGUE LISTS IT, with no 2026 team: a team gave up its claim on these
-  // players when it did not keep them, and the draft is the league's. The post's positions, not our
-  // box scores', since they are what the league offers teams for the draft. Pinned, so the rows are
-  // known before any read and a skeleton holds every one. The two the post left out follow, with
-  // its reasons, since a reader looking for them would otherwise find no line at all. Playing time is
-  // on the side the post files them under first (Rosi del Castillo's PA, not the few innings).
-  const added = players.filter(p => p.pool)
-  const poolCard = (
-    <SectionCard key="pool" title="Draft pool"
-      action={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
-        {DRAFT_POOL_RETURNING.length} returning{added.length > 0 ? ` · ${added.length} new` : ''}
-      </Typography>}>
-      {/* Two columns on a wide screen, the infield in one and the rest in the other (16 rows against
-          17), so the card spans the page under the teams rather than leaving a hole beside it. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 3, alignItems: 'start' }}>
-        {POOL_COLUMNS.map((groups, c) => (
-          <Box key={c}>
-            {groups.map(group => (
-              <Fragment key={group}>
-                <SectionHead title={group} columns={UNSIGNED_COLS} />
-                {DRAFT_POOL_RETURNING.filter(r => r.group === group).map(r => {
-                  const p = playerById.get(r.id)
-                  if (loading || !p) return <RowSkeleton key={r.id} columns={UNSIGNED_COLS} metaWidth={POOL_META} />
-                  return (
-                    <Row key={r.id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
-                      meta={r.pos} metaWidth={POOL_META} columns={UNSIGNED_COLS} cells={[fmtAmount(usageOf(season.batting.get(r.id), season.pitching.get(r.id), r.pos.split('/')[0]))]} />
-                  )
-                })}
-              </Fragment>
-            ))}
-            {c === POOL_COLUMNS.length - 1 && (
-              <>
-                <SectionHead title={UNPLACED_LABELS['not-in-pool']} columns={NO_COLS} />
-                {Object.entries(NOT_IN_POOL_2027).map(([id, reason]) => {
-                  const p = playerById.get(id)
-                  if (loading || !p) return <RowSkeleton key={id} columns={NO_COLS} metaWidth={POOL_META} />
-                  return (
-                    <Row key={id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
-                      meta={labelOf(id)} metaWidth={POOL_META} note={reason} columns={NO_COLS} cells={[]} />
-                  )
-                })}
-              </>
-            )}
-            {/* The league's additions, named one post at a time from Dec 15, 2026 (api/pool.ts). Last,
-                so a read that brings one more moves only the source line under it. */}
-            {c === POOL_COLUMNS.length - 1 && added.length > 0 && (
-              <>
-                <SectionHead title="New" columns={NO_COLS} />
-                {added.map(p => (
-                  <Row key={p.id} name={p.name} href={wpblPlayerPath(p, players)} onOpen={open}
-                    meta={p.position ?? '—'} metaWidth={POOL_META} note={p.pool?.country ?? undefined} columns={NO_COLS} cells={[]} />
-                ))}
-              </>
-            )}
-          </Box>
-        ))}
-      </Box>
-      <Box component="dl" sx={{ m: 0, mt: 1.5, px: 0.75, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, fontSize: TYPE_SCALE.body }}>
-        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Source</Box>
-        <Box component="dd" sx={{ m: 0 }}>
-          <Box component="a" href={DRAFT_POOL_URL} target="_blank" rel="noopener noreferrer"
-            sx={{ color: 'primary.main', fontWeight: 700, textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }) }}>
-            2027 Draft Pool: Returning Players
-          </Box>
-        </Box>
-      </Box>
-    </SectionCard>
-  )
-
   // TWO STACKS, NOT A GRID OF ROWS, on a wide screen: in a grid the shorter team left a hole as tall
   // as the difference, and expanding one list opened another beside it. The draft card fills out
   // whichever stack is shorter collapsed, so expanding a list never moves it across the page. Split
@@ -381,7 +326,6 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
           <Box key={i} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{cards}</Box>
         ))}
       </Box>
-      <Box sx={{ mt: 2 }}>{poolCard}</Box>
     </WpblPage>
   )
 }
@@ -442,12 +386,6 @@ const PLACED_COLS: readonly Column[] = [{ header: 'Announced', width: '4.75rem' 
 // One playing-time column, not G beside it: a narrow games column sat alone mid-row, and PA or IP
 // already says how much each player played.
 const UNSIGNED_COLS: readonly Column[] = [{ header: 'PA / IP', width: '4.75rem' }]
-const NO_COLS: readonly Column[] = []
-
-/** The post's three groups, in two columns of about equal length. */
-const POOL_COLUMNS: readonly (readonly PoolGroup[])[] = [['Infield'], ['Pitchers', 'Outfield']]
-/** The pool's position column holds the league's two-position labels ("RHP/OF"), wider than "UTL". */
-const POOL_META = '3.75em'
 
 // One definition each for a row and its skeleton, so the two cannot drift apart.
 const ROW = {

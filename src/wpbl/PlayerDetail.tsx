@@ -33,7 +33,7 @@ import { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { PercentilePanel, PitchTypeSplits, useTrackedSeason } from './player/Tracked'
 import { displayPosition, positionName } from './positions'
-import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH } from './routes'
+import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH, WPBL_DRAFT_PAGE } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
 import { useLeagueAwardWinners } from './useLeagueAwards'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
@@ -511,7 +511,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const draft = player.draft_round
     ? `Round ${player.draft_round}${player.draft_pick ? `, pick ${player.draft_pick}` : ''}`
     : null
-  const next = rosterFact(player.id, rosterMoves, Date.now(), getStoredWpblRosterMoves())
+  const rosterNext = rosterFact(player.id, rosterMoves, Date.now(), getStoredWpblRosterMoves())
+  // The draft's facts open the draft board: a pool player's page is where a reader asks "who
+  // else is in it" and "where did they go", and the board answers both.
+  const draftLink = linkTo(WPBL_DRAFT_PAGE)
+  const next = rosterNext && rosterNext.draft ? { ...rosterNext, link: draftLink } : rosterNext
   const facts: BandFact[] = [
     ...(wide && height ? [{ label: 'Height', value: height }] : []),
     ...(wide && age ? [{ label: 'Age', value: age }] : []),
@@ -520,7 +524,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     ...(next ? [next] : []),
     // A draft pool addition has no 2026 to place them by, so the band says what they are.
     ...(player.pool?.country ? [{ label: 'Country', value: countryName(player.pool.country) }] : []),
-    ...(player.pool ? [{ label: String(ROSTER_SEASON), value: 'Draft pool', inline: `${ROSTER_SEASON}: draft pool` }] : []),
+    ...(player.pool ? [{ label: String(ROSTER_SEASON), value: 'Draft pool', inline: `${ROSTER_SEASON}: draft pool`, link: draftLink }] : []),
   ]
 
   // ── the two panes ──────────────────────────────────────────────────────────

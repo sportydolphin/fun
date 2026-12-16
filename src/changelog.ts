@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.387.0',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'WPBL: a 2027 draft page with the board and the pool',
+        full:  "The 2027 WPBL Draft has its own page, with all 40 picks and the draft pool. Each pick is numbered 1 to 40, a traded pick shows its new team and the team it came from, and the next pick is outlined. On a phone the picks are a list showing the current round, with the other rounds a tap away, so the pool is on the first screen. Rosters, Home's 2027 rosters card and the pages of pool players link to it, and searching \"draft\" opens it.",
+      },
+    ],
+  },
+  {
     version: '1.386.1',
     date:    '2026-12-16',
     changes: [

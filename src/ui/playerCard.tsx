@@ -1066,7 +1066,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
           ))}
           {facts?.map(f => (
             <Typography key={f.label} sx={{ display: { xs: 'block', md: 'none' }, fontSize: TYPE_SCALE.meta, color: ink.line, mt: 0.1 }}>
-              {f.inline ?? f.value}
+              <FactValue fact={f} text={f.inline ?? f.value} />
             </Typography>
           ))}
           {chips}
@@ -1087,7 +1087,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
                 {/* Wraps between words when the band runs out of room (960px with large text spilled a
                     hometown 40px past the band); with room, each column takes its value's width. */}
                 <Typography component="dd" sx={{ m: 0, fontSize: TYPE_SCALE.body, fontWeight: 700, color: ink.name }}>
-                  {f.value}
+                  <FactValue fact={f} text={f.value} />
                 </Typography>
               </Box>
             ))}
@@ -1105,6 +1105,16 @@ export interface BandFact {
   value: string
   /** How a phone's line says it, where the value alone would not ("Drafted round 1, pick 1"). */
   inline?: string
+  /** Makes the value a link: a draft fact opens the draft board, which nothing else on the page
+   *  leads to. */
+  link?: ReturnType<typeof linkTo>
+}
+
+/** A fact's value, as a link when it has one. Underlined on hover only: the band is the team's
+ *  colors, and a standing underline on every linked fact read as a row of buttons. */
+function FactValue({ fact, text }: { fact: BandFact; text: string }) {
+  if (!fact.link) return <>{text}</>
+  return <Box {...fact.link} sx={{ ...UNSTYLED_LINK, ...hoverOnly({ textDecoration: 'underline' }) }}>{text}</Box>
 }
 
 /** A small uppercase tag beside the name. White on a translucent white wash rather than a team

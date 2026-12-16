@@ -36,6 +36,7 @@
 /wpbl/sources/   /wpbl/sources    301
 /wpbl/data/      /wpbl/data       301
 /wpbl/rosters/   /wpbl/rosters    301
+/wpbl/draft/     /wpbl/draft      301
 /wpbl/season/    /wpbl/season     301
 /wpbl/season/2026/ /wpbl/season/2026 301
 /wpbl/scorigami/ /wpbl/scorigami  301
@@ -149,6 +150,7 @@
 /wpbl/sources    /  200
 /wpbl/data       /  200
 /wpbl/rosters    /  200
+/wpbl/draft      /  200
 # The season recap. Not a tab: see WPBL_SEASON_PAGE in src/wpbl/routes.ts. One line per finished
 # season (WPBL_RECAP_YEARS), not a wildcard, so a year with no season answers a real 404.
 /wpbl/season     /  200

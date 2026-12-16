@@ -16,7 +16,7 @@ import { Box, Skeleton, Typography } from '@mui/material'
 import type { WpblRosterMove, WpblTeam } from '../types'
 import { SectionCard, TeamBadge, TYPE_SCALE, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from '../ui'
 import { wpblFullName } from '../constants'
-import { WPBL_ROSTERS_PAGE } from '../routes'
+import { WPBL_ROSTERS_PAGE, WPBL_DRAFT_PAGE } from '../routes'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
 import { useWpblRosterMoves } from '../useRosterMoves'
@@ -25,6 +25,11 @@ import {
 } from '../offseason2027'
 
 const BADGE = 28
+
+const FOOT_LINK = {
+  ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.3,
+  color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
+} as const
 
 const trackLink = (target: string) => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'rosters', target })
 
@@ -80,13 +85,15 @@ export function RostersCardView({ teams, moves, now, half = false }: {
           )
         })}
       </Box>
-      <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+      {/* The milestone and the draft board share the closing line, so the card keeps its height: the
+          board is the one page these dates lead to, and until this link Home had no way to it. */}
+      <Box sx={{ mt: 1, pt: 1, borderTop: 1, borderColor: 'divider', display: 'flex', alignItems: 'baseline', columnGap: 2, rowGap: 0.5, flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <Box component="a" href={milestone.href} target="_blank" rel="noopener noreferrer"
-          onClick={() => trackLink('milestone')} sx={{
-            ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.3,
-            color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
-          }}>
+          onClick={() => trackLink('milestone')} sx={{ ...FOOT_LINK, minWidth: 0 }}>
           {milestone.label} ›
+        </Box>
+        <Box {...linkTo(WPBL_DRAFT_PAGE, () => trackLink('draft'))} sx={{ ...FOOT_LINK, flexShrink: 0 }}>
+          Draft board ›
         </Box>
       </Box>
     </SectionCard>

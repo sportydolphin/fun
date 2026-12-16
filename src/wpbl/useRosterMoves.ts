@@ -38,11 +38,12 @@ function factValue(status: RosterStatus): string {
  */
 export function rosterFact(
   playerId: string, moves: readonly WpblRosterMove[] | null, now: number, stored?: readonly WpblRosterMove[] | null,
-): { label: string; value: string; inline: string } | null {
+): { label: string; value: string; inline: string; draft?: true } | null {
   const label = String(ROSTER_SEASON)
   const status = rosterStatus(playerId, moves ?? (club2026(playerId) ? [] : stored ?? []), now)
   if (!status) return null
   if (moves == null) return { label, value: '—', inline: `${label}: …` }
   const value = factValue(status)
-  return { label, value, inline: `${label}: ${value.charAt(0).toLowerCase()}${value.slice(1)}` }
+  const draft = status.kind === 'drafted' || status.kind === 'draft-eligible' ? { draft: true as const } : {}
+  return { label, value, inline: `${label}: ${value.charAt(0).toLowerCase()}${value.slice(1)}`, ...draft }
 }
