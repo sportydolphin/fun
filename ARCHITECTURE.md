@@ -770,6 +770,15 @@ name and /admin → Rosters sets by hand. The page reads only the copy (the Nati
 [`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)); `scripts/load-scouting.ts` re-copies every
 pool row in its own transaction.
 
+**`wbsc_regional_lines` is public** (migration 20261216003114): each WPBL player's regional
+national-team events, the National team table on their page ([`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)).
+A copy of the scouting hub's lines for the people it joined to a WPBL player
+(`scout_people.wpbl_player_id`), rebuilt whole by `refresh_wbsc_regional_lines()`, which
+`scripts/load-scouting.ts` calls in every load's transaction; the load then rewrites
+`src/intl/wpblNationalTeams.json`, the bundle's list of who has rows and how many (as
+`wpblWorldCups.json` is for the World Cup), to be committed. On the edge cache's list. On a "no"
+from WBSC, empty it and purge the cache, beside nulling the pool rows' `regional`.
+
 **`wbsc_world_cup_lines` is public** (migration 20261114045004; owner-only from Nov 2 to Nov 13,
 2026). It is the World Cup table on WPBL player pages ([`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)),
 WBSC's box scores summed per event, shown on implied permission (ROADMAP-WOMENS-BASEBALL.md, "The

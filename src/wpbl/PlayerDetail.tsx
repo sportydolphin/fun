@@ -22,7 +22,7 @@ import { WrittenAbout } from './Reading'
 import { aboutPlayerFirst } from './derive/articles'
 import { FanPhotoPlayerStrip } from './FanPhotoViews'
 import { PlayerClips, usePlayerHasClips } from './Watch'
-import { NationalTeamSection, WorldCupSection, hasNationalTeam, hasWorldCup, useWorldCupEvents } from './player/WorldCup'
+import { NationalTeamSection, WorldCupSection, hasNationalTeam, hasWorldCup, useNationalTeamEvents, useWorldCupEvents } from './player/WorldCup'
 import { PitchLocationCard } from './PitchLocation'
 import { explorerPathFor } from './pitchExplorerUrl'
 import { toZoneHeight } from './zoneGeometry'
@@ -1096,10 +1096,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // Regional national-team events follow it, as their own section (player/WorldCup.tsx). First on
   // the card when there is no World Cup to come before them.
   const showsWorldCup = hasWorldCup(player.id) && worldCup?.length !== 0
+  const nationalTeam = useNationalTeamEvents(player.id)
   const worldCupSection = (first = false) => (
     <>
       <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
-      <NationalTeamSection playerId={player.id} playerName={player.name} accent={color} first={first && !showsWorldCup} />
+      <NationalTeamSection events={nationalTeam} playerId={player.id} playerName={player.name} accent={color} first={first && !showsWorldCup} />
     </>
   )
   // A phone page pins it too, in the sense that matters here: drawn once, over the role pills,
@@ -1237,7 +1238,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           (see skeletonPane), so the card has its finished shape from the first frame. */}
       {noStats ? (
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
-          {showsWorldCup || hasNationalTeam(player.id) ? worldCupSection(true) : (
+          {showsWorldCup || (hasNationalTeam(player.id) && nationalTeam?.length !== 0) ? worldCupSection(true) : (
             <Box sx={{ textAlign: 'center', py: 5, color: 'text.secondary' }}>
               <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>No stats</Typography>
             </Box>
