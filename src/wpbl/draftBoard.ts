@@ -133,7 +133,26 @@ function intlLine(e: InternationalEvent, pos: string): string | null {
 export const DRAFT_2026 = { year: 2026, order: ['SF', 'LA', 'NY', 'BOS'], rounds: 6, perRound: 20 } as const
 
 /** One pick of a finished draft. `player` is null for a slot no player row records. */
-export interface PastPick { overall: number; round: number; pick: number; teamId: string; player: WpblPlayer | null }
+export interface PastPick {
+  overall: number; round: number; pick: number; teamId: string; player: WpblPlayer | null
+  /** A pick with no player row: who the league's round release names, with no page to link. */
+  named?: UnrecordedPick
+}
+
+export interface UnrecordedPick { name: string; pos: string }
+
+/**
+ * The 2026 picks no player row records, because none of the three played a WPBL game and the
+ * feed only knows players who did. From the league's numbered round releases on OurSports Central
+ * (round one, n-6302264; round three, n-6302262; round four, n-6302261), each on the team the
+ * snake order gives the slot. Pinned rather than added to wpbl_players: a player row would put
+ * them on rosters, in search and in the sitemap as players with a page and no games.
+ */
+export const UNRECORDED_2026: Readonly<Record<number, UnrecordedPick>> = {
+  13: { name: 'Zoe Hicks', pos: '3B' },     // Boston
+  58: { name: 'Autumn Mills', pos: 'RHP' }, // Los Angeles
+  73: { name: 'Hanna Miura', pos: '2B' },   // San Francisco
+}
 
 /**
  * Who took each pick of the 2026 draft. THE TEAM COMES FROM THE ORDER, NOT FROM THE PLAYER: a
@@ -153,6 +172,8 @@ export function pastDraft(players: readonly WpblPlayer[]): PastPick[] {
   return Array.from({ length: rounds * perRound }, (_, i) => {
     const pass = Math.floor(i / order.length), seat = i % order.length
     const teamId = pass % 2 === 0 ? order[seat] : order[order.length - 1 - seat]
-    return { overall: i + 1, round: Math.floor(i / perRound) + 1, pick: i % perRound + 1, teamId, player: at.get(i + 1) ?? null }
+    const player = at.get(i + 1) ?? null
+    const named = player ? undefined : UNRECORDED_2026[i + 1]
+    return { overall: i + 1, round: Math.floor(i / perRound) + 1, pick: i % perRound + 1, teamId, player, ...(named ? { named } : {}) }
   })
 }
