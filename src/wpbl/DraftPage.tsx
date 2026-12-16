@@ -385,9 +385,9 @@ function PastDraftCard({ picks, loading, teamById, season, players, open }: {
   picks: readonly PastPick[]; loading: boolean; teamById: Map<string, WpblTeam>; season: Season2026
   players: readonly WpblPlayer[]; open: (href: string) => (plain: boolean) => void
 }) {
-  const known = picks.filter(p => p.player).length
+  const known = picks.filter(p => p.player || p.named).length
   return (
-    <SectionCard title="Picks" action={<Typography sx={META}>{loading ? '\u00a0' : `${known} of ${picks.length} recorded`}</Typography>}>
+    <SectionCard title="Picks" action={<Typography sx={META}>{loading ? '\u00a0' : known === picks.length ? `${picks.length} picks` : `${known} of ${picks.length} recorded`}</Typography>}>
       {Array.from({ length: DRAFT_2026.rounds }, (_, r) => r + 1).map(round => (
         <Box key={round}>
           <Typography component="h3" sx={{ ...GROUP, mt: round === 1 ? 0 : 1.5 }}>Round {round}</Typography>
@@ -407,8 +407,9 @@ function PastRow({ pick, loading, team, season, players, open }: {
   players: readonly WpblPlayer[]; open: (href: string) => (plain: boolean) => void
 }) {
   const p = pick.player
-  const pos = p?.position ?? ''
-  const stat = p ? poolStatLine(p, season.batting.get(p.id), season.pitching.get(p.id), pos)?.replace(/^2026: /, '') ?? 'No games' : null
+  const pos = p?.position ?? pick.named?.pos ?? ''
+  const stat = p ? poolStatLine(p, season.batting.get(p.id), season.pitching.get(p.id), pos)?.replace(/^2026: /, '') ?? 'No games'
+    : pick.named ? 'No games' : null
   const playedFor = p ? club2026(p.id) : null
   const moved = playedFor && playedFor !== pick.teamId ? `Played for ${playedFor}` : null
   const href = p ? wpblPlayerPath(p, players) : null
@@ -420,6 +421,7 @@ function PastRow({ pick, loading, team, season, players, open }: {
         <Box sx={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'baseline', gap: 0.75 }}>
           {loading ? <Skeleton width="40%" sx={{ fontSize: TYPE_SCALE.meta }} />
             : p && href ? <NameText name={p.name} component="span" sx={{ ...NAME, fontSize: TYPE_SCALE.meta, ...NAME_LINK }} linkProps={linkTo(href, open(href))} />
+            : pick.named ? <NameText name={pick.named.name} component="span" sx={{ ...NAME, fontSize: TYPE_SCALE.meta }} />
             : <Typography component="span" sx={META}>—</Typography>}
           {!loading && pos && <Typography component="span" sx={META}>{pos}</Typography>}
           {!loading && moved && <Typography component="span" sx={{ ...MICRO, flexShrink: 0 }}>{moved}</Typography>}

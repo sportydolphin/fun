@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.388.1',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'WPBL: the 2026 draft board has all 120 picks',
+        full:  "The three 2026 draft picks that were blank on the board are filled in from the league's round-by-round draft releases: Zoe Hicks (#13, Boston), Autumn Mills (#58, Los Angeles) and Hanna Miura (#73, San Francisco). None played a WPBL game, so their names do not link to a player page.",
+      },
+    ],
+  },
+  {
     version: '1.388.0',
     date:    '2026-12-16',
     changes: [

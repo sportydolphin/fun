@@ -51,4 +51,11 @@ describe('the 2026 draft', () => {
     expect(board[25]).toMatchObject({ overall: 26, teamId: 'LA', player: { name: 'Emi Saiki' } })
     expect(board[1].player).toBeNull()
   })
+
+  it('names the three picks no player row records, on the teams the order gives them', () => {
+    const board = pastDraft([])
+    expect(board[12]).toMatchObject({ teamId: 'BOS', player: null, named: { name: 'Zoe Hicks', pos: '3B' } })
+    expect(board[57]).toMatchObject({ round: 3, pick: 18, teamId: 'LA', named: { name: 'Autumn Mills' } })
+    expect(board[72]).toMatchObject({ round: 4, pick: 13, teamId: 'SF', named: { name: 'Hanna Miura' } })
+  })
 })
