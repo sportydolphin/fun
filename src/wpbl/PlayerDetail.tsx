@@ -22,7 +22,7 @@ import { WrittenAbout } from './Reading'
 import { aboutPlayerFirst } from './derive/articles'
 import { FanPhotoPlayerStrip } from './FanPhotoViews'
 import { PlayerClips, usePlayerHasClips } from './Watch'
-import { WorldCupSection, hasWorldCup, useWorldCupEvents } from './player/WorldCup'
+import { NationalTeamSection, WorldCupSection, hasNationalTeam, hasWorldCup, useWorldCupEvents } from './player/WorldCup'
 import { PitchLocationCard } from './PitchLocation'
 import { explorerPathFor } from './pitchExplorerUrl'
 import { toZoneHeight } from './zoneGeometry'
@@ -1093,7 +1093,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // is otherwise empty. Whether there are any is known before the read, so the section is drawn
   // empty from the first frame rather than arriving late.
   const worldCup = useWorldCupEvents(player.id)
-  const worldCupSection = (first = false) => <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
+  // Regional national-team events follow it, as their own section (player/WorldCup.tsx). First on
+  // the card when there is no World Cup to come before them.
+  const showsWorldCup = hasWorldCup(player.id) && worldCup?.length !== 0
+  const worldCupSection = (first = false) => (
+    <>
+      <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
+      <NationalTeamSection playerId={player.id} playerName={player.name} accent={color} first={first && !showsWorldCup} />
+    </>
+  )
   // A phone page pins it too, in the sense that matters here: drawn once, over the role pills,
   // rather than once per pane. The window scrolls a page, so nothing about it stays on screen, and
   // the pills then sit under the player they switch rather than above the band.
@@ -1229,7 +1237,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           (see skeletonPane), so the card has its finished shape from the first frame. */}
       {noStats ? (
         <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', p: 2 }}>
-          {hasWorldCup(player.id) && worldCup?.length !== 0 ? worldCupSection(true) : (
+          {showsWorldCup || hasNationalTeam(player.id) ? worldCupSection(true) : (
             <Box sx={{ textAlign: 'center', py: 5, color: 'text.secondary' }}>
               <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>No stats</Typography>
             </Box>

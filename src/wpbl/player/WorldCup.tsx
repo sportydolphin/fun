@@ -11,6 +11,7 @@ import { worldCupShapes, type WorldCupShape } from '../../intl/wbsc/worldCupShap
 import { getCachedWpblAllPlayers } from '../api'
 import { editionSlugOf } from '../../intl/wbsc/editions'
 import { WorldCupCareerTables } from '../../intl/WorldCupCareer'
+import { regionalLabel } from '../../intl/wbsc/regional'
 import SHAPES from '../../intl/wpblWorldCups.json'
 import { navigate } from '../../nav'
 
@@ -31,6 +32,15 @@ const shapes = SHAPES as Record<string, WorldCupShape>
 // name pool every player page already holds: no read, and the table is full from the first frame.
 const poolEvents = (playerId: string): InternationalEvent[] | null =>
   getCachedWpblAllPlayers()?.find(p => p.id === playerId)?.pool?.world_cup ?? null
+
+// Their regional national-team events (Americas, Asia, Europe), copied onto the same row from the
+// scouting hub's lines (migration 20261215233620). Pool players only for now: the WPBL roster's are
+// a read of their own, with a shape in the bundle, still to come.
+const poolRegional = (playerId: string): InternationalEvent[] | null =>
+  getCachedWpblAllPlayers()?.find(p => p.id === playerId)?.pool?.regional ?? null
+
+/** Whether the player has regional national-team rows, known before any read. */
+export const hasNationalTeam = (playerId: string): boolean => poolRegional(playerId) != null
 
 /** Whether the player has World Cup rows, known before any read. */
 export const hasWorldCup = (playerId: string): boolean =>
@@ -141,6 +151,47 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
         {/* Stored on the league's basis, as every ERA on the site, so the reader's setting rescales it. */}
         <WorldCupCareerTables events={events ?? sampleEvents(shape)} placeholder={placeholder} accent={accent}
           eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra} onOpen={openEvent(playerId)} hrefOf={hrefOf} />
+      </SectionLevelContext.Provider>
+      {!sameName && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
+          WBSC name: {names.join(' · ')}
+        </Typography>
+      )}
+    </Box>
+  )
+}
+
+const openRegional = (playerId: string) => (e: InternationalEvent) => () => {
+  track(EVENTS.WPBL_WORLD_CUP_OPENED, { playerId, event: e.event_key })
+  window.open(e.url, '_blank', 'noopener')
+}
+
+/**
+ * Regional national-team events, the World Cup's tables under their own heading: a qualifier or a
+ * continental championship is not a World Cup, and a reader comparing two players' World Cups
+ * should not find a Pan American line among them. Full from the first frame, as a pool player's
+ * World Cups are (the rows ride in the name pool), so there is no loading state. Draws nothing for
+ * a player with none.
+ */
+export function NationalTeamSection({ playerId, playerName, accent, first = false }: {
+  playerId: string
+  playerName: string
+  accent: string
+  first?: boolean
+}) {
+  const { fmtEra } = useEraBasis()
+  const events = poolRegional(playerId)
+  if (!events?.length) return null
+  const names = [...new Set(events.map(e => e.wbsc_name))]
+  const sameName = names.length === 1 && names[0] === playerName
+  return (
+    <Box>
+      <RoleHeading title="National team" kind="page" first={first} caption={
+        <>Source:{' '}<Box component="a" href="https://www.wbsc.org" target="_blank" rel="noopener" sx={SOURCE_LINK_SX}>WBSC</Box></>
+      } />
+      <SectionLevelContext.Provider value={3}>
+        <WorldCupCareerTables events={events} accent={accent} eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra}
+          onOpen={openRegional(playerId)} labelOf={regionalLabel} />
       </SectionLevelContext.Provider>
       {!sameName && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>

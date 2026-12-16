@@ -21,6 +21,10 @@ export interface WpblPoolAdditionRow {
   position: string | null
   wbsc_person_id: string | null
   world_cup: InternationalEvent[] | null
+  /** The scouting hub person (scout_people.id) whose regional lines `regional` copies. */
+  scout_person_id: string | null
+  /** Regional national-team events, copied by the same trigger as world_cup; null when none. */
+  regional: InternationalEvent[] | null
   source_url: string | null
   announced_on: string
   created_at: string
@@ -42,6 +46,7 @@ export function poolAsPlayers(rows: readonly WpblPoolAdditionRow[], roster: read
     pool: {
       country: r.country, source_url: r.source_url, announced_on: r.announced_on,
       world_cup: r.world_cup?.length ? r.world_cup : null,
+      regional: r.regional?.length ? r.regional : null,
     },
   }))
 }

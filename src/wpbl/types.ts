@@ -76,6 +76,9 @@ export interface WpblPoolFacts {
   announced_on: string
   /** Their World Cups, as a WPBL player's come from wbsc_world_cup_lines; null when we hold none. */
   world_cup: InternationalEvent[] | null
+  /** Their regional national-team events (Americas, Asia, Europe), from the scouting hub's lines;
+   *  null when we hold none. */
+  regional: InternationalEvent[] | null
 }
 
 export type WpblHalf = 'top' | 'bottom'

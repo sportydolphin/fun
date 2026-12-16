@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.385.0',
+    date:    '2026-12-15',
+    changes: [
+      {
+        short: 'WPBL: national team stats on draft pool pages',
+        full:  "A draft pool player's page now has a National team table beside the World Cup one, for the regional women's events: the Americas qualifiers and Pan American championships, the Asia Cups and the European championships. Mia Valcke's shows a 5-for-5 at the 2026 Qualifying Series.",
+      },
+    ],
+  },
+  {
     version: '1.384.0',
     date:    '2026-12-15',
     changes: [

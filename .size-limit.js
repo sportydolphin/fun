@@ -128,7 +128,9 @@ export default [
   // Raised to 1442 kB on Dec 15, 2026 for the hub's matcher (v1.382.0), 1.8 kB: the Matches view in
   // the /scouting chunk and the Matcher switch in /admin's. Imported statically into the page: behind
   // its own lazy() it cost 0.9 kB of first load, as Rolldown re-split shared MUI helpers into more chunks.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1442 kB' },
+  // Raised to 1443 kB on Dec 15, 2026 for national team stats on draft pool pages (v1.385.0), 32 B
+  // over in CI: the National team section, its event names and the /admin picker. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1443 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

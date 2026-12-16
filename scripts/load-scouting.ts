@@ -117,6 +117,12 @@ async function write(client: pg.Client, load: Load): Promise<void> {
         orphans.rows.map(o => `  #${o.id} on ${o.person_id} by ${o.author_name}: ${o.body}`).join('\n') +
         '\nMove each to the player\'s new id (update scout_notes set person_id) or rerun with --allow-orphan-notes.')
     }
+    // The draft pool rows hold a copy of their hub person's regional lines (migration
+    // 20261215233620), which the public player page reads instead of these tables. Setting the
+    // column to itself fires the copy, so a reload that changed a line changes the page with it.
+    // A person this load dropped leaves the copy empty, which is what we then hold.
+    const refreshed = await client.query('update public.wpbl_draft_pool_additions set scout_person_id = scout_person_id where scout_person_id is not null')
+    if (refreshed.rowCount) console.log(`${refreshed.rowCount} draft pool rows re-copied.`)
     await client.query('commit')
   } catch (err) {
     await client.query('rollback')

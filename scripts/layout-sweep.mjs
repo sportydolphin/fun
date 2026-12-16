@@ -257,8 +257,9 @@ const DEFAULT_ROUTES = [
   // reliever with a batting cameo. The sitemap sample above is the first player listed, who has no
   // stats, so until Nov 21, 2026 the sweep only ever saw the "No stats" card.
   '/wpbl/players/kelsie-whitmore', '/wpbl/players/meggie-meidlinger',
-  // A draft pool addition: no team, no WPBL line, World Cup tables only (src/wpbl/api/pool.ts).
-  '/wpbl/players/olivia-pichardo',
+  // A draft pool addition: no team, no WPBL line, World Cup and National team tables
+  // (src/wpbl/api/pool.ts). Valcke over Pichardo since Dec 15, 2026: the same page with both.
+  '/wpbl/players/mia-valcke',
   // The search box, opened by `?search=` with words in it: a name (its preview card at 1440), a
   // player's question, and MLB's network-answered rows. Nothing swept the box until Nov 30, 2026,
   // when its footer was found moving up to 596px as answers landed (it is a fixed height now).

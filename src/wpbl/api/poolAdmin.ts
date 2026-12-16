@@ -14,10 +14,21 @@ export async function readWbscShelf(): Promise<WbscShelfPerson[]> {
       .order('person_id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: WbscShelfPerson[] | null; error: unknown }>)
 }
 
+/** A scouting hub person with a regional national-team line, for an addition's National team. */
+export interface RegionalPerson { id: string; name: string; country: string | null }
+
+// About 700 today: paged all the same, since PostgREST caps an RPC's rows at 1000 in silence too.
+export function readRegionalPeople(): Promise<RegionalPerson[]> {
+  return fetchAllPaged<RegionalPerson>('readRegionalPeople', (from, to) =>
+    supabase.rpc('admin_pool_regional_people').order('id', { ascending: true }).range(from, to) as unknown as PromiseLike<{ data: RegionalPerson[] | null; error: unknown }>)
+}
+
 export interface WpblPoolAdditionInput {
   name: string
   position: string | null
   wbsc_person_id: string | null
+  /** Left out on a new row to let the database match by exact name. */
+  scout_person_id?: string | null
   source_url: string | null
   announced_on: string
 }
