@@ -31,6 +31,20 @@ tables are empty and readable only inside the preview.
 - **Preview marks**: a "Testers only" chip on the card and a banner on every page; noindex, out of
   the sitemap and the More menu, no changelog entry.
 
+Dec 16, 2026, after the Dec 15 audit
+(`20261216054125_news_sources_draft_pool_tags_and_review_alerts.sql`):
+
+- **Draft pool players can be tagged.** The 2027 pool's additions (`wpbl_draft_pool_additions`)
+  were offered by the `@` picker and then refused on save. When one reaches the feed, whoever joins
+  the two rows repoints `news_post_tags` as well.
+- **Sources.** A story carries the links it rests on, optional, drawn as "Sources" under the body.
+  A roster move's `source_url` is its source: the league's or a team's Instagram post when the move
+  was announced there, nothing when it was not. A move's day links to it in the feed, and a story
+  about the move lists it under Sources without the writer retyping it.
+- **The owner hears about the review queue**, by push and in the bell, through the photo
+  submissions job.
+- **A story's address is fixed from its first publish**, through an unpublish and an edit.
+
 Not in phase 1 yet: the private Discord channel for published stories, reactions, author pages,
 the RSS feed, News rows on player and team pages, and stories at their own paths.
 

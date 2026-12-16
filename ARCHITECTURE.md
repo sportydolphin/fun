@@ -827,6 +827,11 @@ when the read policies become `status = 'published'`; none of it is on the edge-
 go through definer functions that check the caller (`news_save_post`, `news_set_status`,
 `news_delete_post`, `news_save_my_author`): a writer (the `writer` role) edits only their own
 unpublished posts, and only the owner publishes. `wpbl_merge_players` repoints player tags.
+Since Dec 16, 2026 (`20261216054125`): a player tag may name a draft pool addition
+(`wpbl_draft_pool_additions.id`), so joining one to the feed's row must repoint its tags too;
+`news_posts.sources` holds the links a story rests on (optional); and sending a story to review
+wakes the photo-submissions workflow (`news_review_nudge`, the same sweep), whose sender pushes
+the owner "N stories to review", with the bell's twin in `src/wpbl/notifications/newsReview.ts`.
 Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
 ([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
 

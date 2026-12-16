@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
  * notify-photo-submissions.mjs: tell the owner a fan sent photos, and tell a fan the owner decided.
+ * Also tells the owner a WPBL NOW writer sent a story for review (docs/NEWS_DESK.md): the same
+ * owner-facing queue shape, woken by the same database nudge
+ * (20261216054125_news_sources_draft_pool_tags_and_review_alerts.sql), so it rides here rather than
+ * in a workflow of its own.
  *
  * WHY. Fan uploads (docs/FAN_UPLOADS.md) wait for the owner in /admin, and a queue nobody is told
  * about is a queue nobody opens; a fan who never hears back does not send a second batch. The
@@ -26,7 +30,7 @@
  * Credentials: SUPABASE_DB_URL; VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.
  */
 import pg from 'pg'
-import { buildPhotosWaiting, buildPhotoDecided } from '../shared/notifications.js'
+import { buildPhotosWaiting, buildPhotoDecided, buildNewsReview } from '../shared/notifications.js'
 import { canPush, sendToSubs } from './lib/push.mjs'
 
 const OWNER_EMAIL = 'snichols246@gmail.com' // mirrors public.is_site_owner(), as check-admin-health does
@@ -87,6 +91,36 @@ async function notifyOwner() {
   return `owner: ${fresh.length} new, pushed to ${sent} of ${subs.length} device(s)`
 }
 
+/** The owner's devices, for the two owner-facing queues. */
+const ownerSubs = async () => (await db.query(
+  `select s.endpoint, s.p256dh, s.auth from public.push_subscriptions s
+     join auth.users u on u.id = s.user_id where lower(u.email) = lower($1)`, [OWNER_EMAIL])).rows
+
+async function notifyNewsReview() {
+  const { rows: fresh } = await db.query(
+    `select id from public.news_posts where status = 'review' and owner_notified_at is null`)
+  if (fresh.length === 0) return 'news: nothing new'
+  // The owner's own stories are left out, as the bell's twin leaves them out, so the push and the
+  // bell row share one id and collapse into one line.
+  const { rows: queue } = await db.query(
+    `select p.id::text, p.title from public.news_posts p join auth.users u on u.id = p.author_id
+      where p.status = 'review' and lower(u.email) <> lower($1) order by p.updated_at desc`, [OWNER_EMAIL])
+  const markTold = () => db.query(`update public.news_posts set owner_notified_at = now() where id = any($1::uuid[])`,
+    [fresh.map(r => r.id)])
+  if (queue.length === 0) {
+    await markTold()
+    return "news: only the owner's own stories are new"
+  }
+  const payload = buildNewsReview({ count: queue.length, newestId: queue[0].id, title: queue[0].title })
+  console.log(`📰 Owner: ${payload.title} (${fresh.length} new)`)
+  if (DRY_RUN) return `news: would push "${payload.title}"`
+  const subs = await ownerSubs()
+  if (subs.length > 0 && !canPush) throw new Error('no VAPID keys, so nothing was sent; marking nothing')
+  const sent = subs.length > 0 ? await push(subs, payload) : 0
+  await markTold()
+  return `news: ${fresh.length} new, pushed to ${sent} of ${subs.length} device(s)`
+}
+
 async function notifyFans() {
   // A week back at most: a notice about a decision older than that is noise, not news.
   const { rows } = await db.query(
@@ -123,8 +157,9 @@ async function main() {
   try {
     const owner = await notifyOwner()
     const fans = await notifyFans()
-    console.log(`${owner}; ${fans}`)
-    if (!DRY_RUN) await recordHeartbeat(true, `${owner}; ${fans}`)
+    const news = await notifyNewsReview()
+    console.log(`${owner}; ${fans}; ${news}`)
+    if (!DRY_RUN) await recordHeartbeat(true, `${owner}; ${fans}; ${news}`)
   } catch (err) {
     if (!DRY_RUN) await recordHeartbeat(false, String(err?.message ?? err).slice(0, 500))
     throw err
