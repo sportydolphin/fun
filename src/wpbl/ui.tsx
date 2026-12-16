@@ -371,7 +371,9 @@ export function PlayerPortrait({ name, teamId, size = 40, square, src: given, ri
       // Same as TeamBadge: art scales with the chrome, not with the reader's text size.
       width: `calc(${size}px * var(--app-chrome, 1))`, height: `calc(${size}px * var(--app-chrome, 1))`,
       borderRadius: square ? `calc(${Math.round(size * 0.18)}px * var(--app-chrome, 1))` : '50%', flexShrink: 0,
-      bgcolor: art && grayGround ? PORTRAIT_GROUND : wpblColor(teamId),
+      // A face with no team (a draft pool addition) has no team color to wear, and the gray
+      // fallback behind a cut-out reads as a hole; the studio gray is the one ground it can have.
+      bgcolor: art && (grayGround || !teamId) ? PORTRAIT_GROUND : wpblColor(teamId),
       ...(placeholder ? { backgroundImage: `url(${placeholder})`, backgroundSize: 'cover' } : {}),
       border: '2px solid', borderColor: edge(ring ?? wpblSecondary(teamId)),
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
