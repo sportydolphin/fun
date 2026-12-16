@@ -682,6 +682,14 @@ export const WPBL_ROSTERS_PAGE = `${WPBL_BASE}/rosters`
 export const isWpblRostersPage = (pathname: string) =>
   pathname.replace(/\/+$/, '') === WPBL_ROSTERS_PAGE
 
+// The draft itself (DraftPage.tsx): its 40 picks and the league's pool. Rosters answers "what does
+// each team have"; this answers "who is left and who went where", which is a different reader on
+// draft day. One path for every draft, like rosters: the year is on the page.
+export const WPBL_DRAFT_PAGE = `${WPBL_BASE}/draft`
+
+export const isWpblDraftPage = (pathname: string) =>
+  pathname.replace(/\/+$/, '') === WPBL_DRAFT_PAGE
+
 // ─── The season recap page ─────────────────────────────────────────────────────
 //
 // A fourth sibling, on the same footing as the league, glossary and sources pages: a real path

@@ -369,7 +369,9 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
     { label: 'Run value', hint: 'Stats: run values and constants', href: '/wpbl/stats?board=runs' },
     { label: 'Charts', hint: 'Stats: two stats plotted', href: '/wpbl/stats?board=charts' },
     { label: 'Pitch by pitch', hint: 'Stats: the counts', href: '/wpbl/stats?board=pitches' },
-    { label: 'Draft', hint: 'Stats: how the draft turned out', href: '/wpbl/stats?board=draft' },
+    // "Draft value", not "Draft": a bare "draft" is a reader looking for the draft itself, and as
+    // "Draft" this board's exact-name match ranked above the 2027 draft page.
+    { label: 'Draft value', hint: 'Stats: how the draft turned out', href: '/wpbl/stats?board=draft' },
     { label: 'Umpires', hint: 'Stats: plate umpires, called strikes vs expected', href: '/wpbl/stats?board=umpires' },
   ],
   mlb: [
@@ -568,10 +570,12 @@ const PAGE_WORDS: Record<string, string[]> = {
   // found nothing). Once picks are in, the name search lists them first.
   // And the offseason's other words for it (Dec 6, 2026 probe): "2027 draft", "free agents" and
   // "transactions" missed in WPBL's box or opened MLB's Roster moves.
-  '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 'draft picks', 're-signings', '2027 draft', 'when is the draft',
+  '2027 rosters': ['rookies', 'rookie', 'newcomers', 'new players', 're-signings',
     'free agents', 'free agency', 'transactions', 'trades', 'offseason',
     // Its calendar holds the draft application and the combine (Dec 6, 2026 probe: all missed).
     'combine', 'tryouts', 'tryout', 'draft application', 'apply', 'how to join', 'how to play in the wpbl'],
+  // The draft's own words go to the draft page since it has one (Dec 16, 2026), not to Rosters.
+  '2027 draft': ['draft', 'draft board', 'draft picks', 'draft order', 'draft pool', 'when is the draft', 'prospects', 'pool', 'picks'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
   'Awards': ['fan awards', 'league awards', 'wpbl awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],

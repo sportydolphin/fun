@@ -186,6 +186,12 @@ const ROUTES: Record<string, Seo> = {
     description:
       "Who each Women's Pro Baseball League team has re-signed for 2027, out of the 10 each may keep from its 2026 roster, and who is headed for the 2027 WPBL Draft.",
   },
+  // The 2027 draft (DraftPage.tsx): written for "WPBL draft" and "WPBL draft pool".
+  '/wpbl/draft': {
+    title: "2027 WPBL Draft: picks and draft pool | sportydolphin.fun",
+    description:
+      "Every pick of the 2027 Women's Pro Baseball League Draft, 10 rounds and 40 picks, and every player in the league's draft pool with position, stats and the league's announcement.",
+  },
   // The season as a finished thing: leaders, the numbers that make this league its own, and the
   // plays that turned its games. Written for the query it can win in November, which is "WPBL
   // 2026 season" rather than "WPBL stats", where /wpbl/stats and every team page already compete.

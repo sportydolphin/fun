@@ -39,7 +39,7 @@ import { supabase } from './lib/supabase'
 import { useSeo } from './seo'
 // Import-free by design, so naming it here does not drag the lazy WPBL chunk into the
 // entry bundle. See the note at the top of that file.
-import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPitchesPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblNewsPage, isWpblNewsDeskPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, isWpblAskPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
+import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblDraftPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPitchesPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblNewsPage, isWpblNewsDeskPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, isWpblAskPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
 import type { WpblGame, WpblTeam } from './wpbl/types'
 import { jerseyQuery } from './wpbl/playerSearch'
 import { defaultSectionPath } from './lib/defaultSection'
@@ -120,6 +120,7 @@ const MlbComparePage = lazy(() => import('./mlb/ComparePage'))
 const WpblSourcesPage = lazy(() => import('./wpbl/SourcesPage'))
 const WpblDataPage = lazy(() => import('./wpbl/DataPage'))
 const WpblRostersPage = lazy(() => import('./wpbl/RostersPage'))
+const WpblDraftPage = lazy(() => import('./wpbl/DraftPage'))
 // THE WORLD CUP IS DEV ONLY until it goes public (src/intl/WorldCupPage.tsx says what that takes).
 // `import.meta.env.DEV` is false in a production build, so the bundler drops the page and the route
 // with it: no reader can reach it, and nothing WBSC-shaped ships. No `_redirects` lines yet either.
@@ -378,7 +379,7 @@ const rendersWpblApp = wpblAppOwnsPath
  *  its pages had no tabs on a desktop, no bottom bar on a phone and neither league lit in the switch. */
 const isWpblSection = (p: string) =>
   rendersWpblApp(p) || p === '/wpbl/api' || isWorldCupPath(p) || isWpblLeaguePage(p) || isWpblGlossaryPage(p)
-  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p)
+  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblDraftPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p)
 /** Whether some page draws this path; anything else gets the in-app 404. */
 const isKnownPath = (p: string) =>
   isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/scouting' || p === '/privacy' || p === '/terms' || p === '/delete-account'
@@ -1691,6 +1692,11 @@ function AppInner() {
           {isWpblRostersPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
               <WpblRostersPage onNavigate={navigateFromStandalone} />
+            </Suspense>
+          )}
+          {isWpblDraftPage(path) && (
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
+              <WpblDraftPage onNavigate={navigateFromStandalone} />
             </Suspense>
           )}
           {isWpblSeasonPage(path) && (

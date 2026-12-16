@@ -136,7 +136,10 @@ export default [
   // over in CI: the National team section, its event names and the /admin picker. First load unchanged.
   // Raised to 1444 kB on Dec 16, 2026 for national team stats on WPBL player pages (v1.386.0), about
   // 0.2 kB over on Windows: the read and its bundled list of who has rows (wpblNationalTeams.json).
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1444 kB' },
+  // Raised to 1449 kB on Dec 16, 2026 for the 2027 draft page (v1.387.0), 4.54 kB over in CI: the
+  // /wpbl/draft page's own lazy chunk (the board, the phone list and the pool). First load 388.06 kB
+  // of 388.5, unchanged: the page loads only when opened.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1449 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
