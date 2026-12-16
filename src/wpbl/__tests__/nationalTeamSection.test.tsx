@@ -1,17 +1,31 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
 import type { InternationalEvent } from '../../intl/wbsc/international'
 import { regionalLabel } from '../../intl/wbsc/regional'
 
-// A draft pool addition's regional national-team events: their own section beside the World Cup,
-// drawn from the row the name pool already holds, so nothing is read (see player/WorldCup.tsx).
+// Regional national-team events on a player page, their own section beside the World Cup: a draft
+// pool addition's ride on their row (no read), a WPBL player's are read from wbsc_regional_lines
+// only when the bundle's shapes list them, drawn empty at that shape until the read lands
+// (see player/WorldCup.tsx).
 
-const reads = vi.hoisted(() => ({ calls: [] as string[] }))
+const reads = vi.hoisted(() => ({ calls: [] as string[], rows: [] as { events: InternationalEvent[] }[], hold: false }))
 
 vi.mock('../../lib/analytics', () => ({ EVENTS: { WPBL_WORLD_CUP_OPENED: 'wpbl_world_cup_opened' }, track: vi.fn() }))
 vi.mock('../../intl/wpblWorldCups.json', () => ({ default: {} }))
+vi.mock('../../intl/wpblNationalTeams.json', () => ({
+  default: { w1: [1, 0] },
+}))
 vi.mock('../../lib/supabase', () => ({
-  supabase: { from: (table: string) => { reads.calls.push(table); throw new Error('no read expected') } },
+  supabase: {
+    from: (table: string) => ({
+      select: () => ({
+        eq: (_col: string, id: string) => {
+          reads.calls.push(`${table}:${id}`)
+          return reads.hold ? new Promise(() => {}) : Promise.resolve({ data: reads.rows, error: null })
+        },
+      }),
+    }),
+  },
 }))
 
 const QUALIFIER: InternationalEvent = {
@@ -22,6 +36,11 @@ const QUALIFIER: InternationalEvent = {
   pitching: null,
   games: [],
 }
+const PAN_AM: InternationalEvent = {
+  ...QUALIFIER, event_key: '2025-v-panamericano-de-beisbol-femenino-pan-american-womens-baseball-championship', year: 2025,
+  team_id: 'MEX', wbsc_name: 'Rosa Quill', wbsc_id: 'wpbl:w1',
+  batting: { ...QUALIFIER.batting!, h: 2, ab: 8, pa: 9, hbp: 1, doubles: 0, triples: 0, tb: 2 },
+}
 
 vi.mock('../api', () => ({
   getCachedWpblAllPlayers: () => [
@@ -30,14 +49,21 @@ vi.mock('../api', () => ({
   ],
 }))
 
-const { NationalTeamSection, hasNationalTeam } = await import('../player/WorldCup')
+const { NationalTeamSection, hasNationalTeam, useNationalTeamEvents } = await import('../player/WorldCup')
+
+/** As PlayerDetail wires it: the page reads the rows, the section draws them. */
+function Card({ id, name }: { id: string; name: string }) {
+  return <NationalTeamSection events={useNationalTeamEvents(id)} playerId={id} playerName={name} accent="#036" />
+}
 
 const eventName = (label: string) => (_: string, el: Element | null) =>
   el?.textContent === label && el.firstElementChild?.textContent !== label
 
+beforeEach(() => { reads.calls = []; reads.rows = []; reads.hold = false })
+
 describe('National team section', () => {
   it('draws a pool player\'s regional events from the row, with nothing read', () => {
-    render(<NationalTeamSection playerId="pool1" playerName="Dana Quill" accent="#036" />)
+    render(<Card id="pool1" name="Dana Quill" />)
     expect(screen.getByText('National team')).toBeTruthy()
     expect(screen.getByText(eventName('2026 Qualifying Series'))).toBeTruthy()
     expect(screen.getAllByText('1.000')).toHaveLength(2) // 5 for 5, on base all 7 times
@@ -47,11 +73,39 @@ describe('National team section', () => {
     expect(hasNationalTeam('pool1')).toBe(true)
   })
 
-  it('draws nothing for a player with none', () => {
-    const { container } = render(<NationalTeamSection playerId="pool2" playerName="Ana Ruiz" accent="#036" />)
+  it('reads a WPBL player\'s from wbsc_regional_lines', async () => {
+    reads.rows = [{ events: [PAN_AM] }]
+    render(<Card id="w1" name="Rosa Quill" />)
+    await waitFor(() => expect(screen.getByText(eventName('2025 Pan American'))).toBeTruthy())
+    expect(reads.calls).toEqual(['wbsc_regional_lines:w1'])
+    expect(screen.getAllByText('.250')).toHaveLength(2) // 2 for 8, all singles: AVG and SLG
+    expect(hasNationalTeam('w1')).toBe(true)
+  })
+
+  it('draws the table empty, at its shape, while the read is out', () => {
+    reads.hold = true
+    const { container } = render(<Card id="w1" name="Rosa Quill" />)
+    expect(screen.getByText('National team')).toBeTruthy()
+    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy()
+    expect(screen.getByText('Batting')).toBeTruthy()
+    expect(screen.queryByText('Pitching')).toBeNull()
+  })
+
+  it('draws nothing, and asks nothing, for a player with none', async () => {
+    const { container } = render(<Card id="pool2" name="Ana Ruiz" />)
+    const other = render(<Card id="someone-else" name="Lee Park" />)
+    await new Promise(r => setTimeout(r, 0))
     expect(container.textContent).toBe('')
+    expect(other.container.textContent).toBe('')
+    expect(reads.calls).toEqual([])
     expect(hasNationalTeam('pool2')).toBe(false)
     expect(hasNationalTeam('someone-else')).toBe(false)
+  })
+
+  it('draws nothing once the table answers empty (a takedown after this build)', async () => {
+    const { container } = render(<Card id="w1" name="Rosa Quill" />)
+    await waitFor(() => expect(reads.calls).toEqual(['wbsc_regional_lines:w1']))
+    await waitFor(() => expect(container.textContent).toBe(''))
   })
 
   it('names each event as a stat table would', () => {

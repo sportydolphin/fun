@@ -56,6 +56,8 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   mlb_season_lines: 'slow',
   // Each linked WPBL player's World Cups, written by hand (`npm run wbsc -- --upload`).
   wbsc_world_cup_lines: 'slow',
+  // Each WPBL player's regional national-team events, rebuilt by every scouting hub load.
+  wbsc_regional_lines: 'slow',
   // The 2027 draft pool's additions, written by the Instagram watcher and /admin.
   wpbl_draft_pool_additions: 'slow',
 

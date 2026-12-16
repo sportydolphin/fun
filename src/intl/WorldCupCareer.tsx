@@ -67,7 +67,10 @@ export function WorldCupCareerTables({ events, accent, eraBasis, fmtEra, onOpen,
   const oneTeam = new Set(events.map(e => e.team_id)).size <= 1
   const leadHeaders = oneTeam ? ['Event'] : ['Event', 'Team']
   const lead = (e: InternationalEvent) => {
-    if (placeholder) return oneTeam ? [<EventName key="event" label="2024 Group A" />] : [<EventName key="event" label="2024 Group A" />, 'AAA']
+    // The samples' own label when the caller names events, so the empty Event column is as wide
+    // as the filled one will be.
+    const sample = labelOf ? labelOf(e) : '2024 Group A'
+    if (placeholder) return oneTeam ? [<EventName key="event" label={sample} />] : [<EventName key="event" label={sample} />, 'AAA']
     const href = hrefOf?.(e)
     const mark = markOf?.(e)
     const label = <EventName label={labelOf ? labelOf(e) : eventLabel(e.event_key)} />

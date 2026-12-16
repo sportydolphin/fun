@@ -31,6 +31,10 @@ import {
   type HubPerson, type JapanPlayer, type JoinQuestion,
 } from '../src/scouting/omyutech'
 import { readJapanCups } from './lib/omyutechFetch'
+import { worldCupShapes } from '../src/intl/wbsc/worldCupShapes'
+import type { InternationalEvent } from '../src/intl/wbsc/international'
+
+const NATIONAL_TEAM_SHAPES = 'src/intl/wpblNationalTeams.json'
 
 const arg = (name: string): string | undefined => {
   const i = process.argv.indexOf(`--${name}`)
@@ -123,11 +127,35 @@ async function write(client: pg.Client, load: Load): Promise<void> {
     // A person this load dropped leaves the copy empty, which is what we then hold.
     const refreshed = await client.query('update public.wpbl_draft_pool_additions set scout_person_id = scout_person_id where scout_person_id is not null')
     if (refreshed.rowCount) console.log(`${refreshed.rowCount} draft pool rows re-copied.`)
+    // The same for WPBL players' National team tables (migration 20261216003114).
+    const regional = await client.query<{ n: number }>('select public.refresh_wbsc_regional_lines() as n')
+    console.log(`wbsc_regional_lines: ${regional.rows[0]?.n ?? 0} WPBL players.`)
     await client.query('commit')
   } catch (err) {
     await client.query('rollback')
     throw err
   }
+  await writeNationalTeamShapes(client)
+}
+
+/**
+ * src/intl/wpblNationalTeams.json, the bundle's list of which WPBL players have a National team
+ * table and its rows (as wpblWorldCups.json is for the World Cup), so the page draws it empty at its
+ * size from the first frame and asks nothing for everyone else. Written from the table just
+ * refreshed; commit it with the load. A stale file costs a layout shift, never a wrong number.
+ */
+async function writeNationalTeamShapes(client: pg.Client): Promise<void> {
+  const rows = await client.query<{ wpbl_player_id: string; events: InternationalEvent[] }>(
+    'select wpbl_player_id, events from public.wbsc_regional_lines order by wpbl_player_id')
+  // [batting rows, pitching rows]: the names stay out, since each is the roster's own (WorldCup.tsx).
+  const shapes = Object.fromEntries(Object.entries(worldCupShapes(Object.fromEntries(
+    rows.rows.map(r => [r.wpbl_player_id, { wpbl_name: '', events: r.events }]),
+  ))).map(([id, s]) => [id, [s.batting, s.pitching]]))
+  const body = `${JSON.stringify(shapes)}\n`
+  const prior = existsSync(NATIONAL_TEAM_SHAPES) ? readFileSync(NATIONAL_TEAM_SHAPES, 'utf8') : ''
+  if (body === prior) return
+  writeFileSync(NATIONAL_TEAM_SHAPES, body)
+  console.log(`${NATIONAL_TEAM_SHAPES}: ${Object.keys(shapes).length} players. Commit it.`)
 }
 
 function worldCup(): Load {

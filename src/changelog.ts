@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.386.0',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'WPBL: national team stats on player pages',
+        full:  "Twenty WPBL players' pages now have the National team table the draft pool pages got yesterday: their Pan American championships, the 2026 Qualifying Series, the Asia Cups and the European championships, beside their World Cups. Samaria Benítez's has both of Mexico's Pan American championships, at the plate and on the mound.",
+      },
+    ],
+  },
+  {
     version: '1.385.0',
     date:    '2026-12-15',
     changes: [
