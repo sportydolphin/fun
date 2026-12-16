@@ -218,7 +218,7 @@ TILE = 470          # the photo panel, right of the text
 TILE_RADIUS = 30
 
 
-def photo(im: Image.Image, portrait_path: Path) -> None:
+def photo(im: Image.Image, portrait_path: Path, ground: tuple = (255, 255, 255)) -> None:
     """The headshot, as a white tile on the plate.
 
     A TILE RATHER THAN A CUT-OUT FIGURE BLEEDING OFF THE EDGE. This used to be forced: only
@@ -237,7 +237,7 @@ def photo(im: Image.Image, portrait_path: Path) -> None:
     """
     size = round(TILE * SS)
     art = Image.open(portrait_path).convert("RGBA")
-    tile = Image.new("RGBA", art.size, (255, 255, 255, 255))
+    tile = Image.new("RGBA", art.size, ground + (255,))
     tile.alpha_composite(art)
     tile = tile.resize((size, size), Image.LANCZOS)
 
@@ -276,8 +276,9 @@ def wrap(text: str, face, limit: int) -> list:
 def card(player: dict, team: dict, face, out_path: Path) -> None:
     color, secondary = rgb(team["color"]), rgb(team["secondary"])
     im = plate(color, secondary)
-    watermark(im, team, secondary)
-    photo(im, PORTRAITS / f"{player['slug']}.webp")
+    if team.get("logo_file"):
+        watermark(im, team, secondary)
+    photo(im, PORTRAITS / f"{player['slug']}.webp", rgb(team["ground"]) if team.get("ground") else (255, 255, 255))
 
     draw = ImageDraw.Draw(im)
     # The text column stops short of the tile. A name that runs under the photo is not
@@ -411,6 +412,20 @@ def pairs(teams: dict, face) -> int:
 # ─── Run ────────────────────────────────────────────────────────────────────
 
 
+# A draft pool addition has no team, so no team plate. A neutral one, and the photo on the site's
+# PORTRAIT_GROUND (constants.ts), which is the ground PlayerPortrait gives a teamless face: the card
+# and the page show the same picture.
+POOL_PLATE = {"color": "#2b3038", "secondary": "#9ca3af", "logo_file": None, "logo_fill": False,
+              "full": "2027 draft pool"}
+
+
+def portrait_ground() -> str:
+    found = re.search(r"PORTRAIT_GROUND\s*=\s*'(#[0-9a-fA-F]{6})'", CONSTANTS.read_text(encoding="utf-8"))
+    if not found:
+        raise SystemExit("PORTRAIT_GROUND not found in constants.ts")
+    return found.group(1)
+
+
 def main() -> None:
     only = {a for a in sys.argv[1:]}
     teams = team_meta()
@@ -428,6 +443,10 @@ def main() -> None:
     by_slug = {}
     for row in rows:
         by_slug.setdefault(slugify(row["name"]), row)
+    # After the roster, so the feed's row wins for a pick it already names (poolOffRoster).
+    pool = {"ground": portrait_ground(), **POOL_PLATE}
+    for row in supabase("wpbl_draft_pool_additions?select=name,position"):
+        by_slug.setdefault(slugify(row["name"]), {**row, "pool": True})
 
     made, skipped = 0, []
     for portrait in sorted(PORTRAITS.glob("*.webp")):
@@ -435,13 +454,13 @@ def main() -> None:
         if only and slug not in only:
             continue
         row = by_slug.get(slug)
-        team = teams.get((row or {}).get("team_id") or "")
+        team = pool if (row or {}).get("pool") else teams.get((row or {}).get("team_id") or "")
         if not row or not team:
             skipped.append(slug)
             continue
         card(
             {"slug": slug, "name": row["name"], "position": row.get("position")},
-            {**team, "full": f"{team['city']} {team['name']}"},
+            team if team is pool else {**team, "full": f"{team['city']} {team['name']}"},
             face,
             OUT / f"{slug}.webp",
         )

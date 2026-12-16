@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.386.1',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'WPBL: headshots for Pichardo and Valcke',
+        full:  "Olivia Pichardo and Mia Valcke, the first two players added to the 2027 draft pool, have headshots on their player pages, in search and wherever else their names appear, on the same light gray as the other headshots since they have no team yet.",
+      },
+    ],
+  },
+  {
     version: '1.386.0',
     date:    '2026-12-16',
     changes: [
