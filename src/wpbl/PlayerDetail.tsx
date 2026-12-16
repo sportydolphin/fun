@@ -33,7 +33,7 @@ import { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { PercentilePanel, PitchTypeSplits, useTrackedSeason } from './player/Tracked'
 import { displayPosition, positionName } from './positions'
-import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH, WPBL_DRAFT_PAGE } from './routes'
+import { wpblPlayerShortPath, wpblPlayerSlug, WPBL_AWARDS_PATH, WPBL_DRAFT_PAGE, wpblDraftPath } from './routes'
 import { LEAGUE_AWARDS_SEASON, leagueAwardsAnnounced, leagueAwardsWon } from './leagueAwards'
 import { useLeagueAwardWinners } from './useLeagueAwards'
 import { playerMatchups, playerPlayIds } from './derive/matchups'
@@ -520,7 +520,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     ...(wide && height ? [{ label: 'Height', value: height }] : []),
     ...(wide && age ? [{ label: 'Age', value: age }] : []),
     ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
-    ...(draft ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}` }] : []),
+    // A rostered player's slot is the 2026 draft's, which has its own page (WPBL_DRAFT_YEARS).
+    ...(draft ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}`, link: linkTo(wpblDraftPath(2026)) }] : []),
     ...(next ? [next] : []),
     // A draft pool addition has no 2026 to place them by, so the band says what they are.
     ...(player.pool?.country ? [{ label: 'Country', value: countryName(player.pool.country) }] : []),

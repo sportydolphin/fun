@@ -45,6 +45,7 @@ import {
   isWpblDataPage,
   isWpblRostersPage,
   isWpblSeasonPage, wpblSeasonYearFromPath, WPBL_RECAP_YEARS,
+  isWpblDraftPage, wpblDraftPath, WPBL_DRAFT_YEARS,
   isWpblScorigamiPage,
   isWpblAskPage, WPBL_ASK_BASE,
   isWpblMatchupsPage,
@@ -830,6 +831,20 @@ describe('/wpbl/season, the season recap', () => {
   it('has its own title and description in seo.ts', () => {
     expect(seoSource).toContain("'/wpbl/season': {")
     expect(seoSource).toMatch(/'\/wpbl\/season':\s*\{[^}]*title:/)
+  })
+
+  // The same for each finished draft, which the bare /wpbl/draft links to by its year chips.
+  it('has a page per finished draft, in _redirects, seo.ts and the sitemap', () => {
+    expect(WPBL_DRAFT_YEARS.length).toBeGreaterThan(0)
+    for (const y of WPBL_DRAFT_YEARS) {
+      expect(isWpblDraftPage(wpblDraftPath(y))).toBe(true)
+      expect(redirects).toMatch(new RegExp(`^/wpbl/draft/${y}\\s+/\\s+200\\s*$`, 'm'))
+      expect(redirects).toMatch(new RegExp(`^/wpbl/draft/${y}/\\s+/wpbl/draft/${y}\\s+301\\s*$`, 'm'))
+      expect(seoSource).toMatch(new RegExp(`'/wpbl/draft/${y}':\\s*\\{[^}]*title:`))
+      expect(sitemap).toContain(`<loc>https://sportydolphin.fun/wpbl/draft/${y}</loc>`)
+    }
+    // A year with no finished draft is no page, so it falls to the in-app 404.
+    expect(isWpblDraftPage('/wpbl/draft/2031')).toBe(false)
   })
 
   // One page per finished season, each with its own lines: a year missing from any of the three

@@ -1696,7 +1696,7 @@ function AppInner() {
           )}
           {isWpblDraftPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
-              <WpblDraftPage onNavigate={navigateFromStandalone} />
+              <WpblDraftPage path={path} onNavigate={navigateFromStandalone} />
             </Suspense>
           )}
           {isWpblSeasonPage(path) && (

@@ -687,8 +687,24 @@ export const isWpblRostersPage = (pathname: string) =>
 // draft day. One path for every draft, like rosters: the year is on the page.
 export const WPBL_DRAFT_PAGE = `${WPBL_BASE}/draft`
 
+/**
+ * The finished drafts with a page of their own, `/wpbl/draft/2026`. The bare path is the draft being
+ * built or held, not the latest finished one: until draft day that is what a reader comes for. A
+ * year goes here once its draft is done, with two lines in `_redirects`, an entry in seo.ts and the
+ * sitemap; routes.test.ts pins all of them to this list, as it does WPBL_RECAP_YEARS.
+ */
+export const WPBL_DRAFT_YEARS: readonly number[] = [2026]
+
+export const wpblDraftPath = (year: number) => `${WPBL_DRAFT_PAGE}/${year}`
+
+/** The finished draft a path names, or null for the bare `/wpbl/draft` (and for anything else). */
+export function wpblDraftYearFromPath(pathname: string): number | null {
+  const m = /^\/wpbl\/draft\/(\d{4})$/.exec(pathname.replace(/\/+$/, ''))
+  return m && WPBL_DRAFT_YEARS.includes(Number(m[1])) ? Number(m[1]) : null
+}
+
 export const isWpblDraftPage = (pathname: string) =>
-  pathname.replace(/\/+$/, '') === WPBL_DRAFT_PAGE
+  pathname.replace(/\/+$/, '') === WPBL_DRAFT_PAGE || wpblDraftYearFromPath(pathname) != null
 
 // ─── The season recap page ─────────────────────────────────────────────────────
 //

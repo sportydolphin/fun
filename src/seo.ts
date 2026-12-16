@@ -192,6 +192,12 @@ const ROUTES: Record<string, Seo> = {
     description:
       "Every pick of the 2027 Women's Pro Baseball League Draft, 10 rounds and 40 picks, and every player in the league's draft pool with position, stats and the league's announcement.",
   },
+  // A finished draft (WPBL_DRAFT_YEARS), written for "WPBL draft 2026" and "WPBL draft results".
+  '/wpbl/draft/2026': {
+    title: "2026 WPBL Draft results: all 120 picks | sportydolphin.fun",
+    description:
+      "Every pick of the first Women's Pro Baseball League Draft, held Nov 20, 2025: six rounds of 20, each pick with its team, position and 2026 season.",
+  },
   // The season as a finished thing: leaders, the numbers that make this league its own, and the
   // plays that turned its games. Written for the query it can win in November, which is "WPBL
   // 2026 season" rather than "WPBL stats", where /wpbl/stats and every team page already compete.
