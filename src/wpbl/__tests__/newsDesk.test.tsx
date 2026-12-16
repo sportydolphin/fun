@@ -3,7 +3,9 @@ import { render } from '@testing-library/react'
 import { activeMention, mentionToken, mentionsIn, replaceRange, splitMentions, tagsForSave, slugPreview } from '../news/mentions'
 import { NewsBody, parseBlocks, parseInline, plainText } from '../news/markdown'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, NO_FILTER } from '../news/feed'
-import { ROSTER_SEASON } from '../offseason2027'
+import { ROSTER_SEASON, transactions } from '../offseason2027'
+import { sourceLabel, sourceSite, storySources, transactionSource } from '../news/sources'
+import { buildNewsReview, NOTIFICATION_META, NOTIFICATION_TYPES } from '../../../shared/notifications.js'
 import type { NewsStory } from '../api/news'
 import type { WpblRosterMove } from '../types'
 
@@ -105,7 +107,7 @@ function story(over: Partial<NewsStory>): NewsStory {
   return {
     id: 's1', slug: 'a-story', kind: 'story', title: 'A story', dek: null, body: '', cover_url: null, author_id: 'u',
     status: 'published', published_at: '2026-11-21T15:00:00Z', updated_at: '2026-11-21T15:00:00Z', correction: null,
-    tags: [], author: null, ...over,
+    sources: [], tags: [], author: null, ...over,
   }
 }
 
@@ -145,5 +147,38 @@ describe('the feed', () => {
     expect(filterFromSearch(searchFromFilter(f))).toEqual(f)
     expect(searchFromFilter(NO_FILTER, 'a-story')).toBe('?story=a-story')
     expect(filterFromSearch('?kind=nonsense')).toEqual(NO_FILTER)
+  })
+})
+
+describe('sources', () => {
+  it('names a source by its site when the writer gave no label', () => {
+    expect(sourceSite('https://www.instagram.com/p/abc/')).toBe('Instagram')
+    expect(sourceSite('https://youtu.be/xyz')).toBe('YouTube')
+    expect(sourceSite('https://news.example.org/a')).toBe('news.example.org')
+    expect(sourceLabel({ url: 'https://instagram.com/p/a', label: 'League post' })).toBe('League post')
+    expect(sourceLabel({ url: 'https://instagram.com/p/a', label: '  ' })).toBe('Instagram')
+  })
+
+  it("takes a move's announcement as its source, and a move announced nowhere as having none", () => {
+    const [announced] = transactions([move({ id: 1, source_url: 'https://www.instagram.com/p/one/' })])
+    const [quiet] = transactions([move({ id: 2, source_url: '' })])
+    expect(transactionSource(announced)).toBe('https://www.instagram.com/p/one/')
+    expect(transactionSource(quiet)).toBeNull()
+  })
+
+  it("puts the writer's sources first and each address once", () => {
+    const [t] = transactions([move({ id: 1, source_url: 'https://www.instagram.com/p/one/' })])
+    const own = [{ url: 'https://www.instagram.com/p/one/', label: 'The post' }, { url: 'https://example.org/q', label: null }]
+    expect(storySources(own, [t])).toEqual(own)
+    expect(storySources([], [t])).toEqual([{ url: 'https://www.instagram.com/p/one/', label: null }])
+  })
+})
+
+describe('the review queue notice', () => {
+  it('lands on the desk, one line for the queue keyed on the newest story', () => {
+    expect(NOTIFICATION_META[NOTIFICATION_TYPES.WPBL_NEWS_REVIEW].defaultUrl).toBe('/wpbl/news/desk')
+    const one = buildNewsReview({ count: 1, newestId: 'n1', title: 'Pichardo joins the pool' })
+    expect(one).toMatchObject({ id: 'wpbl-news-review:n1', tag: 'wpbl-news-review:queue', title: '1 story to review', body: 'Pichardo joins the pool' })
+    expect(buildNewsReview({ count: 3, newestId: 'n2' }).title).toBe('3 stories to review')
   })
 })

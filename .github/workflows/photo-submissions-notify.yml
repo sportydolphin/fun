@@ -1,6 +1,8 @@
 name: Photo Submissions Notify
 
 on:
+  # Also sends the owner's WPBL NOW review-queue push (public.news_review_nudge wakes it when a writer
+  # sends a story for review; docs/NEWS_DESK.md).
   # The database wakes this (public.wpbl_photo_submission_nudge on every submission and decision,
   # public.wpbl_photo_submission_sweep every ten minutes while anyone is still owed a notice). No
   # GitHub schedule: with nothing waiting there is nothing to do, and the sweep is the backstop.

@@ -48,6 +48,9 @@ export const NOTIFICATION_TYPES = {
   // A fan's photo was published or declined. Same sender and bell file. Not behind a preference:
   // it answers something the fan did, the way a receipt does, and it comes once per decision.
   WPBL_PHOTO_DECIDED:  'wpbl-photo-decided',
+  // Owner-only: a WPBL NOW writer sent a story for review (docs/NEWS_DESK.md). Pushed by the same
+  // sender as the photo queue; in the bell from src/wpbl/notifications/newsReview.ts.
+  WPBL_NEWS_REVIEW:    'wpbl-news-review',
 }
 
 // Per-type metadata. `label` is user-facing (settings, grouping); `defaultUrl`
@@ -119,6 +122,12 @@ export const NOTIFICATION_META = {
     icon:       '📷',
     // The submit page, whose "Your submissions" list shows each one's state and any reason.
     defaultUrl: '/wpbl/photos/submit',
+  },
+  [NOTIFICATION_TYPES.WPBL_NEWS_REVIEW]: {
+    label:      'WPBL NOW review queue',
+    icon:       '📰',
+    // The desk, whose list puts the owner's review queue first.
+    defaultUrl: '/wpbl/news/desk',
   },
 }
 
@@ -341,6 +350,25 @@ export function buildPhotosWaiting({ count, newestId }) {
     icon:  meta.icon,
     title: count === 1 ? '1 photo to review' : `${count} photos to review`,
     body:  'Submitted by fans, waiting in Photos.',
+    url:   meta.defaultUrl,
+  }
+}
+
+/**
+ * WPBL NOW stories waiting for the owner, shaped like buildPhotosWaiting and for the same reasons:
+ * one `tag` so each push replaces the last, an id on the newest story so a dismissal does not hide
+ * the next one.
+ * @param {{ count: number, newestId: string, title?: string | null }} args
+ */
+export function buildNewsReview({ count, newestId, title }) {
+  const meta = NOTIFICATION_META[NOTIFICATION_TYPES.WPBL_NEWS_REVIEW]
+  return {
+    id:    `${NOTIFICATION_TYPES.WPBL_NEWS_REVIEW}:${newestId}`,
+    tag:   `${NOTIFICATION_TYPES.WPBL_NEWS_REVIEW}:queue`,
+    type:  NOTIFICATION_TYPES.WPBL_NEWS_REVIEW,
+    icon:  meta.icon,
+    title: count === 1 ? '1 story to review' : `${count} stories to review`,
+    body:  count === 1 && title ? title : 'Waiting on the WPBL NOW desk.',
     url:   meta.defaultUrl,
   }
 }

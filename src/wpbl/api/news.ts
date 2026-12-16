@@ -15,6 +15,9 @@ export interface NewsTopic { slug: string; label: string; sort: number }
 
 export type NewsStatus = 'draft' | 'review' | 'published'
 
+/** A link a story rests on. The label is optional; sources.ts names the site when it is missing. */
+export interface NewsSource { url: string; label: string | null }
+
 export interface NewsStory {
   id: string
   slug: string
@@ -29,6 +32,7 @@ export interface NewsStory {
   published_at: string | null
   updated_at: string
   correction: string | null
+  sources: NewsSource[]
   tags: NewsTagRef[]
   author: NewsAuthor | null
 }
@@ -39,13 +43,14 @@ interface TagRow {
   trade_id: string | null; video_id: string | null; topic: string | null
 }
 
-type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body'> & {
+type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body' | 'sources'> & {
   body?: string
+  sources: NewsSource[] | null
   news_post_tags: TagRow[] | null
   news_authors: NewsAuthor | null
 }
 
-const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,correction'
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,correction,sources'
 const EMBED = 'news_post_tags(kind,player_id,team_id,game_id,move_id,trade_id,video_id,topic),news_authors(user_id,display_name,bio,photo_url)'
 
 function tagOf(t: TagRow): NewsTagRef {
@@ -58,6 +63,7 @@ const toStory = (r: PostRow): NewsStory => ({
   id: r.id, slug: r.slug, kind: r.kind, title: r.title, dek: r.dek, body: r.body ?? '',
   cover_url: r.cover_url, author_id: r.author_id, status: r.status, published_at: r.published_at,
   updated_at: r.updated_at, correction: r.correction,
+  sources: (r.sources ?? []).filter(x => x && typeof x.url === 'string'),
   tags: (r.news_post_tags ?? []).map(tagOf).filter(t => t.id !== ''),
   author: r.news_authors,
 })
@@ -115,6 +121,7 @@ export interface NewsDraft {
   body: string
   cover_url: string
   correction: string
+  sources: NewsSource[]
   tags: NewsTagRef[]
 }
 
@@ -122,6 +129,8 @@ export async function saveNewsPost(d: NewsDraft): Promise<NewsWriteResult> {
   const { data, error } = await supabase.rpc('news_save_post', {
     p_id: d.id, p_kind: d.kind, p_title: d.title.trim(), p_dek: d.dek.trim(), p_body: d.body,
     p_cover_url: d.cover_url.trim(), p_correction: d.correction.trim(), p_tags: d.tags,
+    // Blank rows are the editor's empty inputs, not sources.
+    p_sources: d.sources.map(x => ({ url: x.url.trim(), label: x.label?.trim() || null })).filter(x => x.url !== ''),
   })
   return error ? failed(error) : { ok: true, id: data as string }
 }

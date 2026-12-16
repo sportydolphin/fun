@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPES: {
   WPBL_RESIGN:     string
   ADMIN_HEALTH:    string
   WPBL_PHOTOS_WAITING: string
+  WPBL_NEWS_REVIEW: string
   WPBL_PHOTO_DECIDED:  string
 }
 
@@ -88,6 +89,7 @@ export function buildMilestoneNear(args: {
 }): NotificationPayload
 
 export function buildPhotosWaiting(args: { count: number; newestId: string }): NotificationPayload
+export function buildNewsReview(args: { count: number; newestId: string; title?: string | null }): NotificationPayload
 
 export function buildPhotoDecided(args: {
   key:       string

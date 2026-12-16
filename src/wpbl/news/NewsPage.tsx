@@ -15,6 +15,7 @@ import { useNewsAccess } from './access'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, type FeedFilter, type FeedItem } from './feed'
 import { NewsBody } from './markdown'
 import { NEWS_DESK_PAGE, NEWS_PAGE } from './paths'
+import { sourceLabel, sourceSite, storySources, transactionSource } from './sources'
 import { NEWS_NAME, PreviewBanner, StoryRow, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
 
 // /wpbl/news: WPBL NOW (docs/NEWS_DESK.md). Stories and roster moves in one feed, filtered by team,
@@ -170,6 +171,9 @@ function FeedRow({ item, players, teams }: { item: FeedItem; players: WpblPlayer
 function TransactionLines({ t, players, teams }: { t: Transaction; players: WpblPlayer[] | null; teams: WpblTeam[] }) {
   const byId = new Map((players ?? []).map(p => [p.id, p]))
   const teamById = new Map(teams.map(x => [x.id, x]))
+  // The day links to the post that announced the move, as on Rosters. Not every move was announced
+  // anywhere we can link (sources.ts), so a move without one keeps a plain day.
+  const source = transactionSource(t)
   return (
     <>
       {t.legs.map((leg, i) => {
@@ -180,7 +184,13 @@ function TransactionLines({ t, players, teams }: { t: Transaction; players: Wpbl
         return (
           <Box key={leg.move.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.375, minWidth: 0 }}>
             <Typography sx={{ width: '3.25rem', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
-              {i === 0 ? newsDay(t.announced_on) : <span aria-hidden>⇄</span>}
+              {i > 0 ? <span aria-hidden>⇄</span> : source
+                ? <Box component="a" href={source} target="_blank" rel="noopener noreferrer"
+                  aria-label={`${newsDay(t.announced_on)}, announced on ${sourceSite(source)}`}
+                  sx={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.15em', ...FOCUS_RING }}>
+                  {newsDay(t.announced_on)}
+                </Box>
+                : newsDay(t.announced_on)}
             </Typography>
             {team ? <TeamBadge team={team} size={22} /> : <Box sx={{ width: '1.375rem', flexShrink: 0 }} />}
             <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -244,6 +254,7 @@ function StoryView({ slug, canWrite }: { slug: string; canWrite: boolean }) {
     )
   }
 
+  const sources = storySources(story.sources, related)
   const topicLabel = new Map(topics.map(t => [t.slug, t.label]))
   const playerById = new Map((players ?? []).map(p => [p.id, p]))
   const teamById = new Map(teams.map(t => [t.id, t]))
@@ -274,6 +285,23 @@ function StoryView({ slug, canWrite }: { slug: string; canWrite: boolean }) {
         </Box>
       )}
       <NewsBody body={story.body} renderMention={renderMention} />
+      {sources.length > 0 && (
+        <Box sx={{ mt: 3 }}>
+          <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1 }}>Sources</Typography>
+          <Box component="ul" sx={{ m: 0, pl: 2.5, fontSize: TYPE_SCALE.body }}>
+            {sources.map(src => (
+              <li key={src.url}>
+                <Box component="a" href={src.url} target="_blank" rel="noopener noreferrer nofollow" sx={{
+                  color: 'var(--wpbl-accent-fg)', fontWeight: 700, textDecoration: 'none', overflowWrap: 'anywhere',
+                  ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
+                }}>
+                  {sourceLabel(src)}
+                </Box>
+              </li>
+            ))}
+          </Box>
+        </Box>
+      )}
       {related.length > 0 && (
         <Box sx={{ mt: 3 }}>
           <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1 }}>Transactions</Typography>

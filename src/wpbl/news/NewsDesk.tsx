@@ -10,13 +10,14 @@ import { useWpblRosterMoves } from '../useRosterMoves'
 import { transactions, pickLabel, type Transaction } from '../offseason2027'
 import {
   deleteNewsPost, fetchMyNewsAuthor, fetchNewsDeskPosts, fetchNewsTopics, saveMyNewsAuthor, saveNewsPost,
-  setNewsStatus, type NewsAuthor, type NewsDraft, type NewsWriteResult, type NewsStatus, type NewsStory, type NewsTopic,
+  setNewsStatus, type NewsAuthor, type NewsDraft, type NewsSource, type NewsWriteResult, type NewsStatus, type NewsStory, type NewsTopic,
 } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { useNewsAccess } from './access'
 import { NewsBody } from './markdown'
 import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForSave, type NewsTagRef } from './mentions'
 import { NEWS_PAGE } from './paths'
+import { sourceSite } from './sources'
 import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
 
 // /wpbl/news/desk: where WPBL NOW's writers write (docs/NEWS_DESK.md, "Surfaces"). Writers and
@@ -29,14 +30,14 @@ import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNe
 
 const STATUS_LABEL: Record<NewsStatus, string> = { draft: 'Draft', review: 'In review', published: 'Published' }
 
-const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', correction: '', tags: [] }
+const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', correction: '', sources: [], tags: [] }
 
 /** A saved post as the editor holds it: the tag bar keeps only what the body does not already say. */
 function draftOf(s: NewsStory): NewsDraft {
   const mentioned = new Set(mentionsIn(s.body).map(m => `${m.kind}:${m.id}`))
   return {
     id: s.id, kind: s.kind, title: s.title, dek: s.dek ?? '', body: s.body, cover_url: s.cover_url ?? '',
-    correction: s.correction ?? '', tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
+    correction: s.correction ?? '', sources: s.sources, tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
   }
 }
 
@@ -263,6 +264,11 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
         )}
       </Box>
 
+      <SectionHeading info="What the story rests on: the league's, a team's or a player's own post, or where a named person said it. A transaction attached below brings its announcement with it.">
+        Sources
+      </SectionHeading>
+      <SourceList sources={d.sources} disabled={locked} onChange={sources => setD(x => ({ ...x, sources }))} />
+
       <SectionHeading>Tags</SectionHeading>
       <TagLabel>Topics</TagLabel>
       <ChipRow mb={1.5}>
@@ -302,6 +308,34 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
         <Typography role={message.ok ? 'status' : 'alert'} sx={{ mt: 1.5, fontSize: TYPE_SCALE.body, fontWeight: 700, color: message.ok ? 'text.secondary' : 'error.main' }}>
           {message.text}
         </Typography>
+      )}
+    </Box>
+  )
+}
+
+const SOURCE_LIMIT = 10
+
+/** The story's sources, one address and an optional label per row. */
+function SourceList({ sources, disabled, onChange }: { sources: NewsSource[]; disabled: boolean; onChange: (s: NewsSource[]) => void }) {
+  const set = (i: number, next: Partial<NewsSource>) => onChange(sources.map((s, j) => (j === i ? { ...s, ...next } : s)))
+  return (
+    <Box sx={{ display: 'grid', gap: 1 }}>
+      {sources.map((s, i) => {
+        const bad = s.url.trim() !== '' && !/^https:\/\/\S+$/.test(s.url.trim())
+        return (
+          <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <TextField label="Address" value={s.url} disabled={disabled} size="small" sx={{ flex: '2 1 16rem' }}
+              error={bad} helperText={bad ? 'Starts with https://' : undefined}
+              onChange={e => set(i, { url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} />
+            <TextField label="Label" placeholder={s.url.trim() && !bad ? sourceSite(s.url.trim()) : 'Site name'} value={s.label ?? ''}
+              disabled={disabled} size="small" sx={{ flex: '1 1 10rem' }}
+              onChange={e => set(i, { label: e.target.value })} slotProps={{ htmlInput: { maxLength: 80 } }} />
+            {!disabled && <Button onClick={() => onChange(sources.filter((_, j) => j !== i))} aria-label={`Remove source ${i + 1}`}>Remove</Button>}
+          </Box>
+        )
+      })}
+      {!disabled && sources.length < SOURCE_LIMIT && (
+        <Box><Button variant="outlined" onClick={() => onChange([...sources, { url: '', label: null }])}>Add source</Button></Box>
       )}
     </Box>
   )
