@@ -17,7 +17,7 @@ import { useWpblPlayerLink } from './LinkContext'
 import { TAPPABLE, tappableIf, pressable, FOCUS_RING, hoverOnly } from '../ui/interaction'
 import { typePx } from '../ui/scale'
 import { CopyLinkButton as CopyLinkButtonBase } from '../ui/CopyLinkButton'
-import { nameStages, nameAtStage, useLineNameFit } from '../ui/names'
+import { nameStages, nameAtStage, useLineNameFit, overflows } from '../ui/names'
 // The card, its surfaces and the type scale moved to src/ui/card.tsx on Oct 9, 2026, when MLB's
 // glossary became the first MLB page drawn with them. Re-exported so the section's imports held.
 import { TYPE_SCALE, CARD_BORDER, edge } from '../ui/card'
@@ -106,14 +106,25 @@ export function FittedName({ name, className, sx, wrapperSx, fitKey }: {
   const grew = useRef(false)
 
   useLayoutEffect(() => { setStage(0); grew.current = false }, [name, fitKey])
+  // Inter arriving after the first measure widens every name in place, with no render to measure
+  // it again: a first visit drew "Paloma Bena…" on the team roster. One more pass once it lands.
+  const [, remeasure] = useState(0)
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded') return
+    let live = true
+    void document.fonts.ready.then(() => { if (live) remeasure(n => n + 1) })
+    return () => { live = false }
+  }, [])
   // After EVERY render on purpose: it measures. Shrinking stops at the last stage and growing is
   // allowed once per name and width (`grew`), so the loop the rule warns about settles.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    // +1 absorbs sub-pixel rounding, which would otherwise abbreviate a name that fits.
-    if (el.scrollWidth > el.clientWidth + 1) {
+    // To the sub-pixel, as `src/ui/names.ts` measures. The old `scrollWidth > clientWidth + 1`
+    // let a name up to a pixel too wide through, and the CSS ellipsis cuts on any overflow:
+    // "Raine Padgh…" on the desktop team roster (Dec 16, 2026 audit).
+    if (overflows(el)) {
       // Shrink a step. This is also what walks back a growth that turned out not to fit,
       // which is why growing needs no undo of its own.
       if (stage < stages.length - 1) setStage(stage + 1)

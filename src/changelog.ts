@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.389.1',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'Team pages: roster moves up',
+        full:  "On a computer the roster now comes right after Results and Team stats, ahead of the lineup and pitching grids. On a phone it stays at the bottom.",
+      },
+      {
+        short: 'Team pages: championship games say Title',
+        full:  "Results and the lineup and pitching grids mark a championship game \"Title\" instead of \"Final\", which read like a game's status beside the score.",
+      },
+      {
+        short: 'Names that do not fit shorten instead of cutting off',
+        full:  "A WPBL name that was less than a pixel too wide, or that widened when the site's font finished loading, showed as \"Paloma Bena…\". It now shortens to \"P. Benach\".",
+      },
+    ],
+  },
+  {
     version: '1.389.0',
     date:    '2026-12-16',
     changes: [

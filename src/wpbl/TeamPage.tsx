@@ -53,8 +53,10 @@ const isPitcherPos = (pos: string | null | undefined) => /P$/i.test((pos ?? '').
 const SCORE_COL_W = '4.5rem'
 
 /** A postseason game's round, short: it shares a Results row with the opponent's name, which
- *  "Championship" cut to "Que…" at a desktop's two-column width, and sits over a 2.75rem grid column. */
-const ROUND_SHORT = { championship: 'Final', semifinal: 'Semi', postseason: 'Post' } as const
+ *  "Championship" cut to "Que…" at a desktop's two-column width, and sits over a 2.75rem grid column.
+ *  "Title", not "Final": the tag sits beside W/L and the score, where every scoreboard prints
+ *  "Final" for a finished game, so five championship games read as five ordinary finals. */
+const ROUND_SHORT = { championship: 'Title', semifinal: 'Semi', postseason: 'Post' } as const
 
 /**
  * The roster's grid: one column, or two once the card can give each a whole row.
@@ -751,6 +753,122 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     ? `${standing.row.wins}–${standing.row.losses}${played ? `  ·  ${ordinal(standing.rank)} place` : ''}${postseasonText ? `  ·  ${postseasonText}` : ''}`
     : 'Inaugural season'
 
+  /**
+   * Where the roster goes. On a desktop it comes right after Results and Team stats: it is what
+   * most readers open a team page for, and below the two sideways grids (open above 600px) and the
+   * leader cards it sat about 2,500px down a 4,300px page (Dec 16, 2026 audit). On a phone it stays
+   * LAST, because there it is a ten-row window that grows in place, and growing pushes down only
+   * what is under it. Rendered in DOM order rather than moved with CSS `order`, so focus and screen
+   * readers follow what is on screen. `noSsr` reads the width on the first render, as `openGrids`
+   * does: the default answer is wrong on a phone's first paint and the card would jump.
+   */
+  const rosterLast = useMediaQuery('(max-width:600px)', { noSsr: true })
+  // Roster with inline stats.
+  const rosterCard = (
+    <SectionCard
+      id={sectionAnchorId('roster')}
+      title="Roster"
+      subtitle={loading ? <TextGhost>00 players</TextGhost> : rosterRows.length < visibleRoster.length
+        ? `${rosterRows.length} of ${visibleRoster.length} players`
+        : `${visibleRoster.length} players`}
+      action={onOpenStats ? (
+        // The roster row shows three stats; this is the door to all of them, with the
+        // team filter chip already set so you don't land in the whole league.
+        //
+        // AND QUALIFIED OFF, because this card is the whole roster and the board it opens should be
+        // too. Landing on the qualified board would answer a question nobody asked here: most of the
+        // names the reader had just scrolled past would be gone, with only a lit chip above the table
+        // as a clue.
+        <CardLink label="Full stats"
+          onClick={() => onOpenStats('hitting', undefined, { mode: 'players', teamId: team.id, qualified: false })} />
+      ) : undefined}
+    >
+      <Box sx={{ containerType: 'inline-size', containerName: 'roster' }}>
+      {loading ? (
+        <RosterGhost rows={narrow ? ROSTER_WINDOW : 16} more={narrow} />
+      ) : visibleRoster.length === 0 ? (
+        <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No roster</Typography>
+      ) : (
+        // Two columns on a wide screen. A roster row is a position, a face, a name and three numbers,
+        // so across a full-width card most of the row is empty while the card runs well over a
+        // thousand pixels tall. The nth-of-type rule clears the top border on the first row of the
+        // SECOND column too; without it that row gets a stray rule above it.
+        <Box sx={ROSTER_GRID_SX}>
+          {rosterRows.map(p => {
+            const pit = pitByPid.get(p.id)
+            const bat = batByPid.get(p.id)
+            // The same rule as the player's own page (`leadsWithPitching`), on the same
+            // evidence as the label beside it. This read the filed position alone, so Kelsie
+            // Whitmore, filed RHP and labeled CF from the box score, showed the league's
+            // home run leader as a 5.25 ERA, and Rosi del Castillo, filed CF and labeled P,
+            // showed a batting average. A label the box score moved to the mound leads with
+            // the pitching for the same reason.
+            const shown = displayPositionFromIndex(p, positionIndex)
+            const pa = bat ? plateAppearances(bat) : 0
+            const hasPitching = pit != null && pit.outs > 0
+            const pitcher = (!hasPitching && pa === 0) ? isPitcherPos(p.position)
+              : (shown.overridden && isPitcherPos(shown.label) && hasPitching) || leadsWithPitching({
+                position: p.position, played: shown.overridden ? shown.label : null,
+                hasBatting: pa > 0, hasPitching, gs: pit?.gs ?? 0, bf: pit?.bf ?? 0, pa,
+              })
+            const stats = pitcher ? pitcherStats(pit, fmtEra) : batterStats(bat)
+            return (
+              <Box key={p.id} {...playerLink(p, onOpenPlayer)} sx={{
+                // Tighter on a phone, where a surname like Greenwood was still cut off at its
+                // last stage ("B. Greenw…"), 16px short. The room comes out of the gaps, not
+                // the name: a name that does not fit as "F. Last" has nowhere left to go.
+                display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.25 }, py: 0.9, cursor: 'pointer',
+                borderTop: '1px solid', borderColor: 'divider',
+                borderRadius: 1, ...TAPPABLE, ...FOCUS_RING,
+              }}>
+                {/* 2rem, the width of "RHP,": a two-way player's label ("RHP, UTL") wraps to two
+                    lines, and at 1.625rem its first word spilled the column at Large text. */}
+                <Typography sx={{ width: '2rem', textAlign: 'center', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.15, color: accent }}>
+                  {displayPositionFromIndex(p, positionIndex).label || '—'}
+                </Typography>
+                <PlayerPortrait name={p.name} teamId={team.id} size={34} />
+                <FittedName name={p.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.title, fontWeight: 600 }} />
+                <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1.5 }, flexShrink: 0 }}>
+                  {stats.map(s => (
+                    // No floor on a phone: the widest value (".500", "12.1") is narrower than
+                    // 2.125rem, and the three floors were the room "R. del Castillo" lacked at
+                    // Large text.
+                    <Box key={s.label} sx={{ textAlign: 'right', minWidth: { xs: 0, sm: '2.125rem' } }}>
+                      <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{s.value}</Typography>
+                      <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.3), color: 'text.disabled' }}>{s.label}</Typography>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            )
+          })}
+        </Box>
+      )}
+      </Box>
+      {/* The rest of the roster, in place. Not a modal, unlike Results: the window only
+          exists on a phone, where this is the last section on the page (`rosterLast`), so there is nothing below it to be pushed out from under
+          the reader, and a modal would put ten player links behind a control Googlebot
+          does not press. */}
+      {!loading && rosterRows.length < visibleRoster.length && (
+        <Box
+          role="button"
+          tabIndex={0}
+          onClick={() => setRosterAll(true)}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setRosterAll(true) } }}
+          sx={{
+            mt: 1, py: 0.9, borderRadius: 1, textAlign: 'center', cursor: 'pointer',
+            border: '1px solid', borderColor: INNER_BORDER,
+            ...TAPPABLE, ...FOCUS_RING,
+          }}
+        >
+          <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: accent }}>
+            {`Show all ${visibleRoster.length}`}
+          </Typography>
+        </Box>
+      )}
+    </SectionCard>
+  )
+
   return (
     <Box>
       {/* Header row. It says whose page this is, carries the record, and switches teams in one
@@ -1006,6 +1124,8 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
           </Box>
 
+          {!rosterLast && rosterCard}
+
           {/* Full-width next, because they scroll sideways. These two are also the most distinctive
               thing on the page (season leaders are the most replaceable), so they come before the
               leader cards rather than three scrolls below them. */}
@@ -1059,113 +1179,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
           </Box>
 
-          {/* Roster with inline stats */}
-          <SectionCard
-            id={sectionAnchorId('roster')}
-            title="Roster"
-            subtitle={loading ? <TextGhost>00 players</TextGhost> : rosterRows.length < visibleRoster.length
-              ? `${rosterRows.length} of ${visibleRoster.length} players`
-              : `${visibleRoster.length} players`}
-            action={onOpenStats ? (
-              // The roster row shows three stats; this is the door to all of them, with the
-              // team filter chip already set so you don't land in the whole league.
-              //
-              // AND QUALIFIED OFF, because this card is the whole roster and the board it opens should be
-              // too. Landing on the qualified board would answer a question nobody asked here: most of the
-              // names the reader had just scrolled past would be gone, with only a lit chip above the table
-              // as a clue.
-              <CardLink label="Full stats"
-                onClick={() => onOpenStats('hitting', undefined, { mode: 'players', teamId: team.id, qualified: false })} />
-            ) : undefined}
-          >
-            <Box sx={{ containerType: 'inline-size', containerName: 'roster' }}>
-            {loading ? (
-              <RosterGhost rows={narrow ? ROSTER_WINDOW : 16} more={narrow} />
-            ) : visibleRoster.length === 0 ? (
-              <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No roster</Typography>
-            ) : (
-              // Two columns on a wide screen. A roster row is a position, a face, a name and three numbers,
-              // so across a full-width card most of the row is empty while the card runs well over a
-              // thousand pixels tall. The nth-of-type rule clears the top border on the first row of the
-              // SECOND column too; without it that row gets a stray rule above it.
-              <Box sx={ROSTER_GRID_SX}>
-                {rosterRows.map(p => {
-                  const pit = pitByPid.get(p.id)
-                  const bat = batByPid.get(p.id)
-                  // The same rule as the player's own page (`leadsWithPitching`), on the same
-                  // evidence as the label beside it. This read the filed position alone, so Kelsie
-                  // Whitmore, filed RHP and labeled CF from the box score, showed the league's
-                  // home run leader as a 5.25 ERA, and Rosi del Castillo, filed CF and labeled P,
-                  // showed a batting average. A label the box score moved to the mound leads with
-                  // the pitching for the same reason.
-                  const shown = displayPositionFromIndex(p, positionIndex)
-                  const pa = bat ? plateAppearances(bat) : 0
-                  const hasPitching = pit != null && pit.outs > 0
-                  const pitcher = (!hasPitching && pa === 0) ? isPitcherPos(p.position)
-                    : (shown.overridden && isPitcherPos(shown.label) && hasPitching) || leadsWithPitching({
-                      position: p.position, played: shown.overridden ? shown.label : null,
-                      hasBatting: pa > 0, hasPitching, gs: pit?.gs ?? 0, bf: pit?.bf ?? 0, pa,
-                    })
-                  const stats = pitcher ? pitcherStats(pit, fmtEra) : batterStats(bat)
-                  return (
-                    <Box key={p.id} {...playerLink(p, onOpenPlayer)} sx={{
-                      // Tighter on a phone, where a surname like Greenwood was still cut off at its
-                      // last stage ("B. Greenw…"), 16px short. The room comes out of the gaps, not
-                      // the name: a name that does not fit as "F. Last" has nowhere left to go.
-                      display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 1.25 }, py: 0.9, cursor: 'pointer',
-                      borderTop: '1px solid', borderColor: 'divider',
-                      borderRadius: 1, ...TAPPABLE, ...FOCUS_RING,
-                    }}>
-                      {/* 2rem, the width of "RHP,": a two-way player's label ("RHP, UTL") wraps to two
-                          lines, and at 1.625rem its first word spilled the column at Large text. */}
-                      <Typography sx={{ width: '2rem', textAlign: 'center', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.15, color: accent }}>
-                        {displayPositionFromIndex(p, positionIndex).label || '—'}
-                      </Typography>
-                      <PlayerPortrait name={p.name} teamId={team.id} size={34} />
-                      <FittedName name={p.name} wrapperSx={{ flex: 1, minWidth: 0 }} sx={{ fontSize: TYPE_SCALE.title, fontWeight: 600 }} />
-                      <Box sx={{ display: 'flex', gap: { xs: 0.75, sm: 1.5 }, flexShrink: 0 }}>
-                        {stats.map(s => (
-                          // No floor on a phone: the widest value (".500", "12.1") is narrower than
-                          // 2.125rem, and the three floors were the room "R. del Castillo" lacked at
-                          // Large text.
-                          <Box key={s.label} sx={{ textAlign: 'right', minWidth: { xs: 0, sm: '2.125rem' } }}>
-                            <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }}>{s.value}</Typography>
-                            <Typography sx={{ fontSize: TYPE_SCALE.caption, fontWeight: 700, textTransform: 'uppercase', letterSpacing: typePx(0.3), color: 'text.disabled' }}>{s.label}</Typography>
-                          </Box>
-                        ))}
-                      </Box>
-                    </Box>
-                  )
-                })}
-              </Box>
-            )}
-            </Box>
-            {/* The rest of the roster, in place. Not a modal, unlike Results: this is the last
-                section on the page, so there is nothing below it to be pushed out from under
-                the reader, and a modal would put ten player links behind a control Googlebot
-                does not press. */}
-            {!loading && rosterRows.length < visibleRoster.length && (
-              <Box
-                role="button"
-                tabIndex={0}
-                onClick={() => setRosterAll(true)}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setRosterAll(true) } }}
-                sx={{
-                  mt: 1, py: 0.9, borderRadius: 1, textAlign: 'center', cursor: 'pointer',
-                  border: '1px solid', borderColor: INNER_BORDER,
-                  ...TAPPABLE, ...FOCUS_RING,
-                }}
-              >
-                <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: accent }}>
-                  {`Show all ${visibleRoster.length}`}
-                </Typography>
-              </Box>
-            )}
-          </SectionCard>
+          {rosterLast && rosterCard}
         </Box>
       )}
 
-      {/* Last, under the roster, so a strip that arrives with the videos pushes nothing down. */}
+      {/* Last, under every card, so a strip that arrives with the videos pushes nothing down. */}
       <TeamVideos teamId={team.id} />
 
       {/* Full season, in a modal rather than an in-place expansion. Split into what has been
