@@ -42,7 +42,9 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           # Both tables are RLS'd with no policies, so any other key reads the queue as empty.
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          # The sportydolphin account, shared with the recap and game-start posters.
-          BLUESKY_IDENTIFIER: ${{ secrets.BLUESKY_IDENTIFIER }}
-          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_APP_PASSWORD }}
+          # The shop's own account, not the sportydolphin one the recaps use: restock posts would
+          # bury the game posts on a shared timeline. Pointing these back at BLUESKY_IDENTIFIER
+          # would also continue any open restock thread from the other account.
+          BLUESKY_IDENTIFIER: ${{ secrets.BLUESKY_SHOP_IDENTIFIER }}
+          BLUESKY_APP_PASSWORD: ${{ secrets.BLUESKY_SHOP_APP_PASSWORD }}
         run: npm run bluesky-shop -- ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.now && '--now' || '' }}
