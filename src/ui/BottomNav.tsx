@@ -10,6 +10,7 @@ import {
   ScoreboardOutlined, Scoreboard,
 } from '@mui/icons-material'
 import { typePx } from './scale'
+import { RAINBOW_REPEATS, rainbowLine } from './rainbow'
 import { useGlassLevel, GLASS_DEFAULT } from './glassLevel'
 
 // Floating bottom tab bar for a league section, phones only. Shared by /wpbl and /mlb (moved out of
@@ -122,7 +123,7 @@ const BAR_PX = TAB_PAD_Y * 2 + ICON_PX + ICON_LABEL_GAP + 2
  *  callers can compose it with their own terms. */
 export const BOTTOM_NAV_SPACE = `${BAR_PX + FLOAT_GAP + 10}px + ${(LABEL_REM * LABEL_LINE_HEIGHT).toFixed(3)}rem`
 
-export default function BottomNav({ items, value, onChange, onMore, moreOpen = false, moreCurrent = false, accent, badgeColor = accent, label, moreLabel }: {
+export default function BottomNav({ items, value, onChange, onMore, moreOpen = false, moreCurrent = false, accent, badgeColor = accent, label, moreLabel, rainbow = false }: {
   items: BottomNavItem[]
   value: string
   onChange: (key: string) => void
@@ -142,6 +143,9 @@ export default function BottomNav({ items, value, onChange, onMore, moreOpen = f
   label: string
   /** Names the More slot ("More WPBL pages"). */
   moreLabel: string
+  /** WPBL's rainbow as a ring on the bubble (ui/rainbow.ts), the phone's counterpart of the
+   *  toolbar's rainbow stripe. A ring, not a fill: the lit icon sits on the bubble in the accent. */
+  rainbow?: boolean
 }) {
   // Optimistic selection. The tap and the new panel's render land in the same paint, so a bar
   // driven only by `value` cannot light up until the tab's content has rendered. The bar moves on
@@ -216,6 +220,10 @@ export default function BottomNav({ items, value, onChange, onMore, moreOpen = f
         position: 'relative',
         display: 'flex', alignItems: 'stretch',
         width: '100%', maxWidth: 460,
+        // The query container the rainbow ring sizes its gradient against (100cqw). Its width is
+        // set from outside (100%, capped), never by its tabs, so inline-size containment changes
+        // nothing about its layout.
+        containerType: 'inline-size',
         borderRadius: 999,
         border: '1px solid', borderColor: 'outline',
         // Floats over the page, so it takes the raised tone (see Surfaces in ThemeContext), as glass.
@@ -256,6 +264,26 @@ export default function BottomNav({ items, value, onChange, onMore, moreOpen = f
             // A small lens inside the big one: the same lit rim, so the selection reads as a
             // droplet sitting on the glass rather than a flat tint.
             boxShadow: t => g.rim[t.palette.mode],
+            // The ring is the rainbow masked to its edge: the content box is cut out of the
+            // border box, so 2px of it shows and the bubble's own tint stays inside.
+            // THE GRADIENT BELONGS TO THE BAR, NOT THE BUBBLE: it is sized to the bar (cqw, the
+            // pill below is the container) and shifted back by exactly how far the bubble sits from
+            // the bar's left edge, on the same timing as the slide. So the ring is a window onto one
+            // still rainbow across the whole bar: red at Home, violet at More, and the colors run
+            // through it as it travels, as the toolbar's stripe does above a phone.
+            ...(rainbow && {
+              position: 'relative',
+              '&::before': {
+                content: '""', position: 'absolute', inset: 0, borderRadius: 'inherit', padding: '2px',
+                background: rainbowLine,
+                backgroundSize: `${100 / RAINBOW_REPEATS}cqw 100%`,
+                backgroundPosition: `calc(-1 * (${index} * 100cqw / ${count} + (100cqw / ${count} - ${BUBBLE_W}px) / 2)) 0`,
+                transition: `background-position ${SELECT_MS}ms ${SELECT_EASE}`,
+                WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+                WebkitMaskComposite: 'xor',
+                mask: 'linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0)',
+              },
+            }),
           }} />
         </Box>
 

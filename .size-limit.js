@@ -66,7 +66,12 @@ export default [
   // already measured 387.93 on Windows (387.34 in CI), and the player chunk, which a cold /wpbl
   // preloads, gains 0.12 kB, the section's read and its bundled list of who has rows (kept to two
   // numbers a player, no names, for this).
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '388.5 kB' },
+  // Raised to 390 kB on Dec 16, 2026 for MLB moving into WPBL's More menu and the rainbow tab
+  // indicator (v1.389.0), 1.02 kB over on Windows: ToolbarNav measuring the lit tab for the sliding
+  // stripe, the bottom bar's ring, the wordmark's phone rules and the changelog entry, all in the
+  // shell that every page draws. The prefetch of MLB's chunk that WPBL pages no longer start is
+  // not counted here, but it was larger than all of this for a reader who stayed a few seconds.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '390 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -74,7 +79,10 @@ export default [
   // Raised to 11.7 kB on Dec 11, 2026: main sat 10 B under 11.6, and the asset hashes in the
   // preload links alone move the brotli size by 20 B, so a change that added nothing to the page
   // (results by pitch type, v1.347.0) failed on new file names.
-  { name: 'index.html', path: 'dist/index.html', limit: '11.7 kB' },
+  // Raised to 12.1 kB on Dec 16, 2026 (v1.389.0), 0.33 kB over: the static bar now draws the
+  // wordmark on phones, the rainbow stripe in both themes and pins it to the row as the real one
+  // does, so a cold load does not change color or move as React takes over.
+  { name: 'index.html', path: 'dist/index.html', limit: '12.1 kB' },
   { name: 'Entry chunk', path: 'dist/assets/index-*.js', limit: '119 kB' },
   // Raised from 1130 kB on Nov 13, when /admin's live notes console took it 379 B over: a lazy
   // chunk only the owner downloads, so no reader's load moved. Main had grown to the old limit since
@@ -142,7 +150,9 @@ export default [
   // Raised to 1451 kB on Dec 16, 2026 for the 2026 draft page (v1.388.0), 0.84 kB over v1.387.0 on
   // Windows (which reads about 1 kB above CI): the finished draft's list and its order, in the same
   // /wpbl/draft chunk. First load up 0.09 kB, the draft years in routes.ts.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1451 kB' },
+  // Raised to 1452.5 kB on Dec 16, 2026 for v1.389.0, 336 B over: the same shell code counted in the
+  // first load above, nothing in a lazy chunk.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1452.5 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
