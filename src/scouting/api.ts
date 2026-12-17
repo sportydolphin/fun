@@ -62,13 +62,6 @@ export async function fetchScoutPlayer(id: string): Promise<PlayerData | null> {
 }
 
 /** Logged before the file is built; a refusal (membership taken back mid-session) stops it. */
-export async function noteExport(what: string): Promise<boolean> {
-  if (await dev()) return true
-  const { data, error } = await supabase.rpc('scout_note_export', { p_what: what })
-  if (error) throw error
-  return data === true
-}
-
 /** A write's answer: the player's notes as they now stand, or an error to show. */
 export type NotesResult = { notes: ScoutNote[] } | { error: string }
 

@@ -27,8 +27,8 @@ owner lets in. Private and non-commercial; World Cup data is cleared for use her
 
 Every scouting RPC calls `scout_log(view, subject)` before it answers, allowed or not, so the log
 holds every read of every page and every refusal. A row is the time, the account (if any), the
-view (`open`, `list`, `player`, `export`, `note`, `note-delete`, and the matcher's `matches` and `match`), what was read, and the IP, country and user agent
-from Cloudflare's request headers.
+view (`open`, `list`, `player`, `note`, `note-delete`, and the matcher's `matches` and `match`), what was read, and the IP, country and user agent
+from Cloudflare's request headers. Rows with view `export` are from the CSV export, removed Dec 17, 2026.
 
 - A refusal returns `{"denied": true}` rather than raising, because an error would roll back the
   log row that records it.
@@ -152,6 +152,14 @@ Looked at on Dec 15, 2026, and left in `review.json`: they do not fit the matche
   people, `wbsc:kyra-genderen-van` (2012, 2014) and `wbsc:kyra-van-genderen` (2010, 2016), so her
   European Championship lines became a third, `wbsc:ned-kyra-genderen-van`. The fix is in the
   World Cup import's names, not here.
+
+## Internal use only
+
+No export: the CSV button and `scout_note_export` were removed on Dec 17, 2026, because two
+publishers' terms forbid republishing (Sources view below) and a file leaves the hub in a way a
+sign-in page does not. Do not add one back, nor a Copy or print layout, without the publishers'
+written permission. The page heading and every player dialog carry an "Internal use only" label,
+so a screenshot of either carries it too.
 
 ## Sources view
 
