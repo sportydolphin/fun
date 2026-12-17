@@ -59,6 +59,7 @@ import { typePx } from './ui/scale'
 import { SectionActiveContext, SectionSearchContext } from './lib/panelActive'
 import { otherSectionPath } from './sectionSwitch'
 import { ICON_SIZE, TYPE_SCALE } from './ui/card'
+import { RAINBOW } from './ui/rainbow'
 
 // The MLB feature is by far the largest part of the app. Code-split it so the
 // landing page and other projects don't ship its ~entire view tree up front.
@@ -392,10 +393,6 @@ const BRAND_LOGO_H = 32
 /** Under 360px the bar is a mark, the league switch and four icons with nothing to give, so the
  *  mark and the switch tighten instead of overlapping the icons. */
 const NARROW_BAR = '@media (max-width:359.95px)'
-// The section switch's WPBL fill. Its label is dark (#111), and each stop clears 4.5:1 against it:
-// Apple's indigo #5856d6 was the one that did not (3.3:1), so it is lifted to #8a88ff. index.html's
-// static copy of the bar repeats this gradient; change both.
-const RAINBOW = 'linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #8a88ff, #af52de, #ff3b30)'
 // Where the toolbar holds the section tabs, the widths at which the search field and the handle
 // beside the account icon come back inline. Measured, at the 1.25 desktop scale, with WPBL's
 // tabs (the longer set, with the Stats dot) and the wordmark showing: brand, tabs, field and
@@ -704,8 +701,11 @@ function AppInner() {
   // Touch has no hover to prefetch on, so warm the other section once the current one has
   // settled. `requestIdleCallback` where it exists (not in Safari), a timeout otherwise, and
   // only for the two routes that have another section to go to.
+  // Only from MLB toward WPBL since MLB moved into WPBL's More sheet (Dec 16, 2026): an /mlb
+  // visit was about 2% of events outside October, so warming MLB's ~300 KB for every WPBL reader
+  // spent their data on a page almost none of them open.
   useEffect(() => {
-    if (!isMlbSection(path) && !isWpblSection(path)) return
+    if (!isMlbSection(path)) return
     // Not for a reader who has asked the browser to save data: about 300 KB of a section most
     // visitors never open, on a timer. The hover and focus prefetch still covers a reader who
     // reaches for the switch.
@@ -1082,10 +1082,10 @@ function AppInner() {
     <Box {...linkTo('/mlb')} sx={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 0.5, mb: 2, cursor: 'pointer', color: 'text.secondary', fontSize: TYPE_SCALE.body, fontWeight: 600, userSelect: 'none', transition: 'color 0.15s', '&:hover': { color: 'text.primary' } }}>‹ Back</Box>
   )
 
-  // The section the brand lockup returns to. A reader in WPBL who clicks the logo means "home",
-  // and home is /wpbl for them; everywhere else it stays /mlb, which is where the brand link has
-  // always pointed and the one place non-section pages have a real link back into an app.
-  const brandHome = isWpblSection(path) ? '/wpbl' : '/mlb'
+  // The section the brand lockup returns to: MLB's home inside MLB, WPBL's everywhere else. The
+  // site is WPBL first since MLB moved into the More sheet (Dec 16, 2026), so the policy pages and
+  // the rest lead back to /wpbl, not to the section the bar no longer offers.
+  const brandHome = isMlbSection(path) ? '/mlb' : '/wpbl'
   // On that home already, the lockup takes the page to its top and pushes nothing, as a tap on the
   // current tab does. A navigate() there stacked a copy of the page on the history, one per tap.
   const brandLink = {
@@ -1190,8 +1190,8 @@ function AppInner() {
                 shown: it is the brand at every width the wordmark drops out of. */}
             {/* THE BRAND GOES TO THE CURRENT SECTION'S HOME, not always to /mlb. Clicking the
                 lockup from a WPBL page dropped the reader into MLB, which is a section switch
-                dressed as a home button. /mlb stays crawlable without this link: the league
-                switch segments below and the footer both carry a real <a href="/mlb">.
+                dressed as a home button. /mlb stays crawlable without this link: WPBL's More menu
+                (wpbl/morePages.ts) and the footer both carry a real <a href="/mlb">.
                 Wrapped in an anchor rather than given an onClick because an <img> cannot carry
                 an href. */}
             <Box
@@ -1234,6 +1234,9 @@ function AppInner() {
               sx={{
                 ...UNSTYLED_LINK,
                 minWidth: 0, fontWeight: 700, cursor: 'pointer', userSelect: 'none',
+                // Tighter than Inter's text spacing, which reads loose on a bold word at this
+                // size (about -0.02em at 20px).
+                letterSpacing: typePx(-0.4),
                 whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 display: 'none',
                 [`@media (min-width:${BRAND_WORDMARK_MIN}px)`]: { display: 'block' },
@@ -1243,9 +1246,30 @@ function AppInner() {
                 [`@media (max-width:${BRAND_WORDMARK_MIN_SCALED - 0.05}px)`]: {
                   'html[data-app-scale] &': { display: 'none' },
                 },
+                // Back on below TOOLBAR_NAV_INLINE_MIN everywhere but MLB, phones included: there
+                // the tabs have a row of their own (or the bottom bar), and since the league switch
+                // left WPBL pages (Dec 16, 2026) the bar is the mark and the icons with a gap
+                // between them that read as something failing to load. MLB keeps the switch in that
+                // room. Under NARROW_BAR it would ellipsize into the icons, so the mark stands alone.
+                [`@media (max-width:${TOOLBAR_NAV_INLINE_MIN - 0.05}px)`]: {
+                  'html:not([data-app-scale="mlb"]) &': { display: 'block' },
+                },
+                // A step smaller under 400px: at its own size it ended 1px short of the search icon
+                // on a 360px phone.
+                '@media (max-width:399.95px)': { fontSize: TYPE_SCALE.heading },
+                [NARROW_BAR]: { 'html:not([data-app-scale="mlb"]) &': { display: 'none' } },
+                // ON THE TABS' BASELINE where they sit beside it. Both are centered in the bar on
+                // their own line boxes, which put the larger wordmark's baseline about 3.5px under
+                // the tabs' and made it read as sitting low. Inter's baseline is 0.363em below a
+                // line box's middle, so the gap is 0.363 x (wordmark - tab size), 0.13em of the
+                // wordmark; in em it holds at every scale. index.html's static bar does the same.
+                [NAV_INLINE]: { position: 'relative', top: '-0.13em' },
               }}
             >
-              sportydolphin
+              {/* The whole name, the ".fun" quieter so the brand still leads: the site's name had
+                  never appeared in its own bar. Under 375px it does not fit beside the icons (on a
+                  360px phone it cut to "sportydolphin.f…"), so it drops there. */}
+              sportydolphin<Box component="span" sx={{ fontWeight: 500, color: 'text.secondary', '@media (max-width:374.95px)': { display: 'none' } }}>.fun</Box>
             </Typography>
 
             {/* League switcher: MLB | WPBL, a thumb that glides between two equal halves, rainbow on
@@ -1254,8 +1278,11 @@ function AppInner() {
                 toggle, so pressing "WPBL" while on WPBL took the reader to MLB: the label promised
                 the opposite of what it did. The lit half is the page you are on (aria-current) and
                 does nothing. A plain group, not a button holding two links, which nested one
-                control in another for a screen reader. */}
-            <Box
+                control in another for a screen reader.
+                ONLY ON MLB PAGES since Dec 16, 2026. MLB lives in WPBL's More sheet now: outside
+                its October postseason it was about 2% of events, and a switch on every page
+                presented the site as two equal halves. Inside MLB it stays as the way back. */}
+            {isMlbSection(path) && <Box
               ref={leagueSwitchRef}
               role="group"
               aria-label="League"
@@ -1278,20 +1305,9 @@ function AppInner() {
                     width: 'calc(50% - 2px)', borderRadius: 999,
                     transform: wpblActive ? 'translateX(100%)' : 'translateX(0)',
                     transition: 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)',
-                    // WPBL side: the rainbow gently pans (repeat the first stop at the end so
-                    // the 200%-wide fill loops seamlessly). MLB stays a plain accent fill. The pan
-                    // stops for a reader who asked for less motion: styles.css collapses every
-                    // animation under prefers-reduced-motion and the Settings override.
+                    // WPBL side: the rainbow, still (ui/rainbow.ts). MLB is the plain accent fill.
                     ...(wpblActive
-                      ? {
-                          background: RAINBOW,
-                          backgroundSize: '200% 100%',
-                          animation: 'wpblShimmer 4s linear infinite',
-                          '@keyframes wpblShimmer': {
-                            '0%':   { backgroundPosition: '0% 50%' },
-                            '100%': { backgroundPosition: '200% 50%' },
-                          },
-                        }
+                      ? { background: RAINBOW }
                       // The solid accent, not the raw #60a5fa: the white "MLB" on it measured 2.5:1.
                       : { background: 'var(--wpbl-accent-solid)' }),
                   }} />
@@ -1347,7 +1363,7 @@ function AppInner() {
                       [NARROW_BAR]: { px: 0.6 },
                       cursor: active ? 'default' : 'pointer',
                       fontSize: TYPE_SCALE.meta, fontWeight: 800, letterSpacing: typePx(0.3), lineHeight: 1,
-                      // Dark on the rainbow: white measured 1.5:1 on its yellow. With RAINBOW's
+                      // Dark on the rainbow: white measured 1.5:1 on its yellow. With RAINBOW's (ui/rainbow.ts)
                       // lightened indigo every stop clears 4.5:1 against this ink.
                       color: rainbow ? '#111' : active ? '#fff' : 'text.secondary',
                       transition: 'color 0.2s',
@@ -1363,8 +1379,9 @@ function AppInner() {
                   </Box>
                 )
               })}
-              {confetti && <ConfettiBurst key={confetti.key} x={confetti.x} y={confetti.y} onDone={() => setConfetti(null)} />}
-            </Box>
+            </Box>}
+            {/* Outside the switch: the switch unmounts on the WPBL page the click lands on. */}
+            {confetti && <ConfettiBurst key={confetti.key} x={confetti.x} y={confetti.y} onDone={() => setConfetti(null)} />}
           </Box>
 
           {/* The section tabs, beside the brand on a wide screen. Narrower than that the bar cannot

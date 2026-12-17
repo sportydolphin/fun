@@ -9,7 +9,7 @@
 // Every tab and every More row that is a page is a real <a href>, for the same reason the pills were: a
 // crawler does not fire click handlers, and these are how it finds the other four tabs.
 
-import { startTransition, useEffect, useState, type MouseEvent } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Box } from '@mui/material'
 import { useSectionNav, type NavSection, type SectionNavTab } from './sectionNav'
 import { navigate, isModified } from './nav'
@@ -20,6 +20,7 @@ import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
 import { hoverOnly, FOCUS_RING } from './ui/interaction'
 import { MorePanel, type MoreRow } from './ui/MoreMenu'
 import { TYPE_SCALE } from './ui/card'
+import { RAINBOW_REPEATS, rainbowLine } from './ui/rainbow'
 
 const STATIC_TABS: Record<NavSection, SectionNavTab[]> = {
   wpbl: WPBL_NAV.map(n => ({ key: n.key, label: n.label, href: wpblPathFor(n.key) })),
@@ -32,9 +33,17 @@ const STATIC_TABS: Record<NavSection, SectionNavTab[]> = {
 const staticActive = (section: NavSection, path: string): string | null =>
   section === 'wpbl' ? wpblViewFromPath(path) : mlbNavKeyFromPath(path)
 
-// The lit tab's stripe. The accent, not the brand rainbow: a rainbow line under one tab read as a
-// decoration competing with the league switch beside it rather than as "you are here".
+// The lit tab's stripe. MLB's is the accent, under each tab. WPBL's is the rainbow, and it is ONE
+// stripe for the whole row: the gradient spans every tab and stays still, and a clip-path window
+// slides along it to the lit tab, so the colors pass under the window as it moves and each tab has
+// its own. WPBL's was the accent too while the league switch sat beside the tabs, where a second
+// rainbow competed with the switch's; the switch left WPBL pages on Dec 16, 2026 (App.tsx). The
+// label's own color still says which tab is lit, so the stripe's yellow on a light bar is not the
+// only cue.
 const UNDERLINE = 'var(--wpbl-accent-solid)'
+
+/** The More button's key among the measured items, which no tab's key can be. */
+const MORE_ITEM = '\u0000more'
 
 /** The row's page is the one on screen: its path, or a page under it. A row whose address opens a
  *  board (`?open=`) is never current, since its path is the tab the board opens over. */
@@ -77,6 +86,43 @@ export function ToolbarNav({ section, path, sx }: { section: NavSection; path: s
   // should say where. Only when no tab is: /mlb/charts is a row here and a mode of Standings.
   const moreCurrent = !lit && more.some(m => m.current)
 
+  // WPBL's sliding window (see UNDERLINE): the lit item's label span within the row, in px from
+  // each edge, which is what clip-path's inset() takes. Measured, since tab widths follow the font
+  // and the scale. `moved` holds the transition off until the first measure has landed, so a page
+  // load does not slide the stripe in from the row's left end.
+  const rainbow = section === 'wpbl'
+  const navRef = useRef<HTMLElement>(null)
+  const itemRefs = useRef(new Map<string, HTMLElement>())
+  const target = lit ?? (moreCurrent || anchor ? MORE_ITEM : null)
+  const [win, setWin] = useState<{ l: number; r: number } | null>(null)
+  const [moved, setMoved] = useState(false)
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    if (!rainbow || !nav) return
+    const measure = () => {
+      const el = target ? itemRefs.current.get(target) : undefined
+      if (!el) { setWin(null); return }
+      const cs = getComputedStyle(el)
+      const l = el.offsetLeft + parseFloat(cs.paddingLeft)
+      const r = nav.clientWidth - (el.offsetLeft + el.offsetWidth) + parseFloat(cs.paddingRight)
+      setWin(w => (w && w.l === l && w.r === r ? w : { l, r }))
+    }
+    measure()
+    // Fonts landing and the desktop scale change every width without changing `target`.
+    const ro = new ResizeObserver(measure)
+    ro.observe(nav)
+    return () => ro.disconnect()
+  }, [rainbow, target, tabs])
+  useEffect(() => {
+    if (!win || moved) return
+    const id = requestAnimationFrame(() => setMoved(true))
+    return () => cancelAnimationFrame(id)
+  }, [win, moved])
+  const itemRef = (key: string) => (el: HTMLElement | null) => {
+    if (el) itemRefs.current.set(key, el)
+    else itemRefs.current.delete(key)
+  }
+
   const tabSx = (on: boolean) => ({
     ...FOCUS_RING,
     position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 0.5,
@@ -93,24 +139,39 @@ export function ToolbarNav({ section, path, sx }: { section: NavSection; path: s
     // from the center rather than snapping in. Inset by the tab's own padding, so it is exactly as
     // wide as the label at every scale; a fixed 8px overhung it by 4.5px on a desktop. Its 3px
     // thickness is ornament and stays raw.
-    '&::after': {
-      content: '""', position: 'absolute', left: 'calc(10px * var(--app-chrome, 1))', right: 'calc(10px * var(--app-chrome, 1))', bottom: 0, height: 3,
-      borderRadius: '3px 3px 0 0', background: UNDERLINE,
-      transform: on ? 'scaleX(1)' : 'scaleX(0)', transition: 'transform 0.2s ease',
-    },
+    ...(!rainbow && {
+      '&::after': {
+        content: '""', position: 'absolute', left: 'calc(10px * var(--app-chrome, 1))', right: 'calc(10px * var(--app-chrome, 1))', bottom: 0, height: 3,
+        borderRadius: '3px 3px 0 0', background: UNDERLINE,
+        transform: on ? 'scaleX(1)' : 'scaleX(0)', transition: 'transform 0.2s ease',
+      },
+    }),
   } as const)
 
   return (
     <Box
       component="nav"
+      ref={navRef}
       aria-label={section === 'wpbl' ? 'WPBL sections' : 'MLB sections'}
-      sx={{ display: 'flex', alignItems: 'stretch', alignSelf: 'stretch', minWidth: 0, ...sx }}
+      sx={{ position: 'relative', display: 'flex', alignItems: 'stretch', alignSelf: 'stretch', minWidth: 0, ...sx }}
     >
+      {rainbow && (
+        <Box aria-hidden sx={{
+          position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, pointerEvents: 'none',
+          background: rainbowLine,
+          backgroundSize: `${100 / RAINBOW_REPEATS}% 100%`,
+          backgroundRepeat: 'repeat-x',
+          // Nothing lit: a zero-width window at the middle, so the next one grows from there.
+          clipPath: win ? `inset(0 ${win.r}px 0 ${win.l}px round 3px 3px 0 0)` : 'inset(0 50% 0 50%)',
+          transition: moved ? 'clip-path 0.3s cubic-bezier(0.4, 0, 0.2, 1)' : 'none',
+        }} />
+      )}
       {tabs.map(t => {
         const on = t.key === lit
         return (
           <Box
             key={t.key}
+            ref={itemRef(t.key)}
             component="a"
             href={t.href}
             aria-current={on ? 'page' : undefined}
@@ -140,6 +201,7 @@ export function ToolbarNav({ section, path, sx }: { section: NavSection; path: s
         )
       })}
       <Box
+        ref={itemRef(MORE_ITEM)}
         component="button"
         type="button"
         aria-haspopup="true"

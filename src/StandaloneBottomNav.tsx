@@ -57,6 +57,7 @@ export default function StandaloneBottomNav({ section }: { section: 'wpbl' | 'ml
         onMore={() => setMoreOpen(true)}
         moreOpen={moreOpen}
         accent={section === 'wpbl' ? 'var(--wpbl-accent-fg)' : ACCENT_TEXT}
+        rainbow={section === 'wpbl'}
         badgeColor="var(--wpbl-accent-solid)"
         label={section === 'wpbl' ? 'WPBL sections' : 'MLB sections'}
         moreLabel={section === 'wpbl' ? 'More WPBL pages' : 'More MLB pages'}

@@ -58,12 +58,16 @@ export const WPBL_MORE_PAGES: MorePage[] = [
   ...(import.meta.env.DEV
     ? [{ group: 'International', href: '/world-cup', label: 'World Cup', hint: 'Medals, standings, box scores' }]
     : []),
+  // MLB's way in since the header's league switch left WPBL pages (Dec 16, 2026, App.tsx). Last,
+  // because outside October about 2% of events were MLB's. The footer links /mlb on its own.
+  { group: 'MLB', href: '/mlb', label: 'MLB', hint: 'Scores, standings, predictions' },
 ]
 
 /** The footer's list: the menu's pages plus Data sources and Open data, which a reader rarely wants
  *  and a crawler must still reach (the API docs hang off the first). Not in the menu for that reason. */
 export const WPBL_FOOTER_PAGES: MorePage[] = [
-  ...WPBL_MORE_PAGES,
+  // Not MLB: SiteFooter links it beside the section's own pages already.
+  ...WPBL_MORE_PAGES.filter(p => p.href !== '/mlb'),
   { group: 'Reference', href: WPBL_SOURCES_PAGE, label: 'Data sources', hint: 'Feeds and APIs' },
   { group: 'Reference', href: WPBL_DATA_PAGE, label: 'Open data', hint: 'CSV and JSON', footerLabel: 'WPBL data download' },
 ]

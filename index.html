@@ -195,9 +195,18 @@
          decode first. Inter where it is already loaded, the system face until then, which is what
          the real one does too (font-display: swap). */
       .sd-shell .sd-wm { display: none; font: 700 calc(20px * var(--sd-s))/1.6 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
-        white-space: nowrap; color: var(--text-color, #111); }
+        white-space: nowrap; color: var(--text-color, #111); letter-spacing: calc(-0.4px * var(--sd-s) * var(--sd-t, 1)); }
+      .sd-shell .sd-wm span { font-weight: 500; color: rgba(0,0,0,0.6); }
+      @media (max-width: 374.95px) { .sd-shell .sd-wm span { display: none; } }
+      [data-theme="dark"] .sd-shell .sd-wm span { color: rgba(255,255,255,0.7); }
       @media (min-width: 960px) { .sd-shell .sd-wm { display: block; } }
       @media (min-width: 900px) and (max-width: 1199.95px) { :root[data-app-scale] .sd-shell .sd-wm { display: none; } }
+      /* Back on below 1024px outside MLB, phones too, and off again under 360px: App.tsx's wordmark. */
+      @media (max-width: 1023.95px) { :root:not([data-app-scale="mlb"]) .sd-shell .sd-wm { display: block; } }
+      @media (max-width: 399.95px) { .sd-shell .sd-wm { font-size: calc(16.8px * var(--sd-t, 1)); } }
+      /* On the tabs' baseline beside them: App.tsx's wordmark, NAV_INLINE. */
+      @media (min-width: 1024px) { .sd-shell .sd-wm { position: relative; top: -0.13em; } }
+      @media (max-width: 359.95px) { :root:not([data-app-scale="mlb"]) .sd-shell .sd-wm { display: none; } }
       /* THE LEAGUE SWITCH AND THE SECTION TABS, filled in by the script under the bar. Same rule as
          everything above: every number is the real one's (App.tsx's switch, ToolbarNav's tabs), type
          in px times the scale and the reader's text size (--sd-t), structure in px times the scale.
@@ -216,8 +225,6 @@
         font: 800 calc(11.52px * var(--sd-s) * var(--sd-t, 1))/1 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
         color: rgba(0,0,0,0.6); }
       .sd-bar .sd-sw b.on { color: #fff; background: #1565c0; }
-      .sd-bar .sd-sw b.on.rb { background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #8a88ff, #af52de, #ff3b30);
-        background-size: 200% 100%; color: #111; }
       /* NARROW_BAR in App.tsx: the switch tightens to fit the narrowest phones. */
       @media (max-width: 359.95px) { .sd-bar .sd-sw { margin-left: 2px; } .sd-bar .sd-sw b { padding: 5px 4.8px; } }
       .sd-bar nav { display: none; align-self: stretch; }
@@ -227,6 +234,12 @@
       .sd-bar nav i.on { color: rgba(0,0,0,0.87); }
       .sd-bar nav i.on::after { content: ''; position: absolute; left: calc(10px * var(--sd-s)); right: calc(10px * var(--sd-s)); bottom: 0; height: 3px;
         border-radius: 3px 3px 0 0; background: #1565c0; }
+      /* WPBL's lit stripe is a window onto one rainbow across the row (src/ui/rainbow.ts and
+         ToolbarNav): the script under the bar sizes and shifts the gradient to the row. */
+      .sd-bar nav.rb i.on::after { background: linear-gradient(90deg, #d70015, #c93400, #a05a00, #248a3d, #0040dd, #5e5ce6, #8944ab, #d70015);
+        background-size: var(--sd-rb-w, 100%) 100%; background-position: var(--sd-rb-x, 0) 0; }
+      /* RAINBOW_LIGHT above, RAINBOW on a dark bar. */
+      [data-theme="dark"] .sd-bar nav.rb i.on::after { background-image: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #007aff, #8a88ff, #af52de, #ff3b30); }
       .sd-bar nav small { font-size: calc(9.6px * var(--sd-s) * var(--sd-t, 1)); }
       [data-theme="dark"] .sd-bar .sd-sw b:not(.on), [data-theme="dark"] .sd-bar nav i { color: rgba(255,255,255,0.7); }
       [data-theme="dark"] .sd-bar nav i.on { color: #fff; }
@@ -364,7 +377,7 @@
          its name, with no login required. This is what Google's OAuth homepage
          verification reads. React replaces this content once it mounts. -->
     <div id="app">
-      <div class="sd-bar" aria-hidden="true"><div class="sd-shell"><img src="/logo-mark.png" alt="" width="312" height="168" fetchpriority="high" /><span class="sd-wm">sportydolphin</span></div></div>
+      <div class="sd-bar" aria-hidden="true"><div class="sd-shell"><img src="/logo-mark.png" alt="" width="312" height="168" fetchpriority="high" /><span class="sd-wm">sportydolphin<span>.fun</span></span></div></div>
       <script>
         // The switch and the tabs for the section this URL opens, with the lit one lit. The labels
         // are WPBL_NAV and MLB_NAV (src/wpbl/routes.ts, src/mlb/routes.ts), and the lit tab is the
@@ -389,9 +402,24 @@
           var nav = '';
           for (var i = 0; i < tabs.length; i++) nav += '<i' + (tabs[i] === lit ? ' class="on"' : '') + '>' + tabs[i] + '</i>';
           nav += '<i>More<small>\u25BE</small></i>';
+          // The switch only on MLB, as App.tsx draws it since Dec 16, 2026; a copy on a WPBL page
+          // would vanish when React took over and slide the tabs left.
+          var rb = sec === 'wpbl' ? ' class="rb"' : '';
           bar.firstChild.insertAdjacentHTML('beforeend',
-            '<span class="sd-sw"><b' + (sec === 'mlb' ? ' class="on"' : '') + '>MLB</b><b' + (sec === 'wpbl' ? ' class="on rb"' : '') + '>WPBL</b></span><nav>' + nav + '</nav>');
-          bar.insertAdjacentHTML('beforeend', '<nav class="sd-row">' + nav + '</nav>');
+            (sec === 'mlb' ? '<span class="sd-sw"><b class="on">MLB</b><b>WPBL</b></span>' : '') + '<nav' + rb + '>' + nav + '</nav>');
+          bar.insertAdjacentHTML('beforeend', '<nav class="sd-row' + (rb ? ' rb' : '') + '">' + nav + '</nav>');
+          // The rainbow sized to each row and shifted to the lit tab's stripe, which starts at the
+          // tab's left padding, so the color under it is the one the real row shows there.
+          if (rb) {
+            var rows = bar.querySelectorAll('nav.rb');
+            for (var j = 0; j < rows.length; j++) {
+              var on = rows[j].querySelector('i.on');
+              if (!on || !rows[j].clientWidth) continue;
+              var pad = parseFloat(getComputedStyle(on).paddingLeft) || 0;
+              on.style.setProperty('--sd-rb-w', rows[j].clientWidth / 2 + 'px');  // RAINBOW_REPEATS
+              on.style.setProperty('--sd-rb-x', -(on.getBoundingClientRect().left - rows[j].getBoundingClientRect().left + pad) + 'px');
+            }
+          }
           if (sec === 'wpbl' && wpblTab) {
             var home = wpblTab === 'Home';
             var box = home ? 'sd-home sd-hrow' : wpblTab === 'Scores' ? 'sd-home' : wpblTab === 'Stats' ? 'sd-bleed' : '';

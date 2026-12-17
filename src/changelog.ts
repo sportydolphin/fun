@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.389.0',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'MLB moves to the More menu',
+        full:  "The header no longer has an MLB and WPBL switch on WPBL pages. MLB is the last row of WPBL's More menu, and the footer still links it. On MLB pages the switch stays, as the way back to the WPBL. The logo leads to WPBL from every page outside MLB.",
+      },
+      {
+        short: 'The rainbow moves to the tabs',
+        full:  "On WPBL pages the current tab is underlined in the rainbow the switch used to carry, and on a phone the bottom bar's current tab has a rainbow ring. The rainbow stays still and spans the whole row, so each tab has its own color and the colors run past as the underline slides to the next tab.",
+      },
+      {
+        short: 'The site name on phones',
+        full:  "The top bar shows the full sportydolphin.fun name beside the logo, now on phones and tablets too outside MLB, with the letters set a little tighter.",
+      },
+    ],
+  },
+  {
     version: '1.388.1',
     date:    '2026-12-16',
     changes: [
