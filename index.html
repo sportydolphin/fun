@@ -402,14 +402,12 @@
           var nav = '';
           for (var i = 0; i < tabs.length; i++) nav += '<i' + (tabs[i] === lit ? ' class="on"' : '') + '>' + tabs[i] + '</i>';
           nav += '<i>More<small>\u25BE</small></i>';
-          // The switch only on MLB, as App.tsx draws it since Dec 16, 2026; a copy on a WPBL page
-          // would vanish when React took over and slide the tabs left.
+          // The switch only on MLB, as App.tsx draws it.
           var rb = sec === 'wpbl' ? ' class="rb"' : '';
           bar.firstChild.insertAdjacentHTML('beforeend',
             (sec === 'mlb' ? '<span class="sd-sw"><b class="on">MLB</b><b>WPBL</b></span>' : '') + '<nav' + rb + '>' + nav + '</nav>');
           bar.insertAdjacentHTML('beforeend', '<nav class="sd-row' + (rb ? ' rb' : '') + '">' + nav + '</nav>');
-          // The rainbow sized to each row and shifted to the lit tab's stripe, which starts at the
-          // tab's left padding, so the color under it is the one the real row shows there.
+          // Pin the rainbow to each row, as ToolbarNav does.
           if (rb) {
             var rows = bar.querySelectorAll('nav.rb');
             for (var j = 0; j < rows.length; j++) {
