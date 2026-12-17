@@ -313,14 +313,21 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
                 )
               })}
               {!data && Array.from({ length: 12 }, (_, i) => (
-                <tr key={i}>
-                  <Box component="td" colSpan={columns.length + 1} sx={{ ...cellSx, py: 0.5 }}>
-                    {/* The same two Typography lines a loaded row's name cell draws, so the rows
-                        do not change height when the list lands. */}
-                    <Typography component="span" noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600, display: 'block' }}>&nbsp;</Typography>
-                    <Typography component="span" sx={{ display: 'block', fontSize: TYPE_SCALE.meta }}>&nbsp;</Typography>
+                <Box component="tr" key={i} sx={rowStripe(i)}>
+                  {/* The loaded row's cells, empty: the name cell's fixed-width box and its two lines,
+                      and one cell per column holding a stat's width. A single cell across the table
+                      left the Player column as narrow as its header, and every column moved 215px
+                      when the list landed (the layout sweep at 960px, Dec 17, 2026). */}
+                  <Box component="td" sx={{ ...cellSx, textAlign: 'left', position: 'sticky', left: 0, py: 0.5, ...stickyCellStripe(i) }}>
+                    <Box sx={{ width: { xs: '10rem', sm: '15rem' } }}>
+                      <Typography component="span" noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600, display: 'block' }}>&nbsp;</Typography>
+                      <Typography component="span" sx={{ display: 'block', fontSize: TYPE_SCALE.meta }}>&nbsp;</Typography>
+                    </Box>
                   </Box>
-                </tr>
+                  {columns.map(c => (
+                    <Box key={c.key} component="td" aria-hidden sx={{ ...cellSx, textAlign: c.text ? 'left' : 'right', visibility: 'hidden' }}>{c.text ? '' : '.000'}</Box>
+                  ))}
+                </Box>
               ))}
               {data && !rows.length && (
                 <tr><Box component="td" colSpan={columns.length + 1} sx={{ ...cellSx, textAlign: 'left', color: 'text.secondary' }}>No players</Box></tr>
