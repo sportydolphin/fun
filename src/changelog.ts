@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.390.0',
+    date:    '2026-12-16',
+    changes: [
+      {
+        short: 'Search: one ball by xBA, launch angle or result',
+        full:  "WPBL search answers lowest-xBA hit, highest-xBA out, hardest-hit out, shortest home run, lowest-xBA home run, and highest or lowest launch angle home run. Each works for a player, a team, the playoffs, or from the pitcher's side (lowest-xBA hit off Sato). Each row shows the ball's exit speed and launch angle and opens the play.",
+      },
+    ],
+  },
+  {
     version: '1.389.1',
     date:    '2026-12-16',
     changes: [

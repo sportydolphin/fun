@@ -15,6 +15,11 @@
 //            `wpbl_tracked_balls`, where the tracked-seasons job tied each ball to its play
 //            (wpbl_pitch_links) and its batter's team to the box-score line: the season's top few by
 //            an index, never every pitch. "Longest ball" still means any fair ball.
+//   ONE BALL "lowest-xBA hit", "highest-xBA out", "hardest-hit out", "shortest home run",
+//            "lowest-xBA home run", "highest launch angle home run": the same stored balls, ranked by
+//            the reading the record names (`BALL`), the batter's or the pitcher's side alike. There is
+//            no "softest hit": the slowest readings on hits are chops read at -40 to -65 degrees that
+//            went under 10 feet, the bounce rather than the bat (checked Dec 16, 2026).
 //   ALLOWED  "hardest-hit ball off Sato", "longest home run allowed by the Hunters", "hardest-hit
 //            home run": the same stored balls, which carry the pitcher and the team in the field since
 //            Dec 15, 2026, so the pitcher's side reads a few rows by an index too. The board's lists
@@ -35,8 +40,9 @@
 // REGULAR SEASON unless the question names the playoffs, the rule every record here follows.
 
 import { fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblTrackedBoard, fetchWpblTrackingBoard } from './api'
-import { fetchWpblTopBalls, type BallOwners } from './api/trackedBalls'
+import { fetchWpblTopBalls, type BallKind, type BallOwners } from './api/trackedBalls'
 import { aggregateTracking, type BattedBall, type PitchHit } from './tracking'
+import type { TrackedBallRow } from './derive/trackedBalls'
 import { currentSeason, inSeason, type SeasonScope } from './season'
 import { STATS_PATH } from './stats/address'
 import { wpblGamePath, wpblPlayerPath } from './routes'
@@ -53,6 +59,7 @@ import { TEAM_ROLE, TRACKED_STATS, type TrackedRole, type TrackedStat, type Trac
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 
 type RecordStat = 'pitch' | 'exit' | 'distance' | 'homeRun' | 'homeRunExit'
+  | 'xbaHit' | 'xbaOut' | 'exitOut' | 'shortHomeRun' | 'xbaHomeRun' | 'launchHomeRunHigh' | 'launchHomeRunLow'
 /** Which end of a season figure a question asks for: the good end unless it names one. */
 export type Order = 'best' | 'worst' | 'high' | 'low'
 
@@ -121,8 +128,31 @@ const ORDER: { re: RegExp; order: Order }[] = [
   { re: /(?<![a-z])(?:highest|most|biggest|longest|largest)(?![a-z])/, order: 'high' },
 ]
 
+const HR = String.raw`(?:home[\s-]*runs?|homers?|hrs?)`
+const XBA = String.raw`(?:xba|expected\s+(?:batting\s+)?(?:average|avg|ba))`
+const HIT = String.raw`(?:base\s+)?hits?`
+const OUT = String.raw`outs?`
+const LAUNCH = String.raw`launch(?:\s+angles?)?`
+const R = (body: string) => new RegExp(String.raw`(?<![a-z])(?:${body})(?![a-z])`)
+
 // Records first: "hardest-hit ball" is not the hard-hit rate, and "max exit velocity" not the average.
 const WORDS: { re: RegExp; ask: { kind: 'record'; stat: RecordStat } | { kind: 'average'; stat: string } }[] = [
+  // One ball by its expectation or its result, from the stored balls. Each names the kind of ball
+  // ("hit", "out", "home run"), which keeps it apart from the season figure with the same stat:
+  // "lowest xBA" is a hitter's season, "lowest-xBA hit" one ball. Before the hardest-hit ball and
+  // the longest home run, whose words "hardest-hit out" and "shortest home run" do not reach but
+  // "lowest xBA home run" would otherwise leave as a name.
+  { re: R(String.raw`(?:lowest|smallest)[\s-]+${XBA}\s+${HR}|${HR}\s+with\s+the\s+lowest\s+${XBA}|(?:luckiest|cheapest)\s+${HR}`),
+    ask: { kind: 'record', stat: 'xbaHomeRun' } },
+  { re: R(String.raw`(?:lowest|smallest)[\s-]+${XBA}\s+${HIT}|${HIT}\s+with\s+the\s+lowest\s+${XBA}|luckiest\s+${HIT}`),
+    ask: { kind: 'record', stat: 'xbaHit' } },
+  { re: R(String.raw`(?:highest|biggest)[\s-]+${XBA}\s+${OUT}|${OUT}\s+with\s+the\s+highest\s+${XBA}|unluckiest\s+${OUT}`),
+    ask: { kind: 'record', stat: 'xbaOut' } },
+  { re: R(String.raw`hardest(?:[\s-]+hit)?\s+${OUT}|(?:max(?:imum)?|top|highest|fastest)\s+exit\s+(?:${VELO}|speeds?)\s+(?:on\s+an?\s+)?${OUT}`),
+    ask: { kind: 'record', stat: 'exitOut' } },
+  { re: R(String.raw`shortest\s+${HR}`), ask: { kind: 'record', stat: 'shortHomeRun' } },
+  { re: R(String.raw`(?:highest|steepest)[\s-]+${LAUNCH}\s+${HR}`), ask: { kind: 'record', stat: 'launchHomeRunHigh' } },
+  { re: R(String.raw`(?:lowest|flattest)[\s-]+${LAUNCH}\s+${HR}`), ask: { kind: 'record', stat: 'launchHomeRunLow' } },
   { re: new RegExp(String.raw`(?<![a-z])(?:(?:fastest|hardest|quickest)\s+(?:pitch(?:es)?|throws?)|(?:max(?:imum)?|top|highest|fastest)\s+(?:pitch\s+)?(?:${VELO}|speeds?)|pitch\s+speed\s+records?)(?![a-z])`),
     ask: { kind: 'record', stat: 'pitch' } },
   // Before the hardest-hit ball, whose words it starts with.
@@ -199,7 +229,33 @@ const RECORD_LABEL: Record<RecordStat, { one: string; many: string }> = {
   distance: { one: 'Longest ball', many: 'Longest balls' },
   homeRun: { one: 'Longest home run', many: 'Longest home runs' },
   homeRunExit: { one: 'Hardest-hit home run', many: 'Hardest-hit home runs' },
+  xbaHit: { one: 'Lowest-xBA hit', many: 'Lowest-xBA hits' },
+  xbaOut: { one: 'Highest-xBA out', many: 'Highest-xBA outs' },
+  exitOut: { one: 'Hardest-hit out', many: 'Hardest-hit outs' },
+  shortHomeRun: { one: 'Shortest home run', many: 'Shortest home runs' },
+  xbaHomeRun: { one: 'Lowest-xBA home run', many: 'Lowest-xBA home runs' },
+  launchHomeRunHigh: { one: 'Highest launch angle home run', many: 'Highest launch angle home runs' },
+  launchHomeRunLow: { one: 'Lowest launch angle home run', many: 'Lowest launch angle home runs' },
 }
+
+/** How a record reads the stored balls: the reading it ranks, which end, and which balls count.
+ *  `pitch` is absent: a pitch is not a ball in play. `exit` and `distance` come from the Tracked
+ *  board's lists unless asked from the pitcher's side (recordRows). */
+const BALL: Record<Exclude<RecordStat, 'pitch'>, { by: 'distance' | 'exit' | 'xba' | 'launch'; ascending?: true; kind?: BallKind }> = {
+  exit: { by: 'exit' },
+  distance: { by: 'distance' },
+  homeRun: { by: 'distance', kind: 'hr' },
+  homeRunExit: { by: 'exit', kind: 'hr' },
+  xbaHit: { by: 'xba', ascending: true, kind: 'hit' },
+  xbaOut: { by: 'xba', kind: 'out' },
+  exitOut: { by: 'exit', kind: 'out' },
+  shortHomeRun: { by: 'distance', ascending: true, kind: 'hr' },
+  xbaHomeRun: { by: 'xba', ascending: true, kind: 'hr' },
+  launchHomeRunHigh: { by: 'launch', kind: 'hr' },
+  launchHomeRunLow: { by: 'launch', ascending: true, kind: 'hr' },
+}
+/** The records the Tracked board's lists hold; every other ball record reads the stored balls. */
+const BOARD_RECORDS = new Set<RecordStat>(['pitch', 'exit', 'distance'])
 
 /** The answer groups for `text`, or none. Reads nothing for text that is not one of these. */
 export async function wpblTrackingAnswers(text: string, ctx: TrackingContext): Promise<AnswerGroup[]> {
@@ -231,7 +287,7 @@ async function recordRows(
 ): Promise<PlayAnswer[]> {
   // From the stored balls: home runs (the board's lists carry no result) and anything asked from the
   // pitcher's side (the lists carry no pitcher).
-  if (ask.stat === 'homeRun' || ask.stat === 'homeRunExit' || ask.allowed) return ballRows(ask, season, who, ctx)
+  if (!BOARD_RECORDS.has(ask.stat) || ask.allowed) return ballRows(ask, season, who, ctx)
   const [track, lines, players] = await Promise.all([fetchWpblTrackingBoard(season), fetchWpblAllLines(), fetchWpblAllPlayers()])
   const cut = <T extends { game_id: string }>(r: T[]) => inSeason(r, ctx.games, season)
   const board = aggregateTracking(
@@ -338,34 +394,52 @@ async function averageRows(
       href: want.col ? board('players') : wpblPlayerPath(p, ctx.players), open: noop }))
 }
 
-/** A season's top stored balls: the longest or the hardest-hit, home runs only when asked, for a
- *  batter or a team at the plate or, with `allowed`, a pitcher or a team in the field. Empty while the
- *  stored rows are not current. */
+/** A season's top stored balls by the record's reading (`BALL`): the longest, the hardest-hit, the
+ *  lowest-xBA hit, for a batter or a team at the plate or, with `allowed`, a pitcher or a team in the
+ *  field. Empty while the stored rows are not current. */
 async function ballRows(
   ask: Extract<TrackingAsk, { kind: 'record' }>, season: number, who: WpblPlayer[] | null, ctx: TrackingContext,
 ): Promise<PlayAnswer[]> {
-  const by = ask.stat === 'exit' || ask.stat === 'homeRunExit' ? 'exit' : 'distance'
+  if (ask.stat === 'pitch') return []
+  const { by, ascending, kind } = BALL[ask.stat]
   const ids = who?.map(p => p.id)
   const owners: BallOwners = ask.allowed
     ? { ...(ask.teamId ? { pitchingTeamId: ask.teamId } : {}), ...(ids ? { pitcherIds: ids } : {}) }
     : { ...(ask.teamId ? { teamId: ask.teamId } : {}), ...(ids ? { batterIds: ids } : {}) }
-  const balls = await fetchWpblTopBalls(season, ask.post, by, { ...owners, homeRuns: ask.stat === 'homeRun' || ask.stat === 'homeRunExit' },
+  const balls = await fetchWpblTopBalls(season, ask.post, by, { ...owners, ...(kind ? { kind } : {}), ...(ascending ? { ascending } : {}) },
     who && !ask.allowed ? 1 : 3)
   const gameById = new Map(ctx.games.map(g => [g.id, g]))
   const byId = new Map(ctx.players.map(p => [p.id, p]))
+  const dist = (ft: number) => `${fmtDistance(ft, ctx.units)} ${distanceUnit(ctx.units)}`
+  const deg = (a: number) => `${Math.round(a)}\u00b0`
+  // The four records the box answered before Dec 16, 2026 print as they did: the figure and no more.
+  const plain = ask.stat === 'exit' || ask.stat === 'distance' || ask.stat === 'homeRun' || ask.stat === 'homeRunExit'
   return balls.map((b, i): PlayAnswer => {
     const g = gameById.get(b.game_id)
-    const v = by === 'exit' ? speed(b.exit ?? 0, ctx.units) : `${fmtDistance(b.distance ?? 0, ctx.units)} ${distanceUnit(ctx.units)}`
+    const v = by === 'exit' ? speed(b.exit ?? 0, ctx.units)
+      : by === 'distance' ? dist(b.distance ?? 0)
+      : by === 'xba' ? `${fmtRate(b.xba)} xBA`
+      : deg(b.launch ?? 0)
+    // What the ranked reading leaves out: a hit's result, then the ball's speed and angle, so a
+    // .038 xBA double reads as the 80 mph pop-up it was. The figure in the title is not repeated.
+    const ball = plain ? null : [
+      kind === 'hit' ? RESULT_WORD[b.result] : null,
+      by !== 'exit' && b.exit != null ? speed(b.exit, ctx.units) : null,
+      by !== 'launch' && b.launch != null ? deg(b.launch) : null,
+      kind === 'hr' && by !== 'distance' && b.distance != null ? dist(b.distance) : null,
+    ].filter(Boolean).join(', ')
     // Off a named pitcher the batter is the news; asked league-wide, both names.
     const pitcher = ask.allowed && !who && b.pitcher_id ? byId.get(b.pitcher_id)?.name : null
     const batter = b.batter_id ? byId.get(b.batter_id)?.name : null
     return {
       key: `tracking-${ask.stat}-${b.game_id}-${b.play_sequence}-${i}`,
       title: v,
-      detail: [batter && pitcher ? `${batter} off ${pitcher}` : batter, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
+      detail: [ball || null, batter && pitcher ? `${batter} off ${pitcher}` : batter, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
       // To the play itself: one ball is one at-bat, and the log opens on it.
       href: g ? `${wpblGamePath(g, ctx.teams, ctx.games)}#play-${b.play_sequence}` : `${STATS_PATH}?board=tracked`,
       open: noop,
     }
   })
 }
+
+const RESULT_WORD: Record<TrackedBallRow['result'], string> = { out: 'Out', single: 'Single', double: 'Double', triple: 'Triple', hr: 'Home run' }

@@ -106,6 +106,36 @@ describe('parseTrackingAsk', () => {
     expect(parseTrackingAsk('hardest hit home run off sato')).toMatchObject({ stat: 'homeRunExit', who: 'sato', allowed: true })
   })
 
+  // One ball by its expectation or its result (Dec 16, 2026).
+  it('reads one ball by its xBA, apart from the season figure', () => {
+    const cases: [string, string][] = [
+      ['lowest xba hit', 'xbaHit'], ['lowest-xBA hits', 'xbaHit'], ['luckiest hit', 'xbaHit'],
+      ['hit with the lowest expected batting average', 'xbaHit'], ['lowest xba base hit', 'xbaHit'],
+      ['highest xba out', 'xbaOut'], ['highest-xBA outs', 'xbaOut'], ['unluckiest out', 'xbaOut'],
+      ['lowest xba home run', 'xbaHomeRun'], ['luckiest homer', 'xbaHomeRun'], ['cheapest home run', 'xbaHomeRun'],
+      ['hardest hit out', 'exitOut'], ['hardest-hit outs', 'exitOut'], ['hardest out', 'exitOut'],
+      ['max exit velocity on an out', 'exitOut'],
+      ['shortest home run', 'shortHomeRun'], ['shortest hr', 'shortHomeRun'],
+      ['highest launch angle home run', 'launchHomeRunHigh'], ['steepest launch homer', 'launchHomeRunHigh'],
+      ['lowest launch angle home run', 'launchHomeRunLow'],
+    ]
+    for (const [q, stat] of cases) expect(parseTrackingAsk(q), q).toEqual({ kind: 'record', stat, season: null, post: false })
+    // Without a kind of ball, still the season figure.
+    expect(parseTrackingAsk('lowest xba')).toMatchObject({ kind: 'average', stat: 'xba', order: 'low' })
+    expect(parseTrackingAsk('lowest xba allowed')).toMatchObject({ kind: 'average', stat: 'xbaAgainst' })
+    // The board's own records keep their words.
+    expect(parseTrackingAsk('hardest hit ball')).toMatchObject({ stat: 'exit' })
+    expect(parseTrackingAsk('longest home run')).toMatchObject({ stat: 'homeRun' })
+  })
+
+  it('reads a one-ball record for a player, a team or the pitcher\'s side', () => {
+    expect(parseTrackingAsk('whitmore lowest xba hit')).toMatchObject({ stat: 'xbaHit', who: 'whitmore' })
+    expect(parseTrackingAsk('hunters unluckiest out 2026')).toMatchObject({ stat: 'xbaOut', teamId: 'BOS', season: 2026 })
+    expect(parseTrackingAsk('lowest xba hit off sato')).toMatchObject({ stat: 'xbaHit', who: 'sato', allowed: true })
+    expect(parseTrackingAsk('shortest home run allowed by the queens')).toMatchObject({ stat: 'shortHomeRun', teamId: 'LA', allowed: true })
+    expect(parseTrackingAsk('hardest hit out in the playoffs')).toMatchObject({ stat: 'exitOut', post: true })
+  })
+
   it('reads a record asked as leaders as one row a player', () => {
     expect(parseTrackingAsk('max exit velocity leaders')).toMatchObject({ kind: 'average', stat: 'maxExit' })
     expect(parseTrackingAsk('max velo leaders')).toMatchObject({ kind: 'average', stat: 'maxVelo' })

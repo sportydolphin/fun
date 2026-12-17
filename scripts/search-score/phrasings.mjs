@@ -299,6 +299,14 @@ export const PHRASINGS = [
     ['hardest hit home run', /^first \| [\d.]+ (mph|km\/h) \| \/wpbl\/games\/.*#play-/],
     ['whitmore hardest hit homer', /^first \| [\d.]+ (mph|km\/h) \| \/wpbl\/games\/.*#play-/],
     ['max exit velocity leaders', 'hitting', 'maxEv'], ['max velo leaders', 'pitching', 'maxVelo'],
+    // One ball by its xBA or its result (Dec 16, 2026).
+    ['lowest xba hit', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/], ['luckiest hit', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/],
+    ['highest xba out', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/], ['unluckiest out', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/],
+    ['lowest xba home run', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/],
+    ['hardest hit out', /^first \| [\d.]+ (mph|km\/h) \| \/wpbl\/games\/.*#play-/],
+    ['shortest home run', /^first \| \d+ (ft|m) \| \/wpbl\/games\/.*#play-/],
+    ['highest launch angle home run', /^first \| \d+° \| \/wpbl\/games\/.*#play-/],
+    ['lowest xba hit off sato', /^first \| \.\d{3} xBA \| \/wpbl\/games\/.*#play-/],
     // Pitch types, from the stored arsenals (Dec 15, 2026).
     ['sato slider spin', /^first \| Ayami Sato \| \/wpbl\/players\//], ['sato curveball', /^first \| Ayami Sato \| \/wpbl\/players\//],
     ['sato arsenal', /^first \| Fastball \| \/wpbl\/players\//], ['sato pitch mix', /^first \| Fastball \| \/wpbl\/players\//],
