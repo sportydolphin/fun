@@ -479,7 +479,11 @@ flowchart LR
 - **`/scouting`**: the private scouting hub ([`src/scouting/`](src/scouting)): stats for every
   player off a 2027 WPBL roster, for members the owner adds in `/admin` → Scouting. Hidden
   (noindex, robots, no sitemap, no edge cache), but the lock is the membership check in every
-  `scout_*` RPC, each of which writes `scout_access_log` first. See
+  `scout_*` RPC, each of which writes `scout_access_log` first. Three views: Players, Sources
+  (every source, what it takes and what its publisher's terms say, from
+  [`src/scouting/sources.ts`](src/scouting/sources.ts)) and, for matchers, Matches. On
+  `npm run dev` with nobody signed in the page runs on made-up players
+  ([`src/scouting/devFixtures.ts`](src/scouting/devFixtures.ts)), never in a build. See
   [`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md).
 - **`/admin`**: the owner's analytics dashboard plus the operational admin tools (they
   used to be a dialog off the account menu; there is deliberately one surface now). Reads
@@ -532,7 +536,12 @@ questions joining Japan's kanji-named players to romanized hub players, which th
 (the World Cup, WBSC's Asian, Americas and European events, Venezuela's national events, and
 Japan's Omyutech cups),
 written by `npm run scouting-load` over `SUPABASE_DB_URL`; WPBL lines are
-read from `wpbl_player_seasons` at call time ([`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md)).
+read from `wpbl_player_seasons` at call time, each labeled with the team that season's
+`wpbl_batting_lines` / `wpbl_pitching_lines` name (never `wpbl_players.team_id`, the team today),
+and a WPBL player with no stored country takes it from `wpbl_players.hometown`
+(`scout_hometown_country()`). `scout_prospects` sends only the stat keys the table sums
+(`scout_list_numbers()`) and each person's count of notes, never their text
+([`docs/SCOUTING_HUB.md`](docs/SCOUTING_HUB.md)).
 
 `roadmap_items` is the owner's priority list behind `/admin` → Roadmap
 ([`AdminRoadmap.tsx`](src/AdminRoadmap.tsx)): RLS `is_site_owner()` for every verb, written by

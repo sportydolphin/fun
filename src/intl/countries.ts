@@ -12,6 +12,7 @@ const NAMES: Readonly<Record<string, string>> = {
   CAN: 'Canada',
   CHN: 'China',
   CUB: 'Cuba',
+  CUR: 'Curaçao',
   CZE: 'Czechia',
   DOM: 'Dominican Republic',
   FRA: 'France',

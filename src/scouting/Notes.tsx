@@ -15,7 +15,8 @@ const stamp = (iso: string) =>
 
 /** `notes` is null while the player loads, and the section is drawn empty. The dialog keys this on
  *  the load, so the loaded notes arrive as fresh state. */
-export default function Notes({ personId, notes: initial }: { personId: string; notes: ScoutNote[] | null }) {
+/** `onChange` hears the count after each write, so the list's note badge keeps up. */
+export default function Notes({ personId, notes: initial, onChange }: { personId: string; notes: ScoutNote[] | null; onChange?: (count: number) => void }) {
   const [notes, setNotes] = useState<ScoutNote[] | null>(initial)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,7 +28,7 @@ export default function Notes({ personId, notes: initial }: { personId: string; 
     try {
       const r = await write()
       if ('error' in r) setErr(r.error)
-      else { setNotes(r.notes); after?.() }
+      else { setNotes(r.notes); onChange?.(r.notes.length); after?.() }
     } catch {
       setErr('Could not save.')
     } finally {

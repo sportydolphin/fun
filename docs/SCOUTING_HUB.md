@@ -153,6 +153,32 @@ Looked at on Dec 15, 2026, and left in `review.json`: they do not fit the matche
   European Championship lines became a third, `wbsc:ned-kyra-genderen-van`. The fix is in the
   World Cup import's names, not here.
 
+## Sources view
+
+`/scouting` → Sources lists every source the hub reads, what it takes, how, and what the
+publisher's own terms say, from `src/scouting/sources.ts` (terms read Dec 17, 2026). Static: no
+read, nothing logged, but behind the same membership check, since its event lists map what the hub
+holds. `src/scouting/__tests__/sources.test.ts` fails if a source in `SOURCE_LABELS`, an event in
+`WBSC_EVENTS` or a cup in `JAPAN_CUPS` is missing from it, so add the entry with the event.
+
+- **Two publishers' terms forbid what the loaders do.** wbsc.org's Terms of Service (updated
+  Jul 9, 2024) forbid robots and republishing without written consent; Omyutech's (Mar 27, 2020,
+  Article 20) forbid crawling or scraping by anyone using the service. The regional WBSC sites
+  publish only a data protection policy, and ven.wbsc.org has no terms of its own. Every
+  robots.txt allows the pages read.
+
+## WPBL lines in the hub (Dec 17, 2026)
+
+- **A WPBL line's team is the team that season's games say**, in the order played ("NY, BOS"
+  after a mid-season trade), from `wpbl_batting_lines` and `wpbl_pitching_lines`; null when the
+  season has no game lines. Never `wpbl_players.team_id`: that is the team today, and every
+  offseason move relabeled a past season.
+- **A WPBL player's country falls back to their hometown's last part**
+  (`scout_hometown_country()`), as an IOC code. An unlisted country gives null: add it there.
+- **The list sends only the keys the table sums** (`scout_list_numbers()` in `scout_prospects`),
+  with rostered players included, and the 2027 rosters switch filters in the browser. Keep the two
+  key lists in that function alike with `battingOf` / `pitchingOf`.
+
 ## Notes
 
 Members write notes on a player in the player dialog; every member sees every note, with its
@@ -163,6 +189,9 @@ author and time (`scout_notes`).
   refusal with `{"denied": true}`; a bad note (empty, over 2,000 characters, on a player the hub
   no longer shows) comes back as `{"error": ...}`. Both writes answer with the player's notes as
   they now stand, so the dialog also picks up what others wrote meanwhile.
+- **The list carries counts, never bodies.** `scout_prospects` sends each person's count of live
+  notes (`notes`, counted where `scout_notes_of()` shows them) for the badge on a row; the bodies
+  come only with the player, through `scout_player`, which logs the read.
 - **No editing; delete is soft.** Only the author or the owner deletes, and the row stays with
   `deleted_at` and `deleted_by`, so the owner can see what was removed and by whom.
 - **A note keeps the id it was written on, and follows matches at read time.** A note on an

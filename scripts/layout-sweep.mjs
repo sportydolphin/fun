@@ -267,6 +267,10 @@ const DEFAULT_ROUTES = [
   // player's question, and MLB's network-answered rows. Nothing swept the box until Nov 30, 2026,
   // when its footer was found moving up to 596px as answers landed (it is a fixed height now).
   '/wpbl?search=whitmore', '/wpbl?search=whitmore%202%20hit%20games', '/mlb?search=ohtani',
+  // The scouting hub, members only, so nothing swept it until Dec 17, 2026, when the dev server
+  // learned to draw it signed out on made-up players (src/scouting/devFixtures.ts). Its reads never
+  // leave the page, so the fixture holds only the shell's.
+  '/scouting',
 ]
 // THE BOARDS --behavior checks, and the filters it changes on each: a string clicks the pressable
 // control with exactly that text, `{ select, value }` picks an option (by value or label) in the select
