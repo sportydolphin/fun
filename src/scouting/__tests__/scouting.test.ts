@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageIn, battingOf, era, ERA_INNINGS, lineSummary, obp, pitchingOf, rate3, slg, summarize, toCsv, type ScoutLine, type ScoutPerson } from '../lines'
+import { ageIn, battingOf, era, ERA_INNINGS, lineSummary, obp, pitchingOf, rate3, slg, summarize, type ScoutLine, type ScoutPerson } from '../lines'
 import { worldCupRows } from '../worldCupLoad'
 import { filterRows, sortRows, HITTER_COLUMNS, PITCHER_COLUMNS } from '../table'
 import { deviceOf } from '../device'
@@ -136,12 +136,6 @@ describe('the prospects table', () => {
   })
 })
 
-describe('toCsv', () => {
-  it('quotes every field, so commas and quotes in a name survive', () => {
-    expect(toCsv([['O\'Sullivan, "Claire"', 3, null]])).toBe('"O\'Sullivan, ""Claire""","3",""')
-  })
-})
-
 describe('deviceOf', () => {
   it('names the browser and the system', () => {
     expect(deviceOf('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1')).toBe('Safari on iPhone')
@@ -152,12 +146,11 @@ describe('deviceOf', () => {
 })
 
 describe('the table layout', () => {
-  it('draws country, sources and years under the name, and keeps them in the CSV', async () => {
-    const { tableColumnsFor, columnsFor, metaLine } = await import('../table')
+  it('draws country, sources and years under the name', async () => {
+    const { tableColumnsFor, metaLine } = await import('../table')
     const keys = tableColumnsFor('hitters').map(c => c.key)
     expect(keys).not.toContain('country')
     expect(keys[0]).toBe('age')
-    expect(columnsFor('hitters').map(c => c.key)).toEqual(expect.arrayContaining(['country', 'sources', 'years']))
     const [s] = summarize([person('wbsc:a', 'A', { country: 'MEX' })], [
       line('wbsc:a', 2018, 'wbsc', { pa: 10, ab: 8, h: 3 }), line('wbsc:a', 2024, 'wbsc-americas', { pa: 5, ab: 5, h: 1 }),
     ])

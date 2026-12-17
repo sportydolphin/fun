@@ -172,7 +172,3 @@ export function ageOf(p: Pick<ScoutPerson, 'birth_date' | 'birth_year'>, season:
   return ageIn(p.birth_date, season) ?? (p.birth_year ? season - p.birth_year : null)
 }
 
-/** RFC 4180 CSV: every field quoted, so a name with a comma or a quote survives Excel. */
-export function toCsv(rows: readonly (readonly (string | number | null)[])[]): string {
-  return rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n')
-}

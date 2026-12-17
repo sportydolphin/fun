@@ -3,7 +3,7 @@ import {
   Box, Button, Dialog, DialogContent, DialogTitle, FormControlLabel, IconButton, MenuItem, Switch,
   TextField, Typography,
 } from '@mui/material'
-import { ArrowDownwardRounded, ArrowUpwardRounded, CloseRounded, FileDownloadOutlined, StickyNote2Outlined } from '@mui/icons-material'
+import { ArrowDownwardRounded, ArrowUpwardRounded, CloseRounded, StickyNote2Outlined } from '@mui/icons-material'
 import { useAuth } from '../AuthContext'
 import { NameText } from '../ui/NameText'
 import { InfoDot } from '../ui/InfoDot'
@@ -12,13 +12,13 @@ import { PillGroup } from '../ui/PillGroup'
 import { TYPE_SCALE, ICON_SIZE } from '../ui/card'
 import { rowStripe, stickyCellStripe } from '../ui/tableRows'
 import { countryName } from '../intl/countries'
-import { fetchProspects, fetchScoutGate, fetchScoutPlayer, noteExport, setScoutPreview, type Gate, type PlayerData, type ProspectData } from './api'
+import { fetchProspects, fetchScoutGate, fetchScoutPlayer, setScoutPreview, type Gate, type PlayerData, type ProspectData } from './api'
 import {
-  avg, battingOf, bbPct, era, fixed2, ip, kPct, obp, pct, pitchingOf, rate3, slg, summarize, toCsv, whip, ageOf,
+  avg, battingOf, bbPct, era, fixed2, ip, kPct, obp, pct, pitchingOf, rate3, slg, summarize, whip, ageOf,
   sumBatting, sumPitching, SOURCE_LABELS, ERA_INNINGS, type Batting, type Pitching, type ScoutLine,
 } from './lines'
 import {
-  activeFilters, columnsFor, defaultMin, filterRows, metaLine, sortRows, tableColumnsFor, DEFAULT_SINCE, type Filters, type Role,
+  activeFilters, defaultMin, filterRows, metaLine, sortRows, tableColumnsFor, DEFAULT_SINCE, type Filters, type Role,
 } from './table'
 import Matcher from './Matcher'
 import Notes from './Notes'
@@ -51,6 +51,7 @@ function Title({ sub, info }: { sub?: string; info?: boolean }) {
       {/* The dot beside the heading, not in it: its tap target reaches 10px past the dot, and inside
           the h1 that hung past the heading's box (the layout sweep's "spills", Dec 17, 2026). */}
       <Typography component="h1" sx={{ fontSize: TYPE_SCALE.page, fontWeight: 800 }}>Scouting</Typography>
+      <InternalBadge />
       {info && <InfoDot label="Totals" text={`Every player off a 2027 WPBL roster. Totals add every line in every source. ERA is per ${ERA_INNINGS} innings for every source. Age is on June 1, 2027, or the age reached in 2027 when the source gives only a birth year.`} />}
       {sub && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>{sub}</Typography>}
     </Box>
@@ -167,7 +168,6 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
   const all = useMemo(() => (data ? summarize(data.people, data.lines) : []), [data])
   const summaries = useMemo(() => (withRostered ? all : all.filter(s => !s.person.rostered)), [all, withRostered])
   const columns = tableColumnsFor(filters.role)
-  const csvColumns = columnsFor(filters.role)
   const sortCol = columns.find(c => c.key === sortKey) ?? columns.find(c => c.key === (filters.role === 'hitters' ? 'ops' : 'era'))!
   const rows = useMemo(() => sortRows(filterRows(summaries, filters), sortCol, flip), [summaries, filters, sortCol, flip])
 
@@ -180,20 +180,6 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
   const sortBy = (key: string) => {
     if (key === sortKey) setFlip(x => !x)
     else { setSortKey(key); setFlip(false) }
-  }
-
-  const exportCsv = async () => {
-    if (!(await noteExport(`${filters.role}, ${rows.length} rows`).catch(() => false))) return
-    const stamp = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-    const csv = toCsv([
-      [`Exported by ${member?.name ?? ''} on ${stamp} from sportydolphin.fun/scouting. Private.`],
-      ['Player', ...csvColumns.map(c => c.label)],
-      ...rows.map(s => [s.person.name, ...csvColumns.map(c => c.show(s))]),
-    ])
-    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: `scouting-${filters.role}.csv` })
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   const active = activeFilters(filters, withRostered)
@@ -225,7 +211,7 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
           label={<Typography sx={{ fontSize: TYPE_SCALE.body }}>2027 rosters</Typography>} />
       </Box>
 
-      {/* The count, what is filtering it, and the export: one line, so the table under it starts in
+      {/* The count and what is filtering it: one line, so the table under it starts in
           the same place whatever the filters are. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minHeight: '2.25rem', mb: 1 }}>
         <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700 }}>
@@ -237,8 +223,6 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
             <Button size="small" onClick={reset}>Reset</Button>
           </>
         )}
-        <Box sx={{ flex: 1 }} />
-        <Button size="small" startIcon={<FileDownloadOutlined />} onClick={exportCsv} disabled={!data || !rows.length}>CSV</Button>
       </Box>
 
       {failed ? <Notice title="Could not load">Try again in a minute.</Notice> : (
@@ -373,6 +357,7 @@ function PlayerDialog({ id, onClose, onNotes }: { id: string; onClose: () => voi
         <Typography component="span" sx={{ fontSize: TYPE_SCALE.display, fontWeight: 800, display: 'block' }}>{person?.name ?? ' '}</Typography>
         <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', display: 'block' }}>{facts || ' '}</Typography>
         <Box component="span" sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1, minHeight: '1.6rem' }}>
+          <InternalBadge />
           {sources.map(src => <SourceBadge key={src} source={src} />)}
         </Box>
         <IconButton onClick={onClose} aria-label="Close" sx={{ position: 'absolute', right: 8, top: 8 }}>
@@ -394,6 +379,18 @@ const PIT_HEAD = ['G', 'GS', 'IP', 'ERA', 'WHIP', 'K%', 'BB%', 'H', 'SO', 'BB']
 
 /** A source's name in a small outlined box: the dialog's header, one per source the player has
  *  lines in. */
+// On the page heading and on every player dialog, so a screenshot of either carries it. Two
+// publishers' terms forbid republishing what the hub holds (sources.ts): the label tells a reader
+// it is not theirs to pass on. Full-contrast text and border, so it never reads as decoration.
+function InternalBadge() {
+  return (
+    <Box component="span" sx={{
+      fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.4, px: 0.75, py: 0.1, alignSelf: 'center',
+      border: '1px solid', borderColor: 'text.primary', borderRadius: 1, color: 'text.primary', whiteSpace: 'nowrap',
+    }}>Internal use only</Box>
+  )
+}
+
 function SourceBadge({ source }: { source: string }) {
   return (
     <Box component="span" sx={{

@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.392.0',
+    date:    '2026-12-17',
+    changes: [
+      {
+        short: 'Scouting hub: internal use only',
+        full:  "The scouting hub has no CSV export, and its heading and every player page carry an Internal use only label.",
+      },
+    ],
+  },
+  {
     version: '1.391.0',
     date:    '2026-12-17',
     changes: [

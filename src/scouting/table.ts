@@ -23,20 +23,12 @@ const p = (s: ScoutSummary): Pitching => s.pitching as Pitching
 const ops = (x: Batting) => { const o = obp(x), g = slg(x); return o === null || g === null ? null : o + g }
 const years = (s: ScoutSummary) => (s.first === s.last ? String(s.last) : `${s.first}–${s.last}`)
 
-/** Drawn as the gray line under a player's name rather than as columns, so the stats fit on a
- *  laptop without a sideways scroll; still columns in the CSV. */
-export const META_COLUMNS: Column[] = [
-  { key: 'country', label: 'Country', value: s => countryName(s.person.country) || null, show: s => countryName(s.person.country) || '—', asc: true, text: true },
-  { key: 'sources', label: 'Sources', value: s => s.sources.length, show: s => s.sources.map(x => SOURCE_LABELS[x] ?? x).join(', '), text: true },
-  { key: 'years', label: 'Years', value: s => s.last, show: years },
-]
-
-/** The gray line under a name: country, sources, years. */
+/** The gray line under a name: country, sources, years. Not columns, so the stats fit on a laptop
+ *  without a sideways scroll. */
 export const metaLine = (s: ScoutSummary): string =>
   [countryName(s.person.country), s.sources.map(x => SOURCE_LABELS[x] ?? x).join(', '), years(s)].filter(Boolean).join(' · ')
 
 const COMMON: Column[] = [
-  ...META_COLUMNS,
   { key: 'age', label: 'Age', value: s => ageOf(s.person, 2027), show: s => String(ageOf(s.person, 2027) ?? '—'), asc: true },
 ]
 
@@ -69,11 +61,7 @@ export const PITCHER_COLUMNS: Column[] = [
   { key: 'bb', label: 'BB', value: s => p(s).bb, show: s => String(p(s).bb), asc: true },
 ]
 
-/** Every column, as the CSV writes them. */
-export const columnsFor = (role: Role): Column[] => (role === 'hitters' ? HITTER_COLUMNS : PITCHER_COLUMNS)
-const META_KEYS = new Set(META_COLUMNS.map(c => c.key))
-/** The table's columns: age and the stats, with the meta columns drawn under the name. */
-export const tableColumnsFor = (role: Role): Column[] => columnsFor(role).filter(c => !META_KEYS.has(c.key))
+export const tableColumnsFor = (role: Role): Column[] => (role === 'hitters' ? HITTER_COLUMNS : PITCHER_COLUMNS)
 
 export const DEFAULT_SINCE = 2023
 export const defaultMin = (role: Role): number => (role === 'hitters' ? 20 : 10)
