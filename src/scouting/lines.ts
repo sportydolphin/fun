@@ -2,6 +2,8 @@
 // source, kept in the source's own field names and read here into one shape. Pure, so the page,
 // the loader and the tests share it.
 
+import { ERA_BASIS_CANONICAL } from '../wpbl/stats'
+
 /** A row of `scout_all_lines()`: a WPBL season, or an event from a stored source. */
 export interface ScoutLine {
   person_id: string
@@ -45,7 +47,9 @@ export function battingOf(line: Pick<ScoutLine, 'batting'>): Batting | null {
   const b = line.batting
   if (!b) return null
   const ab = n(b, 'ab'), bb = n(b, 'bb'), hbp = n(b, 'hbp'), sf = n(b, 'sf'), sh = n(b, 'sh')
-  const pa = n(b, 'pa') || ab + bb + hbp + sf + sh
+  // A source's own PA can be fewer than its parts (WBSC's 2018 World Cup has a line of 2 PA and
+  // 3 AB), which would make OBP's denominator larger than the PA it qualifies on. The parts win.
+  const pa = Math.max(n(b, 'pa'), ab + bb + hbp + sf + sh)
   if (pa === 0) return null
   return {
     g: n(b, 'g'), pa, ab, h: n(b, 'h'), d: n(b, 'doubles'), t: n(b, 'triples'), hr: n(b, 'hr'),
@@ -77,9 +81,10 @@ export const obp = (b: Batting): number | null => {
 }
 export const slg = (b: Batting): number | null => b.ab ? (b.h + b.d + 2 * b.t + 3 * b.hr) / b.ab : null
 
-/** ERA on the WPBL's basis, per 7 innings, whatever basis the source printed: the World Cup and
- *  the WPBL play seven, and one basis is the only way two sources' ERAs sit in one column. */
-export const ERA_INNINGS = 7
+/** ERA on the WPBL's basis (`ERA_BASIS_CANONICAL`, 7 today), whatever basis the source printed:
+ *  the World Cup and the WPBL play seven, and one basis is the only way two sources' ERAs sit in
+ *  one column. Never a literal, so a change of the WPBL's basis moves this page with the rest. */
+export const ERA_INNINGS = ERA_BASIS_CANONICAL
 export const era = (p: Pitching): number | null => p.outs ? (p.er * ERA_INNINGS * 3) / p.outs : null
 export const whip = (p: Pitching): number | null => p.outs ? ((p.h + p.bb) * 3) / p.outs : null
 /** Batters faced, counted when the source left them out. Only ever an undercount. */

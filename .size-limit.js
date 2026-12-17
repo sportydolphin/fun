@@ -152,7 +152,11 @@ export default [
   // /wpbl/draft chunk. First load up 0.09 kB, the draft years in routes.ts.
   // Raised to 1452.5 kB on Dec 16, 2026 for v1.389.0, 336 B over: the same shell code counted in the
   // first load above, nothing in a lazy chunk.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1452.5 kB' },
+  // Raised to 1456 kB on Dec 17, 2026 for the scouting hub's Sources tab and layout (v1.391.0), 3.19 kB
+  // over in CI: the Sources view and its list of publishers, terms and events, in the /scouting chunk.
+  // The made-up players behind the dev preview are not in it: that import sits behind
+  // import.meta.env.DEV and drops out of a build. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1456 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

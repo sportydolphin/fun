@@ -26,6 +26,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.391.0',
+    date:    '2026-12-17',
+    changes: [
+      {
+        short: 'Scouting hub: stats on screen',
+        full:  "The scouting hub's players table shows every stat on a laptop: a player's country, sources and years sit under the name, and the header stays in view as the list scrolls. The sorted column has an arrow. A line above the table counts the players, names the filters in use with a Reset, and holds the CSV export. A note icon with a count marks players with notes.",
+      },
+      {
+        short: 'Scouting hub: Sources',
+        full:  "A Sources tab lists every source the hub reads: what it takes, how, what the publisher's terms say, and every event loaded, each linked.",
+      },
+      {
+        short: 'Scouting hub: player popup',
+        full:  "A player's popup names each source they have lines in, adds a Source column, and totals the batting and pitching tables.",
+      },
+      {
+        short: 'Scouting hub: WPBL teams and countries',
+        full:  "A WPBL season shows the team the player played for that season, not their team today: a player traded over the winter kept her new team on last season's line. WPBL players with no country now take it from their hometown.",
+      },
+    ],
+  },
+  {
     version: '1.390.0',
     date:    '2026-12-16',
     changes: [
