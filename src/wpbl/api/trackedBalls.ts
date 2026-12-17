@@ -62,21 +62,29 @@ export const fetchWpblGameBalls = (gameId: string) => gameBallsCache.fetch(gameI
  *  (`pitchingTeamId`, `pitcherIds`), each team the one on that game's schedule. */
 export interface BallOwners { teamId?: string; batterIds?: string[]; pitchingTeamId?: string; pitcherIds?: string[] }
 
-/** A season's top balls in one kind of game, by distance (the longest) or exit speed (the hardest),
- *  home runs only when asked. A few rows by an index, whatever the season holds. */
+/** Which balls a record counts: home runs, any hit, or a batter put out (an error or a fielder's
+ *  choice is neither a hit nor an out, so it is in no list but the whole season's). */
+export type BallKind = 'hr' | 'hit' | 'out'
+
+/** A season's top balls in one kind of game, by a stored reading, the high end unless `ascending`:
+ *  the longest, the hardest-hit, the lowest-xBA hit. A few rows, whatever the season holds: the
+ *  season and kind of game come by an index, and a season is under 2,000 balls to sort. */
 export async function fetchWpblTopBalls(
-  season: number, postseason: boolean, by: 'distance' | 'exit', opts: BallOwners & { homeRuns?: boolean } = {}, limit = 3,
+  season: number, postseason: boolean, by: 'distance' | 'exit' | 'xba' | 'launch',
+  opts: BallOwners & { kind?: BallKind; ascending?: boolean } = {}, limit = 3,
 ): Promise<TrackedBallRow[]> {
   return currentBalls(from =>
     safe<StoredBall[]>('fetchWpblTopBalls', () => {
       let q = from('wpbl_tracked_balls').select(BALL_SELECT)
         .eq('season', season).eq('postseason', postseason).not(by, 'is', null)
-      if (opts.homeRuns) q = q.eq('result', 'hr')
+      if (opts.kind === 'hr') q = q.eq('result', 'hr')
+      if (opts.kind === 'hit') q = q.neq('result', 'out')
+      if (opts.kind === 'out') q = q.eq('batter_out', true)
       if (opts.teamId) q = q.eq('team_id', opts.teamId)
       if (opts.batterIds) q = q.in('batter_id', opts.batterIds)
       if (opts.pitchingTeamId) q = q.eq('pitcher_team_id', opts.pitchingTeamId)
       if (opts.pitcherIds) q = q.in('pitcher_id', opts.pitcherIds)
-      return q.order(by, { ascending: false }).order('game_id', { ascending: true }).order('play_sequence', { ascending: true })
+      return q.order(by, { ascending: opts.ascending ?? false }).order('game_id', { ascending: true }).order('play_sequence', { ascending: true })
         .limit(limit) as unknown as PromiseLike<{ data: StoredBall[] | null; error: unknown }>
     }, []))
 }
