@@ -135,7 +135,7 @@ export function useStagesFit<T extends HTMLElement>(stages: string[]): { ref: Re
  * wide through: the CSS ellipsis cuts on ANY overflow, so it drew "Dillon Dingl…" where
  * "D. Dingler" fitted (MLB's phone table, Oct 15, 2026). A range measures the text unclipped.
  */
-function overflows(el: HTMLElement): boolean {
+export function overflows(el: HTMLElement): boolean {
   if (el.scrollWidth > el.clientWidth + 1) return true
   // A box with no width is not laid out (a hidden tab, jsdom), so there is nothing to measure.
   if (el.clientWidth === 0 || el.scrollWidth < el.clientWidth) return false
