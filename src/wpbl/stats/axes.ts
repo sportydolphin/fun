@@ -116,7 +116,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
       'sbA', 'csA', 'sbPctA', 'pko', 'po'],
     winprob: ['ip', 'bf', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
-    tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba'],
+    tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'tempo', 'tempoOn'],
   },
   // Inn comes from the play log rather than the line. Tracked (Dec 2026) is the radar's: outfield
   // catches against the league's catch model, and catchers' pop times (derive/trackedFielding.ts).
@@ -317,7 +317,7 @@ export function viewFor(side: Side, key: string, current: View): View {
  *  link can sort by one without the first load carrying the columns themselves. */
 export const TRACKED_SORTS: Record<'hitting' | 'pitching' | 'fielding', Record<string, boolean>> = {
   hitting: { bip: false, ev: false, maxEv: false, hardHitPct: false, xba: false, xslg: false, xwoba: false, chasePct: true, zContactPct: false },
-  pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true },
+  pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true, tempo: true, tempoOn: true },
   fielding: { ofChances: false, catchPct: false, xCatchPct: false, popThrows: false, pop: true, exchange: true },
 }
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }

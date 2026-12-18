@@ -1,0 +1,64 @@
+# Stats tab layout: plan
+
+Where a new stat or board goes on WPBL's Stats tab, and the moves that make the tab follow that rule.
+Agreed Dec 17, 2026, when pitcher tempo raised the question of where boards like it belong.
+
+## The rule: a stat's home is its shape
+
+| Shape | Home | What it gets |
+|---|---|---|
+| A season figure per player or team | A column in a Players/Teams view | Sort, qualifying bar, team filter, CSV, a Leaders card, Find |
+| One event: a pitch, a ball, a game | Bests, under a grain switch (Game, Pitch, Batted ball) | The record book, share cards |
+| A shape of its own: a grid, a chart, a subject that is not a player | Analysis | Its own layout |
+| About one player or one game | The player page or the game page | Not on Stats |
+
+The data source does not decide the home: a TrackMan figure is a column like any other. A view
+splits when it stops fitting a desktop, about 14 columns, the rule Standard and Advanced follow.
+The player page's percentile panel takes only what its own sections list (`panelSections.ts`).
+
+## Where it stands (Dec 17, 2026)
+
+- Board row: Leaders, Players, Teams, Bests, Find, Analysis.
+- Analysis: Tracked (when offered), Run value, Charts, Pitch by pitch, Draft, Umpires.
+- Players and Teams views: Standard, Advanced, Relief, Situational, Win Prob, Tracked.
+
+Problems this plan closes:
+
+1. Analysis takes anything that is not a season table, so it grows with every idea, the way the
+   board row did before it was cut from ten.
+2. Two things are called Tracked: a view of columns and a board of lists.
+3. Leaders, Find and Bests use no TrackMan figure, so a stat in the Tracked view never becomes a
+   Leaders card or a Find question.
+4. The Tracked board's fastest pitches and longest balls are single events, which is Bests' job,
+   and Pitch by pitch repeats rates the Advanced view carries.
+
+## Order of work
+
+One pull request each, in this order.
+
+1. **Pitcher tempo, as columns (v1.393.0).** Tempo and Tempo On on Pitching's Tracked view, for
+   players and teams, stored in `wpbl_tracked_seasons` (`derive/tempo.ts` has what is timed and why).
+   Gates measured with `npm run tracking-reliability`. Not on the percentile panel (owner, Dec 17).
+2. **Leaders and Find learn the Tracked columns.** Each ranked tracked stat a Leaders card and a
+   Find stat, read from the stored rows. Tempo's card is "Tempo" with the fastest first.
+3. **Bests grains, and the Tracked board retired.** Bests gains Pitch and Batted ball beside
+   Game: fastest pitch, hardest hit, longest ball, quickest pitch (5.74 s, London Studer, Aug 20,
+   2026). The Tracked board's other two parts need homes first: the expected-stats cards
+   (`ExpectedCards`) go to Leaders as ordinary cards, and the league pitch-type table
+   (`PitchArsenalTable`) to Analysis' Pitch by pitch. Then the Tracked board and its tab go, and an
+   old `?board=tracked` link opens the Tracked view.
+4. **Analysis trimmed to five.** Draft moves to the season page (a question asked once per season);
+   Pitch by pitch keeps the count grid and drops the rates Advanced has; the pitch explorer gets a
+   link there.
+
+## Where later ideas land
+
+| Idea | Home |
+|---|---|
+| Batter tempo | A column on Hitting's Tracked view |
+| A game's pace | The game page's recap |
+| Velocity by inning, pitch mix by count, similar pitches | The player page |
+| Hot and cold zones | The matchups page and series previews |
+| Barrel zone | Analysis › Charts |
+| Expected against actual runs | A Teams view column, and the recap |
+| Sequencing | Analysis › Pitch by pitch |

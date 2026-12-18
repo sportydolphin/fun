@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.393.0',
+    date:    '2026-12-17',
+    changes: [
+      {
+        short: 'WPBL: pitcher tempo',
+        full:  "The Tracked view on Pitching has Tempo and Tempo On: the median seconds between a pitcher's pitches to one batter, with the bases empty and with runners on, timed by TrackMan. On Players and Teams.",
+      },
+    ],
+  },
+  {
     version: '1.392.0',
     date:    '2026-12-17',
     changes: [
