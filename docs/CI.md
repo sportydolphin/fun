@@ -320,6 +320,7 @@ Flags worth knowing:
 | `--browser firefox` | the same checks in your installed Firefox, replaying Chrome's recording ([below](#firefox-zoom-and-the-keyboard)) |
 | `--zoom` | a desktop at 200% and 400% zoom and with a 24px browser font, in place of the four widths |
 | `--keyboard` | tab through every page, in place of the layout checks ([below](#firefox-zoom-and-the-keyboard)) |
+| `--pick-motion` | time a search pick's morph, frame by frame, in place of the layout checks ([below](#the-picks-motion)) |
 
 The sweep needs a dev server built the way CI builds it. With a real `.env` the app talks to the
 real project; for a replay, start one with the placeholder settings:
@@ -427,6 +428,21 @@ WebKit key at 1440px, 216ms of paint against 200, which painted in 16ms at 375px
 two more keys came in at exactly 200ms. With no work or long tasks to read, WebKit is judged on
 paint alone, and at 1440px on a shared runner that measures the runner. WebKit's phone pass is
 still judged, and Chrome and Firefox still judge 1440px. A phrase with no rows still fails.
+
+### The pick's motion
+
+`npm run sweep -- --pick-motion --base http://localhost:4173` (Dec 17, 2026) measures the morph a
+search pick opens with (`src/ui/pickMorph.tsx`): a player and a game, tapped at 375px at 4x CPU
+(`--cpu` overrides) and clicked at 1440px, three times each (`--runs`), on a production build
+(`vite preview`; the dev server's React is many times slower). Per pick: tap to the ghost on screen,
+tap to the morph's animations starting, the flight's length, its frames, how many came over 25ms
+(one dropped at least), the worst gap, the longest animation frame (LoAF) inside it, and the longest
+the screen held still before it. A pick whose ghost gave up says NO MORPH. `--widths 375` runs the
+phone alone; `--json` keeps every frame for a number the table cannot explain.
+
+It judges nothing and is not in CI: it is the ruler for smoothing the morph, run before and after a
+change on the same machine. With `.env` it reads the real data; `--replay` needs the desktop preview
+card's reads in the fixture.
 
 **The box's states** (Dec 2, 2026): `npm run sweep -- --replay --search-states --shots <dir>`, a
 step of the same slice, opens the box at 1440px and 375px and puts it in each state a reader meets

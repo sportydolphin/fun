@@ -90,6 +90,10 @@
  *    state, which is how a state that stops being reachable is caught. With --shots every state is
  *    saved as a picture, for a person to look at.
  *
+ * 8. THE PICK'S MOTION (--pick-motion), in place of the checks above. A player and a game picked from
+ *    the box, tapped on a phone and clicked on a desktop: tap to the morph starting, and every frame of
+ *    it (PICK_MOTION_CASES). Reported, never failed; the ruler for smoothing the morph.
+ *
  * Usage:
  *   npm run dev                                   # in another terminal
  *   npm run sweep                                 # overflow, every page, every size
@@ -110,6 +114,7 @@
  *   npm run sweep -- --replay --search-speed --cpu 2 --base http://localhost:4173   # vite preview; about CI's speed
  *   npm run sweep:record -- --merge --search-speed   # add the box's reads to FIXTURE (needs .env)
  *   npm run sweep -- --replay --search-speed --timing-advisory --speed-report over.md   # a pull request's run
+ *   npm run sweep -- --pick-motion --base http://localhost:4173 --json motion.json   # vite preview, real data
  *
  * Exits 1 when anything is reported, except --search-speed timings under --timing-advisory. CI runs
  * it on every pull request (the `layout` job).
@@ -1916,6 +1921,169 @@ function reportSearchPicks(rows, table) {
   return { timing, broken }
 }
 
+// ─── The pick's motion (--pick-motion) ────────────────────────────────────────
+//
+// HOW A PICK MOVES, measured rather than watched (Dec 17, 2026). The pick pass above times the page a
+// pick opens; this one times the morph that carries the row there (src/ui/pickMorph.tsx), which until
+// now only a person squinting at a phone judged. A player and a game, tapped from the box at 375px
+// (at --cpu, default 4x, the phone the morph's own numbers were taken on) and clicked at 1440px (1x),
+// each RUNS times, the first a page's first pick.
+//
+// Per pick:
+// - GHOST: tap to the copy of the row on screen (`.pick-ghost`), the first thing that answers.
+// - MOTION: tap to the view transition's animations starting (its `ready`). Until then the screen
+//   holds still: the ghost sits frozen while the sheet builds, and the browser paints nothing while it
+//   captures the new page. This is the wait a reader feels as lag.
+// - FADED: the ghost gave up (PICK_CARD_WAIT_MS) and the page landed with no morph at all.
+// - FLIGHT: frames from `ready` to `finished`. The group's box animates width and height, which runs on
+//   the main thread, so a frame the page spent building shows as a gap between animation frames. Late
+//   is a gap over 1.5 frames; the worst gap and Chrome's longest animation frame (LoAF) beside it.
+//
+// REPORTED, NOT JUDGED: no budget yet, and not in CI. It is the ruler the smoothing work is measured
+// with, before and after each change. Dev builds run unbundled and slower; for numbers that stand for
+// production, sweep a production build (`npm run build && npx vite preview`, then --base).
+const PICK_MOTION_CASES_ALL = [
+  { width: 375, q: 'whitmore', kind: 'player' },
+  { width: 375, q: 'firebells last game', kind: 'game' },
+  { width: 1440, q: 'whitmore', kind: 'player' },
+  { width: 1440, q: 'firebells last game', kind: 'game' },
+]
+/** --widths narrows it, as it does the layout pass: `--widths 375` for the phone alone. */
+const PICK_MOTION_CASES = PICK_MOTION_CASES_ALL.filter(c => WIDTHS.includes(c.width))
+const PICK_MOTION = flag('pick-motion')
+const PICK_RUNS = Number(opt('runs', '3'))
+/** A frame is late past 1.5 of a 60Hz display's: one dropped at least. */
+const LATE_FRAME_MS = 25
+
+/** In the page, before it loads: every view transition, the ghost's life and every frame, from the tap. */
+function watchPickMotion() {
+  // Armed by the sweep just before the row's tap, so the tap that opened the box is not the start.
+  const m = window.__motion = { armed: false, t0: null, ghost: null, faded: null, vts: [], frames: [], loaf: [] }
+  const now = () => (m.t0 == null ? null : performance.now() - m.t0)
+  addEventListener('pointerdown', () => { if (m.armed && m.t0 == null) m.t0 = performance.now() }, true)
+  const start = document.startViewTransition?.bind(document)
+  if (start) {
+    document.startViewTransition = arg => {
+      const vt = start(arg)
+      const rec = { types: [...(arg?.types ?? [])], start: now(), ready: null, finished: null, skipped: false }
+      m.vts.push(rec)
+      vt.ready.then(() => { rec.ready = now() }, () => { rec.skipped = true })
+      vt.finished.then(() => { rec.finished = now() })
+      return vt
+    }
+  }
+  new MutationObserver(() => {
+    const g = document.querySelector('.pick-ghost')
+    if (g && m.ghost == null && m.t0 != null) m.ghost = now()
+    if (g?.hasAttribute('data-fading') && m.faded == null) m.faded = now()
+  // On the document: an init script runs before <html> exists.
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fading'] })
+  const frame = t => {
+    if (m.t0 != null) m.frames.push(t - m.t0)
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
+    new PerformanceObserver(l => l.getEntries().forEach(e => m.t0 != null && m.loaf.push({ at: e.startTime - m.t0, d: e.duration })))
+      .observe({ type: 'long-animation-frame' })
+  }
+}
+
+/** One --pick-motion case: RUNS picks, each on a fresh load of WPBL Home in one context (its caches warm after the first). */
+async function runPickMotion(browser, { width, q, kind }) {
+  const phone = width < 768
+  const cpu = phone ? (CPU > 1 ? CPU : 4) : CPU
+  const ctx = await browser.newContext({ viewport: { width, height: HEIGHT[width] }, isMobile: phone, hasTouch: phone, serviceWorkers: 'block', reducedMotion: 'no-preference' })
+  await wireContext(ctx, '/wpbl')
+  await ctx.addInitScript(watchPickMotion)
+  const page = await ctx.newPage()
+  const runs = []
+  try {
+    for (let i = 0; i < PICK_RUNS; i++) {
+      await page.goto(`${BASE}/wpbl`, { waitUntil: 'domcontentloaded' })
+      await settle(page, 1500)
+      await waitForContent(page)
+      // The shell's preloads first (the box, then the sheets), as a reader who opens search has them.
+      await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /CommandPalette/.test(e.name)), null, { timeout: 15_000 }).catch(() => {})
+      await page.waitForTimeout(3000)
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+      await page.locator('button[aria-label="Search"]').first()[phone ? 'tap' : 'click']()
+      const box = page.locator('[role="dialog"] input').first()
+      await box.waitFor({ timeout: 15_000 })
+      await box.pressSequentially(q, { delay: SEARCH_KEY_DELAY_MS })
+      await page.waitForTimeout(1500)
+      await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => {})
+      const row = page.locator('[role="option"]').first()
+      const top = (await row.innerText().catch(() => '')).split('\n')[0]
+      // A desktop grows the lit row's preview card, which a pointer lights on its way to the click.
+      if (!phone) {
+        await row.hover()
+        await page.locator('[data-pick-card]').first().waitFor({ timeout: 5000 }).catch(() => {})
+        await page.waitForTimeout(500)
+      }
+      const cdp = CHROME ? await ctx.newCDPSession(page) : null
+      if (cdp && cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu })
+      await page.evaluate(() => { window.__motion.armed = true })
+      await row[phone ? 'tap' : 'click']()
+      // The morph, or the ghost giving up, and a beat after it for the last frames.
+      await page.waitForFunction(() => {
+        const m = window.__motion
+        const vt = m.vts.find(v => v.types.some(t => t.startsWith('search-pick')))
+        return (vt && (vt.finished != null || vt.skipped)) || (m.faded != null && performance.now() - m.t0 > 2000)
+      }, null, { timeout: 20_000 }).catch(() => {})
+      await page.waitForTimeout(200)
+      if (cdp && cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+      const m = await page.evaluate(() => window.__motion)
+      // What the page saw goes into --json too, to read a number the table cannot explain.
+      runs.push({ top, ...pickMotionOf(m), seen: m })
+    }
+  } catch (err) {
+    runs.push({ error: String(err?.message ?? err).split('\n')[0] })
+  } finally {
+    await ctx.close()
+  }
+  return { width, q, kind, cpu, runs }
+}
+
+/** The numbers of one pick, from what watchPickMotion saw. */
+function pickMotionOf(m) {
+  const vt = m.vts.find(v => v.types.some(t => t.startsWith('search-pick')))
+  const out = { ghost: m.ghost, faded: m.faded != null, motion: vt?.ready ?? null, finished: vt?.finished ?? null, skipped: !!vt?.skipped, type: vt?.types.join(',') ?? null }
+  if (vt?.ready != null && vt.finished != null) {
+    const f = m.frames.filter(t => t >= vt.ready && t <= vt.finished)
+    const gaps = f.slice(1).map((t, i) => t - f[i])
+    out.frames = f.length
+    out.late = gaps.filter(g => g > LATE_FRAME_MS).length
+    out.worstGap = gaps.length ? Math.max(...gaps) : null
+    out.flight = vt.finished - vt.ready
+    const loaf = m.loaf.filter(l => l.at + l.d >= vt.ready && l.at <= vt.finished).map(l => l.d)
+    out.loaf = loaf.length ? Math.max(...loaf) : 0
+  }
+  // The frames between the tap and the motion: how long the screen held still, and its longest gap.
+  const before = m.frames.filter(t => t >= 0 && t <= (vt?.ready ?? m.faded ?? 0))
+  const pre = [0, ...before]
+  out.stillGap = pre.length > 1 ? Math.max(...pre.slice(1).map((t, i) => t - pre[i])) : null
+  return out
+}
+
+function reportPickMotion(cases) {
+  const ms = v => (v == null ? '    —' : `${String(Math.round(v)).padStart(4)}ms`)
+  console.log(`\nPick motion in ${BROWSER} (late frame: a gap over ${LATE_FRAME_MS}ms)`)
+  console.log('               run  ghost   motion  flight  frames  late  worst gap  LoAF   still gap')
+  let errors = 0
+  for (const c of cases) {
+    console.log(`\n${c.kind} "${c.q}" at ${c.width}px, ${c.cpu}x CPU`)
+    c.runs.forEach((r, i) => {
+      if (r.error) { errors++; console.log(`  ERROR: ${r.error}`); return }
+      const label = i === 0 ? 'first' : `again ${i}`
+      const how = r.motion == null ? (r.faded ? '  NO MORPH (ghost gave up)' : r.skipped ? '  NO MORPH (skipped)' : '  NO MORPH') : ''
+      console.log(`  ${label.padEnd(12)}  ${ms(r.ghost)}  ${ms(r.motion)}  ${ms(r.flight)}  ${String(r.frames ?? '—').padStart(6)}  ${String(r.late ?? '—').padStart(4)}  ${ms(r.worstGap)}    ${ms(r.loaf)}  ${ms(r.stillGap)}${how}`)
+    })
+  }
+  if (JSON_OUT) fs.writeFileSync(JSON_OUT, JSON.stringify(cases, null, 2))
+  return errors
+}
+
 /** The --search-speed report, as reportSearchPicks: { timing, broken }, rows into `table`. */
 function reportSearchSpeed(rows, table) {
   const b = SEARCH_BUDGET
@@ -2329,6 +2497,14 @@ async function main() {
     }
     console.log(problems ? `\n${problems} finding(s).` : `\nClean: ${results.length} box states, both themes.`)
     process.exit(problems ? 1 : 0)
+  }
+
+  if (PICK_MOTION) {
+    const cases = []
+    for (const c of PICK_MOTION_CASES) cases.push(await runPickMotion(browser, c))
+    await browser.close()
+    const errors = reportPickMotion(cases) + reportMisses()
+    process.exit(errors ? 1 : 0)
   }
 
   if (SEARCH_SPEED) {
