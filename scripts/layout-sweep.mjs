@@ -216,6 +216,8 @@ const DEFAULT_ROUTES = [
   // The radar boards, both sides, once every 2026 game carried tracking (Dec 2026): until then
   // nothing guarded them, and three of their reads had no answer in the fixture.
   '/wpbl/stats?board=tracked', '/wpbl/stats?board=tracked&side=hitting',
+  // Leaders' Tracked cards, the side with the most (eleven, Dec 2026), and Find asking one of them.
+  '/wpbl/stats?side=pitching&cols=tracked', '/wpbl/stats?board=find&side=pitching&q=season~tempo.lte.140',
   // The Players board on a side with Qualified, its widest control row, which wrapped at every
   // desktop width once Overall joined it (Nov 9, 2026). Its [data-one-row] check runs here.
   '/wpbl/stats?board=players&side=hitting',

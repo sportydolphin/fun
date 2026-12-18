@@ -287,6 +287,8 @@ interface Field<L> {
   /** Only a pitcher's season summed from plate appearances knows this: the opponents' rates, which
    *  need the at-bats and total bases no pitching box line carries. */
   paSeason?: boolean
+  /** A whole season's figure the section stores rather than sums (`FinderOptions.stored`). */
+  stored?: boolean
 }
 
 // ─── What can be asked about ──────────────────────────────────────────────────
@@ -489,6 +491,116 @@ const PIT_OPP_FIELDS: Field<PaPitching>[] = [
 ]
 export const PIT_OPP_KEYS: ReadonlySet<string> = new Set(PIT_OPP_FIELDS.map(f => f.key))
 
+// ─── What a stored season can be asked about ──────────────────────────────────
+//
+// A SEASON'S TRACKING FIGURES, STORED RATHER THAN SUMMED (Dec 2026): exit speed, xwOBA, tempo, pop
+// time. A median or a model's expectation cannot be summed from box-score lines, so a section that
+// stores them per season (WPBL's `wpbl_tracked_seasons`) hands them in as `FinderOptions.stored`, and
+// a section that does not leaves them out of its pickers (`finderFields`' `stored`). Each is asked of
+// a whole season only: a cut that recounts the season (an opponent, home or away, a span, a hand, a
+// situation) has no stored figure, so `finderStoredCut` keeps them off such a question.
+//
+// A FIGURE BELOW ITS OWN GATE IS NO VALUE. Each stored figure carries the sample it was taken over and
+// the gate that sample must reach to rank, the Players board's Tracked view's bar for the column
+// (`qualifies` in trackedColumns.ts). Below it the figure is NaN here: it passes no condition and
+// sorts last, so "xwOBA .400 or better" never names a hitter on six balls in play. The side's PA or
+// outs bar does not apply on top (no `rate`): a gate in balls in play is already the right one.
+//
+// Keys are the Tracked view's column keys, so a link from either names the stat the same way.
+
+/** One stored figure: the value, the sample it was taken over and the gate that sample must reach. */
+export interface FinderStoredFigure { value: number; n: number; gate: number }
+/** A season line with its stored figures on, by the stored stat's key. */
+type StoredLine = { stored?: ReadonlyMap<string, FinderStoredFigure> | null }
+const storedField = (key: string, stat: string, label: string, unit: string, places: number,
+  opts: { percent?: boolean; lowerBetter?: boolean } = {}): Field<StoredLine> => {
+  const scale = 10 ** places * (opts.percent ? 100 : 1)
+  const show = (v: number) => (Number.isFinite(v) ? (v / 10 ** places).toFixed(places) : '—')
+  return {
+    key, label, unit, stored: true, seasonOnly: true, lowerBetter: opts.lowerBetter,
+    value: l => {
+      const s = l.stored?.get(stat)
+      return s && s.n >= s.gate && Number.isFinite(s.value) ? Math.round(s.value * scale) : NaN
+    },
+    display: show,
+    // "32.1", "32.1%" and ".321" for a share all read as 32.1%: a share under 1 was typed as a fraction.
+    parse: raw => {
+      const n = Number(raw.trim().replace(/%$/, ''))
+      return Math.round((opts.percent && n > 0 && n < 1 ? n * 100 : n) * 10 ** places)
+    },
+    unparse: show,
+  }
+}
+/** Three places, typed and printed as an average is (`RATE3`), for the expected rates. */
+const storedRate = (key: string, stat: string, label: string, unit: string, lowerBetter = false): Field<StoredLine> => ({
+  ...storedField(key, stat, label, unit, 3, { lowerBetter }),
+  display: showThousandths, parse: parseThousandths, unparse: showThousandths,
+})
+const HIT_STORED_FIELDS: Field<StoredLine>[] = [
+  storedField('ev', 'exit', 'Exit velocity', 'EV', 1),
+  storedField('maxEv', 'maxExit', 'Max exit velocity', 'Max EV', 1),
+  storedField('hardHitPct', 'hardHit', 'Hard-hit%', 'Hard-hit%', 1, { percent: true }),
+  storedRate('xba', 'xba', 'xBA', 'xBA'),
+  storedRate('xslg', 'xslg', 'xSLG', 'xSLG'),
+  storedRate('xwoba', 'xwoba', 'xwOBA', 'xwOBA'),
+  storedField('chasePct', 'chase', 'Chase%', 'Chase%', 1, { percent: true, lowerBetter: true }),
+  storedField('zContactPct', 'zoneContact', 'Z-Contact%', 'Z-Contact%', 1, { percent: true }),
+]
+const PIT_STORED_FIELDS: Field<StoredLine>[] = [
+  storedField('fbVelo', 'fbVelo', 'Fastball velocity', 'FB Velo', 1),
+  storedField('maxVelo', 'maxVelo', 'Max velocity', 'Max Velo', 1),
+  storedField('spin', 'spin', 'Spin', 'Spin', 0),
+  storedField('xWhiffPct', 'xWhiff', 'xWhiff%', 'xWhiff%', 1, { percent: true }),
+  storedField('zonePct', 'zone', 'Zone%', 'Zone%', 1, { percent: true }),
+  storedField('chasePct', 'chase', 'Chase%', 'Chase%', 1, { percent: true }),
+  storedRate('xba', 'xba', 'xBA against', 'xBA', true),
+  storedRate('xslg', 'xslg', 'xSLG against', 'xSLG', true),
+  storedRate('xwoba', 'xwoba', 'xwOBA against', 'xwOBA', true),
+  // Seconds between pitches, quickest first: the order a tempo board reads in.
+  storedField('tempo', 'tempo', 'Tempo, bases empty', 'Tempo', 1, { lowerBetter: true }),
+  storedField('tempoOn', 'tempoOn', 'Tempo, runners on', 'Tempo On', 1, { lowerBetter: true }),
+]
+const FLD_STORED_FIELDS: Field<StoredLine>[] = [
+  storedField('pop', 'pop', 'Pop time', 'Pop', 2, { lowerBetter: true }),
+  storedField('exchange', 'exchange', 'Exchange', 'Exch', 2, { lowerBetter: true }),
+]
+const STORED_KEYS: Record<FinderBoardSide, readonly string[]> = {
+  hitting: HIT_STORED_FIELDS.map(f => f.key), pitching: PIT_STORED_FIELDS.map(f => f.key), fielding: FLD_STORED_FIELDS.map(f => f.key),
+}
+
+/** Whether a question asks (or is ordered by) a stored season figure, so the section reads its stored rows. */
+export function finderAsksStored(side: FinderBoardSide, q: Pick<FinderQuery, 'per' | 'conditions'>, sort: FinderSort | null = null): boolean {
+  if (q.per !== 'season') return false
+  const keys = STORED_KEYS[side]
+  return q.conditions.some(c => keys.includes(c.field)) || (!!sort && keys.includes(sort.key))
+}
+
+/** What keeps a question's season from being the stored one, as the chip that set it would say it, or
+ *  null where nothing does. Each of these recounts the season from its lines, and a stored figure is
+ *  the whole season's. The team stays: it picks whose rows, it does not recount them. */
+export function finderStoredCut(side: FinderBoardSide, q: FinderQuery): string | null {
+  if (q.per !== 'season') return null
+  if (q.byClub) return 'By team'
+  if (q.oppId) return 'Opponent'
+  if (q.venue !== 'any') return q.venue === 'home' ? 'At home' : 'On the road'
+  if (q.from || q.to) return 'Dates'
+  if (q.last) return 'Last games'
+  if (q.hand) return 'Hand'
+  if (q.pitcherId && side === 'hitting') return 'Pitcher'
+  if (q.extra) return 'Extra innings'
+  if (q.dh) return 'Doubleheaders'
+  if (q.stretch) return 'Stretch'
+  if (q.career) return 'Career'
+  if (q.conditions.some(c => PA_CUT_KEYS.has(c.field))) return 'Situation'
+  return null
+}
+
+/** The question with its stored conditions taken off, for a cut that leaves them nothing to ask. */
+export function withoutStored(side: FinderBoardSide, q: FinderQuery): FinderQuery {
+  const keys = STORED_KEYS[side]
+  return q.conditions.some(c => keys.includes(c.field)) ? { ...q, conditions: q.conditions.filter(c => !keys.includes(c.field)) } : q
+}
+
 // ─── What an inning can be asked about ────────────────────────────────────────
 //
 // A PITCHER'S HALF-INNING READS THE GAME LINE'S OWN FIELDS where the two mean the same thing, so
@@ -687,9 +799,9 @@ const CLUB_KEYS: Record<FinderBoardSide, Set<string>> = {
 }
 
 function allFields(side: FinderBoardSide): Field<never>[] {
-  return (side === 'pitching' ? [...PIT_FINE_FIELDS, ...PIT_FIELDS, ...PIT_SEASON_FIELDS, ...PIT_OPP_FIELDS, ...CLUB_FIELDS]
-    : side === 'fielding' ? [INN_FIELD, POS_FIELD, ...FLD_FIELDS, ...FLD_SEASON_FIELDS, ...CLUB_FIELDS]
-    : [...HIT_FINE_FIELDS, ...HIT_FIELDS, ...HIT_STREAK_FIELDS, ...HIT_SEASON_FIELDS, ...CLUB_FIELDS]) as Field<never>[]
+  return (side === 'pitching' ? [...PIT_FINE_FIELDS, ...PIT_FIELDS, ...PIT_SEASON_FIELDS, ...PIT_OPP_FIELDS, ...PIT_STORED_FIELDS, ...CLUB_FIELDS]
+    : side === 'fielding' ? [INN_FIELD, POS_FIELD, ...FLD_FIELDS, ...FLD_SEASON_FIELDS, ...FLD_STORED_FIELDS, ...CLUB_FIELDS]
+    : [...HIT_FINE_FIELDS, ...HIT_FIELDS, ...HIT_STREAK_FIELDS, ...HIT_SEASON_FIELDS, ...HIT_STORED_FIELDS, ...CLUB_FIELDS]) as Field<never>[]
 }
 
 /** The keys a side can ask at one of the play-log grains; none on a side that has no such grain. */
@@ -708,7 +820,9 @@ const CLUB_SEASON_KEYS = new Set([...['pa', 'ab', 'r', 'h', '1b', '2b', '3b', 'h
 
 /** Whether a field can be asked at a grain. An inning is pitching only and a plate appearance has no
  *  fielding side, so those sides have no field there and the board offers them no such grain. */
-function askable(side: FinderBoardSide, f: Field<never>, per: FinderPer, plays = true, byClub = false): boolean {
+function askable(side: FinderBoardSide, f: Field<never>, per: FinderPer, plays = true, byClub = false, stored = true): boolean {
+  // A player's whole season, where the section stores one.
+  if (f.stored) return per === 'season' && !byClub && stored
   if (f.paSeason) return per === 'season' && plays
   // A team's staff in a cut is summed from the trips (`seasonFromPas`), so it holds only what they say.
   if (per === 'season' && byClub && side === 'pitching') return plays && (PIT_PA_SEASON_KEYS.has(f.key) || PA_CUT_KEYS.has(f.key))
@@ -726,9 +840,9 @@ function askable(side: FinderBoardSide, f: Field<never>, per: FinderPer, plays =
  *  the search box, and building it ran `askable` 7,600 times a key (Dec 9, 2026). The fields are
  *  constants, so the list for a side and grain never changes. */
 export function finderFields(...args: Parameters<typeof finderFieldsFresh>): ReturnType<typeof finderFieldsFresh> { return cached(finderFieldsFresh, ...args) }
-function finderFieldsFresh(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false): { key: string; label: string; unit: string }[] {
+function finderFieldsFresh(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false, stored = true): { key: string; label: string; unit: string }[] {
   return allFields(side)
-    .filter(f => askable(side, f, per, plays, byClub))
+    .filter(f => askable(side, f, per, plays, byClub, stored))
     .map(f => ({ key: f.key, label: f.label, unit: f.unit }))
 }
 
@@ -750,6 +864,7 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Sacrifices', ['sf', 'sh']],
     ['Playing time', ['g', 'pa', 'ab']],
     ['Rates', ['avg', 'obp', 'slg', 'ops']],
+    ['Tracked', ['ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct']],
     ['In a row', ['hstreak', 'obstreak', 'hitrow', 'hrrow']],
     ['Result', ['won', 'margin']],
   ],
@@ -763,6 +878,7 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Strikeouts and walks', ['so', 'klook', 'kswing', 'bb', 'hbp', 'wp', 'bk']],
     ['Allowed', ['h', 'r', 'er', 'hr', 'baserunners', 'runs']],
     ['Rates', ['era', 'whip', 'oavg', 'oobp', 'oslg', 'oops']],
+    ['Tracked', ['fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'tempo', 'tempoOn']],
     ['Runners', ['sb', 'cs', 'pk', 'pkt', 'pb', 'going']],
     ['In a row', ['krow', 'retired', 'hrrow']],
     ['Result', ['won', 'margin']],
@@ -773,14 +889,15 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Catching', ['pb', 'sba', 'ci']],
     ['Playing time', ['g']],
     ['Rates', ['fpct']],
+    ['Tracked', ['pop', 'exchange']],
     ['Result', ['won', 'margin']],
   ],
 }
 
 /** The same fields as `finderFields`, under the picker's headings. A group with nothing askable at
  *  this grain (the rates, for one game) is left out. */
-export function finderFieldGroups(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false): { label: string; fields: { key: string; label: string }[] }[] {
-  const byKey = new Map(finderFields(side, per, plays, byClub).map(f => [f.key, f]))
+export function finderFieldGroups(side: FinderBoardSide, per: FinderPer = 'game', plays = true, byClub = false, stored = true): { label: string; fields: { key: string; label: string }[] }[] {
+  const byKey = new Map(finderFields(side, per, plays, byClub, stored).map(f => [f.key, f]))
   return FIELD_GROUPS[side]
     .map(([label, keys]) => ({ label, fields: keys.flatMap(k => byKey.get(k) ?? []) }))
     .filter(g => g.fields.length > 0)
@@ -810,8 +927,8 @@ const PA_MAX: Record<string, number> = { h: 1, '2b': 1, '3b': 1, hr: 1, bb: 1, s
 
 /** The conditions another grain can still ask: going back to single games drops every rate, and a
  *  plate appearance drops a floor no single trip to the plate can reach. */
-export function conditionsForPer(side: FinderBoardSide, per: FinderPer, conditions: FinderCondition[], plays = true, byClub = false): FinderCondition[] {
-  const known = new Set(finderFields(side, per, plays, byClub).map(f => f.key))
+export function conditionsForPer(side: FinderBoardSide, per: FinderPer, conditions: FinderCondition[], plays = true, byClub = false, stored = true): FinderCondition[] {
+  const known = new Set(finderFields(side, per, plays, byClub, stored).map(f => f.key))
   return conditions.filter(c => known.has(c.field)
     && !(per === 'pa' && c.op !== 'lte' && c.value > (PA_MAX[c.field] ?? Infinity)))
 }
@@ -1071,6 +1188,10 @@ export interface FinderOptions {
   /** The fielding lines, for the Fielding side. Here rather than beside the other two because only a
    *  section that stores them has that side; asked without them, it searches nothing. */
   fielding?: FieldingGameLine[]
+  /** A player's stored season figures (`FinderStoredFigure`), by the stored stat's key: `year` is the
+   *  row's own where the lines span several, null on one season's. Absent, or under a cut a stored
+   *  season cannot answer (`finderStoredCut`), every stored field is no value. */
+  stored?: (playerId: string, year: number | null) => ReadonlyMap<string, FinderStoredFigure> | null
   /** Every pitcher's half-innings (`inningPitchingLines`), for the inning grain. Built from the play
    *  log, which a section reads only once the grain is asked for; without them it searches nothing. */
   innings?: InningPitchingLine[]
@@ -1388,6 +1509,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
   const clubNamed = (id: string): string | null =>
     (id.startsWith(CLUB_KEY) && opts.clubName ? opts.clubName(id.slice(CLUB_KEY.length)) : null)
   const season = query.per === 'season'
+  // The stored figures a season row carries, only where the question is a whole season's.
+  const storedOf = season && opts.stored && !finderStoredCut(side, query) ? opts.stored : null
   // The year a line was played in, off its game, which splits a season row by year; null on a career,
   // which is every year in one row.
   const yearOfGame = (gameId: string): number | null => {
@@ -1553,7 +1676,8 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       : season
         ? seasonLines<L>(cut, yearOf).filter(played).map(l => {
           const g = seasonPlayed?.get(l.id) ?? gamesPlayed?.get(l.player_id)
-          return g != null ? { ...l, g } : l
+          const withG = g != null ? { ...l, g } : l
+          return storedOf ? { ...withG, stored: storedOf(l.player_id, l.season ?? null) } : withG
         })
         : pool
 
@@ -1828,7 +1952,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
         }
       }
     }
-    return collect(fielding, [...FLD_FIELDS, ...FLD_SEASON_FIELDS] as Field<FieldingGameLine>[],
+    return collect(fielding, [...FLD_FIELDS, ...FLD_SEASON_FIELDS, ...(season ? FLD_STORED_FIELDS : [])] as Field<FieldingGameLine>[],
       season ? fldSeasonDetail as (l: FieldingGameLine) => string : fldDetail,
       l => l.po + l.a + l.e + l.dp + l.pb + l.sba + l.ci > 0,
       { field: 'g', own: ['g', 'tc'], min: qualify?.minG }, played, byYear)
@@ -1859,8 +1983,9 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
       n.r += l.rc ?? 0; n.er += l.erc ?? 0
       nights.set(key, n)
     }
-    const fields = [...PIT_FIELDS, ...pitSeasonFields(opts.eraInnings ?? 9), ...PIT_OPP_FIELDS]
-      .filter(f => pitchingPaSeasonKey(f.key, situation)) as Field<PaPitching>[]
+    // The opponents' rates over a whole season keep the stored figures beside them.
+    const fields = [...[...PIT_FIELDS, ...pitSeasonFields(opts.eraInnings ?? 9), ...PIT_OPP_FIELDS]
+      .filter(f => pitchingPaSeasonKey(f.key, situation)), ...PIT_STORED_FIELDS] as Field<PaPitching>[]
     return collect([...nights.values()], fields,
       paPitDetail(fields.find(f => f.key === 'era') ?? null, fields.find(f => f.key === 'oops')!),
       l => (l.bf ?? 0) > 0,
@@ -1881,7 +2006,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
           ...t?.tallyA }
       })
       : pitching.map(l => decided(l, solo))
-    return collect(lines, [...PIT_FIELDS, ...seasonFields, ...(totals ? playFields(side) : [])] as Field<DecidedPitching>[],
+    return collect(lines, [...PIT_FIELDS, ...seasonFields, ...(season ? PIT_STORED_FIELDS : []), ...(totals ? playFields(side) : [])] as Field<DecidedPitching>[],
       season ? pitSeasonDetail(era) as (l: DecidedPitching) => string : pitDetail,
       l => l.outs > 0 || (l.bf ?? 0) > 0,
       { field: 'ip', own: ['ip', 'bf'], min: qualify?.minOuts }, undefined, undefined, query.conditions, true)
@@ -1941,7 +2066,7 @@ export function runFinder<P extends LeaguePlayer, G extends LeagueGame>(
   // The streaks run over every line handed in, before any cut: a streak through a game against
   // another team is still one streak.
   const lines = season ? withTotals : markStreaks(withTotals, new Map(finals.map(g => [g.id, g])))
-  return collect(lines, [...HIT_FIELDS, ...(season ? [] : HIT_STREAK_FIELDS), ...HIT_SEASON_FIELDS, ...(totals ? playFields(side) : [])] as Field<BattingGameLine>[],
+  return collect(lines, [...HIT_FIELDS, ...(season ? HIT_STORED_FIELDS : HIT_STREAK_FIELDS), ...HIT_SEASON_FIELDS, ...(totals ? playFields(side) : [])] as Field<BattingGameLine>[],
     season ? hitSeasonDetail as (l: BattingGameLine) => string : hitDetail,
     l => l.ab + l.bb + l.hbp + l.sf + l.sh > 0,
     { field: 'pa', own: ['pa', 'ab'], min: qualify?.minPa }, undefined, undefined, query.conditions, true)

@@ -156,7 +156,10 @@ export default [
   // over in CI: the Sources view and its list of publishers, terms and events, in the /scouting chunk.
   // The made-up players behind the dev preview are not in it: that import sits behind
   // import.meta.env.DEV and drops out of a build. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1456 kB' },
+  // Raised to 1458 kB on Dec 17, 2026 for tracked Leaders cards and Find stats (v1.394.0), 1.55 kB
+  // over in CI: the stored fields in the finder engine, the Leaders view tabs and finderStored.ts.
+  // First load 389.14 kB of 390.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1458 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

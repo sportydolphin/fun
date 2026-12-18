@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Box } from '@mui/material'
 import type { PlayerValueSeason } from '../derive/playerValue'
 import {
@@ -13,7 +13,7 @@ import {
   type FinderBoardSide, type FinderQuery,
 } from '../derive/finder'
 import { OVR_COLS, type Col } from '../statColumns'
-import { LeadersBoard, LeadersBoardSkeleton } from '../LeadersBoard'
+import { LeadersBoard, LeadersBoardSkeleton, type LeaderView } from '../LeadersBoard'
 import type { Side, BallSide, Source } from './axes'
 import { FLD_COLS, FLD_RANGE_COL } from './columns'
 import { fullBleedSx } from './layout'
@@ -56,9 +56,13 @@ export interface ChartFilters {
 const LEADER_FLD_COLS = [...FLD_COLS, FLD_RANGE_COL]
 
 /** The Leaders board on whichever side is showing, or that side's skeleton until its read lands. */
-export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeasons, hitCols, pitCols, qual,
+export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons, fielding, linesIn, leaderSeasons, hitCols, pitCols, fldCols, qual,
   onOpenPlayer, seeAll, seeAllHref, waiting = false }: {
   side: Side
+  /** Standard or Tracked; a Tracked board waits (`waiting`) on its stored rows too. */
+  view?: LeaderView
+  /** The Standard / Tracked tabs, over the cards where the side has both. */
+  viewSwitch?: ReactNode
   /** The hitting and pitching cards wait on the lines (a last-N cut, which the stored seasons cannot answer). */
   waiting?: boolean
   valueSeasons: PlayerValueSeason<WpblPlayer>[] | null
@@ -71,6 +75,8 @@ export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeaso
   }
   hitCols: Col<WpblBattingTotals>[]
   pitCols: Col<WpblPitchingTotals>[]
+  /** The fielding table's columns with the Tracked view's on, for the Tracked cards. */
+  fldCols: typeof LEADER_FLD_COLS
   qual: ReturnType<typeof wpblQualifiers>
   onOpenPlayer: (p: WpblPlayer) => void
   seeAll: (key: string) => void
@@ -79,6 +85,7 @@ export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeaso
   return (
     // Full bleed and not capped, as the season table is.
     <Box sx={fullBleedSx}>
+      {viewSwitch}
       <Box>
         {side === 'overall' ? (
           valueSeasons == null ? <LeadersBoardSkeleton side="overall" /> : (
@@ -86,17 +93,17 @@ export function LeadersPane({ side, valueSeasons, fielding, linesIn, leaderSeaso
               onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
           )
         ) : side === 'fielding' ? (
-          fielding == null || !linesIn ? <LeadersBoardSkeleton side="fielding" /> : (
-            <LeadersBoard side="fielding" cols={LEADER_FLD_COLS} seasons={leaderSeasons.fielding} qual={qual}
+          fielding == null || !linesIn || waiting ? <LeadersBoardSkeleton side="fielding" view={view} /> : (
+            <LeadersBoard side="fielding" view={view} cols={view === 'tracked' ? fldCols : LEADER_FLD_COLS} seasons={leaderSeasons.fielding} qual={qual}
               onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
           )
         ) : waiting ? (
-          <LeadersBoardSkeleton side={side} />
+          <LeadersBoardSkeleton side={side} view={view} />
         ) : side === 'hitting' ? (
-          <LeadersBoard side="hitting" cols={hitCols} seasons={leaderSeasons.batting} qual={qual}
+          <LeadersBoard side="hitting" view={view} cols={hitCols} seasons={leaderSeasons.batting} qual={qual}
             onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
         ) : (
-          <LeadersBoard side="pitching" cols={pitCols} seasons={leaderSeasons.pitching} qual={qual}
+          <LeadersBoard side="pitching" view={view} cols={pitCols} seasons={leaderSeasons.pitching} qual={qual}
             onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
         )}
       </Box>

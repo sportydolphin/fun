@@ -425,9 +425,11 @@ function findChips(section: FinderSection, p: FindReading, ctx: ChipContext): Qu
 }
 const CHIP_ORDER = ['side', 'grain', 'who', 'team', 'stat', 'season', 'opp', 'venue', 'hand', 'inning', 'cut', 'post', 'add']
 
-/** The stats a reading's condition can become, under the picker's headings. */
+/** The stats a reading's condition can become, under the picker's headings. Not the stored tracked
+ *  figures (Find's own picker offers them): the search has no words for them yet, so a chip that
+ *  wrote one would write a question the search box could not read back. */
 function statGroupsFor(p: FindReading) {
-  return finderFieldGroups(p.side, p.per, true, !!p.byClub)
+  return finderFieldGroups(p.side, p.per, true, !!p.byClub, false)
 }
 
 // A COUNT KEEPS ITS NUMBER when it becomes another count ("2 hr games" to "2 hit games"); a rate, a

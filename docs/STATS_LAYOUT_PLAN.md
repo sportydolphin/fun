@@ -39,8 +39,13 @@ One pull request each, in this order.
 1. **Pitcher tempo, as columns (v1.393.0).** Tempo and Tempo On on Pitching's Tracked view, for
    players and teams, stored in `wpbl_tracked_seasons` (`derive/tempo.ts` has what is timed and why).
    Gates measured with `npm run tracking-reliability`. Not on the percentile panel (owner, Dec 17).
-2. **Leaders and Find learn the Tracked columns.** Each ranked tracked stat a Leaders card and a
-   Find stat, read from the stored rows. Tempo's card is "Tempo" with the fastest first.
+2. **Leaders and Find learn the Tracked columns (v1.394.0).** Leaders has Standard and Tracked views
+   (`cols=tracked`); Tracked is a card for each ranked column of the Tracked view, ranked by that
+   column's own gate. Tempo's card is "Tempo", quickest first. Find asks the same columns of a whole
+   season (`FinderOptions.stored`, `src/wpbl/finderStored.ts`), under a Tracked heading; a cut that
+   recounts the season (home, a span, a hand, a situation) drops them, said with a way back. The
+   stored stats with no Tracked column (Barrel%, xERA, Extension and the rest) stay off both until
+   they get one (owner, Dec 17).
 3. **Bests grains, and the Tracked board retired.** Bests gains Pitch and Batted ball beside
    Game: fastest pitch, hardest hit, longest ball, quickest pitch (5.74 s, London Studer, Aug 20,
    2026). The Tracked board's other two parts need homes first: the expected-stats cards

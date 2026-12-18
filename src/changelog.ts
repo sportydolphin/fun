@@ -26,6 +26,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.394.0',
+    date:    '2026-12-17',
+    changes: [
+      {
+        short: 'WPBL: tracked leaders',
+        full:  'Leaders has a Tracked view on Hitting, Pitching and Fielding: a card for each ranked column of the Tracked view, from xwOBA and exit velocity to Tempo, quickest first, and pop time. Each card ranks by its column\'s own sample, as the table does.',
+      },
+      {
+        short: 'WPBL: tracked stats in Find',
+        full:  'Find can ask a season about its tracked stats, under a Tracked heading: exit velocity, xwOBA, chase rate, fastball velocity, tempo, pop time and the rest. They are whole-season figures, so a cut such as home games or a date span takes them off the question.',
+      },
+    ],
+  },
+  {
     version: '1.393.0',
     date:    '2026-12-17',
     changes: [

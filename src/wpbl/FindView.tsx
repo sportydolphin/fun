@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { runWpblFinder, validFinderSort, type FinderBoardSide, type FinderQuery, type FinderSort } from './derive/finder'
-import { conditionsForPer, finderGameKinds, finderMonths, finderNeedsPlays, hasPlayerFilter, seasonFromPas, type FinderPer, type FinderRow } from '../league/finder'
+import { conditionsForPer, finderAsksStored, finderGameKinds, finderMonths, finderNeedsPlays, hasPlayerFilter, seasonFromPas, type FinderPer, type FinderRow } from '../league/finder'
+import { cachedFinderStored, finderStoredLookup, readFinderStored, type FinderStoredRead } from './finderStored'
+import { seasonsOnRecord } from './season'
 import { boxLineOf, boxScoreOf, requestBoxScore, requestPlay } from './entryUrl'
 import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, playTotals as buildPlayTotals, teamInningLines, type FielderSource } from '../league/inningLines'
 import { wpblFielderSource } from './fielders'
@@ -210,6 +212,24 @@ export default function WpblFindView({
       .catch(() => { if (!cancelled) setPlayRead({ season, plays: [] }) })
     return () => { cancelled = true }
   }, [askPlays, plays, season])
+  // THE TRACKED STATS, read as the play log is: only once a season question asks or sorts by one, from
+  // the stored rows the Tracked view reads (finderStored.ts), one read per season the question covers.
+  const askStored = finderAsksStored(side, query, sort)
+  const storedYears = useMemo(() => (all ? seasonsOnRecord(schedule) : season != null ? [season] : []), [all, schedule, season])
+  const storedKey = `${storedYears.join(',')}:${query.scope}`
+  const [storedRead, setStoredRead] = useState<{ key: string; reads: FinderStoredRead[] } | null>(() => {
+    const reads = cachedFinderStored(storedYears, query.scope)
+    return reads ? { key: storedKey, reads } : null
+  })
+  const storedReads = storedRead?.key === storedKey ? storedRead.reads : null
+  useEffect(() => {
+    if (!askStored || storedReads) return
+    let cancelled = false
+    readFinderStored(storedYears, query.scope).then(reads => { if (!cancelled) setStoredRead({ key: storedKey, reads }) })
+      .catch(() => { if (!cancelled) setStoredRead({ key: storedKey, reads: [] }) })
+    return () => { cancelled = true }
+  }, [askStored, storedReads, storedYears, query.scope, storedKey])
+  const stored = useMemo(() => (storedReads ? finderStoredLookup(side, storedReads) : undefined), [storedReads, side])
   const innings = useMemo(
     () => (askInnings && side === 'pitching' && plays ? inningPitchingLines(WPBL_LEAGUE, cut(plays), games) : undefined),
     [askInnings, side, plays, cut, games])
@@ -285,16 +305,16 @@ export default function WpblFindView({
     }
   }, [side, batting, pitching, fielding, plateAppearances, players, teams, query.playerId, query.batterId, query.pitcherId])
   const result = useMemo(
-    () => runWpblFinder(side, batting, pitching, players, games, query, 50, sort, { eraInnings, qualify, qualifyFor, fielding, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName }),
-    [side, batting, pitching, fielding, players, games, query, sort, eraInnings, qualify, qualifyFor, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName])
+    () => runWpblFinder(side, batting, pitching, players, games, query, 50, sort, { eraInnings, qualify, qualifyFor, fielding, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName, stored }),
+    [side, batting, pitching, fielding, players, games, query, sort, eraInnings, qualify, qualifyFor, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName, stored])
   // A QUESTION'S COUNT ON ANY SIDE, for the nearest questions a zero offers. This side counts with
   // everything its board has read; another side only where its lines are in hand and no play-log
   // grain or count is asked, since that would cost a read the board has not made.
   const countFor = useCallback((s: FinderBoardSide, q: FinderQuery): number | null => {
-    if (s === side) return runWpblFinder(side, batting, pitching, players, games, q, 0, null, { eraInnings, qualify, qualifyFor, fielding, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName }).total
-    if (q.per === 'inning' || q.per === 'pa' || finderNeedsPlays(s, q) || (s === 'fielding' && !fielding.length)) return null
+    if (s === side) return runWpblFinder(side, batting, pitching, players, games, q, 0, null, { eraInnings, qualify, qualifyFor, fielding, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName, stored }).total
+    if (q.per === 'inning' || q.per === 'pa' || finderNeedsPlays(s, q) || finderAsksStored(s, q) || (s === 'fielding' && !fielding.length)) return null
     return runWpblFinder(s, batting, pitching, players, games, q, 0, null, { eraInnings, qualify, qualifyFor, fielding, clubName }).total
-  }, [side, batting, pitching, fielding, players, games, eraInnings, qualify, qualifyFor, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName])
+  }, [side, batting, pitching, fielding, players, games, eraInnings, qualify, qualifyFor, innings, plateAppearances, teamInnings, fieldInnings, clubFieldInnings, playTotals, clubName, stored])
   const askOn = useCallback((s: FinderBoardSide, q: FinderQuery) => navigate(wpblFinderHref({ ...q, side: s, ignored: [], season: linkSeason })), [linkSeason])
   const findSides = WPBL_FINDER_SIDES as FinderBoardSide[]
 
@@ -391,7 +411,7 @@ export default function WpblFindView({
       exampleCount={ex => exampleCounts.get(ex) ?? null} exampleHref={exampleHref}
       exampleCounted={plays || askPlays ? grains : ['game', 'season']}
       countFor={countFor} askOn={askOn} sides={findSides} onSide={onSide} extraScopes={extraScopes} seasonLabel={all ? 'All seasons' : String(season)}
-      grains={grains} loading={askPlays && (!plays || (askFielders && !fielders))} picks={picks} months={months} kinds={kinds}
+      grains={grains} loading={(askPlays && (!plays || (askFielders && !fielders))) || (askStored && !storedReads)} stored picks={picks} months={months} kinds={kinds}
       parse={parse} onAsk={onAsk} askAnswer={askAnswer} askNames={askNames} askPreview={askPreview} qualifiedFor={qualifiedFor}
             rowParts={r => ({
         portrait: clubRows && r.teamId ? <TeamBadge team={{ id: r.teamId, abbr: r.teamId }} size={PORTRAIT_PX} />
