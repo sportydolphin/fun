@@ -85,6 +85,11 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   // value: Savant's pitching run value, not WAR's pitching runs, which are FIP's. Unranked: 209
   // batters faced for 0.5 in 2026, against a high of 133.
   { key: 'pitRuns', role: 'pitching', label: 'Pitching run value', better: 'high', places: 1, unit: 'batters faced', signed: true, ranked: false },
+  // Median seconds between pitches to one batter, by the bases (derive/tempo.ts). Ranked fastest
+  // first so a board can sort it, but `better` is only the sort here: tempo is a style, and a quick
+  // pitch earned nothing a slow one did not in 2026. Not on the player page's percentile panel.
+  { key: 'tempo', role: 'pitching', label: 'Tempo, bases empty', better: 'low', places: 1, unit: 'timed pitches' },
+  { key: 'tempoOn', role: 'pitching', label: 'Tempo, runners on', better: 'low', places: 1, unit: 'timed pitches' },
   // Each pitch's run value off the count it moved (derive/pitchValue.ts), summed by group. Unranked:
   // one pitcher's one group needs about 1,260 pitches for 0.5 (Dec 13, 2026).
   { key: 'fbRuns', role: 'pitching', label: 'Fastball run value', better: 'high', places: 1, unit: 'fastballs', signed: true, ranked: false },

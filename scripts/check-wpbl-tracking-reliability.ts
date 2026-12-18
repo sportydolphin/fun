@@ -54,6 +54,7 @@ import { wobaWeights } from '../src/wpbl/derive/linearWeights'
 import { baserunningEvents, runnerIds } from '../src/wpbl/derive/baserunning'
 import { pitchGroupOf } from '../src/wpbl/derive/stuff'
 import { isSacBunt } from '../src/league/sacrifice'
+import { pitcherTempo, tempoMinGaps, type TempoPlay } from '../src/wpbl/derive/tempo'
 import { classifyPa } from '../src/wpbl/derive/matchups'
 import { isPlateAppearance } from '../src/wpbl/league'
 import { DISCIPLINE_GATES, DISCIPLINE_RATES, disciplineMin, readPitch, type DisciplineRate } from '../src/wpbl/derive/discipline'
@@ -186,7 +187,7 @@ async function main() {
             t.plate_location_height::float8 as height, t.raw->>'half' as half,
             t.spin_rate_rpm::float8 as spin, public.wpbl_num(t.raw->>'horizontal_break')::float8 as hbreak,
             t.vertical_break::float8 as vbreak, t.extension::float8 as extension,
-            (t.raw->>'strike_zone_decision') = 'BallIntentional' as intentional,
+            (t.raw->>'strike_zone_decision') = 'BallIntentional' as intentional, t.raw->>'occurred_at' as at,
             l.play_sequence, l.pitch_index
      from wpbl_pitch_tracking t
      join wpbl_games g on g.id = t.game_id
@@ -256,6 +257,7 @@ async function main() {
     vbreak: num(r.vbreak as string | null), extension: num(r.extension as string | null), exit_speed: null, launch_angle: null,
     play_sequence: num(r.play_sequence as string | null), pitch_index: num(r.pitch_index as string | null),
     half: r.half === 'top' || r.half === 'bottom' ? r.half : null, intentional: r.intentional === true,
+    occurred_at: r.at == null ? null : String(r.at),
   }))
   const plays = applyPlayCorrections(rawPlays, corrections)
   // Typed as the board types them: the feed's type, else the pitcher's own estimate. Every row of a
@@ -287,6 +289,13 @@ async function main() {
       events: disc[side][k],
       gate: DISCIPLINE_GATES[side][k] ? disciplineMin(side, k, games) : null,
     })))
+
+  // ── Tempo (derive/tempo.ts): one event per timed gap, by the bases. ──
+  const tempoEmpty: Ev[] = [], tempoOn: Ev[] = []
+  for (const [pid, t] of pitcherTempo(pitches, plays as unknown as TempoPlay[])) {
+    t.empty.forEach((v, i) => tempoEmpty.push({ id: `${pid}:e${i}`, player: pid, v }))
+    t.on.forEach((v, i) => tempoOn.push({ id: `${pid}:o${i}`, player: pid, v }))
+  }
 
   // ── Pitch value by type (derive/pitchValue.ts): runs saved per pitch, one pitcher's one type a
   //    "player". Priced off the regular season's plays, so the playoffs measure nothing here. ──
@@ -372,6 +381,8 @@ async function main() {
     { name: 'Pit K%', unit: 'pitches', events: kPit, gate: null },
     { name: 'Pit BB%', unit: 'pitches', events: bbPit, gate: null },
     { name: 'Extension', unit: 'pitches', events: extension, gate: null },
+    { name: 'Tempo, bases empty', unit: 'pitches', events: tempoEmpty, gate: tempoMinGaps('empty', games) },
+    { name: 'Tempo, runners on', unit: 'pitches', events: tempoOn, gate: tempoMinGaps('on', games) },
     { name: 'Pit value, one type', unit: 'pitches', events: typeValue, gate: null },
     { name: 'Pit value, all pitches', unit: 'pitches', events: pitcherValue, gate: null },
     { name: 'Pit value, one group', unit: 'pitches', events: groupValue, gate: null },

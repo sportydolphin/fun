@@ -18,7 +18,7 @@ const count = (v: number | null) => (v == null ? '—' : String(v))
 // draws these. Each column's direction is axes.ts's TRACKED_SORTS, which links need on first load.
 export type TrackedOn = { tracked?: ReadonlyMap<string, TrackedStat> | null }
 export type TrackedSide = 'hitting' | 'pitching' | 'fielding'
-type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'pct' | 'whole' | 'secs' | 'count' }
+type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'pct' | 'whole' | 'secs' | 'tenths' | 'count' }
 const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
   hitting: [
     { key: 'bip', stored: 'exit', label: 'BIP', kind: 'count' },
@@ -42,6 +42,8 @@ const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
     { key: 'xba', stored: 'xba', label: 'xBA', kind: 'rate' },
     { key: 'xslg', stored: 'xslg', label: 'xSLG', kind: 'rate' },
     { key: 'xwoba', stored: 'xwoba', label: 'xwOBA', kind: 'rate' },
+    { key: 'tempo', stored: 'tempo', label: 'Tempo', kind: 'tenths' },
+    { key: 'tempoOn', stored: 'tempoOn', label: 'Tempo On', kind: 'tenths' },
   ],
   // Two samples, the outfield's chances and the catcher's throws: an outfielder has no throws and a
   // catcher no chances, so each figure sits beside the count it was taken over.
@@ -78,6 +80,7 @@ export function trackedColumns<T extends object>(side: TrackedSide, units: UnitS
       if (c.kind === 'pct') return fmtPct(v)
       if (c.kind === 'whole') return String(Math.round(v))
       if (c.kind === 'secs') return v.toFixed(2)
+      if (c.kind === 'tenths') return v.toFixed(1)
       return fmtRate(v)
     }
     const col: Col<T> = { key: c.key, label: c.label, value, display, rate: true, lowerBetter: TRACKED_SORTS[side][c.key], league: false }

@@ -11,6 +11,7 @@ import { DISCIPLINE_RATES, disciplineMin, rateOf, tallyDisciplineBy, type Discip
 import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from './stuff'
 import { defenseIndex } from './fielding'
 import { MIN_POP_THROWS, outfieldLines, popLines, type CatchModel, type CatcherThrow, type FieldedBall } from './trackedFielding'
+import { median, pitcherTempo, tempoMinGaps } from './tempo'
 import { TEAM_ROLE, TRACKED_STATS, type TrackedArsenalType, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
 import { pitchArsenal } from './pitchArsenal'
 import { isSwing } from './discipline'
@@ -490,6 +491,16 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     for (const [pid, a] of byPitcher) put(pitching, 'xWhiff', gate, pid, a.sum / a.n, a.n)
   }
 
+  // Tempo, from the same scoped pitches and the plays' bases.
+  if (i.seasonPitches.length > 0) {
+    const timed = pitcherTempo(scopedLines(i.seasonPitches, i.games, i.scope), i.seasonPlays)
+    const emptyGate = tempoMinGaps('empty', g), onGate = tempoMinGaps('on', g)
+    for (const [pid, t] of timed) {
+      put(pitching, 'tempo', emptyGate, pid, median(t.empty), t.empty.length)
+      put(pitching, 'tempoOn', onGate, pid, median(t.on), t.on.length)
+    }
+  }
+
   // WAR's parts. Fielding only for a player who fielded: a designated hitter's zero is no figure.
   if (i.value) {
     const batGate = outcomeMin('hitting', 'runs', played)
@@ -636,6 +647,10 @@ export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
       byTeam.set(r.pitcherId, a)
     }
     for (const [teamId, a] of byTeam) put(pitching, 'xWhiff', teamId, a.sum / a.n, a.n)
+    for (const [teamId, t] of pitcherTempo(pitches, i.seasonPlays, pitTeam)) {
+      put(pitching, 'tempo', teamId, median(t.empty), t.empty.length)
+      put(pitching, 'tempoOn', teamId, median(t.on), t.on.length)
+    }
   }
   const pitches = scopedLines(i.seasonPitches, i.games, i.scope)
   panelRates((fig, k, _gate, id, v, n) => put(fig, k, id ?? null, v, n), { hitting, pitching }, {

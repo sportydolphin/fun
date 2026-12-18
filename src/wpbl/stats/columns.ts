@@ -137,6 +137,8 @@ const PIT_NAMES: Record<string, string> = {
   zonePct: 'Share of located pitches in the zone', chasePct: 'Share of pitches out of the zone that drew a swing',
   xba: 'Expected batting average allowed, from exit velocity and launch angle', xslg: 'Expected slugging allowed, from exit velocity and launch angle',
   xwoba: 'Expected wOBA allowed, from exit velocity and launch angle, with walks and strikeouts as they happened',
+  tempo: 'Tempo, bases empty: median seconds from one pitch\'s release to the next, to the same batter. Not after a foul',
+  tempoOn: 'Tempo, runners on: median seconds from one pitch\'s release to the next, to the same batter. Not after a foul',
 }
 const FLD_NAMES: Record<string, string> = {
   fpct: 'Fielding percentage', tc: 'Total chances', po: 'Putouts', a: 'Assists', e: 'Errors',

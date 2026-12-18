@@ -73,7 +73,7 @@ describe('the Tracked view', () => {
     expect(orderForView('hitting', 'tracked', [...HIT_COLS, ...cols] as { key: string }[]).map(c => c.key)).toEqual(
       ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct'])
     expect(orderForView('pitching', 'tracked', [...PIT_COLS, ...trackedColumns<TrackedOn>('pitching', 'imperial')] as { key: string }[]).map(c => c.key)).toEqual(
-      ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba'])
+      ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'tempo', 'tempoOn'])
     // Never appended to Standard, and a link can sort by one.
     expect(inView('hitting', 'standard', 'ev')).toBe(false)
     expect(defaultSort('pitching', 'xwoba')).toEqual({ key: 'xwoba', asc: true })
