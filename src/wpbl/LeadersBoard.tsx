@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Box } from '@mui/material'
 import { PlayerPortrait } from './ui'
 import { useWpblPlayerLink } from './LinkContext'
+import { PageTabs } from '../ui/PageTabs'
 import { LeaderCard, LeaderCardSkeleton, LEADER_GRID_SX, LEADERS_SHOWN, PORTRAIT_PX, printedRanks } from '../ui/leaders'
 import { plateAppearances, type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals } from './stats'
 import { compareRows, overallSample } from './leaderOrder'
@@ -33,6 +34,9 @@ export interface LeaderCol<T> {
   display?: (t: T) => string
   rate?: boolean
   lowerBetter?: boolean
+  /** A sample bar of the column's own (the Tracked view's), which a rate card ranks by in place of the
+   *  side's playing-time bar, as the Players table does when sorted by it. */
+  qualifies?: (t: T) => boolean
 }
 
 export interface LeaderSeason<T> { player: WpblPlayer; totals: T }
@@ -84,6 +88,52 @@ export const LEADER_CARDS: Record<LeaderSide, { key: string; title?: string }[]>
   ],
 }
 
+/** The two sets of cards, the Players board's Standard and Tracked views (docs/STATS_LAYOUT_PLAN.md). */
+export type LeaderView = 'standard' | 'tracked'
+
+// THE TRACKED CARDS (Dec 2026): every ranked column of the Players board's Tracked view, read from the
+// same stored rows (`wpbl_tracked_seasons`) and ranked by the same gates, so a card's top five are the
+// table's when "See all" opens it. Overall has no Tracked view. Titles are the stats' full names in the
+// cards' title case; the expected stats keep Savant's spelling. Tempo is quickest first, the order a
+// tempo board reads in, and is a style rather than a verdict (derive/tempo.ts).
+export const TRACKED_LEADER_CARDS: Record<Exclude<LeaderSide, 'overall'>, { key: string; title: string }[]> = {
+  hitting: [
+    { key: 'xwoba', title: 'xwOBA' }, { key: 'xba', title: 'xBA' }, { key: 'xslg', title: 'xSLG' },
+    { key: 'ev', title: 'Exit Velocity' }, { key: 'maxEv', title: 'Max Exit Velocity' }, { key: 'hardHitPct', title: 'Hard-Hit %' },
+    { key: 'chasePct', title: 'Chase %' }, { key: 'zContactPct', title: 'Zone Contact %' },
+  ],
+  pitching: [
+    { key: 'xWhiffPct', title: 'xWhiff %' }, { key: 'fbVelo', title: 'Fastball Velocity' }, { key: 'maxVelo', title: 'Max Velocity' },
+    { key: 'spin', title: 'Spin' }, { key: 'zonePct', title: 'Zone %' }, { key: 'chasePct', title: 'Chase %' },
+    { key: 'xwoba', title: 'xwOBA Against' }, { key: 'xba', title: 'xBA Against' }, { key: 'xslg', title: 'xSLG Against' },
+    { key: 'tempo', title: 'Tempo' }, { key: 'tempoOn', title: 'Tempo, Runners On' },
+  ],
+  fielding: [{ key: 'pop', title: 'Pop Time' }, { key: 'exchange', title: 'Exchange' }],
+}
+
+/** A side's cards in a view. */
+export const leaderCards = (side: LeaderSide, view: LeaderView = 'standard'): { key: string; title?: string }[] =>
+  (view === 'tracked' && side !== 'overall' ? TRACKED_LEADER_CARDS[side] : LEADER_CARDS[side])
+
+/** Standard and Tracked over a side's cards, where the side has both, on the cards' top edge as the
+ *  Players table's views are. One component for the board and the cold-load skeleton, so the two
+ *  cannot come out different heights. `off` is why Tracked cannot show this slice (`trackedOffHint`). */
+export function LeadersViewTabs({ side, view, off = null, onChange }: {
+  side: LeaderSide
+  view: LeaderView
+  off?: string | null
+  onChange: (v: LeaderView) => void
+}) {
+  if (side === 'overall') return null
+  return (
+    <Box sx={{ px: 1.5, pt: 0.75 }}>
+      <PageTabs sub mb={0} value={view} onChange={v => onChange(v as LeaderView)}
+        options={[{ value: 'standard', label: 'Standard' },
+          off ? { value: 'tracked', label: 'Tracked', disabled: true, hint: off } : { value: 'tracked', label: 'Tracked' }]} />
+    </Box>
+  )
+}
+
 /** A card with no title of its own takes its column's label, spelled out: "K/7" reads "K per 7". */
 const titleFor = (card: { title?: string }, col: { label: string }) => card.title ?? col.label.replace('/', ' per ')
 
@@ -102,7 +152,7 @@ export function leadersFor<T extends LeaderTotals>(
   // The tiebreak is the sample, except on Overall, where IR and IR-S% break on inherited runners
   // (`overallSample`, which the table and search read too). The qualifier keeps playing time.
   const tie = (t: T) => (side === 'overall' ? overallSample(t as WpblValueTotals, col.key) : sample(t))
-  const qualifies = (t: T) => !qual.active || (side === 'pitching' ? sample(t) >= qual.minOuts
+  const qualifies = (t: T) => !qual.active || (col.qualifies ? col.qualifies(t) : side === 'pitching' ? sample(t) >= qual.minOuts
     : side === 'fielding' ? (t as WpblFieldingTotals).g >= qual.minG : sample(t) >= qual.minPa)
   const pool = seasons
     .filter(s => !col.rate || qualifies(s.totals))
@@ -118,8 +168,9 @@ export function leadersFor<T extends LeaderTotals>(
   return pool.map((x, i) => ({ player: x.s.player, text: texts[i], ...ranks[i] }))
 }
 
-export function LeadersBoard<T extends LeaderTotals>({ side, cols, seasons, qual, onOpenPlayer, onSeeAll, seeAllHref }: {
+export function LeadersBoard<T extends LeaderTotals>({ side, view = 'standard', cols, seasons, qual, onOpenPlayer, onSeeAll, seeAllHref }: {
   side: LeaderSide
+  view?: LeaderView
   cols: LeaderCol<T>[]
   seasons: LeaderSeason<T>[]
   qual: LeaderQual
@@ -134,7 +185,7 @@ export function LeadersBoard<T extends LeaderTotals>({ side, cols, seasons, qual
   const [hover, setHover] = useState<string | null>(null)
   return (
     <Box sx={LEADER_GRID_SX} onMouseLeave={() => setHover(null)}>
-      {LEADER_CARDS[side].map(card => {
+      {leaderCards(side, view).map(card => {
         const col = byKey.get(card.key)
         if (!col) return null
         return (
@@ -159,13 +210,13 @@ export function LeadersBoard<T extends LeaderTotals>({ side, cols, seasons, qual
 /** Rows a card shows on a phone, the rest behind "See all". */
 const PHONE_ROWS = 3
 
-export function LeadersBoardSkeleton({ side = 'hitting' }: { side?: LeaderSide }) {
+export function LeadersBoardSkeleton({ side = 'hitting', view = 'standard' }: { side?: LeaderSide; view?: LeaderView }) {
   // The strikeout rate's card has no fixed title: it names the reader's basis, so the ghost asks the
   // same context the loaded card's column does. It drew its key, "k9", until Nov 2026.
   const { kLabel } = useEraBasis()
   return (
     <Box aria-hidden sx={LEADER_GRID_SX}>
-      {LEADER_CARDS[side].map(card => <LeaderCardSkeleton key={card.key} title={titleFor(card, { label: card.key === 'k9' ? kLabel : card.key })} phoneRows={PHONE_ROWS} />)}
+      {leaderCards(side, view).map(card => <LeaderCardSkeleton key={card.key} title={titleFor(card, { label: card.key === 'k9' ? kLabel : card.key })} phoneRows={PHONE_ROWS} />)}
     </Box>
   )
 }

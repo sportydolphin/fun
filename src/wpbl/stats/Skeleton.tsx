@@ -3,7 +3,7 @@ import { chromePx } from '../ui'
 import { TabTitle } from '../PageHeading'
 import { PageTabs } from '../../ui/PageTabs'
 import { TABLE_CAP } from '../../ui/ExpandRow'
-import { LeadersBoardSkeleton } from '../LeadersBoard'
+import { LeadersBoardSkeleton, LeadersViewTabs } from '../LeadersBoard'
 import { defaultSide } from './axes'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES, boardTabOptions } from './boardTabs'
 import { axesFromQuery } from './address'
@@ -88,8 +88,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
       )}
       {source === 'leaders' ? (
         <Box sx={fullBleedSx}>
+          <Box aria-hidden inert sx={{ pointerEvents: 'none' }}>
+            <LeadersViewTabs side={q.side ?? defaultSide('leaders')} view={q.view === 'tracked' ? 'tracked' : 'standard'} onChange={() => {}} />
+          </Box>
           <Box>
-            <LeadersBoardSkeleton side={q.side ?? defaultSide('leaders')} />
+            <LeadersBoardSkeleton side={q.side ?? defaultSide('leaders')} view={q.view === 'tracked' ? 'tracked' : 'standard'} />
           </Box>
         </Box>
       ) : (

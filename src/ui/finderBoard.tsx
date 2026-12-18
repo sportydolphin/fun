@@ -6,7 +6,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import { FilterSelect } from './FilterChip'
 import { finderColumns, defaultCondition,
   displayFinderValue, describeFinderConditions, describeFinderCuts, finderSpanText, finderScoreText, finderLowerBetter, finderPlainCount, conditionsForPer, finderPitcherApplies, finderPlayerApplies, finderPlayerAt, hasPlayerFilter, FINDER_MONTH_NAMES, finderSpanMonth, finderMonthSpan,
-  finderCutsOf, finderDhText, finderOnePlayer, finderSumsText, finderStretchApplies, finderStretchText,
+  finderCutsOf, finderDhText, finderOnePlayer, finderSumsText, finderStretchApplies, finderStretchText, finderStoredCut, withoutStored,
   type FinderCondition, type FinderPer, type FinderQuery, type FinderResult, type FinderRow,
   type FinderBoardSide, type FinderSort, type FinderTally, type FinderVenue,
 } from '../league/finder'
@@ -742,9 +742,9 @@ function ExampleGrid({ side, grains, examples, count, counted, href, onPick }: {
 }
 
 export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
-  side, query, onQuery, result, clubs, clubAbbr, loading = false, rowParts, tallyParts,
+  side, query, onQuery: onQueryIn, result, clubs, clubAbbr, loading = false, rowParts, tallyParts,
   sort, onSort, examples, exampleCount, exampleCounted = [], exampleHref, parse, onAsk, askAnswer, askNames, grains = DEFAULT_GRAINS, picks,
-  plays = true, months, kinds, countFor, askOn, sides = DEFAULT_SIDES, onSide, filters, seasonLabel, askPreview, extraScopes = [], qualifiedFor,
+  plays = true, stored = false, months, kinds, countFor, askOn, sides = DEFAULT_SIDES, onSide, filters, seasonLabel, askPreview, extraScopes = [], qualifiedFor,
 }: {
   side: FinderBoardSide
   /** Owned by the section, which mirrors it into the address bar. */
@@ -787,6 +787,9 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   /** The section reads its play log, so a game or a season can ask the play-only counts (pickoffs,
    *  pitches seen). False on MLB, which has no plays. */
   plays?: boolean
+  /** The section stores a season's tracking figures and hands them to its engine (`FinderOptions.stored`),
+   *  so a whole season can ask them. False on MLB, which stores none. */
+  stored?: boolean
   /** The players to pick from: one player at a game, a season or a pitcher's inning, and a batter and
    *  a pitcher at a plate appearance. Absent draws no player pickers. */
   picks?: FinderPlayerPicks
@@ -887,6 +890,22 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
   // Compared by the grain and conditions, since the section hands back its own copy of the query.
   const askedKey = (q: FinderQuery) => `${q.per}|${JSON.stringify(q.conditions)}`
   useEffect(() => { if (regrained && askedKey(query) !== askedKey(regrained.to)) setRegrained(null) }, [query, regrained])
+  // A CUT THAT RECOUNTS THE SEASON TAKES THE STORED FIGURES OFF THE QUESTION, said with a way back as a
+  // switch of grain is. "xwOBA .400 or better at home" has no answer: the stored xwOBA is the whole
+  // season's (src/league/finder.ts, `finderStoredCut`), and kept, the condition would match nothing
+  // under a question that looked answerable.
+  const onQuery = (q: FinderQuery) => {
+    const next = stored && finderStoredCut(side, q) ? withoutStored(side, q) : q
+    if (next !== q) {
+      const kept = new Set(next.conditions.map(c => c.field))
+      const lost = describeFinderConditions(side, q, true)
+        .filter(d => d.indices.some(i => !kept.has(q.conditions[i].field))).map(d => d.text)
+      setRegrained({ text: lost.join(', '), from: query, to: next })
+    }
+    onQueryIn(next)
+  }
+  // The stored figures are offered where the question is a whole season's.
+  const storedOn = stored && !finderStoredCut(side, query)
   const setPer = (per: FinderPer) => {
     if (per === query.per) return
     const kept = conditionsForPer(side, per, query.conditions, plays, per === 'season' && !!query.byClub)
@@ -1107,7 +1126,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
     <ChipSurface anchor={anchor} open={!!editing && (editing.kind !== 'cond' || editedConds.length > 0) && (editing.kind !== 'scope' || !!editedScope)}
       onClose={closeEditor} title={surfaceTitle} count={hasConditions ? countText : undefined} compact={editing?.kind === 'cond'}>
       {editing?.kind === 'add' && (
-        <AddMenu side={side} per={query.per} plays={plays} byClub={!!query.byClub}
+        <AddMenu side={side} per={query.per} plays={plays} stored={storedOn} byClub={!!query.byClub}
           top={parse && onAsk ? (
             <AddAskBox side={side} per={query.per} parse={parse} clubAbbr={clubAbbr} name={picks?.name} onAsk={onAsk} asking
               answer={askAnswer} preview={askPreview} names={askNames} onDone={closeEditor} />
@@ -1126,7 +1145,7 @@ export function FinderBoard<P extends LeaguePlayer, G extends LeagueGame>({
       )}
       {editedConds.map((i, n) => (
         <Box key={i} sx={n > 0 ? { mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' } : undefined}>
-          <ConditionEditor side={side} per={query.per} plays={plays} byClub={!!query.byClub} condition={query.conditions[i]}
+          <ConditionEditor side={side} per={query.per} plays={plays} stored={storedOn} byClub={!!query.byClub} condition={query.conditions[i]}
             presets={numberPresets(side, query.per, query.conditions[i].field, qualifiedFor)}
             onChange={c => setCondition(i, c)}
             onRemove={() => { onQuery({ ...query, conditions: query.conditions.filter((_, j) => !editedConds.includes(j)) }); closeEditor() }} />

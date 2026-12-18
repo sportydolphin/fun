@@ -166,8 +166,8 @@ export function ChoiceList({ groups, value, onPick, searchLabel }: {
 }
 
 /** The stats a side can ask at a grain, under the picker's headings. */
-export function statGroups(side: FinderBoardSide, per: FinderPer, plays: boolean, byClub = false): ChoiceGroup[] {
-  return finderFieldGroups(side, per, plays, byClub).map(g => ({ label: g.label, options: g.fields.map(f => ({ value: f.key, label: f.label })) }))
+export function statGroups(side: FinderBoardSide, per: FinderPer, plays: boolean, byClub = false, stored = false): ChoiceGroup[] {
+  return finderFieldGroups(side, per, plays, byClub, stored).map(g => ({ label: g.label, options: g.fields.map(f => ({ value: f.key, label: f.label })) }))
 }
 
 // ─── One condition ────────────────────────────────────────────────────────────
@@ -194,10 +194,12 @@ const OP_ORDER: FinderOp[] = ['gte', 'eq', 'lte']
  * One condition: its stat, which opens the list of stats; how it compares, as words; and its number,
  * with − and + beside the box, since a phone's keypad is the slow way to go from 5 to 6.
  */
-export function ConditionEditor({ side, per, plays, byClub = false, condition, onChange, onRemove, pickFirst = false, presets = [] }: {
+export function ConditionEditor({ side, per, plays, stored = false, byClub = false, condition, onChange, onRemove, pickFirst = false, presets = [] }: {
   side: FinderBoardSide
   per: FinderPer
   plays: boolean
+  /** A whole season's stored figures can be asked (`FinderBoard`'s `stored`). */
+  stored?: boolean
   /** Filed under the team (`FinderQuery.byClub`), which a team's season asks different stats of. */
   byClub?: boolean
   condition: FinderCondition
@@ -209,7 +211,7 @@ export function ConditionEditor({ side, per, plays, byClub = false, condition, o
   presets?: { label: string; value: number }[]
 }) {
   const [picking, setPicking] = useState(pickFirst)
-  const groups = statGroups(side, per, plays, byClub)
+  const groups = statGroups(side, per, plays, byClub, stored)
   const label = groups.flatMap(g => g.options).find(o => o.value === condition.field)?.label ?? condition.field
   // WHAT THE READER TYPED, UNTIL THEY LEAVE THE BOX: the stored value is normalized (innings are
   // outs), so a purely controlled box would rewrite "4" as "4.0" under the cursor.
@@ -287,10 +289,11 @@ export interface ScopeEntry { key: string; label: string }
  * "+ Add": the stats, and the who, where and when not yet set, in one list. Picking a stat adds it
  * and opens its number; picking a scope opens its list.
  */
-export function AddMenu({ side, per, plays, byClub = false, scopes, onStat, onScope, top }: {
+export function AddMenu({ side, per, plays, stored = false, byClub = false, scopes, onStat, onScope, top }: {
   side: FinderBoardSide
   per: FinderPer
   plays: boolean
+  stored?: boolean
   byClub?: boolean
   scopes: ScopeEntry[]
   onStat: (field: string) => void
@@ -309,7 +312,7 @@ export function AddMenu({ side, per, plays, byClub = false, scopes, onStat, onSc
           </Box>
         </Box>
       )}
-      <ChoiceList groups={statGroups(side, per, plays, byClub)} value="" searchLabel="Find a stat" onPick={onStat} />
+      <ChoiceList groups={statGroups(side, per, plays, byClub, stored)} value="" searchLabel="Find a stat" onPick={onStat} />
     </Box>
   )
 }

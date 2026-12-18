@@ -23,7 +23,7 @@ import { buildPositionIndex } from '../positions'
 import {
   aggregateBatting, aggregatePitching, aggregateFielding, catcherSteals, seasonClubs, sumFielding, withSeasonClubs,
   wpblQualifiers,
-  type WpblBattingTotals, type WpblPitchingTotals,
+  type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals,
 } from '../stats'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 import { isPostseasonGame, type SeasonScope } from '../season'
@@ -64,6 +64,7 @@ import { useFullTable } from '../../ui/fullTable'
 import { SeasonTable } from './SeasonTable'
 import { ControlBar } from './ControlBar'
 import { LeadersPane, BoardPane, type ChartInputs, type ChartFilters } from './Boards'
+import { LeadersViewTabs, type LeaderView } from '../LeadersBoard'
 import { buildRows } from './rows'
 import type { RosterControl } from './shared'
 import { useWpblRosterMoves } from '../useRosterMoves'
@@ -422,6 +423,12 @@ export default function WpblStatsView({
     const head = defaultSort(side)
     setSortKey(head.key); setSortAsc(head.asc)
   }, [trackedOff, view, side])
+  // LEADERS' OWN VIEW, Standard or Tracked (`cols=tracked`): the Players board's view follows its sort,
+  // and Leaders has no sort, so it keeps its own. Held across Overall, which has no Tracked cards, and
+  // across a slice the stored rows cannot answer, each of which draws Standard until it is left.
+  const [leadersViewPick, setLeadersView] = useState<LeaderView>(
+    () => ((fromUrl.source ?? 'leaders') === 'leaders' && fromUrl.view === 'tracked' ? 'tracked' : 'standard'))
+  const leadersView: LeaderView = side !== 'overall' && !trackedOff ? leadersViewPick : 'standard'
 
 
   // ── What board is being read ─────────────────────────────────────────────────
@@ -682,8 +689,8 @@ export default function WpblStatsView({
   // showing, read only once the view is asked for, one read for Players and Teams alike. Held with
   // the key it was read for, so a season or slice switch dashes the columns until its own rows land
   // rather than showing the last ones.
-  const trackedKey = view === 'tracked' && !trackedOff && season != null && source === 'season'
-    ? `${season}:${scope}` : null
+  const trackedKey = ((view === 'tracked' && source === 'season') || (leadersView === 'tracked' && source === 'leaders'))
+    && !trackedOff && season != null ? `${season}:${scope}` : null
   const [trackedRead, setTrackedRead] = useState<{ key: string; read: WpblTrackedBoardRead } | null>(() => {
     const read = trackedKey && season != null ? getCachedWpblTrackedBoard(season, scope) : null
     return trackedKey && read ? { key: trackedKey, read } : null
@@ -813,9 +820,9 @@ export default function WpblStatsView({
   const applyAddress = useRef<() => void>(() => {})
   applyAddress.current = () => {
     const sp = new URLSearchParams(window.location.search)
-    if (!['board', 'side', 'sort', 'pos', 'roster'].some(k => sp.has(k))) return
+    if (!['board', 'side', 'sort', 'pos', 'roster', 'cols'].some(k => sp.has(k))) return
     const q = axesFromQuery()
-    if (!q.source && !q.side && !q.sortKey) return
+    if (!q.source && !q.side && !q.sortKey && !sp.has('cols')) return
     // The writer leaves every default off, so a param that is absent IS the default.
     const nextSource = q.source ?? 'leaders'
     const nextSide: Side = q.side ?? defaultSide(nextSource, q.mode)
@@ -842,6 +849,7 @@ export default function WpblStatsView({
     const next = defaultSort(nextSide, q.sortKey)
     setSortKey(next.key); setSortAsc(q.sortAsc ?? next.asc)
     setView(viewFor(nextSide, next.key, q.view ?? 'standard'))
+    if (nextSource === 'leaders') setLeadersView(q.view === 'tracked' ? 'tracked' : 'standard')
     // Find's question too, or a stat question typed into the search (src/finderSearch.ts) opened
     // the board still asking the previous one whenever Stats had been visited already, and Back
     // between two questions changed the address and nothing else. After the side switch, which
@@ -980,12 +988,13 @@ export default function WpblStatsView({
     // Only when it differs from how the board opens: Qualified is the default once the bar is live.
     set('who', source === 'season' && !qualified && qual.active ? 'all' : charting && chartsEveryone ? 'all' : null)
     // Standard is the default, and a sort on an Advanced column says Advanced already.
-    set('cols', source === 'season' && hasViews && view !== 'standard' && viewFor(side, sortKey, 'standard') !== view ? view : null)
+    set('cols', source === 'leaders' ? (leadersView === 'tracked' ? 'tracked' : null)
+      : source === 'season' && hasViews && view !== 'standard' && viewFor(side, sortKey, 'standard') !== view ? view : null)
     const str = q.toString()
     const url = str ? `${window.location.pathname}?${str}` : window.location.pathname
     if (url === window.location.pathname + window.location.search) return
     window.history.replaceState(window.history.state, '', url)
-  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, recentN, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews])
+  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, recentN, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews, leadersView])
 
   const bestAsc = activeCol.lowerBetter ?? false
   const bestFirst = sortAsc === bestAsc
@@ -1145,20 +1154,28 @@ export default function WpblStatsView({
   const leaderSeasons = useMemo(() => source !== 'leaders' ? { batting: [], pitching: [], fielding: [] } : (() => {
     const steals = side === 'fielding' ? catcherSteals(fielding ?? [], lines.batting, games, scope) : null
     const valueBy = valueSeasons ? new Map(valueSeasons.map(s => [s.player.id, s.totals])) : null
+    // The Tracked cards' figures, on each player's totals as the Players table carries them.
+    const tracked = leadersView === 'tracked' ? trackedBy : null
+    const withTracked = <S extends { player: { id: string }; totals: object }>(list: S[], role: 'hitting' | 'pitching' | 'fielding'): S[] =>
+      (tracked ? list.map(s => ({ ...s, totals: { ...s.totals, tracked: tracked[role].get(s.player.id) ?? null } })) : list)
     return {
-    batting: batSeasons,
-    pitching: pitSeasons,
+    batting: withTracked(batSeasons, 'hitting'),
+    pitching: withTracked(pitSeasons, 'pitching'),
     // With the catcher's line and the WAR engine's range, as the Players table carries them, for the
     // Caught Stealing % and Range Runs cards, over the same slice (`valueSeasons`).
-    fielding: steals ? aggregateFielding(players, fielding ?? [], lines.batting, lines.pitching, games, scope).map(s => {
+    fielding: steals ? withTracked(aggregateFielding(players, fielding ?? [], lines.batting, lines.pitching, games, scope).map(s => {
       const sba = steals.byPlayer.get(s.player.id)
       const cs = armCs?.get(s.player.id) ?? (armCs ? 0 : null)
       const rngRuns = rngBy?.get(s.player.id) ?? null
       const v = valueBy?.get(s.player.id)
       return { ...s, totals: { ...s.totals, catching: sba == null ? null : { sba, cs, cera: v ? catcherEra(v) : null }, rngRuns } }
-    }) : [],
+    }), 'fielding') : [],
     }
-  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy, valueSeasons])
+  })(), [source, side, players, lines, fielding, games, scope, batSeasons, pitSeasons, armCs, rngBy, valueSeasons, leadersView, trackedBy])
+  // The Fielding cards' Tracked columns, which the Players table carries only on its Players mode.
+  const leaderFldCols = useMemo(() => [...FLD_COLS, ...trackedColumns<WpblFieldingTotals>('fielding', units)], [units])
+  // Standard and Tracked, over the cards: on the side's own top edge as the table's views are.
+  const leadersViewTabs = <LeadersViewTabs side={side} view={leadersView} off={trackedOff} onChange={setLeadersView} />
   // "See all" on a card: the Players table sorted by that stat, showing the population the card
   // ranked, so its top five are the table's top five. A rate card ranked qualifiers and a counting
   // card ranked everyone.
@@ -1463,8 +1480,9 @@ export default function WpblStatsView({
           the same `side` as the table, so switching Hitting/Pitching above carries straight
           through instead of being asked again inside them. */}
       {source === 'leaders' ? (
-        <LeadersPane side={side} valueSeasons={valueSeasons} fielding={fielding} linesIn={linesIn} waiting={recentN != null && !linesIn}
-          leaderSeasons={leaderSeasons} hitCols={hitCols} pitCols={pitCols} qual={qual}
+        <LeadersPane side={side} view={leadersView} viewSwitch={leadersViewTabs} valueSeasons={valueSeasons} fielding={fielding} linesIn={linesIn}
+          waiting={(recentN != null && !linesIn) || (leadersView === 'tracked' && trackedRead?.key !== trackedKey)}
+          leaderSeasons={leaderSeasons} hitCols={hitCols} pitCols={pitCols} fldCols={leaderFldCols} qual={qual}
           onOpenPlayer={openPlayer} seeAll={seeAll} seeAllHref={seeAllHref} />
       ) : source !== 'season' ? (
         <BoardPane source={source} side={side} boardSide={boardSide} findSide={findSide} teams={teams}

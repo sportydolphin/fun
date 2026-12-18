@@ -8,7 +8,7 @@
 // count by construction: the same lines, cut to the same season, through the same engine and
 // qualifying bar. A second reading of the typed words could drift from what the link opens.
 
-import { decodeFinderByClub, decodeFinderCuts, displayFinderValue, finderColumns, finderRecord, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
+import { decodeFinderByClub, decodeFinderCuts, displayFinderValue, finderColumns, finderRecord, decodeFinderPer, decodeFinderQuery, finderAnswerRow, finderAnswerText, finderAsksStored, finderNeedsPlays, runFinder, seasonFromPas, type FinderBoardSide, type FinderQuery } from '../league/finder'
 import { clubFieldingInningLines, fieldingInningLines, inningPitchingLines, plateAppearanceLines, plateAppearanceLinesInSteps, playTotals, teamInningLines } from '../league/inningLines'
 import type { SeasonScope } from '../league/season'
 import { fetchWpblAllFielding, fetchWpblAllLines } from './api'
@@ -20,6 +20,7 @@ import { WPBL_LEAGUE } from './league'
 import { wpblFielderSource } from './fielders'
 import { currentSeason, seasonCut, seasonGames, seasonsOnRecord } from './season'
 import { wpblFinderQualify } from './finderQualify'
+import { finderStoredLookup, readFinderStored } from './finderStored'
 import type { WpblFieldingLine, WpblGame, WpblPlayer, WpblTeam } from './types'
 
 export interface FindAsk {
@@ -262,11 +263,13 @@ async function readFind(href: string, ctx: FindContext): Promise<FindRead | null
   const cut = <T extends { game_id: string }>(rows: T[]): T[] => (season == null ? rows : seasonCut(rows, ctx.schedule, season))
   const games = season == null ? ctx.schedule : seasonGames(ctx.schedule, season)
   const fine = finderNeedsPlays(side, query)
-  const [lines, fielding, plays] = await Promise.all([
+  const [lines, fielding, plays, stored] = await Promise.all([
     fetchWpblAllLines(),
     side === 'fielding' ? fetchWpblAllFielding() : Promise.resolve<WpblFieldingLine[]>([]),
     // Null reads every season's log.
     fine ? fetchWpblPlayLog(season) : Promise.resolve<WpblLogPlay[] | null>(null),
+    // The tracked stats, from the stored rows the board reads (finderStored.ts).
+    finderAsksStored(side, query) ? readFinderStored(season == null ? seasons : [season], query.scope) : Promise.resolve(null),
   ])
   const log = plays ? cut(plays) : null
   // THE PLATE APPEARANCES IN STEPS, between the reader's keys, when this question reads them (both
@@ -292,6 +295,7 @@ async function readFind(href: string, ctx: FindContext): Promise<FindRead | null
     clubFieldInnings: log && fielders && query.byClub ? clubFieldingInningLines(log, games, fielders) : undefined,
     playTotals: log && (query.per === 'game' || query.per === 'season' || query.per === 'club') ? playTotals(WPBL_LEAGUE, log, games) : undefined,
     clubName: id => ctx.teams.find(t => t.id === id)?.name ?? id,
+    stored: stored ? finderStoredLookup(side, stored) : undefined,
   })
   return { ask, side, query, every, result }
 }
