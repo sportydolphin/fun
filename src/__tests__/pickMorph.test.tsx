@@ -1,7 +1,7 @@
 import { Suspense, use, useLayoutEffect, useRef, useState } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_WAIT_MS, PickGhost, pickArrive, pickCut, usePickReveal } from '../ui/pickMorph'
+import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_RISE_MS, PICK_WAIT_MS, PickGhost, pickArrive, pickCut, usePickReveal } from '../ui/pickMorph'
 import { canMorph, pickTransition } from '../ui/pickStart'
 
 // jsdom has no view transitions. A startViewTransition that throws is how React tells a browser
@@ -32,7 +32,11 @@ function Panel({ id }: { id: string }) {
   const { staged, done } = usePickReveal(id, ref)
   return (
     <div ref={ref} data-panel="" data-staged={staged ? '' : undefined} data-done={done ? '' : undefined}>
-      <div data-pick-part="badge">KW</div><span data-pick-part="name">Kelsie Whitmore</span>
+      <div data-pick-part="band">
+        <div data-pick-part="badge">KW</div><span data-pick-part="name">Kelsie Whitmore</span>
+        <div data-pick-part="meta">#21 · Pitcher</div>
+      </div>
+      <div data-pick-rise=""><section>Season</section></div>
     </div>
   )
 }
@@ -224,7 +228,7 @@ describe('a search pick', () => {
     const { container } = render(<Shell />)
     gate.open()
     const el = document.createElement('div')
-    el.innerHTML = '<p data-pick-name="">LA 2 at SF 0</p><p>Final</p>'
+    el.innerHTML = '<p data-pick-name="">LA 2 at SF 0</p><p data-pick-meta="">Final</p>'
     document.body.appendChild(el)
     await act(async () => { pickTransition(() => {}, { row: el, id: 'game-/wpbl/games/x' }, { handoff: true, panel: true }) })
     const parts = [...container.querySelectorAll<HTMLElement>('.pick-ghost > div')]
@@ -280,6 +284,78 @@ describe('a search pick', () => {
     await act(async () => { finished() })
     expect(names()).toEqual([])
     expect(container.querySelector('[data-panel]')?.hasAttribute('data-done')).toBe(true)
+  })
+
+  it("grows a player's band from the card's color strip, the line under the name moving to the band's, in the order they paint", async () => {
+    const { container } = render(<Shell />)
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.innerHTML = '<div class="row" aria-selected="true"><div data-pick-badge="">row photo</div><p data-pick-name="">Whitmore row</p></div>'
+      + '<div data-pick-card=""><div data-pick-band="" style="background-color: rgb(12, 34, 56)"></div><div><div data-pick-badge="">card photo</div></div>'
+      + '<p data-pick-name="">Whitmore card</p><p data-pick-meta="">Pitcher · Boston</p><p>2026 PITCHING</p></div>'
+    document.body.appendChild(dialog)
+    const box = (left: number, top: number, width: number, height: number) => () => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+    dialog.querySelector<HTMLElement>('[data-pick-card]')!.getBoundingClientRect = box(700, 40, 320, 480)
+    dialog.querySelector<HTMLElement>('[data-pick-band]')!.getBoundingClientRect = box(700, 40, 320, 44)
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: dialog.querySelector('.row'), id: 'player-1' }, { panel: true }) })
+    const parts = [...container.querySelectorAll<HTMLElement>('.pick-ghost > div')]
+    expect(parts.map(p => p.dataset.ghostPart)).toEqual(['card', 'band', 'badge', 'name', 'meta'])
+    const [ghostCard, band, , , meta] = parts
+    expect(band.style.background).toBe('rgb(12, 34, 56)')
+    expect(band.style.height).toBe('44px')
+    expect(meta.textContent).toBe('Pitcher · Boston')
+    // Each drawn once: the copy of the card leaves their places empty.
+    expect((ghostCard.firstElementChild!.firstElementChild as HTMLElement).style.visibility).toBe('hidden')
+    expect([...ghostCard.querySelectorAll('p')].find(p => p.textContent === 'Pitcher · Boston')!.style.visibility).toBe('hidden')
+    expect(ghostCard.textContent).toContain('2026 PITCHING')
+    await act(async () => { gate.open(); await gate.promise })
+    await nextFrame()
+  })
+
+  it("leaves the box's match highlight behind, so the name does not land tinted", async () => {
+    const { container } = render(<Shell />)
+    const el = document.createElement('div')
+    el.innerHTML = '<div data-pick-badge=""><span>KW</span></div><p data-pick-name="">Kelsie <mark>Whit</mark>more</p>'
+    document.body.appendChild(el)
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: el, id: 'player-1' }, { panel: true }) })
+    const mark = container.querySelector<HTMLElement>('[data-ghost-part="name"] mark')!
+    expect(mark.style.background).toBe('none')
+    expect(mark.style.color).toBe('inherit')
+    await act(async () => { gate.open(); await gate.promise })
+    await nextFrame()
+  })
+
+  it("holds the panel's sections out of the flight and lets them rise in once it lands", async () => {
+    const { container } = render(<Shell />)
+    gate.open()
+    let during: string | null = null
+    let next: string[] = []
+    let finished!: () => void
+    doc.startViewTransition = ((opts: { update: () => void }) => {
+      opts.update()
+      during = container.querySelector('[data-panel]')!.getAttribute('data-pick-grow')
+      next = [...container.querySelectorAll<HTMLElement>('[data-panel] [data-pick-part]')]
+        .filter(el => el.style.getPropertyValue('view-transition-name'))
+        .map(el => `${el.style.getPropertyValue('view-transition-name')} ${el.style.getPropertyValue('view-transition-class')}`)
+      return { finished: new Promise<void>(r => { finished = r }), ready: Promise.resolve() }
+    }) as unknown as Document['startViewTransition']
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.innerHTML = '<div class="row" aria-selected="true"><div data-pick-badge="">KW</div><p data-pick-name="">Kelsie Whitmore</p></div>'
+      + '<div data-pick-card=""><div data-pick-band=""></div><div data-pick-badge="">KW</div><p data-pick-name="">Kelsie Whitmore</p><p data-pick-meta="">Pitcher</p></div>'
+    document.body.appendChild(dialog)
+    const card = dialog.querySelector<HTMLElement>('[data-pick-card]')!
+    card.getBoundingClientRect = () => ({ left: 700, top: 40, width: 320, height: 480, right: 1020, bottom: 520, x: 700, y: 40, toJSON: () => ({}) })
+    dialog.querySelector<HTMLElement>('[data-pick-band]')!.getBoundingClientRect = card.getBoundingClientRect
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: dialog.querySelector('.row'), id: 'player-1' }, { panel: true }) })
+    await nextFrame()
+    expect(during).toBe('flight')
+    expect(next.sort()).toEqual(['pick-badge-player-1 pick-morph', 'pick-band-player-1 pick-band', 'pick-meta-player-1 pick-text', 'pick-name-player-1 pick-morph'])
+    const panel = container.querySelector('[data-panel]')!
+    await act(async () => { finished() })
+    expect(panel.getAttribute('data-pick-grow')).toBe('enter')
+    await act(async () => { await new Promise(r => realSetTimeout(r, PICK_RISE_MS + 20)) })
+    expect(panel.hasAttribute('data-pick-grow')).toBe(false)
   })
 
   it('takes the ghost away without a growth when a panel already open changes player', async () => {

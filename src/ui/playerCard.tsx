@@ -15,7 +15,7 @@ import { Box, Skeleton, Typography, type Theme } from '@mui/material'
 import { TapTip } from './TapTip'
 import { useEdgeFade } from './edgeFade'
 import { useFitColumns, SUMMARY_DROP_ORDER } from './fitColumns'
-import { PickTarget } from './pickMorph'
+import { PickTarget, type PickPart } from './pickMorph'
 import { TAPPABLE, hoverOnly } from './interaction'
 import { chromePx, typePx } from './scale'
 import { TYPE_SCALE } from './card'
@@ -1018,7 +1018,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
    *  in the search box lands, morphing from its row (src/ui/pickMorph.tsx). */
   pickId?: string
 }) {
-  return (
+  const band = (
     <Box ref={bandRef} data-player-band data-sheet-drag={grab ? '' : undefined} sx={{
       position: 'relative', flexShrink: 0,
       backgroundColor: background.color,
@@ -1040,7 +1040,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
             </Typography>
             {badge}
           </Box>
-          {meta && (
+          {meta && withPick(pickId, 'meta', (
             <Typography component="div" sx={{ fontSize: TYPE_SCALE.body, color: ink.meta, mt: 0.25, overflow: 'hidden' }}>
               {/* Breaks only between facts. A phone split "Age 24" and "Bats R, throws R" across
                   two lines. A long part ("Third base (listed second base)") may still wrap inside,
@@ -1060,7 +1060,7 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
                 ))}
               </Box>
             </Typography>
-          )}
+          ))}
           {/* Separate lines, not one run-on: joined with a separator the draft line wraps
               mid-phrase behind a long hometown and reads as part of the address. */}
           {lines?.map(l => (
@@ -1099,7 +1099,13 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
       </Box>
     </Box>
   )
+  // The whole band is where a search pick's color strip grows to (src/ui/pickMorph.tsx).
+  return pickId ? <PickTarget part="band" id={pickId}>{band}</PickTarget> : band
 }
+
+/** `el` as a search pick's landing `part` when the card has a `pickId`, else as it is. */
+const withPick = (pickId: string | undefined, part: PickPart, el: React.ReactElement) =>
+  pickId ? <PickTarget part={part} id={pickId}>{el}</PickTarget> : el
 
 /** One labeled fact on the band. */
 export interface BandFact {

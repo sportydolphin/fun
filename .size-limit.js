@@ -71,7 +71,11 @@ export default [
   // stripe, the bottom bar's ring, the wordmark's phone rules and the changelog entry, all in the
   // shell that every page draws. The prefetch of MLB's chunk that WPBL pages no longer start is
   // not counted here, but it was larger than all of this for a reader who stayed a few seconds.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '390 kB' },
+  // Raised to 391 kB on Dec 18, 2026 for a picked player opening as one motion (v1.395.0), 0.14 kB
+  // over in CI (390.14 against main's 389.81): the rise marker and the band and meta parts in
+  // pickMorph.tsx, which ModalShell imports, and the band's pick target in playerCard.tsx, which the
+  // player chunk a cold /wpbl preloads carries.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '391 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -162,7 +166,11 @@ export default [
   // Raised to 1459 kB on Dec 18, 2026 for a search pick laid out before it grows (v1.394.1), 459 B over
   // in CI: usePickReveal and the transition it starts by hand, in the shell's own pickMorph.tsx, since
   // every panel and sheet imports it. First load 389.84 kB of 390.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1459 kB' },
+  // Raised to 1460 kB on Dec 18, 2026 for a picked player opening as one motion (v1.395.0), about 0.2 kB
+  // over main: the band and meta parts and the rise marker in pickMorph.tsx, and the ghost's band and
+  // meta copies in pickStart.ts, which loads with the search box. About 0.33 kB of it is on the first
+  // load (see that budget's note).
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1460 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

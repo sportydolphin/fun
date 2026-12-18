@@ -1142,13 +1142,18 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             {bandBlock(el => { bandEls.current[i] = el })}
           </Box>
         )}
-        {pane.line(hasPostseason ? scopeNav : undefined)}
-        {pane.season}
-        {/* The desktop's order, for the reason given there. The panel mounts with the line rather
-            than after the sheet rises: it is thirteen short rows, and deferred, the log under it
-            would move down when it landed. */}
-        {pane.percentiles}
-        {pane.log}
+        {/* What a search pick holds back while the card grows and then lets rise in, one block
+            after another (src/ui/pickMorph.tsx). A plain block, so the margins inside it fall where
+            they did without it. Only the first screen: what mounts after the shell enters is below it. */}
+        <div data-pick-rise="">
+          {pane.line(hasPostseason ? scopeNav : undefined)}
+          {pane.season}
+          {/* The desktop's order, for the reason given there. The panel mounts with the line rather
+              than after the sheet rises: it is thirteen short rows, and deferred, the log under it
+              would move down when it landed. */}
+          {pane.percentiles}
+          {pane.log}
+        </div>
         {/* Everything under the log is below the first screen of a phone, so it mounts once the
             sheet has finished rising instead of during it. See AfterShellEnters. */}
         <AfterShellEnters>
