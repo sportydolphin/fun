@@ -2,7 +2,7 @@
 // built in. The why is in pickMorph.tsx; this half loads with the search box, its one caller.
 import { addTransitionType, startTransition } from 'react'
 import { prefersReducedMotion } from '../lib/motion'
-import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart } from './pickMorph'
+import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart, type GhostScrim } from './pickMorph'
 
 /** Whether a pick may move at all: the browser can, and the reader has not asked for less motion. */
 export function canMorph(): boolean {
@@ -168,6 +168,23 @@ function capture(row: Element, id: string, card: boolean): Ghost | null {
 const PAINT_ORDER = ['card', 'band', 'badge', 'name', 'meta'] as const
 
 /**
+ * The box's dim, taken over by the ghost for a pick that opens over the page. Left to fade with the
+ * box, it went in 120ms and the page stood bright while the sheet settled, then the sheet's own dim
+ * came back as the growth started: on a phone, a blink between the box and the sheet (Dec 18, 2026).
+ * The ghost draws the same dim and the box's is hidden in the same frame, so nothing changes on screen
+ * until the growth hands the dim to the sheet (usePickReveal), or fades it, where there is no sheet.
+ */
+function takeScrim(row: Element): GhostScrim | undefined {
+  const backdrop = row.closest('.cmdk-root')?.querySelector<HTMLElement>('.cmdk-backdrop')
+  if (!backdrop) return undefined
+  const cs = getComputedStyle(backdrop)
+  const scrim = { background: cs.backgroundColor, filter: cs.backdropFilter || 'none' }
+  // The box unmounts once it has faded; until then its dim would lie over the ghost's.
+  backdrop.style.setProperty('visibility', 'hidden', 'important')
+  return scrim
+}
+
+/**
  * Open a pick with motion: `run` (the navigation) inside a transition, and, given the picked row and
  * the destination's id, a ghost of the row that morphs into the destination. Returns false, having
  * done nothing, where a pick must not move; the caller then opens it as before.
@@ -185,8 +202,9 @@ export function pickTransition(run: () => void, hero?: { row: Element | null; id
   const set = pickShell.setGhost()
   const ghost = hero?.row && set && !pickShell.isMounted(hero.id) ? capture(hero.row, hero.id, !!opts?.panel) : null
   pickShell.picked()
-  if (ghost && set) set(ghost)
   const panel = !!opts?.panel || !!opts?.handoff
+  if (ghost && panel && hero?.row) ghost.scrim = takeScrim(hero.row)
+  if (ghost && set) set(ghost)
   if (panel) {
     pickShell.wait(ghost && set && hero ? { key: ghost.key, id: hero.id, set } : null)
     startTransition(run)

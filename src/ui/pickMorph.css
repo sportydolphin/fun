@@ -166,6 +166,26 @@
   animation: none !important;
   opacity: 1 !important;
 }
+/* THE BOX'S DIM, HELD BY A PICK THAT OPENS OVER THE PAGE (pickStart.ts, `takeScrim`). Under the
+   ghost (1350) and the closing box (1900, CommandPalette), over the page. In the growth it pairs with
+   the sheet's own dim, the same black, so the crossfade between the two changes nothing; with no
+   sheet to pair with (the desktop panel), it fades out over the growth's own 400ms. */
+.pick-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1349;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+.pick-scrim[data-fading] {
+  opacity: 0;
+}
+::view-transition-group(.pick-scrim),
+::view-transition-old(.pick-scrim),
+::view-transition-new(.pick-scrim) {
+  animation-duration: 400ms;
+}
+
 /* The ghost of a picked row, above the closing box. It fades on its own when its page is slow. */
 .pick-ghost {
   position: fixed;

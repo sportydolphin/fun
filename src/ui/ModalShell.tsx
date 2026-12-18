@@ -1091,9 +1091,11 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
 
           The fade runs over the same beat the sheet takes to travel, on phones and `sheet` only, as
           an `animation` so styles.css's reduced-motion collapse covers it. */}
-      {/* The scrim, not a button: the keyboard closes the dialog with Escape and its close button. */}
+      {/* The scrim, not a button: the keyboard closes the dialog with Escape and its close button.
+          `data-pick-scrim`: a pick's ghost brings the search box's dim this far and hands it over
+          here (usePickReveal), so a pick never shows the page undimmed between the two. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <Box ref={backdropRef} onClick={onClose} sx={{
+      <Box ref={backdropRef} onClick={onClose} data-pick-scrim="" sx={{
         position: 'absolute', inset: 0, bgcolor: 'rgba(0,0,0,0.6)',
         ...(sheet ? {
           '@media (max-width: 599.95px)': {
