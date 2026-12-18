@@ -1952,6 +1952,10 @@ const PICK_MOTION_CASES_ALL = [
 const PICK_MOTION_CASES = PICK_MOTION_CASES_ALL.filter(c => WIDTHS.includes(c.width))
 const PICK_MOTION = flag('pick-motion')
 const PICK_RUNS = Number(opt('runs', '3'))
+// --profile <dir>: a CPU profile of each pick, tap to the morph's end, as <kind>-<width>-<run>.cpuprofile
+// (DevTools' Performance panel opens it). A long frame's own report names only React's scheduler; the
+// profile names the components. Build with `--sourcemap` to read them unminified.
+const PICK_PROFILE = opt('profile', '')
 /** A frame is late past 1.5 of a 60Hz display's: one dropped at least. */
 const LATE_FRAME_MS = 25
 
@@ -1960,6 +1964,8 @@ function watchPickMotion() {
   // Armed by the sweep just before the row's tap, so the tap that opened the box is not the start.
   const m = window.__motion = { armed: false, t0: null, ghost: null, faded: null, vts: [], frames: [], loaf: [] }
   const now = () => (m.t0 == null ? null : performance.now() - m.t0)
+  // The default 250 is spent before the pick on a page this size, and every read after it went unrecorded.
+  performance.setResourceTimingBufferSize?.(5000)
   addEventListener('pointerdown', () => { if (m.armed && m.t0 == null) m.t0 = performance.now() }, true)
   const start = document.startViewTransition?.bind(document)
   if (start) {
@@ -1972,6 +1978,19 @@ function watchPickMotion() {
       return vt
     }
   }
+  // What each render adds after the tap (in --json): a frame lost mid-flight to content arriving shows here.
+  m.adds = []
+  new MutationObserver(records => {
+    if (m.t0 == null) return
+    let n = 0
+    const where = new Set()
+    for (const r of records) for (const a of r.addedNodes) {
+      if (a.nodeType !== 1) continue
+      n += 1 + a.querySelectorAll('*').length
+      where.add(a.closest('[role="dialog"]') ? (a.getAttribute('data-testid') || a.querySelector('h2,h3')?.textContent || a.className?.toString().split(' ')[0] || a.tagName).slice(0, 40) : 'page')
+    }
+    if (n) m.adds.push({ at: now(), n, where: [...where].slice(0, 6) })
+  }).observe(document, { subtree: true, childList: true })
   new MutationObserver(() => {
     const g = document.querySelector('.pick-ghost')
     if (g && m.ghost == null && m.t0 != null) m.ghost = now()
@@ -1984,7 +2003,12 @@ function watchPickMotion() {
   }
   requestAnimationFrame(frame)
   if (PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')) {
-    new PerformanceObserver(l => l.getEntries().forEach(e => m.t0 != null && m.loaf.push({ at: e.startTime - m.t0, d: e.duration })))
+    // With what ran in each (in --json), which is how a long frame is traced to its code.
+    new PerformanceObserver(l => l.getEntries().forEach(e => m.t0 != null && m.loaf.push({
+      at: e.startTime - m.t0, d: e.duration, render: e.renderStart ? e.startTime + e.duration - e.renderStart : null,
+      style: e.styleAndLayoutStart ? e.startTime + e.duration - e.styleAndLayoutStart : null,
+      scripts: e.scripts.map(x => ({ d: x.duration, invoker: x.invoker, fn: x.sourceFunctionName, src: x.sourceURL.split('/').pop(), pos: x.sourceCharPosition, layout: x.forcedStyleAndLayoutDuration })),
+    })))
       .observe({ type: 'long-animation-frame' })
   }
 }
@@ -2023,6 +2047,11 @@ async function runPickMotion(browser, { width, q, kind }) {
       }
       const cdp = CHROME ? await ctx.newCDPSession(page) : null
       if (cdp && cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu })
+      if (cdp && PICK_PROFILE) {
+        await cdp.send('Profiler.enable')
+        await cdp.send('Profiler.setSamplingInterval', { interval: 200 })
+        await cdp.send('Profiler.start')
+      }
       await page.evaluate(() => { window.__motion.armed = true })
       await row[phone ? 'tap' : 'click']()
       // The morph, or the ghost giving up, and a beat after it for the last frames.
@@ -2032,8 +2061,16 @@ async function runPickMotion(browser, { width, q, kind }) {
         return (vt && (vt.finished != null || vt.skipped)) || (m.faded != null && performance.now() - m.t0 > 2000)
       }, null, { timeout: 20_000 }).catch(() => {})
       await page.waitForTimeout(200)
+      if (cdp && PICK_PROFILE) {
+        const { profile } = await cdp.send('Profiler.stop')
+        fs.mkdirSync(PICK_PROFILE, { recursive: true })
+        fs.writeFileSync(`${PICK_PROFILE}/${kind}-${width}-${i + 1}.cpuprofile`, JSON.stringify(profile))
+      }
       if (cdp && cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
-      const m = await page.evaluate(() => window.__motion)
+      // Every response after the tap, by when it ended, since a render mid-flight is often one landing.
+      const m = await page.evaluate(() => ({ ...window.__motion, responses: performance.getEntriesByType('resource')
+        .filter(e => e.responseEnd > window.__motion.t0)
+        .map(e => ({ start: e.startTime - window.__motion.t0, end: e.responseEnd - window.__motion.t0, url: e.name.replace(/^https?:\/\/[^/]+/, '').slice(0, 160) })) }))
       // What the page saw goes into --json too, to read a number the table cannot explain.
       runs.push({ top, ...pickMotionOf(m), seen: m })
     }

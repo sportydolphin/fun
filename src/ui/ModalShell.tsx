@@ -10,7 +10,7 @@ import { pressable } from './interaction'
 import { requestSearchOpen, useSearchOpenable } from '../lib/searchOpen'
 import { chromePx } from './scale'
 import { useHidePageScrollbar, useScrollLock } from './scrollLock'
-import { PICK_MORPH_MS, PickTarget, pickCut } from './pickMorph'
+import { PickTarget, pickCut, usePickReveal } from './pickMorph'
 
 // The modal shell both league sections open their detail views in: a portalled overlay, a centered
 // card on a desktop and, with `sheet`, a bottom sheet on a phone that can be dragged down to close.
@@ -424,7 +424,7 @@ export function AfterShellEnters({ children }: { children: React.ReactNode }) {
  * deferred render that this releases is itself time-sliced: a drag that starts the instant the
  * sheet lands still gets the frame.
  */
-function useEntered(ref: React.RefObject<HTMLElement | null>, morphing = false): boolean {
+function useEntered(ref: React.RefObject<HTMLElement | null>, morphing = false, morphDone = true): boolean {
   const [entered, setEntered] = useState(false)
   useEffect(() => {
     const el = ref.current
@@ -433,18 +433,20 @@ function useEntered(ref: React.RefObject<HTMLElement | null>, morphing = false):
     const anims = el && typeof el.getAnimations === 'function'
       ? el.getAnimations().filter(a => a.playState === 'running')
       : []
-    // A shell a search pick opened has no animation of its own: it arrives in the pick's morph,
-    // which runs on pseudo-elements getAnimations cannot see, so it is waited out by its length.
+    // A shell a search pick opened has no animation of its own: it arrives in the pick's morph, on
+    // pseudo-elements getAnimations cannot see, and usePickReveal says when that has finished. Until
+    // Dec 18, 2026 it was waited out as 400ms from the mount, which the capture before the flight
+    // moved into the flight's last frames.
     if (anims.length === 0 && morphing) {
-      const t = window.setTimeout(finish, PICK_MORPH_MS)
-      return () => { done = true; window.clearTimeout(t) }
+      if (morphDone) finish()
+      return () => { done = true }
     }
     if (anims.length === 0) { finish(); return }
     Promise.all(anims.map(a => a.finished)).then(finish, finish)
     // A backstop for an animation that never reports (a hidden tab does not run them).
     const t = window.setTimeout(finish, 600)
     return () => { done = true; window.clearTimeout(t) }
-  }, [ref, morphing])
+  }, [ref, morphing, morphDone])
   return entered
 }
 
@@ -806,7 +808,8 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
   // Opened by a search pick (src/ui/pickMorph.tsx): read once, at the panel's own mount, so a later
   // render never swaps the animation in and replays the slide under a panel already in place.
   const [fromPick] = useState(pickCut)
-  const entered = useEntered(panelRef, fromPick)
+  const reveal = usePickReveal(pickId, panelRef)
+  const entered = useEntered(panelRef, fromPick, reveal.done)
 
   // Seeded at render, so a panel opened over an already-open dialog is never painted under it for
   // a frame; settled again after commit, once every shell mounted alongside it has registered.
@@ -885,6 +888,9 @@ function SidePanelShell({ eyebrow, label, onClose, actions, footer, openKey, onB
         // panel a search pick opens: the picked row morphs into its header, and a slide under the
         // morph would carry the header away from it (src/ui/pickMorph.tsx).
         animation: fromPick ? 'none' : 'sdPanelIn 220ms cubic-bezier(0.2, 0, 0, 1)',
+        // Out of sight while it settles, before a pick grows into it (usePickReveal). Opacity, not
+        // visibility: focus moves into it as it mounts, and a hidden element cannot take focus.
+        ...(reveal.staged ? { opacity: 0, pointerEvents: 'none' } : {}),
         '@keyframes sdPanelIn': {
           from: { transform: 'translateX(100%)' },
           to: { transform: 'translateX(0)' },
@@ -976,7 +982,8 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
   // Opened by a search pick, as in SidePanelShell: the picked row grows into the sheet, so it does
   // not rise from the bottom as well, which would carry it away from the row.
   const [fromPick] = useState(() => !!pickId && pickCut())
-  const entered = useEntered(cardRef, fromPick)
+  const reveal = usePickReveal(pickId, cardRef)
+  const entered = useEntered(cardRef, fromPick, reveal.done)
   const labelId = useId()
 
   /**
@@ -1046,6 +1053,8 @@ function DialogShell({ eyebrow, label, onClose, maxWidth = 720, zIndex: ownZ = 1
         position: 'fixed', inset: 0, zIndex,
         display: 'flex', justifyContent: 'center',
         alignItems: sheet ? { xs: 'flex-end', sm: 'center' } : 'center',
+        // Out of sight while it settles, before a pick grows into it (usePickReveal), as the panel.
+        ...(reveal.staged ? { opacity: 0, pointerEvents: 'none' } : {}),
         p: sheet ? { xs: 0, sm: 2 } : { xs: 1, sm: 2 },
       }}
     >

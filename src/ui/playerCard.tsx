@@ -1026,7 +1026,9 @@ export function PlayerBand({ bandRef, background, stripe, portrait, name, nameAs
       borderBottom: `2px solid ${stripe}`,
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 2 }, p: { xs: 1.75, sm: 2.25 } }}>
-        {pickId && isValidElement(portrait) ? <PickTarget part="badge" id={pickId}>{portrait}</PickTarget> : portrait}
+        {/* In a box of its own under a pick: the portrait takes no props to mark it by, and a shell
+            names the photo by hand when it grows from a search pick (usePickReveal). */}
+        {pickId && isValidElement(portrait) ? <PickTarget part="badge" id={pickId}><Box sx={{ display: 'flex', flexShrink: 0 }}>{portrait}</Box></PickTarget> : portrait}
         {/* The name's column keeps room for a name and the meta line before the facts beside it take
             any: with five facts held whole at 960px it fell to a column a word wide. */}
         <Box sx={{ flex: '1 1 0', minWidth: facts && facts.length > 0 ? { xs: 0, md: '15rem' } : 0 }}>

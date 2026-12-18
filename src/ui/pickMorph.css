@@ -20,8 +20,8 @@
 }
 /* 400ms: at 280ms, with only the photo and the name moving, a pick read as the panel simply
    appearing (Dec 9, 2026). Material's emphasized-decelerate curve was tried and spent nearly all of
-   the growth in the first 100ms, which read as a snap. PICK_MORPH_MS in pickMorph.tsx is the same
-   number. */
+   the growth in the first 100ms, which read as a snap. Nothing in the scripts repeats the number:
+   a shell waits for the transition's own end (usePickReveal). */
 ::view-transition-group(.pick-morph),
 ::view-transition-group(.pick-card) {
   animation-duration: 400ms;

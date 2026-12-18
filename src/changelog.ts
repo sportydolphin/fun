@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.394.1',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Search: smoother player and game picks',
+        full:  'A player or a game picked from search grows into its sheet or panel more smoothly: the card is laid out before it grows, so its tables and names no longer rearrange during the growth.',
+      },
+    ],
+  },
+  {
     version: '1.394.0',
     date:    '2026-12-17',
     changes: [

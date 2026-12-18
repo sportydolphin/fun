@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type RefObject } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
 /**
  * The order a row table gives up its stat columns when it is wider than its box.
@@ -51,7 +51,16 @@ export function dropSequence(headers: string[], extra: readonly string[] = []): 
  * Each step is a layout effect, so the columns settle before the browser paints.
  */
 export function useFitColumns(scrollerRef: RefObject<HTMLElement | null>, headers: string[], shape: string, extra?: readonly string[]) {
-  const droppable = useMemo(() => dropSequence(headers, extra), [headers, extra])
+  // BY THE NAMES, NOT THE ARRAYS. Callers build `headers` afresh on every render, so keyed on the
+  // array the measuring effect below ran again on each render of the card, and its reads forced a
+  // layout every time. Under a search pick's morph the card's first renders after it mounts fall in
+  // the flight, and those layouts cost the phone frames there (Dec 18, 2026).
+  const headerKey = headers.join('\n')
+  const extraKey = extra?.join('\n') ?? ''
+  const droppable = useMemo(
+    () => dropSequence(headerKey ? headerKey.split('\n') : [], extraKey ? extraKey.split('\n') : []),
+    [headerKey, extraKey],
+  )
   const [drop, setDrop] = useState(0)
   const [showAll, setShowAll] = useState(false)
   const [width, setWidth] = useState(0)
@@ -65,19 +74,36 @@ export function useFitColumns(scrollerRef: RefObject<HTMLElement | null>, header
   // arriving), with nothing in `shape` to say so. That only ever asks for MORE to go, so it bumps a
   // re-check rather than starting over, which would loop: each drop narrows the table again.
   const [grown, setGrown] = useState(0)
+  // THE SIZES THE COLUMNS WERE LAST MEASURED AT, and an observer that reports the same size changes
+  // nothing. Every observer reports once just after it starts, with the size it found. Under a
+  // search pick's morph that report comes after the browser captures the new page, in the first
+  // frames of the flight. When it always set state, every table on a player sheet re-rendered there
+  // (`width` began at 0, so the first report reset the drop and measured it all over again), and the
+  // phone's growth lost about 100ms of frames mid-flight at 4x CPU (`npm run sweep -- --pick-motion`,
+  // Dec 18, 2026).
+  const measured = useRef<{ box: number; table: number } | null>(null)
   useLayoutEffect(() => {
     const el = scrollerRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const box = new ResizeObserver(() => setWidth(el.clientWidth))
+    const box = new ResizeObserver(() => {
+      const w = el.clientWidth
+      if (w !== measured.current?.box) setWidth(w)
+    })
     box.observe(el)
-    const table = new ResizeObserver(() => setGrown(n => n + 1))
+    const table = new ResizeObserver(([entry]) => {
+      const w = entry.borderBoxSize?.[0]?.inlineSize ?? entry.target.getBoundingClientRect().width
+      if (measured.current == null || Math.abs(w - measured.current.table) > 0.5) setGrown(n => n + 1)
+    })
     if (el.firstElementChild) table.observe(el.firstElementChild)
     return () => { box.disconnect(); table.disconnect() }
   }, [scrollerRef])
 
   useLayoutEffect(() => {
     const el = scrollerRef.current
-    if (!el || showAll) return
+    if (!el) return
+    // On every pass, the drop's own included: the table it leaves is the size the observer then reports.
+    measured.current = { box: el.clientWidth, table: el.firstElementChild?.getBoundingClientRect().width ?? 0 }
+    if (showAll) return
     const over = el.scrollWidth - el.clientWidth
     if (over <= 0 || drop >= droppable.length) return
     // MEASURED ONCE, NOT A COLUMN A RENDER. Dropping one column per pass took a phone-width card

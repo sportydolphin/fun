@@ -2,7 +2,7 @@
 // built in. The why is in pickMorph.tsx; this half loads with the search box, its one caller.
 import { addTransitionType, startTransition } from 'react'
 import { prefersReducedMotion } from '../lib/motion'
-import { PANEL_PICK_TYPE, PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart } from './pickMorph'
+import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_TYPE, PICK_WAIT_MS, pickShell, type Ghost, type GhostPart } from './pickMorph'
 
 /** Whether a pick may move at all: the browser can, and the reader has not asked for less motion. */
 export function canMorph(): boolean {
@@ -137,14 +137,17 @@ function capture(row: Element, id: string, card: boolean): Ghost | null {
 }
 
 /**
- * Open a pick with motion: `run` (the navigation) inside a transition typed as a pick, and, given
- * the picked row and the destination's id, a ghost of the row that morphs into the destination.
- * Returns false, having done nothing, where a pick must not move; the caller then opens it as before.
+ * Open a pick with motion: `run` (the navigation) inside a transition, and, given the picked row and
+ * the destination's id, a ghost of the row that morphs into the destination. Returns false, having
+ * done nothing, where a pick must not move; the caller then opens it as before.
+ *
+ * A team's page is built inside a transition typed as a pick, which React animates. A `panel` (a
+ * player or a game, opening over the page) is built in a plain one, and the ghost waits for the
+ * shell to settle and grow from it (pickMorph.tsx, "why a panel or a sheet reveals itself").
  *
  * `handoff` is for a destination that opens in a LATER commit than the navigation: a game, which
- * the section finds from its address in an effect once the navigation lands. There the navigation
- * runs as an ordinary transition, as it did before, and the ghost waits for the destination to open
- * itself through `pickArrive`, which carries the type and the ghost's removal into that commit.
+ * the section finds from its address in an effect once the navigation lands, and names the waiting
+ * ghost for itself through `pickArrive`.
  */
 export function pickTransition(run: () => void, hero?: { row: Element | null; id: string } | null, opts?: { handoff?: boolean; panel?: boolean }): boolean {
   if (!canMorph()) return false
@@ -152,18 +155,22 @@ export function pickTransition(run: () => void, hero?: { row: Element | null; id
   const ghost = hero?.row && set && !pickShell.isMounted(hero.id) ? capture(hero.row, hero.id, !!opts?.panel) : null
   pickShell.picked()
   if (ghost && set) set(ghost)
-  const handoff = !!opts?.handoff
-  if (handoff) pickShell.wait(ghost && set ? { key: ghost.key, set } : null)
-  startTransition(() => {
-    if (!handoff) addTransitionType(opts?.panel ? PANEL_PICK_TYPE : PICK_TYPE)
-    run()
-    // In the transition, so the ghost leaves in the same commit the header arrives in.
-    if (ghost && set && !handoff) set(g => (g?.key === ghost.key ? null : g))
-  })
+  const panel = !!opts?.panel || !!opts?.handoff
+  if (panel) {
+    pickShell.wait(ghost && set && hero ? { key: ghost.key, id: hero.id, set } : null)
+    startTransition(run)
+  } else {
+    startTransition(() => {
+      addTransitionType(PICK_TYPE)
+      run()
+      // In the transition, so the ghost leaves in the same commit the header arrives in.
+      if (ghost && set) set(g => (g?.key === ghost.key ? null : g))
+    })
+  }
   if (ghost && set) {
     // Outside it: the page has not come, so the ghost goes without it.
     window.setTimeout(() => {
-      pickShell.giveUp(ghost.key)
+      if (!pickShell.giveUp(ghost.key)) return
       // Only while it is still up: a ghost already gone landed, and its shell has mounted.
       set(g => {
         if (g?.key !== ghost.key) return g
