@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.395.1',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Search: no blink between the box and the player',
+        full:  'A player or game picked from search no longer blinks on the way in: the page stays dimmed from the search box until the player opens over it.',
+      },
+    ],
+  },
+  {
     version: '1.395.0',
     date:    '2026-12-18',
     changes: [

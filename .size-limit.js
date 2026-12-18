@@ -75,7 +75,10 @@ export default [
   // over in CI (390.14 against main's 389.81): the rise marker and the band and meta parts in
   // pickMorph.tsx, which ModalShell imports, and the band's pick target in playerCard.tsx, which the
   // player chunk a cold /wpbl preloads carries.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '391 kB' },
+  // Raised to 392 kB on Dec 18, 2026 for a pick keeping the box's dim until the sheet takes it
+  // (v1.395.1): 390.91 kB on Windows, 0.09 kB under, with the scrim's hand-off in pickMorph.tsx and
+  // the changelog entry both in the shell.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '392 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -170,7 +173,10 @@ export default [
   // over main: the band and meta parts and the rise marker in pickMorph.tsx, and the ghost's band and
   // meta copies in pickStart.ts, which loads with the search box. About 0.33 kB of it is on the first
   // load (see that budget's note).
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1460 kB' },
+  // Raised to 1461 kB on Dec 18, 2026 for a pick keeping the box's dim until the sheet takes it
+  // (v1.395.1), 267 B over locally: the scrim and its hand-off in pickMorph.tsx and `takeScrim` in
+  // pickStart.ts. First load 390.91 kB of 391.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1461 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

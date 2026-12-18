@@ -124,7 +124,9 @@ export interface GhostPart {
   /** The card's corners, as its source drew them. */
   radius?: string
 }
-export interface Ghost { key: number; id: string; parts: GhostPart[]; fading?: boolean }
+/** The search box's dim, kept on screen by the ghost (`.pick-scrim`) once the box has closed. */
+export interface GhostScrim { background: string; filter: string }
+export interface Ghost { key: number; id: string; parts: GhostPart[]; scrim?: GhostScrim; fading?: boolean }
 
 let setGhostState: React.Dispatch<React.SetStateAction<Ghost | null>> | null = null
 let ghostKey = 0
@@ -257,6 +259,17 @@ function reveal(id: string, ref: React.RefObject<HTMLElement | null>, show: () =
   }
   const parts = ghost.map(el => el.dataset.ghostPart as PickPart)
   ghost.forEach((el, i) => name(el, parts[i]))
+  // THE DIM CARRIES THROUGH. The ghost holds the search box's dim since the box closed (PickGhost);
+  // it pairs here with the sheet's own, so the page under them never shows bright between the two.
+  // Where the shell has none (the desktop panel), the dim fades out as the card grows.
+  const scrim = document.querySelector<HTMLElement>('.pick-scrim:not([data-fading])')
+  const scrimName = `pick-scrim-${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
+  const nameScrim = (el: HTMLElement) => {
+    el.style.setProperty('view-transition-name', scrimName)
+    el.style.setProperty('view-transition-class', 'pick-scrim')
+    named.push(el)
+  }
+  if (scrim) nameScrim(scrim)
   let rising: HTMLElement | null = null
   // Unnamed after, or the next transition anywhere would find the shell still named.
   const unname = () => {
@@ -281,6 +294,14 @@ function reveal(id: string, ref: React.RefObject<HTMLElement | null>, show: () =
         for (const part of parts) {
           const el = part === 'card' ? root : onScreen(root, part)
           if (el) name(el, part)
+        }
+        const dim = scrim ? root.parentElement?.querySelector<HTMLElement>(':scope > [data-pick-scrim]') : null
+        if (dim) {
+          // Already dim, so its own fade-in (a phone sheet's) is skipped: captured partway, the sheet
+          // came up lighter than the box had left the page. Finished rather than removed, which
+          // would restart it.
+          dim.getAnimations?.().forEach(a => a.finish())
+          nameScrim(dim)
         }
         // The sections under the band sit out the flight, so the card that grows is the band on an
         // empty ground, and rise in once it lands: captured mid-fade, a page of tables arrived as a
@@ -331,9 +352,15 @@ export function PickGhost() {
     return () => { if (setGhostState === setGhost) setGhostState = null }
   }, [])
   if (!ghost) return null
+  const fading = ghost.fading ? '' : undefined
   return (
-    <div className="pick-ghost" aria-hidden data-fading={ghost.fading ? '' : undefined}>
-      {ghost.parts.map(p => <GhostPartView key={p.part} part={p} id={ghost.id} />)}
-    </div>
+    <>
+      {/* Its own layer, under the ghost and under the closing box (pickMorph.css), which would
+          otherwise be dimmed as it fades. */}
+      {ghost.scrim && <div className="pick-scrim" aria-hidden data-fading={fading} style={{ background: ghost.scrim.background, backdropFilter: ghost.scrim.filter }} />}
+      <div className="pick-ghost" aria-hidden data-fading={fading}>
+        {ghost.parts.map(p => <GhostPartView key={p.part} part={p} id={ghost.id} />)}
+      </div>
+    </>
   )
 }
