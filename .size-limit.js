@@ -159,7 +159,10 @@ export default [
   // Raised to 1458 kB on Dec 17, 2026 for tracked Leaders cards and Find stats (v1.394.0), 1.55 kB
   // over in CI: the stored fields in the finder engine, the Leaders view tabs and finderStored.ts.
   // First load 389.14 kB of 390.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1458 kB' },
+  // Raised to 1459 kB on Dec 18, 2026 for a search pick laid out before it grows (v1.394.1), 459 B over
+  // in CI: usePickReveal and the transition it starts by hand, in the shell's own pickMorph.tsx, since
+  // every panel and sheet imports it. First load 389.84 kB of 390.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1459 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

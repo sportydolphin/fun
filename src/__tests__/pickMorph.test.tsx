@@ -1,7 +1,7 @@
-import { Suspense, use, useLayoutEffect, useState } from 'react'
+import { Suspense, use, useLayoutEffect, useRef, useState } from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_WAIT_MS, PickGhost, pickArrive, pickCut } from '../ui/pickMorph'
+import { PICK_CARD_WAIT_MS, PICK_FADE_MS, PICK_WAIT_MS, PickGhost, pickArrive, pickCut, usePickReveal } from '../ui/pickMorph'
 import { canMorph, pickTransition } from '../ui/pickStart'
 
 // jsdom has no view transitions. A startViewTransition that throws is how React tells a browser
@@ -25,17 +25,35 @@ function Destination() {
   return <h1>Team page</h1>
 }
 
-let setPage: (p: 'home' | 'team') => void = () => {}
+/** A panel or a sheet as ModalShell opens one for a pick: it settles out of sight, then grows. */
+function Panel({ id }: { id: string }) {
+  use(gate.promise)
+  const ref = useRef<HTMLDivElement>(null)
+  const { staged, done } = usePickReveal(id, ref)
+  return (
+    <div ref={ref} data-panel="" data-staged={staged ? '' : undefined} data-done={done ? '' : undefined}>
+      <div data-pick-part="badge">KW</div><span data-pick-part="name">Kelsie Whitmore</span>
+    </div>
+  )
+}
+
+type Page = 'home' | 'team' | { panel: string }
+let setPage: (p: Page) => void = () => {}
 function Shell() {
-  const [page, set] = useState<'home' | 'team'>('home')
+  const [page, set] = useState<Page>('home')
   useLayoutEffect(() => { setPage = set }, [])
   return (
     <>
       <PickGhost />
-      <Suspense fallback={<p>Loading</p>}>{page === 'home' ? <p>Home</p> : <Destination />}</Suspense>
+      <Suspense fallback={<p>Loading</p>}>
+        {page === 'home' ? <p>Home</p> : page === 'team' ? <Destination /> : <Panel id={page.panel} />}
+      </Suspense>
     </>
   )
 }
+
+/** The frame a shell waits before it reveals itself. */
+const nextFrame = () => act(async () => { await new Promise(r => requestAnimationFrame(r)) })
 
 /** A search row as the palette draws one: an avatar and a title, each marked for the ghost. */
 function row() {
@@ -136,9 +154,13 @@ describe('a search pick', () => {
     await act(async () => { pickTransition(() => {}, { row: row(), id: 'game-/wpbl/games/x' }, { handoff: true, panel: true }) })
     expect(container.querySelector('.pick-ghost')).not.toBeNull()
     let arrived = false
-    await act(async () => { arrived = pickArrive(() => setPage('team'), 'game-123') })
+    await act(async () => { arrived = pickArrive(() => setPage({ panel: 'game-123' }), 'game-123') })
     expect(arrived).toBe(true)
-    expect(container.textContent).toContain('Team page')
+    // Settling out of sight, under the ghost, which it takes once it has.
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-staged')).toBe(true)
+    expect(container.querySelector('.pick-ghost')).not.toBeNull()
+    await nextFrame()
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-staged')).toBe(false)
     expect(container.querySelector('.pick-ghost')).toBeNull()
   })
 
@@ -155,7 +177,7 @@ describe('a search pick', () => {
     box.style.backgroundColor = 'rgb(20, 30, 40)'
     box.innerHTML = '<div class="row" style="background-color: rgba(255, 255, 255, 0.08); border-top-left-radius: 8px"><div data-pick-badge=""><span>KW</span></div><p data-pick-name="">Kelsie Whitmore</p><p>5.25 ERA</p></div>'
     document.body.appendChild(box)
-    await act(async () => { pickTransition(() => setPage('team'), { row: box.querySelector('.row'), id: 'player-1' }, { panel: true }) })
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: box.querySelector('.row'), id: 'player-1' }, { panel: true }) })
     const parts = [...container.querySelectorAll<HTMLElement>('.pick-ghost > div')]
     expect(parts).toHaveLength(3)
     // The card first, so the photo and the name are drawn over it.
@@ -172,6 +194,7 @@ describe('a search pick', () => {
     expect(name.textContent).toBe('Kelsie Whitmore')
     expect(document.documentElement.style.getPropertyValue('--pick-surface')).toBe('rgb(20, 30, 40)')
     await act(async () => { gate.open(); await gate.promise })
+    await nextFrame()
     expect(container.querySelector('.pick-ghost')).toBeNull()
   })
 
@@ -185,7 +208,7 @@ describe('a search pick', () => {
     // jsdom lays nothing out; the card is "on screen" when it has a width.
     const card = dialog.querySelector<HTMLElement>('[data-pick-card]')!
     card.getBoundingClientRect = () => ({ left: 700, top: 40, width: 320, height: 480, right: 1020, bottom: 520, x: 700, y: 40, toJSON: () => ({}) })
-    await act(async () => { pickTransition(() => setPage('team'), { row: dialog.querySelector('.row'), id: 'player-1' }, { panel: true }) })
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: dialog.querySelector('.row'), id: 'player-1' }, { panel: true }) })
     const [ghostCard, badge, name] = [...container.querySelectorAll<HTMLElement>('.pick-ghost > div')]
     expect(ghostCard.style.left).toBe('700px')
     expect(ghostCard.textContent).toContain('2026 PITCHING')
@@ -194,6 +217,7 @@ describe('a search pick', () => {
     // The photo's ring goes with the photo rather than staying behind as an empty frame.
     expect((ghostCard.firstElementChild!.firstElementChild as HTMLElement).style.visibility).toBe('hidden')
     await act(async () => { gate.open(); await gate.promise })
+    await nextFrame()
   })
 
   it('grows a row with no photo (a game) as the card alone', async () => {
@@ -208,13 +232,14 @@ describe('a search pick', () => {
     // Nothing flies, so nothing is left empty in the copy.
     expect(parts[0].textContent).toContain('LA 2 at SF 0')
     expect((parts[0].querySelector('p') as HTMLElement).style.visibility).toBe('')
-    await act(async () => { pickArrive(() => setPage('team'), 'game-123') })
+    await act(async () => { pickArrive(() => setPage({ panel: 'game-123' }), 'game-123') })
+    await nextFrame()
   })
 
   it('lets a shell arrive as usual once its ghost has given up, since nothing will morph into it', async () => {
     vi.useFakeTimers()
     render(<Shell />)
-    await act(async () => { pickTransition(() => setPage('team'), { row: row(), id: 'player-1' }, { panel: true }) })
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: row(), id: 'player-1' }, { panel: true }) })
     expect(pickCut()).toBe(true)
     // A card waits longer than a team's photo and name do.
     await act(async () => { vi.advanceTimersByTime(PICK_WAIT_MS) })
@@ -223,5 +248,65 @@ describe('a search pick', () => {
     expect(pickCut()).toBe(false)
     vi.useRealTimers()
     await act(async () => { gate.open(); await gate.promise })
+  })
+
+  it('grows a panel in a view transition of its own: the ghost named in the old picture, the panel in the new, both unnamed after', async () => {
+    const { container } = render(<Shell />)
+    gate.open()
+    let old: string[] = []
+    let next: string[] = []
+    let types: string[] = []
+    const names = () => [...document.querySelectorAll<HTMLElement>('*')]
+      .filter(el => el.style.getPropertyValue('view-transition-name'))
+      .map(el => `${el.style.getPropertyValue('view-transition-name')} ${el.style.getPropertyValue('view-transition-class')}${el.closest('.pick-ghost') ? ' ghost' : ''}`)
+    let finished!: () => void
+    doc.startViewTransition = ((opts: { update: () => void; types: string[] }) => {
+      types = opts.types
+      old = names()
+      opts.update()
+      next = names()
+      return { finished: new Promise<void>(r => { finished = r }), ready: Promise.resolve() }
+    }) as unknown as Document['startViewTransition']
+    const box = document.createElement('div')
+    box.innerHTML = '<div class="row"><div data-pick-badge=""><span>KW</span></div><p data-pick-name="">Kelsie Whitmore</p></div>'
+    document.body.appendChild(box)
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: box.querySelector('.row'), id: 'player-1' }, { panel: true }) })
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-staged')).toBe(true)
+    await nextFrame()
+    expect(types).toEqual(['search-pick-panel'])
+    expect(old.sort()).toEqual(['pick-badge-player-1 pick-morph ghost', 'pick-card-player-1 pick-card ghost', 'pick-name-player-1 pick-morph ghost'])
+    expect(next.sort()).toEqual(['pick-badge-player-1 pick-morph', 'pick-card-player-1 pick-card', 'pick-name-player-1 pick-morph'])
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-done')).toBe(false)
+    await act(async () => { finished() })
+    expect(names()).toEqual([])
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-done')).toBe(true)
+  })
+
+  it('takes the ghost away without a growth when a panel already open changes player', async () => {
+    const { container } = render(<Shell />)
+    gate.open()
+    await act(async () => { setPage({ panel: 'player-1' }) })
+    const start = vi.fn()
+    doc.startViewTransition = start
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-2' }), { row: row(), id: 'player-2' }, { panel: true }) })
+    await nextFrame()
+    expect(container.querySelector('.pick-ghost')).toBeNull()
+    expect(start).not.toHaveBeenCalled()
+  })
+
+  it('keeps the ghost past its wait once the shell has mounted to take it', async () => {
+    // The timers only, not the frames: the shell's frame must not come while the wait runs out.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const { container } = render(<Shell />)
+    gate.open()
+    await act(async () => { pickTransition(() => setPage({ panel: 'player-1' }), { row: row(), id: 'player-1' }, { panel: true }) })
+    expect(container.querySelector('[data-panel]')?.hasAttribute('data-staged')).toBe(true)
+    await act(async () => { vi.advanceTimersByTime(PICK_CARD_WAIT_MS) })
+    expect(container.querySelector('.pick-ghost')?.hasAttribute('data-fading')).toBe(false)
+    expect(pickCut()).toBe(true)
+    vi.useRealTimers()
+    // Its frame comes, and it takes the ghost.
+    await nextFrame()
+    expect(container.querySelector('.pick-ghost')).toBeNull()
   })
 })
