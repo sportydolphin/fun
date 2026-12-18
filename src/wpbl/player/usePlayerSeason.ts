@@ -12,7 +12,7 @@ import { playerSeasonValue } from '../derive/seasonValue'
 // What the card says about one slice of one season: the totals, the ranks, which role leads and
 // whether there are two, and the caveat under each headline. Everything here is derived from the
 // lines the card holds; PlayerDetail.tsx draws it.
-export function usePlayerSeason({ player, players, teams, games, seasonGames, season, career, scope, batting, pitching, fielding, leagueLines, eraBasis, thisSeason }: {
+export function usePlayerSeason({ player, players, teams, games, seasonGames, season, career, scope, batting, pitching, fielding, leagueLines, eraBasis, thisSeason, holdValue = false }: {
   player: WpblPlayer
   players: WpblPlayer[]
   teams: WpblTeam[]
@@ -27,6 +27,8 @@ export function usePlayerSeason({ player, players, teams, games, seasonGames, se
   leagueLines: { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] } | null
   eraBasis: EraBasis
   thisSeason: <T extends { game_id: string }>(rows: T[]) => T[]
+  /** Hold the wins-added boards until the card's shell has stopped moving (useSeasonValueBoards). */
+  holdValue?: boolean
 }) {
   // Every game played as a batter or fielder, the Stats table's G: a defensive sub's or pinch
   // runner's line is a real game with a real row in the log. Only a pitcher's empty box-score line
@@ -84,7 +86,7 @@ export function usePlayerSeason({ player, players, teams, games, seasonGames, se
   // and drawn after the rest of the card: the play log they need may not be in the session yet.
   const valueOn = scope === 'regular' && !career && season != null
   const seasonBatting = useMemo(() => (leagueLines ? thisSeason(leagueLines.batting) : null), [leagueLines, games, season, career]) // eslint-disable-line react-hooks/exhaustive-deps
-  const valueBoards = useSeasonValueBoards(valueOn ? season : null, games, seasonGames, players, seasonBatting)
+  const valueBoards = useSeasonValueBoards(valueOn ? season : null, games, seasonGames, players, seasonBatting, holdValue)
   const myValue = useMemo(() => (valueBoards ? playerSeasonValue(valueBoards, player.id) : null), [valueBoards, player.id])
 
   // Ranked only on the regular season, and only once the league's lines are in: until then the line
