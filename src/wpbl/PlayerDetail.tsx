@@ -1,12 +1,12 @@
 import { useDark } from '../ui/useDark'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { plateAppearances, fmtRate } from './stats'
 import { scopedLines, regularSeasonLines, inSeason, seasonsPlayed, latestSeason, seasonGames as seasonSlice, seasonThrough, type SeasonScope } from './season'
 import { COUNT_RANK_MIN_FIELD, type WpblStatRank } from './percentiles'
 import { useEraBasis } from './EraBasisContext'
 import { wpblAccent, wpblColor, wpblSecondary, wpblFullName, outsToIp } from './constants'
-import { ModalShell, AfterShellEnters, PlayerPortrait, CopyLinkButton, SegNav, chromePx, hoverOnly, CARD_BORDER } from './ui'
+import { ModalShell, AfterShellEnters, ShellEnteredSignal, PlayerPortrait, CopyLinkButton, SegNav, chromePx, hoverOnly, CARD_BORDER } from './ui'
 import { ExpandButton } from '../ui/ExpandButton'
 import { DetailPageBar } from './DetailPageBar'
 import { PLAYER_PAGE_W } from './layoutWidths'
@@ -291,8 +291,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // (searchAnswers.ts) hand in, so the season's lines are built once and shared. Over the whole
   // schedule, as until Dec 2026, the card and its board each built the same season's lines.
   const playLog = useSeasonPlayLog(career ? null : season)
+  // The card's heaviest work, held until the shell is still (ShellEnteredSignal) and then kept, since
+  // the shell does not move again for a different player: the two tables below, drawn under the
+  // first screen, and the wins-added boards (usePlayerSeason), whose cells hold their place until
+  // they land. Each is a whole season of plays; built on whichever render first found the plays
+  // cached, each was a frame of 350 to 700ms in the middle of a pick's growth on a phone at 4x.
+  const [shellEntered, setShellEntered] = useState(false)
+  const markEntered = useCallback(() => setShellEntered(true), [])
   const splits = useMemo(() => {
-    if (!playLog) return null
+    if (!playLog || !shellEntered) return null
     if (playLog === 'failed') return 'failed' as const
     const mine = scopedLines(thisSeason(plateAppearanceLines(WPBL_LEAGUE, playLog, seasonGames)), games, scope)
     const byId = new Map(players.map(p => [p.id, p]))
@@ -311,17 +318,17 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       batting: playerSplits('batting', mine.filter(l => l.batter_id === player.id), handOf, scopedLines(batting, games, scope)),
       pitching: playerSplits('pitching', mine.filter(l => l.pitcher_id === player.id), handOf, [], catcherOf),
     }
-  }, [playLog, games, seasonGames, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playLog, shellEntered, games, seasonGames, season, career, scope, players, player.id, batting, leagueLines]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Who this hitter drove in and who drove them in, off the same play log as the splits. The
   // league's pairs are built whole because "driven in by" is everyone else's RBI. The log uncut, as
   // the splits hand it over: it is already the one year's, and the same array reads the lines the
   // splits built rather than building them again (derive/situational.ts).
   const rbiPairsMine = useMemo(() => {
-    if (!playLog || playLog === 'failed') return null
+    if (!playLog || playLog === 'failed' || !shellEntered) return null
     const byId = new Map(players.map(p => [p.id, p.name]))
     return rbiPairsOf(rbiPairs(playLog, seasonGames, players, scope), player.id, id => byId.get(id))
-  }, [playLog, seasonGames, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [playLog, shellEntered, seasonGames, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A different player also resets the scroll position (see usePlayerLines for the rest): the next
   // player opens at their name, not
@@ -347,7 +354,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     bt, pt, ft, battingLog, pitchingLog, hasPostseason, hasBatting, hasPitching,
     hasFielding, fieldedPositions, ranks, valueOn, myValue,
     pitcherFirst, battingCameo, pitchingCameo, twoWay, battingMeta, pitchingMeta,
-  } = usePlayerSeason({ player, players, teams, games, seasonGames, season, career, scope, batting, pitching, fielding, leagueLines, eraBasis, thisSeason })
+  } = usePlayerSeason({ player, players, teams, games, seasonGames, season, career, scope, batting, pitching, fielding, leagueLines, eraBasis, thisSeason, holdValue: !shellEntered })
   const ink = useRankInk()
   // The league's lines for the year on screen, for the chart against the league. Never over a career:
   // a career has no league to sit in (see `career`).
@@ -1198,6 +1205,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   )
   const body = (
     <StatCardContext.Provider value={cardEnv}>
+      <ShellEnteredSignal onEntered={markEntered} />
       {/* Two sizings, because the sheet and the dialog are shaped differently, and the same
           arrangement the game card uses for the same reason.
           On a phone the sheet holds a definite height, so this fills it (`flex: 1`) and every

@@ -24,7 +24,7 @@ import { TYPE_SCALE, CARD_BORDER, edge } from '../ui/card'
 import { ClubBadge } from '../ui/ClubBadge'
 export { TYPE_SCALE, MICRO_TEXT, CARD_BORDER, CARD_FILL, CARD_INK, INNER_BORDER, SectionCard } from '../ui/card'
 export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING, INSET_FOCUS_RING } from '../ui/interaction'
-export { ModalShell, usePhoneLayout, AfterShellEnters } from '../ui/ModalShell'
+export { ModalShell, usePhoneLayout, AfterShellEnters, ShellEnteredSignal } from '../ui/ModalShell'
 
 // ─── Name shortening ────────────────────────────────────────────────────────────
 // Every name is MEASURED now: FittedName below, NameText / NameLine (src/ui/NameText.tsx) in a

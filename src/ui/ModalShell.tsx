@@ -416,6 +416,21 @@ export function AfterShellEnters({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * Tell a card that its shell has stopped moving, for work the card does above the shell, where
+ * `useShellEntered` cannot reach: a derivation only content under `AfterShellEnters` reads. Holding
+ * the content back is not enough when the card computes what it shows at its own top level. The
+ * player card's splits, built over the season's whole play log, ran on whichever render first found
+ * the log cached (the search box reads it), and on a phone at 4x that was a frame of 600 to 700ms in
+ * the middle of a pick's growth (Dec 18, 2026). Reported in a layout effect, so where nothing moves
+ * the card has it before its first paint.
+ */
+export function ShellEnteredSignal({ onEntered }: { onEntered: () => void }) {
+  const entered = useShellEntered()
+  useLayoutEffect(() => { if (entered) onEntered() }, [entered, onEntered])
+  return null
+}
+
+/**
  * Watch `ref`'s own entry animation and report when it has finished.
  *
  * Read off the element's running animations rather than a hard-coded duration, so it follows the

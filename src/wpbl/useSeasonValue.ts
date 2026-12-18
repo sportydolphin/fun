@@ -24,6 +24,9 @@ export function useSeasonValueBoards(
   players: WpblPlayer[],
   /** The season's batting lines, already cut: each hitter's times on first, for BsR. */
   batting: WpblBattingLine[] | null,
+  /** Read, but do not build yet: the boards are a whole season's plays, and the player card waits
+   *  for its shell to stop moving before it builds them (ShellEnteredSignal). */
+  hold = false,
 ): SeasonValueBoards<WpblPlayer> | null {
   // Held WITH the season it was read for, so a year picked from the menu never cuts last year's
   // plays to nothing.
@@ -41,8 +44,8 @@ export function useSeasonValueBoards(
   }, [season])
   const raw = read && read.season === season ? read.plays : null
   return useMemo(
-    () => (raw && batting && season != null && players.length > 0 && schedule.length > 0
+    () => (raw && batting && !hold && season != null && players.length > 0 && schedule.length > 0
       ? seasonValueBoards(inSeason(raw, schedule, season), games, players, batting)
       : null),
-    [raw, batting, season, schedule, games, players])
+    [raw, batting, hold, season, schedule, games, players])
 }

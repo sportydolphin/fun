@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.394.2',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Search: no more stalls picking a player on a phone',
+        full:  'A player picked from search no longer stalls partway through growing into its card on a phone. The splits, Drove in and the WPA and BsR figures are worked out once the card has landed.',
+      },
+    ],
+  },
+  {
     version: '1.394.1',
     date:    '2026-12-18',
     changes: [
