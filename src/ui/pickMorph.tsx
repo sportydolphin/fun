@@ -5,6 +5,9 @@
 // thing rather than swapping screens. A player or a game, which opens over the page (the desktop
 // panel, the phone sheet), goes further: the card it came from grows into that panel or sheet
 // (`card`), the desktop preview card or the phone row, with the photo and the name flying on top.
+// A player goes further still: the preview's color strip grows into the band (`band`), the line
+// under the name moves to the band's (`meta`), and the card's sections rise in one after another
+// once the growth lands (`data-pick-rise`), so the whole page arrives rather than fading in.
 // React's <ViewTransition> moves a team pick; a player or a game starts its own (`usePickReveal`).
 // This module is the part React cannot do: the row is gone before the page exists.
 //
@@ -67,15 +70,19 @@ export const PICK_FADE_MS = 120
 const MORPH = { [PICK_TYPE]: 'pick-morph', [PANEL_PICK_TYPE]: 'pick-morph', default: 'none' }
 /** The card's own class: it grows rather than flies, so it fades through rather than crossfading. */
 const CARD = { [PANEL_PICK_TYPE]: 'pick-card', default: 'none' }
-/** The same classes, for the transition a shell starts by hand (`usePickReveal`). */
-const classFor = (part: PickPart) => (part === 'card' ? 'pick-card' : 'pick-morph')
+/** The same classes, for the transition a shell starts by hand (`usePickReveal`). The band grows
+ *  like the card; the meta line is different words on each side, so it moves without stretching. */
+const classFor = (part: PickPart) => (part === 'card' ? 'pick-card' : part === 'band' ? 'pick-band' : part === 'meta' ? 'pick-text' : 'pick-morph')
+/** Parts that are a surface rather than a run of text: drawn as a box, not a flex line. */
+const isSurface = (part: PickPart) => part === 'card' || part === 'band'
 const PAGE = { [PICK_TYPE]: 'pick-page', default: 'none' }
 
 /** A view-transition-name is a CSS ident, and an id is whatever the section keys on. */
 const nameFor = (part: PickPart, id: string) => `pick-${part}-${id.replace(/[^a-zA-Z0-9_-]/g, '_')}`
 
-/** `card` is the whole surface (a panel, a sheet); `badge` and `name` ride above it. */
-export type PickPart = 'card' | 'badge' | 'name'
+/** `card` is the whole surface (a panel, a sheet); `band` is the colored header inside it, and
+ *  `badge`, `name` and `meta` (the line under the name) ride above both. */
+export type PickPart = 'card' | 'band' | 'badge' | 'name' | 'meta'
 
 // Which destinations are on the page now, by id. A ghost for one that is already mounted (picking
 // the team whose page is open, or kept in a pager pane) would put two elements under one name.
@@ -95,10 +102,11 @@ export function PickTarget({ part, id, children }: { part: PickPart; id: string;
   // Keyed by id: a team page that switches teams in place must mount a new header, or the pick from
   // one team's page to another's has nothing arriving to pair with. Not the card, which is the whole
   // panel: a key would remount it, scroll and focus with it, on every swap down a list. A pick opens
-  // a panel that was not there, so the card always arrives anyway.
+  // a panel that was not there, so the card always arrives anyway. Nor the band, for the same reason:
+  // it is the sheet's drag surface, and a remount mid-swap drops a drag in progress.
   // `data-pick-part` is how a shell finds its photo and name to name them by hand (usePickReveal).
   return (
-    <ViewTransition key={part === 'card' ? undefined : id} name={nameFor(part, id)} share={part === 'card' ? CARD : MORPH} enter="none" exit="none" update="none" default="none">
+    <ViewTransition key={isSurface(part) ? undefined : id} name={nameFor(part, id)} share={part === 'card' ? CARD : MORPH} enter="none" exit="none" update="none" default="none">
       {cloneElement(children, { 'data-pick-part': part } as Record<string, string>)}
     </ViewTransition>
   )
@@ -188,6 +196,23 @@ export function pickArrive(run: () => void, id: string): boolean {
  * A shell that stays mounted while its pick changes (the desktop panel moving down a list) does not
  * grow again: the ghost simply goes, as it did before this hook.
  */
+/** Of a shell's elements marked as `part`, the one on screen: a two-way player's sheet draws the band
+ *  in each role's pane, and the pane not shown sits beside the sheet. The first, where nothing has a
+ *  box to tell them apart. */
+function onScreen(root: HTMLElement, part: PickPart): HTMLElement | null {
+  const all = [...root.querySelectorAll<HTMLElement>(`[data-pick-part="${part}"]`)]
+  const box = root.getBoundingClientRect()
+  return all.find(el => {
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.right > box.left && r.left < box.right
+  }) ?? all[0] ?? null
+}
+
+/** How long the sections take to rise in after the growth, the last one's delay included
+ *  (`[data-pick-grow="enter"]` in pickMorph.css), before the marker comes off. Off, a section mounted
+ *  later (the other role's pane, on its first swipe) does not rise in on its own. */
+export const PICK_RISE_MS = 700
+
 export function usePickReveal(pickId: string | undefined, ref: React.RefObject<HTMLElement | null>): { staged: boolean; done: boolean } {
   const [staged, setStaged] = useState(() => !!pickId && waiting?.id === pickId)
   const [done, setDone] = useState(!staged)
@@ -232,6 +257,7 @@ function reveal(id: string, ref: React.RefObject<HTMLElement | null>, show: () =
   }
   const parts = ghost.map(el => el.dataset.ghostPart as PickPart)
   ghost.forEach((el, i) => name(el, parts[i]))
+  let rising: HTMLElement | null = null
   // Unnamed after, or the next transition anywhere would find the shell still named.
   const unname = () => {
     for (const el of named) { el.style.removeProperty('view-transition-name'); el.style.removeProperty('view-transition-class') }
@@ -251,14 +277,29 @@ function reveal(id: string, ref: React.RefObject<HTMLElement | null>, show: () =
         swap()
         // Only the parts the ghost has: a named part with nothing to pair with would fade in on its own.
         const root = ref.current
+        if (!root) return
         for (const part of parts) {
-          const el = part === 'card' ? root : root?.querySelector<HTMLElement>(`[data-pick-part="${part}"]`)
+          const el = part === 'card' ? root : onScreen(root, part)
           if (el) name(el, part)
         }
+        // The sections under the band sit out the flight, so the card that grows is the band on an
+        // empty ground, and rise in once it lands: captured mid-fade, a page of tables arrived as a
+        // gray blur. Set on the element rather than rendered: it lives for one flight, and a render
+        // to clear it would cost a frame on the phone the growth is already busiest on.
+        rising = root
+        root.setAttribute('data-pick-grow', 'flight')
       },
       types: [PANEL_PICK_TYPE],
     })
-    vt.finished.finally(() => { unname(); finish() })
+    vt.finished.finally(() => {
+      unname()
+      if (rising) {
+        const el = rising
+        el.setAttribute('data-pick-grow', 'enter')
+        window.setTimeout(() => { if (el.getAttribute('data-pick-grow') === 'enter') el.removeAttribute('data-pick-grow') }, PICK_RISE_MS)
+      }
+      finish()
+    })
   } catch {
     // A browser whose view transitions take only a callback (Chrome before 125) throws on the
     // options, as React's own call does there: the shell appears with no growth.
@@ -275,7 +316,7 @@ function GhostPartView({ part, id }: { part: GhostPart; id: string }) {
   const card = part.part === 'card'
   return (
     <ViewTransition name={nameFor(part.part, id)} share={card ? CARD : MORPH} enter="none" exit="none" update="none" default="none">
-      <div ref={ref} data-ghost-part={part.part} style={card
+      <div ref={ref} data-ghost-part={part.part} style={isSurface(part.part)
         ? { position: 'fixed', left, top, width, height, overflow: 'hidden', borderRadius: part.radius, background: part.surface }
         : { position: 'fixed', left, top, width, height, display: 'flex', alignItems: 'center' }} />
     </ViewTransition>

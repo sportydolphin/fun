@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.395.0',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Search: a picked player opens as one motion',
+        full:  "A player picked from search now opens as one motion: the card's team color grows into the player's band, the line under the name moves with it, and the stats come in one block after another once it lands.",
+      },
+    ],
+  },
+  {
     version: '1.394.2',
     date:    '2026-12-18',
     changes: [

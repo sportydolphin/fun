@@ -23,7 +23,9 @@
    the growth in the first 100ms, which read as a snap. Nothing in the scripts repeats the number:
    a shell waits for the transition's own end (usePickReveal). */
 ::view-transition-group(.pick-morph),
-::view-transition-group(.pick-card) {
+::view-transition-group(.pick-card),
+::view-transition-group(.pick-band),
+::view-transition-group(.pick-text) {
   animation-duration: 400ms;
   animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
@@ -64,6 +66,79 @@
 @keyframes pick-card-in {
   from { opacity: 0; }
 }
+/* THE BAND GROWS FROM THE PREVIEW'S COLOR STRIP. The strip is one color, so it stretches to the
+   band's box with nothing to distort, and stays solid under the band, which unrolls over it at its
+   own size, pinned top left, so its lines are never scaled. Fading the strip as well let the card
+   show through the middle of the flight. */
+::view-transition-image-pair(.pick-band) {
+  overflow: clip;
+}
+::view-transition-old(.pick-band) {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  animation: none;
+}
+::view-transition-new(.pick-band) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+  /* A beat late, so the first frames are the strip's color alone: at once, the band's right edge
+     (a Two-way chip) showed cut off by a box still the strip's width. */
+  animation: pick-card-in 220ms 80ms ease-out both;
+}
+
+/* THE LINE UNDER THE NAME says different things on each side ("Pitcher · Boston", "#21 · Pitcher ·
+   Throws R"), so it moves at its own size rather than stretching one into the other, the old words
+   gone before the new ones come so the two never print over each other. */
+::view-transition-old(.pick-text),
+::view-transition-new(.pick-text) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left center;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.pick-text) {
+  animation: pick-card-out 150ms ease-out both;
+}
+::view-transition-new(.pick-text) {
+  animation: pick-card-in 220ms 160ms ease-out both;
+}
+
+/* THE SECTIONS RISE IN ONCE THE CARD HAS GROWN. Held out of the flight (`flight`, set by
+   usePickReveal's transition), so what grows is the band on an empty card, then each block of the
+   first screen comes up in turn (`enter`). Opacity and a short lift only, never a size: the tables
+   fit their columns to the width, and a block that changed size mid-rise would refit in the
+   animation. PICK_RISE_MS in pickMorph.tsx outlasts the last delay plus the rise. */
+[data-pick-grow="flight"] [data-pick-rise] > * {
+  opacity: 0;
+}
+[data-pick-grow="enter"] [data-pick-rise] > * {
+  animation: pick-rise 300ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+[data-pick-grow="enter"] [data-pick-rise] > :nth-child(2) { animation-delay: 50ms; }
+[data-pick-grow="enter"] [data-pick-rise] > :nth-child(3) { animation-delay: 100ms; }
+[data-pick-grow="enter"] [data-pick-rise] > :nth-child(4) { animation-delay: 150ms; }
+[data-pick-grow="enter"] [data-pick-rise] > :nth-child(5) { animation-delay: 200ms; }
+[data-pick-grow="enter"] [data-pick-rise] > :nth-child(n + 6) { animation-delay: 250ms; }
+@keyframes pick-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+/* A PHONE'S SHEET IS ITSELF A THING THAT COMES UP FROM THE BOTTOM, so a lift inside it read as a
+   second motion from a second place after the row had grown into it (Dec 18, 2026): there the
+   blocks only fade in. The desktop panel keeps the lift, at the panel's own width. */
+@media (max-width: 599.95px) {
+  [data-pick-grow="enter"] [data-pick-rise] > * {
+    animation-name: pick-fade;
+  }
+}
+@keyframes pick-fade {
+  from { opacity: 0; }
+}
+
 ::view-transition-group(.pick-page),
 ::view-transition-old(.pick-page),
 ::view-transition-new(.pick-page) {
@@ -76,12 +151,20 @@
   ::view-transition-image-pair(*) {
     animation: none !important;
   }
+  [data-pick-grow] [data-pick-rise] > * {
+    animation: none !important;
+    opacity: 1 !important;
+  }
 }
 [data-reduce-motion="1"]::view-transition-group(*),
 [data-reduce-motion="1"]::view-transition-old(*),
 [data-reduce-motion="1"]::view-transition-new(*),
 [data-reduce-motion="1"]::view-transition-image-pair(*) {
   animation: none !important;
+}
+[data-reduce-motion="1"] [data-pick-grow] [data-pick-rise] > * {
+  animation: none !important;
+  opacity: 1 !important;
 }
 /* The ghost of a picked row, above the closing box. It fades on its own when its page is slow. */
 .pick-ghost {

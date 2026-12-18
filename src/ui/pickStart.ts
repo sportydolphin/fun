@@ -25,6 +25,9 @@ function copyOf(el: HTMLElement): HTMLElement {
     }
     dst.removeAttribute('id')
     if (dst instanceof HTMLImageElement) dst.removeAttribute('loading')
+    // The box's match highlight belongs to the box: carried along, it tinted the name all the way
+    // into the band, where the name it lands on has none.
+    if (dst.tagName === 'MARK') { dst.style.background = 'none'; dst.style.color = 'inherit' }
   })
   copy.style.margin = '0'
   copy.style.whiteSpace = 'nowrap'
@@ -78,7 +81,7 @@ function copyCard(el: HTMLElement, flying: Element[]): HTMLElement {
     const cs = getComputedStyle(src)
     const dst = to[i]
     for (const p of BOX_PROPS) dst.style.setProperty(p, cs.getPropertyValue(p))
-    for (const a of ['id', 'data-pick-badge', 'data-pick-name', 'data-pick-card', 'role', 'aria-selected']) dst.removeAttribute(a)
+    for (const a of ['id', 'data-pick-badge', 'data-pick-name', 'data-pick-band', 'data-pick-meta', 'data-pick-card', 'role', 'aria-selected']) dst.removeAttribute(a)
     if (dst instanceof HTMLImageElement) dst.removeAttribute('loading')
     if (own.includes(src)) dst.style.visibility = 'hidden'
   })
@@ -123,6 +126,29 @@ function capture(row: Element, id: string, card: boolean): Ghost | null {
   const parts: GhostPart[] = flying.map(e => e === badge
     ? { part: 'badge' as const, node: copyOf(e), rect: rectOf(e.getBoundingClientRect()) }
     : { part: 'name' as const, node: copyOf(e), rect: rectOf(textRect(e)) })
+  // A person's card has a band and a line under the name to land on; a game's has neither, and a
+  // part with nothing to pair with fades out where it stood. Only a card pick: a team's page has no
+  // band, and its photo and name fly in React's own transition, which names no other part.
+  if (card && badge) {
+    // The desktop card's color strip, a box of its own color: grown into the band, its copy is
+    // only the color, which the ghost draws as its ground. The phone row has none.
+    const band = from.querySelector<HTMLElement>('[data-pick-band]')
+    if (band && band.getBoundingClientRect().width > 0) {
+      const cs = getComputedStyle(from)
+      parts.push({
+        part: 'band', node: document.createElement('div'), rect: rectOf(band.getBoundingClientRect()),
+        surface: getComputedStyle(band).backgroundColor,
+        // The card's top corners: drawn over the card, a square strip would stick out of them.
+        radius: `${cs.borderTopLeftRadius} ${cs.borderTopRightRadius} 0 0`,
+      })
+      flying.push(band)
+    }
+    const meta = from.querySelector<HTMLElement>('[data-pick-meta]') ?? row.querySelector<HTMLElement>('[data-pick-meta]')
+    if (meta && meta.textContent?.trim()) {
+      parts.push({ part: 'meta', node: copyOf(meta), rect: rectOf(meta.getBoundingClientRect()) })
+      flying.push(meta)
+    }
+  }
   // First, so the photo and the name are drawn over it in the flight as well as before it.
   if (card) {
     const surface = surfaceOf(from)
@@ -133,8 +159,13 @@ function capture(row: Element, id: string, card: boolean): Ghost | null {
       surface, radius: getComputedStyle(from).borderTopLeftRadius,
     })
   }
+  // In paint order, the order the band draws them in: a view transition stacks its groups by where
+  // each was in the document, so a band after the photo would cover it in the old picture.
+  parts.sort((x, y) => PAINT_ORDER.indexOf(x.part) - PAINT_ORDER.indexOf(y.part))
   return { key: pickShell.nextKey(), id, parts }
 }
+
+const PAINT_ORDER = ['card', 'band', 'badge', 'name', 'meta'] as const
 
 /**
  * Open a pick with motion: `run` (the navigation) inside a transition, and, given the picked row and

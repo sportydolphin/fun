@@ -2429,7 +2429,7 @@ export default function CommandPalette({ open, onClose, section, results: result
                           {item.spark && <Sparkline values={item.spark} />}
                         </p>
                       )}
-                      {item.subtitle && <p className="cmdk-sub">{item.subtitle}</p>}
+                      {item.subtitle && <p className="cmdk-sub" data-pick-meta="">{item.subtitle}</p>}
                     </div>
                     {/* Out of the tab order and hidden from the reader, like the row's own focus: the
                         list is one combobox, and a button inside an option is a control axe and screen
