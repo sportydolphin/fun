@@ -40,12 +40,12 @@ export interface PitcherTempo {
 
 const occupied = (p: TempoPlay) => !!(p.first_base?.trim() || p.second_base?.trim() || p.third_base?.trim())
 
-/** Every pitcher's timed gaps, by pitcher id, or by `keyOf` (a team's rows key each gap by the team
- *  on the mound, while the gap itself still needs one pitcher on both ends). Hand it one slice's
- *  pitches (cut and scoped). */
-export function pitcherTempo<P extends TempoPitch>(
-  pitches: readonly P[], plays: readonly TempoPlay[], keyOf: (p: P) => string | null = p => p.pitcherId,
-): Map<string, PitcherTempo> {
+/** One timed gap: the pitch that ended it, its length in seconds, and whether anyone was on. */
+export interface TempoGap<P> { pitch: P; gap: number; on: boolean }
+
+/** Every timed gap in one slice's pitches (cut and scoped), each kept with the pitch that ended it:
+ *  Bests ranks single gaps, the season columns take medians of them (`pitcherTempo`). */
+export function tempoGaps<P extends TempoPitch>(pitches: readonly P[], plays: readonly TempoPlay[]): TempoGap<P>[] {
   const runners = new Map<string, boolean>()
   for (const p of plays) runners.set(`${p.game_id}|${p.sequence}`, occupied(p))
   const byGame = new Map<string, { p: P; t: number }[]>()
@@ -56,7 +56,7 @@ export function pitcherTempo<P extends TempoPitch>(
     list.push({ p, t })
     byGame.set(p.game_id, list)
   }
-  const out = new Map<string, PitcherTempo>()
+  const out: TempoGap<P>[] = []
   for (const list of byGame.values()) {
     list.sort((a, b) => a.t - b.t)
     for (let i = 1; i < list.length; i++) {
@@ -70,12 +70,25 @@ export function pitcherTempo<P extends TempoPitch>(
       if (on === undefined) continue
       const gap = (list[i].t - list[i - 1].t) / 1000
       if (gap <= 0 || gap > TEMPO_MAX_GAP_S) continue
-      const key = keyOf(cur)
-      if (!key) continue
-      const rec = out.get(key) ?? { empty: [], on: [] }
-      ;(on ? rec.on : rec.empty).push(gap)
-      out.set(key, rec)
+      out.push({ pitch: cur, gap, on })
     }
+  }
+  return out
+}
+
+/** Every pitcher's timed gaps, by pitcher id, or by `keyOf` (a team's rows key each gap by the team
+ *  on the mound, while the gap itself still needs one pitcher on both ends). Hand it one slice's
+ *  pitches (cut and scoped). */
+export function pitcherTempo<P extends TempoPitch>(
+  pitches: readonly P[], plays: readonly TempoPlay[], keyOf: (p: P) => string | null = p => p.pitcherId,
+): Map<string, PitcherTempo> {
+  const out = new Map<string, PitcherTempo>()
+  for (const { pitch, gap, on } of tempoGaps(pitches, plays)) {
+    const key = keyOf(pitch)
+    if (!key) continue
+    const rec = out.get(key) ?? { empty: [], on: [] }
+    ;(on ? rec.on : rec.empty).push(gap)
+    out.set(key, rec)
   }
   return out
 }

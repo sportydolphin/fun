@@ -43,6 +43,9 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'exit', role: 'hitting', label: 'Exit velocity', better: 'high', places: 1, unit: 'balls in play' },
   { key: 'hardHit', role: 'hitting', label: 'Hard-hit%', better: 'high', places: 1, percent: true, unit: 'balls in play' },
   { key: 'xwoba', role: 'hitting', label: 'xwOBA', better: 'high', places: 3, unit: 'balls in play' },
+  // wOBA less xwOBA, both from the same plate appearances (`xRates`): what a hitter got beyond what
+  // the contact earned. The Tracked board's "Above expected" list until Dec 2026, a column since.
+  { key: 'wobaGap', role: 'hitting', label: 'wOBA − xwOBA', better: 'high', places: 3, unit: 'balls in play', signed: true },
   { key: 'chase', role: 'hitting', label: 'Chase%', better: 'low', places: 1, percent: true, unit: 'pitches out of the zone' },
   { key: 'zoneContact', role: 'hitting', label: 'Z-Contact%', better: 'high', places: 1, percent: true, unit: 'swings in the zone' },
   // A max is one ball, so it needs no sample of its own; it ranks on the average's gate so a
@@ -68,6 +71,7 @@ export const TRACKED_STATS: readonly TrackedStatDef[] = [
   { key: 'fbVelo', role: 'pitching', label: 'Fastball velocity', better: 'high', places: 1, unit: 'fastballs' },
   { key: 'spin', role: 'pitching', label: 'Spin', better: 'high', places: 0, unit: 'pitches' },
   { key: 'xwoba', role: 'pitching', label: 'xwOBA against', better: 'low', places: 3, unit: 'balls in play' },
+  { key: 'wobaGap', role: 'pitching', label: 'wOBA − xwOBA against', better: 'low', places: 3, unit: 'balls in play', signed: true },
   { key: 'zone', role: 'pitching', label: 'Zone%', better: 'high', places: 1, percent: true, unit: 'located pitches' },
   { key: 'chase', role: 'pitching', label: 'Chase%', better: 'high', places: 1, percent: true, unit: 'pitches out of the zone' },
   { key: 'xWhiff', role: 'pitching', label: 'xWhiff%', better: 'high', places: 1, percent: true, unit: 'graded pitches' },

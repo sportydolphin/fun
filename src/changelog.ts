@@ -26,6 +26,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.396.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'WPBL: pitch and batted-ball records on Bests',
+        full:  'Bests has a Pitch grain on Pitching and a Batted ball grain on Hitting, beside Game: the fastest and quickest pitches, the hardest-hit and longest balls, and the highest-xBA outs and lowest-xBA hits. They were on the Tracked board, which is retired; an old link to it opens the Players board\'s Tracked view.',
+      },
+      {
+        short: 'WPBL: wOBA − xwOBA',
+        full:  'The Tracked view, Leaders and Find have wOBA − xwOBA, for hitters and against pitchers: how far a season\'s results ran ahead of or behind its contact.',
+      },
+      {
+        short: 'WPBL: pitch types on Pitch by pitch',
+        full:  'The league\'s pitch-type table, with each pitch\'s stuff grade, is on Pitch by pitch\'s Pitching side.',
+      },
+    ],
+  },
+  {
     version: '1.395.3',
     date:    '2026-12-18',
     changes: [

@@ -15,6 +15,7 @@ import {
 import { OVR_COLS, type Col } from '../statColumns'
 import { LeadersBoard, LeadersBoardSkeleton, type LeaderView } from '../LeadersBoard'
 import type { Side, BallSide, Source } from './axes'
+import type { BestsGrain } from '../derive/bestsTracked'
 import { FLD_COLS, FLD_RANGE_COL } from './columns'
 import { fullBleedSx } from './layout'
 import { SubViewFallback } from './Skeleton'
@@ -23,7 +24,6 @@ import { SubViewFallback } from './Skeleton'
 // Pitching are what the tab opens on; Tracking (the TrackMan boards) is a separate sub-tab with
 // its own layout, not reachable without a deliberate tap. The draft-value model lives on
 // /wpbl/league: it is one analysis of the draft class, not a season stat.
-const WpblTrackingView = lazy(() => import('../TrackingView'))
 const WpblPitchView = lazy(() => import('../PitchView'))
 const WpblRunValueView = lazy(() => import('../RunValueView'))
 const WpblBestsView = lazy(() => import('../BestsView'))
@@ -114,7 +114,7 @@ export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons,
 /** Every board past the season tables and Leaders: Bests, Find and the Analysis boards, each behind its
  *  own chunk. */
 export function BoardPane({ source, side, boardSide, findSide, teams, players, lines, fielding, linesIn, games,
-  scope, findQuery, setFindQuery, onFindSide, findScopes, trackedOffered, charts, chartFilters, onOpenPlayer, onOpenGame, onOpenTeam }: {
+  scope, findQuery, setFindQuery, onFindSide, findScopes, trackedOffered, bestsGrain, onBestsGrain, charts, chartFilters, onOpenPlayer, onOpenGame, onOpenTeam }: {
   source: Source
   side: Side
   boardSide: BallSide
@@ -132,17 +132,16 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
   /** The phone's year and games slice, which Find offers under "+ Add" rather than in a sheet. */
   findScopes?: FinderScope[]
   trackedOffered: boolean
+  /** Bests' grain, held by StatsView so the address can carry it. */
+  bestsGrain: BestsGrain
+  onBestsGrain: (g: BestsGrain) => void
   charts: ChartInputs | null
   chartFilters: ChartFilters
   onOpenPlayer: (p: WpblPlayer) => void
   onOpenGame?: (g: WpblGame) => void
   onOpenTeam?: (t: WpblTeam) => void
 }) {
-  return source === 'tracked' ? (
-    <Suspense fallback={<SubViewFallback />}>
-      <WpblTrackingView side={boardSide} games={games} scope={scope} onOpenPlayer={onOpenPlayer} />
-    </Suspense>
-  ) : (!linesIn && (source === 'bests' || source === 'find' || source === 'draft' || source === 'runs'))
+  return (!linesIn && (source === 'bests' || source === 'find' || source === 'draft' || source === 'runs'))
     || (source === 'find' && side === 'fielding' && fielding == null) ? (
     // Bests, Find, Draft and Run value read the box-score lines, which a tab opened on a board
     // the stored seasons answer has not read yet; Find on Fielding the fielding lines too.
@@ -155,7 +154,7 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
     <Box sx={fullBleedSx}>
       <Suspense fallback={<SubViewFallback />}>
         <WpblBestsView side={boardSide} players={players} batting={lines.batting}
-          pitching={lines.pitching} games={games} scope={scope}
+          pitching={lines.pitching} games={games} scope={scope} grain={bestsGrain} onGrain={onBestsGrain}
           onOpenPlayer={onOpenPlayer} onOpenGame={onOpenGame} />
       </Suspense>
     </Box>

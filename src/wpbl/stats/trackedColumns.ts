@@ -18,7 +18,7 @@ const count = (v: number | null) => (v == null ? '—' : String(v))
 // draws these. Each column's direction is axes.ts's TRACKED_SORTS, which links need on first load.
 export type TrackedOn = { tracked?: ReadonlyMap<string, TrackedStat> | null }
 export type TrackedSide = 'hitting' | 'pitching' | 'fielding'
-type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'pct' | 'whole' | 'secs' | 'tenths' | 'count' }
+type TrackedSpec = { key: string; stored: string; label: string; kind: 'speed' | 'rate' | 'gap' | 'pct' | 'whole' | 'secs' | 'tenths' | 'count' }
 const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
   hitting: [
     { key: 'bip', stored: 'exit', label: 'BIP', kind: 'count' },
@@ -28,6 +28,7 @@ const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
     { key: 'xba', stored: 'xba', label: 'xBA', kind: 'rate' },
     { key: 'xslg', stored: 'xslg', label: 'xSLG', kind: 'rate' },
     { key: 'xwoba', stored: 'xwoba', label: 'xwOBA', kind: 'rate' },
+    { key: 'wobaGap', stored: 'wobaGap', label: 'wOBA Diff', kind: 'gap' },
     { key: 'chasePct', stored: 'chase', label: 'Chase%', kind: 'pct' },
     { key: 'zContactPct', stored: 'zoneContact', label: 'Z-Contact%', kind: 'pct' },
   ],
@@ -42,6 +43,7 @@ const TRACKED_SPECS: Record<TrackedSide, readonly TrackedSpec[]> = {
     { key: 'xba', stored: 'xba', label: 'xBA', kind: 'rate' },
     { key: 'xslg', stored: 'xslg', label: 'xSLG', kind: 'rate' },
     { key: 'xwoba', stored: 'xwoba', label: 'xwOBA', kind: 'rate' },
+    { key: 'wobaGap', stored: 'wobaGap', label: 'wOBA Diff', kind: 'gap' },
     { key: 'tempo', stored: 'tempo', label: 'Tempo', kind: 'tenths' },
     { key: 'tempoOn', stored: 'tempoOn', label: 'Tempo On', kind: 'tenths' },
   ],
@@ -81,6 +83,8 @@ export function trackedColumns<T extends object>(side: TrackedSide, units: UnitS
       if (c.kind === 'whole') return String(Math.round(v))
       if (c.kind === 'secs') return v.toFixed(2)
       if (c.kind === 'tenths') return v.toFixed(1)
+      // A gap, signed as a box score prints one: "+.087", "−.042" (a minus sign, not a hyphen).
+      if (c.kind === 'gap') return `${v >= 0 ? '+' : '−'}${fmtRate(Math.abs(v))}`
       return fmtRate(v)
     }
     const col: Col<T> = { key: c.key, label: c.label, value, display, rate: true, lowerBetter: TRACKED_SORTS[side][c.key], league: false }

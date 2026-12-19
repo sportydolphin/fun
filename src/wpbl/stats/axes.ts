@@ -37,7 +37,7 @@ export type Side = 'overall' | 'hitting' | 'pitching' | 'fielding'
 /** The side every board other than the season tables speaks. */
 export type BallSide = 'hitting' | 'pitching'
 export type Totals = WpblBattingTotals | WpblPitchingTotals | WpblFieldingTotals | WpblValueTotals
-export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'tracked' | 'pitches' | 'runs' | 'draft' | 'charts' | 'umpires'
+export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'pitches' | 'runs' | 'draft' | 'charts' | 'umpires'
 
 export type Mode = 'players' | 'teams'
 
@@ -45,9 +45,10 @@ export type Mode = 'players' | 'teams'
 // ?view=tracking URL asks for 'tracking'. Resolved onto the axes above.
 export type Group = 'hitting' | 'pitching' | 'tracking' | 'pitches' | 'runs' | 'findings'
 
-// A tracking link names no side, so it lands on whichever one the reader already had open.
+// A tracking link names no side, so it lands on whichever one the reader already had open. It opened
+// the Tracked board until Dec 2026 and opens the Players board's Tracked view now (StatsView).
 export function axesOf(g: Group): { side?: Side; source: Source } {
-  if (g === 'tracking') return { source: 'tracked' }
+  if (g === 'tracking') return { source: 'season' }
   if (g === 'pitches') return { source: 'pitches' }
   if (g === 'runs') return { source: 'runs' }
   // Findings is folded into Run value (see PlayValue.tsx). The group stays in the union rather
@@ -105,7 +106,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     // LOB is a team column (the Teams board's), and drops out of a player's view with no gap.
     situational: ['pa', 'rispPa', 'rispAvg', 'rispOps', 'r3', 'r3s', 'r3Pct', 'rbi', 'rbi2', 'gdp', 'lob'],
     winprob: ['pa', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
-    tracked: ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct'],
+    tracked: ['pa', 'bip', 'ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'wobaGap', 'chasePct', 'zContactPct'],
   },
   pitching: {
     standard: ['w', 'l', 'era', 'g', 'gs', 'sv', 'ip', 'h', 'r', 'er', 'hr', 'bb', 'so', 'hbp',
@@ -116,7 +117,7 @@ export const VIEW_ORDER: Record<Side, ViewOrder> = {
     situational: ['ip', 'bf', 'inn123', 'cleanPct', 'loOnPct', 'fStrikePct', 'putAwayPct', 'threeBallPct',
       'sbA', 'csA', 'sbPctA', 'pko', 'po'],
     winprob: ['ip', 'bf', 're24', 'rew', 'wpa', 'wpaMinus', 'wpaPlus', 'pli', 'wpaLi', 'clutch'],
-    tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'tempo', 'tempoOn'],
+    tracked: ['ip', 'tPitches', 'fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'wobaGap', 'tempo', 'tempoOn'],
   },
   // Inn comes from the play log rather than the line. Tracked (Dec 2026) is the radar's: outfield
   // catches against the league's catch model, and catchers' pop times (derive/trackedFielding.ts).
@@ -222,14 +223,12 @@ export const BOARD_CONTROLS: Record<BoardKey, BoardControls> = {
   // Expected rates come from every game whatever the slice; the slice picks which calls are summed
   // (derive/umpireCalls.ts).
   umpires: { sides: [], sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
-  // The radar covered the playoffs too (10 games in 2026), each slice its own board.
-  tracked: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
 }
 export const boardKey = (source: Source, mode: Mode = 'players'): BoardKey => (source === 'season' ? mode : source)
 /** The board's names as the tab rows draw them, for the hints that list them. */
 const BOARD_LABEL: Record<BoardKey, string> = {
   leaders: 'Leaders', players: 'Players', teams: 'Teams', bests: 'Bests', find: 'Find', runs: 'Run value',
-  charts: 'Charts', pitches: 'Pitch by pitch', draft: 'Draft', umpires: 'Umpires', tracked: 'Tracked',
+  charts: 'Charts', pitches: 'Pitch by pitch', draft: 'Draft', umpires: 'Umpires',
 }
 /** What a fixed slice is called where its control would be. */
 export const SLICE_LABEL: Record<Exclude<SliceRule, 'pick'>, string> = { regular: 'Regular season', all: 'Regular season and playoffs' }
@@ -316,8 +315,8 @@ export function viewFor(side: Side, key: string, current: View): View {
 /** The Tracked view's columns (trackedColumns.ts) and their directions, true for ascending: here so a
  *  link can sort by one without the first load carrying the columns themselves. */
 export const TRACKED_SORTS: Record<'hitting' | 'pitching' | 'fielding', Record<string, boolean>> = {
-  hitting: { bip: false, ev: false, maxEv: false, hardHitPct: false, xba: false, xslg: false, xwoba: false, chasePct: true, zContactPct: false },
-  pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true, tempo: true, tempoOn: true },
+  hitting: { bip: false, ev: false, maxEv: false, hardHitPct: false, xba: false, xslg: false, xwoba: false, wobaGap: false, chasePct: true, zContactPct: false },
+  pitching: { tPitches: false, fbVelo: false, maxVelo: false, spin: false, xWhiffPct: false, zonePct: false, chasePct: false, xba: true, xslg: true, xwoba: true, wobaGap: true, tempo: true, tempoOn: true },
   fielding: { ofChances: false, catchPct: false, xCatchPct: false, popThrows: false, pop: true, exchange: true },
 }
 const TEAM_RECORD_SORTS = { teamWl: false, teamRs: false, teamRa: true, teamDiff: false, teamPyth: false, teamLuck: false }

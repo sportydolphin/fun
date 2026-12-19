@@ -19,7 +19,8 @@ The player page's percentile panel takes only what its own sections list (`panel
 ## Where it stands (Dec 17, 2026)
 
 - Board row: Leaders, Players, Teams, Bests, Find, Analysis.
-- Analysis: Tracked (when offered), Run value, Charts, Pitch by pitch, Draft, Umpires.
+- Analysis: Tracked (when offered), Run value, Charts, Pitch by pitch, Draft, Umpires. (Tracked
+  retired in step 3.)
 - Players and Teams views: Standard, Advanced, Relief, Situational, Win Prob, Tracked.
 
 Problems this plan closes:
@@ -46,12 +47,15 @@ One pull request each, in this order.
    recounts the season (home, a span, a hand, a situation) drops them, said with a way back. The
    stored stats with no Tracked column (Barrel%, xERA, Extension and the rest) stay off both until
    they get one (owner, Dec 17).
-3. **Bests grains, and the Tracked board retired.** Bests gains Pitch and Batted ball beside
-   Game: fastest pitch, hardest hit, longest ball, quickest pitch (5.74 s, London Studer, Aug 20,
-   2026). The Tracked board's other two parts need homes first: the expected-stats cards
-   (`ExpectedCards`) go to Leaders as ordinary cards, and the league pitch-type table
-   (`PitchArsenalTable`) to Analysis' Pitch by pitch. Then the Tracked board and its tab go, and an
-   old `?board=tracked` link opens the Tracked view.
+3. **Bests grains, and the Tracked board retired (v1.396.0).** Bests has a grain switch: Game, and
+   the side's tracked event, Pitch on Pitching (`cols=pitch`) and Batted ball on Hitting
+   (`cols=ball`). Pitch ranks the fastest and the quickest pitches (`tempoGaps`); Batted ball the
+   hardest-hit and longest balls and, from the stored balls, the highest-xBA outs and lowest-xBA hits
+   (`BestsTracked.tsx`). The expected-stats cards split by the rule above: those two ball lists are
+   single events, so Bests; the wOBA − xwOBA list became a stored figure (`wobaGap`, version 10),
+   a Tracked view column, a Leaders card and a Find field (owner, Dec 19). The pitch-type table is
+   on Pitch by pitch's Pitching side (`PitchTypesCard.tsx`). The Tracked board is gone; an old
+   `?board=tracked` link and Home's tracking banner open the Players board's Tracked view.
 4. **Analysis trimmed to five.** Draft moves to the season page (a question asked once per season);
    Pitch by pitch keeps the count grid and drops the rates Advanced has; the pitch explorer gets a
    link there.

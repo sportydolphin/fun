@@ -18,6 +18,7 @@ import { typePx } from '../ui/scale'
 import { InfoDot } from '../ui/InfoDot'
 import { useWpblSeason } from './SeasonContext'
 import { TYPE_SCALE } from '../ui/card'
+import PitchTypesCard from './PitchTypesCard'
 
 // The Pitches board: plate discipline and pitch mix for the whole league, from the one code
 // letter per pitch that the feed puts on every plate appearance (see derive/pitches.ts).
@@ -226,7 +227,7 @@ function RateBoard({ title, explain, qualifier, rows, valueOf, subOf, league, ac
 }
 
 export default function WpblPitchView({ side, teams, games, scope = 'regular', trackedVisible, onOpenPlayer }: {
-  // Which half of the game to show. Owned by the Stats bar above, exactly as Tracked takes it,
+  // Which half of the game to show. Owned by the Stats bar above, as every board takes it,
   // so switching Hitting/Pitching up there carries through instead of being asked twice.
   side: 'hitting' | 'pitching'
   teams: WpblTeam[]
@@ -235,9 +236,8 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
   games: WpblGame[]
   /** The bar's season slice: the plays and the qualifying bar both follow it, as the tables' do. */
   scope?: SeasonScope
-  /** Whether the Tracked board is currently offered on the bar above. The footnote points
-   *  readers there for velocity and spin, and must not point at a chip that is not there:
-   *  Tracked hides itself while the league has published radar for barely any games. */
+  /** Whether the league has published radar for enough games to offer the Tracked view. The
+   *  footnote points readers there for velocity and spin, and must not point at a view that is off. */
   trackedVisible?: boolean
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
@@ -333,7 +333,7 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
                 Pitch outcomes
               </Typography>
               <InfoDot text={[
-                `Counted from the play-by-play, one code per pitch: what each pitch did, not how fast it was.${trackedVisible ? ' Velocity and spin are on Tracked.' : ''}`,
+                `Counted from the play-by-play, one code per pitch: what each pitch did, not how fast it was.${trackedVisible ? " Velocity and spin are in the Players board's Tracked view." : ''}`,
                 scope === 'postseason' ? 'Playoffs only.' : scope === 'all' ? 'Regular season and playoffs.' : 'Regular season only.',
                 ...(league.counts.unknown > 0 ? [`${league.counts.unknown} pitches with an unrecognized code are left out of the rates.`] : []),
               ]} />
@@ -368,6 +368,7 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
             valueOf={p => fmtPct(p.putawayPct)}
             subOf={p => `${p.strikeouts} of ${p.twoStrikePa} two-strike PA`}
           />
+          <PitchTypesCard games={games} scope={scope} accent={accent} onOpenPlayer={onOpenPlayer} />
         </>
       ) : (
         <>

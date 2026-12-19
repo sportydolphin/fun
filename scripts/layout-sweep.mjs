@@ -218,9 +218,10 @@ const DEFAULT_ROUTES = [
   '/wpbl/stats?board=charts', '/wpbl/stats?board=charts&side=pitching',
   // The draft-pick scatter, which printed every label at 6px on a phone until Oct 2026.
   '/wpbl/stats?board=draft', '/wpbl/stats?board=umpires',
-  // The radar boards, both sides, once every 2026 game carried tracking (Dec 2026): until then
-  // nothing guarded them, and three of their reads had no answer in the fixture.
-  '/wpbl/stats?board=tracked', '/wpbl/stats?board=tracked&side=hitting',
+  // The radar's single events, Bests' Pitch and Batted ball grains, and the pitch-type table on Pitch by
+  // pitch: the Tracked board's lists until it was retired (Dec 2026), and the reads it made.
+  '/wpbl/stats?board=bests&side=pitching&cols=pitch', '/wpbl/stats?board=bests&cols=ball',
+  '/wpbl/stats?board=pitches&side=pitching', '/wpbl/stats?board=players&side=pitching&cols=tracked',
   // Leaders' Tracked cards, the side with the most (eleven, Dec 2026), and Find asking one of them.
   '/wpbl/stats?side=pitching&cols=tracked', '/wpbl/stats?board=find&side=pitching&q=season~tempo.lte.140',
   // The Players board on a side with Qualified, its widest control row, which wrapped at every

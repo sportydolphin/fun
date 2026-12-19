@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Box, Skeleton, Typography } from '@mui/material'
+import { Box, Typography } from '@mui/material'
 import { bestGames, BEST_ROWS, type BestBoard } from '../../league/bests'
 import { scopedGames } from '../../league/season'
-import { SectionCard, TYPE_SCALE } from '../../ui/card'
-import { BestsBoards } from '../../ui/bestsBoards'
-import { GAME_LINE_RANK_SX } from '../../ui/gameLine'
+import { TYPE_SCALE } from '../../ui/card'
+import { BestsBoards, BestsBoardSkeleton } from '../../ui/bestsBoards'
 import { FilterChip, FilterSelect } from '../../ui/FilterChip'
-import { PORTRAIT_PX } from '../../ui/leaders'
-import { chromePx } from '../../ui/scale'
 import { StatsBar, STATS_BOARD_ROOT_SX } from './StatsBar'
 import { StatsFilterSheet } from './StatsRankedList'
 import { SheetTrigger } from '../../ui/SheetTrigger'
@@ -131,30 +128,6 @@ export function NotMirrored({ season }: { season: number }) {
 
 /** A card before the lines land: the real title, and the shape a season's card nearly always has,
  *  a full cap of rows and the line counting the ties past it. */
-function BoardSkeleton({ label }: { label: string }) {
-  return (
-    <SectionCard title={label}>
-      {Array.from({ length: BEST_CAP }, (_, i) => (
-        <Box key={i} aria-hidden sx={{
-          display: 'flex', alignItems: 'center', gap: 1.25, px: 0.5, py: 0.85,
-          borderTop: i > 0 ? '1px solid' : 'none', borderColor: 'divider',
-        }}>
-          <Box sx={GAME_LINE_RANK_SX}>&nbsp;</Box>
-          <Skeleton variant="circular" width={chromePx(PORTRAIT_PX)} height={chromePx(PORTRAIT_PX)} sx={{ flexShrink: 0 }} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: TYPE_SCALE.body }}><Skeleton width="55%" /></Typography>
-            <Typography sx={{ fontSize: TYPE_SCALE.meta }}><Skeleton width="75%" /></Typography>
-          </Box>
-          <Box sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800 }}><Skeleton width="2rem" /></Box>
-        </Box>
-      ))}
-      <Typography aria-hidden sx={{ fontSize: TYPE_SCALE.meta, color: 'transparent', textAlign: 'center', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-        And more
-      </Typography>
-    </SectionCard>
-  )
-}
-
 export function MlbBestsView({
   boardTabs, isDesktop, lbGroup, sideSwitch, vizSeason, setVizSeason, gameScope, setGameScope, onOpenPlayer, onOpenGame,
 }: MlbLinesBoardProps) {
@@ -183,7 +156,7 @@ export function MlbBestsView({
       ) : (
         <Box sx={{ pt: { xs: 1.5, sm: 2 } }}>
           <BestsBoards boards={boards} finals={finals} gamesWord={gamesWord} loading={loading}
-            skeleton={b => <BoardSkeleton key={b.key} label={b.label} />}
+            skeleton={b => <BestsBoardSkeleton key={b.key} label={b.label} rows={BEST_CAP} more />}
             renderRow={(r, i, b) => (
               <GameLineRow key={r.key} rank={r.rank} tied={r.tied} name={r.name} player={r.player} teamId={r.teamId}
                 game={r.game} detail={r.detail} value={r.display} unit={b.unit} divider={i > 0}

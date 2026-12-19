@@ -536,6 +536,13 @@ const storedRate = (key: string, stat: string, label: string, unit: string, lowe
   ...storedField(key, stat, label, unit, 3, { lowerBetter }),
   display: showThousandths, parse: parseThousandths, unparse: showThousandths,
 })
+/** A signed gap in thousandths (wOBA less xwOBA): "+.087", "\u2212.042", and a typed "-.042" or "\u2212.042" read alike. */
+const showGap = (v: number) => (Number.isFinite(v) ? `${v >= 0 ? '+' : '\u2212'}${showThousandths(Math.abs(v))}` : '—')
+const storedGap = (key: string, stat: string, label: string, unit: string, lowerBetter = false): Field<StoredLine> => ({
+  ...storedField(key, stat, label, unit, 3, { lowerBetter }),
+  display: showGap, unparse: showGap,
+  parse: raw => { const t = raw.trim().replace(/^\u2212/, '-'); return Math.sign(Number(t) || 0) * parseThousandths(t.replace(/^[+-]/, '')) },
+})
 const HIT_STORED_FIELDS: Field<StoredLine>[] = [
   storedField('ev', 'exit', 'Exit velocity', 'EV', 1),
   storedField('maxEv', 'maxExit', 'Max exit velocity', 'Max EV', 1),
@@ -543,6 +550,7 @@ const HIT_STORED_FIELDS: Field<StoredLine>[] = [
   storedRate('xba', 'xba', 'xBA', 'xBA'),
   storedRate('xslg', 'xslg', 'xSLG', 'xSLG'),
   storedRate('xwoba', 'xwoba', 'xwOBA', 'xwOBA'),
+  storedGap('wobaGap', 'wobaGap', 'wOBA \u2212 xwOBA', 'wOBA Diff'),
   storedField('chasePct', 'chase', 'Chase%', 'Chase%', 1, { percent: true, lowerBetter: true }),
   storedField('zContactPct', 'zoneContact', 'Z-Contact%', 'Z-Contact%', 1, { percent: true }),
 ]
@@ -556,6 +564,7 @@ const PIT_STORED_FIELDS: Field<StoredLine>[] = [
   storedRate('xba', 'xba', 'xBA against', 'xBA', true),
   storedRate('xslg', 'xslg', 'xSLG against', 'xSLG', true),
   storedRate('xwoba', 'xwoba', 'xwOBA against', 'xwOBA', true),
+  storedGap('wobaGap', 'wobaGap', 'wOBA \u2212 xwOBA against', 'wOBA Diff', true),
   // Seconds between pitches, quickest first: the order a tempo board reads in.
   storedField('tempo', 'tempo', 'Tempo, bases empty', 'Tempo', 1, { lowerBetter: true }),
   storedField('tempoOn', 'tempoOn', 'Tempo, runners on', 'Tempo On', 1, { lowerBetter: true }),
@@ -864,7 +873,7 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Sacrifices', ['sf', 'sh']],
     ['Playing time', ['g', 'pa', 'ab']],
     ['Rates', ['avg', 'obp', 'slg', 'ops']],
-    ['Tracked', ['ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'chasePct', 'zContactPct']],
+    ['Tracked', ['ev', 'maxEv', 'hardHitPct', 'xba', 'xslg', 'xwoba', 'wobaGap', 'chasePct', 'zContactPct']],
     ['In a row', ['hstreak', 'obstreak', 'hitrow', 'hrrow']],
     ['Result', ['won', 'margin']],
   ],
@@ -878,7 +887,7 @@ const FIELD_GROUPS: Record<FinderBoardSide, [string, string[]][]> = {
     ['Strikeouts and walks', ['so', 'klook', 'kswing', 'bb', 'hbp', 'wp', 'bk']],
     ['Allowed', ['h', 'r', 'er', 'hr', 'baserunners', 'runs']],
     ['Rates', ['era', 'whip', 'oavg', 'oobp', 'oslg', 'oops']],
-    ['Tracked', ['fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'tempo', 'tempoOn']],
+    ['Tracked', ['fbVelo', 'maxVelo', 'spin', 'xWhiffPct', 'zonePct', 'chasePct', 'xba', 'xslg', 'xwoba', 'wobaGap', 'tempo', 'tempoOn']],
     ['Runners', ['sb', 'cs', 'pk', 'pkt', 'pb', 'going']],
     ['In a row', ['krow', 'retired', 'hrrow']],
     ['Result', ['won', 'margin']],
