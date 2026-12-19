@@ -14,12 +14,12 @@ import type { Totals, Mode } from './axes'
 import { cellText } from './columns'
 import { PINNED_CHROME, BOARD_TOP, BOARD_TAIL_PX, BOARD_TAIL_BARE_PX, MIN_BOARD_PX, fullBleedStickyCardSx, phoneBoardSx, SEAM_COVER, FROZEN_EDGE, RANK_W, NAME_GAP, NAME_PAD_LEFT, HEAD_FOCUS } from './layout'
 import type { RankMark, Row } from './shared'
-import { RankText, FADED } from './shared'
+import { RankText, FADED, SortMark } from './shared'
 
 /** The grid: every column of the board, the name frozen at the left and, on a phone, the sorted
  *  column frozen beside it. Players and Teams on every side are this one table. */
 export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSiteFooter, nameW, nameInnerMax,
-  teamsNarrow, rows, noun, mode, headProps, activeCol, sortKey, sortAsc, scrollCols, leagueCell, visibleRows, ranks,
+  teamsNarrow, rows, noun, mode, headProps, activeCol, sortKey, bestFirst, scrollCols, leagueCell, visibleRows, ranks,
   pickedId, pickedRef, pickedTint, clickHeader, scrollX, tableCapped, listCap, capped, setExpanded, collapse,
   viewTabs = null, boardFooter }: {
   listRef: React.RefObject<HTMLDivElement | null>
@@ -42,7 +42,8 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
   }
   activeCol: Col<Totals>
   sortKey: string
-  sortAsc: boolean
+  /** Whether the best figures are on top, for the sort mark (see SortMark). */
+  bestFirst: boolean
   scrollCols: Col<Totals>[]
   leagueCell: (c: Col<Totals>) => string
   visibleRows: Row[]
@@ -256,9 +257,9 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                   '&::before': seamCover,
                   '&::after': scrollX.atStart ? undefined : FROZEN_EDGE,
                 }}>
-                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.2 }}>
+                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.25 }}>
                     {activeCol.label}
-                    <Box component="span" sx={{ fontSize: TYPE_SCALE.caption }}>{sortAsc ? '↑' : '↓'}</Box>
+                    <SortMark bestFirst={bestFirst} />
                   </Box>
                 </Box>
               )}
@@ -278,9 +279,18 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                       backgroundImage: active ? `linear-gradient(${WPBL_ACCENT}24, ${WPBL_ACCENT}24)` : undefined,
                       '&:hover': { color: 'var(--wpbl-accent-fg)' },
                     }}>
-                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.2 }}>
+                    {/* THE MARK LEFT OF THE LABEL, IN A SLOT EVERY HEADER RESERVES. Added after
+                        the label of a right-aligned header, it pushed the label left on every
+                        sort, out of line with its figures (Dec 19, 2026). Left of it, in a slot
+                        drawn hidden on the unsorted columns, nothing moves: most columns are
+                        wider than their label already, so only a few (GDP, HBP) grow, and they
+                        grow on every board alike. The slot hangs into the cell's own left padding
+                        (the negative margin), so those few grow by less: a full slot cost hitting
+                        Standard 20px at 1440 and put SF and IBB off the edge again. On a phone the
+                        slot is skipped: the sorted column is pinned there and never in this row. */}
+                    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.2, ml: pinActive ? 0 : -0.5 }}>
+                      {!pinActive && <SortMark bestFirst={bestFirst} hidden={!active} />}
                       {c.label}
-                      {active && <Box component="span" sx={{ fontSize: TYPE_SCALE.caption }}>{sortAsc ? '↑' : '↓'}</Box>}
                     </Box>
                   </Box>
                 )

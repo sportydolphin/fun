@@ -19,6 +19,24 @@ export interface RosterControl {
   onChange: (value: string) => void
 }
 
+/** The sorted column's mark: a caret pointing down while the column is in its leader order (the
+ *  sort sheet's "Best first": lowest ERA, most HR), up while it is reversed. Not the raw direction:
+ *  ERA's leader order is ascending and OPS's descending, so an ↑/↓ arrow pointed opposite ways for
+ *  the same order and disagreed with the sheet (Dec 19, 2026). aria-sort and the header's title keep
+ *  the raw direction. Sized in rem, since it sits in a line of type. */
+export const SORT_MARK_W = '0.4rem'
+export function SortMark({ bestFirst, hidden = false }: { bestFirst: boolean; hidden?: boolean }) {
+  return (
+    <Box component="svg" viewBox="0 0 8 8" aria-hidden sx={{
+      width: SORT_MARK_W, height: SORT_MARK_W, flexShrink: 0, display: 'block', fill: 'currentColor',
+      transform: bestFirst ? undefined : 'rotate(180deg)',
+      visibility: hidden ? 'hidden' : undefined,
+    }}>
+      <path d="M0 1.5h8L4 6.5z" />
+    </Box>
+  )
+}
+
 /** A row's place on the board: its number, and whether it shares it. */
 export interface RankMark { n: number; tied: boolean }
 
