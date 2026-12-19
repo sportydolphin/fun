@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.398.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'Discord: /search finds anything',
+        full:  'Typing /search in the WPBL fan Discord finds a player, a team, a page of the site, or two teams\' season series and latest games, and links to it. A player comes back as the same card /player shows, and a ranking such as "Hunters home runs" is answered as /ask answers it. It suggests results as you type.',
+      },
+    ],
+  },
+  {
     version: '1.397.0',
     date:    '2026-12-19',
     changes: [

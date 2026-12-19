@@ -16,12 +16,13 @@ token, no gateway, nothing to keep running:
 
 A webhook is bound to one channel, so each of these needs its **own** webhook URL.
 
-There are also four things that **answer** in the server, which webhooks cannot do:
+There are also five things that **answer** in the server, which webhooks cannot do:
 
 | What | Written by | Behavior |
 |---|---|---|
 | **`/player` slash command** | [`functions/discord/wpbl.ts`](../functions/discord/wpbl.ts) | Looks up any WPBL player by name and replies with their season. Suggests names as you type. |
 | **`/ask` slash command** | the same function | Answers a ranking in words ("most home runs", "lowest ERA Hunters playoffs") with the top five and a link to its answer page. Suggests rankings as you type. |
+| **`/search` slash command** | the same function | Finds a player, team, season series, game or page of the site and links to it. A player found is answered with the `/player` card; words that read as a ranking are answered as `/ask` answers them. Suggests as you type. |
 | **`/score` slash command** | the same function | Posts the state of a game happening right now: score, inning and count, who is at bat, who is pitching, and who is on base. Names the game to pick between two live at once. |
 | **`/predict`, the in-game game** | the same function, settled by [`settle-predictions.ts`](../supabase/functions/wpbl-ingest/settle-predictions.ts) | A mod opens a round on the half-inning coming up next; the channel answers with buttons; it closes itself as the inning starts and the feed settles it. One winner a game. |
 
@@ -618,6 +619,28 @@ running `askIndexedPages`, which is about a hundred parses and cost 17ms cold; w
 first keystroke costs about 6ms and the rest under 1ms. Check the function's CPU time in the
 Cloudflare dashboard before adding anything that parses more.
 
+### The `/search` command
+
+One box for everything the bot already holds ([`src/wpbl/discordSearch.ts`](../src/wpbl/discordSearch.ts)):
+players by the site's own name match (`searchPlayers`), teams by nickname or city, the season
+series and the latest three games when two teams are named, and a fixed list of the site's pages
+(`SEARCH_PAGES`, every path pinned to `public/_redirects` by its test). It is **not** the site's
+header search, which is a browser hook whose answers read every box score; a Pages Function on a
+10ms CPU budget cannot. It reads nothing beyond the cached roster, so a keystroke costs what
+`/player`'s does.
+
+One result is answered as itself (a player as the `/player` card), several as a list of five
+links. A picked suggestion sends a key (`p:<id>`, `t:<id>`, `s:<id>,<id>`, `g:<id>`, `u:<path>`),
+so a pick is never matched again by name. Words that read as a ranking and name no player plainly
+and no page by its label (`searchReadsAsRanking`) go to `/ask`, so "Hunters home runs" ranks and
+"Stats" links.
+
+**CPU, measured Dec 19, 2026 on a desktop against the 2026 data:** finding costs about 1.8ms the
+first time in an isolate and 0.5ms after. The ranking reader costs about 5ms on its first parse,
+so it runs only when no player is plainly meant. A ranking answered through `/search` costs what
+`/ask` does. Never `localeCompare` here: its first call builds an ICU collator, 6.6ms of the
+budget on its own.
+
 ### The `/score` command
 
 The state of a game happening right now, on the same Cloudflare endpoint. It reads the
@@ -992,7 +1015,7 @@ only receives the interactions Discord forwards.
 DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... DISCORD_GUILD_ID=... npm run discord-commands
 ```
 
-Run it again whenever a command is added or its options change (`/ask` on Dec 19, 2026): Discord
+Run it again whenever a command is added or its options change (`/ask` and `/search` on Dec 19, 2026): Discord
 offers only what was registered, whatever the endpoint can answer.
 
 `DISCORD_GUILD_ID` registers to that one server and appears **immediately**, which is what
