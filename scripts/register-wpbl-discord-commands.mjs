@@ -79,6 +79,19 @@ const COMMANDS = [
     ],
   },
   {
+    name: 'search',
+    description: 'Find a WPBL player, team, game or page of the site',
+    options: [
+      {
+        name: 'query',
+        description: 'A name, two teams, a page, or a ranking',
+        type: 3,
+        required: true,
+        autocomplete: true,
+      },
+    ],
+  },
+  {
     name: 'score',
     description: 'Show the box score of a WPBL game happening right now',
     options: [

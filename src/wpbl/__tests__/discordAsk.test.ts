@@ -173,6 +173,7 @@ describe('the Discord function bundle', () => {
     })
     const inputs = Object.keys(out.metafile!.inputs)
     expect(inputs.some(f => f.endsWith('src/wpbl/discordAsk.ts'))).toBe(true)
+    expect(inputs.some(f => f.endsWith('src/wpbl/discordSearch.ts'))).toBe(true)
     expect(inputs.filter(f => /src\/wpbl\/(api(\/|\.ts)|constants\.ts)|@supabase|\.webp$/.test(f))).toEqual([])
   }, 30_000)
 })
