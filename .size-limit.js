@@ -176,7 +176,10 @@ export default [
   // Raised to 1461 kB on Dec 18, 2026 for a pick keeping the box's dim until the sheet takes it
   // (v1.395.1), 267 B over locally: the scrim and its hand-off in pickMorph.tsx and `takeScrim` in
   // pickStart.ts. First load 390.91 kB of 391.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1461 kB' },
+  // Raised to 1463 kB on Dec 19, 2026 for Bests' Pitch and Batted ball grains (v1.396.0), 99 B over in
+  // CI: BestsTracked.tsx and PitchTypesCard.tsx, both lazy, less the retired Tracked board and its
+  // expected-stats cards. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1463 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
