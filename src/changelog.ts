@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.395.2',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Stats: one width for every table, and easier to scan',
+        full:  'On a computer the Players and Teams tables on Stats now share one frame, so switching between Overall, Hitting, Pitching and Fielding no longer moves the right edge. Columns are narrower, so hitting and pitching fit without scrolling sideways. Figures are right-aligned so decimals line up, zeros are dimmed, and a thin rule sets off AVG, OBP, SLG and OPS from the counts.',
+      },
+    ],
+  },
+  {
     version: '1.395.1',
     date:    '2026-12-18',
     changes: [
