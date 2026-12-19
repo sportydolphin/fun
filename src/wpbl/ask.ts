@@ -204,8 +204,10 @@ export const WPBL_ASK_PREVIEWS_PATH = '/wpbl-ask.json'
 export interface AskPreviewRow { place: string; name: string; value: string; path: string | null }
 export interface AskPreviews {
   season: number
-  /** By canonical slug: the column's label and the top three as the page ranks them. */
-  pages: Record<string, { column: string; top: AskPreviewRow[] }>
+  /** By canonical slug: the page's title, the column's label and the top three as the page ranks
+   *  them. The title is here for the Discord bot's /ask suggestions, which would otherwise have to
+   *  run askIndexedPages, about a hundred parses and over a Pages Function's CPU budget cold. */
+  pages: Record<string, { title: string; column: string; top: AskPreviewRow[] }>
 }
 
 /** "Most home runs, 2026: 1. A 9, 2. B 7, T-3. C 6. …": the page's

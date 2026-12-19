@@ -17,72 +17,38 @@
 // wOBA, wRC+ and FIP, and the play log for WAR, so only a question about WAR or WPA pays for that.
 // Loaded by WpblApp on the first answer asked for, so none of this is in the section's first chunk.
 
-import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col, type WpblLeagueLine } from './statColumns'
-import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, seasonClubs, sumFielding, wpblQualifiers, type EraBasis, type FipWeights, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
-import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonCut, seasonGames, seasonOf, seasonsOnRecord, standingsFinals, type SeasonScope } from './season'
+import { leagueLine, type Col } from './statColumns'
+import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, seasonClubs, sumFielding, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
+import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonCut, seasonGames, seasonOf, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
-import { viewPlayerSeasons, type PlayerSeasonsView } from './derive/playerSeasons'
+import { viewPlayerSeasons } from './derive/playerSeasons'
 import { playCountsBy, withPlayCounts } from './derive/playCounts'
 import { plateAppearanceLinesInSteps } from '../league/inningLines'
 import { WPBL_LEAGUE } from './league'
-import { compareRows, overallSample } from './leaderOrder'
-import type { WobaWeights } from './derive/linearWeights'
 import { runEnvironmentCurrent, type WpblRunEnvironment } from './derive/runEnvironment'
 import { buildRunExpectancy, playRunValues } from './derive/runExpectancy'
 import { fipWeights, wobaWeights } from './derive/linearWeights'
-import { leagueValueTotals, playerValueSeasons, type WpblValueTotals } from './derive/playerValue'
+import { leagueValueTotals, playerValueSeasons } from './derive/playerValue'
 import type { WpblBattingLine, WpblFieldingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from './types'
 import type { RankSide } from '../league/finderParse'
 import type { LeaderAsk, LeaderPeek, PlayerStatAsk } from '../mlb/state/SearchBridgeContext'
+import { assembleBoard, boardTeamOf, cell, column, everySeason, onTeam, rankedRows, storedWpblBoard, wpblLeaderTop, type Ranked, type StoredBoardInput, type Totals, type WpblBoard } from './storedBoard'
+
+// Moved to storedBoard.ts so the Discord bot can rank at the edge; re-exported for every reader of here.
+export { boardTeamOf, storedWpblBoard, wpblLeaderTop, type WpblBoard }
 
 export interface WpblLines { batting: WpblBattingLine[]; pitching: WpblPitchingLine[] }
-type Totals = WpblBattingTotals | WpblPitchingTotals | WpblValueTotals
-
-/** One span's stats table, as the board would build it: its columns and every player's totals. */
-export interface WpblBoard {
-  /** "2026", or "career" for every season. */
-  span: string
-  /** A career over more than one season, which the table shows as "All seasons" (`season=all`). */
-  every: boolean
-  /** Every player's regular-season totals, by player id. */
-  batting: Map<string, WpblBattingTotals>
-  pitching: Map<string, WpblPitchingTotals>
-  columns: Record<RankSide, Col<Totals>[]>
-  /** WAR and its parts by player id, or null when the play log was not read for this board. */
-  value: Map<string, WpblValueTotals> | null
-  /** The span's own run values, for a surface that builds the columns over another slice (the
-   *  player card's playoffs). Null where they could not be read, when the columns dash. */
-  weights: { woba: WobaWeights | null; fip: FipWeights | null }
-  qual: ReturnType<typeof wpblQualifiers>
-  /** The whole league's regular-season line, the one the plus columns are measured against. */
-  league: WpblLeagueLine
-  /** Each player's team for the span (`seasonClubs`), which a team's ranking filters on as the
-   *  Stats board's `team=` does. The roster's `team_id` is where a player is NOW: filtered on it, an
-   *  offseason trade moved a whole 2026 season onto the new team's ranking (Dec 7, 2026). */
-  clubs: ReadonlyMap<string, string>
-  /** Team games played: two per counted final, the per-game figures' denominator. */
-  teamGames: number
-}
 
 /** Every column the league's run values feed, which is what decides whether they are needed. */
 const WEIGHTED = new Set(['woba', 'wrcPlus', 'fip'])
 
-export interface WpblBoardInput {
-  /** The year, or null for every season. */
-  season: number | null
-  schedule: WpblGame[]
-  players: WpblPlayer[]
-  teams: WpblTeam[]
+/** A board built from the lines, for when the stored rows are stale or the span is every season. */
+export interface WpblBoardInput extends StoredBoardInput {
   /** Every season's lines; cut here. */
   lines: WpblLines
   env: WpblRunEnvironment | null
   /** The span's plays, or null when the question needs none. */
   plays: WpblRunValuePlay[] | null
-  fmtEra: (v: number | null) => string
-  eraBasis: EraBasis
-  /** The slice: the regular season (the table's default) or the playoffs ("playoff hr leaders"). WAR
-   *  is regular season only, like every engine it is built from, so a playoff board has none. */
-  scope?: SeasonScope
 }
 
 /** The board for one span, from data already read. Pure, so a test can hand it everything. */
@@ -148,7 +114,7 @@ function* boardSteps(i: WpblBoardInput): Generator<BoardStep, WpblBoard> {
   const both = <T extends WpblBattingTotals | WpblPitchingTotals>(t: T, side: 'batting' | 'pitching', id: string | null): T =>
     (counts ? withPlayCounts(t, counts, side, id) : t)
   const league = leagueLine(lines.batting, lines.pitching, games, scope)
-  return board(i, games, {
+  return assembleBoard(i, games, {
     batting: new Map(aggregateBatting(i.players, lines.batting, games, scope)
       .map(s => [s.player.id, both(s.totals, 'batting', s.player.id)])),
     pitching: new Map(aggregatePitching(i.players, lines.pitching, games, scope)
@@ -156,49 +122,6 @@ function* boardSteps(i: WpblBoardInput): Generator<BoardStep, WpblBoard> {
     league: { batting: both(league.batting, 'batting', null), pitching: both(league.pitching, 'pitching', null) },
     wWeights, fWeights, value, clubs: seasonClubs(lines.batting, lines.pitching, i.players),
   })
-}
-
-/** The same board from a season's stored rows (derive/playerSeasons.ts), already known current. */
-export function storedWpblBoard(i: Omit<WpblBoardInput, 'lines' | 'env' | 'plays'>, stored: PlayerSeasonsView): WpblBoard {
-  const games = i.season == null ? i.schedule : gamesInSeason(i.schedule, i.season)
-  const scope = i.scope ?? 'regular'
-  return board(i, games, {
-    batting: new Map(stored.batting(scope).map(s => [s.player.id, s.totals])),
-    pitching: new Map(stored.pitching(scope).map(s => [s.player.id, s.totals])),
-    league: stored.league(scope),
-    wWeights: stored.weights.woba, fWeights: stored.weights.fip,
-    value: new Map(stored.value(scope).map(s => [s.player.id, s.totals])),
-    clubs: stored.clubs,
-  })
-}
-
-function board(
-  i: Pick<WpblBoardInput, 'season' | 'teams' | 'fmtEra' | 'eraBasis' | 'scope'>,
-  games: WpblGame[],
-  d: {
-    batting: Map<string, WpblBattingTotals>; pitching: Map<string, WpblPitchingTotals>; league: WpblLeagueLine
-    wWeights: WobaWeights | null; fWeights: FipWeights | null; value: Map<string, WpblValueTotals> | null
-    clubs: ReadonlyMap<string, string>
-  },
-): WpblBoard {
-  const ctx = { league: d.league, wWeights: d.wWeights, fWeights: d.fWeights, fmtEra: i.fmtEra, eraBasis: i.eraBasis }
-  return {
-    span: `${i.season == null ? 'career' : String(i.season)}${i.scope === 'postseason' ? ' playoffs' : ''}`,
-    every: everySeason(i.season, games),
-    batting: d.batting, pitching: d.pitching, value: d.value,
-    weights: { woba: d.wWeights, fip: d.fWeights },
-    columns: {
-      hitting: hittingColumns(ctx) as Col<Totals>[],
-      pitching: pitchingColumns(ctx) as Col<Totals>[],
-      overall: OVR_COLS as Col<Totals>[],
-    },
-    // The bar is measured in the span's own games, as the table measures it in the season on screen.
-    qual: wpblQualifiers(i.teams, games, i.scope ?? 'regular'),
-    league: d.league,
-    clubs: d.clubs,
-    // Team games in the slice: the regular season's finals, or the playoffs' decided games.
-    teamGames: (i.scope === 'postseason' ? games.filter(g => g.status === 'final' && !countsInStandings(g)).length : standingsFinals(games).length) * 2,
-  }
 }
 
 /** The year whose stored rows answer a span: the season itself, or for a career the only season
@@ -209,11 +132,6 @@ export function storedSpan(season: number | null, schedule: WpblGame[]): number 
   const years = new Set(schedule.map(seasonOf))
   const [only] = years
   return years.size === 1 && only != null ? only : null
-}
-
-/** A career span over more than one season on record: the stats table's "All seasons". */
-function everySeason(season: number | null, schedule: WpblGame[]): boolean {
-  return season == null && seasonsOnRecord(schedule).length > 1
 }
 
 /** What a question needs read, by the columns it names. */
@@ -262,55 +180,6 @@ function nextTask(): Promise<void> {
 export function askedSeason(season: number | 'career' | null, schedule: WpblGame[]): number | null | undefined {
   if (season === 'career') return null
   return season ?? currentSeason(schedule) ?? undefined
-}
-
-function column(board: WpblBoard, side: RankSide, key: string): Col<Totals> | null {
-  return board.columns[side].find(c => c.key === key) ?? null
-}
-
-function cell(col: Col<Totals>, t: Totals): string {
-  if (col.display) return col.display(t)
-  const v = col.value(t)
-  return v == null ? '—' : String(v)
-}
-
-/** A team's players for the board's span: each one's team that season, the roster's only for a
- *  player with no line in it (who is on no board anyway). */
-export const boardTeamOf = (board: Pick<WpblBoard, 'clubs'>, p: Pick<WpblPlayer, 'id' | 'team_id'>): string | null =>
-  board.clubs.get(p.id) ?? p.team_id
-
-const onTeam = (board: WpblBoard, teamId: string) => (p: WpblPlayer) => boardTeamOf(board, p) === teamId
-
-type Ranked = { id: string; name: string; totals: Totals; sample: number; v: number }
-
-/** Every player the stats table would list for this sort, in its order: the qualified pool when the
- *  bar is in force, nulls dropped, ties to the bigger sample. The one ranking the leader peek and a
- *  player's rank both read, so "leads with 11" and "1st" cannot disagree. */
-function rankedRows(board: WpblBoard, players: readonly WpblPlayer[], side: RankSide, col: Col<Totals>, dir: 'asc' | 'desc' | null,
-  keep?: (player: WpblPlayer, totals: Totals) => boolean): Ranked[] {
-  const { qual } = board
-  type Row = Omit<Ranked, 'v'> & { qualified: boolean }
-  const byId = new Map(players.map(p => [p.id, p]))
-  const rowsOf = <T extends Totals>(m: Map<string, T>, sample: (t: T) => number, qualified: (t: T) => boolean): Row[] =>
-    [...m].flatMap(([id, t]) => {
-      const p = byId.get(id)
-      return p ? [{ id, name: p.name, totals: t as Totals, sample: sample(t), qualified: qualified(t) }] : []
-    })
-  // No qualifier on Overall: every figure there is a total against an average player.
-  const rows = side === 'overall'
-    ? rowsOf(board.value ?? new Map<string, WpblValueTotals>(), t => overallSample(t, col.key), () => true)
-    : side === 'hitting'
-    ? rowsOf(board.batting, t => plateAppearances(t), t => plateAppearances(t) >= qual.minPa)
-    : rowsOf(board.pitching, t => t.outs, t => t.outs >= qual.minOuts)
-  // The table's qualified chip starts lit whenever the bar is in force, and filters every sort. A
-  // position filter (`keep`) narrows the same pool, as the board's `pos=` does before its chip.
-  const kept = keep ? rows.filter(r => keep(byId.get(r.id)!, r.totals)) : rows
-  const pool = qual.active ? kept.filter(r => r.qualified) : kept
-  const asc = dir ? dir === 'asc' : !!col.lowerBetter
-  return pool
-    .map(r => ({ ...r, v: col.value(r.totals) }))
-    .filter((r): r is typeof r & { v: number } => r.v != null)
-    .sort((a, b) => compareRows(a.v, b.v, asc, a.sample, b.sample, a.name, b.name))
 }
 
 /** "1st of 72", "T-3rd of 72": a place on the board, tied when another row prints the same figure,
@@ -569,27 +438,6 @@ export function wpblLeaderPeek(ask: LeaderAsk, players: WpblPlayer[], board: Wpb
   return { name: top.name, others, value }
 }
 
-/**
- * The top of the board a ranking row opens, for the search box's preview card: the first `n` rows,
- * ranked and qualified as the table is, each with its place ("T-2" when another row prints the same
- * figure). Through the same `rankedRows` as the leader peek, so the card and the row agree.
- */
-export function wpblLeaderTop(ask: LeaderAsk, players: WpblPlayer[], board: WpblBoard, n = 5,
-  keep?: (player: WpblPlayer, totals: Totals) => boolean): { column: string; rows: { id: string; place: string; name: string; value: string }[] } | null {
-  const col = column(board, ask.side, ask.sort)
-  if (!col) return null
-  const team = ask.teamId
-  const ranked = rankedRows(board, players, ask.side, col, ask.dir ?? null,
-    team ? (p, t) => boardTeamOf(board, p) === team && (!keep || keep(p, t)) : keep)
-  const values = ranked.map(r => cell(col, r.totals))
-  const rows = ranked.slice(0, n).flatMap((r, i) => {
-    if (values[i] === '—') return []
-    const first = values.indexOf(values[i])
-    const tied = values.filter(v => v === values[i]).length > 1
-    return [{ id: r.id, place: `${tied ? 'T-' : ''}${first + 1}`, name: r.name, value: values[i] }]
-  })
-  return rows.length ? { column: col.label, rows } : null
-}
 
 /** One league figure: what the row says, and the board it opens. */
 export interface WpblLeagueAnswer { key: string; title: string; detail: string; href: string }

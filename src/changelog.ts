@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.397.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'Discord: /ask answers a ranking',
+        full:  'Typing /ask in the WPBL fan Discord, followed by a ranking such as "most home runs", "lowest ERA Hunters" or "most strikeouts playoffs", replies with the top five and a link to the full answer. It suggests rankings as you type, and a question with no year means this season. The numbers are the Stats board\'s, qualifying bar included.',
+      },
+    ],
+  },
+  {
     version: '1.396.0',
     date:    '2026-12-19',
     changes: [

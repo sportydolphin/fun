@@ -42,7 +42,7 @@ flowchart TB
         wpblyt["WPBL YouTube<br/>channel RSS feed"]
         wpblshop["WPBL Shop (Shopify)<br/>/products.json catalog"]
         substack["Substack: towards a more perfect game<br/>+ The Rising Fastball<br/>archive API + RSS<br/>(blocks GitHub Actions, not Supabase)"]
-        discord["Discord<br/>webhooks: board · box scores · highlights<br/>bot: /player · /score · /predict interactions"]
+        discord["Discord<br/>webhooks: board · box scores · highlights<br/>bot: /player · /ask · /score · /predict interactions"]
         gtasks["Google Tasks API<br/>feature requests"]
         push["Web Push (VAPID)"]
     end

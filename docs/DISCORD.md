@@ -16,11 +16,12 @@ token, no gateway, nothing to keep running:
 
 A webhook is bound to one channel, so each of these needs its **own** webhook URL.
 
-There are also two things that **answer** in the server, which webhooks cannot do:
+There are also four things that **answer** in the server, which webhooks cannot do:
 
 | What | Written by | Behavior |
 |---|---|---|
 | **`/player` slash command** | [`functions/discord/wpbl.ts`](../functions/discord/wpbl.ts) | Looks up any WPBL player by name and replies with their season. Suggests names as you type. |
+| **`/ask` slash command** | the same function | Answers a ranking in words ("most home runs", "lowest ERA Hunters playoffs") with the top five and a link to its answer page. Suggests rankings as you type. |
 | **`/score` slash command** | the same function | Posts the state of a game happening right now: score, inning and count, who is at bat, who is pitching, and who is on base. Names the game to pick between two live at once. |
 | **`/predict`, the in-game game** | the same function, settled by [`settle-predictions.ts`](../supabase/functions/wpbl-ingest/settle-predictions.ts) | A mod opens a round on the half-inning coming up next; the channel answers with buttons; it closes itself as the inning starts and the feed settles it. One winner a game. |
 
@@ -591,6 +592,32 @@ The reply is public so lookups can be shared. A miss, an ambiguous name, or a fa
 people's typos. Both are built in
 [`src/wpbl/discordPlayerCard.ts`](../src/wpbl/discordPlayerCard.ts) and unit tested.
 
+### The `/ask` command
+
+A ranking in words, answered the way the site answers it, because it is the site's code
+([`src/wpbl/discordAsk.ts`](../src/wpbl/discordAsk.ts)): the words go through the answer pages'
+reader (`readAskWords` in [`src/wpbl/ask.ts`](../src/wpbl/ask.ts), the search box's parser) and
+the ranking is the stats table's (`wpblLeaderTop` in
+[`src/wpbl/storedBoard.ts`](../src/wpbl/storedBoard.ts)), qualifying bar included. No LLM: words
+the parser cannot read get three examples back, privately. A question with no year means the
+current season. The reply is public, five places and a link to the ranking's `/wpbl/ask/<slug>`
+page; a team's ranking takes the team's color.
+
+**It ranks the stored season rows, never the lines.** The site builds a board from every box-score
+line and the play log when `wpbl_player_seasons` is stale; a Pages Function cannot afford that. So
+the bot ranks whatever rows the job last wrote, which is at most one game behind in season, and
+refuses only rows of another `PLAYER_SEASONS_VERSION` or a short set (`askRowsUsable`), which are
+a different shape rather than an older one. The rows are cached like the roster, five minutes per
+isolate and colo.
+
+**CPU is the constraint, measured Dec 19, 2026 on a desktop against the live 2026 data.** A warm
+`/ask` costs about 1.2ms. The first in a fresh isolate costs about 10ms, most of it V8 compiling
+the parser's regexes on first use (about 5ms) and the board's columns. Suggestions while typing take
+the indexed pages' titles from the build's `public/wpbl-ask.json` (its `title` field) rather than
+running `askIndexedPages`, which is about a hundred parses and cost 17ms cold; with the file the
+first keystroke costs about 6ms and the rest under 1ms. Check the function's CPU time in the
+Cloudflare dashboard before adding anything that parses more.
+
 ### The `/score` command
 
 The state of a game happening right now, on the same Cloudflare endpoint. It reads the
@@ -964,6 +991,9 @@ only receives the interactions Discord forwards.
 ```bash
 DISCORD_APP_ID=... DISCORD_BOT_TOKEN=... DISCORD_GUILD_ID=... npm run discord-commands
 ```
+
+Run it again whenever a command is added or its options change (`/ask` on Dec 19, 2026): Discord
+offers only what was registered, whatever the endpoint can answer.
 
 `DISCORD_GUILD_ID` registers to that one server and appears **immediately**, which is what
 you want while setting up. Leave it unset to register globally, which Discord can take an

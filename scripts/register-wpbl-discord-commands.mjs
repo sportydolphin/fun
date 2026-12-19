@@ -66,6 +66,19 @@ const COMMANDS = [
     ],
   },
   {
+    name: 'ask',
+    description: 'Ask for a WPBL ranking, such as most home runs or lowest ERA',
+    options: [
+      {
+        name: 'question',
+        description: 'A stat, with a team, a year or playoffs if you like',
+        type: 3,
+        required: true,
+        autocomplete: true,
+      },
+    ],
+  },
+  {
     name: 'score',
     description: 'Show the box score of a WPBL game happening right now',
     options: [

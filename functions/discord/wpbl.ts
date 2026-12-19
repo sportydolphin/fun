@@ -11,6 +11,10 @@
 // (src/wpbl/discordPlayerCard.ts). It also serves Discord's autocomplete, so the name
 // resolves while the reader is still typing rather than after they guess wrong.
 //
+// It answers /ask too: a ranking in words ("most home runs", "lowest ERA Hunters playoffs"),
+// read by the answer pages' parser and ranked by the stats table's code over the season's stored
+// rows (src/wpbl/discordAsk.ts), with the same kind of suggestions while typing.
+//
 // It also runs /predict, the mod-hosted in-game predictions game, and takes the button
 // presses that answer a round (those arrive here as component interactions). The rules and
 // the settling live in src/wpbl/, shared with the wpbl-ingest edge function so a round
@@ -21,6 +25,9 @@
 import { searchPlayers } from '../../src/wpbl/playerSearch'
 import { buildPlayerReply, buildNoMatchReply, buildAmbiguousReply, type DiscordReply } from '../../src/wpbl/discordPlayerCard'
 import { buildLiveBoxReply } from '../../src/wpbl/discordLiveBox'
+import { ASK_GAME_COLUMNS, askChoices, askRowsUsable, buildAskMissReply, buildAskReply, readAsk, type AskGame } from '../../src/wpbl/discordAsk'
+import type { WpblPlayerSeasonRow } from '../../src/wpbl/derive/playerSeasons'
+import { WPBL_ASK_PREVIEWS_PATH, type AskPreviews } from '../../src/wpbl/ask'
 import { buildPositionIndex, displayPositionFromIndex } from '../../src/wpbl/positions'
 import { buildRunsRound, halfIndex, halfInningStarted, nextHalfInning } from '../../src/wpbl/derive/predictions'
 import {
@@ -33,7 +40,6 @@ import {
 } from '../../src/wpbl/predictStore'
 import { gameBoard, matchupLabel, refreshCard, settleGame } from '../../src/wpbl/predictEngine'
 import type { WpblPlayer, WpblTeam, WpblGame, WpblBattingLine, WpblPitchingLine } from '../../src/wpbl/types'
-import type { WpblDatedSeasonGame } from '../../src/wpbl/season'
 
 interface Env {
   // Optional override for the committed key below. Set it if the app is ever rotated or
@@ -53,6 +59,8 @@ interface Env {
   // can stay looking open, and the winner cannot be announced automatically. See
   // editRoundCard in src/wpbl/predictStore.ts.
   DISCORD_BOT_TOKEN?: string
+  // The build's static files, for /ask's suggestions (the answer pages' previews file).
+  ASSETS?: { fetch: (request: Request) => Promise<Response> }
 }
 
 interface Ctx {
@@ -108,13 +116,16 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   if (interaction.type === PING) return json({ type: PONG })
 
   if (interaction.type === AUTOCOMPLETE) {
-    const choices = await autocomplete(typed(interaction), env, waitUntil)
+    const choices = interaction.data?.name === 'ask'
+      ? await askSuggestions(typed(interaction), request.url, env, waitUntil)
+      : await autocomplete(typed(interaction), env, waitUntil)
     return json({ type: AUTOCOMPLETE_RESULT, data: { choices } })
   }
 
   if (interaction.type === APPLICATION_COMMAND) {
     if (interaction.data?.name === 'predict') return predictCommand(interaction, env, waitUntil)
     if (interaction.data?.name === 'score') return scoreCommand(interaction, env, waitUntil)
+    if (interaction.data?.name === 'ask') return json({ type: CHANNEL_MESSAGE, data: await askCommand(typed(interaction), env, waitUntil) })
     const reply = await lookup(typed(interaction), env, waitUntil)
     return json({ type: CHANNEL_MESSAGE, data: reply })
   }
@@ -235,9 +246,10 @@ const ROSTER_TTL_S = 300
 interface Roster {
   players: RosterPlayer[]
   teams: WpblTeam[]
-  /** The schedule's three "does this game count" columns, so the /player card's season line
-   *  can drop postseason games. Cached alongside the roster: both change once a game. */
-  games: WpblDatedSeasonGame[]
+  /** The schedule's "does this game count" columns, so the /player card's season line can drop
+   *  postseason games, and the teams and scores /ask's qualifying bar counts decided finals by.
+   *  Cached alongside the roster: both change once a game. */
+  games: AskGame[]
   /** Every box-score line's position, for working out where each player actually plays.
    *  Cached with the roster because it changes on the same timescale: once a game. */
   battingPositions: { player_id: string; game_id: string; position: string | null }[]
@@ -259,7 +271,9 @@ export async function loadRoster(
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default
   // A synthetic key on a hostname that resolves to nothing: the Cache API keys on a Request,
   // and this entry is written and read only by us, never fetched.
-  const key = new Request('https://wpbl-bot.invalid/roster-v1')
+  // v2 since /ask: its games carry the teams and scores. A v1 entry has neither, and /ask would
+  // read every final as undecided and drop the qualifying bar for up to the TTL.
+  const key = new Request('https://wpbl-bot.invalid/roster-v2')
 
   if (cache) {
     try {
@@ -280,7 +294,7 @@ export async function loadRoster(
     // Two narrow columns over the whole season (a few hundred rows) so the suggestions
     // name the position a player actually plays, the same as every other surface.
     read<{ player_id: string; game_id: string; position: string | null }>('wpbl_batting_lines?select=player_id,game_id,position'),
-    read<WpblDatedSeasonGame>('wpbl_games?select=id,game_type,counts_in_standings,game_date,status'),
+    read<AskGame>(`wpbl_games?select=${ASK_GAME_COLUMNS}`),
   ])
   const data: Roster = { players, teams, battingPositions, games }
   memo = { at: now, data }
@@ -368,6 +382,117 @@ async function lookup(
     return buildPlayerReply(best.player, team, batting, pitching, roster.games ?? [])
   } catch {
     return errorReply("Couldn't reach the WPBL stats just now. Try again in a moment.")
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// ─── /ask: a ranking in words ─────────────────────────────────────────────────
+//
+// The season's stored rows (`wpbl_player_seasons`, one per player and scope, written by a job
+// after each game), cached like the roster: they change once a game, and a ranking is asked in
+// bursts. Every column the board reads and none it does not (`computed_at`, `stamp`, `season`).
+const ASK_ROW_COLUMNS = 'scope,player_id,batting,pitching,value,position,weights,season_rows,version'
+
+const askRowsMemo = new Map<number, { at: number; rows: WpblPlayerSeasonRow[] }>()
+
+async function loadAskRows(
+  env: Env,
+  season: number,
+  signal: AbortSignal,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<WpblPlayerSeasonRow[] | null> {
+  const now = Date.now()
+  const own = askRowsMemo.get(season)
+  if (own && now - own.at < ROSTER_TTL_S * 1000) return own.rows
+
+  const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default
+  const key = new Request(`https://wpbl-bot.invalid/ask-rows-v1-${season}`)
+  if (cache) {
+    try {
+      const hit = await cache.match(key)
+      if (hit) {
+        const rows = await hit.json() as WpblPlayerSeasonRow[]
+        askRowsMemo.set(season, { at: now, rows })
+        return rows
+      }
+    } catch { /* fall through to the database */ }
+  }
+
+  const read = reader(env, signal)
+  if (!read) return null
+  // A few hundred rows a season, under PostgREST's silent 1000-row cap for years yet; a short read
+  // is caught anyway, since every row carries the count it was written with (askRowsUsable).
+  const rows = await read<WpblPlayerSeasonRow>(
+    `wpbl_player_seasons?select=${ASK_ROW_COLUMNS}&season=eq.${season}&order=scope.asc,player_id.asc`)
+  // An unusable set is not cached: the job may be writing it right now.
+  if (!askRowsUsable(rows)) return rows
+  askRowsMemo.set(season, { at: now, rows })
+  if (cache) {
+    const put = cache.put(key, new Response(JSON.stringify(rows), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${ROSTER_TTL_S}` },
+    })).catch(() => {})
+    if (waitUntil) waitUntil(put)
+  }
+  return rows
+}
+
+/** Read the words, rank, reply. Never throws: every failure is a message. */
+async function askCommand(
+  text: string,
+  env: Env,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<DiscordReply> {
+  if (!text) return buildAskMissReply('')
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), DATA_TIMEOUT_MS)
+  try {
+    const roster = await loadRoster(env, abort.signal, waitUntil)
+    if (!roster) return errorReply('The stats database is not configured for this bot yet.')
+    const ask = readAsk(text, roster.teams, roster.games ?? [])
+    if (!ask) return buildAskMissReply(text)
+    const rows = await loadAskRows(env, ask.season, abort.signal, waitUntil)
+    if (!rows) return errorReply('The stats database is not configured for this bot yet.')
+    if (!askRowsUsable(rows)) return errorReply(`No data for ${ask.season}.`)
+    return buildAskReply(ask, { teams: roster.teams, games: roster.games, players: roster.players, rows })
+  } catch {
+    return errorReply("Couldn't reach the WPBL stats just now. Try again in a moment.")
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+let askPreviewsMemo: { at: number; previews: AskPreviews | null } | null = null
+
+/** The build's previews file (the indexed answer pages and their titles), or null. It changes
+ *  with a deploy, so the isolate's copy is held as long as the roster's. */
+async function loadAskPreviews(env: Env, origin: string): Promise<AskPreviews | null> {
+  const now = Date.now()
+  if (askPreviewsMemo && now - askPreviewsMemo.at < ROSTER_TTL_S * 1000) return askPreviewsMemo.previews
+  let previews: AskPreviews | null = null
+  try {
+    const url = new URL(WPBL_ASK_PREVIEWS_PATH, origin)
+    const res = await env.ASSETS?.fetch(new Request(url.toString()))
+    previews = res?.ok ? (await res.json()) as AskPreviews : null
+  } catch { /* suggestions without the pages are still the typed words' own reading */ }
+  askPreviewsMemo = { at: now, previews }
+  return previews
+}
+
+/** /ask's suggestions: rankings only, so no stored rows are read while typing. */
+async function askSuggestions(
+  text: string,
+  origin: string,
+  env: Env,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<{ name: string; value: string }[]> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), DATA_TIMEOUT_MS)
+  try {
+    const [roster, previews] = await Promise.all([loadRoster(env, abort.signal, waitUntil), loadAskPreviews(env, origin)])
+    return roster ? askChoices(text, roster.teams, roster.games ?? [], previews) : []
+  } catch {
+    return []
   } finally {
     clearTimeout(timer)
   }
