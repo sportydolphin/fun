@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import PlayerDetailModal from './PlayerDetail'
-import { findWpblPlayerBySlug, wpblPlayerPath } from './routes'
+import { findWpblPlayerBySlug, wpblPlayerPath, WPBL_EXPAND_STATE } from './routes'
 import { navigate } from '../nav'
 import {
   fetchWpblTeams, fetchWpblSchedule, fetchWpblAllPlayers,
@@ -69,7 +69,7 @@ export default function WpblPlayerOverlayHost({ slug, onClose, onOpenGame, onBac
       // Expand LEAVES the standalone page for the player's own URL, a real navigation the shell
       // routes to WpblApp, which opens any player it is navigated to as the full page. Same as the
       // game overlay's Expand.
-      onExpand={() => navigate(wpblPlayerPath(player, players))}
+      onExpand={() => navigate(wpblPlayerPath(player, players), { [WPBL_EXPAND_STATE]: true })}
     />
   )
 }

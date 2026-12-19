@@ -27,6 +27,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.402.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'WPBL Standings: playoffs and seeds',
+        full:  'Standings now shows the playoff bracket under the table once the postseason starts, and numbers each team by seed. When two teams share a record, an info button gives the tiebreakers.',
+      },
+      {
+        short: 'WPBL: Expand opens the full page',
+        full:  "Expanding a player or a game opened from Rosters, Scorigami or another standalone page opens its full page. A player went to Home instead, and a game opened as a side panel without the board you were on.",
+      },
+      {
+        short: 'Search: tracked records open the play',
+        full:  'A search result for one ball or one pitch, such as "lowest xba hit", "hardest-hit out" or "fastest pitch", opens the game on that play. Before, it opened on the Recap.',
+      },
+      {
+        short: 'Search: "incl playoffs"',
+        full:  'Adding "incl playoffs" (or "including the postseason") to a tracked record, a season figure or a pitch-type question counts the regular season and the playoffs together. Before, it read as the playoffs alone and found nobody.',
+      },
+      {
+        short: 'WPBL players: Strike zone beside Hit locations',
+        full:  "On a player's full page the Strike zone chart sits beside Hit locations, with Quality of contact under the spray chart. In the side panel and on a phone the chart and its key are centered.",
+      },
+    ],
+  },
+  {
     version: '1.401.0',
     date:    '2026-12-19',
     changes: [

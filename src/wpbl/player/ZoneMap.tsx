@@ -205,8 +205,12 @@ export function ZoneMap({ zones }: { zones: TrackedZones | undefined }) {
         <PillGroup dense options={statOptions} value={def.key} onChange={v => { setPicked(v as ZoneStatKey); setHover(null) }} />
         <PillGroup dense options={BASES} value={own ? 'own' : 'league'} onChange={v => setOwn(v === 'own')} />
       </Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'flex-start' }}>
-        <Box sx={{ flex: '1 1 16rem', maxWidth: 400, minWidth: 0, position: 'relative' }}>
+      {/* The key under the plot, both centered, as the spray chart beside or above it sits: the plot
+          stops at 400px, and left-packed it sat against one edge of the column with a gutter on the
+          other. Every place it is drawn (half a desktop page, the side panel, a phone) is too narrow
+          for the key beside it. */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+        <Box sx={{ width: '100%', maxWidth: 400, minWidth: 0, position: 'relative' }}>
           <Box component="canvas" ref={canvas} aria-hidden sx={{
             position: 'absolute', left: 0, top: 0, width: '100%', height: `${(PH / VH) * 100}%`, borderRadius: '6px',
           }} />
@@ -255,7 +259,8 @@ export function ZoneMap({ zones }: { zones: TrackedZones | undefined }) {
               fill={theme.palette.text.secondary} />
           </Box>
         </Box>
-        <Box sx={{ flex: '1 1 13rem', minWidth: 0, maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        {/* The plot's own cap, so the key lines up with both of its edges. */}
+        <Box sx={{ width: '100%', minWidth: 0, maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Box>
             <Box sx={{ height: 12, borderRadius: 999, background: `linear-gradient(90deg, ${legend})` }} />
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5, fontSize: TYPE_SCALE.caption, fontVariantNumeric: 'tabular-nums' }}>

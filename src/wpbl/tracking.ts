@@ -197,7 +197,7 @@ export function contactFromBalls(balls: WpblContactBall[]): ContactLine {
 
 /** One pitch type, one pitcher, over the season: the league's pitch-type table. */
 export interface PitchTypeRow { player: WpblPlayer | null; name: string; teamId: string | null; type: string; count: number; avgVelo: number; avgSpin: number | null; avgBreak: number | null }
-export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string }
+export interface PitchHit  { player: WpblPlayer | null; name: string; teamId: string | null; velo: number; pitchType: string | null; gameId: string; activityId: string }
 export interface BattedBall { player: WpblPlayer | null; name: string; teamId: string | null; exit: number | null; distance: number | null; launch: number | null; hitType: string | null; gameId: string; activityId: string }
 
 export interface TrackingBoard {
@@ -412,7 +412,7 @@ export function aggregateTracking(
       const found = resolve(r.pitcher_id, r.pitcher_name)
       const pid = found?.id ?? rescued.get(r.game_id) ?? null
       const p = pid ? pById.get(pid) ?? null : null
-      return { player: p, name: p?.name ?? (r.pitcher_name ? fmtFeedName(r.pitcher_name) : 'Unknown'), teamId: p?.team_id ?? null, velo: r.release_speed!, pitchType: prettyType(r.pitch_type), gameId: r.game_id }
+      return { player: p, name: p?.name ?? (r.pitcher_name ? fmtFeedName(r.pitcher_name) : 'Unknown'), teamId: p?.team_id ?? null, velo: r.release_speed!, pitchType: prettyType(r.pitch_type), gameId: r.game_id, activityId: r.activity_id }
     })
 
   // ── Batted balls, attributed to the batter. Exit velocity and distance are independent

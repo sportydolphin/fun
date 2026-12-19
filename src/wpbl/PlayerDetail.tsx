@@ -730,6 +730,21 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // The batting panel prints exit velocity and hard-hit, so Quality of contact leaves them out.
   const battingRanked = percentileBlock('batting') != null
 
+  // What follows the percentile panel, as three blocks so the desktop page can arrange them.
+  const contactBox = (
+    <Box sx={{ mt: BLOCK_GAP, '&:empty': { display: 'none' } }}>
+      <QualityOfContact balls={seasonContact} league={leagueContact} ranked={battingRanked} />
+    </Box>
+  )
+  const sprayBox = (myBattedBalls.length > 0 || seasonContact.length > 0) && (
+    <Box sx={{ mt: BLOCK_GAP }}>
+      <SectionHead title="Hit locations" part="spray" />
+      {/* Narrower than the chart's own default: at 520 it was the tallest block on the page, about
+          500px for eleven percentages. The radar's fair balls are its second view. */}
+      <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} radar={seasonContact} />
+    </Box>
+  )
+  const zoneBox = zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>
   const battingPane = {
     hasLog: battingLog.length > 0,
     percentiles: percentileBlock('batting'),
@@ -782,23 +797,18 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // and the quality-of-contact and hit-location blocks fill the row it shared.
     chart: null,
     /** What follows the percentile panel. */
-    extras: (
-      <>
-        <Box sx={{ mt: BLOCK_GAP, '&:empty': { display: 'none' } }}>
-          <QualityOfContact balls={seasonContact} league={leagueContact} ranked={battingRanked} />
-        </Box>
-        {(myBattedBalls.length > 0 || seasonContact.length > 0) && (
-          <Box sx={{ mt: BLOCK_GAP }}>
-            <SectionHead title="Hit locations" part="spray" />
-            {/* Narrower than the chart's own default: at 520 it was the tallest block on the page, about
-                500px for eleven percentages. The radar's fair balls are its second view. */}
-            <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} radar={seasonContact} />
-          </Box>
-        )}
-        {zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>}
-      </>
-    ),
+    extras: <>{contactBox}{sprayBox}{zoneBox}</>,
   }
+  // A desktop page pairs the two location charts, which are the same height and read together
+  // (where the ball went, where it was pitched), with Quality of contact under the spray chart. As
+  // the desktop pair's three blocks, the Strike zone chart sat alone in a second row with the other
+  // half of the page empty.
+  const battingDesktopExtras = zoneBox ? (
+    <DesktopPair>
+      <Box>{sprayBox}{contactBox}</Box>
+      <Box>{zoneBox}</Box>
+    </DesktopPair>
+  ) : null
 
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
@@ -1008,7 +1018,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             {pane.extras}
             {pane.chart}
           </>
-        ) : (
+        ) : !deskSkeleton && battingDesktopExtras ? battingDesktopExtras : (
           <DesktopPair>
             {pane.extras}
             {pane.chart}

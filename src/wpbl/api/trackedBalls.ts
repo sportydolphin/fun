@@ -66,17 +66,18 @@ export interface BallOwners { teamId?: string; batterIds?: string[]; pitchingTea
  *  choice is neither a hit nor an out, so it is in no list but the whole season's). */
 export type BallKind = 'hr' | 'hit' | 'out'
 
-/** A season's top balls in one kind of game, by a stored reading, the high end unless `ascending`:
- *  the longest, the hardest-hit, the lowest-xBA hit. A few rows, whatever the season holds: the
- *  season and kind of game come by an index, and a season is under 2,000 balls to sort. */
+/** A season's top balls in one kind of game (`postseason`, or null for both), by a stored reading, the
+ *  high end unless `ascending`: the longest, the hardest-hit, the lowest-xBA hit. A few rows, whatever
+ *  the season holds: the season and kind of game come by an index, and a season is under 2,000 balls
+ *  to sort. */
 export async function fetchWpblTopBalls(
-  season: number, postseason: boolean, by: 'distance' | 'exit' | 'xba' | 'launch',
+  season: number, postseason: boolean | null, by: 'distance' | 'exit' | 'xba' | 'launch',
   opts: BallOwners & { kind?: BallKind; ascending?: boolean } = {}, limit = 3,
 ): Promise<TrackedBallRow[]> {
   return currentBalls(from =>
     safe<StoredBall[]>('fetchWpblTopBalls', () => {
-      let q = from('wpbl_tracked_balls').select(BALL_SELECT)
-        .eq('season', season).eq('postseason', postseason).not(by, 'is', null)
+      let q = from('wpbl_tracked_balls').select(BALL_SELECT).eq('season', season).not(by, 'is', null)
+      if (postseason != null) q = q.eq('postseason', postseason)
       if (opts.kind === 'hr') q = q.eq('result', 'hr')
       if (opts.kind === 'hit') q = q.neq('result', 'out')
       if (opts.kind === 'out') q = q.eq('batter_out', true)

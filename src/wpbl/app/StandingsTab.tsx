@@ -15,6 +15,10 @@ import { TabTitle } from '../PageHeading'
 import { typePx } from '../../ui/scale'
 import { EmptyState } from './Placeholders'
 import { TYPE_SCALE } from '../../ui/card'
+import { InfoDot } from '../../ui/InfoDot'
+import { buildBracket } from '../derive/bracket'
+import { BracketDiagram } from '../PlayoffBracket'
+import { SectionHeading } from '../WpblPage'
 
 export function StandingsView({ teams, games: allGames, onOpenTeam }: {
   teams: WpblTeam[]; games: WpblGame[]; onOpenTeam?: (t: WpblTeam) => void
@@ -47,6 +51,11 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
   // for: digits ticking in place are free to read, and re-sorting four rows is not.
   const order = standingsAt(shape, preview.settled ?? last)
   const figures = standingsAt(shape, preview.live ?? last)
+  // The postseason, off the final frame of the same shape, so its seeds are the order the table
+  // ends on. Null until there are four teams, and drawn only once a playoff game has started:
+  // before that the seeds in the table are the whole of it.
+  const finalRows = standingsAt(shape, last)
+  const bracket = useMemo(() => buildBracket(finalRows, games), [finalRows, games])
   const rows = useMemo(() => {
     if (order === figures) return order
     const byTeam = new Map(figures.map(r => [r.team.id, r]))
@@ -80,6 +89,8 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
     return <EmptyState title="No teams" />
   }
   const played = games.some(g => g.status === 'final')
+  // Equal PCT between two teams that have played: the tiebreak decided their order.
+  const tied = rows.some((r, i) => rows.findIndex(o => o.pct === r.pct && o.wins + o.losses > 0) !== i && r.wins + r.losses > 0)
   const clickable = !!onOpenTeam
   // .667 (drop the leading zero); em dash before a team has played.
   const fmtPct = (pct: number, gp: number) => gp === 0 ? '—' : pct.toFixed(3).replace(/^0\./, '.')
@@ -137,6 +148,11 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
       fontVariantNumeric: 'tabular-nums',
     }}>
       {asOf ?? (pastSeason ? `Final ${season} standings` : final ? 'Final standings' : 'Current standings')}
+      {/* Only when two teams on screen share a record, which is the one time the order needs
+          explaining. The order is computeStandings' (api/games.ts). */}
+      {tied && <Box component="span" sx={{ display: 'inline-flex', verticalAlign: 'middle', ml: 0.5, fontWeight: 400 }}>
+        <InfoDot label="Tiebreakers" text="Tiebreakers: head-to-head record, then run differential." />
+      </Box>}
     </Typography>
     {/* `position: relative` is load-bearing twice over: it is what the divider overlay is
         placed against, and it is what makes the rows' `offsetTop` resolve to this box rather
@@ -156,7 +172,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
           </Box>
         </Box>
         <Box component="tbody">
-          {rows.map(r => {
+          {rows.map((r, i) => {
             const gp = r.wins + r.losses
             const l10 = r.lastTen
             const l10Color = l10.wins > l10.losses ? 'var(--wpbl-pos)' : l10.wins < l10.losses ? 'var(--wpbl-neg)' : 'text.secondary'
@@ -180,6 +196,9 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
                 }}>
                 <Box component="td" sx={{ ...td, textAlign: 'left', pl: 1.25 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                    {/* The seed. All four teams make the playoffs, so the order is what the season
+                        decides, and the bracket below prints the same number. rem: it holds a digit. */}
+                    {played && <Typography component="span" sx={{ width: '0.75rem', flexShrink: 0, textAlign: 'right', fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</Typography>}
                     <TeamBadge team={r.team} size={24} />
                     {/* Full name would truncate on mobile once the numeric columns claim their
                         fixed widths, so fall back to the nickname there (the badge carries the city). */}
@@ -229,6 +248,16 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
           table is what somebody came to /wpbl/standings for, and a chart above it would make
           them scroll to reach the thing they asked for. It renders nothing until a game has
           been played, so it cannot be an empty box on opening day. */}
+      {/* After the table and before the chart: the bracket is how the season ended, and the
+          chart is how it got there. The same diagram the season recap draws. */}
+      {bracket?.started && (
+        // The heading's own top margin is for a long page of sections; here the column gap
+        // already spaces it, and both together left a hole under the table.
+        <Box sx={{ '& > h2': { mt: 0 } }}>
+          <SectionHeading id="standings-playoffs">Playoffs</SectionHeading>
+          <BracketDiagram bracket={bracket} bare />
+        </Box>
+      )}
       <SeasonShapeCard shape={shape} final={final} onPreview={onPreview} page="standings" />
 
       {/* NO SEEDING CARD once the regular season is over. It existed to say what the
