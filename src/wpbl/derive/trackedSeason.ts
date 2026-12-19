@@ -12,6 +12,7 @@ import { pitchGroupOf, stuffByPitchType, type PitchGroup, type StuffRow } from '
 import { defenseIndex } from './fielding'
 import { MIN_POP_THROWS, outfieldLines, popLines, type CatchModel, type CatcherThrow, type FieldedBall } from './trackedFielding'
 import { median, pitcherTempo, tempoMinGaps } from './tempo'
+import { hitterZoneMaps } from './zoneMap'
 import { TEAM_ROLE, TRACKED_STATS, type TrackedArsenalType, type TrackedRole, type TrackedSeasonRow, type TrackedSplit } from './trackedSeasonRow'
 import { pitchArsenal } from './pitchArsenal'
 import { isSwing } from './discipline'
@@ -560,6 +561,19 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
     }
     for (const [player_id, mine] of arsenals) {
       rows.push({ season: i.season, scope: i.scope, player_id, role: 'pitching', stats: [], arsenal: mine.sort((a, b) => b.pitches - a.pitches) })
+    }
+  }
+  // Each hitter's zone maps, at each stat's own floor (derive/zoneMap.ts).
+  if (i.seasonPitches.length > 0) {
+    const zones = hitterZoneMaps(scopedLines(i.seasonPitches, i.games, i.scope))
+    for (const r of rows) {
+      if (r.role !== 'hitting') continue
+      const mine = zones.get(r.player_id)
+      if (mine) r.zones = mine
+      zones.delete(r.player_id)
+    }
+    for (const [player_id, mine] of zones) {
+      rows.push({ season: i.season, scope: i.scope, player_id, role: 'hitting', stats: [], zones: mine })
     }
   }
   return rows

@@ -618,7 +618,7 @@ function readWpblTrackedSeasons(playerId: string): Promise<WpblTrackedSeasonsRea
 async function readWpblTrackedSeasonsFrom(from: TableReader, playerId: string): Promise<WpblTrackedSeasonsRead> {
   const [rows, marker] = await Promise.all([
     safe<StoredTrackedRow[]>('fetchWpblTrackedSeasons', () =>
-      from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,splits,version,inputs_at')
+      from('wpbl_tracked_seasons').select('season,scope,player_id,role,stats,splits,zones,version,inputs_at')
         .eq('player_id', playerId)
         .order('season', { ascending: true }).order('scope', { ascending: true }).order('role', { ascending: true }) as unknown as
         PromiseLike<{ data: StoredTrackedRow[] | null; error: unknown }>,

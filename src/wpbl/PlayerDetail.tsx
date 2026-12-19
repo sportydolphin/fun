@@ -29,6 +29,7 @@ import { toZoneHeight } from './zoneGeometry'
 import { heightsByFeedId } from './derive/umpireCalls'
 import { useIsAdmin } from '../lib/admin'
 import SprayChart from './SprayChart'
+import { ZoneMap } from './player/ZoneMap'
 import { usePitchProfiles } from './PitchProfile'
 import { isBattedBall } from './api'
 import { PercentilePanel, PitchTypeSplits, useTrackedSeason } from './player/Tracked'
@@ -719,6 +720,13 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const hittingRow = trackedRow('hitting')
   const pitchTypeBlock = hittingRow === null ? null
     : <PitchTypeSplits splits={hittingRow === undefined ? null : hittingRow.splits ?? []} />
+  // The Strike zone chart, from the same stored row. While the row is read it is drawn empty for a
+  // hitter likely to have one: about 40 plate appearances is the 150 pitches and 26 balls in play of
+  // the maps' floors (derive/zoneMap.ts), and no postseason has had anyone there.
+  const zoneBlock = hittingRow === null ? null
+    : hittingRow === undefined
+      ? (scope !== 'postseason' && plateAppearances(bt) >= ZONE_RESERVE_PA ? <ZoneMap zones={undefined} /> : null)
+      : hittingRow.zones ? <ZoneMap zones={hittingRow.zones} /> : null
   // The batting panel prints exit velocity and hard-hit, so Quality of contact leaves them out.
   const battingRanked = percentileBlock('batting') != null
 
@@ -787,6 +795,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} radar={seasonContact} />
           </Box>
         )}
+        {zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>}
       </>
     ),
   }
@@ -1447,3 +1456,5 @@ function DesktopPair({ children, sx }: { children: React.ReactNode; sx?: object 
 }
 /** Plate appearances before a pitcher's batting cameo prints a slash line. */
 const CAMEO_RATES_PA = 5
+/** The plate appearances at which a hitter's Strike zone chart is likely: see `zoneBlock`. */
+const ZONE_RESERVE_PA = 40
