@@ -9,16 +9,17 @@ import type { Totals, Mode } from './axes'
 import { cellText } from './columns'
 import { PINNED_CHROME, fullBleedSx } from './layout'
 import type { RankMark, Row } from './shared'
-import { RankText, FADED } from './shared'
+import { RankText, FADED, SortMark } from './shared'
 
 /** The phone's ranked list: one stat, the top LIST_CAP, and the rest behind Show all. */
-export function StatList({ listRef, mode, activeCol, leagueCell, sortAsc, visibleRows, ranks, pickedId, pickedRef,
+export function StatList({ listRef, mode, activeCol, leagueCell, bestFirst, visibleRows, ranks, pickedId, pickedRef,
   pickedTint, contextCols, contextCap = 3, rows, listCap, capped, noun, setExpanded, collapse, boardFooter }: {
   listRef: React.RefObject<HTMLDivElement | null>
   mode: Mode
   activeCol: Col<Totals>
   leagueCell: (c: Col<Totals>) => string
-  sortAsc: boolean
+  /** Whether the best figures are on top, for the sort mark (see SortMark). */
+  bestFirst: boolean
   visibleRows: Row[]
   ranks: RankMark[]
   pickedId: string | null
@@ -69,10 +70,10 @@ export function StatList({ listRef, mode, activeCol, leagueCell, sortAsc, visibl
         <Typography sx={{
           // Not uppercased: see thBase on wOBA and wRC+.
           flexShrink: 0, fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4),
-          color: 'var(--wpbl-accent-fg)',
+          color: 'var(--wpbl-accent-fg)', display: 'inline-flex', alignItems: 'center', gap: 0.25,
         }}>
           {activeCol.label}
-          <Box component="span" sx={{ ml: 0.3, fontSize: TYPE_SCALE.caption }}>{sortAsc ? '↑' : '↓'}</Box>
+          <SortMark bestFirst={bestFirst} />
         </Typography>
       </Box>
       {visibleRows.map((r, i) => (

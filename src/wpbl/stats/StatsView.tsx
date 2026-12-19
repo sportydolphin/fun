@@ -903,7 +903,11 @@ export default function WpblStatsView({
   const colNames = statNames(side, eraBasis)
   const headProps = (c: Col<Totals>) => ({
     tabIndex: 0,
-    title: colNames[c.key],
+    // The sorted column says which end is on top in words: the mark alone left a reversed sort on
+    // a desktop to a caret flipping over (Dec 19, 2026). Highest or lowest rather than the sort
+    // sheet's "Best first", which is wrong for a count no one wants the most of (GDP, a
+    // pitcher's ER), where the leader order is still most first.
+    title: c.key === sortKey ? `${colNames[c.key] ?? c.label} · ${sortAsc ? 'Lowest first' : 'Highest first'}` : colNames[c.key],
     'aria-sort': c.key === sortKey ? (sortAsc ? 'ascending' as const : 'descending' as const) : undefined,
     onClick: () => clickHeader(c),
     onKeyDown: (e: React.KeyboardEvent) => {
@@ -1507,7 +1511,7 @@ export default function WpblStatsView({
         // No inner scroller here, unlike the table: a vertical list inside a vertical page is
         // two scrolls under one thumb, and the one your finger lands on is never the one you
         // meant. The control bar above is sticky, so the sort control stays reachable anyway.
-        <StatList listRef={listRef} mode={mode} activeCol={activeCol} leagueCell={leagueCell} sortAsc={sortAsc}
+        <StatList listRef={listRef} mode={mode} activeCol={activeCol} leagueCell={leagueCell} bestFirst={bestFirst}
           visibleRows={visibleRows} ranks={ranks} pickedId={pickedId} pickedRef={pickedRef} pickedTint={pickedTint}
           contextCols={contextCols} contextCap={side === 'overall' ? 2 : 3}
           rows={rows} listCap={listCap} capped={capped} noun={noun}
@@ -1516,7 +1520,7 @@ export default function WpblStatsView({
         <SeasonTable listRef={listRef} pinActive={pinActive} scrollRef={scrollRef} boardPinned={boardPinned}
           hideSiteFooter={hideSiteFooter} nameW={nameW} nameInnerMax={nameInnerMax} teamsNarrow={teamsNarrow}
           rows={rows} noun={noun} mode={mode} headProps={headProps} activeCol={activeCol} sortKey={sortKey}
-          sortAsc={sortAsc} scrollCols={scrollCols} leagueCell={leagueCell} visibleRows={visibleRows} ranks={ranks}
+          bestFirst={bestFirst} scrollCols={scrollCols} leagueCell={leagueCell} visibleRows={visibleRows} ranks={ranks}
           pickedId={pickedId} pickedRef={pickedRef} pickedTint={pickedTint} clickHeader={clickHeader} scrollX={scrollX}
           tableCapped={tableCapped} listCap={listCap} capped={capped} setExpanded={setExpanded} collapse={collapse}
           viewTabs={viewTabs}
