@@ -10,7 +10,10 @@ import {
   type PitchBoard, type PitchProfile, type PitchCounts, type PitchKind,
 } from './derive/pitches'
 import { wpblAccentFg } from './constants'
-import { SectionCard, LeaderRow, leaderPlaces, CARD_BORDER } from './ui'
+import { SectionCard, LeaderRow, leaderPlaces, CARD_BORDER, FOCUS_RING } from './ui'
+import { linkTo } from '../nav'
+import { useIsAdmin } from '../lib/admin'
+import { WPBL_PITCHES_PAGE } from './routes'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 import { wpblQualifiers } from './stats'
 import type { SeasonScope } from './season'
@@ -276,6 +279,9 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
   const accent = wpblAccentFg(useDark())
   // Same breakpoint the Stats table uses for its own phone layout.
   const narrow = useMediaQuery('(max-width:600px)')
+  // The pitch explorer is owner-only while it is checked on production (PitchExplorerPage.tsx), so
+  // its link is too, as on the player card. Ungating it there is the time to drop this.
+  const explorerOpen = useIsAdmin()
   const pitching = side === 'pitching'
   const min = pitching ? mins.minPitcher : mins.minBatter
   const pool = pitching ? board?.pitchers ?? [] : board?.batters ?? []
@@ -343,6 +349,11 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
         </Box>
       </Box>
 
+      {/* ONLY THE RATES NO TABLE HAS (docs/STATS_LAYOUT_PLAN.md step 4, Dec 2026). Strike rate,
+      contact rate and pitches per plate appearance were boards here and columns in the Advanced
+      view (STR%, Whiff%, P/PA), so a reader met the same leaderboard twice, sorted two ways. The
+      table sorts them, under the same qualifying bar. SwStr% and both putaway boards stay: no
+      Advanced column carries them. */}
       {pitching ? (
         <>
           <RateBoard
@@ -351,15 +362,6 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
             rows={rankBy(pool, 'swStrPct', min, false, league)}
             valueOf={p => fmtPct(p.swStrPct)}
             subOf={p => `${fmtPct(p.whiffPct)} of ${p.swings} swings missed`}
-          />
-          <RateBoard
-            title="Strike rate" explain="Strikes over pitches thrown: called, swinging, fouls and balls in play. Hit batters count as balls."
-            qualifier={qualifier} league={fmtPct(league.strikePct)} accent={accent} onOpenPlayer={onOpenPlayer}
-            rows={rankBy(pool, 'strikePct', min, false, league)}
-            valueOf={p => fmtPct(p.strikePct)}
-            subOf={p => narrow
-              ? `${fmtPct(p.firstStrikePct)} first pitch · ${(p.pitchesPerPa ?? 0).toFixed(2)}/PA`
-              : `${fmtPct(p.firstStrikePct)} first-pitch strikes · ${(p.pitchesPerPa ?? 0).toFixed(2)} per PA`}
           />
           <RateBoard
             title="Putaway rate" explain="Strikeouts over plate appearances that reached two strikes."
@@ -373,20 +375,6 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
       ) : (
         <>
           <RateBoard
-            title="Contact rate" explain="Swings that hit the ball, fair or foul, over all swings."
-            qualifier={qualifier} league={fmtPct(league.contactPct)} accent={accent} onOpenPlayer={onOpenPlayer}
-            rows={rankBy(pool, 'contactPct', min, false, league)}
-            valueOf={p => fmtPct(p.contactPct)}
-            subOf={p => `${fmtPct(p.swingPct)} swing rate · ${p.swings} swings`}
-          />
-          <RateBoard
-            title="Pitches per plate appearance" explain="Pitches seen per plate appearance."
-            qualifier={qualifier} league={(league.pitchesPerPa ?? 0).toFixed(2)} accent={accent} onOpenPlayer={onOpenPlayer}
-            rows={rankBy(pool, 'pitchesPerPa', min, false, league)}
-            valueOf={p => (p.pitchesPerPa ?? 0).toFixed(2)}
-            subOf={p => `${fmtPct(p.swingPct)} swing rate · ${p.pa} PA`}
-          />
-          <RateBoard
             title="Lowest putaway rate" explain="Strikeouts over plate appearances that reached two strikes. Lowest first."
             qualifier={qualifier} league={fmtPct(league.putawayPct)} accent={accent} onOpenPlayer={onOpenPlayer}
             rows={rankBy(pool, 'putawayPct', min, true, league)}
@@ -396,6 +384,16 @@ export default function WpblPitchView({ side, teams, games, scope = 'regular', t
               : `${p.strikeouts} ${p.strikeouts === 1 ? 'strikeout' : 'strikeouts'} in ${p.twoStrikePa} two-strike PA`}
           />
         </>
+      )}
+      {/* Every pitch on the zone, by pitcher or batter: the question a reader of these counts asks
+      next, on its own page because it needs its own controls. */}
+      {explorerOpen && (
+        <Box {...linkTo(WPBL_PITCHES_PAGE)} sx={{
+          alignSelf: 'flex-start', fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.primary',
+          textDecoration: 'underline', textUnderlineOffset: '0.2em', borderRadius: 0.5, ...FOCUS_RING,
+        }}>
+          Pitch explorer ›
+        </Box>
       )}
     </Box>
   )

@@ -32,7 +32,6 @@ describe('BOARD_CONTROLS', () => {
       runs: ['overall hitting pitching', 'bar', 'regular', false, false, false],
       charts: ['hitting pitching', 'bar', 'pick', true, false, false],
       pitches: ['hitting pitching', 'bar', 'pick', false, false, false],
-      draft: ['hitting pitching', 'bar', 'regular', false, false, false],
       umpires: ['', 'bar', 'pick', false, false, false],
     })
   })

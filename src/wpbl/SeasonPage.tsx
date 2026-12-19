@@ -17,7 +17,7 @@
 //
 // NO TAB OF ITS OWN, like the league, glossary and sources pages beside it: a real path linked from the
 // footer, which is the crawl path that has actually worked. See WPBL_SEASON_PAGE in routes.ts.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { computeStandings } from './api'
 import { buildBracket, championResult, championshipGames, aliveContenders, type ChampionResult } from './derive/bracket'
@@ -60,6 +60,10 @@ import { useSeasonReads } from './seasonPage/useSeasonReads'
 import { SeasonChampionBlock, FinalSeriesGames } from './seasonPage/Champion'
 import { SeasonSkeleton } from './seasonPage/SeasonSkeleton'
 import { FinalStandings } from './seasonPage/FinalStandings'
+// The draft-value model, off Stats since Dec 2026 (docs/STATS_LAYOUT_PLAN.md step 4): it asks one
+// question of one season's draft class, once, which is this page's kind of question. Lazy because
+// it is the only chart here that most readers scroll past, and it is the bottom of a long page.
+const WpblDraftValue = lazy(() => import('./DraftValue'))
 import {
   matchupLine, matchupExtra, StatTile, eraFipContext, PHONE_PLAYS, WildGameRow, BoardSet, JumpRow, LeaderBoard,
   withRanks, LeaderRow, PerformanceRow,
@@ -292,6 +296,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
   }
   const gameHref = (g: WpblGame) => wpblGamePath(g, teams, allGames)
   const playerHref = (p: WpblPlayer) => wpblPlayerPath(p, players)
+  const drafted = useMemo(() => players.some(p => p.draft_round && p.draft_pick), [players])
   const teamHref = (t: WpblTeam) => wpblTeamPath(t, teams)
 
   return (
@@ -622,6 +627,23 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
                     </LeaderBoard>
                   ))}
               </Box>
+            </>
+          )}
+
+          {/* ── Draft position ───────────────────────────────────────────────────
+              Both panels at once: the Stats board drew one per side, and this page has no side
+              switch. Only when the roster carries draft slots, so a season with no draft on
+              record draws nothing rather than two empty plots. */}
+          {drafted && (
+            <>
+              <SectionHeading seen="season" id="season-draft" info={[
+                'Each drafted player’s regular-season OPS or ERA against the pick they were taken with.',
+                'Dot size is playing time. The line is each round’s average; hollow where fewer than five players stand behind it.',
+              ]}>Draft position</SectionHeading>
+              <Suspense fallback={null}>
+                <WpblDraftValue players={players} batting={batting} pitching={pitching} games={games}
+                  onOpenPlayer={p => { opened('draft', 'player'); onNavigate(playerHref(p)) }} />
+              </Suspense>
             </>
           )}
 

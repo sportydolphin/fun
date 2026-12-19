@@ -499,6 +499,13 @@ function readPath(): string {
   // also leaves the history entry alone, which is where the video's queue rides.
   if (isWpblWatchVideoPage(window.location.pathname)) return window.location.pathname
   const lower = window.location.pathname.toLowerCase()
+  // The Draft board left Stats for the season page in Dec 2026 (docs/STATS_LAYOUT_PLAN.md step 4).
+  // A shared `?board=draft` link goes where the chart went rather than to Stats' default board,
+  // which would read as the link being broken.
+  if (lower.replace(/\/+$/, '') === '/wpbl/stats' && new URLSearchParams(window.location.search).get('board') === 'draft') {
+    window.history.replaceState({}, '', '/wpbl/season')
+    return '/wpbl/season'
+  }
   const p = PATH_ALIASES[lower] ?? lower
   if (p !== window.location.pathname) {
     window.history.replaceState({}, '', p + window.location.search + window.location.hash)

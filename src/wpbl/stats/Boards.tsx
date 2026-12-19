@@ -20,17 +20,12 @@ import { FLD_COLS, FLD_RANGE_COL } from './columns'
 import { fullBleedSx } from './layout'
 import { SubViewFallback } from './Skeleton'
 
-// The boards that render outside the shared season table, behind their own chunks. Hitting and
-// Pitching are what the tab opens on; Tracking (the TrackMan boards) is a separate sub-tab with
-// its own layout, not reachable without a deliberate tap. The draft-value model lives on
-// /wpbl/league: it is one analysis of the draft class, not a season stat.
+// The boards that render outside the shared season table, behind their own chunks. The draft-value
+// model lives on the season page (since Dec 2026): it is one question asked of one draft class, once.
 const WpblPitchView = lazy(() => import('../PitchView'))
 const WpblRunValueView = lazy(() => import('../RunValueView'))
 const WpblBestsView = lazy(() => import('../BestsView'))
 const WpblFindView = lazy(() => import('../FindView'))
-// The draft-class model. On Stats since it left the league page: it is a question about how players
-// performed, asked of the draft, and this is where a reader looks for how players performed.
-const WpblDraftValue = lazy(() => import('../DraftValue'))
 const WpblChartsView = lazy(() => import('../ChartsView'))
 const WpblUmpiresView = lazy(() => import('../UmpiresView'))
 
@@ -141,9 +136,9 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
   onOpenGame?: (g: WpblGame) => void
   onOpenTeam?: (t: WpblTeam) => void
 }) {
-  return (!linesIn && (source === 'bests' || source === 'find' || source === 'draft' || source === 'runs'))
+  return (!linesIn && (source === 'bests' || source === 'find' || source === 'runs'))
     || (source === 'find' && side === 'fielding' && fielding == null) ? (
-    // Bests, Find, Draft and Run value read the box-score lines, which a tab opened on a board
+    // Bests, Find and Run value read the box-score lines, which a tab opened on a board
     // the stored seasons answer has not read yet; Find on Fielding the fielding lines too.
     <SubViewFallback />
   ) : source === 'bests' ? (
@@ -190,11 +185,6 @@ export function BoardPane({ source, side, boardSide, findSide, teams, players, l
         <WpblUmpiresView games={games} teams={teams} scope={scope} />
       </Suspense>
     </Box>
-  ) : source === 'draft' ? (
-    <Suspense fallback={<SubViewFallback />}>
-      <WpblDraftValue side={boardSide} players={players} batting={lines.batting}
-        pitching={lines.pitching} games={games} onOpenPlayer={onOpenPlayer} />
-    </Suspense>
   ) : source === 'runs' ? (
     // STILL FULL-BLEED, with the content inside capped and centered, even though the board is one
     // sentence, one list and one collapsed explainer with nothing to spend width on.

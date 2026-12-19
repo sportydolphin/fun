@@ -20,7 +20,7 @@ The player page's percentile panel takes only what its own sections list (`panel
 
 - Board row: Leaders, Players, Teams, Bests, Find, Analysis.
 - Analysis: Tracked (when offered), Run value, Charts, Pitch by pitch, Draft, Umpires. (Tracked
-  retired in step 3.)
+  retired in step 3, Draft moved to the season page in step 4.)
 - Players and Teams views: Standard, Advanced, Relief, Situational, Win Prob, Tracked.
 
 Problems this plan closes:
@@ -56,9 +56,13 @@ One pull request each, in this order.
    a Tracked view column, a Leaders card and a Find field (owner, Dec 19). The pitch-type table is
    on Pitch by pitch's Pitching side (`PitchTypesCard.tsx`). The Tracked board is gone; an old
    `?board=tracked` link and Home's tracking banner open the Players board's Tracked view.
-4. **Analysis trimmed to five.** Draft moves to the season page (a question asked once per season);
-   Pitch by pitch keeps the count grid and drops the rates Advanced has; the pitch explorer gets a
-   link there.
+4. **Analysis trimmed to four (v1.399.0).** Draft is a section of the season page (a question asked once
+   per season), both sides at once; an old `?board=draft` link opens that page (`readPath` in
+   App.tsx). Pitch by pitch drops the boards that are Advanced columns: Strike rate (STR%), Contact
+   rate (the other side of Whiff%) and Pitches per PA (P/PA). It keeps its header, SwStr%, both
+   putaway boards and the pitch-type table. The board never had a count grid (that is Run value's),
+   so there was none to keep. The pitch explorer link sits at its foot, owner-only while the
+   explorer is.
 
 ## Where later ideas land
 
