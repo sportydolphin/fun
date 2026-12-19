@@ -195,6 +195,19 @@ body {
 
 a { color: var(--link-color); }
 
+/* THE PAGE SCROLL LOCK (src/ui/scrollLock.ts), as a rule rather than inline styles, so MUI's own
+   lock on a dialog or menu, which writes and restores inline styles, can never save this one's
+   values and put them back after it has let go. That stranded `overflow: hidden` on <body> when a
+   player opened from search closed, and the page stopped scrolling (Dec 18, 2026). The gap stands
+   in for the scrollbar the lock (or the side panel) hides, so the page does not jump sideways. */
+html[data-scroll-locked],
+html[data-scroll-locked] body {
+  overflow: hidden;
+}
+body {
+  padding-right: var(--sd-scroll-gap, 0px);
+}
+
 h1 { margin: 0 0 8px 0; }
 
 
