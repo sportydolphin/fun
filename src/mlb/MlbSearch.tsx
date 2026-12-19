@@ -246,7 +246,7 @@ export const MlbSearch = memo(function MlbSearch({ searchActive, allTeams, onSel
           const phase = await fetchSeasonPhase(CURRENT_SEASON)
           const opener = phase === 'offseason' || phase === 'preseason' ? await fetchNextOpeningDay(CURRENT_SEASON) : null
           return opener && opener > q.date
-            ? [{ title: 'Opening Day', subtitle: `${shortDay(opener)} · No games ${q.day}`, href: `${MLB_VIEW_PATHS.scores}?date=${opener}`, note: true }]
+            ? [{ title: 'Opening Day', subtitle: `${shortDay(opener)} · No games ${q.day === 'date' ? shortDay(q.date) : q.day}`, href: `${MLB_VIEW_PATHS.scores}?date=${opener}`, note: true }]
             : [none]
         } catch { return [] }
       },

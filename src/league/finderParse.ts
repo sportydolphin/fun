@@ -1962,6 +1962,10 @@ export function nameWords(text: string): string | null {
   rest = rest.replace(RANK_ASKED, () => { found = true; return ' ' })
   // "Whitmore today", "Sato last night": the name, asked about one day's game (typedDay).
   rest = rest.replace(DAY_ASKED, () => { found = true; return ' ' })
+  // "Whitmore aug 30", "Sato 8/30": the same, on a date typed out. The year went with takeYear.
+  if (!DATE_IN_SPAN.test(rest)) {
+    rest = rest.replace(MONTH_RE, () => { found = true; return ' ' }).replace(SLASH_DATE, () => { found = true; return ' ' })
+  }
   // "Sato pitching stats", "Benites this season": the name, asked for the line (Dec 6, 2026 probe:
   // both searched the whole text as a name and found no one).
   rest = rest.replace(LINE_ASKED, () => { found = true; return ' ' })
@@ -2982,8 +2986,44 @@ export const todayIso = (now: Date = new Date()): string => isoDay(now)
 /** A day said in words, anywhere in the text: "Whitmore today", "Sato last night". */
 const DAY_ASKED = /(?<![a-z])(?:today|tonight|yesterday|tomorrow|last night)(?:['’]?s)?(?![a-z])/g
 
-/** The day a question beside a name asks about ("Whitmore tonight"), or null with none said. */
+/**
+ * A calendar day said outright, and the text with it blanked: "aug 30", "August 30th", "8/30",
+ * "2026-08-30", "aug 30 2026". `date` is null for a day no calendar has ("feb 30"). With no year it
+ * is the most recent such day (`dayFor`), so "aug 30" asked in the spring is last season's.
+ */
+function saidDate(text: string, now: Date): { date: string | null; rest: string } | null {
+  let rest = ` ${normalize(text)} `
+  let date: string | null = null
+  let found = false
+  rest = rest.replace(ISO_DATE, (_m: string, y: string, mo: string, d: string) => { found = true; date = dayFor(+mo, +d, +y, now); return ' ' })
+  if (!found) {
+    rest = rest.replace(SLASH_DATE, (_m: string, mo: string, d: string, y?: string) => {
+      found = true; date = dayFor(+mo, +d, y ? (y.length === 2 ? 2000 + +y : +y) : null, now); return ' '
+    })
+  }
+  if (!found) {
+    // The year only counts beside a month: "2026" alone is a season, not a day.
+    const year = takeYear(rest)
+    const out = year.rest.replace(MONTH_RE, (_m: string, mo: string, d: string) => {
+      found = true; date = dayFor(MONTHS.indexOf(mo.slice(0, 3)) + 1, +d, year.season, now); return ' '
+    })
+    if (found) rest = out
+  }
+  return found ? { date, rest } : null
+}
+
+/**
+ * A date that ends a span rather than naming a day: "since aug 15", "aug 1-15", "from aug 1 to aug
+ * 15". Those are the stat readers' (`DATE_CUTS`), and "Whitmore avg since aug 15" is not her line on
+ * one day.
+ */
+const SPAN_DAY = String.raw`(?:[a-z]{3,9}\.?\s+\d{1,2}|\d{1,2}\/\d{1,2})`
+const DATE_IN_SPAN = new RegExp(String.raw`(?<![a-z])(?:since|from|through|thru|until|till|before|after|between|to|and)\s+${SPAN_DAY}(?![0-9])|${SPAN_DAY}(?:st|nd|rd|th)?\s*(?:[-–]|to|through|thru|and)\s*(?:[a-z]+\.?\s+)?\d`)
+
+/** The day a question beside a name asks about ("Whitmore tonight", "Sato aug 30"), or null with none said. */
 export function typedDay(text: string, now: Date = new Date()): SlateQuery | null {
+  const said = DATE_IN_SPAN.test(normalize(text)) ? null : saidDate(text, now)
+  if (said) return said.date ? { date: said.date, day: 'date' } : null
   const m = normalize(text).match(DAY_ASKED)
   if (!m) return null
   const w = m[0].replace(/['’]/g, '').replace(/^last nights?$/, 'yesterday')
@@ -2998,8 +3038,17 @@ export function typedDay(text: string, now: Date = new Date()): SlateQuery | nul
 export interface SlateQuery {
   /** 'YYYY-MM-DD' in the reader's zone. */
   date: string
-  /** How the day was said, which is what the group is called. */
-  day: 'today' | 'yesterday' | 'tomorrow' | 'last' | 'opening'
+  /** How the day was said, which is what the group is called. `date` is a calendar day typed out. */
+  day: 'today' | 'yesterday' | 'tomorrow' | 'last' | 'opening' | 'date'
+}
+
+/** What a slate's group is called: the day word, or the date itself when one was typed. */
+export function slateLabel(q: SlateQuery): string {
+  if (q.day === 'date') {
+    const [y, m, d] = q.date.split('-').map(Number)
+    return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  }
+  return { today: 'Today', yesterday: 'Yesterday', tomorrow: 'Tomorrow', last: 'Latest', opening: 'Schedule' }[q.day]
 }
 
 const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
@@ -3016,6 +3065,8 @@ const SLATE_DAYS: Record<string, { day: SlateQuery['day']; shift: number }> = {
 const SLATE_ASK = new Set(['live', 'scores', 'score', 'scoreboard', 'games', 'game', 'results', 'playing', 'now'])
 /** Words a question about the day is said with, which say nothing on their own. */
 const SLATE_FILLER = new Set(['the', 'whats', 'what', 'is', 'are', 'who', 'whos', 'on', 'any', 'there', 'right', 'all', 'of'])
+/** More words a date is asked with: "what happened on aug 30", "who played 8/30", "wpbl aug 30". */
+const DATE_FILLER = new Set(['happened', 'played', 'was', 'were', 'did', 'from', 'for', 'wpbl', 'box', 'boxscore', 'boxscores', 'final', 'finals', 'recap', 'recaps'])
 
 /**
  * When the next season starts: "opening day", "when does the season start", "when is the wpbl back".
@@ -3039,6 +3090,15 @@ const OPENING_ASKED = new RegExp(String.raw`^(?:when\s+(?:is|does|do|will|are)\s
  */
 export function parseSlateQuery(text: string, now: Date = new Date()): SlateQuery | null {
   if (OPENING_ASKED.test(text.toLowerCase().replace(/[?!.'’]/g, '').replace(/\s+/g, ' ').trim())) return { date: isoDay(now), day: 'opening' }
+  // "aug 30", "games on 8/30", "what happened aug 30": a date alone is that day's games. Readers typed
+  // "aug 30" and found nothing (search log, Dec 2026). Any word left that is not about the games makes
+  // it some other question, so "hr aug 30" and "aug 1-15" stay the stat readers'.
+  const said = saidDate(text, now)
+  if (said) {
+    if (!said.date) return null
+    const left = said.rest.replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean)
+    return left.every(w => SLATE_ASK.has(w) || SLATE_FILLER.has(w) || DATE_FILLER.has(w)) ? { date: said.date, day: 'date' } : null
+  }
   const words = normalize(text).replace(/['’]/g, '').replace(/\blast nights?\b/g, 'yesterday').split(/[^a-z]+/).filter(Boolean)
   if (!words.length || words.length > 5) return null
   let day: (typeof SLATE_DAYS)[string] | null = null

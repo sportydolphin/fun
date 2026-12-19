@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { finderAskReadings } from '../finderAsk'
-import { nameWords, parseClubPage, parseGameQuery, parseSlateQuery, typedDay, pickGames, parseBarePair, parseCompareOpen, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
+import { nameWords, parseClubPage, parseGameQuery, parseSlateQuery, slateLabel, typedDay, pickGames, parseBarePair, parseCompareOpen, parseCompareText, typedPart, typedSeason, parseFinderText, parseLeaderText, parseLeagueText, typedStat, type FinderClubAlias } from '../finderParse'
 
 const CLUBS: FinderClubAlias[] = [
   { id: 'CHC', names: ['Cubs', 'Chicago'] },
@@ -480,6 +480,26 @@ describe('parseSlateQuery', () => {
     expect(q('yesterday')).toEqual({ date: '2026-10-13', day: 'yesterday' })
     expect(q("last night's scores")).toEqual({ date: '2026-10-13', day: 'yesterday' })
     expect(q('tomorrow games')).toEqual({ date: '2026-10-15', day: 'tomorrow' })
+  })
+
+  // "aug 30" found nothing (search log, Dec 2026): a date alone is that day's games.
+  it("reads a date alone as that day's games", () => {
+    for (const t of ['aug 30', 'Aug 30', 'august 30th', '8/30', '08/30/2026', '2026-08-30', 'aug 30 2026', 'games on aug 30', 'aug 30 scores', 'what happened on aug 30', 'box scores 8/30']) {
+      expect(q(t), t).toEqual({ date: '2026-08-30', day: 'date' })
+    }
+    // With no year, the most recent one: "nov 2" asked in October is last November.
+    expect(q('nov 2')).toEqual({ date: '2025-11-02', day: 'date' })
+    for (const t of ['hr aug 30', 'aug 1-15', 'since aug 15', 'feb 30', 'whitmore aug 30']) expect(q(t), t).toBeNull()
+    expect(slateLabel({ date: '2026-08-30', day: 'date' })).toBe('Aug 30, 2026')
+    expect(slateLabel({ date: '2026-10-13', day: 'yesterday' })).toBe('Yesterday')
+  })
+
+  it('reads a date beside a name, but not a span of dates', () => {
+    expect(typedDay('Whitmore aug 30', NOW)).toEqual({ date: '2026-08-30', day: 'date' })
+    expect(typedDay('Sato 8/30', NOW)).toEqual({ date: '2026-08-30', day: 'date' })
+    expect(nameWords('kelsie whitmore aug 30')).toBe('kelsie whitmore')
+    expect(nameWords('whitmore 8/30')).toBe('whitmore')
+    for (const t of ['Whitmore avg since aug 15', 'Whitmore aug 1-15', 'Whitmore from aug 1 to aug 15']) expect(typedDay(t, NOW), t).toBeNull()
   })
 
   it('reads a day beside a name, and leaves the name to search', () => {

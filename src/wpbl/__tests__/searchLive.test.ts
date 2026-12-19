@@ -111,6 +111,15 @@ describe('slateGames', () => {
       .toEqual({ title: 'No games', subtitle: 'Nov 30, 2026' })
   })
 
+  it('names the game days either side of a typed date with none', () => {
+    const season = [sched('2026-08-30'), sched('2026-09-02'), sched('2026-09-22')]
+    expect(slateGames(season, '2026-08-30', '2026-12-01', 'date').games).toHaveLength(1)
+    expect(slateGames(season, '2026-08-31', '2026-12-01', 'date').note)
+      .toEqual({ title: 'No games', subtitle: 'Aug 31, 2026 · Previous Aug 30, 2026 · Next Sep 2, 2026' })
+    expect(slateGames(season, '2026-12-01', '2026-12-05', 'date').note)
+      .toEqual({ title: 'No games', subtitle: 'Dec 1, 2026 · Previous Sep 22, 2026' })
+  })
+
   // "when does the season start" (Dec 6, 2026): the next season's first game, this season's while one
   // is under way, or the year with no date.
   it('answers when the season starts', () => {

@@ -702,7 +702,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       const { todayIso } = await loadFinderParse()
       const on = slateGames(games, ask.day.date, todayIso(), ask.day.day).games
       const lines = await fetchWpblLiveLines(on.filter(g => g.status !== 'scheduled').map(g => g.id))
-      return playerDayAnswer(player, on, lines, teamById, ask.day.day, g => formatGameTime(g.game_date, g.start_time))
+      return playerDayAnswer(player, on, lines, teamById, ask.day.day === 'date' ? `on ${shortDay(ask.day.date)}` : ask.day.day, g => formatGameTime(g.game_date, g.start_time))
     }
     const m = await loadSearchAnswers()
     const season = m.askedSeason(ask.season, games)
