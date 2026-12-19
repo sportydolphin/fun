@@ -369,9 +369,6 @@ const BOARD_PAGES: Record<NavSection, PageEntry[]> = {
     { label: 'Run value', hint: 'Stats: run values and constants', href: '/wpbl/stats?board=runs' },
     { label: 'Charts', hint: 'Stats: two stats plotted', href: '/wpbl/stats?board=charts' },
     { label: 'Pitch by pitch', hint: 'Stats: the counts', href: '/wpbl/stats?board=pitches' },
-    // "Draft value", not "Draft": a bare "draft" is a reader looking for the draft itself, and as
-    // "Draft" this board's exact-name match ranked above the 2027 draft page.
-    { label: 'Draft value', hint: 'Stats: how the draft turned out', href: '/wpbl/stats?board=draft' },
     { label: 'Umpires', hint: 'Stats: plate umpires, called strikes vs expected', href: '/wpbl/stats?board=umpires' },
   ],
   mlb: [
@@ -551,7 +548,10 @@ const PAGE_WORDS: Record<string, string[]> = {
   'Season recap': ['recap', 'review', 'year in review', 'champions', 'championship', 'playoffs', 'postseason',
     // The final's own words (Dec 6, 2026 probe): "finals" opened Scorigami, "playoff bracket" found a
     // pitcher whose name is near "bracket", and "champion", "championship game" and "title" missed.
-    'champion', 'finals', 'final series', 'championship game', 'championship series', 'title', 'bracket', 'playoff bracket', 'who won'],
+    'champion', 'finals', 'final series', 'championship game', 'championship series', 'title', 'bracket', 'playoff bracket', 'who won',
+    // The draft-value chart, which left Stats for this page in Dec 2026. Never a bare "draft": that is
+    // a reader looking for the 2027 draft page.
+    'draft value', 'draft position'],
   'Rules & glossary': ['rules', 'glossary', 'definitions'],
   'Compare players': ['compare', 'head to head', 'side by side'],
   'Batter vs pitcher': ['matchups', 'bvp', 'versus'],

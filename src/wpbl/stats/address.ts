@@ -24,7 +24,7 @@ import { parseView, sideOn, sideOfSort } from './axes'
  * sees one tab called Teams, where the code sees `source: 'season'` plus `mode: 'teams'`. The
  * URL is read by people, so it spells the thing on screen.
  */
-type BoardParam = 'leaders' | 'players' | 'teams' | 'fielding' | 'bests' | 'find' | 'pitches' | 'runs' | 'tracked' | 'draft' | 'charts' | 'umpires'
+type BoardParam = 'leaders' | 'players' | 'teams' | 'fielding' | 'bests' | 'find' | 'pitches' | 'runs' | 'tracked' | 'charts' | 'umpires'
 
 export const STATS_PATH = '/wpbl/stats'
 
@@ -77,7 +77,6 @@ function boardAxes(board: string | null): { source: Source; mode: Mode; side?: S
     case 'find':    return { source: 'find', mode: 'players' }
     case 'pitches': return { source: 'pitches', mode: 'players' }
     case 'runs':    return { source: 'runs', mode: 'players' }
-    case 'draft':   return { source: 'draft', mode: 'players' }
     case 'charts':  return { source: 'charts', mode: 'players' }
     case 'umpires': return { source: 'umpires', mode: 'players' }
     // The Tracked board until Dec 2026 (docs/STATS_LAYOUT_PLAN.md): its lists moved to Bests and

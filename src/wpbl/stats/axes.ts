@@ -37,7 +37,7 @@ export type Side = 'overall' | 'hitting' | 'pitching' | 'fielding'
 /** The side every board other than the season tables speaks. */
 export type BallSide = 'hitting' | 'pitching'
 export type Totals = WpblBattingTotals | WpblPitchingTotals | WpblFieldingTotals | WpblValueTotals
-export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'pitches' | 'runs' | 'draft' | 'charts' | 'umpires'
+export type Source = 'leaders' | 'season' | 'bests' | 'find' | 'pitches' | 'runs' | 'charts' | 'umpires'
 
 export type Mode = 'players' | 'teams'
 
@@ -218,8 +218,6 @@ export const BOARD_CONTROLS: Record<BoardKey, BoardControls> = {
   runs: { sides: ['overall', 'hitting', 'pitching'], sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
   charts: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: true, recent: false, filters: false },
   pitches: { sides: BALL, sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
-  // One question about one season's draft, asked of the regular season.
-  draft: { sides: BALL, sideSwitch: 'bar', slice: 'regular', allSeasons: false, recent: false, filters: false },
   // Expected rates come from every game whatever the slice; the slice picks which calls are summed
   // (derive/umpireCalls.ts).
   umpires: { sides: [], sideSwitch: 'bar', slice: 'pick', allSeasons: false, recent: false, filters: false },
@@ -228,7 +226,7 @@ export const boardKey = (source: Source, mode: Mode = 'players'): BoardKey => (s
 /** The board's names as the tab rows draw them, for the hints that list them. */
 const BOARD_LABEL: Record<BoardKey, string> = {
   leaders: 'Leaders', players: 'Players', teams: 'Teams', bests: 'Bests', find: 'Find', runs: 'Run value',
-  charts: 'Charts', pitches: 'Pitch by pitch', draft: 'Draft', umpires: 'Umpires',
+  charts: 'Charts', pitches: 'Pitch by pitch', umpires: 'Umpires',
 }
 /** What a fixed slice is called where its control would be. */
 export const SLICE_LABEL: Record<Exclude<SliceRule, 'pick'>, string> = { regular: 'Regular season', all: 'Regular season and playoffs' }

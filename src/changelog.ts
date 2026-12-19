@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.399.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'WPBL: Draft moves to the season page',
+        full:  'The draft-pick chart, OPS and ERA against where each player was taken, is now a section of the season recap, with hitters and pitchers side by side. Analysis on Stats has four boards: Run value, Charts, Pitch by pitch and Umpires. Pitch by pitch drops its strike rate, contact rate and pitches per plate appearance boards, which are columns in the Advanced view.',
+      },
+    ],
+  },
+  {
     version: '1.398.0',
     date:    '2026-12-19',
     changes: [

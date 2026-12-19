@@ -216,8 +216,8 @@ const DEFAULT_ROUTES = [
   '/wpbl/stats?side=fielding', '/wpbl/stats?board=teams&side=fielding', '/wpbl/stats?board=pitches',
   // The scatter plots, on the side that reads the play log and the one that reads FIP (Oct 2026).
   '/wpbl/stats?board=charts', '/wpbl/stats?board=charts&side=pitching',
-  // The draft-pick scatter, which printed every label at 6px on a phone until Oct 2026.
-  '/wpbl/stats?board=draft', '/wpbl/stats?board=umpires',
+  // The draft-pick scatter moved to /wpbl/season (Dec 2026), which this list already sweeps.
+  '/wpbl/stats?board=umpires',
   // The radar's single events, Bests' Pitch and Batted ball grains, and the pitch-type table on Pitch by
   // pitch: the Tracked board's lists until it was retired (Dec 2026), and the reads it made.
   '/wpbl/stats?board=bests&side=pitching&cols=pitch', '/wpbl/stats?board=bests&cols=ball',

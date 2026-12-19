@@ -135,7 +135,7 @@ flowchart LR
 
     root["/"] -->|redirect| wpbl
     wpbl --> wtabs["Tabs (SwipeableViews), one PATH each:<br/>Home · Schedule · Standings · Stats · Teams"]
-    wtabs --> wstats["Stats boards:<br/>Leaders · Players · Teams · Bests · Find · Analysis<br/>(Analysis = Run value · Pitch by pitch · Draft · Tracked)<br/>each on Hitting / Pitching / Fielding"]
+    wtabs --> wstats["Stats boards:<br/>Leaders · Players · Teams · Bests · Find · Analysis<br/>(Analysis = Run value · Charts · Pitch by pitch · Umpires;<br/>Draft is on the season page)<br/>each on Hitting / Pitching / Fielding"]
     wpbl --> wplayers
     mlb --> mtabs["Tabs, one PATH each:<br/>Home · Scores · Standings · Stats · Teams<br/>(Stats = Leaders · Players · Teams · Bests · Find;<br/>Standings carries Charts)"]
     mlb --> mmore["More: Predictions · Streak Survivor ·<br/>Milestone Watch · Roster moves ·<br/>Postseason bracket · Playoff odds · Charts & payroll"]
