@@ -76,8 +76,10 @@ export async function fetchWpblTopBalls(
 ): Promise<TrackedBallRow[]> {
   return currentBalls(from =>
     safe<StoredBall[]>('fetchWpblTopBalls', () => {
-      let q = from('wpbl_tracked_balls').select(BALL_SELECT).eq('season', season).not(by, 'is', null)
+      // The filters keep this order: the request's address is the layout sweep's fixture key.
+      let q = from('wpbl_tracked_balls').select(BALL_SELECT).eq('season', season)
       if (postseason != null) q = q.eq('postseason', postseason)
+      q = q.not(by, 'is', null)
       if (opts.kind === 'hr') q = q.eq('result', 'hr')
       if (opts.kind === 'hit') q = q.neq('result', 'out')
       if (opts.kind === 'out') q = q.eq('batter_out', true)
