@@ -80,7 +80,9 @@ function boardAxes(board: string | null): { source: Source; mode: Mode; side?: S
     case 'draft':   return { source: 'draft', mode: 'players' }
     case 'charts':  return { source: 'charts', mode: 'players' }
     case 'umpires': return { source: 'umpires', mode: 'players' }
-    case 'tracked': return { source: 'tracked', mode: 'players' }
+    // The Tracked board until Dec 2026 (docs/STATS_LAYOUT_PLAN.md): its lists moved to Bests and
+    // Leaders, and the season figures behind them are the Players board's Tracked view, opened below.
+    case 'tracked': return { source: 'season', mode: 'players' }
     // Anything else is a hand-edited or stale link, and the honest answer to one of those is
     // the default board rather than a blank screen.
     default: return null
@@ -108,6 +110,8 @@ export function axesFromQuery(): {
   view?: View
   /** The 2027 roster filter's value, as `parseRosterFilter` reads it. */
   roster?: string | null
+  /** Bests' grain: `cols=pitch` or `cols=ball` is the side's tracked one. */
+  bestsGrain?: 'game' | 'tracked'
 } {
   if (typeof window === 'undefined') return {}
   // Only on the stats tab. A player modal opened from here owns the path, and the axes on it
@@ -150,7 +154,8 @@ export function axesFromQuery(): {
     team: board?.source === 'find' ? null : q.get('team'),
     everyone: q.get('who') === 'all',
     advanced: q.get('cols') === 'advanced',
-    view: parseView(q.get('cols')),
+    view: q.get('board') === 'tracked' && !q.get('cols') ? 'tracked' : parseView(q.get('cols')),
+    bestsGrain: q.get('cols') === 'pitch' || q.get('cols') === 'ball' ? 'tracked' : 'game',
     roster: q.get('roster'),
   }
 }

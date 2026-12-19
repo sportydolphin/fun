@@ -14,7 +14,7 @@ export {
 export {
   getCachedWpblAllPlayers, fetchWpblRoster, fetchWpblLineupHistory, fetchWpblPitchingUsage,
   fetchWpblPlayerLines, getCachedWpblRoster, getCachedWpblLineupHistory,
-  getCachedWpblPitchingUsage, getSeedWpblPlayerLines, wpblStatsCacheAgeMs, wpblTrackingCacheAgeMs,
+  getCachedWpblPitchingUsage, getSeedWpblPlayerLines, wpblStatsCacheAgeMs,
   wpblHomeCacheAgeMs, fetchWpblAllPlayers, getCachedWpblPlayerSeasons, fetchWpblPlayerSeasons
 } from './api/players'
 export {
@@ -30,7 +30,7 @@ export {
   type WpblContactBall, fetchWpblCalledPitches, getCachedWpblCalledPitches, type WpblCalledPitch,
   fetchWpblExplorerPitches, getCachedWpblExplorerPitches, fetchWpblGamesPitches, getCachedWpblGamesPitches,
   type WpblExplorerPitchRow, type WpblExplorerRole,
-  fetchWpblPricedBalls, getCachedWpblPricedBalls, type WpblPricedBallRow,
+  fetchWpblPricedBalls,
   fetchWpblTrackedBoard, getCachedWpblTrackedBoard, type WpblTrackedBoardRead,
   fetchWpblFieldedBalls, fetchWpblCatcherThrows,
 } from './api/tracking'

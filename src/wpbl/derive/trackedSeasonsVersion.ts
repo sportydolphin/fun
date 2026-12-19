@@ -4,7 +4,7 @@
 
 /** Bump when a stored row's meaning changes (a stat added, a gate moved): a reader shows only rows
  *  of this version, so the panel waits for the job rather than mixing two definitions. */
-export const TRACKED_SEASONS_VERSION = 9
+export const TRACKED_SEASONS_VERSION = 10
 
 /** The rows are what the job last wrote for the inputs as they stand: of this version, and read
  *  from inputs no older than the marker the database moves on any change (the migration says why

@@ -98,7 +98,7 @@ export type LeaderView = 'standard' | 'tracked'
 // tempo board reads in, and is a style rather than a verdict (derive/tempo.ts).
 export const TRACKED_LEADER_CARDS: Record<Exclude<LeaderSide, 'overall'>, { key: string; title: string }[]> = {
   hitting: [
-    { key: 'xwoba', title: 'xwOBA' }, { key: 'xba', title: 'xBA' }, { key: 'xslg', title: 'xSLG' },
+    { key: 'xwoba', title: 'xwOBA' }, { key: 'xba', title: 'xBA' }, { key: 'xslg', title: 'xSLG' }, { key: 'wobaGap', title: 'wOBA − xwOBA' },
     { key: 'ev', title: 'Exit Velocity' }, { key: 'maxEv', title: 'Max Exit Velocity' }, { key: 'hardHitPct', title: 'Hard-Hit %' },
     { key: 'chasePct', title: 'Chase %' }, { key: 'zContactPct', title: 'Zone Contact %' },
   ],
@@ -106,6 +106,7 @@ export const TRACKED_LEADER_CARDS: Record<Exclude<LeaderSide, 'overall'>, { key:
     { key: 'xWhiffPct', title: 'xWhiff %' }, { key: 'fbVelo', title: 'Fastball Velocity' }, { key: 'maxVelo', title: 'Max Velocity' },
     { key: 'spin', title: 'Spin' }, { key: 'zonePct', title: 'Zone %' }, { key: 'chasePct', title: 'Chase %' },
     { key: 'xwoba', title: 'xwOBA Against' }, { key: 'xba', title: 'xBA Against' }, { key: 'xslg', title: 'xSLG Against' },
+    { key: 'wobaGap', title: 'wOBA − xwOBA Against' },
     { key: 'tempo', title: 'Tempo' }, { key: 'tempoOn', title: 'Tempo, Runners On' },
   ],
   fielding: [{ key: 'pop', title: 'Pop Time' }, { key: 'exchange', title: 'Exchange' }],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { median, pitcherTempo, tempoMinGaps, type TempoPitch, type TempoPlay } from '../derive/tempo'
+import { median, pitcherTempo, tempoGaps, tempoMinGaps, type TempoPitch, type TempoPlay } from '../derive/tempo'
 
 const at = (s: number) => new Date(Date.UTC(2026, 7, 1, 0, 0, s)).toISOString()
 const pitch = (s: number, over: Partial<TempoPitch> = {}): TempoPitch => ({
@@ -49,5 +49,13 @@ describe('median and gates', () => {
     expect(tempoMinGaps('empty', 30)).toBe(21)
     expect(tempoMinGaps('on', 30)).toBe(36)
     expect(tempoMinGaps('empty', 10)).toBe(20)
+  })
+})
+
+describe('tempoGaps', () => {
+  it('keeps each timed gap with the pitch that ended it, for Bests', () => {
+    const p2 = pitch(15), p4 = pitch(120, { playSequence: 2 })
+    const gaps = tempoGaps([pitch(0), p2, pitch(100, { playSequence: 2 }), p4], plays)
+    expect(gaps).toEqual([{ pitch: p2, gap: 15, on: false }, { pitch: p4, gap: 20, on: true }])
   })
 })

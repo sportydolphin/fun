@@ -52,6 +52,7 @@ import { playCountsBy, withPlayCounts } from '../derive/playCounts'
 import { situationalCounts } from '../derive/situational'
 import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentGames } from '../derive/recent'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
+import { bestsGrainParam, type BestsGrain } from '../derive/bestsTracked'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
 import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, useShortStatsPage } from './layout'
 import type { RankMark, Row } from './shared'
@@ -165,7 +166,7 @@ export default function WpblStatsView({
   // An in-app jump always names Hitting or Pitching; an address names a side or means the board's own.
   const jumped = !!focus?.token && !fromUrl.source
   const [side, setSide] = useState<Side>(
-    fromUrl.side ?? (jumped ? seedAxes.side : undefined) ?? (seedAxes.source === 'tracked' ? 'pitching'
+    fromUrl.side ?? (jumped ? seedAxes.side : undefined) ?? (focus?.group === 'tracking' ? 'pitching'
       : defaultSide(fromUrl.source ?? (focus?.token ? seedAxes.source : 'leaders'), fromUrl.mode)))
   // The last of Hitting and Pitching the reader chose, for every board but Fielding and for the
   // switch to come back to on the way out of it.
@@ -350,20 +351,12 @@ export default function WpblStatsView({
   const showTracked = useMemo(
     () => trackedGames != null && trackingWorthShowing(trackedGames, games.filter(g => g.status === 'final').length),
     [trackedGames, games])
-  // Once a reader has actually been on the Tracked board in this session (a ?view=tracking
-  // link, a Discord post from the watcher, the back button), the chip stays for the rest of
-  // it. Taking it away the moment they switched off would strand them somewhere they had just
-  // been, with the URL as the only way back.
-  // Any route onto the board counts, not just a tap on the chip: a ?view= link and the back
-  // button both land here without going through switchSource.
   useEffect(() => {
     // Any route onto a newly shipped board retires its dot, not just a tap on the chip: a
     // ?board= link and the back button both land here without going through selectBoard.
     onBoardSeen?.(source)
   }, [source, onBoardSeen])
-  const [trackedSeen, setTrackedSeen] = useState(seedAxes.source === 'tracked')
-  useEffect(() => { if (source === 'tracked') setTrackedSeen(true) }, [source])
-  const trackedOffered = showTracked || trackedSeen
+  const trackedOffered = showTracked
   // The position each player has actually been playing, for the leaderboard sublabels.
   const positionIndex = useMemo(
     () => (stored ? stored.positions : buildPositionIndex(lines.batting, games)), [stored, lines.batting, games])
@@ -429,6 +422,10 @@ export default function WpblStatsView({
   const [leadersViewPick, setLeadersView] = useState<LeaderView>(
     () => ((fromUrl.source ?? 'leaders') === 'leaders' && fromUrl.view === 'tracked' ? 'tracked' : 'standard'))
   const leadersView: LeaderView = side !== 'overall' && !trackedOff ? leadersViewPick : 'standard'
+  // BESTS' GRAIN, Game or the side's tracked event (`cols=pitch` / `cols=ball`): held here, as Leaders'
+  // view is, so the address carries it and a trip to another board comes back to it.
+  const [bestsGrain, setBestsGrain] = useState<BestsGrain>(
+    () => (fromUrl.source === 'bests' && fromUrl.bestsGrain === 'tracked' ? 'tracked' : 'game'))
 
 
   // ── What board is being read ─────────────────────────────────────────────────
@@ -480,8 +477,13 @@ export default function WpblStatsView({
     if (focus.playerId) { setScope('regular'); setRecent(null) }
     linkLogged.current = true
     logBoard('link', { side: axes.side, source: axes.source, mode: focus.mode })
-    if (axes.source !== 'season') return // the tracked boards and draft have nothing to sort
-    const next = defaultSort(axes.side ?? 'hitting', focus.sortKey)
+    if (axes.source !== 'season') return // the boards with no columns have nothing to sort
+    // A tracking link (Home's banner, an old ?view=tracking) is the Players board's Tracked view,
+    // on the side the reader had, sorted by that view's headline.
+    const tracking = focus.group === 'tracking'
+    if (tracking) { setMode('players'); setView('tracked') }
+    const sortSide: Side = axes.side ?? (tracking ? linkSide : 'hitting')
+    const next = defaultSort(sortSide, focus.sortKey ?? (tracking ? viewHead(sortSide, 'tracked') : undefined))
     setSortKey(next.key)
     setSortAsc(next.asc)
     setPicked(focus.playerId ? { id: focus.playerId, side: axes.side ?? 'hitting', sortKey: next.key } : null)
@@ -989,12 +991,13 @@ export default function WpblStatsView({
     set('who', source === 'season' && !qualified && qual.active ? 'all' : charting && chartsEveryone ? 'all' : null)
     // Standard is the default, and a sort on an Advanced column says Advanced already.
     set('cols', source === 'leaders' ? (leadersView === 'tracked' ? 'tracked' : null)
+      : source === 'bests' ? bestsGrainParam(boardSide, bestsGrain)
       : source === 'season' && hasViews && view !== 'standard' && viewFor(side, sortKey, 'standard') !== view ? view : null)
     const str = q.toString()
     const url = str ? `${window.location.pathname}?${str}` : window.location.pathname
     if (url === window.location.pathname + window.location.search) return
     window.history.replaceState(window.history.state, '', url)
-  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, recentN, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews, leadersView])
+  }, [active, source, mode, side, findSide, sortKey, sortAsc, findQuery, scope, recentN, posOn, rosterOn, teamId, qualified, qual.active, chartsClub, chartsEveryone, view, hasViews, leadersView, boardSide, bestsGrain])
 
   const bestAsc = activeCol.lowerBetter ?? false
   const bestFirst = sortAsc === bestAsc
@@ -1108,16 +1111,13 @@ export default function WpblStatsView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rosterOffered, rosterMap, batSeasons, pitSeasons, rosterCut, teams, teamById, side])
 
-  // Tracked joins Analysis while the league has published radar for enough games, and stays for the
-  // session once a link has opened it anyway. See trackedOffered. FIRST, and where the tab opens, since
-  // Dec 11, 2026: the radar's boards (velocity, exit speed, pitch types, the movement and contact on
-  // each player's page) are the deepest thing the section has, and last in the row it read as an extra.
-  const analysisBoards = trackedOffered ? [{ key: 'tracked' as Source, label: 'Tracked' }, ...ANALYSIS_TABS] : ANALYSIS_TABS
+  // The Tracked board led this row from Dec 11 to Dec 2026; its lists are Bests' Pitch and Batted ball
+  // grains and Leaders' cards now, and its pitch-type table is on Pitch by pitch (docs/STATS_LAYOUT_PLAN.md).
+  const analysisBoards = ANALYSIS_TABS
   const isAnalysis = ANALYSIS_SOURCES.has(source)
   const activeBoard = source === 'season' ? mode : isAnalysis ? 'analysis' : source
   // Which Analysis board the tab returns to: the last one read, for the session.
-  // Null until one is read: the first board then, which is Tracked once the radar's games arrive. A
-  // default fixed at mount would be Run value forever, since the tracked count loads after it.
+  // Null until one is read: the first board then.
   const [readAnalysis, setLastAnalysis] = useState<Source | null>(() => (ANALYSIS_SOURCES.has(source) ? source : null))
   useEffect(() => { if (ANALYSIS_SOURCES.has(source)) setLastAnalysis(source) }, [source])
   const lastAnalysis = readAnalysis ?? analysisBoards[0].key
@@ -1487,7 +1487,7 @@ export default function WpblStatsView({
       ) : source !== 'season' ? (
         <BoardPane source={source} side={side} boardSide={boardSide} findSide={findSide} teams={teams}
           players={players} lines={lines} fielding={fielding} linesIn={linesIn} games={games} scope={scope}
-          findQuery={findQuery} setFindQuery={setFindQuery} onFindSide={pickSide} findScopes={findScopes} trackedOffered={trackedOffered} charts={chartInputs} chartFilters={chartFilters}
+          findQuery={findQuery} setFindQuery={setFindQuery} onFindSide={pickSide} findScopes={findScopes} trackedOffered={trackedOffered} bestsGrain={bestsGrain} onBestsGrain={setBestsGrain} charts={chartInputs} chartFilters={chartFilters}
           onOpenPlayer={openPlayer} onOpenGame={onOpenGame} onOpenTeam={onOpenTeam} />
       ) : (side === 'fielding' && fielding == null) || (side === 'overall' && valueSeasons == null) || (boardNeedsLines && !linesIn)
         || (rosterOn && !rosterMap) ? (

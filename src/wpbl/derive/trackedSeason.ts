@@ -431,6 +431,7 @@ export function trackedSeasonRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
         for (const [pid, t] of m) {
           const fig = role === 'hitting' ? hitting : pitching, r = xRates(t, x.scale)
           put(fig, 'xwoba', minBip, pid, r.xwoba, t.bip)
+          put(fig, 'wobaGap', minBip, pid, r.woba != null && r.xwoba != null ? r.woba - r.xwoba : null, t.bip)
           put(fig, 'xba', minBip, pid, r.xba, t.bip)
           put(fig, 'xslg', minBip, pid, r.xslg, t.bip)
         }
@@ -621,6 +622,7 @@ export function trackedTeamRows(i: TrackedSeasonInputs): TrackedSeasonRow[] {
         for (const [teamId, t] of m) {
           const r = xRates(t, x.scale)
           put(fig, 'xwoba', teamId, r.xwoba, t.bip)
+          put(fig, 'wobaGap', teamId, r.woba != null && r.xwoba != null ? r.woba - r.xwoba : null, t.bip)
           put(fig, 'xba', teamId, r.xba, t.bip)
           put(fig, 'xslg', teamId, r.xslg, t.bip)
         }

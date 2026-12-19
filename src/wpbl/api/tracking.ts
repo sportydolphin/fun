@@ -94,12 +94,6 @@ export function getCachedWpblTrackingBoard(season: WpblTrackScope): WpblTracking
   return boardCache.get(scopeKey(season))?.data ?? null
 }
 
-/** Age (ms) of one season's board, Infinity until it is held. */
-export function wpblTrackingBoardAgeMs(season: WpblTrackScope): number {
-  const held = boardCache.get(scopeKey(season))
-  return held ? Date.now() - held.at : Infinity
-}
-
 /** One view, every row of one season (or of every season), paged in a stable order. */
 function readView<T>(label: string, view: string, select: string, order: string[], season: WpblTrackScope): Promise<T[]> {
   return fetchAllPaged<T>(label, (from, to) => {
@@ -511,7 +505,6 @@ const pricedCache = keyedCache('pricedBalls', readWpblPricedBalls, emptyList)
 
 /** Every tracked ball in play the league has, each with its play. */
 export const fetchWpblPricedBalls = () => pricedCache.fetch('all')
-export const getCachedWpblPricedBalls = () => pricedCache.get('all')
 
 // ─── The radar's fielding: balls with hang time, and the catchers' throws ────────
 

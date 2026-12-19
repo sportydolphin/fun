@@ -1,6 +1,9 @@
 import React, { useMemo } from 'react'
-import { Box, Typography, useMediaQuery, useTheme } from '@mui/material'
+import { Box, Skeleton, Typography, useMediaQuery, useTheme } from '@mui/material'
 import { SectionCard, TYPE_SCALE } from './card'
+import { GAME_LINE_RANK_SX } from './gameLine'
+import { PORTRAIT_PX } from './leaders'
+import { chromePx } from './scale'
 import { NameColumn } from './NameText'
 import { BOARD_COLUMN, BOARD_COLUMN_WIDE } from './layoutWidths'
 import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
@@ -21,7 +24,7 @@ export interface BestsBoardShape<R> {
 }
 
 export function BestsBoards<R extends { display: string; name: string }>({
-  boards, finals, gamesWord, renderRow, loading = false, skeleton,
+  boards, finals, gamesWord, renderRow, loading = false, skeleton, grain = 'Single game', empty = 'No games', above,
 }: {
   boards: BestsBoardShape<R>[]
   /** Final games in the slice the boards are drawn from. MUST be the scoped count: a playoff
@@ -34,6 +37,12 @@ export function BestsBoards<R extends { display: string; name: string }>({
   loading?: boolean
   /** A card's loading shape: the real title and the rows it nearly always has. */
   skeleton?: (board: BestsBoardShape<R>) => React.ReactNode
+  /** What one row is: "Single game", or WPBL's "Single pitch" and "Single batted ball". */
+  grain?: string
+  /** The empty board's title. */
+  empty?: string
+  /** Drawn first, above the label: WPBL's Game, Pitch and Batted ball tabs. */
+  above?: React.ReactNode
 }) {
   // A record asked for in the search lands on its card once the card is drawn.
   useSectionScroll()
@@ -56,13 +65,14 @@ export function BestsBoards<R extends { display: string; name: string }>({
     // on a wide screen is half a screen of nothing down each side. One list measure below `lg`, two
     // and the gap between them from there (layoutWidths.ts).
     <Box sx={{ display: 'flex', flexDirection: 'column', gap, maxWidth: { xs: BOARD_COLUMN, lg: BOARD_COLUMN_WIDE }, mx: 'auto', width: '100%' }}>
+      {above}
       {/* ONE LABEL, NO HEADING, AND NO PER-CARD SUBTITLE. The board tab already says "Bests" and
           each card title says what it measures. The one thing none of those carry is that these are
           single GAMES on a tab of season totals; the game count is the other half, since a record
           out of 30 games is a different thing from one out of 3,000. A label, not a sentence
           (house rule, Oct 21, 2026). */}
       <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', lineHeight: 1.5, maxWidth: '70ch' }}>
-        Single game
+        {grain}
         {/* Reserved, invisibly, while the lines load, so the count landing moves nothing. */}
         {loading
           ? <Box component="span" sx={{ visibility: 'hidden' }}> · 2,430 {gamesWord}</Box>
@@ -70,7 +80,7 @@ export function BestsBoards<R extends { display: string; name: string }>({
       </Typography>
       {!loading && !anyRows ? (
         <Box sx={{ textAlign: 'center', py: 5, px: 2, color: 'text.secondary' }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>No games</Typography>
+          <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>{empty}</Typography>
         </Box>
       ) : (
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap }}>
@@ -100,5 +110,33 @@ export function BestsBoards<R extends { display: string; name: string }>({
         </Box>
       )}
     </Box>
+  )
+}
+
+/** A card's loading shape: the real title and `rows` empty rows of the row's own boxes. `more`
+ *  reserves the "+N more" line a capped board draws under a tie (MLB's; WPBL caps nothing). */
+export function BestsBoardSkeleton({ label, rows, more = false }: { label: string; rows: number; more?: boolean }) {
+  return (
+    <SectionCard title={label}>
+      {Array.from({ length: rows }, (_, i) => (
+        <Box key={i} aria-hidden sx={{
+          display: 'flex', alignItems: 'center', gap: 1.25, px: 0.5, py: 0.85,
+          borderTop: i > 0 ? '1px solid' : 'none', borderColor: 'divider',
+        }}>
+          <Box sx={GAME_LINE_RANK_SX}>&nbsp;</Box>
+          <Skeleton variant="circular" width={chromePx(PORTRAIT_PX)} height={chromePx(PORTRAIT_PX)} sx={{ flexShrink: 0 }} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: TYPE_SCALE.body }}><Skeleton width="55%" /></Typography>
+            <Typography sx={{ fontSize: TYPE_SCALE.meta }}><Skeleton width="75%" /></Typography>
+          </Box>
+          <Box sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800 }}><Skeleton width="2rem" /></Box>
+        </Box>
+      ))}
+      {more && (
+        <Typography aria-hidden sx={{ fontSize: TYPE_SCALE.meta, color: 'transparent', textAlign: 'center', pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+          And more
+        </Typography>
+      )}
+    </SectionCard>
   )
 }

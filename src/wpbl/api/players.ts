@@ -10,7 +10,7 @@ import {
   fetchAllPaged, readCurrent, type TableReader,
 } from './core'
 import { allLinesCache, allFieldingCache, seedLines } from './lines'
-import { trackedGameIdsCache, seedTrackedIds, wpblTrackingBoardAgeMs, type WpblTrackScope } from './tracking'
+import { trackedGameIdsCache, seedTrackedIds } from './tracking'
 import { poolAsPlayers, readWpblPoolAdditions } from './pool'
 
 // Players: the league pool, each team's roster, lineups and usage, one player's lines and every player's season.
@@ -86,13 +86,6 @@ export function wpblStatsCacheAgeMs(): number {
   return Date.now() - Math.min(allPlayersCache.at, allLinesCache.at)
 }
 
-/** Age (ms) of the players+lines+board trio the Tracking tab reads for one season; Infinity until
- *  all three are held. */
-export function wpblTrackingCacheAgeMs(season: WpblTrackScope): number {
-  seedPlayers(); seedLines()
-  if (!allPlayersCache || !allLinesCache) return Infinity
-  return Math.max(Date.now() - Math.min(allPlayersCache.at, allLinesCache.at), wpblTrackingBoardAgeMs(season))
-}
 
 /** Age (ms) of the set Home's own effect reads (players + lines + the tracked-game-id list its
  *  banner needs); Infinity until all three are seeded, which is what makes a warm re-entry skip
