@@ -46,14 +46,19 @@ export function slateGames(games: readonly WpblGame[], date: string, today: stri
       note: null,
     }
   }
-  const none = `No games ${dayWord}`
-  if (date < today) return { games: [], note: { title: 'No games', subtitle: shortDay(date) } }
+  const none = `No games ${dayWord === 'date' ? shortDay(date) : dayWord}`
   let next: WpblGame | null = null
   let last: WpblGame | null = null
   for (const g of games) {
     if (g.game_date > date && (!next || g.game_date < next.game_date)) next = g
     if (g.game_date <= date && (!last || g.game_date > last.game_date)) last = g
   }
+  // A typed date that was an off day names the game days either side, so "aug 31" leads somewhere.
+  if (date < today && dayWord === 'date') {
+    const around = [last && `Previous ${shortDay(last.game_date)}`, next && next.game_date <= today && `Next ${shortDay(next.game_date)}`].filter(Boolean)
+    return { games: [], note: { title: 'No games', subtitle: [shortDay(date), ...around].join(' · ') } }
+  }
+  if (date < today) return { games: [], note: { title: 'No games', subtitle: shortDay(date) } }
   const lastSeason = last ? seasonOf(last) : null
   if (next) {
     const opener = lastSeason == null || (seasonOf(next) ?? 0) > lastSeason

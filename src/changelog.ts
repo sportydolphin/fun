@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.400.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'Search: games by date',
+        full:  'Type a date, such as "aug 30", "8/30" or "games on August 30th", and search lists that day\'s games. On a day with no games it names the game days before and after. A player\'s name with a date, such as "Whitmore aug 30", shows that player\'s line from the game.',
+      },
+    ],
+  },
+  {
     version: '1.399.0',
     date:    '2026-12-19',
     changes: [

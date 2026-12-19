@@ -39,6 +39,11 @@ const cellSx = {
   px: 1, py: 0.75, fontSize: TYPE_SCALE.body, whiteSpace: 'nowrap', textAlign: 'right',
   borderBottom: '1px solid', borderColor: 'outline',
 } as const
+/** The narrowest a stat column may be, wide enough for its widest value: three-digit counts take the
+ *  default, rates and percentages more. */
+const COLUMN_FLOOR: Record<string, string> = {
+  avg: '3.5rem', obp: '3.5rem', slg: '3.5rem', ops: '3.75rem', ip: '3.5rem', era: '3.5rem', whip: '3.5rem', kpct: '3.75rem', bbpct: '3.75rem',
+}
 const headSx = { ...cellSx, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', bgcolor: 'background.paper' } as const
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -53,7 +58,9 @@ function Title({ sub, info }: { sub?: string; info?: boolean }) {
       <Typography component="h1" sx={{ fontSize: TYPE_SCALE.page, fontWeight: 800 }}>Scouting</Typography>
       <InternalBadge />
       {info && <InfoDot label="Totals" text={`Every player off a 2027 WPBL roster. Totals add every line in every source. ERA is per ${ERA_INNINGS} innings for every source. Age is on June 1, 2027, or the age reached in 2027 when the source gives only a birth year.`} />}
-      {sub && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>{sub}</Typography>}
+      {/* Its own line on a phone, held open before the name arrives: beside the heading, a long
+          name wrapped under it on landing and pushed the page down 31px (layout sweep, Dec 19, 2026). */}
+      {sub && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', flexBasis: { xs: '100%', sm: 'auto' } }}>{sub}</Typography>}
     </Box>
   )
 }
@@ -192,7 +199,7 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
 
   return (
     <Shell>
-      <Title info sub={member?.name ?? ' '} />
+      <Title info sub={member?.name ?? '\u00a0'} />
       {nav}
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 1.5 }}>
         <PillGroup mb={0} value={filters.role} onChange={v => setRole(v as Role)}
@@ -238,12 +245,16 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
           <Box component="table" sx={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%' }}>
             <Box component="thead" sx={{ position: { md: 'sticky' }, top: 0, zIndex: 2 }}>
               <tr>
-                <Box component="th" sx={{ ...headSx, textAlign: 'left', position: 'sticky', left: 0, zIndex: 1 }}>Player</Box>
+                {/* The Player column takes all the spare width and each stat column holds a floor
+                    that fits its numbers, so the columns sit where they will before the list lands.
+                    Left to share the slack by content, every column moved when real numbers replaced
+                    the placeholders (layout sweep at 760 and 960px, Dec 2026). */}
+                <Box component="th" sx={{ ...headSx, textAlign: 'left', position: 'sticky', left: 0, zIndex: 1, width: '100%' }}>Player</Box>
                 {columns.map(c => {
                   const on = c.key === sortCol.key
                   const ascending = c.asc ? !flip : flip
                   return (
-                    <Box key={c.key} component="th" sx={{ ...headSx, textAlign: c.text ? 'left' : 'right', p: 0 }}
+                    <Box key={c.key} component="th" sx={{ ...headSx, textAlign: c.text ? 'left' : 'right', p: 0, minWidth: COLUMN_FLOOR[c.key] ?? '2.75rem' }}
                       aria-sort={on ? (ascending ? 'ascending' : 'descending') : undefined}>
                       <Box component="button" type="button" onClick={() => sortBy(c.key)} sx={{
                         all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: c.text ? 'flex-start' : 'flex-end',
@@ -309,7 +320,7 @@ function Hub({ member, nav }: { member: { name: string } | null; nav: React.Reac
                     </Box>
                   </Box>
                   {columns.map(c => (
-                    <Box key={c.key} component="td" aria-hidden sx={{ ...cellSx, textAlign: c.text ? 'left' : 'right', visibility: 'hidden' }}>{c.text ? '' : '.000'}</Box>
+                    <Box key={c.key} component="td" aria-hidden sx={{ ...cellSx, textAlign: c.text ? 'left' : 'right', visibility: 'hidden' }}>{c.text ? '' : '0'}</Box>
                   ))}
                 </Box>
               ))}

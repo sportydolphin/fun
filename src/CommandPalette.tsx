@@ -9,7 +9,7 @@ import { otherSectionPlayer, type OtherSectionRow } from './otherSection'
 import { requestSectionScroll } from './lib/sectionScroll'
 import { clearRecentQuestions, removeRecentQuestion, getRecentQuestions, getRowPicks, mergeRecent, recordRecentQuestion, recordRowPick, type RecentQuestion } from './lib/recentQuestions'
 import { editDistance, matchRanges } from './lib/fuzzyName'
-import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseBarePair, parseCompareOpen, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
+import { completeQuestion, typedPastStat, nameWords, narrowingPhrases, parseBarePair, parseCompareOpen, parseCompareText, parseStatCompare, parseGameQuery, parseLeagueText, parseSlateQuery, slateLabel as slateLabelOf, todayIso, typedDay, typedPart, typedPostseason, typedSeason, typedStat } from './league/finderParse'
 import { mightBeFinderQuestion } from './finderGate'
 import { groupOrder, type GroupSlot } from './searchGroupOrder'
 import { anyQuestionRow, questionRows, QUESTION_READERS, RELATED_READERS, type ReaderKind, type ReaderRow } from './searchReaders'
@@ -1530,7 +1530,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       ...day.filter(r => !r.live).map(gameItem(!!slate?.stale)),
       ...(liveRows?.value ?? []).filter(r => !r.live).map(gameItem(!!liveRows?.stale)),
     ]
-    const slateLabel = slateAsk?.day === 'yesterday' ? 'Yesterday' : slateAsk?.day === 'tomorrow' ? 'Tomorrow' : slateAsk?.day === 'last' ? 'Latest' : slateAsk?.day === 'opening' ? 'Schedule' : 'Today'
+    const slateLabel = slateAsk ? slateLabelOf(slateAsk) : 'Today'
     const games: Item[] = asked.filter(r => !r.live).map(gameItem(!!gameRows?.stale))
     const matchups: Item[] = matchupSuggestions(section, text).map(m => ({
       key: m.key, kind: 'matchup', title: m.title, subtitle: 'Season series · every meeting', href: m.href,
