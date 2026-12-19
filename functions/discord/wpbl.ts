@@ -27,7 +27,8 @@ import { buildPlayerReply, buildNoMatchReply, buildAmbiguousReply, type DiscordR
 import { buildLiveBoxReply } from '../../src/wpbl/discordLiveBox'
 import { ASK_GAME_COLUMNS, askChoices, askRowsUsable, buildAskMissReply, buildAskReply, readAsk, type AskGame } from '../../src/wpbl/discordAsk'
 import type { WpblPlayerSeasonRow } from '../../src/wpbl/derive/playerSeasons'
-import { WPBL_ASK_PREVIEWS_PATH, type AskPreviews } from '../../src/wpbl/ask'
+import { WPBL_ASK_PREVIEWS_PATH, askTitle, type AskPreviews } from '../../src/wpbl/ask'
+import { buildSearchHitReply, buildSearchListReply, buildSearchMissReply, searchChoices, searchPicked, searchReadsAsRanking, searchSite } from '../../src/wpbl/discordSearch'
 import { buildPositionIndex, displayPositionFromIndex } from '../../src/wpbl/positions'
 import { buildRunsRound, halfIndex, halfInningStarted, nextHalfInning } from '../../src/wpbl/derive/predictions'
 import {
@@ -116,8 +117,9 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
   if (interaction.type === PING) return json({ type: PONG })
 
   if (interaction.type === AUTOCOMPLETE) {
-    const choices = interaction.data?.name === 'ask'
-      ? await askSuggestions(typed(interaction), request.url, env, waitUntil)
+    const name = interaction.data?.name
+    const choices = name === 'ask' ? await askSuggestions(typed(interaction), request.url, env, waitUntil)
+      : name === 'search' ? await searchSuggestions(typed(interaction), env, waitUntil)
       : await autocomplete(typed(interaction), env, waitUntil)
     return json({ type: AUTOCOMPLETE_RESULT, data: { choices } })
   }
@@ -126,6 +128,7 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     if (interaction.data?.name === 'predict') return predictCommand(interaction, env, waitUntil)
     if (interaction.data?.name === 'score') return scoreCommand(interaction, env, waitUntil)
     if (interaction.data?.name === 'ask') return json({ type: CHANNEL_MESSAGE, data: await askCommand(typed(interaction), env, waitUntil) })
+    if (interaction.data?.name === 'search') return json({ type: CHANNEL_MESSAGE, data: await searchCommand(typed(interaction), env, waitUntil) })
     const reply = await lookup(typed(interaction), env, waitUntil)
     return json({ type: CHANNEL_MESSAGE, data: reply })
   }
@@ -353,7 +356,7 @@ async function lookup(
   try {
     const roster = await loadRoster(env, abort.signal, waitUntil)
     if (!roster) return errorReply('The stats database is not configured for this bot yet.')
-    const { players, teams } = roster
+    const { players } = roster
 
     const hits = searchPlayers(query, players)
     if (hits.length === 0) return buildNoMatchReply(query, [])
@@ -368,23 +371,27 @@ async function lookup(
     const tied = hits.filter(h => h.score === best.score)
     if (tied.length > 1) return buildAmbiguousReply(query, tied.map(h => h.player.name))
 
-    // Uncached, and per player: these move during a live game.
-    const read = reader(env, abort.signal)
-    if (!read) return errorReply('The stats database is not configured for this bot yet.')
-    const [batting, pitching] = await Promise.all([
-      read<WpblBattingLine>(`wpbl_batting_lines?select=*&player_id=eq.${best.player.id}`),
-      read<WpblPitchingLine>(`wpbl_pitching_lines?select=*&player_id=eq.${best.player.id}`),
-    ])
-
-    const team = teams.find(t => t.id === best.player.team_id)
-    // `?? []` because the roster is cached: an entry written before games joined it has no
-    // such field, and an empty schedule excludes nothing, which is the safe direction.
-    return buildPlayerReply(best.player, team, batting, pitching, roster.games ?? [])
+    return await playerCard(best.player, roster, env, abort.signal)
   } catch {
     return errorReply("Couldn't reach the WPBL stats just now. Try again in a moment.")
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** A resolved player's /player card. /search answers a picked player with it too. */
+async function playerCard(player: RosterPlayer, roster: Roster, env: Env, signal: AbortSignal): Promise<DiscordReply> {
+  // Uncached, and per player: these move during a live game.
+  const read = reader(env, signal)
+  if (!read) return errorReply('The stats database is not configured for this bot yet.')
+  const [batting, pitching] = await Promise.all([
+    read<WpblBattingLine>(`wpbl_batting_lines?select=*&player_id=eq.${player.id}`),
+    read<WpblPitchingLine>(`wpbl_pitching_lines?select=*&player_id=eq.${player.id}`),
+  ])
+  const team = roster.teams.find(t => t.id === player.team_id)
+  // `?? []` because the roster is cached: an entry written before games joined it has no
+  // such field, and an empty schedule excludes nothing, which is the safe direction.
+  return buildPlayerReply(player, team, batting, pitching, roster.games ?? [])
 }
 
 // ─── /ask: a ranking in words ─────────────────────────────────────────────────
@@ -499,6 +506,77 @@ async function askSuggestions(
 }
 
 /** Ephemeral: a failure is between the reader and the bot, not channel content. */
+// ─── /search: find a player, team, series, game or page ───────────────────────
+//
+// Out of the cached roster alone, so a keystroke reads nothing new. Words that read as a ranking
+// are answered as /ask answers them (discordSearch.ts says when).
+
+/** Find, then answer: one result as itself (a player as their card), several as a list. Never throws. */
+async function searchCommand(
+  text: string,
+  env: Env,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<DiscordReply> {
+  if (!text) return buildSearchMissReply('')
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), DATA_TIMEOUT_MS)
+  try {
+    const roster = await loadRoster(env, abort.signal, waitUntil)
+    if (!roster) return errorReply('The stats database is not configured for this bot yet.')
+    const data = { players: roster.players, teams: roster.teams, games: roster.games ?? [] }
+    const picked = searchPicked(text, data)
+    if (picked) {
+      const player = picked.kind === 'player' ? roster.players.find(p => `p:${p.id}` === picked.key) : undefined
+      return player ? await playerCard(player, roster, env, abort.signal) : buildSearchHitReply(picked, roster.teams)
+    }
+    const hits = searchSite(text, data)
+    // A player plainly meant is never a ranking, so the ranking reader (its first parse in an isolate
+    // is most of a cold reply's CPU) runs only when none is.
+    const ranking = !hits.some(h => h.confident) && !!readAsk(text, roster.teams, data.games)
+    if (searchReadsAsRanking(text, hits, ranking)) {
+      clearTimeout(timer)
+      return await askCommand(text, env, waitUntil)
+    }
+    if (hits.length === 0) return buildSearchMissReply(text)
+    const sure = hits.filter(h => h.confident)
+    if (hits.length === 1 || sure.length === 1) {
+      const hit = sure[0] ?? hits[0]
+      const player = hit.kind === 'player' ? roster.players.find(p => `p:${p.id}` === hit.key) : undefined
+      return player ? await playerCard(player, roster, env, abort.signal) : buildSearchHitReply(hit, roster.teams)
+    }
+    return buildSearchListReply(text, hits)
+  } catch {
+    return errorReply("Couldn't reach the WPBL stats just now. Try again in a moment.")
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** /search's suggestions, from the cached roster: no stored rows are read while typing. */
+async function searchSuggestions(
+  text: string,
+  env: Env,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<{ name: string; value: string }[]> {
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), DATA_TIMEOUT_MS)
+  try {
+    const roster = await loadRoster(env, abort.signal, waitUntil)
+    if (!roster) return []
+    const data = { players: roster.players, teams: roster.teams, games: roster.games ?? [] }
+    const hits = text.trim() ? searchSite(text, data) : []
+    const ask = hits.some(h => h.confident) || !text.trim() ? null : readAsk(text, roster.teams, data.games)
+    const ranking = ask && searchReadsAsRanking(text, hits, true)
+      ? askTitle(ask, id => roster.teams.find(t => t.id === id)?.name ?? null)
+      : null
+    return searchChoices(text, data, ranking)
+  } catch {
+    return []
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function errorReply(message: string): DiscordReply {
   return { allowed_mentions: { parse: [] }, content: message, flags: 64 }
 }
