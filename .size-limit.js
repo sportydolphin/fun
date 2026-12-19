@@ -179,7 +179,10 @@ export default [
   // Raised to 1463 kB on Dec 19, 2026 for Bests' Pitch and Batted ball grains (v1.396.0), 99 B over in
   // CI: BestsTracked.tsx and PitchTypesCard.tsx, both lazy, less the retired Tracked board and its
   // expected-stats cards. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1463 kB' },
+  // Raised to 1469 kB on Dec 19, 2026 for the player page's Strike zone chart (v1.401.0), about 5 kB
+  // over locally: player/ZoneMap.tsx in the player chunk and derive/zoneMap.ts, which the
+  // tracked-seasons module carries. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1469 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
