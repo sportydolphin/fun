@@ -200,6 +200,6 @@ export function buildAmbiguousReply(query: string, names: string[]): DiscordRepl
  * markdown or a mention out with it. `allowed_mentions` already defuses pings; this stops
  * the formatting characters, and the length cap stops someone pasting a wall of text.
  */
-function sanitize(s: string): string {
+export function sanitize(s: string): string {
   return s.slice(0, 80).replace(/[\\*_~`>|@]/g, '')
 }

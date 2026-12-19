@@ -17,7 +17,7 @@
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fetchWpblAllPlayers, fetchWpblSchedule, fetchWpblTeams } from '../src/wpbl/api'
-import { askClubs, askIndexedPages, askLeaderAsk, type AskPreviews } from '../src/wpbl/ask'
+import { askClubs, askIndexedPages, askLeaderAsk, askTitle, type AskPreviews } from '../src/wpbl/ask'
 import { loadWpblBoard, wpblLeaderTop } from '../src/wpbl/searchAnswers'
 import { currentSeason } from '../src/wpbl/season'
 import { fmtTwo, ERA_BASIS_CANONICAL } from '../src/wpbl/stats'
@@ -48,6 +48,8 @@ for (const { slug, ask } of askIndexedPages(askClubs(teams), season)) {
   const top = wpblLeaderTop(askLeaderAsk(ask), players, board, 3)
   if (!top || top.rows.length === 0) continue
   out.pages[slug] = {
+    // No team on an indexed page, so the title names none.
+    title: askTitle(ask, () => null),
     column: top.column,
     top: top.rows.map(r => {
       const p = byId.get(r.id)
