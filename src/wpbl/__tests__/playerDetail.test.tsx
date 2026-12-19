@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { UnitsProvider } from '../../UnitsContext'
 import { act } from 'react'
 import { cancelSectionScroll, requestSectionScroll } from '../../lib/sectionScroll'
 import { playerPartKey } from '../../lib/playerParts'
@@ -95,6 +97,10 @@ vi.mock('../api', async (importOriginal) => {
 })
 
 const { default: PlayerDetailModal } = await import('../PlayerDetail')
+
+// Inside the app's units, as the page always is: the Strike zone chart prints exit velocity in the
+// reader's units, and it draws (empty) while a hitter's tracked row is read.
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper: UnitsProvider })
 
 /**
  * `container` here is the DOCUMENT BODY, not the render root, and that is not a shortcut.

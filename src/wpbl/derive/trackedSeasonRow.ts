@@ -2,6 +2,7 @@
 // (trackedSeason.ts), so the player page can read the rows without loading the models.
 import type { SeasonScope } from '../season'
 import type { PitchGroup } from './stuff'
+import type { TrackedZones } from './zoneMap'
 
 // The version and the currency check live in trackedSeasonsVersion.ts, apart from the definitions:
 // the data layer needs only those, and it is in the first load, where this list would cost every reader.
@@ -146,6 +147,9 @@ export interface TrackedSeasonRow {
   /** A pitcher's pitch types, the Tracked board's pitch-type table (derive/pitchArsenal.ts) stored
    *  so a reader never reads every pitch for it: the search box's "Sato slider spin". */
   arsenal?: TrackedArsenalType[]
+  /** A hitter's zone maps (derive/zoneMap.ts), for the player page's Strike zone chart. Only for
+   *  hitters at a stat's floor; read by the player page alone. */
+  zones?: TrackedZones
 }
 
 /** One pitch type of one pitcher's slice: feed types only, at the board's floor (`minTyped`) or more. */
