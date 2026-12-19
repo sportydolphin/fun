@@ -78,9 +78,38 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
   // phone there is no sorted column frozen, and the name's rule is the only edge the frozen column has.
   const frozenRule = pinActive ? {} : { borderRight: '1px solid', borderColor: 'divider' }
   const seamCover = pinActive ? { ...SEAM_COVER, borderRight: 0 } : SEAM_COVER
-  // On a phone the columns size to their figures: 2.875rem held a two-digit count in a box twice
-  // its width, and that slack, across the row, was a column pushed off the screen.
-  const colMin = pinActive ? '2.25rem' : '2.875rem'
+  // The columns size to their figures. 2.875rem held a two-digit count in a box twice its width, and
+  // that slack, across the row, was a column pushed off the screen: on a phone, and above one too,
+  // where hitting Standard's 24 columns came to 1553px in a 1258px frame at 1440 and TB onward sat
+  // off the edge. At 2.125rem it fits (Dec 18, 2026). The figures set the width wherever they need
+  // more (SLG's 1.155), so this is only the floor for a one-digit column under a short label.
+  const colMin = pinActive ? '2.25rem' : '2.125rem'
+  // FIGURES RIGHT-ALIGNED ABOVE A PHONE, the stat table's convention: digits line up by place, so
+  // 1.155 sits over .841 rather than half a digit off it, and +4.6 over -1.2. Centered, every column
+  // zigzagged. The phone keeps center, since its narrow columns hold one figure each and its pinned
+  // sorted column is drawn against that.
+  const figAlign = pinActive ? 'center' : 'right'
+  const figPx = pinActive ? { px: 0.5 } : { pl: 0.5, pr: 0.75 }
+  // A RULE BEFORE AND AFTER A RUN OF RATES (three or more in a row, as AVG to OPS on hitting
+  // Standard), so the rates read as a block among the counts. Only on a board of mostly counts: on the
+  // Advanced views, mostly rates, the counts are the odd ones out and a rule around each ("| XBH |",
+  // "| IR |") marked nothing a reader groups by.
+  const groupEdge = new Set<string>()
+  if (!pinActive && scrollCols.filter(c => c.rate).length * 2 < scrollCols.length) {
+    let start = -1
+    scrollCols.forEach((c, i) => {
+      if (c.rate && start < 0) start = i
+      const ends = start >= 0 && (!c.rate || i === scrollCols.length - 1)
+      if (!ends) return
+      const end = c.rate ? i + 1 : i
+      if (end - start >= 3) {
+        if (start > 0) groupEdge.add(scrollCols[start].key)
+        if (end < scrollCols.length) groupEdge.add(scrollCols[end].key)
+      }
+      start = c.rate ? start : -1
+    })
+  }
+  const edgeRule = (c: Col<Totals>) => groupEdge.has(c.key) ? { borderLeft: '1px solid', borderLeftColor: 'divider' } : {}
   // The body cells, shared by every player row.
   const nameCellSx = {
     position: 'sticky', left: 0, zIndex: 2, bgcolor: 'background.paper',
@@ -100,15 +129,26 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
     '&::after': scrollX.atStart ? undefined : FROZEN_EDGE,
     whiteSpace: 'nowrap',
   } as const
-  const cellSx = (active: boolean) => ({
-    textAlign: 'center', py: 0.5, px: 0.5, borderTop: '1px solid', borderColor: 'divider',
+  // A ZERO IN THE COLUMN LABELS' INK, so the figures that happened stand out from the columns of 0
+  // under 3B, CS, SH and SF. The secondary ink (70% white) was too close to the figures to read as
+  // different. An ink, never `opacity` (src/CLAUDE.md): the theme holds `text.disabled` to 4.5:1.
+  // Not in the sorted column, whose accent is what marks it.
+  const cellSx = (active: boolean, zero = false) => ({
+    textAlign: figAlign, py: 0.5, ...figPx, borderTop: '1px solid', borderColor: 'divider',
     fontSize: TYPE_SCALE.body, fontWeight: active ? 800 : 500,
-    color: active ? 'var(--wpbl-accent-fg)' : 'text.primary',
+    color: active ? 'var(--wpbl-accent-fg)' : zero ? 'text.disabled' : 'text.primary',
     // Layered like the header, so a hovered row and the sorted column
     // compose instead of one of them winning outright.
     backgroundImage: active ? `linear-gradient(${WPBL_ACCENT}12, ${WPBL_ACCENT}12)` : undefined,
     whiteSpace: 'nowrap',
   } as const)
+  // THE SPACER, the last column above a phone: `width: 100%` makes it take every pixel the stat
+  // columns leave, so they keep their own widths beside the names however few there are, and the
+  // header's tint, the row rules and a row's hover still run to the frame. It can only take what is
+  // spare: every other cell is `nowrap`, so the table's auto layout never squeezes one below its
+  // content, and a table wider than the frame leaves the spacer at 0 and scrolls. On a phone the
+  // table already fills the screen and every pixel there is a stat column, so it has none.
+  const spacer = pinActive ? null : { width: '100%', p: 0 } as const
   // THE LEAGUE AVERAGE IS IN THE HEADER, on every screen, as the header's second row (see
   // src/ui/statsTableHead.ts). As a body row it cost 35px of a phone's capped board; in the header
   // it pins, so the averages stay beside the column labels down the whole board.
@@ -134,11 +174,13 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
       border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, overflow: 'hidden',
       ...fullBleedStickyCardSx,
       ...(pinActive && phoneBoardSx),
-      // ABOVE A PHONE, AS WIDE AS ITS COLUMNS, left-aligned under the board tabs. Stretched to the
-      // bleed, Overall's eleven columns spread over 1540px with a 410px name column, and the numbers
-      // sat a hand's width from the names they belonged to (Nov 7, 2026 audit). A table wider than
-      // the bleed (hitting Standard) still scrolls inside it.
-      ...(!pinActive && { width: 'fit-content', maxWidth: fullBleedStickyCardSx.width }),
+      // ABOVE A PHONE, ONE FRAME FOR EVERY BOARD: the full bleed, with the columns at their own
+      // widths on the left and the spacer column (see `spacer`) taking what is left. Sized to its
+      // columns instead (Nov 7 to Dec 18, 2026), every board and view had its own right edge, so the
+      // card jumped on each switch and the skeleton, drawn at the bleed, shrank when the board landed.
+      // Stretching the columns instead is what the Nov 7 audit undid: Overall's eleven spread over
+      // 1540px and the numbers sat a hand's width from their names. A table wider than the bleed
+      // (hitting Standard) scrolls inside it, and a new column only eats into the spacer.
     }}>
       {viewTabs}
       <Box sx={{ position: 'relative' }}>
@@ -192,7 +234,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
           },
         }),
       }}>
-        <Box component="table" sx={{ borderCollapse: 'collapse', minWidth: pinActive ? '100%' : undefined, fontVariantNumeric: 'tabular-nums' }}>
+        <Box component="table" sx={{ borderCollapse: 'collapse', minWidth: '100%', fontVariantNumeric: 'tabular-nums' }}>
           <Box component="thead">
             <Box component="tr">
               {/* TWO ROWS, the labels and then the league (src/ui/statsTableHead.ts). On a phone
@@ -226,7 +268,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                   <Box component="th" key={c.key} {...headProps(c)}
                     data-active={active ? 'true' : undefined}
                     sx={{
-                      ...thBase, ...HEAD_LABEL_SX, ...HEAD_FOCUS, textAlign: 'center', cursor: 'pointer', minWidth: colMin,
+                      ...thBase, ...HEAD_LABEL_SX, ...HEAD_FOCUS, textAlign: figAlign, ...figPx, ...edgeRule(c), cursor: 'pointer', minWidth: colMin,
                       color: active ? 'var(--wpbl-accent-fg)' : 'text.disabled',
                       // The sorted column's tint rides on backgroundImage over the opaque
                       // paper thBase already sets. As a bgcolor it would REPLACE that paper
@@ -243,6 +285,7 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                   </Box>
                 )
               })}
+              {spacer && <Box component="td" aria-hidden sx={{ ...thBase, ...spacer }} />}
             </Box>
             {/* Row two: the league. "League avg" right-aligned in the name column, because it is
                 a row label for the figures to its right: flush left it sat a column-width away
@@ -266,12 +309,13 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
               )}
               {scrollCols.map(c => (
                 <Box component="th" key={c.key} sx={{
-                  ...thBase, ...HEAD_LEAGUE_SX, textAlign: 'center',
+                  ...thBase, ...HEAD_LEAGUE_SX, textAlign: figAlign, ...figPx, ...edgeRule(c),
                   backgroundImage: c.key === sortKey
                     ? `linear-gradient(${WPBL_ACCENT}24, ${WPBL_ACCENT}24), ${HEAD_LEAGUE_TINT}`
                     : HEAD_LEAGUE_TINT,
                 }}><span data-league-head="">{leagueCell(c)}</span></Box>
               ))}
+              {spacer && <Box component="td" aria-hidden sx={{ ...thBase, ...HEAD_LEAGUE_SX, backgroundImage: HEAD_LEAGUE_TINT, ...spacer }} />}
             </Box>}
           </Box>
           <Box component="tbody">
@@ -351,12 +395,14 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
                   )}
                   {scrollCols.map(c => {
                     const active = c.key === sortKey
+                    const text = cellText(c, r.totals)
                     return (
-                      <Box component="td" key={c.key} onClick={e => { e.stopPropagation(); clickHeader(c) }} sx={cellSx(active)}>
-                        {fade(cellText(c, r.totals))}
+                      <Box component="td" key={c.key} onClick={e => { e.stopPropagation(); clickHeader(c) }} sx={{ ...cellSx(active, text === '0'), ...edgeRule(c) }}>
+                        {fade(text)}
                       </Box>
                     )
                   })}
+                  {spacer && <Box component="td" aria-hidden sx={{ ...spacer, borderTop: '1px solid', borderColor: 'divider' }} />}
                 </Box>
               )
             })}
