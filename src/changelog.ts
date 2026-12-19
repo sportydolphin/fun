@@ -26,6 +26,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.395.3',
+    date:    '2026-12-18',
+    changes: [
+      {
+        short: 'Phone: the page scrolls again after a player from search closes',
+        full:  'Closing a player opened from search on a phone could leave the page stuck: taps still worked, but it would not scroll until a reload. It scrolls again.',
+      },
+    ],
+  },
+  {
     version: '1.395.2',
     date:    '2026-12-18',
     changes: [

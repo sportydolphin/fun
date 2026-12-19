@@ -12,7 +12,9 @@ export function publishScrollbarWidth(): void {
   const publish = () => {
     // Plus the padding that stands in for a hidden bar (ui/scrollLock.ts): the page still has that
     // much less room, and a column told otherwise widens under the reader as a panel opens.
-    const standIn = parseFloat(document.body?.style.paddingRight ?? '') || 0
+    // Computed, not inline: the lock's padding is a stylesheet rule now (styles.css), and MUI's
+    // dialogs still write theirs inline; both narrow the page alike.
+    const standIn = document.body ? parseFloat(getComputedStyle(document.body).paddingRight) || 0 : 0
     const w = Math.max(0, window.innerWidth - root.clientWidth) + standIn
     if (w === last) return
     last = w

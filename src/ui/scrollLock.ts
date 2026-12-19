@@ -9,19 +9,25 @@ import { useEffect, useLayoutEffect } from 'react'
 // opened over a fullscreen chart, then the chart closed first, put the page's overflow back while
 // the sheet was still up, so the page scrolled under it. That lock also set only <body>, which is
 // not the scroller here (see below), so it never froze anything to begin with.
+//
+// AN ATTRIBUTE AND A STYLESHEET RULE, NEVER INLINE STYLES THAT ARE SAVED AND PUT BACK. MUI's Dialog
+// and Menu have a lock of their own that writes `overflow: hidden` and padding inline on <body>, and
+// lifts it only when their close fade ends. A search pick closes the search dialog and opens a
+// player sheet inside that fade, so this lock used to save MUI's `hidden` as the page's own value
+// and write it back when the sheet closed. With <html> unset, <body>'s overflow is the viewport's,
+// so the page stopped scrolling while every tap still worked, until a reload (Dec 18, 2026). The
+// rules in styles.css read `data-scroll-locked` and `--sd-scroll-gap`; MUI's inline writes sit on
+// top and come off again without either lock ever seeing the other's values.
 let scrollLockCount = 0
-const savedScroll = { htmlOverflow: '', bodyOverflow: '' }
 
 // The lock and the side panel both take the page's scrollbar away, and either can outlast the
 // other, so its stand-in padding has one count: it goes only when neither needs it.
 let gapHolders = 0
-let savedPaddingRight = ''
 
 function holdScrollbarGap() {
   if (gapHolders++ === 0) {
-    // The viewport scroller is <html> here (not <body>), so lock both to cover
-    // whichever element actually scrolls. Compensate the removed scrollbar width
-    // on <body> so the page doesn't jump sideways when the bar disappears.
+    // Compensate the removed scrollbar width on <body> (styles.css) so the page doesn't jump
+    // sideways when the bar disappears.
     //
     // CLAMPED, BECAUSE `innerWidth - clientWidth` IS NOT ALWAYS THE SCROLLBAR. It is the scrollbar
     // only when both describe the same layout viewport in CSS px. In a scaled context (the desktop
@@ -33,30 +39,27 @@ function holdScrollbarGap() {
     // compensate for anyway.
     const rawGap = window.innerWidth - document.documentElement.clientWidth
     const gap = rawGap > 0 && rawGap <= 40 ? rawGap : 0
-    savedPaddingRight = document.body.style.paddingRight
-    if (gap > 0) document.body.style.paddingRight = `${gap}px`
+    if (gap > 0) document.documentElement.style.setProperty('--sd-scroll-gap', `${gap}px`)
   }
 }
 
 function releaseScrollbarGap() {
-  if (--gapHolders === 0) document.body.style.paddingRight = savedPaddingRight
+  if (--gapHolders === 0) document.documentElement.style.removeProperty('--sd-scroll-gap')
 }
 
 function lockBodyScroll() {
   if (scrollLockCount++ === 0) {
     holdScrollbarGap()
-    savedScroll.htmlOverflow = document.documentElement.style.overflow
-    savedScroll.bodyOverflow = document.body.style.overflow
-    document.documentElement.style.overflow = 'hidden'
-    document.body.style.overflow = 'hidden'
+    // The viewport scroller is <html> here (not <body>); the rule locks both, to cover whichever
+    // element actually scrolls.
+    document.documentElement.setAttribute('data-scroll-locked', '')
   }
 }
 
 function unlockBodyScroll() {
   if (--scrollLockCount <= 0) {
     scrollLockCount = 0
-    document.documentElement.style.overflow = savedScroll.htmlOverflow
-    document.body.style.overflow = savedScroll.bodyOverflow
+    document.documentElement.removeAttribute('data-scroll-locked')
     releaseScrollbarGap()
   }
 }
