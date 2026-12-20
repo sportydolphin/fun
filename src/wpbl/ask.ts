@@ -24,6 +24,7 @@
 import { parseLeaderText, parseTeamLeaderText, rankLowerBetter, type FinderClubAlias, type ParsedLeader, type RankSide } from '../league/finderParse'
 import { boardColumn, boardFields, leaderTitle } from '../league/leaderBoard'
 import type { LeaderAsk } from '../mlb/state/SearchBridgeContext'
+import type { AskPreviewRow } from './askPreviews'
 
 /** A ranking an answer page shows: one stat, one season (or its playoffs), the league or one team. */
 export interface WpblAskLeader {
@@ -193,22 +194,8 @@ export function askIndexedPages(clubs: readonly FinderClubAlias[], season: numbe
 
 // ── Previews ────────────────────────────────────────────────────────────────────
 //
-// An unfurl and a search result show the top three without running the page. The edge cannot
-// build a board (the engine reads through the browser's client and is too much work for a request),
-// so `npm run ask-previews` builds each indexed page's top three with the page's own code
-// (`wpblLeaderTop`) and publishes them as one small file that the edge reads from the build.
-
-/** Where the previews are published, and read by functions/wpbl/index.ts. */
-export const WPBL_ASK_PREVIEWS_PATH = '/wpbl-ask.json'
-
-export interface AskPreviewRow { place: string; name: string; value: string; path: string | null }
-export interface AskPreviews {
-  season: number
-  /** By canonical slug: the page's title, the column's label and the top three as the page ranks
-   *  them. The title is here for the Discord bot's /ask suggestions, which would otherwise have to
-   *  run askIndexedPages, about a hundred parses and over a Pages Function's CPU budget cold. */
-  pages: Record<string, { title: string; column: string; top: AskPreviewRow[] }>
-}
+// The previews file's path and shape live in askPreviews.ts, which imports nothing (see there).
+export { WPBL_ASK_PREVIEWS_PATH, type AskPreviewRow, type AskPreviews } from './askPreviews'
 
 /** "Most home runs, 2026: 1. A 9, 2. B 7, T-3. C 6. …": the page's
  *  description, at the edge and on the page, or the plain title's when there are no rows yet. */

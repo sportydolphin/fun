@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PALETTE_EXAMPLES } from '../../CommandPalette'
 import { SEARCH_CARD_EXAMPLES, SEARCH_CARD_POOL, SEARCH_CARD_ROWS, searchCardExamples, searchCardRows } from '../home/SearchCard'
-import type { AskPreviews } from '../ask'
+import type { AskPreviews } from '../askPreviews'
 
 const previews = JSON.parse(readFileSync('public/wpbl-ask.json', 'utf8')) as AskPreviews
 const DAY = 86_400_000
