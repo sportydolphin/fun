@@ -136,6 +136,16 @@ describe('parseTrackingAsk', () => {
     expect(parseTrackingAsk('hardest hit out in the playoffs')).toMatchObject({ stat: 'exitOut', post: true })
   })
 
+  // Every game: read before the playoffs' own word, or "incl" is left over as a player's name.
+  it('reads "incl playoffs" as the regular season and the playoffs together', () => {
+    for (const q of ['lowest xba hit incl playoffs', 'lowest xba hit incl. playoffs', 'lowest xba hit including the postseason', 'lowest xba hit with playoffs']) {
+      expect(parseTrackingAsk(q), q).toEqual({ kind: 'record', stat: 'xbaHit', season: null, post: false, all: true })
+    }
+    expect(parseTrackingAsk('fastest pitch 2026 incl playoffs')).toEqual({ kind: 'record', stat: 'pitch', season: 2026, post: false, all: true })
+    expect(parseTrackingAsk('whitmore hardest hit ball including playoffs')).toMatchObject({ stat: 'exit', who: 'whitmore', all: true })
+    expect(parseTrackingAsk('exit velocity leaders incl playoffs')).toMatchObject({ kind: 'average', stat: 'ev', all: true, post: false })
+  })
+
   it('reads a record asked as leaders as one row a player', () => {
     expect(parseTrackingAsk('max exit velocity leaders')).toMatchObject({ kind: 'average', stat: 'maxExit' })
     expect(parseTrackingAsk('max velo leaders')).toMatchObject({ kind: 'average', stat: 'maxVelo' })

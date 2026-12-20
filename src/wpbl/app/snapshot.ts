@@ -5,6 +5,7 @@ import { wpblPathFor, wpblViewFromPath, normalizeWpblView,
   wpblGamePath,
   wpblTeamPath, wpblTeamSlugFromPath,
   WPBL_AWARDS_PATH, isWpblAwardsPage,
+  wpblGameSlugFromPath, wpblPlayerSlugFromPath, WPBL_EXPAND_STATE,
   type WpblView,
 } from '../routes'
 import { playFragmentFor } from '../entryUrl'
@@ -204,4 +205,28 @@ export function wpblUrlFor(s: WpblSnap, { players, games, teams, pickedSeason }:
   }
 
   return str ? `${wpblPathFor(s.view)}?${str}` : wpblPathFor(s.view)
+}
+
+/** What a history entry with no snapshot asks the mounted section to open, read off its address. */
+export type WpblPopLink =
+  | { kind: 'game'; slug: string; page: boolean; tab: string | null }
+  | { kind: 'player'; slug: string }
+
+/**
+ * A pop onto an entry nobody in the section pushed, which only a `navigate` makes: a search row's game
+ * (the panel, over the tab the reader is on), or an overlay's Expand on a standalone page (the full
+ * page, marked by `WPBL_EXPAND_STATE` on the entry, and the board it was on as `?tab=`). The section
+ * stays mounted once visited, so its cold-load reads of the address are long spent by then. A
+ * player's address is the full page either way: nothing but Expand pushes one bare. Null for any
+ * other address, which `snapFromLocation` reads as a tab.
+ */
+export function popLinkFromEntry(state: Record<string, unknown> | null | undefined, pathname: string, search: string): WpblPopLink | null {
+  if (state?.wpbl) return null
+  const gameSlug = wpblGameSlugFromPath(pathname)
+  if (gameSlug) {
+    const page = !!state?.[WPBL_EXPAND_STATE]
+    return { kind: 'game', slug: gameSlug, page, tab: page ? new URLSearchParams(search).get('tab') : null }
+  }
+  const playerSlug = wpblPlayerSlugFromPath(pathname)
+  return playerSlug ? { kind: 'player', slug: playerSlug } : null
 }

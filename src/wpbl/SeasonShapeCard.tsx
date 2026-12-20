@@ -317,7 +317,11 @@ export default function SeasonShapeCard({ shape, final = false, onPreview, page 
         userSelect: 'none', WebkitTapHighlightColor: 'transparent',
       }}>
         Through {dateLabel}
-        {col === last && shown.date ? (final ? ' · final standings' : ' · current standings') : ''}
+        {/* Nothing after the date once the season is over: the table's own caption already
+            says "Final standings", and the same words twice on one screen read as filler.
+            Mid-season the words stay, since "current" is what tells a reader the table is
+            back to today. */}
+        {col === last && shown.date && !final ? ' · current standings' : ''}
       </Typography>
 
       {/* THE FINDINGS, RACE FIRST. The climb alone is one team measured against its own past:

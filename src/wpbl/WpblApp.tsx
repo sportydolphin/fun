@@ -46,7 +46,7 @@ import { WpblHeadingOwnerProvider } from './PageHeading'
 import { AppErrorBoundary } from '../AppErrorBoundary'
 import { ModalChunkFallback, DetailPageSkeleton, TabSkeleton } from './app/Placeholders'
 import type { WpblSnap } from './app/snapshot'
-import { normalizeView, viewFromLocation, snapFromLocation, wpblUrlFor } from './app/snapshot'
+import { normalizeView, viewFromLocation, snapFromLocation, wpblUrlFor, popLinkFromEntry } from './app/snapshot'
 import type { OpeningSeason } from './app/useWpblSearch'
 import { loadWpblSearch, loadedWpblSearch } from './app/searchLoad'
 
@@ -408,6 +408,10 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
    * reads has changed. Until Nov 9, 2026 the address moved and nothing opened.
    */
   const gameLinkInApp = useRef(false)
+  /** That game link is an overlay's Expand, so the full page rather than the panel. */
+  const gameLinkAsPage = useRef(false)
+  /** The same for a player's address, which arrives as the full page: see the popstate handler. */
+  const playerLinkInApp = useRef(false)
   const [linkTick, setLinkTick] = useState(0)
   /**
    * Which board a shared game link asked for, captured HERE rather than read by GameDetail.
@@ -760,18 +764,20 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     const inApp = gameLinkInApp.current
     if ((!id && !slug) || (detailGame && !inApp) || games.length === 0) return
     if (slug && teams.length === 0) return
+    const asPage = gameLinkAsPage.current
     pendingGameId.current = null
     pendingGameSlug.current = null
     gameLinkInApp.current = false
+    gameLinkAsPage.current = false
     setLandingPage(null)
     const g = slug ? findWpblGameBySlug(slug, games, teams) : games.find(gm => gm.id === id)
     if (!g) return
     // A game arrived at, rather than opened from a row, is the full page. See WpblSnap.gamePage.
-    // One opened by a link inside the site is the panel, like a row on the page.
-    const open = () => openFromLink({ view, team: selectedTeam, game: g, player: inApp ? null : detailPlayer, gamePage: !inApp })
+    // One opened by a link inside the site is the panel, like a row on the page, except Expand.
+    const open = () => openFromLink({ view, team: selectedTeam, game: g, player: inApp ? null : detailPlayer, gamePage: !inApp || asPage })
     // A game picked in the search box opens here, a commit after its navigation, so its row's ghost
     // waits for this open to morph into the panel's header (src/ui/pickMorph.tsx).
-    if (!inApp || !pickArrive(open, `game-${g.id}`)) open()
+    if (!inApp || asPage || !pickArrive(open, `game-${g.id}`)) open()
   }, [games, teams, detailGame, view, selectedTeam, detailPlayer, openFromLink, linkTick])
 
   // Open the player named by the URL, once the roster is available. Two spellings: the
@@ -782,12 +788,14 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   // has already answered 404 for it on a cold load, and quietly showing the section instead
   // would turn a dead link into a soft 404.
   useEffect(() => {
-    if (detailPlayer || players.length === 0) return
+    const inApp = playerLinkInApp.current
+    if ((detailPlayer && !inApp) || players.length === 0) return
     const slug = pendingPlayerSlug.current
     const id = pendingPlayerId.current
     if (!slug && !id) return
     pendingPlayerSlug.current = null
     pendingPlayerId.current = null
+    playerLinkInApp.current = false
     if (!pendingGameSlug.current) setLandingPage(null)
     const p = slug ? findWpblPlayerBySlug(slug, players) : players.find(pl => pl.id === id)
     if (!p) return
@@ -795,7 +803,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // is the page and the player the panel beside it, whichever of the two resolves first.
     const withGame = !!detailGame || !!pendingGameSlug.current || !!pendingGameId.current
     openFromLink({ view, team: selectedTeam, game: detailGame, player: p, gamePage, playerPage: !withGame })
-  }, [players, detailPlayer, view, selectedTeam, detailGame, gamePage, openFromLink])
+  }, [players, detailPlayer, view, selectedTeam, detailGame, gamePage, openFromLink, linkTick])
 
   // A cold load on /wpbl/teams/<slug>: select that team once the teams are in.
   //
@@ -896,10 +904,22 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
       // to go on. It was Home, which was right only while every way in from outside was /wpbl;
       // the league switch now lands on the tab the reader was on in MLB.
       const snap = e.state?.wpbl as WpblSnap | undefined
-      const gameSlug = snap ? null : wpblGameSlugFromPath(window.location.pathname)
-      if (gameSlug) {
-        pendingGameSlug.current = gameSlug
+      // Read off the entry rather than the event: `navigate`'s own popstate carries no state. Until
+      // Dec 2026 a player's address fell through to snapFromLocation and drew Home under it, and an
+      // Expanded game opened as the panel. See popLinkFromEntry.
+      const link = snap ? null : popLinkFromEntry(window.history.state, window.location.pathname, window.location.search)
+      if (link?.kind === 'game') {
+        pendingGameSlug.current = link.slug
         gameLinkInApp.current = true
+        gameLinkAsPage.current = link.page
+        // The board the overlay was showing. pendingGameTab is read at mount only, so it rides on the
+        // page's own one-shot instead.
+        if (link.page) expandTab.current = link.tab
+      } else if (link) {
+        pendingPlayerSlug.current = link.slug
+        playerLinkInApp.current = true
+      }
+      if (link) {
         arrivedByInAppLink.current = true
         setLinkTick(t => t + 1)
         return

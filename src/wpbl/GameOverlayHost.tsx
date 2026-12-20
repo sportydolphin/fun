@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import GameDetailModal from './gameDetail/GameDetailModal'
 import { WpblLinkProvider } from './LinkContext'
-import { wpblPlayerPath, wpblTeamPath, wpblGamePath, findWpblGameBySlug } from './routes'
+import { wpblPlayerPath, wpblTeamPath, wpblGamePath, findWpblGameBySlug, WPBL_EXPAND_STATE } from './routes'
 import {
   fetchWpblTeams, fetchWpblSchedule, fetchWpblAllPlayers,
   getCachedWpblTeams, getCachedWpblSchedule, getCachedWpblAllPlayers,
@@ -75,7 +75,7 @@ export default function WpblGameOverlayHost({ slug, onClose, onOpenPlayerNav }: 
         // Expand LEAVES the standalone page for the game's own URL, a real navigation the shell
         // routes to WpblApp, which opens any game it is navigated to as the full page.
         // The board rides along as `?tab=`, which WpblApp captures on arrival like any shared link's.
-        onExpand={tab => navigate(`${wpblGamePath(game, teams, games)}${tab ? `?tab=${tab}` : ''}`)}
+        onExpand={tab => navigate(`${wpblGamePath(game, teams, games)}${tab ? `?tab=${tab}` : ''}`, { [WPBL_EXPAND_STATE]: true })}
       />
     </WpblLinkProvider>
   )

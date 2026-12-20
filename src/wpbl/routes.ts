@@ -890,3 +890,11 @@ export const isWpblWatchVideoPage = (pathname: string) => wpblWatchVideoIdFromPa
  * consumer new object identities for team/game/player and re-firing effects keyed on them.
  */
 export const WPBL_PATH_EVENT = 'sd:wpbl-path'
+
+/**
+ * Set on the history entry an overlay's Expand pushes (`navigate(path, { [WPBL_EXPAND_STATE]: true })`)
+ * from a standalone page. WpblApp, still mounted from an earlier visit, otherwise sees a player's or a
+ * game's address with no snapshot, which is also what a search row pushes, and a search row opens the
+ * panel. This says the reader asked for the full page.
+ */
+export const WPBL_EXPAND_STATE = 'wpblExpand'

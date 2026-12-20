@@ -20,6 +20,8 @@ describe('parsePitchTypeAsk', () => {
     expect(parsePitchTypeAsk('curveballs')).toMatchObject({ pitch: 'Curveball', metric: null })
     expect(parsePitchTypeAsk('splitter usage 2026')).toMatchObject({ pitch: 'Splitter', metric: 'usage', season: 2026 })
     expect(parsePitchTypeAsk('fastest curveball in the playoffs')).toMatchObject({ pitch: 'Curveball', post: true })
+    // Every game, not the playoffs alone, and no "incl" left over as a name.
+    expect(parsePitchTypeAsk('fastest curveball incl playoffs')).toEqual({ pitch: 'Curveball', metric: 'velo', low: false, season: null, post: false, all: true })
   })
 
   it('reads a pitcher beside a type, and a pitcher\'s whole arsenal', () => {

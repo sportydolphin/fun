@@ -38,6 +38,8 @@ export interface PitchTypeAsk {
   who?: string
   season: number | null
   post: boolean
+  /** Regular season and playoffs together: "incl playoffs". */
+  all?: true
 }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]s?(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
@@ -70,6 +72,10 @@ const METRICS: { metric: PitchMetric; re: RegExp; low?: true }[] = [
 ]
 const LOW = W(String.raw`lowest|least|slowest|softest|fewest`)
 const POST = W(String.raw`playoffs?|postseason|post[\s-]season`)
+/** Every game, the regular season and the playoffs: "incl playoffs", "including the postseason". Read
+ *  before POST, whose word it contains, or it asks for the playoffs alone and leaves "incl" to be read
+ *  as a player's name, which finds nobody. The stored rows carry this scope (`all`). */
+export const WITH_POST = W(String.raw`(?:including|incl\.?|with|plus|and)\s+(?:the\s+)?(?:playoffs?|postseason|post[\s-]season)`)
 /** Words a question carries around its own without naming anyone. */
 const FILLER = /^(?:leaders?|leaderboards?|top|highest|most|who|whos|has|had|have|is|was|were|the|a|an|pitch|pitches|pitchers?|average|avg|rate|list|ranking|rankings|rank|players?|regular|season|on|at|to|did|does|do|throw|throws|threw|thrown|his|their|in|of|by|with|lowest|least|fewest|biggest|largest|wpbl|what|which)$/
 
@@ -84,7 +90,8 @@ export function parsePitchTypeAsk(text: string): PitchTypeAsk | null {
   const m = pitch ? METRICS.find(x => x.re.test(t)) ?? null : null
   // The season's fastball velocity is the Tracked view's own column (searchTracking.ts).
   if (pitch?.key === 'Fastball' && m?.metric === 'velo' && !/fastest|hardest|slowest/.test(t)) return null
-  let rest = t.replace(POST, ' ')
+  const all = WITH_POST.test(t)
+  let rest = t.replace(WITH_POST, ' ').replace(POST, ' ')
   if (pitch) rest = rest.replace(pitch.re, ' ')
   if (arsenal) rest = rest.replace(ARSENAL, ' ')
   if (m) rest = rest.replace(m.re, ' ')
@@ -97,7 +104,7 @@ export function parsePitchTypeAsk(text: string): PitchTypeAsk | null {
   if (arsenal && !who) return null
   return {
     pitch: pitch?.key ?? null, metric: m?.metric ?? null, low: !!m?.low || LOW.test(t),
-    ...(who ? { who } : {}), season: owners.season, post: POST.test(t),
+    ...(who ? { who } : {}), season: owners.season, post: !all && POST.test(t), ...(all ? { all: true as const } : {}),
   }
 }
 
@@ -135,10 +142,10 @@ export async function wpblPitchTypeAnswers(text: string, ctx: PitchTypeContext):
   if (season == null) return []
   const who = ask.who ? rosterMatches(ask.who, ctx.players) : null
   if (who && who.length === 0) return []
-  const arsenals = await fetchWpblArsenals(season, ask.post ? 'postseason' : 'regular')
+  const arsenals = await fetchWpblArsenals(season, ask.all ? 'all' : ask.post ? 'postseason' : 'regular')
   if (!arsenals.length) return []
   const byId = new Map(ctx.players.map(p => [p.id, p]))
-  const tail = [String(season), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · ')
+  const tail = [String(season), ask.all ? 'Incl. playoffs' : ask.post ? 'Playoffs' : null].filter(Boolean).join(' · ')
   const noop = () => {}
 
   // A pitcher's whole arsenal: one row a type, most thrown first.

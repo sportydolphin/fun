@@ -41,13 +41,15 @@
 
 import { fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblTrackedBoard, fetchWpblTrackingBoard } from './api'
 import { fetchWpblTopBalls, type BallKind, type BallOwners } from './api/trackedBalls'
+import { fetchWpblPitchPlaces } from './api/tracking'
+import { requestPlay } from './entryUrl'
 import { aggregateTracking, type BattedBall, type PitchHit } from './tracking'
 import type { TrackedBallRow } from './derive/trackedBalls'
-import { currentSeason, inSeason, type SeasonScope } from './season'
+import { countsInStandings, currentSeason, inSeason, type SeasonScope } from './season'
 import { STATS_PATH } from './stats/address'
 import { wpblGamePath, wpblPlayerPath } from './routes'
 import { rosterMatches } from './searchMoreAnswers'
-import { wpblPitchTypeAnswers } from './searchPitchTypes'
+import { wpblPitchTypeAnswers, WITH_POST } from './searchPitchTypes'
 import { takeOwners } from './searchMore'
 import { WPBL_FINDER_CLUBS } from './finderLink'
 import { fmtDistance, fmtSpeed, distanceUnit, speedUnit } from '../lib/units'
@@ -64,8 +66,8 @@ type RecordStat = 'pitch' | 'exit' | 'distance' | 'homeRun' | 'homeRunExit'
 export type Order = 'best' | 'worst' | 'high' | 'low'
 
 export type TrackingAsk =
-  | { kind: 'record'; stat: RecordStat; teamId?: string; season: number | null; who?: string; post: boolean; allowed?: true }
-  | { kind: 'average'; stat: string; teams: boolean; order: Order; teamId?: string; season: number | null; who?: string; post: boolean }
+  | { kind: 'record'; stat: RecordStat; teamId?: string; season: number | null; who?: string; post: boolean; all?: true; allowed?: true }
+  | { kind: 'average'; stat: string; teams: boolean; order: Order; teamId?: string; season: number | null; who?: string; post: boolean; all?: true }
 
 const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]s?(?=\s|$)/g, '').replace(/\s+/g, ' ').trim()
 const VELO = String.raw`velo(?:city|cities)?`
@@ -193,18 +195,20 @@ export function parseTrackingAsk(text: string): TrackingAsk | null {
   if (STREAK.test(t)) return null
   for (const { re, ask } of WORDS) {
     if (!re.test(t)) continue
-    const post = POST.test(t)
+    // "incl playoffs" is every game, and holds the playoffs' own word, so it is read first.
+    const all = WITH_POST.test(t)
+    const post = !all && POST.test(t)
     const teams = ask.kind === 'average' && TEAMS.test(t)
     // A pitch has no pitcher's side to ask from, so only a ball reads "off" or "allowed".
     const allowed = ask.kind === 'record' && ask.stat !== 'pitch' && ALLOWED.test(t)
-    const rest = t.replace(re, ' ').replace(POST, ' ').replace(TEAMS, ' ')
+    const rest = t.replace(re, ' ').replace(WITH_POST, ' ').replace(POST, ' ').replace(TEAMS, ' ')
     const owners = takeOwners(allowed ? rest.replace(ALLOWED, ' ') : rest, WPBL_FINDER_CLUBS)
     if (!owners || owners.oppId) return null
     const words = owners.words.filter(w => !FILLER.test(w))
     // A name beside a team is two subjects; "Hunters" alone or a name alone is one.
     if (words.length && owners.teamId) return null
     const who = words.length ? words.join(' ') : undefined
-    const base = { ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season, ...(who ? { who } : {}), post }
+    const base = { ...(owners.teamId ? { teamId: owners.teamId } : {}), season: owners.season, ...(who ? { who } : {}), post, ...(all ? { all: true as const } : {}) }
     if (ask.kind === 'record') {
       if (!allowed && !who && !owners.teamId && LEADERS.test(t) && (ask.stat === 'pitch' || ask.stat === 'exit')) {
         return { kind: 'average', stat: ask.stat === 'pitch' ? 'maxVelo' : 'maxExit', teams: false, order: 'best', ...base }
@@ -267,7 +271,7 @@ export async function wpblTrackingAnswers(text: string, ctx: TrackingContext): P
   if (!ask) return []
   const season = ask.season ?? currentSeason(ctx.games)
   if (season == null) return []
-  const scope: SeasonScope = ask.post ? 'postseason' : 'regular'
+  const scope: SeasonScope = ask.all ? 'all' : ask.post ? 'postseason' : 'regular'
   const who = ask.who ? rosterMatches(ask.who, ctx.players) : null
   if (who && who.length === 0) return []
   const rows = ask.kind === 'record'
@@ -308,14 +312,18 @@ async function recordRows(
   const figure = (e: Event) => ('velo' in e
     ? `${speed(e.velo, ctx.units)}${e.pitchType ? ` ${e.pitchType.toLowerCase()}` : ''}`
     : ask.stat === 'exit' ? speed(e.exit ?? 0, ctx.units) : `${fmtDistance(e.distance ?? 0, ctx.units)} ${distanceUnit(ctx.units)}`)
-  const rows = mine.slice(0, who ? 1 : 3).map((e, i): PlayAnswer => {
+  const shown = mine.slice(0, who ? 1 : 3)
+  // The play each pitch or ball belongs to, so a row opens on the at-bat rather than the game's Recap.
+  // A pitch the linker could not place opens the game.
+  const places = await fetchWpblPitchPlaces(shown.map(e => e.activityId))
+  const rows = shown.map((e, i): PlayAnswer => {
     const g = gameById.get(e.gameId)
+    const at = places.get(e.activityId)
     return {
       key: `tracking-${ask.stat}-${e.gameId}-${i}`,
       title: figure(e),
-      detail: [e.name, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
-      href: g ? wpblGamePath(g, ctx.teams, ctx.games) : `${STATS_PATH}?board=tracked`,
-      open: noop,
+      detail: [e.name, day(g?.game_date ?? null), ask.post || (ask.all && g && !countsInStandings(g)) ? 'Playoffs' : null].filter(Boolean).join(' · '),
+      ...(g ? toPlay(g, at?.game_id === g.id ? at.play_sequence : null, ctx) : { href: `${STATS_PATH}?board=tracked`, open: noop }),
     }
   })
   if (rows.length || !who || ask.stat === 'distance') return rows
@@ -359,12 +367,12 @@ async function averageRows(
   // Which way the list runs: the good end unless the words name one.
   const high = ask.order === 'high' || (ask.order === 'best' && def.better === 'high') || (ask.order === 'worst' && def.better === 'low')
   const byValue = (a: TrackedStat, b: TrackedStat) => (high ? b.value - a.value : a.value - b.value)
-  const games = ask.post ? '&games=post' : ''
+  const games = ask.all ? '&games=all' : ask.post ? '&games=post' : ''
   const seasonParam = ask.season != null ? `&season=${season}` : ''
   const board = (b: 'players' | 'teams') => (want.col
     ? `${STATS_PATH}?board=${b}&side=${want.side}&sort=${want.col}&dir=${high ? 'desc' : 'asc'}${games}${seasonParam}`
     : `${STATS_PATH}?board=${b}&side=${want.side}${games}${seasonParam}`)
-  const tail = (s: TrackedStat) => [s.rank != null ? `${ordinal(s.rank)} of ${s.of}` : null, `${s.n} ${def.unit}`, String(season)].filter(Boolean).join(' · ')
+  const tail = (s: TrackedStat) => [s.rank != null ? `${ordinal(s.rank)} of ${s.of}` : null, `${s.n} ${def.unit}`, String(season), ask.all ? 'Incl. playoffs' : null].filter(Boolean).join(' · ')
   const detail = (s: TrackedStat) => `${figure(def, s.value, ctx)} · ${tail(s)}`
 
   if (ask.teamId || ask.teams) {
@@ -406,7 +414,7 @@ async function ballRows(
   const owners: BallOwners = ask.allowed
     ? { ...(ask.teamId ? { pitchingTeamId: ask.teamId } : {}), ...(ids ? { pitcherIds: ids } : {}) }
     : { ...(ask.teamId ? { teamId: ask.teamId } : {}), ...(ids ? { batterIds: ids } : {}) }
-  const balls = await fetchWpblTopBalls(season, ask.post, by, { ...owners, ...(kind ? { kind } : {}), ...(ascending ? { ascending } : {}) },
+  const balls = await fetchWpblTopBalls(season, ask.all ? null : ask.post, by, { ...owners, ...(kind ? { kind } : {}), ...(ascending ? { ascending } : {}) },
     who && !ask.allowed ? 1 : 3)
   const gameById = new Map(ctx.games.map(g => [g.id, g]))
   const byId = new Map(ctx.players.map(p => [p.id, p]))
@@ -434,12 +442,24 @@ async function ballRows(
     return {
       key: `tracking-${ask.stat}-${b.game_id}-${b.play_sequence}-${i}`,
       title: v,
-      detail: [ball || null, batter && pitcher ? `${batter} off ${pitcher}` : batter, day(g?.game_date ?? null), ask.post ? 'Playoffs' : null].filter(Boolean).join(' · '),
+      detail: [ball || null, batter && pitcher ? `${batter} off ${pitcher}` : batter, day(g?.game_date ?? null), b.postseason ? 'Playoffs' : null].filter(Boolean).join(' · '),
       // To the play itself: one ball is one at-bat, and the log opens on it.
-      href: g ? `${wpblGamePath(g, ctx.teams, ctx.games)}#play-${b.play_sequence}` : `${STATS_PATH}?board=tracked`,
-      open: noop,
+      ...(g ? toPlay(g, b.play_sequence, ctx) : { href: `${STATS_PATH}?board=tracked`, open: noop }),
     }
   })
+}
+
+/**
+ * A row's way to one play: `#play-N` on the href, for a new tab, and `requestPlay` on the open, for a
+ * click. An in-app open rewrites the address without its fragment (entryUrl.ts), so the href alone
+ * opened the game on its Recap: "lowest xba hit" did until Dec 2026. `play` also pins the play's clip
+ * under the row. With no sequence, the game.
+ */
+function toPlay(g: WpblGame, sequence: number | null, ctx: TrackingContext): Pick<PlayAnswer, 'href' | 'open' | 'play'> {
+  const path = wpblGamePath(g, ctx.teams, ctx.games)
+  return sequence == null
+    ? { href: path, open: noop }
+    : { href: `${path}#play-${sequence}`, open: () => requestPlay(g.id, sequence), play: { gameId: g.id, sequence } }
 }
 
 const RESULT_WORD: Record<TrackedBallRow['result'], string> = { out: 'Out', single: 'Single', double: 'Double', triple: 'Triple', hr: 'Home run' }
