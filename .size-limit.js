@@ -78,7 +78,11 @@ export default [
   // Raised to 392 kB on Dec 18, 2026 for a pick keeping the box's dim until the sheet takes it
   // (v1.395.1): 390.91 kB on Windows, 0.09 kB under, with the scrim's hand-off in pickMorph.tsx and
   // the changelog entry both in the shell.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '392 kB' },
+  // Raised to 393 kB on Dec 20, 2026 for Home's Search card (v1.406.0), 0.19 kB over on Windows
+  // (392.19) once its file path and types moved to askPreviews.ts: the card itself, in the Home chunk a
+  // cold /wpbl loads. Importing them from ask.ts had put that module and the question parser on the
+  // first load too, 1.31 kB over.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '393 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -185,7 +189,9 @@ export default [
   // Raised to 1471 kB on Dec 19, 2026 for the Watch page's Next card and game standouts (v1.405.0),
   // 1.08 kB over in CI: NextCard, StandoutLine and watch/standouts.ts in the Watch video chunk.
   // First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1471 kB' },
+  // Raised to 1473 kB on Dec 20, 2026 for Home's Search card (v1.406.0), 1.28 kB over locally: the
+  // card, askPreviews.ts and the search-open request's query. First load 392.19 kB, raised above.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1473 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
