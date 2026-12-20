@@ -34,6 +34,8 @@ function rowsOf(items: FeedItem[]): Row[] {
       out.push({ key: item.key, date: localDay(item.at), joined: false, story: item.story })
       continue
     }
+    // Home is handed no draft pool days (its rows are one move each), so only moves reach here.
+    if (item.type !== 'move') continue
     const legs = item.transaction.legs
     if (out.length + legs.length > ROWS) break
     legs.forEach((_, i) => out.push({ key: `${item.key}:${i}`, date: i === 0 ? item.at : null, joined: i > 0, item, leg: i }))
