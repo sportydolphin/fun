@@ -191,7 +191,10 @@ export default [
   // First load unchanged.
   // Raised to 1473 kB on Dec 20, 2026 for Home's Search card (v1.406.0), 1.28 kB over locally: the
   // card, askPreviews.ts and the search-open request's query. First load 392.19 kB, raised above.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1473 kB' },
+  // Raised to 1477 kB on Dec 20, 2026 for WPBL NOW's editing in place, 3.05 kB over in CI: the
+  // attach panel, the transaction picker, the video embed and the draft stash, all in the tester-only
+  // news chunks. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1477 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
