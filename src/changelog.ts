@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.403.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'WPBL Standings: playoffs first',
+        full:  'Once the postseason starts, the playoff bracket leads the Standings page, above the regular season table under its own heading.',
+      },
+    ],
+  },
+  {
     version: '1.402.0',
     date:    '2026-12-19',
     changes: [

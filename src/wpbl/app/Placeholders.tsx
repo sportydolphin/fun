@@ -84,21 +84,25 @@ export function TabSkeleton({ view }: { view: WpblView }) {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <TabTitle>WPBL Standings</TabTitle>
           <SeasonMenu label="season" sx={{ mb: -0.5 }} />
+          {/* The playoffs and the regular season's heading, there for any season whose
+              postseason has started, which in the offseason is the season the tab opens on.
+              SectionHeading's look without importing it, with StandingsTab's margins. The
+              bracket stacks on a phone, sits side by side from sm, and takes the desktop scale
+              at md: measured at 375, 760 and 960. */}
+          {offseasonByCalendar() && (
+            <>
+              <Box>
+                <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1.5 }}>Playoffs</Typography>
+                {block({ xs: chromePx(402.7), sm: chromePx(249.5), md: chromePx(246.4) })}
+              </Box>
+              <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mt: 1, mb: -1 }}>Regular Season</Typography>
+            </>
+          )}
           {/* The table's caption, which says this before any data has arrived too. */}
           <Typography sx={{ mb: -1.25, fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.disabled' }}>
             {offseasonByCalendar() ? 'Final standings' : 'Current standings'}
           </Typography>
           {block(chromePx(193))}
-          {/* The playoffs, there for any season whose postseason has started, which in the
-              offseason is the season the tab opens on. SectionHeading's look without importing
-              it (mt 0, as StandingsTab sets it). The bracket stacks on a phone, sits side by
-              side from sm, and takes the desktop scale at md: measured at 375, 760 and 960. */}
-          {offseasonByCalendar() && (
-            <Box>
-              <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1.5 }}>Playoffs</Typography>
-              {block({ xs: chromePx(402.7), sm: chromePx(249.5), md: chromePx(246.4) })}
-            </Box>
-          )}
           {/* The chart card wraps its subtitle and summary lines on a phone, so it is taller there. */}
           {block({ xs: '388px', sm: chromePx(337) })}
         </Box>
