@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import { TextGhost, TeamBadge, TYPE_SCALE, FOCUS_RING, chromePx, hoverOnly } from './ui'
+import { TextGhost, TeamBadge, PillGroup, TYPE_SCALE, FOCUS_RING, chromePx, hoverOnly } from './ui'
+import { VISUALLY_HIDDEN } from '../ui/heading'
 import { panelShiftSx, useSidePanelOpen, usePhoneLayout } from '../ui/ModalShell'
 import { useWpblHeadingTag } from './PageHeading'
 import { navBack, isModified } from '../nav'
@@ -13,7 +14,7 @@ import { videoCredit, videoKindName, formatDuration, formatViews } from './video
 import { VideoThumb, VideoCreditLine, PagerButton, videoDateLabel } from './Highlights'
 import { clipLabel, useClipTags } from './Watch'
 import { YouTubePlayer } from './watch/YouTubePlayer'
-import { resolveQueue } from './watch/queue'
+import { gameQueue, resolveQueue } from './watch/queue'
 import { eventLabel } from './watch/shelves'
 import { useHideScores } from './watch/hideScores'
 import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo } from './types'
@@ -133,10 +134,15 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
     return () => { ro?.disconnect(); window.removeEventListener('resize', publish); root.style.removeProperty('--wpbl-watch-stage-h') }
   }, [viewer])
   // Measured on every render out of the viewer, and written straight to the element on the way in, so
-  // nothing renders twice for it.
+  // nothing renders twice for it. From its first child to its last, because below `md` the column is
+  // `display: contents` and has no box of its own to measure.
   useLayoutEffect(() => {
     if (viewer) { if (heldBox.current) heldBox.current.style.height = `${inFlowHeight.current}px` }
-    else if (mainBox.current) inFlowHeight.current = mainBox.current.getBoundingClientRect().height
+    else {
+      const first = mainBox.current?.firstElementChild
+      const last = mainBox.current?.lastElementChild
+      if (first && last) inFlowHeight.current = last.getBoundingClientRect().bottom - first.getBoundingClientRect().top
+    }
   })
   // A fixed viewer over a page that can still scroll underneath it drags the page along with a swipe.
   useEffect(() => {
@@ -167,6 +173,16 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const series = useMemo(() => seriesContexts(games, teamById), [games, teamById])
   const tagged = (tag?.player_ids ?? []).map(id => players.find(p => p.id === id)).filter((p): p is WpblPlayer => !!p)
+  // Every cut of this game and its plays, in the order "Watch this game" plays them. A list of its
+  // own rather than part of Up next, which goes on to other games (queue.ts).
+  const gameList = useMemo(() => {
+    if (!gameId || !videos) return []
+    const byId = new Map(videos.map(v => [v.video_id, v]))
+    return gameQueue(gameId, videos, tags).map(id => byId.get(id)).filter((v): v is WpblVideo => !!v)
+  }, [gameId, videos, tags])
+  const [listPick, setListPick] = useState<'next' | 'game'>('next')
+  const hasGameList = gameList.length > 1
+  const list = hasGameList ? listPick : 'next'
 
   useEffect(() => {
     if (!video) return
@@ -258,13 +274,17 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
 
   return (
     <Box sx={{ maxWidth: '90rem', mx: 'auto', px: { xs: 0, sm: 3 }, pb: 6, ...panelShiftSx(panelOpen, '90rem') }}>
+      {/* One column below `md` is plain block flow, not a grid, with the main column `display:
+          contents`: a sticky box sticks only inside its containing block, and inside the main column
+          (or a grid area) that ended under the buttons, so the pinned video scrolled away with the
+          page as soon as the queue came up. Here its containing block runs to the end of the queue. */}
       <Box sx={{
-        display: 'grid', columnGap: 3, alignItems: 'start',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `minmax(0, 1fr) ${chromePx(340)}` },
+        display: { xs: 'block', md: 'grid' }, columnGap: 3, alignItems: 'start',
+        gridTemplateColumns: { md: `minmax(0, 1fr) ${chromePx(340)}` },
       }}>
         <Box ref={mainBox} sx={viewer
           ? { position: 'fixed', inset: 0, zIndex: 1200, bgcolor: 'background.default', display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain' }
-          : { minWidth: 0 }}>
+          : { minWidth: 0, display: { xs: 'contents', md: 'block' } }}>
           <BackLink viewer={viewer} shown={!!video} />
           <Box ref={stageRef} sx={viewer ? { flex: 1, minHeight: 0, bgcolor: '#000', display: 'flex', justifyContent: 'center' } : {
             // Pinned on a phone so the queue scrolls under a video still playing, and full-bleed
@@ -358,14 +378,26 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
         {/* The viewer is out of the flow, so what it took from the page is held here: without it the
             footer under the viewer jumps up the moment a shared link turns out to be a Short. */}
         {viewer && <Box ref={heldBox} aria-hidden />}
-        <Box component="section" aria-label="Up next" sx={{ mt: { xs: 2.5, md: 0 }, minWidth: 0, visibility: viewer ? 'hidden' : 'visible' }}>
-          <Typography component="h2" sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', color: 'text.secondary', mb: 1 }}>
-            Up next
-          </Typography>
+        <Box component="section" aria-label={list === 'game' ? 'This game' : 'Up next'} sx={{ mt: { xs: 2.5, md: 0 }, minWidth: 0, visibility: viewer ? 'hidden' : 'visible' }}>
+          <Typography component="h2" sx={VISUALLY_HIDDEN}>{list === 'game' ? 'This game' : 'Up next'}</Typography>
+          {/* Drawn for every video, This game held off rather than hidden when there is no game,
+              so the list under it never moves when the row lands. */}
+          <PillGroup mb={1} value={list} onChange={v => {
+            setListPick(v as 'next' | 'game')
+            track(EVENTS.WPBL_PAGE_CONTROL, { page: 'watch', control: 'list', value: v })
+          }} options={[
+            { value: 'next', label: 'Up next' },
+            { value: 'game', label: 'This game', disabled: !hasGameList, hint: 'No other videos of this game' },
+          ]} />
           <Box sx={{ display: 'grid', gap: 1 }}>
-            {video
-              ? queue.slice(at + 1, at + 1 + QUEUE_SHOWN).map(v => <QueueRow key={v.video_id} video={v} onPick={() => advance(v, 'queue')} />)
-              : Array.from({ length: QUEUE_SHOWN }, (_, i) => <QueueRow key={i} />)}
+            {!video
+              ? Array.from({ length: QUEUE_SHOWN }, (_, i) => <QueueRow key={i} />)
+              : list === 'game'
+                // A pick here plays on through the game, as "Watch this game" does.
+                ? gameList.map(v => v.video_id === video.video_id
+                  ? <QueueRow key={v.video_id} video={v} current />
+                  : <QueueRow key={v.video_id} video={v} onPick={() => { how.current = 'game'; moveTo(v, gameList) }} />)
+                : queue.slice(at + 1, at + 1 + QUEUE_SHOWN).map(v => <QueueRow key={v.video_id} video={v} onPick={() => advance(v, 'queue')} />)}
           </Box>
         </Box>
       </Box>
@@ -435,7 +467,7 @@ function GameLine({ game, teamById, roundLabel, href, onOpen }: {
 
 /** One video in the queue, or its empty shape while the list loads. The credit is plain text here
  *  rather than VideoCreditLine's link, because the whole row is already a link. */
-function QueueRow({ video, onPick }: { video?: WpblVideo; onPick?: () => void }) {
+function QueueRow({ video, onPick, current }: { video?: WpblVideo; onPick?: () => void; current?: boolean }) {
   const credit = video ? videoCredit(video) : null
   const inner = (
     <>
@@ -448,7 +480,7 @@ function QueueRow({ video, onPick }: { video?: WpblVideo; onPick?: () => void })
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
         }}>{video?.title ?? <TextGhost>WPBL Highlights: Championship, Game 5</TextGhost>}</Typography>
         <Typography sx={{ mt: 0.25, fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.secondary' }}>
-          {video ? [videoKindName(video), videoDateLabel(video)].join(' · ') : <TextGhost>Highlights · Sep 22</TextGhost>}
+          {video ? [current ? 'Playing' : null, videoKindName(video), videoDateLabel(video)].filter(Boolean).join(' · ') : <TextGhost>Highlights · Sep 22</TextGhost>}
         </Typography>
         {credit && <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary' }}>{credit.name}</Typography>}
       </Box>
@@ -456,6 +488,7 @@ function QueueRow({ video, onPick }: { video?: WpblVideo; onPick?: () => void })
   )
   const row = { display: 'flex', gap: 1, alignItems: 'center', minWidth: 0 } as const
   if (!video) return <Box sx={row}>{inner}</Box>
+  if (current) return <Box aria-current="true" sx={{ ...row, borderRadius: 1.5, bgcolor: 'action.selected' }}>{inner}</Box>
   return (
     <Box component="a" href={wpblWatchVideoPath(video.video_id)}
       onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onPick?.() } }}

@@ -9,22 +9,20 @@ import type { WpblVideo, WpblVideoTag } from '../types'
  * the caller reads next and previous from its position.
  *
  *   A Short          every Short, newest first.
- *   A game's video   the same kind of video from every game, newest first, with this game's other
- *                    videos right behind this one, so the condensed game follows its reel.
+ *   A game's video   the same kind of video from every game, newest first. Not this game's other
+ *                    videos: until Dec 2026 they came right behind it, so autoplay after a game's
+ *                    extended highlights ran its short highlights, its condensed game and then its
+ *                    two-hour broadcast before reaching another game. The page's "This game" list
+ *                    offers them instead.
  *   Anything else    its own group on the shelf (the podcast, the compilations).
  */
 export function defaultQueue(video: WpblVideo, videos: readonly WpblVideo[]): string[] {
   const { clips, more } = watchShelves(videos)
   if (video.is_short === true) return clips.map(v => v.video_id)
   if (video.game_id) {
-    const siblings = gameVideos(videos, video.game_id)
-      .filter(v => v.is_short !== true && v.video_id !== video.video_id)
+    return videos
+      .filter(v => v.is_short !== true && !!v.game_id && v.kind === video.kind)
       .map(v => v.video_id)
-    const kin = videos
-      .filter(v => v.is_short !== true && !!v.game_id && v.kind === video.kind && !siblings.includes(v.video_id))
-      .map(v => v.video_id)
-    const at = kin.indexOf(video.video_id)
-    return [...kin.slice(0, at + 1), ...siblings, ...kin.slice(at + 1)]
   }
   const group = MORE_GROUPS.find(g => g.test(video))
   return group ? more.filter(group.test).map(v => v.video_id) : [video.video_id]

@@ -51,7 +51,8 @@ describe('defaultQueue', () => {
     expect(defaultQueue(list[0], list)).toEqual(['c1', 'c2'])
   })
 
-  it('puts a game\'s other videos right behind this one, then the same kind from other games', () => {
+  // The game's other cuts are the "This game" list's: queued here, autoplay replayed one game three ways.
+  it('plays the same kind from every game, never the game\'s other cuts', () => {
     const list = [
       video('r3', { kind: 'highlight', game_id: 'g3' }),
       video('r2', { kind: 'highlight', game_id: 'g2' }),
@@ -59,7 +60,7 @@ describe('defaultQueue', () => {
       video('r1', { kind: 'highlight', game_id: 'g1' }),
       video('c1', { kind: 'condensed', game_id: 'g1' }),
     ]
-    expect(defaultQueue(list[1], list)).toEqual(['r3', 'r2', 'c2', 'r1'])
+    expect(defaultQueue(list[1], list)).toEqual(['r3', 'r2', 'r1'])
   })
 
   it('stays in its own group for a video with no game', () => {

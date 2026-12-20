@@ -27,6 +27,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.404.0',
+    date:    '2026-12-19',
+    changes: [
+      {
+        short: 'WPBL Watch: This game',
+        full:  "A video's page has a This game list beside Up next: every version of the game, from highlights to the full broadcast, then its plays in order.",
+      },
+      {
+        short: 'WPBL Watch: Next goes to the next game',
+        full:  "After a game's highlights, Next and autoplay go to another game's highlights instead of the same game's condensed cut and full broadcast.",
+      },
+      {
+        short: 'WPBL Watch: the video stays on screen on a phone',
+        full:  'On a phone the video stays pinned at the top while you scroll the list under it. It scrolled away with the page.',
+      },
+    ],
+  },
+  {
     version: '1.403.0',
     date:    '2026-12-19',
     changes: [
