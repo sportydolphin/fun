@@ -3,9 +3,9 @@ import { safe, fetchAllPaged } from './core'
 import type { NewsTagKind, NewsTagRef } from '../news/mentions'
 import { devNewsOn } from '../dev/devNews'
 
-// The dev menu's sample feed (dev/devNews.ts). `import.meta.env.DEV` stays at each call site so a
-// production build drops the branch and the samples' chunk with it.
-const devSamples = (): Promise<NewsStory[]> => import('../dev/devNewsSamples').then(m => m.devNewsStories())
+// The dev menu's sample feed (dev/devNews.ts). The dynamic import sits inside each
+// `import.meta.env.DEV` branch, not in a helper, so a production build can prove it dead and drop the
+// samples' chunk (the reason AdminUsers.tsx gives for its fake roster).
 
 // WPBL NOW (docs/NEWS_DESK.md). While the desk is a tester preview, every read here returns
 // nothing for anyone but the owner, testers and writers: the RLS policies in
@@ -74,7 +74,7 @@ const toStory = (r: PostRow): NewsStory => ({
 
 /** Every published story, newest first, without bodies. Empty for a reader outside the preview. */
 export async function fetchNewsFeed(): Promise<NewsStory[]> {
-  if (import.meta.env.DEV && devNewsOn()) return devSamples()
+  if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsFeed', (from, to) =>
     supabase.from('news_posts').select(`${BASE},${EMBED}`).eq('status', 'published')
       .order('published_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
@@ -83,7 +83,7 @@ export async function fetchNewsFeed(): Promise<NewsStory[]> {
 
 /** One story with its body, by slug: published for a tester, any status for its writer or the owner. */
 export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
-  if (import.meta.env.DEV && devNewsOn()) return (await devSamples()).find(s => s.slug === slug) ?? null
+  if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.slug === slug) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStory', () =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
@@ -91,7 +91,7 @@ export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
 
 /** One story by id, for the story page after an edit: a draft's slug follows its headline. */
 export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> {
-  if (import.meta.env.DEV && devNewsOn()) return (await devSamples()).find(s => s.id === id) ?? null
+  if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.id === id) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStoryById', () =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
@@ -99,7 +99,7 @@ export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> 
 
 /** The desk's list: a writer's own posts in every status (RLS), or every post for the owner. */
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
-  if (import.meta.env.DEV && devNewsOn()) return devSamples()
+  if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`)
       .order('updated_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
