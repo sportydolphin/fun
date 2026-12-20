@@ -5,13 +5,14 @@ import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
 import { useWpblPlayerLink } from '../LinkContext'
 import { useWpblRosterMoves } from '../useRosterMoves'
-import { moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON } from '../offseason2027'
+import { moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type Transaction } from '../offseason2027'
 import { TransactionRow, ROWS } from '../home/TransactionsCard'
 import { fetchNewsFeed, type NewsStory } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
-import { buildFeed, type FeedItem } from './feed'
+import { buildFeed, filterFeed, NO_FILTER, type FeedItem } from './feed'
 import { NEWS_PAGE } from './paths'
-import { NEWS_NAME, TestersOnlyChip, storyPath, storyTeam } from './ui'
+import { NEWS_NAME, TestersOnlyChip, storyPath, storyTeam, transactionSummary } from './ui'
+import { parseYouTube } from './youtube'
 
 // Home's WPBL NOW card, in the transactions card's place for testers while the desk is a preview
 // (docs/NEWS_DESK.md). The same rows, the same ROWS, the same row heights: TransactionRow is
@@ -22,7 +23,7 @@ import { NEWS_NAME, TestersOnlyChip, storyPath, storyTeam } from './ui'
 const localDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
 
 type Row =
-  | { key: string; date: string | null; joined: boolean; story: NewsStory }
+  | { key: string; date: string | null; joined: boolean; story: NewsStory; moves: Transaction[] }
   | { key: string; date: string | null; joined: boolean; item: Extract<FeedItem, { type: 'move' }>; leg: number }
 
 /** The newest items that fit in ROWS whole: a trade is never cut in half at the bottom. */
@@ -31,7 +32,7 @@ function rowsOf(items: FeedItem[]): Row[] {
   for (const item of items) {
     if (item.type === 'story') {
       if (out.length + 1 > ROWS) break
-      out.push({ key: item.key, date: localDay(item.at), joined: false, story: item.story })
+      out.push({ key: item.key, date: localDay(item.at), joined: false, story: item.story, moves: item.moves })
       continue
     }
     // Home is handed no draft pool days (its rows are one move each), so only moves reach here.
@@ -41,6 +42,13 @@ function rowsOf(items: FeedItem[]): Row[] {
     legs.forEach((_, i) => out.push({ key: `${item.key}:${i}`, date: i === 0 ? item.at : null, joined: i > 0, item, leg: i }))
   }
   return out
+}
+
+/** A story's second line: what it is about, which says more in one row than the byline does. The
+ *  byline is the fallback, for a story about no move. */
+function homeSub(s: NewsStory, moves: Transaction[], players: WpblPlayer[]): string {
+  const about = moves[0] ? transactionSummary(moves[0], players) : s.author ? `By ${s.author.display_name}` : 'Story'
+  return parseYouTube(s.cover_url) ? `Video · ${about}` : about
 }
 
 export function NewsHomeCard({ teams, players, onOpenPlayer }: {
@@ -56,7 +64,8 @@ export function NewsHomeCard({ teams, players, onOpenPlayer }: {
   const playerLink = useWpblPlayerLink()
   const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const teamList = useMemo(() => [...teams.values()], [teams])
-  const rows = stories && moves ? rowsOf(buildFeed(stories, moves)) : null
+  // Filtered as the page's All is, so a move with a story is the story's one row, not two.
+  const rows = stories && moves ? rowsOf(filterFeed(buildFeed(stories, moves), NO_FILTER)) : null
 
   return (
     <SectionCard title={NEWS_NAME} titleAdornment={<TestersOnlyChip />} action={
@@ -75,7 +84,7 @@ export function NewsHomeCard({ teams, players, onOpenPlayer }: {
           if ('story' in row) {
             const s = row.story
             return <TransactionRow key={row.key} slot={row} team={storyTeam(s, teamList)} title={s.title}
-              sub={s.author ? `By ${s.author.display_name}` : 'Story'}
+              sub={homeSub(s, row.moves, players)}
               link={linkTo(storyPath(s.slug), () => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'news', target: 'story' }))} />
           }
           const leg = row.item.transaction.legs[row.leg]

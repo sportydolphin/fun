@@ -1,14 +1,19 @@
 import type { WpblPlayer, WpblRosterMove } from '../types'
 import { transactions, type Transaction } from '../offseason2027'
 import type { NewsStory } from '../api/news'
+import { parseYouTube } from './youtube'
 
 // WPBL NOW's feed: stories and roster moves merged by date (docs/NEWS_DESK.md). THE MOVE IS THE
 // ATOM: every recorded move is an item whether or not anyone wrote about it, so the page is never
 // empty during a burst and never waits on a writer. A story tagged with a move or a trade is that
-// move's writeup, and the move row says so.
+// move's writeup. Each piece of news is listed once: the story carries its move, and the move's own
+// row leaves the list while its story is shown, except under Transactions, which lists every move
+// on its own day with its stories as links. Before Dec 20, 2026 both were listed, and one re-signing
+// with a story and a video read as four items.
 
 export type FeedItem =
-  | { type: 'story'; key: string; at: string; story: NewsStory }
+  /** `moves`: the transactions the story is a writeup of, drawn inside its row. */
+  | { type: 'story'; key: string; at: string; story: NewsStory; moves: Transaction[] }
   | { type: 'move'; key: string; at: string; transaction: Transaction; writeups: NewsStory[] }
   /** The players the league added to the draft pool on one day: each addition is one of its posts,
    *  so a day is one announcement, and listing it as one item keeps a 20-name post from burying the feed. */
@@ -62,9 +67,14 @@ export function poolDays(players: readonly WpblPlayer[]): FeedItem[] {
  *  a move or an addition by its day. */
 export function buildFeed(stories: readonly NewsStory[], moves: readonly WpblRosterMove[], players: readonly WpblPlayer[] = []): FeedItem[] {
   const writeups = writeupsByTransaction(stories, moves)
+  const all = transactions(moves)
+  const movesOf = new Map<string, Transaction[]>()
+  for (const t of all) for (const s of writeups.get(t.key) ?? []) movesOf.set(s.id, [...(movesOf.get(s.id) ?? []), t])
   const items: FeedItem[] = [
-    ...stories.filter(s => s.published_at).map(s => ({ type: 'story' as const, key: `s:${s.id}`, at: s.published_at!, story: s })),
-    ...transactions(moves).map(t => ({
+    ...stories.filter(s => s.published_at).map(s => ({
+      type: 'story' as const, key: `s:${s.id}`, at: s.published_at!, story: s, moves: movesOf.get(s.id) ?? [],
+    })),
+    ...all.map(t => ({
       type: 'move' as const, key: t.key, at: t.announced_on, transaction: t, writeups: writeups.get(t.key) ?? [],
     })),
     ...poolDays(players),
@@ -87,7 +97,8 @@ export function moveTopics(t: Transaction): string[] {
 function storyMatches(s: NewsStory, f: FeedFilter): boolean {
   if (f.kind === 'moves') return false
   if (f.kind === 'stories' && s.kind === 'video') return false
-  if (f.kind === 'videos' && s.kind !== 'video') return false
+  // A story carrying a video counts as one too; Stories still lists it, being a story.
+  if (f.kind === 'videos' && !parseYouTube(s.cover_url)) return false
   const has = (kind: string, id: string) => s.tags.some(t => t.kind === kind && t.id === id)
   if (f.team && !has('team', f.team)) return false
   if (f.player && !has('player', f.player)) return false
@@ -113,8 +124,14 @@ function poolMatches(players: readonly WpblPlayer[], f: FeedFilter): boolean {
 }
 
 export function filterFeed(items: readonly FeedItem[], f: FeedFilter): FeedItem[] {
-  return items.filter(i => i.type === 'story' ? storyMatches(i.story, f)
+  const kept = items.filter(i => i.type === 'story' ? storyMatches(i.story, f)
     : i.type === 'move' ? moveMatches(i.transaction, f) : poolMatches(i.players, f))
+  if (f.kind === 'moves') return kept
+  // A move whose story is in the list is drawn inside that story's row. Only a story that is
+  // itself shown takes the move: a team filter can keep a move and drop its story, and then the
+  // move stays on its own day rather than vanishing.
+  const shown = new Set(kept.flatMap(i => (i.type === 'story' ? [i.story.id] : [])))
+  return kept.filter(i => i.type !== 'move' || !i.writeups.some(s => shown.has(s.id)))
 }
 
 /** The filter a feed URL carries: `?team=BOS&player=<uuid>&topic=draft&kind=stories`. */

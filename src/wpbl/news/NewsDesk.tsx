@@ -35,7 +35,7 @@ import { clearStash, useDraftStash } from './draftStore'
 
 const STATUS_LABEL: Record<NewsStatus, string> = { draft: 'Draft', review: 'In review', published: 'Published' }
 
-export const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', correction: '', sources: [], tags: [] }
+export const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', sources: [], tags: [] }
 
 /** The page's title: the writer's list of their own stories, and the owner's review queue. */
 const DRAFTS_TITLE = `${NEWS_NAME} drafts`
@@ -172,7 +172,7 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
           }}>
             <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800 }}>{p.title}</Typography>
             <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
-              {[STATUS_LABEL[p.status], p.kind === 'video' ? 'Video' : null, owner && p.author_id !== userId ? p.author?.display_name : null,
+              {[STATUS_LABEL[p.status], parseYouTube(p.cover_url) ? 'Video' : null, owner && p.author_id !== userId ? p.author?.display_name : null,
                 `Edited ${newsDay(p.updated_at)}`].filter(Boolean).join(' · ')}
             </Typography>
           </Box>
@@ -198,7 +198,11 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
   // A writer cannot edit a published story; the owner can, and each save files a revision.
   const locked = status === 'published' && !owner
   const video = parseYouTube(d.cover_url)
-  const isVideo = d.kind === 'video'
+  // One form for every post: a video is optional, and the post's kind follows from what it holds.
+  // A video with no text is a `video` post (the Type menu's Videos, a move's "Add a video" makes the
+  // same); anything with text is a story. A note keeps its kind.
+  const kindOf = (x: NewsDraft): NewsDraft['kind'] =>
+    x.kind === 'note' ? 'note' : parseYouTube(x.cover_url) && !x.body.trim() ? 'video' : 'story'
   const stash = useDraftStash(initial, d, !locked)
 
   const has = (t: NewsTagRef) => d.tags.some(x => tagKey(x) === tagKey(t))
@@ -210,15 +214,16 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
 
   const save = async (next?: NewsStatus) => {
     if (!d.title.trim()) { setMessage({ ok: false, text: 'Headline needed' }); return }
-    if (isVideo && !video) { setMessage({ ok: false, text: 'YouTube link needed' }); return }
+    if (!video && d.cover_url.trim() !== '') { setMessage({ ok: false, text: 'Not a YouTube video or Short' }); return }
     setBusy(true); setMessage(null)
-    // Only the id survives from a pasted link (youtube.ts); a story keeps no cover here.
-    const cover = isVideo && video ? youTubeLink(video) : ''
+    // Only the id survives from a pasted link (youtube.ts). A story may carry one too, drawn at its
+    // top and on the roster move it is attached to, so a writer need not post the video separately.
+    const cover = video ? youTubeLink(video) : ''
     const r: NewsWriteResult = locked ? { ok: true, id: d.id ?? undefined }
-      : await saveNewsPost({ ...d, cover_url: cover, tags: tagsForSave(d.body, d.tags) })
+      : await saveNewsPost({ ...d, kind: kindOf(d), cover_url: cover, tags: tagsForSave(d.body, d.tags) })
     if (!r.ok) { setBusy(false); setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
     const id = r.id ?? d.id
-    const savedDraft = { ...d, id, cover_url: cover }
+    const savedDraft = { ...d, id, kind: kindOf(d), cover_url: cover }
     if (!locked) { setD(savedDraft); stash.markSaved(savedDraft) }
     if (id) onSaved(id, savedDraft)
     if (next && id) {
@@ -249,7 +254,11 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
   }
 
   const mentioned = mentionsIn(d.body)
-  const extraPlayers = d.tags.filter(t => t.kind === 'player')
+  // A player named in the text is already a tag, so a manual tag for the same player (from the
+  // search below, or an attached roster move) is not drawn a second time. It stays in d.tags, so
+  // taking the name out of the text leaves the player tagged; tagsForSave sends each tag once.
+  const mentionedKeys = new Set(mentioned.map(m => `${m.kind}:${m.id}`))
+  const extraPlayers = d.tags.filter(t => t.kind === 'player' && !mentionedKeys.has(tagKey(t)))
 
   return (
     <Box>
@@ -275,36 +284,25 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
         </Box>
       )}
       <Box sx={{ display: 'grid', gap: 1.5 }}>
-        <ChipRow mb={0}>
-          <FilterChip active={!isVideo} disabled={locked} onClick={() => setD(x => ({ ...x, kind: 'story' }))}>Story</FilterChip>
-          <FilterChip active={isVideo} disabled={locked} onClick={() => setD(x => ({ ...x, kind: 'video' }))}>Video</FilterChip>
-        </ChipRow>
         <TextField label="Headline" value={d.title} disabled={locked} onChange={e => setD({ ...d, title: e.target.value })}
           slotProps={{ htmlInput: { maxLength: 140 } }} size="small" />
         <TextField label="Subtitle" helperText="Optional. One line under the headline" value={d.dek} disabled={locked}
           onChange={e => setD({ ...d, dek: e.target.value })} slotProps={{ htmlInput: { maxLength: 280 } }} size="small" />
-        {isVideo && (
-          <>
-            <TextField label="YouTube link" placeholder="https://youtube.com/shorts/…" value={d.cover_url} disabled={locked}
-              error={d.cover_url.trim() !== '' && !video} helperText={d.cover_url.trim() !== '' && !video ? 'Not a YouTube video or Short' : 'A video or a Short'}
-              onChange={e => setD({ ...d, cover_url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} size="small" />
-            {video && <VideoEmbed video={video} title={d.title || 'Video'} compact />}
-          </>
-        )}
+        <TextField label="Video" placeholder="https://youtube.com/shorts/…" value={d.cover_url} disabled={locked}
+          error={d.cover_url.trim() !== '' && !video}
+          helperText={d.cover_url.trim() !== '' && !video ? 'Not a YouTube video or Short' : 'Optional. A YouTube video or Short'}
+          onChange={e => setD({ ...d, cover_url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} size="small" />
+        {video && <VideoEmbed video={video} title={d.title || 'Video'} compact />}
         <ChipRow mb={0}>
           <FilterChip active={!preview} onClick={() => setPreview(false)}>Write</FilterChip>
           <FilterChip active={preview} onClick={() => setPreview(true)}>Preview</FilterChip>
         </ChipRow>
         {preview
-          ? <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, p: 2, minHeight: isVideo ? '6rem' : '12rem' }}>
+          ? <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, p: 2, minHeight: '12rem' }}>
             <NewsBody body={d.body} renderMention={renderMention} />
           </Box>
-          : <BodyEditor value={d.body} disabled={locked} players={players} teams={teams} label={isVideo ? 'Caption' : 'Story'}
-            minRows={isVideo ? 4 : 12} onChange={body => setD(x => ({ ...x, body }))} />}
-        {owner && (
-          <TextField label="Correction" helperText="Shown on the story. Owner only" value={d.correction}
-            onChange={e => setD({ ...d, correction: e.target.value })} slotProps={{ htmlInput: { maxLength: 500 } }} size="small" multiline />
-        )}
+          : <BodyEditor value={d.body} disabled={locked} players={players} teams={teams} label="Story"
+            minRows={12} onChange={body => setD(x => ({ ...x, body }))} />}
       </Box>
 
       <SectionHeading info="What the story rests on: the league's, a team's or a player's own post, or where a named person said it. A transaction attached below brings its announcement with it.">
@@ -320,8 +318,12 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
       </ChipRow>
       <TagLabel>Teams</TagLabel>
       <ChipRow mb={1.5}>
-        {teams.map(t => <FilterChip key={t.id} active={has({ kind: 'team', id: t.id })} disabled={locked}
-          onClick={() => toggle({ kind: 'team', id: t.id })}>{t.name}</FilterChip>)}
+        {teams.map(t => {
+          // Named in the text: tagged already, and only taking the name out untags it.
+          const named = mentionedKeys.has(`team:${t.id}`)
+          return <FilterChip key={t.id} active={named || has({ kind: 'team', id: t.id })} disabled={locked || named}
+            hint={named ? 'Named in the text' : undefined} onClick={() => toggle({ kind: 'team', id: t.id })}>{t.name}</FilterChip>
+        })}
       </ChipRow>
       <TagLabel>Players</TagLabel>
       <ChipRow mb={1}>

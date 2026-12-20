@@ -31,6 +31,7 @@ import {
 import { devShowDiscordCard } from '../wpbl/discordInvite'
 import { setDevChampionPhase, rerollDevChampion, devChampionState, type DevChampionPhase } from '../wpbl/dev/devChampion'
 import { setDevFanPhotos, devFanPhotosOn } from '../wpbl/dev/devFanPhotos'
+import { setDevNews, devNewsOn } from '../wpbl/dev/devNews'
 import { devBackdateNewSince } from '../wpbl/newSince'
 import { installWpblReadOverlay, getCachedWpblSchedule } from '../wpbl/api'
 import { withDevSecondSeason, devSecondSeasonOn, setDevSecondSeason } from '../wpbl/dev/devSecondSeason'
@@ -84,6 +85,7 @@ function activeOverrides(): Override[] {
   if (devChampionState().phase !== 'off') out.push({ label: 'WPBL season finale', reset: () => setDevChampionPhase('off') })
   if (devSecondSeasonOn()) out.push({ label: 'WPBL fake 2027 season', reset: () => setDevSecondSeason(false, null), reload: true })
   if (devFanPhotosOn()) out.push({ label: 'WPBL mock fan photos', reset: () => setDevFanPhotos(false) })
+  if (devNewsOn()) out.push({ label: 'WPBL NOW sample feed', reset: () => setDevNews(false), reload: true })
   if (devLiveSnapshot().enabled) out.push({ label: 'WPBL live replay', reset: () => setDevLiveEnabled(false) })
   if (readFlag(FORCE_OWNER_KEY) === '1') out.push({ label: 'Owner view', reset: () => writeFlag(FORCE_OWNER_KEY, null), reload: true })
   if (readFlag(FORCE_TESTER_KEY) === '1') out.push({ label: 'Tester role', reset: () => writeFlag(FORCE_TESTER_KEY, null), reload: true })
@@ -279,6 +281,7 @@ function WpblControls() {
       <Divider sx={{ my: 1.75 }} />
       <FanPhotosDevControl />
       <SecondSeasonDevControl />
+      <NewsDevControl />
       <Divider sx={{ my: 1.75 }} />
       <LiveGameSimControls />
     </>
@@ -365,6 +368,27 @@ function FanPhotosDevControl() {
       <Typography sx={note}>
         Pads the Home card to twelve so it renders before there are that many real photos. Reuses
         real photos where they exist.
+      </Typography>
+    </>
+  )
+}
+
+/**
+ * WPBL NOW signed out: opens the tester-only pages and fills them with sample stories (devNews.ts).
+ * Reloads, since every news read has to be made again.
+ */
+function NewsDevControl() {
+  const on = devNewsOn()
+  const toggle = () => { setDevNews(!on); window.location.reload() }
+  return (
+    <>
+      <Typography sx={heading}>WPBL NOW sample feed</Typography>
+      <Button fullWidth size="small" variant="outlined" color={on ? 'success' : 'warning'} onClick={toggle} sx={btn}>
+        {on ? 'On: sample stories' : 'Off'}
+      </Button>
+      <Typography sx={note}>
+        Opens /wpbl/news without signing in, with sample stories on real roster moves and videos.
+        Saving still goes to the database and is refused.
       </Typography>
     </>
   )
