@@ -141,6 +141,21 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
         gap to the table; on a phone the h1 is hidden, so this is the first thing drawn and the
         column gap above it is simply gone. */}
     <SeasonMenu label="season" sx={{ mb: -0.5 }} />
+    {/* THE PLAYOFFS FIRST, the regular season under them. Once the postseason has started it is
+        the news, and the table is how the seeds in it were decided. The same diagram the season
+        recap draws. The headings' own top margin is for a long page of sections; here the
+        column gap already spaces them, and both together left a hole. */}
+    {bracket?.started && (
+      <Box sx={{ '& > h2': { mt: 0 } }}>
+        <SectionHeading id="standings-playoffs">Playoffs</SectionHeading>
+        <BracketDiagram bracket={bracket} bare />
+      </Box>
+    )}
+    {bracket?.started && (
+      <Box sx={{ mb: -1, '& > h2': { mt: 1, mb: 0 } }}>
+        <SectionHeading id="standings-regular-season">Regular season</SectionHeading>
+      </Box>
+    )}
     <Typography aria-live="polite" sx={{
       mb: -1.25, fontSize: TYPE_SCALE.meta, fontWeight: asOf ? 800 : 600, textAlign: 'left',
       // Weight, not the site blue, marks a past date: blue on this site means a link.
@@ -248,16 +263,6 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
           table is what somebody came to /wpbl/standings for, and a chart above it would make
           them scroll to reach the thing they asked for. It renders nothing until a game has
           been played, so it cannot be an empty box on opening day. */}
-      {/* After the table and before the chart: the bracket is how the season ended, and the
-          chart is how it got there. The same diagram the season recap draws. */}
-      {bracket?.started && (
-        // The heading's own top margin is for a long page of sections; here the column gap
-        // already spaces it, and both together left a hole under the table.
-        <Box sx={{ '& > h2': { mt: 0 } }}>
-          <SectionHeading id="standings-playoffs">Playoffs</SectionHeading>
-          <BracketDiagram bracket={bracket} bare />
-        </Box>
-      )}
       <SeasonShapeCard shape={shape} final={final} onPreview={onPreview} page="standings" />
 
       {/* NO SEEDING CARD once the regular season is over. It existed to say what the
