@@ -7,7 +7,7 @@ import { useWpblHeadingTag } from './PageHeading'
 import { navBack, isModified } from '../nav'
 import { setDynamicSeo } from '../seo'
 import { track, EVENTS } from '../lib/analytics'
-import { fetchWpblAllPlayers, fetchWpblVideoRow, getCachedWpblAllPlayers } from './api'
+import { fetchWpblAllPlayers, fetchWpblLinesForGames, fetchWpblVideoRow, getCachedWpblAllPlayers } from './api'
 import { seriesContexts } from './derive/series'
 import { WPBL_WATCH_PAGE, wpblGamePath, wpblPlayerPath, wpblWatchVideoPath } from './routes'
 import { videoCredit, videoKindName, formatDuration, formatViews } from './videoChannels'
@@ -17,6 +17,8 @@ import { YouTubePlayer } from './watch/YouTubePlayer'
 import { gameQueue, resolveQueue } from './watch/queue'
 import { eventLabel } from './watch/shelves'
 import { useHideScores } from './watch/hideScores'
+import { gameStandouts, type Standout } from './watch/standouts'
+import { nameAtStage, nameStages, overflows, useLineNameFit } from '../ui/names'
 import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo } from './types'
 
 // /wpbl/watch/<YouTube id>: one video, its context and what plays next.
@@ -36,6 +38,8 @@ import type { WpblGame, WpblPlayer, WpblTeam, WpblVideo } from './types'
 const STAGE_MAX_HEIGHT = '76vh'
 const QUEUE_SHOWN = 15
 const AUTOPLAY_KEY = 'sdWatchAutoplay'
+/** Seconds the Next card waits before autoplay moves on. */
+const COUNTDOWN_S = 5
 /** How far a finger must travel along the viewer's bottom strip to count as a swipe. */
 const SWIPE_PX = 50
 
@@ -110,6 +114,20 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
     how.current = why
     moveTo(v, queue)
   }
+  // THE NEXT CARD, shown over the stage when a video ends with Autoplay on, rather than jumping
+  // straight on: a reader who wanted to see the end of a game's highlights had a new video before
+  // the last frame had sunk in. Keyed to the video that ended, so any other move (the pager, a swipe,
+  // a queue pick) leaves it behind without a cleanup. Cancel only closes it: Autoplay stays on, and
+  // the next ending offers the card again. The player stays mounted under it throughout, because
+  // the card's own advance is what keeps the sound permission (see the top of this file).
+  const [upNext, setUpNext] = useState<{ from: string; to: WpblVideo } | null>(null)
+  const nextCard = upNext && video && upNext.from === video.video_id ? upNext.to : null
+  const buttonRow = useRef<HTMLDivElement>(null)
+  /** Where focus goes when the card closes from the keyboard: the Next button, which is what the
+   *  card stood in for, rather than the body. */
+  const focusNextButton = () => requestAnimationFrame(() => {
+    buttonRow.current?.querySelector<HTMLButtonElement>('button[aria-label="Next"]:not(:disabled)')?.focus({ preventScroll: true })
+  })
 
   const touch = useRef<{ x: number; y: number } | null>(null)
   const mainBox = useRef<HTMLDivElement>(null)
@@ -173,6 +191,23 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const series = useMemo(() => seriesContexts(games, teamById), [games, teamById])
   const tagged = (tag?.player_ids ?? []).map(id => players.find(p => p.id === id)).filter((p): p is WpblPlayer => !!p)
+  // A long video of a final names its game's standouts from the box score (watch/standouts.ts). Not
+  // for a Short, which is one play and names its own players, and never with scores hidden: the
+  // winning pitcher is the result.
+  const hideScores = useHideScores()
+  const standoutGame = game && game.status === 'final' && video && video.is_short !== true && !tag?.player_ids?.length && !hideScores ? game.id : null
+  const [standouts, setStandouts] = useState<{ gameId: string; list: Standout[] } | null>(null)
+  useEffect(() => {
+    if (!standoutGame) return
+    let live = true
+    // Two small reads of one game's lines, kept for the session: no stored table holds a game's
+    // stars, and these are the rows Game Center reads for its own.
+    fetchWpblLinesForGames([standoutGame])
+      .then(r => { if (live) setStandouts({ gameId: standoutGame, list: gameStandouts(r.batting, r.pitching) }) })
+      .catch(() => { if (live) setStandouts({ gameId: standoutGame, list: [] }) })
+    return () => { live = false }
+  }, [standoutGame])
+  const standoutList = standoutGame && standouts?.gameId === standoutGame ? standouts.list : null
   // Every cut of this game and its plays, in the order "Watch this game" plays them. A list of its
   // own rather than part of Up next, which goes on to other games (queue.ts).
   const gameList = useMemo(() => {
@@ -183,6 +218,9 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
   const [listPick, setListPick] = useState<'next' | 'game'>('next')
   const hasGameList = gameList.length > 1
   const list = hasGameList ? listPick : 'next'
+  const listAt = !video ? -1 : list === 'game' ? gameList.findIndex(v => v.video_id === video.video_id) : at
+  const listLength = list === 'game' ? gameList.length : queue.length
+  const position = listAt >= 0 ? `${listAt + 1} of ${listLength}` : null
 
   useEffect(() => {
     if (!video) return
@@ -286,10 +324,11 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
           ? { position: 'fixed', inset: 0, zIndex: 1200, bgcolor: 'background.default', display: 'flex', flexDirection: 'column', overscrollBehavior: 'contain' }
           : { minWidth: 0, display: { xs: 'contents', md: 'block' } }}>
           <BackLink viewer={viewer} shown={!!video} />
-          <Box ref={stageRef} sx={viewer ? { flex: 1, minHeight: 0, bgcolor: '#000', display: 'flex', justifyContent: 'center' } : {
+          <Box ref={stageRef} sx={viewer ? { position: 'relative', flex: 1, minHeight: 0, bgcolor: '#000', display: 'flex', justifyContent: 'center' } : {
             // Pinned on a phone so the queue scrolls under a video still playing, and full-bleed
-            // against the shell's 16px gutter.
-            position: { xs: 'sticky', md: 'static' }, top: 'var(--app-header-h, 0px)', zIndex: 4,
+            // against the shell's 16px gutter. Relative on a desktop for the Next card, which covers
+            // the whole stage, a Short's black sides included.
+            position: { xs: 'sticky', md: 'relative' }, top: { xs: 'var(--app-header-h, 0px)', md: 'auto' }, zIndex: 4,
             mx: { xs: -2, sm: 0 }, bgcolor: '#000', borderRadius: { xs: 0, sm: 2 }, overflow: 'hidden',
             width: { xs: 'auto', sm: '100%' }, aspectRatio: '16 / 9', maxHeight: STAGE_MAX_HEIGHT,
             display: 'flex', justifyContent: 'center',
@@ -298,8 +337,13 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
               position: 'relative', height: '100%', maxWidth: '100%',
               ...(vertical ? { aspectRatio: '9 / 16' } : { width: '100%' }),
             }}>
-              {video && <YouTubePlayer video={video} onEnded={autoplay && next ? () => advance(next, 'auto') : undefined} />}
+              {video && <YouTubePlayer video={video} onEnded={autoplay && next ? () => setUpNext({ from: video.video_id, to: next }) : undefined} />}
             </Box>
+            {nextCard && video && (
+              <NextCard key={`${video.video_id}>${nextCard.video_id}`} video={nextCard}
+                onPlay={(keyboard, why) => { advance(nextCard, why); if (keyboard) focusNextButton() }}
+                onCancel={keyboard => { setUpNext(null); if (keyboard) focusNextButton() }} />
+            )}
           </Box>
 
           <Box {...swipe} sx={viewer
@@ -322,11 +366,12 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
               {video ? facts : <TextGhost>Sep 22 · 8:42 · 1K views</TextGhost>}
             </Typography>
 
-            {/* Room for the usual two rows (the game and the credit, or a clip's source and players),
-                in rem because they are type. Held while the row loads, so the buttons and the queue
+            {/* Room for three rows (a game, its standouts and a fan channel's credit; a clip's source,
+                players and credit), in rem because they are type. 4.5rem measured against the 86px
+                the three take at the default size; it was two rows until the standouts. Held while the row loads, so the buttons and the queue
                 below stay put. flow-root so a first row's margin stays inside the room: collapsed out
                 through it, that margin is 6px the empty box did not have. */}
-            <Box sx={viewer ? undefined : { minHeight: '3.5rem', display: 'flow-root' }}>
+            <Box sx={viewer ? undefined : { minHeight: '4.5rem', display: 'flow-root' }}>
             {!viewer && game && video?.is_short !== true && (
               <GameLine game={game} teamById={teamById} roundLabel={roundLabel}
                 href={wpblGamePath(game, teams, games)} onOpen={() => onOpenGame(game, { teams, games })} />
@@ -353,12 +398,15 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
                 })}
               </Box>
             )}
-            {credit && <Box sx={{ mt: 0.5 }}><VideoCreditLine credit={credit} what={video ? videoKindName(video) : 'Video'} /></Box>}
+            {!viewer && standoutGame && (
+              <StandoutLine list={standoutList} players={players} onNavigate={onNavigate} />
+            )}
+            {credit &&<Box sx={{ mt: 0.5 }}><VideoCreditLine credit={credit} what={video ? videoKindName(video) : 'Video'} /></Box>}
             </Box>
 
             {/* Hidden, not absent, until the row lands: a phone does not know yet whether this is a
                 Short, whose buttons sit somewhere else entirely, and the room is the same either way. */}
-            <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, visibility: video ? 'visible' : 'hidden' }}>
+            <Box ref={buttonRow} sx={{ mt: 1, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, visibility: video ? 'visible' : 'hidden' }}>
               <PagerButton label="Previous" glyph="‹" onClick={prev ? () => advance(prev, 'pager') : undefined} />
               <PagerButton label="Next" glyph="›" onClick={next ? () => advance(next, 'pager') : undefined} />
               <ActionButton onClick={toggleAutoplay} pressed={autoplay}>{`Autoplay: ${autoplay ? 'On' : 'Off'}`}</ActionButton>
@@ -382,13 +430,20 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
           <Typography component="h2" sx={VISUALLY_HIDDEN}>{list === 'game' ? 'This game' : 'Up next'}</Typography>
           {/* Drawn for every video, This game held off rather than hidden when there is no game,
               so the list under it never moves when the row lands. */}
-          <PillGroup mb={1} value={list} onChange={v => {
-            setListPick(v as 'next' | 'game')
-            track(EVENTS.WPBL_PAGE_CONTROL, { page: 'watch', control: 'list', value: v })
-          }} options={[
-            { value: 'next', label: 'Up next' },
-            { value: 'game', label: 'This game', disabled: !hasGameList, hint: 'No other videos of this game' },
-          ]} />
+          <Box sx={{ mb: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
+            <PillGroup value={list} onChange={v => {
+              setListPick(v as 'next' | 'game')
+              track(EVENTS.WPBL_PAGE_CONTROL, { page: 'watch', control: 'list', value: v })
+            }} options={[
+              { value: 'next', label: 'Up next' },
+              { value: 'game', label: 'This game', disabled: !hasGameList, hint: 'No other videos of this game' },
+            ]} />
+            {/* Where this video sits in the list shown. A ghost of the same shape until the row
+                lands, and pushed to the far end, so its width never moves the switch. */}
+            <Typography sx={{ ml: 'auto', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              {position ?? <TextGhost>4 of 41</TextGhost>}
+            </Typography>
+          </Box>
           <Box sx={{ display: 'grid', gap: 1 }}>
             {!video
               ? Array.from({ length: QUEUE_SHOWN }, (_, i) => <QueueRow key={i} />)
@@ -494,6 +549,140 @@ function QueueRow({ video, onPick, current }: { video?: WpblVideo; onPick?: () =
       onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onPick?.() } }}
       sx={{ ...row, color: 'inherit', textDecoration: 'none', borderRadius: 1.5, ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING }}>
       {inner}
+    </Box>
+  )
+}
+
+/** A final's standouts on one line: the decisions, then the best bats. One line on purpose, with its
+ *  height held from the first frame, so the box score landing never moves the buttons under it; a
+ *  line too long for a phone takes every name to "F. Last" together rather than wrapping, and one
+ *  still too long drops its last names whole. Never an ellipsis: a cut-off link names nobody. */
+function StandoutLine({ list, players, onNavigate }: {
+  list: Standout[] | null; players: WpblPlayer[]; onNavigate: (to: string) => void
+}) {
+  const all = (list ?? [])
+    .map(s => ({ ...s, player: players.find(p => p.id === s.playerId) }))
+    .filter((s): s is Standout & { player: WpblPlayer } => !!s.player)
+  const allKey = all.map(s => s.playerId).join('|')
+  // How many names the line can hold, found by dropping one at a time once even "F. Last" overflows.
+  const [cap, setCap] = useState(Infinity)
+  const named = all.slice(0, cap)
+  const names = named.map(s => s.player.name)
+  const { ref, stage } = useLineNameFit<HTMLDivElement>(names)
+  const maxStage = Math.max(0, ...names.map(n => nameStages(n).length - 1))
+  useLayoutEffect(() => { setCap(Infinity) }, [allKey])
+  // After every render, like useLineNameFit's own measure, and it only ever steps down, so it ends.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && stage >= maxStage && named.length > 1 && overflows(el)) setCap(named.length - 1)
+  })
+  // A wider line may hold them all again.
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let width = el.clientWidth
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth > width + 1) setCap(Infinity)
+      width = el.clientWidth
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ref])
+  return (
+    <Box ref={ref} sx={{
+      mt: 0.5, display: 'flex', alignItems: 'baseline', columnGap: 1.25,
+      whiteSpace: 'nowrap', overflow: 'hidden',
+      // A row's worth of room while the lines load, and for a final whose lines name nobody.
+      minHeight: '1.25rem',
+    }}>
+      {list == null
+        ? <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800 }}><TextGhost>W: K. Whitmore › L: D. Ibarra ›</TextGhost></Typography>
+        : named.map(s => {
+          const to = wpblPlayerPath(s.player, players)
+          return (
+            <Box key={s.playerId} component="span" sx={{ flexShrink: 0, fontSize: TYPE_SCALE.meta }}>
+              {s.mark && <Box component="span" sx={{ fontWeight: 700, color: 'text.secondary' }}>{s.mark} </Box>}
+              <Box component="a" href={to}
+                onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onNavigate(to) } }}
+                sx={LINK_SX}>{nameAtStage(s.player.name, stage)} ›</Box>
+            </Box>
+          )
+        })}
+    </Box>
+  )
+}
+
+/** The card a finished video shows over the stage with Autoplay on: what plays next, a countdown,
+ *  Play now and Cancel. It takes focus as it appears, so a keyboard reader lands on Play now, and
+ *  Escape cancels. `keyboard` tells the page whether to hand focus on to the Next button. */
+function NextCard({ video, onPlay, onCancel }: {
+  video: WpblVideo
+  onPlay: (keyboard: boolean, why: string) => void
+  onCancel: (keyboard: boolean) => void
+}) {
+  const [left, setLeft] = useState(COUNTDOWN_S)
+  const box = useRef<HTMLDivElement>(null)
+  const playButton = useRef<HTMLButtonElement>(null)
+  // Read through refs, so the countdown's timer is not restarted by every render of the page.
+  const play = useRef(onPlay)
+  play.current = onPlay
+  const cancel = useRef(onCancel)
+  cancel.current = onCancel
+  const focusInside = () => !!box.current?.contains(document.activeElement)
+
+  // preventScroll: on a phone the stage is pinned, and focusing into it must not scroll the queue.
+  useEffect(() => { playButton.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    if (left <= 0) { play.current(focusInside(), 'auto'); return }
+    const t = setTimeout(() => setLeft(n => n - 1), 1000)
+    return () => clearTimeout(t)
+  }, [left])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      cancel.current(focusInside())
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const button = {
+    px: 1.5, minHeight: 36, borderRadius: 999, cursor: 'pointer', font: 'inherit',
+    fontSize: TYPE_SCALE.meta, fontWeight: 800,
+    '@media (pointer: coarse)': { minHeight: 44 },
+    // White, not the theme's ring: the card is black in both themes, and the primary color is not
+    // 3:1 against it in the light one.
+    '&:focus-visible': { outline: '2px solid #fff', outlineOffset: '2px' },
+  } as const
+  return (
+    <Box ref={box} role="group" aria-labelledby="wpbl-next-card-label" sx={{
+      position: 'absolute', inset: 0, zIndex: 2, bgcolor: 'rgba(0, 0, 0, 0.88)', color: '#fff',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', p: 1.5, overflow: 'auto',
+    }}>
+      <Box sx={{ width: '100%', maxWidth: '26rem', m: 'auto' }}>
+        <Typography id="wpbl-next-card-label" sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', color: '#d4d4d4', fontVariantNumeric: 'tabular-nums' }}>
+          Next <Box component="span" aria-hidden>· {left}</Box>
+        </Typography>
+        <Box sx={{ mt: 0.75, display: 'flex', gap: 1.25, alignItems: 'center' }}>
+          <Box sx={{ width: chromePx(128), flexShrink: 0, borderRadius: 1.5, overflow: 'hidden', position: 'relative' }}>
+            <VideoThumb video={video} badge={24} />
+          </Box>
+          <Typography sx={{
+            minWidth: 0, fontSize: TYPE_SCALE.body, fontWeight: 800, lineHeight: 1.25,
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          }}>{video.title}</Typography>
+        </Box>
+        <Box sx={{ mt: 1.25, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+          <Box component="button" type="button" ref={playButton}
+            onClick={(e: React.MouseEvent) => onPlay(e.detail === 0, 'next-card')}
+            sx={{ ...button, border: '1px solid #fff', bgcolor: '#fff', color: '#000' }}>Play now</Box>
+          <Box component="button" type="button"
+            onClick={(e: React.MouseEvent) => onCancel(e.detail === 0)}
+            sx={{ ...button, border: '1px solid #fff', bgcolor: 'transparent', color: '#fff' }}>Cancel</Box>
+        </Box>
+      </Box>
     </Box>
   )
 }

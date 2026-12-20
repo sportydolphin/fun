@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { defaultQueue, gameQueue, resolveQueue } from '../watch/queue'
+import { gameStandouts } from '../watch/standouts'
 import { resetHideScores, setHideScores } from '../watch/hideScores'
 import { wpblVideoCard } from '../ogCard'
 import { homersWithoutClips } from '../AdminClips'
@@ -11,7 +12,7 @@ import { clipEvents, clipsOfEvent, clipsOfPlayer, continueWatching, eventLabel, 
 import { bestGameFacts, bestGames, biggestPlays } from '../watch/rankings'
 import { wpblAppOwnsPath, wpblViewFromPath, wpblWatchVideoIdFromPath, wpblWatchVideoPath, isWpblWatchPage } from '../routes'
 import { classifyFan, parseIsoDuration, refineKind, settleIsShort } from '../../../scripts/sync-wpbl-youtube.mjs'
-import type { WpblGame, WpblRunValuePlay, WpblVideo, WpblVideoTag } from '../types'
+import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblRunValuePlay, WpblVideo, WpblVideoTag } from '../types'
 
 const video = (video_id: string, over: Partial<WpblVideo> = {}): WpblVideo => ({
   video_id, channel_id: 'x', title: video_id, published_at: '2026-09-01T00:00:00Z', thumbnail_url: null,
@@ -351,5 +352,34 @@ describe('phase 4', () => {
     const out = homersWithoutClips([play(3, 'home_run'), play(4, 'home_run'), play(5, 'single')], [game], shorts, tags)
     expect(out.map(h => h.play.sequence)).toEqual([4])
     expect(out[0].candidates.map(v => v.video_id)).toEqual(['after'])
+  })
+})
+
+describe('gameStandouts', () => {
+  const bat = (player_id: string, over: Partial<WpblBattingLine>) =>
+    ({ player_id, h: 0, rbi: 0, r: 0, tb: 0, sb: 0, bb: 0, ...over }) as WpblBattingLine
+  const pitch = (player_id: string, decision: WpblPitchingLine['decision']) => ({ player_id, decision }) as WpblPitchingLine
+
+  it('names the decisions, then the two best bats on the Stars of the game scale', () => {
+    const out = gameStandouts(
+      [bat('quiet', {}), bat('single', { h: 1, tb: 1 }), bat('homer', { h: 1, tb: 4, rbi: 2, r: 1 }), bat('double', { h: 1, tb: 2, rbi: 1 })],
+      [pitch('hold', 'H'), pitch('loser', 'L'), pitch('winner', 'W')],
+    )
+    expect(out).toEqual([
+      { playerId: 'winner', mark: 'W' }, { playerId: 'loser', mark: 'L' },
+      { playerId: 'homer', mark: null }, { playerId: 'double', mark: null },
+    ])
+  })
+
+  it('names a two-way player once, and still finds two hitters', () => {
+    const out = gameStandouts(
+      [bat('ace', { h: 2, tb: 5, rbi: 3, r: 2 }), bat('b', { h: 1, tb: 1 }), bat('c', { h: 1, tb: 1, r: 1 })],
+      [pitch('ace', 'W')],
+    )
+    expect(out.map(s => s.playerId)).toEqual(['ace', 'c', 'b'])
+  })
+
+  it('names nobody from an empty box score', () => {
+    expect(gameStandouts([], [])).toEqual([])
   })
 })

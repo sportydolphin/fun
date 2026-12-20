@@ -182,7 +182,10 @@ export default [
   // Raised to 1469 kB on Dec 19, 2026 for the player page's Strike zone chart (v1.401.0), about 5 kB
   // over locally: player/ZoneMap.tsx in the player chunk and derive/zoneMap.ts, which the
   // tracked-seasons module carries. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1469 kB' },
+  // Raised to 1471 kB on Dec 19, 2026 for the Watch page's Next card and game standouts (v1.405.0),
+  // 1.08 kB over in CI: NextCard, StandoutLine and watch/standouts.ts in the Watch video chunk.
+  // First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1471 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
