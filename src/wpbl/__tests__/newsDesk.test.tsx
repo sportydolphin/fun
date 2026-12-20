@@ -106,7 +106,7 @@ function move(over: Partial<WpblRosterMove>): WpblRosterMove {
 function story(over: Partial<NewsStory>): NewsStory {
   return {
     id: 's1', slug: 'a-story', kind: 'story', title: 'A story', dek: null, body: '', cover_url: null, author_id: 'u',
-    status: 'published', published_at: '2026-11-21T15:00:00Z', updated_at: '2026-11-21T15:00:00Z', correction: null,
+    status: 'published', published_at: '2026-11-21T15:00:00Z', updated_at: '2026-11-21T15:00:00Z',
     sources: [], tags: [], author: null, ...over,
   }
 }
@@ -128,6 +128,24 @@ describe('the feed', () => {
     const feed = buildFeed([story({ tags: [{ kind: 'move', id: '2' }] })], moves)
     const trade = feed.find(i => i.key === `t:${TRADE}`)
     expect(trade?.type === 'move' && trade.writeups.map(s => s.id)).toEqual(['s1'])
+  })
+
+  it('lists a move with a story once: inside the story, except under Transactions', () => {
+    const feed = buildFeed([story({ tags: [{ kind: 'move', id: '1' }, { kind: 'team', id: 'LA' }] })], moves)
+    const s1 = feed.find(i => i.key === 's:s1')
+    expect(s1?.type === 'story' && s1.moves.map(t => t.key)).toEqual(['m:1'])
+    expect(filterFeed(feed, NO_FILTER).map(i => i.key)).toEqual(['s:s1', `t:${TRADE}`])
+    expect(filterFeed(feed, { ...NO_FILTER, kind: 'moves' }).map(i => i.key)).toEqual([`t:${TRADE}`, 'm:1'])
+    // The story is tagged LA, the move is Boston's: filtered to Boston, the move keeps its own row.
+    expect(filterFeed(feed, { ...NO_FILTER, team: 'BOS' }).map(i => i.key)).toEqual([`t:${TRADE}`, 'm:1'])
+  })
+
+  it('lists a story carrying a video under both Stories and Videos', () => {
+    const withVideo = story({ id: 's2', slug: 'b', cover_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
+    const feed = buildFeed([story({}), withVideo], [])
+    const keys = (kind: typeof NO_FILTER['kind']) => filterFeed(feed, { ...NO_FILTER, kind }).map(i => i.key)
+    expect(keys('videos')).toEqual(['s:s2'])
+    expect(keys('stories').sort()).toEqual(['s:s1', 's:s2'])
   })
 
   it('filters by team, player, topic and kind', () => {

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Box, Typography } from '@mui/material'
-import { TeamBadge, TYPE_SCALE, FOCUS_RING, hoverOnly } from '../ui'
+import { Box } from '@mui/material'
+import { TYPE_SCALE, FOCUS_RING, hoverOnly } from '../ui'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { wpblPlayerPath, wpblTeamPath } from '../routes'
 import { fetchWpblAllPlayers, fetchWpblTeams, getCachedWpblAllPlayers, getCachedWpblTeams } from '../api'
 import type { WpblPlayer, WpblTeam } from '../types'
 import type { RenderMention } from './markdown'
 import type { NewsStory } from '../api/news'
+import { moveLabel, pickLabel, type Transaction } from '../offseason2027'
 import { NEWS_PAGE } from './paths'
 
 // Pieces every WPBL NOW surface shares: the preview marks, mention links, a story's line.
@@ -83,24 +84,26 @@ export function storyTeam(s: NewsStory, teams: WpblTeam[]): WpblTeam | undefined
   return ids.length === 1 ? teams.find(t => t.id === ids[0]) : undefined
 }
 
-/** A story in a list: headline, dek, byline and day. The whole row is the link. */
-export function StoryRow({ story, teams, onOpen }: { story: NewsStory; teams: WpblTeam[]; onOpen?: () => void }) {
-  const team = storyTeam(story, teams)
-  return (
-    <Box component="li" sx={{ borderTop: '1px solid', borderColor: 'divider', '&:first-of-type': { borderTop: 0 } }}>
-      <Box {...linkTo(storyPath(story.slug), onOpen)} sx={{
-        ...UNSTYLED_LINK, display: 'flex', gap: 1.25, py: 1.25, px: 0.75, mx: -0.75, borderRadius: 1.5,
-        ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
-      }}>
-        {team ? <TeamBadge team={team} size={28} /> : <Box aria-hidden sx={{ width: '1.75rem', flexShrink: 0 }} />}
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography component="h3" sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800, lineHeight: 1.3 }}>{story.title}</Typography>
-          {story.dek && <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mt: 0.25 }}>{story.dek}</Typography>}
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', mt: 0.5, fontWeight: 700 }}>
-            {[story.author?.display_name, story.published_at ? newsDay(story.published_at) : null].filter(Boolean).join(' · ')}
-          </Typography>
-        </Box>
-      </Box>
-    </Box>
-  )
+/** What a transaction was, in a few words: "Denae Benites, Re-signed". */
+export function transactionSummary(t: Transaction, players: readonly WpblPlayer[] | null): string {
+  const byId = new Map((players ?? []).map(p => [p.id, p]))
+  const names = t.legs.map(l => l.kind === 'pick' ? pickLabel(l.round)
+    : (l.move.player_id ? byId.get(l.move.player_id)?.name : null) ?? l.move.player_name ?? '').filter(Boolean).join(', ')
+  const what = t.legs.length > 1 ? 'Trade' : t.legs[0] && t.legs[0].kind !== 'pick' ? moveLabel(t.legs[0].move) : 'Trade'
+  return `${names}, ${what}`
 }
+
+/** One line naming a transaction a story is about: "Nov 21 · Denae Benites, Re-signed". */
+export const transactionLine = (t: Transaction, players: readonly WpblPlayer[] | null): string =>
+  `${newsDay(t.announced_on)} · ${transactionSummary(t, players)}`
+
+/** The pill every WPBL NOW action wears (Edit on a row or a story, New), so the page's controls read
+ *  as one set rather than MUI's capitalized buttons beside small pills. `primary` is filled. */
+export const pillSx = (primary = false) => ({
+  ...UNSTYLED_LINK, cursor: 'pointer', flexShrink: 0, display: 'inline-flex', alignItems: 'center',
+  px: 1.25, py: 0.375, borderRadius: 999, border: '1px solid', font: 'inherit',
+  fontSize: TYPE_SCALE.meta, fontWeight: 800, ...FOCUS_RING,
+  ...(primary
+    ? { borderColor: 'var(--wpbl-accent-solid)', bgcolor: 'var(--wpbl-accent-solid)', color: '#fff', ...hoverOnly({ filter: 'brightness(1.08)' }) }
+    : { borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', ...hoverOnly({ bgcolor: 'action.hover' }) }),
+}) as const

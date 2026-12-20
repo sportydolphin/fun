@@ -1,4 +1,4 @@
-// A WPBL NOW video is a YouTube link a writer pasted (`news_posts.cover_url` on a `video` post), not a
+// A WPBL NOW video is a YouTube link a writer pasted (`news_posts.cover_url`, on a `video` post or a story), not a
 // row of `wpbl_videos`: the third partner's videos live on their own channel, which the Watch sync
 // does not read. Only the id is kept from the link, so whatever the writer pasted (a share link, a
 // Short, a link with a timestamp) the page embeds the same player and nothing else from the address.

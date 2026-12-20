@@ -24,8 +24,11 @@ import { NewsBody } from './markdown'
 import { EMPTY_DRAFT, Editor } from './NewsDesk'
 import { NEWS_DESK_PAGE, NEWS_PAGE } from './paths'
 import { sourceLabel, sourceSite, storySources, transactionSource } from './sources'
-import { NEWS_NAME, PreviewBanner, StoryRow, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
+import { NEWS_NAME, PreviewBanner, newsDay, pillSx, storyPath, useMentionRenderer, useNewsRoster } from './ui'
+import { StoryRow } from './StoryRow'
 import { VideoEmbed } from './VideoEmbed'
+import { VISUALLY_HIDDEN } from '../../ui/heading'
+import { Reactions } from './Reactions'
 import { parseYouTube, youTubeLink } from './youtube'
 
 // /wpbl/news: WPBL NOW (docs/NEWS_DESK.md). Stories, videos and roster moves in one feed, filtered by
@@ -88,7 +91,7 @@ function WriterActions() {
       }}>
         Drafts
       </Box>
-      <Button variant="contained" size="small" component="a" {...linkTo(`${NEWS_DESK_PAGE}?new`)}>New</Button>
+      <Box {...linkTo(`${NEWS_DESK_PAGE}?new`)} sx={pillSx(true)}>New</Box>
     </Box>
   )
 }
@@ -185,12 +188,12 @@ function SkeletonRow() {
 }
 
 /** A small control beside a row, for writers only. */
-function EditControl({ label = 'Edit', expanded, onClick, href }: { label?: string; expanded?: boolean; onClick?: () => void; href?: string }) {
-  const sx = {
-    ...UNSTYLED_LINK, cursor: 'pointer', flexShrink: 0, alignSelf: 'flex-start', mt: 1, px: 1, py: 0.25, borderRadius: 999,
-    border: '1px solid', borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', font: 'inherit',
-    fontSize: TYPE_SCALE.meta, fontWeight: 800, ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
-  } as const
+function EditControl({ label = 'Edit', expanded, onClick, href, inColumn = false }: {
+  label?: string; expanded?: boolean; onClick?: () => void; href?: string
+  /** In a story row's right column, which already sets the top. */
+  inColumn?: boolean
+}) {
+  const sx = inColumn ? pillSx() : { ...pillSx(), alignSelf: 'flex-start', mt: 1 } as const
   return href
     ? <Box {...linkTo(href)} sx={sx}>{label}</Box>
     : <Box component="button" type="button" aria-expanded={expanded} onClick={onClick} sx={sx}>{label}</Box>
@@ -204,41 +207,25 @@ function FeedRow({ item, players, teams, canWrite, owner, userId, onChanged }: {
   const [editing, setEditing] = useState(false)
   if (item.type === 'pool') return <PoolRow day={item.at} added={item.players} source={item.source} players={players} />
   if (item.type === 'story') {
-    const video = item.story.kind === 'video' ? parseYouTube(item.story.cover_url) : null
     // The feed holds published stories, which only the owner may change.
     const editable = canWrite && canChangePost(item.story, userId, owner)
-    if (!editable && !video) return <StoryRow story={item.story} teams={teams} />
-    return (
-      <Box component="li" sx={rowFrame}>
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
-          <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, flex: 1, minWidth: 0 }}>
-            <StoryRow story={item.story} teams={teams} />
-          </Box>
-          {editable && <EditControl href={`${storyPath(item.story.slug)}&edit`} />}
-        </Box>
-        {video && <Box sx={{ pb: 1.25, pl: '2.75rem' }}><VideoEmbed video={video} title={item.story.title} compact /></Box>}
-      </Box>
-    )
+    return <StoryRow story={item.story} teams={teams} moves={item.moves} players={players}
+      action={editable ? <EditControl href={`${storyPath(item.story.slug)}&edit`} inColumn /> : undefined} />
   }
-  const stories = item.writeups.filter(s => s.kind !== 'video')
-  const videos = item.writeups.flatMap(s => { const v = s.kind === 'video' ? parseYouTube(s.cover_url) : null; return v ? [{ s, v }] : [] })
+  // Reached only under Transactions, or when a filter left the story out: the move on its own day,
+  // each story about it a link. A video plays on the story's page, never in the list.
   return (
     <Box component="li" sx={{ ...rowFrame, py: 1 }}>
       <Box sx={{ display: 'flex', gap: 1 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}><TransactionLines t={item.transaction} players={players} teams={teams} /></Box>
         {canWrite && <EditControl label={editing ? 'Done' : 'Edit'} expanded={editing} onClick={() => setEditing(e => !e)} />}
       </Box>
-      {stories.map(s => (
+      {item.writeups.map(s => (
         <Box key={s.id} {...linkTo(storyPath(s.slug))} sx={{
           ...UNSTYLED_LINK, display: 'block', ml: '4.75rem', mt: 0.5, fontSize: TYPE_SCALE.body, fontWeight: 800,
           color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
         }}>
-          {s.title} ›
-        </Box>
-      ))}
-      {videos.map(({ s, v }) => (
-        <Box key={s.id} sx={{ ml: '4.75rem', mt: 0.75 }}>
-          <VideoEmbed video={v} title={s.title} compact />
+          {parseYouTube(s.cover_url) && <><span aria-hidden>▶ </span><span style={VISUALLY_HIDDEN}>Video: </span></>}{s.title} ›
         </Box>
       ))}
       {editing && <AttachPanel t={item.transaction} players={players} owner={owner} userId={userId} onChanged={onChanged} />}
@@ -540,7 +527,7 @@ function StoryView({ slug, canWrite, owner, startEditing }: { slug: string; canW
     )
   }
 
-  const video = story.kind === 'video' ? parseYouTube(story.cover_url) : null
+  const video = parseYouTube(story.cover_url)
   const sources = storySources(story.sources, related)
   const topicLabel = new Map(topics.map(t => [t.slug, t.label]))
   const playerById = new Map((players ?? []).map(p => [p.id, p]))
@@ -559,19 +546,16 @@ function StoryView({ slug, canWrite, owner, startEditing }: { slug: string; canW
   })
 
   return (
-    <WpblPage title={story.title} standfirst={story.dek ?? undefined}
-      aside={editable ? <Button variant="outlined" size="small" onClick={() => setEditing(true)}>Edit</Button> : undefined}>
+    // A span, so the page frame's title casing passes it by: a headline is the writer's own words
+    // ("Benites re-signs", not "Benites Re-Signs"), where a page's name is a label.
+    <WpblPage title={<span>{story.title}</span>} standfirst={story.dek ?? undefined}
+      aside={editable ? <Box component="button" type="button" onClick={() => setEditing(true)} sx={pillSx()}>Edit</Box> : undefined}>
       <PreviewBanner />
       <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', mb: 2 }}>
         {[story.author ? `By ${story.author.display_name}` : null,
           story.published_at ? newsDay(story.published_at) : null,
           story.status !== 'published' ? STATUS_LABEL[story.status] : null].filter(Boolean).join(' · ')}
       </Typography>
-      {story.correction && (
-        <Box role="note" sx={{ mb: 2, px: 1.5, py: 1, borderRadius: 2, border: '1px solid', borderColor: 'outline', fontSize: TYPE_SCALE.body }}>
-          <strong>Correction:</strong> {story.correction}
-        </Box>
-      )}
       {video && <Box sx={{ mb: 2 }}><VideoEmbed video={video} title={story.title} /></Box>}
       <NewsBody body={story.body} renderMention={renderMention} />
       {sources.length > 0 && (
@@ -611,6 +595,8 @@ function StoryView({ slug, canWrite, owner, startEditing }: { slug: string; canW
           ))}
         </Box>
       )}
+      {/* Only a published story takes reactions; a draft has no readers to react. */}
+      {story.status === 'published' && <Reactions postId={story.id} />}
       <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, display: 'inline-block', mt: 3, fontWeight: 800, fontSize: TYPE_SCALE.body, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>
         All news ›
       </Box>

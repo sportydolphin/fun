@@ -844,6 +844,10 @@ Since Dec 16, 2026 (`20261216054125`): a player tag may name a draft pool additi
 `news_posts.sources` holds the links a story rests on (optional); and sending a story to review
 wakes the photo-submissions workflow (`news_review_nudge`, the same sweep), whose sender pushes
 the owner "N stories to review", with the bell's twin in `src/wpbl/notifications/newsReview.ts`.
+Since Dec 20, 2026 (`20261220150000`): `news_reactions` (one row per reader, post and kind), RLS on
+with no policies, so the browser never reads who reacted; counts through `news_reaction_counts` and
+taps through `news_toggle_reaction` (signed in only), both gated on `news_can_read()`, so launch must
+open them alongside the read policies.
 Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
 ([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
 

@@ -194,7 +194,11 @@ export default [
   // Raised to 1477 kB on Dec 20, 2026 for WPBL NOW's editing in place, 3.05 kB over in CI: the
   // attach panel, the transaction picker, the video embed and the draft stash, all in the tester-only
   // news chunks. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1477 kB' },
+  // Raised to 1479 kB on Dec 20, 2026 for WPBL NOW's reactions, one-listing feed and story videos
+  // (#604), 21 B over in CI after StoryRow left news/ui.tsx so Home's card stopped carrying it: the
+  // reaction buttons, StoryRow and the thumbnail, in the tester-only news chunks. First load down
+  // 0.9 kB from the PR's first build, back under its limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1479 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

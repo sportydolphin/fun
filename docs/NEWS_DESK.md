@@ -21,7 +21,7 @@ tables are empty and readable only inside the preview.
 - **Database**: the tables, the preview read gate, the writer functions and the `writer` role, as
   in [Tables](#tables-through-npm-run-migrate). `wpbl_merge_players` repoints news tags.
 - **`/wpbl/news`**: the feed (stories and roster moves merged by date), filters for kind, team,
-  topic and player kept in the address, and a story at `?story=<slug>`: byline, correction, body,
+  topic and player kept in the address, and a story at `?story=<slug>`: byline, body,
   the transactions it is about, and its tags as links.
 - **`/wpbl/news/desk`**: byline setup, the writer's posts (the owner's review queue first), and the
   editor: headline, dek, body with `@` mentions and a preview, the tag bar (topics, teams, players,
@@ -65,7 +65,34 @@ Dec 20, 2026, editing where writers read (no schema change):
 - **Unsaved work is stashed on the device** (`news/draftStore.ts`), offered back on the next open, with
   a leave warning while there are changes.
 
-Not in phase 1 yet: the private Discord channel for published stories, reactions, author pages,
+Dec 20, 2026, reactions (`20261220150000_news_reactions.sql`):
+
+- **A published story takes reactions**: 👍 ❤️ 🔥 👏, one tap to add, a second to take back, a count
+  on each. Signed in only; a signed-out tap opens sign-in. The kinds are a check on
+  `news_reactions.kind` and the list in `news/reactionTally.ts`, kept in step.
+- **Nobody reads who reacted.** The table has no read policy; `news_reaction_counts` returns counts
+  and the caller's own, only for published posts the caller may read. **Launch must open both
+  functions** with the read policies, or reactions stay tester-only.
+
+- **A story can carry a video** in the same `cover_url` a video post uses: drawn at the top of the
+  story, under its link on a roster move it is attached to, and under Videos in the feed's Type menu.
+
+- **Each piece of news is listed once** (Dec 20, 2026). A story attached to a move carries it as a
+  line in its row ("Nov 21 · Denae Benites, Re-signed") and the move's own row leaves the list;
+  under Type → Transactions every move keeps its day, its stories as links. Home's card does the same.
+- **One editor.** No Story/Video switch: a post has an optional video, and its kind follows from what
+  it holds (a video and no text is a `video` post, as a move's "Add a video" makes).
+- **Rows match.** A story's row has the day column a move's has, and a video is a thumbnail beside
+  the text that opens the story; the player is on the story's page only.
+- **One set of controls.** New, Edit on a row and Edit on a story are the same pill (`pillSx`); a
+  row's Edit sits under its thumbnail, and on a phone a wide video goes under the text, so the
+  headline keeps the row's width. A headline keeps the
+  writer's casing (the page frame title-cases page names, not headlines). Home's card says what a
+  story is about ("Video · Denae Benites, Re-signed") rather than its byline.
+- **Local preview.** The dev gear's "WPBL NOW sample feed" opens the pages signed out, with sample
+  stories on real moves and videos (`src/wpbl/dev/devNews.ts`).
+
+Not in phase 1 yet: the private Discord channel for published stories, author pages,
 the RSS feed, News rows on player and team pages, and stories at their own paths.
 
 ### Onboarding a writer
@@ -139,10 +166,10 @@ is never empty during a burst and never waits on a writer.
   speaking), photo, links.
 - `news_posts`: `id`, `slug`, `kind` (`story`, `note`, `video`), `title`, `dek`, `body` (Markdown),
   `cover_url`, `author_id`, `status` (`draft`, `review`, `published`), `published_at`,
-  `updated_at`, `correction` (text shown on the post).
+  `updated_at`. A fix is an edit; the `correction` note was dropped on Dec 20, 2026.
 - `news_post_tags`: the tags (next section).
 - `news_topics`: the topic list, owner-managed.
-- `news_post_revisions`: append-only copy of every published version. A correction never erases.
+- `news_post_revisions`: append-only copy of every published version, so an edit never erases.
 - `news_reactions`: `post_id`, `user_id`, `kind`; one per reader per kind. Counts through a definer
   function (the browser never reads who reacted).
 - Later: `news_comments`, `news_comment_reports`, `news_comment_blocks`.

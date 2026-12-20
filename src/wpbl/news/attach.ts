@@ -76,6 +76,6 @@ export function draftOf(s: NewsStory): NewsDraft {
   const mentioned = new Set(mentionsIn(s.body).map(m => `${m.kind}:${m.id}`))
   return {
     id: s.id, kind: s.kind, title: s.title, dek: s.dek ?? '', body: s.body, cover_url: s.cover_url ?? '',
-    correction: s.correction ?? '', sources: s.sources, tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
+    sources: s.sources, tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
   }
 }

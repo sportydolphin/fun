@@ -1,0 +1,65 @@
+// Dev only: the sample WPBL NOW stories devNews.ts serves. Built from the real roster moves and
+// Watch videos, so a story attached to a move folds into the feed exactly as a real one does.
+// Loaded through a dynamic import behind `import.meta.env.DEV`, so it never ships.
+
+import { fetchWpblRosterMoves } from '../api/offseasonMoves'
+import { fetchWpblVideos } from '../api/media'
+import type { NewsAuthor, NewsStory } from '../api/news'
+import type { NewsTagRef } from '../news/mentions'
+import type { WpblRosterMove } from '../types'
+
+const AUTHOR: NewsAuthor = { user_id: 'dev-writer', display_name: 'Sample writer', bio: null, photo_url: null }
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
+
+function moveTags(m: WpblRosterMove): NewsTagRef[] {
+  return [
+    m.trade_id ? { kind: 'trade', id: m.trade_id } : { kind: 'move', id: String(m.id) },
+    { kind: 'team', id: m.team_id },
+    ...(m.player_id ? [{ kind: 'player' as const, id: m.player_id }] : []),
+  ]
+}
+
+function story(n: number, over: Partial<NewsStory>): NewsStory {
+  return {
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, slug: `sample-${n}`, kind: 'story',
+    title: 'Sample story', dek: null, body: '', cover_url: null, author_id: AUTHOR.user_id, status: 'published',
+    published_at: daysAgo(n), updated_at: daysAgo(n), sources: [], tags: [], author: AUTHOR, ...over,
+  }
+}
+
+const BODY = [
+  'This is sample text for the local preview. It stands in for a writer\'s story so the page can be laid out.',
+  '## A heading',
+  'A second paragraph with **bold**, *italic* and a [link](https://example.com).',
+  '- A list item\n- Another one',
+].join('\n\n')
+
+let cache: Promise<NewsStory[]> | null = null
+
+export function devNewsStories(): Promise<NewsStory[]> {
+  cache ??= (async () => {
+    const [moves, videos] = await Promise.all([fetchWpblRosterMoves().catch(() => []), fetchWpblVideos().catch(() => [])])
+    const short = videos.find(v => v.is_short)
+    const wide = videos.find(v => !v.is_short)
+    const resign = moves.find(m => m.kind === 're-signed')
+    const trade = moves.find(m => m.trade_id)
+    const other = moves.find(m => m !== resign && !m.trade_id)
+    const out: NewsStory[] = []
+    if (resign) out.push(story(0, {
+      title: 'Sample: a re-signing, with a Short', dek: 'A subtitle under the headline', body: BODY, tags: moveTags(resign),
+      cover_url: short ? `https://www.youtube.com/shorts/${short.video_id}` : null,
+    }))
+    if (trade) out.push(story(1, {
+      kind: 'video', title: 'Sample: a video post on a trade', tags: moveTags(trade),
+      cover_url: wide ? `https://www.youtube.com/watch?v=${wide.video_id}` : null,
+    }))
+    out.push(story(2, { title: 'Sample: a story about no move', dek: 'No video, no transaction', body: BODY, tags: resign ? [{ kind: 'team', id: resign.team_id }] : [] }))
+    if (other) out.push(story(3, {
+      title: 'Sample: a story with a video on a move', body: BODY, tags: moveTags(other),
+      cover_url: wide ? `https://www.youtube.com/watch?v=${wide.video_id}` : null,
+    }))
+    return out
+  })()
+  return cache
+}

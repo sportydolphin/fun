@@ -1,6 +1,11 @@
 import { supabase } from '../../lib/supabase'
 import { safe, fetchAllPaged } from './core'
 import type { NewsTagKind, NewsTagRef } from '../news/mentions'
+import { devNewsOn } from '../dev/devNews'
+
+// The dev menu's sample feed (dev/devNews.ts). The dynamic import sits inside each
+// `import.meta.env.DEV` branch, not in a helper, so a production build can prove it dead and drop the
+// samples' chunk (the reason AdminUsers.tsx gives for its fake roster).
 
 // WPBL NOW (docs/NEWS_DESK.md). While the desk is a tester preview, every read here returns
 // nothing for anyone but the owner, testers and writers: the RLS policies in
@@ -31,7 +36,6 @@ export interface NewsStory {
   status: NewsStatus
   published_at: string | null
   updated_at: string
-  correction: string | null
   sources: NewsSource[]
   tags: NewsTagRef[]
   author: NewsAuthor | null
@@ -50,7 +54,7 @@ type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body' | 'sources'> & {
   news_authors: NewsAuthor | null
 }
 
-const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,correction,sources'
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,sources'
 const EMBED = 'news_post_tags(kind,player_id,team_id,game_id,move_id,trade_id,video_id,topic),news_authors(user_id,display_name,bio,photo_url)'
 
 function tagOf(t: TagRow): NewsTagRef {
@@ -62,7 +66,7 @@ function tagOf(t: TagRow): NewsTagRef {
 const toStory = (r: PostRow): NewsStory => ({
   id: r.id, slug: r.slug, kind: r.kind, title: r.title, dek: r.dek, body: r.body ?? '',
   cover_url: r.cover_url, author_id: r.author_id, status: r.status, published_at: r.published_at,
-  updated_at: r.updated_at, correction: r.correction,
+  updated_at: r.updated_at,
   sources: (r.sources ?? []).filter(x => x && typeof x.url === 'string'),
   tags: (r.news_post_tags ?? []).map(tagOf).filter(t => t.id !== ''),
   author: r.news_authors,
@@ -70,6 +74,7 @@ const toStory = (r: PostRow): NewsStory => ({
 
 /** Every published story, newest first, without bodies. Empty for a reader outside the preview. */
 export async function fetchNewsFeed(): Promise<NewsStory[]> {
+  if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsFeed', (from, to) =>
     supabase.from('news_posts').select(`${BASE},${EMBED}`).eq('status', 'published')
       .order('published_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
@@ -78,6 +83,7 @@ export async function fetchNewsFeed(): Promise<NewsStory[]> {
 
 /** One story with its body, by slug: published for a tester, any status for its writer or the owner. */
 export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
+  if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.slug === slug) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStory', () =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
@@ -85,6 +91,7 @@ export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
 
 /** One story by id, for the story page after an edit: a draft's slug follows its headline. */
 export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> {
+  if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.id === id) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStoryById', () =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
@@ -92,6 +99,7 @@ export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> 
 
 /** The desk's list: a writer's own posts in every status (RLS), or every post for the owner. */
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
+  if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
     supabase.from('news_posts').select(`${BASE},body,${EMBED}`)
       .order('updated_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
@@ -127,7 +135,6 @@ export interface NewsDraft {
   dek: string
   body: string
   cover_url: string
-  correction: string
   sources: NewsSource[]
   tags: NewsTagRef[]
 }
@@ -135,7 +142,7 @@ export interface NewsDraft {
 export async function saveNewsPost(d: NewsDraft): Promise<NewsWriteResult> {
   const { data, error } = await supabase.rpc('news_save_post', {
     p_id: d.id, p_kind: d.kind, p_title: d.title.trim(), p_dek: d.dek.trim(), p_body: d.body,
-    p_cover_url: d.cover_url.trim(), p_correction: d.correction.trim(), p_tags: d.tags,
+    p_cover_url: d.cover_url.trim(), p_tags: d.tags,
     // Blank rows are the editor's empty inputs, not sources.
     p_sources: d.sources.map(x => ({ url: x.url.trim(), label: x.label?.trim() || null })).filter(x => x.url !== ''),
   })
@@ -150,4 +157,22 @@ export async function setNewsStatus(id: string, status: NewsStatus): Promise<New
 export async function deleteNewsPost(id: string): Promise<NewsWriteResult> {
   const { error } = await supabase.rpc('news_delete_post', { p_id: id })
   return error ? failed(error) : { ok: true }
+}
+
+/** One kind's count on a post, and whether the reader gave it. */
+export interface NewsReactionCount { post_id: string; kind: string; n: number; mine: boolean }
+
+/** Reaction counts for these posts. Never who reacted: the table has no read policy, and the
+ *  definer function answers only for published posts the caller may read. */
+export function fetchNewsReactions(postIds: string[]): Promise<NewsReactionCount[]> {
+  if (postIds.length === 0) return Promise.resolve([])
+  return safe('fetchNewsReactions', () =>
+    supabase.rpc('news_reaction_counts', { p_post_ids: postIds }), [] as NewsReactionCount[])
+}
+
+/** Adds the reader's reaction of this kind or takes it back; the post's counts afterward, or null
+ *  when the database refused (signed out, or a post the reader cannot see). */
+export async function toggleNewsReaction(postId: string, kind: string): Promise<NewsReactionCount[] | null> {
+  const { data, error } = await supabase.rpc('news_toggle_reaction', { p_post_id: postId, p_kind: kind })
+  return error ? null : (data as NewsReactionCount[] | null) ?? []
 }

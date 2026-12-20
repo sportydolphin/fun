@@ -6,7 +6,7 @@ import type { NewsDraft } from '../api/news'
 // The editor's unsaved-work stash (draftStore.ts): kept a second after the last change, offered back
 // on the next open, cleared by a save.
 
-const base: NewsDraft = { id: 'p1', kind: 'story', title: 'T', dek: '', body: '', cover_url: '', correction: '', sources: [], tags: [] }
+const base: NewsDraft = { id: 'p1', kind: 'story', title: 'T', dek: '', body: '', cover_url: '', sources: [], tags: [] }
 
 describe('draft stash', () => {
   beforeEach(() => { localStorage.clear(); vi.useFakeTimers() })
