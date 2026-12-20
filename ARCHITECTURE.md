@@ -384,7 +384,9 @@ flowchart LR
   robots and first-pass `<h1>`, and for the indexed set its top three, from
   `public/wpbl-ask.json`: written by `npm run ask-previews`
   ([`scripts/build-ask-previews.ts`](scripts/build-ask-previews.ts)) on the daily sitemap job,
-  because the board engine cannot run at the edge.
+  because the board engine cannot run at the edge. Home's offseason Search card
+  ([`src/wpbl/home/SearchCard.tsx`](src/wpbl/home/SearchCard.tsx), from Jan 1, 2027) reads the
+  same file for its three leaders, so a change to its shape breaks that card too.
 - **Comparison pages** (`/wpbl/compare`, [`src/wpbl/Compare.tsx`](src/wpbl/Compare.tsx) +
   [`src/wpbl/derive/compare.ts`](src/wpbl/derive/compare.ts)): any two players side by side,
   with the pair in the PATH (`/wpbl/compare/denae-benites-vs-molly-paddison`). The path keeps

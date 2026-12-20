@@ -13,17 +13,23 @@ let answering = 0
 const subs = new Set<() => void>()
 const notify = () => subs.forEach(f => f())
 
-/** Asks the shell to open the search box. */
-export function requestSearchOpen(): void {
-  window.dispatchEvent(new Event(EVENT))
+/** Who asked, for the palette's `via`, and the words to open it on, as if typed. Home's Search card
+ *  asks with a question (Dec 20, 2026), so a tap on an example lands on its answer. */
+export interface SearchOpenRequest { via: 'sheet' | 'home'; query?: string }
+
+/** Asks the shell to open the search box. Never hand it to `pressable` bare: that calls it with the
+ *  click event, which would arrive here as the request. */
+export function requestSearchOpen(req: SearchOpenRequest = { via: 'sheet' }): void {
+  window.dispatchEvent(new CustomEvent<SearchOpenRequest>(EVENT, { detail: req }))
 }
 
 /** The shell's side: `open` runs on each request until the returned function is called. */
-export function answerSearchOpen(open: () => void): () => void {
-  window.addEventListener(EVENT, open)
+export function answerSearchOpen(open: (req: SearchOpenRequest) => void): () => void {
+  const onRequest = (e: Event) => open((e as CustomEvent<SearchOpenRequest | null>).detail ?? { via: 'sheet' })
+  window.addEventListener(EVENT, onRequest)
   answering++
   notify()
-  return () => { window.removeEventListener(EVENT, open); answering--; notify() }
+  return () => { window.removeEventListener(EVENT, onRequest); answering--; notify() }
 }
 
 /** Whether anything opens the box when asked, so a button that asks is only drawn when one does. */

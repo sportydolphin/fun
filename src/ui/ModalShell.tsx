@@ -686,7 +686,7 @@ function ShellHeader({ eyebrow, actions, onClose, labelId, onBack, backLabel, se
       </Typography>
       {actions}
       {canSearch && (
-        <Box {...pressable(requestSearchOpen)} aria-label="Search" aria-haspopup="dialog"
+        <Box {...pressable(() => requestSearchOpen())} aria-label="Search" aria-haspopup="dialog"
           sx={{ ...headerChipSx, width: chromePx(28), px: 0, justifyContent: 'center' }}>
           <Search aria-hidden sx={HEADER_ICON_SX} />
         </Box>

@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.406.0',
+    date:    '2026-12-20',
+    changes: [
+      {
+        short: 'WPBL Home: Search card',
+        full:  "From Jan 1, Home has a Search card beside 2027 Rosters: the search field, three stat leaders that change each day, and three example questions.",
+      },
+    ],
+  },
+  {
     version: '1.405.0',
     date:    '2026-12-19',
     changes: [

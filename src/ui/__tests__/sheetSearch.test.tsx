@@ -13,7 +13,7 @@ describe('the search button on a sheet', () => {
     const stop = answerSearchOpen(open)
     render(<ModalShell eyebrow="Firebells" onClose={() => {}} searchable><p>card</p></ModalShell>)
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    expect(open).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledExactlyOnceWith({ via: 'sheet' })
     stop()
   })
 

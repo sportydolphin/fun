@@ -36,6 +36,7 @@ import { WatchCard } from '../Watch'
 import { FanAwardWinnersCard, LeagueAwardsCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
 import { leagueAwardsOnHome } from '../leagueAwards'
 import { RostersCard } from './RostersCard'
+import { SearchCard } from './SearchCard'
 import { TransactionsCard } from './TransactionsCard'
 import { NewsHomeCard } from '../news/NewsHomeCard'
 import { useNewsAccess } from '../news/access'
@@ -530,7 +531,8 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
               year (leagueAwardsOnHome); the skeleton reads the same predicate. Beside the 2027
               rosters on a desktop, two short lists of the same height. The rosters lead while they
               are being built: the one thing in the offseason that changes week to week, and the
-              only way from Home to /wpbl/rosters. */}
+              only way from Home to /wpbl/rosters. Once the awards go, Search takes their half,
+              after the rosters (Dec 20, 2026): the rosters lead, and on a phone Search follows. */}
           {leagueAwardsOnHome()
             ? (
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
@@ -539,8 +541,9 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
               </Box>
             )
             : (
-              <Box sx={{ mt: 1.5 }}>
-                <RostersCard teams={teamMap} />
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
+                <RostersCard teams={teamMap} half />
+                <SearchCard />
               </Box>
             )}
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>

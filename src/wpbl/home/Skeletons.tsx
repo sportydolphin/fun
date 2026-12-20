@@ -8,6 +8,7 @@ import { FanPhotoHomeCardSkeleton } from '../FanPhotoViews'
 import { FanAwardWinnersCard, LeagueAwardsCard, PlayerSpotlightCard, SeasonLeadersCard, StarSignCard, HOME_2026_ROW } from './PlayerCards'
 import { leagueAwardsOnHome } from '../leagueAwards'
 import { RostersCardView } from './RostersCard'
+import { SearchCardView } from './SearchCard'
 import { TransactionsCardView } from './TransactionsCard'
 import type { WpblTeam } from '../types'
 import { offseasonByCalendar } from '../offseasonCalendar'
@@ -231,8 +232,9 @@ function OffseasonHomeSkeleton() {
           </Box>
         )
         : (
-          <Box sx={{ mt: 1.5 }}>
-            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
+            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
+            <SearchCardView previews={null} now={Date.now()} />
           </Box>
         )}
 

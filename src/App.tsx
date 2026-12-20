@@ -851,7 +851,7 @@ function AppInner() {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [paletteOpen])
-  const openPalette = useCallback((via: 'field' | 'icon' | 'slash' | 'shortcut' | 'sheet' | 'url') => {
+  const openPalette = useCallback((via: 'field' | 'icon' | 'slash' | 'shortcut' | 'sheet' | 'url' | 'home') => {
     if (paletteOpen) return
     typeahead.current = { text: '', keeping: true }
     // The sections load their search data on the first focus of the search (onFirstSearchFocus),
@@ -894,7 +894,14 @@ function AppInner() {
   }, [searchShown, bridgeRegistered, searchUrlWaitOver, openPalette])
   // A sheet's own search button (lib/searchOpen.ts): on a phone the player and game sheets cover
   // the toolbar, so the box is asked for from inside them. Only while a section answers a search.
-  useEffect(() => (searchShown ? answerSearchOpen(() => openPalette('sheet')) : undefined), [searchShown, openPalette])
+  // WPBL Home's Search card asks the same way, sometimes with a question to open on, which goes in
+  // as typed text the way a `?search=` link's does.
+  useEffect(() => (searchShown
+    ? answerSearchOpen(({ via, query }) => {
+      openPalette(via)
+      if (query) typeahead.current.text = query
+    })
+    : undefined), [searchShown, openPalette])
   // "/" as on GitHub and YouTube, never while typing somewhere and never under a modal. Ctrl+K
   // fires from inside a field too, since a modifier chord cannot be typing, and closes the palette
   // again; it is the browser's own "search the web" key, so it is taken only where a section
