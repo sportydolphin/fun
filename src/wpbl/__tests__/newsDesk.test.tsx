@@ -182,3 +182,45 @@ describe('the review queue notice', () => {
     expect(buildNewsReview({ count: 3, newestId: 'n2' }).title).toBe('3 stories to review')
   })
 })
+
+describe('draft pool days in the feed', () => {
+  it('lists one day per announcement, A to Z, kept by Transactions and Draft, dropped by a team', async () => {
+    const { buildFeed, filterFeed, NO_FILTER } = await import('../news/feed')
+    const pool = (id: string, name: string, day: string) =>
+      ({ id, name, pool: { announced_on: day, source_url: day === '2026-12-18' ? 'https://example.com/p' : null } }) as unknown as import('../types').WpblPlayer
+    const feed = buildFeed([], [], [pool('a', 'Zoe Ames', '2026-12-18'), pool('b', 'Ann Bell', '2026-12-18'), pool('c', 'Cara Dunn', '2026-12-14'), { id: 'x', name: 'Roster' } as never])
+    expect(feed.map(i => i.key)).toEqual(['p:2026-12-18', 'p:2026-12-14'])
+    expect(feed[0].type === 'pool' && feed[0].players.map(p => p.name)).toEqual(['Ann Bell', 'Zoe Ames'])
+    expect(feed[0].type === 'pool' && feed[0].source).toBe('https://example.com/p')
+    const keys = (f: Partial<typeof NO_FILTER>) => filterFeed(feed, { ...NO_FILTER, ...f }).map(i => i.key)
+    expect(keys({ kind: 'moves' })).toHaveLength(2)
+    expect(keys({ topic: 'draft' })).toHaveLength(2)
+    expect(keys({ team: 'BOS' })).toEqual([])
+    expect(keys({ kind: 'stories' })).toEqual([])
+    expect(keys({ player: 'c' })).toEqual(['p:2026-12-14'])
+  })
+})
+
+describe('who may change a post', () => {
+  it('matches the database: the owner any, a writer their own while unpublished', async () => {
+    const { canChangePost } = await import('../news/attach')
+    expect(canChangePost({ author_id: 'u', status: 'published' }, 'x', true)).toBe(true)
+    expect(canChangePost({ author_id: 'u', status: 'review' }, 'u', false)).toBe(true)
+    expect(canChangePost({ author_id: 'u', status: 'published' }, 'u', false)).toBe(false)
+    expect(canChangePost({ author_id: 'u', status: 'draft' }, 'v', false)).toBe(false)
+    expect(canChangePost({ author_id: 'u', status: 'draft' }, null, false)).toBe(false)
+  })
+})
+
+describe('YouTube links', () => {
+  it('keeps only the id from a video, a Short, a share link or an embed', async () => {
+    const { parseYouTube, youTubeLink } = await import('../news/youtube')
+    expect(parseYouTube('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s')).toEqual({ id: 'dQw4w9WgXcQ', short: false })
+    expect(parseYouTube('https://youtube.com/shorts/abcdefghijk?si=x')).toEqual({ id: 'abcdefghijk', short: true })
+    expect(parseYouTube('https://youtu.be/dQw4w9WgXcQ')).toEqual({ id: 'dQw4w9WgXcQ', short: false })
+    expect(parseYouTube('https://m.youtube.com/embed/dQw4w9WgXcQ')).toEqual({ id: 'dQw4w9WgXcQ', short: false })
+    expect(parseYouTube('https://example.com/watch?v=dQw4w9WgXcQ')).toBeNull()
+    expect(parseYouTube('javascript:alert(1)')).toBeNull()
+    expect(youTubeLink({ id: 'abcdefghijk', short: true })).toBe('https://www.youtube.com/shorts/abcdefghijk')
+  })
+})

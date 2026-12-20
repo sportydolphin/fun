@@ -83,6 +83,13 @@ export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
   return rows[0] ? toStory(rows[0]) : null
 }
 
+/** One story by id, for the story page after an edit: a draft's slug follows its headline. */
+export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> {
+  const rows = await safe<PostRow[]>('fetchNewsStoryById', () =>
+    supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+  return rows[0] ? toStory(rows[0]) : null
+}
+
 /** The desk's list: a writer's own posts in every status (RLS), or every post for the owner. */
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>

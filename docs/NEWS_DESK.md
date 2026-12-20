@@ -45,6 +45,26 @@ Dec 16, 2026, after the Dec 15 audit
   submissions job.
 - **A story's address is fixed from its first publish**, through an unpublish and an edit.
 
+Dec 20, 2026, editing where writers read (no schema change):
+
+- **Filters are two menus on one line**, Type (All, Stories, Videos, Transactions, then the topics)
+  and Team, on every width. A player filter from a link sits beside them to clear.
+- **The desk is "Drafts"**, reached by a Drafts link and a New button on the feed. The editor's dek
+  is labeled Subtitle.
+- **Edit in place.** A story's Edit opens the editor on the story; a roster move's Edit opens a panel
+  that lists what is attached, adds a YouTube video or Short, attaches a story or starts one with the
+  move attached (`/wpbl/news/desk?attach=<key>`). Only what the database will accept is drawn
+  (`canChangePost` in `news/attach.ts`).
+- **Videos are `video` posts.** `cover_url` holds the YouTube link, kept as the id only
+  (`news/youtube.ts`); the third partner's channel is not in `wpbl_videos`, so the `video` tag kind is
+  not used for them. The owner's go out at once, a writer's to review. Deleting one from a move
+  unpublishes and deletes it.
+- **The transaction picker** is a searchable list of every move with team badges, attached ones first.
+- **Draft pool additions are transactions in the feed**, one row per announcement day
+  (`poolDays` in `news/feed.ts`). Nothing attaches to them yet.
+- **Unsaved work is stashed on the device** (`news/draftStore.ts`), offered back on the next open, with
+  a leave warning while there are changes.
+
 Not in phase 1 yet: the private Discord channel for published stories, reactions, author pages,
 the RSS feed, News rows on player and team pages, and stories at their own paths.
 

@@ -7,7 +7,7 @@ import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { useAuth } from '../../AuthContext'
 import { searchPlayers } from '../playerSearch'
 import { useWpblRosterMoves } from '../useRosterMoves'
-import { transactions, pickLabel, type Transaction } from '../offseason2027'
+import { transactions, type Transaction } from '../offseason2027'
 import {
   deleteNewsPost, fetchMyNewsAuthor, fetchNewsDeskPosts, fetchNewsTopics, saveMyNewsAuthor, saveNewsPost,
   setNewsStatus, type NewsAuthor, type NewsDraft, type NewsSource, type NewsWriteResult, type NewsStatus, type NewsStory, type NewsTopic,
@@ -19,6 +19,11 @@ import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForS
 import { NEWS_PAGE } from './paths'
 import { sourceSite } from './sources'
 import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
+import { attachedTo, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
+import { TransactionPicker } from './TransactionPicker'
+import { parseYouTube, youTubeLink } from './youtube'
+import { VideoEmbed } from './VideoEmbed'
+import { clearStash, useDraftStash } from './draftStore'
 
 // /wpbl/news/desk: where WPBL NOW's writers write (docs/NEWS_DESK.md, "Surfaces"). Writers and
 // the owner only; every write is a definer function that checks the caller again (api/news.ts).
@@ -30,15 +35,17 @@ import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNe
 
 const STATUS_LABEL: Record<NewsStatus, string> = { draft: 'Draft', review: 'In review', published: 'Published' }
 
-const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', correction: '', sources: [], tags: [] }
+export const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', correction: '', sources: [], tags: [] }
 
-/** A saved post as the editor holds it: the tag bar keeps only what the body does not already say. */
-function draftOf(s: NewsStory): NewsDraft {
-  const mentioned = new Set(mentionsIn(s.body).map(m => `${m.kind}:${m.id}`))
-  return {
-    id: s.id, kind: s.kind, title: s.title, dek: s.dek ?? '', body: s.body, cover_url: s.cover_url ?? '',
-    correction: s.correction ?? '', sources: s.sources, tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
-  }
+/** The page's title: the writer's list of their own stories, and the owner's review queue. */
+const DRAFTS_TITLE = `${NEWS_NAME} drafts`
+
+/** What the address asks the page to open with: a new story (the feed's New button), or a new
+ *  story already attached to a roster move (a move's Write a story). */
+function openingRequest(): { attach: string | null; fresh: boolean } {
+  if (typeof window === 'undefined') return { attach: null, fresh: false }
+  const q = new URLSearchParams(window.location.search)
+  return { attach: q.get('attach'), fresh: q.has('new') || q.has('attach') }
 }
 
 export default function NewsDesk() {
@@ -46,7 +53,7 @@ export default function NewsDesk() {
   const { user, loading: authLoading, openAuthDialog } = useAuth()
   if (!user) {
     return (
-      <WpblPage title={`${NEWS_NAME} desk`}>
+      <WpblPage title={DRAFTS_TITLE}>
         <PreviewBanner />
         {!authLoading && <Button variant="outlined" onClick={() => openAuthDialog()}>Sign in</Button>}
       </WpblPage>
@@ -54,7 +61,7 @@ export default function NewsDesk() {
   }
   if (!access.write) {
     return (
-      <WpblPage title={`${NEWS_NAME} desk`}>
+      <WpblPage title={DRAFTS_TITLE}>
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>Not available.</Typography>
       </WpblPage>
     )
@@ -66,7 +73,8 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
   const [author, setAuthor] = useState<NewsAuthor | null | undefined>(undefined)
   const [posts, setPosts] = useState<NewsStory[] | null>(null)
   const [topics, setTopics] = useState<NewsTopic[]>([])
-  const [draft, setDraft] = useState<NewsDraft | null>(null)
+  const [opening] = useState(openingRequest)
+  const [draft, setDraft] = useState<NewsDraft | null>(() => (opening.fresh && !opening.attach ? EMPTY_DRAFT : null))
   const { players, teams } = useNewsRoster()
   const moves = useWpblRosterMoves()
 
@@ -77,10 +85,26 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
     loadPosts()
   }, [userId, loadPosts])
 
+  // A new story about a move waits for the moves, then opens with the move already attached.
+  const attachDone = useRef(false)
+  useEffect(() => {
+    if (attachDone.current || !opening.attach || !moves) return
+    attachDone.current = true
+    const t = transactions(moves).find(x => x.key === opening.attach)
+    setDraft({ ...EMPTY_DRAFT, tags: t ? transactionTags(t) : [] })
+  }, [opening.attach, moves])
+
+  // Leaving the editor drops the opening request from the address, so a reload shows the list.
+  const close = () => {
+    setDraft(null)
+    loadPosts()
+    if (window.location.search) window.history.replaceState(window.history.state, '', window.location.pathname)
+  }
+
   const current = draft?.id ? posts?.find(p => p.id === draft.id) ?? null : null
 
   return (
-    <WpblPage title={`${NEWS_NAME} desk`} aside={
+    <WpblPage title={DRAFTS_TITLE} aside={
       <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING }}>
         All news ›
       </Box>
@@ -92,11 +116,13 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
           ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} owner={owner}
             isMine={!current || current.author_id === userId}
             players={players} teams={teams} topics={topics} moves={moves}
-            onClose={() => { setDraft(null); loadPosts() }}
-            onSaved={id => { loadPosts(); setDraft(d => (d ? { ...d, id } : d)) }} />
+            onClose={close}
+            // The saved draft, not the one that opened: the editor is keyed on the id, so a new
+            // story's first save remounts it from this, and from the opening draft it came back blank.
+            onSaved={(_, saved) => { loadPosts(); setDraft(saved) }} />
           : <>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-              <Button variant="contained" onClick={() => setDraft(EMPTY_DRAFT)}>New story</Button>
+              <Button variant="contained" onClick={() => setDraft(EMPTY_DRAFT)}>New</Button>
             </Box>
             <PostList posts={posts} owner={owner} userId={userId} onOpen={p => setDraft(draftOf(p))} />
             <SectionHeading>Byline</SectionHeading>
@@ -146,7 +172,7 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
           }}>
             <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800 }}>{p.title}</Typography>
             <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
-              {[STATUS_LABEL[p.status], owner && p.author_id !== userId ? p.author?.display_name : null,
+              {[STATUS_LABEL[p.status], p.kind === 'video' ? 'Video' : null, owner && p.author_id !== userId ? p.author?.display_name : null,
                 `Edited ${newsDay(p.updated_at)}`].filter(Boolean).join(' · ')}
             </Typography>
           </Box>
@@ -156,24 +182,11 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
   )
 }
 
-/** "Nov 21 · Zettlemoyer, 6th-round pick": a transaction as the attach chips name it. */
-function transactionLabel(t: Transaction, byId: Map<string, WpblPlayer>): string {
-  const names = t.legs.map(l => l.kind === 'pick' ? pickLabel(l.round)
-    : (l.move.player_id ? byId.get(l.move.player_id)?.name : null) ?? l.move.player_name ?? '')
-  return `${newsDay(t.announced_on)} · ${names.filter(Boolean).join(', ')}`
-}
-
-/** The tag a transaction is attached by: its trade, or its one move. */
-const transactionTag = (t: Transaction): NewsTagRef => t.trade && t.legs[0].move.trade_id
-  ? { kind: 'trade', id: t.legs[0].move.trade_id }
-  : { kind: 'move', id: String(t.legs[0].move.id) }
-
-const ATTACH_LIMIT = 16
-
-function Editor({ initial, slug, status, owner, isMine, players, teams, topics, moves, onClose, onSaved }: {
+/** The story editor: on the drafts page, and in place on a story when a writer taps Edit. */
+export function Editor({ initial, slug, status, owner, isMine, players, teams, topics, moves, onClose, onSaved, backLabel = '‹ Drafts' }: {
   initial: NewsDraft; slug: string | null; status: NewsStatus; owner: boolean; isMine: boolean
   players: WpblPlayer[] | null; teams: WpblTeam[]; topics: NewsTopic[]; moves: ReturnType<typeof useWpblRosterMoves>
-  onClose: () => void; onSaved: (id: string) => void
+  onClose: () => void; onSaved: (id: string, saved: NewsDraft) => void; backLabel?: string
 }) {
   const [d, setD] = useState<NewsDraft>(initial)
   const [busy, setBusy] = useState(false)
@@ -181,35 +194,33 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
   const [preview, setPreview] = useState(false)
   const renderMention = useMentionRenderer(players, teams)
   const byId = useMemo(() => new Map((players ?? []).map(p => [p.id, p])), [players])
-  const recent = useMemo(() => (moves ? transactions(moves).slice(0, ATTACH_LIMIT) : []), [moves])
+  const all = useMemo(() => (moves ? transactions(moves) : []), [moves])
   // A writer cannot edit a published story; the owner can, and each save files a revision.
   const locked = status === 'published' && !owner
+  const video = parseYouTube(d.cover_url)
+  const isVideo = d.kind === 'video'
+  const stash = useDraftStash(initial, d, !locked)
 
   const has = (t: NewsTagRef) => d.tags.some(x => tagKey(x) === tagKey(t))
   const toggle = (t: NewsTagRef) => setD(x => ({ ...x, tags: has(t) ? x.tags.filter(y => tagKey(y) !== tagKey(t)) : [...x.tags, t] }))
   // Attaching a transaction also tags its players and teams, which the writer can take off again.
-  const toggleTransaction = (t: Transaction) => {
-    const tag = transactionTag(t)
-    if (has(tag)) { toggle(tag); return }
-    const extra: NewsTagRef[] = []
-    for (const l of t.legs) {
-      if (l.move.player_id) extra.push({ kind: 'player', id: l.move.player_id })
-      extra.push({ kind: 'team', id: l.kind === 'pick' ? l.to : l.move.team_id })
-    }
-    setD(x => {
-      const seen = new Set(x.tags.map(tagKey))
-      const add = [tag, ...extra].filter(y => !seen.has(tagKey(y)) && seen.add(tagKey(y)))
-      return { ...x, tags: [...x.tags, ...add] }
-    })
-  }
+  const toggleTransaction = (t: Transaction) => setD(x => ({
+    ...x, tags: attachedTo(x, t) ? withoutTransaction(x.tags, t) : withTransaction(x.tags, t),
+  }))
 
   const save = async (next?: NewsStatus) => {
     if (!d.title.trim()) { setMessage({ ok: false, text: 'Headline needed' }); return }
+    if (isVideo && !video) { setMessage({ ok: false, text: 'YouTube link needed' }); return }
     setBusy(true); setMessage(null)
-    const r: NewsWriteResult = locked ? { ok: true, id: d.id ?? undefined } : await saveNewsPost({ ...d, tags: tagsForSave(d.body, d.tags) })
+    // Only the id survives from a pasted link (youtube.ts); a story keeps no cover here.
+    const cover = isVideo && video ? youTubeLink(video) : ''
+    const r: NewsWriteResult = locked ? { ok: true, id: d.id ?? undefined }
+      : await saveNewsPost({ ...d, cover_url: cover, tags: tagsForSave(d.body, d.tags) })
     if (!r.ok) { setBusy(false); setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
     const id = r.id ?? d.id
-    if (id) onSaved(id)
+    const savedDraft = { ...d, id, cover_url: cover }
+    if (!locked) { setD(savedDraft); stash.markSaved(savedDraft) }
+    if (id) onSaved(id, savedDraft)
     if (next && id) {
       const s = await setNewsStatus(id, next)
       setBusy(false)
@@ -227,6 +238,13 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
     const r = await deleteNewsPost(d.id)
     setBusy(false)
     if (!r.ok) { setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
+    clearStash(d.id)
+    onClose()
+  }
+  // Leaving with unsaved changes asks first. They are stashed on this device either way, so a "yes"
+  // still gets them back next time the post is opened.
+  const leave = () => {
+    if (stash.dirty && !window.confirm('Leave without saving?')) return
     onClose()
   }
 
@@ -236,28 +254,53 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-        <Button onClick={onClose} disabled={busy}>‹ All stories</Button>
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'text.secondary' }}>{STATUS_LABEL[status]}</Typography>
+        <Button onClick={leave} disabled={busy}>{backLabel}</Button>
+        <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'text.secondary' }}>
+          {[STATUS_LABEL[status], stash.dirty ? 'Unsaved changes' : null].filter(Boolean).join(' · ')}
+        </Typography>
         {slug && (
           <Box {...linkTo(storyPath(slug))} sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>
             {status === 'published' ? 'View story ›' : 'Preview story ›'}
           </Box>
         )}
       </Box>
+      {stash.restorable && (
+        <Box role="note" sx={{
+          mb: 2, px: 1.5, py: 1, borderRadius: 2, border: '1px solid', borderColor: 'outline',
+          display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap',
+        }}>
+          <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700, flex: '1 1 12rem' }}>Unsaved changes from earlier on this device</Typography>
+          <Button size="small" variant="outlined" onClick={() => { const r = stash.restorable; if (r) setD({ ...r, id: d.id }); stash.takeRestore() }}>Restore</Button>
+          <Button size="small" onClick={stash.dismissRestore}>Discard</Button>
+        </Box>
+      )}
       <Box sx={{ display: 'grid', gap: 1.5 }}>
+        <ChipRow mb={0}>
+          <FilterChip active={!isVideo} disabled={locked} onClick={() => setD(x => ({ ...x, kind: 'story' }))}>Story</FilterChip>
+          <FilterChip active={isVideo} disabled={locked} onClick={() => setD(x => ({ ...x, kind: 'video' }))}>Video</FilterChip>
+        </ChipRow>
         <TextField label="Headline" value={d.title} disabled={locked} onChange={e => setD({ ...d, title: e.target.value })}
           slotProps={{ htmlInput: { maxLength: 140 } }} size="small" />
-        <TextField label="Dek" helperText="One line under the headline" value={d.dek} disabled={locked}
+        <TextField label="Subtitle" helperText="Optional. One line under the headline" value={d.dek} disabled={locked}
           onChange={e => setD({ ...d, dek: e.target.value })} slotProps={{ htmlInput: { maxLength: 280 } }} size="small" />
+        {isVideo && (
+          <>
+            <TextField label="YouTube link" placeholder="https://youtube.com/shorts/…" value={d.cover_url} disabled={locked}
+              error={d.cover_url.trim() !== '' && !video} helperText={d.cover_url.trim() !== '' && !video ? 'Not a YouTube video or Short' : 'A video or a Short'}
+              onChange={e => setD({ ...d, cover_url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} size="small" />
+            {video && <VideoEmbed video={video} title={d.title || 'Video'} compact />}
+          </>
+        )}
         <ChipRow mb={0}>
           <FilterChip active={!preview} onClick={() => setPreview(false)}>Write</FilterChip>
           <FilterChip active={preview} onClick={() => setPreview(true)}>Preview</FilterChip>
         </ChipRow>
         {preview
-          ? <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, p: 2, minHeight: '12rem' }}>
+          ? <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, p: 2, minHeight: isVideo ? '6rem' : '12rem' }}>
             <NewsBody body={d.body} renderMention={renderMention} />
           </Box>
-          : <BodyEditor value={d.body} disabled={locked} players={players} teams={teams} onChange={body => setD(x => ({ ...x, body }))} />}
+          : <BodyEditor value={d.body} disabled={locked} players={players} teams={teams} label={isVideo ? 'Caption' : 'Story'}
+            minRows={isVideo ? 4 : 12} onChange={body => setD(x => ({ ...x, body }))} />}
         {owner && (
           <TextField label="Correction" helperText="Shown on the story. Owner only" value={d.correction}
             onChange={e => setD({ ...d, correction: e.target.value })} slotProps={{ htmlInput: { maxLength: 500 } }} size="small" multiline />
@@ -290,11 +333,8 @@ function Editor({ initial, slug, status, owner, isMine, players, teams, topics, 
         ))}
       </ChipRow>
       {!locked && <PlayerTagSearch players={players} onPick={p => { if (!has({ kind: 'player', id: p.id })) toggle({ kind: 'player', id: p.id }) }} />}
-      <TagLabel>Transaction</TagLabel>
-      <ChipRow mb={1.5}>
-        {recent.map(t => <FilterChip key={t.key} active={has(transactionTag(t))} disabled={locked}
-          onClick={() => toggleTransaction(t)}>{transactionLabel(t, byId)}</FilterChip>)}
-      </ChipRow>
+      <TagLabel>Roster moves</TagLabel>
+      <TransactionPicker all={all} isOn={t => attachedTo(d, t)} onToggle={toggleTransaction} players={players} teams={teams} disabled={locked} />
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 3 }}>
         {!locked && <Button variant="contained" disabled={busy} onClick={() => save()}>Save</Button>}
@@ -358,8 +398,8 @@ function suggest(query: string, players: WpblPlayer[] | null, teams: WpblTeam[])
 }
 
 /** The body, with the `@` picker under it. Enter or Tab takes the highlighted pick; Escape closes. */
-function BodyEditor({ value, disabled, players, teams, onChange }: {
-  value: string; disabled: boolean; players: WpblPlayer[] | null; teams: WpblTeam[]; onChange: (v: string) => void
+function BodyEditor({ value, disabled, players, teams, label, minRows, onChange }: {
+  value: string; disabled: boolean; players: WpblPlayer[] | null; teams: WpblTeam[]; label: string; minRows: number; onChange: (v: string) => void
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [caret, setCaret] = useState(0)
@@ -385,7 +425,7 @@ function BodyEditor({ value, disabled, players, teams, onChange }: {
 
   return (
     <Box sx={{ position: 'relative' }}>
-      <TextField label="Story" value={value} disabled={disabled} inputRef={ref} multiline minRows={12} fullWidth
+      <TextField label={label} value={value} disabled={disabled} inputRef={ref} multiline minRows={minRows} fullWidth
         helperText="Type @ to link a player or team. **bold**, *italic*, [link](https://...), ## heading, - list"
         onChange={e => { onChange(e.target.value); setCaret(e.target.selectionStart ?? 0); setClosed(false); setIndex(0) }}
         onSelect={sync} onClick={sync}
