@@ -3,8 +3,8 @@
   "league": "Women's Pro Baseball League",
   "source": "https://sportydolphin.fun, mirrored from stats.womensprobaseballleague.com",
   "note": "The teams, the players and the links to videos, articles and photos, across every season. Plain JSON arrays of rows, one file per table, keys sorted. NOT a database backup: it is what the anonymous client can read, which is what the website serves. See scripts/export-wpbl-archive.ts.",
-  "exported_at": "2026-12-14T09:56:15.915Z",
-  "total_rows": 700,
+  "exported_at": "2026-12-21T01:03:28.379Z",
+  "total_rows": 706,
   "tables": [
     {
       "table": "wpbl_teams",
@@ -20,21 +20,21 @@
     },
     {
       "table": "wpbl_videos",
-      "rows": 498,
-      "sha256": "4b0b0cfb3670cd47",
-      "bytes": 417088
+      "rows": 504,
+      "sha256": "0917e4d28684daa7",
+      "bytes": 423223
     },
     {
       "table": "wpbl_articles",
       "rows": 64,
-      "sha256": "84bff430cd263f26",
+      "sha256": "ea57675226d3ab71",
       "bytes": 78785
     },
     {
       "table": "wpbl_photos",
       "rows": 16,
-      "sha256": "a1588ef983f361b3",
-      "bytes": 27755
+      "sha256": "9b691413d52fab4d",
+      "bytes": 27808
     }
   ]
 }
