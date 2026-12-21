@@ -290,12 +290,22 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
       (re-signings and the Zettlemoyer trade): every one has a 2026 line of 10 PA or BF and projects.
       A trade counts as an addition to the new team in Returning production, not only a loss to the old;
     - **the draft** (10 rounds): a replacement-level prior for players with no line, so a team's
-      depth is not priced at league average; team strength as projected runs over a depth chart;
+      depth is not priced at league average (built Dec 21, 2026: `replacementRates`, the 2026 picks
+      after round 2, about wRC+ 73 and FIP 7.1; World Cup players keep the league's center, which a
+      backtest on 2026 favored); team strength as projected runs over a depth chart (built Dec 21,
+      2026: the "Team strength" card, `playingTimeCurve` and `depthChart`, calibrated so 2026's own
+      rosters average .500);
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
       bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion
       teams included), then "sim this matchup".
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.
+    **TrackMan** (Dec 20, 2026): a hitter's K% reads partly from Whiff% and a pitcher's BB% from Chase%
+    (`TRACKED_EVIDENCE`), the two the radar predicted better than the line alone in `npm run projection-check`.
+    Rerun the check with 2027's radar, season against season rather than halves of one.
+    **Draft pool** (Dec 20, 2026): declared players project from their World Cup lines alone (the
+    tab's "Draft pool" chip). A World Cup line counts 0.8 times as much for each year back, and a
+    translation ratio is pulled toward 1 by how few events it rests on (`shrinkFactor`).
 
 ## Later, when there is room
 

@@ -198,7 +198,11 @@ export default [
   // (#604), 21 B over in CI after StoryRow left news/ui.tsx so Home's card stopped carrying it: the
   // reaction buttons, StoryRow and the thumbnail, in the tester-only news chunks. First load down
   // 0.9 kB from the PR's first build, back under its limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1479 kB' },
+  // Raised to 1482 kB on Dec 21, 2026 for the projections' TrackMan blend, draft pool, replacement
+  // center and team strength (#606), 51 B over in CI before the last two and 2.03 kB over on Windows
+  // after them: derive/projections.ts and the /admin Projections tab, both in /admin's lazy chunk.
+  // First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1482 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

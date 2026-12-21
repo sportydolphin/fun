@@ -2366,7 +2366,8 @@ four teams move to their home cities and two expansion teams join; none of it is
   ([`derive/projections.ts`](src/wpbl/derive/projections.ts)). Next steps follow the rosters, in
   ROADMAP-PRIORITIES item 23: replacement level and team strength after the draft, projected
   standings at 20 a team, the simulator and "sim this matchup" on the real schedule. Must say
-  plainly how noisy 30 games is.
+  plainly how noisy 30 games is. TrackMan feeds a hitter's K% (Whiff%) and a pitcher's BB% (Chase%)
+  since Dec 20, 2026, measured by `npm run projection-check`.
 
 ---
 

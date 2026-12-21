@@ -18,6 +18,12 @@
 // and K% and OBP barely (.21, .16), which is why the weight is a setting the page shows beside that
 // check rather than a constant.
 //
+// TRACKMAN REPLACES PART OF THE LINE WHERE IT PREDICTS BETTER, AND NOWHERE ELSE. A rate the radar
+// reads sooner than the box score does (a hitter's strikeouts from how often they miss) is fit as a
+// straight line across the season's players and blended into the player's own line at a weight the
+// check measured (`TRACKED_EVIDENCE`, `npm run projection-check`). Blended, not added: the radar saw
+// the same trips, so adding would claim twice the evidence and narrow the range.
+//
 // THE RANGE IS A SEASON, NOT TALENT ALONE. Each draw picks a talent from each rate's posterior and
 // then plays a season of PAs at it, so the 10th to 90th percentile carries both what we do not know
 // about the player and the luck of 30 games. That is the honest width: most of it is the luck.
@@ -30,6 +36,7 @@ import {
   type FipWeights, type WpblBattingCounts, type WpblPitchingCounts,
 } from '../stats'
 import { woba, wobaContext, wrcPlus, type WobaWeights } from './linearWeights'
+import type { InternationalEvent } from '../../intl/wbsc/international'
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
@@ -62,6 +69,35 @@ export function addEvents<K extends string>(keys: readonly K[], a: Events<K> | n
   const out = { n: a.n + b.n } as Events<K>
   for (const k of keys) (out as Record<K, number>)[k] = a[k] + b[k]
   return out
+}
+
+/** Every count in a line times `f`: a line counted at a fraction of its weight. */
+export function scaleEvents<K extends string>(keys: readonly K[], e: Events<K>, f: number): Events<K> {
+  const out = { n: e.n * f } as Events<K>
+  for (const k of keys) (out as Record<K, number>)[k] = e[k] * f
+  return out
+}
+
+/**
+ * Each year between a World Cup and the season projected from counts the line this much less:
+ * Marcel's 5/4/3, about 0.8 a year. Borrowed, not measured: 18 players with both lines cannot
+ * measure a decay. Without it a 2016 World Cup counted as much as 2024's, and Mia Valcke's ten-year-old
+ * line was most of her projection.
+ */
+export const WC_YEAR_DECAY = 0.8
+
+/** A player's World Cup events as one line per role, each event discounted by its age. */
+export function worldCupEvents(
+  events: readonly InternationalEvent[], season: number,
+): { bat: Events<BatKey> | null; pit: Events<PitKey> | null } {
+  let bat: Events<BatKey> | null = null
+  let pit: Events<PitKey> | null = null
+  for (const e of events) {
+    const f = WC_YEAR_DECAY ** Math.max(0, season - e.year)
+    if (e.batting) bat = addEvents(BAT_KEYS, bat, scaleEvents(BAT_KEYS, batEvents({ ...e.batting, sf: e.batting.sf ?? 0, sh: e.batting.sh ?? 0 }), f))
+    if (e.pitching) pit = addEvents(PIT_KEYS, pit, scaleEvents(PIT_KEYS, pitEvents(e.pitching), f))
+  }
+  return { bat: bat && bat.n > 0 ? bat : null, pit: pit && pit.n > 0 ? pit : null }
 }
 
 // ─── Regression ───────────────────────────────────────────────────────────────
@@ -101,6 +137,35 @@ export function regressionPoints<K extends string>(keys: readonly K[], players: 
   return { lg, point, players: used.length }
 }
 
+// ─── Replacement ──────────────────────────────────────────────────────────────
+
+/**
+ * A player with no WPBL or World Cup line is regressed toward the players the league drafted after this round in
+ * the season projected from, not toward the league average. The league average is the 2026 regulars,
+ * and a team re-signs about ten of them; the players a 2027 draft adds come from the pool behind
+ * those. 2026's first two rounds were 39 picks, about the 40 a team may keep, and the picks after them
+ * hit for a wRC+ near 70 and pitched to a FIP near 7, against 100 and the league's. Centered on the
+ * league, every unproven pick read as an average regular and a team's depth was priced as starters.
+ * Measured from the draft rather than from who was let go: a team's choice of whom to keep saw the
+ * season, so the released players carry its bad luck and would center too low.
+ * Not for a World Cup player: the 29 hitters and 17 pitchers of 2026 with a World Cup line, projected
+ * from it alone, played to the league's center (bias near 0). This center put them about 5 times
+ * on base in 100 trips too low and raised the error for both roles. A national team is the
+ * league's core, not its depth.
+ */
+export const REPLACEMENT_AFTER_ROUND = 2
+/** Below this many pooled trips the center is the league's: too few to say where the pool sits. */
+export const REPLACEMENT_MIN_N = 200
+
+/** The pooled rate of each outcome over `lines`, or null when they hold too few trips. */
+export function replacementRates<K extends string>(keys: readonly K[], lines: readonly Events<K>[]): Record<K, number> | null {
+  const n = lines.reduce((s, e) => s + e.n, 0)
+  if (n < REPLACEMENT_MIN_N) return null
+  const out = {} as Record<K, number>
+  for (const k of keys) out[k] = lines.reduce((s, e) => s + e[k], 0) / n
+  return out
+}
+
 // ─── World Cup translation ────────────────────────────────────────────────────
 
 /** A player counts toward the translation with at least this much of each. */
@@ -109,9 +174,35 @@ export const TRANSLATE_MIN_WC = 15
 /** A ratio outside this says the sample is broken, not that the settings differ that much. */
 const FACTOR_RANGE: [number, number] = [0.25, 4]
 
+/**
+ * How far two leagues' rates plausibly sit apart, as a standard deviation of the log of their ratio:
+ * 0.5 lets a rate run about 65% higher or 40% lower before the evidence has to argue for more. A
+ * measured ratio is pulled toward 1 by its own noise against this (`shrinkFactor`), so a ratio
+ * read off a handful of events stays near 1 and one read off hundreds stands as measured.
+ *
+ * WHY: the 2026 home-run ratio read 2.25 off 18 players with few home runs between them, and
+ * applied to Olivia Pichardo's 3 home runs in 29 World Cup PA it projected a .869 slugging hitter
+ * from three swings. The ratio may well be real (the WPBL's parks and pitching are not the World
+ * Cup's); a sample that small cannot say how big.
+ */
+export const TRANSLATE_SPREAD = 0.5
+
+/** A measured ratio, pulled toward 1 on the log scale by its Poisson noise: each side's count of
+ *  the event contributes 1 / count to the variance of the log ratio. */
+export function shrinkFactor(raw: number, wpblCount: number, wcCount: number): number {
+  if (!(raw > 0) || wpblCount <= 0 || wcCount <= 0) return 1
+  const noise = 1 / wpblCount + 1 / wcCount
+  const prior = TRANSLATE_SPREAD ** 2
+  return Math.exp(Math.log(raw) * prior / (prior + noise))
+}
+
 export interface Translation<K extends string> {
-  /** Multiply a World Cup rate by this to read it in WPBL terms. 1 where nothing could be measured. */
+  /** Multiply a World Cup rate by this to read it in WPBL terms. 1 where nothing could be measured.
+   *  The measured ratio after `shrinkFactor`. */
   factor: Record<K, number>
+  /** The ratio as measured, before the pull toward 1, and the events behind it on each side. */
+  raw: Record<K, number>
+  counts: Record<K, { wpbl: number; wc: number }>
   /** Correlation between the two settings' rates, null with too few players: the evidence for `wcWeight`. */
   r: Record<K, number | null>
   players: number
@@ -134,16 +225,130 @@ function corr(xs: number[], ys: number[]): number | null {
 export function worldCupTranslation<K extends string>(keys: readonly K[], pairs: TranslationPair<K>[]): Translation<K> {
   const used = pairs.filter(p => p.wpbl.n >= TRANSLATE_MIN_WPBL && p.wc.n >= TRANSLATE_MIN_WC)
   const factor = {} as Record<K, number>
+  const raw = {} as Record<K, number>
+  const counts = {} as Record<K, { wpbl: number; wc: number }>
   const r = {} as Record<K, number | null>
   const wN = used.reduce((s, p) => s + p.wpbl.n, 0)
   const cN = used.reduce((s, p) => s + p.wc.n, 0)
   for (const k of keys) {
-    const w = wN > 0 ? used.reduce((s, p) => s + p.wpbl[k], 0) / wN : 0
-    const c = cN > 0 ? used.reduce((s, p) => s + p.wc[k], 0) / cN : 0
-    factor[k] = w > 0 && c > 0 ? Math.min(FACTOR_RANGE[1], Math.max(FACTOR_RANGE[0], w / c)) : 1
+    const wX = used.reduce((s, p) => s + p.wpbl[k], 0)
+    const cX = used.reduce((s, p) => s + p.wc[k], 0)
+    const w = wN > 0 ? wX / wN : 0
+    const c = cN > 0 ? cX / cN : 0
+    raw[k] = w > 0 && c > 0 ? Math.min(FACTOR_RANGE[1], Math.max(FACTOR_RANGE[0], w / c)) : 1
+    factor[k] = shrinkFactor(raw[k], wX, cX)
+    counts[k] = { wpbl: wX, wc: cX }
     r[k] = corr(used.map(p => p.wc[k] / p.wc.n), used.map(p => p.wpbl[k] / p.wpbl.n))
   }
-  return { factor, r, players: used.length }
+  return { factor, raw, counts, r, players: used.length }
+}
+
+// ─── TrackMan ─────────────────────────────────────────────────────────────────
+
+/** One stored tracked figure (`wpbl_tracked_seasons`): its value and its own sample. */
+export interface TrackedFigure { value: number; n: number }
+
+/** A figure's own sample under this says nothing about the player, so the line stands alone. */
+export const TRACKED_MIN_N = 10
+/** Fewer players than this with both a line and the figure, and there is no fit to trust. */
+const TRACKED_MIN_PLAYERS = 8
+
+/** A rate read from a tracked figure: a straight line fit across the season's players. */
+export interface TrackedLine<K extends string = string> {
+  key: K
+  figure: string
+  intercept: number
+  slope: number
+  players: number
+}
+
+/** For each rate, the TrackMan rate and how much of the player's own line it replaces. */
+export type TrackedBlend<K extends string> = Partial<Record<K, { rate: number; weight: number }>>
+
+/**
+ * Each rate's line on one figure, by least squares across the players who have both, weighted by
+ * trips since a rate over more trips is a firmer point. The figure's own noise pulls the slope
+ * toward flat, which is what a prediction from a noisy figure should do.
+ */
+export function trackedFit<K extends string>(
+  k: K, figure: string, players: [string, Events<K>][],
+  figures: ReadonlyMap<string, ReadonlyMap<string, TrackedFigure>>, model: RateModel<K>,
+): TrackedLine<K> | null {
+  const pts: { x: number; y: number; w: number }[] = []
+  for (const [id, e] of players) {
+    const f = figures.get(id)?.get(figure)
+    if (!f || f.n < TRACKED_MIN_N || e.n < MEASURE_MIN_N || !Number.isFinite(f.value)) continue
+    pts.push({ x: f.value, y: e[k] / e.n, w: e.n })
+  }
+  if (pts.length < TRACKED_MIN_PLAYERS) return null
+  const W = pts.reduce((s, p) => s + p.w, 0)
+  const mx = pts.reduce((s, p) => s + p.w * p.x, 0) / W
+  const my = pts.reduce((s, p) => s + p.w * p.y, 0) / W
+  const sxx = pts.reduce((s, p) => s + p.w * (p.x - mx) ** 2, 0)
+  const sxy = pts.reduce((s, p) => s + p.w * (p.x - mx) * (p.y - my), 0)
+  if (!(sxx > 0)) return null
+  const slope = sxy / sxx
+  // Centered on the league's rate, so a player at the figure's average reads as the league.
+  return { key: k, figure, slope, intercept: model.lg[k] - slope * mx, players: pts.length }
+}
+
+/** The rate a player's figure reads as, or null where the figure's sample is too thin to say. */
+export function trackedRate(line: TrackedLine, figure: TrackedFigure | null): number | null {
+  if (!figure || figure.n < TRACKED_MIN_N || !Number.isFinite(figure.value)) return null
+  return Math.min(0.95, Math.max(0.001, line.intercept + line.slope * figure.value))
+}
+
+/** Which stored figure (`TRACKED_STATS` key) reads a rate, and how much of the line it replaces. */
+export interface TrackedEvidence { figure: string; weight: number }
+
+/**
+ * The rates the radar earned a say in, from `npm run projection-check` on 2026 (Dec 20, 2026): 60
+ * random splits of the regular season, each half projecting the other, scored against the best the
+ * box-score line could do alone at any regression. Two cleared it by a wide margin:
+ *   - a hitter's K% from Whiff%, 0.75 of the line: 1.0 off an error of 78 (per 1000 trips), t 4.6.
+ *     Z-Contact% did as well; Whiff% counts every swing, so it has the larger sample.
+ *   - a pitcher's BB% from Chase%, 0.75: 1.7 off 66.7, t 6.1. A season's walks are few and noisy, and how
+ *     often batters chase is counted on every pitch out of the zone, so it settles sooner.
+ * Left out, each within noise of the line alone: a hitter's walks from Chase%, singles from xBA,
+ * home runs from Barrel% or xSLG (the box score's home runs already predict best); a pitcher's K%
+ * from the stuff grade (0.4 better, t 2.1) and hits from xBA against. Extra-base hits from
+ * Hard-hit% measured 0.3 better (t 4.1), too small to be worth a second figure. Rerun the check
+ * with 2027's radar, which can test a season against the next rather than halves of one.
+ */
+export const TRACKED_EVIDENCE: {
+  bat: Partial<Record<BatKey, TrackedEvidence>>
+  pit: Partial<Record<PitKey, TrackedEvidence>>
+} = {
+  bat: { k: { figure: 'whiff', weight: 0.75 } },
+  pit: { bb: { figure: 'chase', weight: 0.75 } },
+}
+
+/** Each rate's line for the evidence in force, fit on the season's own players. */
+export function trackedLines<K extends string>(
+  evidence: Partial<Record<K, TrackedEvidence>>, players: [string, Events<K>][],
+  figures: ReadonlyMap<string, ReadonlyMap<string, TrackedFigure>>, model: RateModel<K>,
+): TrackedLine<K>[] {
+  return (Object.keys(evidence) as K[]).flatMap(k => {
+    const line = trackedFit(k, evidence[k]!.figure, players, figures, model)
+    return line ? [line] : []
+  })
+}
+
+/** One player's blend: each fitted rate their figures can read, at its weight. Null with none. */
+export function trackedBlend<K extends string>(
+  lines: readonly TrackedLine<K>[], evidence: Partial<Record<K, TrackedEvidence>>,
+  figures: ReadonlyMap<string, TrackedFigure> | undefined,
+): TrackedBlend<K> | null {
+  const out: TrackedBlend<K> = {}
+  let any = false
+  for (const line of lines) {
+    const rate = trackedRate(line, figures?.get(line.figure) ?? null)
+    const w = evidence[line.key]?.weight ?? 0
+    if (rate == null || w <= 0) continue
+    out[line.key] = { rate, weight: w }
+    any = true
+  }
+  return any ? out : null
 }
 
 // ─── Posterior ────────────────────────────────────────────────────────────────
@@ -158,20 +363,28 @@ export interface Posterior<K extends string> {
   wcEff: number
 }
 
-/** The regressed rates, from the player's own line, the World Cup at `wcWeight`, and the league. */
+/** The regressed rates, from the player's own line (with the radar's reading of it blended in where
+ *  `tracked` gives one), the World Cup at `wcWeight`, and the center: the league, or `center` where
+ *  the caller gives one (`replacementRates`, for a player with no WPBL or World Cup line). */
 export function posterior<K extends string>(
   keys: readonly K[], model: RateModel<K>, own: Events<K> | null,
   wc: { events: Events<K>; translation: Translation<K>; weight: number } | null,
+  tracked: TrackedBlend<K> | null = null,
+  center: Record<K, number> | null = null,
 ): Posterior<K> {
+  const c = center ?? model.lg
   const a = {} as Record<K, number>
   const b = {} as Record<K, number>
   const ownN = own?.n ?? 0
   const wcN = wc && wc.weight > 0 ? wc.events.n * wc.weight : 0
   for (const k of keys) {
-    const ownX = own?.[k] ?? 0
+    const t = tracked?.[k]
+    // The blend replaces part of the line rather than adding to it: the radar watched the same
+    // trips, so counting both would claim twice the evidence and narrow every range.
+    const ownX = (own?.[k] ?? 0) * (1 - (t?.weight ?? 0)) + (t ? ownN * t.rate * t.weight : 0)
     const wcX = wc && wcN > 0 ? Math.min(wc.events[k] * wc.translation.factor[k], wc.events.n) * wc.weight : 0
     const prior = model.point[k]
-    a[k] = ownX + wcX + prior * model.lg[k]
+    a[k] = ownX + wcX + prior * c[k]
     b[k] = ownN + wcN + prior - a[k]
   }
   return { a, b, own: ownN, wc: wc?.events.n ?? 0, wcEff: wcN }
@@ -390,6 +603,76 @@ export function projectPitcher(
     fipRange: range(fips),
     ownShare: evidence / (evidence + pt),
   }
+}
+
+// ─── Team strength ────────────────────────────────────────────────────────────
+//
+// A TEAM IS ITS PLAYERS WEIGHTED BY HOW MUCH THEY PLAY, AND AN EMPTY SPOT PLAYS AT REPLACEMENT.
+// Summing every projection flat would count a twentieth man like the cleanup hitter, and leaving
+// out the spots nobody has signed yet would make a half-built team look like its best half. So each
+// team's players go best first onto the ranks of a playing-time curve measured from the season
+// projected from (rank 1 is each team's most-used player, rank 2 the next), and a rank no player
+// fills is played at the replacement center. Best first is an assumption: a manager plays the better
+// player, mostly, and a projection is the best guess at which one that is.
+
+/** Each depth-chart rank's mean share of its team's trips, from each team's players' trips. */
+export function playingTimeCurve(teams: readonly (readonly number[])[]): number[] {
+  const used = teams.filter(t => t.reduce((s, x) => s + x, 0) > 0)
+  const out: number[] = Array.from({ length: Math.max(0, ...used.map(t => t.length)) }, () => 0)
+  for (const t of used) {
+    const total = t.reduce((s, x) => s + x, 0)
+    const ranked = [...t].sort((a, b) => b - a)
+    for (let i = 0; i < ranked.length; i++) out[i] += ranked[i] / total / used.length
+  }
+  return out
+}
+
+export interface DepthSlot { id: string | null; value: number; share: number }
+export interface DepthChart {
+  slots: DepthSlot[]
+  /** Runs above average per team trip: each slot's value times its share. */
+  value: number
+  /** Ranks played at replacement. */
+  open: number
+}
+
+/** A team's players, best first, on the curve's ranks; ranks left over go to replacement. `value` is
+ *  runs above average per trip. Players past the curve's end play no share. */
+export function depthChart(
+  players: readonly { id: string; value: number }[], curve: readonly number[], replacement: number,
+): DepthChart {
+  const open = Math.max(0, curve.length - players.length)
+  const all = [...players, ...Array.from({ length: open }, () => ({ id: null, value: replacement }))]
+    .sort((a, b) => b.value - a.value)
+  const slots = all.map((p, i) => ({ id: p.id, value: p.value, share: curve[i] ?? 0 }))
+  return { slots, value: slots.reduce((s, x) => s + x.share * x.value, 0), open }
+}
+
+/** A hitter's projected runs above average per plate appearance, the wRAA rate. */
+export function hitterRuns(post: Posterior<BatKey>, league: BatLeague): number | null {
+  const ctx = wobaContext(battingFromCounts(league.counts), league.weights)
+  const e = { n: 1000 } as Events<BatKey>
+  for (const k of BAT_KEYS) e[k] = 1000 * mean(post, k)
+  const w = woba(battingFromCounts(batCounts(e, batShape(league.counts))), league.weights, ctx)
+  return w == null || !ctx ? null : (w - ctx.lgWoba) / ctx.scale
+}
+
+/** A pitcher's projected runs saved per batter faced: the wOBA it allows, read as a hitter's line
+ *  with its non-HR hits split into singles and extra bases at the league's share. Hitting's scale,
+ *  so a run saved and a run scored weigh the same on a team. */
+export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number | null {
+  const lg = league.counts
+  const xbh = lg.doubles + lg.triples
+  const singles = lg.h - xbh - lg.hr
+  const s1Share = singles + xbh > 0 ? singles / (singles + xbh) : 0.8
+  const h = 1000 * mean(post, 'h')
+  const e: Events<BatKey> = {
+    n: 1000, k: 1000 * mean(post, 'k'), bb: 1000 * mean(post, 'bb'), hr: 1000 * mean(post, 'hr'),
+    s1: h * s1Share, xbh: h * (1 - s1Share),
+  }
+  const ctx = wobaContext(battingFromCounts(lg), league.weights)
+  const w = woba(battingFromCounts(batCounts(e, batShape(lg))), league.weights, ctx)
+  return w == null || !ctx ? null : (ctx.lgWoba - w) / ctx.scale
 }
 
 // ─── Returning production ─────────────────────────────────────────────────────
