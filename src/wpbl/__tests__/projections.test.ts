@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, batCounts, batEvents, batShape, mean, posterior, projectHitter,
-  projectPitcher, regressionPoints, returningProduction, rng, worldCupTranslation, type BatKey, type Events,
+  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, TRACKED_MIN_N, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, WC_YEAR_DECAY, worldCupEvents, worldCupTranslation,
+  type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
+import type { InternationalEvent } from '../../intl/wbsc/international'
 import { battingFromCounts, type WpblBattingCounts, type WpblPitchingCounts } from '../stats'
 
 const LEAGUE_BAT: WpblBattingCounts = {
@@ -47,7 +49,12 @@ describe('posterior', () => {
   })
 
   it('counts a translated World Cup at its weight, and not at all at zero', () => {
-    const t = { factor: { k: 2, bb: 1, s1: 1, xbh: 1, hr: 1 }, r: { k: null, bb: null, s1: null, xbh: null, hr: null }, players: 0 }
+    const ones = { k: 1, bb: 1, s1: 1, xbh: 1, hr: 1 }
+    const none = { wpbl: 0, wc: 0 }
+    const t = {
+      factor: { ...ones, k: 2 }, raw: { ...ones, k: 2 }, counts: { k: none, bb: none, s1: none, xbh: none, hr: none },
+      r: { k: null, bb: null, s1: null, xbh: null, hr: null }, players: 0,
+    }
     const wc = hitter(50, { k: 0.1 })
     expect(mean(posterior(BAT_KEYS, model, null, { events: wc, translation: t, weight: 0 }), 'k')).toBeCloseTo(0.12)
     // 50 PA at half is 25 PA of a 0.2 K rate (0.1 doubled), against 50 of the league's 0.12.
@@ -55,13 +62,62 @@ describe('posterior', () => {
   })
 })
 
+describe('TrackMan', () => {
+  // K% = 0.05 + 0.5 x Whiff%, exactly, for twelve hitters.
+  const players: [string, Events<BatKey>][] = Array.from({ length: 12 }, (_, i) => [`p${i}`, hitter(100, { k: 0.05 + 0.5 * (0.1 + i * 0.02) })])
+  const figs = new Map(players.map(([id], i) => [id, new Map<string, TrackedFigure>([['whiff', { value: 0.1 + i * 0.02, n: 50 }]])]))
+  const model = regressionPoints(BAT_KEYS, players.map(([, e]) => e))
+
+  it('fits the line across the players, centered on the league', () => {
+    const line = trackedFit('k', 'whiff', players, figs, model)!
+    expect(line.slope).toBeCloseTo(0.5, 6)
+    expect(line.players).toBe(12)
+    expect(trackedRate(line, { value: 0.3, n: 50 })).toBeCloseTo(0.2, 6)
+  })
+
+  it('reads nothing from a thin figure, and fits nothing from too few players', () => {
+    const line = trackedFit('k', 'whiff', players, figs, model)!
+    expect(trackedRate(line, { value: 0.3, n: TRACKED_MIN_N - 1 })).toBeNull()
+    expect(trackedFit('k', 'whiff', players.slice(0, 5), figs, model)).toBeNull()
+    expect(trackedBlend([line], { k: { figure: 'whiff', weight: 0.75 } }, undefined)).toBeNull()
+  })
+
+  it('replaces part of the line rather than adding to it', () => {
+    const own = hitter(100, { k: 0.1 })
+    const plain = posterior(BAT_KEYS, model, own, null)
+    const blended = posterior(BAT_KEYS, model, own, null, { k: { rate: 0.3, weight: 0.5 } })
+    // Same evidence, so the same width; the rate moves halfway toward the radar's on the line's share.
+    expect(blended.a.k + blended.b.k).toBeCloseTo(plain.a.k + plain.b.k, 9)
+    expect(blended.a.k - plain.a.k).toBeCloseTo(100 * 0.5 * (0.3 - 0.1), 9)
+    expect(blended.a.bb).toBe(plain.a.bb)
+  })
+})
+
 describe('worldCupTranslation', () => {
-  it('is the ratio between the two settings for the same players', () => {
-    const pairs = Array.from({ length: 6 }, (_, i) => ({ wpbl: hitter(60, { hr: 0.03 + i * 0.005 }), wc: hitter(40, { hr: 0.015 + i * 0.0025 }) }))
+  it('is the ratio between the two settings for the same players, nearly as measured on a big sample', () => {
+    const pairs = Array.from({ length: 6 }, (_, i) => ({ wpbl: hitter(6000, { hr: 0.03 + i * 0.005 }), wc: hitter(4000, { hr: 0.015 + i * 0.0025 }) }))
     const t = worldCupTranslation(BAT_KEYS, pairs)
-    expect(t.factor.hr).toBeCloseTo(2)
+    expect(t.raw.hr).toBeCloseTo(2)
+    expect(t.factor.hr).toBeCloseTo(2, 1)
     expect(t.r.hr).toBeCloseTo(1)
     expect(t.players).toBe(6)
+  })
+
+  it('pulls a ratio read off a few events toward 1', () => {
+    // 15 home runs against 5: the measured 2 keeps under half its log.
+    expect(shrinkFactor(2, 15, 5)).toBeGreaterThan(1)
+    expect(shrinkFactor(2, 15, 5)).toBeLessThan(Math.SQRT2)
+    expect(shrinkFactor(2, 1500, 500)).toBeCloseTo(2, 1)
+    expect(shrinkFactor(0.5, 15, 5)).toBeCloseTo(1 / shrinkFactor(2, 15, 5))
+    expect(shrinkFactor(2, 0, 5)).toBe(1)
+  })
+
+  it('counts an older World Cup for less', () => {
+    const line = { g: 5, pa: 20, ab: 18, r: 0, h: 6, doubles: 1, triples: 0, hr: 1, rbi: 0, bb: 2, ibb: 0, so: 3, sb: 0, cs: 0, hbp: 0, sf: 0, sh: 0, gdp: 0, tb: 10 }
+    const ev = (year: number) => ({ year, batting: line, pitching: null }) as unknown as InternationalEvent
+    expect(worldCupEvents([ev(2026)], 2026).bat!.n).toBe(20)
+    expect(worldCupEvents([ev(2024)], 2026).bat!.n).toBeCloseTo(20 * WC_YEAR_DECAY ** 2)
+    expect(worldCupEvents([ev(2024)], 2026).bat!.hr).toBeCloseTo(WC_YEAR_DECAY ** 2)
   })
 
   it('reads 1 and no correlation with too little to go on', () => {

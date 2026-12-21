@@ -296,6 +296,12 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
     - **the schedule and team count**: the season simulator on the real schedule (expansion
       teams included), then "sim this matchup".
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.
+    **TrackMan** (Dec 20, 2026): a hitter's K% reads partly from Whiff% and a pitcher's BB% from Chase%
+    (`TRACKED_EVIDENCE`), the two the radar predicted better than the line alone in `npm run projection-check`.
+    Rerun the check with 2027's radar, season against season rather than halves of one.
+    **Draft pool** (Dec 20, 2026): declared players project from their World Cup lines alone (the
+    tab's "Draft pool" chip). A World Cup line counts 0.8 times as much for each year back, and a
+    translation ratio is pulled toward 1 by how few events it rests on (`shrinkFactor`).
 
 ## Later, when there is room
 
