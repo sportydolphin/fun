@@ -80,25 +80,50 @@ export function scaleEvents<K extends string>(keys: readonly K[], e: Events<K>, 
 }
 
 /**
- * Each year between a World Cup and the season projected from counts the line this much less:
- * Marcel's 5/4/3, about 0.8 a year. Borrowed, not measured: 18 players with both lines cannot
- * measure a decay. Without it a 2016 World Cup counted as much as 2024's, and Mia Valcke's ten-year-old
- * line was most of her projection.
+ * Each year between a line and the newest season counts it this much less: Marcel's 5/4/3, about
+ * 0.8 a year. Borrowed, not measured: 18 players with both lines cannot measure a decay, and one
+ * WPBL season cannot measure year to year at all. Without it a 2016 World Cup counted as much as
+ * 2024's, and Mia Valcke's ten-year-old line was most of her projection. The same decay ages the
+ * last WPBL season once the next one starts (`blendSeasons`).
  */
-export const WC_YEAR_DECAY = 0.8
+export const YEAR_DECAY = 0.8
 
-/** A player's World Cup events as one line per role, each event discounted by its age. */
+/** A player's World Cup events as one line per role, each event discounted by its age. `season` may
+ *  carry a fraction: the share of the next season played (`seasonProgress`). */
 export function worldCupEvents(
   events: readonly InternationalEvent[], season: number,
 ): { bat: Events<BatKey> | null; pit: Events<PitKey> | null } {
   let bat: Events<BatKey> | null = null
   let pit: Events<PitKey> | null = null
   for (const e of events) {
-    const f = WC_YEAR_DECAY ** Math.max(0, season - e.year)
+    const f = YEAR_DECAY ** Math.max(0, season - e.year)
     if (e.batting) bat = addEvents(BAT_KEYS, bat, scaleEvents(BAT_KEYS, batEvents({ ...e.batting, sf: e.batting.sf ?? 0, sh: e.batting.sh ?? 0 }), f))
     if (e.pitching) pit = addEvents(PIT_KEYS, pit, scaleEvents(PIT_KEYS, pitEvents(e.pitching), f))
   }
   return { bat: bat && bat.n > 0 ? bat : null, pit: pit && pit.n > 0 ? pit : null }
+}
+
+// ─── In-season ────────────────────────────────────────────────────────────────
+//
+// ONCE THE SEASON STARTS, ITS LINE JOINS THE LAST ONE, WHICH AGES AS THE GAMES ARE PLAYED. The new
+// season's line counts in full: it is the player as they are now. The last season's counts
+// YEAR_DECAY ** progress, where progress is the share of the new season's games played, so the
+// projection on the first day is the preseason one and by the last day the old line counts as a
+// year old. Aging it all at once on opening day would drop every regular's evidence by a fifth for
+// the sake of a handful of trips. The regression points, the World Cup translation and the
+// replacement center stay measured on the last full season: a few weeks of a new one is too thin to
+// measure a talent spread from, and it is the same league.
+
+/** The share of a season's regular-season games played: `played` of `scheduled`, 0 before any. */
+export function seasonProgress(played: number, scheduled: number): number {
+  return scheduled > 0 ? Math.min(1, Math.max(0, played / scheduled)) : 0
+}
+
+/** The season being played added to the last one at its age: `YEAR_DECAY ** yearsBack`. */
+export function blendSeasons<K extends string>(
+  keys: readonly K[], now: Events<K> | null, before: Events<K> | null, yearsBack: number,
+): Events<K> | null {
+  return addEvents(keys, now, before ? scaleEvents(keys, before, YEAR_DECAY ** Math.max(0, yearsBack)) : null)
 }
 
 // ─── Regression ───────────────────────────────────────────────────────────────
@@ -335,6 +360,19 @@ export function trackedLines<K extends string>(
   })
 }
 
+/** A line with the radar's reading of it blended in: each rate's count moved `weight` of the way to
+ *  the rate the figure reads, over the same trips. Blended, not added: the radar watched those
+ *  trips, so counting both would claim twice the evidence and narrow every range. */
+export function applyTracked<K extends string>(keys: readonly K[], e: Events<K>, blend: TrackedBlend<K> | null): Events<K> {
+  if (!blend) return e
+  const out = { n: e.n } as Events<K>
+  for (const k of keys) {
+    const t = blend[k]
+    ;(out as Record<K, number>)[k] = t ? e[k] * (1 - t.weight) + e.n * t.rate * t.weight : e[k]
+  }
+  return out
+}
+
 /** One player's blend: each fitted rate their figures can read, at its weight. Null with none. */
 export function trackedBlend<K extends string>(
   lines: readonly TrackedLine<K>[], evidence: Partial<Record<K, TrackedEvidence>>,
@@ -378,11 +416,9 @@ export function posterior<K extends string>(
   const b = {} as Record<K, number>
   const ownN = own?.n ?? 0
   const wcN = wc && wc.weight > 0 ? wc.events.n * wc.weight : 0
+  const line = own ? applyTracked(keys, own, tracked) : null
   for (const k of keys) {
-    const t = tracked?.[k]
-    // The blend replaces part of the line rather than adding to it: the radar watched the same
-    // trips, so counting both would claim twice the evidence and narrow every range.
-    const ownX = (own?.[k] ?? 0) * (1 - (t?.weight ?? 0)) + (t ? ownN * t.rate * t.weight : 0)
+    const ownX = line?.[k] ?? 0
     const wcX = wc && wcN > 0 ? Math.min(wc.events[k] * wc.translation.factor[k], wc.events.n) * wc.weight : 0
     const prior = model.point[k]
     a[k] = ownX + wcX + prior * c[k]
@@ -686,8 +722,11 @@ export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number 
 // tie is common in 15 games, and a coin is the honest stand-in before any game has been played.
 
 export interface SeasonFormat {
-  /** Regular-season games each pair of teams plays. */
+  /** Regular-season games each pair of teams plays, while there is no schedule to play instead. */
   gamesPerPair: number
+  /** Once the season has a schedule: each team's wins so far, and the games left by team index.
+   *  Played games stay as they ended; only the rest are simulated. */
+  schedule?: { wins: readonly number[]; remaining: readonly (readonly [number, number])[] }
   /** The semifinal pairings by seed, 1-based. */
   pairs: readonly (readonly [number, number])[]
   /** Wins to take a semifinal, and the final. */
@@ -714,11 +753,15 @@ export function seasonOdds(ratings: readonly number[], format: SeasonFormat, sim
   const first = ratings.map(() => 0), final = ratings.map(() => 0), title = ratings.map(() => 0)
   const series = (a: number, b: number, need: number) => (r() < seriesWinProb(need, need, game(a, b)) ? a : b)
   for (let s = 0; s < sims; s++) {
-    const wins = ratings.map(() => 0)
-    for (let a = 0; a < n; a++) {
-      for (let b = a + 1; b < n; b++) {
-        const p = game(a, b)
-        for (let g = 0; g < format.gamesPerPair; g++) wins[r() < p ? a : b]++
+    const wins = ratings.map((_, i) => format.schedule?.wins[i] ?? 0)
+    if (format.schedule) {
+      for (const [a, b] of format.schedule.remaining) wins[r() < game(a, b) ? a : b]++
+    } else {
+      for (let a = 0; a < n; a++) {
+        for (let b = a + 1; b < n; b++) {
+          const p = game(a, b)
+          for (let g = 0; g < format.gamesPerPair; g++) wins[r() < p ? a : b]++
+        }
       }
     }
     const tiebreak = ratings.map(() => r())

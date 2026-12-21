@@ -300,7 +300,11 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
       bracket; built Dec 21, 2026 as the "Projected standings" card, `seasonOdds`, in the 2026
       format until the league publishes 2027's), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion
-      teams included), then "sim this matchup".
+      teams included), then "sim this matchup". Built ahead, Dec 21, 2026: once the 2027 schedule
+      is in `wpbl_games`, the "Projected standings" card keeps its finals and simulates the rest;
+    - **in season** (built Dec 21, 2026, dormant until the first 2027 game): a player's line is 2027
+      in full plus 2026 aging toward 0.8 as the season is played (`blendSeasons`, `seasonProgress`),
+      each season's radar blended into its own line. Check it after the first week of games.
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.
     **TrackMan** (Dec 20, 2026): a hitter's K% reads partly from Whiff% and a pitcher's BB% from Chase%
     (`TRACKED_EVIDENCE`), the two the radar predicted better than the line alone in `npm run projection-check`.

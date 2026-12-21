@@ -6,7 +6,8 @@ import { NameText } from '../ui/NameText'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { supabase } from '../lib/supabase'
 import { safe } from './api/core'
-import { fetchWpblAllPlayers, fetchWpblPlayerSeasons, fetchWpblTeams, fetchWpblTrackedBoard, type WpblTrackedBoardRead } from './api'
+import { fetchWpblAllPlayers, fetchWpblPlayerSeasons, fetchWpblSchedule, fetchWpblTeams, fetchWpblTrackedBoard, type WpblTrackedBoardRead } from './api'
+import { countsInStandings, seasonOf, standingsFinals } from './season'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { useEraBasis } from './EraBasisContext'
 import { battingFromCounts, fmtPct, fmtRate } from './stats'
@@ -17,15 +18,15 @@ import { SEMIFINAL_PAIRS } from './derive/seeding'
 import { winsNeeded } from './derive/series'
 import { LEAGUE_ROW, type WpblPlayerSeasonRow } from './derive/playerSeasons'
 import {
-  BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, batEvents, depthChart, hitterRuns, pitEvents,
+  BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, applyTracked, batEvents, blendSeasons, depthChart, hitterRuns, pitEvents,
   pitcherRuns, playingTimeCurve, posterior, seasonOdds, projectHitter, projectPitcher, regressionPoints, replacementRates,
-  returningProduction, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
-  type BatKey, type BatProjection, type PitKey, type PitProjection, type RateModel, type TrackedFigure,
+  returningProduction, seasonProgress, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
+  type BatKey, type BatProjection, type Events, type PitKey, type PitProjection, type RateModel, type TrackedBlend, type TrackedFigure,
   type TrackedLine, type Translation,
 } from './derive/projections'
 import { TRACKED_STATS } from './derive/trackedSeasonRow'
 import type { InternationalEvent } from '../intl/wbsc/international'
-import type { WpblPlayer, WpblTeam } from './types'
+import type { WpblGame, WpblPlayer, WpblTeam } from './types'
 
 // /admin → Projections: the 2027 projections while they are built, owner-only because a team is
 // still mostly unsigned (6 to 9 of 20 when this opened, Nov 20, 2026), and a projected roster that
@@ -54,6 +55,8 @@ export default function AdminProjections() {
   const [wc, setWc] = useState<WcRow[]>([])
   const [weight, setWeight] = useState(0.5)
   const [tracked, setTracked] = useState<WpblTrackedBoardRead | null>(null)
+  // The season the rosters are for, once it is played: its lines, its radar and its schedule.
+  const [now, setNow] = useState<{ rows: WpblPlayerSeasonRow[]; tracked: WpblTrackedBoardRead | null; games: WpblGame[] }>({ rows: [], tracked: null, games: [] })
   const [useTracked, setUseTracked] = useState(true)
   const [show, setShow] = useState<Show>('rostered')
   const moves = useWpblRosterMoves()
@@ -66,12 +69,20 @@ export default function AdminProjections() {
       fetchWpblAllPlayers(),
       fetchWpblTeams(),
       fetchWpblTrackedBoard(FROM, 'regular'),
+      fetchWpblPlayerSeasons(ROSTER_SEASON),
+      fetchWpblTrackedBoard(ROSTER_SEASON, 'regular'),
+      fetchWpblSchedule(),
       // One row per player with a World Cup, a few dozen: no paging needed, ordered all the same.
       safe<WcRow[]>('world cup lines', () =>
         supabase.from('wbsc_world_cup_lines').select('wpbl_player_id,events').order('wpbl_player_id'), []),
-    ]).then(([r, p, t, tr, w]) => {
+    ]).then(([r, p, t, tr, nr, ntr, g, w]) => {
       if (!alive) return
       setRows(r); setPlayers(p); setTeams(t); setTracked(tr); setWc(w)
+      setNow({
+        rows: nr.rows.filter(x => x.scope === 'regular' && x.player_id !== LEAGUE_ROW),
+        tracked: ntr,
+        games: g.filter(x => seasonOf(x) === ROSTER_SEASON && countsInStandings(x)),
+      })
     })
     return () => { alive = false }
   }, [])
@@ -87,11 +98,15 @@ export default function AdminProjections() {
     if (!league?.batting || !league.pitching) return null
     const bat = new Map(own.filter(r => r.batting).map(r => [r.player_id, batEvents(r.batting!)]))
     const pit = new Map(own.filter(r => r.pitching && r.pitching.bf > 0).map(r => [r.player_id, pitEvents(r.pitching!)]))
-    const cup = new Map(wc.map(w => [w.wpbl_player_id, worldCupEvents(w.events, FROM)]))
+    const batNow = new Map(now.rows.filter(r => r.batting).map(r => [r.player_id, batEvents(r.batting!)]))
+    const pitNow = new Map(now.rows.filter(r => r.pitching && r.pitching.bf > 0).map(r => [r.player_id, pitEvents(r.pitching!)]))
+    // How far into ROSTER_SEASON: the FROM line and every World Cup age by this share of a year.
+    const progress = seasonProgress(standingsFinals(now.games).length, now.games.length)
+    const cup = new Map(wc.map(w => [w.wpbl_player_id, worldCupEvents(w.events, FROM + progress)]))
     // The draft pool's declared players: no WPBL line, so the World Cup is all there is. The
     // translation below needs both lines, so they never enter it.
     for (const p of players) {
-      if (p.pool?.world_cup && !cup.has(p.id)) cup.set(p.id, worldCupEvents(p.pool.world_cup, FROM))
+      if (p.pool?.world_cup && !cup.has(p.id)) cup.set(p.id, worldCupEvents(p.pool.world_cup, FROM + progress))
     }
     const batModel = regressionPoints(BAT_KEYS, [...bat.values()])
     const pitModel = regressionPoints(PIT_KEYS, [...pit.values()])
@@ -111,13 +126,30 @@ export default function AdminProjections() {
     const pitcherN = Math.round(pitEvents(league.pitching).n / (clubs * 4))
     // The stored tracked figures, only while current: stale ones would blend last week's radar into
     // this week's lines.
-    const figs = (role: string) => new Map((tracked?.current ? tracked.rows : []).filter(r => r.role === role)
+    const figs = (board: WpblTrackedBoardRead | null, role: string) => new Map((board?.current ? board.rows : []).filter(r => r.role === role)
       .map(r => [r.player_id, new Map<string, TrackedFigure>(r.stats.map(s => [s.key, { value: s.value, n: s.n }]))]))
-    const batFigs = figs('hitting'), pitFigs = figs('pitching')
+    const batFigs = figs(tracked, 'hitting'), pitFigs = figs(tracked, 'pitching')
+    const batFigsNow = figs(now.tracked, 'hitting'), pitFigsNow = figs(now.tracked, 'pitching')
     const batLines = trackedLines(TRACKED_EVIDENCE.bat, [...bat], batFigs, batModel)
     const pitLines = trackedLines(TRACKED_EVIDENCE.pit, [...pit], pitFigs, pitModel)
-    return { league, own, bat, pit, cup, batModel, pitModel, batRepl, pitRepl, batT, pitT, hitterN, pitcherN, batFigs, pitFigs, batLines, pitLines }
-  }, [rows, wc, tracked, players])
+    // Each player's own line in each role: ROSTER_SEASON's with FROM's at its age (`blendSeasons`).
+    // The radar is blended into each season's line by that season's figures, on FROM's fitted lines:
+    // a few weeks of the new season is too few players to fit a line on, and the figure means the same.
+    const lines = <K extends string>(keys: readonly K[], from: Map<string, Events<K>>, cur: Map<string, Events<K>>) =>
+      (id: string, blendFrom: TrackedBlend<K> | null, blendNow: TrackedBlend<K> | null) => {
+        const a = cur.get(id), b = from.get(id)
+        return blendSeasons(keys, a ? applyTracked(keys, a, blendNow) : null, b ? applyTracked(keys, b, blendFrom) : null, progress)
+      }
+    const batLine = lines(BAT_KEYS, bat, batNow), pitLine = lines(PIT_KEYS, pit, pitNow)
+    // Trips in either season, for who has a line at all and in which role.
+    const trips = (from: Map<string, { n: number }>, cur: Map<string, { n: number }>) =>
+      new Map([...new Set([...from.keys(), ...cur.keys()])].map(id => [id, { n: (from.get(id)?.n ?? 0) + (cur.get(id)?.n ?? 0) }]))
+    return {
+      league, own, bat: trips(bat, batNow), pit: trips(pit, pitNow), batFrom: bat, pitFrom: pit, batLine, pitLine, progress,
+      cup, batModel, pitModel, batRepl, pitRepl, batT, pitT, hitterN, pitcherN,
+      batFigs, pitFigs, batFigsNow, pitFigsNow, batLines, pitLines,
+    }
+  }, [rows, wc, tracked, players, now])
 
   const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   // The draft pool: the league's returning list and the players it named since, less anyone a team
@@ -137,18 +169,18 @@ export default function AdminProjections() {
     if (!model) return null
     const bat = (id: string) => {
       const c = model.cup.get(id)?.bat ?? null
-      const ownLine = model.bat.get(id) ?? null
+      const blend = (figs: typeof model.batFigs) => useTracked ? trackedBlend(model.batLines, TRACKED_EVIDENCE.bat, figs.get(id)) : null
+      const ownLine = model.batLine(id, blend(model.batFigs), blend(model.batFigsNow))
       return posterior(BAT_KEYS, model.batModel, ownLine,
-        c ? { events: c, translation: model.batT, weight } : null,
-        useTracked ? trackedBlend(model.batLines, TRACKED_EVIDENCE.bat, model.batFigs.get(id)) : null,
+        c ? { events: c, translation: model.batT, weight } : null, null,
         ownLine || c ? null : model.batRepl)
     }
     const pit = (id: string) => {
       const c = model.cup.get(id)?.pit ?? null
-      const ownLine = model.pit.get(id) ?? null
+      const blend = (figs: typeof model.pitFigs) => useTracked ? trackedBlend(model.pitLines, TRACKED_EVIDENCE.pit, figs.get(id)) : null
+      const ownLine = model.pitLine(id, blend(model.pitFigs), blend(model.pitFigsNow))
       return posterior(PIT_KEYS, model.pitModel, ownLine,
-        c ? { events: c, translation: model.pitT, weight } : null,
-        useTracked ? trackedBlend(model.pitLines, TRACKED_EVIDENCE.pit, model.pitFigs.get(id)) : null,
+        c ? { events: c, translation: model.pitT, weight } : null, null,
         ownLine || c ? null : model.pitRepl)
     }
     return { bat, pit }
@@ -188,8 +220,8 @@ export default function AdminProjections() {
     const paPerGame = batEvents(lgBat.counts).n / games
     const bfPerGame = model.league.pitching!.bf / games
     // The curve from the FROM season's rosters: each team's players' trips, ranked within the team.
-    const batCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.bat.get(id)?.n ?? 0).filter(n => n > 0)))
-    const pitCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.pit.get(id)?.n ?? 0).filter(n => n > 0)))
+    const batCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.batFrom.get(id)?.n ?? 0).filter(n => n > 0)))
+    const pitCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.pitFrom.get(id)?.n ?? 0).filter(n => n > 0)))
     const replBat = hitterRuns(posterior(BAT_KEYS, model.batModel, null, null, null, model.batRepl), lgBat) ?? 0
     const replPit = pitcherRuns(posterior(PIT_KEYS, model.pitModel, null, null, null, model.pitRepl), lgBat) ?? 0
     // A player takes a spot in a role their listed position names, or where they have a line to go
@@ -237,12 +269,29 @@ export default function AdminProjections() {
     // the games per pair are the league's games (one start a side) over its pairs.
     const n = strength.teams.length
     const gamesPerPair = Math.round(model.league.pitching!.gs / 2 / (n * (n - 1) / 2))
+    // Once ROSTER_SEASON has a schedule, its own games: the finals as they ended, the rest played out.
+    const at = new Map<string, number>(strength.teams.map((t, i) => [t.team, i]))
+    const pair = (g: WpblGame) => {
+      const h = at.get(g.home_team_id), a = at.get(g.away_team_id)
+      return h == null || a == null ? null : [h, a] as const
+    }
+    const finals = standingsFinals(now.games)
+    const done = new Set(finals.map(g => g.id))
+    const wins = strength.teams.map(() => 0), played = strength.teams.map(() => 0)
+    for (const g of finals) {
+      const p = pair(g)
+      if (!p) continue
+      wins[g.home_score! > g.away_score! ? p[0] : p[1]]++
+      played[p[0]]++; played[p[1]]++
+    }
+    const remaining = now.games.filter(g => !done.has(g.id)).flatMap(g => { const p = pair(g); return p ? [p] : [] })
+    const schedule = now.games.length ? { wins, remaining } : undefined
     const odds = seasonOdds(strength.teams.map(t => t.w), {
-      gamesPerPair, pairs: SEMIFINAL_PAIRS, semiWins: winsNeeded('semifinal'), finalWins: winsNeeded('championship'),
+      gamesPerPair, schedule, pairs: SEMIFINAL_PAIRS, semiWins: winsNeeded('semifinal'), finalWins: winsNeeded('championship'),
     })
-    const games = gamesPerPair * (n - 1)
-    return strength.teams.map((t, i) => ({ team: t.team, games, ...odds[i] })).sort((a, b) => b.wins - a.wins)
-  }, [model, strength])
+    const games = (i: number) => schedule ? played[i] + remaining.filter(([a, b]) => a === i || b === i).length : gamesPerPair * (n - 1)
+    return strength.teams.map((t, i) => ({ team: t.team, games: games(i), ...odds[i] })).sort((a, b) => b.wins - a.wins)
+  }, [model, strength, now])
 
   const board = useMemo(() => {
     if (!model || !posts || !strength) return []
@@ -255,7 +304,7 @@ export default function AdminProjections() {
       const gains = strength.teams.map(t => strength.gain(t, id))
       return {
         id, pos: positionOf(id) ?? null,
-        pa: model.bat.get(id)?.n ?? 0, bf: model.pit.get(id)?.n ?? 0, wc: model.cup.has(id),
+        pa: model.batFrom.get(id)?.n ?? 0, bf: model.pitFrom.get(id)?.n ?? 0, wc: model.cup.has(id),
         wrc: bat ? projectHitter(posts.bat(id), model.batModel, lgBat, { n: model.hitterN, draws: 1 }).wrcPlus : null,
         fip: pit ? projectPitcher(posts.pit(id), model.pitModel, lgPit, { n: model.pitcherN, draws: 1 }).fip : null,
         gains, mean: gains.reduce((s, g) => s + g, 0) / gains.length,
@@ -296,7 +345,7 @@ export default function AdminProjections() {
           ])} />
       </Card>
 
-      <Card title="Projected standings" info={`The ${ROSTER_SEASON} season played 10,000 times on the Team strength win percentages, in the ${FROM} format: each pair of teams meets equally, 1 plays 4 and 2 plays 3 in the semifinals. W–L: mean wins. Range: wins, 10th to 90th percentile. The odds carry a short season's luck, not doubt about the ratings, so they read surer than they are.`}>
+      <Card title="Projected standings" info={`The ${ROSTER_SEASON} season played 10,000 times on the Team strength win percentages, in the ${FROM} format: each pair of teams meets equally, 1 plays 4 and 2 plays 3 in the semifinals. Once the ${ROSTER_SEASON} schedule is out, its games: finals as they ended, the rest simulated. W–L: mean wins. Range: wins, 10th to 90th percentile. The odds carry a short season's luck, not doubt about the ratings, so they read surer than they are.`}>
         <Table cols={['Team', 'W–L', 'Range', '1 seed', 'Final', 'Title']} widths="minmax(6rem, 1fr) 5rem repeat(4, 4.5rem)"
           rows={standings.map(t => [
             teamName(t.team), `${t.wins.toFixed(1)}–${(t.games - t.wins).toFixed(1)}`,
@@ -330,12 +379,12 @@ export default function AdminProjections() {
         <FilterChip active={!useTracked} onClick={() => setUseTracked(false)}>No TrackMan</FilterChip>
       </ChipRow>
 
-      <Card title="Hitters" info={`Projected rates. Range: wRC+ over a ${model?.hitterN ?? '—'} PA season, 10th to 90th percentile. Own: the share of the projection that is the player's own line and World Cup; the rest is league average, or for a player with no WPBL or World Cup line, the No line rates on the model card.`}>
+      <Card title="Hitters" info={`Projected rates. PA: ${FROM} and ${ROSTER_SEASON} WPBL, ${FROM} at its age. Range: wRC+ over a ${model?.hitterN ?? '—'} PA season, 10th to 90th percentile. Own: the share of the projection that is the player's own line and World Cup; the rest is league average, or for a player with no WPBL or World Cup line, the No line rates on the model card.`}>
         <Table cols={['Player', 'Team', 'PA', 'WC PA', 'AVG/OBP/SLG', 'wRC+', 'Range', 'Own']}
           widths="minmax(8rem, 1.4fr) 4.5rem 3rem 3.5rem 8.5rem 3rem 5.5rem 3rem"
           rows={hitters.map(h => [
             <NameText key="n" name={byId.get(h.id)?.name ?? h.id} sx={{ fontSize: 'inherit' }} />, teamName(clubOf(h.id)),
-            String(h.own), h.wc ? String(h.wc) : '—',
+            String(Math.round(h.own)), h.wc ? String(h.wc) : '—',
             `${fmtRate(h.p.avg)}/${fmtRate(h.p.obp)}/${fmtRate(h.p.slg)}`,
             h.p.wrcPlus == null ? '—' : String(Math.round(h.p.wrcPlus)),
             h.p.wrcRange ? `${Math.round(h.p.wrcRange.p10)}–${Math.round(h.p.wrcRange.p90)}` : '—',
@@ -343,18 +392,18 @@ export default function AdminProjections() {
           ])} />
       </Card>
 
-      <Card title="Pitchers" info={`Projected rates. Range: FIP over a ${model?.pitcherN ?? '—'} batter season, 10th to 90th percentile.`}>
+      <Card title="Pitchers" info={`Projected rates. BF: ${FROM} and ${ROSTER_SEASON} WPBL, ${FROM} at its age. Range: FIP over a ${model?.pitcherN ?? '—'} batter season, 10th to 90th percentile.`}>
         <Table cols={['Player', 'Team', 'BF', 'WC BF', 'K%', 'BB%', 'FIP', 'Range', 'Own']}
           widths="minmax(8rem, 1.4fr) 4.5rem 3rem 3.5rem 3.5rem 3.5rem 3.5rem 6rem 3rem"
           rows={pitchers.map(h => [
             <NameText key="n" name={byId.get(h.id)?.name ?? h.id} sx={{ fontSize: 'inherit' }} />, teamName(clubOf(h.id)),
-            String(h.own), h.wc ? String(h.wc) : '—', fmtPct(h.p.kPct), fmtPct(h.p.bbPct), fmtEra(h.p.fip),
+            String(Math.round(h.own)), h.wc ? String(h.wc) : '—', fmtPct(h.p.kPct), fmtPct(h.p.bbPct), fmtEra(h.p.fip),
             h.p.fipRange ? `${fmtEra(h.p.fipRange.p10)}–${fmtEra(h.p.fipRange.p90)}` : '—',
             `${Math.round(100 * h.p.ownShare)}%`,
           ])} />
       </Card>
 
-      <Card title="Model" info={`No line: the rate a player with no WPBL or World Cup line is pulled toward, from the ${FROM} picks after round ${REPLACEMENT_AFTER_ROUND}; League is the center for everyone else. Point: the PA (or batters faced) at which a player's own rate counts for half, measured from the season's spread in talent. Measured: the WPBL rate over the World Cup rate for the players with both. Events: the counts behind it, WPBL/World Cup. Factor: the measured ratio pulled toward 1 by how few events it rests on; a World Cup rate times this reads in WPBL terms. A World Cup line counts 0.8 times as much for each year before the season. r: World Cup rate against WPBL rate for the players with both.`}>
+      <Card title="Model" info={`No line: the rate a player with no WPBL or World Cup line is pulled toward, from the ${FROM} picks after round ${REPLACEMENT_AFTER_ROUND}; League is the center for everyone else. Point: the PA (or batters faced) at which a player's own rate counts for half, measured from the season's spread in talent. Measured: the WPBL rate over the World Cup rate for the players with both. Events: the counts behind it, WPBL/World Cup. Factor: the measured ratio pulled toward 1 by how few events it rests on; a World Cup rate times this reads in WPBL terms. A World Cup line counts 0.8 times as much for each year before the season. Once ${ROSTER_SEASON} starts, a player's line is ${ROSTER_SEASON} in full plus ${FROM} aging toward 0.8 as the games are played${model?.progress ? ` (${Math.round(100 * model.progress)}% played)` : ''}. r: World Cup rate against WPBL rate for the players with both.`}>
         <ModelTable label="Hitting" keys={BAT_KEYS} model={model?.batModel ?? null} repl={model?.batRepl ?? null} t={model?.batT ?? null} names={BAT_NAMES} />
         <ModelTable label="Pitching" keys={PIT_KEYS} model={model?.pitModel ?? null} repl={model?.pitRepl ?? null} t={model?.pitT ?? null} names={PIT_NAMES} />
       </Card>

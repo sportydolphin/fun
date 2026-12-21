@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, seasonOdds, batCounts, batEvents, batShape, mean, posterior, projectHitter,
-  projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, WC_YEAR_DECAY, worldCupEvents, worldCupTranslation,
+  BAT_KEYS, MAX_POINT, applyTracked, blendSeasons, seasonProgress, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, seasonOdds, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, YEAR_DECAY, worldCupEvents, worldCupTranslation,
   type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
 import type { InternationalEvent } from '../../intl/wbsc/international'
@@ -125,8 +125,8 @@ describe('worldCupTranslation', () => {
     const line = { g: 5, pa: 20, ab: 18, r: 0, h: 6, doubles: 1, triples: 0, hr: 1, rbi: 0, bb: 2, ibb: 0, so: 3, sb: 0, cs: 0, hbp: 0, sf: 0, sh: 0, gdp: 0, tb: 10 }
     const ev = (year: number) => ({ year, batting: line, pitching: null }) as unknown as InternationalEvent
     expect(worldCupEvents([ev(2026)], 2026).bat!.n).toBe(20)
-    expect(worldCupEvents([ev(2024)], 2026).bat!.n).toBeCloseTo(20 * WC_YEAR_DECAY ** 2)
-    expect(worldCupEvents([ev(2024)], 2026).bat!.hr).toBeCloseTo(WC_YEAR_DECAY ** 2)
+    expect(worldCupEvents([ev(2024)], 2026).bat!.n).toBeCloseTo(20 * YEAR_DECAY ** 2)
+    expect(worldCupEvents([ev(2024)], 2026).bat!.hr).toBeCloseTo(YEAR_DECAY ** 2)
   })
 
   it('reads 1 and no correlation with too little to go on', () => {
@@ -235,5 +235,42 @@ describe('seasonOdds', () => {
     expect(o[0].title).toBeGreaterThan(o[1].title)
     expect(o[0].title).toBeLessThan(0.7)
     expect(o[0].winsRange.p10).toBeLessThanOrEqual(o[0].winsRange.p90)
+  })
+
+  it('keeps the games played and plays only the rest', () => {
+    // Team 0 has won all 3 it played; one game is left, against team 1.
+    const o = seasonOdds([0.5, 0.5, 0.5, 0.5], { ...format, schedule: { wins: [3, 0, 1, 2], remaining: [[0, 1]] } }, 4000)
+    expect(o[0].wins).toBeCloseTo(3.5, 1)
+    expect(o[0].winsRange.p10).toBe(3)
+    expect(o[0].winsRange.p90).toBe(4)
+    expect(o[2].wins).toBe(1)
+    expect(o[0].first).toBeGreaterThan(0.9)
+  })
+})
+
+describe('in-season blending', () => {
+  const line = (n: number, k: number): Events<BatKey> => ({ n, k, bb: 0, s1: 0, xbh: 0, hr: 0 })
+
+  it('reads the share of the season played, held to 0..1', () => {
+    expect(seasonProgress(0, 30)).toBe(0)
+    expect(seasonProgress(15, 30)).toBe(0.5)
+    expect(seasonProgress(31, 30)).toBe(1)
+    expect(seasonProgress(3, 0)).toBe(0)
+  })
+
+  it('counts the last season in full before a game, and a year old at the end', () => {
+    expect(blendSeasons(BAT_KEYS, null, line(100, 20), 0)!.n).toBe(100)
+    const end = blendSeasons(BAT_KEYS, line(50, 5), line(100, 20), 1)!
+    expect(end.n).toBeCloseTo(50 + 100 * YEAR_DECAY)
+    expect(end.k).toBeCloseTo(5 + 20 * YEAR_DECAY)
+    expect(blendSeasons(BAT_KEYS, line(50, 5), null, 1)!.n).toBe(50)
+    expect(blendSeasons(BAT_KEYS, null, null, 1)).toBeNull()
+  })
+
+  it('moves a rate toward the radar over the same trips, never adding any', () => {
+    const e = applyTracked(BAT_KEYS, line(100, 20), { k: { rate: 0.3, weight: 0.5 } })
+    expect(e.n).toBe(100)
+    expect(e.k).toBeCloseTo(25)
+    expect(applyTracked(BAT_KEYS, line(100, 20), null).k).toBe(20)
   })
 })
