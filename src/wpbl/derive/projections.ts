@@ -137,6 +137,35 @@ export function regressionPoints<K extends string>(keys: readonly K[], players: 
   return { lg, point, players: used.length }
 }
 
+// ─── Replacement ──────────────────────────────────────────────────────────────
+
+/**
+ * A player with no WPBL or World Cup line is regressed toward the players the league drafted after this round in
+ * the season projected from, not toward the league average. The league average is the 2026 regulars,
+ * and a team re-signs about ten of them; the players a 2027 draft adds come from the pool behind
+ * those. 2026's first two rounds were 39 picks, about the 40 a team may keep, and the picks after them
+ * hit for a wRC+ near 70 and pitched to a FIP near 7, against 100 and the league's. Centered on the
+ * league, every unproven pick read as an average regular and a team's depth was priced as starters.
+ * Measured from the draft rather than from who was let go: a team's choice of whom to keep saw the
+ * season, so the released players carry its bad luck and would center too low.
+ * Not for a World Cup player: the 29 hitters and 17 pitchers of 2026 with a World Cup line, projected
+ * from it alone, played to the league's center (bias near 0). This center put them about 5 times
+ * on base in 100 trips too low and raised the error for both roles. A national team is the
+ * league's core, not its depth.
+ */
+export const REPLACEMENT_AFTER_ROUND = 2
+/** Below this many pooled trips the center is the league's: too few to say where the pool sits. */
+export const REPLACEMENT_MIN_N = 200
+
+/** The pooled rate of each outcome over `lines`, or null when they hold too few trips. */
+export function replacementRates<K extends string>(keys: readonly K[], lines: readonly Events<K>[]): Record<K, number> | null {
+  const n = lines.reduce((s, e) => s + e.n, 0)
+  if (n < REPLACEMENT_MIN_N) return null
+  const out = {} as Record<K, number>
+  for (const k of keys) out[k] = lines.reduce((s, e) => s + e[k], 0) / n
+  return out
+}
+
 // ─── World Cup translation ────────────────────────────────────────────────────
 
 /** A player counts toward the translation with at least this much of each. */
@@ -335,12 +364,15 @@ export interface Posterior<K extends string> {
 }
 
 /** The regressed rates, from the player's own line (with the radar's reading of it blended in where
- *  `tracked` gives one), the World Cup at `wcWeight`, and the league. */
+ *  `tracked` gives one), the World Cup at `wcWeight`, and the center: the league, or `center` where
+ *  the caller gives one (`replacementRates`, for a player with no WPBL or World Cup line). */
 export function posterior<K extends string>(
   keys: readonly K[], model: RateModel<K>, own: Events<K> | null,
   wc: { events: Events<K>; translation: Translation<K>; weight: number } | null,
   tracked: TrackedBlend<K> | null = null,
+  center: Record<K, number> | null = null,
 ): Posterior<K> {
+  const c = center ?? model.lg
   const a = {} as Record<K, number>
   const b = {} as Record<K, number>
   const ownN = own?.n ?? 0
@@ -352,7 +384,7 @@ export function posterior<K extends string>(
     const ownX = (own?.[k] ?? 0) * (1 - (t?.weight ?? 0)) + (t ? ownN * t.rate * t.weight : 0)
     const wcX = wc && wcN > 0 ? Math.min(wc.events[k] * wc.translation.factor[k], wc.events.n) * wc.weight : 0
     const prior = model.point[k]
-    a[k] = ownX + wcX + prior * model.lg[k]
+    a[k] = ownX + wcX + prior * c[k]
     b[k] = ownN + wcN + prior - a[k]
   }
   return { a, b, own: ownN, wc: wc?.events.n ?? 0, wcEff: wcN }

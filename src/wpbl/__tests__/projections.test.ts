@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, TRACKED_MIN_N, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, replacementRates, batCounts, batEvents, batShape, mean, posterior, projectHitter,
   projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, WC_YEAR_DECAY, worldCupEvents, worldCupTranslation,
   type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
@@ -42,6 +42,15 @@ describe('regressionPoints', () => {
 
 describe('posterior', () => {
   const model = { lg: { k: 0.12, bb: 0.16, s1: 0.2, xbh: 0.05, hr: 0.03 }, point: { k: 50, bb: 50, s1: 50, xbh: 50, hr: 50 }, players: 40 }
+
+  it('starts a player with no line from the replacement center, and the line still moves them', () => {
+    const repl = replacementRates(BAT_KEYS, [hitter(150, { k: 0.2, hr: 0.01 }), hitter(150, { k: 0.1, hr: 0.01 })])!
+    expect(repl.k).toBeCloseTo(0.15)
+    expect(mean(posterior(BAT_KEYS, model, null, null, null, repl), 'hr')).toBeCloseTo(0.01)
+    // 50 PA of a .3 K rate against 50 of the center's .15.
+    expect(mean(posterior(BAT_KEYS, model, hitter(50, { k: 0.3 }), null, null, repl), 'k')).toBeCloseTo(0.225)
+    expect(replacementRates(BAT_KEYS, [hitter(REPLACEMENT_MIN_N - 1, {})])).toBeNull()
+  })
 
   it('is the league with no evidence, and halfway at the point', () => {
     expect(mean(posterior(BAT_KEYS, model, null, null), 'k')).toBeCloseTo(0.12)
