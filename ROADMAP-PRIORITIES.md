@@ -294,11 +294,17 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
       after round 2, about wRC+ 73 and FIP 7.1; World Cup players keep the league's center, which a
       backtest on 2026 favored); team strength as projected runs over a depth chart (built Dec 21,
       2026: the "Team strength" card, `playingTimeCurve` and `depthChart`, calibrated so 2026's own
-      rosters average .500);
+      rosters average .500); a draft board of the pool by the run difference a game each player adds
+      to each team (Dec 21, 2026, the "Draft board" card);
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
-      bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
+      bracket; built Dec 21, 2026 as the "Projected standings" card, `seasonOdds`, in the 2026
+      format until the league publishes 2027's), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion
-      teams included), then "sim this matchup".
+      teams included), then "sim this matchup". Built ahead, Dec 21, 2026: once the 2027 schedule
+      is in `wpbl_games`, the "Projected standings" card keeps its finals and simulates the rest;
+    - **in season** (built Dec 21, 2026, dormant until the first 2027 game): a player's line is 2027
+      in full plus 2026 aging toward 0.8 as the season is played (`blendSeasons`, `seasonProgress`),
+      each season's radar blended into its own line. Check it after the first week of games.
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.
     **TrackMan** (Dec 20, 2026): a hitter's K% reads partly from Whiff% and a pitcher's BB% from Chase%
     (`TRACKED_EVIDENCE`), the two the radar predicted better than the line alone in `npm run projection-check`.
