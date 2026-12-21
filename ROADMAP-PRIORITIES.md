@@ -294,7 +294,8 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
       after round 2, about wRC+ 73 and FIP 7.1; World Cup players keep the league's center, which a
       backtest on 2026 favored); team strength as projected runs over a depth chart (built Dec 21,
       2026: the "Team strength" card, `playingTimeCurve` and `depthChart`, calibrated so 2026's own
-      rosters average .500);
+      rosters average .500); a draft board of the pool by the run difference a game each player adds
+      to each team (Dec 21, 2026, the "Draft board" card);
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
       bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion
