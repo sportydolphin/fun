@@ -19,9 +19,9 @@ import { winsNeeded } from './derive/series'
 import { LEAGUE_ROW, type WpblPlayerSeasonRow } from './derive/playerSeasons'
 import {
   BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, applyTracked, batEvents, blendSeasons, depthChart, hitterRuns, pitEvents,
-  pitcherRuns, playingTimeCurve, posterior, seasonOdds, projectHitter, projectPitcher, regressionPoints, replacementRates,
+  pitcherRuns, playingTimeCurve, posterior, ratingDraws, runValuer, seasonOdds, projectHitter, projectPitcher, regressionPoints, replacementRates,
   returningProduction, seasonProgress, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
-  type BatKey, type BatProjection, type Events, type PitKey, type PitProjection, type RateModel, type TrackedBlend, type TrackedFigure,
+  type BatKey, type BatProjection, type Events, type PitKey, type PitProjection, type RateModel, type TeamSlots, type TrackedBlend, type TrackedFigure,
   type TrackedLine, type Translation,
 } from './derive/projections'
 import { TRACKED_STATS } from './derive/trackedSeasonRow'
@@ -222,8 +222,12 @@ export default function AdminProjections() {
     // The curve from the FROM season's rosters: each team's players' trips, ranked within the team.
     const batCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.batFrom.get(id)?.n ?? 0).filter(n => n > 0)))
     const pitCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.pitFrom.get(id)?.n ?? 0).filter(n => n > 0)))
-    const replBat = hitterRuns(posterior(BAT_KEYS, model.batModel, null, null, null, model.batRepl), lgBat) ?? 0
-    const replPit = pitcherRuns(posterior(PIT_KEYS, model.pitModel, null, null, null, model.pitRepl), lgBat) ?? 0
+    const valuer = runValuer(lgBat)
+    if (!valuer) return null
+    const replBatPost = posterior(BAT_KEYS, model.batModel, null, null, null, model.batRepl)
+    const replPitPost = posterior(PIT_KEYS, model.pitModel, null, null, null, model.pitRepl)
+    const replBat = hitterRuns(replBatPost, lgBat) ?? 0
+    const replPit = pitcherRuns(replPitPost, lgBat) ?? 0
     // A player takes a spot in a role their listed position names, or where they have a line to go
     // on: 10 trips, the lists' floor, or a World Cup line. Without the floor a pitcher's one plate
     // appearance regressed to a league-average hitter, worth more than the replacement in an open
@@ -242,16 +246,31 @@ export default function AdminProjections() {
     const before = DRAFT_ORDER_2027.map(t => chart(ROSTERS_2026[t] ?? []))
     const biasHit = before.reduce((s, c) => s + c.hit.value, 0) / before.length
     const biasPit = before.reduce((s, c) => s + c.pit.value, 0) / before.length
+    const runs = (hit: number, pit: number) => ({
+      rs: (ctx.lgRPerPA + hit - biasHit) * paPerGame,
+      ra: (ctx.lgRPerPA - pit + biasPit) * bfPerGame,
+    })
     const project = (ids: readonly string[]) => {
       const { hit, pit } = chart(ids)
-      const rs = (ctx.lgRPerPA + hit.value - biasHit) * paPerGame
-      const ra = (ctx.lgRPerPA - pit.value + biasPit) * bfPerGame
-      return { hit, pit, rs, ra }
+      return { hit, pit, ...runs(hit.value, pit.value) }
     }
     const teams = DRAFT_ORDER_2027.map(team => {
       const ids = [...held].filter(([id, t]) => t === team && byId.has(id)).map(([id]) => id)
       const p = project(ids)
-      return { team, ids, players: ids.length, ...p, w: pythagenpat(p.rs, p.ra, 1) }
+      // The same chart for the rating draws: an open rank is an unknown player at the No line center.
+      const slots: TeamSlots = {
+        hit: p.hit.slots.filter(x => x.share > 0).map(x => ({ share: x.share, post: x.id ? posts.bat(x.id) : replBatPost })),
+        pit: p.pit.slots.filter(x => x.share > 0).map(x => ({ share: x.share, post: x.id ? posts.pit(x.id) : replPitPost })),
+      }
+      return { team, ids, players: ids.length, ...p, w: pythagenpat(p.rs, p.ra, 1), slots }
+    })
+    const draws = ratingDraws(teams.map(t => t.slots), valuer, (_, hit, pit) => {
+      const r = runs(hit, pit)
+      return pythagenpat(r.rs, r.ra, 1)
+    })
+    const wRange = teams.map((_, i) => {
+      const xs = draws.map(d => d[i]).sort((a, b) => a - b)
+      return { p10: xs[Math.floor(0.1 * xs.length)], p90: xs[Math.floor(0.9 * xs.length)] }
     })
     // What a player adds to a team: its projected run difference a game with them, less without.
     // They take whatever rank their projection earns, pushing everyone below down a rank, so a
@@ -260,7 +279,7 @@ export default function AdminProjections() {
       const p = project([...team.ids, id])
       return (p.rs - p.ra) - (team.rs - team.ra)
     }
-    return { teams, gain }
+    return { teams, gain, draws, wRange }
   }, [model, posts, held, byId, positionOf])
 
   const standings = useMemo(() => {
@@ -286,7 +305,7 @@ export default function AdminProjections() {
     }
     const remaining = now.games.filter(g => !done.has(g.id)).flatMap(g => { const p = pair(g); return p ? [p] : [] })
     const schedule = now.games.length ? { wins, remaining } : undefined
-    const odds = seasonOdds(strength.teams.map(t => t.w), {
+    const odds = seasonOdds(strength.draws, {
       gamesPerPair, schedule, pairs: SEMIFINAL_PAIRS, semiWins: winsNeeded('semifinal'), finalWins: winsNeeded('championship'),
     })
     const games = (i: number) => schedule ? played[i] + remaining.filter(([a, b]) => a === i || b === i).length : gamesPerPair * (n - 1)
@@ -337,15 +356,16 @@ export default function AdminProjections() {
           ])} />
       </Card>
 
-      <Card title="Team strength" info={`Projected runs per game from each team's ${ROSTER_SEASON} players, best first, played at the share of their team's trips each rank got in ${FROM}. Open: ranks no signed player fills, played at the No line rates. W%: Pythagenpat on the projected runs. Follows the settings below.`}>
-        <Table cols={['Team', 'Roster', 'Open bat', 'Open pit', 'RS/G', 'RA/G', 'Diff', 'W%']} widths="minmax(6rem, 1fr) repeat(7, 4.5rem)"
-          rows={(strength?.teams ?? []).map(t => [
+      <Card title="Team strength" info={`Projected runs per game from each team's ${ROSTER_SEASON} players, best first, played at the share of their team's trips each rank got in ${FROM}. Open: ranks no signed player fills, played at the No line rates. W%: Pythagenpat on the projected runs. Range: W% over 1,000 draws of every player's talent from what the projections do not know about them, an open rank an unknown player, 10th to 90th percentile. Follows the settings below.`}>
+        <Table cols={['Team', 'Roster', 'Open bat', 'Open pit', 'RS/G', 'RA/G', 'Diff', 'W%', 'Range']} widths="minmax(6rem, 1fr) repeat(7, 4.5rem) 6rem"
+          rows={(strength?.teams ?? []).map((t, i) => [
             teamName(t.team), `${t.players}/${ROSTER_SIZE}`, String(t.hit.open), String(t.pit.open),
             t.rs.toFixed(2), t.ra.toFixed(2), `${t.rs >= t.ra ? '+' : ''}${(t.rs - t.ra).toFixed(2)}`, fmtRate(t.w),
+            `${fmtRate(strength!.wRange[i].p10)}–${fmtRate(strength!.wRange[i].p90)}`,
           ])} />
       </Card>
 
-      <Card title="Projected standings" info={`The ${ROSTER_SEASON} season played 10,000 times on the Team strength win percentages, in the ${FROM} format: each pair of teams meets equally, 1 plays 4 and 2 plays 3 in the semifinals. Once the ${ROSTER_SEASON} schedule is out, its games: finals as they ended, the rest simulated. W–L: mean wins. Range: wins, 10th to 90th percentile. The odds carry a short season's luck, not doubt about the ratings, so they read surer than they are.`}>
+      <Card title="Projected standings" info={`The ${ROSTER_SEASON} season played 10,000 times on the Team strength rating draws, each season on one draw, in the ${FROM} format: each pair of teams meets equally, 1 plays 4 and 2 plays 3 in the semifinals. Once the ${ROSTER_SEASON} schedule is out, its games: finals as they ended, the rest simulated. W–L: mean wins. Range: wins, 10th to 90th percentile. The odds carry a short season's luck and the doubt in each player's projection; not injuries or a manager's choices.`}>
         <Table cols={['Team', 'W–L', 'Range', '1 seed', 'Final', 'Title']} widths="minmax(6rem, 1fr) 5rem repeat(4, 4.5rem)"
           rows={standings.map(t => [
             teamName(t.team), `${t.wins.toFixed(1)}–${(t.games - t.wins).toFixed(1)}`,

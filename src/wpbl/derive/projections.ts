@@ -468,12 +468,29 @@ function beta(a: number, b: number, r: () => number): number {
   return x / (x + y)
 }
 
-/** One season's outcomes: a talent from each rate's posterior, then `n` trips at it. */
-function drawSeason<K extends string>(keys: readonly K[], p: Posterior<K>, n: number, r: () => number): Events<K> {
+/** One draw of a player's talent: a rate from each rate's posterior. */
+function drawRates<K extends string>(keys: readonly K[], p: Posterior<K>, r: () => number): number[] {
   const rates = keys.map(k => beta(p.a[k], p.b[k], r))
   // Independent draws can sum past every trip; scale back rather than let "an out" go negative.
   const sum = rates.reduce((s, x) => s + x, 0)
   if (sum > 0.95) for (let i = 0; i < rates.length; i++) rates[i] *= 0.95 / sum
+  return rates
+}
+
+/** One draw of a player's talent, by rate. */
+export function drawTalent<K extends string>(keys: readonly K[], p: Posterior<K>, r: () => number): Record<K, number> {
+  const rates = drawRates(keys, p, r)
+  return Object.fromEntries(keys.map((k, i) => [k, rates[i]])) as Record<K, number>
+}
+
+/** Each rate's posterior mean. */
+export function meanRates<K extends string>(keys: readonly K[], p: Posterior<K>): Record<K, number> {
+  return Object.fromEntries(keys.map(k => [k, mean(p, k)])) as Record<K, number>
+}
+
+/** One season's outcomes: a talent from each rate's posterior, then `n` trips at it. */
+function drawSeason<K extends string>(keys: readonly K[], p: Posterior<K>, n: number, r: () => number): Events<K> {
+  const rates = drawRates(keys, p, r)
   const out = { n } as Events<K>
   for (const k of keys) (out as Record<K, number>)[k] = 0
   for (let t = 0; t < n; t++) {
@@ -685,31 +702,76 @@ export function depthChart(
   return { slots, value: slots.reduce((s, x) => s + x.share * x.value, 0), open }
 }
 
-/** A hitter's projected runs above average per plate appearance, the wRAA rate. */
-export function hitterRuns(post: Posterior<BatKey>, league: BatLeague): number | null {
-  const ctx = wobaContext(battingFromCounts(league.counts), league.weights)
-  const e = { n: 1000 } as Events<BatKey>
-  for (const k of BAT_KEYS) e[k] = 1000 * mean(post, k)
-  const w = woba(battingFromCounts(batCounts(e, batShape(league.counts))), league.weights, ctx)
-  return w == null || !ctx ? null : (w - ctx.lgWoba) / ctx.scale
-}
-
-/** A pitcher's projected runs saved per batter faced: the wOBA it allows, read as a hitter's line
- *  with its non-HR hits split into singles and extra bases at the league's share. Hitting's scale,
- *  so a run saved and a run scored weigh the same on a team. */
-export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number | null {
+/** Runs above average per trip for a set of rates, with the league's context worked out once, since
+ *  the rating draws value every slot of every team a thousand times. Null without the league's weights.
+ *  `hit`: a hitter's, the wRAA rate. `pit`: a pitcher's runs saved per batter faced, the wOBA it
+ *  allows read as a hitter's line with its non-HR hits split into singles and extra bases at the
+ *  league's share. Hitting's scale, so a run saved and a run scored weigh the same on a team. */
+export function runValuer(league: BatLeague): {
+  hit: (rates: Record<BatKey, number>) => number
+  pit: (rates: Record<PitKey, number>) => number
+} | null {
   const lg = league.counts
+  const ctx = wobaContext(battingFromCounts(lg), league.weights)
+  if (!ctx || !league.weights) return null
+  const shape = batShape(lg)
   const xbh = lg.doubles + lg.triples
   const singles = lg.h - xbh - lg.hr
   const s1Share = singles + xbh > 0 ? singles / (singles + xbh) : 0.8
-  const h = 1000 * mean(post, 'h')
-  const e: Events<BatKey> = {
-    n: 1000, k: 1000 * mean(post, 'k'), bb: 1000 * mean(post, 'bb'), hr: 1000 * mean(post, 'hr'),
-    s1: h * s1Share, xbh: h * (1 - s1Share),
+  const wobaOf = (e: Events<BatKey>) => woba(battingFromCounts(batCounts(e, shape)), league.weights, ctx) ?? ctx.lgWoba
+  return {
+    hit: rates => {
+      const e = { n: 1000 } as Events<BatKey>
+      for (const k of BAT_KEYS) e[k] = 1000 * rates[k]
+      return (wobaOf(e) - ctx.lgWoba) / ctx.scale
+    },
+    pit: rates => {
+      const h = 1000 * rates.h
+      const e: Events<BatKey> = {
+        n: 1000, k: 1000 * rates.k, bb: 1000 * rates.bb, hr: 1000 * rates.hr, s1: h * s1Share, xbh: h * (1 - s1Share),
+      }
+      return (ctx.lgWoba - wobaOf(e)) / ctx.scale
+    },
   }
-  const ctx = wobaContext(battingFromCounts(lg), league.weights)
-  const w = woba(battingFromCounts(batCounts(e, batShape(lg))), league.weights, ctx)
-  return w == null || !ctx ? null : (ctx.lgWoba - w) / ctx.scale
+}
+
+/** A hitter's projected runs above average per plate appearance, the wRAA rate. */
+export function hitterRuns(post: Posterior<BatKey>, league: BatLeague): number | null {
+  return runValuer(league)?.hit(meanRates(BAT_KEYS, post)) ?? null
+}
+
+/** A pitcher's projected runs saved per batter faced (`runValuer`'s `pit`). */
+export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number | null {
+  return runValuer(league)?.pit(meanRates(PIT_KEYS, post)) ?? null
+}
+
+/** A team's depth chart for the rating draws: each slot's share of trips and the talent behind it. */
+export interface TeamSlots {
+  hit: readonly { share: number; post: Posterior<BatKey> }[]
+  pit: readonly { share: number; post: Posterior<PitKey> }[]
+}
+
+/**
+ * Team ratings as drawn from what the projections do not know: each draw picks every slot's talent
+ * from its posterior, so a team of thin samples and open spots spreads wide and one of proven
+ * regulars stays near its projection. `toRating` turns a draw's runs per trip (scored above
+ * average, saved) into a win expectation, as the Team strength card does with the mean.
+ *
+ * WHY: played on the mean ratings alone, the odds carried only a 15-game season's luck, as if each
+ * team's strength were known, and read surer than the model is. Every open spot is its own unknown
+ * player. What this leaves out: who actually plays (injuries, a manager's choices) and any error the
+ * model makes for every player alike, so the odds are still a little sure.
+ */
+export function ratingDraws(
+  teams: readonly TeamSlots[], valuer: NonNullable<ReturnType<typeof runValuer>>,
+  toRating: (team: number, hit: number, pit: number) => number, draws = 1000, seed = 1,
+): number[][] {
+  const r = rng(seed)
+  return Array.from({ length: draws }, () => teams.map((t, i) => {
+    const hit = t.hit.reduce((s, x) => s + x.share * valuer.hit(drawTalent(BAT_KEYS, x.post, r)), 0)
+    const pit = t.pit.reduce((s, x) => s + x.share * valuer.pit(drawTalent(PIT_KEYS, x.post, r)), 0)
+    return toRating(i, hit, pit)
+  }))
 }
 
 // ─── Standings and odds ───────────────────────────────────────────────────────
@@ -744,16 +806,20 @@ export interface SeasonOdds {
   title: number
 }
 
-/** Every team's season, by index into `ratings` (a win expectation each, Pythagenpat's). */
-export function seasonOdds(ratings: readonly number[], format: SeasonFormat, sims = 10000, seed = 1): SeasonOdds[] {
-  const n = ratings.length
+/** Every team's season, by team index. `ratings` is a list of draws, each a win expectation per team
+ *  (Pythagenpat's); simulation `s` plays on draw `s` mod their count, so one draw is the ratings taken
+ *  as known and many carry the doubt about them (`ratingDraws`). */
+export function seasonOdds(ratings: readonly (readonly number[])[], format: SeasonFormat, sims = 10000, seed = 1): SeasonOdds[] {
+  const n = ratings[0]?.length ?? 0
   const r = rng(seed)
-  const game = (a: number, b: number) => log5(ratings[a], ratings[b])
-  const winsSeen: number[][] = ratings.map(() => [])
-  const first = ratings.map(() => 0), final = ratings.map(() => 0), title = ratings.map(() => 0)
+  let R = ratings[0] ?? []
+  const game = (a: number, b: number) => log5(R[a], R[b])
+  const winsSeen: number[][] = R.map(() => [])
+  const first = R.map(() => 0), final = R.map(() => 0), title = R.map(() => 0)
   const series = (a: number, b: number, need: number) => (r() < seriesWinProb(need, need, game(a, b)) ? a : b)
   for (let s = 0; s < sims; s++) {
-    const wins = ratings.map((_, i) => format.schedule?.wins[i] ?? 0)
+    R = ratings[s % ratings.length]
+    const wins = R.map((_, i) => format.schedule?.wins[i] ?? 0)
     if (format.schedule) {
       for (const [a, b] of format.schedule.remaining) wins[r() < game(a, b) ? a : b]++
     } else {
@@ -764,15 +830,15 @@ export function seasonOdds(ratings: readonly number[], format: SeasonFormat, sim
         }
       }
     }
-    const tiebreak = ratings.map(() => r())
-    const seeds = ratings.map((_, i) => i).sort((a, b) => wins[b] - wins[a] || tiebreak[b] - tiebreak[a])
+    const tiebreak = R.map(() => r())
+    const seeds = R.map((_, i) => i).sort((a, b) => wins[b] - wins[a] || tiebreak[b] - tiebreak[a])
     first[seeds[0]]++
     const finalists = format.pairs.map(([x, y]) => series(seeds[x - 1], seeds[y - 1], format.semiWins))
     for (const f of finalists) final[f]++
     if (finalists.length === 2) title[series(finalists[0], finalists[1], format.finalWins)]++
     for (let i = 0; i < n; i++) winsSeen[i].push(wins[i])
   }
-  return ratings.map((_, i) => ({
+  return winsSeen.map((_, i) => ({
     wins: winsSeen[i].reduce((t, x) => t + x, 0) / sims,
     winsRange: range(winsSeen[i])!,
     first: first[i] / sims, final: final[i] / sims, title: title[i] / sims,
