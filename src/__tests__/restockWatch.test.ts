@@ -580,6 +580,24 @@ describe('blueskyQueue', () => {
     expect(blueskyQueue(diff, before)).toEqual([])
   })
 
+  // `before` and `after` are one character per size: + in stock, - sold out.
+  const queued = (before: string, after: string) => {
+    const at = (s: string) => [product(1, [...s].map((c, i) => variant(11 + i, c === '+', `size ${i}`)))]
+    const snap = snapshotOf(at(before))
+    return blueskyQueue(diffCatalog(at(after), snap), snap).map(r => r.kind)
+  }
+
+  it('queues three or more sizes coming back while another was still on sale', () => {
+    // The Dec 21, 2026 hoodie: S never sold out, M to 3XL came back, 4XL did not.
+    expect(queued('+------', '++++++-')).toEqual(['restock'])
+    expect(queued('+------------', '++++---------')).toEqual(['restock'])
+  })
+
+  it('queues two sizes only when they are at least half of the item', () => {
+    expect(queued('+---', '+++-')).toEqual(['restock'])
+    expect(queued('+----', '+++--')).toEqual([])
+  })
+
   it('queues nothing on a seeding run', () => {
     const live = [product(1, [variant(11, true)])]
     expect(blueskyQueue(diffCatalog(live, EMPTY, { seeding: true }), EMPTY)).toEqual([])

@@ -1,6 +1,6 @@
 name: WPBL Bluesky Shop
 
-# Posts WPBL shop drops and whole-item restocks to Bluesky, one thread per drop. See
+# Posts WPBL shop drops and big restocks to Bluesky, one thread per drop. See
 # scripts/post-wpbl-bluesky-shop.ts.
 #
 # NO SCHEDULE OF ITS OWN. The shop watcher (wpbl-restock-watch.yml) queues the items and calls this
