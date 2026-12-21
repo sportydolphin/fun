@@ -1,0 +1,194 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+// The pitch links are not in the archive, so they are made the way the job makes them.
+import { planLinks } from '../../../scripts/link-wpbl-pitches.mjs'
+import { checkTimeline } from '../../league/liveField'
+import type { LiveNote } from '../../league/liveNotes'
+import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall } from '../derive/gameReplay'
+import { wpblLiveNotes } from '../derive/liveNotes'
+import { gameWinProb, winProbModel } from '../derive/winProbability'
+import { buildWpblTimeline } from '../liveField'
+import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
+import type { WpblBattingLine, WpblGame, WpblGamePitch, WpblGamePlay, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
+
+// Every 2026 final, from the frozen season files in archive/ (in git, so no .env).
+const DIR = join(__dirname, '..', '..', '..', 'archive')
+const read = <T,>(f: string): T => JSON.parse(readFileSync(join(DIR, f), 'utf8'))
+const games = read<WpblGame[]>('wpbl-2026/wpbl_games.json')
+const finals = games.filter(g => g.status === 'final')
+const plays = applyPlayCorrections(read<WpblGamePlay[]>('wpbl-2026/wpbl_game_plays.json'),
+  read<WpblPlayCorrection[]>('wpbl-2026/wpbl_play_corrections.json'))
+const batting = read<WpblBattingLine[]>('wpbl-2026/wpbl_batting_lines.json')
+const pitching = read<WpblPitchingLine[]>('wpbl-2026/wpbl_pitching_lines.json')
+const players = read<WpblPlayer[]>('wpbl/wpbl_players.json')
+const teams = read<{ id: string; city: string | null; name: string }[]>('wpbl/wpbl_teams.json')
+type Raw = Record<string, string | number | null> & { filled_keys?: string[] }
+type TrackRow = { activity_id: string; game_id: string; play_id: string; kind: string; sequence: number; occurred_at: string; release_speed: number | null; pitch_type: string | null; plate_location_height: number | null; raw: Raw }
+const tracked = read<TrackRow[]>('wpbl-2026/wpbl_pitch_tracking.json').filter(t => t.kind === 'pitch')
+type HitRow = { provider_event_id: string; spray_angle_deg: number | null; projected_distance: number | null; hang_time_seconds: number | null; launch_angle_deg: number | null; exit_velocity_mph: number | null }
+const hits = new Map(read<HitRow[]>('wpbl-2026/wpbl_batted_balls.json').map(h => [h.provider_event_id, h]))
+
+const byFeedId = new Map(players.flatMap(p => [p.api_id, ...(p.api_ids ?? [])].filter(Boolean).map(id => [id as string, p.id])))
+const heights = new Map(players.map(p => [p.id, p.height_in ?? null]))
+const model = winProbModel(plays as unknown as WpblRunValuePlay[], games)
+const allNotes = wpblLiveNotes({ games, plays, lines: [...batting, ...pitching], players, teams })
+const rowsOf = (g: WpblGame) => plays.filter(p => p.game_id === g.id).sort((a, b) => a.sequence - b.sequence)
+
+function radar(g: WpblGame): { tracking: WpblGamePitch[]; balls: ReplayBall[] } {
+  const mine = tracked.filter(t => t.game_id === g.id)
+  const { links } = planLinks({
+    rows: mine.map(t => ({
+      activity_id: t.activity_id, sequence: t.sequence, occurred_at: t.occurred_at,
+      exit_speed: t.raw.exit_speed ?? null, distance: t.raw.distance ?? null, decision: t.raw.strike_zone_decision ?? null,
+      own_batter: t.raw.filled_keys?.includes('batter_id') ? null : t.raw.batter_id, inning: t.raw.inning, half: t.raw.half,
+    })),
+    plays: rowsOf(g), playerOf: (id: string) => byFeedId.get(id) ?? null,
+  }) as { links: { activity_id: string; play_sequence: number; pitch_index: number; code: string; match: 'exact' }[] }
+  const linkOf = new Map(links.map(l => [l.activity_id, l]))
+  const tracking = mine.map((t): WpblGamePitch => ({
+    activity_id: t.activity_id, game_id: t.game_id, play_id: t.play_id, kind: t.kind, sequence: t.sequence, occurred_at: t.occurred_at,
+    release_speed: t.release_speed, spin_rate_rpm: null, pitch_type: t.pitch_type, pitcher_name: null, batter_name: null,
+    exit_speed: null, launch_angle: null, distance: null,
+    side: t.raw.plate_location_side as number | null, height: t.plate_location_height, link: linkOf.get(t.activity_id) ?? null,
+  }))
+  const balls = tracking.flatMap((t): ReplayBall[] => {
+    const h = t.link?.code === 'P' ? hits.get(t.play_id!) : undefined
+    return h ? [{
+      play_sequence: t.link!.play_sequence, spray: h.spray_angle_deg, distance: h.projected_distance,
+      hang: h.hang_time_seconds, launch: h.launch_angle_deg, exit: h.exit_velocity_mph,
+    }] : []
+  })
+  return { tracking, balls }
+}
+
+function replay(g: WpblGame, rows: WpblGamePlay[], notes: LiveNote[]): GameReplay {
+  return buildGameReplay({
+    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, ...radar(g),
+    timeline: buildWpblTimeline({
+      game: g, plays: rows, players,
+      battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id),
+    }),
+    heightOf: id => heights.get(id) ?? null,
+    winProb: gameWinProb(model, rows as unknown as WpblRunValuePlay[], g),
+  })
+}
+
+const built = new Map(finals.map(g => [g.id, replay(g, rowsOf(g), allNotes.get(g.id) ?? [])]))
+const named = finals.map(g => [`${g.game_date} ${g.id.slice(0, 8)}`, g] as const)
+
+/**
+ * Where the replay and the league's box score differ, and the replay is right: RetroWPBL's reading of
+ * three plays, laid on the log as corrections, that the league never put in its box. On Aug 6 a hit by
+ * pitch was ball four; on Aug 20 two of the rows the league published empty were singles, and one of
+ * them is a hit its team total misses too.
+ */
+const CORRECTED = [
+  '5e8d6ef8 Katherine Murphy h: 2, box 1',
+  '5e8d6ef8 Denver Bryant h: 3, box 2',
+  'c71418d4 Keira Izumi bb: 1, box 0',
+  'c71418d4 Jua Park bb: 4, box 3',
+]
+const HITS_MISSED: Record<string, number> = { '5e8d6ef8': 1 }
+
+describe('game replay: every final of 2026', () => {
+  it.each(named)('%s ends where the game did', (_, g) => {
+    const r = built.get(g.id)!
+    expect(checkTimeline(r)).toEqual([])
+    const last = r.frames[r.frames.length - 1]
+    expect([last.away, last.home]).toEqual([g.away_score, g.home_score])
+    expect(last.hits).toEqual({ away: g.away_hits! + (HITS_MISSED[g.id.slice(0, 8)] ?? 0), home: g.home_hits })
+  })
+
+  it('adds up to the box score', () => {
+    const off: string[] = []
+    let checked = 0
+    for (const g of finals) {
+      const { frames } = built.get(g.id)!
+      const bat = new Map(frames.filter(f => f.batter && f.source?.done).map(f => [f.batter!, f.batting]))
+      const arm = new Map(frames.filter(f => f.pitcher).map(f => [f.pitcher!, f.pitching]))
+      const same = (who: string, got: Record<string, number> | undefined, want: Record<string, number>) => {
+        checked++
+        for (const [k, v] of Object.entries(want)) if ((got?.[k] ?? 0) !== v) off.push(`${g.id.slice(0, 8)} ${who} ${k}: ${got?.[k] ?? 0}, box ${v}`)
+      }
+      const nameOf = (id: string) => players.find(p => p.id === id)?.name ?? id
+      for (const l of batting.filter(x => x.game_id === g.id)) {
+        same(nameOf(l.player_id), bat.get(l.player_id) as unknown as Record<string, number>, { ab: l.ab, h: l.h, hr: l.hr, bb: l.bb, so: l.so, rbi: l.rbi })
+      }
+      for (const l of pitching.filter(x => x.game_id === g.id)) {
+        same(nameOf(l.player_id), arm.get(l.player_id) as unknown as Record<string, number>, { outs: l.outs, h: l.h, bb: l.bb, so: l.so })
+      }
+    }
+    expect(checked).toBeGreaterThan(900)
+    expect(off.sort()).toEqual([...CORRECTED].sort())
+  })
+
+  it('has the radar on nearly every pitch and most balls in play', () => {
+    const f = [...built.values()].flatMap(r => r.frames)
+    const pitches = f.filter(x => x.pitch)
+    expect(pitches.filter(x => x.pitch!.px != null).length / pitches.length).toBeGreaterThan(0.96)
+    const inPlay = pitches.filter(x => x.pitch!.call === 'in_play')
+    expect(inPlay.filter(x => x.ball).length / inPlay.length).toBeGreaterThan(0.8)
+    expect(inPlay.filter(x => x.ball || x.hitTo).length / inPlay.length).toBeGreaterThan(0.97)
+  })
+})
+
+describe('game replay: a frame knows nothing of a later one', () => {
+  // The same season model prices both, as Game Center's chart does; what must not leak is the game.
+  it.each(named)('%s', (_, g) => {
+    const done = built.get(g.id)!
+    const rows = rowsOf(g)
+    // At a half's end, where the log so far reads the same whatever follows it.
+    const ends = rows.filter((p, i) => rows[i + 1] && rows[i + 1].half !== p.half)
+    const cut = ends[Math.floor(ends.length / 2)].sequence
+    const live = replay({ ...g, status: 'live' }, rows.filter(p => p.sequence <= cut), [])
+    const strip = (r: GameReplay) => r.frames.filter(f => f.source!.row < cut)
+      .map(({ defense: _d, ...f }) => ({ ...f, pitcher: null }))
+    const half = strip(live)
+    expect(half.length).toBeGreaterThan(20)
+    expect(half).toEqual(strip(done).slice(0, half.length))
+  })
+})
+
+describe('game replay: mid at-bat', () => {
+  // A row is a whole plate appearance, so its words and its odds are only true on its last pitch.
+  it.each(named)('%s says nothing of how the at-bat ends', (_, g) => {
+    const { frames } = built.get(g.id)!
+    const results = new Set(rowsOf(g).map(p => (p.narrative ?? '').replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '')))
+    frames.forEach((f, i) => {
+      if (f.source!.done || i === 0) return
+      expect(results.has(f.description)).toBe(false)
+      expect(f.homeWin).toBe(frames[i - 1].homeWin)
+    })
+  })
+})
+
+describe('the demo game, Aug 30', () => {
+  const g = finals.find(x => x.id.startsWith('42a5249c'))!
+  const r = built.get(g.id)!
+  const last = r.frames.length - 1
+
+  it('ends on the slam, tracked, with the odds turned over', () => {
+    const f = r.frames[last]
+    expect([f.result, f.balls, f.strikes]).toEqual(['home_run', 3, 2])
+    expect(Math.round(f.ball!.distance!)).toBe(347)
+    expect(r.frames[last - 1].homeWin!).toBeLessThan(0.5)
+    expect(f.homeWin).toBe(1)
+    expect(f.batting.rbi).toBeGreaterThanOrEqual(4)
+  })
+
+  it('brings each note in on its play and no sooner', () => {
+    const seventh = r.frames.findIndex(f => f.inning === 7 && f.half === 'bottom')
+    const texts = (i: number) => notesAt(r, i, true).map(n => n.note.text)
+    expect(texts(seventh)[0]).toMatch(/^San Francisco: down 5 after 6 innings/)
+    expect(texts(last - 1)).not.toContain('First walk-off in WPBL history')
+    expect(texts(last)).toContain('First walk-off in WPBL history')
+    expect(notesAt(r, last - 1, false).length).toBeGreaterThan(texts(last - 1).length)
+  })
+
+  it('keeps the line score to the frame', () => {
+    const seventh = r.frames.findIndex(f => f.inning === 7 && f.half === 'bottom')
+    expect(lineScoreAt(r.frames, seventh - 1)[6]).toEqual({ inning: 7, away: 0, home: null })
+    expect(lineScoreAt(r.frames, last).map(i => i.home)).toEqual(g.home_line!.map(i => i.runs))
+  })
+})

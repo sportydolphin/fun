@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { FIRST_KINDS, findFirsts } from '../../league/firsts'
 import { plateAppearanceLines } from '../../league/inningLines'
-import { PUBLIC_BAR, PUBLIC_CAP, type LiveNote } from '../../league/liveNotes'
+import { noteOrder, PUBLIC_BAR, PUBLIC_CAP, type LiveNote } from '../../league/liveNotes'
 import { wpblLiveNotes, readWpblPlay, notePostText, postedButGone } from '../derive/liveNotes'
 import { WPBL_LEAGUE } from '../league'
 import { countsInStandings } from '../season'
@@ -142,6 +142,50 @@ describe('live notes: the 2026 season replayed', () => {
         expect(done.get(n.key)?.sequence, `${g.id.slice(0, 8)} ${n.key}`).toBe(n.sequence)
       }
     }
+  })
+})
+
+const feed = (list: LiveNote[]) => list.filter(n => n.feed).sort(noteOrder)
+const gameNotes = (id: string) => notes.get(games.find(g => g.id.startsWith(id))!.id)!
+
+describe('the running feed', () => {
+  // The point of it: what a reader sees mid-game cannot depend on how the game ends, so a replay's
+  // feed is the live one's. One cut a game, at a different point in each. The notes of the last play
+  // are left out: a run of strikeouts is marked where it stops, and the cut stops it.
+  it.each(games.filter(g => notes.has(g.id)).map((g, i) => [`${g.game_date} ${g.id.slice(0, 8)}`, g, i] as const))('%s half played is the start of the finished one', (_, g, i) => {
+    const rows = plays.filter(p => p.game_id === g.id).sort((a, b) => a.sequence - b.sequence)
+    const cut = rows[Math.floor(rows.length * (0.2 + 0.7 * ((i * 7) % 40) / 40))].sequence
+    const past = games.filter(x => order.get(x.id)! <= order.get(g.id)!)
+    const ids = new Set(past.map(x => x.id))
+    const live = wpblLiveNotes({
+      ...input,
+      games: past.map(x => (x.id === g.id ? { ...x, status: 'live' } : x)),
+      plays: plays.filter(p => ids.has(p.game_id) && (p.game_id !== g.id || p.sequence <= cut)),
+    }).get(g.id)!
+    const upTo = (l: LiveNote[]) => feed(l).filter(n => n.shows !== 'final' && n.sequence! < cut).map(n => n.key)
+    expect(upTo(live)).toEqual(upTo(notes.get(g.id)!))
+  })
+
+  it("keeps an early note a later one outranks", () => {
+    const streak = gameNotes('42a5249c').find(n => n.text.startsWith('Kelsie Whitmore: hit in 10 straight games'))!
+    expect([streak.feed, streak.public]).toEqual([true, false])
+  })
+
+  it('says the odds against a team, and the win that beat them', () => {
+    const texts = feed(gameNotes('42a5249c')).map(n => [n.text, n.detail])
+    expect(texts).toContainEqual(['San Francisco: down 5 after 6 innings', 'Teams down 5 or more after 6 in WPBL history: 0–13'])
+    expect(texts).toContainEqual(['San Francisco: first win from 5 or more down after 6 innings in WPBL history', 'Teams down 5 or more after 6 before: 0–13'])
+  })
+
+  it('leaves the odds out of what sums a finished game up', () => {
+    expect(all.filter(n => n.public && n.kind === 'situation:behind')).toEqual([])
+  })
+
+  it('is a companion, not a ticker', () => {
+    const sizes = [...notes.values()].map(l => feed(l).length)
+    const mean = sizes.reduce((a, b) => a + b, 0) / sizes.length
+    expect(mean).toBeGreaterThan(8)
+    expect(mean).toBeLessThan(18)
   })
 })
 

@@ -69,6 +69,8 @@ export interface BattedBall {
   launchSpeed: number | null
   launchAngle: number | null
   distance: number | null
+  /** Seconds in the air, when tracked. */
+  hang?: number | null
 }
 
 export interface RunnerMove {
@@ -120,6 +122,10 @@ export interface FieldFrame {
    *  Aug 20, 2026). The frame keeps the field as it was; the drawing says nothing happened that
    *  it can show, rather than inventing a play. Its half is exempt from the out and run checks. */
   gap?: true
+  /** The log row this frame comes from, where a league's log is rows (WPBL): what ties a frame to
+   *  everything else keyed by play. `pitch` is the pitch's 1-based place in the row's sequence, and
+   *  `done` marks the frame the row is complete on, so anything the row caused is known from there. */
+  source?: { row: number; pitch: number | null; done: boolean }
 }
 
 export interface FieldCapabilities {

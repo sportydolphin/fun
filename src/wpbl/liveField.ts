@@ -6,6 +6,7 @@ import {
 import type { PitchKind } from '../league/types'
 import { PITCH_CODES } from './league'
 import { runsOnPlay } from './derive/playByPlay'
+import { PITCH_CALLS } from './pitchCalls'
 import type { WpblGamePlay } from './types'
 
 /**
@@ -30,8 +31,8 @@ import type { WpblGamePlay } from './types'
  * count had got ("Amira Hondras to 2b (1-2 KFB)."); that prefix places it among the pitches.
  * One without a prefix is placed before them, the only safe guess.
  *
- * NO PITCH LOCATION OR BATTED BALL. TrackMan arrives in batches days or weeks after a game, not
- * live, so `capabilities` says so and the drawing leaves them out.
+ * NO PITCH LOCATION OR BATTED BALL HERE. They come from TrackMan, which is not in the play log and in
+ * 2026 arrived days or weeks after most games; `withTracking` (derive/gameReplay.ts) lays them on.
  */
 
 /** The box score's batting lines, as the starting lineup reads them. */
@@ -282,6 +283,7 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
         ball: null,
         moves: [],
         result: null,
+        source: { row: row.sequence, pitch: null, done: true },
         ...(!(row.narrative ?? '').trim() ? { gap: true as const } : {}),
         ...extra,
       })
@@ -295,7 +297,9 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
         if (kind === 'ball') balls = Math.min(4, balls + 1)
         else if (kind === 'called' || kind === 'swinging') strikes = Math.min(3, strikes + 1)
         else if (kind === 'foul' && strikes < 2) strikes++
-        push(row, 'pitch', { pitch: pitchOf(seq[drawn], kind) })
+        // The call, never the row's narrative: the row is the whole plate appearance, so its words
+        // on the first pitch are how the at-bat ends.
+        push(row, 'pitch', { description: PITCH_CALLS[seq[drawn]]?.label ?? seq[drawn], pitch: pitchOf(seq[drawn], kind), source: { row: row.sequence, pitch: drawn + 1, done: false } })
       }
     }
 
@@ -442,6 +446,7 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
           pitch: letter ? pitchOf(letter, kind) : null,
           moves,
           result: row.event_type ?? 'unknown',
+          source: { row: row.sequence, pitch: letter ? seq.length : null, done: true },
         })
         balls = 0
         strikes = 0

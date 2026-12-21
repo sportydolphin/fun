@@ -18,6 +18,8 @@ export interface LinkedPitch {
   exit: number | null
   launch: number | null
   distance: number | null
+  /** When the radar saw it, which is what a video can be lined up with. */
+  at: string | null
 }
 
 /** Each play's tracked pitches by `sequence`, in pitch order. A play with no linked pitch is absent. */
@@ -38,6 +40,7 @@ export function pitchesByPlay(tracking: readonly WpblGamePitch[]): Map<number, L
       exit: t.exit_speed ?? null,
       launch: t.launch_angle ?? null,
       distance: t.distance ?? null,
+      at: t.occurred_at ?? null,
     })
     out.set(link.play_sequence, list)
   }

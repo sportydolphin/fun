@@ -14,6 +14,8 @@ import AdminProjections from './wpbl/AdminProjections'
 // Its own chunk: the chart maker brings Vega, which nothing else on /admin needs (AdminVisuals.tsx).
 const AdminVisuals = lazy(() => import('./wpbl/AdminVisuals'))
 import AdminLiveNotes from './wpbl/AdminLiveNotes'
+// Its own chunk: the replay's field, player and models, which only its tab needs.
+const AdminReplay = lazy(() => import('./wpbl/replay/AdminReplay'))
 import AdminRoadmap from './AdminRoadmap'
 import AdminSearch from './AdminSearch'
 import AdminScouting from './AdminScouting'
@@ -59,13 +61,14 @@ const palettePicked = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.pic
 // whether the pipelines ran, and the things the owner operates. They share almost nothing:
 // the range and league filters below apply to the first and to nothing else, so they are
 // three groups rather than three runs of cards separated by nothing but a heading.
-type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'scouting' | 'roadmap'
+type Group = 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'replay' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'scouting' | 'roadmap'
 const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'audience', label: 'Audience' },
   { value: 'search',   label: 'Search' },
   { value: 'health',   label: 'Health' },
   { value: 'tools',    label: 'Tools' },
   { value: 'notes',    label: 'Notes' },
+  { value: 'replay',   label: 'Replay' },
   { value: 'photos',   label: 'Photos' },
   { value: 'clips',    label: 'Clips' },
   { value: 'awards',   label: 'Awards' },
@@ -824,6 +827,11 @@ export default function AdminPage() {
     // The Visuals tab writes its own choices to `v`; kept here, or this rewrite drops them on mount.
     const v = new URLSearchParams(window.location.search).get('v')
     if (group === 'visuals' && v) q.set('v', v)
+    // The Replay tab keeps its game and moment here, for the same reason.
+    if (group === 'replay') for (const k of ['game', 'at']) {
+      const kept = new URLSearchParams(window.location.search).get(k)
+      if (kept) q.set(k, kept)
+    }
     const search = q.toString()
     const next = window.location.pathname + (search ? `?${search}` : '') + window.location.hash
     if (next !== window.location.pathname + window.location.search + window.location.hash) {
@@ -1712,6 +1720,8 @@ export default function AdminPage() {
       {group === 'tools' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminTools /></Box>}
 
       {group === 'notes' && <AdminLiveNotes />}
+
+      {group === 'replay' && <Suspense fallback={null}><AdminReplay /></Suspense>}
 
       {group === 'photos' && <AdminPhotos />}
 

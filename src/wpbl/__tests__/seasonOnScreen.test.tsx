@@ -99,6 +99,7 @@ const EXEMPT: Record<string, string> = {
   'src/wpbl/gameDetail/GameDetailModal.tsx': 'the same win model, for the swing of the game',
   'src/wpbl/ScoreCardNotes.tsx': 'grouped by game for each card, never summed across games',
   'src/wpbl/AdminLiveNotes.tsx': "a note's history is every earlier game, and the lines only place fielders, never summed",
+  'src/wpbl/replay/AdminReplay.tsx': "a note's history is every earlier game, and the lines only place fielders, never summed",
   'src/wpbl/AdminClips.tsx': 'lists single home runs with no clip, for the owner, and sums nothing',
   'src/wpbl/AdminVisuals.tsx': 'hands the lines to visuals/dataset.ts and buildPlayerSeasonRows, which cut them to the season picked (inSeason) before summing',
   'src/wpbl/watch/useWatchRankings.ts': 'ranks single games and plays across a catalog with no season on screen, and sums nothing',

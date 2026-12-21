@@ -7,6 +7,7 @@ import { trackedSeasonsCurrent } from '../derive/trackedSeasonsVersion'
 import type { TrackedSeasonRow } from '../derive/trackedSeasonRow'
 import type { SeasonScope } from '../season'
 import type { CatcherThrow, FieldedBall } from '../derive/trackedFielding'
+import type { ReplayBall } from '../derive/gameReplay'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -529,6 +530,24 @@ async function readWpblFieldedBalls(): Promise<FieldedBall[]> {
     out.push({ game_id: String(r.game_id), play_sequence: seq, spray, distance, hang, launch })
   }
   return out
+}
+
+/** One game's balls in play as the radar saw them, each on its play: what the replay draws. */
+export async function fetchWpblGameBalls(gameId: string): Promise<ReplayBall[]> {
+  const rows = await safe<Record<string, unknown>[]>('fetchWpblGameBalls', () =>
+    supabase.from('wpbl_pitch_links')
+      .select('play_sequence,e:wpbl_tracking_events!inner(spray:spray_angle,distance,hang:hang_time,launch:launch_angle,exit:exit_speed)')
+      .eq('game_id', gameId).eq('code', 'P') as unknown as
+      PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>, [])
+  return rows.flatMap(r => {
+    const e = (Array.isArray(r.e) ? r.e[0] : r.e) as Record<string, unknown> | null | undefined
+    const seq = numOrNull(r.play_sequence)
+    if (seq == null || !e) return []
+    return [{
+      play_sequence: seq, spray: numOrNull(e.spray), distance: numOrNull(e.distance), hang: numOrNull(e.hang),
+      launch: numOrNull(e.launch), exit: numOrNull(e.exit),
+    }]
+  })
 }
 const fieldedCache = keyedCache('fieldedBalls', readWpblFieldedBalls, emptyList)
 /** Every tracked ball in play with its landing and hang time, each with its play. */
