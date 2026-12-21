@@ -12,11 +12,13 @@ import { useEraBasis } from './EraBasisContext'
 import { battingFromCounts, fmtPct, fmtRate } from './stats'
 import { DRAFT_ORDER_2027, DRAFT_POOL_RETURNING, ROSTERS_2026, ROSTER_SEASON, ROSTER_SIZE, club2026, heldPlayers } from './offseason2027'
 import { wobaContext } from './derive/linearWeights'
-import { pythagenpat } from './derive/seriesOdds'
+import { fmtOdds, pythagenpat } from './derive/seriesOdds'
+import { SEMIFINAL_PAIRS } from './derive/seeding'
+import { winsNeeded } from './derive/series'
 import { LEAGUE_ROW, type WpblPlayerSeasonRow } from './derive/playerSeasons'
 import {
   BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, batEvents, depthChart, hitterRuns, pitEvents,
-  pitcherRuns, playingTimeCurve, posterior, projectHitter, projectPitcher, regressionPoints, replacementRates,
+  pitcherRuns, playingTimeCurve, posterior, seasonOdds, projectHitter, projectPitcher, regressionPoints, replacementRates,
   returningProduction, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
   type BatKey, type BatProjection, type PitKey, type PitProjection, type RateModel, type TrackedFigure,
   type TrackedLine, type Translation,
@@ -229,6 +231,19 @@ export default function AdminProjections() {
     return { teams, gain }
   }, [model, posts, held, byId, positionOf])
 
+  const standings = useMemo(() => {
+    if (!model || !strength) return []
+    // The FROM season's format, until the league publishes the next one: every pair met equally, so
+    // the games per pair are the league's games (one start a side) over its pairs.
+    const n = strength.teams.length
+    const gamesPerPair = Math.round(model.league.pitching!.gs / 2 / (n * (n - 1) / 2))
+    const odds = seasonOdds(strength.teams.map(t => t.w), {
+      gamesPerPair, pairs: SEMIFINAL_PAIRS, semiWins: winsNeeded('semifinal'), finalWins: winsNeeded('championship'),
+    })
+    const games = gamesPerPair * (n - 1)
+    return strength.teams.map((t, i) => ({ team: t.team, games, ...odds[i] })).sort((a, b) => b.wins - a.wins)
+  }, [model, strength])
+
   const board = useMemo(() => {
     if (!model || !posts || !strength) return []
     const lgBat = { counts: model.league.batting!, weights: model.league.weights?.woba ?? null }
@@ -278,6 +293,14 @@ export default function AdminProjections() {
           rows={(strength?.teams ?? []).map(t => [
             teamName(t.team), `${t.players}/${ROSTER_SIZE}`, String(t.hit.open), String(t.pit.open),
             t.rs.toFixed(2), t.ra.toFixed(2), `${t.rs >= t.ra ? '+' : ''}${(t.rs - t.ra).toFixed(2)}`, fmtRate(t.w),
+          ])} />
+      </Card>
+
+      <Card title="Projected standings" info={`The ${ROSTER_SEASON} season played 10,000 times on the Team strength win percentages, in the ${FROM} format: each pair of teams meets equally, 1 plays 4 and 2 plays 3 in the semifinals. W–L: mean wins. Range: wins, 10th to 90th percentile. The odds carry a short season's luck, not doubt about the ratings, so they read surer than they are.`}>
+        <Table cols={['Team', 'W–L', 'Range', '1 seed', 'Final', 'Title']} widths="minmax(6rem, 1fr) 5rem repeat(4, 4.5rem)"
+          rows={standings.map(t => [
+            teamName(t.team), `${t.wins.toFixed(1)}–${(t.games - t.wins).toFixed(1)}`,
+            `${t.winsRange.p10}–${t.winsRange.p90}`, fmtOdds(t.first), fmtOdds(t.final), fmtOdds(t.title),
           ])} />
       </Card>
 

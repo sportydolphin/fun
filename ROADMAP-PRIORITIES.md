@@ -297,7 +297,8 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
       rosters average .500); a draft board of the pool by the run difference a game each player adds
       to each team (Dec 21, 2026, the "Draft board" card);
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
-      bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
+      bracket; built Dec 21, 2026 as the "Projected standings" card, `seasonOdds`, in the 2026
+      format until the league publishes 2027's), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion
       teams included), then "sim this matchup".
     Revisit the World Cup weight each time the overlap grows: the model card shows its correlation.

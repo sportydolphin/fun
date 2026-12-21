@@ -36,6 +36,7 @@ import {
   type FipWeights, type WpblBattingCounts, type WpblPitchingCounts,
 } from '../stats'
 import { woba, wobaContext, wrcPlus, type WobaWeights } from './linearWeights'
+import { log5, seriesWinProb } from './seriesOdds'
 import type { InternationalEvent } from '../../intl/wbsc/international'
 
 // ─── Events ───────────────────────────────────────────────────────────────────
@@ -673,6 +674,66 @@ export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number 
   const ctx = wobaContext(battingFromCounts(lg), league.weights)
   const w = woba(battingFromCounts(batCounts(e, batShape(lg))), league.weights, ctx)
   return w == null || !ctx ? null : (ctx.lgWoba - w) / ctx.scale
+}
+
+// ─── Standings and odds ───────────────────────────────────────────────────────
+//
+// A SEASON PLAYED OUT MANY TIMES ON THE TEAM RATINGS. Each game goes to a side by log5 on the two
+// ratings (seriesOdds.ts, which prices the real postseason the same way), so the range of wins and
+// the odds carry the luck of a 15-game season, which is most of the spread in a league this small.
+// They do not carry doubt about the ratings themselves, so they read a little surer than they are.
+// Ties for a seed go by a coin, where the league breaks them by head to head and run difference: a
+// tie is common in 15 games, and a coin is the honest stand-in before any game has been played.
+
+export interface SeasonFormat {
+  /** Regular-season games each pair of teams plays. */
+  gamesPerPair: number
+  /** The semifinal pairings by seed, 1-based. */
+  pairs: readonly (readonly [number, number])[]
+  /** Wins to take a semifinal, and the final. */
+  semiWins: number
+  finalWins: number
+}
+
+export interface SeasonOdds {
+  /** Mean regular-season wins, and their 10th to 90th percentile. */
+  wins: number
+  winsRange: Range
+  /** Chance of the 1 seed, of reaching the final and of the title. */
+  first: number
+  final: number
+  title: number
+}
+
+/** Every team's season, by index into `ratings` (a win expectation each, Pythagenpat's). */
+export function seasonOdds(ratings: readonly number[], format: SeasonFormat, sims = 10000, seed = 1): SeasonOdds[] {
+  const n = ratings.length
+  const r = rng(seed)
+  const game = (a: number, b: number) => log5(ratings[a], ratings[b])
+  const winsSeen: number[][] = ratings.map(() => [])
+  const first = ratings.map(() => 0), final = ratings.map(() => 0), title = ratings.map(() => 0)
+  const series = (a: number, b: number, need: number) => (r() < seriesWinProb(need, need, game(a, b)) ? a : b)
+  for (let s = 0; s < sims; s++) {
+    const wins = ratings.map(() => 0)
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        const p = game(a, b)
+        for (let g = 0; g < format.gamesPerPair; g++) wins[r() < p ? a : b]++
+      }
+    }
+    const tiebreak = ratings.map(() => r())
+    const seeds = ratings.map((_, i) => i).sort((a, b) => wins[b] - wins[a] || tiebreak[b] - tiebreak[a])
+    first[seeds[0]]++
+    const finalists = format.pairs.map(([x, y]) => series(seeds[x - 1], seeds[y - 1], format.semiWins))
+    for (const f of finalists) final[f]++
+    if (finalists.length === 2) title[series(finalists[0], finalists[1], format.finalWins)]++
+    for (let i = 0; i < n; i++) winsSeen[i].push(wins[i])
+  }
+  return ratings.map((_, i) => ({
+    wins: winsSeen[i].reduce((t, x) => t + x, 0) / sims,
+    winsRange: range(winsSeen[i])!,
+    first: first[i] / sims, final: final[i] / sims, title: title[i] / sims,
+  }))
 }
 
 // ─── Returning production ─────────────────────────────────────────────────────

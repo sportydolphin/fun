@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, seasonOdds, batCounts, batEvents, batShape, mean, posterior, projectHitter,
   projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, WC_YEAR_DECAY, worldCupEvents, worldCupTranslation,
   type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
@@ -211,5 +211,29 @@ describe('team strength', () => {
     expect(d.value).toBeCloseTo(0.5 * 0.05 + 0.3 * 0.01 + 0.2 * -0.04)
     // A player past the curve's end plays no share.
     expect(depthChart([{ id: 'a', value: 1 }, { id: 'b', value: 1 }], [1], 0).value).toBeCloseTo(1)
+  })
+})
+
+describe('seasonOdds', () => {
+  const format = { gamesPerPair: 5, pairs: [[1, 4], [2, 3]] as const, semiWins: 2, finalWins: 3 }
+
+  it('splits evenly among equal teams, and every chance sums to one', () => {
+    const o = seasonOdds([0.5, 0.5, 0.5, 0.5], format, 4000)
+    for (const t of o) {
+      expect(t.wins).toBeCloseTo(7.5, 0)
+      expect(t.title).toBeGreaterThan(0.2)
+      expect(t.title).toBeLessThan(0.3)
+    }
+    expect(o.reduce((s, t) => s + t.first, 0)).toBeCloseTo(1)
+    expect(o.reduce((s, t) => s + t.final, 0)).toBeCloseTo(2)
+    expect(o.reduce((s, t) => s + t.title, 0)).toBeCloseTo(1)
+  })
+
+  it('favors the stronger team, short of a sure thing', () => {
+    const o = seasonOdds([0.65, 0.5, 0.5, 0.35], format, 4000)
+    expect(o[0].wins).toBeGreaterThan(o[3].wins)
+    expect(o[0].title).toBeGreaterThan(o[1].title)
+    expect(o[0].title).toBeLessThan(0.7)
+    expect(o[0].winsRange.p10).toBeLessThanOrEqual(o[0].winsRange.p90)
   })
 })
