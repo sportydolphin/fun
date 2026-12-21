@@ -292,7 +292,9 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
     - **the draft** (10 rounds): a replacement-level prior for players with no line, so a team's
       depth is not priced at league average (built Dec 21, 2026: `replacementRates`, the 2026 picks
       after round 2, about wRC+ 73 and FIP 7.1; World Cup players keep the league's center, which a
-      backtest on 2026 favored); team strength as projected runs over a depth chart;
+      backtest on 2026 favored); team strength as projected runs over a depth chart (built Dec 21,
+      2026: the "Team strength" card, `playingTimeCurve` and `depthChart`, calibrated so 2026's own
+      rosters average .500);
     - **rosters at 20**: projected standings and odds from team strength (`seriesOdds`, the
       bracket), and the call on going public, with a plain line on how noisy a 15-game team season is;
     - **the schedule and team count**: the season simulator on the real schedule (expansion

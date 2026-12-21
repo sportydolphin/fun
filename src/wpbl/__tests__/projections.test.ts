@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, replacementRates, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  BAT_KEYS, MAX_POINT, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, batCounts, batEvents, batShape, mean, posterior, projectHitter,
   projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, WC_YEAR_DECAY, worldCupEvents, worldCupTranslation,
   type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
@@ -193,5 +193,23 @@ describe('returningProduction', () => {
     const bos = out.find(c => c.teamId === 'BOS')!
     expect(ny).toMatchObject({ back: 1, pa: { back: 40, total: 130 }, added: { players: 0 } })
     expect(bos).toMatchObject({ players: 1, back: 1, pa: { back: 60, total: 60 }, added: { players: 1, pa: 90, outs: 30, war: 1.2 } })
+  })
+})
+
+describe('team strength', () => {
+  it('measures each rank\'s mean share of its team\'s trips', () => {
+    // Team A splits 60/40, team B 100 alone: rank 1 averages .8, rank 2 .2.
+    const c = playingTimeCurve([[40, 60], [100], []])
+    expect(c[0]).toBeCloseTo(0.8)
+    expect(c[1]).toBeCloseTo(0.2)
+  })
+
+  it('plays the best first and fills the rest at replacement', () => {
+    const d = depthChart([{ id: 'a', value: 0.01 }, { id: 'b', value: 0.05 }], [0.5, 0.3, 0.2], -0.04)
+    expect(d.slots.map(s => s.id)).toEqual(['b', 'a', null])
+    expect(d.open).toBe(1)
+    expect(d.value).toBeCloseTo(0.5 * 0.05 + 0.3 * 0.01 + 0.2 * -0.04)
+    // A player past the curve's end plays no share.
+    expect(depthChart([{ id: 'a', value: 1 }, { id: 'b', value: 1 }], [1], 0).value).toBeCloseTo(1)
   })
 })

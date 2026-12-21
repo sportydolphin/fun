@@ -605,6 +605,76 @@ export function projectPitcher(
   }
 }
 
+// ─── Team strength ────────────────────────────────────────────────────────────
+//
+// A TEAM IS ITS PLAYERS WEIGHTED BY HOW MUCH THEY PLAY, AND AN EMPTY SPOT PLAYS AT REPLACEMENT.
+// Summing every projection flat would count a twentieth man like the cleanup hitter, and leaving
+// out the spots nobody has signed yet would make a half-built team look like its best half. So each
+// team's players go best first onto the ranks of a playing-time curve measured from the season
+// projected from (rank 1 is each team's most-used player, rank 2 the next), and a rank no player
+// fills is played at the replacement center. Best first is an assumption: a manager plays the better
+// player, mostly, and a projection is the best guess at which one that is.
+
+/** Each depth-chart rank's mean share of its team's trips, from each team's players' trips. */
+export function playingTimeCurve(teams: readonly (readonly number[])[]): number[] {
+  const used = teams.filter(t => t.reduce((s, x) => s + x, 0) > 0)
+  const out: number[] = Array.from({ length: Math.max(0, ...used.map(t => t.length)) }, () => 0)
+  for (const t of used) {
+    const total = t.reduce((s, x) => s + x, 0)
+    const ranked = [...t].sort((a, b) => b - a)
+    for (let i = 0; i < ranked.length; i++) out[i] += ranked[i] / total / used.length
+  }
+  return out
+}
+
+export interface DepthSlot { id: string | null; value: number; share: number }
+export interface DepthChart {
+  slots: DepthSlot[]
+  /** Runs above average per team trip: each slot's value times its share. */
+  value: number
+  /** Ranks played at replacement. */
+  open: number
+}
+
+/** A team's players, best first, on the curve's ranks; ranks left over go to replacement. `value` is
+ *  runs above average per trip. Players past the curve's end play no share. */
+export function depthChart(
+  players: readonly { id: string; value: number }[], curve: readonly number[], replacement: number,
+): DepthChart {
+  const open = Math.max(0, curve.length - players.length)
+  const all = [...players, ...Array.from({ length: open }, () => ({ id: null, value: replacement }))]
+    .sort((a, b) => b.value - a.value)
+  const slots = all.map((p, i) => ({ id: p.id, value: p.value, share: curve[i] ?? 0 }))
+  return { slots, value: slots.reduce((s, x) => s + x.share * x.value, 0), open }
+}
+
+/** A hitter's projected runs above average per plate appearance, the wRAA rate. */
+export function hitterRuns(post: Posterior<BatKey>, league: BatLeague): number | null {
+  const ctx = wobaContext(battingFromCounts(league.counts), league.weights)
+  const e = { n: 1000 } as Events<BatKey>
+  for (const k of BAT_KEYS) e[k] = 1000 * mean(post, k)
+  const w = woba(battingFromCounts(batCounts(e, batShape(league.counts))), league.weights, ctx)
+  return w == null || !ctx ? null : (w - ctx.lgWoba) / ctx.scale
+}
+
+/** A pitcher's projected runs saved per batter faced: the wOBA it allows, read as a hitter's line
+ *  with its non-HR hits split into singles and extra bases at the league's share. Hitting's scale,
+ *  so a run saved and a run scored weigh the same on a team. */
+export function pitcherRuns(post: Posterior<PitKey>, league: BatLeague): number | null {
+  const lg = league.counts
+  const xbh = lg.doubles + lg.triples
+  const singles = lg.h - xbh - lg.hr
+  const s1Share = singles + xbh > 0 ? singles / (singles + xbh) : 0.8
+  const h = 1000 * mean(post, 'h')
+  const e: Events<BatKey> = {
+    n: 1000, k: 1000 * mean(post, 'k'), bb: 1000 * mean(post, 'bb'), hr: 1000 * mean(post, 'hr'),
+    s1: h * s1Share, xbh: h * (1 - s1Share),
+  }
+  const ctx = wobaContext(battingFromCounts(lg), league.weights)
+  const w = woba(battingFromCounts(batCounts(e, batShape(lg))), league.weights, ctx)
+  return w == null || !ctx ? null : (ctx.lgWoba - w) / ctx.scale
+}
+
 // ─── Returning production ─────────────────────────────────────────────────────
 
 export interface ClubShareInput {

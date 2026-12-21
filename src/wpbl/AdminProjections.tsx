@@ -9,12 +9,15 @@ import { safe } from './api/core'
 import { fetchWpblAllPlayers, fetchWpblPlayerSeasons, fetchWpblTeams, fetchWpblTrackedBoard, type WpblTrackedBoardRead } from './api'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { useEraBasis } from './EraBasisContext'
-import { fmtPct, fmtRate } from './stats'
-import { DRAFT_ORDER_2027, ROSTERS_2026, ROSTER_SEASON, club2026, heldPlayers } from './offseason2027'
+import { battingFromCounts, fmtPct, fmtRate } from './stats'
+import { DRAFT_ORDER_2027, ROSTERS_2026, ROSTER_SEASON, ROSTER_SIZE, club2026, heldPlayers } from './offseason2027'
+import { wobaContext } from './derive/linearWeights'
+import { pythagenpat } from './derive/seriesOdds'
 import { LEAGUE_ROW, type WpblPlayerSeasonRow } from './derive/playerSeasons'
 import {
-  BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, batEvents, pitEvents, posterior, projectHitter,
-  projectPitcher, regressionPoints, replacementRates, returningProduction, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
+  BAT_KEYS, PIT_KEYS, REPLACEMENT_AFTER_ROUND, TRACKED_EVIDENCE, batEvents, depthChart, hitterRuns, pitEvents,
+  pitcherRuns, playingTimeCurve, posterior, projectHitter, projectPitcher, regressionPoints, replacementRates,
+  returningProduction, trackedBlend, trackedLines, worldCupEvents, worldCupTranslation,
   type BatKey, type BatProjection, type PitKey, type PitProjection, type RateModel, type TrackedFigure,
   type TrackedLine, type Translation,
 } from './derive/projections'
@@ -120,39 +123,89 @@ export default function AdminProjections() {
   const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const teamName = (id: string | null) => (id ? teams.find(t => t.id === id)?.name ?? id : '—')
 
-  const hitters = useMemo(() => {
-    if (!model) return []
-    const ids = new Set([...model.bat.keys(), ...[...model.cup].filter(([, c]) => c.bat).map(([id]) => id), ...unproven(held, model, byId, 'bat')])
-    return [...ids].filter(id => byId.has(id) && (show === 'all' || (show === 'pool' ? model.pool.has(id) : held.has(id)))).map(id => {
+  // One posterior per player per role, shared by the lists and the team card so both read the same
+  // player the same way under every setting.
+  const posts = useMemo(() => {
+    if (!model) return null
+    const bat = (id: string) => {
       const c = model.cup.get(id)?.bat ?? null
       const ownLine = model.bat.get(id) ?? null
-      const post = posterior(BAT_KEYS, model.batModel, ownLine,
+      return posterior(BAT_KEYS, model.batModel, ownLine,
         c ? { events: c, translation: model.batT, weight } : null,
         useTracked ? trackedBlend(model.batLines, TRACKED_EVIDENCE.bat, model.batFigs.get(id)) : null,
         ownLine || c ? null : model.batRepl)
+    }
+    const pit = (id: string) => {
+      const c = model.cup.get(id)?.pit ?? null
+      const ownLine = model.pit.get(id) ?? null
+      return posterior(PIT_KEYS, model.pitModel, ownLine,
+        c ? { events: c, translation: model.pitT, weight } : null,
+        useTracked ? trackedBlend(model.pitLines, TRACKED_EVIDENCE.pit, model.pitFigs.get(id)) : null,
+        ownLine || c ? null : model.pitRepl)
+    }
+    return { bat, pit }
+  }, [model, weight, useTracked])
+
+  const hitters = useMemo(() => {
+    if (!model || !posts) return []
+    const ids = new Set([...model.bat.keys(), ...[...model.cup].filter(([, c]) => c.bat).map(([id]) => id), ...unproven(held, model, byId, 'bat')])
+    return [...ids].filter(id => byId.has(id) && (show === 'all' || (show === 'pool' ? model.pool.has(id) : held.has(id)))).map(id => {
+      const post = posts.bat(id)
       const p: BatProjection = projectHitter(post, model.batModel,
         { counts: model.league.batting!, weights: model.league.weights?.woba ?? null },
         { n: model.hitterN, seed: hash(id) })
       return { id, own: post.own, wc: post.wc, p }
     }).filter(h => h.own >= 10 || h.wc >= 10 || (h.own === 0 && h.wc === 0)).sort((a, b) => (b.p.wrcPlus ?? 0) - (a.p.wrcPlus ?? 0))
-  }, [model, byId, held, show, weight, useTracked])
+  }, [model, posts, byId, held, show])
 
   const pitchers = useMemo(() => {
-    if (!model) return []
+    if (!model || !posts) return []
     const ids = new Set([...model.pit.keys(), ...[...model.cup].filter(([, c]) => c.pit).map(([id]) => id), ...unproven(held, model, byId, 'pit')])
     return [...ids].filter(id => byId.has(id) && (show === 'all' || (show === 'pool' ? model.pool.has(id) : held.has(id)))).map(id => {
-      const c = model.cup.get(id)?.pit ?? null
-      const ownLine = model.pit.get(id) ?? null
-      const post = posterior(PIT_KEYS, model.pitModel, ownLine,
-        c ? { events: c, translation: model.pitT, weight } : null,
-        useTracked ? trackedBlend(model.pitLines, TRACKED_EVIDENCE.pit, model.pitFigs.get(id)) : null,
-        ownLine || c ? null : model.pitRepl)
+      const post = posts.pit(id)
       const p: PitProjection = projectPitcher(post, model.pitModel,
         { counts: model.league.pitching!, weights: model.league.weights?.fip ?? null },
         { n: model.pitcherN, seed: hash(id) })
       return { id, own: post.own, wc: post.wc, p }
     }).filter(h => h.own >= 10 || h.wc >= 10 || (h.own === 0 && h.wc === 0)).sort((a, b) => (a.p.fip ?? 99) - (b.p.fip ?? 99))
-  }, [model, byId, held, show, weight, useTracked])
+  }, [model, posts, byId, held, show])
+
+  const strength = useMemo(() => {
+    if (!model || !posts) return []
+    const lgBat = { counts: model.league.batting!, weights: model.league.weights?.woba ?? null }
+    const ctx = wobaContext(battingFromCounts(lgBat.counts), lgBat.weights)
+    // One start per team-game, so the league's starts count its team-games.
+    const games = model.league.pitching!.gs
+    if (!ctx || games <= 0) return []
+    const paPerGame = batEvents(lgBat.counts).n / games
+    const bfPerGame = model.league.pitching!.bf / games
+    // The curve from the FROM season's rosters: each team's players' trips, ranked within the team.
+    const batCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.bat.get(id)?.n ?? 0).filter(n => n > 0)))
+    const pitCurve = playingTimeCurve(DRAFT_ORDER_2027.map(t => (ROSTERS_2026[t] ?? []).map(id => model.pit.get(id)?.n ?? 0).filter(n => n > 0)))
+    const replBat = hitterRuns(posterior(BAT_KEYS, model.batModel, null, null, null, model.batRepl), lgBat) ?? 0
+    const replPit = pitcherRuns(posterior(PIT_KEYS, model.pitModel, null, null, null, model.pitRepl), lgBat) ?? 0
+    const hitIds = new Set([...model.bat.keys(), ...[...model.cup].filter(([, c]) => c.bat).map(([id]) => id), ...unproven(held, model, byId, 'bat')])
+    const pitIds = new Set([...model.pit.keys(), ...[...model.cup].filter(([, c]) => c.pit).map(([id]) => id), ...unproven(held, model, byId, 'pit')])
+    const chart = (ids: readonly string[]) => ({
+      hit: depthChart(ids.filter(id => hitIds.has(id)).map(id => ({ id, value: hitterRuns(posts.bat(id), lgBat) ?? replBat })), batCurve, replBat),
+      pit: depthChart(ids.filter(id => pitIds.has(id)).map(id => ({ id, value: pitcherRuns(posts.pit(id), lgBat) ?? replPit })), pitCurve, replPit),
+    })
+    // Calibrated on the FROM season's own rosters, whose teams must average a league-average team:
+    // best first puts the most trips on the best projections, which real lineups only partly do, and
+    // the rates-to-runs read sits a little over zero. Unadjusted, every 2026 team projected over .500
+    // (about +0.76 runs scored and -0.47 allowed a game). Subtracting the mean puts that league back
+    // at average and leaves the gaps between teams as measured.
+    const before = DRAFT_ORDER_2027.map(t => chart(ROSTERS_2026[t] ?? []))
+    const biasHit = before.reduce((s, c) => s + c.hit.value, 0) / before.length
+    const biasPit = before.reduce((s, c) => s + c.pit.value, 0) / before.length
+    return DRAFT_ORDER_2027.map(team => {
+      const ids = [...held].filter(([id, t]) => t === team && byId.has(id)).map(([id]) => id)
+      const { hit, pit } = chart(ids)
+      const rs = (ctx.lgRPerPA + hit.value - biasHit) * paPerGame
+      const ra = (ctx.lgRPerPA - pit.value + biasPit) * bfPerGame
+      return { team, players: ids.length, hit, pit, rs, ra, w: pythagenpat(rs, ra, 1) }
+    })
+  }, [model, posts, held, byId])
 
   const returning = useMemo(() => {
     if (!model) return []
@@ -176,6 +229,14 @@ export default function AdminProjections() {
             // WAR, not a share of it: a team's total can sit at or under zero, where a share means nothing.
             c.war ? c.war.back.toFixed(1) : '—', c.war ? c.war.total.toFixed(1) : '—',
             String(c.added.players), c.added.war == null ? '—' : c.added.war.toFixed(1),
+          ])} />
+      </Card>
+
+      <Card title="Team strength" info={`Projected runs per game from each team's ${ROSTER_SEASON} players, best first, played at the share of their team's trips each rank got in ${FROM}. Open: ranks no signed player fills, played at the No line rates. W%: Pythagenpat on the projected runs. Follows the settings below.`}>
+        <Table cols={['Team', 'Roster', 'Open bat', 'Open pit', 'RS/G', 'RA/G', 'Diff', 'W%']} widths="minmax(6rem, 1fr) repeat(7, 4.5rem)"
+          rows={strength.map(t => [
+            teamName(t.team), `${t.players}/${ROSTER_SIZE}`, String(t.hit.open), String(t.pit.open),
+            t.rs.toFixed(2), t.ra.toFixed(2), `${t.rs >= t.ra ? '+' : ''}${(t.rs - t.ra).toFixed(2)}`, fmtRate(t.w),
           ])} />
       </Card>
 
