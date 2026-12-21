@@ -30,7 +30,7 @@ import { aggregateBatting, aggregatePitching, seasonClubs, type EraBasis } from 
 import { leagueLine } from '../statColumns'
 import { buildPositionIndex } from '../positions'
 import {
-  buildPlayerSeasonRows, playerSeasonsCurrent, storedSeasonClubs, viewPlayerSeasons, LEAGUE_ROW, PLAYER_SEASONS_VERSION,
+  buildPlayerSeasonRows, playerSeasonsCurrent, storedSeasonClubs, storedTeamWar, viewPlayerSeasons, LEAGUE_ROW, PLAYER_SEASONS_VERSION,
   type WpblPlayerSeasonRow,
 } from '../derive/playerSeasons'
 import { buildWpblBoard, loadWpblBoard, storedWpblBoard, wpblLeaderPeek, wpblLeaderTop, wpblPlayerAnswer, type WpblBoard } from '../searchAnswers'
@@ -209,6 +209,25 @@ describe('inherited runners', () => {
       inherited += s.totals.ir ?? 0
     }
     expect(inherited).toBeGreaterThan(50)
+  })
+})
+
+describe('team WAR', () => {
+  // Each team's WAR is its players' WAR filed by where they played, so the four must add back to
+  // the league's whole: a player dropped or counted twice would show here and nowhere on screen.
+  it.each(['regular', 'postseason'] as const)('adds up to every player\'s WAR, %s', scope => {
+    const teamWar = storedTeamWar(rows, scope)!
+    expect([...teamWar.keys()].sort()).toEqual(teams.map(t => t.id).sort())
+    const byTeams = [...teamWar.values()].reduce((s, t) => s + t.bat + t.pit, 0)
+    const byPlayers = view.value(scope).reduce((s, p) => s + p.totals.batWar + p.totals.pitWar, 0)
+    expect(byTeams).toBeCloseTo(byPlayers, 6)
+  })
+  it('reads Both as the two slices added', () => {
+    const reg = storedTeamWar(rows, 'regular')!, post = storedTeamWar(rows, 'postseason')!
+    for (const [id, t] of view.teamWar('all')) {
+      expect(t.bat).toBeCloseTo(reg.get(id)!.bat + (post.get(id)?.bat ?? 0), 9)
+      expect(t.pit).toBeCloseTo(reg.get(id)!.pit + (post.get(id)?.pit ?? 0), 9)
+    }
   })
 })
 

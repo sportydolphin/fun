@@ -9,8 +9,8 @@ import {
   NO_SITU, situRates, type Situ,
 } from '../stats'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
-import { decidedFinals, scopedGames, scopedLines, type SeasonScope } from '../season'
-import type { TeamRecord } from './columns'
+import { scopedLines, type SeasonScope } from '../season'
+import { teamDer, teamRecords } from '../derive/teamValue'
 import { useWpblPlayerLink } from '../LinkContext'
 import type { Col } from '../statColumns'
 import { matchesPositionFilter, type PositionFilter } from '../../league/positionFilter'
@@ -96,17 +96,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
   if (mode === 'teams') {
     // Each team's record over the same slice as the rest of its row: the decided finals in this
     // season (`games` is the year on screen) and this scope.
-    const records = new Map<string, TeamRecord>()
-    // The standings' rule for what a result is (`decidedFinals`), over this slice.
-    for (const g of decidedFinals(scopedGames(games, scope))) {
-      for (const [id, us, them] of [[g.home_team_id, g.home_score!, g.away_score!], [g.away_team_id, g.away_score!, g.home_score!]] as const) {
-        const r = records.get(id) ?? { w: 0, l: 0, rs: 0, ra: 0 }
-        if (us > them) r.w++
-        else r.l++
-        r.rs += us; r.ra += them
-        records.set(id, r)
-      }
-    }
+    const records = teamRecords(games, scope)
     const withRecord = <T extends object>(totals: T, id: string): T => Object.assign(totals, { record: records.get(id) })
     // One row per team (only four). Team G is the team's games played (the count of distinct
     // game_ids), not the number of player lines that sumBatting/sumPitching add up.
@@ -125,8 +115,7 @@ export function buildRows({ mode, side, players, lines, fielding, valueSeasons, 
         const pit = sumPitching(scopedLines(lines.pitching.filter(l => l.team_id === team.id), games, scope), games, scope)
         totals.fieldOuts = pit.outs
         // Balls in play from the team's pitching lines, the errors from its fielding lines.
-        const bip = pit.bf - pit.bb - pit.so - pit.hbp - pit.hr
-        totals.der = bip > 0 ? 1 - (pit.h - pit.hr + totals.e) / bip : null
+        totals.der = teamDer(pit, totals.e)
         return {
           key: team.id, team, label: wpblFullName(team), shortLabel: team.name,
           totals: withRecord(totals, team.id) as Totals, qualified: true,

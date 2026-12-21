@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.407.0',
+    date:    '2026-12-20',
+    changes: [
+      {
+        short: 'WPBL team pages: WAR, run differential and DER',
+        full:  "Team stats on a team page add a Value row: team WAR, run differential, Pyth W-L and DER. A player traded during the season counts for each team by playing time.",
+      },
+    ],
+  },
+  {
     version: '1.406.0',
     date:    '2026-12-20',
     changes: [
