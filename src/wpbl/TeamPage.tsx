@@ -3,15 +3,18 @@ import { useEffect, useMemo, useState } from 'react'
 import { edge } from '../ui/card'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { ChevronLeft, GridViewRounded } from '@mui/icons-material'
-import { fetchWpblRoster, fetchWpblAllPlayers, fetchWpblAllLines, fetchWpblLineupHistory, fetchWpblPitchingUsage, fetchWpblAllPitchPlays, computeStandings, getCachedWpblRoster, getCachedWpblLineupHistory, getCachedWpblPitchingUsage } from './api'
+import { fetchWpblRoster, fetchWpblAllPlayers, fetchWpblAllLines, fetchWpblAllFielding, getCachedWpblAllFielding, fetchWpblPlayerSeasons, getCachedWpblPlayerSeasons, fetchWpblLineupHistory, fetchWpblPitchingUsage, fetchWpblAllPitchPlays, computeStandings, getCachedWpblRoster, getCachedWpblLineupHistory, getCachedWpblPitchingUsage } from './api'
 import { wpblAccent, wpblFullName, formatGameTime, positionRank } from './constants'
 import { buildPositionIndex, displayPositionFromIndex, leadsWithPitching } from './positions'
 import { buildBracket } from './derive/bracket'
 import { isPostseasonGame } from './season'
 import type { GridGameInfo } from './GameGrid'
 import { SectionCard, SectionLabel, CardLink, TeamBadge, PlayerPortrait, FittedName, ModalShell, pressable, FOCUS_RING, CARD_BORDER, CARD_FILL, INNER_BORDER, TAPPABLE, hoverOnly } from './ui'
+import { teamDer, teamRecords } from './derive/teamValue'
+import { storedTeamWar } from './derive/playerSeasons'
+import { fmtPythWl, signed } from './stats/columns'
 import {
-  aggregateBatting, aggregatePitching, sumBatting, sumPitching, fmtRate, fmtTwo,
+  aggregateBatting, aggregatePitching, sumBatting, sumPitching, sumFielding, fmtRate, fmtTwo,
   wpblQualifiers, plateAppearances,
   type WpblBattingTotals, type WpblPitchingTotals,
 } from './stats'
@@ -26,7 +29,7 @@ import { wpblSeriesPath } from './routes'
 import { linkTo, UNSTYLED_LINK } from '../nav'
 import LineupHistory from './LineupHistory'
 import PitchingUsage from './PitchingUsage'
-import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblLineupHistoryRow, WpblPitchingUsageRow, WpblPitchPlay } from './types'
+import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine, WpblLineupHistoryRow, WpblPitchingUsageRow, WpblPitchPlay } from './types'
 import { typePx } from '../ui/scale'
 import { useWpblSeason } from './SeasonContext'
 import { SeasonMenu } from './SeasonMenu'
@@ -489,6 +492,27 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     })
     return () => { cancelled = true }
   }, [team.id])
+  // League-wide and cached like the lines: the errors behind DER, and the stored seasons that hold
+  // each team's WAR (the engine needs the play log, which this page never reads).
+  // 'failed' rather than an empty list, which would read as a team that never made an error.
+  const [allFielding, setAllFielding] = useState<WpblFieldingLine[] | 'failed' | null>(() => getCachedWpblAllFielding())
+  useEffect(() => {
+    let cancelled = false
+    fetchWpblAllFielding().then(f => { if (!cancelled) setAllFielding(f) }).catch(() => { if (!cancelled) setAllFielding('failed') })
+    return () => { cancelled = true }
+  }, [])
+  const [storedRead, setStoredRead] = useState<{ season: number; war: ReturnType<typeof storedTeamWar> } | null>(() => {
+    const read = season != null ? getCachedWpblPlayerSeasons(season) : null
+    return read && season != null ? { season, war: read.current ? storedTeamWar(read.rows) : null } : null
+  })
+  useEffect(() => {
+    if (season == null) return
+    let cancelled = false
+    // Rows that no longer describe the lines (`current` false) are not trusted, as everywhere else.
+    fetchWpblPlayerSeasons(season).then(read => { if (!cancelled) setStoredRead({ season, war: read.current ? storedTeamWar(read.rows) : null }) })
+      .catch(() => { if (!cancelled) setStoredRead({ season, war: null }) })
+    return () => { cancelled = true }
+  }, [season])
   useEffect(() => {
     let cancelled = false
     fetchWpblAllPitchPlays(season).then(plays => { if (!cancelled) setPitchRead({ season, plays }) })
@@ -577,6 +601,18 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
 
   const teamBat = useMemo(() => lines ? sumBatting(lines.batting, games) : null, [lines, games])
   const teamPit = useMemo(() => lines ? sumPitching(lines.pitching, games) : null, [lines, games])
+  // The Teams board's own figures for this team, regular season: the record against its runs,
+  // defensive efficiency and WAR. The same functions the board calls (derive/teamValue.ts).
+  const teamRecord = useMemo(() => teamRecords(games).get(team.id), [games, team.id])
+  const teamDefEff = useMemo(() => {
+    if (!teamPit || !allFielding) return undefined
+    if (allFielding === 'failed') return null
+    return teamDer(teamPit, sumFielding(cut(allFielding).filter(l => l.team_id === team.id), games).e)
+  }, [teamPit, allFielding, cut, games, team.id])
+  // Undefined while the read is out, null when there is nothing to show (a stale or older row).
+  // Every season at once (`season` null) has no stored row of its own.
+  const teamWarNow = season == null ? null : storedRead && storedRead.season === season
+    ? (storedRead.war?.get(team.id) ?? null) : undefined
 
   const batByPid = useMemo(() => new Map(batSeasons.map(s => [s.player.id, s.totals])), [batSeasons])
   const pitByPid = useMemo(() => new Map(pitSeasons.map(s => [s.player.id, s.totals])), [pitSeasons])
@@ -1083,6 +1119,10 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                   <SectionLabel>Pitching</SectionLabel>
                   <StatTiles ghost items={['ERA', 'WHIP', kLabel, 'K/BB', 'IP', 'SO', 'BB', 'HR'].map((label, i) => ({ label, value: i < 4 ? '0.00' : '00' }))} />
                 </Box>
+                <Box sx={{ mt: 1.75 }}>
+                  <SectionLabel>Value</SectionLabel>
+                  <StatTiles ghost items={VALUE_GHOST} />
+                </Box>
               </>
             ) : teamBat && teamBat.g > 0 ? (
               <>
@@ -1116,6 +1156,17 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                     ]} />
                   </Box>
                 )}
+                <Box sx={{ mt: 1.75 }}>
+                  <SectionLabel>Value</SectionLabel>
+                  {teamWarNow === undefined || teamDefEff === undefined
+                    ? <StatTiles ghost items={VALUE_GHOST} />
+                    : <StatTiles items={[
+                      { label: 'WAR', value: teamWarNow ? fmtWar(teamWarNow.bat + teamWarNow.pit) : '—' },
+                      { label: 'Diff', value: teamRecord ? signed(teamRecord.rs - teamRecord.ra) : '—' },
+                      { label: 'Pyth W-L', value: fmtPythWl(teamRecord) },
+                      { label: 'DER', value: fmtRate(teamDefEff) },
+                    ]} />}
+                </Box>
               </>
             ) : (
               <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.disabled', py: 1 }}>No team stats</Typography>
@@ -1221,6 +1272,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
     </Box>
   )
 }
+
+/** The Value row before its reads land, drawn to the loaded row's widths. */
+const VALUE_GHOST = [{ label: 'WAR', value: '00.0' }, { label: 'Diff', value: '+00' }, { label: 'Pyth W-L', value: '0–00' }, { label: 'DER', value: '.000' }]
+/** WAR to a tenth, with a true minus as the boards print it. */
+const fmtWar = (v: number) => (v < 0 ? `−${(-v).toFixed(1)}` : v.toFixed(1))
 
 function batterStats(t: WpblBattingTotals | undefined): { label: string; value: string }[] {
   if (!t || t.ab === 0) return [{ label: 'AVG', value: '—' }, { label: 'HR', value: '—' }, { label: 'RBI', value: '—' }]

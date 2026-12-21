@@ -2,6 +2,7 @@ import { caughtStealingPct, fmtPct, fmtRate, fmtTwo, type WpblFieldingTotals,
 } from '../stats'
 import type { EraBasis } from '../stats'
 import { pythagenpat } from '../derive/seriesOdds'
+import type { TeamRecord } from '../derive/teamValue'
 import type { Col } from '../statColumns'
 import { outsToIp } from '../../league/innings'
 import type { Side } from './axes'
@@ -178,10 +179,18 @@ const OVR_NAMES: Record<string, string> = {
 // what a reader checks a team's numbers against. Keys that cannot collide with a pitcher's W and L.
 
 /** A team's decided games in the slice the board shows, added to a team row's totals. */
-export interface TeamRecord { w: number; l: number; rs: number; ra: number }
+export type { TeamRecord }
 const recordOf = (t: unknown): TeamRecord | undefined => (t as { record?: TeamRecord }).record
 /** A true minus, as the board's other signed figures draw it. */
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
+export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
+
+/** The expected record in whole games, as Baseball-Reference prints it: "9–6". */
+export function fmtPythWl(r: TeamRecord | undefined): string {
+  const x = expectedWins(r)
+  if (!r || x == null) return '—'
+  const w = Math.round(x)
+  return `${w}–${r.w + r.l - w}`
+}
 
 /** The wins a team's runs scored and allowed are worth over its decided games, by Pythagenpat, the
  *  same expectation the series odds start from (derive/seriesOdds.ts). Pythagenpat rather than a
@@ -211,12 +220,7 @@ export const TEAM_RECORD_COLS: Col<unknown>[] = [
   {
     key: 'teamPyth', label: 'Pyth W-L',
     value: t => { const r = recordOf(t), x = expectedWins(r); return r && x != null ? x / (r.w + r.l) : null },
-    display: t => {
-      const r = recordOf(t), x = expectedWins(r)
-      if (!r || x == null) return '—'
-      const w = Math.round(x)
-      return `${w}–${r.w + r.l - w}`
-    },
+    display: t => fmtPythWl(recordOf(t)),
   },
   {
     key: 'teamLuck', label: 'W − Pyth',

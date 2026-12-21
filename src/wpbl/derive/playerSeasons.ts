@@ -30,6 +30,7 @@ import { buildPositionIndex, type PrimaryPosition } from '../positions'
 import { buildRunExpectancy, playRunValues } from './runExpectancy'
 import { fipWeights, wobaWeights, type WobaWeights } from './linearWeights'
 import { teamDoublePlays } from './fielding'
+import { teamWar, type TeamWar } from './teamValue'
 import { gamesInSeason, inSeason, type SeasonScope } from '../season'
 import { playCountsBy, playCountsOf } from './playCounts'
 import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
@@ -37,7 +38,7 @@ import type { WpblBattingLine, WpblGame, WpblPitchingLine, WpblPlayer, WpblRunVa
 /** Bumped whenever what a row means changes (a count added, the WAR engine reworked). A reader
  *  only trusts rows written by the version it was built with, so a deploy that changes the shape
  *  falls back to the lines until the job has rewritten every row, rather than misreading them. */
-export const PLAYER_SEASONS_VERSION = 14
+export const PLAYER_SEASONS_VERSION = 15
 
 /** The `player_id` of the row holding the whole league's line and the season's weights. */
 export const LEAGUE_ROW = 'league'
@@ -56,6 +57,9 @@ export interface WpblSeasonWeights {
    *  for the reason teamDp is: the boards that read stored rows never read the lines it comes from,
    *  and the roster's `team_id` is where a player is now, not where the season was played. */
   clubs?: Record<string, string>
+  /** Each team's WAR in this row's scope (`teamWar`): batting and pitching halves. Here because a
+   *  team page reads the stored rows, not the play log the engine needs. Version 15 on. */
+  teamWar?: Record<string, TeamWar>
 }
 
 export interface WpblPlayerSeasonRow {
@@ -145,6 +149,7 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
     const counts = playCountsBy(plays, games, scope)
     const bat = <T extends object>(c: T, id: string) => ({ ...c, ...playCountsOf(counts, 'batting', id === LEAGUE_ROW ? null : id) })
     const pit = <T extends object>(c: T, id: string) => ({ ...c, ...playCountsOf(counts, 'pitching', id === LEAGUE_ROW ? null : id) })
+    const valued = value(scope)
     out.push({
       ...base, scope, player_id: LEAGUE_ROW,
       batting: bat(pick(sumBatting(batting, games, scope), BATTING_COUNT_KEYS), LEAGUE_ROW),
@@ -153,6 +158,7 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
       weights: {
         ...(regular ? { ...weights, clubs } : { woba: null, fip: null }),
         teamDp: Object.fromEntries(teamDoublePlays(plays, games, scope)),
+        ...(plays.length ? { teamWar: Object.fromEntries(teamWar(valued, { batting, pitching }, games, scope)) } : {}),
       },
     })
     const rows = new Map<string, Omit<WpblPlayerSeasonRow, 'season_rows'>>()
@@ -163,7 +169,7 @@ export function buildPlayerSeasonRows(i: PlayerSeasonInput): Omit<WpblPlayerSeas
     }
     for (const s of aggregateBatting(i.players, batting, games, scope)) row(s.player.id).batting = bat(pick(s.totals, BATTING_COUNT_KEYS), s.player.id)
     for (const s of aggregatePitching(i.players, pitching, games, scope)) row(s.player.id).pitching = pit(pick(s.totals, PITCHING_COUNT_KEYS), s.player.id)
-    for (const s of value(scope)) row(s.player.id).value = s.totals
+    for (const s of valued) row(s.player.id).value = s.totals
     if (regular) for (const [id, p] of positions) if (rows.has(id)) row(id).position = p
     out.push(...rows.values())
   }
@@ -191,12 +197,20 @@ export interface PlayerSeasonsView {
   /** Each player's team for the season (`seasonClubs`). */
   clubs: Map<string, string>
   teamDp(scope: SeasonScope): Map<string, number>
+  teamWar(scope: SeasonScope): Map<string, TeamWar>
 }
 
 /** Each player's team for the season, off the regular row's league line (`seasonClubs`). */
 export function storedSeasonClubs(rows: readonly WpblPlayerSeasonRow[]): Map<string, string> {
   const league = rows.find(r => r.player_id === LEAGUE_ROW && r.scope === 'regular')
   return new Map(Object.entries(league?.weights?.clubs ?? {}))
+}
+
+/** Each team's WAR off the stored league line, for a page that reads no player's row: the team
+ *  page. Null on rows written before version 15, which never held it. */
+export function storedTeamWar(rows: readonly WpblPlayerSeasonRow[], scope: StoredScope = 'regular'): Map<string, TeamWar> | null {
+  const w = rows.find(r => r.player_id === LEAGUE_ROW && r.scope === scope)?.weights?.teamWar
+  return w ? new Map(Object.entries(w)) : null
 }
 
 /** Rows (already known current) as the boards' inputs. A row for a player the roster no longer
@@ -258,6 +272,16 @@ export function viewPlayerSeasons(rows: WpblPlayerSeasonRow[], players: WpblPlay
     positions: new Map(regular.flatMap(r => (r.position ? [[r.player_id, r.position] as const] : []))),
     weights: league.weights ?? { woba: null, fip: null },
     clubs: storedSeasonClubs(rows),
+    teamWar: scope => {
+      const out = new Map<string, TeamWar>()
+      for (const s of scope === 'all' ? STORED_SCOPES : [scope]) {
+        for (const [club, w] of Object.entries(leagueOf(s).weights?.teamWar ?? {})) {
+          const t = out.get(club) ?? { bat: 0, pit: 0 }
+          out.set(club, { bat: t.bat + w.bat, pit: t.pit + w.pit })
+        }
+      }
+      return out
+    },
     teamDp: scope => {
       const out = new Map<string, number>()
       for (const s of scope === 'all' ? STORED_SCOPES : [scope]) {
