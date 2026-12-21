@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * post-wpbl-bluesky-shop.ts: posts WPBL shop drops and whole-item restocks to Bluesky, one thread
+ * post-wpbl-bluesky-shop.ts: posts WPBL shop drops and big restocks to Bluesky, one thread
  * per drop: a root post naming the items with up to four photos and the shop's link, then one
  * reply per item with its own link card.
  *
  * THE WATCHER DECIDES WHAT; THIS DECIDES WHEN. scripts/watch-wpbl-restock.mjs queues each new
- * product and each product back from fully sold out in wpbl_bluesky_shop_items. This posts a
+ * product and each big restock (its isBigRestock) in wpbl_bluesky_shop_items. This posts a
  * kind's queue once nothing has joined it for QUIET_MIN. Drops land over several runs (the
  * Nov 23, 2026 jerseys came in two batches four hours apart, the Sep 14 caps in three runs half an
  * hour apart), and Bluesky has no edit, so posting per run would make one drop several posts.

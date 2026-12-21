@@ -74,7 +74,7 @@
  *                                set a user ("<@123>") or role ("<@&456>") to narrow it.
  *   WPBL_BLUESKY_SHOP            optional. "off" stops queueing items for Bluesky.
  *
- * BLUESKY GETS A QUEUE, NOT A POST. New products and whole-item restocks go into
+ * BLUESKY GETS A QUEUE, NOT A POST. New products and big restocks (isBigRestock) go into
  * wpbl_bluesky_shop_items, and scripts/post-wpbl-bluesky-shop.ts posts each drop as one thread
  * once the queue has been quiet for a while. Bluesky has no edit, and drops land over several
  * runs, so posting here would split one drop into several permanent posts.
@@ -135,7 +135,7 @@ const AUCTION_ENABLED = (process.env.WPBL_AUCTION_WATCH ?? 'on').trim().toLowerC
 // 59m50s silently becomes a two-hour gate.
 const AUCTION_MIN_INTERVAL_MIN = Number(process.env.WPBL_AUCTION_INTERVAL_MIN ?? 55)
 
-// Whether drops and whole-item restocks are queued for Bluesky (scripts/post-wpbl-bluesky-shop.ts).
+// Whether drops and big restocks are queued for Bluesky (scripts/post-wpbl-bluesky-shop.ts).
 // A repository variable, so switching the public half off takes one setting. Off queues nothing,
 // rather than queueing and not posting, so switching it back on later does not post a backlog.
 const BLUESKY_ENABLED = (process.env.WPBL_BLUESKY_SHOP ?? 'on').trim().toLowerCase() !== 'off'
@@ -312,14 +312,31 @@ export function diffCatalog(live, snapshot, { seeding = false } = {}) {
 
 // ─── The Bluesky queue ──────────────────────────────────────────────────────
 
+/** Sizes back at once that make a restock worth a public post, whatever else was in stock. */
+const BIG_RESTOCK_SIZES = 3
+
 /**
- * What this run hands to the Bluesky poster: new products that can be bought, and products that
- * had nothing in stock and now have something.
+ * Whether a restock is big enough for Bluesky: the item was sold out, or BIG_RESTOCK_SIZES sizes
+ * came back at once, or two or more did and they are at least half of the item's sizes.
+ *
+ * SOLD OUT ALONE WAS TOO STRICT. On Dec 21, 2026 two San Francisco items came back in M to 3XL and
+ * stayed off Bluesky because S had never sold out, two days after two shirts back in S to 2XL were
+ * posted. To a reader those are the same news. One size is never enough on its own, which is why
+ * the half rule starts at two: one of two sizes is half.
+ */
+function isBigRestock({ product, variants }, wasInStock) {
+  if (!wasInStock) return true
+  const back = variants.length
+  return back >= BIG_RESTOCK_SIZES || (back >= 2 && back * 2 >= product.variants.length)
+}
+
+/**
+ * What this run hands to the Bluesky poster: new products that can be bought, and restocks that
+ * pass isBigRestock.
  *
  * NARROWER THAN DISCORD ON PURPOSE. The shop feed reports every size that comes back, which suits
- * a channel people opted into. On a public timeline "one cap, size M" is noise, so a restock
- * here means the whole item was sold out. A new product with nothing in stock is not news to
- * anyone who cannot buy it either.
+ * a channel people opted into. On a public timeline "one cap, size M" is noise. A new product with
+ * nothing in stock is not news to anyone who cannot buy it either.
  *
  * Pure and tested beside diffCatalog. `snapshot` is the state BEFORE this run, which is the only
  * place "it was sold out" can be read from.
@@ -345,7 +362,8 @@ export function blueskyQueue({ newProducts, restocked }, snapshot) {
   return [
     ...newProducts.filter(p => p.variants.some(v => v.available)).map(p => row('new', p)),
     ...restocked
-      .filter(({ product }) => !newIds.has(product.product_id) && knownAvailable.get(product.product_id) !== true)
+      .filter(r => !newIds.has(r.product.product_id)
+        && isBigRestock(r, knownAvailable.get(r.product.product_id) === true))
       .map(({ product }) => row('restock', product)),
   ]
 }
@@ -974,6 +992,11 @@ async function runShopWatch(snapshot) {
       : `First run: recording ${live.length} products and announcing nothing. Real changes are announced from the next run.`)
   } else {
     console.log(`New: ${newProducts.length}  Restocked: ${restocked.length}  Delisted: ${delisted.length}`)
+    // By name, so "why did this not reach Bluesky" is answered here and not only in Discord.
+    for (const p of newProducts) console.log(`  new: ${p.title}`)
+    for (const { product, variants } of restocked) {
+      console.log(`  restocked: ${product.title} (${variants.length} of ${product.variants.length} sizes)`)
+    }
   }
 
   // ─── The loud alerts, checked even while seeding ───────────────────────────
