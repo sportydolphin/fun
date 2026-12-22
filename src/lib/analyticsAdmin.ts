@@ -875,9 +875,14 @@ export interface SearchLogRow {
   /** A short hash of the browser id, enough to follow one reader down the list. */
   browser: string
   me: boolean
+  /** The account that searched, or null when no single account is known for the browser. */
   user: string | null
+  /** Searched signed out: `user` is the only account ever signed in on this browser. Absent until
+   *  20261221180000 runs. */
+  user_inferred?: boolean
 }
 
+/** `users` on each list is absent until 20261221180000 runs. */
 export interface SearchLog {
   excluded_browsers: number
   totals: {
@@ -891,9 +896,9 @@ export interface SearchLog {
   }
   daily: Array<{ day: string; picked: number; closed: number; nothing: number }>
   kinds: Array<{ section: string; kind: string; events: number; browsers: number; avg_rank: number | null; top: number }>
-  players: Array<{ id: string; name: string; team_id: string | null; events: number; browsers: number; last_at: string }>
-  picks: Array<{ section: string; kind: string; title: string; events: number; browsers: number; last_at: string }>
-  missed: Array<{ section: string; q: string; events: number; browsers: number; last_at: string }>
+  players: Array<{ id: string; name: string; team_id: string | null; events: number; browsers: number; last_at: string; users?: string[] }>
+  picks: Array<{ section: string; kind: string; title: string; events: number; browsers: number; last_at: string; users?: string[] }>
+  missed: Array<{ section: string; q: string; events: number; browsers: number; last_at: string; users?: string[] }>
   recent: SearchLogRow[]
 }
 

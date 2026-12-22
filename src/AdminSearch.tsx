@@ -231,8 +231,14 @@ function MissDigest({ section, excludeMe, onFilter }: { section: SearchSection; 
   )
 }
 
+/** The accounts behind a list row, as the end of its sub line: " · name, name +2". */
+function byUsers(users: string[] | undefined): string {
+  if (!users?.length) return ''
+  return ` · ${users.slice(0, 3).join(', ')}${users.length > 3 ? ` +${users.length - 3}` : ''}`
+}
+
 /** One finished search in the log. */
-function LogRow({ r, onBrowser }: { r: SearchLogRow; onBrowser: (b: string) => void }) {
+function LogRow({ r, onBrowser, onUser }: { r: SearchLogRow; onBrowser: (b: string) => void; onUser: (u: string) => void }) {
   const what = r.result === 'nothing'
     ? (r.q ? `“${r.q}”` : 'No results')
     : r.result === 'closed'
@@ -257,13 +263,22 @@ function LogRow({ r, onBrowser }: { r: SearchLogRow; onBrowser: (b: string) => v
         <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{detail}</Typography>
       </Box>
       <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-        <Typography title={stamp(r.at)} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{ago(r.at)}</Typography>
-        <Box component="button" type="button" onClick={() => onBrowser(r.browser)} aria-label={`Only browser ${r.browser}`} sx={{
-          all: 'unset', cursor: 'pointer', fontSize: TYPE_SCALE.micro, color: 'text.secondary', fontFamily: 'monospace',
-          '&:hover': { color: 'primary.main' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
-        }}>
-          {r.me ? 'me · ' : ''}{r.user ? `${r.user} · ` : ''}{r.browser}
-        </Box>
+        {r.user ? (
+          <Box component="button" type="button" onClick={() => onUser(r.user!)} aria-label={`Only user ${r.user}`} sx={{
+            all: 'unset', cursor: 'pointer', display: 'block', ml: 'auto', fontSize: TYPE_SCALE.body, fontWeight: 700,
+            '&:hover': { color: 'primary.main' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+          }}>{r.user}</Box>
+        ) : (
+          <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>{r.me ? 'Me' : 'No account'}</Typography>
+        )}
+        <Typography component="div" sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+          {r.user && r.user_inferred ? 'Signed out · ' : ''}
+          <Box component="button" type="button" onClick={() => onBrowser(r.browser)} aria-label={`Only browser ${r.browser}`} sx={{
+            all: 'unset', cursor: 'pointer', fontFamily: 'monospace',
+            '&:hover': { color: 'primary.main' }, '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main' },
+          }}>{r.browser}</Box>
+          {' · '}<span title={stamp(r.at)}>{ago(r.at)}</span>
+        </Typography>
       </Box>
     </Box>
   )
@@ -278,6 +293,7 @@ export default function AdminSearch() {
   const [result, setResult] = useState<SearchResult | 'all'>('all')
   const [text, setText] = useState('')
   const [browser, setBrowser] = useState<string | null>(null)
+  const [user, setUser] = useState<string | null>(null)
   const [logShown, setLogShown] = useState(LOG_PAGE)
   const [open, setOpen] = useState<Record<string, boolean>>({})
 
@@ -298,8 +314,9 @@ export default function AdminSearch() {
     return data.recent.filter(r =>
       (result === 'all' || r.result === result)
       && (!browser || r.browser === browser)
+      && (!user || r.user === user)
       && (!needle || [r.title, r.q, r.user, searchKindLabel(r.kind)].some(v => v?.toLowerCase().includes(needle))))
-  }, [data.recent, result, browser, text])
+  }, [data.recent, result, browser, user, text])
 
   // Rows the box answered with a name, beyond WPBL players (rankings, questions, MLB players).
   const picks = useMemo(() => data.picks.filter(p => !(p.section === 'wpbl' && p.kind === 'result' && data.players.some(pl => pl.name === p.title))), [data.picks, data.players])
@@ -364,7 +381,7 @@ export default function AdminSearch() {
           {data.players.length === 0 ? <Empty /> : <>
             {head('players', data.players).map(p => (
               <RankRow key={p.id} label={p.name} value={p.events} max={maxPlayer} onClick={() => filterTo(p.name)}
-                sub={`${p.browsers} ${p.browsers === 1 ? 'browser' : 'browsers'} · ${ago(p.last_at)}`} />
+                sub={`${p.browsers} ${p.browsers === 1 ? 'browser' : 'browsers'} · ${ago(p.last_at)}${byUsers(p.users)}`} />
             ))}
             {more('players', LIST_HEAD, data.players.length)}
           </>}
@@ -373,7 +390,7 @@ export default function AdminSearch() {
           {data.missed.length === 0 ? <Empty /> : <>
             {head('missed', data.missed).map(m => (
               <RankRow key={`${m.section}-${m.q}`} label={`“${m.q}”`} value={m.browsers} max={maxMiss} onClick={() => filterTo(m.q)}
-                sub={`${m.section === 'mlb' ? 'MLB' : 'WPBL'} · ${m.browsers} ${m.browsers === 1 ? 'browser' : 'browsers'} · ${ago(m.last_at)}`} />
+                sub={`${m.section === 'mlb' ? 'MLB' : 'WPBL'} · ${m.browsers} ${m.browsers === 1 ? 'browser' : 'browsers'} · ${ago(m.last_at)}${byUsers(m.users)}`} />
             ))}
             {more('missed', LIST_HEAD, data.missed.length)}
           </>}
@@ -382,7 +399,7 @@ export default function AdminSearch() {
           {picks.length === 0 ? <Empty /> : <>
             {head('picks', picks).map(p => (
               <RankRow key={`${p.section}-${p.kind}-${p.title}`} label={p.title} value={p.events} max={maxPick} onClick={() => filterTo(p.title)}
-                sub={`${p.section === 'mlb' ? 'MLB' : 'WPBL'} · ${searchKindLabel(p.kind)} · ${p.browsers} ${p.browsers === 1 ? 'browser' : 'browsers'}`} />
+                sub={`${p.section === 'mlb' ? 'MLB' : 'WPBL'} · ${searchKindLabel(p.kind)} · ${p.browsers} ${p.browsers === 1 ? 'browser' : 'browsers'}${byUsers(p.users)}`} />
             ))}
             {more('picks', LIST_HEAD, picks.length)}
           </>}
@@ -400,13 +417,14 @@ export default function AdminSearch() {
         <Card title="All searches" aside={`${log.length} of ${data.recent.length}`}>
           <Box sx={{ display: 'flex', gap: 0.6, alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
             {RESULTS.map(r => <Chip key={r.value} label={r.label} active={result === r.value} onClick={() => { setResult(r.value); setLogShown(LOG_PAGE) }} />)}
+            {user && <Chip label={`${user} ✕`} active onClick={() => setUser(null)} />}
             {browser && <Chip label={`Browser ${browser} ✕`} active onClick={() => setBrowser(null)} />}
             <InputBase value={text} onChange={e => { setText(e.target.value); setLogShown(LOG_PAGE) }} placeholder="Filter"
               inputProps={{ 'aria-label': 'Filter searches' }}
               sx={{ flex: '1 1 140px', minWidth: 120, fontSize: TYPE_SCALE.body, px: 1.2, py: 0.2, borderRadius: 999, border: '1px solid', borderColor: 'outline' }} />
           </Box>
           {log.length === 0 ? <Empty /> : <>
-            {log.slice(0, logShown).map((r, i) => <LogRow key={`${r.at}-${r.browser}-${i}`} r={r} onBrowser={b => { setBrowser(b); setLogShown(LOG_PAGE) }} />)}
+            {log.slice(0, logShown).map((r, i) => <LogRow key={`${r.at}-${r.browser}-${i}`} r={r} onBrowser={b => { setBrowser(b); setLogShown(LOG_PAGE) }} onUser={u => { setUser(u); setLogShown(LOG_PAGE) }} />)}
             {log.length > logShown && (
               <Box component="button" type="button" onClick={() => setLogShown(n => n + LOG_PAGE)} sx={{
                 all: 'unset', cursor: 'pointer', display: 'block', mt: 1, fontSize: TYPE_SCALE.body, fontWeight: 700, color: 'primary.main',
