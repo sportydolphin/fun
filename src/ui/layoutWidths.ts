@@ -76,10 +76,13 @@ export const pageFrameSx = {
 export const BOARD_COLUMN = chromePx(720)
 export const BOARD_COLUMN_WIDE = chromePx(1150)
 /** Two columns across the frame, from the width where each still holds a stats table. What a page with
- *  two tables, or a table and its chart, spends the frame on (Standings, Teams). */
+ *  two tables, or a table and its chart, spends the frame on (Standings, Teams). The width is in REM
+ *  (1200px at the default): a reader with a larger browser font needs more room for the same table, and
+ *  at 24px the px breakpoint still split the frame and the figures spilled out of their cells. */
+export const FRAME_PAIR_MQ = '@media (min-width:75rem)'
 export const FRAME_PAIR_SX = {
   display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2, alignItems: 'start',
-  '@media (min-width:1200px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' },
+  [FRAME_PAIR_MQ]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' },
 } as const
 /** The measure of a page that is prose or one list: About the League, Data Sources, the glossary. */
 export const TEXT_COLUMN = BOARD_COLUMN

@@ -16,6 +16,7 @@
 // Each row is a real <a href> to the pair's comparison, which leads with the duel and links to both
 // players, so a crawler reaches the pairs (which are out of the sitemap) from here; a plain click
 // opens it over this page (see navigateFromStandalone).
+import { FRAME_PAIR_MQ } from '../ui/layoutWidths'
 import { FilterSelect } from '../ui/FilterChip'
 import { PillGroup } from '../ui/PillGroup'
 import { useEffect, useMemo, useState } from 'react'
@@ -274,7 +275,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
           slack and left a gap the width of a name between the pitcher and PA), and its definitions
           beside it once there is room, under it otherwise. */}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 45rem)', columnGap: 4,
-        '@media (min-width:1200px)': { gridTemplateColumns: 'minmax(0, 45rem) minmax(0, 1fr)' } }}>
+        [FRAME_PAIR_MQ]: { gridTemplateColumns: 'minmax(0, 45rem) minmax(0, 1fr)' } }}>
       <Box sx={{ minWidth: 0 }}>
         {/* One toolbar: the board, the team, then the search in whatever room is left, which on a
             phone is a line of its own. */}
@@ -475,7 +476,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
             (what counts as an edge) sat in the middle of it. */}
         <Box component="dl" sx={{
           mt: 3, mb: 0, pt: 2, borderTop: '1px solid', borderColor: 'divider', alignContent: 'start',
-          '@media (min-width:1200px)': { mt: 0, pt: 0, borderTop: 0 },
+          [FRAME_PAIR_MQ]: { mt: 0, pt: 0, borderTop: 0 },
           display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'max-content 1fr' }, columnGap: 2, rowGap: { xs: 0.25, sm: 0.75 },
           fontSize: TYPE_SCALE.meta, lineHeight: 1.55, color: 'text.secondary',
           '& dt': { fontWeight: 700, color: 'text.primary', mt: { xs: 1, sm: 0 } },
