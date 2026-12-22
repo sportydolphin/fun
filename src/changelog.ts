@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.409.0',
+    date:    '2026-12-22',
+    changes: [
+      {
+        short: 'WPBL player pages: counts in the Strike zone chart',
+        full:  "Each zone shows the hitter's actual rate with its count, like 75% over 3/4. Exit velocity shows the average over balls in play. The colors are still the smoothed comparison with the league.",
+      },
+    ],
+  },
+  {
     version: '1.408.0',
     date:    '2026-12-21',
     changes: [

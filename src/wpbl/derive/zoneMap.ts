@@ -83,8 +83,11 @@ export interface ZoneMapStat {
   est: number[]
   lg: number[]
   near: number[]
-  /** At each of `ZONE_SPOTS`: the estimate, the weight near it, and the hitter's count in that zone. */
-  spots: { est: number; near: number; n: number }[]
+  /** At each of `ZONE_SPOTS`: the estimate, the weight near it, the hitter's count in that zone, and
+   *  the sum of the stat over them (hard-hit balls, swings, or mph), so the chart can print 3/4 and
+   *  the 75% that goes with it. The estimate cannot stand beside a count: 3 of 4 may be 52% there.
+   *  Rows stored before Dec 22, 2026 have no `sum`. */
+  spots: { est: number; near: number; n: number; sum?: number }[]
   /** The color scale's full strength, against the league and against the hitter's own level: the
    *  90th percentile of the league's regulars' maps, so about one spot in ten reaches the darkest. */
   cap: { league: number; own: number }
@@ -210,7 +213,11 @@ export function hitterZoneMaps(pitches: readonly ZonePitchInput[]): Map<string, 
       })
       const spots = ZONE_SPOTS.map(s => {
         const { d, w } = localAt(mine, s.x, s.y, def.h, def.k)
-        return { est: round(def, clampTo(def, leagueAt(bySide[side], s.x, s.y) + d)), near: round1(w), n: mine.filter(p => zoneNumber(p.x, p.y) === s.zone).length }
+        const inSpot = mine.filter(p => zoneNumber(p.x, p.y) === s.zone)
+        return {
+          est: round(def, clampTo(def, leagueAt(bySide[side], s.x, s.y) + d)), near: round1(w),
+          n: inSpot.length, sum: round1(inSpot.reduce((a, p) => a + p.v, 0)),
+        }
       })
       const entry = out.get(b) ?? { side, stats: {} }
       entry.stats[def.key] = {

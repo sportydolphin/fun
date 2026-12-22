@@ -50,6 +50,10 @@ describe('hitterZoneMaps', () => {
     expect(r0.stats.hardHit).toBeDefined()
     expect(r0.stats.swing!.est).toHaveLength(ZONE_FRAME.nx * ZONE_FRAME.ny)
     expect(r0.stats.swing!.spots).toHaveLength(13)
+    // Every zone's count and sum add back up to the hitter's whole line.
+    const total = r0.stats.swing!.spots.reduce((a, s) => ({ n: a.n + s.n, sum: a.sum + s.sum! }), { n: 0, sum: 0 })
+    expect(total.n).toBe(200)
+    expect(total.sum / total.n).toBeCloseTo(r0.stats.swing!.mean, 2)
   })
 
   it('draws a switch hitter on the side they stood in most, against that side', () => {
