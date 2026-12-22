@@ -136,9 +136,13 @@ export function useStagesFit<T extends HTMLElement>(stages: string[]): { ref: Re
  * "D. Dingler" fitted (MLB's phone table, Oct 15, 2026). A range measures the text unclipped.
  */
 export function overflows(el: HTMLElement): boolean {
+  // A box with no width is not laid out (a hidden tab, jsdom) or is inline, so there is nothing to
+  // measure. Asked first: Firefox gives an inline element its text's width as `scrollWidth` beside a
+  // `clientWidth` of 0, so a linked name with the whole row free always read as too wide and was
+  // drawn "D. Benites" (Dec 21, 2026).
+  if (el.clientWidth === 0) return false
   if (el.scrollWidth > el.clientWidth + 1) return true
-  // A box with no width is not laid out (a hidden tab, jsdom), so there is nothing to measure.
-  if (el.clientWidth === 0 || el.scrollWidth < el.clientWidth) return false
+  if (el.scrollWidth < el.clientWidth) return false
   const range = document.createRange()
   range.selectNodeContents(el)
   const text = range.getBoundingClientRect().width

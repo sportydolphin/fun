@@ -79,3 +79,5 @@ export function draftOf(s: NewsStory): NewsDraft {
     sources: s.sources, tags: s.tags.filter(t => !mentioned.has(tagKey(t))),
   }
 }
+
+export const STATUS_LABEL: Record<NewsStory['status'], string> = { draft: 'Draft', review: 'In review', published: 'Published' }

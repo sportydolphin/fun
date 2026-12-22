@@ -207,7 +207,10 @@ export default [
   // Raised to 1502 kB on Dec 21, 2026 for the game replay (#610), 16.92 kB over in CI: 14.2 kB of it
   // is its own lazy chunk (the screen, the field timeline and the frames), which only /admin's Replay
   // tab loads. First load 392.92 kB of 393.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1502 kB' },
+  // Raised to 1507 kB on Dec 21, 2026 for WPBL NOW's story page, 4.08 kB over on Windows: the player
+  // card, the related stories and the page's loading state, in the tester-only news chunk. First load
+  // unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1507 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

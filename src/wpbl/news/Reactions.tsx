@@ -41,17 +41,16 @@ export function Reactions({ postId }: { postId: string }) {
           <Box key={r.kind} component="button" type="button" onClick={() => { void tap(r.kind) }}
             aria-pressed={on} aria-label={t ? `${r.label}, ${t.n}` : r.label} title={r.label}
             sx={{
-              display: 'inline-flex', alignItems: 'center', gap: 0.5, px: 1.25, py: 0.375, borderRadius: 999,
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, minWidth: '3.5rem', px: 1.25, py: 0.375, borderRadius: 999,
               border: '1px solid', borderColor: on ? 'var(--wpbl-accent-solid)' : 'outline',
               bgcolor: on ? 'action.selected' : 'transparent', color: 'text.primary', font: 'inherit',
               fontSize: TYPE_SCALE.meta, fontWeight: 800, cursor: 'pointer',
               ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
             }}>
             <span aria-hidden>{r.emoji}</span>
-            {/* Blank while loading, at one digit's width, so the row does not shift when counts land. */}
-            <Box component="span" aria-hidden sx={{ minWidth: '1ch', fontVariantNumeric: 'tabular-nums', textAlign: 'left' }}>
-              {t ? t.n : ''}
-            </Box>
+            {/* No zero: a new story opened on a row of four of them. The button is as wide without a
+                count as with one digit, so the row does not shift when the counts land. */}
+            {!!t?.n && <Box component="span" aria-hidden sx={{ fontVariantNumeric: 'tabular-nums' }}>{t.n}</Box>}
           </Box>
         )
       })}

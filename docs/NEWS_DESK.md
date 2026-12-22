@@ -89,6 +89,13 @@ Dec 20, 2026, reactions (`20261220150000_news_reactions.sql`):
   headline keeps the row's width. A headline keeps the
   writer's casing (the page frame title-cases page names, not headlines). Home's card says what a
   story is about ("Video · Denae Benites, Re-signed") rather than its byline.
+- **A story's page** (`news/StoryView.tsx`, Dec 21, 2026): headline, dek and byline, then the text with
+  a side column. A Short takes the side column; otherwise the player card does (`StoryPlayers.tsx`),
+  and a story about neither is one narrower column. The card is who the story is about (`subjects.ts`): the players and
+  picks in its moves, or, with no move, the players it tags, five before "Show all". Tagged players
+  not on the card are tags at the foot. One player gets a portrait, the move and the line of the season the
+  story was written in; several get a row each. Then sources on one line, team and topic tags,
+  reactions, and three more stories, the most related first. The tab carries the headline.
 - **Local preview.** The dev gear's "WPBL NOW sample feed" opens the pages signed out, with sample
   stories on real moves and videos (`src/wpbl/dev/devNews.ts`).
 

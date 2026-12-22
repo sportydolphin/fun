@@ -78,6 +78,10 @@ export function newsDay(iso: string): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(iso.length === 10 ? { timeZone: 'UTC' } : {}) })
 }
 
+/** "Dec 5, 2026": a story's own page, which is read long after its week. */
+export const newsLongDay = (iso: string): string =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+
 /** The team a story is about, when it names exactly one: the badge its row carries. */
 export function storyTeam(s: NewsStory, teams: WpblTeam[]): WpblTeam | undefined {
   const ids = s.tags.filter(t => t.kind === 'team').map(t => t.id)
