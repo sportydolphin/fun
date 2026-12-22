@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { UnitsProvider } from '../../UnitsContext'
+import { BROADCASTS } from '../derive/broadcastSync'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
 import type { WpblGame, WpblGamePlay } from '../types'
 
@@ -45,6 +46,21 @@ const open = async (search: string) => {
   render(<UnitsProvider><AdminReplay /></UnitsProvider>)
   // Not findBy: its polling would wait on the fake clock.
   await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+}
+
+/** YouTube's player, whose clock the test sets. */
+const yt = { time: 0, seeks: [] as number[], state: (_: number) => {} }
+class FakePlayer {
+  constructor(_: HTMLElement, o: { events: { onReady: () => void; onStateChange: (e: { data: number }) => void } }) {
+    yt.state = data => o.events.onStateChange({ data })
+    setTimeout(o.events.onReady, 0)
+  }
+  playVideo() { yt.state(1) }
+  pauseVideo() { yt.state(2) }
+  seekTo(s: number) { yt.time = s; yt.seeks.push(s) }
+  setPlaybackRate() {}
+  getCurrentTime() { return yt.time }
+  destroy() {}
 }
 
 describe('/admin, Replay', () => {
@@ -94,6 +110,35 @@ describe('/admin, Replay', () => {
     expect(score()).not.toBe(before)
     expect(document.body.textContent).toMatch(/First walk-off in WPBL history/)
     expect(document.body.textContent).not.toMatch(/unearned/)
+  })
+
+  it('follows the broadcast, and the score waits for the picture', async () => {
+    window.YT = { Player: FakePlayer } as unknown as Window['YT']
+    await open('?tab=replay&at=b7.33&video=1')
+    expect(score()).toMatch(/Final/)
+    const slam = moment()
+    await act(async () => { await vi.advanceTimersByTimeAsync(50) })
+    key(' ')
+    const videoAt = async (s: number) => { yt.time = s; await act(async () => { await vi.advanceTimersByTimeAsync(150) }) }
+    // Cued before the pitch, so the slam has not happened again yet.
+    expect(yt.seeks[yt.seeks.length - 1]).toBeGreaterThan(0)
+    await videoAt(yt.time)
+    expect(moment()).toBeLessThan(slam)
+    expect(score()).not.toMatch(/Final/)
+    const thrown = yt.time + 2.5
+    // No radar times in this mock, so each frame has the two seconds of one with none.
+    await videoAt(thrown + 1)
+    expect(moment()).toBe(slam)
+    expect(document.body.textContent).not.toMatch(/Final|homered|walk-off/)
+    await videoAt(thrown + 3)
+    expect(score()).toMatch(/Final/)
+    // An ad reports the start of the file: the screen stays where it was sent.
+    key('ArrowLeft')
+    key(' ')
+    await videoAt(0)
+    expect(moment()).toBe(slam - 1)
+    expect(window.location.search).toContain('video=1')
+    expect(Object.keys(BROADCASTS)).toHaveLength(1)
   })
 
   it('plays through on its own and stops at the end', async () => {

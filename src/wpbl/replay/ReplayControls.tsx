@@ -3,7 +3,7 @@ import { Box, IconButton, Slider } from '@mui/material'
 import { FirstPage, LastPage, NavigateBefore, NavigateNext, Pause, PlayArrow } from '@mui/icons-material'
 import type { Half } from '../../league/liveField'
 import { ordinal } from '../../lib/format'
-import { FilterSelect } from '../../ui/FilterChip'
+import { FilterChip, FilterSelect } from '../../ui/FilterChip'
 import { FOCUS_RING } from '../../ui/interaction'
 import { TYPE_SCALE } from '../../ui/card'
 import type { ReplayFrame } from '../derive/gameReplay'
@@ -11,11 +11,20 @@ import { halfStart, inningsOffered } from '../derive/replayPlayer'
 import type { Player } from './usePlayer'
 
 const SPEEDS = [0.5, 1, 2, 4]
+/** YouTube plays no faster. */
+const VIDEO_SPEEDS = [0.5, 1, 1.5, 2]
 const HALVES: [Half, string][] = [['top', 'Top'], ['bottom', 'Bot']]
 
 /** The player's bar, pinned to the foot of the screen. The marks on it are where a top note lands: how
  *  many are left and when, never what they say. */
-export function ReplayControls({ player, frames, stops }: { player: Player; frames: readonly ReplayFrame[]; stops: readonly number[] }) {
+export function ReplayControls({ player, frames, stops, video, onVideo }: {
+  player: Player
+  frames: readonly ReplayFrame[]
+  stops: readonly number[]
+  /** The league's broadcast is running the replay; null for a game with none timed. */
+  video: boolean | null
+  onVideo: (on: boolean) => void
+}) {
   const { frame, playing, speed, setSpeed, toggle, jump, step } = player
   const f = frames[frame]
   const last = Math.max(0, frames.length - 1)
@@ -71,7 +80,8 @@ export function ReplayControls({ player, frames, stops }: { player: Player; fram
               '&:disabled': { color: 'text.disabled', borderStyle: 'dotted', borderColor: 'text.disabled', cursor: 'default' },
             }}>Next note</Box>
           <FilterSelect ariaLabel="Speed" value={String(speed)} active={speed !== 1} onChange={v => setSpeed(Number(v))}
-            options={SPEEDS.map(s => ({ value: String(s), label: `${s}x` }))} />
+            options={(video ? VIDEO_SPEEDS : SPEEDS).map(s => ({ value: String(s), label: `${s}x` }))} />
+          {video != null && <FilterChip active={video} onClick={() => onVideo(!video)}>Broadcast</FilterChip>}
         </Box>
       </Box>
     </Box>

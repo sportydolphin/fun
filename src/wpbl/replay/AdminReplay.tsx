@@ -10,6 +10,7 @@ import {
   fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
+import { BROADCASTS } from '../derive/broadcastSync'
 import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame } from '../derive/gameReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
@@ -23,6 +24,7 @@ import { ReplayControls } from './ReplayControls'
 import { ReplayField } from './ReplayField'
 import { ReplayNotes } from './ReplayNotes'
 import { ReplayScore } from './ReplayScore'
+import { useBroadcast } from './useBroadcast'
 import { usePlayer } from './usePlayer'
 
 // /admin → Replay: a final played back a pitch at a time, with the live notes arriving on their plays
@@ -122,13 +124,13 @@ export default function AdminReplay() {
       {(history && !game) || built?.replay.frames.length === 0
         ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No data</Typography>
         // Keyed on the game once it is built, so a new game is a new player at its own first frame.
-        : <Screen key={built ? gameId : 'loading'} game={game} built={built} history={history} moment={moment} />}
+        : <Screen key={built ? gameId : 'loading'} gameId={gameId} game={game} built={built} history={history} moment={moment} />}
     </Box>
   )
 }
 
 /** One game's replay. With nothing built yet it is the same screen with nobody on it. */
-function Screen({ game, built, history, moment }: { game: WpblGame | null; built: Built | null; history: History | null; moment: string | null }) {
+function Screen({ gameId, game, built, history, moment }: { gameId: string; game: WpblGame | null; built: Built | null; history: History | null; moment: string | null }) {
   const dark = useDark()
   const still = useReducedMotion()
   const [top, setTop] = useState(true)
@@ -137,9 +139,20 @@ function Screen({ game, built, history, moment }: { game: WpblGame | null; built
   const stops = useMemo(() => (replay ? topNoteStops(replay) : []), [replay])
   // What the reader is watching arrive is what is worth waiting for: every note with All notes on.
   const waits = useMemo(() => new Set(top ? stops : (replay?.notes ?? []).filter(n => n.until == null || n.until > n.from).map(n => n.from)), [replay, stops, top])
-  const player = usePlayer(frames, waits, frameAtMoment(frames, moment), still)
-  const { frame: at, settled, thrown, speed, pause } = player
-  useAddress(game?.id ?? null, frames, at)
+  const start = useMemo(() => frameAtMoment(frames, moment), [frames, moment])
+  const timed = usePlayer(frames, waits, start, still)
+  const broadcast = BROADCASTS[gameId] ?? null
+  const [video, setVideo] = useState(() => broadcast != null && query('video') === '1')
+  const live = useBroadcast(frames, broadcast, video && built != null, start, still)
+  const player = video && !live.failed ? live : timed
+  const onVideo = (on: boolean) => {
+    // Whichever takes over starts from the frame on screen.
+    player.pause()
+    ;(on ? live : timed).jump(player.frame)
+    setVideo(on)
+  }
+  const { frame: at, settled, thrown, rate, pause } = player
+  useAddress(game?.id ?? null, frames, at, video)
 
   const frame = frames[at] ?? null
   // While a play is still moving, everything it changes is a frame behind it.
@@ -168,47 +181,68 @@ function Screen({ game, built, history, moment }: { game: WpblGame | null; built
   const leader = homeWin == null ? null : homeWin >= 0.5 ? home : away
   const onOpen = useCallback(() => pause(), [pause])
 
+  const column = { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 } as const
+  const picture = (
+    <Box key="picture" sx={{ ...CARD, order: 0, position: 'relative', aspectRatio: '16 / 9', bgcolor: '#000' }}>
+      <Box ref={live.box} sx={{ position: 'absolute', inset: 0, '& iframe': { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 } }} />
+      {live.failed && broadcast && (
+        <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
+          <Typography sx={{ color: '#fff', fontSize: TYPE_SCALE.body, fontWeight: 700 }}>Not playable here</Typography>
+          <Box component="a" href={`https://www.youtube.com/watch?v=${broadcast.videoId}`} target="_blank" rel="noopener noreferrer"
+            sx={{ color: '#fff', fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>Watch on YouTube ↗</Box>
+        </Box>
+      )}
+    </Box>
+  )
+  const field = (
+    <Box key="field" sx={{ ...CARD, order: 1 }}>
+      <ReplayField frame={frame} prev={frames[at - 1] ?? null} settled={settled} speed={rate} players={players} batting={batting} fielding={fielding} />
+      <Event frame={shown} live={!player.playing} />
+    </Box>
+  )
+  const atBat = (
+    <Box key="atBat" sx={{ ...CARD, order: 2 }}>
+      <ReplayAtBat frame={frame} shown={shown} pitches={pitches} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null}
+        batting={before ? before.batting : frame?.batting ?? null} pitching={before ? before.pitching : frame?.pitching ?? null}
+        battingTeam={batting} fieldingTeam={fielding} />
+    </Box>
+  )
+  const notes = (
+    <Box key="notes" sx={{ ...CARD, order: 3, minHeight: '12rem' }}>
+      <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
+        games={history?.games ?? []} teams={history?.teams ?? []} plays={history?.plays ?? []} />
+    </Box>
+  )
+  const odds = (
+    <Box key="odds" sx={{ order: 4, bgcolor: 'background.paper', borderRadius: 2 }}>
+      {game && points.length >= 2
+        ? (
+          <WinProbChart
+            points={points.map(p => ({ before: p.before, after: p.after, inning: p.play.inning }))}
+            away={{ abbr: away.abbr, fill: wpblAccent(away.id, dark) }}
+            home={{ abbr: home.abbr, fill: wpblAccent(home.id, dark) }}
+            info={WIN_PROB_INFO} accent="var(--wpbl-accent-fg)"
+            now={leader && homeWin != null ? { text: `${leader.abbr} ${fmtWinPct(Math.max(homeWin, 1 - homeWin))}`, color: 'var(--wpbl-accent-fg)' } : null}
+            readout={i => scrubReadout(points[Math.min(i ?? points.length - 1, points.length - 1)], game, teams)}
+          />
+        )
+        : <WinProbFrame away={away.abbr} home={home.abbr} info={WIN_PROB_INFO} />}
+    </Box>
+  )
+
   return (
     <>
       <Box sx={{ ...CARD, px: 1.5, py: 0.75, mb: 1.5 }}>
         <ReplayScore frames={shown ? frames : NO_FRAMES} at={shownAt} away={away} home={home} over={over} />
       </Box>
       <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        {/* Two columns on a desktop; on a phone their boxes dissolve so the notes can come before the odds. */}
-        <Box sx={{ display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 }}>
-          <Box sx={{ ...CARD, order: 1 }}>
-            <ReplayField frame={frame} prev={frames[at - 1] ?? null} settled={settled} speed={speed} players={players} batting={batting} fielding={fielding} />
-            <Event frame={shown} live={!player.playing} />
-          </Box>
-          <Box sx={{ order: 4, bgcolor: 'background.paper', borderRadius: 2 }}>
-            {game && points.length >= 2
-              ? (
-                <WinProbChart
-                  points={points.map(p => ({ before: p.before, after: p.after, inning: p.play.inning }))}
-                  away={{ abbr: away.abbr, fill: wpblAccent(away.id, dark) }}
-                  home={{ abbr: home.abbr, fill: wpblAccent(home.id, dark) }}
-                  info={WIN_PROB_INFO} accent="var(--wpbl-accent-fg)"
-                  now={leader && homeWin != null ? { text: `${leader.abbr} ${fmtWinPct(Math.max(homeWin, 1 - homeWin))}`, color: 'var(--wpbl-accent-fg)' } : null}
-                  readout={i => scrubReadout(points[Math.min(i ?? points.length - 1, points.length - 1)], game, teams)}
-                />
-              )
-              : <WinProbFrame away={away.abbr} home={home.abbr} info={WIN_PROB_INFO} />}
-          </Box>
-        </Box>
-        <Box sx={{ display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 }}>
-          <Box sx={{ ...CARD, order: 2 }}>
-            <ReplayAtBat frame={frame} shown={shown} pitches={pitches} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null}
-              batting={before ? before.batting : frame?.batting ?? null} pitching={before ? before.pitching : frame?.pitching ?? null}
-              battingTeam={batting} fieldingTeam={fielding} />
-          </Box>
-          <Box sx={{ ...CARD, order: 3, minHeight: '12rem' }}>
-            <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
-              games={history?.games ?? []} teams={history?.teams ?? []} plays={history?.plays ?? []} />
-          </Box>
-        </Box>
+        {/* Two columns on a desktop; on a phone their boxes dissolve into one, in `order`. With the
+            broadcast on, the notes go under it, where both are on screen at once. */}
+        <Box sx={column}>{video ? <>{picture}{notes}{odds}</> : <>{field}{odds}</>}</Box>
+        <Box sx={column}>{video ? <>{field}{atBat}</> : <>{atBat}{notes}</>}</Box>
       </Box>
       <Box sx={{ height: 12 }} />
-      <ReplayControls player={player} frames={frames} stops={stops} />
+      <ReplayControls player={player} frames={frames} stops={stops} video={broadcast ? video : null} onVideo={onVideo} />
     </>
   )
 }
@@ -227,15 +261,17 @@ function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
 
 /** Keeps the game and the moment in the address, so it can be sent. Written once things hold still for
  *  a moment: Safari refuses more than 100 rewrites in 30 seconds, which a drag along the bar passes. */
-function useAddress(gameId: string | null, frames: readonly ReplayFrame[], at: number) {
+function useAddress(gameId: string | null, frames: readonly ReplayFrame[], at: number, video: boolean) {
   useEffect(() => {
     if (!gameId || frames.length === 0) return
     const t = setTimeout(() => {
       const url = new URL(window.location.href)
       url.searchParams.set('game', gameId)
       url.searchParams.set('at', momentOf(frames, at))
+      if (video) url.searchParams.set('video', '1')
+      else url.searchParams.delete('video')
       window.history.replaceState(window.history.state, '', url)
     }, 250)
     return () => clearTimeout(t)
-  }, [gameId, frames, at])
+  }, [gameId, frames, at, video])
 }
