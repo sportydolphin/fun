@@ -5,16 +5,30 @@ import { PITCH_MS, motionMs } from './replayPlayer'
  * A replay run by the league's broadcast instead of a timer: TrackMan stamps every pitch, so one wall
  * clock time, the video's second zero, puts every pitch on the video.
  *
- * ONE ZERO HOLDS FOR A GAME ONLY WHERE IT WAS CHECKED TO. A stream that dropped footage drifts
- * (Aug 20's is minutes off by the 7th, docs/PLAY_VIDEO_PLAN.md), so a game is listed here once pitches
- * from its first inning to its last have been watched against it.
+ * ONE ZERO HOLDS ONLY UNTIL THE STREAM DROPS FOOTAGE. From there the picture runs ahead of the clock by
+ * what was lost, so each loss is a `drop`: the last pitch before it and its seconds. Nothing announces
+ * one (Aug 13's and Sep 3's are in no RetroWPBL comment, Aug 20's add up to minutes by the 7th), so a
+ * game is listed here only once pitches from its first inning to its last have been watched against it.
  */
-export interface Broadcast { videoId: string; zero: string }
+export interface Drop { after: string; seconds: number }
+export interface Broadcast { videoId: string; zero: string; drops?: readonly Drop[] }
 
 export const BROADCASTS: Readonly<Record<string, Broadcast>> = {
+  // Aug 13, 2026, BOS at NY. Eighteen pitches from the 1st to the last watched on Dec 21, 2026. The stream
+  // lost 17 seconds between Kim's double and Padgham's first pitch in the top of the 5th, a pitching change.
+  'c1f9d46f-15aa-4f13-9635-d198008da25d': {
+    videoId: 'NpTym9nsz9g', zero: '2026-08-13T23:29:05Z',
+    drops: [{ after: '2026-08-14T01:15:39.643Z', seconds: 17.4 }],
+  },
   // Aug 30, 2026, NY at SF. Ten pitches from the 1st to the last watched on Dec 21, 2026, each at its
   // release within about half a second.
   '42a5249c-0307-46e4-8783-214a67988e14': { videoId: 'YRwE1iA0Bx8', zero: '2026-08-30T23:29:56.9Z' },
+  // Sep 3, 2026, NY at LA. Fifteen pitches from the 1st to the last watched on Dec 21, 2026. The stream lost
+  // six seconds between Foxx's walk and Baird's first pitch in the bottom of the 7th.
+  'eb72bb20-20ca-41f1-91cf-07e2a54f99ff': {
+    videoId: 'iXd2c9-Ll7k', zero: '2026-09-03T23:29:59.2Z',
+    drops: [{ after: '2026-09-04T02:43:13.907Z', seconds: 6 }],
+  },
 }
 
 /** Where a frame falls on the video, in seconds: when its pitch is thrown, and when what came of it
@@ -41,14 +55,18 @@ const lasts = (f: ReplayFrame): number => {
  * A FRAME WITH NO TIME OF ITS OWN goes just before the next pitch, the latest it can have happened:
  * shown late it is behind the picture, and shown early it would give the play away.
  */
-export function frameClocks(frames: readonly ReplayFrame[], zero: string): FrameClock[] {
+export function frameClocks(frames: readonly ReplayFrame[], { zero, drops = [] }: Pick<Broadcast, 'zero' | 'drops'>): FrameClock[] {
   const t0 = Date.parse(zero)
+  const second = (at: string) => {
+    const t = Date.parse(at)
+    return (t - t0) / 1000 - drops.reduce((lost, d) => (t > Date.parse(d.after) ? lost + d.seconds : lost), 0)
+  }
   const out: FrameClock[] = []
   for (let i = 0; i < frames.length;) {
     const prev = out[i - 1]
     let j = i
     while (j < frames.length && frames[j].at == null) j++
-    const next = j < frames.length ? Math.max(prev?.start ?? 0, (Date.parse(frames[j].at!) - t0) / 1000) : null
+    const next = j < frames.length ? Math.max(prev?.start ?? 0, second(frames[j].at!)) : null
     const n = j - i
     // Squeezed where the next pitch leaves them less than their two seconds each.
     const from = next == null ? prev?.settled ?? 0 : Math.max(Math.min(prev?.settled ?? 0, next), next - n * UNTIMED_S)

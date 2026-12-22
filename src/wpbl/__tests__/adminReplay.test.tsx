@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { UnitsProvider } from '../../UnitsContext'
-import { BROADCASTS } from '../derive/broadcastSync'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
 import type { WpblGame, WpblGamePlay } from '../types'
 
@@ -138,7 +137,6 @@ describe('/admin, Replay', () => {
     await videoAt(0)
     expect(moment()).toBe(slam - 1)
     expect(window.location.search).toContain('video=1')
-    expect(Object.keys(BROADCASTS)).toHaveLength(1)
   })
 
   it('plays through on its own and stops at the end', async () => {

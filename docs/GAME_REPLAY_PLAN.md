@@ -84,8 +84,20 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 - **One offset fits all of Aug 30.** The video's second zero is 23:29:56.9 UTC. Ten pitches from the 1st
   to the 7th were watched against it and each was at its release within about half a second. YouTube's
   published start did not fit, but the stream itself dropped nothing.
-- **A game is added to `BROADCASTS` only after the same check**, first inning to last. Other streams
-  do drift (docs/PLAY_VIDEO_PLAN.md), and those would need more than one offset.
+- **A game is added to `BROADCASTS` only after the same check**, first inning to last. A stream that lost
+  footage gets a `drop` for each loss: the last pitch before it and the seconds.
+- **Sep 3, NY at LA, is the second game** (Dec 21, 2026). Its zero is 23:29:59.2 UTC and it holds from the
+  1st to Foxx's walk in the bottom of the 7th, where the stream lost 6 seconds. RetroWPBL has no comment
+  there. So a game with no outage noted still has to be checked, but most of one can sit on a single zero.
+- **The check can skip around.** Lost footage only ever moves the picture one way, so two pitches that
+  agree mean nothing was lost between them. Only a stretch whose ends disagree needs a closer look.
+- **Games to leave out**, from RetroWPBL's comments (`wpbl_retro_records`, `kind = 'com'`): Sep 14 (29
+  outages, and YouTube's copy was edited afterward), Aug 8 BOS at NY (8 cuts), Sep 19 (2 cuts). All three
+  are blocked in the US anyway.
+- **Aug 13, BOS at NY, is the third game** (Dec 21, 2026). Its zero is 23:29:05 UTC. The stream lost 17
+  seconds in the top of the 5th, between Kim's double and Padgham's first pitch, during a pitching
+  change. RetroWPBL has no comment there either.
+- **Next, in this order:** Aug 6, Aug 23 and Sep 6 (no outage noted). Aug 20 last: it lost 283 s. All of these play in the US.
 - **The video is the clock.** What is on screen is worked out from the video's own time, so an ad, a
   stall or a drag of YouTube's bar cannot separate them.
 - **The score waits for the picture**: 1 second after a pitch, 6 or more after a ball in play. A
