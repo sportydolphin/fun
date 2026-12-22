@@ -17,7 +17,7 @@
 // wOBA, wRC+ and FIP, and the play log for WAR, so only a question about WAR or WPA pays for that.
 // Loaded by WpblApp on the first answer asked for, so none of this is in the section's first chunk.
 
-import { leagueLine, type Col } from './statColumns'
+import { leagueLine, warText, type Col } from './statColumns'
 import { aggregateBatting, aggregatePitching, fmtRate, plateAppearances, seasonClubs, sumFielding, type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals } from './stats'
 import { countsInStandings, currentSeason, gamesInSeason, inSeason, seasonCut, seasonGames, seasonOf, type SeasonScope } from './season'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllRunValuePlays, fetchWpblPlayerSeasons, fetchWpblRunEnvironment } from './api'
@@ -514,7 +514,8 @@ const PREVIEW_COLUMNS = {
  * Through the board's columns, so a figure reads exactly as the stats table prints it. Empty for a
  * player with no line in the span.
  */
-export function wpblPreviewLines(player: WpblPlayer, board: WpblBoard): { label: string; stats: { label: string; value: string }[] }[] {
+export function wpblPreviewLines(player: WpblPlayer, board: WpblBoard,
+  columns: Record<'hitting' | 'pitching', readonly string[]> = PREVIEW_COLUMNS): { label: string; stats: { label: string; value: string }[] }[] {
   const bat = board.batting.get(player.id)
   const pit = board.pitching.get(player.id)
   const sides = ([['hitting', bat ? plateAppearances(bat) : 0, bat], ['pitching', pit?.bf ?? 0, pit]] as const)
@@ -523,7 +524,15 @@ export function wpblPreviewLines(player: WpblPlayer, board: WpblBoard): { label:
     .filter(([, n], i) => i === 0 || n >= LINE_MIN_SAMPLE)
   return sides.map(([side, , t]) => ({
     label: `${board.span} ${side}`,
-    stats: PREVIEW_COLUMNS[side].flatMap(key => {
+    stats: columns[side].flatMap(key => {
+      // WAR is on the board beside the columns, not one of them. A two-way player's lines each carry
+      // their own side's, labeled as the player page labels them.
+      if (key === 'war') {
+        const v = board.value?.get(player.id)
+        return sides.length === 1 ? [{ label: 'WAR', value: warText(v?.war ?? null) }]
+          : side === 'hitting' ? [{ label: 'Pos WAR', value: warText(v?.batWar ?? null) }]
+            : [{ label: 'Pit WAR', value: warText(v?.pitWar ?? null) }]
+      }
       const col = column(board, side, key)
       return col && t ? [{ label: col.label, value: cell(col, t) }] : []
     }),

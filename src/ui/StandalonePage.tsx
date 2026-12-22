@@ -20,7 +20,7 @@ import { titleCaseNode } from '../lib/format'
 // Shared since Oct 9, 2026 (it was WPBL's alone), so the section's own parts come in as props:
 // where Back goes and what it says, and whether the title is the page's <h1>.
 
-export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem', back, trail, headingTag = 'h1', aside, children }: {
+export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem', back, trail, headingTag = 'h1', aside, lede, children }: {
   /** The page's own name, rendered as `headingTag`: its <h1>, or a <div> while a modal owns the
    *  heading (harmless on these pages, which are never under a modal, and correct if one ever is). */
   title: React.ReactNode
@@ -40,6 +40,9 @@ export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem
    *  it draws anything: a menu that appears only once the data says there is a choice then lands
    *  beside the title instead of pushing the page down a line when it does. */
   aside?: React.ReactNode
+  /** A block right under the title in place of the standfirst, spaced by itself: a story's dek and
+   *  byline, which are more than the one line a standfirst is. */
+  lede?: React.ReactNode
   children: React.ReactNode
 }) {
   const panelOpen = useSidePanelOpen()
@@ -47,7 +50,7 @@ export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem
   const heading = (inRow: 0 | 1) => (
     <Typography component={headingTag} sx={{
       fontSize: TYPE_SCALE.page, fontWeight: 800, letterSpacing: typePx(-0.3), lineHeight: 1.2,
-      mb: inRow ? 0 : standfirst ? 0.5 : 3, ...(inRow ? { minWidth: 0 } : {}),
+      mb: inRow ? 0 : lede ? 0.75 : standfirst ? 0.5 : 3, ...(inRow ? { minWidth: 0 } : {}),
     }}>
       {titleCaseNode(title)}
     </Typography>
@@ -112,6 +115,7 @@ export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem
           {aside}
         </Box>
       )}
+      {lede}
       {standfirst && (
         <Typography sx={{ color: 'text.secondary', fontSize: TYPE_SCALE.body, lineHeight: 1.5, mb: 3 }}>
           {standfirst}

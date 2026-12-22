@@ -115,7 +115,7 @@ export function NewsBody({ body, renderMention }: { body: string; renderMention:
   return (
     <Box sx={{
       fontSize: TYPE_SCALE.title, lineHeight: 1.65,
-      '& p': { m: 0, mb: 2 }, '& h2': { fontSize: TYPE_SCALE.heading, fontWeight: 800, mt: 3, mb: 1 },
+      '& > :last-child': { mb: 0 }, '& p': { m: 0, mb: 2 }, '& h2': { fontSize: TYPE_SCALE.heading, fontWeight: 800, mt: 3, mb: 1 },
       '& h3': { fontSize: TYPE_SCALE.title, fontWeight: 800, mt: 2.5, mb: 1 },
       '& ul': { m: 0, mb: 2, pl: 3 }, '& li': { mb: 0.5 },
       '& blockquote': { m: 0, mb: 2, pl: 2, borderLeft: '3px solid', borderColor: 'outline', color: 'text.secondary' },

@@ -47,7 +47,9 @@ export function devNewsStories(): Promise<NewsStory[]> {
     const other = moves.find(m => m !== resign && !m.trade_id)
     const out: NewsStory[] = []
     if (resign) out.push(story(0, {
-      title: 'Sample: a re-signing, with a Short', dek: 'A subtitle under the headline', body: BODY, tags: moveTags(resign),
+      title: 'Sample: a re-signing, with a Short', dek: 'A subtitle under the headline', body: BODY,
+      // A player mentioned in passing, who should be a tag and not on the card.
+      tags: [...moveTags(resign), ...(other?.player_id ? [{ kind: 'player' as const, id: other.player_id }] : [])],
       cover_url: short ? `https://www.youtube.com/shorts/${short.video_id}` : null,
     }))
     if (trade) out.push(story(1, {
@@ -59,6 +61,18 @@ export function devNewsStories(): Promise<NewsStory[]> {
       title: 'Sample: a story with a video on a move', body: BODY, tags: moveTags(other),
       cover_url: wide ? `https://www.youtube.com/watch?v=${wide.video_id}` : null,
     }))
+    // The page's edges: a headline that wraps, a story naming several players, one with nothing beside
+    // the text, and a Short with nobody named.
+    if (trade) out.push(story(4, {
+      title: 'Sample: a trade written up without a video, under a headline long enough to wrap on any screen',
+      dek: 'A subtitle that also runs to more than one line on a phone, to see both together', body: BODY, tags: moveTags(trade),
+    }))
+    out.push(story(5, {
+      title: 'Sample: a story naming many players', body: BODY,
+      tags: moves.filter(m => m.player_id).slice(0, 12).map(m => ({ kind: 'player' as const, id: m.player_id! })),
+    }))
+    out.push(story(6, { title: 'Sample: text only', dek: 'No player, no move, no video', body: BODY }))
+    if (short) out.push(story(7, { title: 'Sample: a Short naming nobody', body: BODY, cover_url: `https://www.youtube.com/shorts/${short.video_id}` }))
     return out
   })()
   return cache

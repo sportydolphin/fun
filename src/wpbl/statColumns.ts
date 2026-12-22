@@ -348,7 +348,7 @@ export function pitchingColumns(ctx: WpblColumnContext): Col<WpblPitchingTotals>
 // for a hitter claims a measurement. The fielding columns are numbers for everyone who fielded.
 const wpaText = (v: number | null) => fmtRunValue(v, 2)
 const runs = (v: number | null) => fmtRunValue(v)
-const warText = (v: number | null) => (v == null ? '—' : (Math.round(v * 100) / 100 || 0).toFixed(2).replace('-', '\u2212'))
+export const warText = (v: number | null) => (v == null ? '—' : (Math.round(v * 100) / 100 || 0).toFixed(2).replace('-', '\u2212'))
 const batting = (t: WpblValueTotals, v: number) => (t.pa ? v : null)
 const pitching = (t: WpblValueTotals, v: number) => (t.outs ? v : null)
 const irsPct = (t: WpblValueTotals) => (t.ir ? (t.irs ?? 0) / t.ir : null)

@@ -14,10 +14,16 @@ export default function WpblPage(props: {
   standfirst?: React.ReactNode
   maxWidth?: number | string
   aside?: React.ReactNode
+  lede?: React.ReactNode
+  /** The page above this one, where that is not the section itself (a story, under WPBL NOW): the
+   *  phone's Back pill goes there, and a wider screen draws it over the title. */
+  parent?: { href: string; label: string }
   children: React.ReactNode
 }) {
   const headingTag = useWpblHeadingTag()
-  return <StandalonePage {...props} back={{ href: '/wpbl', label: 'Back to WPBL' }} headingTag={headingTag} />
+  const { parent, ...rest } = props
+  return <StandalonePage {...rest} headingTag={headingTag} trail={parent ? [parent] : undefined}
+    back={parent ? { href: parent.href, label: `Back to ${parent.label}` } : { href: '/wpbl', label: 'Back to WPBL' }} />
 }
 
 /**

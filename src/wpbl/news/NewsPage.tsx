@@ -8,27 +8,27 @@ import { TeamBadge, TYPE_SCALE, FOCUS_RING, hoverOnly } from '../ui'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
 import { useAuth } from '../../AuthContext'
-import { wpblPlayerPath, wpblTeamPath } from '../routes'
+import { wpblPlayerPath } from '../routes'
 import { useWpblRosterMoves } from '../useRosterMoves'
-import { moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, transactions, type Transaction } from '../offseason2027'
+import { moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type Transaction } from '../offseason2027'
 import {
-  deleteNewsPost, fetchNewsDeskPosts, fetchNewsFeed, fetchNewsStory, fetchNewsStoryById, fetchNewsTopics, saveNewsPost, setNewsStatus,
+  deleteNewsPost, fetchNewsDeskPosts, fetchNewsFeed, fetchNewsTopics, saveNewsPost, setNewsStatus,
   type NewsStory, type NewsTopic,
 } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { useNewsAccess } from './access'
-import { attachedTo, canChangePost, draftOf, transactionNames, transactionTags, withTransaction, withoutTransaction } from './attach'
+import { STATUS_LABEL, attachedTo, canChangePost, draftOf, transactionNames, transactionTags, withTransaction, withoutTransaction } from './attach'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, type FeedFilter, type FeedItem } from './feed'
 import { tagsForSave } from './mentions'
-import { NewsBody } from './markdown'
-import { EMPTY_DRAFT, Editor } from './NewsDesk'
-import { NEWS_DESK_PAGE, NEWS_PAGE } from './paths'
-import { sourceLabel, sourceSite, storySources, transactionSource } from './sources'
-import { NEWS_NAME, PreviewBanner, newsDay, pillSx, storyPath, useMentionRenderer, useNewsRoster } from './ui'
+import { EMPTY_DRAFT } from './NewsDesk'
+import { NEWS_DESK_PAGE } from './paths'
+import { sourceSite, transactionSource } from './sources'
+import { NEWS_NAME, PreviewBanner, newsDay, pillSx, storyPath, useNewsRoster } from './ui'
 import { StoryRow } from './StoryRow'
+import { StoryView, rememberStories } from './StoryView'
+import { replaceSearch } from './address'
 import { VideoEmbed } from './VideoEmbed'
 import { VISUALLY_HIDDEN } from '../../ui/heading'
-import { Reactions } from './Reactions'
 import { parseYouTube, youTubeLink } from './youtube'
 
 // /wpbl/news: WPBL NOW (docs/NEWS_DESK.md). Stories, videos and roster moves in one feed, filtered by
@@ -57,11 +57,6 @@ function useLocationSearch(): string {
  *  step back through every pick. */
 function setFilter(f: FeedFilter) {
   replaceSearch(searchFromFilter(f))
-}
-
-function replaceSearch(search: string) {
-  window.history.replaceState(window.history.state, '', `${NEWS_PAGE}${search}`)
-  window.dispatchEvent(new PopStateEvent('popstate'))
 }
 
 export default function NewsPage() {
@@ -111,7 +106,7 @@ function FeedView({ filter, canWrite, owner }: { filter: FeedFilter; canWrite: b
   const moves = useWpblRosterMoves()
   const { players, teams } = useNewsRoster()
   const loadStories = useCallback(() => {
-    fetchNewsFeed().then(setStories).catch(() => setStories(s => s ?? []))
+    fetchNewsFeed().then(f => { rememberStories(f); setStories(f) }).catch(() => setStories(s => s ?? []))
   }, [])
   useEffect(() => {
     loadStories()
@@ -311,7 +306,7 @@ function TransactionLines({ t, players, teams }: { t: Transaction; players: Wpbl
             <Box sx={{ minWidth: 0, flex: 1 }}>
               {p && players
                 ? <NameText name={name} linkProps={linkTo(wpblPlayerPath(p, players))}
-                  sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.body, fontWeight: 700, ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING }} />
+                  sx={{ ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.body, fontWeight: 700, ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING }} />
                 : <NameText name={name} sx={{ fontSize: TYPE_SCALE.body, fontWeight: 700 }} />}
               <Typography noWrap sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{sub}</Typography>
             </Box>
@@ -322,7 +317,6 @@ function TransactionLines({ t, players, teams }: { t: Transaction; players: Wpbl
   )
 }
 
-const STATUS_LABEL: Record<NewsStory['status'], string> = { draft: 'Draft', review: 'In review', published: 'Published' }
 
 /**
  * A roster move's editing panel, opened in the feed: what is attached to it (any status, so a writer
@@ -453,153 +447,5 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
         </Typography>
       )}
     </Box>
-  )
-}
-
-function StoryView({ slug, canWrite, owner, startEditing }: { slug: string; canWrite: boolean; owner: boolean; startEditing: boolean }) {
-  const [story, setStory] = useState<NewsStory | null | undefined>(undefined)
-  const [topics, setTopics] = useState<NewsTopic[]>([])
-  const [editing, setEditing] = useState(startEditing)
-  const { user } = useAuth()
-  const moves = useWpblRosterMoves()
-  const { players, teams } = useNewsRoster()
-  const renderMention = useMentionRenderer(players, teams)
-  useEffect(() => {
-    let live = true
-    setStory(undefined)
-    fetchNewsStory(slug).then(s => { if (live) setStory(s) }).catch(() => { if (live) setStory(null) })
-    fetchNewsTopics().then(t => { if (live) setTopics(t) }).catch(() => { /* plain topic ids */ })
-    return () => { live = false }
-  }, [slug])
-
-  // After an edit, read the story again by id: a draft's address follows its headline, so the slug in
-  // the address may name nothing now. The address moves to the new slug without a new entry; the
-  // page is keyed on the slug, so a new one starts it fresh, out of the editor.
-  const stopEditing = () => {
-    setEditing(false)
-    if (!story) return
-    fetchNewsStoryById(story.id).then(s => {
-      if (s && s.slug === slug) { setStory(s); replaceSearch(`?story=${encodeURIComponent(slug)}`) }
-      else replaceSearch(s ? `?story=${encodeURIComponent(s.slug)}` : '')
-    }).catch(() => setStory(null))
-  }
-
-  // The moves this story is about, drawn from the data rather than typed into the text.
-  const related = useMemo(() => {
-    if (!story || !moves) return []
-    const keys = new Set(story.tags.flatMap(t => {
-      if (t.kind === 'trade') return [`t:${t.id}`]
-      if (t.kind !== 'move') return []
-      const m = moves.find(x => String(x.id) === t.id)
-      return [m?.trade_id ? `t:${m.trade_id}` : `m:${t.id}`]
-    }))
-    return transactions(moves).filter(t => keys.has(t.key))
-  }, [story, moves])
-
-  if (story === undefined) {
-    return (
-      <WpblPage title={<Skeleton width="80%" />}>
-        <PreviewBanner />
-        <Typography sx={{ fontSize: TYPE_SCALE.meta, mb: 2 }}><Skeleton width="30%" /></Typography>
-        {Array.from({ length: 5 }, (_, i) => <Typography key={i} sx={{ fontSize: TYPE_SCALE.title, lineHeight: 1.65 }}><Skeleton /></Typography>)}
-      </WpblPage>
-    )
-  }
-  if (story === null) {
-    return (
-      <WpblPage title={NEWS_NAME}>
-        <PreviewBanner />
-        <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mb: 2 }}>No story here.</Typography>
-        <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>All news ›</Box>
-      </WpblPage>
-    )
-  }
-
-  const editable = canWrite && canChangePost(story, user?.id, owner)
-  if (editing && editable) {
-    return (
-      <WpblPage title={story.kind === 'video' ? 'Edit video' : 'Edit story'}>
-        <PreviewBanner />
-        <Editor initial={draftOf(story)} slug={null} status={story.status} owner={owner}
-          isMine={story.author_id === user?.id} players={players} teams={teams} topics={topics} moves={moves}
-          backLabel="‹ Story" onClose={stopEditing} onSaved={() => { /* read again on close */ }} />
-      </WpblPage>
-    )
-  }
-
-  const video = parseYouTube(story.cover_url)
-  const sources = storySources(story.sources, related)
-  const topicLabel = new Map(topics.map(t => [t.slug, t.label]))
-  const playerById = new Map((players ?? []).map(p => [p.id, p]))
-  const teamById = new Map(teams.map(t => [t.id, t]))
-  const tagLinks = story.tags.flatMap(t => {
-    if (t.kind === 'player') {
-      const p = playerById.get(t.id)
-      return p && players ? [{ key: `p:${t.id}`, label: p.name, href: wpblPlayerPath(p, players) }] : []
-    }
-    if (t.kind === 'team') {
-      const tm = teamById.get(t.id)
-      return tm ? [{ key: `t:${t.id}`, label: tm.name, href: wpblTeamPath(tm, teams) }] : []
-    }
-    if (t.kind === 'topic') return [{ key: `c:${t.id}`, label: topicLabel.get(t.id) ?? t.id, href: `${NEWS_PAGE}?topic=${t.id}` }]
-    return []
-  })
-
-  return (
-    // A span, so the page frame's title casing passes it by: a headline is the writer's own words
-    // ("Benites re-signs", not "Benites Re-Signs"), where a page's name is a label.
-    <WpblPage title={<span>{story.title}</span>} standfirst={story.dek ?? undefined}
-      aside={editable ? <Box component="button" type="button" onClick={() => setEditing(true)} sx={pillSx()}>Edit</Box> : undefined}>
-      <PreviewBanner />
-      <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary', mb: 2 }}>
-        {[story.author ? `By ${story.author.display_name}` : null,
-          story.published_at ? newsDay(story.published_at) : null,
-          story.status !== 'published' ? STATUS_LABEL[story.status] : null].filter(Boolean).join(' · ')}
-      </Typography>
-      {video && <Box sx={{ mb: 2 }}><VideoEmbed video={video} title={story.title} /></Box>}
-      <NewsBody body={story.body} renderMention={renderMention} />
-      {sources.length > 0 && (
-        <Box sx={{ mt: 3 }}>
-          <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1 }}>Sources</Typography>
-          <Box component="ul" sx={{ m: 0, pl: 2.5, fontSize: TYPE_SCALE.body }}>
-            {sources.map(src => (
-              <li key={src.url}>
-                <Box component="a" href={src.url} target="_blank" rel="noopener noreferrer nofollow" sx={{
-                  color: 'var(--wpbl-accent-fg)', fontWeight: 700, textDecoration: 'none', overflowWrap: 'anywhere',
-                  ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
-                }}>
-                  {sourceLabel(src)}
-                </Box>
-              </li>
-            ))}
-          </Box>
-        </Box>
-      )}
-      {related.length > 0 && (
-        <Box sx={{ mt: 3 }}>
-          <Typography component="h2" sx={{ fontSize: TYPE_SCALE.heading, fontWeight: 800, mb: 1 }}>Transactions</Typography>
-          {related.map(t => <Box key={t.key} sx={{ py: 0.5 }}><TransactionLines t={t} players={players} teams={teams} /></Box>)}
-        </Box>
-      )}
-      {tagLinks.length > 0 && (
-        <Box component="ul" aria-label="Tags" sx={{ listStyle: 'none', p: 0, m: 0, mt: 3, display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-          {tagLinks.map(l => (
-            <li key={l.key}>
-              <Box {...linkTo(l.href)} sx={{
-                ...UNSTYLED_LINK, display: 'inline-block', px: 1.25, py: 0.375, borderRadius: 999, border: '1px solid',
-                borderColor: 'outline', fontSize: TYPE_SCALE.meta, fontWeight: 700, ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
-              }}>
-                {l.label}
-              </Box>
-            </li>
-          ))}
-        </Box>
-      )}
-      {/* Only a published story takes reactions; a draft has no readers to react. */}
-      {story.status === 'published' && <Reactions postId={story.id} />}
-      <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, display: 'inline-block', mt: 3, fontWeight: 800, fontSize: TYPE_SCALE.body, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>
-        All news ›
-      </Box>
-    </WpblPage>
   )
 }
