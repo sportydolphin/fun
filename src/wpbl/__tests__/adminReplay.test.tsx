@@ -20,7 +20,7 @@ const batting = read<Line[]>('wpbl-2026/wpbl_batting_lines.json')
 const pitching = read<Line[]>('wpbl-2026/wpbl_pitching_lines.json')
 const players = read<unknown[]>('wpbl/wpbl_players.json')
 const teams = read<unknown[]>('wpbl/wpbl_teams.json')
-const details = read<{ game_id: string; sequence: number; between_pitches: unknown }[]>('wpbl-2026/wpbl_play_details.json')
+const details = read<{ game_id: string; sequence: number; between_pitches: unknown; scorer_notes: { row?: number; text: string }[] | null }[]>('wpbl-2026/wpbl_play_details.json')
 
 vi.mock('../api', async importOriginal => ({
   ...await importOriginal<typeof import('../api')>(),
@@ -36,6 +36,7 @@ vi.mock('../api', async importOriginal => ({
   fetchWpblGameFielding: async () => [],
   fetchWpblGameBetween: async (id: string) => new Map(details.filter(d => d.game_id === id && d.between_pitches).map(d => [d.sequence, d.between_pitches])),
   fetchWpblCatcherThrows: async () => [],
+  fetchWpblGameScorerNotes: async (id: string) => details.flatMap(d => (d.game_id === id ? d.scorer_notes ?? [] : [])),
 }))
 
 const { default: AdminReplay } = await import('../replay/AdminReplay')
@@ -153,6 +154,16 @@ describe('/admin, Replay', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
     expect(screen.getAllByText('Denae Benites stole third').length).toBeGreaterThan(0)
     expect(document.querySelector('[data-going]')).toBeNull()
+  })
+
+  it('quotes a scorer once the play is over, and credits RetroWPBL', async () => {
+    await open('?tab=replay')
+    expect(screen.queryByRole('figure')).toBeNull()
+    for (let i = 0; i < 12 && !screen.queryByRole('figure'); i++) key('ArrowRight', { shiftKey: true })
+    const note = screen.getByRole('figure')
+    const said = within(note).getByRole('blockquote').textContent!
+    expect(details.some(d => d.scorer_notes?.some(n => `“${n.text.replaceAll('\n', '')}”` === said.replaceAll('\n', '')))).toBe(true)
+    expect(within(note).getByRole('link', { name: 'RetroWPBL' }).getAttribute('href')).toMatch(/RetroWPBL$/)
   })
 
   it('plays through on its own and stops at the end', async () => {

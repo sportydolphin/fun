@@ -62,9 +62,15 @@ export interface ReplayFrame extends FieldFrame {
   words: ReplayWords | null
   /** When the radar saw this pitch. */
   at: string | null
+  /** RetroWPBL's remarks on what this frame shows, word for word: a line for each of theirs. */
+  scorer: string[] | null
   /** The catcher's throw on a steal of second, glove to glove in seconds, as the radar timed it. */
   pop: number | null
 }
+
+/** One of RetroWPBL's remarks (`wpbl_play_details.scorer_notes`): on a row of the log, or on what came before
+ *  one, with `after` of its batter's pitches thrown. */
+export type ScorerNote = { text: string } & ({ row: number } | { before: number; after: number })
 
 export interface ReplayWords { who: string | null; what: string; detail: string | null }
 
@@ -95,6 +101,8 @@ export interface GameReplayInput {
   records: readonly PlayRecord[]
   /** Every throw the radar timed from the plate (`fetchWpblCatcherThrows`); other games' are ignored. */
   catcherThrows?: readonly CatcherThrow[]
+  /** The game's remarks (`fetchWpblGameScorerNotes`). */
+  scorerNotes?: readonly ScorerNote[]
   heightOf: (playerId: string) => number | null
   winProb: GameWinProb | null
   notes: readonly LiveNote[]
@@ -155,6 +163,7 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
 
   const pops = popFrames(input, timeline.frames)
 
+  const remarks = scorerFrames(input.scorerNotes ?? [], timeline.frames)
   const batting = new Map<string, ReplayBatting>()
   const pitching = new Map<string, ReplayPitching>()
   let hits = { away: 0, home: 0 }
@@ -212,7 +221,7 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
     // A throw the words leave out: over to a base, or the catcher's on a steal that beat it.
     const over = f.thrown ?? (pops.has(i) ? { base: 2, by: 'C' } as const : null)
     return {
-      ...f, hits, errors, homeWin, at: at[i], pop: pops.get(i) ?? null,
+      ...f, hits, errors, homeWin, at: at[i], pop: pops.get(i) ?? null, scorer: remarks.get(i) ?? null,
       batting: (f.batter && batting.get(f.batter)) || NO_BATTING,
       pitching: (f.pitcher && pitching.get(f.pitcher)) || NO_PITCHING,
       hitTo, path, play: over && !read?.legs.length && !fielding?.conflict ? throwTo(over.by, over.base, read) : read,
@@ -221,6 +230,31 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
   })
 
   return { ...timeline, frames, notes: placeNotes(input.notes, frames) }
+}
+
+/** A remark's lines. The scorers' files break one at 94 characters, in mid-sentence or between two: a line
+ *  that starts in lower case can only be the rest of the one above. */
+const scorerLines = (text: string): string[] => text.replace(/\n(?=[a-z])/g, ' ').split('\n')
+
+/**
+ * The frame each remark goes up on: the end of its play, since most of them say how it came out. One on a
+ * substitution or a stoppage goes up with the next pitch, once whatever it is about has happened.
+ */
+export function scorerFrames(notes: readonly ScorerNote[], frames: readonly FieldFrame[]): Map<number, string[]> {
+  const out = new Map<number, string[]>()
+  for (const n of notes) {
+    let thrown = 0
+    const i = 'row' in n
+      ? frames.findIndex(f => f.source?.done === true && f.source.row === n.row)
+      : frames.findIndex(f => {
+        if (f.source?.done && f.source.row === n.before) return true
+        if (f.atBat !== n.before) return false
+        if (f.pitch) thrown++
+        return thrown > n.after
+      })
+    if (i >= 0) out.set(i, [...(out.get(i) ?? []), ...scorerLines(n.text)])
+  }
+  return out
 }
 
 const TO_SECOND = /\bstole second\b|\bout at second\b[^;]*\bcaught stealing\b/i

@@ -7,7 +7,7 @@ import { trackedSeasonsCurrent } from '../derive/trackedSeasonsVersion'
 import type { TrackedSeasonRow } from '../derive/trackedSeasonRow'
 import type { SeasonScope } from '../season'
 import type { CatcherThrow, FieldedBall } from '../derive/trackedFielding'
-import type { ReplayBall } from '../derive/gameReplay'
+import type { ReplayBall, ScorerNote } from '../derive/gameReplay'
 import type { PlayRecord } from '../derive/playFielding'
 import type { BetweenPitches } from '../liveField'
 import type {
@@ -566,6 +566,13 @@ export async function fetchWpblGameBetween(gameId: string): Promise<Map<number, 
     supabase.from('wpbl_play_details').select('sequence,between_pitches').eq('game_id', gameId).not('between_pitches', 'is', null) as unknown as
       PromiseLike<{ data: { sequence: number; between_pitches: BetweenPitches }[] | null; error: unknown }>, [])
   return new Map(rows.map(r => [r.sequence, r.between_pitches]))
+}
+/** RetroWPBL's remarks on one game's plays, word for word. Credit RetroWPBL on each one shown. */
+export async function fetchWpblGameScorerNotes(gameId: string): Promise<ScorerNote[]> {
+  const rows = await safe<{ scorer_notes: ScorerNote[] }[]>('fetchWpblGameScorerNotes', () =>
+    supabase.from('wpbl_play_details').select('scorer_notes').eq('game_id', gameId).not('scorer_notes', 'is', null).order('sequence') as unknown as
+      PromiseLike<{ data: { scorer_notes: ScorerNote[] }[] | null; error: unknown }>, [])
+  return rows.flatMap(r => r.scorer_notes)
 }
 const fieldedCache = keyedCache('fieldedBalls', readWpblFieldedBalls, emptyList)
 /** Every tracked ball in play with its landing and hang time, each with its play. */

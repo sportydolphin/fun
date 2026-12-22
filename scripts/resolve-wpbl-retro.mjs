@@ -22,7 +22,8 @@
  *     disagrees, the run says so.
  *   wpbl_play_details: what the feed has no column for, per plate appearance, including the
  *     defense behind the pitcher (`fielders`) where RetroWPBL's lineup for that team-game holds up,
- *     and what happened between its pitches (`between_pitches`).
+ *     what happened between its pitches (`between_pitches`), and RetroWPBL's own remarks on the play
+ *     (`scorer_notes`).
  *
  * WHAT IT NEVER DOES.
  *   Write an account that cannot have happened. A pitch sequence that walks a batter on the fifth
@@ -243,15 +244,17 @@ export const runnersHome = (e) => ['RUN1_DEST_ID', 'RUN2_DEST_ID', 'RUN3_DEST_ID
 // ─── Pairing ──────────────────────────────────────────────────────────────────
 
 /** Their plate appearances, per half-inning, in order: the events Chadwick flags as ending one, and the
- *  runners' plays inside each (`runners`). */
+ *  runners' plays inside each (`runners`). `cut` has the plays of an at-bat a runner's third out ended, by
+ *  half-inning. */
 export function theirPlateAppearances(events) {
-  const halves = new Map(), runners = new Map()
+  const halves = new Map(), runners = new Map(), cut = new Map()
   let orphanPickoffs = 0, waiting = []
   for (const e of events) {
     // A PA cut short when the half-inning ended (caught stealing for the third out) is no PA; its
     // pickoff throws are counted for the run log rather than pinned on the next batter.
     if (!flag(e.BAT_EVENT_FL)) {
       if (flag(e.INN_END_FL)) {
+        cut.set(`${e.INN_CT}|${e.BAT_HOME_ID}`, [...waiting, e])
         const f = feedSequence(e.PITCH_SEQ_TX)
         if (f) orphanPickoffs += f.pickoffs[1] + f.pickoffs[2] + f.pickoffs[3] + f.pickoffs.c
         waiting = []
@@ -263,7 +266,7 @@ export function theirPlateAppearances(events) {
     const key = `${e.INN_CT}|${e.BAT_HOME_ID}`
     ;(halves.get(key) ?? halves.set(key, []).get(key)).push(e)
   }
-  return { halves, orphanPickoffs, runners }
+  return { halves, orphanPickoffs, runners, cut }
 }
 
 const COUNT_TEXT = /\(\d-\d(?: [A-Z]+)?\)/
@@ -626,6 +629,13 @@ export function fieldingOf(e) {
 const SUB_ROW = / to (?:p|c|1b|2b|3b|ss|lf|cf|rf|dh)(?: for .+)?$|\bpinch (?:hit|ran) for\b|^\/\s+for\b|\bplaced on (?:first|second|third)$/i
 const HELD_ROW = /\bfailed pickoff attempt$/i
 
+/** The league's rows that are neither a plate appearance nor a substitution, with their text. */
+const saidOf = (rows) => rows
+  .map(r => ({ r, text: String(r.narrative ?? '').replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '') }))
+  .filter(x => x.text && !SUB_ROW.test(x.text))
+/** A throw over that moved nobody. */
+const isHeld = (x) => HELD_ROW.test(x.text) && !/\badvanced\b|\bscored\b|\bout\b/.test(x.text)
+
 /**
  * What happened between one plate appearance's pitches: every pickoff throw, every play, and the pitches a
  * runner was going on. `after` is how many pitches had been thrown.
@@ -673,9 +683,7 @@ export function betweenPitches(e, runnerEvents, rows, seq) {
     plays(i + 1)
   }
 
-  const said = rows.map(r => ({ r, text: String(r.narrative ?? '').replace(/\s*\([^)]*\)/g, '').trim().replace(/\.$/, '') }))
-    .filter(x => x.text && !SUB_ROW.test(x.text))
-  const isHeld = (x) => HELD_ROW.test(x.text) && !/\badvanced\b|\bscored\b|\bout\b/.test(x.text)
+  const said = saidOf(rows)
   const moved = said.filter(x => !isHeld(x)), own = events.filter(x => x.play)
   let why
   if (moved.length === own.length) own.forEach((x, i) => { x.row = moved[i].r.sequence })
@@ -749,6 +757,66 @@ const RESOLVED_FIELDS = ['batter_id', 'batter_name', 'pitcher_id', 'pitcher_name
 // Sources the resolver may replace: the two automated jobs RetroWPBL outranks.
 const TAKEOVER = new Set(['retrowpbl', 'external', 'league'])
 
+// ─── The scorers' notes ───────────────────────────────────────────────────────
+
+/**
+ * RetroWPBL's remarks on the plays of one game, each with the play it is about.
+ *
+ * TWO KINDS OF COMMENT ARE IN THE FILES, and the scorers mark them apart: one that starts with "$" is about
+ * the baseball ("$Excellent diving stop by Leguizamon"), and one that does not is about the scoring of it
+ * (an outage, a pitch taken from the league's log, an ejection record). All 961 were read on Dec 22, 2026
+ * and the mark held: 867 and 94. Only the first kind is passed on, WORD FOR WORD, "$" aside.
+ *
+ * A comment has no field for its play. It follows the record it is about, so after a `play` it is about that
+ * play (`event`). After a substitution, a lineup or a stoppage it is about what happened before the next
+ * play: `before` is that play and `after` the pitches already thrown to its batter.
+ *
+ * One remark can run over several records, at 94 characters each; they come back as lines, joined by "\n".
+ *
+ * `records` are the game's, by idx; `events` Chadwick's. Neither counts a no-play, and the two must agree on
+ * every other play or nothing here is safe to place.
+ */
+export function scorerNotes(records, events) {
+  const real = events.filter(e => e.EVENT_TX !== 'NP')
+  const plays = records.filter(r => r.kind === 'play' && r.event !== 'NP')
+  if (plays.length !== real.length || plays.some((p, i) => p.event !== real[i].EVENT_TX)) {
+    return { notes: [], why: `${plays.length} plays in the file, ${real.length} from Chadwick, or not the same ones` }
+  }
+  const notes = []
+  let k = 0, last = null, thrown = null, open = null
+  for (const r of records) {
+    if (r.kind !== 'com') {
+      open = null
+      if (r.kind === 'play') thrown = r.event === 'NP' ? { batter: r.retro_player_id, pitches: r.pitches } : null
+      if (r.kind === 'play' && r.event !== 'NP') k++
+      last = r
+      continue
+    }
+    const text = /^com,"?\$(.*?)"?$/.exec(r.raw)?.[1].replace(/""/g, '"')
+    if (!text) continue
+    if (open) { open.text += `\n${text}`; continue }
+    if (last?.kind === 'play' && last.event !== 'NP') open = { event: real[k - 1], text }
+    else if (real[k]) {
+      const same = thrown && thrown.batter === plays[k].retro_player_id
+      open = { before: real[k], after: same ? (feedSequence(thrown.pitches)?.seq.length ?? 0) : 0, text }
+    } else return { notes, why: `"${text}" is after the last play` }
+    notes.push(open)
+  }
+  return { notes }
+}
+
+/**
+ * The league's row for each of a run of runners' plays, or null for all of them where the two accounts do
+ * not have the same number. One play the league logged a runner at a time is its last row, when all of it
+ * has been seen.
+ */
+export function runnerRows(runnerEvents, rows) {
+  const moved = saidOf(rows).filter(x => !isHeld(x)).map(x => x.r.sequence)
+  if (moved.length === runnerEvents.length) return moved
+  if (runnerEvents.length === 1 && moved.length > 1) return [moved[moved.length - 1]]
+  return runnerEvents.map(() => null)
+}
+
 async function main() {
   const url = process.env.SUPABASE_DB_URL
   if (!url) {
@@ -760,6 +828,10 @@ async function main() {
   try {
     const events = (await db.query(
       'select retro_game_id, game_id, event_id, fields from public.wpbl_retro_events order by retro_game_id, event_id')).rows
+    const comGames = new Map()
+    for (const r of (await db.query('select retro_game_id, kind, retro_player_id, pitches, event, raw from public.wpbl_retro_records order by retro_game_id, idx')).rows) {
+      (comGames.get(r.retro_game_id) ?? comGames.set(r.retro_game_id, []).get(r.retro_game_id)).push(r)
+    }
     const map = (await db.query('select retro_id, player_id from public.wpbl_retro_players where player_id is not null')).rows
     const roster = (await db.query('select id, name from public.wpbl_players')).rows
     const plays = (await db.query(
@@ -812,7 +884,8 @@ async function main() {
     const tally = { pas: 0, same: 0, resolved: 0, kept: 0, fields: {} }
     let orphanPickoffs = 0
 
-    const defenseSkipped = [], unplaced = []
+    const defenseSkipped = [], unplaced = [], notesUnplaced = []
+    let notesPlaced = 0
     for (const [retroId, { gameId, list }] of evByGame) {
       const theirs = theirPlateAppearances(list)
       // The defense, per side: BAT_HOME_ID 1 means the visitors are in the field.
@@ -827,6 +900,12 @@ async function main() {
       orphanPickoffs += theirs.orphanPickoffs
       const ours = [...(ourByGame.get(gameId) ?? [])].sort((a, b) => a.sequence - b.sequence)
       const ourHalves = ourPlateAppearances(ours)
+      // Every event's row in the league's log, and the details row that carries what is said about it.
+      const rowOf = new Map(), detailOf = new Map()
+      const place = (evs, rows, detail) => {
+        const seqs = runnerRows(evs, rows)
+        evs.forEach((x, j) => { if (seqs[j] != null) rowOf.set(x, seqs[j]); detailOf.set(x, detail) })
+      }
       for (const k of new Set([...ourHalves.keys(), ...theirs.halves.keys()])) {
         const paired = pairHalf(ourHalves.get(k) ?? [], theirs.halves.get(k) ?? [], playerOf)
         const [inn, side] = k.split('|')
@@ -847,11 +926,18 @@ async function main() {
           const shown = r.set.pitch_sequence !== undefined && !held(retroId, e.EVENT_ID, 'pitch_sequence') ? r.set.pitch_sequence : o.pitch_sequence
           const between = betweenPitches(e, theirs.runners.get(e) ?? [], rows, shown)
           if (between.why) unplaced.push(`${where} seq ${o.sequence}: ${between.why}`)
-          detailRows.push({ game_id: gameId, sequence: o.sequence, retro_game_id: retroId,
+          const detail = { game_id: gameId, sequence: o.sequence, retro_game_id: retroId, scorer_notes: null,
             retro_event_id: Number(e.EVENT_ID), status: r.status, ...r.details,
             fielding: r.details.fielding && JSON.stringify(r.details.fielding),
             between_pitches: between.value && JSON.stringify(between.value),
-            fielders: fielders ? JSON.stringify({ team, ...fielders }) : null })
+            fielders: fielders ? JSON.stringify({ team, ...fielders }) : null }
+          detailRows.push(detail)
+          rowOf.set(e, o.sequence)
+          detailOf.set(e, detail)
+          place(theirs.runners.get(e) ?? [], rows, detail)
+          if (i === paired.pairs.length - 1) {
+            place(theirs.cut.get(k) ?? [], ours.filter(p => p.inning === o.inning && p.half === o.half && p.sequence > o.sequence), detail)
+          }
           for (const [field, value] of Object.entries(r.set)) {
             if (held(retroId, e.EVENT_ID, field)) continue
             const key = keyOf(gameId, o.sequence, field)
@@ -870,7 +956,18 @@ async function main() {
           }
         }
       }
+      const said = scorerNotes(comGames.get(retroId) ?? [], list)
+      if (said.why) notesUnplaced.push(`${retroId}: ${said.why}`)
+      for (const n of said.notes) {
+        const x = n.event ?? n.before, row = rowOf.get(x)
+        if (row == null) { notesUnplaced.push(`${retroId} ${x.EVENT_TX}: "${n.text.split('\n')[0]}"`); continue }
+        const d = detailOf.get(x)
+        ;(d.scorer_notes ??= []).push(n.event ? { row, text: n.text } : { before: row, after: n.after, text: n.text })
+        notesPlaced++
+      }
     }
+
+    for (const d of detailRows) d.scorer_notes &&= JSON.stringify(d.scorer_notes)
 
     const mine = corrections.filter(c => c.source === 'retrowpbl')
     const toWrite = [...want.values()].filter(w => {
@@ -889,6 +986,8 @@ async function main() {
     list('note(s):', notes)
     list("team-game(s) whose RetroWPBL defense contradicts itself, left to the feed's replay:", defenseSkipped)
     list('plate appearance(s) where something between pitches could not be placed:', unplaced)
+    list('scorer note(s) with no row of the league\'s to go on:', notesUnplaced)
+    console.log(`\n${notesPlaced} scorer note(s) placed.`)
     if (orphanPickoffs) console.log(`\n${orphanPickoffs} pickoff throw(s) came in a PA the half-inning ended first, so on no PA's row.`)
     if (VERBOSE) for (const w of [...want.values()].sort((a, b) => a.game_id.localeCompare(b.game_id) || a.sequence - b.sequence)) {
       console.log(`  ${w.game_id.slice(0, 8)} #${w.sequence} ${w.field}: ${w.old_value} -> ${w.new_value}`)
@@ -900,7 +999,7 @@ async function main() {
       const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object'
         ? Object.keys(v).sort().map(k => [k, sorted(v[k])]) : v
       const flat = (v) => v == null ? null : typeof v === 'object' ? JSON.stringify(sorted(v)) : String(v)
-      const parsed = (v) => typeof v === 'string' && v.startsWith('{') ? JSON.parse(v) : v
+      const parsed = (v) => typeof v === 'string' && /^(?:\{|\[\{)/.test(v) ? JSON.parse(v) : v
       const changed = {}
       for (const d of detailRows) {
         const old = now.get(`${d.game_id}:${d.sequence}`)
@@ -931,9 +1030,9 @@ async function main() {
       await db.query('delete from public.wpbl_play_details')
       const cols = ['game_id', 'sequence', 'retro_game_id', 'retro_event_id', 'status', 'batted_ball', 'bunt', 'location',
         'pickoffs_1b', 'pickoffs_2b', 'pickoffs_3b', 'catcher_pickoffs', 'runner_going', 'auto_balls', 'auto_strikes', 'no_pitches',
-        'fielders', 'fielding', 'between_pitches']
+        'fielders', 'fielding', 'between_pitches', 'scorer_notes']
       const types = ['uuid', 'int', 'text', 'int', 'text', 'text', 'boolean', 'text',
-        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'jsonb', 'jsonb', 'jsonb']
+        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'jsonb', 'jsonb', 'jsonb', 'jsonb']
       await db.query(
         `insert into public.wpbl_play_details (${cols.join(', ')})
          select * from unnest(${cols.map((_, i) => `$${i + 1}::${types[i]}[]`).join(', ')})`,

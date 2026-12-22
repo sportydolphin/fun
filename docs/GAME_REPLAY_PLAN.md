@@ -188,6 +188,8 @@ no count, so the replay used to run it before the first pitch. RetroWPBL's pitch
   the next one. Watched on Dec 22, 2026: Lee on Aug 13, Benites on Aug 30 and Saiki on Sep 3, each safe on
   the field as or just after the picture showed it.
 - **The at-bat card** no longer lists the last batter's pitches when a runner is put out for the third out.
+- **On the broadcast a throw over is late**: nobody timed one, so it goes up just before the next pitch, the
+  latest it can have been. On Aug 13 the first is up as the next pitch is thrown.
 
 **Not placed, 10 plate appearances**: in 8 the two accounts have a different number of plays or throws, in
 one the string changed after the steal, and in one the pitches shown are the league's. What the strings do
@@ -203,8 +205,27 @@ pitches with a runner going, but they are on no plate appearance's row, so the r
 | The base thrown to, and from the pitcher or catcher | How long the throw and the runner took on screen | Who took a throw over |
 | The radar's time on 33 throws to second | | How hard any throw was |
 
-**Next, the third pull request: RetroWPBL's scorer notes** (867, "Jumping catch by the LF to secure the out")
-under the play, quoted unedited with credit. The owner approved showing them.
+## The scorers' notes (Dec 22, 2026)
+
+The third pull request. RetroWPBL's scorers wrote down what a box score cannot hold, and the owner approved
+showing it: under the play, word for word, with RetroWPBL's name and link on every one. Nothing parses them.
+
+- **Which comments**: the files hold 961. All were read: the 867 that start with "$" are about the baseball,
+  and the other 94 about the scoring of it (outages, pitches taken from the league's log, ejection records).
+  Only the 867 are used.
+- **Which play**: a comment follows the record it is about. 745 notes come out of the 867, since a long one
+  runs over several records; 741 are placed. After a substitution, a stoppage or the lineups it is about what
+  came before the next play, and goes up with the next pitch.
+- **The column**: `scorer_notes` on `wpbl_play_details`, on 724 plate appearances.
+- **When**: at the end of its play, since most say how it came out. The replay waits longer on one, by its length.
+- **A line break** is the file's, at 94 characters. A line that starts in lower case is joined to the one above;
+  no word or mark is changed.
+
+**Not placed, 4**, where the league has no row for the play or has a different number of them: Aug 8 (two),
+Aug 13 and Aug 16. `npm run retro-resolve -- --dry-run` lists them.
+
+**Two say what came later**: the ejections on Aug 20 and Sep 4 end with the suspension that followed. No play
+is given away, and cutting them would be editing.
 
 ## Order
 

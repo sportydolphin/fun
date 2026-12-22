@@ -6,7 +6,7 @@ import { planLinks } from '../../../scripts/link-wpbl-pitches.mjs'
 import { checkTimeline } from '../../league/liveField'
 import type { LiveNote } from '../../league/liveNotes'
 import { BROADCASTS, frameAtSecond, frameClocks } from '../derive/broadcastSync'
-import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall } from '../derive/gameReplay'
+import { buildGameReplay, lineScoreAt, notesAt, scorerFrames, type GameReplay, type ReplayBall, type ScorerNote } from '../derive/gameReplay'
 import { fielderAt, outAt, throwsAt, SPOTS } from '../derive/fieldMotion'
 import { playFielding, sentencesByPlay, type PlayRecord } from '../derive/playFielding'
 import { parsePlay } from '../derive/playByPlay'
@@ -68,7 +68,7 @@ function radar(g: WpblGame): { tracking: WpblGamePitch[]; balls: ReplayBall[] } 
   return { tracking, balls }
 }
 
-const details = read<(PlayRecord & { game_id: string; sequence: number; batted_ball: PlayRecord['type']; between_pitches: BetweenPitches | null })[]>('wpbl-2026/wpbl_play_details.json')
+const details = read<(PlayRecord & { game_id: string; sequence: number; batted_ball: PlayRecord['type']; between_pitches: BetweenPitches | null; scorer_notes: ScorerNote[] | null })[]>('wpbl-2026/wpbl_play_details.json')
 const recordsOf = (g: WpblGame): PlayRecord[] => details.filter(d => d.game_id === g.id)
   .map(d => ({ play_sequence: d.sequence, type: d.batted_ball, bunt: d.bunt, location: d.location, fielding: d.fielding }))
 
@@ -77,12 +77,13 @@ const throwsFrom = (tracking: readonly WpblGamePitch[]): CatcherThrow[] => track
   const read = popOf.get(t.activity_id)
   return t.link && read?.pop ? [{ game_id: t.game_id, play_sequence: t.link.play_sequence, pitch_index: t.link.pitch_index, ...read }] : []
 })
+const scorerOf = (g: WpblGame) => details.flatMap(d => (d.game_id === g.id ? d.scorer_notes ?? [] : []))
 const betweenOf = (g: WpblGame) => new Map(details.flatMap(d => (d.game_id === g.id && d.between_pitches ? [[d.sequence, d.between_pitches] as const] : [])))
 
 function replay(g: WpblGame, rows: WpblGamePlay[], notes: LiveNote[]): GameReplay {
   const { tracking, balls } = radar(g)
   return buildGameReplay({
-    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, records: recordsOf(g), tracking, balls, catcherThrows: throwsFrom(tracking),
+    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, records: recordsOf(g), tracking, balls, catcherThrows: throwsFrom(tracking), scorerNotes: scorerOf(g),
     timeline: buildWpblTimeline({
       game: g, plays: rows, players,
       battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id), between: betweenOf(g),
@@ -383,5 +384,35 @@ describe('game replay: between the pitches, every final', () => {
     expect(frames[i].batter).not.toBe(frames[i - 1].batter)
     expect(pitchesSoFar(frames, i - 1).length).toBeGreaterThan(0)
     expect(pitchesSoFar(frames, i)).toEqual([])
+  })
+})
+
+describe('game replay: RetroWPBL\'s remarks, every final', () => {
+  const all = finals.map(g => ({ g, notes: scorerOf(g), frames: built.get(g.id)!.frames }))
+  const plain = (s: string) => s.replace(/\s+/g, ' ')
+
+  it('puts up every one, word for word', () => {
+    expect(all.reduce((n, x) => n + x.notes.length, 0)).toBe(741)
+    for (const { notes, frames } of all) {
+      const up = frames.flatMap(f => f.scorer ?? [])
+      expect(plain([...up].join(' ')).length).toBe(plain(notes.map(n => n.text).join(' ')).length)
+      for (const n of notes) expect(frames.some(f => plain((f.scorer ?? []).join(' ')).includes(plain(n.text)))).toBe(true)
+    }
+  })
+
+  it('has one only once its play is over, and one on a stoppage only on the pitch after it', () => {
+    for (const { notes, frames } of all) for (const n of notes) {
+      // Two plays can have the same remark, so it is one of the frames that carry these words.
+      const up = frames.flatMap((f, i) => (plain((f.scorer ?? []).join(' ')).includes(plain(n.text)) ? [i] : []))
+      expect(up.some(i => 'row' in n
+        ? frames[i].source!.done && frames[i].source!.row === n.row
+        : frames[i].source!.done || frames.slice(0, i + 1).filter(f => f.atBat === n.before && f.pitch).length === n.after + 1)).toBe(true)
+    }
+  })
+
+  it('joins a line only where the next can be nothing but the rest of it', () => {
+    const at = { row: 4 }
+    const frames = [{ source: { row: 4, pitch: null, done: true } }] as unknown as GameReplay['frames']
+    expect(scorerFrames([{ ...at, text: 'Ball fell in front of\nthe CF\nThrow home was late' }], frames).get(0)).toEqual(['Ball fell in front of the CF', 'Throw home was late'])
   })
 })

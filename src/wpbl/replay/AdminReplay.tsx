@@ -6,12 +6,12 @@ import { TYPE_SCALE } from '../../ui/card'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
 import {
-  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblGameBalls, fetchWpblGameBetween, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblGameBalls, fetchWpblGameBetween, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameScorerNotes, fetchWpblGameTracking,
   fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
 import { BROADCASTS } from '../derive/broadcastSync'
-import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame } from '../derive/gameReplay'
+import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame, type ScorerNote } from '../derive/gameReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import type { PlayRecord } from '../derive/playFielding'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
@@ -62,6 +62,7 @@ interface GameRows {
   records: PlayRecord[]
   between: Map<number, BetweenPitches>
   catcherThrows: CatcherThrow[]
+  scorerNotes: ScorerNote[]
 }
 interface Built { replay: GameReplay; points: WinProbPoint[] }
 
@@ -88,9 +89,9 @@ export default function AdminReplay() {
   useEffect(() => {
     let gone = false
     void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId),
-      fetchWpblGameFielding(gameId), fetchWpblGameBetween(gameId), fetchWpblCatcherThrows()])
-      .then(([plays, lines, tracking, balls, records, between, catcherThrows]) => {
-        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records, between, catcherThrows })
+      fetchWpblGameFielding(gameId), fetchWpblGameBetween(gameId), fetchWpblCatcherThrows(), fetchWpblGameScorerNotes(gameId)])
+      .then(([plays, lines, tracking, balls, records, between, catcherThrows, scorerNotes]) => {
+        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records, between, catcherThrows, scorerNotes })
       })
     return () => { gone = true }
   }, [gameId])
@@ -107,7 +108,7 @@ export default function AdminReplay() {
     return {
       points: winProb.points,
       replay: buildGameReplay({
-        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, catcherThrows: rows.catcherThrows, notes: allNotes.get(game.id) ?? [],
+        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, catcherThrows: rows.catcherThrows, scorerNotes: rows.scorerNotes, notes: allNotes.get(game.id) ?? [],
         heightOf: id => heights.get(id) ?? null,
         timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching, between: rows.between }),
       }),
@@ -255,15 +256,29 @@ function Screen({ gameId, game, built, history, moment }: { gameId: string; game
 
 /** What just happened, in the public play-by-play's words: the play, then the runners. Room for both is
  *  always held. A pitch that ended nothing is its call. Under it, that a runner was going on the pitch, and
- *  the radar's time on a catcher's throw. */
+ *  the radar's time on a catcher's throw. Last, RetroWPBL's remark on it: their words, unedited, and their
+ *  name on every one. */
 function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
   const w = frame?.words
   const play = w ? [w.who, w.what].filter(Boolean).join(' ') : frame?.description
   const detail = [w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
-    <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '5.7rem', md: '4.4rem' } }}>
+    <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
       <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
       {detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
+      {frame?.scorer && (
+        <Box component="figure" sx={{ m: 0, mt: 0.5, fontSize: TYPE_SCALE.meta, lineHeight: 1.4 }}>
+          <Box component="blockquote" sx={{ m: 0 }}>
+            {frame.scorer.map((line, i, all) => (
+              <Box key={i} component="p" sx={{ m: 0 }}>{i === 0 && '“'}{line}{i === all.length - 1 && '”'}</Box>
+            ))}
+          </Box>
+          <Box component="figcaption" sx={{ color: 'text.secondary' }}>
+            <Box component="a" href="https://github.com/exu6jh/RetroWPBL" target="_blank" rel="noopener noreferrer"
+              sx={{ color: 'inherit', textDecoration: 'underline' }}>RetroWPBL</Box>
+          </Box>
+        </Box>
+      )}
     </Box>
   )
 }
