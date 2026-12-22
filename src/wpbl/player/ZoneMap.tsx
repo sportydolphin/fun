@@ -60,6 +60,13 @@ const confidence = (near: number, k: number) => Math.min(1, (2 * near) / (near +
 function fmtValue(def: ZoneStatDef, v: number, u: UnitSystem): string {
   return def.kind === 'pct' ? `${Math.round(v * 100)}%` : fmtSpeed(v, u, 1)
 }
+/** A zone's two lines: the hitter's actual figure there, and what it is out of ("75%" over "3/4").
+ *  A row stored without sums prints the estimate over the bare count, as it always did. */
+function spotLines(def: ZoneStatDef, v: ZoneMapStat['spots'][number], u: UnitSystem): [string, string] {
+  if (v.sum == null) return [fmtValue(def, v.est, u), String(v.n)]
+  if (v.n === 0) return ['—', def.kind === 'pct' ? '0/0' : '0 BIP']
+  return [fmtValue(def, v.sum / v.n, u), def.kind === 'pct' ? `${v.sum}/${v.n}` : `${v.n} BIP`]
+}
 function fmtGap(def: ZoneStatDef, v: number, u: UnitSystem): string {
   const a = Math.abs(v), s = a < 1e-9 ? '±' : v > 0 ? '+' : '−'
   return def.kind === 'pct' ? `${s}${Math.round(a * 100)} pts` : `${s}${fmtSpeed(a, u, 1)} ${speedUnit(u)}`
@@ -197,7 +204,9 @@ export function ZoneMap({ zones }: { zones: TrackedZones | undefined }) {
         <InfoDot label="About the strike zone chart" text={[
           `Catcher's view. Color: the hitter's ${def.label} at each spot against ${own ? 'their own average' : `the league's for ${sideWord} batters`}, `
             + "pulled toward the league where they saw few pitches, and faded there.",
-          "Figures: the same estimate at the center of each zone, with the hitter's count in that zone under it.",
+          def.kind === 'pct'
+            ? `Figures: the hitter's actual ${def.label} in each zone, with ${def.key === 'swing' ? 'swings over pitches' : 'hard-hit balls over balls in play'} under it.`
+            : "Figures: the hitter's actual average exit velocity in each zone, with balls in play (BIP) under it.",
           'Shown for hitters with at least 26 balls in play (Hard-hit%, exit velocity) or 150 pitches (Swing%) from one side.',
         ]} />
       </Box>
@@ -229,12 +238,13 @@ export function ZoneMap({ zones }: { zones: TrackedZones | undefined }) {
             {s && ZONE_SPOTS.map((spot, n) => {
               const v = s.spots[n]
               const thin = confidence(v.near, def.k) < 0.5
+              const [figure, count] = spotLines(def, v, units)
               return (
                 <g key={spot.zone}>
                   <text x={hx(spot.x)} y={hy(spot.y) + 2} textAnchor="middle" fill={ink} stroke={edge} strokeWidth={3} paintOrder="stroke"
-                    fontSize={thin ? 13 : 15} fontWeight={thin ? 500 : 700}>{fmtValue(def, v.est, units)}</text>
+                    fontSize={thin ? 13 : 15} fontWeight={thin ? 500 : 700}>{figure}</text>
                   <text x={hx(spot.x)} y={hy(spot.y) + 16} textAnchor="middle" fill={ink} stroke={edge} strokeWidth={3} paintOrder="stroke"
-                    fontSize={10}>{v.n}</text>
+                    fontSize={11}>{count}</text>
                 </g>
               )
             })}
