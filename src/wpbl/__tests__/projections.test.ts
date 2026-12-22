@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BAT_KEYS, MAX_POINT, applyTracked, blendSeasons, seasonProgress, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, seasonOdds, batCounts, batEvents, batShape, mean, posterior, projectHitter,
+  BAT_KEYS, MAX_POINT, applyTracked, ratingDraws, runValuer, hitterRuns, blendSeasons, seasonProgress, MIN_POINT, PIT_KEYS, REPLACEMENT_MIN_N, TRACKED_MIN_N, depthChart, playingTimeCurve, replacementRates, seasonOdds, batCounts, batEvents, batShape, mean, posterior, projectHitter,
   projectPitcher, regressionPoints, returningProduction, rng, shrinkFactor, trackedBlend, trackedFit, trackedRate, YEAR_DECAY, worldCupEvents, worldCupTranslation,
   type BatKey, type Events, type TrackedFigure,
 } from '../derive/projections'
@@ -156,6 +156,22 @@ describe('projections', () => {
     expect(projectHitter(post, lg, league, { n: 100, draws: 400, seed: 7 })).toEqual(a)
   })
 
+  it('draws team ratings around the mean, wider for a team of unknowns', () => {
+    const league = { counts: LEAGUE_BAT, weights: WOBA }
+    const v = runValuer(league)!
+    const unknown = posterior(BAT_KEYS, lg, null, null)
+    const proven = posterior(BAT_KEYS, lg, batEvents(LEAGUE_BAT), null)
+    expect(v.hit(Object.fromEntries(BAT_KEYS.map(k => [k, mean(unknown, k)])) as Record<BatKey, number>)).toBeCloseTo(hitterRuns(unknown, league)!)
+    const team = (post: typeof unknown) => ({ hit: Array.from({ length: 9 }, () => ({ share: 1 / 9, post })), pit: [] })
+    const d = ratingDraws([team(unknown), team(proven)], v, (_, hit) => hit, 600, 3)
+    const sd = (i: number) => {
+      const xs = d.map(x => x[i]); const m = xs.reduce((s, x) => s + x, 0) / xs.length
+      return { m, sd: Math.sqrt(xs.reduce((s, x) => s + (x - m) ** 2, 0) / xs.length) }
+    }
+    expect(Math.abs(sd(0).m)).toBeLessThan(0.01)
+    expect(sd(0).sd).toBeGreaterThan(2 * sd(1).sd)
+  })
+
   it('projects a league-average pitcher at the league ERA', () => {
     const pm = regressionPoints(PIT_KEYS, [])
     const avg = { lg: { k: 480 / 4200, bb: 730 / 4200, hr: 110 / 4200, h: 890 / 4200 }, point: pm.point, players: 0 }
@@ -218,7 +234,7 @@ describe('seasonOdds', () => {
   const format = { gamesPerPair: 5, pairs: [[1, 4], [2, 3]] as const, semiWins: 2, finalWins: 3 }
 
   it('splits evenly among equal teams, and every chance sums to one', () => {
-    const o = seasonOdds([0.5, 0.5, 0.5, 0.5], format, 4000)
+    const o = seasonOdds([[0.5, 0.5, 0.5, 0.5]], format, 4000)
     for (const t of o) {
       expect(t.wins).toBeCloseTo(7.5, 0)
       expect(t.title).toBeGreaterThan(0.2)
@@ -230,7 +246,7 @@ describe('seasonOdds', () => {
   })
 
   it('favors the stronger team, short of a sure thing', () => {
-    const o = seasonOdds([0.65, 0.5, 0.5, 0.35], format, 4000)
+    const o = seasonOdds([[0.65, 0.5, 0.5, 0.35]], format, 4000)
     expect(o[0].wins).toBeGreaterThan(o[3].wins)
     expect(o[0].title).toBeGreaterThan(o[1].title)
     expect(o[0].title).toBeLessThan(0.7)
@@ -239,7 +255,7 @@ describe('seasonOdds', () => {
 
   it('keeps the games played and plays only the rest', () => {
     // Team 0 has won all 3 it played; one game is left, against team 1.
-    const o = seasonOdds([0.5, 0.5, 0.5, 0.5], { ...format, schedule: { wins: [3, 0, 1, 2], remaining: [[0, 1]] } }, 4000)
+    const o = seasonOdds([[0.5, 0.5, 0.5, 0.5]], { ...format, schedule: { wins: [3, 0, 1, 2], remaining: [[0, 1]] } }, 4000)
     expect(o[0].wins).toBeCloseTo(3.5, 1)
     expect(o[0].winsRange.p10).toBe(3)
     expect(o[0].winsRange.p90).toBe(4)
