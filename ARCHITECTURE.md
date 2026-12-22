@@ -574,6 +574,7 @@ flowchart TB
         t_wsent["wpbl_game_start_sent"]
         t_vid["wpbl_videos<br/>(YouTube uploads; is_short from a probe or the length; title, description, length and views from the Data API; gone_at hides what YouTube no longer plays)"]
         t_vtag["wpbl_video_tags<br/>(each Short's game, play, players, team; whom each podcast episode, compilation and feature is about)"]
+        t_vmark["wpbl_video_marks<br/>(each plate appearance's seconds on its game's video, a row a video;<br/>by hand, npm run video-marks; public, edge-cached)"]
         t_moves["wpbl_roster_moves<br/>(re-signings, trades, draft picks, signings and releases, from /admin → Rosters, re-signings also from the Instagram watch, each with its source link)"]
         t_lawards["wpbl_league_award_winners<br/>(the league's own award winners, one row per award, picked from /admin → Awards; the awards and their reveal days are src/wpbl/leagueAwards.ts)"]
         t_npost["wpbl_note_posts<br/>(live notes posted to Bluesky, by key; owner-only, from /admin → Notes)"]

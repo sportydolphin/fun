@@ -239,6 +239,9 @@ stashed, undecided.
     the keyboard, one way to add a filter, an editor that leaves the answer in view, rankings that
     survive "5+ pa", and answers shaped to the question. ✅ Built in v1.335.0, A to F in one pull
     request. *ROADMAP-WPBL, "Owner notes, Dec 8, 2026".*
+13h. **Every play, on video**: Watch on a plate appearance, and a reel from any list of them. Step 1 built
+    Dec 22, 2026, owner only, on the three timed broadcasts. Next: time the other US broadcasts, then mark
+    the WPBL from Day 1 channel's condensed games by hand, with its permission. *docs/PLAY_VIDEO_PLAN.md.*
 
 ## Spring 2027
 

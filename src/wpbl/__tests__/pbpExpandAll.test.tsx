@@ -38,6 +38,8 @@ const LINE = {
   decision: 'W', gs: 1, hbp: 0, ibb: 0, wp: 0, bk: 0, strikes: 60, doubles: 0, triples: 0,
 } as WpblPitchingLine
 
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {

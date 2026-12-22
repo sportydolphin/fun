@@ -15,6 +15,7 @@ import { typePx } from '../../ui/scale'
 import type { WpblTeam, WpblGame, WpblPlayer, WpblGamePlay, WpblVideo } from '../types'
 import { EmptyBody } from './shared'
 import { SourceMark, SourceNote } from './PlaySource'
+import { PlayClipLightbox, type GameClips } from './PlayClips'
 import { TYPE_SCALE } from '../../ui/card'
 import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../../lib/units'
@@ -156,7 +157,17 @@ function BallInPlayLine({ ball, xba }: { ball: LinkedPitch; xba?: number }) {
 export const XBA_DEFINITION = 'Expected batting average (xBA): the share of balls this league hit at that exit speed and '
   + 'launch angle that fell for hits, from every tracked ball, both kinds of game, this one left out.'
 
-export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked, xba, fielding }: {
+/** The button on a play that has video. */
+const VIDEO_BUTTON = {
+  ml: 0.6, px: 0.6, py: '1px', borderRadius: 0.75, cursor: 'pointer', font: 'inherit',
+  fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4), textTransform: 'uppercase',
+  whiteSpace: 'nowrap', verticalAlign: 'baseline',
+  color: 'var(--wpbl-accent-fg)', bgcolor: 'transparent',
+  border: '1px solid', borderColor: 'var(--wpbl-accent-fg)',
+  ...FOCUS_RING, ...hoverOnly({ bgcolor: 'action.hover' }),
+} as const
+
+export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked, xba, fielding, clips }: {
   plays: WpblGamePlay[]; teams: Map<string, WpblTeam>; game: WpblGame
   /** Each tracked ball's stored xBA, by play `sequence` (wpbl_tracked_balls). Absent where the job has
    *  not priced the game, or its rows are not current: the line then reads as it did before. */
@@ -167,6 +178,8 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
   /** RetroWPBL's fielders and ball type by play `sequence` (sentencesByPlay), where they agree with the
    *  league. Absent, the sentences are the league's own. */
   fielding?: ReadonlyMap<number, NonNullable<PlayContext['fielding']>>
+  /** Each play on the game's broadcast, where it has been timed (useGameClips). */
+  clips?: GameClips | null
   /** This game's two rosters, by player id, so the batter each play opens with can be opened.
    *  Resolved on `batter_id` rather than by matching the printed name: the feed fills that
    *  column on all but a couple of percent of plays, and a name match would have to survive
@@ -195,6 +208,8 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
     return out
   }, [clipVideos, clipTags, game.id])
   const [clipPlaying, setClipPlaying] = useState<WpblVideo | null>(null)
+  /** The `sequence` of the play being watched on the broadcast. */
+  const [watching, setWatching] = useState<number | null>(null)
   // The two teams, for the running score on each half-inning header. Off the game rather than
   // off the plays: a half-inning has one batting team and the score has two.
   const awayTeam = teams.get(game.away_team_id)
@@ -730,14 +745,16 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                                 setClipPlaying(v)
                               }}
                               aria-label={`Watch the clip of this play: ${clipBySequence.get(p.sequence)!.title}`}
-                              sx={{
-                                ml: 0.6, px: 0.6, py: '1px', borderRadius: 0.75, cursor: 'pointer', font: 'inherit',
-                                fontSize: TYPE_SCALE.caption, fontWeight: 800, letterSpacing: typePx(0.4), textTransform: 'uppercase',
-                                whiteSpace: 'nowrap', verticalAlign: 'baseline',
-                                color: 'var(--wpbl-accent-fg)', bgcolor: 'transparent',
-                                border: '1px solid', borderColor: 'var(--wpbl-accent-fg)',
-                                ...FOCUS_RING, ...hoverOnly({ bgcolor: 'action.hover' }),
-                              }}>▶ Clip</Box>
+                              sx={VIDEO_BUTTON}>▶ Clip</Box>
+                          )}
+                          {clips?.marks.has(p.sequence) && (
+                            <Box component="button" type="button"
+                              onClick={() => {
+                                track(EVENTS.WPBL_HIGHLIGHT_PLAYED, { videoId: clips.videoId, kind: 'play', from: 'pbp' })
+                                setWatching(p.sequence)
+                              }}
+                              aria-label={`Watch this play: ${[parsed.who, parsed.what].filter(Boolean).join(' ')}`}
+                              sx={VIDEO_BUTTON}>▶ Watch</Box>
                           )}
                         </Typography>
                         {/* Runners, quieter and condensed: the same information in roughly half the words, not
@@ -836,6 +853,17 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
         </Box>
       )}
       {clipPlaying && <HighlightLightbox video={clipPlaying} onClose={() => setClipPlaying(null)} />}
+      {clips && watching != null && (() => {
+        const group = groups.find(g => g.plays.some(p => p.sequence === watching))
+        const p = group?.plays.find(x => x.sequence === watching)
+        if (!group || !p) return null
+        const parsed = parsePlay(p.narrative, p.batter_name, undefined, { walkOff: p.sequence === walkOffSeq, fielding: fielding?.get(p.sequence) })
+        return (
+          <PlayClipLightbox clips={clips} sequence={watching} situation={group.label}
+            heading={[(p.batter_id && names.get(p.batter_id)?.name) || parsed.who, parsed.what].filter(Boolean).join(' ')}
+            onSequence={setWatching} onClose={() => setWatching(null)} />
+        )
+      })()}
     </Box>
   )
 }

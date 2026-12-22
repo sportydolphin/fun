@@ -52,6 +52,8 @@ const LINE = {
 
 let plays: WpblGamePlay[] = PLAYS
 
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {

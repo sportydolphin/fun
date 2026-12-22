@@ -7,6 +7,7 @@ import { checkTimeline } from '../../league/liveField'
 import type { LiveNote } from '../../league/liveNotes'
 import { BROADCASTS, frameAtSecond, frameClocks } from '../derive/broadcastSync'
 import { buildGameReplay, lineScoreAt, notesAt, scorerFrames, type GameReplay, type ReplayBall, type ScorerNote } from '../derive/gameReplay'
+import { clipFor, clipsOf, videoMarks } from '../derive/playClips'
 import { fielderAt, outAt, throwsAt, SPOTS } from '../derive/fieldMotion'
 import { playFielding, sentencesByPlay, type PlayRecord } from '../derive/playFielding'
 import { parsePlay } from '../derive/playByPlay'
@@ -414,5 +415,51 @@ describe('game replay: RetroWPBL\'s remarks, every final', () => {
     const at = { row: 4 }
     const frames = [{ source: { row: 4, pitch: null, done: true } }] as unknown as GameReplay['frames']
     expect(scorerFrames([{ ...at, text: 'Ball fell in front of\nthe CF\nThrow home was late' }], frames).get(0)).toEqual(['Ball fell in front of the CF', 'Throw home was late'])
+  })
+})
+
+describe('every play of the timed broadcasts as a clip', () => {
+  const timed = finals.filter(g => BROADCASTS[g.id])
+  const marksOf = (g: WpblGame) => {
+    const { frames } = built.get(g.id)!
+    return videoMarks(frames, frameClocks(frames, BROADCASTS[g.id]), rowsOf(g))
+  }
+
+  it('has every plate appearance and every pitch', () => {
+    const count = timed.map(g => {
+      const marks = marksOf(g)
+      expect(marks.length).toBe(rowsOf(g).filter(p => p.pitch_sequence).length)
+      return [g.game_date, marks.length, marks.flatMap(m => m.at).filter(s => s != null).length]
+    })
+    expect(count.sort()).toEqual([['2026-08-13', 71, 282], ['2026-08-30', 77, 280], ['2026-09-03', 84, 355]])
+  })
+
+  it.each(timed.map(g => [g.game_date, g] as const))('%s runs in order, and no clip reaches the next batter', (_, g) => {
+    const marks = marksOf(g)
+    marks.forEach((m, i) => {
+      const seconds = m.at.map(s => s!)
+      expect(seconds).toEqual([...seconds].sort((a, b) => a - b))
+      expect(m.end).toBeGreaterThan(seconds[seconds.length - 1])
+      if (marks[i + 1]) expect(m.end).toBeLessThanOrEqual(marks[i + 1].at[0]!)
+      for (const part of ['play', 'atBat', ...seconds.map((_s, n) => n + 1)] as const) {
+        const c = clipFor(m, part)!
+        expect(c.end - c.start).toBeGreaterThan(3)
+      }
+      const play = clipFor(m, 'play')!
+      expect(play.end - play.start).toBeLessThan(rowsOf(g).find(p => p.sequence === m.seq)!.event_type === 'home_run' ? 31 : 20)
+    })
+  })
+
+  it('drops a mark whose play was renumbered or rescored', () => {
+    const g = timed[0]
+    const marks = marksOf(g)
+    const rows = rowsOf(g)
+    expect(clipsOf(marks, rows).size).toBe(marks.length)
+    const moved = rows.map(p => (p.sequence >= marks[10].seq ? { ...p, sequence: p.sequence + 1 } : p))
+    const kept = clipsOf(marks, moved)
+    expect(kept.size).toBeLessThan(marks.length)
+    for (const [seq, m] of kept) expect(moved.find(p => p.sequence === seq)?.batter_id).toBe(m.batter)
+    const rescored = rows.map(p => (p.sequence === marks[0].seq ? { ...p, pitch_sequence: `B${p.pitch_sequence}` } : p))
+    expect(clipsOf(marks, rescored).has(marks[0].seq)).toBe(false)
   })
 })

@@ -19,6 +19,8 @@ const RECORDS = ofGame<PlayRecord & { game_id: string; sequence: number; batted_
   .map((d): PlayRecord => ({ play_sequence: d.sequence, type: d.batted_ball, bunt: d.bunt, location: d.location, fielding: d.fielding }))
 
 let records: PlayRecord[] = RECORDS
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => ({
   ...await importOriginal<typeof import('../api')>(),
   fetchWpblAllPlayers: () => Promise.resolve(players),

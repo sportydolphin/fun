@@ -125,6 +125,7 @@ const TABLES: Table[] = [
   // the articles on Substack, so this preserves what was published and when, not the thing
   // itself, and it is the record that survives either of those going away.
   { name: 'wpbl_videos', order: 'video_id', perSeason: false },
+  { name: 'wpbl_video_marks', order: 'video_id', perSeason: false, omit: ['updated_at'] },
   { name: 'wpbl_articles', order: 'post_id', perSeason: false },
   { name: 'wpbl_game_details', order: 'game_id', perSeason: true },
   { name: 'wpbl_photos', order: 'page_id', perSeason: false },

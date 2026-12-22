@@ -38,6 +38,7 @@ import { RevisionLog } from './RevisionLog'
 import { Scoreboard } from './LineScore'
 import { TeamBox } from './TeamBox'
 import { PlayByPlay } from './PlayByPlay'
+import { useGameClips } from './PlayClips'
 import { PitchData } from './PitchData'
 import { pitchesByPlay } from '../derive/pitchLinks'
 import { sentencesByPlay, type PlayRecord } from '../derive/playFielding'
@@ -495,6 +496,8 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
     }), plays, records)
     : undefined), [game, plays, lines, names, records])
 
+  const clips = useGameClips(game.id, plays)
+
   // First hit of the game (plays are ordered by sequence): feeds the Pitch Data highlights.
   const firstHit = useMemo(() => {
     const p = plays.find(pl => pl.is_hit)
@@ -667,7 +670,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                     </Box>
                   )
                 })() : v === 'plays' ? (
-                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} tracked={trackedByPlay} xba={xbaByPlay} fielding={fieldingByPlay} />
+                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} tracked={trackedByPlay} xba={xbaByPlay} fielding={fieldingByPlay} clips={clips} />
                 ) : v === 'pitch' ? (
                   <PitchData tracking={tracking} boxPitchers={boxPitchers} firstHit={firstHit} live={live} />
                 ) : null
