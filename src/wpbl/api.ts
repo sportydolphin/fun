@@ -44,7 +44,7 @@ export {
 export {
   getCachedWpblVideos, getCachedWpblVideoTags, getCachedWpblRecaps, getCachedWpblArticles,
   fetchWpblRecaps, fetchWpblVideos, fetchWpblVideoRow, fetchWpblVideoTags, fetchWpblArticles, saveWpblVideoTag,
-  deleteWpblVideoTag
+  deleteWpblVideoTag, fetchWpblGameMarks
 } from './api/media'
 export {
   getCachedWpblPhotos, fetchWpblPhotos, FAN_PHOTOS_CHANGED_EVENT, invalidateWpblFanPhotos,

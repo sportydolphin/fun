@@ -75,6 +75,8 @@ describe('pitches by play', () => {
   })
 })
 
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   const LINE = { id: 'l1', game_id: 'g1', player_id: 'x', team_id: 'NY', outs: 21, pitches: 90 } as WpblPitchingLine

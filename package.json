@@ -87,6 +87,7 @@
     "check-answers": "node scripts/check-search-answers.mjs",
     "search-score": "node --env-file-if-exists=.env scripts/search-score.mjs",
     "stuff-check": "node scripts/run-ts.mjs --env scripts/check-wpbl-stuff.ts",
+    "video-marks": "node scripts/run-ts.mjs --env scripts/mark-wpbl-broadcasts.ts",
     "tracked-seasons": "node scripts/run-ts.mjs --env scripts/compute-wpbl-tracked-seasons.ts"
   },
   "dependencies": {

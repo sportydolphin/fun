@@ -52,6 +52,8 @@ const lines = {
 }
 
 // The two team rosters are what the sheet used to be built from, and neither carries her.
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {

@@ -34,6 +34,8 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_players: 'slow',
   wpbl_videos: 'slow',
   wpbl_video_tags: 'slow',
+  // Written by hand, a row a game.
+  wpbl_video_marks: 'slow',
   wpbl_roster_moves: 'slow',
   // Picked by hand from /admin → Awards, a row a reveal.
   wpbl_league_award_winners: 'slow',

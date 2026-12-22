@@ -37,6 +37,8 @@ const LINE = {
 /** Swapped per test, since the whole point is what happens with and without a transcription. */
 let details: WpblGameDetails | null = DETAILS
 
+// Watch on a play is the owner's for now (PlayClips.tsx).
+vi.mock('../../lib/admin', () => ({ useIsAdmin: () => false }))
 vi.mock('../api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api')>()
   return {

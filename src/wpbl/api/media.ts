@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { viewerCountry } from '../../lib/geo'
 import { playableIn } from '../videoChannels'
+import type { VideoMarks } from '../derive/playClips'
 import type { WpblGameRecap, WpblVideo, WpblVideoTag, WpblArticle } from '../types'
 import { safe, once, isFresh, isFreshSlow, fetchAllPaged, ownerWrite } from './core'
 
@@ -109,6 +110,14 @@ export function fetchWpblVideoTags(fresh = false): Promise<Map<string, WpblVideo
     if (data.size > 0 || videoTagsCache == null) videoTagsCache = { data, at: Date.now() }
     return data
   })
+}
+
+/** Where each plate appearance of a game is on its video (wpbl_video_marks); null for a game with none. */
+export async function fetchWpblGameMarks(gameId: string): Promise<VideoMarks | null> {
+  const rows = await safe<VideoMarks[]>('fetchWpblGameMarks', () =>
+    supabase.from('wpbl_video_marks').select('video_id,game_id,marks').eq('game_id', gameId).order('video_id').limit(1) as unknown as
+      PromiseLike<{ data: VideoMarks[] | null; error: unknown }>, [])
+  return rows[0] ?? null
 }
 
 // The reading feed (wpbl_articles): a mirror of two independent writers' WPBL coverage.
