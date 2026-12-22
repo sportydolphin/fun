@@ -5,6 +5,7 @@
 // the leagues differ on. The tooltips stay the way a reader learns a term: this is the crawlable,
 // linkable copy, for a search result or an answer in a chat to point at.
 import { Box, Typography } from '@mui/material'
+import { TEXT_COLUMN } from '../ui/layoutWidths'
 import StandalonePage from '../ui/StandalonePage'
 import { GlossaryRules, GlossaryTerms } from '../ui/Glossary'
 import { TYPE_SCALE } from '../ui/card'
@@ -18,6 +19,7 @@ export default function MlbGlossaryPage() {
   return (
     <StandalonePage
       title="MLB rules & stats glossary"
+      measure={TEXT_COLUMN}
 
       back={{ href: '/mlb', label: 'Back to MLB' }}
     >

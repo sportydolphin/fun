@@ -14,6 +14,7 @@
 // The names shown are still real <a> elements, present in the DOM on first paint (Team sort,
 // nothing typed): the search box and the Name/Number sorts only reorder or hide anchors that first
 // render already held, so a crawler, which does not type or click, is served the grouped roster.
+import { FilterSelect } from '../ui/FilterChip'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton, Collapse } from '@mui/material'
 import { ExpandMore } from '@mui/icons-material'
@@ -21,7 +22,7 @@ import { fetchWpblTeams, fetchWpblAllPlayers, fetchWpblAllLines, fetchWpblSchedu
 import { buildPositionIndex, displayPositionFromIndex, type PrimaryPosition } from './positions'
 import { currentSeason, inSeason } from './season'
 import { wpblFullName } from './constants'
-import { TeamBadge, PlayerPortrait, SegNav, CARD_BORDER, TAPPABLE, FOCUS_RING, hoverOnly, chromePx, TextGhost } from './ui'
+import { TeamBadge, PlayerPortrait, CARD_SX, TAPPABLE, FOCUS_RING, hoverOnly, chromePx, TextGhost } from './ui'
 import { wpblPlayerPath, WPBL_COMPARE_BASE } from './routes'
 import WpblPage from './WpblPage'
 import type { WpblTeam, WpblPlayer } from './types'
@@ -173,7 +174,7 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
     display: 'grid',
     gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
     gap: 0.5,
-    border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1,
+    ...CARD_SX, p: 1,
     bgcolor: 'background.paper',
   } as const
 
@@ -229,16 +230,13 @@ export default function WpblPlayersIndex({ onNavigate }: { onNavigate: (to: stri
           }}
         />
         <Box sx={{ flexShrink: 0 }}>
-          <SegNav
-            mb={0}
-            value={sort}
+          <FilterSelect ariaLabel="Sort by" value={sort} active={false} fitChoice
             onChange={v => { setSort(v as SortKey); track(EVENTS.WPBL_PAGE_CONTROL, { page: 'players', control: 'sort', value: v }) }}
             options={[
-              { value: 'club', label: 'Team' },
-              { value: 'name', label: 'Name' },
-              { value: 'number', label: 'Number' },
-            ]}
-          />
+              { value: 'club', label: 'Team', shown: 'Sort: Team' },
+              { value: 'name', label: 'Name', shown: 'Sort: Name' },
+              { value: 'number', label: 'Number', shown: 'Sort: Number' },
+            ]} />
         </Box>
       </Box>
 

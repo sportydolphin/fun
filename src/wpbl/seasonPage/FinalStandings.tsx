@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material'
 import { fmtRate } from '../stats'
 import { useRowFlip, useRowDividers } from '../rowFlip'
 import { wpblFullName } from '../constants'
-import { TAPPABLE, FOCUS_RING, CARD_BORDER, TeamBadge } from '../ui'
+import { TAPPABLE, FOCUS_RING, CARD_FILL, CARD_SX, TeamBadge } from '../ui'
 import type { WpblTeam, WpblStandingRow } from '../types'
 import { TYPE_SCALE } from '../../ui/card'
 import { isModified } from '../../nav'
@@ -47,7 +47,7 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
   return (
     // `position: relative` is load-bearing twice: the divider overlay is placed against it, and it
     // is what each row's `offsetTop` resolves to. See `useRowDividers`.
-    <Box sx={{ position: 'relative', borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER, overflow: 'hidden' }} ref={dividers.ref}>
+    <Box sx={{ position: 'relative', ...CARD_SX, overflow: 'hidden' }} ref={dividers.ref}>
       {/* Column labels. Same grid as the rows, so the numbers sit under their headings. */}
       <Box sx={{
         display: 'grid', gridTemplateColumns: { xs: ST_COLS_XS, sm: ST_COLS }, alignItems: 'center', gap: 1,
@@ -91,7 +91,7 @@ export function FinalStandings({ rows, orderIds, cadence, teamHref, onNavigate }
               // would flash a lighter band across the table on every move. The leader keeps its
               // tint, composited over the opaque backing. See rowFlip.ts.
               '&[data-moving]': {
-                position: 'relative', bgcolor: 'background.default',
+                position: 'relative', bgcolor: CARD_FILL,
                 ...(leader ? { backgroundImage: 'linear-gradient(var(--wpbl-compare-lead), var(--wpbl-compare-lead))' } : {}),
               },
               '&[data-moving="up"]': { zIndex: 2 },

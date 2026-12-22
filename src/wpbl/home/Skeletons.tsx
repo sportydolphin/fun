@@ -1,5 +1,5 @@
 import { Box, Skeleton, Typography } from '@mui/material'
-import { chromePx, CARD_BORDER, CARD_FILL, TYPE_SCALE, TAB_TITLE_SX } from '../ui'
+import { CARD_SX, chromePx, CARD_BORDER, CARD_FILL, TYPE_SCALE, TAB_TITLE_SX } from '../ui'
 // The dismissal key and the dev-only undo. Their own module so the dev settings menu can reach
 // the undo without dragging this file into the main bundle. See discordInvite.ts.
 import { DISCORD_DISMISS_KEY } from '../discordInvite'
@@ -119,7 +119,7 @@ export function WpblHomeSkeleton() {
           {SKELETON_GAME_CHIPS.map(i => (
             <Box key={i} sx={{
               flexShrink: 0, width: '8.5rem', p: 1, display: 'flex', flexDirection: 'column', gap: 0.6,
-              borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL,
+              ...CARD_SX,
             }}>
               <Skeleton variant="text" width="70%" sx={{ fontSize: TYPE_SCALE.micro }} />
               {[0, 1].map(r => (

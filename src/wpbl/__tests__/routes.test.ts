@@ -37,7 +37,7 @@ const homeFiles = Object.values(import.meta.glob<string>('../home/*.tsx', { quer
 import robots from '../../../public/robots.txt?raw'
 import wpblEdgeSource from '../../../functions/wpbl/index.ts?raw'
 import {
-  WPBL_NAV, WPBL_VIEW_PATHS, wpblPathFor, wpblViewFromPath, wpblAppOwnsPath, normalizeWpblView,
+  WPBL_NAV, WPBL_VIEW_PATHS, wpblPathFor, wpblViewFromPath, wpblTabForPath, wpblAppOwnsPath, normalizeWpblView,
   wpblPlayerSlug, wpblPlayerPath, wpblPlayerSlugFromPath, findWpblPlayerBySlug,
   wpblGameSlug, wpblGamePath, wpblGameSlugFromPath, findWpblGameBySlug, isWpblLeaguePage,
   isWpblGlossaryPage,
@@ -81,6 +81,16 @@ function expectInFooter(constant: string) {
   const moreBlock = /WPBL_MORE_PAGES[^=]*=\s*\[([\s\S]*?)\n\]/.exec(morePagesSource)?.[1] ?? ''
   expect(footerBlock.includes('...WPBL_MORE_PAGES') ? footerBlock + moreBlock : footerBlock).toContain(constant)
 }
+
+describe('wpblTabForPath', () => {
+  it('lights the tab an address belongs to, not Home', () => {
+    expect(wpblTabForPath('/wpbl/standings')).toBe('standings')
+    expect(wpblTabForPath('/wpbl/games/2026-08-14-queens-at-firebells')).toBe('schedule')
+    expect(wpblTabForPath('/wpbl/players/kelsie-whitmore')).toBe('teams')
+    expect(wpblTabForPath('/wpbl/players')).toBeNull()
+    expect(wpblTabForPath('/wpbl/season')).toBeNull()
+  })
+})
 
 describe('wpblViewFromPath', () => {
   it('maps the section root to Home', () => {

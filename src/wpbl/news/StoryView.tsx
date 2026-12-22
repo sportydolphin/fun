@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Skeleton, Typography } from '@mui/material'
 import WpblPage from '../WpblPage'
+import { NEWS_MEASURE } from './ui'
 import { TYPE_SCALE, FOCUS_RING, hoverOnly } from '../ui'
 import { chromePx } from '../../ui/scale'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
@@ -101,7 +102,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
 
   if (loaded === null) {
     return (
-      <WpblPage title={NEWS_NAME}>
+      <WpblPage measure={NEWS_MEASURE} title={NEWS_NAME}>
         <PreviewBanner />
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mb: 2 }}>No story here.</Typography>
         <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>All news ›</Box>
@@ -112,7 +113,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
   const editable = !!loaded && canWrite && canChangePost(loaded, user?.id, owner)
   if (editing && editable) {
     return (
-      <WpblPage title={loaded.kind === 'video' ? 'Edit video' : 'Edit story'}>
+      <WpblPage measure={NEWS_MEASURE} title={loaded.kind === 'video' ? 'Edit video' : 'Edit story'}>
         <PreviewBanner />
         <Editor initial={draftOf(loaded)} slug={null} status={loaded.status} owner={owner}
           isMine={loaded.author_id === user?.id} players={players} teams={teams} topics={topics} moves={moves}
@@ -158,7 +159,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
     // ("Benites re-signs", not "Benites Re-Signs"), where a page's name is a label.
     // Keyed on whether the story is known: opened cold, the page cannot tell whether a video leads it,
     // so its empty frame is replaced whole rather than having its pieces slide to their places.
-    <WpblPage key={story ? 'story' : 'cold'} parent={PARENT} maxWidth={side ? undefined : TEXT_ONLY}
+    <WpblPage key={story ? 'story' : 'cold'} parent={PARENT} measure={side ? NEWS_MEASURE : TEXT_ONLY}
       title={<Box component="span" sx={{ display: 'block', fontSize: { xs: TYPE_SCALE.page, sm: TYPE_SCALE.headline }, lineHeight: 1.15 }}>
         {title ?? <Skeleton width="70%" />}
       </Box>}

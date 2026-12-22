@@ -167,7 +167,7 @@ const battingShown = () => loaded() && screen.queryAllByText('OPS').length > 0
 
 const rolePills = () => screen.queryAllByRole('button')
   .filter(el => el.hasAttribute('aria-pressed')
-    && (el.textContent === 'Batting' || el.textContent === 'Pitching'))
+    && (el.textContent === 'Hitting' || el.textContent === 'Pitching'))
 
 // The pitch-mix test's scroll request finds no pitch types to scroll to, so it stays live for its
 // whole wait, and every card for the same player id opened in that time reads it as its own: the
@@ -198,7 +198,7 @@ describe('PlayerDetail: when the role tabs exist', () => {
     show(player({ position: 'RHP, UTL' }))
 
     await waitFor(() => expect(pitchingShown()).toBe(true))
-    expect(rolePills().map(p => p.textContent)).toEqual(['Pitching', 'Batting'])
+    expect(rolePills().map(p => p.textContent)).toEqual(['Pitching', 'Hitting'])
     // Filed RHP leads with pitching even though she also hits.
     // 'Two-way', not 'TWO-WAY': the capitals are text-transform, which jsdom does not apply.
     // Asserting the rendered-looking string makes the NEGATIVE case below pass vacuously.
@@ -215,7 +215,7 @@ describe('PlayerDetail: when the role tabs exist', () => {
     show(player({ position: 'SS' }))
 
     await waitFor(() => expect(pitchingShown()).toBe(true))
-    expect(rolePills().map(p => p.textContent)).toEqual(['Pitching', 'Batting'])
+    expect(rolePills().map(p => p.textContent)).toEqual(['Pitching', 'Hitting'])
   })
 
   // The same shortstop without the starts is a hitter who mopped up, and her card has to say
@@ -227,7 +227,7 @@ describe('PlayerDetail: when the role tabs exist', () => {
     show(player({ position: 'SS' }))
 
     await waitFor(() => expect(battingShown()).toBe(true))
-    expect(rolePills().map(p => p.textContent)).toEqual(['Batting', 'Pitching'])
+    expect(rolePills().map(p => p.textContent)).toEqual(['Hitting', 'Pitching'])
   })
 
   // "Saiki pitch mix" for a two-way player who leads with batting: the pitch mix asked for is what
@@ -298,7 +298,7 @@ describe('PlayerDetail: what the tabs actually do', () => {
 
     expect(battingShown()).toBe(false)
 
-    fireEvent.click(rolePills().find(p => p.textContent === 'Batting')!)
+    fireEvent.click(rolePills().find(p => p.textContent === 'Hitting')!)
     await waitFor(() => expect(battingShown()).toBe(true))
     expect(pitchingShown()).toBe(false)
   })
@@ -312,7 +312,7 @@ describe('PlayerDetail: what the tabs actually do', () => {
     // The pitching log's decision column, which the batting log does not have.
     expect(screen.getByText('DEC')).toBeInTheDocument()
 
-    fireEvent.click(rolePills().find(p => p.textContent === 'Batting')!)
+    fireEvent.click(rolePills().find(p => p.textContent === 'Hitting')!)
     await waitFor(() => expect(battingShown()).toBe(true))
     expect(screen.getAllByText('Game log')).toHaveLength(1)
     expect(screen.queryByText('DEC')).not.toBeInTheDocument()

@@ -329,7 +329,7 @@ export default function MlbComparePage({ path, onNavigate }: { path: string; onN
   if (!ready) {
     return (
       <StandalonePage
-        maxWidth={chromePx(560)}
+        measure={chromePx(560)}
         back={back}
         title={target.kind === 'pair' ? <TextGhost>{GHOST_HEAD_NAME} vs {GHOST_HEAD_NAME}</TextGhost> : 'Compare players'}
         standfirst={target.kind === 'pair' ? pairStandfirst : <>Pick a player to compare with <TextGhost>{GHOST_HEAD_NAME}</TextGhost></>}
@@ -361,7 +361,7 @@ export default function MlbComparePage({ path, onNavigate }: { path: string; onN
     : target.kind === 'single' ? `Pick a player to compare with ${aName ?? 'this player'}` : standfirstNone
 
   return (
-    <StandalonePage maxWidth={chromePx(560)} back={back} title={title} standfirst={standfirst}>
+    <StandalonePage measure={chromePx(560)} back={back} title={title} standfirst={standfirst}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
         {target.kind !== 'picker' && (
           <Box sx={HEAD_CARD}>

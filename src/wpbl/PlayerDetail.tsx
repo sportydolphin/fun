@@ -1,4 +1,5 @@
 import { useDark } from '../ui/useDark'
+import { PillGroup } from '../ui/PillGroup'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery } from '@mui/material'
 import { plateAppearances, fmtRate } from './stats'
@@ -401,7 +402,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   }
   const role: Role = pickedRole ?? (pitcherFirst ? 'pitching' : 'batting')
   // A PART IN THE OTHER PANE, ON A PHONE: "Sato fielding" or "Sato avg" for a two-way player who
-  // leads with pitching. The fielding line and the hit locations are drawn in the Batting pane only,
+  // leads with pitching. The fielding line and the hit locations are drawn in the Hitting pane only,
   // and a pane is not mounted until it is shown, so the scroll waited for a heading that was never
   // drawn. Turned for each request, and again when the lines land and the card learns the player is
   // two-way (which resets the role above, so this is declared after it); a swipe back stays put.
@@ -648,7 +649,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    *  WHICH season these are. */
   //
   //  THE SCOPE CONTROL SITS ON IT, AT EVERY WIDTH. It used to be a full-size segmented control of
-  //  its own on a phone, directly under the band and 160px below the Pitching / Batting pills, so
+  //  its own on a phone, directly under the band and 160px below the Pitching / Hitting pills, so
   //  the top of the card read as two navigation bars. It re-slices exactly the numbers under this
   //  caption, so it belongs on it, and it is the compact size so it reads as a setting on a section
   //  rather than as navigation. On a phone the sample drops under the season label to make room.
@@ -930,7 +931,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
 
   // One control, drawn on the season caption at every width (see lineCaption).
   const scopeNav = (
-    <SegNav
+    <PillGroup
       options={[
         { value: 'regular', label: 'Regular' },
         { value: 'postseason', label: 'Playoffs' },
@@ -938,9 +939,6 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       ]}
       value={scope}
       onChange={v => setScope(v as SeasonScope)}
-      accent={color}
-      mb={0}
-      size="sm"
     />
   )
 
@@ -981,7 +979,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
    * NO TABS ON A DESKTOP: a desktop dialog is not short of height, and a two-way player is exactly
    * who a stat site puts two tables on one page for. The phone keeps the pager and the pills.
    */
-  const roleName = (r: Role) => (r === 'pitching' ? 'Pitching' : 'Batting')
+  const roleName = (r: Role) => (r === 'pitching' ? 'Pitching' : 'Hitting')
   const roleMeta = (r: Role) => (deskSkeleton ? '' : r === 'pitching' ? pitchingMeta : battingMeta)
   const desktopCaption = (
     <LineCaption picker={seasonPickerNode()} meta={deskSkeleton ? undefined : totalWar ?? undefined} control={hasPostseason || deskSkeleton
@@ -1301,7 +1299,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                 reads as a broken layout rather than as content that continues. */
             <Box sx={{ flexShrink: 0, px: 2, pt: 0.75, pb: 1 }}>
               <SegNav
-                options={roles.map(r => ({ value: r, label: r === 'pitching' ? 'Pitching' : 'Batting' }))}
+                options={roles.map(r => ({ value: r, label: r === 'pitching' ? 'Pitching' : 'Hitting' }))}
                 value={role}
                 onChange={v => selectRole(v, 'pill')}
                 accent={color}

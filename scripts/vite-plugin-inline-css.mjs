@@ -10,6 +10,11 @@
 // Only a stylesheet linked from index.html is inlined, and only when it is small: a lazy chunk's CSS
 // (the photo cropper's) stays a file its chunk loads. The file is still emitted, so a page cached
 // from before this build, which links it by name, still finds it.
+//
+// A DISABLED LINK STAYS BEHIND. The lazy chunks still list this file among what they need, and Vite's
+// loader only skips a stylesheet whose <link> it can find. Without one it fetched the file again, held
+// every lazy chunk until that landed, and appended it after MUI's styles, where its `body` rule beat
+// the theme's font (Dec 22, 2026). A `disabled` link is never fetched and never applies.
 const MAX_INLINE = 16 * 1024
 
 export function inlineEntryCss() {
@@ -27,7 +32,7 @@ export function inlineEntryCss() {
           if (!asset || asset.type !== 'asset') return tag
           const css = typeof asset.source === 'string' ? asset.source : new TextDecoder().decode(asset.source)
           if (css.length > MAX_INLINE) return tag
-          return `<style data-inlined="${file}">${css}</style>`
+          return `<style data-inlined="${file}">${css}</style><link rel="stylesheet" href="/${file}" disabled>`
         })
       },
     },

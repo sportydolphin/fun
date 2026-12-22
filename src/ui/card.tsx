@@ -40,6 +40,16 @@ export const INNER_BORDER = (t: Theme) => CARD_BORDER(t)
  *  is drawn on. A function rather than the bare token so call sites read as "the card's fill". */
 export const CARD_FILL = (t: Theme) => t.palette.background.paper
 
+/**
+ * A CARD ON THE PAGE: this outline, this corner, this fill, for every one of them. `SectionCard` is this
+ * with a header, and a card that cannot be one (a game, a team, a bracket series) spreads it. Until
+ * Dec 22, 2026 the pages mixed white, gray and unfilled cards at 8px and 12px corners.
+ *
+ * A box INSIDE a card is not one of these: it keeps INNER_BORDER and the smaller `borderRadius: 2`,
+ * so the corners nest.
+ */
+export const CARD_SX = { borderRadius: 3, border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL } as const
+
 /** The solid color directly behind a card's content, for the things that must PAINT it rather
  *  than show through: the 2px ring that separates overlapping portraits. Same as the fill. */
 export const CARD_INK = (t: Theme) => t.palette.background.paper
@@ -159,7 +169,7 @@ export function Chevron({ open }: { open: boolean }) {
   )
 }
 
-export function SectionCard({ id, title, titleAdornment, subtitle, action, actionWraps, collapsed, onToggleCollapse, fill, bare, frameless, children }: {
+export function SectionCard({ id, title, titleAdornment, subtitle, action, actionWraps, collapsed, onToggleCollapse, fill, frameless, children }: {
   /** An anchor a page can be asked to scroll to (lib/sectionScroll.ts). */
   id?: string
   title: string
@@ -192,13 +202,6 @@ export function SectionCard({ id, title, titleAdornment, subtitle, action, actio
    *  shared height and the shorter one has to put the difference somewhere deliberate.
    *  Off by default: a card in normal flow should stay its content's height. */
   fill?: boolean
-  /** Drop the raised paper fill and let the card sit straight on the page, keeping only the
-   *  border and the radius. For a card that IS a table: Standings and the season stats table
-   *  are both drawn that way already, and in dark mode `background.paper` is a lifted gray, so
-   *  a leaderboard using it reads as a different surface from the tables beside it on the very
-   *  same tab. Off by default, because a card that holds prose or mixed content wants the
-   *  raised fill that separates it from the page. */
-  bare?: boolean
   /** On a phone, drop the border, the radius and the side padding so the card's content runs to the
    *  page's own gutter. For a reference page like the season recap where, at phone width, a card
    *  sitting inside the page's 16px gutter compresses an already-narrow chart into a column: the
@@ -215,7 +218,8 @@ export function SectionCard({ id, title, titleAdornment, subtitle, action, actio
       borderRadius: frameless ? { xs: 0, sm: 3 } : 3, overflow: 'hidden',
       borderStyle: 'solid', borderColor: CARD_BORDER,
       borderWidth: frameless ? { xs: 0, sm: '1px' } : '1px',
-      bgcolor: bare ? 'transparent' : CARD_FILL,
+      // No frame, no fill: on a phone the fill alone was a white patch on the page.
+      bgcolor: frameless ? { xs: 'transparent', sm: CARD_FILL } : CARD_FILL,
       // No `height: 100%` here. A grid item already stretches to its row, so this would only
       // ever be redundant there, and below md, where the container falls back to a flex
       // column, a percentage height resolves against the column's own height and makes every

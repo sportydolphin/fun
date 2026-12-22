@@ -145,7 +145,7 @@ function Answer({ ask, slug, clubs, games, teams, teamList, players, ready, onNa
   const loading = !board && !failed
 
   return (
-    <WpblPage title={title} maxWidth="36rem">
+    <WpblPage title={title} measure="36rem">
       {loading
         ? <LeaderCardSkeleton title={col?.label ?? ask.sort.toUpperCase()} rows={SHOWN} seeAll={!!statsHref} />
         : <LeaderCard

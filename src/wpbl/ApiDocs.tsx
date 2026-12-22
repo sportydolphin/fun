@@ -1,4 +1,5 @@
 import React from 'react'
+import { TEXT_COLUMN, pageFrameSx } from '../ui/layoutWidths'
 import { Box, Typography } from '@mui/material'
 import { typePx } from '../ui/scale'
 import { TYPE_SCALE } from '../ui/card'
@@ -100,7 +101,8 @@ function Note({ title, children }: { title: string; children: React.ReactNode })
 
 export default function WpblApiDocs() {
   return (
-    <Box sx={{ maxWidth: '47.5rem', mx: 'auto', px: { xs: 2, sm: 3 }, pb: 6 }}>
+    <Box sx={{ ...pageFrameSx, pb: 6 }}>
+    <Box sx={{ maxWidth: TEXT_COLUMN }}>
       <Typography component="h1" sx={{ fontSize: TYPE_SCALE.page, fontWeight: 800, letterSpacing: typePx(-0.4), mb: 0.5 }}>
         Getting WPBL data
       </Typography>
@@ -296,6 +298,7 @@ export default function WpblApiDocs() {
         Pulling from the feed and something here doesn't match what you see, or something has changed?
         Use the Send feedback link in the site footer.
       </P>
+    </Box>
     </Box>
   )
 }

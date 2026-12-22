@@ -167,14 +167,14 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
 
   if (year != null) {
     return (
-      <WpblPage title={`${year} WPBL Draft`} maxWidth={1100} aside={yearSwitch}>
+      <WpblPage title={`${year} WPBL Draft`} aside={yearSwitch}>
         <PastDraftCard picks={past} loading={loading} teamById={teamById} season={season} players={players} open={open} />
       </WpblPage>
     )
   }
 
   return (
-    <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} maxWidth={1100} aside={yearSwitch}>
+    <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} aside={yearSwitch}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <SectionCard title="Picks" action={<Typography sx={META}>{
           board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`

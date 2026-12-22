@@ -18,6 +18,7 @@
 // the difference between a definition and a claim about somebody else's league, and it is
 // enforced by a test rather than by good intentions (see glossary.test.ts).
 import { useCallback } from 'react'
+import { TEXT_COLUMN } from '../ui/layoutWidths'
 import { Box } from '@mui/material'
 import { STAT_TERMS, WPBL_RULES, statFull, type RuleSource } from './glossary'
 import { useEraBasis } from './EraBasisContext'
@@ -32,12 +33,16 @@ const SOURCE_BADGE: Record<RuleSource, string | null> = {
   observed: 'Not published by the league',
 }
 
-// The batting/pitching split is how a box score is read and how every other surface in the
+// The hitting/pitching split is how a box score is read and how every other surface in the
 // section groups these, so the glossary groups them the same way rather than inventing an
-// alphabetical order nobody thinks in. "Both" is the short tail that belongs to neither.
+// alphabetical order nobody thinks in. Overall first, the sides' order everywhere on the site.
 const GROUPS: { key: string; label: string; keys: string[] }[] = [
   {
-    key: 'batting', label: 'Batting',
+    key: 'overall', label: 'Overall',
+    keys: ['WAR', 'Bat', 'Fld', 'Pos adj', 'Rep', 'C Arm', 'C Blk'],
+  },
+  {
+    key: 'batting', label: 'Hitting',
     keys: ['AVG', 'OBP', 'SLG', 'OPS', 'OPS+', 'wOBA', 'wRC+', 'ISO', 'BABIP', 'PA', 'AB', 'H', '2B', '3B', 'XBH', 'HR', 'R',
       'RBI', 'BB', 'IBB', 'SO', 'K%', 'BB%', 'P/PA', 'Swing%', 'Contact%', 'Whiff%', 'SwStr%', 'CStr%', 'SB', 'CS', 'SB%', 'BsR', 'WPA', 'pLI', 'LI', 'TB', 'HBP', 'GDP', 'SF', 'SH', 'LOB', 'RISP PA', 'RISP AVG', 'RISP OPS', 'R3', 'R3 In', 'R3%', '2-out RBI'],
   },
@@ -49,10 +54,6 @@ const GROUPS: { key: string; label: string; keys: string[] }[] = [
   {
     key: 'fielding', label: 'Fielding',
     keys: ['FPCT', 'DER', 'TC', 'PO', 'A', 'E', 'DP', 'PB', 'SBA', 'CS%', 'CERA', 'G', 'POS', 'OPP'],
-  },
-  {
-    key: 'overall', label: 'Overall',
-    keys: ['WAR', 'Bat', 'Fld', 'Pos adj', 'Rep', 'C Arm', 'C Blk'],
   },
 ]
 
@@ -68,6 +69,7 @@ export default function WpblGlossaryPage() {
   return (
     <WpblPage
       title="WPBL rules & glossary"
+      measure={TEXT_COLUMN}
 
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

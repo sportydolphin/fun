@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Box, Typography } from '@mui/material'
-import { ModalShell, CARD_BORDER, CARD_FILL, chromePx, hoverOnly, FOCUS_RING } from './ui'
+import { CARD_SX, ModalShell, chromePx, hoverOnly, FOCUS_RING } from './ui'
 import { track, EVENTS } from '../lib/analytics'
 import type { WpblVideo } from './types'
 import { formatDuration, videoCredit, videoLabel, videoKindName } from './videoChannels'
@@ -290,7 +290,7 @@ function GameHighlightCard({ video }: { video: WpblVideo }) {
         aria-label={`${label}: ${video.title}`}
         sx={{
           display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer',
-          p: 1, borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL,
+          p: 1, ...CARD_SX,
           transition: 'border-color 0.15s, background 0.15s',
           ...hoverOnly({ borderColor: 'text.disabled', bgcolor: 'action.hover' }),
           ...PLAYABLE_HOVER,

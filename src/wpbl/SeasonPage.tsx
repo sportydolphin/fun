@@ -17,6 +17,7 @@
 //
 // NO TAB OF ITS OWN, like the league, glossary and sources pages beside it: a real path linked from the
 // footer, which is the crawl path that has actually worked. See WPBL_SEASON_PAGE in routes.ts.
+import { PillGroup } from '../ui/PillGroup'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { computeStandings } from './api'
@@ -44,8 +45,9 @@ import { fmtWinPct } from './derive/winProbability'
 import { wpblPlayerPath, wpblGamePath, wpblTeamPath, wpblComparePath, WPBL_MATCHUPS_PAGE } from './routes'
 import { batterPitcherMatchups, matchupBoard, type WpblMatchupLine } from './derive/matchups'
 import { wpblColor } from './constants'
-import { TAPPABLE, FOCUS_RING, CARD_BORDER, pressable, TextGhost } from './ui'
+import { CARD_SX, TAPPABLE, FOCUS_RING, CARD_BORDER, pressable, TextGhost } from './ui'
 import WpblPage, { SectionHeading } from './WpblPage'
+import { FRAME_PAIR_SX } from '../ui/layoutWidths'
 import { track, EVENTS } from '../lib/analytics'
 import { shortDate } from '../lib/format'
 import { localIsoDate } from './derive/homePlayers'
@@ -356,7 +358,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
           {bracket?.started && (
             <>
               <SectionHeading seen="season" id="season-bracket">Playoff bracket</SectionHeading>
-              <BracketDiagram bracket={bracket} bare />
+              <BracketDiagram bracket={bracket} onPage />
             </>
           )}
 
@@ -417,17 +419,17 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
 
           {/* ── Final standings ──────────────────────────────────────────────────
               The record spine of the page, so it leads. The table is the season's last frame;
-              the chart under it is every earlier one, and dragging the chart scrubs the table
+              the chart beside it (under it on a phone) is every earlier one, and dragging the chart scrubs the table
               back to any date. Both are drawn from the one `shape` above, so they cannot
               disagree. Regular season only, like everything else here: `seasonShape` folds
               `standingsFinals`, which drops the postseason. */}
           {shape.games > 0 && (
             <>
               <SectionHeading seen="season" id="season-standings">Final standings</SectionHeading>
+              <Box sx={FRAME_PAIR_SX}>
               <FinalStandings rows={standingRows} orderIds={stOrderIds} cadence={preview.cadenceMs} teamHref={teamHref}
                 onNavigate={href => { opened('standings', 'team'); onNavigate(href) }} />
-              <Box sx={{ mt: 1.5 }}>
-                <SeasonShapeCard shape={shape} final={regularSeasonOver(games, localIsoDate())} onPreview={onPreview} page="season" />
+              <SeasonShapeCard shape={shape} final={regularSeasonOver(games, localIsoDate())} onPreview={onPreview} page="season" />
               </Box>
             </>
           )}
@@ -444,7 +446,8 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
           <SectionHeading seen="season">Notable numbers</SectionHeading>
           <Box sx={{
             display: 'grid', gap: 1,
-            gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr', md: 'repeat(4, 1fr)' },
+            // Nine tiles: threes leave none alone on a row.
+            gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr' },
           }}>
             <StatTile value={runsPerGame.toFixed(1)} label="Runs per game" sub="Both teams" />
             <StatTile value={fmtRate(leagueBat.avg)} label="League average" sub={`${fmtRate(leagueBat.obp)} on-base`} />
@@ -511,21 +514,8 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
               {/* Right and left, not a single mixed chart: pull, center and oppo are defined by
                   which box the batter stood in, so a league-wide chart is only readable one side
                   at a time. The toggle is the whole point of the visual. */}
-              <Box sx={{ display: 'flex', gap: 0.5, mb: 1.5 }}>
-                {(['R', 'L'] as const).map(h => (
-                  <Box key={h} {...pressable(() => { setHand(h); track(EVENTS.WPBL_PAGE_CONTROL, { page: 'season', control: 'spray_hand', value: h }) })} sx={{
-                    ...FOCUS_RING,
-                    px: 1.5, py: 0.5, borderRadius: 999, cursor: 'pointer', userSelect: 'none',
-                    border: '1px solid', borderColor: hand === h ? 'transparent' : 'outline',
-                    bgcolor: hand === h ? 'text.primary' : 'transparent',
-                  }}>
-                    <Typography sx={{
-                      fontSize: TYPE_SCALE.body, fontWeight: 800,
-                      color: hand === h ? 'background.paper' : 'text.secondary',
-                    }}>{h === 'R' ? 'Right-handed' : 'Left-handed'}</Typography>
-                  </Box>
-                ))}
-              </Box>
+              <PillGroup mb={1.5} value={hand} options={[{ value: 'R', label: 'Right-handed' }, { value: 'L', label: 'Left-handed' }]}
+                onChange={v => { setHand(v as 'R' | 'L'); track(EVENTS.WPBL_PAGE_CONTROL, { page: 'season', control: 'spray_hand', value: v }) }} />
               {battedByHand.length > 0 ? (
                 <SprayChart plays={battedByHand} bats={hand} />
               ) : (
@@ -685,7 +675,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
                 onClick={e => { opened('improbable_win', 'game'); if (!isModified(e)) { e.preventDefault(); onOpenGame(comeback.game, { teams, games: allGames }) } }}
                 sx={{
                   display: 'block', textDecoration: 'none', color: 'inherit',
-                  borderRadius: 2, p: 2, border: '1px solid', borderColor: 'var(--wpbl-accent-fg)',
+                  p: 2, ...CARD_SX, borderColor: 'var(--wpbl-accent-fg)',
                   ...TAPPABLE,
                 }}
               >
@@ -713,8 +703,7 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
                     onClick={e => { opened('turning_plays', 'game'); if (!isModified(e)) { e.preventDefault(); onOpenGame(bp.game, { teams, games: allGames }) } }}
                     sx={{
                       display: 'flex', alignItems: 'center', gap: 1.5, textDecoration: 'none',
-                      color: 'inherit', borderRadius: 2, p: 1.5,
-                      border: '1px solid', borderColor: CARD_BORDER,
+                      color: 'inherit', p: 1.5, ...CARD_SX,
                       ...TAPPABLE,
                     }}
                   >

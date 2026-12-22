@@ -5,6 +5,7 @@ import { TYPE_SCALE } from './card'
 import { hoverOnly, FOCUS_RING } from './interaction'
 import { panelShiftSx, useSidePanelOpen } from './ModalShell'
 import { chromePx, typePx } from './scale'
+import { PAGE_W, pageFrameSx } from './layoutWidths'
 import { titleCaseNode } from '../lib/format'
 
 // The shell every STANDALONE page wears: in WPBL the league, the season recap, scorigami, the
@@ -20,15 +21,16 @@ import { titleCaseNode } from '../lib/format'
 // Shared since Oct 9, 2026 (it was WPBL's alone), so the section's own parts come in as props:
 // where Back goes and what it says, and whether the title is the page's <h1>.
 
-export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem', back, trail, headingTag = 'h1', aside, lede, children }: {
+export default function StandalonePage({ title, standfirst, measure, back, trail, headingTag = 'h1', aside, lede, children }: {
   /** The page's own name, rendered as `headingTag`: its <h1>, or a <div> while a modal owns the
    *  heading (harmless on these pages, which are never under a modal, and correct if one ever is). */
   title: React.ReactNode
   /** The one line under the title. Omit it on a page whose heading needs no gloss (Sources). */
   standfirst?: React.ReactNode
-  /** Content column width. The default is the section's standard reading column; a tool with its
-   *  own layout (Compare) can narrow it. */
-  maxWidth?: number | string
+  /** Caps the content, from the page's left edge. Left out, it takes the whole frame. The frame itself
+   *  is one width on every page (pageFrameSx), so a prose page asks for TEXT_COLUMN here rather than
+   *  a narrower page. */
+  measure?: string
   /** The section's root, which the phone-only Back pill returns to when there is no history. */
   back: { href: string; label: string }
   /** The pages above this one, outermost first, drawn over the title above a phone's width. For a
@@ -64,8 +66,9 @@ export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem
     // its own content, as Scorigami's grid and the matchups table do.
     //
     // Moves aside for the side panel a player or a game opens in over these pages (see panelShiftSx),
-    // by the column's own width: nothing on these pages breaks out of it.
-    <Box sx={{ maxWidth, mx: 'auto', px: { xs: 0, sm: 3 }, pb: 6, ...panelShiftSx(panelOpen, typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth) }}>
+    // by the frame's width: nothing on these pages breaks out of it.
+    <Box sx={{ ...pageFrameSx, pb: 6, ...panelShiftSx(panelOpen, PAGE_W) }}>
+    <Box sx={{ maxWidth: measure }}>
       {/* Back to the section, not to a fixed root: `navBack` returns the reader to wherever they
           opened this from (a tab, a player), and only falls back to the section root when they
           arrived cold. A real <a href> so a crawler follows it and cmd-click opens a new tab.
@@ -123,6 +126,7 @@ export default function StandalonePage({ title, standfirst, maxWidth = '56.25rem
       )}
 
       {children}
+    </Box>
     </Box>
   )
 }

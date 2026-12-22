@@ -50,13 +50,11 @@ describe('the standings chart', () => {
     expect(line.closest('[data-swipe-lock]')).toBe(plot)
   })
 
-  // THE SAME SURFACE AS THE TABLE IT SITS UNDER. `background.paper` is a lifted gray in dark
-  // mode and the standings table above is a bordered box with no fill, so the default raised
-  // card read as a second panel arriving under the first. Nothing about this fails loudly: the
-  // page renders perfectly, it just has two surfaces on a tab that holds one subject.
-  it('sits on the page like the standings table, with no fill of its own', () => {
+  // The site's one card where it has a frame, and no fill where it has none: with the frame gone on a
+  // phone, the fill alone was a white patch on the page.
+  it('fills like a card only where it is framed like one', () => {
     const { container } = render(<SeasonShapeCard shape={shapeOf(SEASON)} onPreview={vi.fn()} />)
-    expect(styleOf(container.firstChild as HTMLElement)).toMatch(/background-color:\s*transparent/)
+    expect(styleOf(container.firstChild as HTMLElement)).toMatch(/min-width:\s*0px\)\s*\{[^}]*background-color:\s*transparent/)
   })
 
   it('leaves vertical scrolling to the page', () => {

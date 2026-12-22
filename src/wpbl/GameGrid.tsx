@@ -206,7 +206,9 @@ export default function GameGrid({ columns, rows, renderCell, colWidthRem, nameW
       TRAP 1: no horizontal padding here. `position: sticky; left: 0` pins to the
       scrollport's PADDING edge, so any px leaves a strip the pinned column never covers,
       and the scrolled cells show through beside the names. */}
-      <Box ref={scrollRef} onScroll={updateEdges} sx={{ overflowX: 'auto', pb: 0.5 }}>
+      {/* `scrollPaddingLeft`: a game's link reached by Tab stops clear of the pinned names instead of
+          under them, where its focus ring could not be seen. */}
+      <Box ref={scrollRef} onScroll={updateEdges} sx={{ overflowX: 'auto', pb: 0.5, scrollPaddingLeft: NAME_W_CSS }}>
       {/* `width: 100%` is what makes the columns fill a wide card; `minWidth` is the fixed
       layout and the point at which the grid starts scrolling instead. It has to use the
       name width for THIS breakpoint: under-counting it (the desktop name column is wider)

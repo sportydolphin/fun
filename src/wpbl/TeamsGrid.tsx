@@ -1,10 +1,11 @@
+import { FRAME_PAIR_SX } from '../ui/layoutWidths'
 import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useState } from 'react'
 import { edge } from '../ui/card'
 import { Box, Typography, Skeleton } from '@mui/material'
 import { computeStandings, fetchWpblAllLines, fetchWpblAllPitchPlays, fetchWpblAllPlayers } from './api'
 import { wpblAccent, wpblFullName, formatGameTime, relativeDayShort } from './constants'
-import { TeamBadge, FOCUS_RING, CARD_BORDER, CARD_FILL, FormDots, SectionCard, WPBL_WIN as WIN, WPBL_LOSS as LOSS, hoverOnly } from './ui'
+import { CARD_SX, TeamBadge, FOCUS_RING, FormDots, SectionCard, WPBL_WIN as WIN, WPBL_LOSS as LOSS, hoverOnly } from './ui'
 import { useWpblTeamLink } from './LinkContext'
 import { fmtSigned } from './stats'
 import HeadToHead from './HeadToHead'
@@ -180,13 +181,12 @@ function TeamCard({ row, fixture, leaders, showLeaders, onOpen }: {
       ...FOCUS_RING,
       display: 'flex', flexDirection: 'column', gap: 0.9,
       p: 1.5, pt: 1.75, cursor: 'pointer',
-      borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
+      ...CARD_SX,
       // The team's color as a band across the top, drawn as an inset shadow so it follows the
       // rounded corners. It was a 3px left border, which tapered at both corners and is the
       // stripe every generated dashboard puts on a card. Hover still lifts the whole hairline to
       // the team color, so the two states are one idea at two strengths.
       boxShadow: `inset 0 3px 0 ${accent}`,
-      bgcolor: CARD_FILL,
       transition: 'border-color 0.15s',
       // On a phone a bare :hover latches on tap, so the card a reader opened stayed ringed in
       // its team color behind them, reading as selected rather than as opened.
@@ -347,6 +347,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
           differ", while the cards answer "who is who". The table while the stats are in flight,
           with gray values, so nothing moves when they land; the placeholder only when the
           schedule already says the league has not played enough. */}
+      <Box sx={FRAME_PAIR_SX}>
       {ranked && (specs || chartPending
         ? <TeamTraitTable specs={specs} teams={rows.map(r => r.team)} games={specs?.minGames ?? specGames} />
         : (
@@ -358,6 +359,7 @@ export default function TeamsGrid({ teams, games: allGames, onSelect }: {
       {/* Only once there is a result to show. Before the first game it is sixteen dots, which
           is a worse answer than not asking the question. */}
       {ranked && <HeadToHead rows={rows} games={games} onSelect={onSelect} />}
+      </Box>
     </Box>
   )
 }

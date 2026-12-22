@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { PageTabs } from '../ui/PageTabs'
+import { NewDot } from '../ui/SegNav'
 import { Box, Typography, Skeleton } from '@mui/material'
 import WpblPage from './WpblPage'
 import { FilterChip, FilterSelect } from '../ui/FilterChip'
-import { CARD_BORDER, CARD_FILL, FOCUS_RING, TYPE_SCALE, TeamBadge, hoverOnly, NewTag, TextGhost, chromePx } from './ui'
+import { CARD_SX, FOCUS_RING, TYPE_SCALE, TeamBadge, hoverOnly, NewTag, TextGhost, chromePx } from './ui'
 import { WPBL_TEAMS } from './constants'
 import { fetchWpblAllPlayers, fetchWpblSchedule, fetchWpblTeams, fetchWpblVideos, getCachedWpblAllPlayers, getCachedWpblSchedule, getCachedWpblTeams, getCachedWpblVideos } from './api'
 import { countsInStandings } from './season'
@@ -179,7 +181,9 @@ export default function WatchPage({ path, onNavigate, onOpenGame }: {
   const bar = (
     <Box ref={shelfBar} sx={SHELF_BAR}>
       <Box sx={SHELF_CHIPS}>
-        {SHELVES.map(x => <FilterChip key={x.key} active={shelf === x.key} onClick={() => pickShelf(x.key)} dot={dots[x.key]}>{x.label}</FilterChip>)}
+        <PageTabs sub mb={0} value={shelf} onChange={v => pickShelf(v as Shelf)}
+          options={SHELVES.map(x => ({ value: x.key, label: x.label, ...(dots[x.key]
+            ? { adornment: <NewDot sx={{ ml: 0.5 }} />, ariaLabel: `${x.label}, new`, title: 'New' } : {}) }))} />
       </Box>
       {CLUB_SHELVES.includes(shelf) && (
         <Box sx={{ flexShrink: 0 }}>
@@ -199,7 +203,7 @@ export default function WatchPage({ path, onNavigate, onOpenGame }: {
     {shelfDrawn && (
     <Box sx={videoId ? { display: 'none' } : undefined}>
     {/* Wide, like Reading: game cards lay out three across on a desktop and clips six. */}
-    <WpblPage title="Watch" maxWidth="72rem">
+    <WpblPage title="Watch">
       {/* PINNED, because the Games shelf is forty games long and the Clips shelf ten screens: without
           it, trying another shelf meant scrolling all the way back up. Full-bleed on a phone with its
           own background, so the list scrolls cleanly underneath. Sits under whatever chrome is pinned
@@ -317,17 +321,13 @@ const SHELF_BAR = {
 } as const
 // The shelves scroll sideways on a phone and stop at the Team menu, which stays in reach: at the end
 // of the row it would be the one control off the screen.
-const SHELF_CHIPS = {
-  flex: 1, minWidth: 0, display: 'flex', gap: 0.75,
-  flexWrap: { xs: 'nowrap', sm: 'wrap' }, overflowX: { xs: 'auto', sm: 'visible' },
-  scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' },
-} as const
+const SHELF_CHIPS = { flex: 1, minWidth: 0 } as const
 const GAME_GRID = {
   display: 'grid', gap: { xs: 1, sm: 1.5 },
   gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' },
 } as const
 const GAME_CARD = {
-  border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, bgcolor: CARD_FILL, overflow: 'hidden',
+  ...CARD_SX, overflow: 'hidden',
   display: 'grid', alignContent: 'start',
   gridTemplateColumns: { xs: 'minmax(0, 42%) minmax(0, 1fr)', sm: 'minmax(0, 1fr)' },
   gridTemplateAreas: { xs: '"thumb info" "actions actions"', sm: '"thumb" "info" "actions"' },
@@ -706,7 +706,7 @@ function MoreShelf({ videos, fresh }: { videos: WpblVideo[]; fresh: Fresh }) {
               const credit = videoCredit(v)
               return (
                 <Box key={v.video_id} sx={{
-                  position: 'relative', border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, bgcolor: CARD_FILL, overflow: 'hidden',
+                  position: 'relative', ...CARD_SX, overflow: 'hidden',
                   ...hoverOnly({ borderColor: 'text.disabled' }), ...PLAYABLE_HOVER,
                 }}>
                   {/* The link stops above the credit, which is a link of its own to their channel. */}

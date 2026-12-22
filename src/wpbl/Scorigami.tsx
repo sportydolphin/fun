@@ -18,9 +18,10 @@
 //
 // FROM THE SCHEDULE ALONE, both cached app-wide, so on a reader who has been anywhere else on the
 // section this resolves from memory and adds no request.
+import { FilterChip } from '../ui/FilterChip'
 import { useDark } from '../ui/useDark'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Typography, CircularProgress, Switch, FormControlLabel } from '@mui/material'
+import { Box, Typography, CircularProgress } from '@mui/material'
 import { fetchWpblSchedule, fetchWpblTeams } from './api'
 import { wpblScorigami, scorigamiKey, scorigamiCountsAt, type ScorigamiCell } from './derive/scorigami'
 import { wpblGamePath } from './routes'
@@ -247,12 +248,7 @@ export default function WpblScorigami({ onOpenGame }: {
           </Box>
           {/* The two controls side by side, so there is one place to reach for both. */}
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-            <FormControlLabel
-              labelPlacement="start"
-              sx={{ m: 0, gap: 0.25 }}
-              control={<Switch size="small" checked={clubColors} onChange={(_, on) => setClubColors(on)} />}
-              label={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', whiteSpace: 'nowrap' }}>Team colors</Typography>}
-            />
+            <FilterChip active={clubColors} onClick={() => setClubColors(!clubColors)}>Team colors</FilterChip>
             <Box {...pressable(play)} aria-label={playing ? 'Pause' : 'Replay the season onto the grid'} sx={{
               ...FOCUS_RING, cursor: 'pointer', userSelect: 'none', flexShrink: 0,
               display: 'inline-flex', alignItems: 'center', gap: 0.5,

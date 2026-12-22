@@ -1,4 +1,5 @@
-// The widths of the WPBL surfaces that break out of the 720px page column, in one place.
+// The widths of the WPBL surfaces, in one place. All but the player page are the site's one frame
+// (PAGE_W in src/ui/layoutWidths.ts).
 //
 // Each was its own constant in its own file until the desktop side panel had to know them too:
 // WpblApp moves the page aside for the panel only as far as the widest thing on screen leaves room
@@ -15,20 +16,8 @@ export const HOME_WIDE_W = HOME_W
 /** The stats table, which takes the width so every column is visible. Shared with MLB's Stats. */
 export const STATS_FULL_BLEED_W = STATS_W
 
-/**
- * A box `width` wide, centered on the column it sits in however much wider it is: the breakout.
- *
- * NEGATIVE MARGINS, NEVER `left: 50%` WITH `translateX(-50%)`. Firefox sizes the page's scrollable
- * area from where a relatively positioned box sits BEFORE its transform, so a 1260px board offset
- * half the 900px column to the right gave every Stats board, Home and Scores a 90px sideways scroll
- * at 1440 in Firefox alone (Nov 23, 2026); Chrome sizes it from where the box ends up. A margin
- * moves the box itself, so both agree, and no transformed ancestor captures what is positioned
- * inside.
- */
-export const breakoutSx = (width: string) => {
-  const side = `calc((100% - ${width}) / 2)`
-  return { width, marginLeft: side, marginRight: side }
-}
+export { breakoutSx } from '../ui/layoutWidths'
+
 /** The full-page Game Center. Home's width, so the two pages a game link lands between line up. */
 export const GAME_PAGE_W = HOME_W
 /**

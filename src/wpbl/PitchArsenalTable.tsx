@@ -87,7 +87,7 @@ export default function PitchArsenalTable({ rows, players, min, accent, onOpen }
 
   if (listed.length === 0) return null
   return (
-    <SectionCard bare title="Pitch types" titleAdornment={<InfoDot text={[
+    <SectionCard title="Pitch types" titleAdornment={<InfoDot text={[
       'Each pitcher\'s pitches by the type the radar gave them. Usage: share of the pitcher\'s typed pitches.',
       `Velo in ${speedUnit(units)}, spin in rpm. HB: sideways break in inches, toward the arm or glove side. VB: vertical break in inches, gravity included.`,
       "xWhiff%: the league's whiff rate on swings at pitches with the same speed, spin, break and extension. Whiff%: the pitcher's own share of swings missed.",

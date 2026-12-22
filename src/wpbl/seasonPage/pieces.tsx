@@ -10,7 +10,7 @@ import { REGULATION_INNINGS } from '../innings'
 import { type WildGame } from '../derive/winProbability'
 import { type WpblMatchupLine } from '../derive/matchups'
 import { wpblAccent } from '../constants'
-import { TAPPABLE, FOCUS_RING, CARD_BORDER, PlayerPortrait, chromePx } from '../ui'
+import { CARD_SX, TAPPABLE, FOCUS_RING, PlayerPortrait, chromePx } from '../ui'
 import { ChipRow, FilterChip } from '../../ui/FilterChip'
 import { NameText } from '../../ui/NameText'
 import type { WpblGame } from '../types'
@@ -21,10 +21,7 @@ import { shortDate } from '../../lib/format'
 import { winnerProb } from './moments'
 
 // ─── Small presentational bits ────────────────────────────────────────────────────
-// EVERY CARD ON THIS PAGE IS AN OUTLINE WITH NO FILL, the surface the leaderboard race and the
-// standings chart already use (SectionCard's `bare`). `background.paper` is a lifted gray in dark
-// mode, and a page of them reads as a stack of panels rather than one document; with the fill off,
-// the stronger CARD_BORDER is what draws each card. The champion banner is the one exception: it
+// Every card on this page is the site's card (CARD_SX). The champion banner is the one exception: it
 // is the headline, and its tint is the point of it.
 
 /** "4-for-5", the line a matchup tile leads with. */
@@ -48,8 +45,7 @@ export function StatTile({ value, label, sub, highlight, href, onNavigate }: {
         onClick: (e: React.MouseEvent) => { if (onNavigate && !isModified(e)) { e.preventDefault(); onNavigate(href) } },
       } : {})}
       sx={{
-        borderRadius: 2, p: { xs: 1.5, sm: 2 },
-        border: '1px solid', borderColor: highlight ? 'var(--wpbl-accent-fg)' : CARD_BORDER,
+        ...CARD_SX, p: { xs: 1.5, sm: 2 }, ...(highlight ? { borderColor: 'var(--wpbl-accent-fg)' } : {}),
         display: 'flex', flexDirection: 'column', gap: 0.25,
         ...(href ? { textDecoration: 'none', color: 'inherit', ...FOCUS_RING, ...TAPPABLE } : {}),
       }}
@@ -132,8 +128,7 @@ export function WildGameRow({ rank, wild, teamName, href, onOpen, phone }: {
       onClick={e => { if (!isModified(e)) { e.preventDefault(); onOpen() } }}
       sx={{
         display: 'flex', flexWrap: phone ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.75,
-        textDecoration: 'none', color: 'inherit', borderRadius: 2, p: 1.5,
-        border: '1px solid', borderColor: CARD_BORDER,
+        textDecoration: 'none', color: 'inherit', ...CARD_SX, p: 1.5,
         ...TAPPABLE,
       }}
     >
@@ -233,7 +228,7 @@ function LeaderGrid({ children }: { children: React.ReactNode }) {
 
 export function LeaderBoard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Box sx={{ minWidth: 0, borderRadius: 2, p: 1.5, border: '1px solid', borderColor: CARD_BORDER }}>
+    <Box sx={{ minWidth: 0, p: 1.5, ...CARD_SX }}>
       <Typography component="h3" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'text.secondary', mb: 1 }}>
         {title}
       </Typography>

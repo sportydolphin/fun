@@ -464,7 +464,6 @@ export default function LeaderboardRace({ players, games, batting, plays }: {
 
   return (
     <SectionCard
-      bare
       frameless
       title="Batting leaders"
     >

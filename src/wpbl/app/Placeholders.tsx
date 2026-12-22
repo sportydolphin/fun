@@ -1,3 +1,4 @@
+import { FRAME_PAIR_SX } from '../../ui/layoutWidths'
 import { useEffect, useState } from 'react'
 import { Box, Typography, Skeleton, CircularProgress } from '@mui/material'
 import { WPBL_ACCENT } from '../constants'
@@ -74,7 +75,7 @@ export function DetailPageSkeleton({ width }: { width: string }) {
 // Check any change with `?devSlow=2500` (src/dev/slowLoad.ts) against the loaded tab.
 export function TabSkeleton({ view }: { view: WpblView }) {
   const block = (height: unknown, key?: number) => (
-    <Skeleton key={key} variant="rounded" sx={{ height, borderRadius: 2 }} />
+    <Skeleton key={key} variant="rounded" sx={{ height, borderRadius: 3 }} />
   )
   switch (view) {
     case 'schedule':
@@ -102,9 +103,11 @@ export function TabSkeleton({ view }: { view: WpblView }) {
           <Typography sx={{ mb: -1.25, fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.disabled' }}>
             {offseasonByCalendar() ? 'Final standings' : 'Current standings'}
           </Typography>
-          {block(chromePx(193))}
-          {/* The chart card wraps its subtitle and summary lines on a phone, so it is taller there. */}
-          {block({ xs: '388px', sm: chromePx(337) })}
+          <Box sx={FRAME_PAIR_SX}>
+            {block(chromePx(193))}
+            {/* The chart card wraps its subtitle and summary lines on a phone, so it is taller there. */}
+            {block({ xs: '388px', sm: chromePx(337) })}
+          </Box>
         </Box>
       )
     case 'teams':
@@ -120,8 +123,10 @@ export function TabSkeleton({ view }: { view: WpblView }) {
           {/* Team profiles (a table drawn with gray values until its stats land, so its height is
               fixed by the six rows) and Head to head, whose cells gain padding at md. Both are
               there only once the season has a result, which every season since the first week has. */}
-          {block({ xs: chromePx(330.8), md: chromePx(330.2) })}
-          {block({ xs: chromePx(217.6), md: chromePx(246.3) })}
+          <Box sx={FRAME_PAIR_SX}>
+            {block({ xs: chromePx(330.8), md: chromePx(330.2) })}
+            {block({ xs: chromePx(217.6), md: chromePx(246.3) })}
+          </Box>
         </Box>
       )
     default:

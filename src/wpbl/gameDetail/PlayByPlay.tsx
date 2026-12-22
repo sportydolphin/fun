@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FilterChip } from '../../ui/FilterChip'
 import { Box, Typography } from '@mui/material'
 import { track, EVENTS } from '../../lib/analytics'
 import { playedInnings } from '../constants'
@@ -483,33 +484,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
           setting that silently withholds plays on the next game anybody opens is the version
           of this that reads as a page that failed to load. */}
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1.25, mb: 0.5 }}>
-        <Box
-          {...pressable(toggleScoringOnly)}
-          role="switch"
-          aria-checked={scoringOnly}
-          aria-label="Show only the plays that scored"
-          sx={{
-            ...FOCUS_RING, display: 'inline-flex', alignItems: 'center', gap: 0.4,
-            // A REAL TAP TARGET. The height would otherwise come from the padding and the deliberately
-            // small type, leaving two fiddly controls side by side on a phone. `chromePx` because this is
-            // a finger and not a letter: it must not shrink when the reader's text is small, and it must
-            // not grow when it is large.
-            px: 0.75, minHeight: chromePx(32), borderRadius: 1, cursor: 'pointer',
-            fontSize: TYPE_SCALE.micro, fontWeight: 800, letterSpacing: typePx(0.6),
-            textTransform: 'uppercase', userSelect: 'none',
-            color: scoringOnly ? '#16a34a' : 'text.secondary',
-            '@media (hover: hover)': { '&:hover': { color: scoringOnly ? '#16a34a' : 'text.primary' } },
-          }}
-        >
-          {/* The same green the +N badges and the scoring rail already use, so the control and
-              the rows it keeps are obviously the same idea. */}
-          <Box component="span" aria-hidden sx={{
-            width: '0.5rem', height: '0.5rem', borderRadius: '50%', flexShrink: 0,
-            border: '1.5px solid', borderColor: scoringOnly ? '#16a34a' : 'text.disabled',
-            bgcolor: scoringOnly ? '#16a34a' : 'transparent',
-          }} />
-          Scoring only
-        </Box>
+        <FilterChip active={scoringOnly} onClick={toggleScoringOnly}>Scoring plays</FilterChip>
         <Box
           {...pressable(toggleAll)}
           aria-label={allOpen ? 'Collapse every half-inning' : 'Expand every half-inning'}

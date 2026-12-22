@@ -14,6 +14,7 @@
 // always agree, and both are exactly what git holds; a league correction reaches them on the first
 // deploy after the weekly archive commit.
 import { Box, Typography } from '@mui/material'
+import { TEXT_COLUMN } from '../ui/layoutWidths'
 import { SectionCard, TYPE_SCALE, hoverOnly } from './ui'
 import WpblPage from './WpblPage'
 import { isModified } from '../nav'
@@ -90,7 +91,7 @@ function dateLabel(iso?: string) {
 export default function DataPage({ onNavigate }: { onNavigate: (to: string) => void }) {
   const groups = dataGroups()
   return (
-    <WpblPage title="Open data">
+    <WpblPage title="Open data" measure={TEXT_COLUMN}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {groups.map(g => {
           const updated = dateLabel(g.exportedAt)

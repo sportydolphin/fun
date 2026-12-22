@@ -67,6 +67,7 @@ export function TeamTraitTable({ specs, teams, games }: {
       )}
       action={<Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary' }}>{games} G</Typography>}
     >
+      <Box sx={{ containerType: 'inline-size' }}>
       <Box component="table" aria-busy={specs == null || undefined} sx={{
         width: '100%', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed',
       }}>
@@ -77,11 +78,10 @@ export function TeamTraitTable({ specs, teams, games }: {
               <Box component="th" scope="col" key={t.id} sx={head}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5, minWidth: 0 }}>
                   <TeamBadge team={t} size={18} />
-                  <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{t.abbr}</Box>
-                  <Box component="span" sx={{
-                    display: { xs: 'none', sm: 'inline' }, minWidth: 0,
-                    whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-                  }}>{t.name}</Box>
+                  {/* The card's own width decides, not the screen's: beside Head to head the card is
+                      half the page, and a four-column table there had room for "Fireb…". */}
+                  <Box component="span" sx={{ '@container (min-width: 36rem)': { display: 'none' } }}>{t.abbr}</Box>
+                  <Box component="span" sx={{ display: 'none', '@container (min-width: 36rem)': { display: 'inline' }, whiteSpace: 'nowrap' }}>{t.name}</Box>
                 </Box>
               </Box>
             ))}
@@ -130,6 +130,7 @@ export function TeamTraitTable({ specs, teams, games }: {
             )
           })}
         </Box>
+      </Box>
       </Box>
     </SectionCard>
   )

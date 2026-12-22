@@ -9,6 +9,11 @@ import type { RenderMention } from './markdown'
 import type { NewsStory } from '../api/news'
 import { moveLabel, pickLabel, type Transaction } from '../offseason2027'
 import { NEWS_PAGE } from './paths'
+import { chromePx } from '../../ui/scale'
+
+/** The feed, a story beside its card, and the editor: one column of posts, or a line of text plus a
+ *  side column. The page's whole width would run a story's lines past comfortable. */
+export const NEWS_MEASURE = chromePx(860)
 
 // Pieces every WPBL NOW surface shares: the preview marks, mention links, a story's line.
 

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { wpblFullName } from '../constants'
-import { TeamBadge, CARD_BORDER, tappableIf } from '../ui'
+import { TeamBadge, CARD_FILL, CARD_SX, tappableIf } from '../ui'
 import type { WpblTeam, WpblGame } from '../types'
 import { fmtSigned } from '../stats'
 import SeasonShapeCard from '../SeasonShapeCard'
@@ -14,6 +14,7 @@ import { SeasonMenu } from '../SeasonMenu'
 import { TabTitle } from '../PageHeading'
 import { typePx } from '../../ui/scale'
 import { EmptyState } from './Placeholders'
+import { FRAME_PAIR_SX } from '../../ui/layoutWidths'
 import { TYPE_SCALE } from '../../ui/card'
 import { InfoDot } from '../../ui/InfoDot'
 import { buildBracket } from '../derive/bracket'
@@ -148,7 +149,7 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
     {bracket?.started && (
       <Box sx={{ '& > h2': { mt: 0 } }}>
         <SectionHeading id="standings-playoffs">Playoffs</SectionHeading>
-        <BracketDiagram bracket={bracket} bare />
+        <BracketDiagram bracket={bracket} onPage />
       </Box>
     )}
     {bracket?.started && (
@@ -172,7 +173,8 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
     {/* `position: relative` is load-bearing twice over: it is what the divider overlay is
         placed against, and it is what makes the rows' `offsetTop` resolve to this box rather
         than to the page. See `useRowDividers`. */}
-    <Box ref={dividers.ref} sx={{ position: 'relative', border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, overflow: 'hidden' }}>
+    <Box sx={FRAME_PAIR_SX}>
+    <Box ref={dividers.ref} sx={{ position: 'relative', ...CARD_SX, overflow: 'hidden' }}>
       <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
         <Box component="thead">
           <Box component="tr" sx={{ bgcolor: 'action.hover' }}>
@@ -202,10 +204,10 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
                   cursor: clickable ? 'pointer' : 'default', ...tappableIf(clickable),
                   // ONLY WHILE IT IS MOVING. A row has no background of its own, so two teams
                   // swapping print through each other at the crossing; this gives the pair an
-                  // opaque page-colored backing and a stacking order for exactly as long as
+                  // opaque card-colored backing and a stacking order for exactly as long as
                   // the move lasts. `background.default` and not a hardcoded color because it
                   // has to be the page's own, in both themes. See rowFlip.ts.
-                  '&[data-moving]': { position: 'relative', bgcolor: 'background.default' },
+                  '&[data-moving]': { position: 'relative', bgcolor: CARD_FILL },
                   '&[data-moving="up"]': { zIndex: 2 },
                   '&[data-moving="down"]': { zIndex: 1 },
                 }}>
@@ -259,11 +261,12 @@ export function StandingsView({ teams, games: allGames, onOpenTeam }: {
         }} />
       ))}
     </Box>
-      {/* The season the table above is the last frame of. Under it rather than over it: the
-          table is what somebody came to /wpbl/standings for, and a chart above it would make
-          them scroll to reach the thing they asked for. It renders nothing until a game has
+      {/* The season the table is the last frame of. Beside it where there is room, so a scrub moves
+          the rows in view, and under it otherwise: the table is what somebody came to
+          /wpbl/standings for, and a chart above it would make them scroll to reach it. It renders nothing until a game has
           been played, so it cannot be an empty box on opening day. */}
       <SeasonShapeCard shape={shape} final={final} onPreview={onPreview} page="standings" />
+    </Box>
 
       {/* NO SEEDING CARD once the regular season is over. It existed to say what the
           remaining games were FOR, since all four teams qualify and the order was the whole

@@ -137,6 +137,7 @@ first when you are working on what the line describes, even from somewhere else 
 
 [`src/CLAUDE.md`](src/CLAUDE.md), UI in both sections:
 - Loading states, borders and accessibility in full (the three rules above).
+- One page frame (`PAGE_W`), one card (`CARD_SX`), one control per job.
 - A striped table runs its stripes to its frame: `rowStripe` and `edgeRowsSx` in `src/ui/tableRows.ts`.
 - Firefox and zoom: no `left: 50%` + transform breakouts (`breakoutSx`), no `max-content` on a fixed-layout table.
 - Two desktop scales in CSS, no `zoom`: `--app-type` for type, `--app-chrome` for structure.

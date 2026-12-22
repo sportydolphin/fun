@@ -16,6 +16,7 @@
 // average, and the meaning is the same on Scored and Allowed: it is always a statement about runs,
 // never about whether that was good. Blue and red with a gray midpoint because that pair stays
 // apart for color-blind readers and the gray reads as "nothing", which a hue in the middle would not.
+import { PillGroup } from '../ui/PillGroup'
 import { useMemo, useState } from 'react'
 import { track, EVENTS } from '../lib/analytics'
 import { Box, Typography, useTheme } from '@mui/material'
@@ -23,7 +24,7 @@ import {
   runsByInning, perHalf, leagueExtremes, EXTRAS_COLUMN,
   type InningCell, type RunsByInningRow, type RunsScope,
 } from './derive/runsByInning'
-import { TeamBadge, FOCUS_RING, pressable } from './ui'
+import { TeamBadge } from './ui'
 import type { WpblGame, WpblTeam } from './types'
 import { TYPE_SCALE } from '../ui/card'
 import { InfoDot } from '../ui/InfoDot'
@@ -54,21 +55,6 @@ const css = (c: Rgb) => `rgb(${c.map(Math.round).join(',')})`
 
 const fmt = (v: number) => (v === 0 ? '0' : v.toFixed(1))
 
-function Pill({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
-  return (
-    <Box {...pressable(onClick)} aria-pressed={on} sx={{
-      ...FOCUS_RING,
-      px: 1.5, py: 0.5, borderRadius: 999, cursor: 'pointer', userSelect: 'none',
-      border: '1px solid', borderColor: on ? 'transparent' : 'outline',
-      bgcolor: on ? 'text.primary' : 'transparent',
-    }}>
-      <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, color: on ? 'background.paper' : 'text.secondary' }}>
-        {label}
-      </Typography>
-    </Box>
-  )
-}
-
 export default function RunsByInning({ games, teams }: { games: readonly WpblGame[]; teams: readonly WpblTeam[] }) {
   const theme = useTheme()
   const [side, setSide] = useState<Side>('scored')
@@ -78,9 +64,10 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
 
   const regular = useMemo(() => runsByInning(games, teams, 'regular'), [games, teams])
   const postseason = useMemo(() => runsByInning(games, teams, 'postseason'), [games, teams])
+  const both = useMemo(() => runsByInning(games, teams, 'all'), [games, teams])
   // The scope toggle only exists once a postseason game has gone final; until then there is one scope.
   const scope: RunsScope = postseason.games > 0 ? scopePick : 'regular'
-  const grid = scope === 'regular' ? regular : postseason
+  const grid = scope === 'regular' ? regular : scope === 'all' ? both : postseason
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
 
   if (grid.games === 0) return null
@@ -106,7 +93,7 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
   const ext = leagueExtremes(grid)
   const clubGames = grid.clubs.map(r => r.games)
   const minG = Math.min(...clubGames), maxG = Math.max(...clubGames)
-  const scopeWord = scope === 'regular' ? 'regular season' : 'postseason'
+  const scopeWord = scope === 'regular' ? 'regular season' : scope === 'all' ? 'season' : 'postseason'
   const verb = side === 'scored' ? 'scored' : 'allowed'
 
   const inningName = (c: number) => (c === EXTRAS_COLUMN ? 'extra innings' : `the ${ordinal(c)} inning`)
@@ -171,16 +158,12 @@ export default function RunsByInning({ games, teams }: { games: readonly WpblGam
     // info dot on the legend.
     <Box>
 
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 1.5 }}>
-        <Box sx={{ display: 'flex', gap: 0.5 }}>
-          <Pill on={side === 'scored'} label="Scored" onClick={() => pickSide('scored')} />
-          <Pill on={side === 'allowed'} label="Allowed" onClick={() => pickSide('allowed')} />
-        </Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+        <PillGroup value={side} onChange={v => pickSide(v as Side)}
+          options={[{ value: 'scored', label: 'Scored' }, { value: 'allowed', label: 'Allowed' }]} />
         {postseason.games > 0 && (
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            <Pill on={scope === 'regular'} label="Regular season" onClick={() => pickScope('regular')} />
-            <Pill on={scope === 'postseason'} label="Postseason" onClick={() => pickScope('postseason')} />
-          </Box>
+          <PillGroup value={scope} onChange={v => pickScope(v as RunsScope)}
+            options={[{ value: 'regular', label: 'Regular' }, { value: 'postseason', label: 'Playoffs' }, { value: 'all', label: 'Both' }]} />
         )}
       </Box>
 

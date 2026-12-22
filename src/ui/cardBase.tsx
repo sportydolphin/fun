@@ -17,10 +17,10 @@
 
 import React, { createContext, useContext } from 'react'
 import { Box, Typography } from '@mui/material'
-import { ExpandMore } from '@mui/icons-material'
-import { TAPPABLE, hoverOnly } from './interaction'
-import { chromePx, typePx } from './scale'
-import { ICON_SIZE, TYPE_SCALE } from './card'
+import { FOCUS_WITHIN_RING, TAPPABLE, hoverOnly } from './interaction'
+import { typePx } from './scale'
+import { TYPE_SCALE } from './card'
+import { filterChipSx } from './filterChipBase'
 import { playerPartAnchor, type PlayerPart } from '../lib/playerParts'
 
 /** A section's label: small, uppercase, secondary. The one heading style on the card. */
@@ -177,12 +177,9 @@ export const CARD_SECTION_SX = { ...CARD_TYPE.label, color: 'text.secondary', mb
  * select laid invisibly over a pill, so it is the platform's own picker on a phone and keyboard
  * reachable everywhere.
  *
- * DRAWN AS A CONTROL, NOT AS A HEADING WITH A HINT. It began as the plain uppercase label with a
- * small triangle after it, and on a phone nobody read that as something to tap: a label is what
- * every other heading on the card looks like. So it is a filled pill with a real chevron, drawn as
- * the same chip as the Regular / Playoffs track beside it: same fill, no border, and the track's
- * exact height (its 28px pills plus 3px of padding each side), so the two sit on one line as a pair
- * of controls rather than as two shapes that happen to be near each other.
+ * DRAWN AS THE DROPDOWN CHIP, closed the same as every FilterSelect on the site (docs/CONTROLS_PLAN.md).
+ * It began as an uppercase label with a small triangle after it, and on a phone nobody read that as
+ * something to tap; then as a filled gray pill of its own, a look no other dropdown shared.
  *
  * A player with one season gets the plain label, with no pill promising a choice that is not
  * there. That is every WPBL player until the league plays a second year, so on that side this is
@@ -200,16 +197,9 @@ export function SeasonPicker<C extends boolean = false>({ label, season, seasons
 }) {
   if (seasons.length < 2) return <Typography sx={{ ...CARD_SECTION_SX, mb: 0 }}>{label}</Typography>
   return (
-    <Box sx={{
-      position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 0.25, flexShrink: 0,
-      minHeight: PILL_TRACK_H, pl: 1.25, pr: 0.75, borderRadius: 999,
-      bgcolor: 'action.hover',
-      transition: 'background-color 0.15s',
-      ...hoverOnly({ bgcolor: 'action.selected' }),
-      '&:focus-within': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-    }}>
-      <Typography sx={{ ...CARD_SECTION_SX, mb: 0, color: 'text.primary', whiteSpace: 'nowrap' }}>{label}</Typography>
-      <ExpandMore aria-hidden sx={{ fontSize: ICON_SIZE.md, color: 'text.secondary' }} />
+    <Box sx={{ ...filterChipSx(false), position: 'relative', gap: 0.5, color: 'text.primary', ...FOCUS_WITHIN_RING }}>
+      {label}
+      <Box component="span" aria-hidden sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary' }}>▾</Box>
       <Box component="select" value={season} aria-label="Change season"
         onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
           const v = e.target.value
@@ -225,4 +215,3 @@ export function SeasonPicker<C extends boolean = false>({ label, season, seasons
 
 /** PillGroup's track: its 28px pills, which take the chrome scale, and 3px of padding above and
  *  below, which does not. Summed the same way, or the two drift apart by a couple of px on a desktop. */
-const PILL_TRACK_H = `calc(${chromePx(28)} + 6px)`

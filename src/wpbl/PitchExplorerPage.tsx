@@ -557,7 +557,7 @@ function Explorer({ games, onNavigate }: { games: WpblGame[]; onNavigate: (to: s
   const typeChips = TYPE_ORDER.filter(t => skeleton ? ['Fastball', 'Slider', 'Curveball', 'ChangeUp'].includes(t) : (chipCounts.get(t) ?? 0) > 0 || !!types?.includes(t))
 
   return (
-    <WpblPage title="Pitch explorer" maxWidth="70rem">
+    <WpblPage title="Pitch explorer">
       <>
         {/* WHO AND WHEN, one row: the side of the plate, the season, players or a team, the slice. */}
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1.25 }}>
