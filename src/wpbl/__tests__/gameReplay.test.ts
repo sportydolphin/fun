@@ -7,6 +7,9 @@ import { checkTimeline } from '../../league/liveField'
 import type { LiveNote } from '../../league/liveNotes'
 import { BROADCASTS, frameAtSecond, frameClocks } from '../derive/broadcastSync'
 import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall } from '../derive/gameReplay'
+import { fielderAt, outAt, throwsAt, SPOTS } from '../derive/fieldMotion'
+import { playFielding, type PlayRecord } from '../derive/playFielding'
+import { playClock } from '../derive/replayPlayer'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { gameWinProb, winProbModel } from '../derive/winProbability'
 import { buildWpblTimeline } from '../liveField'
@@ -63,9 +66,13 @@ function radar(g: WpblGame): { tracking: WpblGamePitch[]; balls: ReplayBall[] } 
   return { tracking, balls }
 }
 
+const details = read<(PlayRecord & { game_id: string; sequence: number; batted_ball: PlayRecord['type'] })[]>('wpbl-2026/wpbl_play_details.json')
+const recordsOf = (g: WpblGame): PlayRecord[] => details.filter(d => d.game_id === g.id)
+  .map(d => ({ play_sequence: d.sequence, type: d.batted_ball, bunt: d.bunt, location: d.location, fielding: d.fielding }))
+
 function replay(g: WpblGame, rows: WpblGamePlay[], notes: LiveNote[]): GameReplay {
   return buildGameReplay({
-    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, ...radar(g),
+    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, records: recordsOf(g), ...radar(g),
     timeline: buildWpblTimeline({
       game: g, plays: rows, players,
       battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id),
@@ -131,6 +138,11 @@ describe('game replay: every final of 2026', () => {
     const inPlay = pitches.filter(x => x.pitch!.call === 'in_play')
     expect(inPlay.filter(x => x.ball).length / inPlay.length).toBeGreaterThan(0.8)
     expect(inPlay.filter(x => x.ball || x.hitTo).length / inPlay.length).toBeGreaterThan(0.97)
+    // Nearly every one is drawn, and a hit to the outfield never stops in the infield.
+    expect(inPlay.filter(x => x.path).length / inPlay.length).toBeGreaterThan(0.95)
+    for (const x of inPlay) {
+      if (x.path && /^(L|C|R|RC|LC)F$/.test(x.hitTo ?? '')) expect(Math.hypot(x.path.end.x, x.path.end.y)).toBeGreaterThan(110)
+    }
   })
 })
 
@@ -148,6 +160,65 @@ describe('game replay: a frame knows nothing of a later one', () => {
     const half = strip(live)
     expect(half.length).toBeGreaterThan(20)
     expect(half).toEqual(strip(done).slice(0, half.length))
+  })
+})
+
+describe('game replay: the fielding, every final', () => {
+  const all = finals.flatMap(g => built.get(g.id)!.frames.map(f => ({ g, f, row: rowsOf(g).find(p => p.sequence === f.source!.row)!, rec: recordsOf(g).find(r => r.play_sequence === f.source!.row) })))
+    .filter(x => x.f.source!.done).map(x => ({ ...x, read: playFielding(x.row, x.f.moves, x.rec) }))
+
+  it('draws no throw where the accounts disagree, and says how many that is', () => {
+    const tally: Record<string, number> = {}
+    for (const { read: r, f } of all) {
+      if (!r.conflict) continue
+      tally[r.conflict] = (tally[r.conflict] ?? 0) + 1
+      expect(f.play?.legs ?? []).toEqual([])
+    }
+    expect(tally).toEqual({ fielder: 21, runners: 5, chain: 3, order: 2, cover: 1 })
+  })
+
+  it('has a throw on most outs in the infield', () => {
+    expect(all.filter(x => x.f.play?.legs.some(l => l.taker && l.taker !== l.by)).length).toBeGreaterThan(550)
+    expect(all.filter(x => x.f.play?.legs.some(l => !l.taker)).length).toBeGreaterThan(50)
+  })
+
+  it('says the throws it draws', () => {
+    const SAID: Record<string, string> = { P: 'pitcher', C: 'catcher', '1B': 'first', '2B': 'second', '3B': 'third', SS: 'shortstop', LF: 'left fielder', CF: 'center fielder', RF: 'right fielder' }
+    let checked = 0
+    for (const { f } of all) {
+      const m = f.words!.what.match(/^(?:grounded out|sacrificed|bunted out), (.+)$/)
+      if (!m) continue
+      checked++
+      // A fielder who steps on the bag before throwing carried the ball there, which is no throw.
+      const legs = f.play!.legs.filter(l => l.taker && l.taker !== l.by)
+      if (legs.length) expect([legs[0].by, ...legs.map(l => l.taker!)].map(p => SAID[p]).join(' to ')).toBe(m[1])
+    }
+    // The other 32 groundouts are 31 a fielder made alone and one the two accounts disagree on.
+    expect(checked).toBe(386)
+  })
+
+  it('puts nobody out before the ball is there, and leaves every ball where the last one had it', () => {
+    for (const { f } of all) {
+      const clock = playClock(f)
+      for (const m of f.moves.filter(x => x.out)) expect(outAt(m.runner, f)).toBeLessThanOrEqual(clock.total)
+      f.play?.legs.forEach((l, i, legs) => {
+        if (i && legs[i - 1].taker === l.by) expect(l.from).toEqual(legs[i - 1].to)
+        if (!l.taker) return
+        expect(fielderAt(l.taker, f, clock.fielded + (i + 1) * clock.leg)).toEqual(l.to)
+      })
+      expect(throwsAt(f, 0)).toEqual([])
+      // At rest before the play and after it, a fielder is where the drawing says.
+      if (f.play?.fielder) expect(fielderAt(f.play.fielder, f, 0)).toEqual(SPOTS[f.play.fielder])
+    }
+  })
+
+  it('never says a run was unearned or that a game is over before it is', () => {
+    for (const [id, r] of built) r.frames.forEach((f, i) => {
+      const text = `${f.words?.what} ${f.words?.detail}`
+      expect(text).not.toMatch(/unearned|\(\d-\d/)
+      if (i < r.frames.length - 1) expect(`${id} ${text}`).not.toMatch(/walk-off|to win the game/)
+      expect(f.words == null).toBe(!f.source!.done)
+    })
   })
 })
 

@@ -5,9 +5,13 @@ import { noteOrder, type LiveNote } from '../../league/liveNotes'
 import { WPBL_LEAGUE } from '../league'
 import type { WpblGamePitch, WpblRunValuePlay } from '../types'
 import { strikeZone } from '../zoneGeometry'
+import { ballPath, type BallPath } from './ballPath'
 import { errorFielders } from './fielding'
 import { pitchesByPlay } from './pitchLinks'
-import { sprayZone, type SprayZone } from './spray'
+import type { SprayZone } from './spray'
+import { fieldPlay, type FieldPlay } from './fieldMotion'
+import { parsePlay, type PlayContext } from './playByPlay'
+import { fieldedZone, playFielding, type PlayRecord } from './playFielding'
 import type { GameWinProb } from './winProbability'
 
 /**
@@ -46,11 +50,19 @@ export interface ReplayFrame extends FieldFrame {
   errors: { away: number; home: number }
   /** The home team's chance to win; null when the season's model could not price it. */
   homeWin: number | null
-  /** Where the scorer says a ball in play went, for one the radar has no direction on. */
+  /** Where the scorer says a ball in play went. */
   hitTo: SprayZone | null
+  /** A ball in play's way across the field, from the radar and the scorer together. */
+  path: BallPath | null
+  /** The fielders, the throws and the outs on the frame a play is complete on. */
+  play: FieldPlay | null
+  /** The play as a sentence, in the public play-by-play's words; null in mid at-bat. */
+  words: ReplayWords | null
   /** When the radar saw this pitch. */
   at: string | null
 }
+
+export interface ReplayWords { who: string | null; what: string; detail: string | null }
 
 /** A note and the frames it is up for. */
 export interface ReplayNote {
@@ -75,6 +87,8 @@ export interface GameReplayInput {
   /** `fetchWpblGameTracking`, each pitch with its link. */
   tracking: readonly WpblGamePitch[]
   balls: readonly ReplayBall[]
+  /** RetroWPBL's row for each plate appearance (`fetchWpblGameFielding`). */
+  records: readonly PlayRecord[]
   heightOf: (playerId: string) => number | null
   winProb: GameWinProb | null
   notes: readonly LiveNote[]
@@ -129,6 +143,8 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
   const { timeline, at } = withTracking(input.timeline, input.tracking, input.balls, input.heightOf)
   const rowOf = new Map(input.plays.map(p => [p.sequence, p]))
   const lineOf = new Map(plateAppearanceLines(WPBL_LEAGUE, [...input.plays], [game]).map(l => [l.sequence, l]))
+  const ballOf = new Map(input.balls.map(b => [b.play_sequence, b]))
+  const recordOf = new Map(input.records.map(r => [r.play_sequence, r]))
   const chance = new Map(input.winProb?.points.map(p => [p.play.sequence, p]))
 
   const batting = new Map<string, ReplayBatting>()
@@ -177,15 +193,30 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
     // Mid at-bat the odds stay where the last play left them. The row's own `before` is not that: a
     // steal between its pitches is a row ahead of it, so it already counts a steal still to come.
     if (point && (f.source!.done || homeWin == null)) homeWin = f.source!.done ? point.after : point.before
+    const inPlay = f.source?.done && f.pitch?.call === 'in_play'
+    const record = f.source?.done ? recordOf.get(f.source.row) : undefined
+    const fielding = f.source?.done && row ? playFielding(row, f.moves, record) : null
+    const hitTo = inPlay && fielding ? fieldedZone(row?.narrative, fielding) : null
+    const path = inPlay ? ballPath(ballOf.get(f.source!.row), hitTo, row?.narrative, fielding?.conflict ? null : record) : null
+    // Known only now: the feed never says a play ended the game.
+    const walkOff = timeline.final && i === timeline.frames.length - 1 && f.half === 'bottom' && f.home > f.away
     return {
       ...f, hits, errors, homeWin, at: at[i],
       batting: (f.batter && batting.get(f.batter)) || NO_BATTING,
       pitching: (f.pitcher && pitching.get(f.pitcher)) || NO_PITCHING,
-      hitTo: f.source?.done && f.pitch?.call === 'in_play' ? sprayZone(row?.narrative) : null,
+      hitTo, path, play: fielding && fieldPlay(fielding, path, f.moves),
+      words: fielding && row ? replayWords(row, walkOff, record && !fielding.conflict ? { batterOut: fielding.batterOut, ball: record.type } : undefined) : null,
     }
   })
 
   return { ...timeline, frames, notes: placeNotes(input.notes, frames) }
+}
+
+/** Without "unearned", which the scorer rules on after the inning, and without the count, which the
+ *  engine leaves in when it has a foul tip ("(2-2 BTBK)") and the at-bat card shows anyway. */
+function replayWords(row: WpblRunValuePlay, walkOff: boolean, fielding: PlayContext['fielding']): ReplayWords {
+  const { who, what, detail } = parsePlay((row.narrative ?? '').replace(/, unearned\b/g, '').replace(/\s*\(\d-\d[^)]*\)/, ''), row.batter_name ?? null, undefined, { walkOff, fielding })
+  return { who, what, detail }
 }
 
 /** Each note on the frame it could first be known, and off the one its successor arrives on. */

@@ -56,4 +56,23 @@ describe('a replay on the broadcast', () => {
     expect(cueFor(c, 1)).toBe(117.5)
     expect(motionMs(frames[1]) / motionRate(frames[1], c[1])).toBeCloseTo(7000)
   })
+
+  // Each against the second it happened on the broadcast of Aug 13, 2026, counted from the release.
+  it('settles a play no sooner than the picture does', () => {
+    const run = (from: number, to: number | null) => ({ runner: `r${from}`, from, to, out: to == null, outAt: null, cause: null })
+    const ends = (hang: number, moves: object[], play: object | null = null) => {
+      const [c] = frameClocks([pitch(0, { ball: { x: 0, y: 200, hang } as unknown as ReplayFrame['ball'], moves: moves as ReplayFrame['moves'], play: play as ReplayFrame['play'] })], { zero: ZERO })
+      return c.settled
+    }
+    const leg = (by: string, taker: string) => ({ by, taker, from: { x: 0, y: 0 }, to: { x: 0, y: 0 } })
+    // Dumais from second on a single; the runner from first on a double; Lee home after a catch.
+    expect(ends(2.7, [run(0, 1), run(2, 4)])).toBeGreaterThanOrEqual(7)
+    expect(ends(3.2, [run(0, 2), run(1, 4)])).toBeGreaterThanOrEqual(10.5)
+    expect(ends(4.4, [run(0, null), run(3, 4)], { fielder: 'LF', ball: null, legs: [], outs: {} })).toBeGreaterThanOrEqual(9)
+    // Benites tagged at home, right fielder to first to catcher.
+    expect(ends(3, [run(0, 1), run(2, null)], { fielder: 'RF', ball: null, legs: [leg('RF', '1B'), leg('1B', 'C')], outs: {} })).toBeGreaterThanOrEqual(9.7)
+    // A home run is over when it lands, and an infield out keeps its six seconds.
+    expect(ends(5, [run(0, 4), run(1, 4)])).toBe(8)
+    expect(ends(0.8, [run(0, null)], { fielder: 'SS', ball: null, legs: [leg('SS', '1B')], outs: {} })).toBe(6)
+  })
 })

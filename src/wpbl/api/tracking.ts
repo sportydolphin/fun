@@ -8,6 +8,7 @@ import type { TrackedSeasonRow } from '../derive/trackedSeasonRow'
 import type { SeasonScope } from '../season'
 import type { CatcherThrow, FieldedBall } from '../derive/trackedFielding'
 import type { ReplayBall } from '../derive/gameReplay'
+import type { PlayRecord } from '../derive/playFielding'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -548,6 +549,13 @@ export async function fetchWpblGameBalls(gameId: string): Promise<ReplayBall[]> 
       launch: numOrNull(e.launch), exit: numOrNull(e.exit),
     }]
   })
+}
+
+/** One game's plays as RetroWPBL scored them: who fielded each ball, the throws, and how it was hit. */
+export function fetchWpblGameFielding(gameId: string): Promise<PlayRecord[]> {
+  return safe<PlayRecord[]>('fetchWpblGameFielding', () =>
+    supabase.from('wpbl_play_details').select('play_sequence:sequence,type:batted_ball,bunt,location,fielding')
+      .eq('game_id', gameId) as unknown as PromiseLike<{ data: PlayRecord[] | null; error: unknown }>, [])
 }
 const fieldedCache = keyedCache('fieldedBalls', readWpblFieldedBalls, emptyList)
 /** Every tracked ball in play with its landing and hang time, each with its play. */

@@ -8,16 +8,23 @@ import { TYPE_SCALE } from '../../ui/card'
 import { useDark } from '../../ui/useDark'
 import { wpblAccent } from '../constants'
 import type { ReplayFrame } from '../derive/gameReplay'
-import { PITCH_MS, bagAt, motionMs, runnerAt, type FieldPoint } from '../derive/replayPlayer'
+import { fielderAt, outAt, throwsAt } from '../derive/fieldMotion'
+import { PITCH_MS, bagAt, leavesAt, motionMs, playClock, runnerAt, safeAt, type FieldPoint } from '../derive/replayPlayer'
+import { ballAt } from '../derive/ballPath'
 import type { SprayZone } from '../derive/spray'
 
 // The field from above, at true scale in feet: the nine fielders, the runners on their way, and the
-// ball to where the radar saw it come down.
+// ball to where it was fielded or came down.
 //
-// NOTHING HERE IS GUESSED AT. A ball with no direction on the radar has no spot, so the scorer's zone
-// is shaded instead ("lined out to p"). A ground ball's reading is its first bounce, often a foot from
-// the plate, so its zone is shaded too. A runner whose path the log does not give (`inferred`) changes
-// base without running there. Fielders stand at their position: nothing tracks where they went.
+// WHAT THE RADAR SAW AND WHAT IS WORKED OUT LOOK DIFFERENT (derive/ballPath.ts). Dots are the ball in
+// the air and a ring is where the radar saw it land; dashes are the ground from there to a fielder's
+// usual depth, ending in a plain dot. A ball with no usable direction is drawn to the scorer's zone,
+// and the zone is shaded to say that is all there is. A runner whose path the log does not give (`inferred`) changes
+// base without running there.
+//
+// THE FIELDERS AND THE THROWS are derive/fieldMotion.ts: who and in what order is recorded, the way each
+// went is not, so throws are dashes too, in ink rather than the ball's red. A play whose two accounts
+// disagree draws no throw, and a clean hit draws none in from the outfield, which nobody recorded.
 //
 // NO FENCE. The feed does not say where the parks' fences are, so the grass runs out of the frame and
 // the arcs are distances, as on the player page's radar chart. The names are HTML over the drawing,
@@ -27,18 +34,13 @@ import type { SprayZone } from '../derive/spray'
 const X = 240, TOP = 384, BELOW = 40
 const VW = 2 * X, VH = TOP + BELOW
 
-const SPOTS: Record<FieldPosition, FieldPoint> = {
-  P: { x: 0, y: 60.5 }, C: { x: 0, y: -7 }, '1B': { x: 84, y: 96 }, '2B': { x: 62, y: 158 }, SS: { x: -62, y: 158 },
-  '3B': { x: -84, y: 96 }, LF: { x: -130, y: 225 }, CF: { x: 0, y: 270 }, RF: { x: 130, y: 225 },
-}
-
 /** The scorer's zones, as degrees from center and feet out: the split SprayChart.tsx draws. */
 const ZONES: Record<SprayZone, [number, number, number, number]> = {
   LF: [-45, -27, 151, 340], LCF: [-27, -9, 151, 340], CF: [-9, 9, 151, 340], RCF: [9, 27, 151, 340], RF: [27, 45, 151, 340],
   '3B': [-45, -22.5, 58, 151], SS: [-22.5, 0, 58, 151], '2B': [0, 22.5, 58, 151], '1B': [22.5, 45, 58, 151],
   P: [-45, 45, 0, 58], C: [135, 225, 0, 26],
 }
-/** Under this the radar's reading is a bounce in the infield, not where the ball went. */
+/** Under this the radar's distance is a bounce in the infield, not worth a number. */
 const OUTFIELD_FT = 110
 
 const at = (r: number, deg: number) => {
@@ -49,8 +51,8 @@ const sector = (a1: number, a2: number, r0: number, r1: number) =>
   `M${at(r1, a1)} A${r1} ${r1} 0 0 1 ${at(r1, a2)} L${at(r0, a2)}${r0 ? ` A${r0} ${r0} 0 0 0 ${at(r0, a1)}` : ''} Z`
 
 const INK = {
-  light: { grass: '#d8ead2', dirt: '#ecdcc2', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c' },
-  dark: { grass: '#16301f', dirt: '#3b2d1f', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171' },
+  light: { grass: '#d8ead2', dirt: '#ecdcc2', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c', thrown: '#1f2937' },
+  dark: { grass: '#16301f', dirt: '#3b2d1f', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171', thrown: '#f8fafc' },
 }
 
 /** How far a frame's motion has got, 0 to 1. Drawn on animation frames, which a hidden tab never gets,
@@ -76,18 +78,29 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2)
 
 interface Runner { id: string; at: FieldPoint; opacity: number }
 
-/** Who is on the bases, part of the way through the frame. */
-function runners(f: ReplayFrame, prev: ReplayFrame | null, t: number): Runner[] {
+/** How long an out takes to leave the field, once it is made. */
+const GONE_MS = 300
+
+/** Who is on the bases, `ms` after the pitch arrived and `t` of the way through the play. */
+function runners(f: ReplayFrame, prev: ReplayFrame | null, t: number, ms: number): Runner[] {
   const standing = (bases: ReplayFrame['bases'], moving: readonly RunnerMove[]): Runner[] => ([1, 2, 3] as const)
     .filter(b => bases[b] && !moving.some(m => m.runner === bases[b]))
     .map(b => ({ id: bases[b]!, at: bagAt(b), opacity: 1 }))
   if (t >= 1 || f.moves.length === 0) return standing(f.bases, [])
   const before = prev && prev.inning === f.inning && prev.half === f.half ? prev.bases : { 1: null, 2: null, 3: null }
   return [...standing(before, f.moves), ...f.moves.map((m): Runner => {
-    // Where a runner was put out is not in the log, so an out fades where it started.
-    if (m.out) return { id: m.runner, at: bagAt(m.from), opacity: 1 - t }
+    // An out runs to the base it was made at and goes when the ball gets there. With no base known (a
+    // catch, a strikeout) it goes from where it started.
+    if (m.out) {
+      const base = f.play?.outs[m.runner]?.at ?? m.outAt, end = outAt(m.runner, f)
+      return {
+        id: m.runner, at: base == null ? bagAt(m.from) : runnerAt({ from: m.from, to: base === 0 ? null : base }, end > 0 ? ease(clamp(ms / end)) : 1),
+        opacity: end > 0 ? 1 - clamp((ms - end) / GONE_MS) : 1 - t,
+      }
+    }
     if (m.inferred) return { id: m.runner, at: bagAt(t < 0.5 ? m.from : m.to ?? m.from), opacity: Math.abs(1 - 2 * t) }
-    return { id: m.runner, at: runnerAt(m, ease(t)), opacity: 1 }
+    const from = leavesAt(m, f)
+    return { id: m.runner, at: runnerAt(m, ease(clamp((ms - from) / (safeAt(m, f) - from)))), opacity: 1 }
   })]
 }
 
@@ -99,6 +112,14 @@ const RUNNER_W = `${170 / VW * 100}%`
 /** A runner's name sits below the bag at first and third and above it at second, clear of the fielders'
  *  names, and slides from one to the other on the way. */
 const runnerLift = (p: FieldPoint) => `translate(-50%, ${30 - 160 * clamp((p.y - bagAt(1).y) / bagAt(1).y)}%)`
+
+/** A fielder's name goes above, but for the catcher, whose room is behind the plate, and whoever covers
+ *  second, where the runner's name is. At first and third the runner's is below and the pitcher's is
+ *  alongside, so a name there also moves out toward the foul line. One who has run to a ball beside
+ *  another fielder (`crowded`) goes below. */
+const near = (p: FieldPoint, b: 1 | 2 | 3) => Math.hypot(p.x - bagAt(b).x, p.y - bagAt(b).y) < 12
+const nameLift = (pos: FieldPosition, p: FieldPoint, crowded: boolean) => (pos === 'C' || near(p, 2) || crowded ? 'translate(-50%, 15%)'
+  : `translate(${near(p, 1) ? -10 : near(p, 3) ? -90 : -50}%, -135%)`)
 
 export function ReplayField({ frame, prev, settled, speed, players, batting, fielding }: {
   /** Null while the game loads: the field with nobody on it. */
@@ -119,18 +140,25 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   const pitchFor = frame?.pitch ? PITCH_MS : 0
   const pitchT = pitchFor ? clamp(ms / pitchFor) : 1
   const playT = settled ? 1 : total > pitchFor ? clamp((ms - pitchFor) / (total - pitchFor)) : 0
+  const playMs = playT * (total - pitchFor)
   const name = (id: string) => players[id] ?? id
 
   const ball = frame?.ball ?? null
-  const far = ball != null && (ball.distance ?? 0) >= OUTFIELD_FT
-  const zone = frame?.hitTo && !far && pitchT >= 1 ? frame.hitTo : null
+  const path = frame?.path ?? null
+  const far = ball != null && (ball.distance ?? 0) >= OUTFIELD_FT && path != null && (path.tracked || path.bounce != null)
+  const zone = frame?.hitTo && !path?.radar && pitchT >= 1 ? frame.hitTo : null
   // Down before the runners stop, as it is on a field.
-  const flown = clamp(playT / 0.75)
+  const flown = frame && total > pitchFor ? clamp(playMs / playClock(frame).fielded) : 1
   // Its height off the ground, from its hang time (g t squared over 8 at the top), drawn as a lift.
-  const lift = ball ? Math.min(90, 4 * (ball.hang ?? 0) ** 2) * 4 * flown * (1 - flown) * 0.5 : 0
+  const now = path ? ballAt(path, ball?.hang ?? null, flown) : null
+  const lift = ball && now ? Math.min(90, 4 * (ball.hang ?? 0) ** 2) * 4 * now.air * (1 - now.air) * 0.5 : 0
+  // The bend in the line: the first bounce once the ball is past it.
+  const bounced = path?.bounce && now?.air === 1 ? path.bounce : null
 
-  const on = frame ? runners(frame, prev, playT) : []
-  const fielders = frame ? (Object.entries(frame.defense) as [FieldPosition, string][]) : []
+  const on = frame ? runners(frame, prev, playT, playMs) : []
+  const fielders = frame ? (Object.entries(frame.defense) as [FieldPosition, string][])
+    .map(([pos, id]) => ({ pos, id, at: fielderAt(pos, frame, playMs) })) : []
+  const throws = frame && pitchT >= 1 ? throwsAt(frame, playMs) : []
   const atPlate = frame?.batter && !(frame.result && playT > 0) && !on.some(r => r.id === frame.batter) ? frame.batter : null
   const pill = {
     px: '0.3rem', borderRadius: '0.25rem', bgcolor: wpblAccent(batting, dark), color: dark ? '#111317' : '#ffffff',
@@ -161,18 +189,30 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
             transform={`translate(${bagAt(b).x} ${-bagAt(b).y}) rotate(45)`} />
         ))}
         <path d="M-3 -3 H3 V0 L0 3 L-3 0 Z" fill={ink.line} stroke={ink.arc} strokeWidth={0.75} />
-        {fielders.map(([pos]) => (
-          <circle key={pos} cx={SPOTS[pos].x} cy={-SPOTS[pos].y} r={4.5} fill={wpblAccent(fielding, dark)} stroke={ink.line} strokeWidth={1} />
+        {fielders.map(({ pos, at: p }) => (
+          <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={4.5} fill={wpblAccent(fielding, dark)} stroke={ink.line} strokeWidth={1} />
         ))}
         {frame?.pitch && pitchT < 1 && <circle cx={0} cy={-60.5 * (1 - pitchT)} r={3.5} fill={ink.ball} />}
-        {ball && pitchT >= 1 && (
-          <g>
-            <line x1={0} y1={0} x2={ball.x * flown} y2={-ball.y * flown} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="1 5" strokeLinecap="round" />
-            {flown < 1
-              ? <circle cx={ball.x * flown} cy={-ball.y * flown - lift} r={5 + lift / 18} fill={ink.ball} />
-              : <circle cx={ball.x} cy={-ball.y} r={far ? 7 : 4} fill={ink.ball} fillOpacity={0.35} stroke={ink.ball} strokeWidth={2} />}
+        {path && now && pitchT >= 1 && (
+          <g data-ball-path={path.tracked ? 'landed' : 'fielded'}>
+            <line x1={0} y1={0} x2={(bounced ?? now).x} y2={-(bounced ?? now).y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="1 5" strokeLinecap="round" />
+            {bounced && (
+              <>
+                <line x1={bounced.x} y1={-bounced.y} x2={now.x} y2={-now.y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="7 5" />
+                <circle cx={bounced.x} cy={-bounced.y} r={far ? 5 : 3} fill="none" stroke={ink.ball} strokeWidth={1.75} />
+              </>
+            )}
+            {flown >= 1 && path.tracked
+              ? <circle cx={path.end.x} cy={-path.end.y} r={7} fill={ink.ball} fillOpacity={0.35} stroke={ink.ball} strokeWidth={2} />
+              : throws.length === 0 && <circle cx={now.x} cy={-now.y - lift} r={5 + lift / 18} fill={ink.ball} />}
           </g>
         )}
+        {throws.map(({ leg, ball: b }, i) => (
+          <g key={i} data-throw={`${leg.by}-${leg.taker ?? 'away'}`}>
+            <line x1={leg.from.x} y1={-leg.from.y} x2={b.x} y2={-b.y} stroke={ink.thrown} strokeWidth={1.5} strokeDasharray="4 4" />
+            {i === throws.length - 1 && <circle cx={b.x} cy={-b.y} r={3.5} fill={ink.ball} />}
+          </g>
+        ))}
       </Box>
 
       {/* On the third base line's side, clear of the center fielder and a ball to center. */}
@@ -183,12 +223,10 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
         }}>{fmtDistance(ft, units)}</Typography>
       ))}
 
-      <NameColumn names={fielders.map(([, id]) => name(id))}>
-        {fielders.map(([pos, id]) => (
-          <Box key={pos} sx={{
-            position: 'absolute', ...place(SPOTS[pos]), width: NAME_W, minWidth: 0, textAlign: 'center',
-            // Above the fielder, but for the catcher, whose room is behind the plate.
-            transform: pos === 'C' ? 'translate(-50%, 15%)' : 'translate(-50%, -135%)',
+      <NameColumn names={fielders.map(f => name(f.id))}>
+        {fielders.map(({ pos, id, at: p }) => (
+          <Box key={pos} style={{ ...place(p), transform: nameLift(pos, p, pos === frame?.play?.fielder && fielders.some(o => o.pos !== pos && Math.abs(o.at.x - p.x) < 110 && Math.abs(o.at.y - p.y) < 12)) }} sx={{
+            position: 'absolute', width: NAME_W, minWidth: 0, textAlign: 'center',
           }}>
             <NameText name={name(id)} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.45, color: 'text.primary' }} />
           </Box>

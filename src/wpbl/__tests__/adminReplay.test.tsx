@@ -32,6 +32,7 @@ vi.mock('../api', async importOriginal => ({
   fetchWpblGameLines: async (id: string) => ({ batting: batting.filter(l => l.game_id === id), pitching: pitching.filter(l => l.game_id === id) }),
   fetchWpblGameTracking: async () => [],
   fetchWpblGameBalls: async () => [],
+  fetchWpblGameFielding: async () => [],
 }))
 
 const { default: AdminReplay } = await import('../replay/AdminReplay')

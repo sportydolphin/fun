@@ -6,13 +6,14 @@ import { TYPE_SCALE } from '../../ui/card'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
 import {
-  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGameBalls, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGameBalls, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
   fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
 import { BROADCASTS } from '../derive/broadcastSync'
 import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame } from '../derive/gameReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
+import type { PlayRecord } from '../derive/playFielding'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
 import { fmtWinPct, gameWinProb, winProbModel, type WinProbPoint } from '../derive/winProbability'
 import { buildWpblTimeline } from '../liveField'
@@ -57,6 +58,7 @@ interface GameRows {
   pitching: WpblPitchingLine[]
   tracking: WpblGamePitch[]
   balls: ReplayBall[]
+  records: PlayRecord[]
 }
 interface Built { replay: GameReplay; points: WinProbPoint[] }
 
@@ -82,9 +84,9 @@ export default function AdminReplay() {
   }, [])
   useEffect(() => {
     let gone = false
-    void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId)])
-      .then(([plays, lines, tracking, balls]) => {
-        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls })
+    void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId), fetchWpblGameFielding(gameId)])
+      .then(([plays, lines, tracking, balls, records]) => {
+        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records })
       })
     return () => { gone = true }
   }, [gameId])
@@ -101,7 +103,7 @@ export default function AdminReplay() {
     return {
       points: winProb.points,
       replay: buildGameReplay({
-        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, notes: allNotes.get(game.id) ?? [],
+        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, notes: allNotes.get(game.id) ?? [],
         heightOf: id => heights.get(id) ?? null,
         timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching }),
       }),
@@ -247,14 +249,15 @@ function Screen({ gameId, game, built, history, moment }: { gameId: string; game
   )
 }
 
-/** What just happened, in the scorer's words: the play, then the runners. Room for both is always held.
- *  Without "unearned", which the scorer rules on after the inning. */
+/** What just happened, in the public play-by-play's words: the play, then the runners. Room for both is
+ *  always held. A pitch that ended nothing is its call. */
 function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
-  const [play, ...rest] = (frame?.description ?? '').replace(/, unearned\b/g, '').split(/;\s*/)
+  const w = frame?.words
+  const play = w ? [w.who, w.what].filter(Boolean).join(' ') : frame?.description
   return (
     <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '5.7rem', md: '4.4rem' } }}>
       <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
-      {rest.length > 0 && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{rest.join(' · ')}</Typography>}
+      {w?.detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{w.detail}</Typography>}
     </Box>
   )
 }

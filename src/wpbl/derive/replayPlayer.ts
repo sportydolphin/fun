@@ -69,17 +69,84 @@ export function frameAtMoment(frames: Frames, moment: string | null): number {
 
 /** The pitch on its way to the plate. */
 export const PITCH_MS = 350
-/** The ball off the bat and the runners, once the pitch is there. */
+/** The least a play takes: the ball off the bat and the runners, once the pitch is there. */
 const PLAY_MS = 1900
 const PITCH_DWELL = 2000
 /** What a finished play is left up for once everything has stopped moving. */
 const SETTLE_MS = 900
 const NOTE_MS = 2500
 
+/** The ball off the bat until it is fielded or down. */
+const FLIGHT_MS = 1425
+/** A throw, or a fielder running it to the base. Every one the same: nobody timed them. */
+const LEG_MS = 500
+/** One on a ball that went to the outfield, where the throws are longer and so is getting to the ball. */
+const FAR_LEG_MS = 800
+/** The runners still going once the ball is dead. */
+const TAIL_MS = 475
+
+/** The field's own ms in a second of a real play with somebody running. */
+const MS_A_SECOND = 375
+
+type Playing = Pick<ReplayFrame, 'ball' | 'hitTo' | 'path' | 'moves' | 'play'>
+
+const OUTFIELD: ReadonlySet<string> = new Set(['LF', 'CF', 'RF'])
+const toOutfield = (f: Playing) => OUTFIELD.has(f.play?.fielder ?? '') || OUTFIELD.has(f.play?.legs[0]?.by ?? '')
+/** A throw on a ball hit to the outfield. */
+export const isFarThrow = (f: Playing): boolean => toOutfield(f) && (f.play?.legs.length ?? 0) > 0
+
+/** The ball was caught in the outfield, so a runner who moved up tagged first. */
+const isTagUp = (f: Playing) => toOutfield(f) && f.moves.some(m => m.from === 0 && m.out)
+/** Release to the plate, in seconds. */
+const PITCH_S = 0.5
+/** An outfielder's catch to the throw, off the broadcast of Sep 3, 2026. */
+const RELEASE_S = 0.8
+
+/**
+ * About how long a runner takes on a ball in play, in seconds after the pitch is let go. Not recorded:
+ * from the broadcasts of Aug 13 and Sep 3, 2026, rounded up, since a run shown late is behind the picture
+ * and one shown early gives it away. A runner from second scored in 7, one from first in 10.5, a batter
+ * was at second in 10.5, and one who tagged up at third was home 5 after the catch. Zero on a home run,
+ * which is over when it lands.
+ */
+export function runSeconds(m: Pick<RunnerMove, 'from' | 'to' | 'out'>, f: Playing): number {
+  const batter = f.moves.find(x => x.from === 0)
+  if (m.out || m.to == null || (batter?.to === 4 && !batter.out)) return 0
+  if (m.from === 0) return [0, 5.5, 11, 15][m.to] ?? 0
+  const bases = m.to - m.from
+  return isTagUp(f) ? (f.ball?.hang ?? 4) + PITCH_S + 4.5 * bases : 1.2 + 3.2 * bases
+}
+
+/** The same on the field's clock, in ms after the pitch arrived. */
+const runMs = (m: RunnerMove, f: Playing): number => Math.max(PLAY_MS, runSeconds(m, f) * MS_A_SECOND - PITCH_MS)
+
+/** When a runner is at their base, in ms after the pitch arrived: with the play's end on an infield throw,
+ *  and on any other ball in their own time, so one from third is not still running with one from first. */
+export function safeAt(m: RunnerMove, f: Playing): number {
+  const { total } = playClock(f)
+  return f.play?.legs.length && !isFarThrow(f) ? total : Math.min(total, runMs(m, f))
+}
+
+/** When a runner goes: with the ball, or once it is caught. */
+export const leavesAt = (m: RunnerMove, f: Playing): number => (m.from > 0 && isTagUp(f) ? playClock(f).fielded : 0)
+
+/** A play's parts, in ms after the pitch arrived. With no ball in play (a steal) the throws come at the
+ *  end, so the runner is on the way first. */
+export function playClock(f: Playing): { fielded: number; leg: number; tail: number; total: number } {
+  const hit = f.ball != null || f.hitTo != null || f.path != null
+  const leg = hit && isFarThrow(f) ? FAR_LEG_MS : LEG_MS
+  const throws = (f.play?.legs.length ?? 0) * leg
+  const moves = hit || throws > 0 || f.moves.some(m => !m.out)
+  // No throw before the catch: a ball that hung stays up its whole time, and is then gripped and thrown.
+  const held = hit && isFarThrow(f) ? RELEASE_S : 0
+  const flight = Math.max(FLIGHT_MS, ((f.ball?.hang ?? 0) + PITCH_S + held) * MS_A_SECOND - PITCH_MS)
+  const total = moves ? Math.max(PLAY_MS, (hit ? flight : 0) + throws + TAIL_MS, ...(hit ? f.moves.map(m => runMs(m, f)) : [])) : 0
+  return { fielded: hit ? flight : Math.max(0, total - TAIL_MS - throws), leg, tail: TAIL_MS, total }
+}
+
 /** How long a frame moves for: nothing on a substitution or a strikeout with nobody running. */
 export function motionMs(f: ReplayFrame): number {
-  const moves = f.ball != null || f.hitTo != null || f.moves.some(m => !m.out)
-  return (f.pitch ? PITCH_MS : 0) + (moves ? PLAY_MS : 0)
+  return (f.pitch ? PITCH_MS : 0) + playClock(f).total
 }
 
 /** How long a frame is up while playing: about two seconds a pitch, longer when a note lands on it. */

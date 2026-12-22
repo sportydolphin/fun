@@ -1,4 +1,9 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
+import type { WpblGamePlay } from '../types'
 import { parsePlay, runsOnPlay, endsInCalledThirdStrike, stateAfter, pitchingChanges } from '../derive/playByPlay'
 
 // The real shortener maps a full name to a display form; here surnames stand in for it.
@@ -464,5 +469,40 @@ describe('pitchingChanges', () => {
       { pitcher_name: 'Liz Gilder', narrative: 'Denver Bryant grounded out to 3b (1-0 B).' },
     ]
     expect(pitchingChanges(rows)).toEqual([])
+  })
+})
+
+describe('parsePlay with RetroWPBL\'s account', () => {
+  const say = (narrative: string, batterOut: string[] | null, ball: 'G' | 'F' | 'L' | 'P' | null, walkOff = false) =>
+    parsePlay(narrative, 'Jua Park', undefined, { walkOff, fielding: { batterOut, ball } }).what
+
+  // The public pages pass no account, so what they print may not move. The digest is every sentence of
+  // 2026, walk-off wording too, as the engine wrote them before it could take one (Dec 22, 2026). A change
+  // to the public wording on purpose changes it; a change to the replay's must not.
+  it('says every 2026 play exactly as before without it', () => {
+    const read = <T,>(f: string): T => JSON.parse(readFileSync(join(__dirname, '../../../archive/wpbl-2026', f), 'utf8'))
+    const plays = applyPlayCorrections(read<WpblGamePlay[]>('wpbl_game_plays.json'), read<WpblPlayCorrection[]>('wpbl_play_corrections.json'))
+    const all = plays.flatMap(p => [parsePlay(p.narrative, p.batter_name), parsePlay(p.narrative, p.batter_name, undefined, { walkOff: true })])
+    expect(plays).toHaveLength(3707)
+    expect(createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)).toBe('83c40a531a82a2ab')
+  })
+
+  it('names the fielders who made the out', () => {
+    expect(say('Jua Park grounded out to ss (0-0).', ['ss', '1b'], 'G')).toBe('grounded out, shortstop to first')
+    expect(say('Jua Park grounded out to p, SAC, bunt (0-0).', ['p', '1b'], 'G')).toBe('sacrificed, pitcher to first')
+    expect(say('Jua Park grounded out p to ss to 1b (0-0).', ['p', 'ss', '1b'], 'G')).toBe('grounded out, pitcher to shortstop to first')
+  })
+
+  it('leaves a catch, one fielder alone, or another first fielder as the feed has it', () => {
+    expect(say('Jua Park flied out to cf (0-0).', ['cf'], 'F')).toBe('flied out to center')
+    expect(say('Jua Park grounded out to 1b unassisted (0-0).', ['1b'], 'G')).toBe('grounded out to first')
+    expect(say('Jua Park grounded out to ss (0-0).', ['3b', '1b'], 'G')).toBe('grounded out to shortstop')
+  })
+
+  it('says how a hit left the bat', () => {
+    expect(say('Jua Park singled to left field, advanced to second on the throw (0-0).', null, 'L')).toBe('singled to left on a line drive, advanced to 2nd on the throw')
+    expect(say('Jua Park homered to center field (0-0).', null, 'F', true)).toBe('hit a walk-off home run to center on a fly ball')
+    expect(say('Jua Park singled to pitcher, bunt (0-0).', null, 'G')).toBe('bunted for a single to pitcher')
+    expect(say('Jua Park walked (3-0 BBB).', null, null)).toBe('walked')
   })
 })

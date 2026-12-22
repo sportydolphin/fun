@@ -577,9 +577,42 @@ export function resolvePA(our, e, { playerOf, nameOf, idOfName = () => null, kee
     catcher_pickoffs: f?.pickoffs.c ?? 0, runner_going: f?.going ?? 0,
     auto_balls: ending === 'IBB' ? 0 : f?.autoBalls ?? 0, auto_strikes: f?.autoStrikes ?? 0,
     no_pitches: f?.noPitches ?? 0,
+    fielding: fieldingOf(e),
   }
   const status = kept ? 'kept' : Object.keys(set).length ? 'resolved' : 'same'
   return { set, details, status, notes }
+}
+
+// ─── Who fielded it, and the throws ───────────────────────────────────────────
+
+/**
+ * Who fielded the ball, and the fielders who made each out, in the order they touched it.
+ *
+ * ONE CHAIN PER RUNNER, WHICH IS CHADWICK'S OWN SPLIT (`BAT_PLAY_TX`, `RUN1_PLAY_TX`): a 6-4-3 is the
+ * runner's "64" and the batter's "43". A chain with an E in it ("6E3", "96E2") reached a fielder who
+ * dropped it, so nobody was out.
+ *
+ * THE BASE OF A THROWING ERROR IS THE ONE FACT READ FROM THE EVENT TEXT. Chadwick says an error was a
+ * throw (`ERR1_CD` T) and by whom, and has no field for where it was going. "E6/TH1" is read only where
+ * the text's throwing errors are the same fielders, in the same order, as Chadwick's: all 71 of 2026.
+ *
+ * Null for a play with none of it. A strikeout the catcher simply caught is one.
+ */
+export function fieldingOf(e) {
+  const plays = []
+  for (const [from, chain, dest] of [[0, e.BAT_PLAY_TX, e.BAT_DEST_ID],
+    ...[1, 2, 3].filter(b => e[`BASE${b}_RUN_ID`]).map(b => [b, e[`RUN${b}_PLAY_TX`], e[`RUN${b}_DEST_ID`]])]) {
+    const m = /^(\d+)(?:E(\d))?$/.exec(chain ?? '')
+    if (!m || (from === 0 && num(e.EVENT_CD) === EV.K && chain.length === 1)) continue
+    const by = [...m[1], ...(m[2] ?? '')].map(d => SHORT[d])
+    if (by.every(Boolean)) plays.push({ from, by, out: !m[2] && num(dest) === 0 })
+  }
+  const thrown = [1, 2, 3].filter(i => e[`ERR${i}_CD`] === 'T').map(i => String(e[`ERR${i}_FLD_CD`]))
+  const text = [...String(e.EVENT_TX ?? '').matchAll(/E(\d)\/TH([123H])?/g)]
+  const same = text.length === thrown.length && text.every((m, i) => m[1] === thrown[i])
+  const wild = thrown.map((d, i) => ({ by: SHORT[d], base: same && text[i][2] ? (text[i][2] === 'H' ? 4 : Number(text[i][2])) : null }))
+  const by = SHORT[num(e.FLD_CD)] ?? null
+  return by || plays.length || wild.length ? { by, plays, wild } : null
 }
 
 // ─── The defense ──────────────────────────────────────────────────────────────
@@ -722,6 +755,7 @@ async function main() {
           const fielders = team ? retroFielders(e, playerOf) : null
           detailRows.push({ game_id: gameId, sequence: o.sequence, retro_game_id: retroId,
             retro_event_id: Number(e.EVENT_ID), status: r.status, ...r.details,
+            fielding: r.details.fielding && JSON.stringify(r.details.fielding),
             fielders: fielders ? JSON.stringify({ team, ...fielders }) : null })
           for (const [field, value] of Object.entries(r.set)) {
             if (held(retroId, e.EVENT_ID, field)) continue
@@ -763,7 +797,22 @@ async function main() {
     if (VERBOSE) for (const w of [...want.values()].sort((a, b) => a.game_id.localeCompare(b.game_id) || a.sequence - b.sequence)) {
       console.log(`  ${w.game_id.slice(0, 8)} #${w.sequence} ${w.field}: ${w.old_value} -> ${w.new_value}`)
     }
-    if (DRY_RUN) return
+    if (DRY_RUN) {
+      // The details are rewritten whole on every run, so what a run would really change is said here.
+      const now = new Map((await db.query('select * from public.wpbl_play_details')).rows.map(r => [`${r.game_id}:${r.sequence}`, r]))
+      const flat = (v) => v == null ? null : typeof v === 'object' ? JSON.stringify(Object.entries(v).sort()) : String(v)
+      const parsed = (v) => typeof v === 'string' && v.startsWith('{') ? JSON.parse(v) : v
+      const changed = {}
+      for (const d of detailRows) {
+        const old = now.get(`${d.game_id}:${d.sequence}`)
+        now.delete(`${d.game_id}:${d.sequence}`)
+        if (!old) { changed['(new row)'] = (changed['(new row)'] ?? 0) + 1; continue }
+        for (const k of Object.keys(d)) if (flat(parsed(d[k])) !== flat(old[k])) changed[k] = (changed[k] ?? 0) + 1
+      }
+      if (now.size) changed['(row removed)'] = now.size
+      console.log(`Details that would change, by column: ${Object.entries(changed).map(([k, n]) => `${k} ${n}`).join(', ') || 'none'}`)
+      return
+    }
 
     await db.query('begin')
     try {
@@ -783,9 +832,9 @@ async function main() {
       await db.query('delete from public.wpbl_play_details')
       const cols = ['game_id', 'sequence', 'retro_game_id', 'retro_event_id', 'status', 'batted_ball', 'bunt', 'location',
         'pickoffs_1b', 'pickoffs_2b', 'pickoffs_3b', 'catcher_pickoffs', 'runner_going', 'auto_balls', 'auto_strikes', 'no_pitches',
-        'fielders']
+        'fielders', 'fielding']
       const types = ['uuid', 'int', 'text', 'int', 'text', 'text', 'boolean', 'text',
-        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'jsonb']
+        'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'smallint', 'jsonb', 'jsonb']
       await db.query(
         `insert into public.wpbl_play_details (${cols.join(', ')})
          select * from unnest(${cols.map((_, i) => `$${i + 1}::${types[i]}[]`).join(', ')})`,

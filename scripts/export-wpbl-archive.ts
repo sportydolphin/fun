@@ -68,7 +68,8 @@ const seasonDir = (year: number): string => `wpbl-${year}`
  *  that is unique and never null: order by anything with ties and Postgres is free to return a
  *  row on two pages and skip another, which is the silent corruption this file cannot afford.
  *  Half these tables key on the feed's own id rather than a uuid, so this cannot be assumed. */
-interface Table { name: string; order: string; perSeason: boolean }
+/** `omit` is columns left out of the file: a timestamp a daily rewrite moves on every row. */
+interface Table { name: string; order: string; perSeason: boolean; omit?: string[] }
 
 /**
  * The tables that make up the season's public record, each with the column its pages are
@@ -115,6 +116,10 @@ const TABLES: Table[] = [
   // idempotent and it held 13,644 rows encoding 18 facts; the 20260901204532 migration made the
   // write conflict-safe and collapsed it, which is what let it in.
   { name: 'wpbl_play_corrections', order: 'id', perSeason: true },
+  // RetroWPBL's account of each plate appearance: the batted ball, the pickoffs, who fielded it and
+  // the throws. `resolved_at` is left out: the resolver rewrites the table whole every day, so it
+  // would turn every nightly export into a commit.
+  { name: 'wpbl_play_details', order: 'game_id.asc,sequence', perSeason: true, omit: ['resolved_at'] },
   { name: 'wpbl_player_team_changes', order: 'id', perSeason: true },
   // Context the feed does not carry. Links rather than content: the videos live on YouTube and
   // the articles on Substack, so this preserves what was published and when, not the thing
@@ -139,7 +144,7 @@ function env(): { base: string; key: string } {
 /** The server's own count for a table, which is what a short read is caught against. */
 async function serverCount(t: Table): Promise<number> {
   const { base, key } = env()
-  const res = await fetch(`${base}/rest/v1/${t.name}?select=${t.order}`, {
+  const res = await fetch(`${base}/rest/v1/${t.name}?select=${t.order.split('.')[0]}`, {
     headers: { apikey: key, authorization: `Bearer ${key}`, prefer: 'count=exact', range: '0-0' },
   })
   if (!res.ok) throw new Error(`${t.name}: count failed ${res.status} ${await res.text()}`)
@@ -161,6 +166,7 @@ async function readAll(t: Table): Promise<Record<string, unknown>[]> {
       { headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' } })
     if (!res.ok) throw new Error(`${t.name}: read failed ${res.status} ${await res.text()}`)
     const page = await res.json() as Record<string, unknown>[]
+    for (const r of page) for (const k of t.omit ?? []) delete r[k]
     rows.push(...page)
     if (page.length < PAGE) break
   }

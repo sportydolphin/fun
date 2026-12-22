@@ -73,8 +73,12 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 - **Keys:** Space plays, the arrows step a pitch, Shift and an arrow a play, N goes to the next top
   note, Home and End to either end.
 - **Pace:** 2 seconds a pitch, longer on a ball in play and 2.5 more when a note lands.
-- **Not on the field:** a fence (the feed has none), a fielder's movement, and the spot of a ball with
-  no radar direction, which shades the scorer's zone instead.
+- **The ball's whole path** (`src/wpbl/derive/ballPath.ts`). The radar stops at the first bounce, so a
+  single up the middle used to end at the mound. Now dots run to where it came down, and dashes run on
+  in the same direction to the usual depth of the fielder the scorer names. Of 2,067 balls in 2026, 517
+  end where the radar saw them land, 1,187 end at a fielder in the radar's direction, and 333 have no
+  usable direction, so they go to the middle of the scorer's zone, which is shaded.
+- **Not on the field:** a fence. The feed has none.
 - Reduced motion draws each frame where it ends up.
 
 ## With the broadcast (Dec 21, 2026)
@@ -100,7 +104,8 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 - **Next, in this order:** Aug 6, Aug 23 and Sep 6 (no outage noted). Aug 20 last: it lost 283 s. All of these play in the US.
 - **The video is the clock.** What is on screen is worked out from the video's own time, so an ad, a
   stall or a drag of YouTube's bar cannot separate them.
-- **The score waits for the picture**: 1 second after a pitch, 6 or more after a ball in play. A
+- **The score waits for the picture**: 1 second after a pitch, 6 to 15 after a ball in play, by how far
+  the runners went. A
   substitution or a steal has no time of its own and goes just before the next pitch, late rather than
   early.
 - A step or a jump pauses on that moment, and Play starts the video just before it.
@@ -119,6 +124,51 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 4. **A bug found on the way:** during a live game any go-ahead hit in a home half would have been called
    a walk-off until the next play landed. Only a final can name one now.
 
+## Throws and the rest of the play (Dec 22, 2026)
+
+RetroWPBL's Chadwick fields (`wpbl_retro_events`) have no public read, so the resolver stores what the
+replay needs on `wpbl_play_details`, which anyone can read. Built, in the first of three pull requests:
+
+- **The column**: `fielding`, on 2,030 of 2,898 plate appearances. Who fielded the ball, the fielders
+  credited on each out in order, and who threw one away and to which base.
+- **One reading, `playFielding` (`src/wpbl/derive/playFielding.ts`), drives the words and the drawing**,
+  so they cannot disagree. Steals and pickoffs have no RetroWPBL row, so theirs is the feed's own words
+  ("out at third c to ss to 3b"). 683 plays have a throw or a run to the bag: 648 and 35.
+- **Where the accounts disagree the league's words stay and no throw is drawn: 32 plays.** On 21 the two
+  name a different first fielder, mostly on hits; on 5 the runners do not match the credits, on 3 the
+  chain does not, on 2 the order cannot be told and on 1 the fielder who took it was not covering the base.
+  `gameReplay.test.ts` holds the count.
+- **The drawing** is `src/wpbl/derive/fieldMotion.ts`: the fielder to the ball, the receiver to the base,
+  a runner put out to the base it happened at, a throwing error 28 feet past it.
+- **The ball** takes RetroWPBL's type (2,094) and its hit location (173) before the launch angle and the
+  verbs. A landing the radar followed still wins.
+- **The words** are the public play-by-play's engine, `parsePlay`, with RetroWPBL's fielders and ball
+  type as an optional input: "grounded out, shortstop to first", "singled to left on a line drive". 1,232
+  plays read richer. Without the input nothing changes, which a digest of every 2026 play holds. The
+  replay never says "unearned", and "walk-off" only on the last play.
+
+**Checked against the broadcast on Dec 22, 2026**: a 6-4-3, a runner thrown out at home on a single, a
+sacrifice fly, two doubles, and three throwing errors (from third, right field and shortstop). A caught
+stealing was checked without video, since no synced game has one. Every play used to settle after six
+seconds, which gave away a throw home that took 9.7 and a run from first that took 10.5. Now each runner
+and each throw from the outfield has its own length (`runSeconds` in `replayPlayer.ts`), rounded up. The
+ball's estimated ends were right on the seven balls watched, two of them at the wall.
+
+| Recorded | Worked out | Not recorded anywhere |
+|---|---|---|
+| Who fielded it, who threw to whom, and in what order | Where on the field each stood, and the way they went | How hard a throw was |
+| The base a runner was put out at | When each throw and runner got there | A fielder's real route |
+| Who threw one away, and usually to which base | How far past the base it went | An outfielder's throw in on a clean hit |
+| Ball type; hit location on 173 | Where a ball ended after its first bounce | The fence |
+
+**Next, the second pull request, between pitches:** 323 pickoff throws, 256 pitches with a runner going
+and 158 catcher throws the radar timed. Details hold counts per plate appearance; the replay needs which
+pitch. It should also stop the at-bat card listing the last batter's pitches when a runner is caught
+stealing before the next batter sees one (seen on Sep 10's game, `16bafb0d`, top of the 4th).
+
+**Then the third: RetroWPBL's scorer notes** (867, "Jumping catch by the LF to secure the out") under the
+play, quoted unedited with credit. The owner approved showing them.
+
 ## Order
 
 1. **Replay model**: the timeline plus pitch locations, batted balls, running player lines, win
@@ -133,11 +183,11 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
    they are stored per game rather than worked out in each reader's browser.
 5. **2027**: the same screen on a live game, replacing the Live tab.
 
-Out of scope: MLB (sunset), 3D, fielders moving to the ball (nothing tracks them).
+Out of scope: MLB (sunset), 3D.
 
 ## Risks
 
 - **Scorer edits.** The league corrects plays, so a note can be withdrawn.
 - **Gaps.** Six balls in play in the demo game have no radar direction. Those use the scorer's words
-  ("lined out to p") and are drawn as a zone, not a landing spot.
+  ("lined out to p") and are drawn to a shaded zone, not a landing spot.
 - **"First in WPBL history" is one season old.** True, and the reason to start now.

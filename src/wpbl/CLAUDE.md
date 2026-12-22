@@ -220,7 +220,9 @@ Loaded when you read anything under `src/wpbl/`. The feed and ingest traps (ids,
   it rewrites and removes them, so a hand fix goes in as `video`, which it never touches. Their plays
   come from `wpbl_retro_events`, Chadwick's `cwevent` fields stored by the sync. A reader of the
   event text written here got `G5+`, `1XH(96E2)` and `54(1)` wrong on its first day; read the
-  Chadwick fields (`RUN1_DEST_ID`, `BAT_SAFE_ERR_FL`, `BATTEDBALL_CD`) instead. The raw tables have
+  Chadwick fields (`RUN1_DEST_ID`, `BAT_SAFE_ERR_FL`, `BATTEDBALL_CD`) instead. The one exception is
+  the base a throwing error was going to (`E6/TH1`), which Chadwick drops: `fieldingOf` reads it only
+  where the text and Chadwick name the same fielders. The raw tables have
   no public read on purpose: surfaces read the resolved play log, never RetroWPBL directly.
   It edits plate appearances only, so a run or a runner RetroWPBL moves onto a steal or an error the
   league wrote as a row of its own cannot follow it there: a half whose runs would stop adding up keeps
