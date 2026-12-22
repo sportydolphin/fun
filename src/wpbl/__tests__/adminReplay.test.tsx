@@ -20,6 +20,7 @@ const batting = read<Line[]>('wpbl-2026/wpbl_batting_lines.json')
 const pitching = read<Line[]>('wpbl-2026/wpbl_pitching_lines.json')
 const players = read<unknown[]>('wpbl/wpbl_players.json')
 const teams = read<unknown[]>('wpbl/wpbl_teams.json')
+const details = read<{ game_id: string; sequence: number; between_pitches: unknown }[]>('wpbl-2026/wpbl_play_details.json')
 
 vi.mock('../api', async importOriginal => ({
   ...await importOriginal<typeof import('../api')>(),
@@ -33,6 +34,8 @@ vi.mock('../api', async importOriginal => ({
   fetchWpblGameTracking: async () => [],
   fetchWpblGameBalls: async () => [],
   fetchWpblGameFielding: async () => [],
+  fetchWpblGameBetween: async (id: string) => new Map(details.filter(d => d.game_id === id && d.between_pitches).map(d => [d.sequence, d.between_pitches])),
+  fetchWpblCatcherThrows: async () => [],
 }))
 
 const { default: AdminReplay } = await import('../replay/AdminReplay')
@@ -138,6 +141,18 @@ describe('/admin, Replay', () => {
     await videoAt(0)
     expect(moment()).toBe(slam - 1)
     expect(window.location.search).toContain('video=1')
+  })
+
+  // Aug 30: Benites goes on Lahners's third ball and steals third. The league's log has it before the first.
+  it('has a runner going on the pitch, and the steal after it', async () => {
+    await open('?tab=replay&at=t1.14')
+    expect(screen.getByText('Runner going')).toBeTruthy()
+    expect(document.querySelector('[data-going="2"]')).toBeTruthy()
+    expect(within(screen.getByRole('list', { name: 'Pitches' })).getAllByRole('listitem')).toHaveLength(3)
+    key('ArrowRight')
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
+    expect(screen.getAllByText('Denae Benites stole third').length).toBeGreaterThan(0)
+    expect(document.querySelector('[data-going]')).toBeNull()
   })
 
   it('plays through on its own and stops at the end', async () => {

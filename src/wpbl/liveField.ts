@@ -29,7 +29,7 @@ import type { WpblGamePlay } from './types'
  * (`PITCH_CODES`), so its pitch frames are built from the string. A row between pitches (a steal,
  * a substitution) is logged before the plate appearance's own row, and often says how far the
  * count had got ("Amira Hondras to 2b (1-2 KFB)."); that prefix places it among the pitches.
- * One without a prefix is placed before them, the only safe guess.
+ * One without a prefix is placed before them, the only safe guess, unless `between` has its pitch.
  *
  * NO PITCH LOCATION OR BATTED BALL HERE. They come from TrackMan, which is not in the play log and in
  * 2026 arrived days or weeks after most games; `withTracking` (derive/gameReplay.ts) lays them on.
@@ -50,6 +50,15 @@ export interface FieldPitchingLine {
   gs: number
 }
 
+/** What happened between one plate appearance's pitches, from RetroWPBL's pitch string:
+ *  `wpbl_play_details.between_pitches`, as scripts/resolve-wpbl-retro.mjs writes it. */
+export interface BetweenPitches {
+  /** In order. `after` counts the pitches thrown before it; `row` is the league's own row for it. */
+  events: { after: number; base?: Base; by?: 'p' | 'c'; row?: number; play?: true }[]
+  /** The pitches a runner was going on, from 1. */
+  going: number[]
+}
+
 export interface WpblFieldInput {
   game: {
     home_team_id: string
@@ -62,6 +71,8 @@ export interface WpblFieldInput {
   pitchingLines: FieldPitchingLine[]
   /** Every player, for the names to draw. `fetchWpblAllPlayers`, never the roster of the day. */
   players: { id: string; name: string }[]
+  /** By the plate appearance's `sequence`. Without it a row between pitches falls back on its own count. */
+  between?: ReadonlyMap<number, BetweenPitches>
 }
 
 type Side = 'away' | 'home'
@@ -235,8 +246,9 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
   let home = 0
   let balls = 0
   let strikes = 0
-  /** How many of the coming plate appearance's pitches are already drawn. */
+  /** How many of the coming plate appearance's pitches are already drawn, and of its `between` events. */
   let drawn = 0
+  let told = 0
 
   const halves: WpblGamePlay[][] = []
   for (const p of plays) {
@@ -256,6 +268,7 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
     balls = 0
     strikes = 0
     drawn = 0
+    told = 0
 
     const push = (row: WpblGamePlay, kind: FieldEventKind, extra: Partial<FieldFrame>) => {
       // A row between pitches belongs to the plate appearance it interrupted, which is the next
@@ -300,20 +313,42 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
         else if (kind === 'foul' && strikes < 2) strikes++
         // The call, never the row's narrative: the row is the whole plate appearance, so its words
         // on the first pitch are how the at-bat ends.
-        push(row, 'pitch', { description: PITCH_CALLS[seq[drawn]]?.label ?? seq[drawn], pitch: pitchOf(seq[drawn], kind), source: { row: row.sequence, pitch: drawn + 1, done: false } })
+        push(row, 'pitch', {
+          description: PITCH_CALLS[seq[drawn]]?.label ?? seq[drawn], pitch: pitchOf(seq[drawn], kind),
+          source: { row: row.sequence, pitch: drawn + 1, done: false }, ...goingOn(row, drawn + 1),
+        })
       }
+    }
+    const goingOn = (pa: WpblGamePlay, pitch: number) => (input.between?.get(pa.sequence)?.going.includes(pitch) ? { going: true as const } : {})
+
+    /** Everything between a plate appearance's pitches up to one of the league's rows, which it returns
+     *  the event of, or up to the last pitch. A throw the league has no row for is a frame of its own. */
+    const drawBetween = (pa: WpblGamePlay, upTo?: WpblGamePlay) => {
+      const events = input.between?.get(pa.sequence)?.events ?? []
+      const end = upTo ? events.findIndex((e, i) => i >= told && e.row === upTo.sequence) : events.length
+      for (; told < end; told++) {
+        const e = events[told]
+        if (e.row != null || e.play || !e.base) continue
+        drawPitches(pa, Math.min(e.after, (pa.pitch_sequence ?? '').length - 1))
+        push(pa, 'pickoff', { description: throwText(e), source: { row: pa.sequence, pitch: null, done: false }, ...thrownIn(e) })
+      }
+      if (!upTo || end < 0) return undefined
+      drawPitches(pa, Math.min(events[end].after, (pa.pitch_sequence ?? '').length - 1))
+      return events[told++]
     }
 
     rows.forEach((row, i) => {
       const next = rows.slice(i + 1).find(r => (r.narrative ?? '').trim())
       const text = clean(row.narrative ?? '')
       const pa = isPlateAppearance(row)
+      let event: BetweenPitches['events'][number] | undefined
 
       if (!pa) {
         // Between pitches: draw the coming plate appearance's pitches up to where this happened.
         const prefix = row.pitch_sequence || (row.narrative ?? '').match(COUNT_RE)?.[3]
         const coming = rows.slice(i + 1).find(isPlateAppearance)
-        if (prefix && coming && (coming.pitch_sequence ?? '').startsWith(prefix)) drawPitches(coming, prefix.length)
+        event = coming && drawBetween(coming, row)
+        if (!event && prefix && coming && (coming.pitch_sequence ?? '').startsWith(prefix)) drawPitches(coming, prefix.length)
 
         // Only a whole player's name before "to": "Denver Bryant out at third c to 3b" has the
         // same shape and is a runner thrown out.
@@ -343,6 +378,7 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
       } else {
         // The plate appearance's pitches, all but the last; the last carries the play.
         const seq = row.pitch_sequence ?? ''
+        drawBetween(row)
         drawPitches(row, seq.length - 1)
       }
 
@@ -447,13 +483,15 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
           moves,
           result: row.event_type ?? 'unknown',
           source: { row: row.sequence, pitch: letter ? seq.length : null, done: true },
+          ...goingOn(row, seq.length),
         })
         balls = 0
         strikes = 0
         drawn = 0
+        told = 0
       } else {
         const kind: FieldEventKind = PLACED_RE.test(text) ? 'runner_placed' : /pickoff|picked off/i.test(text) ? 'pickoff' : 'runner'
-        push(row, kind, { moves })
+        push(row, kind, { moves, ...(event ? thrownIn(event) : {}), ...(event?.base && !moves.length ? { description: throwText(event) } : {}) })
       }
     })
   })
@@ -467,6 +505,11 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
     final: input.game.status === 'final',
   }
 }
+
+type Between = BetweenPitches['events'][number]
+const thrownIn = (e: Between) => (e.base ? { thrown: { base: e.base, by: e.by === 'c' ? 'C' as const : 'P' as const } } : {})
+/** Both accounts' throws in the same words, since the league logs some of them and not others. */
+const throwText = (e: Between) => `Pickoff throw to ${['first', 'second', 'third'][e.base! - 1]}${e.by === 'c' ? ' by the catcher' : ''}`
 
 function pitchOf(letter: string, kind: PitchKind | undefined): FieldPitch {
   return {

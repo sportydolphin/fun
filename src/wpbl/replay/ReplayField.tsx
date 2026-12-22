@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import type { FieldPosition, RunnerMove } from '../../league/liveField'
+import type { BaseOrHome, FieldPosition, RunnerMove } from '../../league/liveField'
 import { useUnits } from '../../UnitsContext'
 import { distanceUnit, fmtDistance, fmtSpeed, speedUnit } from '../../lib/units'
 import { NameColumn, NameText } from '../../ui/NameText'
@@ -9,7 +9,7 @@ import { useDark } from '../../ui/useDark'
 import { wpblAccent } from '../constants'
 import type { ReplayFrame } from '../derive/gameReplay'
 import { fielderAt, outAt, throwsAt } from '../derive/fieldMotion'
-import { PITCH_MS, bagAt, leavesAt, motionMs, playClock, runnerAt, safeAt, type FieldPoint } from '../derive/replayPlayer'
+import { GOING, PITCH_MS, bagAt, goingFrom, leavesAt, motionMs, playClock, runnerAt, safeAt, type FieldPoint } from '../derive/replayPlayer'
 import { ballAt } from '../derive/ballPath'
 import type { SprayZone } from '../derive/spray'
 
@@ -81,26 +81,31 @@ interface Runner { id: string; at: FieldPoint; opacity: number }
 /** How long an out takes to leave the field, once it is made. */
 const GONE_MS = 300
 
-/** Who is on the bases, `ms` after the pitch arrived and `t` of the way through the play. */
-function runners(f: ReplayFrame, prev: ReplayFrame | null, t: number, ms: number): Runner[] {
+const NOBODY = { 1: null, 2: null, 3: null }
+const basesBefore = (f: ReplayFrame, prev: ReplayFrame | null) => (prev && prev.inning === f.inning && prev.half === f.half ? prev.bases : NOBODY)
+
+/** Who is on the bases, `ms` after the pitch arrived and `t` of the way through the play. `off` is the one
+ *  runner already on the way, and how far. */
+function runners(f: ReplayFrame, prev: ReplayFrame | null, t: number, ms: number, off: { runner: string; share: number } | null): Runner[] {
   const standing = (bases: ReplayFrame['bases'], moving: readonly RunnerMove[]): Runner[] => ([1, 2, 3] as const)
     .filter(b => bases[b] && !moving.some(m => m.runner === bases[b]))
-    .map(b => ({ id: bases[b]!, at: bagAt(b), opacity: 1 }))
+    .map(b => ({ id: bases[b]!, at: bases[b] === off?.runner ? runnerAt({ from: b, to: (b + 1) as BaseOrHome }, off.share) : bagAt(b), opacity: 1 }))
+  if (f.moves.length && t >= 1) off = null
   if (t >= 1 || f.moves.length === 0) return standing(f.bases, [])
-  const before = prev && prev.inning === f.inning && prev.half === f.half ? prev.bases : { 1: null, 2: null, 3: null }
-  return [...standing(before, f.moves), ...f.moves.map((m): Runner => {
+  return [...standing(basesBefore(f, prev), f.moves), ...f.moves.map((m): Runner => {
+    const lead = m.runner === off?.runner && !m.inferred ? off.share : 0
     // An out runs to the base it was made at and goes when the ball gets there. With no base known (a
     // catch, a strikeout) it goes from where it started.
     if (m.out) {
       const base = f.play?.outs[m.runner]?.at ?? m.outAt, end = outAt(m.runner, f)
       return {
-        id: m.runner, at: base == null ? bagAt(m.from) : runnerAt({ from: m.from, to: base === 0 ? null : base }, end > 0 ? ease(clamp(ms / end)) : 1),
+        id: m.runner, at: base == null && !lead ? bagAt(m.from) : runnerAt({ from: m.from, to: base || null }, end > 0 ? ease(clamp(ms / end)) : 1, lead),
         opacity: end > 0 ? 1 - clamp((ms - end) / GONE_MS) : 1 - t,
       }
     }
     if (m.inferred) return { id: m.runner, at: bagAt(t < 0.5 ? m.from : m.to ?? m.from), opacity: Math.abs(1 - 2 * t) }
     const from = leavesAt(m, f)
-    return { id: m.runner, at: runnerAt(m, ease(clamp((ms - from) / (safeAt(m, f) - from)))), opacity: 1 }
+    return { id: m.runner, at: runnerAt(m, ease(clamp((ms - from) / (safeAt(m, f) - from))), lead), opacity: 1 }
   })]
 }
 
@@ -155,7 +160,16 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   // The bend in the line: the first bounce once the ball is past it.
   const bounced = path?.bounce && now?.air === 1 ? path.bounce : null
 
-  const on = frame ? runners(frame, prev, playT, playMs) : []
+  // Off with the pitch, and still off when a steal is the next frame. On the pitch that ends the at-bat
+  // the play's own moves take it from there, or the runner goes back.
+  const going = frame && goingFrom(frame, basesBefore(frame, prev))
+  const left = !going && frame?.moves.length && prev?.going && !prev.source?.done ? goingFrom(prev, prev.bases) : null
+  const share = !going || !frame ? GOING
+    : GOING * ease(pitchT) * (frame.source?.done && !frame.moves.some(m => m.runner === going.runner) ? 1 - playT : 1)
+  const off = going ?? left
+  const on = frame ? runners(frame, prev, playT, playMs, off && { runner: off.runner, share }) : []
+  /** The way they were headed, up for as long as they are off. */
+  const headed = going && share > 0 && (playT < 1 || !frame?.source?.done) ? going.from : null
   const fielders = frame ? (Object.entries(frame.defense) as [FieldPosition, string][])
     .map(([pos, id]) => ({ pos, id, at: fielderAt(pos, frame, playMs) })) : []
   const throws = frame && pitchT >= 1 ? throwsAt(frame, playMs) : []
@@ -189,6 +203,10 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
             transform={`translate(${bagAt(b).x} ${-bagAt(b).y}) rotate(45)`} />
         ))}
         <path d="M-3 -3 H3 V0 L0 3 L-3 0 Z" fill={ink.line} stroke={ink.arc} strokeWidth={0.75} />
+        {headed && (
+          <line data-going={headed} x1={bagAt(headed).x} y1={-bagAt(headed).y} x2={bagAt((headed + 1) as BaseOrHome).x} y2={-bagAt((headed + 1) as BaseOrHome).y}
+            stroke={ink.thrown} strokeWidth={1.5} strokeDasharray="4 4" />
+        )}
         {fielders.map(({ pos, at: p }) => (
           <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={4.5} fill={wpblAccent(fielding, dark)} stroke={ink.line} strokeWidth={1} />
         ))}
