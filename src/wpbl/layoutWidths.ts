@@ -1,4 +1,5 @@
-// The widths of the WPBL surfaces that break out of the 720px page column, in one place.
+// The widths of the WPBL surfaces, in one place. All but the player page are the site's one frame
+// (PAGE_W in src/ui/layoutWidths.ts).
 //
 // Each was its own constant in its own file until the desktop side panel had to know them too:
 // WpblApp moves the page aside for the panel only as far as the widest thing on screen leaves room

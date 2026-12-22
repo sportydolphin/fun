@@ -103,8 +103,6 @@ export default function ReadingPage() {
   }, [rows])
 
   return (
-    // Wider than the section's reading column: the posts lay out as a grid of cards on a
-    // desktop, and at 56rem that grid is two narrow columns with the covers shrunk to stamps.
     <WpblPage title="Reading" standfirst={<>
       {SOURCES.map((src, i) => (
         <span key={src.key}>{i > 0 && ' · '}{src.authorName}, <em>{src.publicationName}</em></span>
