@@ -36,7 +36,7 @@ export function useBroadcast(frames: readonly ReplayFrame[], broadcast: Broadcas
   const [playing, setPlaying] = useState(false)
   const [speed, setRate] = useState(1)
   const [failed, setFailed] = useState(false)
-  const clocks = useMemo(() => (broadcast ? frameClocks(frames, broadcast.zero) : []), [frames, broadcast])
+  const clocks = useMemo(() => (broadcast ? frameClocks(frames, broadcast) : []), [frames, broadcast])
   const now = useRef({ clocks, frames })
   useEffect(() => { now.current = { clocks, frames } })
 

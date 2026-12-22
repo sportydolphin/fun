@@ -96,7 +96,9 @@ export default [
   // Raised to 12.1 kB on Dec 16, 2026 (v1.389.0), 0.33 kB over: the static bar now draws the
   // wordmark on phones, the rainbow stripe in both themes and pins it to the row as the real one
   // does, so a cold load does not change color or move as React takes over.
-  { name: 'index.html', path: 'dist/index.html', limit: '12.1 kB' },
+  // Raised to 12.2 kB on Dec 21, 2026 with nothing added to the page: main stood at 12.06 kB, and a
+  // change in /admin alone moved it 54 B through the file-name hashes.
+  { name: 'index.html', path: 'dist/index.html', limit: '12.2 kB' },
   { name: 'Entry chunk', path: 'dist/assets/index-*.js', limit: '119 kB' },
   // Raised from 1130 kB on Nov 13, when /admin's live notes console took it 379 B over: a lazy
   // chunk only the owner downloads, so no reader's load moved. Main had grown to the old limit since

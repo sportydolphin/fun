@@ -188,7 +188,7 @@ describe('the demo game, Aug 30', () => {
   })
 
   it('falls on the broadcast where it was watched to', () => {
-    const clocks = frameClocks(r.frames, BROADCASTS[g.id].zero)
+    const clocks = frameClocks(r.frames, BROADCASTS[g.id])
     expect(clocks).toHaveLength(r.frames.length)
     clocks.forEach((c, i) => {
       expect(c.settled).toBeGreaterThanOrEqual(c.start)
