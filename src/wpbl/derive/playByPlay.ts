@@ -248,6 +248,20 @@ export interface PlayContext {
   /** This play ended the game in the home team's last at-bat. The feed never says so, so the
    *  caller works it out from the score; see PlayByPlay's `walkOffSeq`. */
   walkOff?: boolean
+  /** RetroWPBL's account, where it agrees with the feed's (derive/playFielding.ts): the fielders who
+   *  put the batter out, in order, and how the ball left the bat. Without it nothing here changes. */
+  fielding?: { batterOut: readonly string[] | null; ball: 'G' | 'F' | 'L' | 'P' | null }
+}
+
+const BALL_WORDS = { G: 'ground ball', F: 'fly ball', L: 'line drive', P: 'popup' }
+const HIT_RE = /^(?:singled|doubled|tripled|homered|hit a (?:ground-rule double|grand slam))\b/
+
+/** "grounded out to ss" with 6-3 behind it is "grounded out ss to 1b", and a hit says what kind. */
+function withFielding(main: string, bunt: boolean, f: NonNullable<PlayContext['fielding']>): string {
+  const chain = f.batterOut
+  if (chain && chain.length > 1 && /^(?:grounded out|bunted out|sacrificed|lined out|popped out|flied out) to /.test(main)
+    && main.endsWith(` to ${chain[0]}`)) return main.replace(/ to \S+$/, ` ${chain.join(' to ')}`)
+  return f.ball && !bunt && HIT_RE.test(main) ? `${main} on a ${BALL_WORDS[f.ball]}` : main
 }
 
 const HIT_NOUN: Record<string, string> = { singled: 'single', doubled: 'double', tripled: 'triple' }
@@ -320,6 +334,7 @@ function batterSentence(raw: string, runnersScored: number, ctx: PlayContext): {
 
   const homer = /^homered\b/.test(main)
   if (homer && runnersScored >= 3) main = main.replace(/^homered\b/, 'hit a grand slam')
+  if (ctx.fielding) main = withFielding(main, bunt, ctx.fielding)
   let tail = ''
   if (ctx.walkOff) {
     const w = walkOffWords(main)

@@ -110,16 +110,17 @@ function clean(narrative: string): string {
 
 /** What the narrative says became of one runner: the last thing it says, since a clause can
  *  carry a runner twice ("advanced to second, advanced to third on a fielding error"). */
-function fateIn(text: string): { to: BaseOrHome } | { out: true } | null {
+function fateIn(text: string): { to: BaseOrHome } | { out: true; at: BaseOrHome | null } | null {
   // Never a bare "to third": "reached on a fielder's choice to third base" is where the ball
   // went, not the batter.
   const re = /\b(scored|homered|out|popped up|infield fly|into (?:a )?(?:double|triple) play|caught stealing|picked off|doubled off|(?:advanced to|stole|reached) (first|second|third|home))\b/gi
-  let last: { to: BaseOrHome } | { out: true } | null = null
+  let last: ReturnType<typeof fateIn> = null
+  const at = [...text.matchAll(/\bout at (first|second|third|home)\b/gi)].pop()
   for (const m of text.matchAll(re)) {
     const w = m[1].toLowerCase()
     if (w === 'scored' || w === 'homered') last = { to: 4 }
     else if (m[2]) last = { to: BASE_WORD[m[2].toLowerCase()] }
-    else last = { out: true }
+    else last = { out: true, at: at ? BASE_WORD[at[1].toLowerCase()] : null }
   }
   return last
 }
@@ -371,12 +372,11 @@ export function buildWpblTimeline(input: WpblFieldInput): FieldTimeline {
       for (const [from, runner] of onBefore) {
         const at = after ? ([1, 2, 3] as const).find(b => after[b] === runner) : undefined
         const fate = fateOf(runner)
-        const fateOut = fate != null && 'out' in fate
         const fateTo = fate != null && 'to' in fate ? fate.to : null
         if (at != null) {
           if (at !== from) moves.push({ runner, from, to: at, out: false, outAt: null, cause: null })
-        } else if (fateOut) {
-          moves.push({ runner, from, to: null, out: true, outAt: null, cause: null })
+        } else if (fate != null && 'out' in fate) {
+          moves.push({ runner, from, to: null, out: true, outAt: fate.at, cause: null })
         } else if (fateTo === 4) {
           moves.push({ runner, from, to: 4, out: false, outAt: null, cause: null })
         } else if (after == null && fateTo != null && from !== fateTo) {

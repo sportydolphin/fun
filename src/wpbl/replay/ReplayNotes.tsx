@@ -7,6 +7,7 @@ import { Chevron, TYPE_SCALE } from '../../ui/card'
 import { INSET_FOCUS_RING, TAPPABLE, pressable } from '../../ui/interaction'
 import { WPBL_TEAMS } from '../constants'
 import { notesAt, type GameReplay } from '../derive/gameReplay'
+import { parsePlay } from '../derive/playByPlay'
 import { wpblGamePath } from '../routes'
 import type { WpblGame, WpblRunValuePlay, WpblTeam } from '../types'
 
@@ -38,9 +39,10 @@ export function ReplayNotes({ replay, gameId, at, top, onTop, onOpen, games, tea
     const play = b.sequence == null ? undefined : playOf.get(`${b.game_id}|${b.sequence}`)
     // An earlier game's score is known by now. This game's is the ending.
     const score = g && g.id !== gameId ? `${abbr(g.away_team_id)} ${g.away_score}, ${abbr(g.home_team_id)} ${g.home_score}` : 'This game'
+    const said = play?.narrative ? parsePlay(play.narrative.replace(/\s*\(\d-\d[^)]*\)/, ''), play.batter_name ?? null) : null
     return {
       href: g ? `${wpblGamePath(g, teams, games)}${b.sequence == null ? '' : `#play-${b.sequence}`}` : undefined,
-      text: play?.narrative?.replace(/\s*\([^)]*\)/g, '').split(';')[0].replace(/\.$/, '') ?? score,
+      text: said ? [said.who, said.what].filter(Boolean).join(' ') : score,
     }
   }
 

@@ -4,7 +4,7 @@
   "source": "https://sportydolphin.fun, mirrored from stats.womensprobaseballleague.com",
   "note": "The public record of the 2026 WPBL season: every row keyed to a game played that year. Plain JSON arrays of rows, one file per table, keys sorted. NOT a database backup: it is what the anonymous client can read, which is what the website serves. See scripts/export-wpbl-archive.ts.",
   "exported_at": "2026-12-21T01:03:28.702Z",
-  "total_rows": 20278,
+  "total_rows": 23176,
   "tables": [
     {
       "table": "wpbl_games",
@@ -53,6 +53,12 @@
       "rows": 754,
       "sha256": "6484adade9dd15ee",
       "bytes": 314778
+    },
+    {
+      "table": "wpbl_play_details",
+      "rows": 2898,
+      "sha256": "71326cb708bcad0a",
+      "bytes": 2597349
     },
     {
       "table": "wpbl_player_team_changes",

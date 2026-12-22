@@ -228,7 +228,9 @@ flowchart LR
   classified, counted once in [`derive/battedBalls.ts`](src/wpbl/derive/battedBalls.ts) for the
   stored season rows (`batted` on the counts, version 7) and the lines path alike; the season job
   reads `wpbl_play_details` through the same join (`src/wpbl/playDetails.ts`), and the stamp view
-  covers its columns, never `resolved_at`, which every resolver run rewrites.
+  covers its columns, never `resolved_at`, which every resolver run rewrites. `fielding` (Dec 22, 2026:
+  the fielders on each out in order, and throwing errors) is the game replay's alone, read a game at a
+  time by `fetchWpblGameFielding`.
   **Every play-log count in one place** (Dec 4, 2026): [`derive/playCounts.ts`](src/wpbl/derive/playCounts.ts)
   lays the batted balls, the pitch mix ([`derive/pitchMix.ts`](src/wpbl/derive/pitchMix.ts): P/PA,
   Swing%, Whiff%, CSW%, off `readSequence`) and inherited runners (IR, IRS%) on a season for the job
@@ -582,7 +584,7 @@ flowchart TB
         t_fanphoto["wpbl_fan_photos + wpbl_photo_subjects<br/>+ wpbl_photo_figures + wpbl_photo_categories<br/>+ wpbl_photo_contributors<br/>(fan photos tagged by subject; approved-only; contributors owner-only)"]
         t_gdet["wpbl_game_details<br/>(RetroWPBL: first pitch, length, crew, weather)"]
         t_retro["wpbl_retro_records + wpbl_retro_players + wpbl_retro_events<br/>(RetroWPBL event files as written, their ids to ours,<br/>and Chadwick's cwevent fields; service-only, never rendered)"]
-        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes,<br/>the defense behind the pitcher)"]
+        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes,<br/>the defense behind the pitcher, who threw to whom)"]
         t_trackwatch["wpbl_tracking_watch<br/>(TrackMan watermark, one row)"]
         t_runenv["wpbl_run_environment<br/>(priced wOBA/FIP weights, one row)"]
         t_pseasons["wpbl_player_seasons<br/>(every player's season totals + WAR, per year and slice)<br/>+ wpbl_player_season_stamp (VIEW: inputs' fingerprint)"]

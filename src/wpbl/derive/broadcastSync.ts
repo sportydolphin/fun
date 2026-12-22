@@ -1,5 +1,5 @@
 import type { ReplayFrame } from './gameReplay'
-import { PITCH_MS, motionMs } from './replayPlayer'
+import { PITCH_MS, isFarThrow, motionMs, runSeconds } from './replayPlayer'
 
 /**
  * A replay run by the league's broadcast instead of a timer: TrackMan stamps every pitch, so one wall
@@ -39,6 +39,9 @@ export interface FrameClock { start: number; settled: number }
 const CALL_S = 1
 /** A ball in play or a runner: long enough that the score never beats the picture to it. */
 const PLAY_S = 6
+/** The field's own ms in a second of a play with a throw in from the outfield: on Aug 13, 2026 a runner
+ *  was tagged at home, right fielder to first to catcher, 9.7 seconds after the pitch was let go. */
+const FAR_MS_A_SECOND = 350
 /** A frame no pitch was thrown on (a substitution, a steal). */
 const UNTIMED_S = 2
 /** Video before a pitch when the reader jumps to it. */
@@ -46,7 +49,10 @@ const LEAD_S = 2.5
 
 const lasts = (f: ReplayFrame): number => {
   if (!f.pitch) return motionMs(f) / 1000
-  return motionMs(f) > PITCH_MS ? Math.max(PLAY_S, (f.ball?.hang ?? 0) + 3) : CALL_S
+  if (motionMs(f) <= PITCH_MS) return CALL_S
+  const hit = f.ball != null || f.hitTo != null || f.path != null
+  return Math.max(PLAY_S, (f.ball?.hang ?? 0) + 3, ...(hit ? f.moves.map(m => runSeconds(m, f)) : []),
+    hit && isFarThrow(f) ? motionMs(f) / FAR_MS_A_SECOND : 0)
 }
 
 /**

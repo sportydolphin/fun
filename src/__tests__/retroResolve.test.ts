@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   feedSequence, sequenceCounts, countBracket, possible, pitchEnding, retroOutcome, feedOutcome,
   feedEventType, runnersHome, theirPlateAppearances, ourPlateAppearances, pairHalf, resolvePA,
-  batterClause, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
+  batterClause, fieldingOf, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
 } from '../../scripts/resolve-wpbl-retro.mjs'
 import { parseCwevent } from '../../scripts/chadwick.mjs'
 import { cweventShortfall } from '../../scripts/sync-wpbl-retro.mjs'
@@ -260,6 +260,32 @@ describe('resolvePA', () => {
 
   it('holds the league’s pitcher where the owner chose it, with a reason in the script', () => {
     expect(LEAGUE_HOLDS.BSH202609110).toEqual({ events: [33, 34, 35], fields: ['pitcher_id', 'pitcher_name'] })
+  })
+})
+
+describe('fieldingOf', () => {
+  const none = { BAT_PLAY_TX: '', RUN1_PLAY_TX: '', RUN2_PLAY_TX: '', RUN3_PLAY_TX: '', ERR1_CD: 'N', ERR2_CD: 'N', ERR3_CD: 'N' }
+
+  it('splits a 6-4-3 into the runner\'s out and the batter\'s', () => {
+    expect(fieldingOf(ev({ ...none, EVENT_TX: '64(1)3/GDP/G', EVENT_CD: '2', FLD_CD: '6', BAT_DEST_ID: '0', BASE1_RUN_ID: 'r1', BAT_PLAY_TX: '43', RUN1_PLAY_TX: '64' })))
+      .toEqual({ by: 'ss', plays: [{ from: 0, by: ['2b', '1b'], out: true }, { from: 1, by: ['ss', '2b'], out: true }], wild: [] })
+  })
+
+  it('has nobody out on a throw that was dropped', () => {
+    expect(fieldingOf(ev({ ...none, EVENT_TX: '6E3/G', EVENT_CD: '2', FLD_CD: '6', BAT_PLAY_TX: '6E3' }))?.plays).toEqual([{ from: 0, by: ['ss', '1b'], out: false }])
+  })
+
+  it('reads where a throwing error was going only where the text and Chadwick name the same fielder', () => {
+    const wild = { ...none, EVENT_CD: '18', FLD_CD: '6', ERR1_CD: 'T', ERR1_FLD_CD: '6' }
+    expect(fieldingOf(ev({ ...wild, EVENT_TX: 'S8/G.B-2(E6/THH)' }))?.wild).toEqual([{ by: 'ss', base: 4 }])
+    expect(fieldingOf(ev({ ...wild, EVENT_TX: 'E5/TH1/G' }))?.wild).toEqual([{ by: 'ss', base: null }])
+    expect(fieldingOf(ev({ ...wild, EVENT_TX: 'E6/TH/G' }))?.wild).toEqual([{ by: 'ss', base: null }])
+  })
+
+  it('is nothing for a strikeout the catcher caught, and the throw when it got away', () => {
+    const k = { ...none, EVENT_CD: '3', FLD_CD: '0', BAT_DEST_ID: '0' }
+    expect(fieldingOf(ev({ ...k, EVENT_TX: 'K', BAT_PLAY_TX: '2' }))).toBeNull()
+    expect(fieldingOf(ev({ ...k, EVENT_TX: 'K.BX1(23)', BAT_PLAY_TX: '23' }))?.plays).toEqual([{ from: 0, by: ['c', '1b'], out: true }])
   })
 })
 
