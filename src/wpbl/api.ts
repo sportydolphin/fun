@@ -25,7 +25,7 @@ export {
 export {
   getCachedWpblTrackingBoard, getCachedWpblTrackedGameIds, fetchWpblPitcherLocations, fetchWpblTrackedSeasons, getCachedWpblTrackedSeasons, type WpblTrackedSeasonsRead,
   getCachedWpblPitcherLocations, fetchWpblTrackedGameCount, fetchWpblTrackingBoard,
-  fetchWpblTrackedGameIds, fetchWpblGameTracking, fetchWpblPitchPlaces, type WpblPitchLoc,
+  fetchWpblTrackedGameIds, fetchWpblGameTracking, fetchWpblGameBalls, fetchWpblPitchPlaces, type WpblPitchLoc,
   fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingPitchTypes, getCachedWpblTrackingPitchTypes,
   type WpblContactBall, fetchWpblCalledPitches, getCachedWpblCalledPitches, type WpblCalledPitch,
   fetchWpblExplorerPitches, getCachedWpblExplorerPitches, fetchWpblGamesPitches, getCachedWpblGamesPitches,

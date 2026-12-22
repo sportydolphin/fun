@@ -1,3 +1,4 @@
+import { shortDate } from '../lib/format'
 import { FIRST_KINDS } from './firsts'
 import { plateAppearanceLines, runnerResolver, type PlateAppearanceLine } from './inningLines'
 import { countsInStandings } from './season'
@@ -29,6 +30,8 @@ import type { League, LeagueGame, RunValuePlay } from './types'
  * THE POSTSEASON NEVER REACHES A SEASON LENS, a season record or a season leader (countsInStandings,
  * src/wpbl/CLAUDE.md). It has a lens of its own and counts toward "ever".
  */
+
+const dayOf = (iso: string) => `${shortDate(iso)}, ${iso.slice(0, 4)}`
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
@@ -73,9 +76,18 @@ export interface LiveNote {
   score: number
   /** A later note in the same group replaced it. */
   superseded: boolean
-  /** Among the few a reader sees. */
+  /** Among the few that sum the game up: chosen from all of it, so never shown while it is played. */
   public: boolean
+  /** When a reader watching could know it: `before` the row's plate appearance (a matchup), with the
+   *  `play`, once the `half` is over, or only at the `final`. Not always the row it links to: a hitting
+   *  streak is over when the game is, and links to the hitter's last out. */
+  shows: NoteMoment
+  /** In the running feed a live or replayed game shows: decided from this moment and the ones before
+   *  it, never from what came later (`pickFeed`). */
+  feed: boolean
 }
+
+export type NoteMoment = 'before' | 'play' | 'half' | 'final'
 
 /** A chain of throws the scorer wrote, read by the league's own adapter. */
 export interface ThrowChain {
@@ -112,12 +124,20 @@ export interface NotesOptions {
   publicBar?: number
   /** At most this many public notes a game. */
   publicCap?: number
+  /** A note at or above this score enters the running feed. */
+  feedBar?: number
+  /** How much the bar rises for each note its half-inning has already put in the feed. */
+  feedStep?: number
 }
 
 /** Set from the 2026 backtest (`npm run notes -- --season`): about two a game, none at all in a quiet
  *  one. At 60 it was nearly three a game; at 65, under two. */
 export const PUBLIC_BAR = 62
 export const PUBLIC_CAP = 4
+/** Set from the same backtest (`npm run notes -- --season --feed`): about 13 notes a game over 2026,
+ *  33 on the first day, when nearly everything was a first, and about ten a game by September. */
+export const FEED_BAR = 50
+export const FEED_STEP = 5
 
 // ── Facts ───────────────────────────────────────────────────────────────────────
 
@@ -164,6 +184,9 @@ const PLAYER_LENSES = new Set<NoteLens>(['player', 'player-season', 'against'])
 
 /** The noun a first's label names: "First home run" is "home run". */
 const nounOf = (label: string) => label.replace(/^First\s+/, '')
+
+/** Games on record before "nobody has won from here" is worth saying. */
+const LONG_ODDS = 8
 
 // ── Text ────────────────────────────────────────────────────────────────────────
 
@@ -256,6 +279,8 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
   const { league, leagueName: L } = src
   const bar = opts.publicBar ?? PUBLIC_BAR
   const cap = opts.publicCap ?? PUBLIC_CAP
+  const feedBar = opts.feedBar ?? FEED_BAR
+  const feedStep = opts.feedStep ?? FEED_STEP
   const order = [...src.games].sort((a, b) => {
     const x = src.when(a), y = src.when(b)
     return x < y ? -1 : x > y ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
@@ -299,14 +324,15 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
     const other = (team: string | null) => (team == null ? null : team === g.home_team_id ? g.away_team_id : g.home_team_id)
     let row: RunValuePlay = rows[0]
     const score = { away: 0, home: 0 }
+    let shows: NoteMoment = 'play'
 
-    const push = (n: Omit<LiveNote, 'game_id' | 'sequence' | 'inning' | 'half' | 'superseded' | 'public'>
-      & { sequence?: number | null }) => {
+    const push = (n: Omit<LiveNote, 'game_id' | 'sequence' | 'inning' | 'half' | 'superseded' | 'public' | 'shows' | 'feed'>
+      & { sequence?: number | null; shows?: NoteMoment }) => {
       const sequence = n.sequence === undefined ? row.sequence : n.sequence
       const r = sequence == null ? null : rows.find(x => x.sequence === sequence) ?? row
       notes.push({
         ...n, game_id: g.id, sequence, inning: r?.inning ?? null, half: r?.half ?? null,
-        score: Math.round(clamp(n.score, 0, 100)), superseded: false, public: false,
+        score: Math.round(clamp(n.score, 0, 100)), superseded: false, public: false, shows: n.shows ?? shows, feed: false,
       })
     }
     const gamesSoFar = () => gamesIn.reg + gamesIn.post
@@ -390,7 +416,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
           if (QUIET.has(f.kind) && PLAYER_LENSES.has(lens)) score -= 8
           push({
             key: `${sig}|${n}`, group: `${sig}|${n}`, category, kind: f.kind, lens, text: textOf(f, lens, n),
-            detail: s.last.length ? `Last: ${s.last[s.last.length - 1].date}` : null,
+            detail: s.last.length ? `Last: ${dayOf(s.last[s.last.length - 1].date)}` : null,
             players: [f.owner, f.pitcher, ...(f.crew ?? [])].filter((x): x is string => !!x),
             clubs: f.club ? [f.club] : [], nth: n, before: [...s.last], beforeTotal: s.n, score, sequence,
           })
@@ -437,7 +463,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
         push({
           key: `record|${stat}|${sc.id}|${subject}|${g.id}|${v}`, group: `record|${stat}|${subject}|${g.id}`,
           category: 'record', kind: `record:${stat}`, lens: seasonScope ? 'season' : post ? 'postseason' : 'league',
-          text, detail: best ? `Previous best: ${best.v}, ${best.who}, ${best.place.date}` : null,
+          text, detail: best ? `Previous best: ${best.v}, ${best.who}, ${dayOf(best.place.date)}` : null,
           players, clubs, nth: null, before: atLeast.slice(-10).map(h => h.place), beforeTotal: atLeast.length,
           score: 30 + (seasonScope ? RECORD_LENS.season : post ? RECORD_LENS.postseason : RECORD_LENS.league) + bonus
             + Math.min(10, 3 * (v - def.min)) + depthBonus(sc.depth),
@@ -535,10 +561,25 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
     let deficit = { away: 0, home: 0 }
     let half: { inning: number; half: 'top' | 'bottom'; team: string | null; r: number; h: number; hr: number; bb: number; last: number } | null = null
 
+    /** How every earlier team that trailed by at least this much after this inning finished. */
+    const fromBehind = (inning: number, by: number) => {
+      let w = 0, l = 0
+      const games: NotePlace[] = []
+      for (const [k, v] of comebacks) {
+        const [inn, def] = k.split('|').map(Number)
+        if (inn === inning && def >= by) { w += v.w; l += v.l; games.push(...v.games) }
+      }
+      return { w, l, games }
+    }
+
     const closeHalf = () => {
       if (!half) return
-      const h = half
+      shows = 'half'
+      endHalf(half)
+      shows = 'play'
       half = null
+    }
+    const endHalf = (h: NonNullable<typeof half>) => {
       if (h.team) {
         const who = `${club(h.team)}, ${h.half} of the ${ordinal(h.inning)}`
         for (const [stat, v] of [['i.r', h.r], ['i.h', h.h], ['i.hr', h.hr], ['i.bb', h.bb]] as const) {
@@ -569,12 +610,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
       const diff = score.home - score.away
       const d = Math.abs(diff)
       if (h.inning >= 3 && d >= 3) {
-        let w = 0, l = 0
-        const games: NotePlace[] = []
-        for (const [k, v] of comebacks) {
-          const [inn, def] = k.split('|').map(Number)
-          if (inn === h.inning && def >= d) { w += v.w; l += v.l; games.push(...v.games) }
-        }
+        const { w, l, games } = fromBehind(h.inning, d)
         if (w + l >= 3) {
           const trailing = diff > 0 ? g.away_team_id : g.home_team_id
           push({
@@ -582,7 +618,12 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
             kind: 'situation:behind', lens: 'league', text: `${club(trailing)}: down ${d} after ${h.inning} innings`,
             detail: `Teams down ${d} or more after ${h.inning} in ${L} history: ${w}–${l}`,
             players: [], clubs: [trailing], nth: null, before: games.slice(-10), beforeTotal: games.length,
-            score: 16 + 2 * d + (w === 0 ? 12 : 0) + Math.min(8, Math.floor((w + l) / 4)), sequence: h.last,
+            // Nobody has ever won from here, over enough games to mean it: what a broadcast says going to
+            // the next inning, and worth more the later it is. How far down adds nothing, since a deeper
+            // hole is a duller game.
+            score: w === 0 && l >= LONG_ODDS ? 40 + 2 * h.inning + Math.min(12, l)
+              : 16 + 2 * d + (w === 0 ? 12 : 0) + Math.min(8, Math.floor((w + l) / 4)),
+            sequence: h.last,
           })
         }
       }
@@ -642,7 +683,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
               key: `matchup|${b}|${k}|${g.id}`, group: `matchup|${b}|${k}|${g.id}`, category: 'matchup', kind: 'matchup',
               lens: 'pair', text: `${name(b)} vs. ${name(k)}: ${parts.join(', ')}`, detail: `${m.pa} PA before this game`,
               players: [b, k], clubs: batting ? [batting] : [], nth: null, before: [], beforeTotal: m.pa,
-              score: 10 + extreme + Math.min(6, m.pa - 4),
+              score: 10 + extreme + Math.min(6, m.pa - 4), shows: 'before',
             })
           }
         }
@@ -650,12 +691,19 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
         for (const def of FIRST_KINDS) {
           if (def.source !== 'pa' || !def.test(line)) continue
           const byPitcher = def.by === 'pitcher'
+          // The log calls a play a walk-off when nothing follows it, which is true of every go-ahead
+          // hit of a live home half until the next row lands. Only the final can say.
+          if (def.kind === 'walkoff') {
+            if (g.status !== 'final') continue
+            shows = 'final'
+          }
           count({
             kind: def.kind, noun: nounOf(def.label), against: byPitcher ? undefined : AGAINST[def.kind],
             common: COMMON.has(def.kind), owner: byPitcher ? k : b,
             club: byPitcher ? line.fielding_team : line.batting_team, pitcher: byPitcher ? null : k,
             pair: PAIR.has(def.kind),
           })
+          shows = 'play'
         }
         if ((line.hrrow ?? 0) === 2) count({ kind: 'b2bhr', noun: 'back-to-back home runs', common: false, owner: null, club: batting, pitcher: null })
         if ((line.hrrow ?? 0) >= 3) count({ kind: 'b3bhr', noun: 'three home runs in a row', common: false, owner: null, club: batting, pitcher: null })
@@ -807,6 +855,7 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
     if (g.status === 'final') {
       row = rows[rows.length - 1]
       closeHalf()
+      shows = 'final'
       const lastSeq = row.sequence
       const away = g.away_score ?? score.away
       const home = g.home_score ?? score.home
@@ -822,6 +871,23 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
         const down = winner === g.home_team_id ? deficit.home : deficit.away
         if (down > 0) record('g.comeback', g.id, `${club(winner)} came back from ${down} down`, down, [], [winner], lastSeq)
         const won = winner === g.home_team_id
+        // The other end of a situation: the winner got out of a hole few or none had.
+        const holes = inningEnds.map(e => ({ inning: e.inning, by: won ? e.away - e.home : e.home - e.away }))
+          .filter(x => x.inning >= 3 && x.by >= 3)
+          .map(x => ({ ...x, ...fromBehind(x.inning, x.by) }))
+          .filter(x => x.w + x.l >= LONG_ODDS && x.w <= 2)
+          .sort((a, b) => a.w - b.w || b.l - a.l)
+        if (holes.length) {
+          const x = holes[0]
+          push({
+            key: `situation|won|${winner}|${g.id}`, group: `situation|won|${winner}|${g.id}`, category: 'situation',
+            kind: 'situation:won', lens: 'league',
+            text: `${club(winner)}: ${ord(x.w + 1)} win from ${x.by} or more down after ${x.inning} innings in ${L} history`,
+            detail: `Teams down ${x.by} or more after ${x.inning} before: ${x.w}–${x.l}`,
+            players: [], clubs: [winner], nth: x.w + 1, before: x.games.slice(-10), beforeTotal: x.games.length,
+            score: 60 + Math.min(20, x.l) - 12 * x.w, sequence: lastSeq,
+          })
+        }
         count({ kind: post ? 'postwin' : 'win', noun: post ? 'postseason win' : 'win', common: false, owner: null, club: winner, pitcher: null, clubOnly: true }, lastSeq)
         for (const [team, result] of post ? [] : [[winner, 'win'], [loser, 'loss']] as const) {
           const n = (streakNow.get(`${result}|${team}`) ?? 0) + 1
@@ -894,7 +960,8 @@ export function liveNotes<G extends LeagueGame>(src: NotesSource<G>, opts: Notes
       }
     }
 
-    select(notes, bar, cap)
+    select(notes, bar, cap, g.status === 'final')
+    pickFeed(notes, feedBar, feedStep)
   }
   return out
 }
@@ -906,12 +973,26 @@ const FAMILY: Record<string, string> = {
   'cg-shutout': 'cg', shutout: 'cg', cg: 'cg',
   slam: 'hr', phhr: 'hr', leadoffhr: 'hr', hr: 'hr',
   bunthit: 'hit', phit: 'hit', ifh: 'hit', single: 'hit', hit: 'hit',
+  // A pickoff and its shape (1-3-6) are one play, whether or not the log can name everyone in the chain.
+  pk: 'pk', dp: 'dp', tp: 'tp', ofa: 'ofa', cs: 'cs', 'cs-c': 'cs',
 }
 const SPECIFIC = Object.keys(FAMILY)
 const specific = (kind: string) => { const i = SPECIFIC.indexOf(kind); return i < 0 ? SPECIFIC.length : i }
 
-/** Marks the notes a later one in their group replaced, then the few readers see. */
-function select(notes: LiveNote[], bar: number, cap: number) {
+// A family's notes name different owners (a shutout the team, a complete game its pitcher), so the
+// moment is the team's.
+const momentOf = (n: LiveNote): string => {
+  const kind = n.kind.split(':')[0]
+  return FAMILY[kind]
+    ? `${n.sequence}|${FAMILY[kind]}|${n.clubs[0] ?? n.players[0] ?? ''}`
+    : `${n.sequence}|${kind}|${n.players[0] ?? n.clubs[0] ?? ''}`
+}
+
+const byWeight = (a: LiveNote, b: LiveNote) =>
+  b.score - a.score || specific(a.kind) - specific(b.kind) || (a.sequence ?? -1) - (b.sequence ?? -1)
+
+/** Marks the notes a later one in their group replaced, then the few that sum the game up. */
+function select(notes: LiveNote[], bar: number, cap: number, final: boolean) {
   const latest = new Map<string, LiveNote>()
   for (const n of notes) {
     const prev = latest.get(n.group)
@@ -920,20 +1001,63 @@ function select(notes: LiveNote[], bar: number, cap: number) {
   }
   // One public note per thing a reader would call one moment: the widest lens of a play's fact.
   const shown = new Set<string>()
-  const ranked = notes.filter(n => !n.superseded && n.score >= bar)
-    .sort((a, b) => b.score - a.score || specific(a.kind) - specific(b.kind) || (a.sequence ?? -1) - (b.sequence ?? -1))
+  // The odds against a team are news until the game answers them.
+  const ranked = notes.filter(n => !n.superseded && n.score >= bar && !(final && n.kind === 'situation:behind')).sort(byWeight)
   let left = cap
   for (const n of ranked) {
     if (left <= 0) break
-    const kind = n.kind.split(':')[0]
-    // A family's notes name different owners (a shutout the team, a complete game its pitcher), so
-    // the moment is the team's.
-    const moment = FAMILY[kind]
-      ? `${n.sequence}|${FAMILY[kind]}|${n.clubs[0] ?? n.players[0] ?? ''}`
-      : `${n.sequence}|${kind}|${n.players[0] ?? n.clubs[0] ?? ''}`
+    const moment = momentOf(n)
     if (shown.has(moment)) continue
     shown.add(moment)
     n.public = true
     left--
+  }
+}
+
+/** Where a note stands in the order a reader could learn them. */
+export function noteOrder(a: Pick<LiveNote, 'shows' | 'sequence'>, b: Pick<LiveNote, 'shows' | 'sequence'>): number {
+  const place = (n: Pick<LiveNote, 'shows' | 'sequence'>): number =>
+    (n.shows === 'final' ? Infinity : (n.sequence ?? -1) * 3 + (n.shows === 'before' ? 0 : n.shows === 'play' ? 1 : 2))
+  const x = place(a), y = place(b)
+  return x === y ? 0 : x - y
+}
+
+/**
+ * Marks the running feed: the notes a live or replayed game shows as it goes.
+ *
+ * WHY NOT THE PUBLIC FEW. Those are the top four of the whole game, so choosing them needs its ending:
+ * on Aug 30, 2026 Kelsie Whitmore's record hitting streak in the 1st lost its place to a grand slam in
+ * the 7th, and a replay that left it out would know the slam was coming. Here each moment is judged on
+ * its own notes and what the feed already holds, so the feed of a half-played game is the start of the
+ * finished one's. The tests cut every game partway to
+ * prove it.
+ *
+ * THE BAR RISES WITHIN A HALF-INNING, by `step` for each note it has already shown. Every hit of a
+ * league's first day is a first, and one play can be five; the biggest moments clear any bar. The
+ * break after a half and the final each start again.
+ *
+ * A note that replaces one already shown takes its place, whatever it scores: the old one is no longer true.
+ */
+function pickFeed(notes: LiveNote[], bar: number, step: number) {
+  const inFeed = new Set<string>()
+  const shown = new Set<string>()
+  let half = '', taken = 0
+  const order = [...notes].sort(noteOrder)
+  for (let i = 0; i < order.length;) {
+    let j = i
+    while (j < order.length && noteOrder(order[i], order[j]) === 0) j++
+    const last = new Map(order.slice(i, j).map(n => [n.group, n]))
+    i = j
+    for (const n of [...last.values()].sort(byWeight)) {
+      const h = n.shows === 'final' ? 'final' : `${n.inning}${n.half}${n.shows === 'half' ? ' over' : ''}`
+      if (h !== half) { half = h; taken = 0 }
+      if (inFeed.has(n.group)) { n.feed = true; continue }
+      const moment = momentOf(n)
+      if (n.score < bar + step * taken || shown.has(moment)) continue
+      n.feed = true
+      inFeed.add(n.group)
+      shown.add(moment)
+      taken++
+    }
   }
 }

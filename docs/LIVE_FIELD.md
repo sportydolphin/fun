@@ -14,6 +14,7 @@ comes now are in [ROADMAP-WPBL.md](../ROADMAP-WPBL.md), "From the Nov 1, 2026 br
 | [`src/league/liveField.ts`](../src/league/liveField.ts) | The model (`FieldTimeline`, `FieldFrame`), `applyMoves`, `checkTimeline` (the invariants every adapter must pass), and `advance` for live polling |
 | [`src/mlb/liveField.ts`](../src/mlb/liveField.ts) | `buildMlbTimeline`: StatsAPI's `feed/live` as a timeline |
 | [`src/wpbl/liveField.ts`](../src/wpbl/liveField.ts) | `buildWpblTimeline`: one game's `wpbl_game_plays` (corrections applied), batting and pitching lines, and the player list |
+| [`src/wpbl/derive/gameReplay.ts`](../src/wpbl/derive/gameReplay.ts) | `buildGameReplay`: the WPBL timeline with TrackMan's pitches and batted balls, each player's line so far, win probability and the live notes, each on the frame it became known ([GAME_REPLAY_PLAN.md](GAME_REPLAY_PLAN.md)) |
 | [`scripts/record-mlb-feed.ts`](../scripts/record-mlb-feed.ts) | `npm run record-mlb-feed -- <gamePk>[:label] ... [--snapshots N]`: real games as trimmed, gzipped fixtures |
 | [`scripts/show-field.ts`](../scripts/show-field.ts) | `npm run field -- mlb <gamePk>` or `npm run field -- wpbl <game id prefix>`: a timeline as text, one frame a line, to read against the play-by-play |
 | [`src/mlb/__tests__/liveField.test.ts`](../src/mlb/__tests__/liveField.test.ts) | Every fixture through the invariants, against the feed's own after-the-play state; mid-game snapshots and polling against the final feed |

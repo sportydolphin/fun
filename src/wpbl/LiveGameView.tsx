@@ -353,7 +353,7 @@ function CountBand({ s, accent, dark }: { s: Situation; accent: string; dark: bo
 }
 
 /** Green, yellow, red, in the shade that survives the theme it is drawn on. */
-function pipTint(kind: 'ball' | 'strike' | 'out', dark: boolean): string {
+export function pipTint(kind: 'ball' | 'strike' | 'out', dark: boolean): string {
   if (kind === 'ball') return dark ? '#4ade80' : '#15803d'
   if (kind === 'strike') return dark ? '#fbbf24' : '#a16207'
   return dark ? '#f87171' : '#b91c1c'
@@ -370,7 +370,7 @@ function pipTint(kind: 'ball' | 'strike' | 'out', dark: boolean): string {
  * The label carries the reading for a screen reader, which gets no meaning at all out of a row
  * of filled and empty circles, and it is spelled as a phrase rather than as "1 balls".
  */
-function Pips({ label, filled, of, unit, tint }: {
+export function Pips({ label, filled, of, unit, tint }: {
   label: string; filled: number; of: number; unit: string; tint: string
 }) {
   return (

@@ -19,6 +19,7 @@ import { TYPE_SCALE } from '../../ui/card'
 import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, fmtDistance, speedUnit, distanceUnit } from '../../lib/units'
 import { ballInPlay, type LinkedPitch } from '../derive/pitchLinks'
+import { PITCH_CALLS } from '../pitchCalls'
 import { PitchZone } from './PitchZone'
 import { InfoDot } from '../../ui/InfoDot'
 import { rate3 } from '../../lib/format'
@@ -39,20 +40,7 @@ const writePbpExpandAll = (on: boolean) => {
 // per pitch. The letters are cryptic on their own (and the feed's own `type`/`description`
 // are unreliable: it tags 'K' as "Unknown pitch code" and 'P' as "Pitchout"), so we decode
 // them ourselves: color each pip and spell the full sequence out in a hover tooltip.
-//
-// THREE INKS PER CALL, each held to 4.5:1 where it is drawn. One mid-tone for everything measured
-// 1.0 to 2.1:1 in the tooltip (MUI's gray behind red, blue and purple text) and 3.0 to 3.9:1 as a
-// pip on the page in one theme or the other. `light` is the pip on a light card, `dark` the pip on
-// a dark one and every use inside the tooltip, which is a dark surface in both themes (PITCH_TIP).
-const PITCH_CODES: Record<string, { label: string; light: string; dark: string }> = {
-  B: { label: 'Ball',            light: '#166534', dark: '#4ade80' }, // green
-  K: { label: 'Called strike',   light: '#b91c1c', dark: '#f87171' }, // red
-  S: { label: 'Swinging strike', light: '#b91c1c', dark: '#f87171' }, // red
-  T: { label: 'Foul tip',        light: '#b91c1c', dark: '#f87171' }, // red: a strike, like S
-  F: { label: 'Foul',            light: '#92400e', dark: '#fbbf24' }, // amber
-  H: { label: 'Hit by pitch',    light: '#7e22ce', dark: '#d8b4fe' }, // purple
-  P: { label: 'In play',         light: '#1d4ed8', dark: '#93c5fd' }, // blue
-}
+// The words and the three inks per call are in ../pitchCalls.ts.
 
 /** The pitch tooltip's surface: InfoDot's solid dark, in both themes, rather than MUI's translucent
  *  gray, which no single set of call colors can clear 4.5:1 on and which lets the page show through
@@ -73,7 +61,7 @@ function PitchSequence({ seq, calledThirdStrike, tracked, heightIn }: {
 }) {
   const byIndex = new Map((tracked ?? []).map(t => [t.index, t]))
   const pitches = [...seq].map((code, i) => ({
-    code, i, ...(PITCH_CODES[code] ?? { label: code, light: 'inherit', dark: 'inherit' }), tracked: byIndex.get(i + 1),
+    code, i, ...(PITCH_CALLS[code] ?? { label: code, light: 'inherit', dark: 'inherit' }), tracked: byIndex.get(i + 1),
   }))
   // The pitch the glyph is about says what it is, so the tooltip explains the mirroring rather
   // than leaving it as a typographic in-joke: every other K in the list reads "Called strike".

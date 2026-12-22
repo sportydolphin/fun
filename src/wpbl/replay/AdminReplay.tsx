@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Box, TextField, Typography } from '@mui/material'
+import { useReducedMotion } from '../../AccessibilityContext'
+import { shortDate } from '../../lib/format'
+import { TYPE_SCALE } from '../../ui/card'
+import { useDark } from '../../ui/useDark'
+import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
+import {
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGameBalls, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
+  fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
+} from '../api'
+import { WPBL_TEAMS, wpblAccent } from '../constants'
+import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame } from '../derive/gameReplay'
+import { wpblLiveNotes } from '../derive/liveNotes'
+import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
+import { fmtWinPct, gameWinProb, winProbModel, type WinProbPoint } from '../derive/winProbability'
+import { buildWpblTimeline } from '../liveField'
+import type { WpblBattingLine, WpblGame, WpblGamePitch, WpblGamePlay, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from '../types'
+import { WIN_PROB_INFO } from '../winProbInfo'
+import { scrubReadout } from '../WinProbView'
+import { ReplayAtBat } from './ReplayAtBat'
+import { ReplayControls } from './ReplayControls'
+import { ReplayField } from './ReplayField'
+import { ReplayNotes } from './ReplayNotes'
+import { ReplayScore } from './ReplayScore'
+import { usePlayer } from './usePlayer'
+
+// /admin → Replay: a final played back a pitch at a time, with the live notes arriving on their plays
+// (docs/GAME_REPLAY_PLAN.md).
+//
+// OWNER ONLY, AND NOT YET LINKED FROM ANYWHERE, until the owner says otherwise.
+//
+// NOTHING ON SCREEN KNOWS THE ENDING. Everything drawn comes off the frames up to the one on screen,
+// never off the game's row, and while a play is still moving the score, the notes and the odds stay a
+// frame behind it, so the grand slam lands before the scoreboard says so. The picker names the teams
+// and the date and no score.
+//
+// EVERY SEASON IS READ, ON PURPOSE, as the Notes tab does: a note's history is everything before it.
+// Nothing here sums a line (seasonOnScreen.test.tsx lists the file as exempt for that reason).
+
+/** Aug 30, 2026, San Francisco's comeback: the game the tab opens on. */
+const DEMO_GAME = '42a5249c-0307-46e4-8783-214a67988e14'
+
+interface History {
+  games: WpblGame[]
+  plays: WpblRunValuePlay[]
+  lines: { game_id: string; player_id: string; team_id: string | null; position?: string | null }[]
+  players: WpblPlayer[]
+  teams: WpblTeam[]
+}
+interface GameRows {
+  id: string
+  plays: WpblGamePlay[]
+  batting: WpblBattingLine[]
+  pitching: WpblPitchingLine[]
+  tracking: WpblGamePitch[]
+  balls: ReplayBall[]
+}
+interface Built { replay: GameReplay; points: WinProbPoint[] }
+
+const NO_FRAMES: ReplayFrame[] = []
+const query = (key: string) => new URLSearchParams(window.location.search).get(key)
+
+const CARD = { border: '1px solid', borderColor: 'outline', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' } as const
+
+export default function AdminReplay() {
+  const [history, setHistory] = useState<History | null>(null)
+  const [rows, setRows] = useState<GameRows | null>(null)
+  const [gameId, setGameId] = useState(() => query('game') ?? DEMO_GAME)
+  // The address's moment belongs to the address's game: another game starts from its first pitch.
+  const [moment, setMoment] = useState(() => query('at'))
+
+  useEffect(() => {
+    let gone = false
+    void Promise.all([fetchWpblSchedule(), fetchWpblPlayLog(null), fetchWpblAllLines(), fetchWpblAllPlayers(), fetchWpblTeams()])
+      .then(([games, plays, lines, players, teams]) => {
+        if (!gone) setHistory({ games, plays, lines: [...lines.batting, ...lines.pitching], players, teams })
+      })
+    return () => { gone = true }
+  }, [])
+  useEffect(() => {
+    let gone = false
+    void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId)])
+      .then(([plays, lines, tracking, balls]) => {
+        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls })
+      })
+    return () => { gone = true }
+  }, [gameId])
+
+  const finals = useMemo(() => (history?.games ?? []).filter(g => g.status === 'final')
+    .sort((a, b) => b.game_date.localeCompare(a.game_date) || a.id.localeCompare(b.id)), [history])
+  const game = finals.find(g => g.id === gameId) ?? null
+  const allNotes = useMemo(() => (history ? wpblLiveNotes(history) : null), [history])
+  const built = useMemo((): Built | null => {
+    if (!history || !allNotes || !game || rows?.id !== game.id) return null
+    const plays = rows.plays as unknown as WpblRunValuePlay[]
+    const heights = new Map(history.players.map(p => [p.id, p.height_in ?? null]))
+    const winProb = gameWinProb(winProbModel(history.plays, history.games), plays, game)
+    return {
+      points: winProb.points,
+      replay: buildGameReplay({
+        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, notes: allNotes.get(game.id) ?? [],
+        heightOf: id => heights.get(id) ?? null,
+        timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching }),
+      }),
+    }
+  }, [history, allNotes, game, rows])
+
+  return (
+    <Box>
+      <TextField select size="small" label="Game" value={game ? gameId : ''} disabled={!history} sx={{ mb: 1.5, minWidth: '15rem' }}
+        onChange={e => { setMoment(null); setGameId(e.target.value) }}
+        slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
+        {!game && <option value="" />}
+        {finals.map(g => (
+          <option key={g.id} value={g.id}>
+            {shortDate(g.game_date)}, {g.game_date.slice(0, 4)} · {WPBL_TEAMS[g.away_team_id]?.abbr ?? g.away_team_id} at {WPBL_TEAMS[g.home_team_id]?.abbr ?? g.home_team_id}
+            {g.counts_in_standings === false || g.game_type === 'postSeason' ? ' · Postseason' : ''}
+          </option>
+        ))}
+      </TextField>
+      {(history && !game) || built?.replay.frames.length === 0
+        ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No data</Typography>
+        // Keyed on the game once it is built, so a new game is a new player at its own first frame.
+        : <Screen key={built ? gameId : 'loading'} game={game} built={built} history={history} moment={moment} />}
+    </Box>
+  )
+}
+
+/** One game's replay. With nothing built yet it is the same screen with nobody on it. */
+function Screen({ game, built, history, moment }: { game: WpblGame | null; built: Built | null; history: History | null; moment: string | null }) {
+  const dark = useDark()
+  const still = useReducedMotion()
+  const [top, setTop] = useState(true)
+  const replay = built?.replay ?? null
+  const frames = replay?.frames ?? NO_FRAMES
+  const stops = useMemo(() => (replay ? topNoteStops(replay) : []), [replay])
+  // What the reader is watching arrive is what is worth waiting for: every note with All notes on.
+  const waits = useMemo(() => new Set(top ? stops : (replay?.notes ?? []).filter(n => n.until == null || n.until > n.from).map(n => n.from)), [replay, stops, top])
+  const player = usePlayer(frames, waits, frameAtMoment(frames, moment), still)
+  const { frame: at, settled, thrown, speed, pause } = player
+  useAddress(game?.id ?? null, frames, at)
+
+  const frame = frames[at] ?? null
+  // While a play is still moving, everything it changes is a frame behind it.
+  const shownAt = settled ? at : Math.max(0, at - 1)
+  const shown = settled || at > 0 ? frames[shownAt] ?? null : null
+  // The last row finished. Not "the rows before this one": a steal in mid at-bat is an earlier row than
+  // the pitches thrown before it.
+  const upTo = useMemo(() => {
+    for (let i = shown ? shownAt : -1; i >= 0; i--) if (frames[i].source?.done) return frames[i].source!.row
+    return -1
+  }, [frames, shown, shownAt])
+  const points = useMemo(() => (built?.points ?? []).filter(p => p.play.sequence <= upTo), [built, upTo])
+
+  const heights = useMemo(() => new Map((history?.players ?? []).map(p => [p.id, p.height_in ?? null])), [history])
+  const teams = useMemo(() => new Map((history?.teams ?? []).map(t => [t.id, t])), [history])
+  const teamOf = (id: string | undefined): WpblTeam => (id ? teams.get(id) : undefined) ?? { ...(WPBL_TEAMS[id ?? ''] ?? { id: '', city: '', name: '', abbr: '' }) } as WpblTeam
+  const away = teamOf(game?.away_team_id), home = teamOf(game?.home_team_id)
+  const batting = frame?.half === 'bottom' ? home.id : away.id
+  const fielding = frame?.half === 'bottom' ? away.id : home.id
+
+  const before = frame && !settled ? linesBefore(frames, at) : null
+  const pitches = frame ? pitchesSoFar(frames, at).filter(p => settled || thrown || p.index !== at) : []
+  const players = replay?.players ?? {}
+  const over = settled && frames.length > 0 && at === frames.length - 1
+  const homeWin = shown?.homeWin ?? null
+  const leader = homeWin == null ? null : homeWin >= 0.5 ? home : away
+  const onOpen = useCallback(() => pause(), [pause])
+
+  return (
+    <>
+      <Box sx={{ ...CARD, px: 1.5, py: 0.75, mb: 1.5 }}>
+        <ReplayScore frames={shown ? frames : NO_FRAMES} at={shownAt} away={away} home={home} over={over} />
+      </Box>
+      <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
+        {/* Two columns on a desktop; on a phone their boxes dissolve so the notes can come before the odds. */}
+        <Box sx={{ display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ ...CARD, order: 1 }}>
+            <ReplayField frame={frame} prev={frames[at - 1] ?? null} settled={settled} speed={speed} players={players} batting={batting} fielding={fielding} />
+            <Event frame={shown} live={!player.playing} />
+          </Box>
+          <Box sx={{ order: 4, bgcolor: 'background.paper', borderRadius: 2 }}>
+            {game && points.length >= 2
+              ? (
+                <WinProbChart
+                  points={points.map(p => ({ before: p.before, after: p.after, inning: p.play.inning }))}
+                  away={{ abbr: away.abbr, fill: wpblAccent(away.id, dark) }}
+                  home={{ abbr: home.abbr, fill: wpblAccent(home.id, dark) }}
+                  info={WIN_PROB_INFO} accent="var(--wpbl-accent-fg)"
+                  now={leader && homeWin != null ? { text: `${leader.abbr} ${fmtWinPct(Math.max(homeWin, 1 - homeWin))}`, color: 'var(--wpbl-accent-fg)' } : null}
+                  readout={i => scrubReadout(points[Math.min(i ?? points.length - 1, points.length - 1)], game, teams)}
+                />
+              )
+              : <WinProbFrame away={away.abbr} home={home.abbr} info={WIN_PROB_INFO} />}
+          </Box>
+        </Box>
+        <Box sx={{ display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 }}>
+          <Box sx={{ ...CARD, order: 2 }}>
+            <ReplayAtBat frame={frame} shown={shown} pitches={pitches} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null}
+              batting={before ? before.batting : frame?.batting ?? null} pitching={before ? before.pitching : frame?.pitching ?? null}
+              battingTeam={batting} fieldingTeam={fielding} />
+          </Box>
+          <Box sx={{ ...CARD, order: 3, minHeight: '12rem' }}>
+            <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
+              games={history?.games ?? []} teams={history?.teams ?? []} plays={history?.plays ?? []} />
+          </Box>
+        </Box>
+      </Box>
+      <Box sx={{ height: 12 }} />
+      <ReplayControls player={player} frames={frames} stops={stops} />
+    </>
+  )
+}
+
+/** What just happened, in the scorer's words: the play, then the runners. Room for both is always held.
+ *  Without "unearned", which the scorer rules on after the inning. */
+function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
+  const [play, ...rest] = (frame?.description ?? '').replace(/, unearned\b/g, '').split(/;\s*/)
+  return (
+    <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '5.7rem', md: '4.4rem' } }}>
+      <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
+      {rest.length > 0 && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{rest.join(' · ')}</Typography>}
+    </Box>
+  )
+}
+
+/** Keeps the game and the moment in the address, so it can be sent. Written once things hold still for
+ *  a moment: Safari refuses more than 100 rewrites in 30 seconds, which a drag along the bar passes. */
+function useAddress(gameId: string | null, frames: readonly ReplayFrame[], at: number) {
+  useEffect(() => {
+    if (!gameId || frames.length === 0) return
+    const t = setTimeout(() => {
+      const url = new URL(window.location.href)
+      url.searchParams.set('game', gameId)
+      url.searchParams.set('at', momentOf(frames, at))
+      window.history.replaceState(window.history.state, '', url)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [gameId, frames, at])
+}
