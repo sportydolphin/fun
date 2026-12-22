@@ -35,8 +35,9 @@ export interface ParsedPlay {
 }
 
 // "(1-0 BKB)" or "(0-0)": the pitch letters are rendered as decoded pips beside the play,
-// so only the count itself is kept.
-const COUNT_RE = /\s*\((\d)-(\d)(?:\s+[BKSFHP]+)?\)/
+// so only the count itself is kept. Any capital, as every other reader of the bracket takes: a list of
+// letters missed RetroWPBL's T (a foul tip), and the bracket stayed in the sentence.
+const COUNT_RE = /\s*\((\d)-(\d)(?:\s+[A-Z]+)?\)/
 
 const POS = '1b|2b|3b|ss|lf|cf|rf|p|c|dh'
 
@@ -249,7 +250,8 @@ export interface PlayContext {
    *  caller works it out from the score; see PlayByPlay's `walkOffSeq`. */
   walkOff?: boolean
   /** RetroWPBL's account, where it agrees with the feed's (derive/playFielding.ts): the fielders who
-   *  put the batter out, in order, and how the ball left the bat. Without it nothing here changes. */
+   *  put the batter out, in order, and how the ball left the bat. Without it nothing here changes: the
+   *  Game Center's play-by-play of a final and the replay pass it, every other caller does not. */
   fielding?: { batterOut: readonly string[] | null; ball: 'G' | 'F' | 'L' | 'P' | null }
 }
 

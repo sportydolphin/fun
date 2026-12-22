@@ -10,7 +10,7 @@ import { TapTip, TeamBadge, BaseDiamond, pressable, hoverOnly, FOCUS_RING, chrom
 import { parsePlay, runsOnPlay, endsInCalledThirdStrike, stateAfter, pitchingChanges } from '../derive/playByPlay'
 import { ENTRY_HASH, playHashSequence } from '../entryUrl'
 import { isPitchingChangeNarrative } from '../derive/playByPlay'
-import type { PitchingChange } from '../derive/playByPlay'
+import type { PitchingChange, PlayContext } from '../derive/playByPlay'
 import { typePx } from '../../ui/scale'
 import type { WpblTeam, WpblGame, WpblPlayer, WpblGamePlay, WpblVideo } from '../types'
 import { EmptyBody } from './shared'
@@ -156,7 +156,7 @@ function BallInPlayLine({ ball, xba }: { ball: LinkedPitch; xba?: number }) {
 export const XBA_DEFINITION = 'Expected batting average (xBA): the share of balls this league hit at that exit speed and '
   + 'launch angle that fell for hits, from every tracked ball, both kinds of game, this one left out.'
 
-export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked, xba }: {
+export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, openingHash = ENTRY_HASH, tracked, xba, fielding }: {
   plays: WpblGamePlay[]; teams: Map<string, WpblTeam>; game: WpblGame
   /** Each tracked ball's stored xBA, by play `sequence` (wpbl_tracked_balls). Absent where the job has
    *  not priced the game, or its rows are not current: the line then reads as it did before. */
@@ -164,6 +164,9 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
   /** TrackMan's pitches by play `sequence` (pitchesByPlay). Empty or absent for an untracked game,
    *  which then reads exactly as it did before tracking existed. */
   tracked?: Map<number, LinkedPitch[]>
+  /** RetroWPBL's fielders and ball type by play `sequence` (sentencesByPlay), where they agree with the
+   *  league. Absent, the sentences are the league's own. */
+  fielding?: ReadonlyMap<number, NonNullable<PlayContext['fielding']>>
   /** This game's two rosters, by player id, so the batter each play opens with can be opened.
    *  Resolved on `batter_id` rather than by matching the printed name: the feed fills that
    *  column on all but a couple of percent of plays, and a name match would have to survive
@@ -593,7 +596,7 @@ export function PlayByPlay({ plays, teams, game, names, swing, onOpenPlayer, ope
                   // Hidden, not absent: `shown` keeps every play of the half so the neighbor
                   // reads below still land on the right row. See the note on that memo.
                   if (g.hidden?.has(i)) return null
-                  const parsed = parsePlay(p.narrative, p.batter_name, undefined, { walkOff: p.sequence === walkOffSeq })
+                  const parsed = parsePlay(p.narrative, p.batter_name, undefined, { walkOff: p.sequence === walkOffSeq, fielding: fielding?.get(p.sequence) })
                   // THE PITCHING CHANGE WE WORKED OUT OURSELVES, drawn where the league wrote one and REPLACING
                   // its sentence rather than sitting beside it. Two lines disagreeing about one change is worse
                   // than either alone, and they would disagree: the league often announces a change as a bare

@@ -143,9 +143,14 @@ replay needs on `wpbl_play_details`, which anyone can read. Built, in the first 
 - **The ball** takes RetroWPBL's type (2,094) and its hit location (173) before the launch angle and the
   verbs. A landing the radar followed still wins.
 - **The words** are the public play-by-play's engine, `parsePlay`, with RetroWPBL's fielders and ball
-  type as an optional input: "grounded out, shortstop to first", "singled to left on a line drive". 1,232
+  type as an optional input: "grounded out, shortstop to first", "singled to left on a line drive". 1,154
   plays read richer. Without the input nothing changes, which a digest of every 2026 play holds. The
   replay never says "unearned", and "walk-off" only on the last play.
+- **The public play-by-play says the same** (Dec 22, 2026), on finals only: `sentencesByPlay` hands Game
+  Center the reading the replay uses, and `gameReplay.test.ts` holds the two to the same words on all 40
+  finals. The win probability readout and the live game's last play keep the league's plain words, and so
+  do the 32 plays where the accounts differ. The same change took the count out of 38 sentences with a foul
+  tip ("singled to center, 2 RBI (1-2 TFFB)").
 
 **Checked against the broadcast on Dec 22, 2026**: a 6-4-3, a runner thrown out at home on a single, a
 sacrifice fly, two doubles, and three throwing errors (from third, right field and shortstop). A caught

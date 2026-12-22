@@ -1,4 +1,5 @@
-import type { Base, BaseOrHome, FieldPosition, RunnerMove } from '../../league/liveField'
+import type { Base, BaseOrHome, FieldPosition, FieldTimeline, RunnerMove } from '../../league/liveField'
+import type { PlayContext } from './playByPlay'
 import { sprayZone, type SprayZone } from './spray'
 
 /**
@@ -167,6 +168,32 @@ export function playFielding(
   // A runner the log lost that no fielder is credited with (interference) still went somewhere.
   for (const m of gone) if (!built.outs.some(o => o.from === m.from)) built.outs.push({ from: m.from, at: m.outAt, step: null })
   return { by, ...built, batterOut: batter && batter.by.length > 1 && !doublePlay ? batter.by : null, conflict: null }
+}
+
+/** What the sentence may take from the reading (`parsePlay`'s `fielding`): nothing without RetroWPBL's row
+ *  for the play, or where the accounts part, so those keep the league's words. */
+export const sentenceFielding = (f: PlayFielding, record: PlayRecord | null | undefined): PlayContext['fielding'] =>
+  (record && !f.conflict ? { batterOut: f.batterOut, ball: record.type } : undefined)
+
+/**
+ * `sentenceFielding` for a whole game, by play `sequence`, for the public play-by-play.
+ *
+ * FROM THE TIMELINE'S MOVES, never an empty list: a play with a runner put out and no moves reads as the
+ * two accounts disagreeing, and the sentence would lose what they agree on.
+ */
+export function sentencesByPlay(
+  timeline: Pick<FieldTimeline, 'frames'>, plays: readonly { sequence: number; narrative?: string | null }[], records: readonly PlayRecord[],
+): Map<number, NonNullable<PlayContext['fielding']>> {
+  const rowOf = new Map(plays.map(p => [p.sequence, p]))
+  const recordOf = new Map(records.map(r => [r.play_sequence, r]))
+  const out = new Map<number, NonNullable<PlayContext['fielding']>>()
+  for (const f of timeline.frames) {
+    if (!f.source?.done) continue
+    const row = rowOf.get(f.source.row), record = recordOf.get(f.source.row)
+    const said = row && record && sentenceFielding(playFielding(row, f.moves, record), record)
+    if (said) out.set(f.source.row, said)
+  }
+  return out
 }
 
 function namesFielder(head: string, by: FielderCode): boolean {

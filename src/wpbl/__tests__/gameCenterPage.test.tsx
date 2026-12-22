@@ -78,6 +78,7 @@ vi.mock('../api', async (importOriginal) => {
     fetchWpblGameLive: () => Promise.resolve(null),
     fetchWpblGameTracking: () => Promise.resolve([]),
     fetchWpblGameDetails: () => Promise.resolve(null),
+    fetchWpblGameFielding: () => Promise.resolve([]),
     fetchWpblGameRevisions: () => Promise.resolve([]),
     fetchWpblGameRecapPlays: () => Promise.resolve([]),
     fetchWpblVideos: () => Promise.resolve([]),
