@@ -217,7 +217,7 @@ function RateBoard({ title, explain, qualifier, rows, valueOf, subOf, league, ac
   onOpenPlayer: (p: WpblPlayer) => void
 }) {
   return (
-    <SectionCard bare title={title}
+    <SectionCard title={title}
       titleAdornment={<InfoDot text={[explain, `League average: ${league}.`, qualifier]} />}>
       {rows.length === 0
         ? <EmptyState title="No data" />

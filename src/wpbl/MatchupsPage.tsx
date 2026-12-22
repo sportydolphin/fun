@@ -16,6 +16,8 @@
 // Each row is a real <a href> to the pair's comparison, which leads with the duel and links to both
 // players, so a crawler reaches the pairs (which are out of the sitemap) from here; a plain click
 // opens it over this page (see navigateFromStandalone).
+import { FilterSelect } from '../ui/FilterChip'
+import { PillGroup } from '../ui/PillGroup'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton } from '@mui/material'
 import {
@@ -29,7 +31,7 @@ import {
 import { scopedGames, type SeasonScope } from './season'
 import { fmtRate } from './stats'
 import { wpblComparePath, isWpblMatchupsPage } from './routes'
-import { SegNav, TeamBadge, TYPE_SCALE, hoverOnly, FOCUS_RING, TextGhost } from './ui'
+import { TeamBadge, TYPE_SCALE, hoverOnly, FOCUS_RING, TextGhost } from './ui'
 import { NameText } from '../ui/NameText'
 import { WPBL_TEAMS } from './constants'
 import { ShowMoreButton, SECTION_CAPTION_SX, useRankInk } from './cardParts'
@@ -253,7 +255,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
   // Regular / Playoffs / Both, beside the count it changes rather than in the toolbar: in the
   // toolbar it was a third full-width row on a phone, and the first matchup started 360px down.
   const scopeNav = (hasPostseason || skeleton) && (
-    <SegNav
+    <PillGroup
       options={[
         { value: 'regular', label: 'Regular' },
         { value: 'postseason', label: 'Playoffs' },
@@ -261,43 +263,26 @@ export default function WpblMatchupsPage({ onNavigate }: {
       ]}
       value={effScope}
       onChange={pick(v => setScope(v as SeasonScope))}
-      mb={0}
-      size="sm"
     />
   )
 
   return (
     <WpblPage
       title="Batter vs pitcher"
-      // Narrower than the standalone default: at 900px the two name columns took the slack and
-      // left a gap the width of a name between the pitcher and PA. 48rem still holds the board and
-      // team controls on one row and the longest name in full.
-      maxWidth="48rem"
     >
-      <>
-        {/* ONE TOOLBAR, NOT FLOATING PILLS. On a phone, a column of full-width controls (`fill`),
-            which also puts the board choice under the thumb; from `sm` up, one row with the board
-            on the title's left edge and the teams on the table's right edge. */}
-        <Box sx={{
-          display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, flexWrap: 'wrap',
-          alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between',
-          gap: 1, mb: 1.5,
-        }}>
-          <SegNav
-            options={VIEWS.map(v => ({ value: v.value, label: v.label }))}
-            value={view}
-            onChange={pick(v => setView(v as MatchupBoardView))}
-            mb={0}
-            fill
-          />
-          <SegNav
-            options={[{ value: 'all', label: 'All teams' }, ...clubs.map(t => ({ value: t.abbr.toLowerCase(), label: t.abbr }))]}
-            value={club}
-            onChange={pick(setClub)}
-            mb={0}
-            size="sm"
-            fill
-          />
+      {/* The table at the width its columns were drawn for (at 900px the two name columns took the
+          slack and left a gap the width of a name between the pitcher and PA), and its definitions
+          beside it once there is room, under it otherwise. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 45rem)', columnGap: 4,
+        '@media (min-width:1200px)': { gridTemplateColumns: 'minmax(0, 45rem) minmax(0, 1fr)' } }}>
+      <Box sx={{ minWidth: 0 }}>
+        {/* One toolbar: the board, the team, then the search in whatever room is left, which on a
+            phone is a line of its own. */}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1.5 }}>
+          <PillGroup options={VIEWS.map(v => ({ value: v.value, label: v.label }))} value={view}
+            onChange={pick(v => setView(v as MatchupBoardView))} />
+          <FilterSelect ariaLabel="Team" value={club} active={club !== 'all'} onChange={pick(setClub)}
+            options={[{ value: 'all', label: 'All teams' }, ...clubs.map(t => ({ value: t.abbr.toLowerCase(), label: t.name }))]} />
           {/* A NAME, NOT A TEAM, is what most readers arrive with: "how has Saiki done against
               Sato". The team filter was the only way in, which left a 300-row board to scroll.
               Last in the row, so it takes the room the two controls leave and wraps to a line of
@@ -315,7 +300,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
             placeholder="Search players"
             aria-label="Search players"
             sx={{
-              flex: { sm: '1 1 10rem' }, minWidth: 0, font: 'inherit', fontSize: TYPE_SCALE.meta,
+              flex: '1 1 10rem', minWidth: 0, font: 'inherit', fontSize: TYPE_SCALE.meta,
               color: 'text.primary', bgcolor: 'background.paper',
               border: '1px solid', borderColor: 'outline', borderRadius: 999,
               px: 1.5, py: 0.6, outline: 'none',
@@ -484,11 +469,13 @@ export default function WpblMatchupsPage({ onNavigate }: {
           </ShowMoreButton>
         )}
 
+      </Box>
         {/* HOW THE BOARDS WORK, as four short lines rather than one paragraph. As a single block
             it was eleven lines of gray on a phone, and the one rule a reader comes looking for
             (what counts as an edge) sat in the middle of it. */}
         <Box component="dl" sx={{
-          mt: 3, mb: 0, pt: 2, borderTop: '1px solid', borderColor: 'divider',
+          mt: 3, mb: 0, pt: 2, borderTop: '1px solid', borderColor: 'divider', alignContent: 'start',
+          '@media (min-width:1200px)': { mt: 0, pt: 0, borderTop: 0 },
           display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'max-content 1fr' }, columnGap: 2, rowGap: { xs: 0.25, sm: 0.75 },
           fontSize: TYPE_SCALE.meta, lineHeight: 1.55, color: 'text.secondary',
           '& dt': { fontWeight: 700, color: 'text.primary', mt: { xs: 1, sm: 0 } },
@@ -509,7 +496,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
           <dt>Logos</dt>
           <dd>The team each player was on for these at-bats.</dd>
         </Box>
-      </>
+      </Box>
     </WpblPage>
   )
 }

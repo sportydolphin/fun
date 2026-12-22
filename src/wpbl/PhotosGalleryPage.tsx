@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PageTabs } from '../ui/PageTabs'
 import { Box, Typography, Popover } from '@mui/material'
 import WpblPage from './WpblPage'
-import { ChipRow, FilterChip, filterChipSx } from '../ui/FilterChip'
+import { filterChipSx } from '../ui/FilterChip'
 import { pressable, hoverOnly, FOCUS_RING } from '../ui/interaction'
 import { NameText } from '../ui/NameText'
 import { chromePx } from '../ui/scale'
@@ -181,17 +182,11 @@ export default function PhotosGalleryPage({ path }: { path: string }) {
           {/* Category first (Fan signs, the archive), then who is in them within it. "This season"
               is every photo from 2026, which is what the gallery opens on. */}
           {(categoryChips.length > 0 || archive.length > 0) && (
-            <ChipRow mb={1}>
-              <FilterChip active={category === '*'} onClick={() => pickCategory('*')}>{`This season (${total})`}</FilterChip>
-              {categoryChips.map(c => (
-                <FilterChip key={c.key}
-                  active={category === c.key} onClick={() => pickCategory(c.key)}>{`${c.label} (${c.count})`}</FilterChip>
-              ))}
-              {archive.length > 0 && (
-                <FilterChip active={showingArchive}
-                  onClick={() => pickCategory(ARCHIVE)}>{`From the archive (${archive.length})`}</FilterChip>
-              )}
-            </ChipRow>
+            <PageTabs sub value={category} onChange={pickCategory} options={[
+              { value: '*', label: `This season (${total})` },
+              ...categoryChips.map(c => ({ value: c.key, label: `${c.label} (${c.count})` })),
+              ...(archive.length > 0 ? [{ value: ARCHIVE, label: `From the archive (${archive.length})` }] : []),
+            ]} />
           )}
           {/* Filter by subject: ONE chip that opens the list. It was a chip per person, which by
               October was forty chips wrapping to five lines above the photos on a desktop and a
@@ -217,15 +212,11 @@ export default function PhotosGalleryPage({ path }: { path: string }) {
  */
 
 function GallerySkeleton() {
-  const chip = (label: string, active = false) => (
-    <FilterChip key={label} active={active} onClick={() => {}}><TextGhost>{label}</TextGhost></FilterChip>
-  )
   return (
     <Box aria-hidden>
       <FanPhotoActions sx={{ mb: 1.5 }} />
-      <ChipRow mb={1}>
-        {['This season (000)', 'Fan Sign (0)', 'Fans (0)', 'From the archive (00)'].map((l, i) => chip(l, i === 0))}
-      </ChipRow>
+      <PageTabs sub value="0" onChange={() => {}} options={['This season (000)', 'Fan Sign (0)', 'Fans (0)', 'From the archive (00)']
+        .map((label, i) => ({ value: String(i), label }))} />
       <Box sx={{ mb: 2 }}>
         <Box sx={{ ...filterChipSx(false), gap: 0.4, display: 'inline-flex' }}>
           <TextGhost>Who's in it: Everyone (000)</TextGhost>

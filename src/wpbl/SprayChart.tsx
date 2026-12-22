@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PillGroup } from '../ui/PillGroup'
 import { Box, Typography, useTheme } from '@mui/material'
 import { sprayProfile, pullProfile, OUTFIELD_ZONES } from './derive/spray'
 import type { SprayZone, ZoneTally } from './derive/spray'
@@ -118,38 +119,12 @@ const BASES: ReadonlyArray<[number, number]> = [
 ]
 
 type Mode = 'all' | 'hits' | 'outs'
-const MODES: ReadonlyArray<[Mode, string]> = [['all', 'All'], ['hits', 'Hits'], ['outs', 'Outs']]
+const MODES: { value: Mode; label: string }[] = [{ value: 'all', label: 'All' }, { value: 'hits', label: 'Hits' }, { value: 'outs', label: 'Outs' }]
 
 // Two views of where a batter hits the ball: the scorer's zones, every ball in play, and the radar's
 // points, the balls it tracked. The zones stay first, since they cover every game and every ball.
 type Source = 'zones' | 'radar'
-const SOURCES: ReadonlyArray<[Source, string]> = [['zones', 'Zones'], ['radar', 'Radar']]
-
-/** One row of pills, the chart's own small switch. */
-function Pills<T extends string>({ options, value, onChange }: {
-  options: ReadonlyArray<[T, string]>; value: T; onChange: (v: T) => void
-}) {
-  return (
-    <Box sx={{ display: 'flex', gap: 0.5 }}>
-      {options.map(([m, text]) => (
-        <Box key={m} onClick={() => onChange(m)} role="button" tabIndex={0} aria-pressed={value === m}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChange(m) } }}
-          sx={{
-            px: 1.1, py: 0.35, borderRadius: 999, cursor: 'pointer',
-            border: '1px solid', borderColor: value === m ? 'transparent' : 'outline',
-            bgcolor: value === m ? 'text.primary' : 'transparent',
-            // 22px suits a cursor, not a thumb: taller on a touch screen only, as SegNav does.
-            '@media (pointer: coarse)': { py: 0.75 },
-          }}>
-          <Typography sx={{
-            fontSize: TYPE_SCALE.caption, fontWeight: 800,
-            color: value === m ? 'background.paper' : 'text.secondary',
-          }}>{text}</Typography>
-        </Box>
-      ))}
-    </Box>
-  )
-}
+const SOURCES: { value: Source; label: string }[] = [{ value: 'zones', label: 'Zones' }, { value: 'radar', label: 'Radar' }]
 
 const valueOf = (t: ZoneTally | undefined, mode: Mode): number =>
   !t ? 0 : mode === 'hits' ? t.hits : mode === 'outs' ? t.outs : t.total
@@ -206,7 +181,7 @@ export default function SprayChart({ plays, bats, maxWidth = 520, radar }: {
   // The switch between the scorer's zones and the radar's points: one row of pills, the view first
   // and the zones' filter after it, so both charts open on the same line.
   const sourcePills = hasRadar && (
-    <Pills<Source> options={SOURCES} value={source} onChange={setSource} />
+    <PillGroup dense options={SOURCES} value={source} onChange={v => setSource(v as Source)} />
   )
   if (hasRadar && (source === 'radar' || profile.placed === 0)) {
     return (
@@ -279,7 +254,7 @@ export default function SprayChart({ plays, bats, maxWidth = 520, radar }: {
     <Box>
       <Box sx={{ display: 'flex', gap: 1.5, mb: 1, flexWrap: 'wrap' }}>
         {sourcePills}
-        <Pills<Mode> options={MODES} value={mode} onChange={setMode} />
+        <PillGroup dense options={MODES} value={mode} onChange={v => setMode(v as Mode)} />
       </Box>
 
       {/* THE PICTURE, AND BESIDE IT ON A DESKTOP WHAT THE PICTURE CANNOT SAY: pull / center /

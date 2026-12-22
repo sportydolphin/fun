@@ -40,6 +40,17 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   and fails the `layout` check under 3:1; exempt are row rules, anything disabled or deliberately
   faded (an eliminated team at 50%), and anything sitting on a photo.
 
+- **One page frame, one card, one control per job** (Dec 22, 2026). Pages started at seven left edges,
+  cards came in three fills and two corners, and a chosen button in four styles, each fine alone.
+  **Frame:** above a phone every page is `PAGE_W` wide (`pageFrameSx`, `StandalonePage`), so the title
+  holds still from page to page. A page with little to show caps its content with `measure`
+  (`TEXT_COLUMN` for prose), never the frame; the player page alone is narrower
+  (`PLAYER_PAGE_W`). Spend the width on a second column (`FRAME_PAIR_SX`), never on longer rows.
+  **Card:** `SectionCard`, or `CARD_SX` on a box that cannot be one. A box inside a card keeps
+  `INNER_BORDER` and `borderRadius: 2`. **Controls:** underline tabs (`PageTabs`) pick a page or a
+  shelf; `PillGroup` a side, or a setting of two or three; `FilterSelect` any other choice of one;
+  `FilterChip` on or off; `SheetTrigger` opens the filters. `SegNav` is navigation only. The table
+  and the words (Hitting, Playoffs, Overall first) are in docs/CONTROLS_PLAN.md.
 - **A striped table runs its stripes to the frame around it.** A stripe that stops a card's padding
   short of the border reads as a floating bar (the Umpires tables, Dec 8, 2026). Stripe rows with
   `rowStripe(i)` from [`src/ui/tableRows.ts`](ui/tableRows.ts) and give the table's box (its

@@ -7,13 +7,12 @@ import {
   getCachedWpblTeams, getCachedWpblSchedule, getCachedWpblSiteGames,
 } from './api'
 import { applyLeagueStartTimes } from './startTimes'
-import { chromePx } from './ui'
 import { panelShiftSx, useSidePanelOpen } from '../ui/ModalShell'
 import { pickArrive } from '../ui/pickMorph'
 import { PaneWithFooter } from '../ui/paneFooter'
 import { fetchWpblAwardResults } from './awardVotes'
-import { HOME_WIDE_W, STATS_FULL_BLEED_W, GAME_PAGE_W, PLAYER_PAGE_W } from './layoutWidths'
-import { PHONE_COLUMN_W } from '../ui/layoutWidths'
+import { GAME_PAGE_W, PLAYER_PAGE_W } from './layoutWidths'
+import { PAGE_W, PHONE_COLUMN_W, breakoutSx } from '../ui/layoutWidths'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblSiteGame } from './types'
 import { track, EVENTS } from '../lib/analytics'
 import { NAVIGATED_EVENT } from '../nav'
@@ -251,8 +250,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   // The page moves aside for the side panel (see panelShiftSx), by the width of the widest thing on
   // the current surface: the column itself, or one of the surfaces that break out of it.
   const panelOpen = useSidePanelOpen()
-  const contentW = showGamePage || (landingAsPage && landingPage === 'game') ? GAME_PAGE_W
-    : showPlayerPage || landingAsPage ? PLAYER_PAGE_W : view === 'home' ? HOME_WIDE_W : view === 'stats' ? STATS_FULL_BLEED_W : view === 'schedule' ? HOME_WIDE_W : chromePx(720)
+  const contentW = showPlayerPage || (landingAsPage && landingPage === 'player') ? PLAYER_PAGE_W : PAGE_W
   // The page takes the window's scroll, so it opens at its top and hands the tab back its place.
   // Layout effect, so neither the page nor the returning tab paints a frame at the wrong depth.
   // Keyed on the game as well: one page can lead to another (a player's log beside it), and the
@@ -1001,19 +999,17 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
         rendering an <h1> and the modal supplies it. See PageHeading.tsx. */}
     <WpblHeadingOwnerProvider owned={!detailPlayer && !detailGame}>
     {/* Cap + center on wide screens (site convention); full width on mobile. */}
-    {/* THE COLUMN TRACKS THE SCALE, it is not a fixed screen width. What a text column is
-        designed against is its own type, so pinning it at a screen width while the desktop
-        scale moves makes every row wider than the words in it: team names on the left of a
-        Teams card with their record marooned at the far right, a schedule row with a gulf
-        between the matchup and the time. Home and the stats table break out of this column on
-        purpose and DO spend extra width, on another chip and more columns; a list has nothing
-        to spend it on. `chromePx` keeps the ratio the design was drawn at whatever the scale
-        becomes. */}
+    {/* ONE FRAME FOR EVERY TAB (PAGE_W), so the title holds still from tab to tab. It was a 720px
+        column that Home, Scores and Stats broke out of, which left Standings and Teams starting 180px
+        to the right of them (Dec 22, 2026). A list stretched across the frame puts a name at one end
+        and its number at the other, so a tab spends the width on a second column, never on longer
+        rows: Standings sets its table beside the chart, Teams its two tables side by side. */}
     {/* A little room under the toolbar on a phone, where the first block (the scoreboard) would
         otherwise sit ~4px from it. A -1.5 tuck lived here for the pill row the phone used to pin
         up there, which the bottom bar replaced. */}
     <Box sx={{
-      maxWidth: { xs: PHONE_COLUMN_W, md: chromePx(720) }, mx: 'auto', mt: { xs: 0.5, sm: 0 },
+      maxWidth: { xs: PHONE_COLUMN_W, md: 'none' }, width: { md: PAGE_W },
+      mx: { xs: 'auto', md: breakoutSx(PAGE_W).marginLeft }, mt: { xs: 0.5, sm: 0 },
       ...panelShiftSx(panelOpen, contentW),
     }}>
       {/* No tab row here: on a phone the tabs are the bottom bar, and above that the shell's

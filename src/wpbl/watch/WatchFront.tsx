@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Box, Typography } from '@mui/material'
-import { CARD_BORDER, CARD_FILL, FOCUS_RING, INSET_FOCUS_RING, NewTag, TeamBadge, TextGhost, TYPE_SCALE, chromePx, hoverOnly } from '../ui'
+import { CARD_SX, FOCUS_RING, INSET_FOCUS_RING, NewTag, TeamBadge, TextGhost, TYPE_SCALE, chromePx, hoverOnly } from '../ui'
 import { VideoCreditLine, VideoThumb, PLAYABLE_HOVER, videoDateLabel } from '../Highlights'
 import { formatDuration, formatViews, videoCredit, videoKindName, watchShelves } from '../videoChannels'
 import { seriesContexts } from '../derive/series'
@@ -187,8 +187,8 @@ function BestGameTile({ best, teamById, roundLabel, queue, isNew }: {
   best?: BestGame; teamById?: Map<string, WpblTeam>; roundLabel?: string | null; queue?: string[]; isNew?: boolean
 }) {
   const outer = {
-    flexShrink: 0, width: chromePx(280), minWidth: 0, scrollSnapAlign: 'start', borderRadius: 2,
-    border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL, overflow: 'hidden', ...PLAYABLE_HOVER,
+    flexShrink: 0, width: chromePx(280), minWidth: 0, scrollSnapAlign: 'start',
+    ...CARD_SX, overflow: 'hidden', ...PLAYABLE_HOVER,
   } as const
   const lines = { px: 1, pt: 0.75, pb: 0.75 } as const
   const factsSx = { mt: 0.25, minHeight: '1.1rem', fontSize: TYPE_SCALE.micro, fontWeight: 700, color: 'text.secondary' } as const

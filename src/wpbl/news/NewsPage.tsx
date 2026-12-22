@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, Button, Skeleton, TextField, Typography } from '@mui/material'
 import WpblPage from '../WpblPage'
+import { NEWS_MEASURE } from './ui'
 import { FilterSelect } from '../../ui/FilterChip'
 import { ActiveFilterChip } from '../../ui/filterChipBase'
 import { NameText } from '../../ui/NameText'
@@ -66,7 +67,7 @@ export default function NewsPage() {
   const story = q.get('story')
   if (!access.read) {
     return (
-      <WpblPage title={NEWS_NAME}>
+      <WpblPage measure={NEWS_MEASURE} title={NEWS_NAME}>
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>Not available.</Typography>
       </WpblPage>
     )
@@ -141,7 +142,7 @@ function FeedView({ filter, canWrite, owner }: { filter: FeedFilter; canWrite: b
   if (filter.team && !teams.some(t => t.id === filter.team)) teamOptions.push({ value: filter.team, label: filter.team })
 
   return (
-    <WpblPage title={NEWS_NAME} aside={canWrite ? <WriterActions /> : undefined}>
+    <WpblPage measure={NEWS_MEASURE} title={NEWS_NAME} aside={canWrite ? <WriterActions /> : undefined}>
       <PreviewBanner />
       {/* One line on every width: two menus and, from a player's link, the player to clear. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'nowrap', minWidth: 0, mb: 1 }}>

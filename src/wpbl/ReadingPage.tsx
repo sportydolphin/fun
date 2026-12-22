@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import WpblPage from './WpblPage'
-import { ChipRow, FilterChip } from '../ui/FilterChip'
+import { ChipRow, FilterSelect } from '../ui/FilterChip'
 import { AuthorByline, ReadingCard, ReadingLead, GHOST_ARTICLE } from './Reading'
 import { TextGhost } from './ui'
-import { WPBL_TEAMS } from './constants'
 import { fetchWpblArticles, fetchWpblTeams, getCachedWpblArticles, getCachedWpblTeams } from './api'
 import { SOURCES, sourceOf } from './derive/articles'
 import type { WpblArticle, WpblTeam } from './types'
@@ -106,7 +105,7 @@ export default function ReadingPage() {
   return (
     // Wider than the section's reading column: the posts lay out as a grid of cards on a
     // desktop, and at 56rem that grid is two narrow columns with the covers shrunk to stamps.
-    <WpblPage title="Reading" maxWidth="72rem" standfirst={<>
+    <WpblPage title="Reading" standfirst={<>
       {SOURCES.map((src, i) => (
         <span key={src.key}>{i > 0 && ' · '}{src.authorName}, <em>{src.publicationName}</em></span>
       ))}
@@ -123,22 +122,18 @@ export default function ReadingPage() {
             <Box sx={bylinesSx(writers.length)}>
               {writers.map(w => <AuthorByline key={w.src.key} source={w.src} from="page" compact />)}
             </Box>
-            {writers.length > 1 && (
-              <ChipRow mb={1}>
-                <FilterChip active={writer === 'all'} onClick={() => pickWriter('all')}>{`All writers (${articles.length})`}</FilterChip>
-                {writers.map(w => (
-                  <FilterChip key={w.src.key}
-                    active={writer === w.src.key} onClick={() => pickWriter(w.src.key)}>{`${w.src.authorName} (${w.count})`}</FilterChip>
-                ))}
-              </ChipRow>
-            )}
-            {clubChips.length > 1 && (
+            {(writers.length > 1 || clubChips.length > 1) && (
               <ChipRow mb={1.75}>
-                <FilterChip active={activeClub === 'all'} onClick={() => pickClub('all')}>{`All teams (${byWriter.length})`}</FilterChip>
-                {clubChips.map(c => (
-                  <FilterChip key={c.team.id}
-                    active={activeClub === c.team.id} onClick={() => pickClub(c.team.id)}>{`${c.team.name} (${c.count})`}</FilterChip>
-                ))}
+                {writers.length > 1 && (
+                  <FilterSelect ariaLabel="Writer" value={writer} active={writer !== 'all'} onChange={pickWriter} fitChoice
+                    options={[{ value: 'all', label: `All writers (${articles.length})` },
+                      ...writers.map(w => ({ value: w.src.key, label: `${w.src.authorName} (${w.count})` }))]} />
+                )}
+                {clubChips.length > 1 && (
+                  <FilterSelect ariaLabel="Team" value={activeClub} active={activeClub !== 'all'} onChange={pickClub} fitChoice
+                    options={[{ value: 'all', label: `All teams (${byWriter.length})` },
+                      ...clubChips.map(c => ({ value: c.team.id, label: `${c.team.name} (${c.count})` }))]} />
+                )}
               </ChipRow>
             )}
             {lead && <ReadingLead article={lead} teamById={teamById} from="page" {...fresh(lead)} />}
@@ -177,20 +172,14 @@ const GRID_SX = {
  * footer half a screen down and threw it 7,000 to 14,000px when the list landed.
  */
 function ReadingSkeleton() {
-  const count = <TextGhost>(00)</TextGhost>
   return (
     <>
       <Box sx={bylinesSx(SOURCES.length)}>
         {SOURCES.map(src => <AuthorByline key={src.key} source={src} from="page" compact />)}
       </Box>
       <Box aria-hidden>
-        <ChipRow mb={1}>
-          <FilterChip active onClick={() => {}}>All writers {count}</FilterChip>
-          {SOURCES.map(src => <FilterChip key={src.key} active={false} onClick={() => {}}>{src.authorName} {count}</FilterChip>)}
-        </ChipRow>
         <ChipRow mb={1.75}>
-          <FilterChip active onClick={() => {}}>All teams {count}</FilterChip>
-          {Object.values(WPBL_TEAMS).map(t => <FilterChip key={t.id} active={false} onClick={() => {}}>{t.name} {count}</FilterChip>)}
+          {['All writers', 'All teams'].map(l => <FilterSelect key={l} ariaLabel={l} value="all" active={false} disabled fitChoice onChange={() => {}} options={[{ value: 'all', label: `${l} (00)` }]} />)}
         </ChipRow>
       </Box>
       {/* The lead's own lengths: it is one post, and the typical one is longer than a card's. */}

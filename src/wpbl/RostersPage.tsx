@@ -9,6 +9,7 @@
 // already in memory (Home's card reads them) or this browser's last read. A first visit after the
 // window closed has neither, and draws CLOSED_SHAPE: the collapsed lists no longer hold the height,
 // and the page grew by 2,000px without it.
+import { CARD_SX } from '../ui/card'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery, useTheme, type Theme } from '@mui/material'
 import { SectionCard, TYPE_SCALE, TeamBadge, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from './ui'
@@ -352,7 +353,7 @@ function Summary({ boards, teamById, isDark }: { boards: ClubBoard[]; teamById: 
             sx={{
               all: 'unset', boxSizing: 'border-box', cursor: 'pointer', minWidth: 0,
               display: 'flex', flexDirection: 'column', gap: 0.75, p: 1,
-              border: '1px solid', borderColor: 'outline', borderRadius: 2, bgcolor: 'background.paper',
+              ...CARD_SX,
               ...TAPPABLE, ...FOCUS_RING,
             }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>

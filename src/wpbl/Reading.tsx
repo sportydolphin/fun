@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { Box, Typography } from '@mui/material'
-import { TeamBadge, CARD_BORDER, CARD_FILL, chromePx, hoverOnly, NewTag, TextGhost } from './ui'
+import { CARD_SX, TeamBadge, CARD_BORDER, chromePx, hoverOnly, NewTag, TextGhost } from './ui'
 import { SectionHead, ShowMoreButton, useRankInk } from './cardParts'
 import { BLOCK_GAP } from '../ui/playerCard'
 import { readMinutes, sourceOf, sourcePhoto, coverAt, type SubstackSource } from './derive/articles'
@@ -229,7 +229,7 @@ function Cover({ article, teamById, widths, sizes, lead, badge = 20, fresh, sx }
 
 const cardSx = {
   textDecoration: 'none', color: 'inherit', overflow: 'hidden',
-  borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL,
+  ...CARD_SX,
   transition: 'border-color 0.15s, background 0.15s',
   ...hoverOnly({ borderColor: 'text.disabled', bgcolor: 'action.hover' }),
   '&:active': { transform: 'scale(0.995)' },

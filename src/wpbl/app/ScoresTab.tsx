@@ -4,7 +4,7 @@ import { Box, Typography, Skeleton } from '@mui/material'
 import { computeStandings,
 } from '../api'
 import { WPBL_ACCENT, wpblAccent, wpblFullName, formatGameTime } from '../constants'
-import { SectionLabel, TYPE_SCALE, TeamBadge, CARD_BORDER, CARD_FILL, chromePx, hoverOnly, pressable, TAPPABLE, FOCUS_RING } from '../ui'
+import { SectionLabel, TYPE_SCALE, TeamBadge, CARD_BORDER, CARD_FILL, CARD_SX, chromePx, hoverOnly, pressable, TAPPABLE, FOCUS_RING } from '../ui'
 import { usePhoneLayout } from '../../ui/ModalShell'
 import { HOME_WIDE_W, breakoutSx } from '../layoutWidths'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblSiteGame } from '../types'
@@ -96,8 +96,7 @@ export function ScoresSkeleton() {
   const offseason = offseasonByCalendar()
   const card = (key: number, strip: 'none' | 'short' | 'long', footer: boolean) => (
     <Box key={key} sx={{
-      display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25,
-      borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
+      display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25, ...CARD_SX,
     }}>
       {grid && (
         <CardKicker date={<Skeleton width="5rem" />}>
@@ -304,7 +303,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
           display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25,
           // Solid and clickable once both teams are seeded (there is a matchup to preview); dashed
           // and inert while a seat is still a seed number.
-          borderRadius: 2, border: preview ? '1px solid' : '1px dashed', borderColor: CARD_BORDER,
+          borderRadius: 3, border: preview ? '1px solid' : '1px dashed', borderColor: CARD_BORDER,
           bgcolor: CARD_FILL,
           ...(preview ? { cursor: 'pointer', ...TAPPABLE, ...FOCUS_RING, transition: 'border-color 0.15s', ...hoverOnly({ borderColor: 'text.disabled' }) } : {}),
         }}>
@@ -365,18 +364,16 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
         // A column, so a postseason game can carry a series strip under the matchup.
         // The matchup and the status keep their own row inside it and are unchanged.
         display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25, cursor: 'pointer',
-        // In light mode a final gets a muted fill, so the past reads as settled against crisp
-        // upcoming cards. In dark mode every card is flat (see Surfaces in ThemeContext), and a final
-        // keeps that: a gray fill here was the one lifted card on a flat page.
-        borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
-        bgcolor: final && !isDark ? 'action.hover' : CARD_FILL,
+        // A final and a coming game are one card: the score and the word Final tell them apart. Finals
+        // were gray on the light page alone, so out of season the whole tab was.
+        ...CARD_SX,
         transition: 'border-color 0.15s', ...hoverOnly({ borderColor: 'text.disabled' }),
       }}>
         {/* The grid's own date line, since a card there has no date label above it. */}
         {kicker && <CardKicker date={kicker}>{status}</CardKicker>}
        <Box {...gameLink(g, onOpenGame)} sx={{
          display: 'flex', alignItems: 'center', gap: 1, width: '100%', color: 'inherit', textDecoration: 'none',
-         '&::after': { content: '""', position: 'absolute', inset: 0, borderRadius: 2 },
+         '&::after': { content: '""', position: 'absolute', inset: 0, borderRadius: 3 },
        }}>
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           {[away, home].map((t, i) => {

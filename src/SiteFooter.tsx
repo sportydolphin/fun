@@ -1,3 +1,4 @@
+import { PAGE_W } from './ui/layoutWidths'
 import React from 'react'
 import { pressable } from './ui/interaction'
 import { Box } from '@mui/material'
@@ -69,7 +70,7 @@ export function SiteFooter({ onOpenChangelog, onOpenFeedback, onNavigate, isWpbl
           only through this footer. Every link is a fix for an indexing failure that happened, so
           each stays a real anchor: an onClick-only control is invisible to a crawler. */}
       <Box sx={{
-        maxWidth: 1100, mx: 'auto',
+        maxWidth: PAGE_W, mx: 'auto',
         display: 'grid', columnGap: 3, rowGap: 2.5,
         // Two across on a phone: the longest anchor ("WPBL batter vs pitcher") needs half of a
         // 375px screen and no less, and the links do not wrap.
@@ -119,7 +120,7 @@ export function SiteFooter({ onOpenChangelog, onOpenFeedback, onNavigate, isWpbl
       {/* The fine print, last and centered under the columns, where a reader stops looking. The
           data credit lives on the sources page; the disclaimer is a different claim and stays. */}
       <Box sx={{
-        maxWidth: 1100, mx: 'auto', mt: 2.5, pt: 2,
+        maxWidth: PAGE_W, mx: 'auto', mt: 2.5, pt: 2,
         borderTop: '1px solid', borderColor: 'divider',
         fontSize: TYPE_SCALE.meta, color: 'text.secondary',
       }}>

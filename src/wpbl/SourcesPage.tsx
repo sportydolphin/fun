@@ -21,8 +21,9 @@
 // glossary: a distinct URL is what somebody can cite, and one page cannot carry two intents.
 // No tab of its own. The footer is the crawl path that has actually worked.
 import { Box, Typography } from '@mui/material'
+import { TEXT_COLUMN } from '../ui/layoutWidths'
 import { WPBL_SOURCES, SOURCE_GROUPS } from './sources'
-import { CARD_BORDER, SectionCard, TYPE_SCALE, hoverOnly } from './ui'
+import { INNER_BORDER, SectionCard, TYPE_SCALE, hoverOnly } from './ui'
 import WpblPage from './WpblPage'
 import { typePx } from '../ui/scale'
 import { isModified } from '../nav'
@@ -37,7 +38,7 @@ export default function SourcesPage({ onNavigate }: { onNavigate: (to: string) =
   // The heading names the page and each group's own line says what that group is; a paragraph
   // apologizing for the whole thing helps nobody.
   return (
-    <WpblPage title="Data sources">
+    <WpblPage title="Data sources" measure={TEXT_COLUMN}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {SOURCE_GROUPS.map(group => {
         const rows = WPBL_SOURCES.filter(s => s.kind === group.kind)
@@ -50,7 +51,7 @@ export default function SourcesPage({ onNavigate }: { onNavigate: (to: string) =
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
               {rows.map(s => (
                 <Box key={s.url} sx={{
-                  p: 1.5, borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER,
+                  p: 1.5, borderRadius: 2, border: '1px solid', borderColor: INNER_BORDER,
                 }}>
                   {/* THE NAME IS THE LINK, and it opens in a new tab like every other link to
                       somebody else's work in this section. A reader on this page is checking

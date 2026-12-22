@@ -16,6 +16,8 @@
 // LOADING IS THE PAGE DRAWN EMPTY: the title (the slug names both teams, and the bundled team list
 // can spell them before any read), the record box, five meetings, five leaders a side and five
 // matchups a side, each at its loaded size.
+import { PillGroup } from '../ui/PillGroup'
+import { CARD_SX } from '../ui/card'
 import { useEffect, useMemo, useState } from 'react'
 import { Box, Typography, Skeleton, useMediaQuery, useTheme } from '@mui/material'
 import {
@@ -33,7 +35,7 @@ import {
   WPBL_MATCHUPS_PAGE, findWpblSeriesPair, wpblSeriesSlugFromPath, wpblSeriesPath,
   wpblComparePath, wpblGamePath, wpblPlayerPath, wpblTeamPath,
 } from './routes'
-import { SegNav, TeamBadge, TYPE_SCALE, FOCUS_RING, TextGhost, LeaderRow, leaderPlaces, hoverOnly, pressable, chromePx } from './ui'
+import { TeamBadge, TYPE_SCALE, FOCUS_RING, TextGhost, LeaderRow, leaderPlaces, hoverOnly, pressable, chromePx } from './ui'
 import { SECTION_CAPTION_SX, useRankInk } from './cardParts'
 import { WpblLinkProvider } from './LinkContext'
 import { useEraBasis } from './EraBasisContext'
@@ -231,8 +233,7 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
       <Box sx={{
         display: 'grid', alignItems: 'center',
         gridTemplateColumns: { xs: 'minmax(0, 1fr) minmax(0, 1fr)', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
-        columnGap: { xs: 1, sm: 2, md: 3 }, rowGap: { xs: 1, md: 1.5 }, p: { xs: 1.5, sm: 2, md: 3 }, borderRadius: 2,
-        border: '1px solid', borderColor: 'outline', bgcolor: 'background.paper',
+        columnGap: { xs: 1, sm: 2, md: 3 }, rowGap: { xs: 1, md: 1.5 }, p: { xs: 1.5, sm: 2, md: 3 }, ...CARD_SX,
       }}>
         {/* Two columns and nothing between them on a phone. A middle column holding the verdict
             changed width as it landed and moved both sides; a label there left a phone 57px for
@@ -294,7 +295,7 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
         columnGap: 3, mb: 1,
       }}>
       <Box sx={{ mb: { xs: 1.5, md: 0 }, gridRow: { md: 1 }, gridColumn: { md: 2 }, visibility: hasPostseason || skeleton ? 'visible' : 'hidden' }} aria-hidden={!hasPostseason || undefined}>
-        <SegNav
+        <PillGroup
           options={[
             { value: 'regular', label: 'Regular' },
             { value: 'postseason', label: 'Playoffs' },
@@ -305,8 +306,6 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
             setScope(v as SeasonScope)
             track(EVENTS.WPBL_PAGE_CONTROL, { page: 'series', control: 'scope', value: v })
           }}
-          mb={0}
-          size="sm"
         />
       </Box>
       <Typography sx={{ ...SECTION_CAPTION_SX, mb: 0, gridRow: { md: 1 }, gridColumn: { md: 1 } }}>
@@ -458,7 +457,7 @@ const MEETING_GRID_SX = {
  *  every tile in a row is one height. */
 const TILE_SX = {
   display: 'flex', flexDirection: 'column', gap: 0.5, minWidth: 0, height: '100%', boxSizing: 'border-box',
-  p: 1.25, borderRadius: 2, border: '1px solid', borderColor: 'outline', bgcolor: 'background.paper',
+  p: 1.25, ...CARD_SX,
 } as const
 
 const LI_ROW_SX = { borderTop: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: '1px solid', borderBottomColor: 'divider' } } as const

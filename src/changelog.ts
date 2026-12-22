@@ -27,6 +27,24 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.411.0',
+    date:    '2026-12-22',
+    changes: [
+      {
+        short: 'WPBL pages: one width on a desktop',
+        full:  'Every page starts at the same left edge, so the title stays put between tabs. Standings and the season page have the table beside Standings by Date, Teams has Team Profiles beside Head to Head, and Batter vs Pitcher has its definitions beside the table.',
+      },
+      {
+        short: 'WPBL pages: one card and one set of controls',
+        full:  'Cards share one color, outline and corner. Watch and Photos have tabs, Reading has Writer and Team menus, Batter vs Pitcher has a Team menu, and the players page has a Sort menu. Runs by Inning has Regular, Playoffs and Both.',
+      },
+      {
+        short: 'Fixed: the font on Home, player and game pages',
+        full:  'Those pages could open in the system font instead of Inter. A player or game opened from a link now has Teams or Scores lit in the menu, not Home.',
+      },
+    ],
+  },
+  {
     version: '1.410.0',
     date:    '2026-12-22',
     changes: [

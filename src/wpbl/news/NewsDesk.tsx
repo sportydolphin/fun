@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { NEWS_MEASURE } from './ui'
 import { Box, Button, TextField, Typography } from '@mui/material'
 import WpblPage, { SectionHeading } from '../WpblPage'
 import { ChipRow, FilterChip } from '../../ui/FilterChip'
@@ -53,7 +54,7 @@ export default function NewsDesk() {
   const { user, loading: authLoading, openAuthDialog } = useAuth()
   if (!user) {
     return (
-      <WpblPage title={DRAFTS_TITLE}>
+      <WpblPage measure={NEWS_MEASURE} title={DRAFTS_TITLE}>
         <PreviewBanner />
         {!authLoading && <Button variant="outlined" onClick={() => openAuthDialog()}>Sign in</Button>}
       </WpblPage>
@@ -61,7 +62,7 @@ export default function NewsDesk() {
   }
   if (!access.write) {
     return (
-      <WpblPage title={DRAFTS_TITLE}>
+      <WpblPage measure={NEWS_MEASURE} title={DRAFTS_TITLE}>
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>Not available.</Typography>
       </WpblPage>
     )
@@ -104,7 +105,7 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
   const current = draft?.id ? posts?.find(p => p.id === draft.id) ?? null : null
 
   return (
-    <WpblPage title={DRAFTS_TITLE} aside={
+    <WpblPage measure={NEWS_MEASURE} title={DRAFTS_TITLE} aside={
       <Box {...linkTo(NEWS_PAGE)} sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING }}>
         All news ›
       </Box>

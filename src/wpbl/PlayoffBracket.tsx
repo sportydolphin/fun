@@ -1,7 +1,7 @@
 import { useDark } from '../ui/useDark'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
-import { SectionCard, TeamBadge, pressable, FOCUS_RING, TAPPABLE, TYPE_SCALE, CARD_BORDER, CARD_FILL, INNER_BORDER } from './ui'
+import { SectionCard, TeamBadge, pressable, FOCUS_RING, TAPPABLE, TYPE_SCALE, CARD_FILL, INNER_BORDER } from './ui'
 import { wpblAccent, wpblSurface, wpblFullName } from './constants'
 import { buildBracket, seriesDateLine } from './derive/bracket'
 import type { BracketSeries, BracketEntrant, WpblBracket } from './derive/bracket'
@@ -183,10 +183,10 @@ function seasonSeriesLine(series: BracketSeries, odds?: SeriesOdds): string | nu
  * series stacked as three rows of 12px type would say three unrelated things under two rows of
  * 16px type saying the thing the box is about.
  */
-function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, bare, children }: {
+function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, onPage, children }: {
   series: BracketSeries; odds?: SeriesOdds
-  /** No fill, card outline: see BracketDiagram's `bare`. */
-  bare?: boolean
+  /** See BracketDiagram's `onPage`. */
+  onPage?: boolean
   /** Open this series' overview. Absent where there is nowhere to open one, which is any
    *  surface drawing the diagram outside Home. */
   onOpen?: () => void
@@ -224,9 +224,9 @@ function SeriesBox({ series, odds, onOpen, bracket, picks, fill, wide, bare, chi
       {...pressable(onOpen)}
       aria-label={onOpen ? `${series.label} overview` : undefined}
       sx={{
-        borderRadius: 2, overflow: 'hidden', flex: 1, minWidth: 0,
-        border: '1px solid', borderColor: isFinal ? 'var(--wpbl-medal-1)' : bare ? CARD_BORDER : INNER_BORDER,
-        bgcolor: bare ? 'transparent' : CARD_FILL,
+        borderRadius: onPage ? 3 : 2, overflow: 'hidden', flex: 1, minWidth: 0,
+        border: '1px solid', borderColor: isFinal ? 'var(--wpbl-medal-1)' : INNER_BORDER,
+        bgcolor: CARD_FILL,
         cursor: onOpen ? 'pointer' : 'default',
         ...(onOpen ? TAPPABLE : null),
         ...(onOpen ? FOCUS_RING : null),
@@ -362,12 +362,12 @@ function ConnectorPiece({ row }: { row: 1 | 2 | 3 }) {
   )
 }
 
-export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks, bare }: {
+export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks, onPage }: {
   bracket: WpblBracket; odds?: WpblPostseasonOdds | null
-  /** Drawn straight on a page rather than inside a card (the season recap): the boxes drop their
-   *  fill and take the card outline, matching the unfilled cards around them. Inside Home's card
-   *  the paper fill and the faint divider are right, since each box is a card within a card. */
-  bare?: boolean
+  /** Drawn straight on a page rather than inside a card (the season recap, Standings): the boxes are
+   *  the page's cards, so they take the card's corner. Inside Home's card each is a box within a
+   *  card and keeps the smaller one (CARD_SX). */
+  onPage?: boolean
   /** Only the title-odds list uses this now; a series box opens its overview instead. */
   onOpenTeam?: OpenTeam
   /** Open one series' overview. Omitted by any caller that has nowhere to open one. */
@@ -421,7 +421,7 @@ export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks,
         <Box key={s.label} sx={{ display: 'flex', minWidth: 0, gridColumn: 1, gridRow: i === 0 ? 1 : 3 }}>
           <SeriesBox series={s} odds={odds?.semifinals[i]}
             onOpen={onOpenSeries ? () => onOpenSeries(s, odds?.semifinals[i]) : undefined}
-            bracket={bracket} picks={picks} wide={wide} bare={bare} />
+            bracket={bracket} picks={picks} wide={wide} onPage={onPage} />
         </Box>
       ))}
       <ConnectorPiece row={1} />
@@ -460,7 +460,7 @@ export function BracketDiagram({ bracket, odds, onOpenSeries, onOpenTeam, picks,
       }}>
         <SeriesBox series={bracket.championship} odds={odds?.championship ?? undefined}
           onOpen={onOpenSeries ? () => onOpenSeries(bracket.championship, odds?.championship ?? undefined) : undefined}
-          bracket={bracket} picks={picks} fill={showTitleOdds} wide={wide} bare={bare}>
+          bracket={bracket} picks={picks} fill={showTitleOdds} wide={wide} onPage={onPage}>
           {titleOdds && <TitleOddsStrip odds={titleOdds} bracket={bracket} picks={picks} onOpenTeam={onOpenTeam} />}
         </SeriesBox>
       </Box>

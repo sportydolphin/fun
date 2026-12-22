@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { PAGE_W, pageFrameSx } from '../ui/layoutWidths'
 import { Box, Typography } from '@mui/material'
 import { TextGhost, TeamBadge, PillGroup, TYPE_SCALE, FOCUS_RING, chromePx, hoverOnly } from './ui'
 import { VISUALLY_HIDDEN } from '../ui/heading'
@@ -311,7 +312,7 @@ export default function WatchVideoPage({ videoId, videos, games, teams, onOpenGa
   const eyebrow = video ? [videoKindName(video), eventLabel(tag?.event_type)].filter(Boolean).join(' · ') : null
 
   return (
-    <Box sx={{ maxWidth: '90rem', mx: 'auto', px: { xs: 0, sm: 3 }, pb: 6, ...panelShiftSx(panelOpen, '90rem') }}>
+    <Box sx={{ ...pageFrameSx, pb: 6, ...panelShiftSx(panelOpen, PAGE_W) }}>
       {/* One column below `md` is plain block flow, not a grid, with the main column `display:
           contents`: a sticky box sticks only inside its containing block, and inside the main column
           (or a grid area) that ended under the buttons, so the pinned video scrolled away with the

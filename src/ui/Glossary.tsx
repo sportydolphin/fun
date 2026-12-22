@@ -21,7 +21,7 @@ export function GlossaryRules({ title, rules, badge }: {
   badge: (source: string) => string | null
 }) {
   return (
-    <SectionCard title={title} frameless bare>
+    <SectionCard title={title} frameless>
       <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
         {rules.map(r => {
           const label = badge(r.source)
@@ -112,7 +112,6 @@ export function GlossaryTerms({ groups, term, accent }: {
     <SectionCard
       title="Abbreviations"
       frameless
-      bare
     >
       {/* IN THE BODY, NOT THE HEADER'S `action` SLOT, and it was there first. That slot does not
           shrink, so at 375px the three pills took 255px of a 341px header and squeezed the title

@@ -145,7 +145,7 @@ export default function MlbPostseasonPage({ path }: { path: string }) {
   const missing = loaded && !bracket
 
   return (
-    <StandalonePage title={`${season} Postseason`} back={{ href: MLB_BASE, label: 'MLB' }} maxWidth={chromePx(1180)}>
+    <StandalonePage title={`${season} Postseason`} back={{ href: MLB_BASE, label: 'MLB' }}>
       {missing ? (
         <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No data</Typography>
       ) : (

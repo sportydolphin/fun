@@ -23,7 +23,7 @@
 import { countsInStandings } from '../season'
 import type { WpblGame, WpblLineScoreEntry, WpblTeam } from '../types'
 
-export type RunsScope = 'regular' | 'postseason'
+export type RunsScope = 'regular' | 'postseason' | 'all'
 
 /** Regulation length in this league. */
 export const REGULATION_INNINGS = 7
@@ -121,7 +121,7 @@ export function runsByInning(
 
   for (const g of games) {
     if (g.status !== 'final') continue
-    if ((scope === 'regular') !== countsInStandings(g)) continue
+    if (scope !== 'all' && (scope === 'regular') !== countsInStandings(g)) continue
     const halves = battedHalves(g)
     if (!halves) continue
     counted++

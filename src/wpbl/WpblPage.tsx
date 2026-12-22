@@ -12,7 +12,7 @@ import { titleCaseNode } from '../lib/format'
 export default function WpblPage(props: {
   title: React.ReactNode
   standfirst?: React.ReactNode
-  maxWidth?: number | string
+  measure?: string
   aside?: React.ReactNode
   lede?: React.ReactNode
   /** The page above this one, where that is not the section itself (a story, under WPBL NOW): the

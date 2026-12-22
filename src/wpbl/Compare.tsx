@@ -342,7 +342,7 @@ function ComparePageBody({ path, onNavigate }: {
     const [ghostA = GHOST_HEAD_NAME, ghostB = GHOST_HEAD_NAME] = slug ? namesFromCompareSlug(slug) : []
     return (
       <WpblPage
-        maxWidth={chromePx(560)}
+        measure={chromePx(560)}
         title={shape === 'pair' ? <TextGhost>{ghostA} vs {ghostB}</TextGhost> : 'Compare players'}
         standfirst={shape === 'single' ? <>vs <TextGhost>{ghostA}</TextGhost></> : undefined}
       >
@@ -380,7 +380,7 @@ function ComparePageBody({ path, onNavigate }: {
     <WpblPage
       // Narrower than the standard reading column: a comparison is two heads and two stat lines,
       // and at the full width the portraits sat a third of a screen apart and read as two cards.
-      maxWidth={chromePx(560)}
+      measure={chromePx(560)}
       title={pair ? `${pair[0].name} vs ${pair[1].name}` : 'Compare players'}
       standfirst={!pair && single ? `vs ${single.name}` : undefined}
     >

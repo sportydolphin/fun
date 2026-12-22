@@ -19,6 +19,7 @@
 // leaves a player out, so the 118 anchors this page carries (the same crawl path PlayersIndex.tsx
 // exists for) are always there to follow.
 import { useEffect, useMemo, useState } from 'react'
+import { TEXT_COLUMN } from '../ui/layoutWidths'
 import { Box, Typography, Skeleton } from '@mui/material'
 import { fetchWpblAllPlayers, fetchWpblTeams, fetchWpblSchedule, fetchWpblAllLines, computeStandings, countsInStandings } from './api'
 import { FOCUS_RING, TAPPABLE, TeamBadge, PillGroup, TYPE_SCALE, CARD_BORDER, pressable, TextGhost, chromePx } from './ui'
@@ -150,6 +151,7 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
   return (
     <WpblPage
       title="About the league"
+      measure={TEXT_COLUMN}
       // Labeled counts, not a sentence about the page (house rule, Oct 21, 2026).
       standfirst={<>
         Since 2026 · 4 teams

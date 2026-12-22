@@ -4,7 +4,7 @@ import { Box, Typography } from '@mui/material'
 import { wpblAccent, wpblAccentFg, formatGameTime, relativeDayShort } from '../constants'
 import { useWpblGameLink } from '../LinkContext'
 import { HIDE_ON_PHONE, VISUALLY_HIDDEN } from '../PageHeading'
-import { TeamBadge, CARD_BORDER, CARD_FILL, TAPPABLE, hoverOnly, FOCUS_RING, pressable, TYPE_SCALE, ICON_SIZE } from '../ui'
+import { CARD_SX, TeamBadge, CARD_BORDER, CARD_FILL, TAPPABLE, hoverOnly, FOCUS_RING, pressable, TYPE_SCALE, ICON_SIZE } from '../ui'
 import { postseasonSlots, type PostseasonScheduleRow, type PostseasonSlot } from '../derive/bracket'
 import type { WpblTeam, WpblGame } from '../types'
 import { typePx } from '../../ui/scale'
@@ -65,7 +65,7 @@ function GameChip({ game, teams, onOpen }: { game: WpblGame; teams: Map<string, 
       // Sized for the longest eyebrow, "Final · Yesterday". Art and tap targets on this card stay in
       // px: they are not holding type and must not grow with it.
       flexShrink: 0, width: '8.5rem', cursor: 'pointer',
-      borderRadius: 2, border: '1px solid', borderColor: CARD_BORDER, bgcolor: CARD_FILL,
+      ...CARD_SX,
       p: 1, display: 'flex', flexDirection: 'column', gap: 0.6,
       transition: 'border-color 0.15s', ...hoverOnly({ borderColor: 'text.disabled' }),
     }}>

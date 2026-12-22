@@ -1,6 +1,6 @@
 # Controls audit and plan (Dec 12, 2026)
 
-Pull request 1 (Stats) built Dec 13, 2026 (v1.362.0); pull request 2 not started. Every control on the WPBL pages at 390px and 1440px, read off production
+Pull request 1 (Stats) built Dec 13, 2026 (v1.362.0); pull request 2 (the rest of the site) built Dec 22, 2026 (v1.411.0). Every control on the WPBL pages at 390px and 1440px, read off production
 with Playwright (`[aria-pressed]`, `select`, `[aria-haspopup]`, `[aria-current]`, switches), and
 the code that draws them. MLB is out of scope (sunset, see ROADMAP-PRIORITIES); it shares
 `PillGroup`, `FilterSelect` and `SheetTrigger`, so a change to those is swept on `/mlb` too.
