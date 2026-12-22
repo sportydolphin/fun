@@ -290,6 +290,9 @@ export interface SearchBridgeState {
    *  start that sheet's reads and code before the pick (a game's box score, a player's pitches).
    *  Null where nothing needs warming. */
   warmPick: ((href: string) => void) | null
+  /** Told each settled text and whether the box had an answer for it, so the section can count the
+   *  search and keep the text of a real miss. Null where the section counts nothing. */
+  noteSettled: ((text: string, answered: boolean) => void) | null
   /** The page at this address as a group for the empty box, or null for a page with none. Asked
    *  once, as the box opens: the address cannot change while it is open. */
   resolveContext: ((pathname: string) => PaletteContext | null) | null
@@ -349,6 +352,7 @@ const DEFAULT: SearchBridgeState = {
   resolveFindAnswer: null,
   warmQuestions: null,
   warmPick: null,
+  noteSettled: null,
   resolveContext: null,
   resolvePreview: null,
   resolveBoardPreview: null,

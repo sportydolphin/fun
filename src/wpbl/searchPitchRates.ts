@@ -15,6 +15,7 @@ import { regularSeasonLines } from '../league/season'
 import { WPBL_LEAGUE } from './league'
 import { wpblQualifiers } from './stats'
 import { currentSeason, gamesInSeason, inSeason } from './season'
+import { wpblPlayerPath } from './routes'
 import { foldName } from '../lib/fuzzyName'
 import type { PlayAnswer } from '../mlb/state/SearchBridgeContext'
 import type { WpblGame, WpblPlayer, WpblTeam } from './types'
@@ -62,8 +63,12 @@ export interface PitchRateAsk {
   /** 'high' or 'low' end; null for the good end of the side. */
   end: 'high' | 'low' | 'good' | 'bad'
   season: number | null
-  /** A player's name, as typed, or null for the board. */
+  /** A player's or a team's name, as typed, or null for the board. */
   who: string | null
+  /** A ranking word was typed ("highest whiff rate"), so a team beside it asks for the team's leader. */
+  ranked: boolean
+  /** Teams ranked rather than players ("team whiff rate"). */
+  team: boolean
 }
 
 const FILLER = /(?<![a-z])(?:the|a|an|in|of|on|for|by|is|has|who|whos|who's|which|what|whats|what's|league|wpbl|leaders?|leaderboard|rank(?:ed|ing|s)?|board|this|season|year|stats?|rate|player|players|does|do|where|with)(?![a-z])/g
@@ -81,13 +86,17 @@ export function parsePitchRateText(text: string): PitchRateAsk | null {
   const pitchers = /(?<![a-z])(?:pitchers?|pitching|starters?|relievers?|staff)(?![a-z])/.test(t)
   if (hitters && pitchers) return null
   t = t.replace(/(?<![a-z])(?:hitters?|batters?|hitting|batting|offense|pitchers?|pitching|starters?|relievers?|staff|against|allowed|induced)(?![a-z])/g, ' ')
+  const team = /(?<![a-z])teams?(?![a-z])/.test(t)
+  t = t.replace(/(?<![a-z])teams?(?![a-z])/g, ' ')
+  let ranked = /(?<![a-z])(?:leaders?|leaderboard)(?![a-z])/.test(t)
   let end: PitchRateAsk['end'] = 'good'
   t = t.replace(/(?<![a-z])(best|top|worst|bottom|highest|most|lowest|least|fewest)(?![a-z])/g, (_m, w: string) => {
     end = /best|top/.test(w) ? 'good' : /worst|bottom/.test(w) ? 'bad' : /highest|most/.test(w) ? 'high' : 'low'
+    ranked = true
     return ' '
   })
   const who = t.replace(FILLER, ' ').replace(/['’]s\b/g, ' ').replace(/[^a-z .'-]/g, ' ').replace(/\s+/g, ' ').trim()
-  return { def, side: hitters ? 'hitting' : pitchers ? 'pitching' : def.lean, end, season, who: who.length >= 2 ? who : null }
+  return { def, side: hitters ? 'hitting' : pitchers ? 'pitching' : def.lean, end, season, who: who.length >= 2 ? who : null, ranked, team }
 }
 
 const valueText = (key: RateKey, v: number | null) => (key === 'pitchesPerPa' ? (v == null ? '—' : v.toFixed(2)) : fmtPct(v))
@@ -319,6 +328,81 @@ export function teamNamed(who: string, teams: readonly WpblTeam[]): WpblTeam | n
   return teams.find(t => teamFold(t).includes(w)) ?? null
 }
 
+/** Each team's plays, at the plate and in the field. */
+function playsByTeam(plays: readonly PitchPlay[], games: readonly WpblGame[], side: Side): Map<string, PitchPlay[]> {
+  const gameById = new Map(games.map(g => [g.id, g]))
+  const out = new Map<string, PitchPlay[]>()
+  for (const p of plays) {
+    const g = gameById.get(p.game_id)
+    if (!g || !p.team_id) continue
+    const field = p.team_id === g.home_team_id ? g.away_team_id : p.team_id === g.away_team_id ? g.home_team_id : null
+    const id = side === 'hitting' ? p.team_id : field
+    if (!id) continue
+    const list = out.get(id)
+    if (list) list.push(p)
+    else out.set(id, [p])
+  }
+  return out
+}
+
+/**
+ * A rate by team: "highest whiff rate firebells" is the team's leader and then the team's own rate,
+ * "firebells whiff rate" the team's alone, "best team whiff rate" the team that leads. Until Dec 21,
+ * 2026 a team here was read as a player's name, found nobody, and the box offered nothing.
+ * The leader's row opens the player: the board ranks the whole league and cannot be cut to a team.
+ */
+export function teamPitchRateRows(ask: PitchRateAsk, plays: PitchPlay[], ctx: { games: WpblGame[]; players: WpblPlayer[]; teams: WpblTeam[] },
+  mins: { minPitcher: number; minBatter: number }, season: number, only: WpblTeam | null): PlayAnswer[] {
+  const { def, side } = ask
+  const byTeam = playsByTeam(plays, ctx.games, side)
+  const boards = ctx.teams.flatMap(t => {
+    const board = aggregatePitchCodes(byTeam.get(t.id) ?? [], ctx.players, ctx.games)
+    const v = board.league[def.key]
+    return board.pitches && v != null ? [{ team: t, board, v }] : []
+  })
+  const highGood = def.highGood[side]
+  const highFirst = ask.end === 'high' || (ask.end === 'good' && highGood) || (ask.end === 'bad' && !highGood)
+  // A team's place counts from the end asked for, as the league's rows do.
+  boards.sort((a, b) => (highFirst ? b.v - a.v : a.v - b.v) || a.team.sort_order - b.team.sort_order)
+  const whose = side === 'hitting' ? 'hitters' : 'pitchers'
+  // The Teams table draws these columns but fills them for players only, so a team's row opens the
+  // rates' own board, as the counts by team do.
+  const href = `/wpbl/stats?board=pitches&side=${side}&season=${season}`
+  const word = highFirst ? 'Highest' : 'Lowest'
+  if (!only) {
+    const top = boards[0]
+    if (!top) return []
+    return [{
+      key: `pitch-rate-${def.key}-${side}-teams-${highFirst ? 'high' : 'low'}-${season}`,
+      title: `${word} ${def.label} by a team’s ${whose}`,
+      detail: `${teamName(top.team)} lead with ${valueText(def.key, top.v)} · ${season}`,
+      href, open: () => {},
+    }]
+  }
+  const at = boards.findIndex(b => b.team.id === only.id)
+  if (at < 0) return []
+  const { board, v } = boards[at]
+  const rows: PlayAnswer[] = []
+  const lead = ask.ranked
+    ? rankBy(side === 'pitching' ? board.pitchers : board.batters, def.key, side === 'pitching' ? mins.minPitcher : mins.minBatter, !highFirst, board.league)[0]
+    : undefined
+  if (lead?.player) {
+    rows.push({
+      key: `pitch-rate-${def.key}-${side}-${only.id}-leader-${highFirst ? 'high' : 'low'}-${season}`,
+      title: `${word} ${def.label}, ${teamName(only)} ${whose}`,
+      detail: `${lead.name} leads with ${valueText(def.key, lead[def.key])} · ${season}`,
+      href: wpblPlayerPath(lead.player, ctx.players), open: () => {},
+    })
+  }
+  rows.push({
+    key: `pitch-rate-${def.key}-${side}-team-${only.id}-${season}`,
+    title: `${teamName(only)} ${def.label} (${whose})`,
+    detail: [valueText(def.key, v), String(season), `${ordinal(at + 1)} of ${boards.length} teams`].join(' · '),
+    href, open: () => {},
+  })
+  return rows
+}
+
 /** The rows for one count by team: the season's most, or one team's total and place. */
 export function teamPitchCountRows(ask: PitchCountAsk, counts: ReadonlyMap<string, Record<Side, PitchTally>>,
   teams: readonly WpblTeam[], season: number, only: WpblTeam | null): PlayAnswer[] {
@@ -377,6 +461,9 @@ export async function wpblPitchRateAnswers(text: string, ctx: { games: WpblGame[
   if (!board.pitches) return []
   // The board's own bar, restated in pitches (PitchView): measured in the season's games.
   const qual = wpblQualifiers(ctx.teams, gamesInSeason(ctx.games, season))
-  return pitchRateRows(ask, board, pitchQualifiers(qual.active ? qual.teamGames : 0), season, ctx.players)
+  const mins = pitchQualifiers(qual.active ? qual.teamGames : 0)
+  const rateTeam = ask.who ? teamNamed(ask.who, ctx.teams) : null
+  if (rateTeam || (ask.team && !ask.who)) return teamPitchRateRows(ask, plays, ctx, mins, season, rateTeam)
+  return pitchRateRows(ask, board, mins, season, ctx.players)
 }
 

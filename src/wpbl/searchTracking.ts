@@ -326,6 +326,12 @@ async function recordRows(
       ...(g ? toPlay(g, at?.game_id === g.id ? at.play_sequence : null, ctx) : { href: `${STATS_PATH}?board=tracked`, open: noop }),
     }
   })
+  // A team with nothing in the league's top 12 of a game: its hardest or longest ball is a row by an
+  // index, and its fastest pitch is the most any of its stored season holds. "Highest exit velo
+  // hunters" and "Firebells fastest pitch" offered nothing until Dec 21, 2026.
+  if (!rows.length && ask.teamId && !who) {
+    return ask.stat === 'pitch' ? teamTopVelo(ask.teamId, season, scope, ctx) : ballRows(ask, season, who, ctx)
+  }
   if (rows.length || !who || ask.stat === 'distance') return rows
   // Off the list: the player's top speed or hardest ball from the stored season, without its game.
   const read = await fetchWpblTrackedBoard(season, scope)
@@ -336,6 +342,24 @@ async function recordRows(
     const s = read.rows.find(r => r.role === role && r.player_id === p.id)?.stats.find(x => x.key === key)
     return s ? [{ key: `tracking-${ask.stat}-${p.id}`, title: speed(s.value, ctx.units), detail: `${p.name} · ${season}`, href: wpblPlayerPath(p, ctx.players), open: noop }] : []
   }).slice(0, 1)
+}
+
+/** A team's fastest pitch from its stored season, with the pitcher when exactly one holds that speed.
+ *  The stored season keeps no game, so the row opens the Teams table. */
+async function teamTopVelo(teamId: string, season: number, scope: SeasonScope, ctx: TrackingContext): Promise<PlayAnswer[]> {
+  const read = await fetchWpblTrackedBoard(season, scope)
+  const team = ctx.teams.find(t => t.id === teamId)
+  if (!read.current || !team) return []
+  const max = (r: { stats: TrackedStat[] }) => r.stats.find(x => x.key === 'maxVelo')?.value
+  const top = read.rows.find(r => r.role === TEAM_ROLE.pitching && r.player_id === teamId)
+  const v = top && max(top)
+  if (v == null) return []
+  const ids = read.rows.filter(r => r.role === 'pitching' && max(r) === v).map(r => r.player_id)
+  const pitcher = ids.length === 1 ? ctx.players.find(p => p.id === ids[0]) : undefined
+  return [{
+    key: `tracking-pitch-team-${teamId}`, title: speed(v, ctx.units), detail: [pitcher?.name, team.name, String(season)].filter(Boolean).join(' · '),
+    href: `${STATS_PATH}?board=teams&side=pitching&sort=maxVelo&dir=desc&season=${season}`, open: noop,
+  }]
 }
 
 const SPEEDS = new Set(['exit', 'maxExit', 'fbVelo', 'maxVelo'])
@@ -353,6 +377,12 @@ function figure(def: TrackedStatDef, v: number, ctx: TrackingContext): string {
   if (def.key === 'pop' || def.key === 'exchange') return `${v.toFixed(2)} s`
   const text = Math.abs(v).toFixed(def.places)
   return def.signed && v > 0 ? `+${text}` : v < 0 ? `\u2212${text}` : text
+}
+
+/** Everyone with a box-score line for the team in the season: the line's team, never the roster's now. */
+async function seasonRoster(teamId: string, season: number, ctx: TrackingContext): Promise<Set<string>> {
+  const lines = await fetchWpblAllLines()
+  return new Set(inSeason([...lines.batting, ...lines.pitching], ctx.games, season).filter(l => l.team_id === teamId).map(l => l.player_id))
 }
 
 async function averageRows(
@@ -375,7 +405,10 @@ async function averageRows(
   const tail = (s: TrackedStat) => [s.rank != null ? `${ordinal(s.rank)} of ${s.of}` : null, `${s.n} ${def.unit}`, String(season), ask.all ? 'Incl. playoffs' : null].filter(Boolean).join(' · ')
   const detail = (s: TrackedStat) => `${figure(def, s.value, ctx)} · ${tail(s)}`
 
-  if (ask.teamId || ask.teams) {
+  // No team row is stored for the field, so a team's catchers or outfielders are ranked instead: the
+  // players with a box-score line for the team that season ("fastest pop time hunters").
+  const fielders = want.side === 'fielding' && ask.teamId ? await seasonRoster(ask.teamId, season, ctx) : null
+  if (!fielders && (ask.teamId || ask.teams)) {
     if (want.side === 'fielding') return []
     const teamRole = TEAM_ROLE[want.side]
     const teams = ctx.teams.filter(t => !ask.teamId || t.id === ask.teamId)
@@ -393,13 +426,13 @@ async function averageRows(
   if (def.ranked === false) return []
   const byId = new Map(ctx.players.map(p => [p.id, p]))
   return read.rows
-    .filter(r => r.role === want.side)
+    .filter(r => r.role === want.side && (!fielders || fielders.has(r.player_id)))
     .flatMap(r => { const s = r.stats.find(x => x.key === want.stored); const p = byId.get(r.player_id); return s?.rank != null && p ? [{ p, s }] : [] })
     .sort((a, b) => byValue(a.s, b.s))
     .slice(0, 3)
     // No column for it on the Players table: each row opens the player, whose panel shows it.
     .map(({ p, s }) => ({ key: `tracking-${ask.stat}-${p.id}`, title: p.name, detail: detail(s),
-      href: want.col ? board('players') : wpblPlayerPath(p, ctx.players), open: noop }))
+      href: want.col ? `${board('players')}${fielders ? `&team=${ask.teamId!.toLowerCase()}` : ''}` : wpblPlayerPath(p, ctx.players), open: noop }))
 }
 
 /** A season's top stored balls by the record's reading (`BALL`): the longest, the hardest-hit, the

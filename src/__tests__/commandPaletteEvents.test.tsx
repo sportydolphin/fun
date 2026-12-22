@@ -24,16 +24,18 @@ import { pendingSectionScroll } from '../lib/sectionScroll'
 const row = (key: string, title: string, onSelect = vi.fn()): SearchResultRow =>
   ({ key, title, subtitle: 'sub', avatar: { fallbackText: title[0] }, onSelect })
 
-function Host({ idle = [], results = [], resolveCompare, resolveGames, context = null }: {
+function Host({ idle = [], results = [], resolveCompare, resolveGames, resolveMore, noteSettled, context = null }: {
   idle?: PaletteIdleGroup[]; results?: SearchResultRow[]; resolveCompare?: SearchBridgeState['resolveCompare']
-  resolveGames?: SearchBridgeState['resolveGames']; context?: PaletteContext | null
+  resolveGames?: SearchBridgeState['resolveGames']; resolveMore?: SearchBridgeState['resolveMore']
+  noteSettled?: SearchBridgeState['noteSettled']; context?: PaletteContext | null
 }) {
   const [open, setOpen] = useState(true)
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>reopen</button>
       <CommandPalette open={open} onClose={() => setOpen(false)} section="wpbl"
-        results={results} idle={idle} context={context} searching={false} resolveCompare={resolveCompare} resolveGames={resolveGames} />
+        results={results} idle={idle} context={context} searching={false} resolveCompare={resolveCompare} resolveGames={resolveGames}
+        resolveMore={resolveMore} noteSettled={noteSettled} />
     </>
   )
 }
@@ -149,6 +151,28 @@ describe('the search box', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(named('command_palette_dismissed')).toEqual([{ section: 'wpbl', typed: 5, shown: 0, q: 'zzyzx' }]))
     expect(named('command_palette_picked')).toEqual([])
+  })
+
+  it('tells the section a settled text once, and that nothing answered it', async () => {
+    const user = userEvent.setup()
+    const noteSettled = vi.fn()
+    render(<Host noteSettled={noteSettled} />)
+    await user.type(input(), 'zzyzx')
+    await waitFor(() => expect(noteSettled).toHaveBeenCalledWith('zzyzx', false), { timeout: 3000 })
+    expect(noteSettled).toHaveBeenCalledTimes(1)
+  })
+
+  // Dec 21, 2026: TrackMan, records and the rest answer through `resolveMore`, which the section's own
+  // count of a miss never saw.
+  it('tells the section an answer read late is an answer, never a miss first', async () => {
+    const user = userEvent.setup()
+    const noteSettled = vi.fn()
+    const resolveMore: SearchBridgeState['resolveMore'] = text => new Promise(done => setTimeout(() => done(text === 'zzyzx'
+      ? [{ label: 'Exit velocity', icon: 'tracked', rows: [{ key: 'a', title: 'Denae Benites', detail: '88 mph', href: '/wpbl/stats', open: () => {} }] }] : []), 1200))
+    render(<Host noteSettled={noteSettled} resolveMore={resolveMore} />)
+    await user.type(input(), 'zzyzx')
+    await waitFor(() => expect(noteSettled).toHaveBeenCalled(), { timeout: 4000 })
+    expect(noteSettled.mock.calls).toEqual([['zzyzx', true]])
   })
 
   it('counts an example as a pick that keeps the box open, so a second pick can follow', async () => {
