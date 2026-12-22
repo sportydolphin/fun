@@ -24,7 +24,8 @@ export interface FieldLeg {
   from: FieldPoint
   to: FieldPoint
   by: FieldPosition
-  /** Who took it: the same fielder when they ran it to the base, null when the throw got away. */
+  /** Who took it: the same fielder when they ran it to the base, null when the throw got away or nobody
+   *  says who did. */
   taker: FieldPosition | null
 }
 
@@ -62,6 +63,12 @@ export function fieldPlay(f: PlayFielding, path: BallPath | null, moves: readonl
   }
   return fielder || legs.length || Object.keys(outs).length ? { fielder, ball, legs, outs } : null
 }
+
+/** A throw between pitches, or a catcher's on a steal, for a play whose words name no fielders. Who took it
+ *  is not recorded, so nobody goes to the base. */
+export const throwTo = (by: 'P' | 'C', base: 1 | 2 | 3, play: FieldPlay | null): FieldPlay => ({
+  ...(play ?? { fielder: null, ball: null, outs: {} }), legs: [{ from: SPOTS[by], to: bagAt(base), by, taker: null }],
+})
 
 type Moving = Parameters<typeof playClock>[0]
 const clamp = (t: number) => Math.min(1, Math.max(0, t))

@@ -1,4 +1,4 @@
-import type { Base, Half, RunnerMove } from '../../league/liveField'
+import type { Base, Bases, Half, RunnerMove } from '../../league/liveField'
 import { outsToIp } from '../innings'
 import type { GameReplay, ReplayBatting, ReplayFrame, ReplayNote, ReplayPitching } from './gameReplay'
 
@@ -11,9 +11,12 @@ type Frames = readonly ReplayFrame[]
 
 // ── Where a control goes ────────────────────────────────────────────────────────
 
+/** A throw over that moved nobody. The league logs some of them as plays and not others. */
+export const isHeld = (f: Pick<ReplayFrame, 'thrown' | 'moves'>): boolean => f.thrown != null && f.moves.length === 0
+
 /** The next finished play after a frame, or the one before it; the ends of the game past the last. */
 export function stepPlay(frames: Frames, from: number, dir: 1 | -1): number {
-  for (let i = from + dir; i >= 0 && i < frames.length; i += dir) if (frames[i].source?.done) return i
+  for (let i = from + dir; i >= 0 && i < frames.length; i += dir) if (frames[i].source?.done && !isHeld(frames[i])) return i
   return dir === 1 ? Math.max(0, frames.length - 1) : 0
 }
 
@@ -156,10 +159,14 @@ export function frameMs(f: ReplayFrame, notesLand: boolean): number {
 
 // ── What the at-bat card says ───────────────────────────────────────────────────
 
-/** The frames of this plate appearance's pitches so far. */
+/** The frames of this plate appearance's pitches so far. A runner put out for the third out is on the last
+ *  finished one's `atBat`, with the next batter up: those pitches are not theirs. */
 export function pitchesSoFar(frames: Frames, i: number): ReplayFrame[] {
   const out: ReplayFrame[] = []
-  for (let j = i; j >= 0 && frames[j].atBat === frames[i].atBat; j--) if (frames[j].pitch) out.unshift(frames[j])
+  for (let j = i; j >= 0 && frames[j].atBat === frames[i].atBat; j--) {
+    if (frames[j].result != null && frames[j].batter !== frames[i].batter) break
+    if (frames[j].pitch) out.unshift(frames[j])
+  }
   return out
 }
 
@@ -200,9 +207,22 @@ const SIDE = 90 / Math.SQRT2
 const BAGS: readonly FieldPoint[] = [{ x: 0, y: 0 }, { x: SIDE, y: SIDE }, { x: 0, y: 2 * SIDE }, { x: -SIDE, y: SIDE }, { x: 0, y: 0 }]
 export const bagAt = (b: 0 | Base | 4): FieldPoint => BAGS[b]
 
-/** A runner part of the way through a move, along the base paths rather than across the infield. */
-export function runnerAt(m: Pick<RunnerMove, 'from' | 'to'>, t: number): FieldPoint {
-  const at = m.from + ((m.to ?? m.from) - m.from) * Math.min(1, Math.max(0, t))
+/** How far to the next base a runner going on the pitch is drawn when it arrives, as a share of the way.
+ *  Nobody measured one. */
+export const GOING = 0.2
+
+/** The runner who was going on a pitch, from the bases before it: known only with one on. The scorers say
+ *  that somebody was going and never who, and the steal that might tell is a later play. */
+export function goingFrom(f: Pick<ReplayFrame, 'going'>, before: Bases): { runner: string; from: Base } | null {
+  const on = ([1, 2, 3] as const).filter(b => before[b])
+  return f.going && on.length === 1 ? { runner: before[on[0]]!, from: on[0] } : null
+}
+
+/** A runner part of the way through a move, along the base paths rather than across the infield. `lead` is
+ *  how far along they already were. */
+export function runnerAt(m: Pick<RunnerMove, 'from' | 'to'>, t: number, lead = 0): FieldPoint {
+  const start = m.from + lead
+  const at = start + ((m.to ?? m.from) - start) * Math.min(1, Math.max(0, t))
   const leg = Math.min(3, Math.floor(at)), part = at - leg
   return { x: BAGS[leg].x + (BAGS[leg + 1].x - BAGS[leg].x) * part, y: BAGS[leg].y + (BAGS[leg + 1].y - BAGS[leg].y) * part }
 }

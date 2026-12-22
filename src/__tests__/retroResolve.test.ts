@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   feedSequence, sequenceCounts, countBracket, possible, pitchEnding, retroOutcome, feedOutcome,
   feedEventType, runnersHome, theirPlateAppearances, ourPlateAppearances, pairHalf, resolvePA,
-  batterClause, fieldingOf, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
+  batterClause, fieldingOf, betweenPitches, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
 } from '../../scripts/resolve-wpbl-retro.mjs'
 import { parseCwevent } from '../../scripts/chadwick.mjs'
 import { cweventShortfall } from '../../scripts/sync-wpbl-retro.mjs'
@@ -260,6 +260,36 @@ describe('resolvePA', () => {
 
   it('holds the league’s pitcher where the owner chose it, with a reason in the script', () => {
     expect(LEAGUE_HOLDS.BSH202609110).toEqual({ events: [33, 34, 35], fields: ['pitcher_id', 'pitcher_name'] })
+  })
+})
+
+describe('betweenPitches', () => {
+  const row = (sequence: number, narrative: string, over = {}) => ({ sequence, narrative, first_base: 'Ana Ruiz', second_base: null, third_base: null, ...over })
+  const at = (raw: string, plays: string[], rows: object[], seq: string) =>
+    betweenPitches(ev({ PITCH_SEQ_TX: raw }), plays.map(p => ev({ PITCH_SEQ_TX: p, BAT_EVENT_FL: 'F' })), rows, seq)
+
+  it('puts a throw, a runner going and the steal on their pitch', () => {
+    expect(at('BBF1>C.X', ['BBF1>C'], [row(4, 'Ana Ruiz Failed pickoff attempt.'), row(5, 'Ana Ruiz stole second.')], 'BBFKP').value).toEqual({
+      events: [{ after: 3, base: 1, by: 'p', row: 4 }, { after: 4, row: 5 }], going: [4],
+    })
+  })
+  it('counts a throw that ended in a play once', () => {
+    expect(at('BC1.X', ['BC1'], [row(7, 'Ana Ruiz out at second p to 1b to ss, caught stealing, picked off.')], 'BKP').value)
+      .toEqual({ events: [{ after: 2, base: 1, by: 'p', row: 7 }], going: [] })
+  })
+  it('keeps a throw the league did not log, and one from the catcher', () => {
+    expect(at('1B+1X', [], [], 'BP').value).toEqual({ events: [{ after: 0, base: 1, by: 'p' }, { after: 1, base: 1, by: 'c' }], going: [] })
+  })
+  it('pairs a wild pitch the league logged a runner at a time', () => {
+    expect(at('FB.X', ['FB'], [row(1, 'Ana Ruiz advanced to third on a wild pitch.'), row(2, 'Bea Cole advanced to second on a wild pitch.')], 'FBP').value)
+      .toEqual({ events: [{ after: 2, row: 1 }, { after: 2, row: 2 }], going: [] })
+  })
+  it('places nothing where the sequence shown is not theirs, and pairs no play it has to guess at', () => {
+    expect(at('B1BX', [], [], 'BBBP').value).toBeNull()
+    expect(at('B.B.X', ['B', 'B.B'], [row(3, 'Ana Ruiz stole second.')], 'BBP')).toEqual({ value: null, why: expect.stringContaining('1 play(s)') })
+  })
+  it('leaves a substitution where the league has it', () => {
+    expect(at('B1X', [], [row(3, 'Dee Park to cf for Ana Ruiz.')], 'BP')).toEqual({ value: { events: [{ after: 1, base: 1, by: 'p' }], going: [] }, why: undefined })
   })
 })
 

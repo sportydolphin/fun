@@ -44,6 +44,8 @@ const PLAY_S = 6
 const FAR_MS_A_SECOND = 350
 /** A frame no pitch was thrown on (a substitution, a steal). */
 const UNTIMED_S = 2
+/** A runner who went on the pitch, from the call: at the base about 3.5 seconds after the release, rounded up. */
+const STEAL_S = 4
 /** Video before a pitch when the reader jumps to it. */
 const LEAD_S = 2.5
 
@@ -59,7 +61,8 @@ const lasts = (f: ReplayFrame): number => {
  * Every frame's place on the video.
  *
  * A FRAME WITH NO TIME OF ITS OWN goes just before the next pitch, the latest it can have happened:
- * shown late it is behind the picture, and shown early it would give the play away.
+ * shown late it is behind the picture, and shown early it would give the play away. The one exception is a
+ * play on a pitch a runner was going on, which happened on that pitch.
  */
 export function frameClocks(frames: readonly ReplayFrame[], { zero, drops = [] }: Pick<Broadcast, 'zero' | 'drops'>): FrameClock[] {
   const t0 = Date.parse(zero)
@@ -73,6 +76,11 @@ export function frameClocks(frames: readonly ReplayFrame[], { zero, drops = [] }
     let j = i
     while (j < frames.length && frames[j].at == null) j++
     const next = j < frames.length ? Math.max(prev?.start ?? 0, second(frames[j].at!)) : null
+    if (prev && i < j && frames[i].moves.length && frames[i - 1].going && !frames[i - 1].source?.done) {
+      out.push({ start: prev.settled, settled: Math.min(prev.settled + STEAL_S, next ?? Infinity) })
+      i++
+      continue
+    }
     const n = j - i
     // Squeezed where the next pitch leaves them less than their two seconds each.
     const from = next == null ? prev?.settled ?? 0 : Math.max(Math.min(prev?.settled ?? 0, next), next - n * UNTIMED_S)

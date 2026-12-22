@@ -6,7 +6,7 @@ import { TYPE_SCALE } from '../../ui/card'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
 import {
-  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGameBalls, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblGameBalls, fetchWpblGameBetween, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking,
   fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
@@ -16,7 +16,8 @@ import { wpblLiveNotes } from '../derive/liveNotes'
 import type { PlayRecord } from '../derive/playFielding'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
 import { fmtWinPct, gameWinProb, winProbModel, type WinProbPoint } from '../derive/winProbability'
-import { buildWpblTimeline } from '../liveField'
+import type { CatcherThrow } from '../derive/trackedFielding'
+import { buildWpblTimeline, type BetweenPitches } from '../liveField'
 import type { WpblBattingLine, WpblGame, WpblGamePitch, WpblGamePlay, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from '../types'
 import { WIN_PROB_INFO } from '../winProbInfo'
 import { scrubReadout } from '../WinProbView'
@@ -59,6 +60,8 @@ interface GameRows {
   tracking: WpblGamePitch[]
   balls: ReplayBall[]
   records: PlayRecord[]
+  between: Map<number, BetweenPitches>
+  catcherThrows: CatcherThrow[]
 }
 interface Built { replay: GameReplay; points: WinProbPoint[] }
 
@@ -84,9 +87,10 @@ export default function AdminReplay() {
   }, [])
   useEffect(() => {
     let gone = false
-    void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId), fetchWpblGameFielding(gameId)])
-      .then(([plays, lines, tracking, balls, records]) => {
-        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records })
+    void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId),
+      fetchWpblGameFielding(gameId), fetchWpblGameBetween(gameId), fetchWpblCatcherThrows()])
+      .then(([plays, lines, tracking, balls, records, between, catcherThrows]) => {
+        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records, between, catcherThrows })
       })
     return () => { gone = true }
   }, [gameId])
@@ -103,9 +107,9 @@ export default function AdminReplay() {
     return {
       points: winProb.points,
       replay: buildGameReplay({
-        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, notes: allNotes.get(game.id) ?? [],
+        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, catcherThrows: rows.catcherThrows, notes: allNotes.get(game.id) ?? [],
         heightOf: id => heights.get(id) ?? null,
-        timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching }),
+        timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching, between: rows.between }),
       }),
     }
   }, [history, allNotes, game, rows])
@@ -250,14 +254,16 @@ function Screen({ gameId, game, built, history, moment }: { gameId: string; game
 }
 
 /** What just happened, in the public play-by-play's words: the play, then the runners. Room for both is
- *  always held. A pitch that ended nothing is its call. */
+ *  always held. A pitch that ended nothing is its call. Under it, that a runner was going on the pitch, and
+ *  the radar's time on a catcher's throw. */
 function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
   const w = frame?.words
   const play = w ? [w.who, w.what].filter(Boolean).join(' ') : frame?.description
+  const detail = [w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
     <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '5.7rem', md: '4.4rem' } }}>
       <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
-      {w?.detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{w.detail}</Typography>}
+      {detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
     </Box>
   )
 }

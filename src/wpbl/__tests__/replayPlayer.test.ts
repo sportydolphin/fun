@@ -3,7 +3,7 @@ import type { Half } from '../../league/liveField'
 import type { LiveNote } from '../../league/liveNotes'
 import type { ReplayFrame, ReplayNote } from '../derive/gameReplay'
 import {
-  battingText, frameAtMoment, frameMs, halfStart, inningsOffered, linesBefore, momentOf, motionMs, pitchesSoFar, pitchingText,
+  battingText, frameAtMoment, frameMs, goingFrom, halfStart, inningsOffered, linesBefore, momentOf, motionMs, pitchesSoFar, pitchingText,
   runnerAt, stepPlay, topNoteStops,
 } from '../derive/replayPlayer'
 
@@ -70,6 +70,15 @@ describe('the at-bat', () => {
     expect(pitchesSoFar(frames, 3)).toEqual([frames[3]])
   })
 
+  it('has none of the last batter\'s for a runner put out before the first pitch', () => {
+    const f = [
+      frame(1, 'top', true, { atBat: 4, batter: 'a', result: 'single' }),
+      frame(1, 'top', true, { atBat: 4, batter: 'b', pitch: null, result: null }),
+    ]
+    expect(pitchesSoFar(f, 0)).toEqual([f[0]])
+    expect(pitchesSoFar(f, 1)).toEqual([])
+  })
+
   it('holds the lines from before a play that is still in the air', () => {
     const f = [
       frame(1, 'top', true, { batter: 'a', pitcher: 'p', batting: { ...BAT, h: 1 }, pitching: { ...ARM, pitches: 1 } }),
@@ -90,5 +99,18 @@ describe('the base paths', () => {
     const second = runnerAt({ from: 1, to: 3 }, 0.5)
     expect([Math.round(second.x), Math.round(second.y)]).toEqual([0, 127])
     expect(runnerAt({ from: 0, to: 4 }, 1)).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe('a runner going on the pitch', () => {
+  it('is named only when there is one runner it can be', () => {
+    expect(goingFrom({ going: true }, { 1: 'r', 2: null, 3: null })).toEqual({ runner: 'r', from: 1 })
+    expect(goingFrom({ going: true }, { 1: 'r', 2: null, 3: 's' })).toBeNull()
+    expect(goingFrom({}, { 1: 'r', 2: null, 3: null })).toBeNull()
+  })
+
+  it('goes on from where they had got to', () => {
+    expect(runnerAt({ from: 1, to: 2 }, 0, 0.5)).toEqual(runnerAt({ from: 1, to: 2 }, 0.5))
+    expect(runnerAt({ from: 1, to: 2 }, 1, 0.5)).toEqual(runnerAt({ from: 1, to: 2 }, 1))
   })
 })

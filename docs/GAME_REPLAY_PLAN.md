@@ -166,13 +166,45 @@ ball's estimated ends were right on the seven balls watched, two of them at the 
 | Who threw one away, and usually to which base | How far past the base it went | An outfielder's throw in on a clean hit |
 | Ball type; hit location on 173 | Where a ball ended after its first bounce | The fence |
 
-**Next, the second pull request, between pitches:** 323 pickoff throws, 256 pitches with a runner going
-and 158 catcher throws the radar timed. Details hold counts per plate appearance; the replay needs which
-pitch. It should also stop the at-bat card listing the last batter's pitches when a runner is caught
-stealing before the next batter sees one (seen on Sep 10's game, `16bafb0d`, top of the 4th).
+## Between the pitches (Dec 22, 2026)
 
-**Then the third: RetroWPBL's scorer notes** (867, "Jumping catch by the LF to secure the out") under the
-play, quoted unedited with credit. The owner approved showing them.
+The second pull request. The league's log puts a steal ahead of the plate appearance it interrupted, with
+no count, so the replay used to run it before the first pitch. RetroWPBL's pitch string says which pitch.
+
+- **The column**: `between_pitches` on `wpbl_play_details`, on 409 plate appearances. Each throw and each
+  runners' play with the pitches thrown before it, and the pitches a runner was going on.
+- **On the field**: 248 throws over, 94 of them in no league row; 123 pitches with a runner going; and the
+  radar's time on 33 throws to second. The figures here before (323 and 256) counted a string again for
+  each play inside it.
+- **Who was going is never said**, only that somebody was. With one runner on (75 pitches) that runner is
+  drawn off the base, with dashes to the next. With more, the words say it and nobody moves: the steal that
+  would tell is a later play.
+- **A throw over** goes from the mound or the plate to the base in dashes. Who took it is not recorded, so
+  no fielder moves.
+- **The time on a steal** is shown only where the radar and RetroWPBL's string put the throw on the same
+  pitch: 33 of the 36 throws that were a lone steal of second. The radar timed 158 throws in all; the rest
+  are pickoffs, throws after strikeouts and throws it is not clear about.
+- **On the broadcast** a steal on a pitch somebody was going on now starts with that pitch, not just before
+  the next one. Watched on Dec 22, 2026: Lee on Aug 13, Benites on Aug 30 and Saiki on Sep 3, each safe on
+  the field as or just after the picture showed it.
+- **The at-bat card** no longer lists the last batter's pitches when a runner is put out for the third out.
+
+**Not placed, 10 plate appearances**: in 8 the two accounts have a different number of plays or throws, in
+one the string changed after the steal, and in one the pitches shown are the league's. What the strings do
+have is kept; an unmatched league row stays where the log has it. `npm run retro-resolve -- --dry-run` lists
+them.
+
+**Missing**: eight at-bats cut short by a runner's third out. RetroWPBL has their 19 pitches, 4 throws and 6
+pitches with a runner going, but they are on no plate appearance's row, so the replay goes straight to the out.
+
+| Recorded | Worked out | Not recorded anywhere |
+|---|---|---|
+| The pitch each throw, steal and wild pitch came on | How far a runner had got when the pitch arrived | Which runner was going, with two on |
+| The base thrown to, and from the pitcher or catcher | How long the throw and the runner took on screen | Who took a throw over |
+| The radar's time on 33 throws to second | | How hard any throw was |
+
+**Next, the third pull request: RetroWPBL's scorer notes** (867, "Jumping catch by the LF to secure the out")
+under the play, quoted unedited with credit. The owner approved showing them.
 
 ## Order
 

@@ -220,7 +220,9 @@ export default [
   // Raised to 1514 kB on Dec 22, 2026 for the replay's throws, 2.02 kB over on Windows: who fielded and
   // threw (playFielding.ts), the drawing of it (fieldMotion.ts) and the ball's whole path, in the same
   // /admin chunk. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1514 kB' },
+  // Raised to 1516 kB on Dec 22, 2026 for what happens between the replay's pitches, 489 B over on Windows:
+  // the pickoff throws, the steals on their pitch and the runner going, in the same /admin chunk.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1516 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

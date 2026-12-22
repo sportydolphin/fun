@@ -9,6 +9,7 @@ import type { SeasonScope } from '../season'
 import type { CatcherThrow, FieldedBall } from '../derive/trackedFielding'
 import type { ReplayBall } from '../derive/gameReplay'
 import type { PlayRecord } from '../derive/playFielding'
+import type { BetweenPitches } from '../liveField'
 import type {
   WpblGamePitch, WpblTrackedGame, WpblTrackPitcher, WpblTrackBatter, WpblTrackHighlight, WpblTrackingBoardRows,
   WpblTrackPitchType, WpblPitchLink,
@@ -556,6 +557,15 @@ export function fetchWpblGameFielding(gameId: string): Promise<PlayRecord[]> {
   return safe<PlayRecord[]>('fetchWpblGameFielding', () =>
     supabase.from('wpbl_play_details').select('play_sequence:sequence,type:batted_ball,bunt,location,fielding')
       .eq('game_id', gameId) as unknown as PromiseLike<{ data: PlayRecord[] | null; error: unknown }>, [])
+}
+
+/** One game's throws, runners' plays and runners going, on their pitch, by plate appearance. Apart from
+ *  `fetchWpblGameFielding`, which the public Game Center reads and has no use for these. */
+export async function fetchWpblGameBetween(gameId: string): Promise<Map<number, BetweenPitches>> {
+  const rows = await safe<{ sequence: number; between_pitches: BetweenPitches }[]>('fetchWpblGameBetween', () =>
+    supabase.from('wpbl_play_details').select('sequence,between_pitches').eq('game_id', gameId).not('between_pitches', 'is', null) as unknown as
+      PromiseLike<{ data: { sequence: number; between_pitches: BetweenPitches }[] | null; error: unknown }>, [])
+  return new Map(rows.map(r => [r.sequence, r.between_pitches]))
 }
 const fieldedCache = keyedCache('fieldedBalls', readWpblFieldedBalls, emptyList)
 /** Every tracked ball in play with its landing and hang time, each with its play. */

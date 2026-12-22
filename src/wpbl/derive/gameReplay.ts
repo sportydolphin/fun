@@ -9,9 +9,11 @@ import { ballPath, type BallPath } from './ballPath'
 import { errorFielders } from './fielding'
 import { pitchesByPlay } from './pitchLinks'
 import type { SprayZone } from './spray'
-import { fieldPlay, type FieldPlay } from './fieldMotion'
+import { fieldPlay, throwTo, type FieldPlay } from './fieldMotion'
 import { parsePlay, type PlayContext } from './playByPlay'
 import { fieldedZone, playFielding, sentenceFielding, type PlayRecord } from './playFielding'
+import { isHeld } from './replayPlayer'
+import { stealThrows, type CatcherThrow } from './trackedFielding'
 import type { GameWinProb } from './winProbability'
 
 /**
@@ -60,6 +62,8 @@ export interface ReplayFrame extends FieldFrame {
   words: ReplayWords | null
   /** When the radar saw this pitch. */
   at: string | null
+  /** The catcher's throw on a steal of second, glove to glove in seconds, as the radar timed it. */
+  pop: number | null
 }
 
 export interface ReplayWords { who: string | null; what: string; detail: string | null }
@@ -89,6 +93,8 @@ export interface GameReplayInput {
   balls: readonly ReplayBall[]
   /** RetroWPBL's row for each plate appearance (`fetchWpblGameFielding`). */
   records: readonly PlayRecord[]
+  /** Every throw the radar timed from the plate (`fetchWpblCatcherThrows`); other games' are ignored. */
+  catcherThrows?: readonly CatcherThrow[]
   heightOf: (playerId: string) => number | null
   winProb: GameWinProb | null
   notes: readonly LiveNote[]
@@ -147,6 +153,8 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
   const recordOf = new Map(input.records.map(r => [r.play_sequence, r]))
   const chance = new Map(input.winProb?.points.map(p => [p.play.sequence, p]))
 
+  const pops = popFrames(input, timeline.frames)
+
   const batting = new Map<string, ReplayBatting>()
   const pitching = new Map<string, ReplayPitching>()
   let hits = { away: 0, home: 0 }
@@ -200,16 +208,42 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
     const path = inPlay ? ballPath(ballOf.get(f.source!.row), hitTo, row?.narrative, fielding?.conflict ? null : record) : null
     // Known only now: the feed never says a play ended the game.
     const walkOff = timeline.final && i === timeline.frames.length - 1 && f.half === 'bottom' && f.home > f.away
+    const read = fielding && fieldPlay(fielding, path, f.moves)
+    // A throw the words leave out: over to a base, or the catcher's on a steal that beat it.
+    const over = f.thrown ?? (pops.has(i) ? { base: 2, by: 'C' } as const : null)
     return {
-      ...f, hits, errors, homeWin, at: at[i],
+      ...f, hits, errors, homeWin, at: at[i], pop: pops.get(i) ?? null,
       batting: (f.batter && batting.get(f.batter)) || NO_BATTING,
       pitching: (f.pitcher && pitching.get(f.pitcher)) || NO_PITCHING,
-      hitTo, path, play: fielding && fieldPlay(fielding, path, f.moves),
-      words: fielding && row ? replayWords(row, walkOff, sentenceFielding(fielding, record)) : null,
+      hitTo, path, play: over && !read?.legs.length && !fielding?.conflict ? throwTo(over.by, over.base, read) : read,
+      words: fielding && row && !isHeld(f) ? replayWords(row, walkOff, sentenceFielding(fielding, record)) : null,
     }
   })
 
   return { ...timeline, frames, notes: placeNotes(input.notes, frames) }
+}
+
+const TO_SECOND = /\bstole second\b|\bout at second\b[^;]*\bcaught stealing\b/i
+
+/**
+ * The frame each timed throw to second belongs on: the steal that came on the pitch it followed. The radar
+ * and RetroWPBL's pitch string each say which pitch that was, and a throw they place apart is left out.
+ */
+export function popFrames(
+  { game, plays, catcherThrows = [] }: Pick<GameReplayInput, 'game' | 'plays' | 'catcherThrows'>, frames: readonly FieldFrame[],
+): Map<number, number> {
+  const out = new Map<number, number>()
+  const rowOf = new Map(plays.map(p => [p.sequence, p]))
+  for (const t of stealThrows(catcherThrows.filter(x => x.game_id === game.id), plays)) {
+    let thrown = 0
+    const i = frames.findIndex(f => {
+      if (f.atBat !== t.play_sequence) return false
+      if (f.pitch) thrown++
+      return f.source?.done === true && thrown === t.pitch_index && TO_SECOND.test(rowOf.get(f.source.row)?.narrative ?? '')
+    })
+    if (i >= 0) out.set(i, t.pop!)
+  }
+  return out
 }
 
 /** Without "unearned", which the scorer rules on after the inning. */

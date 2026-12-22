@@ -10,10 +10,11 @@ import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall
 import { fielderAt, outAt, throwsAt, SPOTS } from '../derive/fieldMotion'
 import { playFielding, sentencesByPlay, type PlayRecord } from '../derive/playFielding'
 import { parsePlay } from '../derive/playByPlay'
-import { playClock } from '../derive/replayPlayer'
+import { bagAt, isHeld, pitchesSoFar, playClock } from '../derive/replayPlayer'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { gameWinProb, winProbModel } from '../derive/winProbability'
-import { buildWpblTimeline } from '../liveField'
+import type { CatcherThrow } from '../derive/trackedFielding'
+import { buildWpblTimeline, type BetweenPitches } from '../liveField'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
 import type { WpblBattingLine, WpblGame, WpblGamePitch, WpblGamePlay, WpblPitchingLine, WpblPlayer, WpblRunValuePlay } from '../types'
 
@@ -67,16 +68,24 @@ function radar(g: WpblGame): { tracking: WpblGamePitch[]; balls: ReplayBall[] } 
   return { tracking, balls }
 }
 
-const details = read<(PlayRecord & { game_id: string; sequence: number; batted_ball: PlayRecord['type'] })[]>('wpbl-2026/wpbl_play_details.json')
+const details = read<(PlayRecord & { game_id: string; sequence: number; batted_ball: PlayRecord['type']; between_pitches: BetweenPitches | null })[]>('wpbl-2026/wpbl_play_details.json')
 const recordsOf = (g: WpblGame): PlayRecord[] => details.filter(d => d.game_id === g.id)
   .map(d => ({ play_sequence: d.sequence, type: d.batted_ball, bunt: d.bunt, location: d.location, fielding: d.fielding }))
 
+const popOf = new Map(tracked.map(t => [t.activity_id, { pop: Number(t.raw.pop_time_seconds) || null, exchange: Number(t.raw.exchange_time_seconds) || null }]))
+const throwsFrom = (tracking: readonly WpblGamePitch[]): CatcherThrow[] => tracking.flatMap(t => {
+  const read = popOf.get(t.activity_id)
+  return t.link && read?.pop ? [{ game_id: t.game_id, play_sequence: t.link.play_sequence, pitch_index: t.link.pitch_index, ...read }] : []
+})
+const betweenOf = (g: WpblGame) => new Map(details.flatMap(d => (d.game_id === g.id && d.between_pitches ? [[d.sequence, d.between_pitches] as const] : [])))
+
 function replay(g: WpblGame, rows: WpblGamePlay[], notes: LiveNote[]): GameReplay {
+  const { tracking, balls } = radar(g)
   return buildGameReplay({
-    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, records: recordsOf(g), ...radar(g),
+    game: g, plays: rows as unknown as WpblRunValuePlay[], notes, records: recordsOf(g), tracking, balls, catcherThrows: throwsFrom(tracking),
     timeline: buildWpblTimeline({
       game: g, plays: rows, players,
-      battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id),
+      battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id), between: betweenOf(g),
     }),
     heightOf: id => heights.get(id) ?? null,
     winProb: gameWinProb(model, rows as unknown as WpblRunValuePlay[], g),
@@ -168,7 +177,7 @@ describe('the public play-by-play of every final', () => {
       const recordOf = new Map(recordsOf(g).map(r => [r.play_sequence, r]))
       const { frames } = built.get(g.id)!
       frames.forEach((f, i) => {
-        if (!f.source!.done) return
+        if (!f.source!.done || isHeld(f)) return
         const p = rowOf.get(f.source!.row)!
         const plain = parsePlay(p.narrative, p.batter_name)
         const said = parsePlay(p.narrative, p.batter_name, undefined, { fielding: facts.get(p.sequence) })
@@ -233,7 +242,7 @@ describe('game replay: the fielding, every final', () => {
     const SAID: Record<string, string> = { P: 'pitcher', C: 'catcher', '1B': 'first', '2B': 'second', '3B': 'third', SS: 'shortstop', LF: 'left fielder', CF: 'center fielder', RF: 'right fielder' }
     let checked = 0
     for (const { f } of all) {
-      const m = f.words!.what.match(/^(?:grounded out|sacrificed|bunted out), (.+)$/)
+      const m = f.words?.what.match(/^(?:grounded out|sacrificed|bunted out), (.+)$/)
       if (!m) continue
       checked++
       // A fielder who steps on the bag before throwing carried the ball there, which is no throw.
@@ -264,7 +273,7 @@ describe('game replay: the fielding, every final', () => {
       const text = `${f.words?.what} ${f.words?.detail}`
       expect(text).not.toMatch(/unearned|\(\d-\d/)
       if (i < r.frames.length - 1) expect(`${id} ${text}`).not.toMatch(/walk-off|to win the game/)
-      expect(f.words == null).toBe(!f.source!.done)
+      expect(f.words == null).toBe(!f.source!.done || isHeld(f))
     })
   })
 })
@@ -323,5 +332,56 @@ describe('the demo game, Aug 30', () => {
     const seventh = r.frames.findIndex(f => f.inning === 7 && f.half === 'bottom')
     expect(lineScoreAt(r.frames, seventh - 1)[6]).toEqual({ inning: 7, away: 0, home: null })
     expect(lineScoreAt(r.frames, last).map(i => i.home)).toEqual(g.home_line!.map(i => i.runs))
+  })
+})
+
+describe('game replay: between the pitches, every final', () => {
+  const all = finals.map(g => ({ g, frames: built.get(g.id)!.frames }))
+  const timelineOf = (g: WpblGame, between?: ReturnType<typeof betweenOf>) => buildWpblTimeline({
+    game: g, plays: rowsOf(g), players, between,
+    battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id),
+  })
+  const count = (is: (f: GameReplay['frames'][number]) => boolean) => all.reduce((n, { frames }) => n + frames.filter(is).length, 0)
+
+  it('puts the throws, the runners going and the timed throws on the field', () => {
+    expect({
+      thrown: count(f => f.thrown != null), notInTheLog: count(f => f.thrown != null && !f.source!.done),
+      going: count(f => f.going === true), popTimes: count(f => f.pop != null),
+    }).toEqual({ thrown: 248, notInTheLog: 94, going: 123, popTimes: 33 })
+  })
+
+  it('leaves every pitch and every play as it was', () => {
+    for (const { g } of all) {
+      const pitches = (t: ReturnType<typeof timelineOf>) => t.frames.filter(f => f.pitch).map(f => [f.atBat, f.source, f.pitch!.call, f.balls, f.strikes])
+      const plain = timelineOf(g), placed = timelineOf(g, betweenOf(g))
+      expect(pitches(placed)).toEqual(pitches(plain))
+      const moves = (t: ReturnType<typeof timelineOf>) => t.frames.filter(f => f.source!.done).map(f => [f.source!.row, f.moves, f.outs, f.away, f.home, f.bases])
+      expect(moves(placed)).toEqual(moves(plain))
+    }
+  })
+
+  it('draws a throw over from the mound or the plate, to the base, and never who took it', () => {
+    for (const { frames } of all) for (const f of frames) {
+      if (!f.thrown || f.moves.length) continue
+      expect(f.play!.legs).toEqual([{ from: SPOTS[f.thrown.by], to: bagAt(f.thrown.base), by: f.thrown.by, taker: null }])
+      expect(f.words).toBeNull()
+    }
+  })
+
+  it('times a throw only on the steal it was made on', () => {
+    for (const { g, frames } of all) for (const f of frames) {
+      if (f.pop == null) continue
+      expect(rowsOf(g).find(p => p.sequence === f.source!.row)!.narrative).toMatch(/stole second|out at second/)
+      expect(f.play!.legs[0].by).toBe('C')
+    }
+  })
+
+  // Sep 10, top of the 4th: Hondras was thrown out at third with Shimano up and no pitch of the at-bat in the log.
+  it('gives a batter none of the last one\'s pitches', () => {
+    const { frames } = built.get(finals.find(g => g.id.startsWith('16bafb0d'))!.id)!
+    const i = frames.findIndex(f => f.inning === 4 && f.half === 'top' && f.kind === 'runner' && f.outs === 3)
+    expect(frames[i].batter).not.toBe(frames[i - 1].batter)
+    expect(pitchesSoFar(frames, i - 1).length).toBeGreaterThan(0)
+    expect(pitchesSoFar(frames, i)).toEqual([])
   })
 })

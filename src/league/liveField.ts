@@ -126,6 +126,10 @@ export interface FieldFrame {
    *  everything else keyed by play. `pitch` is the pitch's 1-based place in the row's sequence, and
    *  `done` marks the frame the row is complete on, so anything the row caused is known from there. */
   source?: { row: number; pitch: number | null; done: boolean }
+  /** A throw to a base between pitches: where it went, and from the pitcher or the catcher. */
+  thrown?: { base: Base; by: 'P' | 'C' }
+  /** A runner was going on this pitch. The scorers do not say which one. */
+  going?: true
 }
 
 export interface FieldCapabilities {
