@@ -1,11 +1,12 @@
 # Game replay
 
-**Scoped Dec 21, 2026. Steps 1 and 2 are built (branch `feat/game-replay`): the demo is ready.** Owner only, in
+**Scoped Dec 21, 2026. Steps 1 to 3 are built: the demo is ready, with the broadcast.** Owner only, in
 /admin, until the owner says otherwise. A finished game played back pitch by pitch, with the live notes
 arriving as they would have. The same screen is the live
 Game Center in 2027.
 
 **To show it:** `/admin?tab=replay&at=b7`, then Space. It plays the bottom of the 7th in about 80 seconds.
+Add `&video=1` for the league's broadcast beside it, which plays the half in real time, about 12 minutes.
 
 ## The demo game: Aug 30, SF 11, NY 9
 
@@ -76,6 +77,23 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
   no radar direction, which shades the scorer's zone instead.
 - Reduced motion draws each frame where it ends up.
 
+## With the broadcast (Dec 21, 2026)
+
+`src/wpbl/derive/broadcastSync.ts` (the timing) and `src/wpbl/replay/useBroadcast.ts` (the player).
+
+- **One offset fits all of Aug 30.** The video's second zero is 23:29:56.9 UTC. Ten pitches from the 1st
+  to the 7th were watched against it and each was at its release within about half a second. YouTube's
+  published start did not fit, but the stream itself dropped nothing.
+- **A game is added to `BROADCASTS` only after the same check**, first inning to last. Other streams
+  do drift (docs/PLAY_VIDEO_PLAN.md), and those would need more than one offset.
+- **The video is the clock.** What is on screen is worked out from the video's own time, so an ad, a
+  stall or a drag of YouTube's bar cannot separate them.
+- **The score waits for the picture**: 1 second after a pitch, 6 or more after a ball in play. A
+  substitution or a steal has no time of its own and goes just before the next pitch, late rather than
+  early.
+- A step or a jump pauses on that moment, and Play starts the video just before it.
+- If YouTube will not play, the replay runs on its own timer as before.
+
 ## What changed in the notes (Dec 21, 2026)
 
 1. **A running feed beside the top four** (`feed` on a note, `pickFeed`). The top four are chosen from
@@ -98,7 +116,7 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
    Pitchers have no earned runs, which are the scorer's ruling after the fact.
 2. **The screen**, in /admin: field, at-bat, notes, controls. **Built**: see below.
    **The demo is ready here.**
-3. **Broadcast sync** for the bottom of the 7th.
+3. **Broadcast sync**. **Built** for the whole demo game, not only the bottom of the 7th: see below.
 4. **After the pitch**: a Replay button on every final. Notes need every earlier game's plays, so
    they are stored per game rather than worked out in each reader's browser.
 5. **2027**: the same screen on a live game, replacing the Live tab.

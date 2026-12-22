@@ -1,0 +1,92 @@
+import type { ReplayFrame } from './gameReplay'
+import { PITCH_MS, motionMs } from './replayPlayer'
+
+/**
+ * A replay run by the league's broadcast instead of a timer: TrackMan stamps every pitch, so one wall
+ * clock time, the video's second zero, puts every pitch on the video.
+ *
+ * ONE ZERO HOLDS FOR A GAME ONLY WHERE IT WAS CHECKED TO. A stream that dropped footage drifts
+ * (Aug 20's is minutes off by the 7th, docs/PLAY_VIDEO_PLAN.md), so a game is listed here once pitches
+ * from its first inning to its last have been watched against it.
+ */
+export interface Broadcast { videoId: string; zero: string }
+
+export const BROADCASTS: Readonly<Record<string, Broadcast>> = {
+  // Aug 30, 2026, NY at SF. Ten pitches from the 1st to the last watched on Dec 21, 2026, each at its
+  // release within about half a second.
+  '42a5249c-0307-46e4-8783-214a67988e14': { videoId: 'YRwE1iA0Bx8', zero: '2026-08-30T23:29:56.9Z' },
+}
+
+/** Where a frame falls on the video, in seconds: when its pitch is thrown, and when what came of it
+ *  may be shown. */
+export interface FrameClock { start: number; settled: number }
+
+/** The umpire's call, after the release. */
+const CALL_S = 1
+/** A ball in play or a runner: long enough that the score never beats the picture to it. */
+const PLAY_S = 6
+/** A frame no pitch was thrown on (a substitution, a steal). */
+const UNTIMED_S = 2
+/** Video before a pitch when the reader jumps to it. */
+const LEAD_S = 2.5
+
+const lasts = (f: ReplayFrame): number => {
+  if (!f.pitch) return motionMs(f) / 1000
+  return motionMs(f) > PITCH_MS ? Math.max(PLAY_S, (f.ball?.hang ?? 0) + 3) : CALL_S
+}
+
+/**
+ * Every frame's place on the video.
+ *
+ * A FRAME WITH NO TIME OF ITS OWN goes just before the next pitch, the latest it can have happened:
+ * shown late it is behind the picture, and shown early it would give the play away.
+ */
+export function frameClocks(frames: readonly ReplayFrame[], zero: string): FrameClock[] {
+  const t0 = Date.parse(zero)
+  const out: FrameClock[] = []
+  for (let i = 0; i < frames.length;) {
+    const prev = out[i - 1]
+    let j = i
+    while (j < frames.length && frames[j].at == null) j++
+    const next = j < frames.length ? Math.max(prev?.start ?? 0, (Date.parse(frames[j].at!) - t0) / 1000) : null
+    const n = j - i
+    // Squeezed where the next pitch leaves them less than their two seconds each.
+    const from = next == null ? prev?.settled ?? 0 : Math.max(Math.min(prev?.settled ?? 0, next), next - n * UNTIMED_S)
+    const each = next == null ? UNTIMED_S : n ? (next - from) / n : 0
+    for (let k = 0; k < n; k++) {
+      const start = from + k * each
+      out.push({ start, settled: start + Math.min(each, lasts(frames[i + k])) })
+    }
+    if (next != null) out.push({ start: next, settled: next + lasts(frames[j]) })
+    i = j + 1
+  }
+  // A frame is over by the time the next begins, whatever it was given.
+  return out.map((c, i) => (out[i + 1] ? { ...c, settled: Math.min(c.settled, Math.max(c.start, out[i + 1].start)) } : c))
+}
+
+/** What the replay shows at a second of the video. */
+export function frameAtSecond(clocks: readonly FrameClock[], frames: readonly ReplayFrame[], second: number): { frame: number; stage: 0 | 1 | 2 } {
+  let lo = 0, hi = clocks.length - 1
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2)
+    if (clocks[mid].start <= second) lo = mid
+    else hi = mid - 1
+  }
+  const c = clocks[lo]
+  if (!c) return { frame: 0, stage: 2 }
+  if (second >= c.settled) return { frame: lo, stage: 2 }
+  // The pitch takes the share of the motion it has on the field's own clock (ReplayField).
+  const motion = motionMs(frames[lo])
+  const thrown = frames[lo].pitch && motion ? (c.settled - c.start) * PITCH_MS / motion : 0
+  return { frame: lo, stage: second >= c.start + thrown ? 1 : 0 }
+}
+
+/** Where to start the video to see a frame happen. The first has nothing before it to show. */
+export const cueFor = (clocks: readonly FrameClock[], frame: number): number =>
+  Math.max(0, (clocks[frame]?.start ?? 0) - (frame > 0 ? LEAD_S : 0))
+
+/** How much faster than its timed pace the field must move to end with the picture. */
+export function motionRate(f: ReplayFrame | undefined, c: FrameClock | undefined): number {
+  const seconds = c ? c.settled - c.start : 0
+  return f && seconds > 0 && motionMs(f) > 0 ? motionMs(f) / 1000 / seconds : 1
+}

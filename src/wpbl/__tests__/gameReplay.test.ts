@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { planLinks } from '../../../scripts/link-wpbl-pitches.mjs'
 import { checkTimeline } from '../../league/liveField'
 import type { LiveNote } from '../../league/liveNotes'
+import { BROADCASTS, frameAtSecond, frameClocks } from '../derive/broadcastSync'
 import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall } from '../derive/gameReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { gameWinProb, winProbModel } from '../derive/winProbability'
@@ -184,6 +185,20 @@ describe('the demo game, Aug 30', () => {
     expect(texts(last - 1)).not.toContain('First walk-off in WPBL history')
     expect(texts(last)).toContain('First walk-off in WPBL history')
     expect(notesAt(r, last - 1, false).length).toBeGreaterThan(texts(last - 1).length)
+  })
+
+  it('falls on the broadcast where it was watched to', () => {
+    const clocks = frameClocks(r.frames, BROADCASTS[g.id].zero)
+    expect(clocks).toHaveLength(r.frames.length)
+    clocks.forEach((c, i) => {
+      expect(c.settled).toBeGreaterThanOrEqual(c.start)
+      if (i) expect(c.start).toBeGreaterThanOrEqual(clocks[i - 1].start)
+    })
+    // The slam leaves the pitcher's hand at 2:34:10 and is not on the scoreboard while it is in the air.
+    expect(Math.abs(clocks[last].start - 9250.5)).toBeLessThan(0.1)
+    expect(frameAtSecond(clocks, r.frames, 9250)).toEqual({ frame: last - 1, stage: 2 })
+    expect(frameAtSecond(clocks, r.frames, 9254)).toEqual({ frame: last, stage: 1 })
+    expect(frameAtSecond(clocks, r.frames, 9259)).toEqual({ frame: last, stage: 2 })
   })
 
   it('keeps the line score to the frame', () => {

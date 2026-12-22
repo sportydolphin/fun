@@ -82,7 +82,10 @@ export default [
   // (392.19) once its file path and types moved to askPreviews.ts: the card itself, in the Home chunk a
   // cold /wpbl loads. Importing them from ask.ts had put that module and the question parser on the
   // first load too, 1.31 kB over.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '393 kB' },
+  // Raised to 394 kB on Dec 21, 2026 with no code added to it: main stood at 392.9 kB in CI, and a change
+  // in /admin alone moved this 0.3 kB, because the file-name hashes inside these chunks compress a
+  // little differently in every build. A budget closer than that fails at random.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '394 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -210,7 +213,9 @@ export default [
   // Raised to 1507 kB on Dec 21, 2026 for WPBL NOW's story page, 4.08 kB over on Windows: the player
   // card, the related stories and the page's loading state, in the tester-only news chunk. First load
   // unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1507 kB' },
+  // Raised to 1510 kB on Dec 21, 2026 for the replay's broadcast, 1.8 kB over on Windows: the timing and
+  // the video player, in the same /admin chunk. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1510 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

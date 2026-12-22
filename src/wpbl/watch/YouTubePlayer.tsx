@@ -4,6 +4,7 @@ import { TYPE_SCALE } from '../../ui/card'
 import { markWatched, resumeAt, saveProgress } from './progress'
 import { track, EVENTS } from '../../lib/analytics'
 import type { WpblVideo } from '../types'
+import { loadApi, STATE_ENDED, STATE_PAUSED, STATE_PLAYING, type YtPlayer } from './youtubeApi'
 
 // The one player every video surface uses: the Watch video page and the lightbox.
 //
@@ -18,61 +19,7 @@ import type { WpblVideo } from '../types'
 // firewall) it falls back to the plain embed the site always used: no auto-advance and no progress,
 // and the video still plays. Nothing loads from YouTube until this mounts, which only a play does.
 
-const API_SRC = 'https://www.youtube.com/iframe_api'
-const API_TIMEOUT_MS = 8000
 const PROGRESS_EVERY_MS = 5000
-const STATE_ENDED = 0
-const STATE_PLAYING = 1
-const STATE_PAUSED = 2
-
-interface YtPlayer {
-  loadVideoById(args: { videoId: string; startSeconds?: number }): void
-  getCurrentTime(): number
-  getDuration(): number
-  getIframe(): HTMLIFrameElement
-  destroy(): void
-}
-interface YtNamespace {
-  Player: new (el: HTMLElement, options: {
-    host?: string; videoId: string; width?: string; height?: string
-    playerVars?: Record<string, string | number>
-    events?: {
-      onReady?: () => void
-      onStateChange?: (e: { data: number }) => void
-      onError?: (e: { data: number }) => void
-    }
-  }) => YtPlayer
-}
-declare global {
-  interface Window {
-    YT?: YtNamespace
-    onYouTubeIframeAPIReady?: () => void
-  }
-}
-
-let api: Promise<YtNamespace | null> | null = null
-
-/** The API, once for the page. Null when it cannot load, and that answer stands for the visit: a
- *  second try per video would hold each one behind the same eight seconds. */
-function loadApi(): Promise<YtNamespace | null> {
-  if (api) return api
-  api = new Promise(resolve => {
-    if (window.YT?.Player) { resolve(window.YT); return }
-    const timer = setTimeout(() => resolve(null), API_TIMEOUT_MS)
-    const previous = window.onYouTubeIframeAPIReady
-    window.onYouTubeIframeAPIReady = () => {
-      previous?.()
-      clearTimeout(timer)
-      resolve(window.YT ?? null)
-    }
-    const script = document.createElement('script')
-    script.src = API_SRC
-    script.async = true
-    script.onerror = () => { clearTimeout(timer); resolve(null) }
-    document.head.appendChild(script)
-  })
-  return api
-}
 
 const youtubeUrl = (v: WpblVideo) =>
   v.is_short === true ? `https://www.youtube.com/shorts/${v.video_id}` : `https://www.youtube.com/watch?v=${v.video_id}`

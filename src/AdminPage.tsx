@@ -828,7 +828,7 @@ export default function AdminPage() {
     const v = new URLSearchParams(window.location.search).get('v')
     if (group === 'visuals' && v) q.set('v', v)
     // The Replay tab keeps its game and moment here, for the same reason.
-    if (group === 'replay') for (const k of ['game', 'at']) {
+    if (group === 'replay') for (const k of ['game', 'at', 'video']) {
       const kept = new URLSearchParams(window.location.search).get(k)
       if (kept) q.set(k, kept)
     }

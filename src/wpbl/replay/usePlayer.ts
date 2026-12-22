@@ -10,6 +10,8 @@ export interface Player {
   thrown: boolean
   /** Everything on the frame has stopped moving, so what it caused may be shown. */
   settled: boolean
+  /** How fast the field moves against its own timed pace. */
+  rate: number
   setSpeed: (speed: number) => void
   toggle: () => void
   pause: () => void
@@ -71,5 +73,5 @@ export function usePlayer(frames: readonly ReplayFrame[], stops: ReadonlySet<num
     else jump(frame + dir)
   }, [frames, frame, last, jump])
 
-  return { frame, playing, speed, thrown: stage >= 1, settled: stage === 2, setSpeed, toggle, pause, jump, step }
+  return { frame, playing, speed, rate: speed, thrown: stage >= 1, settled: stage === 2, setSpeed, toggle, pause, jump, step }
 }
