@@ -13,7 +13,7 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type Mou
 import { Box } from '@mui/material'
 import { useSectionNav, type NavSection, type SectionNavTab } from './sectionNav'
 import { navigate, isModified } from './nav'
-import { WPBL_NAV, wpblPathFor, wpblViewFromPath } from './wpbl/routes'
+import { WPBL_NAV, wpblPathFor, wpblTabForPath } from './wpbl/routes'
 import { WPBL_MORE_PAGES } from './wpbl/morePages'
 import { MLB_NAV, MLB_VIEW_PATHS, MLB_MORE, mlbNavKeyFromPath } from './mlb/routes'
 import { parseDeepLink, requestDeepLink } from './mlb/state/deepLink'
@@ -31,7 +31,7 @@ const STATIC_TABS: Record<NavSection, SectionNavTab[]> = {
 }
 
 const staticActive = (section: NavSection, path: string): string | null =>
-  section === 'wpbl' ? wpblViewFromPath(path) : mlbNavKeyFromPath(path)
+  section === 'wpbl' ? wpblTabForPath(path) : mlbNavKeyFromPath(path)
 
 // The lit tab's stripe. MLB's is the accent, under each tab. WPBL's is the rainbow, and it is ONE
 // stripe for the whole row: the gradient spans every tab and stays still, and a clip-path window

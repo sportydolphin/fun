@@ -76,6 +76,16 @@ export function wpblViewFromPath(pathname: string): WpblView | null {
   return isWpblView(rest) ? rest : null
 }
 
+/**
+ * The tab to light for an address opened cold: a tab's own, Scores for a game and Teams for a player,
+ * whose page names its team over the band. Without this a shared link lit Home, which the reader was
+ * never on. A page opened from a tab keeps that tab lit instead (WpblApp).
+ */
+export function wpblTabForPath(pathname: string): WpblView | null {
+  return wpblViewFromPath(pathname)
+    ?? (wpblGameSlugFromPath(pathname) ? 'schedule' : wpblPlayerSlugFromPath(pathname) ? 'teams' : null)
+}
+
 /** Every tab URL, for the sitemap and for tests that pin the two lists together. */
 export const WPBL_VIEW_PATHS = WPBL_NAV.map(n => wpblPathFor(n.key))
 

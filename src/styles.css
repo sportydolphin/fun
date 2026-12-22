@@ -186,8 +186,12 @@
   --crit-color-2: #ff8e8e;
 }
 
+/* The theme's own stack (ThemeContext.tsx), because this rule and MUI's `body` rule are equal in weight
+   and whichever sheet lands last wins. This one said `system-ui`, and it landed last on Home, a player
+   and a game, so every link, button and table cell there drew in the system font (Dec 22, 2026).
+   src/__tests__/bodyFont.test.ts holds the two together. */
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   margin: 0;
   color: var(--text-color);
   background: var(--bg-color);

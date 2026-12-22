@@ -237,6 +237,8 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     window.history.state?.wpbl ? null
       : wpblGameSlugFromPath(window.location.pathname) ? 'game'
         : wpblPlayerSlugFromPath(window.location.pathname) ? 'player' : null)
+  // Whether this visit began on a player's or a game's address, for the tab its page lights (litTab).
+  const landedCold = useRef(landingPage != null).current
   const landingAsPage = landingPage != null && (playerAsPanel || landingPage === 'player') && !showGamePage && !showPlayerPage
   // The fan-award tally, started now for a player's address rather than when the card mounts. The
   // card draws the awards a player won as a row in its band, from this tally once it has landed;
@@ -538,6 +540,12 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
   // a second tap on Teams still returns to the grid. The handler goes through a ref so the publish
   // is keyed on the two values that change, not on a fresh closure per render: every publish
   // re-renders the shell.
+  //
+  // A page opened from a tab lights that tab. One arrived at cold was opened from none, and `view` is
+  // only its starting value, so it lights what the address belongs to (wpblTabForPath).
+  const litTab: WpblView = !landedCold || view !== 'home' ? view
+    : showGamePage || (landingAsPage && landingPage === 'game') ? 'schedule'
+      : showPlayerPage || landingAsPage ? 'teams' : view
   const selectTabRef = useRef(selectTab)
   selectTabRef.current = selectTab
   const statsBadge = navBadge('stats')
@@ -547,10 +555,10 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     publishSectionNav({
       section: 'wpbl',
       tabs: NAV.map(n => ({ key: n.key, label: n.label, href: wpblPathFor(n.key), badge: n.key === 'stats' && statsBadge, badgeNote: n.key === 'stats' ? statsBadgeNote : undefined })),
-      active: view,
+      active: litTab,
       onSelect: k => selectTabRef.current(k as WpblView, 'pill'),
     })
-  }, [view, statsBadge, statsBadgeNote, active])
+  }, [litTab, statsBadge, statsBadgeNote, active])
   useEffect(() => active ? () => clearSectionNav('wpbl') : undefined, [active])
   // Every team-page open in the section funnels through here, so it is the only place that can
   // count them all: the Teams grid, the standings table, the Stats table, the bracket and the
@@ -1146,7 +1154,7 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
             // toolbar's More menu).
             { key: MORE_KEY, label: 'More' },
           ]}
-          value={view}
+          value={litTab}
           onChange={k => selectTab(k as WpblView, 'pill')}
           onMore={() => setMoreSheetOpen(true)}
           moreOpen={moreSheetOpen}
