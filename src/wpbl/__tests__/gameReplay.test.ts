@@ -8,7 +8,8 @@ import type { LiveNote } from '../../league/liveNotes'
 import { BROADCASTS, frameAtSecond, frameClocks } from '../derive/broadcastSync'
 import { buildGameReplay, lineScoreAt, notesAt, type GameReplay, type ReplayBall } from '../derive/gameReplay'
 import { fielderAt, outAt, throwsAt, SPOTS } from '../derive/fieldMotion'
-import { playFielding, type PlayRecord } from '../derive/playFielding'
+import { playFielding, sentencesByPlay, type PlayRecord } from '../derive/playFielding'
+import { parsePlay } from '../derive/playByPlay'
 import { playClock } from '../derive/replayPlayer'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { gameWinProb, winProbModel } from '../derive/winProbability'
@@ -143,6 +144,52 @@ describe('game replay: every final of 2026', () => {
     for (const x of inPlay) {
       if (x.path && /^(L|C|R|RC|LC)F$/.test(x.hitTo ?? '')) expect(Math.hypot(x.path.end.x, x.path.end.y)).toBeGreaterThan(110)
     }
+  })
+})
+
+/** Game Center's sentences for a final, built the way GameDetailModal builds them. */
+const publicFacts = (g: WpblGame, records: PlayRecord[]) => sentencesByPlay(buildWpblTimeline({
+  game: g, plays: rowsOf(g), players,
+  battingLines: batting.filter(l => l.game_id === g.id), pitchingLines: pitching.filter(l => l.game_id === g.id),
+}), rowsOf(g), records)
+
+describe('the public play-by-play of every final', () => {
+  /** The runners' line without the scorer's ruling, each runner on their own, since the ruling is also
+   *  what splits "Kim and Park scored" in two. */
+  const runners = (detail: string | null) => (detail ?? '').split(' · ')
+    .filter(c => c && !/^(?:unearned run|(?:both|all \d+) runs unearned|.+'s run unearned)$/.test(c))
+    .map(c => c.replace(/, unearned$/, ''))
+    .flatMap(c => (/ scored$/.test(c) ? c.replace(/ scored$/, '').split(/, | and /).map(n => `${n} scored`) : [c])).sort()
+
+  it('says what the replay says, but for "unearned" and the walk-off', () => {
+    let richer = 0, held = 0, compared = 0
+    for (const g of finals) {
+      const facts = publicFacts(g, recordsOf(g)), rowOf = new Map(rowsOf(g).map(p => [p.sequence, p]))
+      const recordOf = new Map(recordsOf(g).map(r => [r.play_sequence, r]))
+      const { frames } = built.get(g.id)!
+      frames.forEach((f, i) => {
+        if (!f.source!.done) return
+        const p = rowOf.get(f.source!.row)!
+        const plain = parsePlay(p.narrative, p.batter_name)
+        const said = parsePlay(p.narrative, p.batter_name, undefined, { fielding: facts.get(p.sequence) })
+        if (JSON.stringify(said) !== JSON.stringify(plain)) richer++
+        if (recordOf.has(p.sequence) && playFielding(p, f.moves, recordOf.get(p.sequence)).conflict) {
+          held++
+          expect(said).toEqual(plain)
+        }
+        // The last frame of a home win is the one play the replay calls a walk-off.
+        if (i === frames.length - 1 && f.half === 'bottom' && f.home > f.away) return
+        compared++
+        expect([said.who, said.what.replace(/, unearned\b/g, '')]).toEqual([f.words!.who, f.words!.what])
+        expect(runners(said.detail)).toEqual(runners(f.words!.detail))
+      })
+    }
+    expect({ richer, held }).toEqual({ richer: 1154, held: 31 })
+    expect(compared).toBeGreaterThan(3000)
+  })
+
+  it('is the league\'s own words for a game RetroWPBL has not scored', () => {
+    for (const g of finals) expect(publicFacts(g, []).size).toBe(0)
   })
 })
 

@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.410.0',
+    date:    '2026-12-22',
+    changes: [
+      {
+        short: 'WPBL play-by-play: fielders and ball type',
+        full:  "In a finished game, a groundout names every fielder (\"grounded out, shortstop to first\") and a hit names its type (\"singled to left on a line drive\"). Both come from RetroWPBL. Fixed: 38 plays with a foul tip showed the pitch letters in the sentence and no count.",
+      },
+    ],
+  },
+  {
     version: '1.409.0',
     date:    '2026-12-22',
     changes: [

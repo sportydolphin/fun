@@ -11,7 +11,7 @@ import { pitchesByPlay } from './pitchLinks'
 import type { SprayZone } from './spray'
 import { fieldPlay, type FieldPlay } from './fieldMotion'
 import { parsePlay, type PlayContext } from './playByPlay'
-import { fieldedZone, playFielding, type PlayRecord } from './playFielding'
+import { fieldedZone, playFielding, sentenceFielding, type PlayRecord } from './playFielding'
 import type { GameWinProb } from './winProbability'
 
 /**
@@ -205,17 +205,16 @@ export function buildGameReplay(input: GameReplayInput): GameReplay {
       batting: (f.batter && batting.get(f.batter)) || NO_BATTING,
       pitching: (f.pitcher && pitching.get(f.pitcher)) || NO_PITCHING,
       hitTo, path, play: fielding && fieldPlay(fielding, path, f.moves),
-      words: fielding && row ? replayWords(row, walkOff, record && !fielding.conflict ? { batterOut: fielding.batterOut, ball: record.type } : undefined) : null,
+      words: fielding && row ? replayWords(row, walkOff, sentenceFielding(fielding, record)) : null,
     }
   })
 
   return { ...timeline, frames, notes: placeNotes(input.notes, frames) }
 }
 
-/** Without "unearned", which the scorer rules on after the inning, and without the count, which the
- *  engine leaves in when it has a foul tip ("(2-2 BTBK)") and the at-bat card shows anyway. */
+/** Without "unearned", which the scorer rules on after the inning. */
 function replayWords(row: WpblRunValuePlay, walkOff: boolean, fielding: PlayContext['fielding']): ReplayWords {
-  const { who, what, detail } = parsePlay((row.narrative ?? '').replace(/, unearned\b/g, '').replace(/\s*\(\d-\d[^)]*\)/, ''), row.batter_name ?? null, undefined, { walkOff, fielding })
+  const { who, what, detail } = parsePlay((row.narrative ?? '').replace(/, unearned\b/g, ''), row.batter_name ?? null, undefined, { walkOff, fielding })
   return { who, what, detail }
 }
 

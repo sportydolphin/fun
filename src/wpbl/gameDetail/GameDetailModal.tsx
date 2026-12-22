@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, CircularProgress, useMediaQuery, useTheme } from '@mui/material'
 import { supabase } from '../../lib/supabase'
 import { track, EVENTS } from '../../lib/analytics'
-import { fetchWpblAllPlayers, fetchWpblRoster, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking, fetchWpblGameDetails, fetchWpblGameRevisions, fetchWpblVideos, getCachedWpblVideos, fetchWpblArticles, getCachedWpblArticles, fetchWpblRecaps, getCachedWpblRecaps, fetchWpblAllRunValuePlays, getCachedWpblAllRunValuePlays, LIVE_POLL_MS } from '../api'
+import { fetchWpblAllPlayers, fetchWpblRoster, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameTracking, fetchWpblGameDetails, fetchWpblGameFielding, fetchWpblGameRevisions, fetchWpblVideos, getCachedWpblVideos, fetchWpblArticles, getCachedWpblArticles, fetchWpblRecaps, getCachedWpblRecaps, fetchWpblAllRunValuePlays, getCachedWpblAllRunValuePlays, LIVE_POLL_MS } from '../api'
 import { wpblFullName, formatGameTime, relativeDayLabel } from '../constants'
 import { seriesContext } from '../derive/series'
 import { useLiveGame, LIVE_RED } from '../Live'
@@ -40,6 +40,8 @@ import { TeamBox } from './TeamBox'
 import { PlayByPlay } from './PlayByPlay'
 import { PitchData } from './PitchData'
 import { pitchesByPlay } from '../derive/pitchLinks'
+import { sentencesByPlay, type PlayRecord } from '../derive/playFielding'
+import { buildWpblTimeline } from '../liveField'
 import { GameCenterPage, TeamHeading, TeamSwitch } from './GameCenterPage'
 import { TYPE_SCALE } from '../../ui/card'
 
@@ -177,6 +179,9 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
   // Each tracked ball's stored xBA and what came of it (wpbl_tracked_balls), for the play-by-play and
   // the recap's two outs. Read with the rest of the game, so neither draws a line after the page has.
   const [balls, setBalls] = useState<TrackedBallRow[]>(() => cached?.balls ?? [])
+  const [records, setRecords] = useState<PlayRecord[]>(() => cached?.records ?? [])
+  const recordsRef = useRef(records)
+  useEffect(() => { recordsRef.current = records }, [records])
   const [details, setDetails] = useState<WpblGameDetails | null>(() => cached?.details ?? null)
   const [revisions, setRevisions] = useState<WpblGameRevision[]>(() => cached?.revisions ?? [])
   const [names, setNames] = useState<Map<string, WpblPlayer>>(() => cached?.names ?? new Map())
@@ -231,7 +236,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
   const reload = useCallback((withSpinner = false) => {
     if (withSpinner) setLoading(true)
     let cancelled = false
-    readGame(seed, away?.id ?? null, home?.id ?? null).then(([all, a, h, l, pl, tr, det, rev, bl]) => {
+    readGame(seed, away?.id ?? null, home?.id ?? null).then(([all, a, h, l, pl, tr, det, rev, bl, rec]) => {
       const names = new Map([...all, ...a, ...h].map(p => [p.id, p]))
       // KEEP WHAT WE HOLD OVER AN EMPTY READ. The plays and box lines are a mirror the ingest
       // deletes and reinserts wholesale each pass, and the realtime subscription below reloads on
@@ -245,12 +250,14 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
       const lines = isEmptyReadOf(
         l.batting.length + l.pitching.length, held.batting.length + held.pitching.length,
       ) ? held : { batting: l.batting, pitching: l.pitching }
+      // Finals only and `[]` on a failed read, so a reload that fails must not reword a drawn log.
+      const nextRecords = isEmptyReadOf(rec.length, recordsRef.current.length) ? recordsRef.current : rec
       // Written whether or not this render is still mounted: the reader who just closed the
       // modal is the likeliest person to open it again, and the answer is already in hand.
-      gameCache.set(seed.id, { names, lines, plays: nextPlays, tracking: tr, details: det, revisions: rev, balls: bl })
+      gameCache.set(seed.id, { names, lines, plays: nextPlays, tracking: tr, details: det, revisions: rev, balls: bl, records: nextRecords })
       if (cancelled) return
       setNames(names)
-      setLines(lines); setPlays(nextPlays); setTracking(tr); setBalls(bl)
+      setLines(lines); setPlays(nextPlays); setTracking(tr); setBalls(bl); setRecords(nextRecords)
       setDetails(det)
       setRevisions(rev)
       setLoading(false)
@@ -482,6 +489,11 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
   // ball-in-play line. Off the same read Pitch Data uses, so it costs no request.
   const trackedByPlay = useMemo(() => pitchesByPlay(tracking), [tracking])
   const xbaByPlay = useMemo(() => new Map(balls.flatMap(b => (b.xba != null ? [[b.play_sequence, b.xba] as const] : []))), [balls])
+  const fieldingByPlay = useMemo(() => (records.length && plays.length
+    ? sentencesByPlay(buildWpblTimeline({
+      game, plays, battingLines: lines.batting, pitchingLines: lines.pitching, players: [...names.values()],
+    }), plays, records)
+    : undefined), [game, plays, lines, names, records])
 
   // First hit of the game (plays are ordered by sequence): feeds the Pitch Data highlights.
   const firstHit = useMemo(() => {
@@ -655,7 +667,7 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
                     </Box>
                   )
                 })() : v === 'plays' ? (
-                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} tracked={trackedByPlay} xba={xbaByPlay} />
+                  <PlayByPlay plays={plays} teams={byId} game={game} names={names} swing={swing} onOpenPlayer={onOpenPlayer} openingHash={openingHash} tracked={trackedByPlay} xba={xbaByPlay} fielding={fieldingByPlay} />
                 ) : v === 'pitch' ? (
                   <PitchData tracking={tracking} boxPitchers={boxPitchers} firstHit={firstHit} live={live} />
                 ) : null
@@ -875,6 +887,7 @@ const gameCache = new Map<string, {
   details: WpblGameDetails | null
   revisions: WpblGameRevision[]
   balls: TrackedBallRow[]
+  records: PlayRecord[]
 }>()
 
 /**
@@ -920,6 +933,9 @@ function readGameNow(seed: Pick<WpblGame, 'id' | 'status'>, awayId: string | nul
     seed.status === 'final' ? fetchWpblGameRevisions(seed.id) : Promise.resolve([]),
     // Finals only, for the same reason: the job prices a game once it is over, never while live.
     seed.status === 'final' ? fetchWpblGameBalls(seed.id) : Promise.resolve([] as TrackedBallRow[]),
+    // Who fielded each ball and how it was hit, for the play-by-play's sentences. In this read and not
+    // one of its own, so a sentence never changes after it is drawn. The nightly job writes finals only.
+    seed.status === 'final' ? fetchWpblGameFielding(seed.id) : Promise.resolve([] as PlayRecord[]),
   ])
 }
 

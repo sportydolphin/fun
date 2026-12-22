@@ -229,8 +229,11 @@ flowchart LR
   stored season rows (`batted` on the counts, version 7) and the lines path alike; the season job
   reads `wpbl_play_details` through the same join (`src/wpbl/playDetails.ts`), and the stamp view
   covers its columns, never `resolved_at`, which every resolver run rewrites. `fielding` (Dec 22, 2026:
-  the fielders on each out in order, and throwing errors) is the game replay's alone, read a game at a
-  time by `fetchWpblGameFielding`.
+  the fielders on each out in order, and throwing errors) is read a game at a time by
+  `fetchWpblGameFielding`, for the game replay and for Game Center's play-by-play of a final, which says
+  "grounded out, shortstop to first" and "singled to left on a line drive" where the two accounts agree
+  (`sentencesByPlay` in [`derive/playFielding.ts`](src/wpbl/derive/playFielding.ts)). The win probability
+  readout and the live game keep the league's plain words.
   **Every play-log count in one place** (Dec 4, 2026): [`derive/playCounts.ts`](src/wpbl/derive/playCounts.ts)
   lays the batted balls, the pitch mix ([`derive/pitchMix.ts`](src/wpbl/derive/pitchMix.ts): P/PA,
   Swing%, Whiff%, CSW%, off `readSequence`) and inherited runners (IR, IRS%) on a season for the job

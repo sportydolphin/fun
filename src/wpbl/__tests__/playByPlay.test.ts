@@ -476,15 +476,29 @@ describe('parsePlay with RetroWPBL\'s account', () => {
   const say = (narrative: string, batterOut: string[] | null, ball: 'G' | 'F' | 'L' | 'P' | null, walkOff = false) =>
     parsePlay(narrative, 'Jua Park', undefined, { walkOff, fielding: { batterOut, ball } }).what
 
-  // The public pages pass no account, so what they print may not move. The digest is every sentence of
-  // 2026, walk-off wording too, as the engine wrote them before it could take one (Dec 22, 2026). A change
-  // to the public wording on purpose changes it; a change to the replay's must not.
+  const read = <T,>(f: string): T => JSON.parse(readFileSync(join(__dirname, '../../../archive/wpbl-2026', f), 'utf8'))
+  const corrected = () => applyPlayCorrections(read<WpblGamePlay[]>('wpbl_game_plays.json'), read<WpblPlayCorrection[]>('wpbl_play_corrections.json'))
+
+  // The win probability readout, the live game and a game RetroWPBL has not scored pass no account, so what
+  // they print may not move. The digest is every sentence of 2026, walk-off wording too. It last changed on
+  // Dec 22, 2026, when the count came out of the 38 plays with a foul tip; the other 3,669 did not move.
   it('says every 2026 play exactly as before without it', () => {
-    const read = <T,>(f: string): T => JSON.parse(readFileSync(join(__dirname, '../../../archive/wpbl-2026', f), 'utf8'))
-    const plays = applyPlayCorrections(read<WpblGamePlay[]>('wpbl_game_plays.json'), read<WpblPlayCorrection[]>('wpbl_play_corrections.json'))
+    const plays = corrected()
     const all = plays.flatMap(p => [parsePlay(p.narrative, p.batter_name), parsePlay(p.narrative, p.batter_name, undefined, { walkOff: true })])
     expect(plays).toHaveLength(3707)
-    expect(createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)).toBe('83c40a531a82a2ab')
+    expect(createHash('sha256').update(JSON.stringify(all)).digest('hex').slice(0, 16)).toBe('b788ac6acaad7124')
+  })
+
+  // RetroWPBL's T, a foul tip, which only its corrections carry. It once left the whole bracket in the sentence.
+  it('takes the count out of every bracket, whatever letters are in it', () => {
+    const tips = corrected().filter(p => /\(\d-\d [A-Z]*T/.test(p.narrative ?? ''))
+    expect(tips).toHaveLength(38)
+    for (const p of tips) {
+      const said = parsePlay(p.narrative, p.batter_name)
+      expect(said).toEqual(parsePlay(p.narrative.replace(/T(?=[A-Z]*\))/g, 'F'), p.batter_name))
+      expect(said.count).toMatch(/^\d-\d$/)
+    }
+    expect(parsePlay('Jua Park singled to center field, 2 RBI (1-2 TFFB).', 'Jua Park')).toMatchObject({ what: 'singled to center', count: '1-2' })
   })
 
   it('names the fielders who made the out', () => {
@@ -501,6 +515,7 @@ describe('parsePlay with RetroWPBL\'s account', () => {
 
   it('says how a hit left the bat', () => {
     expect(say('Jua Park singled to left field, advanced to second on the throw (0-0).', null, 'L')).toBe('singled to left on a line drive, advanced to 2nd on the throw')
+    expect(say('Jua Park singled to left field, RBI (0-0).', null, 'L', true)).toBe('hit a walk-off single to left on a line drive')
     expect(say('Jua Park homered to center field (0-0).', null, 'F', true)).toBe('hit a walk-off home run to center on a fly ball')
     expect(say('Jua Park singled to pitcher, bunt (0-0).', null, 'G')).toBe('bunted for a single to pitcher')
     expect(say('Jua Park walked (3-0 BBB).', null, null)).toBe('walked')
