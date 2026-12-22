@@ -152,9 +152,13 @@ export function motionMs(f: ReplayFrame): number {
   return (f.pitch ? PITCH_MS : 0) + playClock(f).total
 }
 
-/** How long a frame is up while playing: about two seconds a pitch, longer when a note lands on it. */
+/** Time to read RetroWPBL's remark, up to the longest worth stopping the game for. */
+const readMs = (f: ReplayFrame): number => Math.min(9000, (f.scorer ?? []).join(' ').length * 45)
+
+/** How long a frame is up while playing: about two seconds a pitch, longer when a note lands on it or there
+ *  is a remark to read. */
 export function frameMs(f: ReplayFrame, notesLand: boolean): number {
-  return Math.max(PITCH_DWELL, motionMs(f) + SETTLE_MS) + (notesLand ? NOTE_MS : 0)
+  return Math.max(PITCH_DWELL, motionMs(f) + SETTLE_MS) + Math.max(notesLand ? NOTE_MS : 0, readMs(f))
 }
 
 // ── What the at-bat card says ───────────────────────────────────────────────────

@@ -587,7 +587,7 @@ flowchart TB
         t_fanphoto["wpbl_fan_photos + wpbl_photo_subjects<br/>+ wpbl_photo_figures + wpbl_photo_categories<br/>+ wpbl_photo_contributors<br/>(fan photos tagged by subject; approved-only; contributors owner-only)"]
         t_gdet["wpbl_game_details<br/>(RetroWPBL: first pitch, length, crew, weather)"]
         t_retro["wpbl_retro_records + wpbl_retro_players + wpbl_retro_events<br/>(RetroWPBL event files as written, their ids to ours,<br/>and Chadwick's cwevent fields; service-only, never rendered)"]
-        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes,<br/>the defense behind the pitcher, who threw to whom,<br/>throws and steals on their pitch)"]
+        t_pdet["wpbl_play_details<br/>(per PA, RetroWPBL only: batted-ball type, location,<br/>pickoffs, runner going, automatic balls and strikes,<br/>the defense behind the pitcher, who threw to whom,<br/>throws and steals on their pitch,<br/>the scorers' own notes)"]
         t_trackwatch["wpbl_tracking_watch<br/>(TrackMan watermark, one row)"]
         t_runenv["wpbl_run_environment<br/>(priced wOBA/FIP weights, one row)"]
         t_pseasons["wpbl_player_seasons<br/>(every player's season totals + WAR, per year and slice)<br/>+ wpbl_player_season_stamp (VIEW: inputs' fingerprint)"]

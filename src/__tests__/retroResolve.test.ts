@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest'
 import {
   feedSequence, sequenceCounts, countBracket, possible, pitchEnding, retroOutcome, feedOutcome,
   feedEventType, runnersHome, theirPlateAppearances, ourPlateAppearances, pairHalf, resolvePA,
-  batterClause, fieldingOf, betweenPitches, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS,
+  batterClause, fieldingOf, betweenPitches, advanceFromEmptyBase, resolveHalf, LEAGUE_HOLDS, scorerNotes, runnerRows,
 } from '../../scripts/resolve-wpbl-retro.mjs'
 import { parseCwevent } from '../../scripts/chadwick.mjs'
 import { cweventShortfall } from '../../scripts/sync-wpbl-retro.mjs'
@@ -290,6 +290,29 @@ describe('betweenPitches', () => {
   })
   it('leaves a substitution where the league has it', () => {
     expect(at('B1X', [], [row(3, 'Dee Park to cf for Ana Ruiz.')], 'BP')).toEqual({ value: { events: [{ after: 1, base: 1, by: 'p' }], going: [] }, why: undefined })
+  })
+})
+
+describe('scorerNotes', () => {
+  const play = (event: string, over = {}) => ({ kind: 'play', event, retro_player_id: 'a', pitches: '', raw: '', ...over })
+  const com = (text: string) => ({ kind: 'com', raw: `com,"${text}"` })
+  const events = ['S8/L', 'K'].map(t => ev({ EVENT_TX: t }))
+
+  it('hangs a remark on the play before it, and leaves out a remark on the scoring', () => {
+    const { notes } = scorerNotes([play('S8/L'), com('Video feed cut out'), com('$Diving stop by the 2B, but'), com('$no throw'), play('K')], events)
+    expect(notes).toEqual([{ event: events[0], text: 'Diving stop by the 2B, but\nno throw' }])
+  })
+  it('puts one on a substitution ahead of the next play, with the pitches already thrown', () => {
+    const { notes } = scorerNotes([play('S8/L'), play('NP', { pitches: 'B.C' }), { kind: 'sub', raw: 'sub' }, com('$Removed with an injury'), play('K')], events)
+    expect(notes).toEqual([{ before: events[1], after: 2, text: 'Removed with an injury' }])
+  })
+  it('places nothing where Chadwick has other plays than the file', () => {
+    expect(scorerNotes([play('S8/L'), com('$Diving stop')], events)).toMatchObject({ notes: [], why: expect.any(String) })
+  })
+  it('gives a runner\'s play its row only where both accounts have as many', () => {
+    const rows = [{ sequence: 4, narrative: 'Ana Ruiz stole second.' }, { sequence: 5, narrative: 'Dee Park to cf for Ana Ruiz.' }]
+    expect(runnerRows([events[0]], rows)).toEqual([4])
+    expect(runnerRows(events, rows)).toEqual([null, null])
   })
 })
 
