@@ -396,6 +396,8 @@ const MORE_PAGES: Record<NavSection, PageEntry[]> = {
   wpbl: [
     ...WPBL_FOOTER_PAGES.map(p => ({ label: p.label, hint: p.hint, href: p.href })),
     { label: 'Awards', hint: 'League awards and fan vote', href: WPBL_AWARDS_PATH },
+    // Reached from the Pitch by pitch board, so no menu or footer lists it either.
+    { label: 'Pitch explorer', hint: 'Pitch locations by player or team', href: '/wpbl/pitches' },
   ],
   mlb: MLB_MORE.map(p => ({ label: p.label, hint: p.hint, href: p.href })),
 }
@@ -558,7 +560,9 @@ const PAGE_WORDS: Record<string, string[]> = {
   'Milestone Watch': ['milestones', 'approaching'],
   'Roster moves': ['trades', 'transactions', 'signings', 'call ups', 'injuries'],
   'Predictions': ['picks', 'pickem', 'predict'],
-  'All players': ['players', 'roster', 'directory'],
+  // Percentiles are drawn on each player's page and nowhere else, so the list of players is the way in.
+  'All players': ['players', 'roster', 'directory', 'percentiles', 'percentile rankings', 'percentile ranks'],
+  'Pitch explorer': ['pitch locations', 'pitch location', 'pitch chart', 'pitch charts', 'heat map', 'heat maps', 'heatmap', 'heatmaps', 'zone chart', 'trackman'],
   'About the league': ['about', 'league', 'history', 'how it works',
     'how many teams', 'how many games', 'how many games in a season', 'how many players', 'number of teams', 'teams in the league'],
   'Charts & payroll': ['payroll', 'salaries', 'run differential', 'charts'],
@@ -597,6 +601,9 @@ const SPLIT_WORDS: ReadonlySet<string> = new Set(['off', 'vs', 'versus', 'agains
 /** What a team's name is followed by, most asked first, each a question the box answers whole:
  *  the game lookup reads the games, `clubPageSuggestions` the pages, Find the record. */
 const TEAM_TAILS = ['last game', 'next game', 'roster', 'schedule', 'stats', 'leaders', 'last 10', 'score', 'today'] as const
+
+/** How long a finished list stands before its text counts as a search: a pause, not a key on the way. */
+const NOTE_SETTLED_MS = 700
 
 const PAGE_FILLER = /^(?:(?:the|wpbl|league|full|all|current|who\s+won|who\s+is\s+in|whos\s+in|who's\s+in|who\s+is|whos|who's)\s+)+/
 
@@ -950,7 +957,7 @@ const PALETTE_FOOTER = (
   </Box>
 )
 
-export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveComparePeers, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, warmPick, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
+export default function CommandPalette({ open, onClose, section, results: resultsNow, idle, context = null, searching, resolveCompare, resolveComparePeers, resolveGames, resolveSlate, liveNow = NO_LIVE, resolveLeader, resolvePlayerStat, resolvePlayerSeries, resolveList, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, warmPick, noteSettled, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, seasonCount = null, seasons = null, actions = [], takeTypeahead, instant = false }: {
   open: boolean
   /** Come up with no fade. For a `?search=` link, which opens the box during the page's own cold
    *  load: the main thread is busy then, so the 180ms fade ran for over a second on a phone with
@@ -992,6 +999,7 @@ export default function CommandPalette({ open, onClose, section, results: result
   resolveFindAnswer?: SearchBridgeState['resolveFindAnswer']
   warmQuestions?: SearchBridgeState['warmQuestions']
   warmPick?: SearchBridgeState['warmPick']
+  noteSettled?: SearchBridgeState['noteSettled']
   resolvePreview?: SearchBridgeState['resolvePreview']
   resolveBoardPreview?: SearchBridgeState['resolveBoardPreview']
   resolveFindPreview?: SearchBridgeState['resolveFindPreview']
@@ -2236,6 +2244,18 @@ export default function CommandPalette({ open, onClose, section, results: result
   // without it the scorecard graded whatever a key ago left on screen.
   const busy = !!typedText && (searching || holding || (!answered && settledText !== text) || flat.some(i => i.pending || i.stale)
     || [...heldWaiting.values()].some(Boolean))
+
+  // A SETTLED QUERY AND WHETHER THE BOX ANSWERED IT, told to the section, which counts it
+  // (`wpbl_searched`). Only the box knows: the section used to judge a miss from its own five readings,
+  // so a records, TrackMan, pitch-rate or page answer was logged as a miss ("exit velocity" on
+  // Dec 19, 2026, six days after it began answering). Once per text per open.
+  const settledTexts = useRef<Set<string>>(new Set())
+  useEffect(() => { if (!open) settledTexts.current.clear() }, [open])
+  useEffect(() => {
+    if (!open || !noteSettled || busy || typedText.length < 2 || typedText === '?' || settledTexts.current.has(typedText)) return
+    const t = window.setTimeout(() => { settledTexts.current.add(typedText); noteSettled(typedText, answered) }, NOTE_SETTLED_MS)
+    return () => window.clearTimeout(t)
+  }, [open, noteSettled, busy, typedText, answered])
 
   // THE QUESTION AS CHIPS (src/searchChips.ts): the lit row's reading, once the list is the answer to
   // this text, and held through the keys after it, so the bar does not blink out and back on every

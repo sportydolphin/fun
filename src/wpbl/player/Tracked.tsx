@@ -9,6 +9,7 @@ import { NameText } from '../../ui/NameText'
 import { percentileTone } from './percentileTone'
 import { PANEL_SECTIONS } from './panelSections'
 import { SectionHead } from '../cardParts'
+import { PartAnchor } from '../../ui/cardBase'
 import { InfoDot } from '../../ui/InfoDot'
 import PercentileShareDialog, { preload } from './PercentileShare'
 import { BLOCK_GAP, bleedSx, thSx, tdSx } from '../../ui/playerCard'
@@ -292,6 +293,7 @@ export function PercentilePanel({ side, rows, catcher, credit }: {
     // CAPPED ON A DESKTOP: across the full 1,050px column each track was about 700px, a long way
     // for the eye to travel from a label to its circle and on to the figure (Dec 14, 2026).
     <Box sx={{ mt: BLOCK_GAP, maxWidth: chromePx(PANEL_MAX_W) }}>
+      {!loading && <PartAnchor part="percentiles" />}
       <SectionHead title="Percentiles" caption={
         <>
           {anyFaded && <FadedKey isDark={isDark} />}

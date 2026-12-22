@@ -1251,7 +1251,8 @@ const CAREER_WORDS = /(?<![a-z])(of all time|all time|all-time|alltime|ever|in h
 const PLAYER_PART_WORDS: { re: RegExp; part: PlayerPart }[] = [
   { re: /(?<![a-z])(game logs?|gamelogs?|logs?|recent games|last games)(?![a-z])/g, part: 'log' },
   { re: /(?<![a-z])(splits?|vs lefties|vs righties|vs lhp|vs rhp|home and away|home away|home road)(?![a-z])/g, part: 'splits' },
-  { re: /(?<![a-z])(pitch mix|pitch profile|plate discipline|arsenal|repertoire)(?![a-z])/g, part: 'pitches' },
+  { re: /(?<![a-z])(pitch mix|pitch profile|pitch locations?|heat ?maps?|plate discipline|arsenal|repertoire)(?![a-z])/g, part: 'pitches' },
+  { re: /(?<![a-z])(percentiles?(?:\s+rank(?:ing)?s?)?)(?![a-z])/g, part: 'percentiles' },
   { re: /(?<![a-z])(advanced stats|advanced|sabermetrics|statcast)(?![a-z])/g, part: 'advanced' },
   // Not the first word of a stat's name. The box completes "Bryant fielding" to "bryant fielding
   // percentage", and taking "fielding" out of that left "percentage" to be read as a name: the
@@ -1860,6 +1861,8 @@ const PLAYER_KINDS: { re: RegExp; side: RankSide; field: string }[] = [
   { re: /^(?:the\s+)?(?:best|top)\s+(?:fielders?|defenders?|defensive\s+players?|gloves?)$/, side: 'overall', field: 'fld' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:hitters?|batters?|bats?)$/, side: 'hitting', field: 'wrcPlus' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:pitchers?|arms?)$/, side: 'overall', field: 'pitWar' },
+  // Efficiency on the mound is pitches per inning, fewest first (a reader's miss, Dec 20, 2026).
+  { re: /^(?:the\s+|who\s+is\s+the\s+)?most\s+(?:pitch[\s-]+)?efficient\s+(?:pitchers?|starters?|arms?)$/, side: 'pitching', field: 'pPerIp' },
   // The glove's parts, each its column (Nov 28, 2026). "Best arm" stays the pitcher's, above.
   { re: /^(?:the\s+)?(?:best|top|strongest)\s+(?:outfield(?:er)?s?\s+arms?|arms?\s+in\s+the\s+outfield)$/, side: 'overall', field: 'ofArm' },
   { re: /^(?:the\s+)?(?:best|top)\s+(?:throwing\s+catchers?|catchers?\s+arms?|catchers?\s+throwing)$/, side: 'overall', field: 'cArm' },

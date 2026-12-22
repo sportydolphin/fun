@@ -322,7 +322,11 @@ them are load-bearing:
   query matched nothing (no player, team, Find reading, ranking or pair), and since Oct 14, 2026
   `command_palette_dismissed` keeps it, in both sections, when the box was closed having offered
   no row at all for what was typed; `admin_search_palette` lists those as `missed`. Both drop it
-  otherwise and cap it at 40 characters. Since Nov 20, 2026 `command_palette_picked` carries `title`, the
+  otherwise and cap it at 40 characters. Since Dec 21, 2026 the box itself tells `wpbl_searched`
+  whether anything answered (`noteSettled`); before, the event judged by those five readings alone, so a
+  records, TrackMan, pitch-rate, game or page answer was logged as a miss. The "Found nothing" share
+  drops on that date for a reason that is not better search, and `q` is the text as typed, where it
+  had been the name the box took out of it. Since Nov 20, 2026 `command_palette_picked` carries `title`, the
   picked row's own label (a player's name, "Most strikeouts"): the site's text, not the reader's, which is what
   lets the Search tab's log say what a search found without recording what was typed. That asymmetry is the point: a query that matched is already described by
   whichever row the reader picked, so keeping it would be collecting freeform user text for

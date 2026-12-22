@@ -27,6 +27,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.408.0',
+    date:    '2026-12-21',
+    changes: [
+      {
+        short: 'WPBL search: pitch stats by team',
+        full:  "Whiff, contact, swing and other pitch rates take a team: \"highest whiff rate Firebells\", \"Hunters contact rate\", \"best team whiff rate\". So do fastest pitch, highest exit velo and pop time.",
+      },
+      {
+        short: 'WPBL search: Pitch explorer and percentiles',
+        full:  "\"Pitch location\" and \"heat map\" find the Pitch explorer. A player's name with \"percentiles\" or \"pitch location\" opens that part of the page. \"Most efficient pitcher\" ranks pitches per inning, and a name with \"pitching\" or \"batting\" finds the player.",
+      },
+    ],
+  },
+  {
     version: '1.407.0',
     date:    '2026-12-20',
     changes: [

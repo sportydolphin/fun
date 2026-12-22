@@ -7,6 +7,8 @@ import type { WpblGame, WpblPlayer, WpblTeam } from '../types'
 // game on its Recap, and "fastest pitch" carried no play at all.
 
 const requestPlay = vi.fn()
+const stat = (key: string, value: number) => ({ key, value, n: 40, rank: 1, of: 5, pct: 90 })
+let stored: { current: boolean; rows: unknown[] } = { current: false, rows: [] }
 const topBalls = vi.fn()
 vi.mock('../entryUrl', () => ({ requestPlay: (...a: unknown[]) => requestPlay(...a) }))
 vi.mock('../searchPitchTypes', async (importOriginal) => ({
@@ -26,9 +28,9 @@ vi.mock('../api/tracking', () => ({
 }))
 vi.mock('../api', () => ({
   fetchWpblTrackingBoard: async () => ({ games: [], pitchers: [], batters: [], highlights: [] }),
-  fetchWpblAllLines: async () => ({ batting: [], pitching: [] }),
+  fetchWpblAllLines: async () => ({ batting: [{ player_id: 'p1', game_id: 'g1', team_id: 'SF' }], pitching: [] }),
   fetchWpblAllPlayers: async () => [],
-  fetchWpblTrackedBoard: async () => ({ current: false, rows: [] }),
+  fetchWpblTrackedBoard: async () => stored,
 }))
 vi.mock('../tracking', () => ({
   aggregateTracking: () => ({
@@ -75,5 +77,34 @@ describe('tracked records open their play', () => {
     expect(row.href).toMatch(/#play-7$/)
     row.open()
     expect(requestPlay).toHaveBeenCalledWith('g1', 7)
+  })
+})
+
+// Dec 21, 2026: a team with no pitch or ball in the league's top 12 of a game offered nothing.
+describe('a team off the league lists', () => {
+  beforeEach(() => {
+    stored = { current: true, rows: [
+      { role: 'team_pitching', player_id: 'SF', stats: [stat('maxVelo', 77.4)] },
+      { role: 'pitching', player_id: 'p1', stats: [stat('maxVelo', 77.4)] },
+      { role: 'fielding', player_id: 'p1', stats: [stat('pop', 2.1)] },
+      { role: 'fielding', player_id: 'p2', stats: [stat('pop', 1.9)] },
+    ] }
+  })
+
+  it('reads the fastest pitch from the stored season, with its pitcher', async () => {
+    const [group] = await wpblTrackingAnswers('firebells fastest pitch', ctx)
+    expect(group.rows).toEqual([expect.objectContaining({ title: '77.4 mph', detail: 'Kelsie Whitmore · San Francisco Firebells · 2026' })])
+  })
+
+  it('reads the hardest-hit ball from the stored balls', async () => {
+    topBalls.mockClear()
+    const [group] = await wpblTrackingAnswers('highest exit velo firebells', ctx)
+    expect(topBalls.mock.calls[0][3]).toMatchObject({ teamId: 'SF' })
+    expect(group.rows[0].href).toMatch(/#play-42$/)
+  })
+
+  it("ranks a fielding figure among the team's own players", async () => {
+    const [group] = await wpblTrackingAnswers('fastest pop time firebells', ctx)
+    expect(group.rows.map(r => r.title)).toEqual(['Kelsie Whitmore'])
   })
 })

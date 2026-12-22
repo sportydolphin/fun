@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parsePitchCountText, parsePitchRateText, pitchCountRows, pitchRateRows, playerPitchTallies, teamNamed, teamPitchCountRows, teamPitchTallies, type PlayerTally } from '../searchPitchRates'
+import { parsePitchCountText, parsePitchRateText, pitchCountRows, pitchRateRows, playerPitchTallies, teamNamed, teamPitchRateRows, teamPitchCountRows, teamPitchTallies, type PlayerTally } from '../searchPitchRates'
 import { emptyPitchTally } from '../../league/inningLines'
 import type { PitchBoard, PitchProfile } from '../derive/pitches'
 import type { WpblGame, WpblPlayer, WpblTeam } from '../types'
@@ -47,6 +47,37 @@ describe('pitchRateRows', () => {
   it("gives a player's rate and place", () => {
     expect(pitchRateRows(parsePitchRateText('whitmore whiff rate')!, board, mins, 2026, [a, b, c])[0])
       .toMatchObject({ title: 'Kelsie Whitmore whiff rate', detail: '20.0% · 2026 · 2nd of 2 pitchers · league 15.0%' })
+  })
+})
+
+// Dec 21, 2026: "highest whiff rate firebells" read the team as a player's name and offered nothing.
+describe('a rate with a team', () => {
+  it('reads a ranking word and a bare "team"', () => {
+    expect(parsePitchRateText('highest whiff rate firebells')).toMatchObject({ who: 'firebells', ranked: true, team: false })
+    expect(parsePitchRateText('firebells whiff rate')).toMatchObject({ who: 'firebells', ranked: false })
+    expect(parsePitchRateText('firebells whiff rate leaders')).toMatchObject({ who: 'firebells', ranked: true })
+    expect(parsePitchRateText('best team whiff rate')).toMatchObject({ who: null, team: true })
+  })
+
+  const teams = [{ id: 'SF', city: 'San Francisco', name: 'Firebells', abbr: 'SF', sort_order: 1 }, { id: 'LA', city: 'Los Angeles', name: 'Queens', abbr: 'LA', sort_order: 2 }] as unknown as WpblTeam[]
+  const games = [{ id: 'g', game_date: '2026-08-10', home_team_id: 'SF', away_team_id: 'LA', status: 'final' }] as unknown as WpblGame[]
+  const players = [{ id: 's', name: 'Ayami Sato' }, { id: 'l', name: 'Jaida Lee' }] as unknown as WpblPlayer[]
+  // Sato, for the Firebells, gets a whiff on one of two swings; Lee, for the Queens, on none of two.
+  const play = (team_id: string, pitcher_id: string, pitch_sequence: string) =>
+    ({ game_id: 'g', team_id, batter_id: 'b', batter_name: 'B', pitcher_id, pitcher_name: '', pitch_sequence, event_type: 'single' })
+  const plays = [play('LA', 's', 'SF'), play('SF', 'l', 'FF')] as unknown as Parameters<typeof teamPitchRateRows>[1]
+  const rows = (text: string, only: WpblTeam | null) =>
+    teamPitchRateRows(parsePitchRateText(text)!, plays, { games, players, teams }, { minPitcher: 0, minBatter: 0 }, 2026, only)
+
+  it("answers with the team's leader, then the team's own rate and place", () => {
+    const out = rows('highest whiff rate firebells', teams[0])
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ title: 'Highest whiff rate, San Francisco Firebells pitchers', detail: 'Ayami Sato leads with 50.0% · 2026', href: '/wpbl/players/ayami-sato' })
+    expect(out[1]).toMatchObject({ title: 'San Francisco Firebells whiff rate (pitchers)', detail: '50.0% · 2026 · 1st of 2 teams' })
+  })
+  it('gives the team alone when no ranking is asked, and the leading team for "team"', () => {
+    expect(rows('queens whiff rate', teams[1])).toEqual([expect.objectContaining({ detail: '0.0% · 2026 · 2nd of 2 teams' })])
+    expect(rows('best team whiff rate', null)).toEqual([expect.objectContaining({ detail: 'San Francisco Firebells lead with 50.0% · 2026' })])
   })
 })
 

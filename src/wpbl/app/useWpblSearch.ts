@@ -41,6 +41,9 @@ const QUESTION_LEADS = new Set(['most', 'best', 'top', 'highest', 'lowest', 'few
 
 /** Words after a name that ask for no more than the player's page. */
 const PAGE_WORDS_AFTER_NAME = /\s+(?:stats|statistics|numbers|profile|page|player page|card|bio|info)\s*$/i
+/** "Sato pitching", "Benites batting": the name with its role, which found nobody (search scorecard,
+ *  Dec 21, 2026). Not after a word that asks for a ranking or the league's: "team pitching". */
+const ROLE_AFTER_NAME = /^(?!(?:best|top|worst|most|team|teams|league|starting|relief)\s)(.+?)\s+(?:batting|hitting|pitching)\s*$/i
 import { wpblPageContext } from '../searchContext'
 
 /** The empty result list, one array for good: the bridge compares by identity, and a fresh `[]`
@@ -461,7 +464,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // Discord box (playerSearch.ts) and the compare resolver below already found her. A word that
     // only asks for the player's page ("yonetani stats", "whitmore profile") is the name alone: it
     // found nothing until Dec 1, 2026 (search scorecard).
-    const q = foldName(raw.replace(PAGE_WORDS_AFTER_NAME, ''))
+    const q = foldName(raw.replace(PAGE_WORDS_AFTER_NAME, '').replace(ROLE_AFTER_NAME, '$1'))
     if (q.length < 2) return null
     // Ranked, not roster order: the six rows shown are the six best, so "le" opens on Leblanc
     // rather than on whoever sorts first with an "le" somewhere inside.
@@ -1119,29 +1122,23 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     if (searchActive) updateSearchBridge({ resolvePlayerStat, resolvePlayerSeries, resolveList, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, warmPick, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview })
   }, [resolvePlayerStat, resolvePlayerSeries, resolveList, resolveLeader, resolveFirsts, resolvePaRecord, resolvePlayerQuestion, resolveFindAnswer, warmQuestions, warmPick, resolveMore, resolvePreview, resolveBoardPreview, resolveFindPreview, resolvePlayPreview, resolveLinkPreview, searchActive])
 
-  // The header search is on screen on every page in the section and was entirely unmeasured.
-  // One event per SETTLED query, never per keystroke: a debounce, plus a per-mount set of
-  // queries already logged so backspacing back through a word cannot re-fire it.
-  //
-  // The typed text is kept ONLY when the query matched nothing, because that is the one case
-  // where the string itself is the finding: a player we are missing, or a spelling the filter
-  // cannot reach, neither of which anyone will ever report. A query that did match is already
-  // described by whichever row the reader picked, so storing it would be collecting freeform
-  // user text for nothing.
+  // One event per SETTLED query, never per keystroke: the box says when its list is final and whether
+  // anything answered (CommandPalette's `noteSettled`), and the set keeps a word backspaced through or
+  // typed again from counting twice in one visit. What is kept, and why, is in searchAnalytics.ts.
   const loggedQueries = useRef<Set<string>>(new Set())
-  useEffect(() => {
-    if (!searchActive || !matches || loggedQueries.current.has(matches.q)) return
-    const { q, players: pl, teams: tm } = matches
+  const latestMatches = useRef(matches)
+  useEffect(() => { latestMatches.current = matches }, [matches])
+  const noteSettled = useCallback((text: string, answered: boolean) => {
+    const key = text.toLowerCase()
+    if (loggedQueries.current.has(key)) return
+    loggedQueries.current.add(key)
+    const m = latestMatches.current
     // A draft pick found by name is a player found, not a miss (searchNewcomers.ts).
-    const found = pl.length + ('newcomers' in matches ? matches.newcomers?.length ?? 0 : 0)
-    const id = setTimeout(() => {
-      loggedQueries.current.add(q)
-      // The miss rule, and why a stat question is not one, are in searchAnalytics.ts. Loaded here,
-      // not imported: it reads the query with the whole finder parser (see resolveGames).
-      void loadSearchAnalytics().then(m => track(EVENTS.WPBL_SEARCHED, m.wpblSearchedProps(q, found, tm.length)), () => {})
-    }, 700)
-    return () => clearTimeout(id)
-  }, [matches, searchActive])
+    const found = m ? m.players.length + ('newcomers' in m ? m.newcomers?.length ?? 0 : 0) : 0
+    // Loaded here, not imported: it reads the query with the whole finder parser (see resolveGames).
+    void loadSearchAnalytics().then(a => track(EVENTS.WPBL_SEARCHED, a.wpblSearchedProps(text, found, m?.teams.length ?? 0, answered)), () => {})
+  }, [])
+  useEffect(() => { if (searchActive) updateSearchBridge({ noteSettled }) }, [searchActive, noteSettled])
 
   // Resolve stored recents against the live roster and push them up as rows. A recent whose
   // player/team no longer exists (a rare merge or roster change) is dropped rather than shown

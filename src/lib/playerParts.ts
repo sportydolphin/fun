@@ -12,10 +12,10 @@
 
 import { requestSectionScroll, sectionAnchorId } from './sectionScroll'
 
-export type PlayerPart = 'log' | 'splits' | 'pitches' | 'advanced' | 'fielding' | 'contract' | 'spray' | 'matchups' | 'batting' | 'pitching'
+export type PlayerPart = 'log' | 'splits' | 'pitches' | 'advanced' | 'fielding' | 'contract' | 'spray' | 'matchups' | 'percentiles' | 'batting' | 'pitching'
 
 export const MLB_PLAYER_PARTS: ReadonlySet<PlayerPart> = new Set(['log', 'splits', 'pitches', 'advanced', 'fielding', 'contract', 'batting', 'pitching'])
-export const WPBL_PLAYER_PARTS: ReadonlySet<PlayerPart> = new Set(['log', 'pitches', 'advanced', 'fielding', 'spray', 'matchups', 'batting', 'pitching'])
+export const WPBL_PLAYER_PARTS: ReadonlySet<PlayerPart> = new Set(['log', 'pitches', 'advanced', 'fielding', 'spray', 'matchups', 'percentiles', 'batting', 'pitching'])
 
 /** A role's own section, which a row does not announce: for most players it is the top of the card. */
 export const ROLE_PARTS: ReadonlySet<PlayerPart> = new Set(['batting', 'pitching'])
@@ -66,6 +66,6 @@ export function partFragmentFor(url: string): string {
 /** How a palette row says where the player will open. */
 export const PLAYER_PART_LABEL: Record<PlayerPart, string> = {
   log: 'game log', splits: 'splits', pitches: 'pitch mix', advanced: 'advanced stats',
-  fielding: 'fielding', contract: 'contract', spray: 'hit locations', matchups: 'matchups',
+  fielding: 'fielding', contract: 'contract', spray: 'hit locations', matchups: 'matchups', percentiles: 'percentiles',
   batting: 'batting', pitching: 'pitching',
 }
