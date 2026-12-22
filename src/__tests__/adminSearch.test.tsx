@@ -17,10 +17,10 @@ const log: SearchLog = {
   excluded_browsers: 3,
   totals: { ...EMPTY_SEARCH_LOG.totals, opened: 12, searches: 10, browsers: 4, picked: 7, closed: 2, nothing: 1, top_row: 5 },
   players: [{ id: 'p1', name: 'Kelsie Whitmore', team_id: 'sf', events: 5, browsers: 3, last_at: new Date().toISOString() }],
-  missed: [{ section: 'wpbl', q: 'whitmoor', events: 1, browsers: 1, last_at: new Date().toISOString() }],
+  missed: [{ section: 'wpbl', q: 'whitmoor', events: 1, browsers: 1, last_at: new Date().toISOString(), users: ['bleacherfan'] }],
   recent: [
     row({ title: 'Kelsie Whitmore', browser: 'aaa111' }),
-    row({ result: 'nothing', kind: null, q: 'whitmoor', browser: 'bbb222' }),
+    row({ result: 'nothing', kind: null, q: 'whitmoor', browser: 'bbb222', user: 'bleacherfan', user_inferred: true }),
     row({ result: 'closed', kind: null, shown: 3, browser: 'aaa111' }),
   ],
 }
@@ -67,6 +67,18 @@ describe('AdminSearch', () => {
 
     await userEvent.click(screen.getAllByRole('button', { name: 'Only browser aaa111' })[0])
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
+  })
+
+  it('names who searched on hits and misses, and filters the log to one account', async () => {
+    render(<AdminSearch />)
+    const name = await screen.findByRole('button', { name: 'Only user bleacherfan' })
+    expect(screen.getByText(/^WPBL · 1 browser · now · bleacherfan$/)).toBeInTheDocument()
+    expect(screen.getByText(/Signed out/)).toBeInTheDocument()
+    expect(screen.getAllByText('No account')).toHaveLength(2)
+    await userEvent.click(name)
+    expect(screen.getByText('1 of 3')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'bleacherfan ✕' }))
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
   })
 
   it('groups a week of misses by phrasing, marks what reads now, and steps back a week', async () => {
