@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
-  EMPTY_OVERVIEW, EMPTY_GROWTH, EMPTY_STATS_BOARDS, EMPTY_ENTRY_POINTS, EMPTY_SEARCH, EMPTY_PALETTE, EMPTY_PAGE_USAGE, EMPTY_WEB_VITALS, EMPTY_MLB_USAGE,
+  EMPTY_OVERVIEW, EMPTY_GROWTH, EMPTY_STATS_BOARDS, EMPTY_ENTRY_POINTS, EMPTY_PAGE_USAGE, EMPTY_WEB_VITALS, EMPTY_MLB_USAGE,
   EMPTY_AUDIENCE, EMPTY_TRAFFIC_SOURCES, EMPTY_BRIEFING,
   type AnalyticsBundle, type Briefing, type TrafficSources,
 } from '../lib/analyticsAdmin'
@@ -18,8 +18,6 @@ const bundle = (over: Partial<AnalyticsBundle> = {}): AnalyticsBundle => ({
   tabs: [],
   statsBoards: EMPTY_STATS_BOARDS,
   entryPoints: EMPTY_ENTRY_POINTS,
-  search: EMPTY_SEARCH,
-  palette: EMPTY_PALETTE,
   players: [],
   growth: EMPTY_GROWTH,
   pages: EMPTY_PAGE_USAGE,
@@ -114,6 +112,9 @@ describe('AdminPage groups', () => {
     await userEvent.click(screen.getByText('Health'))
 
     expect(screen.getByText('Pipelines')).toBeInTheDocument()
+    // Healthy, so it is behind the count until asked for.
+    expect(screen.queryByText('WPBL ingest')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /running normally/ }))
     expect(screen.getByText('WPBL ingest')).toBeInTheDocument()
     // The strip is the same four states; showing it above its own detail would be noise.
     expect(screen.queryByRole('button', { name: /Open Health/ })).not.toBeInTheDocument()
@@ -122,15 +123,40 @@ describe('AdminPage groups', () => {
     expect(screen.queryByText('Activity')).not.toBeInTheDocument()
   })
 
-  it('swaps to Tools without re-fetching the analytics bundle', async () => {
+  it('swaps to Manage without re-fetching the analytics bundle', async () => {
     renderPage()
     await screen.findByText('Activity')
     const before = fetchAnalytics.mock.calls.length
 
-    await userEvent.click(screen.getByText('Tools'))
+    await userEvent.click(screen.getByText('Manage'))
     expect(screen.getByTestId('admin-tools')).toBeInTheDocument()
     expect(screen.queryByText('Activity')).not.toBeInTheDocument()
     expect(fetchAnalytics.mock.calls.length).toBe(before)
+  })
+
+  // The photo notification and older links name the page inside Manage, never Manage itself.
+  it('opens a page inside Manage from its own address, with its row of pages', () => {
+    window.history.replaceState(null, '', '/admin?tab=tools')
+    renderPage()
+    expect(screen.getByTestId('admin-tools')).toBeInTheDocument()
+    expect(screen.getByText('Manage')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText('Feedback and users')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByText('Rosters')).toBeInTheDocument()
+  })
+
+  it('shows a league only the cards that count it', async () => {
+    renderPage()
+    await screen.findByText('Activity')
+    expect(screen.getByText('MLB: what gets used')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('MLB'))
+    expect(screen.queryByText('Stats: which board')).not.toBeInTheDocument()
+    expect(screen.queryByText('Navigation')).not.toBeInTheDocument()
+    expect(screen.getByText('MLB: what gets used')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('WPBL'))
+    expect(screen.getByText('Stats: which board')).toBeInTheDocument()
+    expect(screen.queryByText('MLB: what gets used')).not.toBeInTheDocument()
+    // Whole-site numbers stay, and say so.
+    expect(screen.getByRole('button', { name: /Page speed.*WPBL and MLB/ })).toBeInTheDocument()
   })
 })
 
@@ -178,7 +204,8 @@ describe('AdminPage readable cards', () => {
       { seen: 'wpbl_league_card_shown', seen_browsers: 800, used_browsers: 26 },
     ] }))
     renderPage()
-    expect(await screen.findByText('League card')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /Home cards/ }))
+    expect(screen.getByText('League card')).toBeInTheDocument()
     expect(screen.getByText('26 of 800 visitors who saw it opened it')).toBeInTheDocument()
     expect(screen.getByText('3.3%')).toBeInTheDocument()
   })
@@ -189,6 +216,7 @@ describe('AdminPage readable cards', () => {
     ] }))
     renderPage()
     const header = await screen.findByRole('button', { name: /What people do/ })
+    fireEvent.click(header)
     const card = header.parentElement!
     expect(within(card).getByText('Opened a player')).toBeInTheDocument()
     expect(within(card).queryByText('Bracket shown')).not.toBeInTheDocument()
@@ -241,7 +269,9 @@ describe('AdminPage readable cards', () => {
       controls: [{ page: 'photos', control: 'category', events: 5, browsers: 4 }],
     } }))
     renderPage()
-    const card = (await screen.findByRole('button', { name: /Offseason pages/ })).parentElement!
+    const head = await screen.findByRole('button', { name: /Offseason pages/ })
+    fireEvent.click(head)
+    const card = head.parentElement!
     expect(await within(card).findByText('Season recap')).toBeInTheDocument()
     expect(within(card).getByText('Final standings')).toBeInTheDocument()
     expect(within(card).getByText('Batting leaders → player')).toBeInTheDocument()
@@ -326,10 +356,9 @@ describe('AdminPage range filter', () => {
       },
     }))
     renderPage()
-    // A one-point polyline is an invisible line over a triangle with the same date at both
-    // ends of the axis. The numbers say more than the shape does.
-    expect(await screen.findByText(/640 events · 88 visitors/)).toBeInTheDocument()
-    expect(screen.getByText(/at least two days/)).toBeInTheDocument()
+    // One full-height bar with the same date at both ends of the axis says less than the count.
+    expect(await screen.findByText('88 visitors so far today')).toBeInTheDocument()
+    expect(screen.queryByText(/Busiest day/)).not.toBeInTheDocument()
   })
 })
 

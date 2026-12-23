@@ -27,22 +27,18 @@ import { useChartScrub } from './ui/chartScrub'
 import {
   fetchAnalytics, localTz, deltaPct, formatDelta, formatCount, formatShare,
   trimLeadingEmpty, shortDate, seriesPoints,
-  EMPTY_OVERVIEW, EMPTY_GROWTH, EMPTY_STATS_BOARDS, EMPTY_ENTRY_POINTS, EMPTY_SEARCH, EMPTY_PALETTE,
+  EMPTY_OVERVIEW, EMPTY_GROWTH, EMPTY_STATS_BOARDS, EMPTY_ENTRY_POINTS,
   EMPTY_PAGE_USAGE, groupActions, buildFunnels, eventInfo, PAGE_LABELS, prettyId,
   EMPTY_WEB_VITALS, vitalRating, formatVital, EMPTY_MLB_USAGE, mlbCardLabel,
-  EMPTY_AUDIENCE, EMPTY_TRAFFIC_SOURCES, fetchDailyTrend,
+  EMPTY_AUDIENCE, EMPTY_TRAFFIC_SOURCES, fetchDailyTrend, SELF_SOURCE,
   groupSources, rollingMean, meFilter, readExcludeMe, writeExcludeMe, previousRecorded,
 } from './lib/analyticsAdmin'
 import type { Audience, TrafficSources } from './lib/analyticsAdmin'
 import type { LayoutShifts, SearchBoxSpeedRow, VitalKey, VitalRating, WebVitalsRow } from './lib/analyticsAdmin'
-import type { AnalyticsBundle, LeagueFilter, DayPoint, PaletteStats } from './lib/analyticsAdmin'
+import type { AnalyticsBundle, LeagueFilter, DayPoint } from './lib/analyticsAdmin'
 import { typePx } from './ui/scale'
 import { Bar, Delta, MetricRow, plural } from './adminBits'
-import AdminOverview, { type AttentionItem } from './AdminOverview'
-
-// The search box's totals across both sections, for the card's one-line summary.
-const paletteOpened = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.opened, 0)
-const palettePicked = (p: PaletteStats) => p.sections.reduce((n, s) => n + s.picked, 0)
+import AdminOverview, { VisitorsChart, type AttentionItem } from './AdminOverview'
 
 // The owner's dashboard for what people actually do on the site: the thing that used to
 // mean opening the Supabase SQL editor.
@@ -66,7 +62,13 @@ const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'audience', label: 'Audience' },
   { value: 'search',   label: 'Search' },
   { value: 'health',   label: 'Health' },
-  { value: 'tools',    label: 'Tools' },
+]
+
+// WHAT THE OWNER OPERATES, a second row under one tab. Fourteen tabs in one row ran off a phone and
+// put the four that are read daily beside ten that are opened when there is something to do
+// (Dec 22, 2026). Each keeps its own `?tab=`, so older links and the photo notification still land.
+const MANAGE: Array<{ value: Group; label: string }> = [
+  { value: 'tools',    label: 'Feedback and users' },
   { value: 'notes',    label: 'Notes' },
   { value: 'replay',   label: 'Replay' },
   { value: 'photos',   label: 'Photos' },
@@ -117,8 +119,8 @@ const ADMIN_NARROW = 860
 // row links to each on a desktop.
 const SECTIONS = [
   { id: 'traffic',  title: 'Traffic' },
-  { id: 'used',     title: 'Home and pages' },
-  { id: 'finding',  title: 'Navigation and search' },
+  { id: 'used',     title: 'What people use' },
+  { id: 'finding',  title: 'Navigation' },
   { id: 'site',     title: 'Site and accounts' },
 ] as const
 type SectionId = typeof SECTIONS[number]['id']
@@ -156,7 +158,7 @@ const LEAGUES: Array<{ value: LeagueFilter; label: string }> = [
 
 const EMPTY_BUNDLE: AnalyticsBundle = {
   overview: EMPTY_OVERVIEW, events: [], tabs: [], statsBoards: EMPTY_STATS_BOARDS,
-  entryPoints: EMPTY_ENTRY_POINTS, search: EMPTY_SEARCH, palette: EMPTY_PALETTE, players: [],
+  entryPoints: EMPTY_ENTRY_POINTS, players: [],
   growth: EMPTY_GROWTH, pages: EMPTY_PAGE_USAGE, vitals: EMPTY_WEB_VITALS, mlb: EMPTY_MLB_USAGE,
   audience: EMPTY_AUDIENCE, sources: EMPTY_TRAFFIC_SOURCES, funnels: [],
 }
@@ -213,6 +215,7 @@ function Chip({ label, active, onClick }: { label: string; active: boolean; onCl
  * keep their place and hide their contents, and each Fold says "Loading" instead.
  */
 const RangePending = createContext(false)
+const ChosenLeague = createContext<LeagueFilter>('all')
 
 function Tile({ label, value, delta, sub }: {
   label: string; value: string; delta?: number | null; sub?: string
@@ -253,18 +256,14 @@ function pointAt(points: string, i: number): [number, number] | null {
 }
 
 /**
- * Events and unique browsers per day.
+ * One account's events and browsers per day, on its page under Users.
  *
  * Two series on one plot with wildly different magnitudes (~2,000 events vs ~400 browsers),
  * so each is scaled to its OWN peak and both peaks are labeled. A shared axis would flatten
  * the browsers line into the baseline and make the panel useless for the number that
  * matters more.
  */
-export function ActivityChart({ series, tz, unit = 'Browsers' }: {
-  series: DayPoint[]; tz: string
-  /** "Visitors" on Audience. One account's own chart keeps "Browsers", since those are one person's. */
-  unit?: string
-}) {
+export function ActivityChart({ series, tz }: { series: DayPoint[]; tz: string }) {
   const data = useMemo(() => trimLeadingEmpty(series), [series])
   const W = 640, H = 150, PAD = 6
 
@@ -274,7 +273,7 @@ export function ActivityChart({ series, tz, unit = 'Browsers' }: {
   // BEFORE THE EARLY RETURNS, because it is a hook and the two bail-outs below are reachable
   // on the same mount that later has data: the Today range starts at one day and grows.
   const scrub = useChartScrub(data.length,
-    `Events and unique ${unit.toLowerCase()} per day. Point at the chart, or use the arrow keys, to read any day.`)
+    'Events and unique browsers per day. Point at the chart, or use the arrow keys, to read any day.')
   const day = scrub.index != null ? data[Math.min(scrub.index, data.length - 1)] : null
 
   if (data.length === 0) {
@@ -289,7 +288,7 @@ export function ActivityChart({ series, tz, unit = 'Browsers' }: {
   if (data.length < 2) {
     return <Box sx={{ px: 1.5, py: 2.5, textAlign: 'center' }}>
       <Typography sx={{ fontSize: '0.9rem', fontWeight: 800 }}>
-        {formatCount(data[0].events)} events · {formatCount(data[0].browsers)} {unit.toLowerCase()}
+        {formatCount(data[0].events)} events · {formatCount(data[0].browsers)} browsers
       </Typography>
       <Typography sx={{ fontSize: '0.7rem', color: 'text.disabled', mt: 0.3 }}>
         {shortDate(data[0].date)}: a trend needs at least two days
@@ -310,7 +309,7 @@ export function ActivityChart({ series, tz, unit = 'Browsers' }: {
             obvious which line moved. */}
         {[
           { c: '#60a5fa', label: 'Events',   peak: ev.max, value: day?.events },
-          { c: '#f59e0b', label: unit, peak: br.max, value: day?.browsers },
+          { c: '#f59e0b', label: 'Browsers', peak: br.max, value: day?.browsers },
         ].map(l => (
           <Box key={l.label} sx={{ display: 'flex', alignItems: 'center', gap: 0.6 }}>
             <Box sx={{ width: 9, height: 3, borderRadius: 999, bgcolor: l.c }} />
@@ -484,7 +483,7 @@ function PageSpeedCard({ rows, shifts, box }: { rows: WebVitalsRow[]; shifts?: L
     ? 'No reports yet (measured from Sep 27, 2026)'
     : `${lead.device === 'phone' ? 'Phones' : 'All loads'}: largest paint ${formatVital('lcp', lead.lcp_p75)} (${vitalRating('lcp', lead.lcp_p75) ?? 'no data'}), ${plural(lead.loads, 'load')}`
   return (
-    <Fold title="Page speed" summary={summary}>
+    <Fold title="Page speed" scope="site" summary={summary}>
       <Box sx={{ px: 1.5, pb: 1 }}>
         {!all || all.loads === 0 ? (
           <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 1.5 }}>
@@ -522,14 +521,20 @@ function PageSpeedCard({ rows, shifts, box }: { rows: WebVitalsRow[]; shifts?: L
 // and opens on a tap, so the Audience group reads as a list of headlines first and a set of tables
 // second. The first few cards open by default because they are what the page is visited for.
 // The whole header is the button, not a chevron in a corner, since it is a thumb that presses it.
-function Fold({ title, summary, defaultOpen = false, children }: {
+function Fold({ title, summary, scope, defaultOpen = false, children }: {
   title: string
+  /** What the card counts whatever the league chips say. A WPBL card steps aside when MLB is chosen
+   *  and the MLB card when WPBL is; a whole-site card stays and says so. Until Dec 22, 2026 these
+   *  kept their numbers under every chip, as if the chip had changed them. */
+  scope?: 'wpbl' | 'mlb' | 'site'
   summary?: React.ReactNode
   defaultOpen?: boolean
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const pending = useContext(RangePending)
+  const league = useContext(ChosenLeague)
+  if (league !== 'all' && scope && scope !== 'site' && scope !== league) return null
   return (
     <Box aria-busy={pending || undefined} sx={{ mb: 1.25, borderRadius: 2, border: '1px solid', borderColor: 'outline', overflow: 'hidden' }}>
       <Box
@@ -541,7 +546,13 @@ function Fold({ title, summary, defaultOpen = false, children }: {
         }}
       >
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: '0.88rem', fontWeight: 800, lineHeight: 1.25 }}>{title}</Typography>
+          <Typography sx={{ fontSize: '0.88rem', fontWeight: 800, lineHeight: 1.25 }}>
+            {title}
+            {scope === 'site' && league !== 'all' && ' '}
+            {scope === 'site' && league !== 'all' && (
+              <Box component="span" sx={{ ml: 0.5, fontSize: '0.7rem', fontWeight: 600, color: 'text.secondary' }}>WPBL and MLB</Box>
+            )}
+          </Typography>
           {summary != null && (
             <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary', lineHeight: 1.35, mt: 0.25 }}>
               {pending ? 'Loading' : summary}
@@ -626,7 +637,8 @@ function trendSummary(series: DayPoint[]): string | null {
 // Ignores the league chips: a landing is before the reader has picked a section.
 
 function SourcesCard({ src, days }: { src: TrafficSources; days: number }) {
-  const groups = useMemo(() => groupSources(src.sources), [src.sources])
+  // A reload or a link inside the site is not somewhere a visitor came from.
+  const groups = useMemo(() => groupSources(src.sources).filter(g => g.label !== SELF_SOURCE), [src.sources])
   const maxG = Math.max(1, ...groups.map(g => g.browsers))
   const maxR = Math.max(1, ...src.routes.map(r => r.browsers))
   const lead = groups[0]
@@ -635,7 +647,7 @@ function SourcesCard({ src, days }: { src: TrafficSources; days: number }) {
     : !lead ? `No landings ${rangeLabel(days)}`
       : `${lead.label}: ${plural(lead.browsers, 'visitor')}, ${formatShare(lead.engaged, lead.browsers)} did something`
   return (
-    <Fold title="Sources" summary={summary}>
+    <Fold title="Sources" scope="site" summary={summary}>
       <Box sx={{ px: 1.5, pb: 1 }}>
         {groups.length === 0 ? (
           <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', py: 1.5 }}>No landings in this range.</Typography>
@@ -702,7 +714,7 @@ function readAdminQuery(): { group: Group; days: number; league: LeagueFilter } 
   const d = Number(q.get('range'))
   const l = q.get('league')
   return {
-    group: GROUPS.some(x => x.value === g) ? g as Group : d || l ? 'audience' : 'overview',
+    group: [...GROUPS, ...MANAGE].some(x => x.value === g) ? g as Group : d || l ? 'audience' : 'overview',
     days: RANGES.some(r => r.days === d) ? d : 30,
     league: LEAGUES.some(x => x.value === l) ? l as LeagueFilter : 'all',
   }
@@ -711,6 +723,7 @@ function readAdminQuery(): { group: Group; days: number; league: LeagueFilter } 
 export default function AdminPage() {
   const [initial] = useState(readAdminQuery)
   const [group, setGroup]   = useState<Group>(initial.group)
+  const managing = MANAGE.some(x => x.value === group)
   const [days, setDays]     = useState<number>(initial.days)
   const [league, setLeague] = useState<LeagueFilter>(initial.league)
   useEffect(() => {
@@ -775,7 +788,7 @@ export default function AdminPage() {
     return out
   }, [health, feedbackNew])
 
-  const { overview, events, tabs, statsBoards, entryPoints, search, palette, players, growth, pages, vitals, mlb, audience, sources, funnels: funnelCounts } = data
+  const { overview, events, tabs, statsBoards, entryPoints, players, growth, pages, vitals, mlb, audience, sources, funnels: funnelCounts } = data
   const t = overview.totals, p = overview.prev
   const at = audience.totals, ap = audience.prev
   // Raw rows go at 90 days, so a range that starts within two weeks of the oldest one counts
@@ -820,6 +833,7 @@ export default function AdminPage() {
   }, [tabs])
   const maxTab = Math.max(1, ...tabTotals.values())
 
+  const dayBars = useMemo(() => trimLeadingEmpty(overview.series), [overview.series])
   const funnels = useMemo(() => buildFunnels(funnelCounts).sort((a, b) => b.seen - a.seen), [funnelCounts])
   // The card's headline is the card that CONVERTS best, not the one seen most: reach is mostly a
   // function of where on Home a card sits, and the rate is what a change to a card can move.
@@ -877,19 +891,22 @@ export default function AdminPage() {
       }}>
         <Box>
           <Box>
-            <PageTabs mb={0} value={group} onChange={v => setGroup(v as Group)} options={GROUPS.map(g => ({
+            <PageTabs mb={0} value={managing ? 'manage' : group} onChange={v => setGroup(v === 'manage' ? 'tools' : v as Group)} options={[...GROUPS, { value: 'manage', label: 'Manage' }].map(g => ({
               value: g.value, label: g.label,
               ...(g.value === 'health' && healthTone !== 'ok' ? {
                 adornment: <Box component="span" aria-hidden sx={{ display: 'inline-block', width: 7, height: 7, ml: 0.6, borderRadius: '50%', bgcolor: healthTone === 'bad' ? 'error.main' : 'warning.main', verticalAlign: 'middle' }} />,
                 ariaLabel: `Health, ${healthTone === 'bad' ? 'a pipeline failed' : 'a pipeline needs a look'}`,
               } : {}),
-              ...(g.value === 'tools' && feedbackNew ? {
+              ...(g.value === 'manage' && feedbackNew ? {
                 adornment: <Box component="span" aria-hidden sx={{ ml: 0.6, px: 0.6, borderRadius: 999, bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: '0.62rem', fontWeight: 800, verticalAlign: 'middle' }}>{feedbackNew}</Box>,
-                ariaLabel: `Tools, ${feedbackNew} new feedback`,
+                ariaLabel: `Manage, ${feedbackNew} new feedback`,
               } : {}),
             }))} />
           </Box>
         </Box>
+        {managing && (
+          <Box sx={{ pt: 1 }}><PageTabs sub mb={0} value={group} onChange={v => setGroup(v as Group)} options={MANAGE} /></Box>
+        )}
         {group === 'audience' && (
           // One row that scrolls sideways on a phone rather than wrapping: two rows of chips
           // pinned over a phone's page is a fifth of the screen.
@@ -902,7 +919,7 @@ export default function AdminPage() {
               <Chip key={l.value} label={l.label} active={league === l.value} onClick={() => setLeague(l.value)} />
             ))}
             <Box sx={{ ml: 'auto', display: { xs: 'none', md: 'flex' }, gap: 1.5, pl: 2, flexShrink: 0 }}>
-              {SECTIONS.map(sec => (
+              {SECTIONS.filter(sec => sec.id !== 'finding' || league !== 'mlb').map(sec => (
                 <Box key={sec.id} component="a" href={`#admin-${sec.id}`}
                   onClick={(e: React.MouseEvent) => { e.preventDefault(); document.getElementById(`admin-${sec.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
                   sx={{ fontSize: '0.74rem', fontWeight: 700, color: 'text.secondary', textDecoration: 'none', whiteSpace: 'nowrap', '&:hover': { color: 'text.primary' } }}>
@@ -926,6 +943,7 @@ export default function AdminPage() {
 
       {group === 'audience' && (<>
       <RangePending.Provider value={loading && data === EMPTY_BUNDLE}>
+      <ChosenLeague.Provider value={league}>
 
       {/* Today-so-far against ALL of yesterday is a comparison that reads negative every
           morning and only catches up around midnight, so the Today range shows counts without
@@ -977,46 +995,27 @@ export default function AdminPage() {
       </Box>
 
       <SectionHead id="traffic" />
-      {/* ── activity ───────────────────────────────────────────────────── */}
+      {/* Visitors alone. Events shared this plot until Dec 22, 2026, each line on its own scale, so
+          where the two crossed meant nothing. */}
       <Fold title="Activity" defaultOpen
         summary={`${formatCount(t.browsers)} visitors, ${formatCount(t.events)} events ${rangeLabel(days)}`}>
-        <ActivityChart series={overview.series} tz={overview.tz || tz} unit="Visitors" />
+        <Box sx={{ px: 1.5, py: 1.25 }}><VisitorsChart series={dayBars} ready /></Box>
       </Fold>
 
       <SectionGrid>
-      <Fold title="Since launch" summary={trendSummary(trend) ?? 'Fills in as days are rolled up'}>
-        <TrendChart series={trend} />
-      </Fold>
-
       <SourcesCard src={sources} days={days} />
 
       <ReturnCard a={audience} />
 
+      <Fold title="Since launch" summary={trendSummary(trend) ?? 'Fills in as days are rolled up'}>
+        <TrendChart series={trend} />
+      </Fold>
       </SectionGrid>
 
       <SectionHead id="used" />
       <SectionGrid>
-      {/* ── Home cards: seen, then used ──────────────────────────────────── */}
-      {/* The six impressions that used to head the Events card, each read against the action
-          that says its card worked. See HOME_FUNNELS for what counts as a use. */}
-      <Fold title="Home cards: seen, then used" defaultOpen
-        summary={!bestFunnel ? 'Nothing shown in this range'
-          : `Best: ${bestFunnel.label}, ${formatShare(bestFunnel.used, bestFunnel.seen)} of those who saw it`}>
-        <Box sx={{ px: 1.5, py: 0.5 }}>
-          {funnels.length === 0 ? (
-            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 1.5 }}>No Home cards shown in this range.</Typography>
-          ) : funnels.map(f => (
-            <MetricRow key={f.label} label={f.label}
-              value={formatShare(f.used, f.seen)}
-              bar={<Bar value={f.used} max={f.seen} color="#22c55e" />}
-              sub={`${f.used.toLocaleString()} of ${f.seen.toLocaleString()} visitors who saw it ${f.verb}`} />
-          ))}
-        </Box>
-      </Fold>
-
-
       {/* ── what people do ───────────────────────────────────────────────── */}
-      <Fold title="What people do" defaultOpen
+      <Fold title="What people do"
         summary={actions.length === 0 ? 'No actions in this range'
           : `${actions[0].rows[0].label}: ${formatCount(actions[0].rows[0].browsers)} visitors`}>
         <Box sx={{ px: 1.5, pb: 1 }}>
@@ -1054,9 +1053,57 @@ export default function AdminPage() {
         </Box>
       </Fold>
 
+      {/* ── top players ────────────────────────────────────────────────── */}
+      <Fold title="Most-opened players" scope="wpbl"
+        summary={players.length === 0 ? 'No player pages opened' : `${players[0].name} leads with ${players[0].opens}`}>
+        {players.length === 0 ? (
+          <Box sx={{ px: 1.5, py: 2 }}>
+            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled' }}>No player pages opened in this range.</Typography>
+          </Box>
+        ) : (
+          <Box sx={{ px: 1.5, py: 0.5 }}>
+            {players.map((pl, i) => (
+              <Box key={pl.player_id} sx={{
+                display: 'flex', alignItems: 'center', gap: 1.25, py: 0.7,
+                '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' },
+              }}>
+                <Typography sx={{ fontSize: '0.7rem', fontWeight: 800, color: 'text.disabled', width: 16 }}>{i + 1}</Typography>
+                <PlayerPortrait name={pl.name} teamId={pl.team_id} size={32} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography noWrap sx={{ fontSize: '0.8rem', fontWeight: 600 }}>{pl.name}</Typography>
+                  <Box sx={{ mt: 0.4 }}><Bar value={pl.opens} max={maxPlayer} color="#22c55e" /></Box>
+                </Box>
+                <Box sx={{ textAlign: 'right' }}>
+                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 800 }}>{pl.opens}</Typography>
+                  <Typography sx={{ fontSize: '0.62rem', color: 'text.disabled' }}>{plural(pl.browsers, 'visitor')}</Typography>
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </Fold>
+
+      {/* ── Home cards: seen, then used ──────────────────────────────────── */}
+      {/* The six impressions that used to head the Events card, each read against the action
+          that says its card worked. See HOME_FUNNELS for what counts as a use. */}
+      <Fold title="Home cards: seen, then used" scope="wpbl"
+        summary={!bestFunnel ? 'Nothing shown in this range'
+          : `Best: ${bestFunnel.label}, ${formatShare(bestFunnel.used, bestFunnel.seen)} of those who saw it`}>
+        <Box sx={{ px: 1.5, py: 0.5 }}>
+          {funnels.length === 0 ? (
+            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 1.5 }}>No Home cards shown in this range.</Typography>
+          ) : funnels.map(f => (
+            <MetricRow key={f.label} label={f.label}
+              value={formatShare(f.used, f.seen)}
+              bar={<Bar value={f.used} max={f.seen} color="#22c55e" />}
+              sub={`${f.used.toLocaleString()} of ${f.seen.toLocaleString()} visitors who saw it ${f.verb}`} />
+          ))}
+        </Box>
+      </Fold>
+
       {/* ── offseason pages ──────────────────────────────────────────────── */}
       {/* The standalone pages, where the offseason's readers are. Instrumented Sep 25, 2026. */}
-      <Fold title="Offseason pages" defaultOpen
+      <Fold title="Offseason pages" scope="wpbl"
         summary={pageBlocks.length === 0 ? 'No page activity yet (tracked from Sep 25, 2026)'
           : `${pageBlocks[0].label} leads, ${plural(pageBlocks[0].reach, 'visitor')}`}>
         <Box sx={{ px: 1.5, pb: 1 }}>
@@ -1094,47 +1141,13 @@ export default function AdminPage() {
           ))}
         </Box>
       </Fold>
-
-      {/* ── MLB ──────────────────────────────────────────────────────────── */}
-      {/* What the MLB section's readers use, instrumented Sep 28, 2026 to decide what MLB keeps as
-          it is aligned with WPBL (ROADMAP.md). Ignores the league chips: it is MLB by definition. */}
-      <Fold title="MLB: what gets used"
-        summary={mlbCards.length === 0 && mlbTabViews.length === 0 ? 'Nothing yet (tracked from Sep 28, 2026)'
-          : mlbCards.length > 0 ? `${mlbCardLabel(mlbCards[0].card)} is the most used card, ${plural(mlbCards[0].used, 'visitor')}`
-          : `${mlbTabViews[0][0]} is the most visited tab`}>
-        <Box sx={{ px: 1.5, pb: 1 }}>
-          {mlbCards.length === 0 && mlbTabViews.length === 0 && mlb.opens.length === 0 && (
-            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 1.5 }}>
-              Nothing yet. Home cards seen and used, how tabs are reached, and where players and teams
-              are opened from show here.
-            </Typography>
-          )}
-          {mlbCards.length > 0 && <GroupLabel>Home cards: used / seen, in visitors</GroupLabel>}
-          {mlbCards.map(r => (
-            <MetricRow key={r.card} label={mlbCardLabel(r.card)}
-              value={`${formatCount(r.used)} / ${formatCount(r.seen)}`}
-              sub={r.seen > 0 ? `${Math.round((r.used / r.seen) * 100)}% of those who saw it` : 'used without a recorded view'}
-              bar={<Bar value={r.used} max={Math.max(1, r.seen)} color="#22c55e" />} />
-          ))}
-          {mlbTabViews.length > 0 && <GroupLabel>Tabs: how they're reached</GroupLabel>}
-          {mlbTabViews.map(([view, v]) => (
-            <MetricRow key={view} label={view} value={formatCount(v.total)}
-              sub={v.rows.map(r => `${r.via} ${r.events}`).join(' · ')} />
-          ))}
-          {mlb.opens.length > 0 && <GroupLabel>Players and teams: opened from</GroupLabel>}
-          {mlb.opens.map(r => (
-            <MetricRow key={`${r.kind}|${r.from}`} label={`${r.kind === 'player' ? 'Player' : 'Team'} from ${r.from}`}
-              value={formatCount(r.browsers)} sub={plural(r.events, 'time')} />
-          ))}
-        </Box>
-      </Fold>
-
       </SectionGrid>
 
-      <SectionHead id="finding" />
+      {/* Every card here counts WPBL pages, so MLB alone leaves the section with nothing in it. */}
+      {league !== 'mlb' && <SectionHead id="finding" />}
       <SectionGrid>
       {/* ── WPBL tabs ──────────────────────────────────────────────────── */}
-      <Fold title="Tabs: how they're reached"
+      <Fold title="Tabs: how they're reached" scope="wpbl"
         summary={busiestTabs.length === 0 ? 'No tab switches in this range'
           : busiestTabs.map(([v, n]) => `${v} ${formatCount(n)}`).join(' · ')}>
         {tabs.length === 0 ? (
@@ -1182,7 +1195,7 @@ export default function AdminPage() {
       {/* The tab above says people arrive at Stats; this says what they read once they're
           there. The axes are component state and never reach the URL, so this panel is the
           only place the answer exists. Cloudflare's path counts see one /wpbl either way. */}
-      <Fold title="Stats: which board"
+      <Fold title="Stats: which board" scope="wpbl"
         summary={statsBoards.boards.length === 0 ? 'No board views in this range'
           : `${prettyBoard(statsBoards.boards[0].board)} leads, ${plural(statsBoards.boards[0].browsers, 'visitor')}`}>
         {statsBoards.boards.length === 0 ? (
@@ -1265,7 +1278,7 @@ export default function AdminPage() {
       {/* Player opens are the retention event and team pages are the deepest surface in the
           section, and both used to be one flat number. This is the `from` breakdown: which
           surface actually feeds each destination, and which ones are decoration. */}
-      <Fold title="How readers reach games, players and teams"
+      <Fold title="How readers reach games, players and teams" scope="wpbl"
         summary={entryPoints.sources.length === 0 ? 'No opens in this range'
           : `Top route: ${entryPoints.sources[0].dest}s from ${entryPoints.sources[0].from} (${formatCount(entryPoints.sources[0].events)})`}>
         {entryPoints.sources.length === 0 ? (
@@ -1328,208 +1341,48 @@ export default function AdminPage() {
           </Box>
         )}
       </Fold>
-
-      {/* ── header search ──────────────────────────────────────────────── */}
-      {/* Search is in the header on every page in the section and produced no rows at all
-          until Aug 25, 2026. The number that earns this card is `missed`: a query that found
-          nothing is a reader who came for something specific and left without it, and it is
-          the only list on this page that names a thing to go and fix. */}
-      <Fold title="Search"
-        summary={search.totals.searched === 0 ? 'No searches in this range'
-          : `${formatCount(search.totals.searched)} searches, ${search.totals.empty} found nothing`}>
-        {search.totals.searched === 0 ? (
-          <Box sx={{ px: 1.5, py: 2 }}>
-            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled' }}>
-              No searches in this range. Instrumented Aug 25, 2026, so ranges reaching back
-              past that are empty rather than quiet.
-            </Typography>
-          </Box>
-        ) : (
-          <Box sx={{ px: 1.5, py: 0.5 }}>
-            <StatRow label="Searches" value={formatCount(search.totals.searched)}
-              sub={plural(search.totals.searched_browsers, 'visitor')} />
-            <StatRow label="Found nothing" value={formatCount(search.totals.empty)}
-              sub={formatShare(search.totals.empty, search.totals.searched)} />
-            {/* Picks are not a subset of searches: one query can lead to several result clicks,
-                and a pick from the recent-searches list counts with no query at all. So the ratio
-                can pass 100%, where a "%" reads like a bug ("Picked a result 111%"). Above parity
-                it is shown as a multiple, which is what it actually is. */}
-            <StatRow label="Picked a result" value={formatCount(search.totals.picked)}
-              sub={search.totals.picked > search.totals.searched
-                ? `${(search.totals.picked / search.totals.searched).toFixed(1)}× searches`
-                : formatShare(search.totals.picked, search.totals.searched)} />
-
-            {search.picks.length > 0 && (
-              <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 1 }}>
-                picks {search.picks.map(x => `${x.type} via ${x.source} ${x.events}`).join(' · ')}
-              </Typography>
-            )}
-
-            {search.missed.length > 0 && (
-              <>
-                <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'text.secondary', mt: 1.5, mb: 0.5 }}>
-                  Matched nothing
-                </Typography>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-                  {search.missed.map(x => (
-                    <Box key={x.q} title={plural(x.browsers, 'visitor')} sx={{
-                      px: 0.9, py: 0.3, borderRadius: 999, bgcolor: 'action.hover',
-                      fontSize: '0.68rem', fontWeight: 700, color: 'text.secondary',
-                    }}>
-                      {x.q}{x.events > 1 ? ` ×${x.events}` : ''}
-                    </Box>
-                  ))}
-                </Box>
-              </>
-            )}
-          </Box>
-        )}
-      </Fold>
-
-      {/* ── the search box, both sections ─────────────────────────────── */}
-      {/* Since Oct 14, 2026 the toolbar field opens the palette (CommandPalette.tsx) in both
-          sections, and this is its funnel: how it is reached, what is taken from it and from how
-          far down, and how often it is closed with nothing. The card above still counts WPBL's
-          searches and picks, which the palette's rows fire unchanged. */}
-      <Fold title="Search box"
-        summary={palettePicked(palette) === 0 && paletteOpened(palette) === 0 ? 'Not opened in this range'
-          : `${formatCount(paletteOpened(palette))} opens, ${formatShare(palettePicked(palette), paletteOpened(palette))} ended in a pick`}>
-        {palette.sections.length === 0 ? (
-          <Box sx={{ px: 1.5, py: 2 }}>
-            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled' }}>
-              Not opened in this range. The search became this box on Oct 14, 2026, so ranges
-              reaching back past that are empty rather than quiet.
-            </Typography>
-          </Box>
-        ) : (
-          <Box sx={{ px: 1.5, py: 0.5 }}>
-            {palette.sections.map(sec => {
-              const via = palette.via.filter(v => v.section === sec.section)
-              const picks = palette.picks.filter(p => p.section === sec.section)
-              const finder = palette.finder.filter(f => f.section === sec.section)
-              const missed = (palette.missed ?? []).filter(m => m.section === sec.section)
-              return (
-                <Box key={sec.section} sx={{ mb: 1.5 }}>
-                  <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'text.secondary', mt: 0.5, mb: 0.25, textTransform: 'uppercase' }}>
-                    {sec.section}
-                  </Typography>
-                  <StatRow label="Opened" value={formatCount(sec.opened)} sub={plural(sec.opened_browsers, 'visitor')} />
-                  <StatRow label="Ended in a pick" value={formatCount(sec.picked)}
-                    sub={`${formatShare(sec.picked, sec.opened)} · ${formatShare(sec.picked_browsers, sec.opened_browsers)} of visitors`} />
-                  {/* Typed something and left anyway is the number to watch; offered nothing at
-                      all is the subset where the search had no answer to give. */}
-                  <StatRow label="Closed with nothing" value={formatCount(sec.dismissed)}
-                    sub={`${sec.dismissed_typed} after typing, ${sec.dismissed_empty} offered nothing`} />
-                  {sec.recents_cleared > 0 && (
-                    <StatRow label="Cleared recents" value={formatCount(sec.recents_cleared)} />
-                  )}
-                  {via.length > 0 && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.75 }}>
-                      opened from {via.map(v => `${v.via} ${v.events}`).join(' · ')}
-                    </Typography>
-                  )}
-                  {/* `rank` counts from the top row as 0, so a low average says the ordering is
-                      doing its job and a high one says readers scroll past something to reach it. */}
-                  {picks.length > 0 && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      picked {picks.map(p => `${p.kind} ${p.events} (row ${p.avg_rank ?? '—'} avg, top ${formatShare(p.top, p.events)})`).join(' · ')}
-                    </Typography>
-                  )}
-                  {/* Searches a typo would have lost, found by the forgiving pass (lib/fuzzyName.ts). */}
-                  {picks.some(p => p.forgiving) && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      saved by typo matching {picks.reduce((n, p) => n + (p.forgiving ?? 0), 0)} of {picks.filter(p => p.kind === 'result').reduce((n, p) => n + p.events, 0)} player and team picks
-                    </Typography>
-                  )}
-                  {/* Rows taken before the phrase was whole, from a question the box finished (completeQuestion). */}
-                  {picks.some(p => p.completed) && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      taken from a finished phrase {picks.reduce((n, p) => n + (p.completed ?? 0), 0)} of {sec.picked} picks
-                    </Typography>
-                  )}
-                  {finder.length > 0 && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      stat questions {finder.map(f => `${f.side} ${f.events}${f.clubs ? `, ${f.clubs} with a team` : ''}${f.ignored ? `, ${f.ignored} dropped a word` : ''}`).join(' · ')}
-                    </Typography>
-                  )}
-                  {sec.section === 'wpbl' && palette.wpbl_questions.events > 0 && (
-                    <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.25 }}>
-                      {formatCount(palette.wpbl_questions.events)} searches read as a stat question, kept out of "Matched nothing"
-                    </Typography>
-                  )}
-                  {/* The text is kept only for a close that was offered nothing, in both sections,
-                      so each chip is a name or a spelling the search could not reach. */}
-                  {missed.length > 0 && (
-                    <>
-                      <Typography sx={{ fontSize: '0.66rem', fontWeight: 700, color: 'text.secondary', mt: 0.75, mb: 0.5 }}>
-                        Offered nothing for
-                      </Typography>
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-                        {missed.map(x => (
-                          <Box key={x.q} title={plural(x.browsers, 'visitor')} sx={{
-                            px: 0.9, py: 0.3, borderRadius: 999, bgcolor: 'action.hover',
-                            fontSize: '0.68rem', fontWeight: 700, color: 'text.secondary',
-                          }}>
-                            {x.q}{x.events > 1 ? ` ×${x.events}` : ''}
-                          </Box>
-                        ))}
-                      </Box>
-                    </>
-                  )}
-                </Box>
-              )
-            })}
-          </Box>
-        )}
-      </Fold>
-
-      {/* ── top players ────────────────────────────────────────────────── */}
-      <Fold title="Most-opened players"
-        summary={players.length === 0 ? 'No player pages opened' : `${players[0].name} leads with ${players[0].opens}`}>
-        {players.length === 0 ? (
-          <Box sx={{ px: 1.5, py: 2 }}>
-            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled' }}>No player pages opened in this range.</Typography>
-          </Box>
-        ) : (
-          <Box sx={{ px: 1.5, py: 0.5 }}>
-            {players.map((pl, i) => (
-              <Box key={pl.player_id} sx={{
-                display: 'flex', alignItems: 'center', gap: 1.25, py: 0.7,
-                '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' },
-              }}>
-                <Typography sx={{ fontSize: '0.7rem', fontWeight: 800, color: 'text.disabled', width: 16 }}>{i + 1}</Typography>
-                <PlayerPortrait name={pl.name} teamId={pl.team_id} size={32} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography noWrap sx={{ fontSize: '0.8rem', fontWeight: 600 }}>{pl.name}</Typography>
-                  <Box sx={{ mt: 0.4 }}><Bar value={pl.opens} max={maxPlayer} color="#22c55e" /></Box>
-                </Box>
-                <Box sx={{ textAlign: 'right' }}>
-                  <Typography sx={{ fontSize: '0.82rem', fontWeight: 800 }}>{pl.opens}</Typography>
-                  <Typography sx={{ fontSize: '0.62rem', color: 'text.disabled' }}>{plural(pl.browsers, 'visitor')}</Typography>
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        )}
-      </Fold>
-
-      {/* The Discord invite funnel card lived here until Aug 25, 2026. The promo card it
-          measured was retired from Home on Aug 19: impressions and dismissals froze that day
-          while joins kept accruing from the footer link, so its rates were already drifting
-          toward a "joined" share that would eventually pass 100%. A card that has to open by
-          telling you not to read it is not a card. The run it recorded (8.3% of sessions that
-          saw it joined) is in the WPBL roadmap's shipped log, and `admin_discord_funnel` is
-          still there if the numbers are ever wanted again. It is just no longer a round trip
-          on every load of this page. */}
-
       </SectionGrid>
 
       <SectionHead id="site" />
       <SectionGrid>
       <PageSpeedCard rows={vitals.rows} shifts={vitals.shifts} box={vitals.box} />
 
+      {/* ── MLB ──────────────────────────────────────────────────────────── */}
+      {/* What the MLB section's readers use, instrumented Sep 28, 2026 to decide what MLB keeps as
+          it is aligned with WPBL (ROADMAP.md). Ignores the league chips: it is MLB by definition. */}
+      <Fold title="MLB: what gets used" scope="mlb"
+        summary={mlbCards.length === 0 && mlbTabViews.length === 0 ? 'Nothing yet (tracked from Sep 28, 2026)'
+          : mlbCards.length > 0 ? `${mlbCardLabel(mlbCards[0].card)} is the most used card, ${plural(mlbCards[0].used, 'visitor')}`
+          : `${mlbTabViews[0][0]} is the most visited tab`}>
+        <Box sx={{ px: 1.5, pb: 1 }}>
+          {mlbCards.length === 0 && mlbTabViews.length === 0 && mlb.opens.length === 0 && (
+            <Typography sx={{ fontSize: '0.8rem', color: 'text.disabled', py: 1.5 }}>
+              Nothing yet. Home cards seen and used, how tabs are reached, and where players and teams
+              are opened from show here.
+            </Typography>
+          )}
+          {mlbCards.length > 0 && <GroupLabel>Home cards: used / seen, in visitors</GroupLabel>}
+          {mlbCards.map(r => (
+            <MetricRow key={r.card} label={mlbCardLabel(r.card)}
+              value={`${formatCount(r.used)} / ${formatCount(r.seen)}`}
+              sub={r.seen > 0 ? `${Math.round((r.used / r.seen) * 100)}% of those who saw it` : 'used without a recorded view'}
+              bar={<Bar value={r.used} max={Math.max(1, r.seen)} color="#22c55e" />} />
+          ))}
+          {mlbTabViews.length > 0 && <GroupLabel>Tabs: how they're reached</GroupLabel>}
+          {mlbTabViews.map(([view, v]) => (
+            <MetricRow key={view} label={view} value={formatCount(v.total)}
+              sub={v.rows.map(r => `${r.via} ${r.events}`).join(' · ')} />
+          ))}
+          {mlb.opens.length > 0 && <GroupLabel>Players and teams: opened from</GroupLabel>}
+          {mlb.opens.map(r => (
+            <MetricRow key={`${r.kind}|${r.from}`} label={`${r.kind === 'player' ? 'Player' : 'Team'} from ${r.from}`}
+              value={formatCount(r.browsers)} sub={plural(r.events, 'time')} />
+          ))}
+        </Box>
+      </Fold>
+
       {/* ── growth & notifications ─────────────────────────────────────── */}
-      <Fold title="Accounts & notifications"
+      <Fold title="Accounts & notifications" scope="site"
         summary={`${growth.total_users} users · ${growth.signups_window} signups ${rangeLabel(days)} · ${growth.push_users} on push`}>
         <Box sx={{ px: 1.5, py: 0.5 }}>
           <StatRow label="Total users" sub={growth.deleted_users > 0 ? `${growth.deleted_users} deactivated` : undefined}
@@ -1601,9 +1454,10 @@ export default function AdminPage() {
         "Visitors" are browsers, not people: one person on a phone and a
         laptop is two, and clearing site data starts a new one. Day buckets are in {overview.tz || tz}.
         An event's count can also jump on the day it was instrumented rather than on the day
-        behavior changed: search, team opens and the Game Center tabs all start Aug 25, 2026,
+        behavior changed: team opens and the Game Center tabs both start Aug 25, 2026,
         and a window spanning that date is comparing a surface against its own silence.
       </Typography>
+      </ChosenLeague.Provider>
       </RangePending.Provider>
       </>)}
 

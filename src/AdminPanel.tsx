@@ -1,3 +1,4 @@
+import { pressable } from './ui/interaction'
 import React, { useEffect, useState } from 'react'
 import { edge } from './ui/card'
 import {
@@ -640,11 +641,12 @@ export function HealthStrip({ health, onOpen }: { health: OpsHealth; onOpen: () 
 /**
  * The Health group: one card, one row per pipeline, with when it last ran and what it found.
  *
- * Replaced four separate Sections that spent four headers and four borders on four single
+ * Problems first, healthy jobs folded. Replaced four separate Sections that spent four headers and four borders on four single
  * lines, in an order that put the every-two-minutes job below the once-a-day ones.
  */
 export function HealthGroup({ health, children }: { health: OpsHealth; children?: React.ReactNode }) {
   const { payroll, ingest, nearGame, validation, tracking, heartbeats, loading } = health
+  const [showFine, setShowFine] = useState(false)
   if (loading) {
     return (
       <Section title="Pipelines">
@@ -652,70 +654,70 @@ export function HealthGroup({ health, children }: { health: OpsHealth; children?
       </Section>
     )
   }
-  return (
-    <>
-      <Section title="Pipelines">
-        <Box sx={{ px: 1.5 }}>
-          {/* The feed mirror runs every two minutes, so it leads. When the last run logged
-              errors, the messages themselves go here, not just the count: a run that reports
-              ok:true while pushing "unmapped team" into its errors array is the one failure mode
-              this table exists to catch, and an owner who can only see "3 errors" is back in the
-              SQL editor to read them. */}
-          <StatRow
-            label="WPBL ingest"
-            sub={ingest ? (
-              <>
-                {`${ingest.mode ?? '—'} · ${ingest.games} games, ${ingest.boxscores} boxscores · ${timeAgoMin(ingest.ran_at)}${ingest.error_count > 0 ? ` · ${ingest.error_count} error(s)` : ''}`}
-                {ingest.errors && ingest.errors.length > 0 && (
-                  <Box component="span" sx={{ display: 'block', mt: 0.3, color: 'warning.main', fontSize: '0.66rem', wordBreak: 'break-word' }}>
-                    {ingest.errors.slice(0, 4).join(' · ')}
-                    {ingest.errors.length > 4 ? ` · +${ingest.errors.length - 4} more` : ''}
-                  </Box>
-                )}
-              </>
-            ) : 'No ingest runs logged yet.'}
-            value={<StatusPill {...(ingest ? ingestStatus(ingest, nearGame) : IDLE)} />}
-          />
-          {/* Not our job failing: this one watches for the LEAGUE's radar publishing to resume. */}
-          <StatRow
-            label="TrackMan publishing"
-            sub={tracking?.last_tracked_game_date
+  const rows: Array<{ label: string; status: Status; sub: React.ReactNode }> = [
+    // The feed mirror runs every two minutes, so it leads. When the last run logged errors, the
+    // messages themselves go here, not just the count: a run that reports ok:true while pushing
+    // "unmapped team" into its errors array is the one failure mode this table exists to catch.
+    { label: 'WPBL ingest', status: ingest ? ingestStatus(ingest, nearGame) : IDLE, sub: ingest ? (
+      <>
+        {`${ingest.mode ?? '—'} · ${ingest.games} games, ${ingest.boxscores} boxscores · ${timeAgoMin(ingest.ran_at)}${ingest.error_count > 0 ? ` · ${ingest.error_count} error(s)` : ''}`}
+        {ingest.errors && ingest.errors.length > 0 && (
+          <Box component="span" sx={{ display: 'block', mt: 0.3, color: 'warning.main', fontSize: '0.66rem', wordBreak: 'break-word' }}>
+            {ingest.errors.slice(0, 4).join(' · ')}
+            {ingest.errors.length > 4 ? ` · +${ingest.errors.length - 4} more` : ''}
+          </Box>
+        )}
+      </>
+    ) : 'No ingest runs logged yet.' },
+    // Not our job failing: this one watches for the LEAGUE's radar publishing to resume.
+    { label: 'TrackMan publishing', status: tracking ? trackingStatus(tracking) : IDLE, sub: tracking?.last_tracked_game_date
               ? `Through ${tracking.last_tracked_game_date} · ${tracking.tracked_game_count} game${tracking.tracked_game_count === 1 ? '' : 's'} · checked ${timeAgoMin(tracking.last_checked_at ?? '')}`
               : tracking
                 ? 'The league has published none of it yet.'
-                : 'Nightly at 08:30 UTC. Nothing recorded yet.'}
-            value={<StatusPill {...(tracking ? trackingStatus(tracking) : IDLE)} />}
-          />
-          {/* Stale is the state that matters here; findings are expected and mostly known. */}
-          <StatRow
-            label="Scoring check"
-            sub={validation
+                : 'Nightly at 08:30 UTC. Nothing recorded yet.' },
+    // Stale is the state that matters here; findings are expected and mostly known.
+    { label: 'Scoring check', status: validation ? validationStatus(validation) : IDLE, sub: validation
               ? `${validation.total_findings} open · ${timeAgoMin(validation.ran_at)}`
-              : 'Nightly at 08:00 UTC. Nothing recorded yet.'}
-            value={<StatusPill {...(validation ? validationStatus(validation) : IDLE)} />}
-          />
-          <StatRow
-            label="MLB payrolls"
-            sub={payroll
+              : 'Nightly at 08:00 UTC. Nothing recorded yet.' },
+    { label: 'MLB payrolls', status: payroll ? payrollStatus(payroll.updated_at) : IDLE, sub: payroll
               ? `${payroll.season} season · updated ${timeAgo(payroll.updated_at)}`
-              : 'No payroll data. Run npm run payrolls'}
-            value={<StatusPill {...(payroll ? payrollStatus(payroll.updated_at) : IDLE)} />}
-          />
-          {/* Generic heartbeat jobs: the crons that had no health surface until they started
-              writing cron_heartbeats. A job with no row yet reads "Not yet run", not green. */}
-          {HEARTBEAT_CHECKS.map(c => {
-            const b = heartbeats.find(x => x.job === c.job)
-            return (
-              <StatRow
-                key={c.job}
-                label={c.label}
-                sub={b
-                  ? `${b.detail ?? '—'} · ${timeAgoMin(b.ran_at)}`
-                  : 'Nothing recorded yet.'}
-                value={<StatusPill {...(b ? heartbeatStatus(b, c) : IDLE)} />}
-              />
-            )
-          })}
+              : 'No payroll data. Run npm run payrolls' },
+    // The crons that write cron_heartbeats. A job with no row yet reads "Not yet run", not green.
+    ...HEARTBEAT_CHECKS.map(c => {
+      const b = heartbeats.find(x => x.job === c.job)
+      return {
+        label: c.label,
+        status: b ? heartbeatStatus(b, c) : IDLE,
+        sub: b ? `${b.detail ?? '—'} · ${timeAgoMin(b.ran_at)}` : 'Nothing recorded yet.',
+      }
+    }),
+  ]
+  // What needs a look first, then what has never run, then the rest behind one press: nineteen rows
+  // in a fixed order put the one amber pill wherever its job happened to sit (Dec 22, 2026).
+  const problems = rows.filter(r => r.status.tone === 'bad' || r.status.tone === 'warn')
+    .sort((a, b) => Number(b.status.tone === 'bad') - Number(a.status.tone === 'bad'))
+  const idle = rows.filter(r => r.status.tone === 'idle')
+  const fine = rows.filter(r => r.status.tone === 'ok')
+  const draw = (list: typeof rows) => list.map(r => <StatRow key={r.label} label={r.label} sub={r.sub} value={<StatusPill {...r.status} />} />)
+  return (
+    <>
+      <Section title="Needs attention">
+        <Box sx={{ px: 1.5 }}>
+          {problems.length ? draw(problems) : <Typography sx={{ fontSize: '0.82rem', color: 'text.secondary', py: 1.1 }}>Nothing</Typography>}
+        </Box>
+      </Section>
+      <Section title="Pipelines">
+        <Box sx={{ px: 1.5 }}>
+          {draw(idle)}
+          {fine.length > 0 && (
+            <Box {...pressable(() => setShowFine(v => !v))} aria-expanded={showFine} sx={{
+              py: 1.1, fontSize: '0.82rem', fontWeight: 700, color: 'primary.main', cursor: 'pointer',
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+            }}>
+              {showFine ? 'Hide' : 'Show'} {fine.length} running normally
+            </Box>
+          )}
+          {showFine && draw(fine)}
         </Box>
       </Section>
 
