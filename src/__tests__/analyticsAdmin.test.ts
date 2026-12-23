@@ -207,15 +207,30 @@ describe('engaged and sources', () => {
     expect(g.map(x => [x.label, x.browsers, x.engaged])).toEqual([['Google', 8, 5], ['Bing', 7, 1]])
   })
 
-  it('calls a day unusual at twice or half its usual pace, and only once there is a usual', async () => {
-    const { todayPace, formatMultiple } = await import('../lib/analyticsAdmin')
-    expect(todayPace(106, 15)).toEqual({ multiple: 106 / 15, unusual: true })
-    expect(todayPace(16, 15)?.unusual).toBe(false)
-    expect(todayPace(5, 15)?.unusual).toBe(true)
-    expect(todayPace(9, 3)).toBeNull()
-    expect(todayPace(9, null)).toBeNull()
-    expect(formatMultiple(106 / 15)).toBe('7.1x')
-    expect(formatMultiple(12.4)).toBe('12x')
+  it('compares a range only when the window before it is wholly recorded', async () => {
+    const { previousRecorded } = await import('../lib/analyticsAdmin')
+    const now = new Date(2026, 11, 22, 18)
+    expect(previousRecorded('2026-09-22', 30, now)).toBe(true)
+    // 45 days back twice starts on Sep 24, 46 on Sep 22, the partial first day itself.
+    expect(previousRecorded('2026-09-22', 45, now)).toBe(true)
+    expect(previousRecorded('2026-09-22', 46, now)).toBe(false)
+    expect(previousRecorded('2026-09-22', 90, now)).toBe(false)
+  })
+
+  it('ranks actions by visitors, without arrivals or the site\'s own housekeeping', async () => {
+    const { topActions } = await import('../lib/analyticsAdmin')
+    const row = (event: string, browsers: number) => ({ event, events: browsers * 2, browsers, users: 0, prev_events: 0, prev_browsers: 0 })
+    expect(topActions([
+      row('wpbl_player_opened', 37), row('app_updated', 377), row('wpbl_stats_board', 260),
+      row('wpbl_home_players_shown', 633), row('game_center_opened', 70),
+    ], 5).map(a => a.event)).toEqual(['game_center_opened', 'wpbl_player_opened'])
+  })
+
+  it('sends this browser\'s id only when the owner is left out', async () => {
+    const { meFilter } = await import('../lib/analyticsAdmin')
+    expect(meFilter(false)).toEqual({ exclude_me: false, me_sessions: [] })
+    expect(meFilter(true).exclude_me).toBe(true)
+    expect(meFilter(true).me_sessions).toHaveLength(1)
   })
 
   it('averages a trailing week, and draws nothing before there is one', async () => {

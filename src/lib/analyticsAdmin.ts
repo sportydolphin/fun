@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { sessionId } from './analytics'
 import { EMPTY_MISS_DIGEST, type MissDigestData } from './searchMissDigest'
 
 // Owner-only read side of the `events` table, for the /admin dashboard.
@@ -348,9 +349,9 @@ export function buildFunnels(counts: HomeFunnelCount[]): FunnelRow[] {
     .filter(r => r.seen > 0)
 }
 
-export function fetchHomeFunnels(days: number, tz: string): Promise<HomeFunnelCount[]> {
+export function fetchHomeFunnels(days: number, tz: string, me: MeFilter = EVERYONE): Promise<HomeFunnelCount[]> {
   const funnels = HOME_FUNNELS.map(f => ({ seen: f.seen, used: f.used, ...(f.from ? { from: f.from } : {}) }))
-  return callRpc('admin_home_funnels', { days_back: days, tz, funnels }, [])
+  return callRpc('admin_home_funnels', { days_back: days, tz, funnels, ...me }, [])
 }
 
 /** Readable names for the page ids and the snake_case section / control ids the pages send. */
@@ -498,6 +499,26 @@ export const EMPTY_GROWTH: Growth = {
   notify_wpbl_all: 0, game_reminder_users: 0, game_reminder_rows: 0,
 }
 
+/**
+ * Whether the counts leave out the owner's own browsers: every browser ever signed in as the owner,
+ * plus the ids sent here (this browser, which a signed-out tab would otherwise count). On by default
+ * and remembered per browser, one choice for the whole of /admin. The owner was 14% of all events and
+ * 40% of WPBL searches over the 30 days to Dec 22, 2026.
+ */
+export interface MeFilter { exclude_me: boolean; me_sessions: string[] }
+const EVERYONE: MeFilter = { exclude_me: false, me_sessions: [] }
+export const meFilter = (excludeMe: boolean): MeFilter =>
+  excludeMe ? { exclude_me: true, me_sessions: [sessionId()] } : EVERYONE
+
+// The Search tab's key from before the choice covered the whole page, so a saved one still holds.
+const EXCLUDE_KEY = 'sdAdminSearchExcludeMe'
+export function readExcludeMe(): boolean {
+  try { return localStorage.getItem(EXCLUDE_KEY) !== '0' } catch { return true }
+}
+export function writeExcludeMe(v: boolean) {
+  try { localStorage.setItem(EXCLUDE_KEY, v ? '1' : '0') } catch { /* private window: the default holds */ }
+}
+
 // One call shape for all seven. The RPCs return jsonb, so supabase hands back the parsed
 // object directly and there's nothing to unwrap.
 async function callRpc<T>(fn: string, args: Record<string, unknown>, fallback: T): Promise<T> {
@@ -509,36 +530,36 @@ async function callRpc<T>(fn: string, args: Record<string, unknown>, fallback: T
   return (data as T) ?? fallback
 }
 
-export function fetchOverview(days: number, tz: string, league: LeagueFilter): Promise<Overview> {
-  return callRpc('admin_analytics_overview', { days_back: days, tz, league }, EMPTY_OVERVIEW)
+export function fetchOverview(days: number, tz: string, league: LeagueFilter, me: MeFilter = EVERYONE): Promise<Overview> {
+  return callRpc('admin_analytics_overview', { days_back: days, tz, league, ...me }, EMPTY_OVERVIEW)
 }
 
-export function fetchEventCounts(days: number, tz: string, league: LeagueFilter): Promise<EventCount[]> {
-  return callRpc('admin_event_counts', { days_back: days, league, tz }, [])
+export function fetchEventCounts(days: number, tz: string, league: LeagueFilter, me: MeFilter = EVERYONE): Promise<EventCount[]> {
+  return callRpc('admin_event_counts', { days_back: days, league, tz, ...me }, [])
 }
 
-export function fetchTabStats(days: number, tz: string): Promise<TabStat[]> {
-  return callRpc('admin_wpbl_tab_stats', { days_back: days, tz }, [])
+export function fetchTabStats(days: number, tz: string, me: MeFilter = EVERYONE): Promise<TabStat[]> {
+  return callRpc('admin_wpbl_tab_stats', { days_back: days, tz, ...me }, [])
 }
 
-export function fetchStatsBoards(days: number, tz: string): Promise<StatsBoards> {
-  return callRpc('admin_wpbl_stats_boards', { days_back: days, tz }, EMPTY_STATS_BOARDS)
+export function fetchStatsBoards(days: number, tz: string, me: MeFilter = EVERYONE): Promise<StatsBoards> {
+  return callRpc('admin_wpbl_stats_boards', { days_back: days, tz, ...me }, EMPTY_STATS_BOARDS)
 }
 
-export function fetchEntryPoints(days: number, tz: string): Promise<EntryPoints> {
-  return callRpc('admin_wpbl_entry_points', { days_back: days, tz }, EMPTY_ENTRY_POINTS)
+export function fetchEntryPoints(days: number, tz: string, me: MeFilter = EVERYONE): Promise<EntryPoints> {
+  return callRpc('admin_wpbl_entry_points', { days_back: days, tz, ...me }, EMPTY_ENTRY_POINTS)
 }
 
-export function fetchSearchStats(days: number, tz: string, lim = 25): Promise<SearchStats> {
-  return callRpc('admin_wpbl_search', { days_back: days, tz, lim }, EMPTY_SEARCH)
+export function fetchSearchStats(days: number, tz: string, me: MeFilter = EVERYONE, lim = 25): Promise<SearchStats> {
+  return callRpc('admin_wpbl_search', { days_back: days, tz, lim, ...me }, EMPTY_SEARCH)
 }
 
-export function fetchPaletteStats(days: number, tz: string): Promise<PaletteStats> {
-  return callRpc('admin_search_palette', { days_back: days, tz }, EMPTY_PALETTE)
+export function fetchPaletteStats(days: number, tz: string, me: MeFilter = EVERYONE): Promise<PaletteStats> {
+  return callRpc('admin_search_palette', { days_back: days, tz, ...me }, EMPTY_PALETTE)
 }
 
-export function fetchTopPlayers(days: number, tz: string, lim = 10): Promise<TopPlayer[]> {
-  return callRpc('admin_top_players', { days_back: days, lim, tz }, [])
+export function fetchTopPlayers(days: number, tz: string, me: MeFilter = EVERYONE, lim = 10): Promise<TopPlayer[]> {
+  return callRpc('admin_top_players', { days_back: days, lim, tz, ...me }, [])
 }
 
 /**
@@ -554,12 +575,12 @@ export function fetchDiscordFunnel(days: number, tz: string): Promise<DiscordFun
     { impressions: 0, shown: 0, joined: 0, dismissed: 0 })
 }
 
-export function fetchPageUsage(days: number, tz: string): Promise<PageUsage> {
-  return callRpc('admin_wpbl_page_usage', { days_back: days, tz }, EMPTY_PAGE_USAGE)
+export function fetchPageUsage(days: number, tz: string, me: MeFilter = EVERYONE): Promise<PageUsage> {
+  return callRpc('admin_wpbl_page_usage', { days_back: days, tz, ...me }, EMPTY_PAGE_USAGE)
 }
 
-export function fetchMlbUsage(days: number, tz: string): Promise<MlbUsage> {
-  return callRpc('admin_mlb_usage', { days_back: days, tz }, EMPTY_MLB_USAGE)
+export function fetchMlbUsage(days: number, tz: string, me: MeFilter = EVERYONE): Promise<MlbUsage> {
+  return callRpc('admin_mlb_usage', { days_back: days, tz, ...me }, EMPTY_MLB_USAGE)
 }
 
 // ─── Page speed (admin_web_vitals) ─────────────────────────────────────────────
@@ -609,8 +630,8 @@ export function formatVital(key: VitalKey, v: number | null): string {
   return v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`
 }
 
-export function fetchWebVitals(days: number, tz: string): Promise<WebVitals> {
-  return callRpc('admin_web_vitals', { days_back: days, tz }, EMPTY_WEB_VITALS)
+export function fetchWebVitals(days: number, tz: string, me: MeFilter = EVERYONE): Promise<WebVitals> {
+  return callRpc('admin_web_vitals', { days_back: days, tz, ...me }, EMPTY_WEB_VITALS)
 }
 
 export function fetchGrowth(days: number, tz: string): Promise<Growth> {
@@ -656,6 +677,8 @@ export interface Briefing {
   new: number
   engaged: number
   events: number
+  /** The last seven whole days, `from` to `to`, and the seven before them. */
+  week: { from: string | null; to: string | null; browsers: number; prev: number }
   /** Browsers by this clock time on each of the last seven days, and their median. */
   pace: { median: number | null; days: number[] | null }
   errors: { today: number; today_browsers: number; last_message: string | null; build: string | null; on_build: number | null }
@@ -665,28 +688,14 @@ export interface Briefing {
 }
 export const EMPTY_BRIEFING: Briefing = {
   tz: 'UTC', date: null, browsers: 0, new: 0, engaged: 0, events: 0,
+  week: { from: null, to: null, browsers: 0, prev: 0 },
   pace: { median: null, days: null },
   errors: { today: 0, today_browsers: 0, last_message: null, build: null, on_build: null },
   sources: [], sources_since: null,
 }
 
-export function fetchBriefing(tz: string, build: string | null): Promise<Briefing> {
-  return callRpc('admin_briefing', { tz, passive: PASSIVE_EVENTS, build }, EMPTY_BRIEFING)
-}
-
-/**
- * Today against the median of the same hours on the last seven days, as a multiple, and whether
- * that is far enough off to call out. Null under a median of 5: at 3 a day, 6 is "2x" and nothing.
- */
-export function todayPace(browsers: number, median: number | null): { multiple: number; unusual: boolean } | null {
-  if (median == null || median < 5) return null
-  const multiple = browsers / median
-  return { multiple, unusual: multiple >= 2 || multiple <= 0.5 }
-}
-
-/** "6.2x" / "0.4x" / "12x". */
-export function formatMultiple(m: number): string {
-  return `${m >= 10 ? Math.round(m) : m.toFixed(1)}x`
+export function fetchBriefing(tz: string, build: string | null, me: MeFilter = EVERYONE): Promise<Briefing> {
+  return callRpc('admin_briefing', { tz, passive: PASSIVE_EVENTS, build, ...me }, EMPTY_BRIEFING)
 }
 
 // ─── new, returning, engaged ─────────────────────────────────────────────────
@@ -706,8 +715,8 @@ export const EMPTY_AUDIENCE: Audience = {
   tz: 'UTC', history_from: null, totals: EMPTY_AUDIENCE_TOTALS, prev: EMPTY_AUDIENCE_TOTALS, cohorts: [],
 }
 
-export function fetchAudience(days: number, tz: string, league: LeagueFilter): Promise<Audience> {
-  return callRpc('admin_audience', { days_back: days, tz, league, passive: PASSIVE_EVENTS }, EMPTY_AUDIENCE)
+export function fetchAudience(days: number, tz: string, league: LeagueFilter, me: MeFilter = EVERYONE): Promise<Audience> {
+  return callRpc('admin_audience', { days_back: days, tz, league, passive: PASSIVE_EVENTS, ...me }, EMPTY_AUDIENCE)
 }
 
 // ─── where loads come from ───────────────────────────────────────────────────
@@ -717,8 +726,8 @@ export interface RouteRow { route: string; loads: number; browsers: number; enga
 export interface TrafficSources { since: string | null; sources: SourceRow[]; routes: RouteRow[] }
 export const EMPTY_TRAFFIC_SOURCES: TrafficSources = { since: null, sources: [], routes: [] }
 
-export function fetchTrafficSources(days: number, tz: string): Promise<TrafficSources> {
-  return callRpc('admin_traffic_sources', { days_back: days, tz, passive: PASSIVE_EVENTS }, EMPTY_TRAFFIC_SOURCES)
+export function fetchTrafficSources(days: number, tz: string, me: MeFilter = EVERYONE): Promise<TrafficSources> {
+  return callRpc('admin_traffic_sources', { days_back: days, tz, passive: PASSIVE_EVENTS, ...me }, EMPTY_TRAFFIC_SOURCES)
 }
 
 // Hosts (and Android app packages, which arrive as the host of `android-app://`), and utm_source
@@ -757,7 +766,7 @@ const knownSource = (s: string | null) => (s ? SOURCE_NAMES.find(([re]) => re.te
 export function sourceLabel(ref: string | null, utm: string | null, app: boolean): string {
   if (utm === 'short') return 'Short links'
   if (utm) return knownSource(utm) ?? knownSource(ref) ?? utm
-  if (ref === 'self') return 'This site'
+  if (ref === 'self') return SELF_SOURCE
   if (ref) return knownSource(ref) ?? ref
   return app ? 'Installed app' : 'Direct'
 }
@@ -778,6 +787,34 @@ export function groupSources(rows: Array<LandingSource & Partial<SourceRow>>): S
     m.set(label, g)
   }
   return [...m.values()].sort((a, b) => b.browsers - a.browsers || a.label.localeCompare(b.label))
+}
+
+// The label of a load that came from this site's own pages: a link opened in a new tab, or a reload.
+export const SELF_SOURCE = 'This site'
+
+/**
+ * Whether the window before a range is wholly recorded. Raw rows go at 90 days, so the 90 days before
+ * a 90-day range hold only the scraps on the edge, and the change against them read "×16" and "+721%"
+ * on Dec 22, 2026. The first recorded day is itself partial, so the window has to start after it.
+ */
+export function previousRecorded(firstEvent: string | null, days: number, now = new Date()): boolean {
+  if (!firstEvent) return true
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days * 2 - 1))
+  return start.getTime() > new Date(`${firstEvent}T00:00:00`).getTime()
+}
+
+/**
+ * The actions most visitors took, across every area. Leaves out the site's own housekeeping and any
+ * event that can also fire on arrival (ARRIVALS): a count by name cannot tell the board a reader chose
+ * from the one that was open when the page drew, and it led the list.
+ */
+export function topActions(events: EventCount[], n: number): ActionRow[] {
+  return groupActions(events)
+    .filter(g => g.group !== 'Site health')
+    .flatMap(g => g.rows)
+    .filter(r => !ARRIVALS.some(a => a.split(':')[0] === r.event))
+    .sort((a, b) => b.browsers - a.browsers || b.events - a.events)
+    .slice(0, n)
 }
 
 // ─── since launch ────────────────────────────────────────────────────────────
@@ -822,24 +859,24 @@ export interface AnalyticsBundle {
  * unavailable RPC yields an empty section, not a rejected bundle that blanks the page.
  */
 export function fetchAnalytics(
-  days: number, league: LeagueFilter, tz = localTz(),
+  days: number, league: LeagueFilter, tz = localTz(), me: MeFilter = EVERYONE,
 ): Promise<AnalyticsBundle> {
   return Promise.all([
-    fetchOverview(days, tz, league),
-    fetchEventCounts(days, tz, league),
-    fetchTabStats(days, tz),
-    fetchStatsBoards(days, tz),
-    fetchEntryPoints(days, tz),
-    fetchSearchStats(days, tz),
-    fetchTopPlayers(days, tz),
+    fetchOverview(days, tz, league, me),
+    fetchEventCounts(days, tz, league, me),
+    fetchTabStats(days, tz, me),
+    fetchStatsBoards(days, tz, me),
+    fetchEntryPoints(days, tz, me),
+    fetchSearchStats(days, tz, me),
+    fetchTopPlayers(days, tz, me),
     fetchGrowth(days, tz),
-    fetchPageUsage(days, tz),
-    fetchWebVitals(days, tz),
-    fetchMlbUsage(days, tz),
-    fetchPaletteStats(days, tz),
-    fetchAudience(days, tz, league),
-    fetchTrafficSources(days, tz),
-    fetchHomeFunnels(days, tz),
+    fetchPageUsage(days, tz, me),
+    fetchWebVitals(days, tz, me),
+    fetchMlbUsage(days, tz, me),
+    fetchPaletteStats(days, tz, me),
+    fetchAudience(days, tz, league, me),
+    fetchTrafficSources(days, tz, me),
+    fetchHomeFunnels(days, tz, me),
   ]).then(([overview, events, tabs, statsBoards, entryPoints, search, players, growth, pages, vitals, mlb, palette, audience, sources, funnels]) => ({
     overview, events, tabs, statsBoards, entryPoints, search, players, growth, pages, vitals, mlb, palette, audience, sources, funnels,
   }))
