@@ -39,9 +39,11 @@ const tenth = (s: number) => Math.round(s * 10) / 10
 
 /**
  * The marks for a game whose broadcast has a clock (broadcastSync.ts). A plate appearance whose last pitch
- * was not timed gets none, since its result could not be found.
+ * was not timed gets none, since its result could not be found; nor does one whose last pitch the
+ * broadcast skips.
  */
-export function videoMarks(frames: readonly ReplayFrame[], clocks: readonly FrameClock[], plays: readonly WpblGamePlay[]): VideoMark[] {
+export function videoMarks(frames: readonly ReplayFrame[], clocks: readonly FrameClock[], plays: readonly WpblGamePlay[], skip: readonly string[] = []): VideoMark[] {
+  const skipped = new Set(skip.map(t => Date.parse(t)))
   const byRow = new Map<number, number[]>()
   frames.forEach((f, i) => {
     if (!f.source) return
@@ -57,7 +59,7 @@ export function videoMarks(frames: readonly ReplayFrame[], clocks: readonly Fram
     const at: (number | null)[] = Array.from(seq, () => null)
     for (const i of mine) {
       const n = frames[i].source!.pitch
-      if (n != null && n <= at.length && frames[i].pitch && frames[i].at != null) at[n - 1] = tenth(clocks[i].start)
+      if (n != null && n <= at.length && frames[i].pitch && frames[i].at != null && !skipped.has(Date.parse(frames[i].at!))) at[n - 1] = tenth(clocks[i].start)
     }
     if (at[at.length - 1] == null) continue
     const settled = Math.max(...mine.map(i => clocks[i].settled), p.event_type === 'home_run' ? at[at.length - 1]! + HOMER_S - TAIL_S : 0)

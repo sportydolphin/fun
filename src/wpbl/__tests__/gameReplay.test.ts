@@ -422,26 +422,39 @@ describe('every play of the timed broadcasts as a clip', () => {
   const timed = finals.filter(g => BROADCASTS[g.id])
   const marksOf = (g: WpblGame) => {
     const { frames } = built.get(g.id)!
-    return videoMarks(frames, frameClocks(frames, BROADCASTS[g.id]), rowsOf(g))
+    return videoMarks(frames, frameClocks(frames, BROADCASTS[g.id]), rowsOf(g), BROADCASTS[g.id].skip)
   }
 
-  it('has every plate appearance and every pitch', () => {
+  it('has every plate appearance and pitch that was timed and is on the video', () => {
     const count = timed.map(g => {
       const marks = marksOf(g)
-      expect(marks.length).toBe(rowsOf(g).filter(p => p.pitch_sequence).length)
-      return [g.game_date, marks.length, marks.flatMap(m => m.at).filter(s => s != null).length]
+      return [g.game_date, marks.length, rowsOf(g).filter(p => p.pitch_sequence).length - marks.length, marks.flatMap(m => m.at).filter(s => s != null).length]
     })
-    expect(count.sort()).toEqual([['2026-08-13', 71, 282], ['2026-08-30', 77, 280], ['2026-09-03', 84, 355]])
+    // Marks, plate appearances without one, pitches. Aug 2 and Aug 9 each lost one to the stream; the rest
+    // had no pitch of their own linked last.
+    expect(count.sort()).toEqual([
+      ['2026-08-02', 68, 6, 270], ['2026-08-06', 79, 1, 319], ['2026-08-09', 80, 1, 283], ['2026-08-13', 71, 0, 282],
+      ['2026-08-16', 71, 0, 268], ['2026-08-20', 74, 0, 270], ['2026-08-23', 61, 0, 223], ['2026-08-27', 71, 0, 243],
+      ['2026-08-30', 77, 0, 280], ['2026-09-03', 84, 0, 355], ['2026-09-06', 71, 0, 249],
+    ])
+  })
+
+  it('names real throws where footage was lost or a clip is skipped', () => {
+    for (const g of timed) {
+      const { drops = [], skip = [] } = BROADCASTS[g.id]
+      const thrown = new Set(tracked.filter(t => t.game_id === g.id).map(t => Date.parse(t.occurred_at)))
+      for (const t of [...drops.map(d => d.after), ...skip]) expect(thrown.has(Date.parse(t)), `${g.game_date} ${t}`).toBe(true)
+    }
   })
 
   it.each(timed.map(g => [g.game_date, g] as const))('%s runs in order, and no clip reaches the next batter', (_, g) => {
     const marks = marksOf(g)
     marks.forEach((m, i) => {
-      const seconds = m.at.map(s => s!)
+      const seconds = m.at.filter(s => s != null)
       expect(seconds).toEqual([...seconds].sort((a, b) => a - b))
       expect(m.end).toBeGreaterThan(seconds[seconds.length - 1])
-      if (marks[i + 1]) expect(m.end).toBeLessThanOrEqual(marks[i + 1].at[0]!)
-      for (const part of ['play', 'atBat', ...seconds.map((_s, n) => n + 1)] as const) {
+      if (marks[i + 1]) expect(m.end).toBeLessThanOrEqual(marks[i + 1].at.find(s => s != null)!)
+      for (const part of ['play', 'atBat', ...m.at.flatMap((s, n) => (s != null ? [n + 1] : []))] as const) {
         const c = clipFor(m, part)!
         expect(c.end - c.start).toBeGreaterThan(3)
       }
