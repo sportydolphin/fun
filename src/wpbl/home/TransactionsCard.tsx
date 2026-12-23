@@ -19,6 +19,7 @@ import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
 import { useWpblPlayerLink } from '../LinkContext'
 import { useWpblRosterMoves } from '../useRosterMoves'
+import { joinMoves } from '../rosterMoveNames'
 import { transactions, moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type TransactionLeg } from '../offseason2027'
 
 /** Shared with WPBL NOW's tester card (news/NewsHomeCard.tsx), which takes this card's place and
@@ -62,7 +63,7 @@ export function TransactionsCardView({ teams, players, moves, onOpenPlayer }: {
 }) {
   const playerLink = useWpblPlayerLink()
   const byId = new Map(players.map(p => [p.id, p]))
-  const rows = moves == null ? null : slots(moves)
+  const rows = moves == null ? null : slots(joinMoves(moves, players))
   return (
     <SectionCard title="Transactions" action={
       <Box {...linkTo(WPBL_ROSTERS_PAGE, () => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'transactions', target: 'all' }))} sx={{
