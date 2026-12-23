@@ -147,6 +147,8 @@ What the league feed does that it never says, and what the ingest does about it.
   says how far to trust it: on a `conflict` the scorer's `code` is the call, the radar's numbers
   are the measurement. A new call name from TrackMan reads as no call (`TRACKMAN_LETTER`) until
   it is added there; `npm run validate-pbp`'s `pitchLinks` check shows a game that stops linking.
+  Warmup throws are never linked: the linker bars bare rows in a game the league named, and
+  `wpbl_tracking_excluded` lists the rest, which a trigger on `wpbl_pitch_links` drops in silence.
 
 - **The feed has a contract, [`feed-contract.ts`](feed-contract.ts), and it reports rather than
   refuses.** Every `/games` row, box score and TrackMan read (`/activity`, `/hits`) is checked with valibot against the shape the 2026
