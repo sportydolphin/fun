@@ -38,14 +38,6 @@ const RESULT_LABEL: Record<SearchResult, string> = { picked: 'Picked', closed: '
 
 const LOG_PAGE = 50
 const LIST_HEAD = 10
-const EXCLUDE_KEY = 'sdAdminSearchExcludeMe'
-
-function readExclude(): boolean {
-  try { return localStorage.getItem(EXCLUDE_KEY) !== '0' } catch { return true }
-}
-function writeExclude(v: boolean) {
-  try { localStorage.setItem(EXCLUDE_KEY, v ? '1' : '0') } catch { /* private window: the default holds */ }
-}
 
 function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
@@ -284,10 +276,10 @@ function LogRow({ r, onBrowser, onUser }: { r: SearchLogRow; onBrowser: (b: stri
   )
 }
 
-export default function AdminSearch() {
+/** `excludeMe` is the page's one choice, shared with Overview and Audience. */
+export default function AdminSearch({ excludeMe, onExcludeMe }: { excludeMe: boolean; onExcludeMe: () => void }) {
   const [days, setDays] = useState(30)
   const [section, setSection] = useState<SearchSection>('all')
-  const [excludeMe, setExcludeMe] = useState(readExclude)
   const [data, setData] = useState<SearchLog>(EMPTY_SEARCH_LOG)
   const [loading, setLoading] = useState(true)
   const [result, setResult] = useState<SearchResult | 'all'>('all')
@@ -335,7 +327,7 @@ export default function AdminSearch() {
         <Box sx={{ width: '1px', alignSelf: 'stretch', my: 0.5, mx: 0.5, bgcolor: 'divider', flexShrink: 0 }} />
         {SECTIONS.map(s => <Chip key={s.value} label={s.label} active={section === s.value} onClick={() => setSection(s.value)} />)}
         <Box sx={{ width: '1px', alignSelf: 'stretch', my: 0.5, mx: 0.5, bgcolor: 'divider', flexShrink: 0 }} />
-        <Chip label="Exclude me" active={excludeMe} onClick={() => { writeExclude(!excludeMe); setExcludeMe(!excludeMe) }} />
+        <Chip label="Exclude me" active={excludeMe} onClick={() => onExcludeMe()} />
         {loading && <CircularProgress size={14} aria-label="Loading" sx={{ ml: 0.5, flexShrink: 0 }} />}
       </Box>
       {excludeMe && data.excluded_browsers > 0 && (

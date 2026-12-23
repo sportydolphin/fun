@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import {
   payrollStatus, ingestStatus, trackingStatus, validationStatus, heartbeatStatus,
   healthStatuses, HealthStrip, HealthGroup, WpblValidationChip, type OpsHealth,
@@ -189,5 +189,15 @@ describe('HealthGroup', () => {
     for (const label of ['WPBL ingest', 'TrackMan publishing', 'Scoring check', 'MLB payrolls']) {
       expect(screen.getByText(label)).toBeInTheDocument()
     }
+  })
+
+  it('leads with what failed, then what is stale, and keeps healthy jobs behind a count', () => {
+    render(<HealthGroup health={{ ...EMPTY, ingest: ingest(), validation: validation({ new_findings: 2 }), tracking: null,
+      heartbeats: [{ job: HEARTBEAT_CHECKS[0].job, ran_at: minsAgo(1), ok: false, detail: 'boom' }] }} />)
+    const failed = screen.getByText(HEARTBEAT_CHECKS[0].label), stale = screen.getByText('Scoring check')
+    expect(failed.compareDocumentPosition(stale) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByText('WPBL ingest')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 running normally' }))
+    expect(screen.getByText('WPBL ingest')).toBeInTheDocument()
   })
 })

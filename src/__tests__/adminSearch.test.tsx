@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EMPTY_SEARCH_LOG, type SearchLog, type SearchLogRow } from '../lib/analyticsAdmin'
+import { useState } from 'react'
 import AdminSearch from '../AdminSearch'
 
 // /admin is behind the owner gate, so this is the only way the Search tab is ever checked.
@@ -44,18 +45,23 @@ vi.mock('../wpbl/api', () => ({
 
 beforeEach(() => { fetchSearchLog.mockClear(); localStorage.clear() })
 
+// The page owns the "Exclude me" choice; this stands in for it.
+function Search() {
+  const [on, setOn] = useState(true)
+  return <AdminSearch excludeMe={on} onExcludeMe={() => setOn(v => !v)} />
+}
+
 describe('AdminSearch', () => {
   it('leaves the owner out by default, and asks again with them in when the chip is turned off', async () => {
-    render(<AdminSearch />)
+    render(<Search />)
     await screen.findByText('3 of my browsers excluded')
     expect(fetchSearchLog.mock.calls[0][2]).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Exclude me' }))
     await waitFor(() => expect(fetchSearchLog.mock.calls[fetchSearchLog.mock.calls.length - 1]?.[2]).toBe(false))
-    expect(localStorage.getItem('sdAdminSearchExcludeMe')).toBe('0')
   })
 
   it('names what was picked, quotes what found nothing, and filters the log', async () => {
-    render(<AdminSearch />)
+    render(<Search />)
     expect(await screen.findByText('70%')).toBeInTheDocument()
     expect(screen.getAllByText('Kelsie Whitmore').length).toBeGreaterThan(1)
     expect(screen.getAllByText('“whitmoor”').length).toBe(2)
@@ -70,7 +76,7 @@ describe('AdminSearch', () => {
   })
 
   it('names who searched on hits and misses, and filters the log to one account', async () => {
-    render(<AdminSearch />)
+    render(<Search />)
     const name = await screen.findByRole('button', { name: 'Only user bleacherfan' })
     expect(screen.getByText(/^WPBL · 1 browser · now · bleacherfan$/)).toBeInTheDocument()
     expect(screen.getByText(/Signed out/)).toBeInTheDocument()
@@ -82,7 +88,7 @@ describe('AdminSearch', () => {
   })
 
   it('groups a week of misses by phrasing, marks what reads now, and steps back a week', async () => {
-    render(<AdminSearch />)
+    render(<Search />)
     expect(await screen.findByText('[player] first hr')).toBeInTheDocument()
     expect(screen.getByText('Nov 30–Dec 6')).toBeInTheDocument()
     expect(await screen.findByText(/^WPBL · New · Reads now · “most walks in a game”/, undefined, { timeout: 5000 })).toBeInTheDocument()

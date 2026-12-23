@@ -170,7 +170,10 @@ export function houseRuleFindings(files = houseRuleFiles()): Finding[] {
   const out: Finding[] = []
   for (const file of files) {
     const source = readFileSync(file, 'utf8').replace(/\r\n/g, '\n')
-    const fragments = CODE.test(file) ? codeFragments(file, source) : proseFragments(source)
+    // SQL is read as prose, so a stored value quoted whole (`props->>'clubs'`) has to be blanked to
+    // stay, as it does in code. `'Clubs'` is still a label.
+    const fragments = CODE.test(file) ? codeFragments(file, source)
+      : proseFragments(file.endsWith('.sql') ? source.replace(/'clubs?'/g, m => ' '.repeat(m.length)) : source)
     for (const f of fragments) {
       if (emDash(f)) out.push({ file, line: f.line, rule: 'em-dash', text: f.text.trim() })
       for (const w of spelling(f)) out.push({ file, line: f.line, rule: 'spelling', text: w })

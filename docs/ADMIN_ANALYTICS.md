@@ -49,6 +49,25 @@ the dialog chrome removed); the ⚡ Admin menu item navigates here. Feedback and
 still modals, but they're drill-downs opened *from* the page. If you add an admin feature,
 it goes on this page. Don't start a second surface.
 
+**The Overview tab** (Dec 22, 2026, [`src/AdminOverview.tsx`](../src/AdminOverview.tsx)) is what
+`/admin` opens on: what needs the owner, the last seven whole days against the seven before, today so
+far, visitors per day, and the top five sources, players and actions. It makes five small reads of its
+own; Audience's fifteen wait until that tab is opened. The page says "visitor" where the RPCs say
+`browsers`, and "did something" where they say `engaged`. A `?range=` or `?league=` link with no `tab`
+still opens Audience.
+
+**"Exclude me" covers every count** (Dec 22, 2026, `20261222210000`). Every RPC that reads `events` for
+a count takes `exclude_me` and `me_sessions` and reads through `admin_visible_events`, which drops every
+browser ever signed in as the caller. A new RPC should do the same. Four things to know: the helper has
+no `set search_path`, because that stops Postgres inlining it and each caller then reads all 90 days;
+"since when" dates and the briefing's error screens read the raw table on purpose; `admin_daily_trend`
+(Since launch) reads a rollup with no browser ids, so it still counts the owner; and a changed parameter
+list needs the old function dropped and its grants set again.
+
+**No change is shown against a window that was not recorded.** `previousRecorded` compares the start of
+the previous window with `first_event`. Raw rows go at 90 days, so the 90-day range never has one; it
+read "×16" and "+721%" before.
+
 **The Search tab** (Nov 20, 2026) is its own group, beside Audience, because the owner is about half
 of every search event and the Audience cards count them all. It reads `admin_search_log` alone, with
 its own range, section and "Exclude me" chips (on by default, remembered per browser).
@@ -65,12 +84,14 @@ missed in any earlier week, before the window too (`first_at` is each text's fir
 in its order), so a miss answered by a reader built since is marked rather than built twice. It
 checks the question readers only: a name the box now finds is not marked.
 
-**Three groups, not one scroll** (Aug 20, 2026). The page had grown to seventeen stacked
-cards mixing three unrelated jobs, with the range and league filters at the top implying they
-governed all of it. It is now **Audience** (the analytics, and the only group the filters
-apply to), **Health** (the four pipelines, one card), and **Tools** (feedback, users, test
-push). The tile grid of mini-apps that used to sit under Tools went with the apps themselves
-on Sep 10, 2026. Two rules hold it together:
+**Five tabs** (Dec 22, 2026): **Overview**, **Audience** (the analytics, and the only tab the range
+and league chips apply to), **Search**, **Health** (what needs a look first, then what has never run,
+with the healthy jobs behind a count) and **Manage** (everything the owner operates: feedback and
+users, notes, replay, photos, clips, awards, rosters, projections, visuals, scouting, roadmap). There
+were fourteen in one row, which ran off a phone and put four that are read daily beside ten that are
+opened when there is something to do. Each page inside Manage keeps its own `?tab=` (`photos` is in a
+notification's link), and `tools` is still the address of "Feedback and users". A new owner tool goes
+in `MANAGE` in `AdminPage.tsx`, not in the top row. One rule holds the tabs together:
 
 - **Pipeline health follows you.** `HealthStrip` renders above every group except Health
   itself, because the pipelines are the only thing here that is ever urgent and they used to
@@ -174,8 +195,15 @@ it to `EVENTS`**: an unlabeled one still shows under "Other" with its raw name, 
 (`admin_page_section_key`): the events carry the heading text, so a recased or renamed heading
 split its row in two until Nov 12, 2026. A renamed heading needs its old name in that key's list. "MLB: what gets used" reads the five `mlb_*`
 events through `admin_mlb_usage` (Sep 28, 2026): each Home card as used over seen, how tabs are
-reached, and where players and teams are opened from. It ignores the league chips, since it is MLB
-by definition, and it exists to decide what MLB keeps as it is aligned with WPBL (ROADMAP.md).
+reached, and where players and teams are opened from. It exists to decide what
+MLB keeps as it is aligned with WPBL (ROADMAP.md).
+
+**A card says what the league chips do to it** (Dec 22, 2026), with `scope` on `Fold`: a WPBL card is
+not drawn when MLB is chosen, the MLB card is not drawn when WPBL is, and a card that counts the whole
+site stays with "WPBL and MLB" beside its title. They used to keep the same numbers under every chip.
+A card with no `scope` must pass the league to its RPC. Every card but Activity starts closed.
+The two search cards left Audience the same day: the Search tab answers them in full. Their RPCs,
+`admin_wpbl_search` and `admin_search_palette`, are still in the database with no caller.
 
 ## 2. The security model: read this before changing any of it
 
@@ -254,7 +282,7 @@ last two rows, which say what they take instead.
 | `admin_discord_funnel(days_back, tz)` | shown / joined / dismissed, **by distinct session** |
 | `admin_growth(days_back, tz)` | signups per day, user totals, push subscribers, reminder opt-ins |
 | `admin_mlb_usage(days_back, tz)` | MLB Home cards (`props->>'card'`, seen and used in browsers), tabs (`view` × `via`), and player / team opens by `from` |
-| `admin_briefing(tz, passive, build)` | today only: browsers, new, engaged and events so far; `pace`, browsers by this clock time on each of the last 7 days and their median; `errors`, today's error screens and those on `build`; today's `sources` from `landed`, and `sources_since` |
+| `admin_briefing(tz, passive, build)` | `week`, the last seven whole days against the seven before; then today: browsers, new, engaged and events so far; `pace`, browsers by this clock time on each of the last 7 days and their median; `errors`, today's error screens and those on `build`; today's `sources` from `landed`, and `sources_since` |
 | `admin_audience(days_back, tz, league, passive)` | the range's browsers, new (first seen in it) and engaged, against the previous window; `history_from`; and `cohorts`, each complete week's new browsers, how many came back within 7 days and how many did something on day one |
 | `admin_traffic_sources(days_back, tz, passive)` | `landed` rows by referrer host × `utm` × installed app, and by landing route: loads, browsers, new browsers, and browsers engaged within 30 minutes; `since` |
 | `admin_daily_trend(section)` | `events_daily`'s all-events rows for one league (or `all`): events, browsers, users per UTC day. **Takes no window**: it is the whole history |
