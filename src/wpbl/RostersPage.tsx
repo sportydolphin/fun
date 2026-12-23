@@ -22,6 +22,9 @@ import { wpblFullName, wpblAccent } from './constants'
 import { useDark } from '../ui/useDark'
 import { wpblPlayerPath, WPBL_DRAFT_PAGE } from './routes'
 import { draftBoard } from './draftBoard'
+import { TeamNeeds, NEEDS_NOTE } from './TeamNeeds'
+import { teamNeeds } from './draftNeeds'
+import { InfoDot } from '../ui/InfoDot'
 import { NameText } from '../ui/NameText'
 import { isModified } from '../nav'
 import { track, EVENTS } from '../lib/analytics'
@@ -29,8 +32,8 @@ import { scrollBehavior } from '../lib/motion'
 import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
 import { rosterLinePart } from './searchNewcomers'
 import {
-  rosterBoards, unplacedStatus, UNPLACED_LABELS, positionMix, tradedPicks, MAX_RESIGNED,
-  ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, pickLabel, resignPhase,
+  rosterBoards, unplacedStatus, UNPLACED_LABELS, MAX_RESIGNED,
+  ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, resignPhase,
   DRAFT_POOL_RETURNING,
 } from './offseason2027'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
@@ -41,15 +44,8 @@ import { outsToIp } from './innings'
 const SEASON_2026 = 2026
 
 /** Each team's kept group as the window closed (Nov 21, 2026, the trade included), for a first
- *  visit's skeleton only: a move after it costs that visit a row of shift until this is updated.
- *  `mix` is drawn invisible on every load, because the longer position lines wrap at 375 and 960
- *  and the shorter ones do not, so no one height fits all four. */
-const CLOSED_SHAPE: Record<string, { kept: number; mix: string }> = {
-  BOS: { kept: 7, mix: '2 infielders, 3 outfielders, 2 utility players' },
-  NY: { kept: 10, mix: '2 pitchers, 1 catcher, 3 infielders, 2 outfielders, 2 utility players' },
-  SF: { kept: 10, mix: '1 pitcher, 2 catchers, 4 infielders, 2 outfielders, 1 utility player' },
-  LA: { kept: 10, mix: '3 pitchers, 2 catchers, 3 infielders, 2 outfielders' },
-}
+ *  visit's skeleton only: a move after it costs that visit a row of shift until this is updated. */
+const CLOSED_SHAPE: Record<string, number> = { BOS: 7, NY: 10, SF: 10, LA: 10 }
 
 /** An announcement date ('YYYY-MM-DD') as "Nov 12". */
 function dayLabel(iso: string): string {
@@ -142,7 +138,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
   // so a returning reader's cards keep their shape; the rows are skeletons either way.
   const shapeMoves = useMemo(() => moves ?? getStoredWpblRosterMoves(), [moves])
   const boards = useMemo(() => rosterBoards(shapeMoves ?? []), [shapeMoves])
-  const picks = useMemo(() => tradedPicks(moves ?? []), [moves])
+  const needs = useMemo(() => teamNeeds(moves ?? [], players), [moves, players])
   const labelOf = (id: string) => {
     const p = playerById.get(id)
     const played = season.pos.get(id)
@@ -159,7 +155,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
   const closed = resignPhase(now) === 'closed'
   const twoColumns = useMediaQuery(useTheme().breakpoints.up('md'), { noSsr: true })
   const reserving = loading && !shapeMoves && closed
-  const keptRows = boards.map(b => (reserving && CLOSED_SHAPE[b.teamId]?.kept) || b.kept.length)
+  const keptRows = boards.map(b => (reserving && CLOSED_SHAPE[b.teamId]) || b.kept.length)
 
   const toggle = (teamId: string) => setExpanded(prev => {
     const next = new Set(prev)
@@ -207,14 +203,6 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
           {kept} of {MAX_RESIGNED} kept
         </Typography>}>
         <Meter filled={board.kept.length} color={wpblAccent(board.teamId, isDark)} variant="card" />
-        {kept > 0 && (
-          // What the filled segments are made of, under the meter they fill. Its line is
-          // reserved while the positions load, so the rows below do not move.
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 600, color: 'text.secondary', lineHeight: 1.3, minHeight: '1.3em', px: 0.75, mt: -0.75, mb: 1.25 }}>
-            {!loading ? positionMix(board.kept.map(r => labelOf(r.key)))
-              : closed && <Box component="span" aria-hidden sx={{ visibility: 'hidden' }}>{CLOSED_SHAPE[board.teamId]?.mix}</Box>}
-          </Typography>
-        )}
         {/* A player traded in counts toward the 10 like a re-signing (the league's post says the
             trade was agreed inside the window), so the group is "Kept" and the note says from where. */}
         {reserving ? (
@@ -259,7 +247,7 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
   const added = players.filter(p => p.pool)
   const draft = draftBoard(moves ?? [], players)
   const draftCard = (
-    <SectionCard key="draft" title={`${ROSTER_SEASON} WPBL Draft`} action={
+    <SectionCard key="draft" title={`${ROSTER_SEASON} WPBL Draft`} titleAdornment={<InfoDot label="About the roster counts" text={NEEDS_NOTE} />} action={
       <Box component="a" href={WPBL_DRAFT_PAGE} onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); onNavigate(WPBL_DRAFT_PAGE) } }} sx={{
         fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }),
       }}>
@@ -267,9 +255,11 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
       </Box>
     }>
       {/* THE POOL AND THE PICKS LIVE ON THE DRAFT PAGE. This card says where the draft stands and
-          points there; a second copy of the pool here drifted from the board's within a day. */}
-      <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.75, fontSize: TYPE_SCALE.body }}>
-        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Picks</Box>
+          points there; a second copy of the pool here drifted from the board's within a day. The table is the draft
+          page's own component, counts only: the names are in the cards beside it. */}
+      <TeamNeeds needs={needs} loading={loading} teamById={teamById} players={players} onOpen={href => plain => { if (plain) onNavigate(href) }} />
+      <Box component="dl" sx={{ m: 0, mt: 1.5, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.75, fontSize: TYPE_SCALE.body }}>
+        <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Picks made</Box>
         <Box component="dd" sx={{ m: 0, fontVariantNumeric: 'tabular-nums' }}>
           {draft.cells.filter(c => c.taken).length} of {draft.cells.length}
           {draft.next && ` · Next #${draft.next.overall} ${CLUB_CITIES[draft.next.holder] ?? draft.next.holder}`}
@@ -278,21 +268,6 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
         <Box component="dd" sx={{ m: 0 }}>
           {DRAFT_POOL_RETURNING.length} returning{added.length > 0 ? ` · ${added.length} new` : ''}
         </Box>
-        {/* Every pick that changed hands, from the trades: the order above is whose pick it
-            was, not who makes it. Only drawn once there is one, so a load never adds a line
-            to a card that had none. */}
-        {picks.length > 0 && (
-          <>
-            <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Traded picks</Box>
-            <Box component="dd" sx={{ m: 0 }}>
-              {picks.map(pk => (
-                <Box key={`${pk.round}:${pk.original}`}>
-                  {pickLabel(pk.round).replace('-round pick', ' round')}: {CLUB_CITIES[pk.original] ?? pk.original}'s pick to {CLUB_CITIES[pk.holder] ?? pk.holder}
-                </Box>
-              ))}
-            </Box>
-          </>
-        )}
         <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Date</Box>
         <Box component="dd" sx={{ m: 0 }}>Not announced</Box>
         <Box component="dt" sx={{ color: 'text.secondary', fontWeight: 700 }}>Source</Box>
@@ -380,7 +355,7 @@ function Summary({ boards, teamById, isDark }: { boards: ClubBoard[]; teamById: 
 // values) names what a column holds; a value sits under its header at a fixed width. Until Nov 14,
 // 2026 the section titles, their right-hand notes ("1 OF", "2026") and the values all shared the
 // secondary micro style, so "1 OF" read as "1 of" and nothing said what "Nov 13" or "15 G · 58 PA"
-// were. The position count is a line of its own under the meter, spelled out. Fixed widths in rem (they hold type, so they grow with it) keep each column straight down
+// were. Fixed widths in rem (they hold type, so they grow with it) keep each column straight down
 // the card and its header straight above it.
 interface Column { header: string; width: string }
 const PLACED_COLS: readonly Column[] = [{ header: 'Announced', width: '4.75rem' }]

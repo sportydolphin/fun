@@ -110,8 +110,8 @@ flowchart LR
         mpost["/mlb/postseason/&lt;season&gt;<br/>mlb/PostseasonPage.tsx + postseasonLeaders.ts"]
         mcmp["/mlb/compare<br/>+ /mlb/compare/&lt;name&gt;-&lt;id&gt;-vs-&lt;name&gt;-&lt;id&gt;<br/>mlb/ComparePage.tsx + compare.ts"]
         wsrc["/wpbl/sources<br/>SourcesPage.tsx + sources.ts"]
-        wrost["/wpbl/rosters<br/>RostersPage.tsx + offseason2027.ts"]
-        wdraft["/wpbl/draft, /wpbl/draft/2026<br/>DraftPage.tsx + draftBoard.ts"]
+        wrost["/wpbl/rosters<br/>RostersPage.tsx + offseason2027.ts + TeamNeeds.tsx"]
+        wdraft["/wpbl/draft, /wpbl/draft/2026<br/>DraftPage.tsx + draftBoard.ts<br/>TeamNeeds.tsx + draftNeeds.ts, DraftPool.tsx + draftPoolTable.ts"]
         wseason["/wpbl/season, /wpbl/season/2026<br/>SeasonPage.tsx (recap per year)"]
         wscori["/wpbl/scorigami<br/>Scorigami.tsx + derive/scorigami.ts"]
         wmatch["/wpbl/matchups<br/>MatchupsPage.tsx + derive/matchups.ts"]
@@ -773,8 +773,8 @@ shown on player pages, and is NOT the Commons archive above. See
 **The 2027 draft pool's additions** (`wpbl_draft_pool_additions`, migration 20261215213937): the
 players the league names for the draft who never played a WPBL game. Not rows in `wpbl_players`,
 which is the feed's roster; the client appends them to `fetchWpblAllPlayers` ([`api/pool.ts`](src/wpbl/api/pool.ts)),
-so each gets a page at `/wpbl/players/<slug>`, a search hit and a line on the Rosters page's Draft pool
-card, and the edge ([`shareEdge.ts`](src/wpbl/shareEdge.ts) `readRosterEdge`) and the sitemap resolve
+so each gets a page at `/wpbl/players/<slug>`, a search hit and a row in the draft page's pool
+(`DraftPool.tsx`), and the edge ([`shareEdge.ts`](src/wpbl/shareEdge.ts) `readRosterEdge`) and the sitemap resolve
 them the same way. An addition whose name `wpbl_players` already holds is dropped (`poolOffRoster`),
 so a drafted player's feed row takes over the page. Written by the Instagram watcher (`kind = 'pool'`)
 and /admin → Rosters. A trigger copies the person's World Cup events into `world_cup` from
