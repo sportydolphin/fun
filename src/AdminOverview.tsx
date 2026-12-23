@@ -12,6 +12,7 @@ import {
   formatCount, groupSources, shortDate, topActions,
 } from './lib/analyticsAdmin'
 import type { Briefing, DayPoint, EventCount, MeFilter, Overview, TopPlayer, TrafficSources } from './lib/analyticsAdmin'
+import { TYPE_SCALE } from './ui/card'
 
 // /admin's first view: what needs the owner, whether the week is up or down, and the top of each
 // list. Audience holds the full reports. It replaced opening on Audience (Dec 22, 2026), where
@@ -35,11 +36,11 @@ function Card({ title, info, action, children }: {
       px: 1.75, pt: 1.25, pb: 1, minWidth: 0,
     }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5 }}>
-        <Typography component="h2" sx={{ fontSize: '0.95rem', fontWeight: 800 }}>{title}</Typography>
+        <Typography component="h2" sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800 }}>{title}</Typography>
         {info && <InfoDot text={info} label={`${title}: definition`} />}
         {action && (
           <Box {...pressable(action.onPress)} sx={{
-            ml: 'auto', fontSize: '0.8rem', fontWeight: 700, color: 'primary.main', cursor: 'pointer', whiteSpace: 'nowrap',
+            ml: 'auto', fontSize: TYPE_SCALE.body, fontWeight: 700, color: 'primary.main', cursor: 'pointer', whiteSpace: 'nowrap',
             '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
           }}>{action.label} ›</Box>
         )}
@@ -52,13 +53,13 @@ function Card({ title, info, action, children }: {
 function Big({ value, children }: { value: string; children?: React.ReactNode }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-      <Typography sx={{ fontSize: '2.1rem', fontWeight: 800, lineHeight: 1.15, letterSpacing: typePx(-0.5), fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+      <Typography sx={{ fontSize: TYPE_SCALE.hero, fontWeight: 800, lineHeight: 1.15, letterSpacing: typePx(-0.5), fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
       {children}
     </Box>
   )
 }
 const Sub = ({ children }: { children: React.ReactNode }) => (
-  <Typography sx={{ fontSize: '0.8rem', color: 'text.secondary', lineHeight: 1.5 }}>{children}</Typography>
+  <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', lineHeight: 1.5 }}>{children}</Typography>
 )
 
 /** Visitors per day as bars. One series, one scale; the line above names the day under the pointer,
@@ -71,7 +72,7 @@ function VisitorsChart({ series, ready }: { series: DayPoint[]; ready: boolean }
   const day = series[at]
   return (
     <>
-      <Typography aria-live="polite" sx={{ fontSize: '0.8rem', color: 'text.secondary', mb: 1 }}>
+      <Typography aria-live="polite" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mb: 1 }}>
         {!ready ? NBSP : !day ? 'No data' : (
           <>{scrub.index == null ? 'Busiest day: ' : ''}{shortDate(day.date)}, <Box component="span" sx={{ fontWeight: 800, color: 'text.primary' }}>{plural(day.browsers, 'visitor')}</Box>
             {at === series.length - 1 ? ' so far' : ''}</>
@@ -92,8 +93,8 @@ function VisitorsChart({ series, ready }: { series: DayPoint[]; ready: boolean }
         ))}
       </Box>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{series.length ? shortDate(series[0].date) : NBSP}</Typography>
-        <Typography sx={{ fontSize: '0.72rem', color: 'text.secondary' }}>{series.length ? 'Today' : NBSP}</Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{series.length ? shortDate(series[0].date) : NBSP}</Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>{series.length ? 'Today' : NBSP}</Typography>
       </Box>
     </>
   )
@@ -157,7 +158,7 @@ export default function AdminOverview({ tz, me, nonce, attention, attentionReady
         <Card title="Needs attention">
           {!checked && items.length === 0 ? <Sub>{NBSP}</Sub> : items.length === 0 ? <Sub>Nothing</Sub> : items.map(a => (
             <Box key={a.key} {...pressable(a.onOpen)} sx={{
-              display: 'flex', alignItems: 'baseline', gap: 1, py: 0.5, fontSize: '0.85rem', cursor: a.onOpen ? 'pointer' : 'default',
+              display: 'flex', alignItems: 'baseline', gap: 1, py: 0.5, fontSize: TYPE_SCALE.body, cursor: a.onOpen ? 'pointer' : 'default',
               '&:hover': a.onOpen ? { bgcolor: 'action.hover' } : undefined,
               '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
             }}>

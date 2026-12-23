@@ -1,5 +1,6 @@
 import { Box, Typography } from '@mui/material'
 import { formatDelta } from './lib/analyticsAdmin'
+import { TYPE_SCALE } from './ui/card'
 
 // The small pieces /admin's Overview and Audience tabs share.
 
@@ -31,11 +32,11 @@ export function MetricRow({ label, value, sub, bar }: {
   return (
     <Box sx={{ py: 0.8, '&:not(:last-child)': { borderBottom: '1px solid', borderColor: 'divider' } }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-        <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, flex: 1, minWidth: 0 }}>{label}</Typography>
-        <Typography sx={{ fontSize: '0.85rem', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600, flex: 1, minWidth: 0 }}>{label}</Typography>
+        <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
       </Box>
       {bar && <Box sx={{ mt: 0.5 }}>{bar}</Box>}
-      {sub && <Typography sx={{ fontSize: '0.66rem', color: 'text.disabled', mt: 0.35 }}>{sub}</Typography>}
+      {sub && <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.disabled', mt: 0.35 }}>{sub}</Typography>}
     </Box>
   )
 }
