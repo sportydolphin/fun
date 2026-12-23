@@ -27,6 +27,32 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.412.0',
+    date:    '2026-12-22',
+    changes: [
+      {
+        short: 'WPBL draft: order and dates',
+        full:  'The draft page opens with the order, the number of rounds and the dates the league has published.',
+      },
+      {
+        short: 'WPBL draft: rosters by position',
+        full:  'Each team\'s open roster spots, picks held and players by position, on the draft page and the 2027 rosters page, with the fewest at each position outlined. On the draft page a Pool column counts the players available and filters the pool. A player counts at every position they fill.',
+      },
+      {
+        short: 'WPBL draft pool: photos, stats, sorting, position and team filters',
+        full:  'Every player has a photo and their 2026 numbers in columns, pitching or hitting by position, with fastball, spin, whiff rate and exit velocity where there are enough tracked pitches or balls in play. Averages from under 20 PA or 5 IP are gray and sort last. New players are listed first, with their national-team events combined.',
+      },
+      {
+        short: '2026 draft: team filter',
+        full:  'The 2026 draft page can show one team\'s picks.',
+      },
+      {
+        short: 'WPBL draft picks: photo and position on a made pick',
+        full:  'A pick on the 40-pick board shows the player\'s photo, number and position once it is made.',
+      },
+    ],
+  },
+  {
     version: '1.411.0',
     date:    '2026-12-22',
     changes: [

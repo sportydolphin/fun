@@ -110,14 +110,18 @@ export interface OffseasonMilestone { label: string; until: number; href: string
 
 /**
  * The next step the league has published, in order. Each ends at 11:59 p.m. ET on its day (EST,
- * UTC-5). The last has no end because nothing after it has a date yet; when the league names the
- * draft's day, it goes here and the combine gets its own end.
+ * UTC-5). The last two have no end because the league has given only windows; when it names the
+ * draft's day, that goes here and the combine gets its own end.
  */
 export const MILESTONES_2027: readonly OffseasonMilestone[] = [
   { label: 'Draft applications close Dec 15', until: Date.parse('2026-12-16T04:59:59Z'), href: DRAFT_APPLICATION_URL },
   { label: 'Draft eligibility by Jan 22', until: Date.parse('2027-01-23T04:59:59Z'), href: DRAFT_APPLICATION_URL },
   { label: 'Combine: late Feb to early Mar', until: Infinity, href: DRAFT_APPLICATION_URL },
+  { label: 'Draft: Feb to Mar', until: Infinity, href: 'https://www.instagram.com/p/DfiQ0QdiP-i/' },
 ]
+
+/** Every step still ahead at `now`, for the draft page. */
+export const milestonesAhead = (now: number): readonly OffseasonMilestone[] => MILESTONES_2027.filter(m => now <= m.until)
 
 /** The milestone Home shows at `now`. */
 export const nextMilestone = (now: number): OffseasonMilestone =>
@@ -227,28 +231,6 @@ export type WindowPhase = 'before' | 'open' | 'closed'
 export function resignPhase(now: number): WindowPhase {
   if (now < RESIGN_WINDOW.opens) return 'before'
   return now <= RESIGN_WINDOW.closes ? 'open' : 'closed'
-}
-
-// Positions folded to the groups a roster is built from, in the order a lineup card lists them. A
-// label outside these (an empty one, or something the feed has never sent) is left out rather than
-// guessed at.
-const POSITION_GROUPS: readonly [string, string, RegExp][] = [
-  ['pitcher', 'pitchers', /^(P|[RL]HP|SP|RP)$/],
-  ['catcher', 'catchers', /^C$/],
-  ['infielder', 'infielders', /^(1B|2B|3B|SS|IF)$/],
-  ['outfielder', 'outfielders', /^(LF|CF|RF|OF)$/],
-  ['designated hitter', 'designated hitters', /^DH$/],
-  ['utility player', 'utility players', /^(UT|UTL|UTIL)$/],
-]
-
-/** Position labels as one line of group counts, spelled out: "3 pitchers, 1 catcher, 2 infielders".
- *  Spelled out because the abbreviated form ("1 OF") read as "1 of". Empty for none. */
-export function positionMix(labels: readonly string[]): string {
-  return POSITION_GROUPS
-    .map(([one, many, re]) => [one, many, labels.filter(l => re.test(l.trim().toUpperCase())).length] as const)
-    .filter(([, , n]) => n > 0)
-    .map(([one, many, n]) => `${n} ${n === 1 ? one : many}`)
-    .join(', ')
 }
 
 /**

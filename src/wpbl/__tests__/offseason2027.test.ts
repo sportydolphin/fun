@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ROSTERS_2026, DRAFT_ORDER_2027, RESIGN_WINDOW, rosterBoards, rosterStatus, resignPhase, club2026,
-  positionMix, moveLabel, transactions, pickLabel, tradedPicks, isPickRow, openPicks, heldPlayers, unplacedStatus,
+  moveLabel, transactions, pickLabel, tradedPicks, isPickRow, openPicks, heldPlayers, unplacedStatus,
   RESIGN_ANNOUNCEMENTS_UNTIL, rosterCount, rosterMakeup, nextMilestone, DRAFT_POOL_RETURNING, NOT_IN_POOL_2027,
 } from '../offseason2027'
 import { rosterFact } from '../useRosterMoves'
@@ -44,13 +44,6 @@ describe('the re-signing window', () => {
     expect(resignPhase(RESIGN_WINDOW.opens)).toBe('open')
     expect(resignPhase(Date.parse('2026-11-21T04:59:00Z'))).toBe('open')
     expect(resignPhase(Date.parse('2026-11-21T05:00:00Z'))).toBe('closed')
-  })
-})
-
-describe('positionMix', () => {
-  it('folds labels to groups in lineup-card order and drops what it does not know', () => {
-    expect(positionMix(['CF', 'RHP', 'SS', 'P', 'C', 'LHP', '1B', ''])).toBe('3 pitchers, 1 catcher, 2 infielders, 1 outfielder')
-    expect(positionMix([])).toBe('')
   })
 })
 

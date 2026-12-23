@@ -222,7 +222,10 @@ export default [
   // /admin chunk. First load unchanged.
   // Raised to 1516 kB on Dec 22, 2026 for what happens between the replay's pitches, 489 B over on Windows:
   // the pickoff throws, the steals on their pitch and the runner going, in the same /admin chunk.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1516 kB' },
+  // Raised to 1525 kB on Dec 22, 2026 for the draft page's order, rosters and pool tables, 7.1 kB over on
+  // Windows with main 765 B under: 4.2 kB is the pool's columns, filter and sorting in the draft page's
+  // own chunk, the rest the rosters table it shares with the Rosters page. First load unchanged.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1525 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
