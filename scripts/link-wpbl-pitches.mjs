@@ -18,6 +18,8 @@
  * Each costs something when it disagrees, so a pitch the radar caught and the scorer did not is
  * left out rather than pushing the rest of the at-bat along. One row per logged pitch at most.
  *
+ * In a game the league named, a row with no batter, call or contact is never linked (`warmups`).
+ *
  * WHAT A LINK SAYS (`match`):
  *   exact     TrackMan's call is the scorer's letter.
  *   nocall    TrackMan sent no call (the three unnamed postseason games, the reconciliation rows):
@@ -47,8 +49,8 @@ const DRY_RUN = process.argv.includes('--dry-run')
 const gameIx = process.argv.indexOf('--game')
 const ONE_DATE = gameIx > -1 ? process.argv[gameIx + 1] : null
 
-/** Bumped when the costs change, so every game's links are rewritten on the next run. */
-export const LINKER_VERSION = 1
+/** Bumped when the costs or the rows that may be linked change, so every game's links are rewritten on the next run. */
+export const LINKER_VERSION = 2
 
 /** TrackMan's `strike_zone_decision` as the play log's pitch letter. */
 export const TRACKMAN_LETTER = Object.freeze({
@@ -81,6 +83,21 @@ export const trackmanLetter = (decision) => (decision ? TRACKMAN_LETTER[decision
  */
 export const sameCall = (tm, code) => tm === code || (tm === 'S' && code === 'T')
 
+/** A row the league sent no batter and no call for, and that measured no contact. */
+const isBare = (r) => !r.own_batter && !trackmanLetter(r.decision) && !(Number(r.exit_speed) > 0) && !(Number(r.distance) > 0)
+
+/**
+ * Which rows cannot be a logged pitch. In a game the league named, a bare row is a warmup toss
+ * (Aug 1 and Aug 2 carry about 95 each). It has nothing to disagree with, so it was the cheapest
+ * pairing there is: a new pitcher's nine tosses took three at-bats off the named pitches thrown
+ * two minutes later. They stay in the alignment unpaired, since the pauses are read off them. In a
+ * game the league did not name every row is bare, and any may be a pitch.
+ */
+function warmups(rows) {
+  const bare = rows.map(isBare)
+  return bare.filter(Boolean).length * 2 < rows.length ? bare : rows.map(() => false)
+}
+
 /**
  * The links for one game. `rows` are its TrackMan pitch rows (`decision`, `own_batter`, `inning`,
  * `half` as read below), `plays` its play log with corrections laid over, `playerOf` maps a feed
@@ -89,6 +106,7 @@ export const sameCall = (tm, code) => tm === code || (tm === 'S' && code === 'T'
 export function planLinks({ rows, plays, playerOf }, w = LINK_WEIGHTS) {
   const sorted = [...rows].sort((a, b) => Date.parse(a.occurred_at) - Date.parse(b.occurred_at) || a.sequence - b.sequence)
   const bats = atBats(plays)
+  const warmup = warmups(sorted)
   const named = sorted.map(r => ({
     letter: trackmanLetter(r.decision),
     batter: r.own_batter ? playerOf(r.own_batter) : null,
@@ -103,7 +121,7 @@ export function planLinks({ rows, plays, playerOf }, w = LINK_WEIGHTS) {
     if (r.half && r.half !== `${play.inning}|${play.half}`) { out.half = true; out.cost += w.wrongHalf }
     return out
   }
-  const { codes, at } = alignCodes(sorted, bats, undefined, (i, j) => disagree(i, j).cost)
+  const { codes, at } = alignCodes(sorted, bats, undefined, (i, j) => (warmup[i] ? Infinity : disagree(i, j).cost))
 
   const links = []
   sorted.forEach((r, i) => {

@@ -95,6 +95,23 @@ describe('linking pitches to the play log', () => {
       .toEqual([[1, 1, 'B', 'nocall'], [1, 2, 'K', 'nocall'], [1, 3, 'P', 'nocall'], [3, 1, 'S', 'nocall'], [3, 2, 'F', 'nocall'], [3, 3, 'P', 'nocall']])
   })
 
+  it('never takes a warmup toss for a pitch in a game the league named', () => {
+    // Aug 2, top 3rd: a reliever's unnamed tosses, then the half's last at-bat. With the next half
+    // up next, the named pitches were the ones skipped cheaply as warmups.
+    const r = rows([
+      { s: 0, call: 'BallCalled', batter: 'Ana Bell' }, { s: 18, call: 'StrikeCalled', batter: 'Ana Bell' },
+      { s: 36, call: 'InPlay', batter: 'Ana Bell', ev: 80 },
+      { s: 130 }, { s: 139 }, { s: 148 },
+      { s: 195, call: 'StrikeSwinging', batter: 'Cy Dunn' }, { s: 211, call: 'BallCalled', batter: 'Cy Dunn' },
+      { s: 227, call: 'InPlay', batter: 'Cy Dunn', ev: 70 },
+      { s: 400, call: 'InPlay', batter: 'Ana Bell', ev: 80 },
+    ])
+    const half = [play(1, 1, 'top', 'Ana Bell', 'BKP'), play(3, 1, 'top', 'Cy Dunn', 'SBP'), play(4, 1, 'bottom', 'Ana Bell', 'P')]
+    const links = at(planLinks({ rows: r, plays: half, playerOf }).links)
+    expect([links.a3, links.a4, links.a5]).toEqual([undefined, undefined, undefined])
+    expect([links.a6, links.a7, links.a8]).toEqual([[3, 1, 'exact'], [3, 2, 'exact'], [3, 3, 'exact']])
+  })
+
   it('leaves the fill job alone: no extra cost reads exactly as before', () => {
     const r = rows([{ s: 0 }, { s: 18 }, { s: 36, ev: 80 }, { s: 80 }, { s: 96, ev: 60 }, { s: 112, ev: 70 }])
     expect(alignPitches(r, atBats(plays))).toEqual([0, 0, 0, 1, 1, 1])

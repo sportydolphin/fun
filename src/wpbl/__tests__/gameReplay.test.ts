@@ -430,10 +430,10 @@ describe('every play of the timed broadcasts as a clip', () => {
       const marks = marksOf(g)
       return [g.game_date, marks.length, rowsOf(g).filter(p => p.pitch_sequence).length - marks.length, marks.flatMap(m => m.at).filter(s => s != null).length]
     })
-    // Marks, plate appearances without one, pitches. Aug 2 and Aug 9 each lost one to the stream; the rest
-    // had no pitch of their own linked last.
+    // Marks, plate appearances without one, pitches. Aug 2 and Aug 9 each lost one to the stream; Aug 2's
+    // other is the feed's part-way copy of the walk after it (play 57), and Aug 6's has no pitch linked last.
     expect(count.sort()).toEqual([
-      ['2026-08-02', 68, 6, 270], ['2026-08-06', 79, 1, 319], ['2026-08-09', 80, 1, 283], ['2026-08-13', 71, 0, 282],
+      ['2026-08-02', 72, 2, 287], ['2026-08-06', 79, 1, 319], ['2026-08-09', 80, 1, 283], ['2026-08-13', 71, 0, 282],
       ['2026-08-16', 71, 0, 268], ['2026-08-20', 74, 0, 270], ['2026-08-23', 61, 0, 223], ['2026-08-27', 71, 0, 243],
       ['2026-08-30', 77, 0, 280], ['2026-09-03', 84, 0, 355], ['2026-09-06', 71, 0, 249],
     ])
