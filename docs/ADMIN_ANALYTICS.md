@@ -84,12 +84,14 @@ missed in any earlier week, before the window too (`first_at` is each text's fir
 in its order), so a miss answered by a reader built since is marked rather than built twice. It
 checks the question readers only: a name the box now finds is not marked.
 
-**Three groups, not one scroll** (Aug 20, 2026). The page had grown to seventeen stacked
-cards mixing three unrelated jobs, with the range and league filters at the top implying they
-governed all of it. It is now **Audience** (the analytics, and the only group the filters
-apply to), **Health** (the four pipelines, one card), and **Tools** (feedback, users, test
-push). The tile grid of mini-apps that used to sit under Tools went with the apps themselves
-on Sep 10, 2026. Two rules hold it together:
+**Five tabs** (Dec 22, 2026): **Overview**, **Audience** (the analytics, and the only tab the range
+and league chips apply to), **Search**, **Health** (what needs a look first, then what has never run,
+with the healthy jobs behind a count) and **Manage** (everything the owner operates: feedback and
+users, notes, replay, photos, clips, awards, rosters, projections, visuals, scouting, roadmap). There
+were fourteen in one row, which ran off a phone and put four that are read daily beside ten that are
+opened when there is something to do. Each page inside Manage keeps its own `?tab=` (`photos` is in a
+notification's link), and `tools` is still the address of "Feedback and users". A new owner tool goes
+in `MANAGE` in `AdminPage.tsx`, not in the top row. One rule holds the tabs together:
 
 - **Pipeline health follows you.** `HealthStrip` renders above every group except Health
   itself, because the pipelines are the only thing here that is ever urgent and they used to
@@ -193,8 +195,15 @@ it to `EVENTS`**: an unlabeled one still shows under "Other" with its raw name, 
 (`admin_page_section_key`): the events carry the heading text, so a recased or renamed heading
 split its row in two until Nov 12, 2026. A renamed heading needs its old name in that key's list. "MLB: what gets used" reads the five `mlb_*`
 events through `admin_mlb_usage` (Sep 28, 2026): each Home card as used over seen, how tabs are
-reached, and where players and teams are opened from. It ignores the league chips, since it is MLB
-by definition, and it exists to decide what MLB keeps as it is aligned with WPBL (ROADMAP.md).
+reached, and where players and teams are opened from. It exists to decide what
+MLB keeps as it is aligned with WPBL (ROADMAP.md).
+
+**A card says what the league chips do to it** (Dec 22, 2026), with `scope` on `Fold`: a WPBL card is
+not drawn when MLB is chosen, the MLB card is not drawn when WPBL is, and a card that counts the whole
+site stays with "WPBL and MLB" beside its title. They used to keep the same numbers under every chip.
+A card with no `scope` must pass the league to its RPC. Every card but Activity starts closed.
+The two search cards left Audience the same day: the Search tab answers them in full. Their RPCs,
+`admin_wpbl_search` and `admin_search_palette`, are still in the database with no caller.
 
 ## 2. The security model: read this before changing any of it
 

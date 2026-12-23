@@ -57,42 +57,6 @@ export interface EntrySource { dest: string; from: string; events: number; brows
 export interface GameTabStat { tab: string; via: string; status: string; events: number; browsers: number }
 export interface EntryPoints { sources: EntrySource[]; game_tabs: GameTabStat[] }
 
-// The header search. `empty` is the searches that matched nothing, and `missed` is what those
-// readers actually typed: the only place any typed text is stored (see analytics.ts).
-export interface SearchTotals { searched: number; searched_browsers: number; empty: number; picked: number; picked_browsers: number }
-export interface SearchPick   { type: string; source: string; events: number; browsers: number }
-export interface SearchMiss   { q: string; events: number; browsers: number }
-export interface SearchStats  { totals: SearchTotals; picks: SearchPick[]; missed: SearchMiss[] }
-
-// The search palette, both sections (admin_search_palette). Every open ends in one pick that left
-// it (`picked`, examples excluded) or one `dismissed`, so the two are the open's outcomes.
-export interface PaletteSection {
-  section: string
-  opened: number; opened_browsers: number
-  picked: number; picked_browsers: number
-  dismissed: number; dismissed_typed: number; dismissed_empty: number
-  recents_cleared: number
-}
-export interface PaletteVia    { section: string; via: string; events: number; browsers: number }
-export interface PalettePick   {
-  section: string; kind: string; events: number; browsers: number; avg_rank: number | null; top: number; typed: number
-  /** Picks of a row only the typo fallback found. Absent until 20261014194835 runs. */
-  forgiving?: number
-  /** Picks of a row that answered a question finished from what was typed. Absent until 20261129140000 runs. */
-  completed?: number
-}
-export interface PaletteFinder { section: string; side: string; events: number; browsers: number; clubs: number; ignored: number }
-/** Text the box offered nothing for. Absent until 20261014183000_add_palette_missed_queries.sql runs. */
-export interface PaletteMiss   { section: string; q: string; events: number; browsers: number }
-export interface PaletteStats {
-  sections: PaletteSection[]
-  via: PaletteVia[]
-  picks: PalettePick[]
-  finder: PaletteFinder[]
-  missed?: PaletteMiss[]
-  wpbl_questions: { events: number; browsers: number }
-}
-
 export interface TopPlayer  { player_id: string; name: string; team_id: string | null; opens: number; browsers: number }
 export interface DiscordFunnel { impressions: number; shown: number; joined: number; dismissed: number }
 export interface Growth {
@@ -484,15 +448,6 @@ export const EMPTY_STATS_BOARDS: StatsBoards = { boards: [], via: [], sorts: [],
 
 export const EMPTY_ENTRY_POINTS: EntryPoints = { sources: [], game_tabs: [] }
 
-export const EMPTY_SEARCH: SearchStats = {
-  totals: { searched: 0, searched_browsers: 0, empty: 0, picked: 0, picked_browsers: 0 },
-  picks: [], missed: [],
-}
-
-export const EMPTY_PALETTE: PaletteStats = {
-  sections: [], via: [], picks: [], finder: [], missed: [], wpbl_questions: { events: 0, browsers: 0 },
-}
-
 export const EMPTY_GROWTH: Growth = {
   signups: [], signups_window: 0, total_users: 0, deleted_users: 0,
   push_users: 0, push_devices: 0, notify_game_start: 0, notify_picks: 0,
@@ -548,14 +503,6 @@ export function fetchStatsBoards(days: number, tz: string, me: MeFilter = EVERYO
 
 export function fetchEntryPoints(days: number, tz: string, me: MeFilter = EVERYONE): Promise<EntryPoints> {
   return callRpc('admin_wpbl_entry_points', { days_back: days, tz, ...me }, EMPTY_ENTRY_POINTS)
-}
-
-export function fetchSearchStats(days: number, tz: string, me: MeFilter = EVERYONE, lim = 25): Promise<SearchStats> {
-  return callRpc('admin_wpbl_search', { days_back: days, tz, lim, ...me }, EMPTY_SEARCH)
-}
-
-export function fetchPaletteStats(days: number, tz: string, me: MeFilter = EVERYONE): Promise<PaletteStats> {
-  return callRpc('admin_search_palette', { days_back: days, tz, ...me }, EMPTY_PALETTE)
 }
 
 export function fetchTopPlayers(days: number, tz: string, me: MeFilter = EVERYONE, lim = 10): Promise<TopPlayer[]> {
@@ -840,8 +787,6 @@ export interface AnalyticsBundle {
   tabs: TabStat[]
   statsBoards: StatsBoards
   entryPoints: EntryPoints
-  search: SearchStats
-  palette: PaletteStats
   players: TopPlayer[]
   growth: Growth
   pages: PageUsage
@@ -867,18 +812,16 @@ export function fetchAnalytics(
     fetchTabStats(days, tz, me),
     fetchStatsBoards(days, tz, me),
     fetchEntryPoints(days, tz, me),
-    fetchSearchStats(days, tz, me),
     fetchTopPlayers(days, tz, me),
     fetchGrowth(days, tz),
     fetchPageUsage(days, tz, me),
     fetchWebVitals(days, tz, me),
     fetchMlbUsage(days, tz, me),
-    fetchPaletteStats(days, tz, me),
     fetchAudience(days, tz, league, me),
     fetchTrafficSources(days, tz, me),
     fetchHomeFunnels(days, tz, me),
-  ]).then(([overview, events, tabs, statsBoards, entryPoints, search, players, growth, pages, vitals, mlb, palette, audience, sources, funnels]) => ({
-    overview, events, tabs, statsBoards, entryPoints, search, players, growth, pages, vitals, mlb, palette, audience, sources, funnels,
+  ]).then(([overview, events, tabs, statsBoards, entryPoints, players, growth, pages, vitals, mlb, audience, sources, funnels]) => ({
+    overview, events, tabs, statsBoards, entryPoints, players, growth, pages, vitals, mlb, audience, sources, funnels,
   }))
 }
 

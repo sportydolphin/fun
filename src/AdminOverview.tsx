@@ -63,13 +63,15 @@ const Sub = ({ children }: { children: React.ReactNode }) => (
 )
 
 /** Visitors per day as bars. One series, one scale; the line above names the day under the pointer,
- *  or the busiest one. Today is drawn lighter because it is not over. */
-function VisitorsChart({ series, ready }: { series: DayPoint[]; ready: boolean }) {
+ *  or the busiest one. Today is drawn lighter because it is not over. Audience's Activity uses it too. */
+export function VisitorsChart({ series, ready }: { series: DayPoint[]; ready: boolean }) {
   const max = Math.max(1, ...series.map(d => d.browsers))
   const peak = series.reduce((b, d, i) => (d.browsers > (series[b]?.browsers ?? -1) ? i : b), 0)
   const scrub = useChartScrub(series.length, 'Visitors per day. Point at the chart, or use the arrow keys, to read any day.')
   const at = scrub.index ?? peak
   const day = series[at]
+  // One day is not a shape: a single full-height bar says nothing the count does not.
+  if (ready && series.length === 1) return <Sub>{plural(series[0].browsers, 'visitor')} so far today</Sub>
   return (
     <>
       <Typography aria-live="polite" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mb: 1 }}>
@@ -84,7 +86,7 @@ function VisitorsChart({ series, ready }: { series: DayPoint[]; ready: boolean }
         '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
       }}>
         {series.map((d, i) => (
-          <Box key={d.date} aria-hidden sx={{ flex: 1, minWidth: 0, px: '1px', display: 'flex', alignItems: 'flex-end' }}>
+          <Box key={d.date} aria-hidden sx={{ flex: 1, minWidth: 0, px: series.length > 45 ? '0.25px' : '1px', display: 'flex', alignItems: 'flex-end' }}>
             <Box sx={{
               width: '100%', height: `${(d.browsers / max) * 100}%`, minHeight: d.browsers ? 2 : 0, borderRadius: '3px 3px 0 0',
               bgcolor: i === at ? 'text.primary' : i === series.length - 1 ? 'text.disabled' : 'primary.main',
