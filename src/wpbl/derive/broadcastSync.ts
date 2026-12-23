@@ -7,19 +7,72 @@ import { PITCH_MS, isFarThrow, motionMs, runSeconds } from './replayPlayer'
  *
  * ONE ZERO HOLDS ONLY UNTIL THE STREAM DROPS FOOTAGE. From there the picture runs ahead of the clock by
  * what was lost, so each loss is a `drop`: the last pitch before it and its seconds. Nothing announces
- * one (Aug 13's and Sep 3's are in no RetroWPBL comment, Aug 20's add up to minutes by the 7th), so a
- * game is listed here only once pitches from its first inning to its last have been watched against it.
+ * one (most are in no RetroWPBL comment), so a game is listed here only once pitches from its first inning
+ * to its last have been watched against it.
+ *
+ * A THROW WHOSE CLIP WOULD SHOW SOMETHING ELSE is in `skip`, by its time: a pitch inside a loss, which a drop
+ * alone would put on the seconds beside the hole, or a warmup the pitch links take for a pitch.
  */
 export interface Drop { after: string; seconds: number }
-export interface Broadcast { videoId: string; zero: string; drops?: readonly Drop[] }
+export interface Broadcast { videoId: string; zero: string; drops?: readonly Drop[]; skip?: readonly string[] }
 
 export const BROADCASTS: Readonly<Record<string, Broadcast>> = {
+  // Aug 2, 2026, SF at BOS. About seventy pitches from the 1st to the last watched on Dec 23, 2026. Four
+  // losses: 1.7 seconds before Kaplan's double and 29.5 after it in the top of the 2nd, 16.4 between the
+  // halves of the 3rd, and 16 in the bottom of the 6th, which took Robinson's groundout with it (RetroWPBL: "Play missing from video").
+  '314779fa-bb88-4dec-be6c-3ebc70be977f': {
+    videoId: 'Ui6CDW94U5w', zero: '2026-08-02T23:29:59.3Z',
+    drops: [
+      { after: '2026-08-03T00:06:44.346Z', seconds: 1.7 },
+      { after: '2026-08-03T00:07:16.583Z', seconds: 29.5 },
+      { after: '2026-08-03T00:51:59.728Z', seconds: 16.4 },
+      { after: '2026-08-03T02:02:33.288Z', seconds: 16 },
+    ],
+    skip: [
+      '2026-08-03T02:02:52.673Z', // Robinson's groundout, in the loss.
+      // Dumais's warmups, which link-wpbl-pitches pairs with Jorge's and Kaplan's at-bats two minutes later, and
+      // three more throws it takes for logged pitches.
+      '2026-08-03T00:46:32.503Z', '2026-08-03T00:46:41.346Z', '2026-08-03T00:46:50.488Z', '2026-08-03T00:47:00.419Z',
+      '2026-08-03T00:47:09.060Z', '2026-08-03T00:47:17.869Z', '2026-08-03T00:47:28.756Z', '2026-08-03T00:47:39.109Z',
+      '2026-08-03T00:47:49.802Z', '2026-08-03T00:17:50.848Z', '2026-08-03T01:15:57.228Z', '2026-08-03T01:20:35.366Z',
+    ],
+  },
+  // Aug 6, 2026, NY at SF. About twenty pitches from the 1st to the last watched on Dec 23, 2026. Two losses
+  // in the top of the 6th: 18.8 seconds after Yonetani was hit, and 16 after the first pitch to Benites, just
+  // before the home run.
+  'c71418d4-d90a-486c-846f-6ab11b889034': {
+    videoId: 'CtYX0oX0Mfc', zero: '2026-08-06T23:30:01.8Z',
+    drops: [
+      { after: '2026-08-07T01:55:14.247Z', seconds: 18.8 },
+      { after: '2026-08-07T01:55:49.982Z', seconds: 16 },
+    ],
+  },
+  // Aug 9, 2026, NY at BOS. About fifteen pitches from the 1st to the last watched on Dec 23, 2026. The stream
+  // lost 10 seconds in the top of the 5th with Studer's fly ball in them; only the replay of it was shown.
+  'ff507468-927d-4616-858b-48a2326eb722': {
+    videoId: 'phHRzd2uw4w', zero: '2026-08-09T23:30:00.8Z',
+    drops: [{ after: '2026-08-10T01:06:50.487Z', seconds: 10.2 }],
+    skip: ['2026-08-10T01:07:03.521Z'],
+  },
   // Aug 13, 2026, BOS at NY. Eighteen pitches from the 1st to the last watched on Dec 21, 2026. The stream
   // lost 17 seconds between Kim's double and Padgham's first pitch in the top of the 5th, a pitching change.
   'c1f9d46f-15aa-4f13-9635-d198008da25d': {
     videoId: 'NpTym9nsz9g', zero: '2026-08-13T23:29:05Z',
-    drops: [{ after: '2026-08-14T01:15:39.643Z', seconds: 17.4 }],
+    drops: [{ after: '2026-08-14T01:15:39.642Z', seconds: 17.4 }],
   },
+  // Aug 16, 2026, BOS at NY. About a dozen pitches from the 1st to the last watched on Dec 23, 2026. The stream
+  // lost 20.5 seconds after the first pitch to De Leija in the top of the 3rd, in a five-minute stoppage.
+  '6b29774b-77a2-4eb2-9783-8ac6597392f3': {
+    videoId: 'st6RrAHIFOw', zero: '2026-08-16T23:30:01Z',
+    drops: [{ after: '2026-08-17T00:25:20.339Z', seconds: 20.5 }],
+  },
+  // Aug 20, 2026, NY at BOS. Eighty pitches from the 1st to the last watched on Dec 23, 2026, all on one zero:
+  // the video is shorter than its published times, but nothing was lost between the first pitch and the last.
+  '5e8d6ef8-0bcc-4976-82b0-7e1ee303348d': { videoId: 'YazUJQbyaH4', zero: '2026-08-20T23:30:01.6Z' },
+  // Aug 23, 2026, LA at BOS. Seven pitches from the 1st to the last watched on Dec 23, 2026, nothing lost.
+  '8d40b5fb-1db6-4db8-8b29-26c1299565f0': { videoId: 'jsxdrJ7l1D4', zero: '2026-08-23T23:29:59.2Z' },
+  // Aug 27, 2026, LA at NY. Six pitches from the 1st to the last watched on Dec 23, 2026, nothing lost.
+  '0158d1a6-1af9-41b5-8ea0-4400dbaaa928': { videoId: 'q17FjOuHtGU', zero: '2026-08-27T23:30:00.2Z' },
   // Aug 30, 2026, NY at SF. Ten pitches from the 1st to the last watched on Dec 21, 2026, each at its
   // release within about half a second.
   '42a5249c-0307-46e4-8783-214a67988e14': { videoId: 'YRwE1iA0Bx8', zero: '2026-08-30T23:29:56.9Z' },
@@ -29,6 +82,8 @@ export const BROADCASTS: Readonly<Record<string, Broadcast>> = {
     videoId: 'iXd2c9-Ll7k', zero: '2026-09-03T23:29:59.2Z',
     drops: [{ after: '2026-09-04T02:43:13.907Z', seconds: 6 }],
   },
+  // Sep 6, 2026, BOS at SF. Five pitches from the 1st to the last watched on Dec 23, 2026, nothing lost.
+  '0df90dc7-bbaa-401e-85c2-47d84b187db7': { videoId: 'by2DdglHfYk', zero: '2026-09-06T23:29:59.8Z' },
 }
 
 /** Where a frame falls on the video, in seconds: when its pitch is thrown, and when what came of it

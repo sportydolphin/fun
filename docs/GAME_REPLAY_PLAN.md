@@ -101,7 +101,8 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 - **Aug 13, BOS at NY, is the third game** (Dec 21, 2026). Its zero is 23:29:05 UTC. The stream lost 17
   seconds in the top of the 5th, between Kim's double and Padgham's first pitch, during a pitching
   change. RetroWPBL has no comment there either.
-- **Next, in this order:** Aug 6, Aug 23 and Sep 6 (no outage noted). Aug 20 last: it lost 283 s. All of these play in the US.
+- **Every other broadcast that plays in the US was added on Dec 23, 2026**: Aug 2, 6, 9, 16, 20, 23, 27 and
+  Sep 6. Aug 20, 23, 27 and Sep 6 sit on one zero. A play the stream lost is in `skip`, so it gets no clip.
 - **The video is the clock.** What is on screen is worked out from the video's own time, so an ad, a
   stall or a drag of YouTube's bar cannot separate them.
 - **The score waits for the picture**: 1 second after a pitch, 6 to 15 after a ball in play, by how far

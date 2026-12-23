@@ -1,7 +1,7 @@
 # Every play, on video
 
-**Step 1 is built for the timed broadcasts, owner only (Dec 22, 2026)**: Watch on every plate appearance of
-Aug 13, Aug 30 and Sep 3 (232 plays, 917 pitches). The WPBL from Day 1 channel gave permission on Dec 22 to use
+**Step 1 is built for all 11 broadcasts that play in the US, owner only (Dec 23, 2026)**: Watch on 807 of their
+815 plate appearances (3,042 pitches): Aug 2, 6, 9, 13, 16, 20, 23, 27 and 30, Sep 3 and Sep 6. The WPBL from Day 1 channel gave permission on Dec 22 to use
 its videos any way we like, and has no edit lists, so its condensed cuts are marked by hand.
 
 ## As built (Dec 22, 2026)
@@ -17,6 +17,10 @@ its videos any way we like, and has no edit lists, so its condensed cuts are mar
 - **The ends are worked out, not watched**: the replay's settle time and two seconds, and 28 seconds for a home
   run, which has the batter near home. Watched to the end: a double play, a double, a relay to third,
   two grand slams, a runner out at home. Watch more before opening it to readers.
+- **Eight plate appearances have no clip.** The stream lost two: Robinson's groundout in the bottom of the 6th
+  on Aug 2 and Studer's fly ball in the top of the 5th on Aug 9. The other six (five on Aug 2, one on Aug 6)
+  have no radar time on their last pitch. On Aug 2 those include Jorge, Day-Bédard and Kaplan in the top of
+  the 3rd, whose pitches were tracked but which `link-wpbl-pitches` pairs with the new pitcher's warmups.
 - **Not yet**: steals and wild pitches (no clock of their own), an address for a clip, reels.
 
 ## What was measured
@@ -40,15 +44,17 @@ stream's start (`liveStreamingDetails.actualStartTime`, already requested by `sy
 - 2,843 of the 2,855 plate appearances with a logged pitch sequence have a linked, timed pitch, and
   the times never run backward in any of the 40 games.
 - Aug 13: the picture ran about 7 s behind the formula in the 1st and the 5th.
-- Aug 20: right in the 1st, off by the 4th, and minutes off by the 7th, where the formula lands on
-  the postgame. The stream dropped footage, so its video is 283 s shorter than its clock.
+- Aug 20 (checked Dec 23, eighty pitches): one zero holds from the first pitch to the last. Its video is 283 s
+  shorter than its published times, but none of that is during play. An earlier note here said it drifted.
+- Losses during play: Aug 2 four (64 s in all), Aug 6 two (35 s), Aug 9 one (10 s), Aug 16 one (20 s). None on
+  Aug 20, Aug 23, Aug 27 or Sep 6.
 - So an offset is a fact about a stretch of a game, not about a game. It needs marks at several
   points, and more wherever two neighbors disagree.
 - Sep 3 (checked Dec 21): one start fits from the 1st to the bottom of the 7th, then 6 s are lost between
   two pitches. RetroWPBL has no comment there.
 - **RetroWPBL marks the outages it saw**, beside the play (`wpbl_retro_records`, `kind = 'com'`): Sep 14 has
   29, Aug 8 BOS at NY 8, Sep 19 2, and Aug 2, Aug 5 and Aug 9 one missing play each. They say where, not
-  how long, and miss drops between pitches (Aug 20, Sep 3).
+  how long, and miss drops between pitches (Aug 6, Sep 3).
 - Sep 14's video is shorter than its pitches (19 min missing at least), and Aug 1 and Aug 30 have
   a published start or end that does not fit the video. Check those three by hand.
 
@@ -81,10 +87,10 @@ in testing, so a reel stays in a game until it is done with it.
 **Copy:** "Watch" on a play, "Watch all 22" on a list. The channel's credit stays on every clip, as on
 the Watch page. A play with no mark, or whose video is gone or blocked, has no button.
 
-## Next (Dec 22, 2026)
+## Next (Dec 23, 2026)
 
-Time the other US broadcasts first (Aug 6, Aug 23, Sep 6, then Aug 20): 10 to 18 watched pitches a game,
-against 70 to 85 marks for a condensed cut. The marking tool is then for the 29 games blocked in the US.
+Every broadcast that plays in the US is timed. The marking tool is for the other 29 games, from their
+condensed cuts.
 
 ## Order
 

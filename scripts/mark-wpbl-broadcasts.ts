@@ -42,7 +42,7 @@ for (const [gameId, broadcast] of Object.entries(BROADCASTS)) {
     heightOf: () => null,
     timeline: buildWpblTimeline({ game, plays, players, battingLines: lines.batting, pitchingLines: lines.pitching, between }),
   })
-  const marks = videoMarks(frames, frameClocks(frames, broadcast), plays)
+  const marks = videoMarks(frames, frameClocks(frames, broadcast), plays, broadcast.skip)
   const batted = plays.filter(p => p.pitch_sequence).length
   console.log(`${game.game_date} ${broadcast.videoId}: ${marks.length} of ${batted} plate appearances, ${marks.reduce((n, m) => n + m.at.filter(s => s != null).length, 0)} pitches`)
   // The reads answer a failure with nothing, and an empty row would take every button off the game.
