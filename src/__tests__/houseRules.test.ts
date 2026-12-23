@@ -60,6 +60,14 @@ describe(`the ${C} rule`, () => {
   it('reads a doc whole, less its inline code', () => {
     expect(lines('c.md', `A ${C} page.\nThe \`${C}\` token.\n`)).toEqual([1])
   })
+
+  it('passes a stored value quoted whole in SQL, and nothing else there', () => {
+    expect(lines('d.sql', [
+      `select props->>'${C}s' as n,`,
+      `  -- named a ${C}`,
+      `  '${C[0].toUpperCase()}${C.slice(1)}s'`,
+    ].join('\n'))).toEqual([2, 3])
+  })
 })
 
 describe('the em dash rule', () => {

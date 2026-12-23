@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import {
   EMPTY_OVERVIEW, EMPTY_GROWTH, EMPTY_STATS_BOARDS, EMPTY_ENTRY_POINTS, EMPTY_SEARCH, EMPTY_PALETTE, EMPTY_PAGE_USAGE, EMPTY_WEB_VITALS, EMPTY_MLB_USAGE,
   EMPTY_AUDIENCE, EMPTY_TRAFFIC_SOURCES, EMPTY_BRIEFING,
-  type AnalyticsBundle, type Briefing,
+  type AnalyticsBundle, type Briefing, type TrafficSources,
 } from '../lib/analyticsAdmin'
 
 // /admin is behind an owner gate, so it is the one page that cannot be checked by opening a
@@ -34,6 +34,7 @@ const bundle = (over: Partial<AnalyticsBundle> = {}): AnalyticsBundle => ({
 const fetchAnalytics = vi.fn(async () => bundle())
 const fetchBriefing = vi.fn(async (): Promise<Briefing> => EMPTY_BRIEFING)
 let openFeedback: number | null = 0
+let overviewSources: TrafficSources = EMPTY_TRAFFIC_SOURCES
 
 vi.mock('../lib/analyticsAdmin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../lib/analyticsAdmin')>()
@@ -42,6 +43,13 @@ vi.mock('../lib/analyticsAdmin', async (importOriginal) => {
     fetchAnalytics: (...a: unknown[]) => fetchAnalytics(...(a as [])),
     fetchBriefing: () => fetchBriefing(),
     fetchDailyTrend: async () => [],
+    fetchOverview: async () => ({ ...EMPTY_OVERVIEW, series: [
+      { date: '2026-11-08', events: 90, browsers: 40, users: 0 }, { date: '2026-11-09', events: 50, browsers: 21, users: 0 },
+      { date: '2026-11-10', events: 60, browsers: 30, users: 0 },
+    ] }),
+    fetchTrafficSources: async () => overviewSources,
+    fetchTopPlayers: async () => [],
+    fetchEventCounts: async () => [],
   }
 })
 
@@ -70,11 +78,12 @@ const { default: AdminPage } = await import('../AdminPage')
 
 const renderPage = () => render(<AdminPage />)
 
-// The group and range live in the address, so each test starts from a bare /admin.
-beforeEach(() => { window.history.replaceState(null, '', '/admin'); fetchAnalytics.mockClear(); fetchBriefing.mockReset(); fetchBriefing.mockResolvedValue(EMPTY_BRIEFING); openFeedback = 0 })
+// The group and range live in the address. Most of these are about Audience, so each test starts
+// there; the Overview ones start from a bare /admin.
+beforeEach(() => { localStorage.clear(); overviewSources = EMPTY_TRAFFIC_SOURCES; window.history.replaceState(null, '', '/admin?tab=audience'); fetchAnalytics.mockClear(); fetchBriefing.mockReset(); fetchBriefing.mockResolvedValue(EMPTY_BRIEFING); openFeedback = 0 })
 
 describe('AdminPage groups', () => {
-  it('opens on Audience, with the range filter that only applies there', async () => {
+  it('keeps the range filter to Audience, the one tab it applies to', async () => {
     renderPage()
     expect(await screen.findByText('Activity')).toBeInTheDocument()
     expect(screen.getByText('30d')).toBeInTheDocument()
@@ -96,7 +105,7 @@ describe('AdminPage groups', () => {
     expect(await screen.findByTestId('admin-tools')).toBeInTheDocument()
     await userEvent.click(screen.getByText('Audience'))
     await userEvent.click(await screen.findByText('7d'))
-    expect(window.location.search).toBe('?range=7')
+    expect(window.location.search).toBe('?tab=audience&range=7')
   })
 
   it('swaps to Health, where the strip stands down and the detail takes over', async () => {
@@ -161,7 +170,7 @@ describe('AdminPage readable cards', () => {
     renderPage()
     const header = await screen.findByRole('button', { name: /Activity/ })
     expect(within(header).getByText('Loading')).toBeInTheDocument()
-    expect(screen.queryByText(/browsers, .* events/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/visitors, .* events/)).not.toBeInTheDocument()
   })
 
   it('reads a Home impression against the action that says its card worked', async () => {
@@ -170,7 +179,7 @@ describe('AdminPage readable cards', () => {
     ] }))
     renderPage()
     expect(await screen.findByText('League card')).toBeInTheDocument()
-    expect(screen.getByText('26 of 800 browsers that saw it opened it')).toBeInTheDocument()
+    expect(screen.getByText('26 of 800 visitors who saw it opened it')).toBeInTheDocument()
     expect(screen.getByText('3.3%')).toBeInTheDocument()
   })
 
@@ -253,7 +262,7 @@ describe('AdminPage readable cards', () => {
     } }))
     renderPage()
     const head = await screen.findByRole('button', { name: /MLB: what gets used/ })
-    await waitFor(() => expect(head.textContent).toContain('Milestone watch is the most used card, 9 browsers'))
+    await waitFor(() => expect(head.textContent).toContain('Milestone watch is the most used card, 9 visitors'))
     fireEvent.click(head)
     const card = head.parentElement!
     expect(within(card).getByText('Report: Lowest payroll')).toBeInTheDocument()
@@ -319,7 +328,7 @@ describe('AdminPage range filter', () => {
     renderPage()
     // A one-point polyline is an invisible line over a triangle with the same date at both
     // ends of the axis. The numbers say more than the shape does.
-    expect(await screen.findByText(/640 events · 88 browsers/)).toBeInTheDocument()
+    expect(await screen.findByText(/640 events · 88 visitors/)).toBeInTheDocument()
     expect(screen.getByText(/at least two days/)).toBeInTheDocument()
   })
 })
@@ -336,50 +345,70 @@ describe('AdminPage retired cards', () => {
   })
 })
 
-describe('AdminPage Today', () => {
-  const today: Briefing = {
+describe('AdminPage Overview', () => {
+  const now: Briefing = {
     ...EMPTY_BRIEFING,
     date: '2026-11-10', browsers: 106, new: 91, engaged: 19, events: 1240,
+    week: { from: '2026-11-03', to: '2026-11-09', browsers: 230, prev: 322 },
     pace: { median: 15, days: [48, 29, 15, 10, 14, 9, 15] },
   }
+  beforeEach(() => { window.history.replaceState(null, '', '/admin') })
 
-  it('reads today against the median of the same hours, and says what kind of day it is', async () => {
-    fetchBriefing.mockResolvedValue(today)
+  it('is what a bare /admin opens on, and does not read the Audience reports', async () => {
+    fetchBriefing.mockResolvedValue(now)
     renderPage()
-    expect(await screen.findByText('106')).toBeInTheDocument()
-    expect(screen.getByText('7.1x')).toBeInTheDocument()
-    expect(screen.getByText('Median by now: 15')).toBeInTheDocument()
-    expect(screen.getByText('15 returning')).toBeInTheDocument()
-    expect(screen.getByText('18% of browsers')).toBeInTheDocument()
-    // Before the deploy that records landings, the line says so rather than "no sources".
-    expect(screen.getByText('Not recorded yet')).toBeInTheDocument()
+    expect(await screen.findByText('230')).toBeInTheDocument()
+    expect(screen.getByText('−29%')).toBeInTheDocument()
+    expect(screen.getByText('322 the 7 days before')).toBeInTheDocument()
+    expect(screen.getByText('usually 15 by now')).toBeInTheDocument()
+    expect(screen.getByText('91 new, 15 returning')).toBeInTheDocument()
+    expect(screen.getByText(/Busiest day: Nov 8/)).toBeInTheDocument()
+    expect(fetchAnalytics).not.toHaveBeenCalled()
+    expect(window.location.search).toBe('')
   })
 
-  it('names sources by site, and lists only what needs the owner', async () => {
+  it('still opens Audience for a link from before Overview, which named a range and no tab', async () => {
+    window.history.replaceState(null, '', '/admin?range=7')
+    renderPage()
+    expect(await screen.findByText('Activity')).toBeInTheDocument()
+  })
+
+  it('says Nothing when nothing needs the owner', async () => {
+    fetchBriefing.mockResolvedValue(now)
+    renderPage()
+    expect(await screen.findByText('Nothing')).toBeInTheDocument()
+  })
+
+  it('names error screens and feedback, and opens the tab that handles them', async () => {
     fetchBriefing.mockResolvedValue({
-      ...today,
-      sources_since: '2026-11-11',
-      sources: [
-        { ref: 'google.com', utm: null, app: false, browsers: 30 },
-        { ref: 'google.ca', utm: null, app: false, browsers: 4 },
-        { ref: null, utm: null, app: false, browsers: 12 },
-      ],
-      errors: { today: 2, today_browsers: 1, last_message: 'x is undefined', build: 'index-abc', on_build: 3 },
+      ...now, errors: { today: 2, today_browsers: 1, last_message: 'x is undefined', build: 'index-abc', on_build: 3 },
     })
     openFeedback = 2
     renderPage()
-    expect(await screen.findByText('Google 34 · Direct 12')).toBeInTheDocument()
-    expect(screen.getByText(/3 on this deploy · 2 today, 1 browser/)).toBeInTheDocument()
+    expect(await screen.findByText(/2 today, 1 visitor · 3 since the last deploy/)).toBeInTheDocument()
+    expect(screen.queryByText('Nothing')).not.toBeInTheDocument()
     await userEvent.click(screen.getByText('2 new'))
     expect(screen.getByTestId('admin-tools')).toBeInTheDocument()
   })
 
-  it('shows no alert lines on a quiet day', async () => {
-    fetchBriefing.mockResolvedValue(today)
+  it('names sources by site, without the loads that came from this one', async () => {
+    const src = (ref: string | null, browsers: number) => ({ ref, utm: null, app: false, loads: browsers, browsers, new: 0, engaged: 0 })
+    overviewSources = { since: '2026-11-11', routes: [], sources: [src('self', 50), src('google.com', 30), src('google.ca', 4), src(null, 12)] }
     renderPage()
-    await screen.findByText('106')
-    expect(screen.queryByText('Error screens')).not.toBeInTheDocument()
-    expect(screen.queryByText('Feedback')).not.toBeInTheDocument()
+    expect(await screen.findByText('Google')).toBeInTheDocument()
+    expect(screen.getByText('34')).toBeInTheDocument()
+    expect(screen.queryByText('This site')).not.toBeInTheDocument()
+  })
+
+  it('leaves the owner out until told otherwise, and remembers', async () => {
+    renderPage()
+    await userEvent.click(screen.getByRole('button', { name: 'Audience' }))
+    await screen.findByText('Activity')
+    const sent = () => (fetchAnalytics.mock.calls[fetchAnalytics.mock.calls.length - 1] as unknown[] | undefined)?.[3]
+    expect(sent()).toMatchObject({ exclude_me: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Exclude me' }))
+    await waitFor(() => expect(sent()).toMatchObject({ exclude_me: false }))
+    expect(localStorage.getItem('sdAdminSearchExcludeMe')).toBe('0')
   })
 })
 
@@ -398,7 +427,7 @@ describe('AdminPage audience', () => {
     renderPage()
     expect(await screen.findByText('Returning')).toBeInTheDocument()
     expect(screen.getByText('150 new')).toBeInTheDocument()
-    expect(screen.getByText('30% of browsers')).toBeInTheDocument()
+    expect(screen.getByText('30% of visitors')).toBeInTheDocument()
     // 50 returning against 25, and 60 engaged against 30.
     expect(screen.getAllByText('+100%').length).toBe(2)
     expect(screen.getByText(/0.9% back within 7 days/)).toBeInTheDocument()
@@ -417,6 +446,6 @@ describe('AdminPage audience', () => {
       },
     }))
     renderPage()
-    expect(await screen.findByText('Instagram: 11 browsers, 45% engaged')).toBeInTheDocument()
+    expect(await screen.findByText('Instagram: 11 visitors, 45% did something')).toBeInTheDocument()
   })
 })
