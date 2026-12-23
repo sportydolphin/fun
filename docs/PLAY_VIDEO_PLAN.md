@@ -1,7 +1,7 @@
 # Every play, on video
 
-**Step 1 is built for all 11 broadcasts that play in the US, owner only (Dec 23, 2026)**: Watch on 807 of their
-815 plate appearances (3,042 pitches): Aug 2, 6, 9, 13, 16, 20, 23, 27 and 30, Sep 3 and Sep 6. The WPBL from Day 1 channel gave permission on Dec 22 to use
+**Step 1 is built for all 11 broadcasts that play in the US, owner only (Dec 23, 2026)**: Watch on 811 of their
+815 plate appearances (3,059 pitches): Aug 2, 6, 9, 13, 16, 20, 23, 27 and 30, Sep 3 and Sep 6. The WPBL from Day 1 channel gave permission on Dec 22 to use
 its videos any way we like, and has no edit lists, so its condensed cuts are marked by hand.
 
 ## As built (Dec 22, 2026)
@@ -17,10 +17,9 @@ its videos any way we like, and has no edit lists, so its condensed cuts are mar
 - **The ends are worked out, not watched**: the replay's settle time and two seconds, and 28 seconds for a home
   run, which has the batter near home. Watched to the end: a double play, a double, a relay to third,
   two grand slams, a runner out at home. Watch more before opening it to readers.
-- **Eight plate appearances have no clip.** The stream lost two: Robinson's groundout in the bottom of the 6th
-  on Aug 2 and Studer's fly ball in the top of the 5th on Aug 9. The other six (five on Aug 2, one on Aug 6)
-  have no radar time on their last pitch. On Aug 2 those include Jorge, Day-Bédard and Kaplan in the top of
-  the 3rd, whose pitches were tracked but which `link-wpbl-pitches` pairs with the new pitcher's warmups.
+- **Four plate appearances have no clip.** The stream lost two: Robinson's groundout in the bottom of the 6th
+  on Aug 2 and Studer's fly ball in the top of the 5th on Aug 9. One on Aug 6 has no radar time on its last
+  pitch, and one on Aug 2 is the feed's part-way copy of the walk that follows it.
 - **Not yet**: steals and wild pitches (no clock of their own), an address for a clip, reels.
 
 ## What was measured

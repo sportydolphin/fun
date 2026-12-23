@@ -11,7 +11,7 @@ import { PITCH_MS, isFarThrow, motionMs, runSeconds } from './replayPlayer'
  * to its last have been watched against it.
  *
  * A THROW WHOSE CLIP WOULD SHOW SOMETHING ELSE is in `skip`, by its time: a pitch inside a loss, which a drop
- * alone would put on the seconds beside the hole, or a warmup the pitch links take for a pitch.
+ * alone would put on the seconds beside the hole.
  */
 export interface Drop { after: string; seconds: number }
 export interface Broadcast { videoId: string; zero: string; drops?: readonly Drop[]; skip?: readonly string[] }
@@ -28,14 +28,7 @@ export const BROADCASTS: Readonly<Record<string, Broadcast>> = {
       { after: '2026-08-03T00:51:59.728Z', seconds: 16.4 },
       { after: '2026-08-03T02:02:33.288Z', seconds: 16 },
     ],
-    skip: [
-      '2026-08-03T02:02:52.673Z', // Robinson's groundout, in the loss.
-      // Dumais's warmups, which link-wpbl-pitches pairs with Jorge's and Kaplan's at-bats two minutes later, and
-      // three more throws it takes for logged pitches.
-      '2026-08-03T00:46:32.503Z', '2026-08-03T00:46:41.346Z', '2026-08-03T00:46:50.488Z', '2026-08-03T00:47:00.419Z',
-      '2026-08-03T00:47:09.060Z', '2026-08-03T00:47:17.869Z', '2026-08-03T00:47:28.756Z', '2026-08-03T00:47:39.109Z',
-      '2026-08-03T00:47:49.802Z', '2026-08-03T00:17:50.848Z', '2026-08-03T01:15:57.228Z', '2026-08-03T01:20:35.366Z',
-    ],
+    skip: ['2026-08-03T02:02:52.673Z'], // Robinson's groundout, in the loss.
   },
   // Aug 6, 2026, NY at SF. About twenty pitches from the 1st to the last watched on Dec 23, 2026. Two losses
   // in the top of the 6th: 18.8 seconds after Yonetani was hit, and 16 after the first pitch to Benites, just
