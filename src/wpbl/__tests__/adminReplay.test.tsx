@@ -241,6 +241,21 @@ describe('on a phone', () => {
     expect(within(phone() as HTMLElement).getByText('Final')).toBeInTheDocument()
   })
 
+  it('puts the play before under a pitch, and never one still to come', async () => {
+    await open('')
+    const before = () => document.querySelector('[data-last-play]')?.textContent ?? null
+    expect(before()).toBeNull()
+    let played: string | null = null, seen = 0
+    for (let i = 0; i < 40; i++) {
+      key('ArrowRight')
+      await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
+      const last = before()
+      if (last) { seen++; expect(last).toBe(`Last play ${played}`) }
+      else played = document.querySelector('[data-play]')!.textContent
+    }
+    expect(seen).toBeGreaterThan(5)
+  })
+
   it('opens the line score, the notes and the settings', async () => {
     await open('')
     expect(screen.queryByRole('table')).toBeNull()

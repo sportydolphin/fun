@@ -4,6 +4,8 @@ import { useReducedMotion } from '../../AccessibilityContext'
 import type { NotePlace } from '../../league/liveNotes'
 import { shortDate } from '../../lib/format'
 import { TYPE_SCALE } from '../../ui/card'
+import { useUnits } from '../../UnitsContext'
+import { fmtSpeed, speedUnit } from '../../lib/units'
 import { usePhoneLayout } from '../../ui/ModalShell'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
@@ -282,8 +284,8 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
         scored={shown && shownAt > 0 ? shown.away + shown.home - frames[shownAt - 1].away - frames[shownAt - 1].home : 0}
         landed={replay && shown && settled ? notesAt(replay, shownAt, true).filter(n => n.from === shownAt).map(n => n.note) : []}
         video={broadcast ? video : null} onVideo={onVideo} picture={picture}
-        field={corner => <ReplayField {...drawn} corner={corner} />}
-        words={brief => <Event frame={shown} live={!player.playing} compact={brief ? 'brief' : 'whole'} />}
+        field={size => <ReplayField {...drawn} phone={size} />}
+        words={(size, live) => <Event frame={shown} live={live && !player.playing} compact={size} last={shown && !shown.words ? lastPlay(frames, shownAt) : null} />}
         notes={noteList} odds={odds}
       />
     )
@@ -309,19 +311,35 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
  *  always held. A pitch that ended nothing is its call. Under it, that a runner was going on the pitch, and
  *  the radar's time on a catcher's throw. Last, RetroWPBL's remark on it: their words, unedited, and their
  *  name on every one. */
-function Event({ frame, live, compact }: {
+/** The play before an at-bat still going on. */
+const lastPlay = (frames: readonly ReplayFrame[], at: number) => {
+  for (let i = at - 1; i >= 0; i--) if (frames[i].words) return playText(frames[i])
+  return null
+}
+const playText = (f: ReplayFrame | null | undefined) => (f?.words ? [f.words.who, f.words.what].filter(Boolean).join(' ') : f?.description)
+
+function Event({ frame, live, compact, last }: {
   frame: ReplayFrame | null
   live: boolean
-  /** On a phone, in a box of its own height; `brief` is the play alone, with a note under it. */
+  /** On a phone, in a box of its own height; `brief` leaves the quote out, for a note under it. */
   compact?: 'whole' | 'brief'
+  /** The play before, under a pitch that has little to say. */
+  last?: string | null
 }) {
   const w = frame?.words
-  const play = w ? [w.who, w.what].filter(Boolean).join(' ') : frame?.description
-  const detail = [w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
+  const { units } = useUnits()
+  const play = playText(frame)
+  const pitch = compact && !w && frame?.pitch
+  const detail = [pitch && [pitch.type, pitch.speed != null && `${fmtSpeed(pitch.speed, units)} ${speedUnit(units)}`].filter(Boolean).join(' '), w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
     <Box aria-live={live ? 'polite' : 'off'} sx={compact ? { px: 1.25, py: 0.6 } : { px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
-      <Typography sx={{ fontSize: compact === 'brief' ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
-      {detail && compact !== 'brief' && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
+      <Typography data-play sx={{ fontSize: compact === 'brief' ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
+      {detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
+      {last && compact === 'whole' && (
+        <Typography data-last-play sx={{ mt: 0.5, fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.35 }}>
+          <Box component="span" sx={{ fontWeight: 800 }}>Last play</Box> {last}
+        </Typography>
+      )}
       {frame?.scorer && compact !== 'brief' && (
         <Box component="figure" sx={{ m: 0, mt: 0.5, fontSize: TYPE_SCALE.meta, lineHeight: 1.4 }}>
           <Box component="blockquote" sx={{ m: 0 }}>
