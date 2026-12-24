@@ -1,7 +1,7 @@
 # Priorities: every roadmap in one order
 
 > Set **Oct 16, 2026**; realigned **Nov 1, 2026** around the site becoming women's baseball; the November list reset
-> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**; brought current **Dec 1**. One
+> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**; brought current **Dec 24**. One
 > list across the four roadmaps, so nobody has to merge them in their head:
 > [ROADMAP-WPBL.md](ROADMAP-WPBL.md) (WPBL, plus the site-wide ops list and search),
 > [ROADMAP.md](ROADMAP.md) (MLB), [ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md) (the World
@@ -32,9 +32,10 @@
 4. **Measure before building more.** Items below that wait on a read of `events` say so.
 5. **One person.** Owner-only work (Figma, Play's console, the crosswalk review, outreach) runs beside
    the code, not in its place.
-6. **Three large items, one after another** (set Nov 8, 2026): the redesign, then the World Cup in
-   public, then the apps (Android and iOS). Each starts once the one before it is on `main`. The
-   season's deadlines (rule 1, item 8, the live field) still outrank all three.
+6. **Three large items** (set Nov 8, 2026): the redesign, the World Cup in public, and the apps
+   (Android and iOS). The World Cup has gone out in its own phases since Nov 13 (item 11) and does not
+   wait for the redesign; the apps start after both. The season's deadlines (rule 1, item 8, the live
+   field) still outrank all three.
 
 ## Done since Oct 16
 
@@ -91,8 +92,8 @@ What that asks of the site, in order, each done before its date:
   whole in one write followed (#358).
 - ✅ **The 2027 roster filter on Stats** (Nov 24, v1.264.0 to v1.264.2): the 2026 Players board by
   2027 team or status, and search's "2027 rosters" group.
-- **The draft hub on `/wpbl/rosters`** (by Dec 15): these dates and the application link, the 40-pick
-  board with traded picks, the eligible pool with 2026 lines, each team's positions.
+- ✅ **The draft hub** (Dec 16 to 23, v1.387.0 to v1.412.0, #574, #595, #625), on its own page,
+  `/wpbl/draft`, rather than `/wpbl/rosters`: the board, the pool, each team's roster by position.
 - **Newcomers** (January): ~~how a player with no feed id gets a page and a World Cup link~~ (Dec 15, v1.384.0: the league's
   draft pool additions, `wpbl_draft_pool_additions`), ~~how a move recorded by name joins that player,
   and how both later merge with the feed's player~~ (Dec 23, v1.412.1: `joinMoves`, by name on every read).
@@ -118,9 +119,8 @@ to change only if the change is small; anything larger waits so it is not built 
 
 1. ~~**The Stats phone bar, landed once.**~~ ✅ Nov 6: #198 merged; the other copy is parked in a stash.
 2. ~~**#195 into `redesign` conflicts.**~~ ✅ Nov 6: #195 is mergeable into `redesign` again.
-3. ~~**The World Cup goes public.**~~ Moved to after the redesign (decided Nov 7, 2026): it
-   publishes once the redesign is on `main`, so its pages launch in the new look and are not
-   restyled in public. See Winter, item 11. *ROADMAP-WOMENS-BASEBALL, stage 2, "What is left".*
+3. ~~**The World Cup goes public.**~~ Moved on Nov 7, 2026 to after the redesign, then on Nov 13 to
+   its own phases, independent of it. See Winter, item 11. *ROADMAP-WOMENS-BASEBALL, stage 2, "What is left".*
 4. ~~**The feed rehearsal**~~ ✅ Nov 6 as `npm run rehearse` (#200); see Winter, item 8.
 5. ~~**Google Play release.**~~ Moved to after the World Cup (decided Nov 8, 2026), with iOS as one
    apps phase. See Winter, item 12.
@@ -246,8 +246,20 @@ stashed, undecided.
     survive "5+ pa", and answers shaped to the question. ✅ Built in v1.335.0, A to F in one pull
     request. *ROADMAP-WPBL, "Owner notes, Dec 8, 2026".*
 13h. **Every play, on video**: Watch on a plate appearance, and a reel from any list of them. Step 1 built
-    Dec 22, 2026, owner only, on the three timed broadcasts. Next: time the other US broadcasts, then mark
-    the WPBL from Day 1 channel's condensed games by hand, with its permission. *docs/PLAY_VIDEO_PLAN.md.*
+    Dec 22, 2026, owner only, and all 11 broadcasts that play in the US were timed by Dec 23. Next: mark the
+    other 29 games by hand from the WPBL from Day 1 channel's condensed games, with its permission.
+    *docs/PLAY_VIDEO_PLAN.md.*
+13i. **Google knows 15 of the sitemap's 400 pages** (to do, owner, Dec 23, 2026). Search Console's
+    export: 8 indexed, 7 not, and no "Discovered" row, so the sitemap has probably not been read. The
+    live file is fine (200, valid XML). In order:
+    - Search Console, Sitemaps: check the status and "Last read" for `/sitemap.xml`. Submit it again
+      if it is missing or says "Couldn't fetch"; if that fails, submit `/sitemap.xml?v=2`.
+    - URL Inspection, Request indexing: `/wpbl/stats`, `/wpbl/standings`, `/wpbl/players` and a few
+      top players.
+    - Look up the 4 "Crawled, currently not indexed" URLs. If they are tab pages, send each one's
+      title and canonical from the server, as `/wpbl/players` does its canonical; never a canonical
+      in `index.html`.
+    - Links from other sites: *docs/BACKLINKS.md.*
 
 ## Spring 2027
 
