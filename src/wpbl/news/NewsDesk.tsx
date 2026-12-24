@@ -20,16 +20,18 @@ import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForS
 import { NEWS_PAGE } from './paths'
 import { sourceSite } from './sources'
 import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
-import { attachedTo, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
+import { attachedTo, canChangePost, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
 import { TransactionPicker } from './TransactionPicker'
 import { parseYouTube, youTubeLink } from './youtube'
 import { VideoEmbed } from './VideoEmbed'
 import { clearStash, useDraftStash } from './draftStore'
 
 // /wpbl/news/desk: where WPBL NOW's writers write (docs/NEWS_DESK.md, "Surfaces"). Writers and
-// the owner only; every write is a definer function that checks the caller again (api/news.ts).
+// the owner only. A story goes live when someone other than its author approves it in Discord, or on
+// the owner's Publish (docs/NEWS_DESK.md, "Approval"). Every write is a definer function that
+// checks the caller again (api/news.ts).
 //
-// A writer drafts, sends a story for review and may pull it back; only the owner publishes. Typing
+// A writer drafts, sends a story for review and may pull it back. Typing
 // `@` in the body opens a picker of players and teams, and the pick goes in as a mention token
 // (mentions.ts), which is a link on the story and a tag on save. The tag bar adds what the text
 // does not name: topics, teams, more players, and the transaction a story is the writeup of.
@@ -114,7 +116,7 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
       {author === undefined ? null : !author
         ? <AuthorForm initial={null} onSaved={setAuthor} />
         : draft
-          ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} owner={owner}
+          ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} owner={owner} sentBack={sentBackLine(current)}
             isMine={!current || current.author_id === userId}
             players={players} teams={teams} topics={topics} moves={moves}
             onClose={close}
@@ -132,6 +134,10 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
     </WpblPage>
   )
 }
+
+/** "Sent back by Sam: the date is wrong", while the story is a draft again. */
+export const sentBackLine = (p: NewsStory | null): string | null =>
+  p?.status === 'draft' && p.review_note ? `Sent back by ${p.review_note_by ?? 'an approver'}: ${p.review_note}` : null
 
 function AuthorForm({ initial, onSaved }: { initial: NewsAuthor | null; onSaved: (a: NewsAuthor) => void }) {
   const [name, setName] = useState(initial?.display_name ?? '')
@@ -167,13 +173,16 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
     <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mb: 2 }}>
       {sorted.map(p => (
         <Box component="li" key={p.id} sx={{ borderTop: '1px solid', borderColor: 'divider', '&:first-of-type': { borderTop: 0 } }}>
-          <Box component="button" type="button" onClick={() => onOpen(p)} sx={{
+          {/* Someone else's story opens to read: the database takes no change to it from a writer. */}
+          <Box {...(canChangePost(p, userId, owner) || p.author_id === userId
+            ? { component: 'button' as const, type: 'button' as const, onClick: () => onOpen(p) }
+            : { component: 'a' as const, ...linkTo(storyPath(p.slug)) })} sx={{
             all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer', display: 'block', py: 1, px: 0.75, mx: -0.75,
             borderRadius: 1.5, ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
           }}>
             <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800 }}>{p.title}</Typography>
             <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.secondary' }}>
-              {[STATUS_LABEL[p.status], parseYouTube(p.cover_url) ? 'Video' : null, owner && p.author_id !== userId ? p.author?.display_name : null,
+              {[sentBackLine(p) ? 'Sent back' : STATUS_LABEL[p.status], parseYouTube(p.cover_url) ? 'Video' : null, p.author_id !== userId ? p.author?.display_name : null,
                 `Edited ${newsDay(p.updated_at)}`].filter(Boolean).join(' · ')}
             </Typography>
           </Box>
@@ -184,10 +193,10 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
 }
 
 /** The story editor: on the drafts page, and in place on a story when a writer taps Edit. */
-export function Editor({ initial, slug, status, owner, isMine, players, teams, topics, moves, onClose, onSaved, backLabel = '‹ Drafts' }: {
+export function Editor({ initial, slug, status, owner, isMine, players, teams, topics, moves, onClose, onSaved, sentBack = null, backLabel = '‹ Drafts' }: {
   initial: NewsDraft; slug: string | null; status: NewsStatus; owner: boolean; isMine: boolean
   players: WpblPlayer[] | null; teams: WpblTeam[]; topics: NewsTopic[]; moves: ReturnType<typeof useWpblRosterMoves>
-  onClose: () => void; onSaved: (id: string, saved: NewsDraft) => void; backLabel?: string
+  onClose: () => void; onSaved: (id: string, saved: NewsDraft) => void; sentBack?: string | null; backLabel?: string
 }) {
   const [d, setD] = useState<NewsDraft>(initial)
   const [busy, setBusy] = useState(false)
@@ -284,6 +293,9 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
           <Button size="small" onClick={stash.dismissRestore}>Discard</Button>
         </Box>
       )}
+      {sentBack && (
+        <Typography sx={{ mb: 2, px: 1.5, py: 1, border: '1px solid', borderColor: 'outline', borderRadius: 2, fontSize: TYPE_SCALE.body, fontWeight: 700, overflowWrap: 'anywhere' }}>{sentBack}</Typography>
+      )}
       <Box sx={{ display: 'grid', gap: 1.5 }}>
         <TextField label="Headline" value={d.title} disabled={locked} onChange={e => setD({ ...d, title: e.target.value })}
           slotProps={{ htmlInput: { maxLength: 140 } }} size="small" />
@@ -343,7 +355,7 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
         {!locked && <Button variant="contained" disabled={busy} onClick={() => save()}>Save</Button>}
         {isMine && status === 'draft' && <Button variant="outlined" disabled={busy} onClick={() => save('review')}>Send for review</Button>}
         {status === 'review' && <Button variant="outlined" disabled={busy} onClick={() => save('draft')}>Back to draft</Button>}
-        {owner && status !== 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('published')}>Publish</Button>}
+        {owner && status !== 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('published')}>{isMine ? 'Publish without approval' : 'Publish'}</Button>}
         {owner && status === 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('draft')}>Unpublish</Button>}
         {status !== 'published' && <Button color="error" disabled={busy} onClick={remove}>Delete</Button>}
       </Box>

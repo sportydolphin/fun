@@ -1,0 +1,89 @@
+// The Discord side of WPBL NOW's approval flow (docs/NEWS_DESK.md, "Approval"): what a card says.
+// Plain JS like notifications.js, because both ends draw it: the job that posts and closes cards
+// (scripts/lib/newsReviewCards.mjs, plain Node) and the bot that answers a tap
+// (src/wpbl/discordNewsReview.ts, a Pages Function).
+
+export const SITE = 'https://sportydolphin.fun'
+export const storyUrl = slug => `${SITE}/wpbl/news?story=${encodeURIComponent(slug)}`
+export const DESK_URL = `${SITE}/wpbl/news/desk`
+
+const COLOR = 0x1f8a70
+// Discord refuses a whole message over any of these: 4096 for a description, 1024 for a field, and
+// 6000 for an embed's text in all.
+const BODY_MAX = 3500
+const FIELD_MAX = 1000
+
+const cut = (text, max) => (text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`)
+
+/** `@[Name](player:<id>)` as the name alone: the token means nothing outside the site. */
+export const plainMentions = body => body.replace(/@\[([^\]\n]{1,80})\]\((?:player|team):[A-Za-z0-9-]{1,40}\)/g, '$1')
+
+/** Whole lines only: a link cut in half reads as broken text. */
+function sourceLines(sources) {
+  const out = []
+  let used = 0
+  for (const s of sources) {
+    const line = s.label ? `${s.label}: ${s.url}` : s.url
+    if (used + line.length + 1 > FIELD_MAX) break
+    out.push(line)
+    used += line.length + 1
+  }
+  return out.join('\n')
+}
+
+const linkButton = (label, url) => ({ type: 2, style: 5, label, url })
+
+/** The card for one round: the story, the two buttons and a link to the full preview. */
+export function buildReviewCard(post, approverIds) {
+  const what = post.kind === 'video' ? 'Video' : post.kind === 'note' ? 'Note' : 'Story'
+  const text = plainMentions(post.body ?? '').trim()
+  const long = text.length > BODY_MAX
+  const sources = sourceLines(post.sources ?? [])
+  return {
+    // The video link sits in the text because Discord draws a player only for a link there.
+    content: [
+      `${approverIds.map(id => `<@${id}>`).join(' ')} ${what} to review`.trim(),
+      post.cover_url || null,
+    ].filter(Boolean).join('\n'),
+    allowed_mentions: { parse: [], users: approverIds },
+    embeds: [{
+      title: cut(post.title, 256),
+      url: storyUrl(post.slug),
+      color: COLOR,
+      ...(post.dek || text ? { description: [post.dek ? `**${post.dek}**` : null, text ? cut(text, BODY_MAX) : null].filter(Boolean).join('\n\n') } : {}),
+      fields: [
+        { name: 'Author', value: post.author || 'Unknown', inline: true },
+        ...(long ? [{ name: 'Text', value: 'Shortened here. Full text in the preview.', inline: true }] : []),
+        ...(sources ? [{ name: 'Sources', value: sources }] : []),
+      ],
+    }],
+    components: [{
+      type: 1,
+      components: [
+        { type: 2, style: 3, label: 'Approve', custom_id: `news:approve:${post.id}:${post.round}` },
+        { type: 2, style: 2, label: 'Send back', custom_id: `news:back:${post.id}:${post.round}` },
+        linkButton('Full preview', storyUrl(post.slug)),
+      ],
+    }],
+  }
+}
+
+/** A decided card: the outcome in place of the buttons. The embed is left out, so Discord keeps it. */
+export function closedCard(text, slug) {
+  return {
+    content: cut(text, 1900),
+    allowed_mentions: { parse: [] },
+    components: slug ? [{ type: 1, components: [linkButton('Open story', storyUrl(slug))] }] : [],
+  }
+}
+
+/** What a finished round says, from its log line, else from where the story is now. */
+export function outcomeText({ decision, by, note, status, exists }) {
+  if (decision === 'approved') return `✅ Approved by ${by}`
+  if (decision === 'override') return `Published without approval by ${by}`
+  if (decision === 'sent_back') return `↩️ Sent back by ${by}: ${note}`
+  if (!exists) return 'Deleted'
+  if (status === 'review') return 'Edited since. Review the newer card.'
+  if (status === 'published') return 'Published'
+  return 'Back to draft'
+}

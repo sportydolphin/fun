@@ -36,3 +36,23 @@ describe('the editor tag bar', () => {
     expect(chip).toBeDefined()
   })
 })
+
+// Nothing goes live on its author's say but the owner's, and that button has to say what it is.
+describe('the editor\'s publish button', () => {
+  const editor = (over: { owner: boolean; isMine: boolean; status: 'draft' | 'review' }) =>
+    render(<Editor initial={EMPTY_DRAFT} slug={null} players={players} teams={teams} topics={[]} moves={[]}
+      sentBack="Sent back by Sam: Wrong date" onClose={() => {}} onSaved={() => {}} {...over} />)
+
+  it('names the owner skipping approval on their own story', () => {
+    editor({ owner: true, isMine: true, status: 'draft' })
+    expect(screen.getByRole('button', { name: 'Send for review' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'Publish without approval' })).toBeDefined()
+    expect(screen.getByText('Sent back by Sam: Wrong date')).toBeDefined()
+  })
+
+  it('is a plain Publish on someone else\'s, and absent for a writer', () => {
+    editor({ owner: true, isMine: false, status: 'review' }).unmount()
+    editor({ owner: false, isMine: true, status: 'draft' })
+    expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull()
+  })
+})

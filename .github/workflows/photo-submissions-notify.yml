@@ -2,7 +2,7 @@ name: Photo Submissions Notify
 
 on:
   # Also sends the owner's WPBL NOW review-queue push (public.news_review_nudge wakes it when a writer
-  # sends a story for review; docs/NEWS_DESK.md).
+  # sends a story for review; docs/NEWS_DESK.md) and keeps the approval cards in Discord.
   # The database wakes this (public.wpbl_photo_submission_nudge on every submission and decision,
   # public.wpbl_photo_submission_sweep every ten minutes while anyone is still owed a notice). No
   # GitHub schedule: with nothing waiting there is nothing to do, and the sweep is the backstop.
@@ -45,6 +45,9 @@ jobs:
           VAPID_PUBLIC_KEY:  ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT:     ${{ secrets.VAPID_SUBJECT }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          # A variable, not a secret: a channel id grants nothing.
+          DISCORD_NEWS_REVIEW_CHANNEL_ID: ${{ vars.DISCORD_NEWS_REVIEW_CHANNEL_ID }}
           MODE:              ${{ inputs.mode }}
         # A dispatched run has no `inputs`, so MODE is empty and falls through to the real run.
         run: |

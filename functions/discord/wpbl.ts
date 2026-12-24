@@ -20,6 +20,9 @@
 // the settling live in src/wpbl/, shared with the wpbl-ingest edge function so a round
 // settles identically whether the feed got there first or a mod asked.
 //
+// And it takes the taps on WPBL NOW's review cards (src/wpbl/discordNewsReview.ts), which publish a
+// story or send it back.
+//
 // Setup, including registering the command and where the public key comes from, is in
 // docs/DISCORD.md.
 import { searchPlayers } from '../../src/wpbl/playerSearch'
@@ -40,6 +43,7 @@ import {
   type PredictGameRow, type PredictRound, type PredictStore, type PredictTeam,
 } from '../../src/wpbl/predictStore'
 import { gameBoard, matchupLabel, refreshCard, settleGame } from '../../src/wpbl/predictEngine'
+import { answerNewsReview, isNewsReview } from '../../src/wpbl/discordNewsReview'
 import type { WpblPlayer, WpblTeam, WpblGame, WpblBattingLine, WpblPitchingLine } from '../../src/wpbl/types'
 
 interface Env {
@@ -52,7 +56,8 @@ interface Env {
   VITE_SUPABASE_ANON_KEY?: string
   SUPABASE_URL?: string
   SUPABASE_ANON_KEY?: string
-  // The one real secret here, and only /predict needs it. The predictions tables are RLS-on
+  // The one real secret here. /predict needs it, and so does one database function for WPBL NOW's
+  // approvals (src/wpbl/discordNewsReview.ts). The predictions tables are RLS-on
   // with no policies, so every write to them goes through a service-role actor; the anon key
   // ships in the client bundle and so cannot be trusted to say whose pick a pick is.
   SUPABASE_SERVICE_ROLE_KEY?: string
@@ -79,7 +84,7 @@ const DATA_TIMEOUT_MS = 2200
 
 // Interaction types and response types, from Discord's API. Named because `type: 4` at a
 // call site tells nobody anything.
-const PING = 1, APPLICATION_COMMAND = 2, MESSAGE_COMPONENT = 3, AUTOCOMPLETE = 4
+const PING = 1, APPLICATION_COMMAND = 2, MESSAGE_COMPONENT = 3, AUTOCOMPLETE = 4, MODAL_SUBMIT = 5
 const PONG = 1, CHANNEL_MESSAGE = 4, DEFERRED_MESSAGE = 5, AUTOCOMPLETE_RESULT = 8
 
 // The Discord application's Ed25519 public key, from the developer portal's General
@@ -131,6 +136,13 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     if (interaction.data?.name === 'search') return json({ type: CHANNEL_MESSAGE, data: await searchCommand(typed(interaction), env, waitUntil) })
     const reply = await lookup(typed(interaction), env, waitUntil)
     return json({ type: CHANNEL_MESSAGE, data: reply })
+  }
+
+  // A WPBL NOW review card: a button, or the note form one opens.
+  if ((interaction.type === MESSAGE_COMPONENT || interaction.type === MODAL_SUBMIT) && isNewsReview(interaction.data?.custom_id)) {
+    return json(await answerNewsReview(interaction, {
+      url: env.VITE_SUPABASE_URL || env.SUPABASE_URL, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    }, waitUntil))
   }
 
   // Someone answered a round.
