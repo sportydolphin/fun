@@ -748,6 +748,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     </Box>
   )
   const zoneBox = zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>
+  const rbiBox = splits !== 'failed' && (bt.r > 0 || bt.rbi > 0) && <DroveInTable pairs={rbiPairsMine} />
   const battingPane = {
     hasLog: battingLog.length > 0,
     percentiles: percentileBlock('batting'),
@@ -757,7 +758,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     splits: splits === 'failed' ? null : (
       <>
         <SplitsTable side="batting" groups={splits?.batting ?? null} accent={color} />
-        {(bt.r > 0 || bt.rbi > 0) && <DroveInTable pairs={rbiPairsMine} />}
+        {!wide && rbiBox}
       </>
     ),
     line: (scopeControl?: React.ReactNode, caption = true) => (
@@ -802,17 +803,18 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     /** What follows the percentile panel. */
     extras: <>{contactBox}{sprayBox}{zoneBox}</>,
   }
-  // A desktop page pairs the two location charts, which are the same height and read together
-  // (where the ball went, where it was pitched), with Quality of contact under the spray chart. As
-  // the desktop pair's three blocks, the Strike zone chart sat alone in a second row with the other
-  // half of the page empty.
-  const battingDesktopExtras = zoneBox ? (
-    <DesktopPair>
-      <Box>{sprayBox}{contactBox}</Box>
-      <Box>{zoneBox}</Box>
-    </DesktopPair>
-  ) : null
-
+  // The spray chart's place while its reads are out, for a hitter the box score says put a ball in play.
+  const sprayPending = !career && bt.ab > bt.so && (contact.balls === undefined || matchupPlays == null)
+  const pitchCard = (part: 'all' | 'arsenal' | 'locations') => (trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
+    // "Pitch mix" in search lands on the half with the pitch types' table.
+    ? (
+      <Box sx={{ mt: BLOCK_GAP }}>
+        {part !== 'locations' && <PartAnchor part="pitches" />}
+        <PitchLocationCard part={part} rows={seasonPitchLocs} gamesPitched={pt.g} throws={player.throws}
+          plays={Array.isArray(playLog) ? playLog : null}
+          explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} />
+      </Box>
+    ) : null)
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
     percentiles: percentileBlock('pitching'),
@@ -865,11 +867,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // of pitches from one outing (13 pitches, 1 of 9 games). Every 2026 game is tracked now; the
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
-    extras: trackedPitchGames > 0 && pt.g > 0 && trackedPitchGames * 2 >= pt.g
-      // "Pitch mix" in search lands here: the pitch types are this block's table.
-      ? <Box sx={{ mt: BLOCK_GAP }}><PartAnchor part="pitches" /><PitchLocationCard rows={seasonPitchLocs} gamesPitched={pt.g} throws={player.throws} plays={Array.isArray(playLog) ? playLog : null}
-        explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} /></Box>
-      : null,
+    extras: pitchCard('all'),
   }
 
   /**
@@ -988,6 +986,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       ? <Box sx={deskSkeleton ? { visibility: 'hidden' } : undefined} aria-hidden={deskSkeleton || undefined}>{scopeNav}</Box>
       : undefined} />
   )
+  // Drawn empty at its loaded height, since the game log under the pair would move when it landed.
+  const trackedHalf = (r: Role) => (
+    deskSkeleton || (r === 'batting' && !sprayBox && sprayPending) ? (
+      <Box sx={{ mt: BLOCK_GAP }}>
+        <SectionHead title={r === 'pitching' ? 'Pitch types' : 'Hit locations'} />
+        <Skeleton variant="rounded" sx={{ height: chromePx(TRACKED_HALF_H) }} />
+      </Box>
+    ) : r === 'pitching' ? pitchCard('arsenal') : sprayBox || null
+  )
   const desktopRoleBlock = (r: Role, first: boolean) => {
     const pane = paneFor(r)
     return (
@@ -999,30 +1006,33 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             one line saying the player also pitched. Capped to a reading measure, because both are
             sentences and a sentence set across 1050px is not read. */}
         <Box sx={{ maxWidth: chromePx(SENTENCE_W) }}>{pane.season}</Box>
-        {/* THE PERCENTILES UNDER THE SEASON LINE: they are the season's summary against the league,
-            and after the log, the matchups and the splits they sat four screens down (Dec 14,
-            2026). Then what they did game by game and against whom, then the charts. */}
-        {pane.percentiles}
+        {/* THE PERCENTILES UNDER THE SEASON LINE, BESIDE THE CHART OF WHAT THEY RANK: hit locations for a
+            hitter, pitch types and movement for a pitcher. Stacked, a panel capped at 800px sat four
+            screens above its charts (Dec 24, 2026, docs/PLAYER_PAGE.md). Then the wide tables
+            take the width, and the narrow ones pair up beside a chart of their height. */}
+        <DesktopPair>
+          {pane.percentiles}
+          {trackedHalf(r)}
+        </DesktopPair>
         {pane.log}
-        {pane.matchups}
-        {pane.splits}
-        {pane.pitchTypes}
-        {/* A batter's two blocks side by side: each is drawn at 400 to 560px, so stacked in a
-            1,050px column each left half the width empty and the pair took two screens.
-            A PITCHER'S PITCH LOCATIONS TAKE THE WHOLE WIDTH, its parts paired inside it (PARTS_SX in
-            PitchLocation.tsx), and the K% vs BB% chart follows. Paired with the chart, the card
-            stacked six parts in half the page: 1,671px beside a 400px chart, the rest of that half
-            empty (Dec 11, 2026). The chart caps itself at 560px. */}
-        {r === 'pitching' ? (
+        {deskSkeleton ? null : r === 'pitching' ? (
           <>
-            {pane.extras}
-            {pane.chart}
+            <DesktopPair>
+              {pane.matchups}
+              {pane.chart}
+            </DesktopPair>
+            {pane.splits}
+            {pitchCard('locations')}
           </>
-        ) : !deskSkeleton && battingDesktopExtras ? battingDesktopExtras : (
-          <DesktopPair>
-            {pane.extras}
-            {pane.chart}
-          </DesktopPair>
+        ) : (
+          <>
+            <DesktopPair>
+              {zoneBox ? <Box>{pane.matchups}{rbiBox}{contactBox}</Box> : <>{pane.matchups}<Box>{rbiBox}{contactBox}</Box></>}
+              {zoneBox}
+            </DesktopPair>
+            {pane.splits}
+            {pane.pitchTypes}
+          </>
         )}
       </Box>
     )
@@ -1464,6 +1474,8 @@ function DesktopPair({ children, sx }: { children: React.ReactNode; sx?: object 
     </Box>
   )
 }
+/** A loaded spray chart's height under its heading, at the desktop scale. */
+const TRACKED_HALF_H = 420
 /** Plate appearances before a pitcher's batting cameo prints a slash line. */
 const CAMEO_RATES_PA = 5
 /** The plate appearances at which a hitter's Strike zone chart is likely: see `zoneBlock`. */

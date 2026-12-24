@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.417.0',
+    date:    '2026-12-24',
+    changes: [
+      {
+        short: 'WPBL player pages: percentiles beside their charts',
+        full:  'On a desktop, a hitter\'s percentiles sit beside Hit locations and a pitcher\'s beside pitch types and movement. Vs pitchers, RBI and Quality of contact sit beside Strike zone, and Vs batters beside K% vs BB%, so the page is shorter.',
+      },
+    ],
+  },
+  {
     version: '1.416.0',
     date:    '2026-12-24',
     changes: [
