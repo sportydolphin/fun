@@ -7,7 +7,8 @@
   sends every signed-out GET of a table in [`edgeTables.ts`](../src/lib/edgeTables.ts) through
   `functions/api/sb`. Tables a daily job writes are held 5 minutes and then served stale for up to
   a day while a refresh runs. Tables a game writes are held 10 seconds while the league is active
-  (a game live, or dated within a day) and like the slow ones when it is not. So a hand correction
+  (a game live, or dated within a day) and like the slow ones when it is not. `wpbl_roster_moves` is
+  held 10 seconds while the draft switch (`wpbl_draft_night`, /admin → Draft) is on. So a hand correction
   out of season can sit unseen behind a stale answer at a quiet location until a reader there
   triggers the refresh; signed in, you read direct and see it at once, which is why it looks fixed
   to you. **A table goes on that list only if every signed-out reader sees the same rows**: the

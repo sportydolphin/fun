@@ -225,7 +225,9 @@ export default [
   // Raised to 1525 kB on Dec 22, 2026 for the draft page's order, rosters and pool tables, 7.1 kB over on
   // Windows with main 765 B under: 4.2 kB is the pool's columns, filter and sorting in the draft page's
   // own chunk, the rest the rosters table it shares with the Rosters page. First load unchanged.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1525 kB' },
+  // Raised to 1527 kB on Dec 23, 2026 for the draft console (v1.413.0), 427 B over in CI: the console in
+  // /admin's lazy chunk, and the draft page's poll in its own. First load within its limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1527 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

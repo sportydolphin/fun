@@ -99,7 +99,9 @@ What that asks of the site, in order, each done before its date:
 - **Draft night** (by mid-February), in three parts, then a rehearsal of all 40 picks on a fake draft:
   1. ✅ picks record correctly (Dec 23, v1.412.1): a pool addition's pick is stored by name and joined to
      its page, then to the feed's row (`rosterMoveNames.ts`), and the table takes one player a pick;
-  2. the owner's draft console, a live mode for `/wpbl/draft`, and a switch for it;
+  2. ✅ the owner's draft console and live switch (/admin → Draft) and a live `/wpbl/draft` (Dec 23,
+     v1.413.0). When the league names the day, set `DRAFT_STARTS_2027` (`offseason2027.ts`): from then
+     the picks lead the page;
   3. pushes, sent as picks are recorded.
 - **Before free agency**: a migration for `wpbl_roster_moves_one_per_player`, which allows one row of
   a kind per player and so refuses a second signing or release in one offseason (trades have been

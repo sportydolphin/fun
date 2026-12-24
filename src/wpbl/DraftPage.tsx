@@ -27,10 +27,12 @@ import { returningRows, newRow, poolCounts, trackedShown } from './draftPoolTabl
 import { fetchDraftPoolTracked, type PoolTracked } from './api/draftTracked'
 import { sectionAnchorId } from '../lib/sectionScroll'
 import { scrollBehavior } from '../lib/motion'
+import { useForegroundInterval } from '../lib/foregroundInterval'
 import { track, EVENTS } from '../lib/analytics'
 import WpblPage from './WpblPage'
 import {
-  fetchWpblTeams, fetchWpblAllPlayers, fetchWpblRosterMoves, fetchWpblPlayerSeasons, getCachedWpblRosterMoves,
+  fetchWpblTeams, fetchWpblAllPlayers, fetchWpblRosterMoves, refreshWpblRosterMoves, fetchWpblPlayerSeasons,
+  getCachedWpblRosterMoves, fetchDraftLive,
 } from './api'
 import { fetchNewsFeed, type NewsStory } from './api/news'
 import { wpblPlayerPath, wpblDraftYearFromPath, wpblDraftPath, WPBL_DRAFT_PAGE, WPBL_DRAFT_YEARS } from './routes'
@@ -42,7 +44,7 @@ import { linkTo, UNSTYLED_LINK } from '../nav'
 import { filterChipSx } from '../ui/filterChipBase'
 import { FilterSelect } from '../ui/FilterChip'
 import {
-  DRAFT_POOL_RETURNING, DRAFT_ORDER_2027, DRAFT_ROUNDS, ROSTER_SIZE, ROSTER_SEASON, CLUB_CITIES, club2026, milestonesAhead,
+  DRAFT_POOL_RETURNING, DRAFT_ORDER_2027, DRAFT_ROUNDS, ROSTER_SIZE, ROSTER_SEASON, CLUB_CITIES, club2026, milestonesAhead, draftStarted,
 } from './offseason2027'
 import { draftBoard, pastDraft, seasonLine, DRAFT_2026, type BoardCell, type DraftBoard, type PastPick } from './draftBoard'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
@@ -51,6 +53,9 @@ import type { WpblBattingCounts, WpblPitchingCounts } from './stats'
 const SEASON_2026 = 2026
 const TOTAL_PICKS = DRAFT_ROUNDS * DRAFT_ORDER_2027.length
 const POOL_IDS = DRAFT_POOL_RETURNING.map(r => r.id)
+/** How often an open page asks: for the picks while the draft is on, for the draft starting before it. */
+const LIVE_POLL_MS = 15_000
+const IDLE_POLL_MS = 60_000
 
 interface Season2026 { batting: Map<string, WpblBattingCounts>; pitching: Map<string, WpblPitchingCounts> }
 
@@ -64,14 +69,16 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
   const [tracked, setTracked] = useState<PoolTracked[]>([])
   const [stories, setStories] = useState<NewsStory[]>([])
   const [loading, setLoading] = useState(true)
+  const [live, setLive] = useState(false)
+  const [now] = useState(() => Date.now())
 
   useEffect(() => {
     let cancelled = false
     Promise.all([fetchWpblTeams(), fetchWpblAllPlayers(), fetchWpblRosterMoves(), fetchWpblPlayerSeasons(SEASON_2026),
-      fetchDraftPoolTracked(SEASON_2026, POOL_IDS)])
-      .then(([t, p, m, s, tr]) => {
+      fetchDraftPoolTracked(SEASON_2026, POOL_IDS), fetchDraftLive()])
+      .then(([t, p, m, s, tr, on]) => {
         if (cancelled) return
-        setTeams(t); setPlayers(p); setMoves(m); setTracked(tr)
+        setTeams(t); setPlayers(p); setMoves(m); setTracked(tr); setLive(on ?? false)
         rememberNewCount(p.filter(x => x.pool).length)
         const batting = new Map<string, WpblBattingCounts>(), pitching = new Map<string, WpblPitchingCounts>()
         for (const row of s.rows) {
@@ -88,6 +95,17 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
     fetchNewsFeed().then(s => { if (!cancelled) setStories(s) }).catch(() => {})
     return () => { cancelled = true }
   }, [])
+
+  // The picks come with the switch, not after it, so a page left open shows them on the same tick.
+  // The tick that finds it off still reads them: the last pick may have landed since.
+  const poll = async () => {
+    const [on, m] = await Promise.all([fetchDraftLive(), live ? refreshWpblRosterMoves() : null])
+    if (m) setMoves(m)
+    if (on == null || on === live) return
+    if (on) setMoves(await refreshWpblRosterMoves())
+    setLive(on)
+  }
+  useForegroundInterval(() => { void poll() }, year != null || loading ? null : live ? LIVE_POLL_MS : IDLE_POLL_MS)
 
   const playerById = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const teamById = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
@@ -149,10 +167,22 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
     )
   }
 
+  const picksCard = (
+    <SectionCard id={sectionAnchorId('picks')} title="Picks" action={<Typography sx={META}>{
+      board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`
+    }</Typography>}>
+      {phone
+        ? <PicksList board={board} {...cellProps} showAll={showAll} onToggle={() => setShowAll(v => !v)} />
+        : <PicksGrid board={board} {...cellProps} />}
+    </SectionCard>
+  )
+
   return (
     <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} aside={yearSwitch}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <OrderCard board={board} made={made} teamById={teamById} />
+        <OrderCard board={board} made={made} live={live} now={now} teamById={teamById} />
+
+        {draftStarted(now) && picksCard}
 
         <SectionCard title="Rosters" titleAdornment={<InfoDot label="About the roster counts" text={[...NEEDS_NOTE, POOL_NOTE]} />}
           action={<Typography sx={META}>{ROSTER_SIZE} roster spots a team</Typography>}>
@@ -168,13 +198,7 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
         <DraftPool id={sectionAnchorId('pool')} returning={pool} added={fresh} position={position} onPosition={setPosition} team={poolTeam} onTeam={setPoolTeam} playerById={playerById} loading={loading} players={players}
           pickOf={board.pickOf} storiesOf={storiesOf} open={open} />
 
-        <SectionCard id={sectionAnchorId('picks')} title="Picks" action={<Typography sx={META}>{
-          board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`
-        }</Typography>}>
-          {phone
-            ? <PicksList board={board} {...cellProps} showAll={showAll} onToggle={() => setShowAll(v => !v)} />
-            : <PicksGrid board={board} {...cellProps} />}
-        </SectionCard>
+        {!draftStarted(now) && picksCard}
       </Box>
     </WpblPage>
   )
@@ -187,8 +211,7 @@ const scrollToPart = (part: string) =>
  * Who picks when, first on the page: the board itself is under the whole pool, and before the draft
  * its 40 cells are empty. Every word here is known before any read, so it never loads.
  */
-function OrderCard({ board, made, teamById }: { board: DraftBoard; made: number; teamById: Map<string, WpblTeam> }) {
-  const [now] = useState(() => Date.now())
+function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; made: number; live: boolean; now: number; teamById: Map<string, WpblTeam> }) {
   return (
     <SectionCard title="Draft order" titleAdornment={<InfoDot label="About the draft order" text="The order is the same every round. Traded picks are marked under Picks." />}
       action={<Box component="button" type="button" onClick={() => scrollToPart('picks')} sx={JUMP}>All {TOTAL_PICKS} picks ›</Box>}>
@@ -205,8 +228,9 @@ function OrderCard({ board, made, teamById }: { board: DraftBoard; made: number;
         })}
       </Box>
       <Box component="ul" sx={{ ...LIST, ...META, display: 'flex', flexWrap: 'wrap', columnGap: 2.5, rowGap: 0.5, mt: 1.5 }}>
+        {live && <Box component="li" sx={{ color: 'text.primary', fontWeight: 800 }}>Live</Box>}
         <li>{DRAFT_ROUNDS} rounds</li>
-        {made > 0
+        {live || made > 0
           ? <li>{made} of {TOTAL_PICKS} picks made{board.next && ` · Next #${board.next.overall} ${board.next.holder}`}</li>
           : milestonesAhead(now).map(m => (
             <li key={m.label}><Box component="a" href={m.href} target="_blank" rel="noopener noreferrer" sx={DATE_LINK}>{m.label}</Box></li>
