@@ -238,8 +238,13 @@ is given away, and cutting them would be editing.
 2. **The screen**, in /admin: field, at-bat, notes, controls. **Built**: see below.
    **The demo is ready here.**
 3. **Broadcast sync**. **Built** for the whole demo game, not only the bottom of the 7th: see below.
-4. **After the pitch**: a Replay button on every final. Notes need every earlier game's plays, so
-   they are stored per game rather than worked out in each reader's browser.
+4. **For readers**, starting with the 11 games whose broadcast is timed (Dec 24, 2026), in two parts:
+   1. **Stored notes and odds**, so a browser reads one row and not every season's plays. **Built**:
+      `wpbl_game_replays`, written by `npm run replays` for every game in `BROADCASTS`. Run it again after
+      any final's plays change. A row is the owner's alone until its `published_at` is set.
+   2. **The page**: an address per game, a Replay button on those finals, the phone, the loading state,
+      accessibility and a share preview with no score. The table joins the edge cache here. Aug 30 is
+      published first, then each of the others once it has been watched through.
 5. **2027**: the same screen on a live game, replacing the Live tab.
 
 Out of scope: MLB (sunset), 3D.

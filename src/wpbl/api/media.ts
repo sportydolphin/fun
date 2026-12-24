@@ -2,6 +2,7 @@ import { supabase } from '../../lib/supabase'
 import { viewerCountry } from '../../lib/geo'
 import { playableIn } from '../videoChannels'
 import type { VideoMarks } from '../derive/playClips'
+import type { StoredReplay } from '../derive/storedReplay'
 import type { WpblGameRecap, WpblVideo, WpblVideoTag, WpblArticle } from '../types'
 import { safe, once, isFresh, isFreshSlow, fetchAllPaged, ownerWrite } from './core'
 
@@ -117,6 +118,14 @@ export async function fetchWpblGameMarks(gameId: string): Promise<VideoMarks | n
   const rows = await safe<VideoMarks[]>('fetchWpblGameMarks', () =>
     supabase.from('wpbl_video_marks').select('video_id,game_id,marks').eq('game_id', gameId).order('video_id').limit(1) as unknown as
       PromiseLike<{ data: VideoMarks[] | null; error: unknown }>, [])
+  return rows[0] ?? null
+}
+
+/** A game's stored notes and odds (wpbl_game_replays); null for a game with none, or none this reader may see. */
+export async function fetchWpblGameReplay(gameId: string): Promise<StoredReplay | null> {
+  const rows = await safe<StoredReplay[]>('fetchWpblGameReplay', () =>
+    supabase.from('wpbl_game_replays').select('game_id,notes,odds,said,plays_key').eq('game_id', gameId).limit(1) as unknown as
+      PromiseLike<{ data: StoredReplay[] | null; error: unknown }>, [])
   return rows[0] ?? null
 }
 

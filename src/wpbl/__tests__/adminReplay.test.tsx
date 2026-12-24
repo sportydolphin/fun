@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { UnitsProvider } from '../../UnitsContext'
 import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrections'
-import type { WpblGame, WpblGamePlay } from '../types'
+import { placeKey, storeReplay, type StoredReplay } from '../derive/storedReplay'
+import { wpblLiveNotes } from '../derive/liveNotes'
+import { gameWinProb, winProbModel } from '../derive/winProbability'
+import type { WpblGame, WpblGamePlay, WpblRunValuePlay } from '../types'
 
 // The replay's screen, on the frozen 2026 season. The model under it is pinned by gameReplay.test.ts;
 // this pins what the screen shows WHEN: nothing about the ending in the picker, the score behind the
@@ -22,10 +25,14 @@ const players = read<unknown[]>('wpbl/wpbl_players.json')
 const teams = read<unknown[]>('wpbl/wpbl_teams.json')
 const details = read<{ game_id: string; sequence: number; between_pitches: unknown; scorer_notes: { row?: number; text: string }[] | null }[]>('wpbl-2026/wpbl_play_details.json')
 
+/** What the stored table answers, and how many times the season was read. */
+const db = { stored: null as StoredReplay | null, seasonReads: 0 }
+
 vi.mock('../api', async importOriginal => ({
   ...await importOriginal<typeof import('../api')>(),
   fetchWpblSchedule: async () => games,
-  fetchWpblPlayLog: async () => plays,
+  fetchWpblPlayLog: async () => { db.seasonReads++; return plays },
+  fetchWpblGameReplay: async () => db.stored,
   fetchWpblAllLines: async () => ({ batting, pitching }),
   fetchWpblAllPlayers: async () => players,
   fetchWpblTeams: async () => teams,
@@ -68,8 +75,34 @@ class FakePlayer {
 }
 
 describe('/admin, Replay', () => {
-  beforeEach(() => { vi.useFakeTimers() })
+  beforeEach(() => { vi.useFakeTimers(); db.stored = null; db.seasonReads = 0 })
   afterEach(() => { vi.useRealTimers() })
+
+  it('shows the same ending from a stored game without reading the season, and reads it when the plays have changed', async () => {
+    const DEMO = '42a5249c-0307-46e4-8783-214a67988e14'
+    const game = games.find(g => g.id === DEMO)!
+    const all = plays as unknown as WpblRunValuePlay[]
+    const own = all.filter(p => p.game_id === DEMO)
+    const playOf = new Map(all.map(p => [placeKey(p), p]))
+    const notes = wpblLiveNotes({ games, plays: all, lines: [...batting, ...pitching] as never, players: players as never, teams: teams as never })
+    const row = storeReplay({ gameId: DEMO, plays: own, notes: notes.get(DEMO)!, winProb: gameWinProb(winProbModel(all, games), own, game), playOf: p => playOf.get(placeKey(p)) })
+    const ending = async () => {
+      await open('?tab=replay&at=b7')
+      key('End')
+      await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
+      const text = document.body.textContent
+      cleanup()
+      return text
+    }
+    const worked = await ending()
+    expect(db.seasonReads).toBe(1)
+    db.stored = row
+    expect(await ending()).toBe(worked)
+    expect(db.seasonReads).toBe(1)
+    db.stored = { ...row, plays_key: 'edited', notes: [] }
+    expect(await ending()).toBe(worked)
+    expect(db.seasonReads).toBe(2)
+  })
 
   it('lists every final and gives no score away', async () => {
     await open('?tab=replay')

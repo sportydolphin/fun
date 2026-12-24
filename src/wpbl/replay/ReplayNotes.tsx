@@ -7,14 +7,13 @@ import { Chevron, TYPE_SCALE } from '../../ui/card'
 import { INSET_FOCUS_RING, TAPPABLE, pressable } from '../../ui/interaction'
 import { WPBL_TEAMS } from '../constants'
 import { notesAt, type GameReplay } from '../derive/gameReplay'
-import { parsePlay } from '../derive/playByPlay'
 import { wpblGamePath } from '../routes'
-import type { WpblGame, WpblRunValuePlay, WpblTeam } from '../types'
+import type { WpblGame, WpblTeam } from '../types'
 
 const mark = (n: LiveNote) => (n.inning == null ? '' : `${n.half === 'top' ? '▲' : '▼'}${n.inning}`)
 
 /** The notes up at a moment, newest first, each opening onto the earlier plays that prove it. */
-export function ReplayNotes({ replay, gameId, at, top, onTop, onOpen, games, teams, plays }: {
+export function ReplayNotes({ replay, gameId, at, top, onTop, onOpen, games, teams, said }: {
   replay: GameReplay | null
   gameId: string
   /** The last frame that has finished moving. */
@@ -26,23 +25,21 @@ export function ReplayNotes({ replay, gameId, at, top, onTop, onOpen, games, tea
   onOpen: () => void
   games: WpblGame[]
   teams: WpblTeam[]
-  plays: readonly WpblRunValuePlay[]
+  /** An earlier play in the play-by-play's words. */
+  said: (place: NotePlace) => string | null
 }) {
   const [open, setOpen] = useState<string | null>(null)
   const notes = replay ? notesAt(replay, at, top) : []
-  const playOf = useMemo(() => new Map(plays.map(p => [`${p.game_id}|${p.sequence}`, p])), [plays])
   const gameOf = useMemo(() => new Map(games.map(g => [g.id, g])), [games])
   const abbr = (id: string) => WPBL_TEAMS[id]?.abbr ?? id
 
   const proof = (b: NotePlace) => {
     const g = gameOf.get(b.game_id)
-    const play = b.sequence == null ? undefined : playOf.get(`${b.game_id}|${b.sequence}`)
     // An earlier game's score is known by now. This game's is the ending.
     const score = g && g.id !== gameId ? `${abbr(g.away_team_id)} ${g.away_score}, ${abbr(g.home_team_id)} ${g.home_score}` : 'This game'
-    const said = play?.narrative ? parsePlay(play.narrative, play.batter_name ?? null) : null
     return {
       href: g ? `${wpblGamePath(g, teams, games)}${b.sequence == null ? '' : `#play-${b.sequence}`}` : undefined,
-      text: said ? [said.who, said.what].filter(Boolean).join(' ') : score,
+      text: (b.sequence == null ? null : said(b)) ?? score,
     }
   }
 

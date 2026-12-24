@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Box, TextField, Typography } from '@mui/material'
 import { useReducedMotion } from '../../AccessibilityContext'
+import type { NotePlace } from '../../league/liveNotes'
 import { shortDate } from '../../lib/format'
 import { TYPE_SCALE } from '../../ui/card'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
 import {
-  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblGameBalls, fetchWpblGameBetween, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameScorerNotes, fetchWpblGameTracking,
+  fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblCatcherThrows, fetchWpblGameBalls, fetchWpblGameBetween, fetchWpblGameFielding, fetchWpblGameLines, fetchWpblGamePlays, fetchWpblGameReplay, fetchWpblGameScorerNotes, fetchWpblGameTracking,
   fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams,
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
@@ -16,6 +17,7 @@ import { wpblLiveNotes } from '../derive/liveNotes'
 import type { PlayRecord } from '../derive/playFielding'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
 import { fmtWinPct, gameWinProb, winProbModel, type WinProbPoint } from '../derive/winProbability'
+import { placeKey, playWords, storedWinProb, type StoredReplay } from '../derive/storedReplay'
 import type { CatcherThrow } from '../derive/trackedFielding'
 import { buildWpblTimeline, type BetweenPitches } from '../liveField'
 import type { WpblBattingLine, WpblGame, WpblGamePitch, WpblGamePlay, WpblPitchingLine, WpblPlayer, WpblRunValuePlay, WpblTeam } from '../types'
@@ -39,21 +41,25 @@ import { usePlayer } from './usePlayer'
 // frame behind it, so the grand slam lands before the scoreboard says so. The picker names the teams
 // and the date and no score.
 //
-// EVERY SEASON IS READ, ON PURPOSE, as the Notes tab does: a note's history is everything before it.
-// Nothing here sums a line (seasonOnScreen.test.tsx lists the file as exempt for that reason).
+// A GAME'S NOTES AND ODDS COME STORED (derive/storedReplay.ts). Only for a game without a row that still
+// matches its plays is every season read, on purpose, as the Notes tab does: a note's history is
+// everything before it. Nothing here sums a line (seasonOnScreen.test.tsx lists the file as exempt for that reason).
 
 /** Aug 30, 2026, San Francisco's comeback: the game the tab opens on. */
 const DEMO_GAME = '42a5249c-0307-46e4-8783-214a67988e14'
 
-interface History {
+interface League {
   games: WpblGame[]
-  plays: WpblRunValuePlay[]
-  lines: { game_id: string; player_id: string; team_id: string | null; position?: string | null }[]
   players: WpblPlayer[]
   teams: WpblTeam[]
 }
+interface History {
+  plays: WpblRunValuePlay[]
+  lines: { game_id: string; player_id: string; team_id: string | null; position?: string | null }[]
+}
 interface GameRows {
   id: string
+  stored: StoredReplay | null
   plays: WpblGamePlay[]
   batting: WpblBattingLine[]
   pitching: WpblPitchingLine[]
@@ -64,14 +70,16 @@ interface GameRows {
   catcherThrows: CatcherThrow[]
   scorerNotes: ScorerNote[]
 }
-interface Built { replay: GameReplay; points: WinProbPoint[] }
+interface Built { replay: GameReplay; points: WinProbPoint[]; said: (place: NotePlace) => string | null }
 
 const NO_FRAMES: ReplayFrame[] = []
+const NOTHING_SAID = () => null
 const query = (key: string) => new URLSearchParams(window.location.search).get(key)
 
 const CARD = { border: '1px solid', borderColor: 'outline', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' } as const
 
 export default function AdminReplay() {
+  const [league, setLeague] = useState<League | null>(null)
   const [history, setHistory] = useState<History | null>(null)
   const [rows, setRows] = useState<GameRows | null>(null)
   const [gameId, setGameId] = useState(() => query('game') ?? DEMO_GAME)
@@ -80,44 +88,63 @@ export default function AdminReplay() {
 
   useEffect(() => {
     let gone = false
-    void Promise.all([fetchWpblSchedule(), fetchWpblPlayLog(null), fetchWpblAllLines(), fetchWpblAllPlayers(), fetchWpblTeams()])
-      .then(([games, plays, lines, players, teams]) => {
-        if (!gone) setHistory({ games, plays, lines: [...lines.batting, ...lines.pitching], players, teams })
-      })
+    void Promise.all([fetchWpblSchedule(), fetchWpblAllPlayers(), fetchWpblTeams()])
+      .then(([games, players, teams]) => { if (!gone) setLeague({ games, players, teams }) })
     return () => { gone = true }
   }, [])
   useEffect(() => {
     let gone = false
     void Promise.all([fetchWpblGamePlays(gameId), fetchWpblGameLines(gameId), fetchWpblGameTracking(gameId), fetchWpblGameBalls(gameId),
-      fetchWpblGameFielding(gameId), fetchWpblGameBetween(gameId), fetchWpblCatcherThrows(), fetchWpblGameScorerNotes(gameId)])
-      .then(([plays, lines, tracking, balls, records, between, catcherThrows, scorerNotes]) => {
-        if (!gone) setRows({ id: gameId, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records, between, catcherThrows, scorerNotes })
+      fetchWpblGameFielding(gameId), fetchWpblGameBetween(gameId), fetchWpblCatcherThrows(), fetchWpblGameScorerNotes(gameId), fetchWpblGameReplay(gameId)])
+      .then(([plays, lines, tracking, balls, records, between, catcherThrows, scorerNotes, stored]) => {
+        if (!gone) setRows({ id: gameId, stored, plays, batting: lines.batting, pitching: lines.pitching, tracking, balls, records, between, catcherThrows, scorerNotes })
       })
     return () => { gone = true }
   }, [gameId])
 
-  const finals = useMemo(() => (history?.games ?? []).filter(g => g.status === 'final')
-    .sort((a, b) => b.game_date.localeCompare(a.game_date) || a.id.localeCompare(b.id)), [history])
+  const finals = useMemo(() => (league?.games ?? []).filter(g => g.status === 'final')
+    .sort((a, b) => b.game_date.localeCompare(a.game_date) || a.id.localeCompare(b.id)), [league])
   const game = finals.find(g => g.id === gameId) ?? null
-  const allNotes = useMemo(() => (history ? wpblLiveNotes(history) : null), [history])
+  const stored = useMemo(() => {
+    const winProb = game && rows?.id === game.id && rows.stored
+      ? storedWinProb(rows.stored, rows.plays as unknown as WpblRunValuePlay[], game) : null
+    return winProb && rows?.stored ? { winProb, notes: rows.stored.notes, said: rows.stored.said } : null
+  }, [game, rows])
+  const needsHistory = game != null && rows?.id === game.id && !stored
+  useEffect(() => {
+    if (!needsHistory || history) return
+    let gone = false
+    void Promise.all([fetchWpblPlayLog(null), fetchWpblAllLines()])
+      .then(([plays, lines]) => { if (!gone) setHistory({ plays, lines: [...lines.batting, ...lines.pitching] }) })
+    return () => { gone = true }
+  }, [needsHistory, history])
+  const worked = useMemo(() => {
+    if (!league || !history) return null
+    const playOf = new Map(history.plays.map(p => [placeKey(p), p]))
+    return {
+      notes: wpblLiveNotes({ ...league, ...history }), model: winProbModel(history.plays, league.games),
+      said: (p: NotePlace) => playWords(playOf.get(placeKey(p))),
+    }
+  }, [league, history])
   const built = useMemo((): Built | null => {
-    if (!history || !allNotes || !game || rows?.id !== game.id) return null
+    if (!league || !game || rows?.id !== game.id || (!stored && !worked)) return null
     const plays = rows.plays as unknown as WpblRunValuePlay[]
-    const heights = new Map(history.players.map(p => [p.id, p.height_in ?? null]))
-    const winProb = gameWinProb(winProbModel(history.plays, history.games), plays, game)
+    const winProb = stored?.winProb ?? gameWinProb(worked!.model, plays, game)
+    const heights = new Map(league.players.map(p => [p.id, p.height_in ?? null]))
     return {
       points: winProb.points,
+      said: stored ? p => stored.said[placeKey(p)] ?? null : worked!.said,
       replay: buildGameReplay({
-        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, catcherThrows: rows.catcherThrows, scorerNotes: rows.scorerNotes, notes: allNotes.get(game.id) ?? [],
+        game, plays, winProb, tracking: rows.tracking, balls: rows.balls, records: rows.records, catcherThrows: rows.catcherThrows, scorerNotes: rows.scorerNotes, notes: stored?.notes ?? worked!.notes.get(game.id) ?? [],
         heightOf: id => heights.get(id) ?? null,
-        timeline: buildWpblTimeline({ game, plays: rows.plays, players: history.players, battingLines: rows.batting, pitchingLines: rows.pitching, between: rows.between }),
+        timeline: buildWpblTimeline({ game, plays: rows.plays, players: league.players, battingLines: rows.batting, pitchingLines: rows.pitching, between: rows.between }),
       }),
     }
-  }, [history, allNotes, game, rows])
+  }, [league, stored, worked, game, rows])
 
   return (
     <Box>
-      <TextField select size="small" label="Game" value={game ? gameId : ''} disabled={!history} sx={{ mb: 1.5, minWidth: '15rem' }}
+      <TextField select size="small" label="Game" value={game ? gameId : ''} disabled={!league} sx={{ mb: 1.5, minWidth: '15rem' }}
         onChange={e => { setMoment(null); setGameId(e.target.value) }}
         slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
         {!game && <option value="" />}
@@ -128,16 +155,16 @@ export default function AdminReplay() {
           </option>
         ))}
       </TextField>
-      {(history && !game) || built?.replay.frames.length === 0
+      {(league && !game) || built?.replay.frames.length === 0
         ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No data</Typography>
         // Keyed on the game once it is built, so a new game is a new player at its own first frame.
-        : <Screen key={built ? gameId : 'loading'} gameId={gameId} game={game} built={built} history={history} moment={moment} />}
+        : <Screen key={built ? gameId : 'loading'} gameId={gameId} game={game} built={built} league={league} moment={moment} />}
     </Box>
   )
 }
 
 /** One game's replay. With nothing built yet it is the same screen with nobody on it. */
-function Screen({ gameId, game, built, history, moment }: { gameId: string; game: WpblGame | null; built: Built | null; history: History | null; moment: string | null }) {
+function Screen({ gameId, game, built, league, moment }: { gameId: string; game: WpblGame | null; built: Built | null; league: League | null; moment: string | null }) {
   const dark = useDark()
   const still = useReducedMotion()
   const [top, setTop] = useState(true)
@@ -173,8 +200,8 @@ function Screen({ gameId, game, built, history, moment }: { gameId: string; game
   }, [frames, shown, shownAt])
   const points = useMemo(() => (built?.points ?? []).filter(p => p.play.sequence <= upTo), [built, upTo])
 
-  const heights = useMemo(() => new Map((history?.players ?? []).map(p => [p.id, p.height_in ?? null])), [history])
-  const teams = useMemo(() => new Map((history?.teams ?? []).map(t => [t.id, t])), [history])
+  const heights = useMemo(() => new Map((league?.players ?? []).map(p => [p.id, p.height_in ?? null])), [league])
+  const teams = useMemo(() => new Map((league?.teams ?? []).map(t => [t.id, t])), [league])
   const teamOf = (id: string | undefined): WpblTeam => (id ? teams.get(id) : undefined) ?? { ...(WPBL_TEAMS[id ?? ''] ?? { id: '', city: '', name: '', abbr: '' }) } as WpblTeam
   const away = teamOf(game?.away_team_id), home = teamOf(game?.home_team_id)
   const batting = frame?.half === 'bottom' ? home.id : away.id
@@ -217,7 +244,7 @@ function Screen({ gameId, game, built, history, moment }: { gameId: string; game
   const notes = (
     <Box key="notes" sx={{ ...CARD, order: 3, minHeight: '12rem' }}>
       <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
-        games={history?.games ?? []} teams={history?.teams ?? []} plays={history?.plays ?? []} />
+        games={league?.games ?? []} teams={league?.teams ?? []} said={built?.said ?? NOTHING_SAID} />
     </Box>
   )
   const odds = (
