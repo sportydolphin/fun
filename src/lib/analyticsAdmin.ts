@@ -132,6 +132,8 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_game_reminder_off: A('Turned a game reminder off', 'Games'),
   wpbl_resign_alerts_on:  A('Turned roster move alerts on', 'Players & teams'),
   wpbl_resign_alerts_off: A('Turned roster move alerts off', 'Players & teams'),
+  wpbl_draft_alert_on:    A('Turned the draft start alert on', 'Players & teams'),
+  wpbl_draft_alert_off:   A('Turned the draft start alert off', 'Players & teams'),
 
   wpbl_player_opened:     A('Opened a player', 'Players & teams'),
   wpbl_team_opened:       A('Opened a team', 'Players & teams'),

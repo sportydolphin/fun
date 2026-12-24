@@ -16,6 +16,7 @@ vi.mock('../api', () => ({
   fetchWpblAllPlayers: () => Promise.resolve(PLAYERS), fetchDraftLive: () => Promise.resolve(false),
   saveDraftLive: setLive, saveWpblRosterMove: save, deleteWpblRosterMove: remove,
 }))
+vi.mock('../AdminDraftAlert', () => ({ default: () => null }))
 vi.mock('../useRosterMoves', () => ({ useWpblRosterMoves: () => state.moves }))
 
 const drafted = (pick: number, o: Partial<WpblRosterMove>) => ({

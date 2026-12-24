@@ -100,3 +100,19 @@ describe('re-signing alerts switch', () => {
     await waitFor(() => expect(localStorage.getItem('wpbl_notify_resigns')).toBe('0'))
   })
 })
+
+describe('draft start switch', () => {
+  beforeEach(() => { localStorage.clear() })
+  afterEach(() => { cleanup() })
+
+  it('turns on the draft alert and none of the roster moves', async () => {
+    const user = userEvent.setup()
+    openWpblSettings()
+    const sw = await screen.findByLabelText('WPBL draft start alert')
+    expect(sw).not.toBeChecked()
+    await user.click(sw)
+    await waitFor(() => expect(localStorage.getItem('wpbl_notify_draft')).toBe('1'))
+    expect(localStorage.getItem('wpbl_notify_resigns')).not.toBe('1')
+    expect(screen.getByLabelText('WPBL roster move alerts')).not.toBeChecked()
+  })
+})

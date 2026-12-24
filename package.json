@@ -62,6 +62,7 @@
     "listen-tracking": "node --env-file=.env scripts/listen-wpbl-tracking.mjs",
     "news-watch": "node --env-file=.env scripts/watch-wpbl-news.mjs",
     "r2-storage": "node --env-file=.env scripts/watch-r2-storage.mjs",
+    "draft-notify": "node --env-file=.env scripts/notify-draft-start.mjs",
     "photo-notify": "node --env-file=.env scripts/notify-photo-submissions.mjs",
     "tracking-watch": "node --env-file=.env scripts/watch-wpbl-tracking.mjs",
     "tracking-reliability": "node scripts/run-ts.mjs --env scripts/check-wpbl-tracking-reliability.ts",

@@ -38,6 +38,9 @@ export const NOTIFICATION_TYPES = {
   // A trade between teams, once it is recorded from /admin. Push-only, sent by the same watcher to
   // the same readers (the setting is "Roster moves"), one per trade.
   WPBL_TRADE:      'wpbl-trade',
+  // The WPBL draft has started. Push-only, one a season, sent by scripts/notify-draft-start.mjs when
+  // the owner presses the button, to readers with user_preferences.notify_wpbl_draft.
+  WPBL_DRAFT_START: 'wpbl-draft-start',
   // Owner-only: a background pipeline broke. Push-only, sent by scripts/check-admin-health.mjs
   // so a red state reaches the owner without them opening /admin, the failure mode the Health
   // group's amber chip could not escape on its own.
@@ -102,6 +105,12 @@ export const NOTIFICATION_META = {
     icon:       '🔁',
     // The rosters page, where the player sits on the new team and the traded picks are listed.
     defaultUrl: '/wpbl/rosters',
+  },
+  [NOTIFICATION_TYPES.WPBL_DRAFT_START]: {
+    label:      'WPBL draft start',
+    icon:       '📋',
+    // The draft page, live by then.
+    defaultUrl: '/wpbl/draft',
   },
   [NOTIFICATION_TYPES.ADMIN_HEALTH]: {
     label:      'Site health alerts',
@@ -399,7 +408,28 @@ export function buildPhotoDecided({ key, published, declined, reason }) {
   }
 }
 
+/**
+ * The WPBL draft has started. One a season, so a resend replaces the first on the lock screen.
+ *
+ * @param {{ season: number, firstTeam: string }} args  firstTeam: the city picking first, "Boston"
+ */
+export function buildWpblDraftStart({ season, firstTeam }) {
+  const meta = NOTIFICATION_META[NOTIFICATION_TYPES.WPBL_DRAFT_START]
+  return {
+    id:    `${NOTIFICATION_TYPES.WPBL_DRAFT_START}:${season}`,
+    type:  NOTIFICATION_TYPES.WPBL_DRAFT_START,
+    icon:  meta.icon,
+    title: `The ${season} WPBL Draft is underway`,
+    body:  `${firstTeam} has the first pick.`,
+    url:   meta.defaultUrl,
+  }
+}
+
 export const SAMPLE_BUILDERS = {
+  [NOTIFICATION_TYPES.WPBL_DRAFT_START]: () => ({
+    ...buildWpblDraftStart({ season: 2027, firstTeam: 'Boston' }),
+    id: `${NOTIFICATION_TYPES.WPBL_DRAFT_START}:sample`,
+  }),
   [NOTIFICATION_TYPES.PICKS_READY]: () => ({
     ...buildPicksReady({ date: todayISO(), remaining: 7, total: 12 }),
     id: `${NOTIFICATION_TYPES.PICKS_READY}:sample`,

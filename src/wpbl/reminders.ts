@@ -120,3 +120,52 @@ export async function setResignPref(userId: string, on: boolean): Promise<string
   setCachedResignPref(on)
   return null
 }
+
+// ─── Draft start opt-in ───────────────────────────────────────────────────────
+//
+// One push when the draft starts (user_preferences.notify_wpbl_draft), sent by
+// scripts/notify-draft-start.mjs. Apart from the roster moves above, which arrive all offseason.
+
+const DRAFT_KEY = 'wpbl_notify_draft'
+
+export function getCachedDraftPref(): boolean {
+  try { return localStorage.getItem(DRAFT_KEY) === '1' } catch { return false }
+}
+
+function setCachedDraftPref(on: boolean) {
+  try { localStorage.setItem(DRAFT_KEY, on ? '1' : '0') } catch {}
+}
+
+/** null when the column isn't there yet, so the caller keeps whatever it had. */
+export async function fetchDraftPref(userId: string): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from('user_preferences')
+    .select('notify_wpbl_draft')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error || !data) return null
+  const on = !!(data as { notify_wpbl_draft?: boolean }).notify_wpbl_draft
+  setCachedDraftPref(on)
+  return on
+}
+
+/** Returns an error string for the caller to show inline, or null on success. */
+export async function setDraftPref(userId: string, on: boolean): Promise<string | null> {
+  if (on) {
+    const err = (await isSubscribed()) ? null : await enablePush(userId)
+    if (err) return err
+  }
+  const { error } = await supabase
+    .from('user_preferences')
+    .upsert({
+      user_id:           userId,
+      notify_wpbl_draft: on,
+      updated_at:        new Date().toISOString(),
+    }, { onConflict: 'user_id' })
+  if (error) {
+    console.warn('[wpbl] setDraftPref failed:', error.message)
+    return 'Couldn’t save that. Please try again.'
+  }
+  setCachedDraftPref(on)
+  return null
+}

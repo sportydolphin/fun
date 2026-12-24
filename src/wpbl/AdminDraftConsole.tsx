@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Autocomplete, Box, Button, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { fetchWpblAllPlayers, fetchDraftLive, saveDraftLive, saveWpblRosterMove, deleteWpblRosterMove } from './api'
+import AdminDraftAlert from './AdminDraftAlert'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { draftBoard, type BoardCell } from './draftBoard'
 import { joinMoves, moveSubject } from './rosterMoveNames'
@@ -124,6 +125,7 @@ export default function AdminDraftConsole() {
         </Box>
       )}
       {error && <Typography role="alert" sx={{ color: 'error.main', fontSize: TYPE_SCALE.body }}>{error}</Typography>}
+      <AdminDraftAlert />
       {picks.map(m => {
         const c = board.cells.find(x => x.round === m.draft_round && x.pick === m.draft_pick)
         return (
