@@ -10,10 +10,11 @@
 // short link, the shop's own domain, because a repost or a quote carries the root alone and a root
 // with no link sends nobody anywhere.
 //
-// WHY TITLES FOLD. The store's titles are long and repeat themselves: on Dec 8, 2026 ten
-// bobbleheads each ended in "WPBL Inaugural Season Bobblehead", and listed whole, four of the ten
-// fit. When every item shares a tail of three words or more, the tail is said once as a heading
-// and the list carries only what differs, if that names more items than the plain list does.
+// THE ROOT NAMES EVERY ITEM (Dec 24, 2026). A repost carries the root alone, and "+4 more" hides
+// four things somebody wanted. So the root tries layouts from the fullest to the tightest and takes
+// the first that names everything: whole titles, a shared tail said once, then one line per type of
+// item with short names. A batch too big for the tightest is split into numbered threads
+// (splitShopItems), never cut.
 import { POST_LIMIT, clip, graphemes, tagFacets } from './blueskyRecap'
 import { isNamedSize, sizeRuns } from '../../../shared/sizeRuns.js'
 
@@ -25,6 +26,8 @@ export interface ShopVariant {
   title: string | null
   available: boolean
   priceCents: number | null
+  /** This size is the news: it was sold out and came back. Unset on a new product. */
+  back?: boolean
 }
 
 export interface ShopImage {
@@ -49,10 +52,9 @@ export interface ShopPostText {
 }
 
 export interface ShopReply extends ShopPostText {
-  /** The item this reply is for; null on the closing "+N more" reply. */
-  itemId: number | null
-  /** The link card: the product page, titled and with its photo. Null on the closing reply. */
-  card: { uri: string; title: string; description: string; image: ShopImage | null } | null
+  itemId: number
+  /** The link card: the product page, titled and with its photo. */
+  card: { uri: string; title: string; description: string; image: ShopImage | null }
 }
 
 export interface ShopThread {
@@ -66,8 +68,8 @@ export const SHOP_URL = `https://${SHOP_DOMAIN}`
 
 /** Bluesky's limit on images in one post. */
 export const MAX_IMAGES = 4
-/** Replies past this collapse into one "+N more" reply. A thread of thirty cards is a wall. */
-export const MAX_REPLIES = 10
+/** A batch bigger than this becomes two threads. A thread of thirty cards is a wall. */
+export const MAX_THREAD_ITEMS = 10
 /** The shortest shared tail worth folding. Two words ("Full-Button Jersey") fold six jerseys into a
  *  heading that says almost nothing and a list that still says most of each title. */
 const MIN_FOLD_WORDS = 3
@@ -107,6 +109,14 @@ export function sizeSummary(variants: ShopVariant[]): string | null {
   if (sized.length < 2) return null
   if (sized.every(v => v.available)) return null
   return sizeRuns(sized.map(v => ({ title: v.title, on: v.available })))
+}
+
+/** The sizes that came back and can still be bought: "M, L", or "all sizes". Null when there is
+ *  nothing to name: a new product, or one with no sizes. */
+export function backSummary(variants: ShopVariant[]): string | null {
+  const sized = variants.filter(v => isNamedSize(v.title))
+  if (sized.length > 1 && sized.every(v => v.back && v.available)) return 'all sizes'
+  return sizeRuns(sized.map(v => ({ title: v.title, on: v.back === true && v.available })))
 }
 
 /** "Title – Qualifier" split at its last dash, so "– Unsigned" and "- Green" do not stop the
@@ -153,27 +163,63 @@ export function foldTitles(items: ShopItem[]): Fold | null {
   const heading = `${tail.join(' ')}${common ? `, ${common}` : ''}:`
   const labels = parts.map((p, i) => {
     const own = words[i].slice(0, words[i].length - shared).join(' ')
-    const extra = [p.qualifier, prices[i] && prices[i] !== common ? prices[i] : null].filter(Boolean)
+    const extra = [p.qualifier, prices[i] && prices[i] !== common ? prices[i] : null, backSummary(items[i].variants)]
+      .filter(Boolean)
     return extra.length ? `${own} (${extra.join(', ')})` : own
   })
   return { heading, labels }
 }
 
-/** The text between the heading and the footer, cut to fit, with "+N more" for the rest.
- *  Returns how many items it names so the two layouts can be compared. */
-function fitBody(
-  heading: string,
-  lead: string[],
-  labels: string[],
-  join: (shown: string[]) => string[],
-): { body: string[]; shown: number } {
-  for (let n = labels.length; n >= 1; n--) {
-    const rest = labels.length - n
-    const body = [...lead, ...join(labels.slice(0, n)), ...(rest ? [`+${rest} more`] : [])]
-    if (graphemes([heading, ...body, FOOTER].join('\n')) <= POST_LIMIT) return { body, shown: n }
-  }
-  return { body: [...lead, `${labels.length} items`], shown: 0 }
+// ─── The tight layout: one line per type, short names ───────────────────────
+
+const TYPES: [heading: string, matches: RegExp][] = [
+  ['Jerseys', /\bjersey\b/i],
+  ['Caps', /\bcap\b/i],
+  ['Hoodies', /\b(hoodie|hooded sweatshirt)\b/i],
+  ['Shirts', /\b(t-shirt|tee|shirt)\b/i],
+  ['Bobbleheads', /\bbobblehead\b/i],
+]
+const typeOf = (title: string): string => TYPES.find(([, re]) => re.test(title))?.[0] ?? 'Also'
+
+/** Words every title of a type repeats, which the line's own heading already says. */
+const BOILERPLATE = /\b(WPBL|Inaugural Season|Official|On-Field|Full-Button|Jersey|New Era|Fitted Cap|Cap|Premium Pullover|Hoodie|Hooded Sweatshirt|Baseball T-Shirt|T-Shirt|Tee|Bobblehead)\b/g
+const CITIES: [RegExp, string][] = [[/\bLos Angeles\b/, 'LA'], [/\bSan Francisco\b/, 'SF'], [/\bNew York\b/, 'NY']]
+
+function shortTitle(title: string, abbreviate: boolean): string {
+  let s = title.replace(BOILERPLATE, ' ').replace(/\s+[–-]\s+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (abbreviate) for (const [re, short] of CITIES) s = s.replace(re, short)
+  return s || title
 }
+
+/** "Jerseys: LA Alternate (M), SF Away (M, L)", a line per type in the items' order. */
+function groupedLines(items: ShopItem[], opts: { abbreviate: boolean; sizes: boolean }): string[] {
+  const shorts = items.map(i => shortTitle(i.title, opts.abbreviate))
+  const lines = new Map<string, string[]>()
+  items.forEach((item, i) => {
+    const type = typeOf(item.title)
+    // Two items that shorten to one name would read as a repeat, so those keep their whole titles.
+    const twin = items.some((o, j) => j !== i && shorts[j] === shorts[i] && typeOf(o.title) === type)
+    const back = opts.sizes ? backSummary(item.variants) : null
+    const label = `${twin ? item.title : shorts[i]}${back ? ` (${back})` : ''}`
+    lines.set(type, [...(lines.get(type) ?? []), label])
+  })
+  return [...lines].map(([type, labels]) => `${type}: ${labels.join(', ')}`)
+}
+
+// ─── Order ──────────────────────────────────────────────────────────────────
+
+/** Jerseys lead, alternates first, because they are what people wait for (Dec 24, 2026); then
+ *  items that had been sold out completely; then the rest. */
+function rank(item: ShopItem): number {
+  if (/\bjersey\b/i.test(item.title)) return /\balternate\b/i.test(item.title) ? 0 : 1
+  const live = item.variants.filter(v => v.available)
+  return live.length > 0 && live.every(v => v.back) ? 2 : 3
+}
+
+/** The order of the names, the photos and the replies. By title within a rank, so a drop of four
+ *  teams' caps reads Boston, Los Angeles, New York, San Francisco. */
+export const shopOrder = (items: ShopItem[]): ShopItem[] =>
+  [...items].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
 
 /**
  * A link facet whose shown text differs from its target: the root says the shop's domain and,
@@ -190,37 +236,78 @@ export function linkFacet(text: string, shown: string, uri: string): unknown[] {
   }]
 }
 
-/** The root post: heading, the names (folded if that names more), "+N more", the shop link. */
-export function shopRootText(kind: ShopKind, items: ShopItem[]): ShopPostText {
-  const heading = HEADINGS[kind]
-  const plain = fitBody(heading, [], items.map(i => {
-    const price = itemPrice(i)
-    return `• ${i.title}${price ? `, ${price}` : ''}`
-  }), shown => shown)
+/** Which of several threads this is, when one batch needed more than one. */
+export interface ShopPart { n: number; of: number }
 
-  let best = plain
+const rootHeading = (kind: ShopKind, part?: ShopPart): string =>
+  part && part.of > 1 ? `${HEADINGS[kind]} (${part.n} of ${part.of})` : HEADINGS[kind]
+
+const layout = (heading: string, body: string[]): string => [heading, ...body, FOOTER].join('\n')
+
+/** The fullest layout that names every item inside the limit, or null when none does. */
+function rootNamingAll(heading: string, items: ShopItem[]): string | null {
+  const bullets = (withPrice: boolean) => items.map(i => {
+    const price = withPrice ? itemPrice(i) : null
+    const back = backSummary(i.variants)
+    return `• ${i.title}${price ? `, ${price}` : ''}${back ? ` (${back})` : ''}`
+  })
   const fold = foldTitles(items)
-  if (fold) {
-    const folded = fitBody(heading, [fold.heading], fold.labels, shown => [shown.join(', ')])
-    if (folded.shown > plain.shown) best = folded
-  }
+  const bodies = [
+    bullets(true),
+    ...(fold ? [[fold.heading, fold.labels.join(', ')]] : []),
+    bullets(false),
+    groupedLines(items, { abbreviate: false, sizes: true }),
+    groupedLines(items, { abbreviate: true, sizes: true }),
+    groupedLines(items, { abbreviate: true, sizes: false }),
+  ]
+  return bodies.map(b => layout(heading, b)).find(t => graphemes(t) <= POST_LIMIT) ?? null
+}
 
-  // One item reads better whole than clipped by a list's layout.
-  const body = best.shown === 0 && items.length === 1
-    ? [clip(items[0].title, POST_LIMIT - graphemes(`${heading}\n\n${FOOTER}`) - 1)]
-    : best.body
-  const text = [heading, ...body, FOOTER].join('\n')
+/** The root post: heading, every item's name, the shop link. Hand it a batch from splitShopItems;
+ *  one that cannot be named whole throws rather than posting a list with something missing. */
+export function shopRootText(kind: ShopKind, items: ShopItem[], part?: ShopPart): ShopPostText {
+  const heading = rootHeading(kind, part)
+  const text = rootNamingAll(heading, items) ?? (items.length === 1
+    ? layout(heading, [clip(items[0].title, POST_LIMIT - graphemes(layout(heading, [''])))])
+    : null)
+  if (text == null) throw new Error(`${items.length} shop items do not fit one post; split them first`)
   const target = items.length === 1 ? items[0].url : SHOP_URL
   return { text, facets: [...linkFacet(text, SHOP_DOMAIN, target), ...tagFacets(text, TAG)] }
 }
 
-/** One item's reply: its name and price, the sizes on sale when not all are, and its card. */
+/**
+ * A kind's queued items as the threads they need: one, unless they are more than a thread holds or
+ * more than a root can name. Split evenly, so eleven items are six and five rather than ten and one.
+ */
+export function splitShopItems(kind: ShopKind, unsorted: ShopItem[]): ShopItem[][] {
+  const items = shopOrder(unsorted)
+  for (let of = 1; of < items.length; of++) {
+    const size = Math.ceil(items.length / of)
+    if (size > MAX_THREAD_ITEMS) continue
+    const batches: ShopItem[][] = []
+    for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size))
+    const fits = batches.every((b, i) =>
+      b.length === 1 || rootNamingAll(rootHeading(kind, { n: i + 1, of: batches.length }), b) != null)
+    if (fits) return batches
+  }
+  return items.map(i => [i])
+}
+
+/** One item's reply: its name and price, the sizes that came back and what else is in stock (or,
+ *  on a new product, the sizes on sale when not all are), and its card. */
 export function shopItemReply(item: ShopItem): ShopReply {
   const price = itemPrice(item)
-  const sizes = sizeSummary(item.variants)
-  const lines = [`${item.title}${price ? `, ${price}` : ''}`]
-  if (sizes) lines.push(`Sizes: ${sizes}`)
-  const text = clip(lines.join('\n'), POST_LIMIT)
+  const back = backSummary(item.variants)
+  const also = back
+    ? sizeRuns(item.variants.map(v => ({ title: v.title, on: v.available && !v.back })))
+    : null
+  const sizes = back ? null : sizeSummary(item.variants)
+  const facts = [
+    back ? `Back: ${back}` : null,
+    also ? `Also in stock: ${also}` : null,
+    sizes ? `Sizes: ${sizes}` : null,
+  ].filter((f): f is string => f != null)
+  const text = clip([`${item.title}${price ? `, ${price}` : ''}`, ...facts].join('\n'), POST_LIMIT)
   return {
     itemId: item.id,
     text,
@@ -228,30 +315,18 @@ export function shopItemReply(item: ShopItem): ShopReply {
     card: {
       uri: item.url,
       title: item.title,
-      description: [price, sizes ? `Sizes: ${sizes}` : null].filter(Boolean).join(' · '),
+      description: [price, ...facts].filter(Boolean).join(' · '),
       image: item.image,
     },
   }
 }
 
-/**
- * The whole thread for one kind's queued items. Items are named in title order, so a drop of
- * four teams' caps reads Boston, Los Angeles, New York, San Francisco and the photos follow.
- */
-export function buildShopThread(kind: ShopKind, unsorted: ShopItem[]): ShopThread {
-  const items = [...unsorted].sort((a, b) => a.title.localeCompare(b.title))
-  const root = shopRootText(kind, items)
+/** The whole thread for one batch from splitShopItems. */
+export function buildShopThread(kind: ShopKind, unsorted: ShopItem[], part?: ShopPart): ShopThread {
+  const items = shopOrder(unsorted)
   const images = items
     .filter((i): i is ShopItem & { image: ShopImage } => i.image != null)
     .slice(0, MAX_IMAGES)
     .map(i => ({ itemId: i.id, image: i.image, alt: i.title }))
-
-  const overflow = items.length > MAX_REPLIES
-  const replied = overflow ? items.slice(0, MAX_REPLIES - 1) : items
-  const replies = replied.map(shopItemReply)
-  if (overflow) {
-    const text = `+${items.length - replied.length} more in the shop\n${SHOP_DOMAIN}`
-    replies.push({ itemId: null, text, facets: linkFacet(text, SHOP_DOMAIN, SHOP_URL), card: null })
-  }
-  return { kind, root: { ...root, images }, replies }
+  return { kind, root: { ...shopRootText(kind, items, part), images }, replies: items.map(shopItemReply) }
 }
