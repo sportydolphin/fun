@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Box, Drawer, IconButton, Popover, Typography } from '@mui/material'
 import { Close, Fullscreen, MoreHoriz } from '@mui/icons-material'
 import { useUnits } from '../../UnitsContext'
@@ -9,15 +9,16 @@ import { TYPE_SCALE } from '../../ui/card'
 import { FOCUS_RING, INSET_FOCUS_RING } from '../../ui/interaction'
 import { NameText } from '../../ui/NameText'
 import { useDark } from '../../ui/useDark'
-import { WPBL_TEAMS, wpblAccent } from '../constants'
-import { TeamBadge } from '../ui'
+import { pipTint } from '../LiveGameView'
+import { WPBL_TEAMS, wpblAccent, wpblSurface } from '../constants'
+import { PlayerPortrait, TeamBadge } from '../ui'
 import type { ReplayBatting, ReplayFrame, ReplayPitching } from '../derive/gameReplay'
 import { battingText, pitchingShort } from '../derive/replayPlayer'
 import { fmtWinPct } from '../derive/winProbability'
 import type { WpblTeam } from '../types'
 import { Zone, callOf } from './ReplayAtBat'
 import { MomentSlider, Settings, StepButtons, useKeys } from './ReplayControls'
-import { BallReading } from './ReplayField'
+import { BallReading, foulGround } from './ReplayField'
 import { ReplayScore } from './ReplayScore'
 import type { Player } from './usePlayer'
 
@@ -40,7 +41,7 @@ const SIDE_CONTROLS = '3.4rem'
  */
 export function ReplayPhone({
   player, frames, stops, frame, shown, shownAt, over, away, home, batting, fielding, players, heightIn, pitches, battingLine, pitchingLine,
-  landed, video, onVideo, picture, field, words, notes, odds,
+  scored, landed, video, onVideo, picture, field, words, notes, odds,
 }: {
   player: Player
   frames: readonly ReplayFrame[]
@@ -59,6 +60,8 @@ export function ReplayPhone({
   pitches: readonly ReplayFrame[]
   battingLine: ReplayBatting | null
   pitchingLine: ReplayPitching | null
+  /** Runs that came in on the frame on screen. */
+  scored: number
   /** The top notes that arrived on the frame on screen. */
   landed: readonly LiveNote[]
   video: boolean | null
@@ -178,12 +181,16 @@ export function ReplayPhone({
             </Box>
           ))}
         </Box>
-        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'baseline', gap: 1, fontSize: TYPE_SCALE.body, fontWeight: 800, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1.25, fontSize: TYPE_SCALE.body, fontWeight: 800, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
           {shown && (over ? <span>Final</span> : (
             <>
               <span role="img" aria-label={`${shown.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(shown.inning)}`}>{shown.half === 'top' ? '▲' : '▼'}{shown.inning}</span>
               <span role="img" aria-label={`${shown.balls} balls, ${shown.strikes} strikes`}>{Math.min(shown.balls, 3)}-{Math.min(shown.strikes, 2)}</span>
-              <span>{shown.outs} out</span>
+              <Box component="span" role="img" aria-label={`${shown.outs} out`} sx={{ display: 'flex', gap: '3px' }}>
+                {[0, 1, 2].map(i => (
+                  <Box key={i} component="span" sx={{ width: 10, height: 10, borderRadius: '50%', border: '1.5px solid', borderColor: i < shown.outs ? pipTint('out', dark) : 'outline', bgcolor: i < shown.outs ? pipTint('out', dark) : 'transparent' }} />
+                ))}
+              </Box>
             </>
           ))}
         </Box>
@@ -200,7 +207,7 @@ export function ReplayPhone({
 
       {/* The zone and the pitch go in the foul corners of a field that has the width, and beside a small one. */}
       <Box sx={{
-        gridArea: 'field', position: 'relative', minHeight: 0, minWidth: 0, containerType: full ? 'size' : 'inline-size', overflow: 'hidden',
+        gridArea: 'field', position: 'relative', minHeight: 0, minWidth: 0, bgcolor: on ? undefined : foulGround(dark), containerType: full ? 'size' : 'inline-size', overflow: 'hidden',
         ...(full ? {} : { aspectRatio: on ? '375 / 150' : '480 / 424' }),
         [SIDE]: { containerType: 'size', aspectRatio: 'auto' },
       }}>
@@ -250,15 +257,32 @@ export function ReplayPhone({
         </Box>
       )}
 
-      <Box sx={{ gridArea: 'who', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1.25, px: 1.25, py: 0.5, borderTop: '1px solid', borderColor: 'divider', minHeight: '2.9rem', [SIDE]: { borderTop: 0 },
-        ...(on && full ? { [SQUAT]: { minHeight: 0, py: 0.25, '& [data-line]': { display: 'none' } } } : {}) }}>
+      <Box sx={{ gridArea: 'who', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1.25, px: 1.25, py: 0.5, borderTop: '1px solid', borderColor: 'divider', minHeight: '2.9rem',
+        background: `linear-gradient(90deg, ${wpblSurface(batting, dark)} 25%, ${wpblSurface(fielding, dark)} 75%)`, [SIDE]: { borderTop: 0, ...(on ? { '& [data-face]': { display: 'none' } } : {}) },
+        ...(on && full ? { [SQUAT]: { minHeight: 0, py: 0.25, '& [data-line], & [data-face]': { display: 'none' } } } : {}) }}>
         <Person label="At bat" team={batting} name={frame?.batter ? players[frame.batter] ?? frame.batter : null} line={battingText(battingLine)} />
         <Person label="Pitching" team={fielding} name={frame?.pitcher ? players[frame.pitcher] ?? frame.pitcher : null} line={pitchingShort(pitchingLine)} right />
       </Box>
 
       {/* One height, whatever is in it, so nothing under it moves. A long quote scrolls. */}
-      <Box ref={eventBox} sx={{ gridArea: 'event', height: '5.9rem', overflowY: 'auto', bgcolor: 'action.hover', [SIDE]: { height: on ? '5.9rem' : 'auto', minHeight: 0 } }}>
-        {words(landed.length > 0)}
+      <Box ref={eventBox} sx={{ gridArea: 'event', height: '5.9rem', overflowY: 'auto', borderTop: '1px solid', borderColor: 'divider',
+        // A run is the one thing that lights the box up.
+        ...(scored > 0 ? { background: `linear-gradient(90deg, ${wpblSurface(batting, dark)}, transparent)` } : {}), [SIDE]: { height: on ? '5.9rem' : 'auto', minHeight: 0 } }}>
+        <Box key={shown?.index} sx={{
+          display: 'flex', alignItems: 'flex-start', '& > :first-of-type': { flex: 1, minWidth: 0 },
+          // styles.css stops it for a reader who asked for less motion.
+          '@keyframes replay-event': { from: { transform: 'translateY(6px)' }, to: { transform: 'none' } }, animation: 'replay-event 180ms ease-out',
+        }}>
+          {words(landed.length > 0)}
+          {scored > 0 && (
+            <Box data-scored sx={{
+              flexShrink: 0, mt: 0.9, mr: 1.25, px: 1, borderRadius: 999, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.7, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+              bgcolor: wpblAccent(batting, dark), color: dark ? '#111317' : '#ffffff',
+              // Beside the video the words need the width.
+              ...(on ? { [SIDE]: { display: 'none' } } : {}),
+            }}>{scored} {scored === 1 ? 'run' : 'runs'}</Box>
+          )}
+        </Box>
         {landed.length > 0 && (
           <Box component="button" type="button" data-landed onClick={openNotes} sx={{
             display: 'block', width: '100%', textAlign: 'left', px: 1.25, py: 0.4, border: 0, font: 'inherit', color: 'text.primary', cursor: 'pointer',
@@ -279,7 +303,7 @@ export function ReplayPhone({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, [SIDE]: { flex: 1, minWidth: 0 } }}>
           <Lead frame={shown} away={away} home={home} />
           <Box sx={{ position: 'relative', flex: 1, minWidth: 0, px: '6px' }}>
-            <OddsLine frames={frames} upTo={shown ? shownAt : -1} />
+            <OddsLine away={away.id} home={home.id} frames={frames} upTo={shown ? shownAt : -1} />
             <MomentSlider player={player} frames={frames} stops={stops} tall />
           </Box>
         </Box>
@@ -317,9 +341,12 @@ export function ReplayPhone({
 function Person({ label, team, name, line, right }: { label: string; team: string; name: string | null; line: string; right?: boolean }) {
   const dark = useDark()
   return (
-    <Box role="group" aria-label={label} sx={{ minWidth: 0, textAlign: right ? 'right' : 'left' }}>
+    <Box role="group" aria-label={label} sx={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, flexDirection: right ? 'row-reverse' : 'row', textAlign: right ? 'right' : 'left' }}>
+      {name && <Box data-face sx={{ flexShrink: 0 }}><PlayerPortrait name={name} teamId={team} size={36} /></Box>}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
       {name && <NameText name={name} sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, lineHeight: 1.3, color: wpblAccent(team, dark) }} />}
       {name && <Typography noWrap data-line sx={{ fontSize: TYPE_SCALE.meta, lineHeight: 1.3, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{line}</Typography>}
+      </Box>
     </Box>
   )
 }
@@ -332,14 +359,16 @@ function Pitches({ pitches, speedOf, dark, hideOnSide, hideWhenSquat }: {
   useEffect(() => { if (row.current) row.current.scrollLeft = row.current.scrollWidth }, [pitches.length])
   return (
     <Box component="ol" ref={row} aria-label="Pitches" sx={{
-      gridArea: 'pitches', m: 0, px: 1.25, py: 0, height: '1.9rem', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 1.25, overflowX: 'auto', scrollbarWidth: 'none',
+      gridArea: 'pitches', m: 0, px: 1, py: 0, height: '1.9rem', listStyle: 'none', display: 'flex', alignItems: 'center', gap: 0.6, overflowX: 'auto', scrollbarWidth: 'none',
       fontSize: TYPE_SCALE.meta, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', ...(hideOnSide ? { [SIDE]: { display: 'none' } } : {}), ...(hideWhenSquat ? { [SQUAT]: { display: 'none' } } : {}),
     }}>
       {pitches.map((f, i) => {
         const call = callOf(f.pitch!.description, dark), speed = speedOf(f)
         return (
           <Box component="li" key={f.index} aria-label={[`${i + 1}`, call.label, f.pitch!.type, speed].filter(Boolean).join(', ')}>
-            <Box component="span" sx={{ color: 'text.secondary' }}>{i + 1}</Box>{' '}
+            <Box component="span" sx={{
+              display: 'inline-block', width: '1.15rem', borderRadius: 999, textAlign: 'center', fontWeight: 800, lineHeight: '1.15rem', fontSize: TYPE_SCALE.micro, bgcolor: call.color, color: dark ? '#111317' : '#ffffff',
+            }}>{i + 1}</Box>{' '}
             <Box component="span" sx={{ fontWeight: 800, color: call.color }}>{f.pitch!.description}</Box>{speed && ` ${speed}`}
           </Box>
         )
@@ -351,23 +380,33 @@ function Pitches({ pitches, speedOf, dark, hideOnSide, hideWhenSquat }: {
 /** Who is likelier to win, beside the line that says how it got there. */
 function Lead({ frame, away, home }: { frame: ReplayFrame | null; away: WpblTeam; home: WpblTeam }) {
   const p = frame?.homeWin ?? null
+  const dark = useDark()
   const team = p == null ? null : p >= 0.5 ? home : away
   return (
-    <Box role="group" aria-label="Win probability" sx={{ width: '2.6rem', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums' }}>
+    <Box role="group" aria-label="Win probability" sx={{ width: '2.6rem', flexShrink: 0, fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums', color: team ? wpblAccent(team.id, dark) : undefined }}>
       {team && <><Box>{WPBL_TEAMS[team.id]?.abbr ?? team.abbr}</Box><Box>{fmtWinPct(Math.max(p!, 1 - p!))}</Box></>}
     </Box>
   )
 }
 
 /** The home team's chance, up to the moment on screen and never past it: the slider's own line is 50%. */
-function OddsLine({ frames, upTo }: { frames: readonly ReplayFrame[]; upTo: number }) {
-  const d = useMemo(() => {
+function OddsLine({ away, home, frames, upTo }: { away: string; home: string; frames: readonly ReplayFrame[]; upTo: number }) {
+  const dark = useDark()
+  const id = useId()
+  const points = useMemo(() => {
     const last = Math.max(1, frames.length - 1)
-    return frames.slice(0, upTo + 1).flatMap((f, i) => (f.homeWin == null ? [] : [`${(i / last * 100).toFixed(2)} ${((1 - f.homeWin) * 100).toFixed(1)}`])).join(' L')
+    return frames.slice(0, upTo + 1).flatMap((f, i) => (f.homeWin == null ? [] : [`${(i / last * 100).toFixed(2)} ${((1 - f.homeWin) * 100).toFixed(1)}`]))
   }, [frames, upTo])
   return (
-    <Box component="svg" aria-hidden data-odds viewBox="0 0 100 100" preserveAspectRatio="none" sx={{ position: 'absolute', top: '4px', bottom: '4px', left: '6px', width: 'calc(100% - 12px)', height: 'calc(100% - 8px)', overflow: 'visible', color: 'text.secondary', pointerEvents: 'none' }}>
-      {d && <path d={`M${d}`} fill="none" stroke="currentColor" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+    <Box component="svg" aria-hidden data-odds viewBox="0 0 100 100" preserveAspectRatio="none" sx={{ position: 'absolute', top: '4px', bottom: '4px', left: '6px', width: 'calc(100% - 12px)', height: 'calc(100% - 8px)', overflow: 'visible', pointerEvents: 'none' }}>
+      {/* Each side of 50% in the color of the team ahead there. */}
+      {points.length > 0 && ([[home, 0], [away, 50]] as const).map(([team, y]) => (
+        <g key={y} clipPath={`url(#${id}${y})`}>
+          <clipPath id={`${id}${y}`}><rect x={-1} y={y} width={102} height={50} /></clipPath>
+          <path d={`M${points[0].split(' ')[0]} 50 L${points.join(' L')} L${points[points.length - 1].split(' ')[0]} 50 Z`} fill={wpblAccent(team, dark)} fillOpacity={0.35} />
+          <path data-line d={`M${points.join(' L')}`} fill="none" stroke={wpblAccent(team, dark)} strokeWidth={1.75} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        </g>
+      ))}
     </Box>
   )
 }

@@ -39,8 +39,10 @@ export function MomentSlider({ player, frames, stops, tall }: Playing & {
         // The coarse-pointer padding MUI adds is matched, or the bar is taller on a phone than drawn here.
         display: 'block', py: tall ? '20px' : '10px', color: 'var(--wpbl-accent-fg)',
         ...(tall ? { '@media (pointer: coarse)': { py: '20px' } } : {}),
+        // The line the odds cross is a quiet one, or it is read as part of them.
+        ...(tall ? { '& .MuiSlider-track': { height: 2, border: 0, bgcolor: 'text.secondary' }, '& .MuiSlider-thumb': { width: 16, height: 16 } } : {}),
         '& .MuiSlider-rail': { bgcolor: 'text.secondary', opacity: 0.45 },
-        '& .MuiSlider-mark': { width: 4, height: 14, borderRadius: 1, bgcolor: 'var(--wpbl-accent-fg)', opacity: 1, transform: 'translate(-2px, -50%)' },
+        '& .MuiSlider-mark': { width: tall ? 3 : 4, height: tall ? 10 : 14, borderRadius: 1, bgcolor: 'var(--wpbl-accent-fg)', opacity: 1, transform: 'translate(-2px, -50%)' },
         '& .MuiSlider-markActive': { bgcolor: 'var(--wpbl-accent-fg)' },
       }}
     />

@@ -50,9 +50,18 @@ const at = (r: number, deg: number) => {
 const sector = (a1: number, a2: number, r0: number, r1: number) =>
   `M${at(r1, a1)} A${r1} ${r1} 0 0 1 ${at(r1, a2)} L${at(r0, a2)}${r0 ? ` A${r0} ${r0} 0 0 0 ${at(r0, a1)}` : ''} Z`
 
+/** The infield dirt: 95 feet around the rubber, inside the lines. */
+const INFIELD = (() => {
+  // Where that circle meets a foul line, x = y.
+  const c = 60.5, t = (c + Math.sqrt(2 * 95 ** 2 - c ** 2)) / 2
+  return `M0 0 L${-t} ${-t} A95 95 0 0 1 ${t} ${-t} Z`
+})()
+/** Every other band of the outfield, mown the other way. */
+const MOWN = [0, 1, 2, 3, 4, 5].map(i => sector(-45, 45, 150 + i * 70, 185 + i * 70)).join(' ')
+
 const INK = {
-  light: { grass: '#d8ead2', dirt: '#ecdcc2', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c', thrown: '#1f2937' },
-  dark: { grass: '#16301f', dirt: '#3b2d1f', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171', thrown: '#f8fafc' },
+  light: { grass: '#c9e3bf', mown: '#d6ebcd', foul: '#e9f3e4', dirt: '#e6cfa9', skin: '#dcc094', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c', thrown: '#1f2937' },
+  dark: { grass: '#1a3d28', mown: '#1f4830', foul: '#11241a', dirt: '#523a25', skin: '#614630', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171', thrown: '#f8fafc' },
 }
 
 /** How far a frame's motion has got, 0 to 1. Drawn on animation frames, which a hidden tab never gets,
@@ -145,6 +154,9 @@ export function BallReading({ frame }: { frame: ReplayFrame | null }) {
   ))}</>
 }
 
+/** The ground outside the lines, for a box the field does not fill. */
+export const foulGround = (dark: boolean) => (dark ? INK.dark : INK.light).foul
+
 export function ReplayField({ frame, prev, settled, speed, players, batting, fielding, corner }: {
   /** Null while the game loads: the field with nobody on it. */
   frame: ReplayFrame | null
@@ -204,14 +216,18 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   const reading = settled || !far ? readingOf(zone || far ? frame : null, units) : []
 
   return (
-    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: corner ? 'visible' : 'hidden' }}>
       <Box component="svg" viewBox={`${-X} ${-TOP} ${VW} ${VH}`} aria-hidden
-        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}>
+        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', overflow: 'inherit' }}>
+        {/* Drawn past its frame: a phone's box is rarely the field's own shape, and clips it instead. */}
+        <rect x={-3 * X} y={-2 * TOP} width={3 * VW} height={3 * VH} fill={ink.foul} />
         <path d={sector(-45, 45, 0, 640)} fill={ink.grass} />
-        <path d={sector(-45, 45, 0, 151)} fill={ink.dirt} />
+        <path d={MOWN} fill={ink.mown} />
+        <path d={INFIELD} fill={ink.dirt} />
         <path d={`M0 -8 L${bagAt(1).x - 8} ${-bagAt(1).y} L0 ${8 - bagAt(2).y} L${bagAt(3).x + 8} ${-bagAt(3).y} Z`} fill={ink.grass} />
-        <circle cx={0} cy={-60.5} r={9} fill={ink.dirt} />
-        <circle cx={0} cy={0} r={13} fill={ink.dirt} />
+        <circle cx={0} cy={-60.5} r={9} fill={ink.skin} />
+        <rect x={-1.5} y={-61.25} width={3} height={1.5} fill={ink.line} />
+        <circle cx={0} cy={0} r={14} fill={ink.skin} />
         {[200, 300].map(ft => (
           <path key={ft} d={`M${at(ft, -45)} A${ft} ${ft} 0 0 1 ${at(ft, 45)}`} fill="none" stroke={ink.arc} strokeWidth={1} strokeDasharray="5 5" />
         ))}
@@ -227,12 +243,12 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
             stroke={ink.thrown} strokeWidth={1.5} strokeDasharray="4 4" />
         )}
         {fielders.map(({ pos, at: p }) => (
-          <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={4.5} fill={wpblAccent(fielding, dark)} stroke={ink.line} strokeWidth={1} />
+          <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={5.5} fill={wpblAccent(fielding, dark)} stroke={dark ? '#0b1610' : '#ffffff'} strokeWidth={1.5} />
         ))}
         {frame?.pitch && pitchT < 1 && <circle cx={0} cy={-60.5 * (1 - pitchT)} r={3.5} fill={ink.ball} />}
         {path && now && pitchT >= 1 && (
           <g data-ball-path={path.tracked ? 'landed' : 'fielded'}>
-            <line x1={0} y1={0} x2={(bounced ?? now).x} y2={-(bounced ?? now).y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="1 5" strokeLinecap="round" />
+            <line x1={0} y1={0} x2={(bounced ?? now).x} y2={-(bounced ?? now).y} stroke={ink.ball} strokeWidth={2.75} strokeDasharray="0.1 6" strokeLinecap="round" />
             {bounced && (
               <>
                 <line x1={bounced.x} y1={-bounced.y} x2={now.x} y2={-now.y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="7 5" />

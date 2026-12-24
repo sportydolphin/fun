@@ -225,7 +225,7 @@ describe('on a phone', () => {
 
   it('draws the odds no further than the moment on screen', async () => {
     await open('')
-    const points = () => (document.querySelector('[data-odds] path')?.getAttribute('d') ?? '').split('L').length
+    const points = () => (document.querySelector('[data-odds] [data-line]')?.getAttribute('d') ?? '').split('L').length
     expect(points()).toBeLessThan(3)
     key('End')
     expect(points()).toBeGreaterThan(200)

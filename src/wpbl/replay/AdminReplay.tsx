@@ -279,6 +279,7 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
         player={player} frames={frames} stops={stops} frame={frame} shown={shown} shownAt={shownAt} over={over} away={away} home={home}
         batting={batting} fielding={fielding} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null} pitches={pitches}
         battingLine={before ? before.batting : frame?.batting ?? null} pitchingLine={before ? before.pitching : frame?.pitching ?? null}
+        scored={shown && shownAt > 0 ? shown.away + shown.home - frames[shownAt - 1].away - frames[shownAt - 1].home : 0}
         landed={replay && shown && settled ? notesAt(replay, shownAt, true).filter(n => n.from === shownAt).map(n => n.note) : []}
         video={broadcast ? video : null} onVideo={onVideo} picture={picture}
         field={corner => <ReplayField {...drawn} corner={corner} />}
@@ -319,7 +320,7 @@ function Event({ frame, live, compact }: {
   const detail = [w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
     <Box aria-live={live ? 'polite' : 'off'} sx={compact ? { px: 1.25, py: 0.6 } : { px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
-      <Typography sx={{ fontSize: compact ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
+      <Typography sx={{ fontSize: compact === 'brief' ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
       {detail && compact !== 'brief' && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
       {frame?.scorer && compact !== 'brief' && (
         <Box component="figure" sx={{ m: 0, mt: 0.5, fontSize: TYPE_SCALE.meta, lineHeight: 1.4 }}>
