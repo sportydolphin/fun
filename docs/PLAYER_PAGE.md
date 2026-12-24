@@ -162,6 +162,16 @@ Built against the local, gitignored data; published on WBSC's yes.
 - [ ] Indexing decided by a measured threshold, per the roadmap's thin-page risk.
 - [ ] Before Mar 15: everything above settled, so the 2027 WPBL season opens on a stable page.
 
+## Desktop pairs (Dec 24, 2026)
+
+Each role on a desktop is bands: the season line; the percentiles beside the chart of what they rank
+(Hit locations for a hitter, Pitch types and Movement for a pitcher); the game log; then the narrow
+tables beside a chart of their height (Vs pitchers, RBI and Quality of contact beside Strike zone; Vs
+batters beside K% vs BB%). Splits, By pitch type and the game log need the full width and keep it.
+Pairs are chosen by measured height, within about 100px, and stack in reading order below two
+columns. The right half of the first pair is drawn empty while its reads are out, or the game log
+under it moves. The phone keeps one column in its own order.
+
 ## Not doing
 
 - **A combined career line across competitions**: different levels; see the principles.

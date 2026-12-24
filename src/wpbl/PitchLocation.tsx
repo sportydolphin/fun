@@ -92,7 +92,9 @@ const PARTS_SX = {
   columnGap: 4, rowGap: 2, alignItems: 'start',
 } as const
 
-export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerHref }: {
+export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerHref, part = 'all' }: {
+  /** 'arsenal' is the pitch types and movement alone, 'locations' everything else. */
+  part?: 'all' | 'arsenal' | 'locations'
   rows: (WpblPitchLoc & { estimated?: boolean })[]; gamesPitched?: number; throws?: string | null
   /** This pitcher in /wpbl/pitches, where the same pitches filter by count, result and hand. Absent
    *  until the roster is in, since the address needs the canonical slug. */
@@ -173,6 +175,147 @@ export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerH
     return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
   }
 
+  const movePart = moves.length >= PANEL_MIN && (
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Movement</Typography>
+              <InfoDot label="About movement" text={[
+                'Inches of break, sideways and up or down, with the drop from gravity taken out. Up is a pitch that falls less than gravity alone would make it.',
+                "Gravity's drop is estimated from each pitch's speed, so the figures are approximate.",
+              ]} />
+            </Box>
+            <Box sx={{ maxWidth: chromePx(260), mx: 'auto' }}>
+              <Movement points={moves} label={`${moves.length} pitches by movement`}
+                xLabel={hand ? ['Glove side', 'Arm side'] : ['Toward 1B', 'Toward 3B']} />
+            </Box>
+            {moveOutside > 0 && (
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>
+                {moveOutside} outside the frame
+              </Typography>
+            )}
+          </Box>
+        )
+  const resultsPart = results && (
+          <Box>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Results by pitch type</Typography>
+              <InfoDot label="About the results" text={[
+                'Whiff%: swings missed per swing. AVG and SLG: batting average and slugging against, on at-bats that ended on the pitch. K: strikeouts on the pitch.',
+                "The call on each pitch is the official scorer's.",
+              ]} />
+            </Box>
+            <Box component="table" sx={tableSx}>
+              <Box component="thead">
+                <Box component="tr">
+                  <Box component="th" sx={nameHeadSx}>Pitch</Box>
+                  <StatHead w={44}>Whiff%</StatHead>
+                  <StatHead w={30}>AB</StatHead>
+                  <StatHead w={40}>AVG</StatHead>
+                  <StatHead w={40}>SLG</StatHead>
+                  <StatHead w={28}>K</StatHead>
+                </Box>
+              </Box>
+              <Box component="tbody">
+                {results.map(r => (
+                  <Box component="tr" key={r.type} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+                    <Box component="td" sx={nameCellSx}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(r.type), flexShrink: 0 }} />
+                        <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{labelOf(r.type)}</Typography>
+                      </Box>
+                    </Box>
+                    <StatCell bold>{r.swings > 0 ? Math.round(100 * r.whiffs / r.swings) : '—'}</StatCell>
+                    <StatCell>{r.ab}</StatCell>
+                    <StatCell>{rate3(r.h, r.ab)}</StatCell>
+                    <StatCell>{rate3(r.tb, r.ab)}</StatCell>
+                    <StatCell>{r.so}</StatCell>
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          </Box>
+        )
+  const panelsPart = panels.length > 1 && (
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 1.5, mt: 2 }}>
+            {panels.map(([t, ps]) => {
+              const av = avgVelo(ps)
+              return (
+                <Box key={t}>
+                  {/* Name on its own line, figures under it: side by side, the name was cut to
+                      "Fa…" and "Cur…" on a phone. */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(t), flexShrink: 0 }} />
+                    <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800 }}>{labelOf(t)}</Typography>
+                  </Box>
+                  <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mb: 0.4 }}>
+                    {ps.length}{av != null ? ` · ${fmtSpeed(av, units)} ${speedUnit(units)}` : ''}
+                  </Typography>
+                  <Zone points={ptsOf(t, ps)} r={0.12} label={`${labelOf(t)}: ${ps.length} pitch locations`} />
+                </Box>
+              )
+            })}
+          </Box>
+        )
+  const typesInfo = (
+    <InfoDot label="About the columns" text={[
+            'Avg: average velocity. Spin: average spin rate, in revolutions per minute.',
+            "Break: average sideways movement, in inches, toward the pitcher's arm side or glove side.",
+          ]} />
+  )
+  const typesTable = (
+        <Box component="table" sx={tableSx}>
+          <Box component="thead">
+            <Box component="tr">
+              <Box component="th" sx={nameHeadSx}>Pitch</Box>
+              <StatHead w={30}>P</StatHead>
+              <StatHead w={36}>%</StatHead>
+              <StatHead w={40}>Avg</StatHead>
+              <StatHead w={44}>Spin</StatHead>
+              <StatHead w={60}>Break</StatHead>
+            </Box>
+          </Box>
+          <Box component="tbody">
+            {byType.map(([t, ps]) => {
+              const v = mean(ps.map(p => p.release_speed)), s = mean(ps.map(p => p.spin))
+              return (
+                <Box component="tr" key={t} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Box component="td" sx={nameCellSx}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(t), flexShrink: 0 }} />
+                      <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{labelOf(t)}</Typography>
+                    </Box>
+                  </Box>
+                  <StatCell>{ps.length}</StatCell>
+                  <StatCell>{100 * ps.length / thrown < 0.5 ? '<1' : Math.round(100 * ps.length / thrown)}</StatCell>
+                  <StatCell bold>{v != null ? fmtSpeed(v, units) : '—'}</StatCell>
+                  <StatCell>{s != null ? Math.round(s) : '—'}</StatCell>
+                  <StatCell>{breakText(mean(ps.map(p => p.hbreak)), throws)}</StatCell>
+                </Box>
+              )
+            })}
+          </Box>
+        </Box>
+  )
+  const typesPart = (
+    <Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+          <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Pitch types</Typography>
+          {typesInfo}
+        </Box>
+      {typesTable}
+    </Box>
+  )
+
+  // The desktop player page sets what the pitcher throws beside the percentiles that rank it, and
+  // leaves the plots of where it went to the 'locations' half further down (PlayerDetail.tsx).
+  if (part === 'arsenal') return (
+    <Box>
+      <SectionHead title="Pitch types" caption={typesInfo} />
+      {typesTable}
+      {movePart && <Box sx={{ mt: 2 }}>{movePart}</Box>}
+    </Box>
+  )
+
   return (
     // UNFRAMED AND OPEN, as every other block on the card (Dec 14, 2026). It was the one bordered,
     // collapsible box on the page, closed unless every game was tracked, so a pitcher's main
@@ -220,135 +363,17 @@ export function PitchLocationCard({ rows, gamesPitched, throws, plays, explorerH
 
         </Box>
 
-        {moves.length >= PANEL_MIN && (
-          <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Movement</Typography>
-              <InfoDot label="About movement" text={[
-                'Inches of break, sideways and up or down, with the drop from gravity taken out. Up is a pitch that falls less than gravity alone would make it.',
-                "Gravity's drop is estimated from each pitch's speed, so the figures are approximate.",
-              ]} />
-            </Box>
-            <Box sx={{ maxWidth: chromePx(260), mx: 'auto' }}>
-              <Movement points={moves} label={`${moves.length} pitches by movement`}
-                xLabel={hand ? ['Glove side', 'Arm side'] : ['Toward 1B', 'Toward 3B']} />
-            </Box>
-            {moveOutside > 0 && (
-              <Typography sx={{ fontSize: TYPE_SCALE.micro, color: 'text.secondary', textAlign: 'center', mt: 0.5 }}>
-                {moveOutside} outside the frame
-              </Typography>
-            )}
+        {part === 'all' ? movePart : <Box>{resultsPart}{panelsPart}</Box>}
+        </Box>
+
+        {part === 'all' && (
+          <Box sx={{ ...PARTS_SX, mt: 2 }}>
+            {typesPart}
+            {resultsPart}
           </Box>
         )}
-        </Box>
 
-        <Box sx={{ ...PARTS_SX, mt: 2 }}>
-        <Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Pitch types</Typography>
-          <InfoDot label="About the columns" text={[
-            'Avg: average velocity. Spin: average spin rate, in revolutions per minute.',
-            "Break: average sideways movement, in inches, toward the pitcher's arm side or glove side.",
-          ]} />
-        </Box>
-        <Box component="table" sx={tableSx}>
-          <Box component="thead">
-            <Box component="tr">
-              <Box component="th" sx={nameHeadSx}>Pitch</Box>
-              <StatHead w={30}>P</StatHead>
-              <StatHead w={36}>%</StatHead>
-              <StatHead w={40}>Avg</StatHead>
-              <StatHead w={44}>Spin</StatHead>
-              <StatHead w={60}>Break</StatHead>
-            </Box>
-          </Box>
-          <Box component="tbody">
-            {byType.map(([t, ps]) => {
-              const v = mean(ps.map(p => p.release_speed)), s = mean(ps.map(p => p.spin))
-              return (
-                <Box component="tr" key={t} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-                  <Box component="td" sx={nameCellSx}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(t), flexShrink: 0 }} />
-                      <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{labelOf(t)}</Typography>
-                    </Box>
-                  </Box>
-                  <StatCell>{ps.length}</StatCell>
-                  <StatCell>{100 * ps.length / thrown < 0.5 ? '<1' : Math.round(100 * ps.length / thrown)}</StatCell>
-                  <StatCell bold>{v != null ? fmtSpeed(v, units) : '—'}</StatCell>
-                  <StatCell>{s != null ? Math.round(s) : '—'}</StatCell>
-                  <StatCell>{breakText(mean(ps.map(p => p.hbreak)), throws)}</StatCell>
-                </Box>
-              )
-            })}
-          </Box>
-        </Box>
-
-        </Box>
-
-        {results && (
-          <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
-              <Typography sx={{ fontSize: TYPE_SCALE.micro, fontWeight: 800, textTransform: 'uppercase', letterSpacing: typePx(1), color: 'text.secondary' }}>Results by pitch type</Typography>
-              <InfoDot label="About the results" text={[
-                'Whiff%: swings missed per swing. AVG and SLG: batting average and slugging against, on at-bats that ended on the pitch. K: strikeouts on the pitch.',
-                "The call on each pitch is the official scorer's.",
-              ]} />
-            </Box>
-            <Box component="table" sx={tableSx}>
-              <Box component="thead">
-                <Box component="tr">
-                  <Box component="th" sx={nameHeadSx}>Pitch</Box>
-                  <StatHead w={44}>Whiff%</StatHead>
-                  <StatHead w={30}>AB</StatHead>
-                  <StatHead w={40}>AVG</StatHead>
-                  <StatHead w={40}>SLG</StatHead>
-                  <StatHead w={28}>K</StatHead>
-                </Box>
-              </Box>
-              <Box component="tbody">
-                {results.map(r => (
-                  <Box component="tr" key={r.type} sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-                    <Box component="td" sx={nameCellSx}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(r.type), flexShrink: 0 }} />
-                        <Typography component="span" sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600 }}>{labelOf(r.type)}</Typography>
-                      </Box>
-                    </Box>
-                    <StatCell bold>{r.swings > 0 ? Math.round(100 * r.whiffs / r.swings) : '—'}</StatCell>
-                    <StatCell>{r.ab}</StatCell>
-                    <StatCell>{rate3(r.h, r.ab)}</StatCell>
-                    <StatCell>{rate3(r.tb, r.ab)}</StatCell>
-                    <StatCell>{r.so}</StatCell>
-                  </Box>
-                ))}
-              </Box>
-            </Box>
-          </Box>
-        )}
-        </Box>
-
-        {panels.length > 1 && (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 1.5, mt: 2 }}>
-            {panels.map(([t, ps]) => {
-              const av = avgVelo(ps)
-              return (
-                <Box key={t}>
-                  {/* Name on its own line, figures under it: side by side, the name was cut to
-                      "Fa…" and "Cur…" on a phone. */}
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: colorOf(t), flexShrink: 0 }} />
-                    <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800 }}>{labelOf(t)}</Typography>
-                  </Box>
-                  <Typography sx={{ fontSize: TYPE_SCALE.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', mb: 0.4 }}>
-                    {ps.length}{av != null ? ` · ${fmtSpeed(av, units)} ${speedUnit(units)}` : ''}
-                  </Typography>
-                  <Zone points={ptsOf(t, ps)} r={0.12} label={`${labelOf(t)}: ${ps.length} pitch locations`} />
-                </Box>
-              )
-            })}
-          </Box>
-        )}
+        {part === 'all' && panelsPart}
         {explorerHref && (
           <Box {...linkTo(explorerHref)} sx={{
             display: 'inline-block', mt: 1.5, fontSize: TYPE_SCALE.meta, fontWeight: 700, color: 'text.primary',
