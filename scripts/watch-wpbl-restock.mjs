@@ -74,7 +74,7 @@
  *                                set a user ("<@123>") or role ("<@&456>") to narrow it.
  *   WPBL_BLUESKY_SHOP            optional. "off" stops queueing items for Bluesky.
  *
- * BLUESKY GETS A QUEUE, NOT A POST. New products and big restocks (isBigRestock) go into
+ * BLUESKY GETS A QUEUE, NOT A POST. New products and restocks go into
  * wpbl_bluesky_shop_items, and scripts/post-wpbl-bluesky-shop.ts posts each drop as one thread
  * once the queue has been quiet for a while. Bluesky has no edit, and drops land over several
  * runs, so posting here would split one drop into several permanent posts.
@@ -135,7 +135,7 @@ const AUCTION_ENABLED = (process.env.WPBL_AUCTION_WATCH ?? 'on').trim().toLowerC
 // 59m50s silently becomes a two-hour gate.
 const AUCTION_MIN_INTERVAL_MIN = Number(process.env.WPBL_AUCTION_INTERVAL_MIN ?? 55)
 
-// Whether drops and big restocks are queued for Bluesky (scripts/post-wpbl-bluesky-shop.ts).
+// Whether drops and restocks are queued for Bluesky (scripts/post-wpbl-bluesky-shop.ts).
 // A repository variable, so switching the public half off takes one setting. Off queues nothing,
 // rather than queueing and not posting, so switching it back on later does not post a backlog.
 const BLUESKY_ENABLED = (process.env.WPBL_BLUESKY_SHOP ?? 'on').trim().toLowerCase() !== 'off'
@@ -312,42 +312,23 @@ export function diffCatalog(live, snapshot, { seeding = false } = {}) {
 
 // ─── The Bluesky queue ──────────────────────────────────────────────────────
 
-/** Sizes back at once that make a restock worth a public post, whatever else was in stock. */
-const BIG_RESTOCK_SIZES = 3
+/** How long one size of one item stays posted before its return is news again. */
+const REPEAT_HOURS = 24
 
 /**
- * Whether a restock is big enough for Bluesky: the item was sold out, or BIG_RESTOCK_SIZES sizes
- * came back at once, or two or more did and they are at least half of the item's sizes.
+ * What this run hands to the Bluesky poster: new products that can be bought, and every restock,
+ * with the sizes that came back marked `back`.
  *
- * SOLD OUT ALONE WAS TOO STRICT. On Dec 21, 2026 two San Francisco items came back in M to 3XL and
- * stayed off Bluesky because S had never sold out, two days after two shirts back in S to 2XL were
- * posted. To a reader those are the same news. One size is never enough on its own, which is why
- * the half rule starts at two: one of two sizes is half.
+ * EVERY RESTOCK, ONE SIZE INCLUDED. Until Dec 24, 2026 only big ones were queued, because the posts
+ * shared an account with the game recaps. On Dec 23 that kept seven of nine restocks off Bluesky,
+ * six of them jerseys back in one or two of ten sizes, and two of those were gone a day later. The
+ * shop has its own account now, and restocks come about once every two days.
+ *
+ * A new product with nothing in stock is still not queued: it is not news to anyone who cannot buy
+ * it. Pure and tested beside diffCatalog; withoutRepeats drops what was posted already.
  */
-function isBigRestock({ product, variants }, wasInStock) {
-  if (!wasInStock) return true
-  const back = variants.length
-  return back >= BIG_RESTOCK_SIZES || (back >= 2 && back * 2 >= product.variants.length)
-}
-
-/**
- * What this run hands to the Bluesky poster: new products that can be bought, and restocks that
- * pass isBigRestock.
- *
- * NARROWER THAN DISCORD ON PURPOSE. The shop feed reports every size that comes back, which suits
- * a channel people opted into. On a public timeline "one cap, size M" is noise. A new product with
- * nothing in stock is not news to anyone who cannot buy it either.
- *
- * Pure and tested beside diffCatalog. `snapshot` is the state BEFORE this run, which is the only
- * place "it was sold out" can be read from.
- */
-export function blueskyQueue({ newProducts, restocked }, snapshot) {
-  const knownAvailable = new Map()
-  for (const v of snapshot.variants ?? []) {
-    const id = Number(v.product_id)
-    knownAvailable.set(id, (knownAvailable.get(id) ?? false) || v.available === true)
-  }
-  const row = (kind, p) => ({
+export function blueskyQueue({ newProducts, restocked }) {
+  const row = (kind, p, back = new Set()) => ({
     kind,
     product_id: p.product_id,
     handle: p.handle,
@@ -356,16 +337,40 @@ export function blueskyQueue({ newProducts, restocked }, snapshot) {
     image_url: p.image?.url ?? null,
     image_width: p.image?.width ?? null,
     image_height: p.image?.height ?? null,
-    variants: p.variants.map(v => ({ id: v.variant_id, title: v.title })),
+    variants: p.variants.map(v => ({
+      id: v.variant_id, title: v.title, ...(back.has(v.variant_id) ? { back: true } : {}),
+    })),
   })
   const newIds = new Set(newProducts.map(p => p.product_id))
   return [
     ...newProducts.filter(p => p.variants.some(v => v.available)).map(p => row('new', p)),
     ...restocked
-      .filter(r => !newIds.has(r.product.product_id)
-        && isBigRestock(r, knownAvailable.get(r.product.product_id) === true))
-      .map(({ product }) => row('restock', product)),
+      .filter(r => !newIds.has(r.product.product_id))
+      .map(r => row('restock', r.product, new Set(r.variants.map(v => v.variant_id)))),
   ]
+}
+
+/**
+ * This run's rows, less what the queue already covers. `recent` is every row still waiting, plus
+ * those posted in the last REPEAT_HOURS.
+ *
+ * - A size posted in that time is not posted again: one returned jersey selling and reappearing
+ *   would otherwise be a post each time. Another size of the same item still is.
+ * - A product whose "new" row is waiting is not also "back": its thread reads stock when it posts,
+ *   so sizes added while a drop is still landing are in it.
+ *
+ * Pure and tested.
+ */
+export function withoutRepeats(rows, recent) {
+  const newWaiting = new Set(recent.filter(r => r.kind === 'new' && r.thread_id == null).map(r => Number(r.product_id)))
+  const sizes = new Set(recent.filter(r => r.kind === 'restock')
+    .flatMap(r => (r.variants ?? []).filter(v => v.back).map(v => Number(v.id))))
+  return rows.flatMap(r => {
+    if (newWaiting.has(Number(r.product_id))) return []
+    if (r.kind === 'new') return [r]
+    const variants = r.variants.map(({ back, ...v }) => (back && !sizes.has(Number(v.id)) ? { ...v, back } : v))
+    return variants.some(v => v.back) ? [{ ...r, variants }] : []
+  })
 }
 
 /**
@@ -379,13 +384,13 @@ async function queueForBluesky(rows) {
   if (!BLUESKY_ENABLED || !supabase) return null
   try {
     if (rows.length) {
-      // An item already waiting is not queued twice: a product that restocked, sold out and
-      // restocked again inside the quiet window is still one item.
-      const { data: waiting, error: readErr } = await supabase.from('wpbl_bluesky_shop_items')
-        .select('kind,product_id').is('thread_id', null).is('skipped_reason', null)
+      // A row closed as sold out was never posted, so it does not count against the next return.
+      const since = new Date(Date.now() - REPEAT_HOURS * 3_600_000).toISOString()
+      const { data: recent, error: readErr } = await supabase.from('wpbl_bluesky_shop_items')
+        .select('kind,product_id,variants,thread_id').is('skipped_reason', null)
+        .or(`thread_id.is.null,posted_at.gte.${since}`)
       if (readErr) throw new Error(readErr.message)
-      const have = new Set((waiting ?? []).map(r => `${r.kind}:${r.product_id}`))
-      const fresh = rows.filter(r => !have.has(`${r.kind}:${r.product_id}`))
+      const fresh = withoutRepeats(rows, recent ?? [])
       if (fresh.length) {
         const { error } = await supabase.from('wpbl_bluesky_shop_items').insert(fresh)
         if (error) throw new Error(error.message)
@@ -1056,7 +1061,7 @@ async function runShopWatch(snapshot) {
     if (!DRY_RUN) console.log('Posted the shop feed.')
   }
 
-  const bluesky = BLUESKY_ENABLED ? blueskyQueue({ newProducts, restocked }, snapshot) : []
+  const bluesky = BLUESKY_ENABLED ? blueskyQueue({ newProducts, restocked }) : []
 
   // A dry run writes NOTHING. Recording what it saw would move the snapshot past the change,
   // and the real run ten minutes later would see nothing new and stay silent. The alert would

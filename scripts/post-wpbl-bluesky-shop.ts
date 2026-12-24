@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 /**
- * post-wpbl-bluesky-shop.ts: posts WPBL shop drops and big restocks to Bluesky, one thread
+ * post-wpbl-bluesky-shop.ts: posts WPBL shop drops and restocks to Bluesky, one thread
  * per drop: a root post naming the items with up to four photos and the shop's link, then one
  * reply per item with its own link card.
  *
  * THE WATCHER DECIDES WHAT; THIS DECIDES WHEN. scripts/watch-wpbl-restock.mjs queues each new
- * product and each big restock (its isBigRestock) in wpbl_bluesky_shop_items. This posts a
- * kind's queue once nothing has joined it for QUIET_MIN. Drops land over several runs (the
- * Nov 23, 2026 jerseys came in two batches four hours apart, the Sep 14 caps in three runs half an
- * hour apart), and Bluesky has no edit, so posting per run would make one drop several posts.
+ * product and each restock in wpbl_bluesky_shop_items. New products wait until nothing has joined
+ * them for QUIET_MIN: drops land over several runs (the Nov 23, 2026 jerseys came in two batches
+ * four hours apart, the Sep 14 caps in three runs half an hour apart), and Bluesky has no edit, so
+ * posting per run would make one drop several posts. Restocks go out at once.
+ *
+ * A batch too big for one root to name in full goes out as several numbered threads
+ * (splitShopItems), so no item is left out of a first post.
  *
  * IT RE-CHECKS STOCK BEFORE IT POSTS. An item can sell out again inside the quiet window, and a
  * permanent "back in the shop" over a sold-out cap is worse than no post. Availability comes from
  * wpbl_shop_variants, which the watcher rewrites every run; an item with nothing left is closed
- * unposted, and so is one queued more than STALE_HOURS ago (a poster that was down for a day).
+ * unposted, so is a restock whose returned sizes are gone again, and so is one queued more than STALE_HOURS ago (a poster that was down for a day).
  *
  * A CRASH MID-THREAD RESUMES, IT DOES NOT REPOST. The root's uri is stored the moment it is
  * published and each reply's as it goes, so the next run finishes the replies a thread still owes
@@ -36,7 +39,8 @@ import { blueskySession, createPost, uploadBlob } from './lib/bluesky.mjs'
 // @ts-expect-error: no types installed for `ws`; it is only handed to supabase-js below.
 import ws from 'ws'
 import {
-  buildShopThread, type ShopImage, type ShopItem, type ShopKind, type ShopVariant,
+  buildShopThread, splitShopItems,
+  type ShopImage, type ShopItem, type ShopKind, type ShopPart, type ShopVariant,
 } from '../src/wpbl/derive/blueskyShop'
 
 // ─── Config ─────────────────────────────────────────────────────────────────
@@ -50,10 +54,12 @@ const args = new Set(process.argv.slice(2))
 const DRY_RUN = args.has('--dry-run')
 const NOW = args.has('--now')
 
-// Two of the watcher's ten-minute runs with nothing new. The jerseys of Sep 7, 2026 went up over
-// eight minutes; the caps of Sep 14 over forty, which this splits into two posts, and that is the
-// trade: a longer window holds every drop back by as long.
-const QUIET_MIN = 20
+// For a drop, two of the watcher's ten-minute runs with nothing new. The jerseys of Sep 7, 2026 went
+// up over eight minutes; the caps of Sep 14 over forty, which this splits into two posts, and that is
+// the trade: a longer window holds every drop back by as long.
+// A restock does not wait: no two batches in the 45 days to Dec 24, 2026 were within 20 minutes of
+// each other, and a single size back can be gone within the day.
+const QUIET_MIN: Record<ShopKind, number> = { new: 20, restock: 0 }
 // Older than this is not news. A queue that sat through a day of Bluesky refusing the session
 // would otherwise come out as a "new in the shop" for things that have been there since.
 const STALE_HOURS = 12
@@ -89,7 +95,7 @@ interface QueueRow {
   image_url: string | null
   image_width: number | null
   image_height: number | null
-  variants: { id: number; title: string | null }[]
+  variants: { id: number; title: string | null; back?: boolean }[]
   detected_at: string
   thread_id: number | null
   reply_uri: string | null
@@ -127,7 +133,10 @@ async function withStock(rows: QueueRow[]): Promise<ShopItem[]> {
     image: r.image_url ? { url: r.image_url, width: r.image_width, height: r.image_height } : null,
     variants: (r.variants ?? []).map((v): ShopVariant => {
       const now = byId.get(Number(v.id))
-      return { id: Number(v.id), title: v.title, available: now?.available === true, priceCents: now?.price_cents ?? null }
+      return {
+        id: Number(v.id), title: v.title, available: now?.available === true,
+        priceCents: now?.price_cents ?? null, back: v.back === true,
+      }
     }),
   }))
 }
@@ -179,14 +188,12 @@ async function postReplies(thread: ThreadRow, items: ShopItem[], posted: Set<num
   let parent: Ref = { uri: thread.last_uri, cid: thread.last_cid }
   const root: Ref = { uri: thread.root_uri, cid: thread.root_cid }
   for (const reply of replies) {
-    if (reply.itemId != null && posted.has(reply.itemId)) continue
-    const thumb = reply.card ? await imageBlob(reply.card.image) : null
+    if (posted.has(reply.itemId)) continue
+    const thumb = await imageBlob(reply.card.image)
     const record: Record<string, unknown> = {
       ...base(reply.text, reply.facets),
       reply: { root, parent },
-    }
-    if (reply.card) {
-      record.embed = {
+      embed: {
         $type: 'app.bsky.embed.external',
         external: {
           uri: reply.card.uri,
@@ -194,24 +201,22 @@ async function postReplies(thread: ThreadRow, items: ShopItem[], posted: Set<num
           description: reply.card.description,
           ...(thumb ? { thumb } : {}),
         },
-      }
+      },
     }
     const ref = await createPost(await login(), record)
     parent = ref
     // Recorded one reply at a time, so a crash costs at most the reply in flight.
     must(await supabase.from('wpbl_bluesky_shop_threads')
       .update({ last_uri: ref.uri, last_cid: ref.cid }).eq('id', thread.id), 'Saving the thread')
-    if (reply.itemId != null) {
-      must(await supabase.from('wpbl_bluesky_shop_items')
-        .update({ reply_uri: ref.uri }).eq('id', reply.itemId), 'Saving a reply')
-    }
+    must(await supabase.from('wpbl_bluesky_shop_items')
+      .update({ reply_uri: ref.uri }).eq('id', reply.itemId), 'Saving a reply')
   }
   must(await supabase.from('wpbl_bluesky_shop_threads')
     .update({ finished_at: new Date().toISOString() }).eq('id', thread.id), 'Closing the thread')
 }
 
-async function postThread(kind: ShopKind, items: ShopItem[]) {
-  const thread = buildShopThread(kind, items)
+async function postThread(kind: ShopKind, items: ShopItem[], part: ShopPart) {
+  const thread = buildShopThread(kind, items, part)
   const images = []
   for (const img of thread.root.images) {
     const blob = await imageBlob(img.image)
@@ -233,13 +238,13 @@ async function postThread(kind: ShopKind, items: ShopItem[]) {
   await postReplies(row, items, new Set())
 }
 
-function printThread(kind: ShopKind, items: ShopItem[]) {
-  const t = buildShopThread(kind, items)
+function printThread(kind: ShopKind, items: ShopItem[], part: ShopPart) {
+  const t = buildShopThread(kind, items, part)
   console.log(`\n─── ${kind} thread ───────────────────────────────────────`)
   console.log(t.root.text)
   console.log(`[photos: ${t.root.images.map(i => i.alt).join(' | ') || 'none'}]`)
   for (const r of t.replies) {
-    console.log(`  ↳ ${r.text.replace(/\n/g, '\n    ')}${r.card ? `\n    [card: ${r.card.uri}]` : ''}`)
+    console.log(`  ↳ ${r.text.replace(/\n/g, '\n    ')}\n    [card: ${r.card.uri}]`)
   }
 }
 
@@ -275,8 +280,8 @@ async function main() {
 
     const newest = Math.max(...rows.map(r => Date.parse(r.detected_at)))
     const quietFor = (now - newest) / 60_000
-    if (!NOW && quietFor < QUIET_MIN) {
-      console.log(`${kind}: ${rows.length} queued, waiting ${Math.ceil(QUIET_MIN - quietFor)}m more for the drop to finish.`)
+    if (!NOW && quietFor < QUIET_MIN[kind]) {
+      console.log(`${kind}: ${rows.length} queued, waiting ${Math.ceil(QUIET_MIN[kind] - quietFor)}m more for the drop to finish.`)
       continue
     }
 
@@ -284,7 +289,12 @@ async function main() {
     await close(stale.map(r => r.id), 'stale')
     const fresh = rows.filter(r => !stale.includes(r))
     const items = await withStock(fresh)
-    const soldOut = items.filter(i => !i.variants.some(v => v.available))
+    // A restock is news only while a size that came back is still there. Rows queued before the
+    // watcher marked those sizes (Dec 24, 2026) fall back to any size.
+    const soldOut = items.filter(i => {
+      const back = i.variants.filter(v => v.back)
+      return !(back.length ? back : i.variants).some(v => v.available)
+    })
     await close(soldOut.map(i => i.id), 'sold out')
     const due = items.filter(i => !soldOut.includes(i))
     if (stale.length || soldOut.length) {
@@ -292,8 +302,12 @@ async function main() {
     }
     if (!due.length) continue
 
-    if (DRY_RUN) printThread(kind, due)
-    else await postThread(kind, due)
+    const batches = splitShopItems(kind, due)
+    for (const [i, batch] of batches.entries()) {
+      const part = { n: i + 1, of: batches.length }
+      if (DRY_RUN) printThread(kind, batch, part)
+      else await postThread(kind, batch, part)
+    }
   }
 }
 

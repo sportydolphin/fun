@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   diffCatalog, shopFeedMessage, watchAlertMessage, newProductAlertMessage, normaliseCatalog, mentionParse,
   fetchCatalog, hoursSince,
-  diffLots, normaliseLots, fetchLots, auctionFeedMessage, splitForDiscord, blueskyQueue, itemLine, restockedSizes,
+  diffLots, normaliseLots, fetchLots, auctionFeedMessage, splitForDiscord, blueskyQueue, withoutRepeats, itemLine, restockedSizes,
 } from '../../scripts/watch-wpbl-restock.mjs'
 
 // The shop watcher runs every 10 minutes over 78 products and 271 variants, 241 of them sold
@@ -549,12 +549,11 @@ describe('splitForDiscord', () => {
   })
 })
 
-// The Bluesky queue is narrower than the Discord feed on purpose: a single size coming back is
-// noise on a public timeline, so only a product that was wholly sold out counts as back.
+// Every restock is queued, one size included, with the sizes that came back marked for the post.
 describe('blueskyQueue', () => {
   it('queues a new product that can be bought', () => {
     const live = [product(1, [variant(11, true)], { image: { url: 'https://cdn/x.jpg', width: 800, height: 1000 } })]
-    const rows = blueskyQueue(diffCatalog(live, snapshotOf([])), snapshotOf([]))
+    const rows = blueskyQueue(diffCatalog(live, snapshotOf([])))
     expect(rows).toEqual([expect.objectContaining({
       kind: 'new', product_id: 1, image_url: 'https://cdn/x.jpg', image_width: 800, image_height: 1000,
       variants: [{ id: 11, title: 'Default Title' }],
@@ -563,44 +562,44 @@ describe('blueskyQueue', () => {
 
   it('does not queue a new product with nothing in stock', () => {
     const live = [product(1, [variant(11, false)])]
-    expect(blueskyQueue(diffCatalog(live, snapshotOf([])), snapshotOf([]))).toEqual([])
+    expect(blueskyQueue(diffCatalog(live, snapshotOf([])))).toEqual([])
   })
 
-  it('queues a product back from fully sold out', () => {
-    const before = snapshotOf([product(1, [variant(11, false, 'S'), variant(12, false, 'M')])])
-    const live = [product(1, [variant(11, false, 'S'), variant(12, true, 'M')])]
-    expect(blueskyQueue(diffCatalog(live, before), before).map(r => r.kind)).toEqual(['restock'])
-  })
-
-  it('does not queue one size coming back on a product already on sale', () => {
+  it('queues one size coming back on a product already on sale, and marks only that size', () => {
+    // The Dec 23, 2026 alternate jerseys: M back while the youth sizes had never sold out.
     const before = snapshotOf([product(1, [variant(11, true, 'S'), variant(12, false, 'M')])])
     const live = [product(1, [variant(11, true, 'S'), variant(12, true, 'M')])]
-    const diff = diffCatalog(live, before)
-    expect(diff.restocked).toHaveLength(1)
-    expect(blueskyQueue(diff, before)).toEqual([])
-  })
-
-  // `before` and `after` are one character per size: + in stock, - sold out.
-  const queued = (before: string, after: string) => {
-    const at = (s: string) => [product(1, [...s].map((c, i) => variant(11 + i, c === '+', `size ${i}`)))]
-    const snap = snapshotOf(at(before))
-    return blueskyQueue(diffCatalog(at(after), snap), snap).map(r => r.kind)
-  }
-
-  it('queues three or more sizes coming back while another was still on sale', () => {
-    // The Dec 21, 2026 hoodie: S never sold out, M to 3XL came back, 4XL did not.
-    expect(queued('+------', '++++++-')).toEqual(['restock'])
-    expect(queued('+------------', '++++---------')).toEqual(['restock'])
-  })
-
-  it('queues two sizes only when they are at least half of the item', () => {
-    expect(queued('+---', '+++-')).toEqual(['restock'])
-    expect(queued('+----', '+++--')).toEqual([])
+    expect(blueskyQueue(diffCatalog(live, before))).toEqual([expect.objectContaining({
+      kind: 'restock', variants: [{ id: 11, title: 'S' }, { id: 12, title: 'M', back: true }],
+    })])
   })
 
   it('queues nothing on a seeding run', () => {
     const live = [product(1, [variant(11, true)])]
-    expect(blueskyQueue(diffCatalog(live, EMPTY, { seeding: true }), EMPTY)).toEqual([])
+    expect(blueskyQueue(diffCatalog(live, EMPTY, { seeding: true }))).toEqual([])
+  })
+})
+
+describe('withoutRepeats', () => {
+  const restock = (...back: string[]) => ({
+    kind: 'restock', product_id: 1,
+    variants: ['S', 'M', 'L'].map((t, i) => ({ id: i, title: t, ...(back.includes(t) ? { back: true } : {}) })),
+  })
+
+  it('drops a size already posted, and keeps the others that came back', () => {
+    const posted = [{ ...restock('M'), thread_id: 5 }]
+    expect(withoutRepeats([restock('M')], posted)).toEqual([])
+    expect(withoutRepeats([restock('M', 'L')], posted)).toEqual([restock('L')])
+  })
+
+  it('does not call a product back while its own "new" post is waiting', () => {
+    const drop = { kind: 'new', product_id: 1, variants: [] }
+    expect(withoutRepeats([restock('M')], [{ ...drop, thread_id: null }])).toEqual([])
+    expect(withoutRepeats([restock('M')], [{ ...drop, thread_id: 5 }])).toHaveLength(1)
+  })
+
+  it('leaves everything alone when the queue is empty', () => {
+    expect(withoutRepeats([restock('S', 'M')], [])).toEqual([restock('S', 'M')])
   })
 })
 

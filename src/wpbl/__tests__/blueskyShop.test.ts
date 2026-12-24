@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  buildShopThread, foldTitles, itemPrice, sizeSummary, shopRootText, MAX_REPLIES, SHOP_URL,
+  buildShopThread, foldTitles, itemPrice, sizeSummary, shopRootText, shopOrder, splitShopItems, MAX_THREAD_ITEMS, SHOP_URL,
   type ShopItem, type ShopVariant,
 } from '../derive/blueskyShop'
 import { graphemes, POST_LIMIT } from '../derive/blueskyRecap'
@@ -32,6 +32,22 @@ const BOBBLEHEADS = [
 
 const CAP_SIZES = ['6 5/8', '6 3/4', '6 7/8', '7', '7 1/8', '7 1/4', '7 3/8', '7 1/2', '7 5/8', '7 3/4', '7 7/8', '8', '8 1/8', '8 1/4']
 const cap = (missing: string[]) => CAP_SIZES.map((s, i) => v(i, s, !missing.includes(s)))
+
+// The Dec 23, 2026 restock, as Discord listed it. `+` was in stock already, `*` came back.
+const JERSEY_SIZES = ['YS', 'YM', 'YL', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL']
+const sized = (sizes: string[], marks: string, price = 12999) =>
+  sizes.map((s, i) => ({ ...v(i, s, marks[i] !== '-', price), back: marks[i] === '*' }))
+const DEC_23 = [
+  item('Los Angeles New Era 59FIFTY Black Fitted Cap', sized(CAP_SIZES, '+++*++++++++++', 4999)),
+  item('Los Angeles New Era 9FORTY Roundel Logo Stone Cap', [{ ...v(1, 'Default Title', true, 3599), back: true }]),
+  item('WPBL San Francisco Alternate Official Full-Button Jersey', sized(JERSEY_SIZES, '++++*-----')),
+  item('WPBL Los Angeles Alternate Official Full-Button Jersey', sized(JERSEY_SIZES, '+-+-*-----')),
+  item('WPBL San Francisco Away Official Full-Button Jersey', sized(JERSEY_SIZES, '-+--**----')),
+  item('WPBL New York Away Official Full-Button Jersey', sized(JERSEY_SIZES, '+++-*-----')),
+  item('WPBL Los Angeles Away Official Full-Button Jersey', sized(JERSEY_SIZES, '----*--+--')),
+  item('New York Denae Benites #2 Official On-Field Full-Button Jersey', sized(JERSEY_SIZES, '++--*---++', 16000)),
+  item('Los Angeles Premium Pullover Hoodie - Black', sized(['S', 'M', 'L'], '*--', 8999)),
+]
 
 describe('sizeSummary', () => {
   it('says nothing when every size is on sale, or there are no sizes', () => {
@@ -91,15 +107,33 @@ describe('shopRootText', () => {
     expect(text.endsWith('shop.womensprobaseballleague.com #wpbl')).toBe(true)
   })
 
-  it('lists, and counts the rest, when nothing folds', () => {
-    const items = ['San Francisco New Era 59FIFTY Purple and Orange Fitted Cap', 'Los Angeles New Era 59FIFTY Black Fitted Cap',
-      'Boston New Era 59FIFTY Cream and Dark Green Fitted Cap', 'Los Angeles Queens 2026 WPBL Champions T-Shirt',
-      'WPBL Giant W Logo Screen Print Tee - White', 'Our League Our Time T-Shirt', 'WPBL Trucker Cap - Black/Scarlet']
-      .map(t => item(t))
-    const { text } = shopRootText('restock', items)
+  it('names all nine of the Dec 23 restock and their sizes, jerseys first', () => {
+    const { text } = shopRootText('restock', shopOrder(DEC_23))
     expect(graphemes(text)).toBeLessThanOrEqual(POST_LIMIT)
-    expect(text).toMatch(/^Back in the WPBL shop ⚾\n• /)
-    expect(text).toMatch(/\n\+\d+ more\n/)
+    expect(text).toBe([
+      'Back in the WPBL shop ⚾',
+      'Jerseys: LA Alternate (M), SF Alternate (M), NY Denae Benites #2 (M), LA Away (M), NY Away (M), SF Away (M, L)',
+      'Caps: LA 9FORTY Roundel Logo Stone, LA 59FIFTY Black (7)',
+      'Hoodies: LA Black (S)',
+      'shop.womensprobaseballleague.com #wpbl',
+    ].join('\n'))
+  })
+
+  it('keeps whole titles, prices and sizes while they fit', () => {
+    expect(shopRootText('restock', [DEC_23[2]]).text).toContain(
+      '• WPBL San Francisco Alternate Official Full-Button Jersey, $129.99 (M)')
+  })
+
+  it('keeps whole titles for two items that would shorten to one name', () => {
+    const items = ['WPBL Boston Hoodie - Black', 'Boston Premium Pullover Hoodie - Black',
+      ...Array.from({ length: 4 }, (_, i) => `San Francisco New Era 9FORTY Primary Logo Style ${i} Cap`)].map(t => item(t))
+    const { text } = shopRootText('restock', items)
+    expect(text).toContain('Hoodies: WPBL Boston Hoodie - Black, Boston Premium Pullover Hoodie - Black')
+  })
+
+  it('refuses a batch it cannot name whole rather than leaving items out', () => {
+    const wordy = Array.from({ length: 10 }, (_, i) => item(`Something with quite a long name of its own ${i}`))
+    expect(() => shopRootText('new', wordy)).toThrow(/split/)
   })
 
   it('links the shop, or the item when there is only one, with byte offsets', () => {
@@ -112,6 +146,26 @@ describe('shopRootText', () => {
     expect(new TextDecoder().decode(bytes.slice(link.index.byteStart, link.index.byteEnd))).toBe('shop.womensprobaseballleague.com')
     const many = shopRootText('new', BOBBLEHEADS).facets[0] as { features: { uri: string }[] }
     expect(many.features[0].uri).toBe(SHOP_URL)
+  })
+})
+
+describe('splitShopItems', () => {
+  it('keeps one thread when the root can name everything', () => {
+    expect(splitShopItems('restock', DEC_23)).toHaveLength(1)
+    expect(splitShopItems('new', BOBBLEHEADS)).toHaveLength(1)
+  })
+
+  it('loses nothing on a big batch: every item is named in a first post', () => {
+    const many = Array.from({ length: 23 }, (_, i) => item(`Something with quite a long name of its own ${i}.`))
+    const batches = splitShopItems('new', many)
+    expect(batches.flat()).toHaveLength(23)
+    batches.forEach((b, i) => {
+      expect(b.length).toBeLessThanOrEqual(MAX_THREAD_ITEMS)
+      const { text } = shopRootText('new', b, { n: i + 1, of: batches.length })
+      expect(graphemes(text)).toBeLessThanOrEqual(POST_LIMIT)
+      expect(text).toContain(`(${i + 1} of ${batches.length})`)
+      for (const it of b) expect(text).toContain(it.title)
+    })
   })
 })
 
@@ -129,11 +183,15 @@ describe('buildShopThread', () => {
     expect(reply.card).toMatchObject({ uri: boston.url, title: boston.title, image: boston.image })
   })
 
-  it('collapses replies past the cap into one "+N more"', () => {
-    const many = Array.from({ length: 14 }, (_, i) => item(`Item ${String(i).padStart(2, '0')}`))
-    const { replies } = buildShopThread('new', many)
-    expect(replies).toHaveLength(MAX_REPLIES)
-    expect(replies[replies.length - 1]).toMatchObject({ itemId: null, card: null, text: `+${14 - (MAX_REPLIES - 1)} more in the shop\nshop.womensprobaseballleague.com` })
+  it('says which sizes came back, apart from what never sold out', () => {
+    const [reply] = buildShopThread('restock', [DEC_23[3]]).replies
+    expect(reply.text).toBe('WPBL Los Angeles Alternate Official Full-Button Jersey, $129.99\nBack: M\nAlso in stock: YS, YL')
+  })
+
+  it('gives every item a reply, and the photos to the jerseys first', () => {
+    const t = buildShopThread('restock', DEC_23)
+    expect(t.replies).toHaveLength(9)
+    expect(t.root.images.every(i => i.alt.endsWith('Jersey'))).toBe(true)
   })
 
   it('orders by title, so the photos and replies follow the list', () => {
