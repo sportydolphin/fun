@@ -264,6 +264,16 @@ export function gameWinProb(
   plays: WpblRunValuePlay[],
   game: GameForWinProb,
 ): GameWinProb {
+  return gameWinProbFrom((p, outs, margin) =>
+    winProbability(model, p.inning, p.half === 'bottom' ? 'bottom' : 'top', outs, baseCode(p), margin), plays, game)
+}
+
+/** The same walk with each play's chance given, so a stored game (`storedReplay.ts`) needs no model. */
+export function gameWinProbFrom(
+  chanceBefore: (play: WpblRunValuePlay, outs: number, margin: number) => number,
+  plays: WpblRunValuePlay[],
+  game: GameForWinProb,
+): GameWinProb {
   const homeTeamId = game.home_team_id
   const isFinal = game.status === 'final'
   const ordered = [...plays].sort((a, b) => a.sequence - b.sequence)
@@ -276,7 +286,7 @@ export function gameWinProb(
     if (outs == null || outs < 0 || outs > 2) continue
     const runs = runsOnPlay(p)
     const margin = home - away
-    const before = winProbability(model, p.inning, p.half === 'bottom' ? 'bottom' : 'top', outs, baseCode(p), margin)
+    const before = chanceBefore(p, outs, margin)
 
     if (p.team_id === homeTeamId) home += runs
     else away += runs
