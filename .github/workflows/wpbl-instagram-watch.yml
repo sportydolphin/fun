@@ -26,6 +26,10 @@ on:
         description: 'Post a sample to the webhook to prove it works, then stop'
         type: boolean
         default: false
+      dry_run:
+        description: 'Read Instagram and log what would be posted; writes nothing, posts nothing'
+        type: boolean
+        default: false
 
 concurrency:
   group: wpbl-instagram-watch
@@ -64,4 +68,4 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
-        run: node scripts/watch-wpbl-instagram.mjs ${{ inputs.test_post && '--test-post' || '' }}
+        run: node scripts/watch-wpbl-instagram.mjs ${{ inputs.dry_run && '--dry-run' || inputs.test_post && '--test-post' || '' }}

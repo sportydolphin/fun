@@ -49,7 +49,8 @@
  * EVERY POST GOES TO THE HIGHLIGHTS CHANNEL. Every new photo, carousel and reel from all five
  * accounts, merch aside, is posted once to DISCORD_HIGHLIGHTS_WEBHOOK_URL and stamped in
  * discord_posted_at, as the team's name, the whole caption, a link to the post on Instagram, and the
- * same post through kkinstagram (embedLink), which is what Discord previews.
+ * same post through kkinstagram (embedLink), which is what Discord previews. A slideshow is the
+ * exception: its slides are uploaded to the message, since a link preview shows only one of them.
  *
  * Usage:
  *   npm run instagram-watch                 # read, record, announce what is due
@@ -76,6 +77,7 @@ import { pathToFileURL } from 'node:url'
 import { runWithHeartbeat } from '../shared/heartbeat.js'
 import { buildWpblResign, buildWpblTrade } from '../shared/notifications.js'
 import { canPush, sendToSubs, pruneVia } from './lib/push.mjs'
+import { discordFetch } from './lib/discord.mjs'
 // The league's own 2026 rosters and the window, from the module the rosters page draws with.
 // Imported, not copied: a re-signing the watcher records and the page then ignores (a player
 // it thinks is on another team) would be a row on the site that shows nowhere. Node 24 strips
@@ -151,6 +153,8 @@ const TOKEN_WARN_DAYS = 7
 const TOKEN_WARN_EVERY_HOURS = 20
 
 const FETCH_TIMEOUT_MS = 20_000
+// Ten photos up to Discord in one request.
+const UPLOAD_TIMEOUT_MS = 60_000
 
 const supabase = SUPABASE_URL && SERVICE_KEY
   ? createClient(SUPABASE_URL, SERVICE_KEY, {
@@ -698,12 +702,14 @@ export function escapeCaption(text) {
  * The team's name, the whole caption, and two links: the post on Instagram, which readers click,
  * and the same post through EMBED_HOST, which Discord previews as the video or the photo. The
  * Instagram link is in angle brackets so it draws no preview of its own: Discord's Instagram
- * preview does not play, and two previews of one post read as two posts.
+ * preview does not play, and two previews of one post read as two posts. With `gallery` the slides
+ * are uploaded with the message, so the previewed link is left out for the same reason. Pure.
  */
-export function postMessage(row) {
+export function postMessage(row, { gallery = false } = {}) {
   const team = row.team_id ? TEAM_NAMES[row.team_id] ?? row.account : 'WPBL'
   const head = `📸 **${team}**`
-  const links = `[Instagram](<${row.permalink}>) · [Media](${embedLink(row.permalink)})`
+  const instagram = `[Instagram](<${row.permalink}>)`
+  const links = gallery ? instagram : `${instagram} · [Media](${embedLink(row.permalink)})`
   let caption = escapeCaption(String(row.caption ?? '').trim())
   const room = DISCORD_LIMIT - head.length - links.length - 4
   if (caption.length > room) caption = `${caption.slice(0, room - 1).replace(/\s+\S*$/, '')}…`
@@ -711,6 +717,29 @@ export function postMessage(row) {
     content: [head, caption, links].filter(Boolean).join('\n'),
     allowed_mentions: { parse: [] },
   }
+}
+
+// Discord's limits on one message: ten files, and 10 MB a file in a server without boosts. The
+// total is ours, kept under the size at which Discord refuses the whole request.
+const MAX_FILES = 10
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+const MAX_MESSAGE_BYTES = 24 * 1024 * 1024
+
+/** Slides split into messages, in order, within Discord's file count and size. Pure. */
+export function slideBatches(files) {
+  const batches = []
+  let bytes = 0
+  for (const file of files) {
+    const last = batches.at(-1)
+    if (!last || last.length >= MAX_FILES || bytes + file.size > MAX_MESSAGE_BYTES) {
+      batches.push([file])
+      bytes = file.size
+    } else {
+      last.push(file)
+      bytes += file.size
+    }
+  }
+  return batches
 }
 
 export function tokenWarning(daysLeft) {
@@ -736,6 +765,50 @@ async function readAccount(handle) {
   const fields = `business_discovery.username(${handle}){media.limit(${PER_ACCOUNT}){id,caption,timestamp,permalink,media_type}}`
   const body = await graph(`${IG_USER_ID}?fields=${encodeURIComponent(fields)}`)
   return body.business_discovery?.media?.data ?? []
+}
+
+/**
+ * Each slideshow's slides on one account, by post id. A request of its own rather than a field on
+ * readAccount: if Meta ever refuses `children`, slideshows go back to the link preview and the
+ * re-signings are still read. Asked only when a slideshow is due, since the file links expire.
+ */
+async function readSlides(handle) {
+  const fields = `business_discovery.username(${handle}){media.limit(${PER_ACCOUNT}){id,children{media_type,media_url}}}`
+  const body = await graph(`${IG_USER_ID}?fields=${encodeURIComponent(fields)}`)
+  return new Map((body.business_discovery?.media?.data ?? []).map(m => [m.id, m.children?.data ?? []]))
+}
+
+const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4' }
+
+/**
+ * A slideshow's files, in order. A photo that is missing or unreadable throws, so the post falls
+ * back to the link preview rather than showing part of the set as if it were all of it. A video
+ * slide Discord would refuse for its size, or that Meta withholds, is left to the Instagram link.
+ */
+async function downloadSlides(slides) {
+  const files = []
+  for (const [i, slide] of slides.entries()) {
+    const video = slide.media_type === 'VIDEO'
+    try {
+      if (!slide.media_url) throw new Error('no file link')
+      const res = await fetch(slide.media_url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const ext = EXTENSIONS[(res.headers.get('content-type') ?? '').split(';')[0].trim()]
+      if (!ext) throw new Error(`unexpected type ${res.headers.get('content-type')}`)
+      if (Number(res.headers.get('content-length')) > MAX_FILE_BYTES) {
+        await res.body?.cancel()
+        throw new Error('over the upload limit')
+      }
+      const blob = await res.blob()
+      if (blob.size > MAX_FILE_BYTES) throw new Error('over the upload limit')
+      files.push({ name: `slide-${i + 1}.${ext}`, blob, size: blob.size })
+    } catch (e) {
+      if (!video) throw new Error(`Slide ${i + 1}: ${e.message}`)
+      console.warn(`   Slide ${i + 1} (video) left out: ${e.message}`)
+    }
+  }
+  if (!files.length) throw new Error('No slides to upload')
+  return files
 }
 
 /** Days until the token's data access lapses, or null if Meta will not say. */
@@ -773,6 +846,50 @@ async function postToHighlights(payload) {
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   })
   if (!res.ok) throw new Error(`Discord highlights ${res.status}: ${await res.text().catch(() => '')}`)
+}
+
+/** One message with its slides uploaded. */
+async function postFiles(payload, files) {
+  const form = new FormData()
+  form.append('payload_json', JSON.stringify(payload))
+  files.forEach((f, i) => form.append(`files[${i}]`, f.blob, f.name))
+  const res = await discordFetch(HIGHLIGHTS_WEBHOOK, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`Discord highlights ${res.status}: ${await res.text().catch(() => '')}`)
+}
+
+/**
+ * One post to the highlights channel: a slideshow with its slides, anything else, or a slideshow
+ * whose slides cannot be had, with the link preview. `slidesFor` reads an account's slides.
+ */
+async function shareToHighlights(row, slidesFor) {
+  let batches = null
+  if (row.media_type === 'CAROUSEL_ALBUM') {
+    try {
+      const slides = (await slidesFor(row.account)).get(row.media_id) ?? []
+      batches = slideBatches(await downloadSlides(slides))
+      if (!DRY_RUN) await postFiles(postMessage(row, { gallery: true }), batches[0])
+    } catch (e) {
+      console.warn(`   ${row.permalink}: link preview instead of slides. ${e.message}`)
+      batches = null
+    }
+  }
+  if (DRY_RUN) {
+    const files = batches?.map(b => b.map(f => `${f.name} ${Math.round(f.size / 1024)} KB`).join(', ')).join('\n+ next message: ')
+    console.log(`\n─── would post to highlights ───\n${postMessage(row, { gallery: !!batches }).content}${files ? `\n[${files}]` : ''}\n────────────────────────────────\n`)
+    return
+  }
+  if (!batches) return postToHighlights(postMessage(row))
+  // The post is up. A failure from here must not throw: the row would stay unstamped, and the
+  // next run would post the whole thing again.
+  for (const batch of batches.slice(1)) {
+    try {
+      await postFiles({ allowed_mentions: { parse: [] } }, batch)
+    } catch (e) {
+      console.error(`   ${row.permalink}: later slides not posted. ${e.message}`)
+    }
+  }
 }
 
 /**
@@ -917,6 +1034,18 @@ async function main() {
     await recordRun({ ok: false, error: errors.join(' | ').slice(0, 500) })
     // Red on /admin (and a page) only past the same six hours: a short Meta outage heals itself.
     return { ok: blindFor < ERROR_QUIET_HOURS, detail: `No account readable: ${errors[0]}` }
+  }
+
+  // A dry run reports the slides of every slideshow in view, since the four-day window below may
+  // hold none.
+  if (DRY_RUN) {
+    for (const { handle } of ACCOUNTS) {
+      const slides = await readSlides(handle).catch(e => { console.error(`   ${handle} slides: ${e.message}`); return new Map() })
+      for (const r of rows.filter(r => r.account === handle && r.media_type === 'CAROUSEL_ALBUM')) {
+        const list = slides.get(r.media_id) ?? []
+        console.log(`   ${r.permalink}: ${list.length} slides, ${list.filter(s => s.media_url).length} with a file (${list.map(s => s.media_type).join(', ')})`)
+      }
+    }
   }
 
   const known = DRY_RUN ? new Set() : await knownIds(rows.map(r => r.media_id))
@@ -1144,11 +1273,15 @@ async function main() {
       if (error) throw new Error(`Reading unposted posts: ${error.message}`)
       queue = data
     }
+    const slideReads = new Map()
+    const slidesFor = (handle) => {
+      if (!slideReads.has(handle)) slideReads.set(handle, readSlides(handle))
+      return slideReads.get(handle)
+    }
     const postCutoff = new Date(Date.now() - POST_WINDOW_DAYS * 86_400_000).toISOString()
     for (const row of queue) {
       if (isPostable(row) && row.posted_at >= postCutoff) {
-        if (DRY_RUN) console.log(`\n─── would post to highlights ───\n${postMessage(row).content}\n────────────────────────────────\n`)
-        else await postToHighlights(postMessage(row))
+        await shareToHighlights(row, slidesFor)
         shared++
       }
       if (!DRY_RUN) {

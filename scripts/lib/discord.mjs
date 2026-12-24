@@ -25,10 +25,11 @@ async function retryAfterMs(res) {
 
 /**
  * One request, with the 429 retry. Returns the Response, ok or not; never throws on a status.
- * A body without a Content-Type is sent as JSON, which is every body this repo sends.
+ * A body without a Content-Type is sent as JSON, except a FormData (an upload), whose
+ * Content-Type carries a boundary only fetch can write.
  */
 export async function discordFetch(url, init = {}, { attempts = 4, sleep = wait } = {}) {
-  const headers = { ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(init.headers ?? {}) }
+  const headers = { ...(init.body !== undefined && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(init.headers ?? {}) }
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(url, { ...init, headers })
     if (res.status !== 429 || attempt >= attempts) return res
