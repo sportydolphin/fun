@@ -9,7 +9,7 @@ import {
 } from '../routes'
 import { SeasonMenu } from '../SeasonMenu'
 import { TabTitle } from '../PageHeading'
-import { ScoresSkeleton } from './ScoresTab'
+import { ScoresSkeleton } from './ScoresSkeleton'
 import { TYPE_SCALE } from '../../ui/card'
 import { offseasonByCalendar } from '../offseasonCalendar'
 

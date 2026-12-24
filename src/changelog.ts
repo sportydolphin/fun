@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.415.0',
+    date:    '2026-12-24',
+    changes: [
+      {
+        short: 'WPBL Scores: team, month and playoff filters',
+        full:  'The Scores page can show one team, one month, or only the regular season or the playoffs. The address keeps the choice, so a link opens the same list.',
+      },
+    ],
+  },
+  {
     version: '1.413.0',
     date:    '2026-12-23',
     changes: [
