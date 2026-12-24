@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.419.0',
+    date:    '2026-12-24',
+    changes: [
+      {
+        short: 'WPBL: Firebells and Hunters logos in color',
+        full:  'The bell in the San Francisco Firebells logo is red, as in the team\'s own color logo. The S and F are white. The Boston Hunters logo is cream with an orange outline. The Queens, Heights and Firebells logos are larger in their badges.',
+      },
+    ],
+  },
+  {
     version: '1.418.0',
     date:    '2026-12-24',
     changes: [

@@ -38,8 +38,11 @@ export function wpblAccentFg(isDark: boolean): string {
 //               the site does not use for them (Oct 2026).
 //   logo      : bundled asset (imported → hashed URL at build)
 //   logoFill  : the logo image already includes its own background and should fill the
-//               badge edge-to-edge (Boston's is a finished green lockup); others are
-//               transparent knockouts that sit centered on the color fill
+//               badge edge-to-edge (Boston's is a finished green lockup, the bird centered by
+//               the smallest circle around it so no tip meets the ring); others are
+//               transparent knockouts that sit centered on the color fill. San Francisco's has
+//               the brand red bell (#fe2100) but WHITE letters: red on the purple is only 4.1:1,
+//               and an all-red S and F could not be read on a 24px badge (Dec 24, 2026)
 export interface WpblTeamMeta {
   id: string; city: string; name: string; abbr: string
   color: string; secondary: string
