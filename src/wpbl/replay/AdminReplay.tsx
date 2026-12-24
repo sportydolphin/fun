@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Box, TextField, Typography } from '@mui/material'
+import { Box, TextField, Typography, useMediaQuery } from '@mui/material'
 import { useReducedMotion } from '../../AccessibilityContext'
 import type { NotePlace } from '../../league/liveNotes'
 import { shortDate } from '../../lib/format'
 import { TYPE_SCALE } from '../../ui/card'
+import { usePhoneLayout } from '../../ui/ModalShell'
 import { useDark } from '../../ui/useDark'
 import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
 import {
@@ -12,7 +13,7 @@ import {
 } from '../api'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
 import { BROADCASTS } from '../derive/broadcastSync'
-import { buildGameReplay, type GameReplay, type ReplayBall, type ReplayFrame, type ScorerNote } from '../derive/gameReplay'
+import { buildGameReplay, notesAt, type GameReplay, type ReplayBall, type ReplayFrame, type ScorerNote } from '../derive/gameReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import type { PlayRecord } from '../derive/playFielding'
 import { frameAtMoment, linesBefore, momentOf, pitchesSoFar, topNoteStops } from '../derive/replayPlayer'
@@ -27,6 +28,7 @@ import { ReplayAtBat } from './ReplayAtBat'
 import { ReplayControls } from './ReplayControls'
 import { ReplayField } from './ReplayField'
 import { ReplayNotes } from './ReplayNotes'
+import { ReplayPhone, SHORT_TOUCH } from './ReplayPhone'
 import { ReplayScore } from './ReplayScore'
 import { useBroadcast } from './useBroadcast'
 import { usePlayer } from './usePlayer'
@@ -167,6 +169,8 @@ export default function AdminReplay() {
 function Screen({ gameId, game, built, league, moment }: { gameId: string; game: WpblGame | null; built: Built | null; league: League | null; moment: string | null }) {
   const dark = useDark()
   const still = useReducedMotion()
+  const narrow = usePhoneLayout(), short = useMediaQuery(SHORT_TOUCH)
+  const phone = narrow || short
   const [top, setTop] = useState(true)
   const replay = built?.replay ?? null
   const frames = replay?.frames ?? NO_FRAMES
@@ -228,9 +232,10 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
       )}
     </Box>
   )
+  const drawn = { frame, prev: frames[at - 1] ?? null, settled, speed: rate, players, batting, fielding }
   const field = (
     <Box key="field" sx={{ ...CARD, order: 1 }}>
-      <ReplayField frame={frame} prev={frames[at - 1] ?? null} settled={settled} speed={rate} players={players} batting={batting} fielding={fielding} />
+      <ReplayField {...drawn} />
       <Event frame={shown} live={!player.playing} />
     </Box>
   )
@@ -264,6 +269,24 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
     </Box>
   )
 
+  if (phone) {
+    const noteList = (
+      <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
+        games={league?.games ?? []} teams={league?.teams ?? []} said={built?.said ?? NOTHING_SAID} />
+    )
+    return (
+      <ReplayPhone
+        player={player} frames={frames} stops={stops} frame={frame} shown={shown} shownAt={shownAt} over={over} away={away} home={home}
+        batting={batting} fielding={fielding} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null} pitches={pitches}
+        battingLine={before ? before.batting : frame?.batting ?? null} pitchingLine={before ? before.pitching : frame?.pitching ?? null}
+        landed={replay && shown && settled ? notesAt(replay, shownAt, true).filter(n => n.from === shownAt).map(n => n.note) : []}
+        video={broadcast ? video : null} onVideo={onVideo} picture={picture}
+        field={corner => <ReplayField {...drawn} corner={corner} />}
+        words={brief => <Event frame={shown} live={!player.playing} compact={brief ? 'brief' : 'whole'} />}
+        notes={noteList} odds={odds}
+      />
+    )
+  }
   return (
     <>
       <Box sx={{ ...CARD, px: 1.5, py: 0.75, mb: 1.5 }}>
@@ -285,15 +308,20 @@ function Screen({ gameId, game, built, league, moment }: { gameId: string; game:
  *  always held. A pitch that ended nothing is its call. Under it, that a runner was going on the pitch, and
  *  the radar's time on a catcher's throw. Last, RetroWPBL's remark on it: their words, unedited, and their
  *  name on every one. */
-function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
+function Event({ frame, live, compact }: {
+  frame: ReplayFrame | null
+  live: boolean
+  /** On a phone, in a box of its own height; `brief` is the play alone, with a note under it. */
+  compact?: 'whole' | 'brief'
+}) {
   const w = frame?.words
   const play = w ? [w.who, w.what].filter(Boolean).join(' ') : frame?.description
   const detail = [w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
-    <Box aria-live={live ? 'polite' : 'off'} sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
-      <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
-      {detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
-      {frame?.scorer && (
+    <Box aria-live={live ? 'polite' : 'off'} sx={compact ? { px: 1.25, py: 0.6 } : { px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
+      <Typography sx={{ fontSize: compact ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
+      {detail && compact !== 'brief' && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
+      {frame?.scorer && compact !== 'brief' && (
         <Box component="figure" sx={{ m: 0, mt: 0.5, fontSize: TYPE_SCALE.meta, lineHeight: 1.4 }}>
           <Box component="blockquote" sx={{ m: 0 }}>
             {frame.scorer.map((line, i, all) => (
@@ -315,14 +343,20 @@ function Event({ frame, live }: { frame: ReplayFrame | null; live: boolean }) {
 function useAddress(gameId: string | null, frames: readonly ReplayFrame[], at: number, video: boolean) {
   useEffect(() => {
     if (!gameId || frames.length === 0) return
-    const t = setTimeout(() => {
+    const tab = query('tab'), path = window.location.pathname
+    const write = () => {
       const url = new URL(window.location.href)
       url.searchParams.set('game', gameId)
       url.searchParams.set('at', momentOf(frames, at))
       if (video) url.searchParams.set('video', '1')
       else url.searchParams.delete('video')
       window.history.replaceState(window.history.state, '', url)
-    }, 250)
-    return () => clearTimeout(t)
+    }
+    const t = setTimeout(write, 250)
+    // Back out of full screen lands on the entry it was opened from, whose moment is an old one. Back to
+    // anywhere else is not this page's address to write.
+    const onPop = () => { if (window.location.pathname === path && query('tab') === tab) write() }
+    window.addEventListener('popstate', onPop)
+    return () => { clearTimeout(t); window.removeEventListener('popstate', onPop) }
   }, [gameId, frames, at, video])
 }

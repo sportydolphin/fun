@@ -17,7 +17,7 @@ import { PLATE_HALF, strikeZone } from '../zoneGeometry'
 /** Lines of the pitch list the card always has room for; a longer at-bat grows it. */
 const PITCH_ROWS = 7
 
-const callOf = (letter: string, dark: boolean) => {
+export const callOf = (letter: string, dark: boolean) => {
   const c = PITCH_CALLS[letter]
   return { label: c?.label ?? letter, color: c ? (dark ? c.dark : c.light) : dark ? '#e5e7eb' : '#374151' }
 }
@@ -100,7 +100,7 @@ function Person({ label, team, name, line }: { label: string; team: string; name
 // that resized on each would jump. It widens only for a pitch outside it.
 const SIDE_MIN = -2.2, SIDE_MAX = 2.2, H_MIN = -0.45, H_MAX = 4.5
 const R = 0.24
-function Zone({ pitches, heightIn, dark, newest }: { pitches: readonly ReplayFrame[]; heightIn: number | null; dark: boolean; newest: number | null }) {
+export function Zone({ pitches, heightIn, dark, newest }: { pitches: readonly ReplayFrame[]; heightIn: number | null; dark: boolean; newest: number | null }) {
   const zone = strikeZone(heightIn)
   const dots = pitches.flatMap((f, i) => (f.pitch!.px != null && f.pitch!.pz != null
     ? [{ n: i + 1, key: f.index, x: f.pitch!.px, y: f.pitch!.pz, color: callOf(f.pitch!.description, dark).color }] : []))

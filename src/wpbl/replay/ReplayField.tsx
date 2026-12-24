@@ -126,7 +126,26 @@ const near = (p: FieldPoint, b: 1 | 2 | 3) => Math.hypot(p.x - bagAt(b).x, p.y -
 const nameLift = (pos: FieldPosition, p: FieldPoint, crowded: boolean) => (pos === 'C' || near(p, 2) || crowded ? 'translate(-50%, 15%)'
   : `translate(${near(p, 1) ? -10 : near(p, 3) ? -90 : -50}%, -135%)`)
 
-export function ReplayField({ frame, prev, settled, speed, players, batting, fielding }: {
+const isFar = (f: ReplayFrame | null) => f?.ball != null && (f.ball.distance ?? 0) >= OUTFIELD_FT && f.path != null && (f.path.tracked || f.path.bounce != null)
+const zoneOf = (f: ReplayFrame | null) => (f?.hitTo && !f.path?.radar ? f.hitTo : null)
+
+/** The radar on a ball to the outfield, or where the scorer had one it missed. */
+function readingOf(f: ReplayFrame | null, units: ReturnType<typeof useUnits>['units']): string[] {
+  const zone = zoneOf(f)
+  if (!f || !isFar(f)) return zone ? [`Scorer's zone: ${zone}`] : []
+  return [...(f.ball!.launchSpeed != null ? [`${fmtSpeed(f.ball!.launchSpeed, units)} ${speedUnit(units)}`] : []),
+    `${fmtDistance(f.ball!.distance, units)} ${distanceUnit(units)}`]
+}
+
+/** The same words apart from the field, for one drawn too small to hold them. */
+export function BallReading({ frame }: { frame: ReplayFrame | null }) {
+  const { units } = useUnits()
+  return <>{readingOf(frame, units).map(line => (
+    <Box key={line} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums' }}>{line}</Box>
+  ))}</>
+}
+
+export function ReplayField({ frame, prev, settled, speed, players, batting, fielding, corner }: {
   /** Null while the game loads: the field with nobody on it. */
   frame: ReplayFrame | null
   prev: ReplayFrame | null
@@ -136,6 +155,9 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   players: Record<string, string>
   batting: string
   fielding: string
+  /** On a phone, what goes in the left foul corner, with the radar's reading of the ball under it; null
+   *  for a field too small for either. */
+  corner?: React.ReactNode
 }) {
   const dark = useDark()
   const { units } = useUnits()
@@ -150,8 +172,8 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
 
   const ball = frame?.ball ?? null
   const path = frame?.path ?? null
-  const far = ball != null && (ball.distance ?? 0) >= OUTFIELD_FT && path != null && (path.tracked || path.bounce != null)
-  const zone = frame?.hitTo && !path?.radar && pitchT >= 1 ? frame.hitTo : null
+  const far = isFar(frame)
+  const zone = zoneOf(frame) && pitchT >= 1 ? frame!.hitTo : null
   // Down before the runners stop, as it is on a field.
   const flown = frame && total > pitchFor ? clamp(playMs / playClock(frame).fielded) : 1
   // Its height off the ground, from its hang time (g t squared over 8 at the top), drawn as a lift.
@@ -179,10 +201,7 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
     fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.45, minWidth: 0,
   } as const
 
-  const reading = far && settled
-    ? [ball.launchSpeed != null && `${fmtSpeed(ball.launchSpeed, units)} ${speedUnit(units)}`,
-      `${fmtDistance(ball.distance, units)} ${distanceUnit(units)}`].filter(Boolean).join(' · ')
-    : zone ? `Scorer's zone: ${zone}` : null
+  const reading = settled || !far ? readingOf(zone || far ? frame : null, units) : []
 
   return (
     <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: 'hidden' }}>
@@ -243,7 +262,7 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
 
       <NameColumn names={fielders.map(f => name(f.id))}>
         {fielders.map(({ pos, id, at: p }) => (
-          <Box key={pos} style={{ ...place(p), transform: nameLift(pos, p, pos === frame?.play?.fielder && fielders.some(o => o.pos !== pos && Math.abs(o.at.x - p.x) < 110 && Math.abs(o.at.y - p.y) < 12)) }} sx={{
+          <Box key={pos} data-fielder-name style={{ ...place(p), transform: nameLift(pos, p, pos === frame?.play?.fielder && fielders.some(o => o.pos !== pos && Math.abs(o.at.x - p.x) < 110 && Math.abs(o.at.y - p.y) < 12)) }} sx={{
             position: 'absolute', width: NAME_W, minWidth: 0, textAlign: 'center',
           }}>
             <NameText name={name(id)} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.45, color: 'text.primary' }} />
@@ -267,11 +286,16 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
         </Box>
       )}
 
-      {reading && (
+      {corner !== undefined ? corner !== null && (
+        <Box sx={{ position: 'absolute', left: '0.5rem', bottom: '1.6rem', maxWidth: '25%', fontSize: TYPE_SCALE.meta, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums' }}>
+          {corner}
+          {reading.map(line => <Box key={line} sx={{ fontWeight: 800, color: 'text.primary' }}>{line}</Box>)}
+        </Box>
+      ) : reading.length > 0 && (
         <Typography sx={{
           position: 'absolute', right: '0.6rem', bottom: '0.5rem', fontSize: TYPE_SCALE.meta, fontWeight: 800,
           color: 'text.primary', fontVariantNumeric: 'tabular-nums',
-        }}>{reading}</Typography>
+        }}>{reading.join(' · ')}</Typography>
       )}
     </Box>
   )

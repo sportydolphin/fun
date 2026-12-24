@@ -245,6 +245,15 @@ is given away, and cutting them would be editing.
    2. **The page**: an address per game, a Replay button on those finals, the phone, the loading state,
       accessibility and a share preview with no score. The table joins the edge cache here. Aug 30 is
       published first, then each of the others once it has been watched through.
+   The layout, agreed Dec 24, 2026, comes before the page:
+   1. **The phone on one screen. Built** (`ReplayPhone.tsx`), in `/admin`: a score strip that opens the line
+      score, the strike zone and the last pitch in the field's foul corners, one line of pitches, the odds
+      drawn behind the slider up to the moment on screen, everything else under Notes and More. With the
+      broadcast on, a smaller field stays under the video, and nothing is ever drawn over the video.
+   2. **Full screen and a phone on its side. Built**: the same boxes in another arrangement, because the
+      broadcast starts over if its frame moves. An iPhone gives full screen to videos alone, so there it
+      covers the page. The screen stays on while it plays.
+   3. **The desktop**: the empty space under the at-bat card, and the player's bar always in view.
 5. **2027**: the same screen on a live game, replacing the Live tab.
 
 Out of scope: MLB (sunset), 3D.
