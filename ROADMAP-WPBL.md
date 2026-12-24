@@ -2669,11 +2669,8 @@ width, in Firefox and by keyboard.
 
 ## Women's baseball beyond the WPBL 🔬⚙️
 
-Its own document since Oct 15, 2026: **[ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md)**,
-and since Nov 1 the site's direction: the site becomes women's baseball, with MLB one league in
-the list. The first step touches this section: a WPBL player's page gains an International
-section (about 36 of 118 players were in the 2026 group stage), and later a link to every
-competition they played.
+Not covered (owner, Dec 24, 2026): the site is the WPBL. World Cup and national-team stats stay on WPBL
+player and draft pool pages; what that takes is in [ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md).
 
 ---
 

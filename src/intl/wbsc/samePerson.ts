@@ -1,5 +1,5 @@
 // The same player across World Cups: which WBSC tournament players are one person. See
-// docs/WBSC_INGEST.md and ROADMAP-WOMENS-BASEBALL.md, stage 2.
+// docs/WBSC_INGEST.md.
 //
 // WHY THIS EXISTS. WBSC numbers every player afresh each tournament, and people.json joins nothing
 // by name, so a player with three World Cups and no WPBL row is three people until something says

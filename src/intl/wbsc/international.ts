@@ -1,5 +1,5 @@
 // international.json: each linked WPBL player's World Cups, the one file a WPBL player page reads.
-// See docs/WBSC_INGEST.md and ROADMAP-WOMENS-BASEBALL.md, stage 0 step 5.
+// See docs/WBSC_INGEST.md.
 //
 // BUILT FROM THE CONFIRMED CROSSWALK ONLY. The review file's yeses are not links until --confirm
 // moves them, so an unconfirmed candidate can never reach a page. And the build trusts no link it

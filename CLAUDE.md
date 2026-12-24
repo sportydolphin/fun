@@ -185,7 +185,8 @@ pg_cron) · GitHub Actions for cron · installable PWA · Cloudflare at `sportyd
   integration. It is large: Grep for the section, then read that part.
 - [ROADMAP-PRIORITIES.md](ROADMAP-PRIORITIES.md) orders every roadmap: start there when picking
   work. The others are `ROADMAP-WPBL.md` (shipped log in `docs/roadmap-log/`), `ROADMAP.md` (MLB),
-  `ROADMAP-UI.md` (the redesign) and `ROADMAP-WOMENS-BASEBALL.md`.
+  `ROADMAP-UI.md` (the redesign) and `ROADMAP-WOMENS-BASEBALL.md` (World Cup stats on WPBL pages; the
+  site covers no other league).
 - [docs/](docs/): read the one that guards what you touch BEFORE touching it. `CI.md` (`ci.yml`,
   test config, lint, the sweep), `LOADING.md` (everything that makes a cold load fast, and how to
   measure it; read it before proposing a speedup), `ADMIN_ANALYTICS.md` (`events`, `admin_*` RPCs, its security

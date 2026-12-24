@@ -802,8 +802,8 @@ from WBSC, empty it and purge the cache, beside nulling the pool rows' `regional
 
 **`wbsc_world_cup_lines` is public** (migration 20261114045004; owner-only from Nov 2 to Nov 13,
 2026). It is the World Cup table on WPBL player pages ([`player/WorldCup.tsx`](src/wpbl/player/WorldCup.tsx)),
-WBSC's box scores summed per event, shown on implied permission (ROADMAP-WOMENS-BASEBALL.md, "The
-rollout in phases"). On the edge cache's list, since every reader sees the same rows. Written by
+WBSC's box scores summed per event, shown on implied permission (ROADMAP-WOMENS-BASEBALL.md,
+"Permission"). On the edge cache's list, since every reader sees the same rows. Written by
 `npm run wbsc -- --upload` over `SUPABASE_DB_URL` from the gitignored `archive/wbsc/international.json`,
 the way migrations are applied, so no key a browser holds can write it. Its shape, without the
 numbers, ships in the bundle as `src/intl/wpblWorldCups.json` so the page draws the table empty

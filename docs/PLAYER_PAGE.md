@@ -1,8 +1,8 @@
 # Player page: audit and plan
 
 > Audited **Nov 2, 2026** on the dev build: Kelsie Whitmore (two-way, the longest page on the site)
-> and Sabrina Robinson (12 PA), at desktop and at 375px. Written ahead of World Cup stage 1
-> ([ROADMAP-WOMENS-BASEBALL.md](../ROADMAP-WOMENS-BASEBALL.md)), which puts a second competition on
+> and Sabrina Robinson (12 PA), at desktop and at 375px. Written ahead of the World Cup
+> rows ([ROADMAP-WOMENS-BASEBALL.md](../ROADMAP-WOMENS-BASEBALL.md)), which put a second competition on
 > this page, and of the UI overhaul's phase 1 ([ROADMAP-UI.md](../ROADMAP-UI.md)), which mocks it.
 > The page is [`src/wpbl/PlayerDetail.tsx`](../src/wpbl/PlayerDetail.tsx) and
 > [`src/wpbl/player/`](../src/wpbl/player/); the shared parts are
@@ -140,27 +140,18 @@ Decide in Figma:
   (Regular / Playoffs for the WPBL, Group stage / Finals for a World Cup) beside it only when that
   competition has phases the player played in.
 
-### Phase 2 (December to January, with World Cup stage 1)
+### Phase 2
 
-Built against the local, gitignored data; published on WBSC's yes.
+The site covers the WPBL alone since Dec 24, 2026, so a page for a World Cup-only player (findings 11
+and 12, and the old Phase 3) is off the list.
 
 - [ ] The career table grouped by competition, reading `international.json` through the person
   registry. Each World Cup row shows the WBSC name it matched as a footnote (the crosswalk check the
   roadmap asks for), not as a column.
 - [ ] The national team in the band's facts.
 - [ ] The picker and phase control generalized off `SeasonScope`.
-- [ ] Every section declares what it needs (a league's run expectancy, pitch data, clips) and is
-  absent without it (finding 12). A test renders the page for a World Cup-only fixture and asserts no
-  section draws empty.
 - [ ] `seo.ts` titles name both competitions once a player has both.
 - [ ] Sweep fixtures for the three mock players; `--shift` and `--ellipsis` clean.
-
-### Phase 3 (January to March, with World Cup stage 2)
-
-- [ ] `/players/<slug>` for World Cup-only players: the same component with the national-team
-  band, the event table, a game log grouped by event, and the matchups only within an event.
-- [ ] Indexing decided by a measured threshold, per the roadmap's thin-page risk.
-- [ ] Before Mar 15: everything above settled, so the 2027 WPBL season opens on a stable page.
 
 ## Desktop pairs (Dec 24, 2026)
 

@@ -1,4 +1,4 @@
-// people.json: one person, every competition. ROADMAP-WOMENS-BASEBALL.md, stage 1.
+// people.json: one person, every competition. docs/WBSC_INGEST.md.
 //
 // A PERSON EXISTS BECAUSE A DECISION SAID SO. The WPBL roster is the one source that already names
 // people (its rows are people: `api_ids` folds the feed's extra ids into one row). Every other

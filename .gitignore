@@ -47,7 +47,7 @@ shots/
 *.tsbuildinfo
 
 # WBSC World Cup import (docs/WBSC_INGEST.md). The repository is public, so committing these
-# publishes WBSC's data, and WBSC has not yet said yes. Remove the second line only when it has.
+# publishes WBSC's data for good. They stay out (ROADMAP-WOMENS-BASEBALL.md, "Permission").
 .wbsc-cache/
 .omyu-cache/
 archive/scouting/

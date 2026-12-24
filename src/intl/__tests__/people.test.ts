@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import type { Crosswalk, Link } from '../wbsc/crosswalk'
 import { buildPeople, type PeopleWbscPlayer, type PeopleWpblPlayer } from '../people'
 
-// Synthetic people only. The stage 1 bar (ROADMAP-WOMENS-BASEBALL.md): every crosswalk row resolves
+// Synthetic people only. The registry's bar: every crosswalk row resolves
 // to one person, and no person holds two WPBL players.
 
 const ROSTER: PeopleWpblPlayer[] = [{ id: 'w1', name: 'Dana Quill' }, { id: 'w2', name: 'Nell Odare' }, { id: 'w3', name: 'Pia Rowan' }]

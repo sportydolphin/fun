@@ -51,13 +51,6 @@ export const WPBL_MORE_PAGES: MorePage[] = [
   { group: 'Reference', href: WPBL_PLAYERS_INDEX,  label: 'All players',       hint: 'Rosters by team', footerLabel: 'WPBL players' },
   { group: 'Reference', href: WPBL_LEAGUE_PAGE,    label: 'About the league',  hint: 'Format, teams, countries' },
   { group: 'Reference', href: WPBL_GLOSSARY_PAGE,  label: 'Rules & glossary',  hint: 'Rules, stat definitions' },
-  // DEV ONLY until the World Cup goes public (src/intl/WorldCupPage.tsx), the same gate as its route in
-  // App.tsx: a production menu row would open the 404. It sits in WPBL's menu because until the site
-  // becomes women's baseball (ROADMAP-WOMENS-BASEBALL.md, stage 3) WPBL is the section a reader of
-  // women's baseball is in.
-  ...(import.meta.env.DEV
-    ? [{ group: 'International', href: '/world-cup', label: 'World Cup', hint: 'Medals, standings, box scores' }]
-    : []),
   // MLB's way in since the header's league switch left WPBL pages (Dec 16, 2026, App.tsx). Last,
   // because outside October about 2% of events were MLB's. The footer links /mlb on its own.
   { group: 'MLB', href: '/mlb', label: 'MLB', hint: 'Scores, standings, predictions' },

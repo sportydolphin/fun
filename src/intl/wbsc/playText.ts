@@ -1,4 +1,4 @@
-// Our own play-by-play sentence for each World Cup play. ROADMAP-WOMENS-BASEBALL.md, stage 2.
+// Our own play-by-play sentence for each World Cup play. docs/WBSC_INGEST.md, step 12.
 //
 // NEVER WBSC'S WORDS. The scorer's sentence ("DAY-BÉDARD Ela Zoë Mini strikes out swinging") stays in
 // the gitignored archive, where the importer reads codes out of it; what a page shows is written
