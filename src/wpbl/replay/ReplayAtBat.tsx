@@ -17,7 +17,7 @@ import { PLATE_HALF, strikeZone } from '../zoneGeometry'
 /** Lines of the pitch list the card always has room for; a longer at-bat grows it. */
 const PITCH_ROWS = 7
 
-const callOf = (letter: string, dark: boolean) => {
+export const callOf = (letter: string, dark: boolean) => {
   const c = PITCH_CALLS[letter]
   return { label: c?.label ?? letter, color: c ? (dark ? c.dark : c.light) : dark ? '#e5e7eb' : '#374151' }
 }
@@ -98,26 +98,39 @@ function Person({ label, team, name, line }: { label: string; team: string; name
 // This batter's zone from the catcher's side, in feet. A FIXED FRAME, unlike the play-by-play's
 // PitchZone, which is cropped to a finished at-bat: here the pitches arrive one at a time, and a box
 // that resized on each would jump. It widens only for a pitch outside it.
-const SIDE_MIN = -2.2, SIDE_MAX = 2.2, H_MIN = -0.45, H_MAX = 4.5
-const R = 0.24
-function Zone({ pitches, heightIn, dark, newest }: { pitches: readonly ReplayFrame[]; heightIn: number | null; dark: boolean; newest: number | null }) {
+const FRAMES = {
+  wide: { side: 2.2, bottom: -0.45, top: 4.5, r: 0.24, font: 0.32 },
+  // On a phone, close around the zone and with no plate, or the zone is a third of a 100px drawing.
+  close: { side: 1.4, bottom: 0.85, top: 4.05, r: 0.18, font: 0.25 },
+} as const
+
+export function Zone({ pitches, heightIn, dark, newest, frame = 'wide', pin, fill }: {
+  pitches: readonly ReplayFrame[]; heightIn: number | null; dark: boolean; newest: number | null
+  frame?: keyof typeof FRAMES
+  /** A pitch past the frame sits on its edge, rather than the frame growing to hold it. */
+  pin?: boolean
+  /** Take the parent's height as well as its width. */
+  fill?: boolean
+}) {
   const zone = strikeZone(heightIn)
+  const { side, bottom, top, r: R, font } = FRAMES[frame]
+  const keep = (v: number, lo: number, hi: number) => (pin ? Math.min(hi - R, Math.max(lo + R, v)) : v)
   const dots = pitches.flatMap((f, i) => (f.pitch!.px != null && f.pitch!.pz != null
-    ? [{ n: i + 1, key: f.index, x: f.pitch!.px, y: f.pitch!.pz, color: callOf(f.pitch!.description, dark).color }] : []))
-  const x0 = Math.min(SIDE_MIN, ...dots.map(d => d.x - R)), x1 = Math.max(SIDE_MAX, ...dots.map(d => d.x + R))
-  const y0 = Math.min(H_MIN, ...dots.map(d => d.y - R)), y1 = Math.max(H_MAX, ...dots.map(d => d.y + R))
+    ? [{ n: i + 1, key: f.index, x: keep(f.pitch!.px, -side, side), y: keep(f.pitch!.pz, bottom, top), color: callOf(f.pitch!.description, dark).color }] : []))
+  const x0 = Math.min(-side, ...dots.map(d => d.x - R)), x1 = Math.max(side, ...dots.map(d => d.x + R))
+  const y0 = Math.min(bottom, ...dots.map(d => d.y - R)), y1 = Math.max(top, ...dots.map(d => d.y + R))
   const third = (i: number) => ({ x: -zone.half + 2 * zone.half * i / 3, y: -zone.top + (zone.top - zone.bottom) * i / 3 })
   return (
     <Box component="svg" role="img" aria-label={`Pitch locations, catcher's view: ${dots.length} of ${pitches.length}`}
       viewBox={`${x0} ${-y1} ${x1 - x0} ${y1 - y0}`}
       sx={{
-        width: '100%', aspectRatio: `${SIDE_MAX - SIDE_MIN} / ${H_MAX - H_MIN}`, display: 'block', color: 'text.primary',
+        width: '100%', ...(fill ? { height: '100%' } : { aspectRatio: `${2 * side} / ${top - bottom}` }), display: 'block', color: 'text.primary',
         // styles.css stops it for a reader who asked for less motion.
         '@keyframes replay-pitch': { from: { transform: 'scale(2.4)', opacity: 0 }, to: { transform: 'scale(1)', opacity: 1 } },
         '& .newest': { transformBox: 'fill-box', transformOrigin: 'center', animation: 'replay-pitch 260ms ease-out' },
       }}>
-      <polygon points={`${-PLATE_HALF},0.12 ${PLATE_HALF},0.12 ${PLATE_HALF},0.22 0,0.36 ${-PLATE_HALF},0.22`}
-        fill="currentColor" fillOpacity={0.25} stroke="currentColor" strokeWidth={0.03} />
+      {frame === 'wide' && <polygon points={`${-PLATE_HALF},0.12 ${PLATE_HALF},0.12 ${PLATE_HALF},0.22 0,0.36 ${-PLATE_HALF},0.22`}
+        fill="currentColor" fillOpacity={0.25} stroke="currentColor" strokeWidth={0.03} />}
       <rect x={-zone.half} y={-zone.top} width={2 * zone.half} height={zone.top - zone.bottom}
         fill="currentColor" fillOpacity={0.05} stroke="currentColor" strokeWidth={0.045} />
       {[1, 2].map(i => (
@@ -129,7 +142,7 @@ function Zone({ pitches, heightIn, dark, newest }: { pitches: readonly ReplayFra
       {dots.map(d => (
         <g key={d.key} className={d.key === newest ? 'newest' : undefined}>
           <Box component="circle" cx={d.x} cy={-d.y} r={R} sx={{ fill: d.color, stroke: t => t.palette.background.paper, strokeWidth: 0.05 }} />
-          <text x={d.x} y={-d.y} textAnchor="middle" dominantBaseline="central" fontSize={0.32} fontWeight={800}
+          <text x={d.x} y={-d.y} textAnchor="middle" dominantBaseline="central" fontSize={font} fontWeight={800}
             fill={dark ? '#111317' : '#ffffff'} style={{ fontVariantNumeric: 'tabular-nums' }}>{d.n}</text>
         </g>
       ))}

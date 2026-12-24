@@ -74,10 +74,10 @@ class FakePlayer {
   destroy() {}
 }
 
-describe('/admin, Replay', () => {
-  beforeEach(() => { vi.useFakeTimers(); db.stored = null; db.seasonReads = 0 })
-  afterEach(() => { vi.useRealTimers() })
+beforeEach(() => { vi.useFakeTimers(); db.stored = null; db.seasonReads = 0 })
+afterEach(() => { vi.useRealTimers() })
 
+describe('/admin, Replay', () => {
   it('shows the same ending from a stored game without reading the season, and reads it when the plays have changed', async () => {
     const DEMO = '42a5249c-0307-46e4-8783-214a67988e14'
     const game = games.find(g => g.id === DEMO)!
@@ -209,5 +209,80 @@ describe('/admin, Replay', () => {
     }
     expect(moment()).toBe(last())
     expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
+  })
+})
+
+describe('on a phone', () => {
+  const desktop = window.matchMedia
+  beforeEach(() => {
+    window.matchMedia = ((q: string) => ({
+      matches: /max-width/.test(q), media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => { window.matchMedia = desktop })
+  const phone = () => document.querySelector('[data-replay-phone]')!
+  const runs = () => ['away', 'home'].map(s => document.querySelector(`[data-score=${s}]`)!.textContent).join('-')
+
+  it('draws the odds no further than the moment on screen', async () => {
+    await open('')
+    const points = () => (document.querySelector('[data-odds] [data-line]')?.getAttribute('d') ?? '').split('L').length
+    expect(points()).toBeLessThan(3)
+    key('End')
+    expect(points()).toBeGreaterThan(200)
+    key('Home')
+    expect(points()).toBeLessThan(3)
+  })
+
+  it('says Final, and the final score, on the last frame alone', async () => {
+    await open('')
+    expect(runs()).toBe('0-0')
+    expect(within(phone() as HTMLElement).queryByText('Final')).toBeNull()
+    key('End')
+    expect(within(phone() as HTMLElement).getByText('Final')).toBeInTheDocument()
+  })
+
+  it('puts the play before under a pitch, and never one still to come', async () => {
+    await open('')
+    const before = () => document.querySelector('[data-last-play]')?.textContent ?? null
+    expect(before()).toBeNull()
+    let played: string | null = null, seen = 0
+    for (let i = 0; i < 40; i++) {
+      key('ArrowRight')
+      await act(async () => { await vi.advanceTimersByTimeAsync(20000) })
+      const last = before()
+      if (last) { seen++; expect(last).toBe(`Last play ${played}`) }
+      else played = document.querySelector('[data-play]')!.textContent
+    }
+    expect(seen).toBeGreaterThan(5)
+  })
+
+  it('opens the line score, the notes and the settings', async () => {
+    await open('')
+    expect(screen.queryByRole('table')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Line score' }))
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(within(screen.getByRole('dialog', { name: 'Playback' })).getByText('Next note')).toBeInTheDocument()
+  })
+
+  it('enlarges the strike zone, and Escape closes that before full screen', async () => {
+    await open('')
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Strike zone' }))
+    expect(screen.getByRole('region', { name: 'Strike zone' })).toBeInTheDocument()
+    key('Escape')
+    expect(screen.queryByRole('region', { name: 'Strike zone' })).toBeNull()
+    expect(phone()).toHaveAttribute('data-replay-phone', 'full')
+  })
+
+  it('goes full screen on the same boxes, and Escape closes it', async () => {
+    await open('')
+    const box = phone()
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    expect(phone()).toBe(box)
+    expect(box).toHaveAttribute('data-replay-phone', 'full')
+    vi.useRealTimers()
+    await act(async () => { key('Escape'); await new Promise<void>(r => window.addEventListener('popstate', () => r(), { once: true })) })
+    expect(box).toHaveAttribute('data-replay-phone', 'page')
   })
 })

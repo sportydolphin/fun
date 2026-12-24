@@ -50,9 +50,18 @@ const at = (r: number, deg: number) => {
 const sector = (a1: number, a2: number, r0: number, r1: number) =>
   `M${at(r1, a1)} A${r1} ${r1} 0 0 1 ${at(r1, a2)} L${at(r0, a2)}${r0 ? ` A${r0} ${r0} 0 0 0 ${at(r0, a1)}` : ''} Z`
 
+/** The infield dirt: 95 feet around the rubber, inside the lines. */
+const INFIELD = (() => {
+  // Where that circle meets a foul line, x = y.
+  const c = 60.5, t = (c + Math.sqrt(2 * 95 ** 2 - c ** 2)) / 2
+  return `M0 0 L${-t} ${-t} A95 95 0 0 1 ${t} ${-t} Z`
+})()
+/** Every other band of the outfield, mown the other way. */
+const MOWN = [0, 1, 2, 3, 4, 5].map(i => sector(-45, 45, 150 + i * 70, 185 + i * 70)).join(' ')
+
 const INK = {
-  light: { grass: '#d8ead2', dirt: '#ecdcc2', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c', thrown: '#1f2937' },
-  dark: { grass: '#16301f', dirt: '#3b2d1f', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171', thrown: '#f8fafc' },
+  light: { grass: '#c9e3bf', mown: '#d6ebcd', foul: '#e9f3e4', dirt: '#e6cfa9', skin: '#dcc094', line: '#ffffff', arc: '#8aa583', ball: '#b91c1c', thrown: '#1f2937' },
+  dark: { grass: '#1a3d28', mown: '#1f4830', foul: '#11241a', dirt: '#523a25', skin: '#614630', line: '#cbd5e1', arc: '#4d6b56', ball: '#f87171', thrown: '#f8fafc' },
 }
 
 /** How far a frame's motion has got, 0 to 1. Drawn on animation frames, which a hidden tab never gets,
@@ -116,17 +125,44 @@ const NAME_W = `${124 / VW * 100}%`
 const RUNNER_W = `${170 / VW * 100}%`
 /** A runner's name sits below the bag at first and third and above it at second, clear of the fielders'
  *  names, and slides from one to the other on the way. */
-const runnerLift = (p: FieldPoint) => `translate(-50%, ${30 - 160 * clamp((p.y - bagAt(1).y) / bagAt(1).y)}%)`
+const runnerLift = (p: FieldPoint, phone: boolean) => `translate(${phone ? -50 + 25 * Math.min(0.2, Math.max(-1, p.x / bagAt(1).x)) : -50}%, ${30 - 160 * clamp((p.y - bagAt(1).y) / bagAt(1).y)}%)`
 
 /** A fielder's name goes above, but for the catcher, whose room is behind the plate, and whoever covers
  *  second, where the runner's name is. At first and third the runner's is below and the pitcher's is
  *  alongside, so a name there also moves out toward the foul line. One who has run to a ball beside
  *  another fielder (`crowded`) goes below. */
 const near = (p: FieldPoint, b: 1 | 2 | 3) => Math.hypot(p.x - bagAt(b).x, p.y - bagAt(b).y) < 12
-const nameLift = (pos: FieldPosition, p: FieldPoint, crowded: boolean) => (pos === 'C' || near(p, 2) || crowded ? 'translate(-50%, 15%)'
-  : `translate(${near(p, 1) ? -10 : near(p, 3) ? -90 : -50}%, -135%)`)
+/** On a phone, how far across its name each infielder stands: names there are wider than the gaps, so the
+ *  corners' and the middle infielders' lean out from second base. */
+const LEAN: Partial<Record<FieldPosition, number>> = { SS: -60, '2B': -40, '3B': -65, '1B': -35 }
+const PHONE_NAME_W = '6rem'
 
-export function ReplayField({ frame, prev, settled, speed, players, batting, fielding }: {
+const nameLift = (pos: FieldPosition, p: FieldPoint, crowded: boolean, phone: boolean) => (pos === 'C' || near(p, 2) || crowded ? 'translate(-50%, 15%)'
+  : `translate(${near(p, 1) ? -10 : near(p, 3) ? -90 : (phone && LEAN[pos]) || -50}%, -135%)`)
+
+const isFar = (f: ReplayFrame | null) => f?.ball != null && (f.ball.distance ?? 0) >= OUTFIELD_FT && f.path != null && (f.path.tracked || f.path.bounce != null)
+const zoneOf = (f: ReplayFrame | null) => (f?.hitTo && !f.path?.radar ? f.hitTo : null)
+
+/** The radar on a ball to the outfield, or where the scorer had one it missed. */
+function readingOf(f: ReplayFrame | null, units: ReturnType<typeof useUnits>['units']): string[] {
+  const zone = zoneOf(f)
+  if (!f || !isFar(f)) return zone ? [`Scorer's zone: ${zone}`] : []
+  return [...(f.ball!.launchSpeed != null ? [`${fmtSpeed(f.ball!.launchSpeed, units)} ${speedUnit(units)}`] : []),
+    `${fmtDistance(f.ball!.distance, units)} ${distanceUnit(units)}`]
+}
+
+/** The same words apart from the field, for one drawn too small to hold them. */
+export function BallReading({ frame }: { frame: ReplayFrame | null }) {
+  const { units } = useUnits()
+  return <>{readingOf(frame, units).map(line => (
+    <Box key={line} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums' }}>{line}</Box>
+  ))}</>
+}
+
+/** The ground outside the lines, for a box the field does not fill. */
+export const foulGround = (dark: boolean) => (dark ? INK.dark : INK.light).foul
+
+export function ReplayField({ frame, prev, settled, speed, players, batting, fielding, phone }: {
   /** Null while the game loads: the field with nobody on it. */
   frame: ReplayFrame | null
   prev: ReplayFrame | null
@@ -136,6 +172,9 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   players: Record<string, string>
   batting: string
   fielding: string
+  /** On a phone names spread out from each other, the grass runs past the frame and the reading is the
+   *  caller's to place. `small` is a field beside the video, with room for dots and no names. */
+  phone?: 'whole' | 'small'
 }) {
   const dark = useDark()
   const { units } = useUnits()
@@ -150,8 +189,8 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
 
   const ball = frame?.ball ?? null
   const path = frame?.path ?? null
-  const far = ball != null && (ball.distance ?? 0) >= OUTFIELD_FT && path != null && (path.tracked || path.bounce != null)
-  const zone = frame?.hitTo && !path?.radar && pitchT >= 1 ? frame.hitTo : null
+  const far = isFar(frame)
+  const zone = zoneOf(frame) && pitchT >= 1 ? frame!.hitTo : null
   // Down before the runners stop, as it is on a field.
   const flown = frame && total > pitchFor ? clamp(playMs / playClock(frame).fielded) : 1
   // Its height off the ground, from its hang time (g t squared over 8 at the top), drawn as a lift.
@@ -179,20 +218,24 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
     fontSize: TYPE_SCALE.meta, fontWeight: 800, lineHeight: 1.45, minWidth: 0,
   } as const
 
-  const reading = far && settled
-    ? [ball.launchSpeed != null && `${fmtSpeed(ball.launchSpeed, units)} ${speedUnit(units)}`,
-      `${fmtDistance(ball.distance, units)} ${distanceUnit(units)}`].filter(Boolean).join(' · ')
-    : zone ? `Scorer's zone: ${zone}` : null
+  const reading = settled || !far ? readingOf(zone || far ? frame : null, units) : []
+
+  // On a phone, the two gaps between the names: over second base, and left of center.
+  const arcLabel = (ft: number) => (phone ? (ft === 200 ? 0 : -21) : -15) * Math.PI / 180
 
   return (
-    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: phone === 'whole' ? 'visible' : 'hidden' }}>
       <Box component="svg" viewBox={`${-X} ${-TOP} ${VW} ${VH}`} aria-hidden
-        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }}>
+        sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', overflow: 'inherit' }}>
+        {/* Drawn past its frame: a phone's box is rarely the field's own shape, and clips it instead. */}
+        <rect x={-3 * X} y={-2 * TOP} width={3 * VW} height={3 * VH} fill={ink.foul} />
         <path d={sector(-45, 45, 0, 640)} fill={ink.grass} />
-        <path d={sector(-45, 45, 0, 151)} fill={ink.dirt} />
+        <path d={MOWN} fill={ink.mown} />
+        <path d={INFIELD} fill={ink.dirt} />
         <path d={`M0 -8 L${bagAt(1).x - 8} ${-bagAt(1).y} L0 ${8 - bagAt(2).y} L${bagAt(3).x + 8} ${-bagAt(3).y} Z`} fill={ink.grass} />
-        <circle cx={0} cy={-60.5} r={9} fill={ink.dirt} />
-        <circle cx={0} cy={0} r={13} fill={ink.dirt} />
+        <circle cx={0} cy={-60.5} r={9} fill={ink.skin} />
+        <rect x={-1.5} y={-61.25} width={3} height={1.5} fill={ink.line} />
+        <circle cx={0} cy={0} r={14} fill={ink.skin} />
         {[200, 300].map(ft => (
           <path key={ft} d={`M${at(ft, -45)} A${ft} ${ft} 0 0 1 ${at(ft, 45)}`} fill="none" stroke={ink.arc} strokeWidth={1} strokeDasharray="5 5" />
         ))}
@@ -208,12 +251,15 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
             stroke={ink.thrown} strokeWidth={1.5} strokeDasharray="4 4" />
         )}
         {fielders.map(({ pos, at: p }) => (
-          <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={4.5} fill={wpblAccent(fielding, dark)} stroke={ink.line} strokeWidth={1} />
+          <circle key={pos} data-fielder={pos} cx={p.x} cy={-p.y} r={5.5} fill={wpblAccent(fielding, dark)} stroke={dark ? '#0b1610' : '#ffffff'} strokeWidth={1.5} />
+        ))}
+        {phone === 'small' && on.map(r => (
+          <circle key={r.id} data-runner={r.id} cx={r.at.x} cy={-r.at.y} r={11} opacity={r.opacity} fill={wpblAccent(batting, dark)} stroke={dark ? '#0b1610' : '#ffffff'} strokeWidth={3} />
         ))}
         {frame?.pitch && pitchT < 1 && <circle cx={0} cy={-60.5 * (1 - pitchT)} r={3.5} fill={ink.ball} />}
         {path && now && pitchT >= 1 && (
           <g data-ball-path={path.tracked ? 'landed' : 'fielded'}>
-            <line x1={0} y1={0} x2={(bounced ?? now).x} y2={-(bounced ?? now).y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="1 5" strokeLinecap="round" />
+            <line x1={0} y1={0} x2={(bounced ?? now).x} y2={-(bounced ?? now).y} stroke={ink.ball} strokeWidth={2.75} strokeDasharray="0.1 6" strokeLinecap="round" />
             {bounced && (
               <>
                 <line x1={bounced.x} y1={-bounced.y} x2={now.x} y2={-now.y} stroke={ink.ball} strokeWidth={1.75} strokeDasharray="7 5" />
@@ -236,42 +282,42 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
       {/* On the third base line's side, clear of the center fielder and a ball to center. */}
       {[200, 300].map(ft => (
         <Typography key={ft} aria-hidden sx={{
-          position: 'absolute', ...place({ x: -ft * Math.sin(Math.PI / 12), y: ft * Math.cos(Math.PI / 12) }), transform: 'translate(-50%, -50%)',
+          position: 'absolute', ...place({ x: ft * Math.sin(arcLabel(ft)), y: ft * Math.cos(arcLabel(ft)) }), transform: 'translate(-50%, -50%)',
           px: '0.3rem', bgcolor: ink.grass, fontSize: TYPE_SCALE.micro, fontWeight: 700, lineHeight: 1.2, color: 'text.secondary',
         }}>{fmtDistance(ft, units)}</Typography>
       ))}
 
-      <NameColumn names={fielders.map(f => name(f.id))}>
+      {phone !== 'small' && <NameColumn names={fielders.map(f => name(f.id))}>
         {fielders.map(({ pos, id, at: p }) => (
-          <Box key={pos} style={{ ...place(p), transform: nameLift(pos, p, pos === frame?.play?.fielder && fielders.some(o => o.pos !== pos && Math.abs(o.at.x - p.x) < 110 && Math.abs(o.at.y - p.y) < 12)) }} sx={{
-            position: 'absolute', width: NAME_W, minWidth: 0, textAlign: 'center',
+          <Box key={pos} data-fielder-name style={{ ...place(p), transform: nameLift(pos, p, pos === frame?.play?.fielder && fielders.some(o => o.pos !== pos && Math.abs(o.at.x - p.x) < 110 && Math.abs(o.at.y - p.y) < 12), phone != null) }} sx={{
+            position: 'absolute', width: phone ? PHONE_NAME_W : NAME_W, minWidth: 0, textAlign: 'center',
           }}>
             <NameText name={name(id)} sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.45, color: 'text.primary' }} />
           </Box>
         ))}
-      </NameColumn>
+      </NameColumn>}
 
       {/* All whole or all short: a full name among short ones covers its neighbor on a phone. */}
-      <NameColumn names={on.map(r => name(r.id))}>
+      {phone !== 'small' && <NameColumn names={on.map(r => name(r.id))}>
         {on.map(r => (
-          <Box key={r.id} data-runner={r.id} style={{ ...place(r.at), opacity: r.opacity, transform: runnerLift(r.at) }} sx={{
-            position: 'absolute', width: RUNNER_W, display: 'flex', justifyContent: 'center', zIndex: 1,
+          <Box key={r.id} data-runner={r.id} style={{ ...place(r.at), opacity: r.opacity, transform: runnerLift(r.at, phone != null) }} sx={{
+            position: 'absolute', width: phone ? PHONE_NAME_W : RUNNER_W, display: 'flex', justifyContent: 'center', zIndex: 1,
           }}>
             <NameText name={name(r.id)} sx={pill} />
           </Box>
         ))}
-      </NameColumn>
-      {atPlate && (
-        <Box sx={{ position: 'absolute', ...place({ x: -10, y: 2 }), width: RUNNER_W, display: 'flex', justifyContent: 'flex-end', transform: 'translate(-100%, -50%)' }}>
+      </NameColumn>}
+      {atPlate && phone !== 'small' && (
+        <Box sx={{ position: 'absolute', ...place({ x: -10, y: 2 }), width: RUNNER_W, display: 'flex', justifyContent: 'flex-end', transform: `translate(-100%, ${phone ? -80 : -50}%)` }}>
           <NameText name={name(atPlate)} sx={pill} />
         </Box>
       )}
 
-      {reading && (
+      {!phone && reading.length > 0 && (
         <Typography sx={{
           position: 'absolute', right: '0.6rem', bottom: '0.5rem', fontSize: TYPE_SCALE.meta, fontWeight: 800,
           color: 'text.primary', fontVariantNumeric: 'tabular-nums',
-        }}>{reading}</Typography>
+        }}>{reading.join(' · ')}</Typography>
       )}
     </Box>
   )

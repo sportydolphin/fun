@@ -15,74 +15,104 @@ const SPEEDS = [0.5, 1, 2, 4]
 const VIDEO_SPEEDS = [0.5, 1, 1.5, 2]
 const HALVES: [Half, string][] = [['top', 'Top'], ['bottom', 'Bot']]
 
-/** The player's bar, pinned to the foot of the screen. The marks on it are where a top note lands: how
- *  many are left and when, never what they say. */
-export function ReplayControls({ player, frames, stops, video, onVideo }: {
-  player: Player
-  frames: readonly ReplayFrame[]
+interface Playing { player: Player; frames: readonly ReplayFrame[] }
+
+/** The game from end to end. The marks on it are where a top note lands: how many are left and when,
+ *  never what they say. */
+export function MomentSlider({ player, frames, stops, tall }: Playing & {
+  stops: readonly number[]
+  /** Room above and below the line for the odds behind it. */
+  tall?: boolean
+}) {
+  const last = Math.max(0, frames.length - 1)
+  const marks = useMemo(() => stops.map(value => ({ value })), [stops])
+  return (
+    <Slider
+      size="small" min={0} max={last || 1} step={1} value={player.frame} marks={marks} disabled={!frames[player.frame]}
+      onChange={(_, v) => { player.pause(); player.jump(v as number) }}
+      aria-label="Moment"
+      getAriaValueText={v => {
+        const m = frames[v]
+        return m ? `${m.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(m.inning)}, ${m.outs} out, ${m.balls}-${m.strikes}` : ''
+      }}
+      sx={{
+        // The coarse-pointer padding MUI adds is matched, or the bar is taller on a phone than drawn here.
+        display: 'block', py: tall ? '20px' : '10px', color: 'var(--wpbl-accent-fg)',
+        ...(tall ? { '@media (pointer: coarse)': { py: '20px' } } : {}),
+        // The line the odds cross is a quiet one, or it is read as part of them.
+        ...(tall ? { '& .MuiSlider-track': { height: 2, border: 0, bgcolor: 'text.secondary' }, '& .MuiSlider-thumb': { width: 16, height: 16 } } : {}),
+        '& .MuiSlider-rail': { bgcolor: 'text.secondary', opacity: 0.45 },
+        '& .MuiSlider-mark': { width: tall ? 3 : 4, height: tall ? 10 : 14, borderRadius: 1, bgcolor: 'var(--wpbl-accent-fg)', opacity: 1, transform: 'translate(-2px, -50%)' },
+        '& .MuiSlider-markActive': { bgcolor: 'var(--wpbl-accent-fg)' },
+      }}
+    />
+  )
+}
+
+export function StepButtons({ player, frames }: Playing) {
+  const { frame, playing, toggle, step } = player
+  const f = frames[frame], last = Math.max(0, frames.length - 1)
+  const button = (label: string, key: string, icon: React.ReactNode, onClick: () => void, off = false) => (
+    <IconButton aria-label={label} title={`${label} (${key})`} onClick={onClick} disabled={!f || off} sx={{ width: 40, height: 40, color: 'text.primary', ...FOCUS_RING }}>{icon}</IconButton>
+  )
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center' }}>
+      {button('Previous play', 'Shift+←', <FirstPage />, () => step('play', -1), frame === 0)}
+      {button('Previous pitch', '←', <NavigateBefore />, () => step('pitch', -1), frame === 0)}
+      <IconButton aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} onClick={toggle} disabled={!f} sx={{
+        width: 46, height: 46, mx: 0.5, bgcolor: 'var(--wpbl-accent-solid)', color: '#ffffff', ...FOCUS_RING,
+        '&:hover': { bgcolor: 'var(--wpbl-accent-solid)', filter: 'brightness(1.1)' },
+      }}>{playing ? <Pause /> : <PlayArrow />}</IconButton>
+      {button('Next pitch', '→', <NavigateNext />, () => step('pitch', 1), frame >= last)}
+      {button('Next play', 'Shift+→', <LastPage />, () => step('play', 1), frame >= last)}
+    </Box>
+  )
+}
+
+/** The inning, the next top note, the speed and the broadcast. */
+export function Settings({ player, frames, stops, video, onVideo }: Playing & {
   stops: readonly number[]
   /** The league's broadcast is running the replay; null for a game with none timed. */
   video: boolean | null
   onVideo: (on: boolean) => void
 }) {
-  const { frame, playing, speed, setSpeed, toggle, jump, step } = player
+  const { frame, speed, setSpeed, jump } = player
   const f = frames[frame]
-  const last = Math.max(0, frames.length - 1)
   const next = stops.find(s => s > frame)
-  const marks = useMemo(() => stops.map(value => ({ value })), [stops])
-  useKeys({ player, last, next })
-
   const half = f ? `${f.half} ${f.inning}` : 'top 1'
-  const button = (label: string, key: string, icon: React.ReactNode, onClick: () => void, off = false) => (
-    <IconButton aria-label={label} title={`${label} (${key})`} onClick={onClick} disabled={!f || off} sx={{ width: 40, height: 40, color: 'text.primary', ...FOCUS_RING }}>{icon}</IconButton>
+  return (
+    <>
+      <FilterSelect ariaLabel="Inning" value={half} active={false} disabled={!f}
+        onChange={v => { const [h, n] = v.split(' '); player.pause(); jump(halfStart(frames, Number(n), h as Half)) }}
+        options={inningsOffered(f?.inning ?? 1).flatMap(n => HALVES.map(([h, word]) => ({ value: `${h} ${n}`, label: `${word} ${ordinal(n)}` })))} />
+      <Box component="button" type="button" title="Next top note (N)" disabled={next == null}
+        onClick={() => { if (next != null) { player.pause(); jump(next) } }}
+        sx={{
+          font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.6, whiteSpace: 'nowrap', px: 1.1, py: 0.35, borderRadius: 999,
+          border: '1px solid', borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', cursor: 'pointer', ...FOCUS_RING,
+          '&:disabled': { color: 'text.disabled', borderStyle: 'dotted', borderColor: 'text.disabled', cursor: 'default' },
+        }}>Next note</Box>
+      <FilterSelect ariaLabel="Speed" value={String(speed)} active={speed !== 1} onChange={v => setSpeed(Number(v))}
+        options={(video ? VIDEO_SPEEDS : SPEEDS).map(s => ({ value: String(s), label: `${s}x` }))} />
+      {video != null && <FilterChip active={video} onClick={() => onVideo(!video)}>Broadcast</FilterChip>}
+    </>
   )
+}
+
+/** The player's bar on a desktop, pinned to the foot of the screen. */
+export function ReplayControls(props: Parameters<typeof Settings>[0]) {
+  const { player, frames, stops } = props
+  useKeys({ player, last: Math.max(0, frames.length - 1), next: stops.find(s => s > player.frame) })
   return (
     <Box role="group" aria-label="Player" sx={{
       position: 'sticky', bottom: 0, zIndex: 5, bgcolor: 'background.paper',
       border: '1px solid', borderColor: 'outline', borderBottom: 0, borderRadius: '12px 12px 0 0',
       px: { xs: 1.5, md: 2 }, pt: 0.5, pb: 'calc(0.4rem + env(safe-area-inset-bottom, 0px))',
     }}>
-      <Slider
-        size="small" min={0} max={last || 1} step={1} value={frame} marks={marks} disabled={!f}
-        onChange={(_, v) => { player.pause(); jump(v as number) }}
-        aria-label="Moment"
-        getAriaValueText={v => {
-          const m = frames[v]
-          return m ? `${m.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(m.inning)}, ${m.outs} out, ${m.balls}-${m.strikes}` : ''
-        }}
-        sx={{
-          display: 'block', py: '10px', color: 'var(--wpbl-accent-fg)',
-          '& .MuiSlider-rail': { bgcolor: 'text.secondary', opacity: 0.45 },
-          '& .MuiSlider-mark': { width: 4, height: 14, borderRadius: 1, bgcolor: 'var(--wpbl-accent-fg)', opacity: 1, transform: 'translate(-2px, -50%)' },
-          '& .MuiSlider-markActive': { bgcolor: 'var(--wpbl-accent-fg)' },
-        }}
-      />
+      <MomentSlider player={player} frames={frames} stops={stops} />
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center' }}>
-          {button('Previous play', 'Shift+←', <FirstPage />, () => step('play', -1), frame === 0)}
-          {button('Previous pitch', '←', <NavigateBefore />, () => step('pitch', -1), frame === 0)}
-          <IconButton aria-label={playing ? 'Pause' : 'Play'} title={`${playing ? 'Pause' : 'Play'} (Space)`} onClick={toggle} disabled={!f} sx={{
-            width: 46, height: 46, mx: 0.5, bgcolor: 'var(--wpbl-accent-solid)', color: '#ffffff', ...FOCUS_RING,
-            '&:hover': { bgcolor: 'var(--wpbl-accent-solid)', filter: 'brightness(1.1)' },
-          }}>{playing ? <Pause /> : <PlayArrow />}</IconButton>
-          {button('Next pitch', '→', <NavigateNext />, () => step('pitch', 1), frame >= last)}
-          {button('Next play', 'Shift+→', <LastPage />, () => step('play', 1), frame >= last)}
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <FilterSelect ariaLabel="Inning" value={half} active={false} disabled={!f}
-            onChange={v => { const [h, n] = v.split(' '); player.pause(); jump(halfStart(frames, Number(n), h as Half)) }}
-            options={inningsOffered(f?.inning ?? 1).flatMap(n => HALVES.map(([h, word]) => ({ value: `${h} ${n}`, label: `${word} ${ordinal(n)}` })))} />
-          <Box component="button" type="button" title="Next top note (N)" disabled={next == null}
-            onClick={() => { if (next != null) { player.pause(); jump(next) } }}
-            sx={{
-              font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.6, whiteSpace: 'nowrap', px: 1.1, py: 0.35, borderRadius: 999,
-              border: '1px solid', borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', cursor: 'pointer', ...FOCUS_RING,
-              '&:disabled': { color: 'text.disabled', borderStyle: 'dotted', borderColor: 'text.disabled', cursor: 'default' },
-            }}>Next note</Box>
-          <FilterSelect ariaLabel="Speed" value={String(speed)} active={speed !== 1} onChange={v => setSpeed(Number(v))}
-            options={(video ? VIDEO_SPEEDS : SPEEDS).map(s => ({ value: String(s), label: `${s}x` }))} />
-          {video != null && <FilterChip active={video} onClick={() => onVideo(!video)}>Broadcast</FilterChip>}
-        </Box>
+        <StepButtons player={player} frames={frames} />
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Settings {...props} /></Box>
       </Box>
     </Box>
   )
@@ -90,7 +120,7 @@ export function ReplayControls({ player, frames, stops, video, onVideo }: {
 
 /** Space plays, the arrows step a pitch, Shift and an arrow a play, N goes to the next top note, Home
  *  and End to either end. Caught before the slider, whose own Shift+arrow moves ten. */
-function useKeys(now: { player: Player; last: number; next: number | undefined }) {
+export function useKeys(now: { player: Player; last: number; next: number | undefined }) {
   const latest = useRef(now)
   useEffect(() => { latest.current = now })
   useEffect(() => {

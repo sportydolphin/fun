@@ -202,6 +202,11 @@ export function pitchingText(p: ReplayPitching | null): string {
   return [`${outsToIp(p.outs)} IP`, `${p.h} H`, `${p.bb} BB`, `${p.so} K`, `${p.pitches} ${p.pitches === 1 ? 'pitch' : 'pitches'}`].join(', ')
 }
 
+/** "2.1 IP, 38 pitches", for half a phone's width. */
+export function pitchingShort(p: ReplayPitching | null): string {
+  return p ? `${outsToIp(p.outs)} IP, ${p.pitches} ${p.pitches === 1 ? 'pitch' : 'pitches'}` : '0.0 IP'
+}
+
 // ── The field, in feet from home plate (league/liveField.ts) ────────────────────
 
 export interface FieldPoint { x: number; y: number }
