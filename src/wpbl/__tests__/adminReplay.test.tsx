@@ -250,6 +250,16 @@ describe('on a phone', () => {
     expect(within(screen.getByRole('dialog', { name: 'Playback' })).getByText('Next note')).toBeInTheDocument()
   })
 
+  it('enlarges the strike zone, and Escape closes that before full screen', async () => {
+    await open('')
+    fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Strike zone' }))
+    expect(screen.getByRole('region', { name: 'Strike zone' })).toBeInTheDocument()
+    key('Escape')
+    expect(screen.queryByRole('region', { name: 'Strike zone' })).toBeNull()
+    expect(phone()).toHaveAttribute('data-replay-phone', 'full')
+  })
+
   it('goes full screen on the same boxes, and Escape closes it', async () => {
     await open('')
     const box = phone()

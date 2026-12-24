@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Drawer, IconButton, Popover, Typography } from '@mui/material'
 import { Close, Fullscreen, MoreHoriz } from '@mui/icons-material'
 import { useUnits } from '../../UnitsContext'
@@ -76,6 +76,23 @@ export function ReplayPhone({
   const [full, setFull] = useFullScreen()
   const [line, setLine] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [large, setLarge] = useState(false)
+  const zoneButton = useRef<HTMLButtonElement>(null)
+  const details = useRef<HTMLOListElement>(null)
+  // The newest pitch in view, in a list longer than its room.
+  useEffect(() => { if (large && details.current) details.current.scrollTop = details.current.scrollHeight }, [large, pitches.length])
+  const closeZone = useCallback(() => { setLarge(false); zoneButton.current?.focus() }, [])
+  // On the way down, so the Escape that closes this is spent before full screen hears it.
+  useEffect(() => {
+    if (!large) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (e.target instanceof Element && e.target.closest('.MuiModal-root'))) return
+      e.preventDefault()
+      closeZone()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [large, closeZone])
   const [more, setMore] = useState<HTMLElement | null>(null)
   const root = useRef<HTMLDivElement>(null), videoBox = useRef<HTMLDivElement>(null), eventBox = useRef<HTMLDivElement>(null)
   /** What the video leaves free for a sheet, or null with none on screen. */
@@ -120,6 +137,13 @@ export function ReplayPhone({
       {speedOf(last) && <Box sx={{ color: 'text.primary' }}>{speedOf(last)} {speedUnit(units)}</Box>}
     </Box>
   ) : <></>
+  const zone = { pitches, heightIn, dark, newest: frame?.pitch ? frame.index : null, frame: 'close' } as const
+  const small = (
+    <Box component="button" type="button" ref={zoneButton} aria-label="Strike zone" aria-expanded={large} onClick={() => setLarge(true)}
+      sx={{ display: 'block', width: '100%', p: 0, border: 0, bgcolor: 'transparent', color: 'inherit', cursor: 'pointer', ...FOCUS_RING }}>
+      <Zone {...zone} pin />
+    </Box>
+  )
   const iconButton = { width: 40, height: 40, color: 'text.primary', ...FOCUS_RING } as const
 
   return (
@@ -190,15 +214,41 @@ export function ReplayPhone({
           ...(on ? { '& [data-fielder-name]': { visibility: 'hidden' } } : {}),
         }}>
           {field(on ? null : corner)}
-          {!on && <Box sx={{ position: 'absolute', right: '1%', bottom: '1%', width: '26%' }}><Zone pitches={pitches} heightIn={heightIn} dark={dark} newest={frame?.pitch ? frame.index : null} /></Box>}
+          {!on && <Box sx={{ position: 'absolute', right: '1%', bottom: '1%', width: '26%' }}>{small}</Box>}
         </Box>
         {on && (
           <Box sx={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '55cqw', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.25, px: 1, [SIDE]: { width: '100%' } }}>
-            <Box sx={{ flexShrink: 0, width: full ? 'min(52%, 86cqh)' : '46%', [SIDE]: { width: 'min(50%, 86cqh)' } }}><Zone pitches={pitches} heightIn={heightIn} dark={dark} newest={frame?.pitch ? frame.index : null} /></Box>
+            <Box sx={{ flexShrink: 0, width: full ? 'min(52%, 86cqh)' : '46%', [SIDE]: { width: 'min(50%, 86cqh)' } }}>{small}</Box>
             <Box sx={{ minWidth: '4.5rem' }}>{corner}<BallReading frame={shown} /></Box>
           </Box>
         )}
       </Box>
+
+      {/* Over the field, or over everything beside or under the video. Out of the flow, so opening it moves nothing. */}
+      {large && (
+        <Box role="region" aria-label="Strike zone" sx={{
+          position: 'absolute', inset: 0, zIndex: 6, gridArea: on ? 'field / field / pitches / pitches' : 'field', bgcolor: 'background.paper',
+          borderBottom: '1px solid', borderColor: 'divider', display: 'flex', gap: 1, p: 1, minHeight: 0,
+          [SIDE]: { gridArea: on ? 'strip / strip / event / event' : 'field', ...(on ? { flexDirection: 'column' } : {}) },
+        }}>
+          <Box sx={{ flex: '1 1 0', minWidth: 0, minHeight: 0 }}><Zone {...zone} fill /></Box>
+          <Box component="ol" ref={details} aria-label="Pitch details" sx={{
+            m: 0, p: 0, pt: '2.4rem', flexShrink: 0, minWidth: '7rem', maxWidth: '40%', overflowY: 'auto', listStyle: 'none', fontSize: TYPE_SCALE.meta, lineHeight: 1.35, fontVariantNumeric: 'tabular-nums',
+            [SIDE]: on ? { pt: 0, maxWidth: '100%', maxHeight: '45%', display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 1 } : {},
+          }}>
+            {pitches.map((f, i) => {
+              const c = callOf(f.pitch!.description, dark), speed = speedOf(f)
+              return (
+                <Box component="li" key={f.index} sx={{ mb: 0.5 }}>
+                  {i + 1} <Box component="span" sx={{ fontWeight: 800, color: c.color }}>{c.label}</Box>
+                  {(f.pitch!.type || speed) && <Box sx={{ color: 'text.secondary' }}>{[f.pitch!.type, speed && `${speed} ${speedUnit(units)}`].filter(Boolean).join(' ')}</Box>}
+                </Box>
+              )
+            })}
+          </Box>
+          <IconButton aria-label="Close strike zone" autoFocus onClick={closeZone} sx={{ ...iconButton, position: 'absolute', top: 0, right: 0 }}><Close /></IconButton>
+        </Box>
+      )}
 
       <Box sx={{ gridArea: 'who', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1.25, px: 1.25, py: 0.5, borderTop: '1px solid', borderColor: 'divider', minHeight: '2.9rem', [SIDE]: { borderTop: 0 },
         ...(on && full ? { [SQUAT]: { minHeight: 0, py: 0.25, '& [data-line]': { display: 'none' } } } : {}) }}>

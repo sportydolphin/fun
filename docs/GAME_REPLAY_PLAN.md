@@ -248,7 +248,9 @@ is given away, and cutting them would be editing.
    The layout, agreed Dec 24, 2026, comes before the page:
    1. **The phone on one screen. Built** (`ReplayPhone.tsx`), in `/admin`: a score strip that opens the line
       score, the strike zone and the last pitch in the field's foul corners, one line of pitches, the odds
-      drawn behind the slider up to the moment on screen, everything else under Notes and More. With the
+      drawn behind the slider up to the moment on screen, everything else under Notes and More. A tap
+      enlarges the zone, with every pitch's type and speed: in the corner it is cropped close and pins a
+      wild pitch to its edge. With the
       broadcast on, a smaller field stays under the video, and nothing is ever drawn over the video.
    2. **Full screen and a phone on its side. Built**: the same boxes in another arrangement, because the
       broadcast starts over if its frame moves. An iPhone gives full screen to videos alone, so there it
