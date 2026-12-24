@@ -25,6 +25,7 @@ import {
 } from './lib/push'
 import {
   getCachedAllGamesPref, fetchAllGamesPref, setAllGamesPref,
+  getCachedDraftPref, fetchDraftPref, setDraftPref,
   getCachedResignPref, fetchResignPref, setResignPref,
 } from './wpbl/reminders'
 import { ModalShell, pressable, FOCUS_RING } from './wpbl/ui'
@@ -259,18 +260,22 @@ function pushBlocked(push: PushState): boolean {
  * (user_preferences.notify_wpbl_all_games), which also lives on the Home next-game card where the
  * intent happens; both switches read and write the same preference. "Roster moves" is
  * user_preferences.notify_wpbl_resigns (named when it covered re-signings only), pushed by the
- * Instagram watcher for re-signings and trades.
+ * Instagram watcher for re-signings and trades. "Draft start" is notify_wpbl_draft, one push a season,
+ * the same preference as the draft page's button.
  */
 function WpblNotificationRows({ userId, push }: { userId: string; push: PushState }) {
   const [games, setGames] = useState(getCachedAllGamesPref())
   const [resigns, setResigns] = useState(getCachedResignPref())
+  const [draft, setDraft] = useState(getCachedDraftPref())
   const [err, setErr] = useState('')
 
   useEffect(() => {
     setGames(getCachedAllGamesPref())
     setResigns(getCachedResignPref())
+    setDraft(getCachedDraftPref())
     fetchAllGamesPref(userId).then(pref => { if (pref !== null) setGames(pref) })
     fetchResignPref(userId).then(pref => { if (pref !== null) setResigns(pref) })
+    fetchDraftPref(userId).then(pref => { if (pref !== null) setDraft(pref) })
   }, [userId])
 
   // One shape for both: write the preference (which subscribes the device when turning on), keep
@@ -323,6 +328,18 @@ function WpblNotificationRows({ userId, push }: { userId: string; push: PushStat
             onChange={e => toggle(e.target.checked, setResignPref, setResigns,
               [EVENTS.WPBL_RESIGN_ALERTS_ON, EVENTS.WPBL_RESIGN_ALERTS_OFF], { source: 'settings' })}
             slotProps={{ input: { 'aria-label': 'WPBL roster move alerts' } }}
+          />
+        }
+      />
+      <Row
+        title="Draft start"
+        control={
+          <Switch
+            checked={draft}
+            disabled={disabled}
+            onChange={e => toggle(e.target.checked, setDraftPref, setDraft,
+              [EVENTS.WPBL_DRAFT_ALERT_ON, EVENTS.WPBL_DRAFT_ALERT_OFF], { source: 'settings' })}
+            slotProps={{ input: { 'aria-label': 'WPBL draft start alert' } }}
           />
         }
       />

@@ -22,6 +22,7 @@ import { SectionCard, TYPE_SCALE, TeamBadge, PlayerPortrait, hoverOnly, chromePx
 import { InfoDot } from '../ui/InfoDot'
 import { TeamNeeds, NEEDS_NOTE, POOL_NOTE } from './TeamNeeds'
 import { teamNeeds } from './draftNeeds'
+import { DraftStartAlert } from './DraftStartAlert'
 import { DraftPool, rememberNewCount } from './DraftPool'
 import { returningRows, newRow, poolCounts, trackedShown } from './draftPoolTable'
 import { fetchDraftPoolTracked, type PoolTracked } from './api/draftTracked'
@@ -236,6 +237,7 @@ function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; ma
             <li key={m.label}><Box component="a" href={m.href} target="_blank" rel="noopener noreferrer" sx={DATE_LINK}>{m.label}</Box></li>
           ))}
       </Box>
+      {!live && made === 0 && !draftStarted(now) && <DraftStartAlert />}
     </SectionCard>
   )
 }

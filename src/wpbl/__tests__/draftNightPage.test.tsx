@@ -13,6 +13,7 @@ vi.mock('../api', async orig => ({
   fetchWpblRosterMoves: () => Promise.resolve([]), refreshWpblRosterMoves: refresh, getCachedWpblRosterMoves: () => null,
   fetchWpblPlayerSeasons: () => Promise.resolve({ rows: [] }), fetchDraftLive: live,
 }))
+vi.mock('../../AuthContext', () => ({ useAuth: () => ({ user: null, openAuthDialog: () => {} }) }))
 vi.mock('../api/draftTracked', () => ({ fetchDraftPoolTracked: () => Promise.resolve([]) }))
 vi.mock('../api/news', () => ({ fetchNewsFeed: () => Promise.resolve([]) }))
 
@@ -28,12 +29,14 @@ describe('the draft page on draft night', () => {
     render(<UnitsProvider><DraftPage path="/wpbl/draft" onNavigate={() => {}} /></UnitsProvider>)
     await tick(0)
     expect(screen.queryByText('Live')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Notify me when it starts' })).toBeInTheDocument()
     await tick(15_000)
     expect(refresh).not.toHaveBeenCalled()
 
     live.mockResolvedValue(true)
     await tick(45_000)
     expect(screen.getByText('Live')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Notify me when it starts' })).toBeNull()
     expect(screen.getByText(/^1 of 40 picks made · Next #2 NY/)).toBeInTheDocument()
 
     live.mockResolvedValue(null)

@@ -231,7 +231,9 @@ export default [
   // limit: the filters and one more chunk's glue, since the Scores skeleton left the tab's module. That
   // split took about 3 kB off the first load. Raised to 1532 kB the same day for a finished game's pitch
   // locations (gameDetail/AtBatPitches.tsx), 180 B over, in the game page's lazy chunk.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1532 kB' },
+  // Raised to 1534 kB the same day for the draft start alert (v1.418.0), 71 B over: the draft page's
+  // button, its Settings switch, and the owner's send in /admin's lazy chunk. First load within its limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1534 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

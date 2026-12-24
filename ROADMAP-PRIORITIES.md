@@ -102,7 +102,8 @@ What that asks of the site, in order, each done before its date:
   2. ✅ the owner's draft console and live switch (/admin → Draft) and a live `/wpbl/draft` (Dec 23,
      v1.413.0). When the league names the day, set `DRAFT_STARTS_2027` (`offseason2027.ts`): from then
      the picks lead the page;
-  3. pushes, sent as picks are recorded.
+  3. ✅ one push when the draft starts, for readers who ask for it (v1.418.0). Not one a pick: the whole
+     draft takes an hour or two (owner, Dec 23).
 - **Before free agency**: a migration for `wpbl_roster_moves_one_per_player`, which allows one row of
   a kind per player and so refuses a second signing or release in one offseason (trades have been
   exempt since Nov 21). Also the roster

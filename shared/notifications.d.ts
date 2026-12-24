@@ -29,6 +29,7 @@ export const NOTIFICATION_TYPES: {
   MILESTONE:       string
   WPBL_GAME_START: string
   WPBL_RESIGN:     string
+  WPBL_DRAFT_START: string
   ADMIN_HEALTH:    string
   WPBL_PHOTOS_WAITING: string
   WPBL_NEWS_REVIEW: string
@@ -66,6 +67,8 @@ export function buildWpblResign(args: {
   teamName:   string
   season:     number
 }): NotificationPayload
+
+export function buildWpblDraftStart(args: { season: number; firstTeam: string }): NotificationPayload
 
 export function buildAdminHealthAlert(args: {
   key:   string

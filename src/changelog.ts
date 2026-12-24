@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.418.0',
+    date:    '2026-12-24',
+    changes: [
+      {
+        short: 'WPBL draft: start notification',
+        full:  'One notification when the 2027 draft starts. Turn it on from the draft page, or under Draft start in Settings.',
+      },
+    ],
+  },
+  {
     version: '1.417.0',
     date:    '2026-12-24',
     changes: [
