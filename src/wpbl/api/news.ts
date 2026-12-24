@@ -57,7 +57,10 @@ type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body' | 'sources'> & {
   news_authors: NewsAuthor | null
 }
 
-const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,review_note,review_note_by,sources'
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,sources'
+// What the desk and one story read on top: the text, and why an approver sent it back. The feed takes
+// neither, and it is the read other pages (the draft page) share.
+const FULL = `${BASE},body,review_note,review_note_by`
 const EMBED = 'news_post_tags(kind,player_id,team_id,game_id,move_id,trade_id,video_id,topic),news_authors(user_id,display_name,bio,photo_url)'
 
 function tagOf(t: TagRow): NewsTagRef {
@@ -88,7 +91,7 @@ export async function fetchNewsFeed(): Promise<NewsStory[]> {
 export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
   if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.slug === slug) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStory', () =>
-    supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
 }
 
@@ -96,7 +99,7 @@ export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
 export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> {
   if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.id === id) ?? null
   const rows = await safe<PostRow[]>('fetchNewsStoryById', () =>
-    supabase.from('news_posts').select(`${BASE},body,${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows[0] ? toStory(rows[0]) : null
 }
 
@@ -105,7 +108,7 @@ export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> 
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
   if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
-    supabase.from('news_posts').select(`${BASE},body,${EMBED}`)
+    supabase.from('news_posts').select(`${FULL},${EMBED}`)
       .order('updated_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
   return rows.map(toStory)
 }
