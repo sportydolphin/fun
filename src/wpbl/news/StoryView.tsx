@@ -15,7 +15,7 @@ import { fetchNewsFeed, fetchNewsStory, fetchNewsStoryById, fetchNewsTopics, typ
 import { STATUS_LABEL, canChangePost, draftOf } from './attach'
 import { replaceSearch } from './address'
 import { NewsBody } from './markdown'
-import { Editor } from './NewsDesk'
+import { Editor, sentBackLine } from './NewsDesk'
 import { NEWS_PAGE } from './paths'
 import { Reactions } from './Reactions'
 import { sourceLabel, storySources } from './sources'
@@ -116,7 +116,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
       <WpblPage measure={NEWS_MEASURE} title={loaded.kind === 'video' ? 'Edit video' : 'Edit story'}>
         <PreviewBanner />
         <Editor initial={draftOf(loaded)} slug={null} status={loaded.status} owner={owner}
-          isMine={loaded.author_id === user?.id} players={players} teams={teams} topics={topics} moves={moves}
+          isMine={loaded.author_id === user?.id} sentBack={sentBackLine(loaded)} players={players} teams={teams} topics={topics} moves={moves}
           backLabel="‹ Story" onClose={stopEditing} onSaved={() => { /* read again on close */ }} />
       </WpblPage>
     )

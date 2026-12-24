@@ -246,6 +246,35 @@ be shared. Newest first by default. Player, team and game pages each get a News 
 then a link to the filtered feed). Later: "most reactions this week", and search answering "news
 about <player>" from the same tags.
 
+## Approval
+
+Built Dec 23, 2026 (`20261223210000_news_review_in_discord.sql`). A story or video goes live when
+one approver who is not its author approves it in a private Discord channel.
+
+- **Send for review** wakes the photo-submissions job, which posts a card within about a minute: the
+  text, the sources, the video, **Approve**, **Send back** and a link to the full preview. The other
+  approvers are pinged.
+- **Buttons, not reactions.** The bot is an HTTP endpoint, and Discord sends reactions only to a bot
+  that holds a connection open. A button also names who tapped and can refuse them privately.
+- **Never the author.** `news_discord_decide()` compares the tapper's site account
+  (`news_approvers`) with the story's author. Being in the channel approves nothing.
+- **One version, one card.** `news_posts.review_round` moves on at every send and every edit in
+  review. A card approves only its own round; the old one closes and a new one is posted.
+- **Send back** needs a note. The story returns to draft with the note on the desk, and its author is
+  pinged.
+- **The owner** can publish anyone else's story from the desk, which counts as the approval, and
+  their own with "Publish without approval", which the channel is told about. An edit to a live story
+  needs no approval and is noted there too.
+- Every decision is a row in `news_review_log`.
+
+Setup, in this order (the job fails loudly if approvers exist and it cannot post):
+
+1. A private channel, with the bot allowed View Channel, Send Messages and Embed Links.
+2. Repo **variable** `DISCORD_NEWS_REVIEW_CHANNEL_ID`; repo **secret** `DISCORD_BOT_TOKEN`
+   (not set as of Dec 23, 2026).
+   `SUPABASE_SERVICE_ROLE_KEY` in Cloudflare Pages, which `/predict` already needs.
+3. A row per approver in `news_approvers`: `user_id`, `discord_user_id`, `name`.
+
 ## Tester preview
 
 Testers and the owner see it; nobody else knows it exists. The client gate only hides UI, so the

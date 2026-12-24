@@ -376,10 +376,10 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
       ...EMPTY_DRAFT, kind: 'video', title: title.trim() || transactionNames(t, byId), cover_url: youTubeLink(video), tags: transactionTags(t),
     })
     if (!r.ok || !r.id) { fail(r.error); return }
-    const s = await setNewsStatus(r.id, owner ? 'published' : 'review')
+    const s = await setNewsStatus(r.id, 'review')
     if (!s.ok) { fail(s.error); return }
     setLink(''); setTitle('')
-    done(owner ? 'Video added' : 'Video sent for review')
+    done('Video sent for review')
   }
 
   const label = { fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'text.secondary', mb: 0.5 } as const

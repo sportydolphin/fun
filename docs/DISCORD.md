@@ -16,7 +16,7 @@ token, no gateway, nothing to keep running:
 
 A webhook is bound to one channel, so each of these needs its **own** webhook URL.
 
-There are also five things that **answer** in the server, which webhooks cannot do:
+There are also six things that **answer** in the server, which webhooks cannot do:
 
 | What | Written by | Behavior |
 |---|---|---|
@@ -25,6 +25,7 @@ There are also five things that **answer** in the server, which webhooks cannot 
 | **`/search` slash command** | the same function | Finds a player, team, season series, game or page of the site and links to it. A player found is answered with the `/player` card; words that read as a ranking are answered as `/ask` answers them. Suggests as you type. |
 | **`/score` slash command** | the same function | Posts the state of a game happening right now: score, inning and count, who is at bat, who is pitching, and who is on base. Names the game to pick between two live at once. |
 | **`/predict`, the in-game game** | the same function, settled by [`settle-predictions.ts`](../supabase/functions/wpbl-ingest/settle-predictions.ts) | A mod opens a round on the half-inning coming up next; the channel answers with buttons; it closes itself as the inning starts and the feed settles it. One winner a game. |
+| **WPBL NOW approvals** | [`discordNewsReview.ts`](../src/wpbl/discordNewsReview.ts), through the same function | Approve and Send back on the story cards in the private review channel. Setup and rules: [NEWS_DESK.md](NEWS_DESK.md#approval). |
 
 ## How it fits together
 

@@ -6,6 +6,8 @@
  * (20261216054125_news_sources_draft_pool_tags_and_review_alerts.sql), so it rides here rather than
  * in a workflow of its own.
  *
+ * And it keeps the WPBL NOW approval cards in Discord (lib/newsReviewCards.mjs), on the same wake.
+ *
  * WHY. Fan uploads (docs/FAN_UPLOADS.md) wait for the owner in /admin, and a queue nobody is told
  * about is a queue nobody opens; a fan who never hears back does not send a second batch. The
  * database wakes this job (20261113200000_photo_submission_notifications.sql) on every submission
@@ -27,11 +29,14 @@
  *   npm run photo-notify               # send and mark
  *   npm run photo-notify -- --dry-run  # print who would hear what; send and mark nothing
  *
- * Credentials: SUPABASE_DB_URL; VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY.
+ * Credentials: SUPABASE_DB_URL; VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY; DISCORD_BOT_TOKEN +
+ * DISCORD_NEWS_REVIEW_CHANNEL_ID once news_approvers has a row.
  */
 import pg from 'pg'
 import { buildPhotosWaiting, buildPhotoDecided, buildNewsReview } from '../shared/notifications.js'
 import { canPush, sendToSubs } from './lib/push.mjs'
+import { discordBot } from './lib/discord.mjs'
+import { syncNewsReview } from './lib/newsReviewCards.mjs'
 
 const OWNER_EMAIL = 'snichols246@gmail.com' // mirrors public.is_site_owner(), as check-admin-health does
 const HEARTBEAT_JOB = 'wpbl-photo-submissions'
@@ -155,11 +160,18 @@ async function notifyFans() {
 async function main() {
   await db.connect()
   try {
-    const owner = await notifyOwner()
-    const fans = await notifyFans()
-    const news = await notifyNewsReview()
-    console.log(`${owner}; ${fans}; ${news}`)
-    if (!DRY_RUN) await recordHeartbeat(true, `${owner}; ${fans}; ${news}`)
+    // Each on its own: a push that fails must not hold a story's card back, nor Discord a fan's push.
+    const token = process.env.DISCORD_BOT_TOKEN
+    const done = []
+    const failed = []
+    for (const step of [notifyOwner, notifyFans, notifyNewsReview, () => syncNewsReview({
+      db, bot: token ? discordBot(token) : null, channelId: process.env.DISCORD_NEWS_REVIEW_CHANNEL_ID, dryRun: DRY_RUN,
+    })]) {
+      try { done.push(await step()) } catch (err) { failed.push(String(err?.message ?? err)) }
+    }
+    console.log(done.join('; '))
+    if (failed.length > 0) throw new Error(failed.join('; '))
+    if (!DRY_RUN) await recordHeartbeat(true, done.join('; '))
   } catch (err) {
     if (!DRY_RUN) await recordHeartbeat(false, String(err?.message ?? err).slice(0, 500))
     throw err

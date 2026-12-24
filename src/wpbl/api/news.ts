@@ -36,6 +36,9 @@ export interface NewsStory {
   status: NewsStatus
   published_at: string | null
   updated_at: string
+  /** Why an approver sent it back, and who; null once it is sent again or published. */
+  review_note?: string | null
+  review_note_by?: string | null
   sources: NewsSource[]
   tags: NewsTagRef[]
   author: NewsAuthor | null
@@ -54,7 +57,7 @@ type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body' | 'sources'> & {
   news_authors: NewsAuthor | null
 }
 
-const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,sources'
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,review_note,review_note_by,sources'
 const EMBED = 'news_post_tags(kind,player_id,team_id,game_id,move_id,trade_id,video_id,topic),news_authors(user_id,display_name,bio,photo_url)'
 
 function tagOf(t: TagRow): NewsTagRef {
@@ -66,7 +69,7 @@ function tagOf(t: TagRow): NewsTagRef {
 const toStory = (r: PostRow): NewsStory => ({
   id: r.id, slug: r.slug, kind: r.kind, title: r.title, dek: r.dek, body: r.body ?? '',
   cover_url: r.cover_url, author_id: r.author_id, status: r.status, published_at: r.published_at,
-  updated_at: r.updated_at,
+  updated_at: r.updated_at, review_note: r.review_note, review_note_by: r.review_note_by,
   sources: (r.sources ?? []).filter(x => x && typeof x.url === 'string'),
   tags: (r.news_post_tags ?? []).map(tagOf).filter(t => t.id !== ''),
   author: r.news_authors,
@@ -97,7 +100,8 @@ export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> 
   return rows[0] ? toStory(rows[0]) : null
 }
 
-/** The desk's list: a writer's own posts in every status (RLS), or every post for the owner. */
+/** The desk's list: a writer's own posts in every status (RLS) and what others have in review for an
+ *  approver, or every post for the owner. */
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
   if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
