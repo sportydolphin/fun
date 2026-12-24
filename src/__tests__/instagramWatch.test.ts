@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   classifyCaption, playerIndex, fold, toRows, resignMessage, tokenWarning, ACCOUNTS, plannedMoves, etDate,
   needsReview, rosterSurnames, reviewMessage, tradeMessage, repeatsTrade, tradePushes, newTrades,
-  isPostable, postMessage, embedLink, escapeCaption, classifyAward, plannedAward, awardMessage,
+  isPostable, postMessage, slideBatches, embedLink, escapeCaption, classifyAward, plannedAward, awardMessage,
 } from '../../scripts/watch-wpbl-instagram.mjs'
 import { ROSTERS_2026 } from '../wpbl/offseason2027'
 
@@ -413,6 +413,27 @@ describe('the highlights channel', () => {
     expect(embedLink('https://www.instagram.com/reel/DglBc1wRZ9p/?igsh=x')).toBe('https://www.kkinstagram.com/reel/DglBc1wRZ9p/?igsh=x')
     expect(embedLink('https://www.threads.net/@wpbl_hunters')).toBe('https://www.threads.net/@wpbl_hunters')
     expect(embedLink('not a url')).toBe('not a url')
+  })
+})
+
+describe('slideshows', () => {
+  const files = (n: number, size = 300_000) => Array.from({ length: n }, (_, i) => ({ name: `slide-${i + 1}.jpg`, size }))
+
+  it('drops the previewed link when the slides are uploaded', () => {
+    const row = { team_id: 'BOS', account: 'wpbl_hunters', caption: 'Hi', permalink: 'https://www.instagram.com/p/abc/' }
+    expect(postMessage(row, { gallery: true }).content).toMatch(/\nHi\n\[Instagram\]\(<https:\/\/www\.instagram\.com\/p\/abc\/>\)$/)
+    expect(postMessage(row).content).toContain('kkinstagram')
+  })
+
+  it('puts ten files in a message and keeps the order', () => {
+    expect(slideBatches(files(10)).map(b => b.length)).toEqual([10])
+    const twenty = slideBatches(files(20))
+    expect(twenty.map(b => b.length)).toEqual([10, 10])
+    expect(twenty.flat().map(f => f.name)).toEqual(files(20).map(f => f.name))
+  })
+
+  it('splits sooner when the files are large', () => {
+    expect(slideBatches(files(5, 9 * 1024 * 1024)).map(b => b.length)).toEqual([2, 2, 1])
   })
 })
 
