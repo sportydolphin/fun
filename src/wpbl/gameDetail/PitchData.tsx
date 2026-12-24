@@ -6,7 +6,9 @@ import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, speedUnit } from '../../lib/units'
 import { prettyType } from '../tracking'
 import { typePx } from '../../ui/scale'
-import type { WpblGamePitch } from '../types'
+import type { WpblGamePitch, WpblGamePlay, WpblPlayer } from '../types'
+import type { LinkedPitch } from '../derive/pitchLinks'
+import { AtBatPitches } from './AtBatPitches'
 import { fmtFeedName, StatHead, StatCell, EmptyBody, tableSx, nameHeadSx, nameCellSx, posSx } from './shared'
 import { TYPE_SCALE } from '../../ui/card'
 import { ordinal } from '../../lib/format'
@@ -45,7 +47,10 @@ const samePitcher = (a: string, b: string): boolean => {
 
 type FirstHit = { batter: string | null; inning: number; half: string }
 
-export function PitchData({ tracking, boxPitchers, firstHit = null, live = false }: { tracking: WpblGamePitch[]; boxPitchers: BoxPitcher[]; firstHit?: FirstHit | null; live?: boolean }) {
+export function PitchData({ tracking, boxPitchers, plays, tracked, names, firstHit = null, live = false }: {
+  tracking: WpblGamePitch[]; boxPitchers: BoxPitcher[]; firstHit?: FirstHit | null; live?: boolean
+  plays: readonly WpblGamePlay[]; tracked: ReadonlyMap<number, LinkedPitch[]>; names: ReadonlyMap<string, WpblPlayer>
+}) {
   // Real game pitches only. The feed's "rest_reconciliation" warmup/bullpen rows carry a
   // velocity but no batter (nor pitcher / inning); they are not game pitches and must not
   // count toward the velo stats or be rescued onto a real pitcher. A pitch thrown to a
@@ -216,25 +221,26 @@ export function PitchData({ tracking, boxPitchers, firstHit = null, live = false
         {tile('Avg spin', avg(spins) != null ? `${Math.round(avg(spins)!)}` : '—')}
       </Box>
 
-      {/* Per-pitch log, newest first; live during the game, browsable after. */}
-      {pitchLog.length > 0 && (
+      {!live && <AtBatPitches heading={sectionLabel('Pitch locations')} plays={plays} tracked={tracked} names={names} />}
+
+      {/* Per-pitch log, newest first, while the game is on. After it the newest 24 are only its last
+          inning, and on the full page they left about 1,000px empty under the play-by-play beside them. */}
+      {live && pitchLog.length > 0 && (
         <Box sx={{ mb: 2.5 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 1 }}>
-            {live && (
-              <Box sx={{
-                width: 7, height: 7, borderRadius: '50%', bgcolor: '#ef4444', flexShrink: 0,
-                animation: 'wpblpulse 1.5s ease-in-out infinite',
-                '@keyframes wpblpulse': { '0%': { opacity: 1 }, '50%': { opacity: 0.3 }, '100%': { opacity: 1 } },
-              }} />
-            )}
-            {sectionLabel(live ? 'Live pitches' : `Last ${pitchLog.length} pitches`)}
+            <Box sx={{
+              width: 7, height: 7, borderRadius: '50%', bgcolor: '#ef4444', flexShrink: 0,
+              animation: 'wpblpulse 1.5s ease-in-out infinite',
+              '@keyframes wpblpulse': { '0%': { opacity: 1 }, '50%': { opacity: 0.3 }, '100%': { opacity: 1 } },
+            }} />
+            {sectionLabel('Live pitches')}
           </Box>
           <Box>
             {pitchLog.map((p, i) => (
               <Box key={p.id} sx={{
                 display: 'flex', alignItems: 'center', gap: 1.25, px: 0.75, py: 0.6,
                 borderTop: i === 0 ? 'none' : '1px solid', borderColor: 'divider',
-                borderRadius: 1, bgcolor: live && i === 0 ? 'action.hover' : 'transparent',
+                borderRadius: 1, bgcolor: i === 0 ? 'action.hover' : 'transparent',
               }}>
                 {/* Velocity + unit */}
                 <Box sx={{ flexShrink: 0, width: '4rem', fontVariantNumeric: 'tabular-nums' }}>
