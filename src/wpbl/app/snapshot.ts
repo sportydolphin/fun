@@ -170,8 +170,14 @@ export function wpblUrlFor(s: WpblSnap, { players, games, teams, pickedSeason }:
   // the CURRENT search is what makes it work at all: at mount that is still the address the
   // reader opened, and on every later navigation it is wherever they actually are, so there is
   // nothing to carry unless they are already on this tab.
-  if (s.view === 'stats' && !s.game && !s.player && !s.awards) {
-    carryStatsParams(new URLSearchParams(window.location.search), q)
+  //
+  // SCORES' FILTERS THE SAME WAY (derive/scoresFilter.ts). Both tabs spell a parameter `team` and one
+  // `games`, so each carries only from its own path: without that check, a reader who filtered Scores
+  // and swiped to Stats would open a board filtered by a team they never picked there.
+  if (!s.game && !s.player && !s.awards && s.view === wpblViewFromPath(window.location.pathname)) {
+    const here = new URLSearchParams(window.location.search)
+    if (s.view === 'stats') carryStatsParams(here, q)
+    if (s.view === 'schedule') for (const k of ['team', 'month', 'games']) if (here.get(k)) q.set(k, here.get(k)!)
   }
 
   // A PICKED SEASON, on the tabs that sum one, and only with nothing laid over them: a player or

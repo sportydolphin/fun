@@ -227,7 +227,10 @@ export default [
   // own chunk, the rest the rosters table it shares with the Rosters page. First load unchanged.
   // Raised to 1527 kB on Dec 23, 2026 for the draft console (v1.413.0), 427 B over in CI: the console in
   // /admin's lazy chunk, and the draft page's poll in its own. First load within its limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1527 kB' },
+  // Raised to 1530 kB on Dec 24, 2026 for the Scores filters, 1.8 kB over on Windows with main at the
+  // limit: the filters and one more chunk's glue, since the Scores skeleton left the tab's module. That
+  // split took about 3 kB off the first load.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1530 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.
