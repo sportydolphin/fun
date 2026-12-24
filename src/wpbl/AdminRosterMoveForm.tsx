@@ -4,6 +4,7 @@ import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { saveWpblRosterMove, deleteWpblRosterMove } from './api'
 import { ROSTER_SEASON, openPicks, heldPlayers, moveKey, moveLabel } from './offseason2027'
 import { moveChoices, type Kind } from './rosterMoveChoices'
+import { moveSubject } from './rosterMoveNames'
 import type { WpblPlayer, WpblRosterMove } from './types'
 
 // /admin → Rosters: a pick, a signing or a release for the team in the chips. Re-signings and trades
@@ -14,7 +15,9 @@ const KINDS: readonly [Kind, string][] = [['drafted', 'Drafted'], ['signed', 'Si
 const UNLISTED = '__unlisted'
 
 export default function AdminRosterMoveForm({ club, clubName, moves, players, source, day }: {
-  club: string; clubName: string; moves: readonly WpblRosterMove[]; players: readonly WpblPlayer[]
+  club: string; clubName: string
+  /** Joined to `players` (joinMoves), so a pick recorded by name is not offered again. */
+  moves: readonly WpblRosterMove[]; players: readonly WpblPlayer[]
   /** The link and date above the forms; empty until both are valid. */
   source: string; day: string
 }) {
@@ -36,14 +39,14 @@ export default function AdminRosterMoveForm({ club, clubName, moves, players, so
   const taken = who === UNLISTED && !!typedKey && !chosen && (
     heldPlayers(moves).has(typedKey) || players.some(p => moveKey({ player_id: null, player_name: p.name }) === typedKey))
   const named = who === UNLISTED && !!typedKey && !taken
-  const ready = !!source && !!day && (!!chosen || named) && (kind !== 'drafted' || !!pick) && !busy
+  // Not before the players are in: a listed player typed by name would be saved as someone new.
+  const ready = players.length > 0 && !!source && !!day && (!!chosen || named) && (kind !== 'drafted' || !!pick) && !busy
 
   const save = async () => {
     setBusy(true); setError(null)
     const ok = await saveWpblRosterMove({
       season: ROSTER_SEASON, kind, team_id: club, from_team_id: null, trade_id: null, pick_team_id: null,
-      player_id: chosen?.playerId ?? null,
-      player_name: chosen?.playerId ? null : chosen?.name ?? typed.trim(),
+      ...moveSubject(chosen?.playerId ?? null, chosen?.name ?? typed, players),
       draft_round: kind === 'drafted' ? pick!.round : null, draft_pick: kind === 'drafted' ? pick!.pick : null,
       announced_on: day, source_url: source,
     })

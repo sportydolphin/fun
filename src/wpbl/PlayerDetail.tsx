@@ -69,6 +69,7 @@ import { usePlayerSeason } from './player/usePlayerSeason'
 import { LeagueChart } from './player/LeagueChart'
 import { useWpblRosterMoves, rosterFact } from './useRosterMoves'
 import { ROSTER_SEASON } from './offseason2027'
+import { joinMoves } from './rosterMoveNames'
 import { countryName } from '../intl/countries'
 import { getStoredWpblRosterMoves } from './api'
 import { ICON_SIZE, TYPE_SCALE } from '../ui/card'
@@ -520,7 +521,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const draft = player.draft_round
     ? `Round ${player.draft_round}${player.draft_pick ? `, pick ${player.draft_pick}` : ''}`
     : null
-  const rosterNext = rosterFact(player.id, rosterMoves, Date.now(), getStoredWpblRosterMoves())
+  const rosterNext = rosterFact(player.id, rosterMoves && joinMoves(rosterMoves, [player]), Date.now(), joinMoves(getStoredWpblRosterMoves() ?? [], [player]))
   // The draft's facts open the draft board: a pool player's page is where a reader asks "who
   // else is in it" and "where did they go", and the board answers both.
   const draftLink = linkTo(WPBL_DRAFT_PAGE)
@@ -534,7 +535,8 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     ...(next ? [next] : []),
     // A draft pool addition has no 2026 to place them by, so the band says what they are.
     ...(player.pool?.country ? [{ label: 'Country', value: countryName(player.pool.country) }] : []),
-    ...(player.pool ? [{ label: String(ROSTER_SEASON), value: 'Draft pool', inline: `${ROSTER_SEASON}: draft pool`, link: draftLink }] : []),
+    // Once a move places them, `next` above says where they went instead.
+    ...(player.pool && !next ? [{ label: String(ROSTER_SEASON), value: 'Draft pool', inline: `${ROSTER_SEASON}: draft pool`, link: draftLink }] : []),
   ]
 
   // ── the two panes ──────────────────────────────────────────────────────────

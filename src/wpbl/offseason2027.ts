@@ -273,10 +273,11 @@ interface Placement extends BoardPlayer { teamId: string; standing: Standing }
 
 const byNewest = (a: WpblRosterMove, b: WpblRosterMove) => b.announced_on.localeCompare(a.announced_on) || b.id - a.id
 
-/** Who a move is about: the player's id, or the typed name for someone without one. Null for a pick. */
+/** Who a move is about: the player's id, or the typed name (accents and case ignored) for
+ *  someone without one. Null for a pick. */
 export function moveKey(m: Pick<WpblRosterMove, 'player_id' | 'player_name'>): string | null {
   if (m.player_id) return m.player_id
-  const name = (m.player_name ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+  const name = (m.player_name ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase()
   return name ? `name:${name}` : null
 }
 

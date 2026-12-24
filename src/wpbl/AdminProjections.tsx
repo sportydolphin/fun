@@ -11,6 +11,7 @@ import { countsInStandings, seasonOf, standingsFinals } from './season'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { useEraBasis } from './EraBasisContext'
 import { battingFromCounts, fmtPct, fmtRate } from './stats'
+import { joinMoves } from './rosterMoveNames'
 import { DRAFT_ORDER_2027, DRAFT_POOL_RETURNING, ROSTERS_2026, ROSTER_SEASON, ROSTER_SIZE, club2026, heldPlayers } from './offseason2027'
 import { wobaContext } from './derive/linearWeights'
 import { fmtOdds, pythagenpat } from './derive/seriesOdds'
@@ -87,7 +88,7 @@ export default function AdminProjections() {
     return () => { alive = false }
   }, [])
 
-  const held = useMemo(() => heldPlayers(moves ?? []), [moves])
+  const held = useMemo(() => heldPlayers(joinMoves(moves ?? [], players)), [moves, players])
   const clubOf = (id: string) => held.get(id) ?? club2026(id)
 
   const model = useMemo(() => {

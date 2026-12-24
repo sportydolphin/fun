@@ -4,7 +4,8 @@ import { ChipRow, FilterChip } from '../ui/FilterChip'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { fetchWpblTeams, fetchWpblAllPlayers, saveWpblRosterMove, saveWpblTrade, deleteWpblRosterMove, type NewRosterMove } from './api'
 import { useWpblRosterMoves } from './useRosterMoves'
-import { DRAFT_ORDER_2027, ROSTERS_2026, ROSTER_SEASON, MAX_RESIGNED, rosterBoards, isPickRow, openPicks } from './offseason2027'
+import { joinMoves, moveSubject } from './rosterMoveNames'
+import { DRAFT_ORDER_2027, ROSTERS_2026, ROSTER_SEASON, MAX_RESIGNED, rosterBoards, isPickRow, openPicks, moveKey } from './offseason2027'
 import AdminRosterMoveForm from './AdminRosterMoveForm'
 import { wpblFullName } from './constants'
 import type { WpblPlayer, WpblTeam } from './types'
@@ -28,7 +29,7 @@ function legName(m: NewRosterMove, playerById: Map<string, WpblPlayer>): string 
 
 /** Whether a leg already on the trade being built is the "Gives" choice `key`. */
 function onTrade(m: NewRosterMove, key: string): boolean {
-  return m.player_id === key || (isPickRow(m) && `${PICK}:${m.draft_round}:${m.pick_team_id}` === key)
+  return moveKey(m) === key || (isPickRow(m) && `${PICK}:${m.draft_round}:${m.pick_team_id}` === key)
 }
 
 function todayEt(): string {
@@ -43,7 +44,8 @@ export default function AdminRosterMoves() {
   const [day, setDay] = useState(todayEt())
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const moves = useWpblRosterMoves()
+  const recorded = useWpblRosterMoves()
+  const moves = useMemo(() => recorded && joinMoves(recorded, players), [recorded, players])
 
   useEffect(() => {
     Promise.all([fetchWpblTeams(), fetchWpblAllPlayers()]).then(([t, p]) => { setTeams(t); setPlayers(p) })
@@ -88,8 +90,8 @@ export default function AdminRosterMoves() {
     return [
       ...[...board.kept, ...board.drafted, ...board.signed],
       ...board.unsigned.map(id => ({ key: id, playerId: id, name: null })),
-    ].filter(p => !legs.some(m => m.from_team_id === club && onTrade(m, p.key)))
-  }, [board, legs, club])
+    ].filter(p => !joinMoves(legs, players).some(m => m.from_team_id === club && onTrade(m, p.key)))
+  }, [board, legs, club, players])
   // The picks the team holds, its own and any it traded for, named by round and original team.
   const picks = useMemo(() => openPicks(moves ?? [], club)
     .map(p => ({ ...p, key: `${PICK}:${p.round}:${p.original}` }))
@@ -112,8 +114,8 @@ export default function AdminRosterMoves() {
   const addLeg = () => {
     setLegs(l => [...l, {
       season: ROSTER_SEASON, kind: 'traded',
-      player_id: legKind === 'player' ? given?.playerId ?? null : null,
-      player_name: legKind === 'name' ? tradeName.trim() : legKind === 'player' ? given?.name ?? null : null,
+      ...(legKind === 'player' ? moveSubject(given?.playerId ?? null, given?.name ?? null, players)
+        : { player_id: null, player_name: legKind === 'name' ? tradeName.trim() : null }),
       team_id: tradeTo, from_team_id: club, trade_id: null, pick_team_id: pick?.original ?? null,
       draft_round: pick?.round ?? null, draft_pick: null, announced_on: day, source_url: '',
     }])

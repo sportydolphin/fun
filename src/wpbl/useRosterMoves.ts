@@ -22,7 +22,10 @@ function factValue(status: RosterStatus): string {
   switch (status.kind) {
     case 're-signed': return 'Re-signed'
     case 'traded': return `Traded to ${city}`
-    case 'drafted': return `Drafted by ${city}`
+    case 'drafted': {
+      const { draft_round: round, draft_pick: pick } = status.move
+      return `Drafted by ${city}${round ? `, round ${round}${pick ? `, pick ${pick}` : ''}` : ''}`
+    }
     case 'signed': return `Signed with ${city}`
     case 'released': return `Released by ${city}`
     default: return UNPLACED_LABELS[status.kind]

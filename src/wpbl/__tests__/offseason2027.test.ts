@@ -202,7 +202,7 @@ describe('the draft, signings and releases', () => {
     expect(board('BOS', moves).drafted.map(p => p.key)).toEqual([DIANA])
     expect(board('BOS', moves).kept).toEqual([])
     expect(board('LA', moves).unsigned).not.toContain(DIANA)
-    expect(rosterFact(DIANA, moves, AFTER)?.value).toBe('Drafted by Boston')
+    expect(rosterFact(DIANA, moves, AFTER)?.value).toBe('Drafted by Boston, round 1, pick 1')
   })
 
   it('moves a pick to signed at signing, whatever order the rows arrive in', () => {
@@ -260,7 +260,7 @@ describe('the draft, signings and releases', () => {
 
   it('gives a player off the 2026 rosters a card line once a move names them', () => {
     const moves = [drafted({ player_id: NEW })]
-    expect(rosterFact(NEW, moves, AFTER)?.value).toBe('Drafted by Boston')
+    expect(rosterFact(NEW, moves, AFTER)?.value).toBe('Drafted by Boston, round 1, pick 1')
     expect(rosterFact(NEW, null, AFTER, moves)?.value).toBe('—')
     expect(rosterFact(NEW, null, AFTER)).toBeNull()
   })

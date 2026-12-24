@@ -37,6 +37,7 @@ import {
   DRAFT_POOL_RETURNING,
 } from './offseason2027'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
+import { joinMoves } from './rosterMoveNames'
 import type { BoardPlayer, ClubBoard } from './offseason2027'
 import { plateAppearances, type WpblBattingCounts, type WpblPitchingCounts } from './stats'
 import { outsToIp } from './innings'
@@ -99,7 +100,9 @@ interface Season2026 {
 export default function RostersPage({ onNavigate }: { onNavigate: (to: string) => void }) {
   const [teams, setTeams] = useState<WpblTeam[]>([])
   const [players, setPlayers] = useState<WpblPlayer[]>([])
-  const [moves, setMoves] = useState<WpblRosterMove[] | null>(() => getCachedWpblRosterMoves())
+  const [recorded, setMoves] = useState<WpblRosterMove[] | null>(() => getCachedWpblRosterMoves())
+  // A pick recorded by name is joined to that player, so the row links to their page.
+  const moves = useMemo(() => recorded && joinMoves(recorded, players), [recorded, players])
   const [season, setSeason] = useState<Season2026>({ batting: new Map(), pitching: new Map(), pos: new Map() })
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())

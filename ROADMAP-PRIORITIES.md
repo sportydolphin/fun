@@ -94,10 +94,13 @@ What that asks of the site, in order, each done before its date:
 - **The draft hub on `/wpbl/rosters`** (by Dec 15): these dates and the application link, the 40-pick
   board with traded picks, the eligible pool with 2026 lines, each team's positions.
 - **Newcomers** (January): ~~how a player with no feed id gets a page and a World Cup link~~ (Dec 15, v1.384.0: the league's
-  draft pool additions, `wpbl_draft_pool_additions`; a move by name does not yet join one), how a move
-  recorded by name joins that player's id, and how both later merge with the feed's player.
-- **Draft night** (by mid-February): fast pick entry, a push per pick, a live board, rehearsed on a
-  fake draft.
+  draft pool additions, `wpbl_draft_pool_additions`), ~~how a move recorded by name joins that player,
+  and how both later merge with the feed's player~~ (Dec 23, v1.412.1: `joinMoves`, by name on every read).
+- **Draft night** (by mid-February), in three parts, then a rehearsal of all 40 picks on a fake draft:
+  1. ✅ picks record correctly (Dec 23, v1.412.1): a pool addition's pick is stored by name and joined to
+     its page, then to the feed's row (`rosterMoveNames.ts`), and the table takes one player a pick;
+  2. the owner's draft console, a live mode for `/wpbl/draft`, and a switch for it;
+  3. pushes, sent as picks are recorded.
 - **Before free agency**: a migration for `wpbl_roster_moves_one_per_player`, which allows one row of
   a kind per player and so refuses a second signing or release in one offseason (trades have been
   exempt since Nov 21). Also the roster
