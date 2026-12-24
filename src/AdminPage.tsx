@@ -8,6 +8,7 @@ import AdminPhotos from './wpbl/AdminPhotos'
 import AdminClips from './wpbl/AdminClips'
 import AdminRosterMoves from './wpbl/AdminRosterMoves'
 import AdminDraftPool from './wpbl/AdminDraftPool'
+import AdminDraftConsole from './wpbl/AdminDraftConsole'
 import AdminLeagueAwards from './wpbl/AdminLeagueAwards'
 import AdminProjections from './wpbl/AdminProjections'
 // Its own chunk: the chart maker brings Vega, which nothing else on /admin needs (AdminVisuals.tsx).
@@ -56,7 +57,7 @@ import AdminOverview, { VisitorsChart, type AttentionItem } from './AdminOvervie
 // whether the pipelines ran, and the things the owner operates. They share almost nothing:
 // the range and league filters below apply to the first and to nothing else, so they are
 // three groups rather than three runs of cards separated by nothing but a heading.
-type Group = 'overview' | 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'replay' | 'photos' | 'clips' | 'awards' | 'rosters' | 'projections' | 'visuals' | 'scouting' | 'roadmap'
+type Group = 'overview' | 'audience' | 'search' | 'health' | 'tools' | 'notes' | 'replay' | 'photos' | 'clips' | 'awards' | 'rosters' | 'draft' | 'projections' | 'visuals' | 'scouting' | 'roadmap'
 const GROUPS: Array<{ value: Group; label: string }> = [
   { value: 'overview', label: 'Overview' },
   { value: 'audience', label: 'Audience' },
@@ -75,6 +76,7 @@ const MANAGE: Array<{ value: Group; label: string }> = [
   { value: 'clips',    label: 'Clips' },
   { value: 'awards',   label: 'Awards' },
   { value: 'rosters',  label: 'Rosters' },
+  { value: 'draft',    label: 'Draft' },
   { value: 'projections', label: 'Projections' },
   { value: 'visuals',  label: 'Visuals' },
   { value: 'scouting', label: 'Scouting' },
@@ -1478,6 +1480,8 @@ export default function AdminPage() {
       {group === 'awards' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminLeagueAwards /></Box>}
 
       {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW, display: 'flex', flexDirection: 'column', gap: 2 }}><AdminRosterMoves /><AdminDraftPool /></Box>}
+
+      {group === 'draft' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminDraftConsole /></Box>}
 
       {group === 'projections' && <AdminProjections />}
 

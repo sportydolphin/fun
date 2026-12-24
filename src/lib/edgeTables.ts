@@ -22,12 +22,16 @@
 //   timezone and a game running past midnight; the edge asks once a minute (functions/api/sb). It
 //   fails ACTIVE: a signal that cannot be read costs speed, never a stale score.
 //
+// `draft`: the roster moves, which the draft's picks are written to. `live` while the owner's switch
+//   (wpbl_draft_night) is on, `slow` the rest of the year, asked once a minute the same way.
+// `prompt`: always ten seconds. The switch itself, which nothing else can say is about to change.
+//
 // NOT HERE, on purpose: anything a reader writes or reads about themselves (picks, votes,
 // preferences, usernames, events), and the admin tables. A table goes here only if every
 // signed-out reader is shown the same rows, because the cache hands one reader's answer to the
 // next.
 
-export type EdgeTier = 'slow' | 'live'
+export type EdgeTier = 'slow' | 'live' | 'draft' | 'prompt'
 
 export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_teams: 'slow',
@@ -36,7 +40,8 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
   wpbl_video_tags: 'slow',
   // Written by hand, a row a game.
   wpbl_video_marks: 'slow',
-  wpbl_roster_moves: 'slow',
+  wpbl_roster_moves: 'draft',
+  wpbl_draft_night: 'prompt',
   // Picked by hand from /admin → Awards, a row a reveal.
   wpbl_league_award_winners: 'slow',
   wpbl_articles: 'slow',
@@ -98,7 +103,7 @@ export const EDGE_TABLES: Readonly<Record<string, EdgeTier>> = {
 }
 
 /** Seconds an answer is served as current, and how long past that it may be served stale. */
-export const EDGE_POLICY: Readonly<Record<EdgeTier, { fresh: number; stale: number }>> = {
+export const EDGE_POLICY: Readonly<Record<'slow' | 'live', { fresh: number; stale: number }>> = {
   slow: { fresh: 300, stale: 86_400 },
   live: { fresh: 10, stale: 0 },
 }
@@ -109,6 +114,9 @@ export function leagueActiveQuery(now: Date): string {
   const day = (offset: number) => new Date(now.getTime() + offset * 86_400_000).toISOString().slice(0, 10)
   return `/rest/v1/wpbl_games?select=id&or=(status.eq.live,and(game_date.gte.${day(-1)},game_date.lte.${day(1)}))&limit=1`
 }
+
+/** The question that decides whether the draft is on: a season switched live, or none. */
+export const DRAFT_LIVE_QUERY = '/rest/v1/wpbl_draft_night?select=season&live=eq.true&limit=1'
 
 /** The path the browser asks under, in front of Supabase's own `/rest/v1/...`. */
 export const EDGE_PREFIX = '/api/sb'

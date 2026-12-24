@@ -23,7 +23,7 @@ export function getStoredWpblRosterMoves(): WpblRosterMove[] | null {
 }
 
 function storeMoves(data: WpblRosterMove[]) {
-  // A failed read also answers [], so an empty answer never replaces a good snapshot.
+  // The table is never empty again once a season has started, so an empty answer is not worth keeping.
   if (!data.length) return
   try { localStorage.setItem(STORE_KEY, JSON.stringify(data)) } catch { /* storage off or full */ }
 }
@@ -35,14 +35,20 @@ const COLUMNS = 'id,season,kind,player_id,player_name,team_id,from_team_id,trade
 
 export function fetchWpblRosterMoves(): Promise<WpblRosterMove[]> {
   if (isFreshSlow(movesCache)) return Promise.resolve(movesCache!.data)
+  return refreshWpblRosterMoves()
+}
+
+/** The same read, whatever this browser already holds: the draft page's poll on draft night. */
+export function refreshWpblRosterMoves(): Promise<WpblRosterMove[]> {
   return once('rosterMoves', async () => {
-    const data = await safe('fetchWpblRosterMoves', () =>
+    const data = await safe<WpblRosterMove[] | null>('fetchWpblRosterMoves', () =>
       supabase.from('wpbl_roster_moves').select(COLUMNS)
         .order('announced_on', { ascending: false })
         .order('id', { ascending: false }),
-      [] as WpblRosterMove[])
-    // An empty table is the ordinary state on the window's first morning, so it is cached like any
-    // other answer; a failed read also returns [], and the next mount simply asks again.
+      null)
+    // A FAILED READ KEEPS WHAT IS HELD and is not cached, so the next one asks again. Answering []
+    // would empty the draft board mid-draft and offer the first pick in /admin a second time.
+    if (!data) return movesCache?.data ?? []
     movesCache = { data, at: Date.now() }
     storeMoves(data)
     return data
@@ -50,7 +56,8 @@ export function fetchWpblRosterMoves(): Promise<WpblRosterMove[]> {
 }
 
 function changed() {
-  movesCache = null
+  // Out of date rather than gone, for the same reason.
+  if (movesCache) movesCache = { ...movesCache, at: 0 }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(ROSTER_MOVES_CHANGED_EVENT))
 }
 

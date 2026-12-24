@@ -13,7 +13,7 @@
 // `x-edge` on every answer says what happened (hit, stale, miss, pass), and its absence is how
 // the browser knows it reached something else, such as `vite preview`'s app shell, and must go
 // to Supabase directly. Served under `/api/*`, which public/_routes.json already routes here.
-import { EDGE_TABLES, EDGE_POLICY, edgeTable, leagueActiveQuery } from '../../../src/lib/edgeTables'
+import { EDGE_TABLES, EDGE_POLICY, DRAFT_LIVE_QUERY, edgeTable, leagueActiveQuery } from '../../../src/lib/edgeTables'
 
 interface Env {
   VITE_SUPABASE_URL?: string
@@ -40,28 +40,33 @@ function answer(body: BodyInit | null, status: number, from: Headers, edge: stri
   return new Response(body, { status, headers: h })
 }
 
-// Whether the league is active (edgeTables.ts), remembered for a minute in this isolate and in
-// the location's cache, so the answer costs one small read per location per minute at most.
+// Whether the league is active, or the draft is on (edgeTables.ts): a query that answers a row for
+// yes and none for no. Remembered for a minute in this isolate and in the location's cache, so each
+// costs one small read per location per minute at most. FAILS TO YES: a signal that cannot be read
+// costs speed, never a stale score or pick.
 const ACTIVE_FOR_MS = 60_000
-let activeMemo: { at: number; active: boolean } | null = null
+type Signal = 'league' | 'draft'
+const signalMemo: Partial<Record<Signal, { at: number; active: boolean }>> = {}
 
-/** Test seam: forget the remembered answer. */
-export function __resetLeagueActive(): void { activeMemo = null }
+/** Test seam: forget the remembered answers. */
+export function __resetLeagueActive(): void { delete signalMemo.league; delete signalMemo.draft }
 
-async function leagueActive(base: string, anon: string, cache: Cache | undefined, waitUntil?: (p: Promise<unknown>) => void): Promise<boolean> {
+async function signalOn(signal: Signal, base: string, anon: string, cache: Cache | undefined, waitUntil?: (p: Promise<unknown>) => void): Promise<boolean> {
   const now = Date.now()
-  if (activeMemo && now - activeMemo.at < ACTIVE_FOR_MS) return activeMemo.active
-  const key = new Request('https://sb-edge.invalid/__league_active')
+  const memo = signalMemo[signal]
+  if (memo && now - memo.at < ACTIVE_FOR_MS) return memo.active
+  const key = new Request(`https://sb-edge.invalid/__${signal}_active`)
+  const query = signal === 'league' ? leagueActiveQuery(new Date(now)) : DRAFT_LIVE_QUERY
   try {
     const hit = cache ? await cache.match(key) : undefined
     if (hit) {
       const { active, at } = await hit.json() as { active: boolean; at: number }
-      if (now - at < ACTIVE_FOR_MS) { activeMemo = { at, active }; return active }
+      if (now - at < ACTIVE_FOR_MS) { signalMemo[signal] = { at, active }; return active }
     }
-    const res = await fetch(`${base}${leagueActiveQuery(new Date(now))}`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } })
+    const res = await fetch(`${base}${query}`, { headers: { apikey: anon, Authorization: `Bearer ${anon}` } })
     if (!res.ok) return true
     const active = (await res.json() as unknown[]).length > 0
-    activeMemo = { at: now, active }
+    signalMemo[signal] = { at: now, active }
     if (cache) {
       const put = cache.put(key, new Response(JSON.stringify({ active, at: now }), { headers: { 'cache-control': 'max-age=60' } })).catch(() => {})
       if (waitUntil) waitUntil(put); else await put
@@ -91,8 +96,10 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
   const key = new Request(keyUrl.toString())
 
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default
-  const tier = EDGE_TABLES[table] === 'live' && !(await leagueActive(base, anon, cache, context.waitUntil)) ? 'slow' : EDGE_TABLES[table]
-  const policy = EDGE_POLICY[tier]
+  const tier = EDGE_TABLES[table]
+  const live = tier === 'prompt' || (tier !== 'slow'
+    && await signalOn(tier === 'live' ? 'league' : 'draft', base, anon, cache, context.waitUntil))
+  const policy = EDGE_POLICY[live ? 'live' : 'slow']
 
   const fetchAndStore = async (): Promise<Response> => {
     const res = await fetch(upstream, { headers })

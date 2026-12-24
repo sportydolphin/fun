@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Box, Typography, TextField, Button, MenuItem } from '@mui/material'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { saveWpblRosterMove, deleteWpblRosterMove } from './api'
-import { ROSTER_SEASON, openPicks, heldPlayers, moveKey, moveLabel } from './offseason2027'
-import { moveChoices, type Kind } from './rosterMoveChoices'
+import { ROSTER_SEASON, openPicks, moveLabel } from './offseason2027'
+import { moveChoices, resolveTyped, type Kind } from './rosterMoveChoices'
 import { moveSubject } from './rosterMoveNames'
 import type { WpblPlayer, WpblRosterMove } from './types'
 
@@ -31,14 +31,9 @@ export default function AdminRosterMoveForm({ club, clubName, moves, players, so
   const choices = moveChoices(kind, club, moves, players)
   const picks = openPicks(moves, club)
   const pick = picks.find(p => `${p.round}:${p.pick}` === slot)
-  // A typed name that is already someone in the list is that player, or they would be two people.
-  const typedKey = moveKey({ player_id: null, player_name: typed })
-  const chosen = who === UNLISTED
-    ? choices.find(c => moveKey({ player_id: null, player_name: c.name }) === typedKey)
-    : choices.find(c => c.key === who)
-  const taken = who === UNLISTED && !!typedKey && !chosen && (
-    heldPlayers(moves).has(typedKey) || players.some(p => moveKey({ player_id: null, player_name: p.name }) === typedKey))
-  const named = who === UNLISTED && !!typedKey && !taken
+  const written = resolveTyped(who === UNLISTED ? typed : '', choices, moves, players)
+  const chosen = who === UNLISTED ? written.chosen : choices.find(c => c.key === who)
+  const { taken, named } = written
   // Not before the players are in: a listed player typed by name would be saved as someone new.
   const ready = players.length > 0 && !!source && !!day && (!!chosen || named) && (kind !== 'drafted' || !!pick) && !busy
 

@@ -120,6 +120,15 @@ export const MILESTONES_2027: readonly OffseasonMilestone[] = [
   { label: 'Draft: Feb to Mar', until: Infinity, href: 'https://www.instagram.com/p/DfiQ0QdiP-i/' },
 ]
 
+/**
+ * When the draft starts, once the league names the day: from then /wpbl/draft puts the picks above
+ * the rosters and the pool. A date and not the live switch, which arrives with a read, so the page
+ * would load in one order and jump to the other.
+ */
+export const DRAFT_STARTS_2027: number | null = null
+
+export const draftStarted = (now: number, starts: number | null = DRAFT_STARTS_2027): boolean => starts != null && now >= starts
+
 /** Every step still ahead at `now`, for the draft page. */
 export const milestonesAhead = (now: number): readonly OffseasonMilestone[] => MILESTONES_2027.filter(m => now <= m.until)
 

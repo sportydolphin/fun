@@ -1,4 +1,4 @@
-import { rosterBoards, heldPlayers, CLUB_CITIES } from './offseason2027'
+import { rosterBoards, heldPlayers, moveKey, CLUB_CITIES } from './offseason2027'
 import type { WpblPlayer, WpblRosterMove } from './types'
 
 // Who /admin's move form offers, apart from the form so the rule is tested without drawing it.
@@ -31,4 +31,19 @@ export function moveChoices(
       : !held.has(c.key))
   const first = (c: Choice) => (kind === 'signed' && draftedBy.get(c.key) === club ? 0 : 1)
   return allowed.sort((a, b) => first(a) - first(b) || a.name.localeCompare(b.name))
+}
+
+/**
+ * What a typed name is: someone in the list (`chosen`), someone the move cannot take (`taken`), or
+ * nobody known (`named`). A typed name that is already someone is that player, or they would be two.
+ */
+export function resolveTyped(
+  typed: string, choices: readonly Choice[], moves: readonly WpblRosterMove[], players: readonly WpblPlayer[],
+): { chosen: Choice | undefined; taken: boolean; named: boolean } {
+  const nameKey = (name: string) => moveKey({ player_id: null, player_name: name })
+  const key = nameKey(typed)
+  if (!key) return { chosen: undefined, taken: false, named: false }
+  const chosen = choices.find(c => nameKey(c.name) === key)
+  const taken = !chosen && (heldPlayers(moves).has(key) || players.some(p => nameKey(p.name) === key))
+  return { chosen, taken, named: !chosen && !taken }
 }

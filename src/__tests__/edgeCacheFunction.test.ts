@@ -18,6 +18,8 @@ let upstream: ReturnType<typeof vi.fn>
 let pending: Promise<unknown>[]
 // Answers the league-active question, which every live-tier read asks first.
 let gameToday: boolean
+let draftOn: boolean
+const isDraftQuery = (u: unknown) => String(u).includes('live=eq.true')
 const isActiveQuery = (u: unknown) => String(u).includes('status.eq.live')
 const tableCalls = () => upstream.mock.calls.filter(c => !isActiveQuery(c[0]))
 
@@ -35,7 +37,10 @@ beforeEach(() => {
   cache = fakeCache()
   vi.stubGlobal('caches', { default: cache })
   gameToday = true
-  upstream = vi.fn(async (u: unknown, _i?: RequestInit) => (isActiveQuery(u)
+  draftOn = false
+  upstream = vi.fn(async (u: unknown, _i?: RequestInit) => (isDraftQuery(u)
+    ? new Response(draftOn ? '[{"season":2027}]' : '[]', { status: 200 })
+    : isActiveQuery(u)
     ? new Response(gameToday ? '[{"id":"g"}]' : '[]', { status: 200 })
     : new Response('[{"id":1}]', { status: 200, headers: { 'content-type': 'application/json' } })))
   vi.stubGlobal('fetch', upstream)
@@ -84,6 +89,32 @@ describe('the edge cache function', () => {
     vi.setSystemTime(3_600_000)
     __resetLeagueActive()
     expect((await call('/rest/v1/wpbl_game_plays?select=*')).headers.get('x-edge')).toBe('stale')
+  })
+
+  it('holds the roster moves stale until the draft is on, then ten seconds, whatever the league is doing', async () => {
+    const moves = '/rest/v1/wpbl_roster_moves?select=*'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(0)
+    await call(moves)
+    vi.setSystemTime(3_600_000)
+    expect((await call(moves)).headers.get('x-edge')).toBe('stale')
+    draftOn = true
+    gameToday = false
+    vi.setSystemTime(3_661_000)
+    expect((await call(moves)).headers.get('x-edge')).toBe('miss')
+    vi.setSystemTime(3_672_000)
+    expect((await call(moves)).headers.get('x-edge')).toBe('miss')
+  })
+
+  it('never serves the draft switch past ten seconds', async () => {
+    const q = '/rest/v1/wpbl_draft_night?select=live&season=eq.2027'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(0)
+    await call(q)
+    vi.setSystemTime(9_000)
+    expect((await call(q)).headers.get('x-edge')).toBe('hit')
+    vi.setSystemTime(10_000)
+    expect((await call(q)).headers.get('x-edge')).toBe('miss')
   })
 
   it('treats an unreadable league signal as active', async () => {
