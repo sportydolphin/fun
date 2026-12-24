@@ -316,13 +316,16 @@ export function TeamBadge({ team, size = 34, ring }: {
    *  whole card on one team color and needs the badge ring to match it rather than compete. */
   ring?: string
 }) {
+  // logoScale is as large as it goes: the ring is thickest for its size at 24 to 30px, where the
+  // Firebells' S and F already reach 92% of the way to it. The files are cropped so the marks look
+  // the same size at this one scale (the Queens' and Heights' were small, Dec 24, 2026).
   return (
     <ClubBadge size={size} alt={team.abbr} src={wpblLogo(team.id) ?? undefined}
       bg={wpblColor(team.id)}
       // Through edge(): a team's secondary can sit close to the page (a team's near-black
       // primary on the dark page is under 1.5:1), and the ring is the badge's edge. CLAUDE.md, "Borders".
       ring={edge(ring ?? wpblSecondary(team.id))}
-      fit={wpblLogoFill(team.id) ? 'cover' : 'contain'} logoScale={0.65} />
+      fit={wpblLogoFill(team.id) ? 'cover' : 'contain'} logoScale={0.75} />
   )
 }
 
