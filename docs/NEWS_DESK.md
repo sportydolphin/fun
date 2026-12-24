@@ -270,8 +270,8 @@ one approver who is not its author approves it in a private Discord channel.
 Setup, in this order (the job fails loudly if approvers exist and it cannot post):
 
 1. A private channel, with the bot allowed View Channel, Send Messages and Embed Links.
-2. Repo **variable** `DISCORD_NEWS_REVIEW_CHANNEL_ID`; repo **secret** `DISCORD_BOT_TOKEN`
-   (not set as of Dec 23, 2026).
+2. Repo **variable** `DISCORD_NEWS_REVIEW_CHANNEL_ID`; repo **secret** `DISCORD_BOT_TOKEN`.
+   Both set Dec 24, 2026, for #approvals in the test server.
    `SUPABASE_SERVICE_ROLE_KEY` in Cloudflare Pages, which `/predict` already needs.
 3. A row per approver in `news_approvers`: `user_id`, `discord_user_id`, `name`.
 
