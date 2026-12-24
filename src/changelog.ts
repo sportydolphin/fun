@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.416.0',
+    date:    '2026-12-24',
+    changes: [
+      {
+        short: 'WPBL games: pitch locations',
+        full:  'Pitch Data on a finished game charts where each pitcher\'s pitches crossed the plate, colored by call, and lists one at-bat pitch by pitch with type and speed. It takes the place of the last 24 pitches, which stay on a live game.',
+      },
+    ],
+  },
+  {
     version: '1.415.0',
     date:    '2026-12-24',
     changes: [
