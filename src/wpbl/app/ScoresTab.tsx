@@ -1,24 +1,30 @@
 import { useDark } from '../../ui/useDark'
-import { useMemo, useState, type ReactNode } from 'react'
-import { Box, Typography, Skeleton } from '@mui/material'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Box, Typography } from '@mui/material'
 import { computeStandings,
 } from '../api'
 import { WPBL_ACCENT, wpblAccent, wpblFullName, formatGameTime } from '../constants'
-import { SectionLabel, TYPE_SCALE, TeamBadge, CARD_BORDER, CARD_FILL, CARD_SX, chromePx, hoverOnly, pressable, TAPPABLE, FOCUS_RING } from '../ui'
+import { SectionLabel, TYPE_SCALE, TeamBadge, CARD_BORDER, CARD_FILL, CARD_SX, hoverOnly, pressable, TAPPABLE, FOCUS_RING } from '../ui'
 import { usePhoneLayout } from '../../ui/ModalShell'
-import { HOME_WIDE_W, breakoutSx } from '../layoutWidths'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblSiteGame } from '../types'
 import { seriesContexts } from '../derive/series'
 import { boxScoreRevision, formatRevisionDay } from '../derive/feedHealth'
 import { postseasonScheduleRows, postseasonSlots, type PostseasonScheduleRow, type PostseasonSlot } from '../derive/bracket'
-import { offseasonByCalendar } from '../offseasonCalendar'
 import { WpblMatchupPreview } from '../GamePreview'
 import { useWpblGameLink } from '../LinkContext'
 import { useGameNotes, ScoreCardFooter, ScoreCardFooterSkeleton } from '../ScoreCardNotes'
 import { TabTitle } from '../PageHeading'
 import { typePx } from '../../ui/scale'
 import { EmptyState } from './Placeholders'
+import { CardKicker, DateLabel, GRID_STRIP_SX, SCORES_GRID_SX, SCORES_WIDE_SX } from './ScoresSkeleton'
 import { localeDate } from '../../lib/dateFormat'
+import { FilterSelect } from '../../ui/FilterChip'
+import { track, EVENTS } from '../../lib/analytics'
+import { wpblViewFromPath } from '../routes'
+import {
+  filterPostRows, filterScoresGames, readScoresFilter, scoresMonths, scoresSearch,
+  type ScoresFilter, type ScoresStage,
+} from '../derive/scoresFilter'
 
 /**
  * How recent a revision has to be to be worth marking on the schedule.
@@ -40,135 +46,46 @@ const revisedLabel = (g: WpblGame): string => {
   return r ? formatRevisionDay(r.on) : ''
 }
 
-// Scores breaks out of the 720px column to Home's width on a wide screen, by the same device as
-// Home (see homeWideSx there): the grid spends the width on more games per row, where a list had
-// nothing to spend it on.
-const SCORES_WIDE_SX = {
-  width: { xs: 'auto', md: HOME_WIDE_W },
-  marginLeft: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginLeft },
-  marginRight: { xs: 0, md: breakoutSx(HOME_WIDE_W).marginRight },
-} as const
+const STAGE_OPTIONS: { value: ScoresStage; label: string }[] = [
+  { value: 'all', label: 'All games' }, { value: 'regular', label: 'Regular season' }, { value: 'postseason', label: 'Playoffs' },
+]
 
-/** The grid itself: as many columns as fit a card's minimum width, which is three on a desktop. */
-const SCORES_GRID_SX = {
-  display: 'grid', gap: 1.25,
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${chromePx(300)}), 1fr))`,
-} as const
-
-/** The series strip inside a grid card: label over line, never side by side. Side by side it
- *  wraps or not depending on the card's width and the line's length, and a card whose height
- *  depends on that cannot be reserved by a skeleton. Stacked it is one height everywhere. */
-const GRID_STRIP_SX = {
-  display: 'flex', flexDirection: 'column', gap: 0.25,
-  pt: 0.6, borderTop: '1px solid', borderColor: 'divider',
-} as const
-
-// THE DATE IS THE PAGE'S INDEX, so it is drawn in ink rather than as a gray caption: a reader
-// scrolling for "the game on the 14th" scans dates, not matchups, and a tracked-out disabled label
-// at caption size was the faintest thing on the card. The Postseason and Earlier dividers keep
-// the caption style, so the two kinds of label read apart.
-const DATE_SX = { fontSize: TYPE_SCALE.title, fontWeight: 800, color: 'text.primary', lineHeight: 1.3 } as const
-
-/** A game day's heading in the list, above that day's cards. */
-function DateLabel({ children }: { children: ReactNode }) {
-  return <Typography sx={{ ...DATE_SX, mb: 0.75 }}>{children}</Typography>
-}
-
-/** A grid card's first line: its date, and the game's status on the right. */
-function CardKicker({ date, children }: { date: ReactNode; children?: ReactNode }) {
+/** The filter row. ScoresSkeleton draws it at its default, which is as wide: every chip is sized to
+ *  the choice showing. A change to these words or to the padding goes in both. */
+function ScoresFilters({ filter, teams, months, onChange }: {
+  filter: ScoresFilter; teams: readonly WpblTeam[]; months: readonly string[]
+  onChange: (key: keyof ScoresFilter, value: string) => void
+}) {
+  const manyYears = new Set(months.map(m => m.slice(0, 4))).size > 1
+  const monthLabel = (m: string) =>
+    localeDate(new Date(`${m}-01T00:00:00`), [], { month: 'long', ...(manyYears ? { year: 'numeric' } : {}) })
   return (
-    <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 1, mb: 0.25 }}>
-      <Typography sx={{ ...DATE_SX, fontSize: TYPE_SCALE.body }}>
-        {date}
-      </Typography>
-      {children}
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+      <FilterSelect ariaLabel="Team" value={filter.team} active={filter.team !== 'all'} fitChoice
+        options={[{ value: 'all', label: 'All teams' }, ...teams.map(t => ({ value: t.abbr.toLowerCase(), label: t.city }))]}
+        onChange={v => onChange('team', v)} />
+      <FilterSelect ariaLabel="Month" value={filter.month} active={filter.month !== 'all'} fitChoice
+        options={[{ value: 'all', label: 'All months' }, ...months.map(m => ({ value: m, label: monthLabel(m) }))]}
+        onChange={v => onChange('month', v)} />
+      <FilterSelect ariaLabel="Games" value={filter.stage} active={filter.stage !== 'all'} fitChoice
+        options={STAGE_OPTIONS} onChange={v => onChange('stage', v)} />
     </Box>
   )
 }
 
-/**
- * The Scores tab drawn empty, from the card's own pieces: the kicker, the badge rows, the series
- * strip and the footer (ScoreCardFooterSkeleton, the footer's own rows). The grid above a phone,
- * the dated list on one, exactly as ScheduleView decides.
- */
-export function ScoresSkeleton() {
-  const grid = !usePhoneLayout()
-  const offseason = offseasonByCalendar()
-  const card = (key: number, strip: 'none' | 'short' | 'long', footer: boolean) => (
-    <Box key={key} sx={{
-      display: 'flex', flexDirection: 'column', gap: 0.5, p: 1.25, ...CARD_SX,
-    }}>
-      {grid && (
-        <CardKicker date={<Skeleton width="5rem" />}>
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 700 }}><Skeleton width="2rem" /></Typography>
-        </CardKicker>
-      )}
-      {[0, 1].map(row => (
-        <Box key={row} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-          <Skeleton variant="circular" sx={{ width: chromePx(26), height: chromePx(26), flexShrink: 0 }} />
-          <Typography sx={{ fontSize: TYPE_SCALE.title, flex: 1 }}><Skeleton width="9rem" /></Typography>
-        </Box>
-      ))}
-      {strip !== 'none' && (grid ? (
-        // The grid's strip stacks its label over its line, as the card does there.
-        <Box sx={GRID_STRIP_SX}>
-          <Typography sx={{ fontSize: TYPE_SCALE.micro }}><Skeleton width="8rem" /></Typography>
-          <Typography sx={{ fontSize: TYPE_SCALE.meta }}><Skeleton width="10rem" /></Typography>
-        </Box>
-      ) : (
-        // The list's strip: the label and the series line in two type sizes on one
-        // baseline-aligned row, which stands a fraction of a pixel taller than either size alone.
-        // On a phone a long series line ("Queens win the championship 3–2") wraps under its label
-        // where a short one ("Series tied 2–2") does not, so it comes in both heights.
-        <Box sx={{
-          display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: 0.75,
-          pt: 0.6, borderTop: '1px solid', borderColor: 'divider',
-        }}>
-          <Typography sx={{ fontSize: TYPE_SCALE.micro }}><Skeleton width="8rem" /></Typography>
-          <Typography sx={{ fontSize: TYPE_SCALE.meta, flexBasis: strip === 'long' ? { xs: '100%', sm: 'auto' } : 'auto' }}>
-            <Skeleton width={strip === 'long' ? '10rem' : '6rem'} />
-          </Typography>
-        </Box>
-      ))}
-      {footer && <ScoreCardFooterSkeleton />}
-    </Box>
-  )
-  const day = (key: number, body: ReactNode) => (
-    <Box key={key}>
-      <DateLabel><Skeleton width="7rem" /></DateLabel>
-      {body}
-    </Box>
-  )
-  // THE OFFSEASON OPENS ON THE POSTSEASON, newest first, and the calendar alone knows it (see
-  // offseasonByCalendar): every card above the fold is a bracket game with a series strip and a
-  // final's footer, and on a phone the first is the final, whose line names the champion and is
-  // the long one. In season the page opens on the last game day's finals and then games to come.
-  return (
-    <Box sx={[{ display: 'flex', flexDirection: 'column', gap: 1.25 }, grid ? SCORES_WIDE_SX : {}]}>
-      <TabTitle sx={{ mb: 0.25 }}>WPBL Scores</TabTitle>
-      {grid ? (
-        <Box sx={SCORES_GRID_SX}>
-          {[0, 1, 2, 3, 4, 5].map(i => offseason ? card(i, 'short', true) : card(i, 'none', i < 2))}
-        </Box>
-      ) : offseason
-        ? [0, 1, 2, 3, 4].map(i => day(i, card(i, i === 0 ? 'long' : 'short', true)))
-        : [0, 1, 2, 3, 4].map(i => day(i, card(i, 'none', i === 0)))}
-    </Box>
-  )
-}
-
-export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenTeam, onOpenPlayer }: {
+export function ScheduleView({ teams, games: allGames, siteGames = [], onOpenGame, onOpenTeam, onOpenPlayer, active = true }: {
   teams: WpblTeam[]; games: WpblGame[]; siteGames?: WpblSiteGame[]; onOpenGame: (g: WpblGame) => void
   /** For the postseason matchup preview's roster and team links; optional so the view still
    *  renders without them. */
   onOpenTeam?: (t: WpblTeam) => void
   onOpenPlayer?: (p: WpblPlayer) => void
-  active?: boolean // accepted (call site passes it) but unused now that ordering replaced auto-scroll
+  /** Whether this tab is the one showing: a hidden one must not write its filters to the address. */
+  active?: boolean
 }) {
   const byId = useMemo(() => new Map(teams.map(t => [t.id, t])), [teams])
   const isDark = useDark()
   const gameLink = useWpblGameLink()
-  const { notes: gameNotes, players: notePlayers, settled: notesSettled } = useGameNotes(games, teams)
+  const { notes: gameNotes, players: notePlayers, settled: notesSettled } = useGameNotes(allGames, teams)
   // A GRID ABOVE A PHONE. A four-team league plays at most two games a day, so a grid inside each
   // date would be one card and a hole most days: the date moves into the card instead, and the
   // games flow across the row in date order. A phone, and the side panel, keep the dated list.
@@ -180,9 +97,9 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
   // The postseason is series-shaped and this list was not: a best-of-three read as three
   // unrelated games between the same two teams. Empty all regular season, and empty for as
   // long as the feed marks no game as postseason, so nothing here changes shape on its own.
-  const series = useMemo(() => seriesContexts(games, byId), [games, byId])
+  const series = useMemo(() => seriesContexts(allGames, byId), [allGames, byId])
   // Season-to-date record per team, so upcoming games can show each side's W-L.
-  const standings = useMemo(() => computeStandings(teams, games), [teams, games])
+  const standings = useMemo(() => computeStandings(teams, allGames), [teams, allGames])
   const recordById = useMemo(() => {
     const m = new Map<string, string>()
     for (const r of standings) m.set(r.team.id, `${r.wins}–${r.losses}`)
@@ -192,8 +109,29 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
   // of its own. Without this the schedule would end with the regular season while the bracket card
   // is already counting down to the first playoff game. Each row retires itself the day a real game
   // lands on its date; see postseasonScheduleRows.
-  const postRows = useMemo(
-    () => postseasonScheduleRows(standings, games, siteGames), [standings, games, siteGames])
+  const allPostRows = useMemo(
+    () => postseasonScheduleRows(standings, allGames, siteGames), [standings, allGames, siteGames])
+  const months = useMemo(() => scoresMonths(allGames, allPostRows), [allGames, allPostRows])
+  // FILTERED AFTER EVERYTHING THAT COUNTS. Records, series lines and the playoff bracket above read
+  // every game; only the list below is narrowed, so a team's record never depends on the month shown.
+  const [filter, setFilter] = useState(() => readScoresFilter(window.location.search))
+  const teamId = teams.find(t => t.abbr.toLowerCase() === filter.team)?.id ?? null
+  const games = useMemo(() => filterScoresGames(allGames, filter, teamId), [allGames, filter, teamId])
+  const postRows = useMemo(() => filterPostRows(allPostRows, filter, teamId), [allPostRows, filter, teamId])
+  // A team or month no game has (a typo, a link from a past season) goes back to all of them once
+  // the schedule is here, so the row always shows what the list is showing.
+  useEffect(() => {
+    if (teams.length === 0 || months.length === 0) return
+    if (filter.team !== 'all' && !teamId) setFilter(f => ({ ...f, team: 'all' }))
+    if (filter.month !== 'all' && !months.includes(filter.month)) setFilter(f => ({ ...f, month: 'all' }))
+  }, [filter, teams, teamId, months])
+  // Mirrored into the address so Back from a game, and a shared link, open the same list. Replaced,
+  // never pushed: filtering is not navigation. The shell's own history state is carried through.
+  useEffect(() => {
+    if (!active || wpblViewFromPath(window.location.pathname) !== 'schedule') return
+    window.history.replaceState(window.history.state, '',
+      window.location.pathname + scoresSearch(window.location.search, filter) + window.location.hash)
+  }, [filter, active])
   const postByDate = useMemo(() => {
     const m = new Map<string, PostseasonScheduleRow[]>()
     for (const r of postRows) m.set(r.date, [...(m.get(r.date) ?? []), r])
@@ -207,7 +145,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
     const next = games.find(g => g.status !== 'final')
     return next?.game_date ?? games[games.length - 1]?.game_date ?? null
   }, [games])
-  if (games.length === 0) {
+  if (allGames.length === 0) {
     return <EmptyState title="No games" />
   }
   const byDate = new Map<string, WpblGame[]>()
@@ -485,7 +423,11 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
       {/* The page's one <h1>: /wpbl/schedule, named for what someone would search. Demoted to
           a plain div while a game or player modal is the page; see PageHeading.tsx. */}
       <TabTitle sx={{ mb: 0.25 }}>WPBL Scores</TabTitle>
-      {grid ? (
+      <ScoresFilters filter={filter} teams={teams} months={months} onChange={(key, value) => {
+        setFilter(f => ({ ...f, [key]: value }))
+        track(EVENTS.WPBL_PAGE_CONTROL, { page: 'scores', control: key, value })
+      }} />
+      {dates.length === 0 ? <EmptyState title="No games" /> : grid ? (
         <Box sx={SCORES_GRID_SX}>
           {lead.flatMap(gridCards)}
           {lead.length > 0 && earlier.length > 0 && <Box sx={{ gridColumn: '1 / -1' }}><SectionLabel>Earlier</SectionLabel></Box>}
@@ -499,7 +441,7 @@ export function ScheduleView({ teams, games, siteGames = [], onOpenGame, onOpenT
       </>)}
       {matchup && (
         <WpblMatchupPreview
-          away={matchup.away} home={matchup.home} teams={teams} games={games}
+          away={matchup.away} home={matchup.home} teams={teams} games={allGames}
           eyebrow={matchup.eyebrow} onClose={() => setMatchup(null)}
           onOpenTeam={onOpenTeam} onOpenPlayer={onOpenPlayer}
         />
