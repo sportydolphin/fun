@@ -18,8 +18,8 @@ import { rowsToCsv } from './wpbl-csv.mjs'
 // download is always exactly what git holds, and a league correction reaches it on the next deploy
 // after the weekly commit.
 //
-// ONLY THE WPBL FOLDERS. archive/ also holds `wbsc/`, which is gitignored and must not be published
-// until the World Cup goes public (ROADMAP-WOMENS-BASEBALL, stage 0, step 6). The pattern below
+// ONLY THE WPBL FOLDERS. archive/ also holds `wbsc/`, which is gitignored and must never be published
+// (ROADMAP-WOMENS-BASEBALL.md, "Permission"). The pattern below
 // names `wpbl` and `wpbl-<year>` and nothing else, so a new folder under archive/ is never served
 // by accident.
 //

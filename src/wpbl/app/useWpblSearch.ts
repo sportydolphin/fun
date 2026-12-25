@@ -59,7 +59,6 @@ function loader<T>(load: () => Promise<T>): () => Promise<T> {
   return () => (p ??= load().catch(err => { p = null; throw err }))
 }
 const loadFinderSearch = loader(() => import('../../finderSearch'))
-const loadWorldCupSearchRows = loader(() => import('../../intl/worldCupSearchRows'))
 const loadFinder = loader(() => import('../../league/finder'))
 const loadFinderParse = loader(() => import('../../league/finderParse'))
 const loadFirsts = loader(() => import('../../league/firsts'))
@@ -500,21 +499,9 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     return { q, players: p, teams: t, forgiving, newcomers: n }
   }, [bridge.query, bridge.queryTyped, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers])
 
-  // The World Cup's players and editions, after the WPBL's own rows. Dev only until the World Cup
-  // goes public: the build replaces the flag with false and drops the import with it.
-  const [worldCupRows, setWorldCupRows] = useState<SearchResultRow[]>(NO_ROWS)
-  useEffect(() => {
-    if (!import.meta.env.DEV || !searchActive) return
-    let live = true
-    void loadWorldCupSearchRows()
-      .then(m => m.worldCupRows(bridge.query, typeof bridge.querySeason === 'number' ? bridge.querySeason : null))
-      .then(rows => { if (live) setWorldCupRows(rows.length ? rows : NO_ROWS) })
-    return () => { live = false }
-  }, [bridge.query, bridge.querySeason, searchActive])
-
   useEffect(() => {
     if (!searchActive) return
-    if (!matches && !worldCupRows.length) { updateSearchBridge({ resultRows: NO_ROWS }); return }
+    if (!matches) { updateSearchBridge({ resultRows: NO_ROWS }); return }
     const today = new Date().toISOString().slice(0, 10)
     const roster = matches && 'roster' in matches ? matches.roster : null
     // A roster question's rows lead with what was asked: the age, or the hand.
@@ -537,8 +524,8 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     const q = matches?.q ?? ''
     const teamNamed = (matches?.teams ?? []).some(t => [t.abbr, t.city, t.name, `${t.city} ${t.name}`].some(n => foldName(n) === q))
     const rows = teamNamed ? [...teamRows, ...playerRows, ...newcomerRows] : [...playerRows, ...newcomerRows, ...teamRows]
-    updateSearchBridge({ resultRows: [...rows, ...worldCupRows], resultsForgiving: { players: forgiving, teams: forgiving } })
-  }, [matches, worldCupRows, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
+    updateSearchBridge({ resultRows: rows, resultsForgiving: { players: forgiving, teams: forgiving } })
+  }, [matches, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
 
   // "Whitmore avg", "Whitmore war" and "highest wrc+": the answer in the player row and the leader
   // in the ranking row, from the stats table's own columns (src/wpbl/searchAnswers.ts). Imported on

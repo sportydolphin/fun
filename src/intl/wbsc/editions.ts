@@ -1,4 +1,5 @@
-// The World Cup as editions, and the files its pages read. See ROADMAP-WOMENS-BASEBALL.md, stage 2.
+// The World Cup as editions. The site draws no pages from these since Dec 24, 2026; the player files
+// the scouting hub loads are built on them (personFile.ts). See docs/WBSC_INGEST.md, step 11.
 //
 // AN EDITION IS NOT AN EVENT. WBSC files each World Cup as one event (2016, 2018) or, since the
 // IX, as several: two group stages one summer and the Finals the next (2023 Groups A and B, then

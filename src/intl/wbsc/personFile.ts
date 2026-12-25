@@ -1,5 +1,5 @@
-// A World Cup player's page file, for every person in the registry who played one and has no WPBL
-// page: about 630 of them, most of the World Cup's names. ROADMAP-WOMENS-BASEBALL.md, stage 2.
+// A World Cup player's file, read by the scouting hub (src/scouting/worldCupLoad.ts), for every person in the registry who played one and has no WPBL
+// page: about 630 of them, most of the World Cup's names. docs/WBSC_INGEST.md, step 13.
 //
 // A WPBL player gets none. Their World Cups are rows on their WPBL page already (player/WorldCup.tsx),
 // and one person has one page: every link to them goes there (`PersonLookup.path`).

@@ -19,7 +19,7 @@ describe('sweep scope', () => {
 
   it('sweeps one section for a page only that section routes to', () => {
     expect(scope('src/wpbl/RostersPage.tsx')).toBe('wpbl')
-    expect(scope('src/wpbl/WpblApp.tsx', 'src/intl/WorldCupPage.tsx')).toBe('wpbl')
+    expect(scope('src/wpbl/WpblApp.tsx', 'src/intl/WorldCupCareer.tsx')).toBe('wpbl')
     expect(scope('src/mlb/views/Standings.tsx')).toBe('mlb')
   })
 

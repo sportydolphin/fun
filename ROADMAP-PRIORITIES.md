@@ -1,11 +1,12 @@
 # Priorities: every roadmap in one order
 
-> Set **Oct 16, 2026**; realigned **Nov 1, 2026** around the site becoming women's baseball; the November list reset
-> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**; brought current **Dec 24**. One
+> Set **Oct 16, 2026**; the November list reset
+> **Nov 6** while the redesign waits on Figma; the three large items set in order **Nov 8**; brought current **Dec 24**, when
+> the site was set as the WPBL alone. One
 > list across the four roadmaps, so nobody has to merge them in their head:
 > [ROADMAP-WPBL.md](ROADMAP-WPBL.md) (WPBL, plus the site-wide ops list and search),
 > [ROADMAP.md](ROADMAP.md) (MLB), [ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md) (the World
-> Cup, the site's direction and beyond), [ROADMAP-UI.md](ROADMAP-UI.md) (the visual overhaul), and the
+> Cup on WPBL pages), [ROADMAP-UI.md](ROADMAP-UI.md) (the visual overhaul), and the
 > one plan that lives in `docs/`, [PHOTO_TAGGING.md](docs/PHOTO_TAGGING.md). Each item names where its
 > detail is; the detail stays there and is not copied here.
 >
@@ -19,23 +20,20 @@
 1. **The 2027 WPBL season outranks everything.** The WPBL is the site's audience (WPBL sessions ran
    about 20 to 1 over MLB in the season). Anything that could break on its first game is done by
    March, whatever else is half built.
-2. **The site is women's baseball** (decided Nov 1, 2026). The WPBL is the anchor, the World Cup is
-   the next competition, and a player has one career across all of them. MLB stays visible, one
-   league in the list a reader can click to, no longer half the site. *ROADMAP-WOMENS-BASEBALL, "The direction".*
+2. **The site is the WPBL** (owner, Dec 24, 2026, replacing Nov 1's "the site is women's baseball"): the
+   best it can be for one league, not several in part. Another competition's stats appear only where they
+   say something about a WPBL player. *ROADMAP-WOMENS-BASEBALL, "The rule".*
    **MLB will be sunset** (owner, Dec 7, 2026; no date yet): no new MLB features. MLB's sources
    (StatsAPI, Baseball Savant, Retrosheet, Umpire Scorecards) are a reference for what the WPBL could
-   have, which is where items 13b to 13d and the ballpark work in item 20 came from. The live field
-   (item 13) was to be built on MLB's spring training; if MLB goes first, it tests on the recorded
-   WPBL games instead, which its adapter already reads (all 40 finals).
+   have, which is where items 13b to 13d and the ballpark work in item 20 came from.
 3. **Winter work is durable or it is nothing.** No guessing at the 2027 feed; season-locked work is
    built in the spring against the real one.
 4. **Measure before building more.** Items below that wait on a read of `events` say so.
 5. **One person.** Owner-only work (Figma, Play's console, the crosswalk review, outreach) runs beside
    the code, not in its place.
-6. **Three large items** (set Nov 8, 2026): the redesign, the World Cup in public, and the apps
-   (Android and iOS). The World Cup has gone out in its own phases since Nov 13 (item 11) and does not
-   wait for the redesign; the apps start after both. The season's deadlines (rule 1, item 8, the live
-   field) still outrank all three.
+6. **Large items** (Nov 8, 2026, less the World Cup section, dropped Dec 24): the apps (Android and iOS),
+   and the redesign, optional since Dec 9. The season's deadlines (rule 1, item 8, the live field)
+   outrank both.
 
 ## Done since Oct 16
 
@@ -52,10 +50,10 @@
   the Hot Stove order.
 - ✅ **World Cup stage 0's data** (Nov 2): every event since 2010 imported (2010 from IBAF's archived
   pages, 2012 and 2014 added Nov 3), the crosswalk and the same-person review confirmed and backed up
-  off this machine, `international.json` built. *ROADMAP-WOMENS-BASEBALL, stage 0.*
+  off this machine, `international.json` built.
 - ✅ **World Cup stage 1 as an owner-only preview** (Nov 2): `people.json`, one person across every
   competition, and the World Cup rows on WPBL player pages (#183, #184, #182).
-- ✅ **World Cup stage 2's pages, dev only** (Nov 2 and 3): editions, games with our own play by play,
+- **World Cup pages, dev only** (Nov 2 and 3; removed Dec 24): editions, games with our own play by play,
   a page for every player, navigation, search and the indexable threshold (#187 to #194).
 - ✅ **Search ranked and accent-blind, answered from the browser** (Nov 2, v1.207.0, #186).
 - ✅ **Stats accuracy** (Nov 23): one definition of each rate across the WPBL, MLB and the World Cup
@@ -119,15 +117,12 @@ to change only if the change is small; anything larger waits so it is not built 
 
 1. ~~**The Stats phone bar, landed once.**~~ ✅ Nov 6: #198 merged; the other copy is parked in a stash.
 2. ~~**#195 into `redesign` conflicts.**~~ ✅ Nov 6: #195 is mergeable into `redesign` again.
-3. ~~**The World Cup goes public.**~~ Moved on Nov 7, 2026 to after the redesign, then on Nov 13 to
-   its own phases, independent of it. See Winter, item 11. *ROADMAP-WOMENS-BASEBALL, stage 2, "What is left".*
+3. ~~**The World Cup goes public.**~~ Dropped Dec 24, 2026 (rule 2). Its stats on WPBL player pages stay.
 4. ~~**The feed rehearsal**~~ ✅ Nov 6 as `npm run rehearse` (#200); see Winter, item 8.
-5. ~~**Google Play release.**~~ Moved to after the World Cup (decided Nov 8, 2026), with iOS as one
+5. ~~**Google Play release.**~~ Moved on Nov 8, 2026, with iOS as one
    apps phase. See Winter, item 12.
-6. **The Figma file, finished**, including the women's baseball shell: the league list (MLB in it,
-   after the women's competitions) and whether `/` earns a front page. Then the redesign resumes at
-   Home's step 1, the in-season and postseason Home. Owner. *ROADMAP-UI.md, "Handoff";
-   ROADMAP-WOMENS-BASEBALL, stage 3.*
+6. **The Figma file, finished**, if the redesign resumes: then Home's step 1, the in-season and
+   postseason Home. Owner. *ROADMAP-UI.md, "Handoff".*
 7. ~~**Past seasons frozen as static JSON** (also the open-data download) and a `size-limit` bundle
    budget in CI.~~ ✅ Nov 7: `archive/` published at `/data/wpbl/`, the budgets in
    `.size-limit.js`. *ROADMAP-WPBL, engineering backlog P2.*
@@ -137,8 +132,6 @@ to change only if the change is small; anything larger waits so it is not built 
 - ~~Photo tagging: confirm `ip_hash` is filling on the first real suggestions.~~ ✅ Nov 7: the one
   suggestion so far (Oct 21) carries it. *docs/PHOTO_TAGGING.md.*
 - The backup's private key into a password manager. Owner. *docs/BACKUPS.md.*
-- **MLB as one league among several**: read "MLB: what gets used" on `/admin` and decide what MLB
-  keeps on its own pages. *ROADMAP.md, "Handoff" and item 7 of the second pass.*
 - `/admin` → Roadmap: reseed it from this file or retire it.
 - ✅ **Search examples from use** (Nov 30, v1.273.0): "Most searched" in the empty box, 8 examples.
   *ROADMAP-WPBL, "Search: what's next" item 13.*
@@ -150,7 +143,7 @@ to change only if the change is small; anything larger waits so it is not built 
 
 **Not now, because the redesign would redo it:** the live field's drawing (its engine is
 under way, Nov 8: docs/LIVE_FIELD.md), the live files on the type
-scale, the World Cup's loading states, sweep and public switch, and anything large on Home. The
+scale, and anything large on Home. The
 WPBL Stats boards and controls may change on `main` (owner, Nov 24); the redesign folds them in.
 
 **In flight off `main`** (Dec 1): nothing of the browser coverage pass, which shipped (#392, its
@@ -182,40 +175,24 @@ stashed, undecided.
    - ~~the column-partition test for `LIVE_GAME_COLUMNS` and the line column lists~~ ✅ done Oct 17;
    - every Trap in CLAUDE.md re-verified against the 2027 feed once it speaks.
    *ROADMAP-WPBL, ops item 7, Priorities P0 and P2, engineering backlog.*
-9. **UI overhaul, phases 2 and 3** (first of the three large items): the `redesign` branch is this
+9. **UI overhaul, phases 2 and 3** (optional since Dec 9, 2026): the `redesign` branch is this
    work, resumed once the Figma file is done. Home first, then WPBL page by page while its feed is
    quiet, then MLB; it merges to `main` in one piece as v1.208.0. Stops in March so the sweep
    baselines are settled before the season. *ROADMAP-UI.md, "Handoff", Phases 2 and 3.*
-10. **The women's baseball shell (stage 3)**, built with phase 3 in February and March: the
-    league list, with MLB one click away in it. Hard stop on Mar 15; if it is not settled by then it waits
-    for October 2027 rather than land under the season. *ROADMAP-WOMENS-BASEBALL, "The plan",
-    stage 3.*
-11. **The World Cup goes public, in four phases, independent of the redesign** (Nov 13, 2026, replacing
-   the Nov 7 order below): WPBL player pages first, then the national team across the WPBL, the
-   section unindexed, then search and indexing. Phase 1 shipped Nov 13; no notice goes to WBSC (owner).
-   *ROADMAP-WOMENS-BASEBALL, "The rollout in phases".*
-   The Nov 7 plan, kept for its list: **the World Cup goes public, after the redesign** (second of the three; decided Nov 7, 2026). It publishes
-   on implied permission, the footing the WPBL feed is on: WBSC's reply is no longer the gate, and
-   a "no" still ends it. In order, once the redesign is on `main`: the pages in the new look, their
-   loading states and the sweep, the audit's polish (the gray "TPE" badge, leader portraits, a
-   title per page, small header contrast), then the public switch rebuilt on `main` from its list
-   (`archive/wbsc/` into git with a size budget, `_redirects`, `_routes.json` and their 404 guards,
-   `seo.ts`, the sitemap reading `indexable`, the dev flags removed), with the safeguards: our own
-   play text only, every game credited and linked to wbsc.org, no WBSC video, photos or marks, and
-   a Sources entry with a takedown contact. No notice goes to WBSC (owner, Nov 13, 2026).
-   2004 to 2008 as results-only editions ✅ Nov 7, 2026.
-   *ROADMAP-WOMENS-BASEBALL, "The plan", stage 2.*
-12. **The apps, Android and iOS** (third of the three; after the World Cup, decided Nov 8, 2026).
+10. ~~**The women's baseball shell**~~ and
+11. ~~**The World Cup section**~~: dropped Dec 24, 2026 (rule 2), the unreleased pages with them.
+    *ROADMAP-WOMENS-BASEBALL.*
+12. **The apps, Android and iOS** (decided Nov 8, 2026).
     Android first: the code is done and only Play's own process is left (account, upload, listing,
     then 12 testers for 14 days, the long pole). Owner. iOS is a much bigger build: the home-screen
     PWA on a real iPhone first (it might end the project), then the Team ID, the auth rewrite with
     Sign in with Apple, the Capacitor build on a Mac, APNs, Live Activities. If it cannot ship
     before the season, it waits rather than land under it (rule 1). *ROADMAP-WPBL ops item 9;
     docs/ANDROID.md; docs/IOS.md.*
-13. **The live field**, in Game Center on both leagues, before MLB's Opening Day in late March: an
-    animated diamond with runners, the count and pitch location. It runs on its date, not in the
-    queue above: built on the redesigned Game Center, on MLB first, because spring training is live
-    from late February while the WPBL feed is quiet; WPBL wires to it against the 2027 feed.
+13. **The live field**, in the WPBL Game Center before the 2027 season: an animated diamond with
+    runners, the count and pitch location. WPBL only (Dec 24, 2026; it was to be built on MLB's spring
+    training first). It runs on its date, not in the queue above: tested on the recorded games, which
+    its adapter already reads (all 40 finals), then wired to the 2027 feed.
     The engine, apart from the drawing, started Nov 8 (docs/LIVE_FIELD.md).
     *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 13a. **Live notes** (decided Nov 10, 2026): every first, record, milestone and streak a game produces,
@@ -272,10 +249,8 @@ stashed, undecided.
 17. **The pick'em, decided for Opening Day** (parked until then). *ROADMAP-WPBL, Parked.*
 18. **The live files onto the type scale** (WPBL's `Live` and `LiveGameView`, MLB's live and
     postseason files), when they return. *ROADMAP.md, Oct 15 audit item 2.*
-19. **World Cup read (April)**: `events` on the World Cup rows, the event pages and the
-    person pages. It sets how much of stage 5 goes ahead, not whether the site is women's baseball.
-    Then `/world-cup/2027` built before Jul 19 and the Finals within the hour, Jul 19 to 25.
-    *ROADMAP-WOMENS-BASEBALL, "The plan", stage 4.*
+19. **WPBL players at the World Cup Finals** (Jul 19 to 25): their lines updated after the last game, and
+    perhaps one card during it. *ROADMAP-WOMENS-BASEBALL, "The 2027 Finals".*
 
 ## When the league announces a second season
 
@@ -336,14 +311,6 @@ agency (the same count); then the schedule, when the card becomes Opening Day an
 
 ## Later, when there is room
 
-- **The lineage (P2)**: the AAGPBL (1943–54) and earlier women's pro baseball, history pages and
-  "this day in women's baseball", with the Players Association's blessing. *ROADMAP-WOMENS-BASEBALL,
-  stage 5.*
-- The rest of stage 5: the WPBL developmental league, the continental championships, national
-  leagues as sources appear. *ROADMAP-WOMENS-BASEBALL.*
-- **MLB depth**: plays and pitches mirrored (2026 alone, measured against the database
-  ceiling first), Pitch by pitch and Run value on MLB, fielding lines for Find; the Hot Stove
-  follow-up after December's read. *ROADMAP.md, second pass item 6; "From the Oct 10 audit".*
 - The embeddable standings and box-score widget (ops item 8; `/wpbl/data` shipped Nov 8), then a DuckDB-WASM
   sandbox over the frozen season files.
 - The rest of the engineering backlog's P3: prefetch on hover, `html2canvas` replaced, virtualized tables, `fast-check` tests for `derive/`.

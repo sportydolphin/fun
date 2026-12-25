@@ -96,6 +96,6 @@ instead of patching frames, which cannot drift from it.
 
 ## Left to build
 
-1. The drawing, with the redesign, on MLB's spring training from late February.
+1. The drawing, with the redesign, on the recorded WPBL games.
 2. Run against the 2027 WPBL feed when it wakes (`npm run rehearse` first), including
    `live_state` for the newest moment and TrackMan's pitch location where it is published.

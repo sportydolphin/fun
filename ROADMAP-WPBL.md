@@ -2318,17 +2318,15 @@ post to the site page it comes from, which is also the backlink work in docs/BAC
 Big ideas outside every existing list, sorted by when they can start. Where each sits in the one
 order is [ROADMAP-PRIORITIES.md](ROADMAP-PRIORITIES.md).
 
-### Before the 2027 seasons: the live field (WPBL and MLB) 🎯
+### Before the 2027 season: the live field 🎯
 
 An animated diamond in Game Center: fielders, runners moving on each play, the count and outs, and
-pitch location from TrackMan (WPBL) or StatsAPI's pitch coordinates (MLB). It is the second screen
+pitch location from TrackMan. It is the second screen
 beside the broadcast; ESPN streams every WPBL game in the US. It extends `src/ui/BaseDiamond.tsx`
-(occupied bases today) rather than replacing it, lives in `src/ui/` so both sections share it, and
-is drawn from data, not illustrated.
+(occupied bases today) rather than replacing it, and is drawn from data, not illustrated.
 
-**Built on MLB first.** Spring training is live from late February while the WPBL feed is quiet, so
-MLB is the only live data to build against this winter. Done before MLB's Opening Day in late
-March; the WPBL wires to it against the 2027 feed in the spring.
+**WPBL only** (Dec 24, 2026; it was to be built on MLB's spring training first). Tested on the 40
+recorded finals while the feed is quiet, then wired to the 2027 feed in the spring.
 
 **The engine first, Nov 8, 2026** ([docs/LIVE_FIELD.md](docs/LIVE_FIELD.md)): the timeline model,
 its invariants and the MLB adapter, built apart from the drawing so the redesign does not redo it.
@@ -2669,11 +2667,8 @@ width, in Firefox and by keyboard.
 
 ## Women's baseball beyond the WPBL 🔬⚙️
 
-Its own document since Oct 15, 2026: **[ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md)**,
-and since Nov 1 the site's direction: the site becomes women's baseball, with MLB one league in
-the list. The first step touches this section: a WPBL player's page gains an International
-section (about 36 of 118 players were in the 2026 group stage), and later a link to every
-competition they played.
+Not covered (owner, Dec 24, 2026): the site is the WPBL. World Cup and national-team stats stay on WPBL
+player and draft pool pages; what that takes is in [ROADMAP-WOMENS-BASEBALL.md](ROADMAP-WOMENS-BASEBALL.md).
 
 ---
 

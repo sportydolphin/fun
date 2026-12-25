@@ -5,27 +5,28 @@ Importing the WBSC Women's Baseball World Cup, the first step of
 of the build order built the same day. Everything here was measured on the 30 games of the 2026
 group stage and one game each from 2016, 2018, 2023 and 2024.
 
-## The gate: built now, published after permission
+## What is public
 
-**Since Nov 13, 2026, the player page's rows are public** (ROADMAP-WOMENS-BASEBALL.md, "The
-rollout in phases", phase 1): `wbsc_world_cup_lines` is readable by everyone, and the shape of each
-player's table is committed as `src/intl/wpblWorldCups.json`. Everything else below still holds
-until phase 3 puts `archive/wbsc/site/` into git.
+**Since Dec 24, 2026 the World Cup has no pages of its own** ([ROADMAP-WOMENS-BASEBALL.md](../ROADMAP-WOMENS-BASEBALL.md),
+"The rule"). The importer stays, for WPBL player pages, projections and the scouting hub. Steps 11 to 15
+below describe pages and a search that were built for `npm run dev` and then removed; their code is in
+commit `6657629c`.
 
-WBSC has been asked whether the site may show its data; there is no answer yet. **This repository
-is public**, so committing WBSC's data to it is publishing it, the same as putting it on the site.
-Until WBSC says yes:
+**Since Nov 13, 2026, the player page's rows are public** (ROADMAP-WOMENS-BASEBALL.md,
+"Permission"): `wbsc_world_cup_lines` is readable by everyone, and the shape of each
+player's table is committed as `src/intl/wpblWorldCups.json`.
+
+WBSC was asked and no answer is recorded, so its stats are shown on implied permission. **This repository
+is public**, so committing WBSC's data to it would publish the files for good:
 
 - **Code and tests are committed.** The importer, the parser, the code tables, the validation. The
   test fixture is a synthetic game written by hand in WBSC's shape, never copied WBSC rows.
 - **Data is not.** The raw cache (`.wbsc-cache/`) and the output (`archive/wbsc/`) are both
-  gitignored and stay on the machine that ran the import. Nothing deploys them. The one exception
-  is the owner's preview: `--upload` copies `international.json` into `wbsc_world_cup_lines`,
-  which only the site owner can read (see "The owner's preview" below), and `npm run dev` serves
-  the same file to this machine alone.
-- **Permission flips one line**: `archive/wbsc/` comes out of `.gitignore`, and the first commit
-  of it is the publication. The cache stays ignored for good. A "no" means deleting two local
-  folders and keeping the code for a different source.
+  gitignored and stay on the machine that ran the import. Nothing deploys them. `--upload` copies
+  `international.json` into `wbsc_world_cup_lines`, which the player pages read, and `npm run dev`
+  serves the same file to this machine alone.
+- **It stays out of git**, on a yes or a no: the repository is public and its history is permanent. A
+  "no" means the steps in the roadmap's "Permission", keeping the code for a different source.
 
 ## The source
 
@@ -386,13 +387,13 @@ npm run wbsc -- --people
 
 As confirmed on Nov 2, 2026: 121 links, 52 WPBL players, 121 event rows.
 
-**`people.json`** ([`src/intl/people.ts`](../src/intl/people.ts)) is stage 1's registry: one person per
+**`people.json`** ([`src/intl/people.ts`](../src/intl/people.ts)) is the registry: one person per
 WPBL player, with every World Cup the crosswalk joins to them, and every World Cup player nobody has
 linked as a person of their own. Ids are anchored (`person:wpbl:<id>`, else
 `person:wbsc:<earliest tournament id>`), so a later link renumbers nobody. Nothing in it matches
 names: on Nov 2, 2026 it holds 1,049 people, 931 of them World Cup rows with no WPBL link, and at
 least 165 of those are one person playing several World Cups under the same name and flag, still
-separate until a review joins them (stage 2).
+separate until a review joins them (`--same`).
 
 **The same player across World Cups** ([`samePerson.ts`](../src/intl/wbsc/samePerson.ts)) is that
 review, and it asks only what the crosswalk review's answers do not already settle. Both sides are
@@ -527,7 +528,7 @@ enters git.
     WPBL's league-neutral pieces in `src/ui` (the leader cards, the game center's box score and play
     by play, the player card's career tables), and the career tables are one component on both
     sections ([`WorldCupCareer.tsx`](../src/intl/WorldCupCareer.tsx)). A team's flag stands where a
-    team's logo would ([`flags.ts`](../src/intl/flags.ts), from `flag-icons`, MIT); Chinese Taipei
+    team's logo would (`flags.ts`, from `flag-icons`, MIT); Chinese Taipei
     shows its code, since it plays under an Olympic flag no flag set carries. On a Spanish-speaking
     team a given name opening with María, Ana, Rosa, Luz, José, Flor or Sor keeps its second word
     ("María José", "Rosa Maria"). The names the display
@@ -538,7 +539,7 @@ enters git.
     get `noindex` once the pages are public, while staying linked and searchable on the site.
 14. ✅ **Search** (Nov 2, 2026): `--site` also writes `world-cup-people.json`, every World Cup-only
     player cut to the search row, and the WPBL search lists them after its own rows, with the
-    editions for "world cup" or "wbsc" ([`worldCupSearch.ts`](../src/intl/worldCupSearch.ts)). A year
+    editions for "world cup" or "wbsc" (`worldCupSearch.ts`). A year
     typed beside a name narrows to that edition. A WPBL player is found as a WPBL player only, since
     that is their one page. Dev only, like the pages: the production build fails if the rows ship.
     Since Nov 3 it also finds a team (`team_ids` on the index) and an edition by a year alone.
@@ -589,5 +590,4 @@ box score. Two runner advances have no reason in the prose and are written `othe
 
 ## Open questions
 
-- What the **2027 Finals** need: results within the hour means a scheduled re-run of stages 1 to 5
-  during event week only. Decide by April 2027 (see the roadmap).
+- The **2027 Finals**: imported once, after the last game (Jul 25), for the WPBL players in them.

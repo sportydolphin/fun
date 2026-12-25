@@ -308,7 +308,7 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
         ))}
       </NameColumn>}
       {atPlate && phone !== 'small' && (
-        <Box sx={{ position: 'absolute', ...place({ x: -10, y: 2 }), width: RUNNER_W, display: 'flex', justifyContent: 'flex-end', transform: `translate(-100%, ${phone ? -80 : -50}%)` }}>
+        <Box data-batter sx={{ position: 'absolute', ...place({ x: -10, y: 2 }), width: RUNNER_W, display: 'flex', justifyContent: 'flex-end', transform: `translate(-100%, ${phone ? -80 : -50}%)` }}>
           <NameText name={name(atPlate)} sx={pill} />
         </Box>
       )}

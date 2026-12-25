@@ -122,13 +122,6 @@ const WpblSourcesPage = lazy(() => import('./wpbl/SourcesPage'))
 const WpblDataPage = lazy(() => import('./wpbl/DataPage'))
 const WpblRostersPage = lazy(() => import('./wpbl/RostersPage'))
 const WpblDraftPage = lazy(() => import('./wpbl/DraftPage'))
-// THE WORLD CUP IS DEV ONLY until it goes public (src/intl/WorldCupPage.tsx says what that takes).
-// `import.meta.env.DEV` is false in a production build, so the bundler drops the page and the route
-// with it: no reader can reach it, and nothing WBSC-shaped ships. No `_redirects` lines yet either.
-const WORLD_CUP_ROUTES = import.meta.env.DEV
-const WorldCupPage = WORLD_CUP_ROUTES ? lazy(() => import('./intl/WorldCupPage')) : null
-const isWorldCupPath = (p: string) => WORLD_CUP_ROUTES && (p === '/world-cup'
-  || /^\/world-cup\/(\d{4}(\/(games|leaders|teams)|\/games\/\d+|\/teams\/[a-z]{3})?|players\/[a-z0-9-]+|teams\/[a-z]{3})$/.test(p))
 const WpblSeasonPage = lazy(() => import('./wpbl/SeasonPage'))
 const WpblScorigami = lazy(() => import('./wpbl/Scorigami'))
 const WpblMatchupsPage = lazy(() => import('./wpbl/MatchupsPage'))
@@ -375,16 +368,13 @@ function KeptSection({ active, search, children }: { active: boolean; search: bo
 /** Everything WpblApp renders. The players INDEX is its own page, so it is not here.
  *  Defined in routes.ts because WpblApp's popstate handler has to agree with it. */
 const rendersWpblApp = wpblAppOwnsPath
-/** Anything that should read as "the reader is in the WPBL section". The World Cup is in it until
- *  the site becomes women's baseball (ROADMAP-WOMENS-BASEBALL.md, stage 3): outside every section
- *  its pages had no tabs on a desktop, no bottom bar on a phone and neither league lit in the switch. */
+/** Anything that should read as "the reader is in the WPBL section". */
 const isWpblSection = (p: string) =>
-  rendersWpblApp(p) || p === '/wpbl/api' || isWorldCupPath(p) || isWpblLeaguePage(p) || isWpblGlossaryPage(p)
+  rendersWpblApp(p) || p === '/wpbl/api' || isWpblLeaguePage(p) || isWpblGlossaryPage(p)
   || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblDraftPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p)
 /** Whether some page draws this path; anything else gets the in-app 404. */
 const isKnownPath = (p: string) =>
   isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/scouting' || p === '/privacy' || p === '/terms' || p === '/delete-account'
-  || isWorldCupPath(p)
 
 // Brand lockup in the toolbar. The logo is sized to the wordmark's line box so the
 // two read as one unit, and the wordmark is held back until the viewport can show it
@@ -1703,11 +1693,6 @@ function AppInner() {
           {isWpblGlossaryPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
               <WpblGlossaryPage />
-            </Suspense>
-          )}
-          {WorldCupPage && isWorldCupPath(path) && (
-            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
-              <WorldCupPage path={path} />
             </Suspense>
           )}
           {isWpblSourcesPage(path) && (

@@ -285,4 +285,31 @@ describe('on a phone', () => {
     await act(async () => { key('Escape'); await new Promise<void>(r => window.addEventListener('popstate', () => r(), { once: true })) })
     expect(box).toHaveAttribute('data-replay-phone', 'page')
   })
+
+  it('draws the whole field under the broadcast on a phone with the room, and a small one without', async () => {
+    let height = 330
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(375),
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => height),
+    ]
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    try {
+      window.YT = { Player: FakePlayer } as unknown as Window['YT']
+      await open('?video=1')
+      const field = () => document.querySelector('[data-field]')
+      expect(field()).toHaveAttribute('data-field', 'small')
+      const full = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /full screen/i })) }) }
+      await full()
+      expect(field()).toHaveAttribute('data-field', 'whole')
+      expect(field()!.querySelector('[aria-label="Pitches"]')).not.toBeNull()
+      vi.useRealTimers()
+      await act(async () => { key('Escape'); await new Promise<void>(r => window.addEventListener('popstate', () => r(), { once: true })) })
+      height = 180
+      await full()
+      expect(field()).toHaveAttribute('data-field', 'small')
+    } finally {
+      spies.forEach(s => s.mockRestore())
+      vi.unstubAllGlobals()
+    }
+  })
 })

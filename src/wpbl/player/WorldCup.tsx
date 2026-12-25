@@ -9,23 +9,21 @@ import { useEraBasis } from '../EraBasisContext'
 import type { InternationalBatting, InternationalEvent, InternationalPitching } from '../../intl/wbsc/international'
 import { worldCupShapes, type WorldCupShape } from '../../intl/wbsc/worldCupShapes'
 import { getCachedWpblAllPlayers } from '../api'
-import { editionSlugOf } from '../../intl/wbsc/editions'
 import { WorldCupCareerTables } from '../../intl/WorldCupCareer'
 import { regionalLabel } from '../../intl/wbsc/regional'
 import SHAPES from '../../intl/wpblWorldCups.json'
 import NATIONAL_SHAPES from '../../intl/wpblNationalTeams.json'
-import { navigate } from '../../nav'
 
 export { eventLabel } from '../../intl/WorldCupCareer'
 
-// THE PLAYER'S WORLD CUPS (ROADMAP-WOMENS-BASEBALL.md, "The rollout in phases", phase 1).
+// THE PLAYER'S WORLD CUPS (ROADMAP-WOMENS-BASEBALL.md, "The rule").
 //
 // Public since Nov 13, 2026, on implied permission: the rows are WBSC's box scores summed per
 // event, in `wbsc_world_cup_lines`, which every reader reads through the edge cache. A "no" from
 // WBSC empties that table, and the section then draws nothing (see `WorldCupSection`).
 //
-// The tables themselves are src/intl/WorldCupCareer.tsx, shared with the World Cup's own player
-// pages so the two read alike.
+// The World Cup appears on this site only as part of a WPBL player's career (owner, Dec 24, 2026): it
+// has no pages of its own, so a row opens the event on wbsc.org.
 
 const shapes = SHAPES as Record<string, WorldCupShape>
 
@@ -105,18 +103,10 @@ export function useWorldCupEvents(playerId: string): InternationalEvent[] | null
   return read?.id === playerId ? read.events : null
 }
 
-// Under `npm run dev` a row opens the edition's own page (src/intl/WorldCupPage.tsx), which exists
-// nowhere else until phase 3; everywhere else it opens the event on wbsc.org.
 const openEvent = (playerId: string) => (e: InternationalEvent) => () => {
   track(EVENTS.WPBL_WORLD_CUP_OPENED, { playerId, event: e.event_key })
-  const slug = import.meta.env.DEV ? editionSlugOf(e.event_key) : null
-  if (slug) navigate(`/world-cup/${slug}`)
-  else window.open(e.url, '_blank', 'noopener')
+  window.open(e.url, '_blank', 'noopener')
 }
-
-const hrefOf = import.meta.env.DEV
-  ? (e: InternationalEvent) => { const slug = editionSlugOf(e.event_key); return slug ? `/world-cup/${slug}` : null }
-  : undefined
 
 // The samples the empty table is drawn from: typical widths, so each column comes out the size
 // the real figures make it (StatLogTable's `placeholder`).
@@ -180,7 +170,7 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
       <SectionLevelContext.Provider value={3}>
         {/* Stored on the league's basis, as every ERA on the site, so the reader's setting rescales it. */}
         <WorldCupCareerTables events={events ?? sampleEvents(shape)} placeholder={placeholder} accent={accent}
-          eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra} onOpen={openEvent(playerId)} hrefOf={hrefOf} />
+          eraBasis={ERA_BASIS_CANONICAL} fmtEra={fmtEra} onOpen={openEvent(playerId)} />
       </SectionLevelContext.Provider>
       {!sameName && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
@@ -189,11 +179,6 @@ export function WorldCupSection({ events, playerId, playerName, accent, first = 
       )}
     </Box>
   )
-}
-
-const openRegional = (playerId: string) => (e: InternationalEvent) => () => {
-  track(EVENTS.WPBL_WORLD_CUP_OPENED, { playerId, event: e.event_key })
-  window.open(e.url, '_blank', 'noopener')
 }
 
 const SAMPLE_REGIONAL_KEY = '2025-pan-american-womens-baseball-championship'
@@ -227,7 +212,7 @@ export function NationalTeamSection({ events, playerId, playerName, accent, firs
       } />
       <SectionLevelContext.Provider value={3}>
         <WorldCupCareerTables events={rows} placeholder={placeholder} accent={accent} eraBasis={ERA_BASIS_CANONICAL}
-          fmtEra={fmtEra} onOpen={openRegional(playerId)} labelOf={regionalLabel} />
+          fmtEra={fmtEra} onOpen={openEvent(playerId)} labelOf={regionalLabel} />
       </SectionLevelContext.Provider>
       {!sameName && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>

@@ -252,7 +252,8 @@ is given away, and cutting them would be editing.
       enlarges the zone, with every pitch's type and speed: in the corner it is cropped close and pins a
       wild pitch to its edge. Checked on every moment of the 11 timed games at six sizes (Dec 24, 2026): two in
       three are a lone pitch, so its box also holds the play before, and a play too long for it opens in full. With the
-      broadcast on, a smaller field stays under the video, and nothing is ever drawn over the video.
+      broadcast on, a smaller field stays under the video (the whole field, with the zone and the pitches in
+      its corners, on a tall phone in full screen), and nothing is ever drawn over the video.
    2. **Full screen and a phone on its side. Built**: the same boxes in another arrangement, because the
       broadcast starts over if its frame moves. An iPhone gives full screen to videos alone, so there it
       covers the page. The screen stays on while it plays.

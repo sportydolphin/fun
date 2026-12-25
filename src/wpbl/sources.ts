@@ -145,8 +145,8 @@ export const WPBL_SOURCES: readonly WpblSource[] = [
   },
   {
     // NOT BY PERMISSION, AND THE BASIS SAYS SO. WBSC was asked and has not answered; the World Cup
-    // is shown on the footing the WPBL feed is on (ROADMAP-WOMENS-BASEBALL.md, "The rollout in
-    // phases"). A "no" from WBSC removes it, which is what the Corrections card below offers.
+    // is shown on the footing the WPBL feed is on (ROADMAP-WOMENS-BASEBALL.md,
+    // "Permission"). A "no" from WBSC removes it, which is what the Corrections card below offers.
     name: 'WBSC',
     url: 'https://www.wbsc.org',
     kind: 'international',
