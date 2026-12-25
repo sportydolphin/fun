@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Box, Typography, useMediaQuery } from '@mui/material'
 import { useReducedMotion } from '../../AccessibilityContext'
 import type { NotePlace } from '../../league/liveNotes'
 import { TYPE_SCALE } from '../../ui/card'
 import { useUnits } from '../../UnitsContext'
 import { fmtSpeed, speedUnit } from '../../lib/units'
-import { usePhoneLayout } from '../../ui/ModalShell'
+import { VIEWPORT_COLUMN, breakoutSx } from '../../ui/layoutWidths'
+import { usePhoneLayout, useSidePanelOpen } from '../../ui/ModalShell'
 import { useDark } from '../../ui/useDark'
-import { WinProbChart, WinProbFrame } from '../../ui/winProbChart'
+import { WinProbChart, WinProbFrame, type ChartFit } from '../../ui/winProbChart'
 import { WPBL_TEAMS, wpblAccent } from '../constants'
 import { BROADCASTS } from '../derive/broadcastSync'
 import { notesAt, type GameReplay, type ReplayFrame } from '../derive/gameReplay'
@@ -18,7 +19,9 @@ import { WIN_PROB_INFO } from '../winProbInfo'
 import { scrubReadout } from '../WinProbView'
 import { ReplayAtBat } from './ReplayAtBat'
 import { ReplayControls } from './ReplayControls'
-import { ReplayField } from './ReplayField'
+import { AT_BAT_STACK, AT_BAT_W, BAR, GAP, SHORT_SCORE, PITCH_TYPES, SMALL_FIELD, SMALL_WORDS, WORDS_W, arrange, stageHeight, type Place } from './desktopStage'
+import { Lead, OddsLine } from './OddsLine'
+import { ReplayField, foulGround } from './ReplayField'
 import { ReplayNotes } from './ReplayNotes'
 import { ReplayPhone, SHORT_TOUCH } from './ReplayPhone'
 import { ReplayScore } from './ReplayScore'
@@ -67,6 +70,7 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
   const timed = usePlayer(frames, waits, start, still)
   const broadcast = BROADCASTS[gameId] ?? null
   const [video, setVideo] = useState(() => broadcast != null && query('video') === '1')
+  const stage = useStage(video)
   const live = useBroadcast(frames, broadcast, video && built != null, start, still)
   const player = video && !live.failed ? live : timed
   const onVideo = (on: boolean) => {
@@ -107,8 +111,8 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
   const onOpen = useCallback(() => pause(), [pause])
 
   const column = { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 } as const
-  const picture = (
-    <Box key="picture" sx={{ ...CARD, order: 0, position: 'relative', aspectRatio: '16 / 9', bgcolor: '#000' }}>
+  const screen = (
+    <>
       <Box ref={live.box} sx={{ position: 'absolute', inset: 0, '& iframe': { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 } }} />
       {live.failed && broadcast && (
         <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
@@ -117,8 +121,9 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
             sx={{ color: '#fff', fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>Watch on YouTube ↗</Box>
         </Box>
       )}
-    </Box>
+    </>
   )
+  const picture = <Box key="picture" sx={{ ...CARD, order: 0, position: 'relative', aspectRatio: '16 / 9', bgcolor: '#000' }}>{screen}</Box>
   const drawn = { frame, prev: frames[at - 1] ?? null, settled, speed: rate, players, batting, fielding }
   const field = (
     <Box key="field" sx={{ ...CARD, order: 1 }}>
@@ -126,22 +131,18 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
       <Event frame={shown} live={!player.playing} />
     </Box>
   )
-  const atBat = (
-    <Box key="atBat" sx={{ ...CARD, order: 2 }}>
-      <ReplayAtBat frame={frame} shown={shown} pitches={pitches} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null}
+  const theAtBat = (fit?: 'row' | 'stack' | 'tight', types = true, close = false) => (
+      <ReplayAtBat fit={fit} types={types} close={close} frame={frame} shown={shown} pitches={pitches} players={players} heightIn={(frame?.batter && heights.get(frame.batter)) || null}
         batting={before ? before.batting : frame?.batting ?? null} pitching={before ? before.pitching : frame?.pitching ?? null}
         battingTeam={batting} fieldingTeam={fielding} />
-    </Box>
   )
-  const notes = noNotes ? null : (
-    <Box key="notes" sx={{ ...CARD, order: 3, minHeight: '12rem' }}>
-      <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
-        games={league?.games ?? []} teams={league?.teams ?? []} said={built?.said ?? NOTHING_SAID} />
-    </Box>
+  const atBat = <Box key="atBat" sx={{ ...CARD, order: 2 }}>{theAtBat()}</Box>
+  const noteList = noNotes ? null : (
+    <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
+      games={league?.games ?? []} teams={league?.teams ?? []} said={built?.said ?? NOTHING_SAID} />
   )
-  const odds = (
-    <Box key="odds" sx={{ order: 4, bgcolor: 'background.paper', borderRadius: 2 }}>
-      {game && points.length >= 2
+  const notes = noteList && <Box key="notes" sx={{ ...CARD, order: 3, minHeight: '12rem' }}>{noteList}</Box>
+  const chart = (fit?: ChartFit) => (game && points.length >= 2
         ? (
           <WinProbChart
             points={points.map(p => ({ before: p.before, after: p.after, inning: p.play.inning }))}
@@ -149,18 +150,13 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
             home={{ abbr: home.abbr, fill: wpblAccent(home.id, dark) }}
             info={WIN_PROB_INFO} accent="var(--wpbl-accent-fg)"
             now={leader && homeWin != null ? { text: `${leader.abbr} ${fmtWinPct(Math.max(homeWin, 1 - homeWin))}`, color: 'var(--wpbl-accent-fg)' } : null}
-            readout={i => scrubReadout(points[Math.min(i ?? points.length - 1, points.length - 1)], game, teams)}
+            fit={fit} readout={i => scrubReadout(points[Math.min(i ?? points.length - 1, points.length - 1)], game, teams)}
           />
         )
-        : <WinProbFrame away={away.abbr} home={home.abbr} info={WIN_PROB_INFO} />}
-    </Box>
-  )
+        : <WinProbFrame away={away.abbr} home={home.abbr} info={WIN_PROB_INFO} fit={fit} />)
+  const odds = <Box key="odds" sx={{ order: 4, bgcolor: 'background.paper', borderRadius: 2 }}>{chart()}</Box>
 
   if (phone) {
-    const noteList = noNotes ? null : (
-      <ReplayNotes replay={shown ? replay : null} gameId={game?.id ?? ''} at={shownAt} top={top} onTop={setTop} onOpen={onOpen}
-        games={league?.games ?? []} teams={league?.teams ?? []} said={built?.said ?? NOTHING_SAID} />
-    )
     return (
       <ReplayPhone
         player={player} frames={frames} stops={noNotes ? null : stops} frame={frame} shown={shown} shownAt={shownAt} over={over} away={away} home={home}
@@ -175,11 +171,42 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
       />
     )
   }
-  return (
-    <>
-      <Box sx={{ ...CARD, px: 1.5, py: 0.75, mb: 1.5 }}>
-        <ReplayScore frames={shown ? frames : NO_FRAMES} at={shownAt} away={away} home={home} over={over} />
+  const score = (short?: boolean) => <ReplayScore short={short} frames={shown ? frames : NO_FRAMES} at={shownAt} away={away} home={home} over={over} />
+  const controls = { player, frames, stops: noNotes ? null : stops, video: broadcast ? video : null, onVideo }
+  const { rem } = stage
+  const places = arrange({ ...stage, video, notes: !noNotes })
+  if (places) {
+    const box = (key: string, p: Place | null, children: React.ReactNode, sx: object = CARD) => p && (
+      <Box key={key} data-box={key} style={{ left: p.x, top: p.y, width: p.w, height: p.h }} sx={{ ...sx, position: 'absolute', boxSizing: 'border-box' }}>{children}</Box>
+    )
+    const beside = places.words === 'beside'
+    return (
+      <Box ref={stage.ref} data-stage sx={stage.wide}>
+        <Box sx={{ position: 'relative', height: stage.h, mb: `${GAP}px` }}>
+          {box('picture', places.picture, screen, { ...CARD, bgcolor: '#000' })}
+          {box('field', places.field, (
+            <>
+              <Box sx={{ position: 'relative', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden', bgcolor: foulGround(dark) }}>
+                <Box sx={{ position: 'absolute', bottom: 0, left: '50%', width: places.fieldW, ml: `${-places.fieldW / 2}px` }}><ReplayField {...drawn} spill phone={places.fieldW < SMALL_FIELD * rem ? 'whole' : undefined} /></Box>
+              </Box>
+              <Event frame={shown} live={!player.playing} small={beside || places.field.w < SMALL_WORDS * rem} box={beside ? { width: `${WORDS_W}rem` } : { height: places.wordsH }} />
+            </>
+          ), { ...CARD, display: 'flex', flexDirection: beside ? 'row' : 'column' })}
+          {box('score', places.score, score(places.score.w < SHORT_SCORE * rem), { ...CARD, px: 1.5, py: 0.75 })}
+          {box('atBat', places.atBat, theAtBat(places.atBat.w >= AT_BAT_W * rem ? 'row' : places.atBat.h >= AT_BAT_STACK * rem ? 'stack' : 'tight', places.atBat.w >= PITCH_TYPES * rem, places.atBat.h < AT_BAT_STACK * rem), { ...CARD, display: 'flex', flexDirection: 'column' })}
+          {box('odds', places.odds, chart(places.odds && places.odds.h >= 14 * rem ? 'whole' : 'brief'), { bgcolor: 'background.paper', borderRadius: 2 })}
+          {box('notes', places.notes, noteList, { ...CARD, overflowY: 'auto' })}
+        </Box>
+        <ReplayControls {...controls} line {...(!places.odds && {
+          lead: <Lead frame={shown} away={away} home={home} />,
+          odds: <OddsLine away={away.id} home={home.id} frames={frames} upTo={shown ? shownAt : -1} />,
+        })} />
       </Box>
+    )
+  }
+  return (
+    <Box ref={stage.ref}>
+      <Box sx={{ ...CARD, px: 1.5, py: 0.75, mb: 1.5 }}>{score()}</Box>
       <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         {/* Two columns on a desktop; on a phone their boxes dissolve into one, in `order`. With the
             broadcast on, the notes go under it, where both are on screen at once. */}
@@ -187,9 +214,51 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
         <Box sx={column}>{video ? <>{field}{atBat}</> : <>{atBat}{notes}</>}</Box>
       </Box>
       <Box sx={{ height: 12 }} />
-      <ReplayControls player={player} frames={frames} stops={noNotes ? null : stops} video={broadcast ? video : null} onVideo={onVideo} />
-    </>
+      <ReplayControls {...controls} />
+    </Box>
   )
+}
+
+/** A CSS width in pixels. The page's gutter is a calc() of its own, which a script cannot read as a number. */
+const widthOf = (css: string) => {
+  const probe = document.createElement('div')
+  probe.style.cssText = `position:absolute;visibility:hidden;height:0;width:${css}`
+  document.body.append(probe)
+  const w = probe.getBoundingClientRect().width
+  probe.remove()
+  return Math.floor(w)
+}
+
+/** The room the replay has on a desktop: past the page's own column where the window is wider, and down to
+ *  the window's foot. Measured before the first paint. */
+function useStage(video: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  // The page moves aside for a panel by its own column's width, so the replay goes back to it.
+  const panel = useSidePanelOpen()
+  const [size, setSize] = useState({ w: 0, h: 0, rem: 16, max: 0 })
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = ref.current, page = el?.parentElement
+      if (!el || !page) return
+      const root = getComputedStyle(document.documentElement)
+      const rem = parseFloat(root.fontSize) || 16
+      const vh = window.innerHeight
+      const window_ = widthOf(VIEWPORT_COLUMN)
+      const room = { window: vh, top: el.getBoundingClientRect().top + window.scrollY, header: parseFloat(root.getPropertyValue('--app-header-h')) || 0, rem, video }
+      const bar = BAR * rem + GAP
+      // No wider than its height can use.
+      const max = Math.floor(Math.max(page.clientWidth, 2.2 * (stageHeight({ ...room, width: window_ }) - bar)))
+      const w = panel ? page.clientWidth : Math.min(window_, max)
+      const h = stageHeight({ ...room, width: w }) - bar
+      setSize(was => (was.w === w && was.h === h && was.rem === rem && was.max === max ? was : { w, h, rem, max }))
+    }
+    measure()
+    const seen = new ResizeObserver(measure)
+    if (ref.current?.parentElement) seen.observe(ref.current.parentElement)
+    window.addEventListener('resize', measure)
+    return () => { seen.disconnect(); window.removeEventListener('resize', measure) }
+  }, [panel, video])
+  return { ...size, ref, wide: panel ? {} : breakoutSx(`min(${size.max}px, ${VIEWPORT_COLUMN})`) }
 }
 
 /** What just happened, in the public play-by-play's words: the play, then the runners. Room for both is
@@ -203,13 +272,16 @@ const lastPlay = (frames: readonly ReplayFrame[], at: number) => {
 }
 const playText = (f: ReplayFrame | null | undefined) => (f?.words ? [f.words.who, f.words.what].filter(Boolean).join(' ') : f?.description)
 
-function Event({ frame, live, compact, last }: {
+function Event({ frame, live, compact, last, box, small }: {
   frame: ReplayFrame | null
   live: boolean
   /** On a phone, in a box of its own height; `brief` leaves the quote out, for a note under it. */
   compact?: 'whole' | 'brief'
   /** The play before, under a pitch that has little to say. */
   last?: string | null
+  /** On a desktop, the one side of it that is set; more than fits scrolls. */
+  box?: { width: string } | { height: number }
+  small?: boolean
 }) {
   const w = frame?.words
   const { units } = useUnits()
@@ -217,8 +289,8 @@ function Event({ frame, live, compact, last }: {
   const pitch = compact && !w && frame?.pitch
   const detail = [pitch && [pitch.type, pitch.speed != null && `${fmtSpeed(pitch.speed, units)} ${speedUnit(units)}`].filter(Boolean).join(' '), w?.detail, frame?.going && 'Runner going', frame?.pop != null && `Pop time ${frame.pop.toFixed(2)} s`].filter(Boolean).join(' · ')
   return (
-    <Box aria-live={live ? 'polite' : 'off'} sx={compact ? { px: 1.25, py: 0.6 } : { px: 1.5, py: 1, bgcolor: 'action.hover', minHeight: { xs: '8.6rem', md: '6.6rem' } }}>
-      <Typography data-play sx={{ fontSize: compact === 'brief' ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
+    <Box aria-live={live ? 'polite' : 'off'} sx={compact ? { px: 1.25, py: 0.6 } : { px: 1.5, py: 1, bgcolor: 'action.hover', ...(box ? { ...box, flexShrink: 0, boxSizing: 'border-box', overflowY: 'auto' } : { minHeight: { xs: '8.6rem', md: '6.6rem' } }) }}>
+      <Typography data-play sx={{ fontSize: small || compact === 'brief' ? TYPE_SCALE.body : TYPE_SCALE.title, fontWeight: 700, lineHeight: 1.35 }}>{play || (frame?.gap ? 'No data' : '')}</Typography>
       {detail && <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.4 }}>{detail}</Typography>}
       {last && compact === 'whole' && (
         <Typography data-last-play sx={{ mt: 0.5, fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.35 }}>

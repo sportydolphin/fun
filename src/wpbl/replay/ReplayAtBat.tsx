@@ -23,7 +23,7 @@ export const callOf = (letter: string, dark: boolean) => {
 }
 
 /** Who is up and who is pitching, the count, and each pitch of the at-bat as it arrives. */
-export function ReplayAtBat({ frame, shown, pitches, players, heightIn, batting, pitching, battingTeam, fieldingTeam }: {
+export function ReplayAtBat({ frame, shown, pitches, players, heightIn, batting, pitching, battingTeam, fieldingTeam, fit, types = true, close }: {
   /** Whose at-bat it is; null while the game loads. */
   frame: ReplayFrame | null
   /** The last frame that has finished moving: the count and the outs are its. */
@@ -35,13 +35,40 @@ export function ReplayAtBat({ frame, shown, pitches, players, heightIn, batting,
   pitching: ReplayPitching | null
   battingTeam: string
   fieldingTeam: string
+  /** Fill the parent's height, whatever it is: the people beside the zone in a `row`, or over it. `tight` is a row
+   *  with no room for their portraits. */
+  fit?: 'row' | 'stack' | 'tight'
+  /** Each pitch's type before its speed, where there is room. */
+  types?: boolean
+  /** In a low card, the zone close up, as in the corner of a phone's field: a wild pitch sits on its edge. */
+  close?: boolean
 }) {
   const dark = useDark()
   const { units } = useUnits()
   const name = (id: string | null | undefined) => (id ? players[id] ?? id : null)
+  const row = fit === 'row' || fit === 'tight'
+  const people = (
+    <>
+      <Person label="At bat" team={battingTeam} name={name(frame?.batter)} line={battingText(batting)} bare={fit === 'tight'} beside={fit ? (row ? 'free' : 'held') : undefined} />
+      <Person label="Pitching" team={fieldingTeam} name={name(frame?.pitcher)} line={fit === 'tight' ? pitchingText(pitching).split(', ').filter((_, i, all) => i === 0 || i === all.length - 1).join(', ') : pitchingText(pitching)} bare={fit === 'tight'} beside={fit ? (row ? 'free' : 'held') : undefined} />
+    </>
+  )
+  const zone = (fill: boolean) => <Zone pitches={pitches} heightIn={heightIn} dark={dark} newest={frame?.pitch ? frame.index : null} fill={fill} {...(close && { frame: 'close', pin: true })} />
+  const list = pitches.map((f, i) => {
+    const p = f.pitch!, call = callOf(p.description, dark)
+    const reading = [types && p.type, p.speed != null && `${fmtSpeed(p.speed, units)} ${speedUnit(units)}`].filter(Boolean).join(' ')
+    return (
+      <Box component="li" key={f.index} sx={{ display: 'flex', gap: 0.75, flexWrap: fit ? 'nowrap' : 'wrap', ...(fit && { whiteSpace: 'nowrap' }) }}>
+        <Box component="span" sx={{ width: '1.1rem', flexShrink: 0, textAlign: 'right', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</Box>
+        <Box component="span" sx={{ fontWeight: 700, color: call.color }}>{call.label}</Box>
+        {/* Under the call where the two do not fit on a line, not under the number. */}
+        {reading && <Box component="span" sx={{ ...(fit ? {} : { ml: { xs: '1.7rem', sm: 0 }, width: { xs: '100%', sm: 'auto' }, mt: { xs: '-0.45rem', sm: 0 } }), color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{reading}</Box>}
+      </Box>
+    )
+  })
   return (
     <>
-      <Box sx={{ px: 1.5, py: 1, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
+      <Box sx={{ px: 1.5, py: 1, flexShrink: 0, bgcolor: 'action.hover', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
         <Typography sx={{ fontSize: TYPE_SCALE.body, fontWeight: 800, whiteSpace: 'nowrap', minHeight: '1.2rem' }}>
           {shown && `${shown.half === 'top' ? '▲ Top' : '▼ Bot'} ${ordinal(shown.inning)}`}
         </Typography>
@@ -51,46 +78,57 @@ export function ReplayAtBat({ frame, shown, pitches, players, heightIn, batting,
           <Pips label="Outs" unit="out" filled={shown?.outs ?? 0} of={3} tint={pipTint('out', dark)} />
         </Box>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1.5, px: 1.5, pt: 1.25 }}>
-        <Person label="At bat" team={battingTeam} name={name(frame?.batter)} line={battingText(batting)} />
-        <Person label="Pitching" team={fieldingTeam} name={name(frame?.pitcher)} line={pitchingText(pitching)} />
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 8.5rem) minmax(0, 1fr)', sm: 'minmax(0, 13rem) minmax(0, 1fr)' }, gap: { xs: 1, sm: 2 }, px: 1.5, py: 1.25 }}>
-        <Zone pitches={pitches} heightIn={heightIn} dark={dark} newest={frame?.pitch ? frame.index : null} />
-        <Box component="ol" aria-label="Pitches" sx={{ m: 0, p: 0, listStyle: 'none', minHeight: `${PITCH_ROWS * 1.6}rem`, fontSize: TYPE_SCALE.body, lineHeight: '1.6rem' }}>
-          {pitches.map((f, i) => {
-            const p = f.pitch!, call = callOf(p.description, dark)
-            const reading = [p.type, p.speed != null && `${fmtSpeed(p.speed, units)} ${speedUnit(units)}`].filter(Boolean).join(' ')
-            return (
-              <Box component="li" key={f.index} sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                <Box component="span" sx={{ width: '1.1rem', flexShrink: 0, textAlign: 'right', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</Box>
-                <Box component="span" sx={{ fontWeight: 700, color: call.color }}>{call.label}</Box>
-                {/* Under the call where the two do not fit on a line, not under the number. */}
-                {reading && <Box component="span" sx={{ ml: { xs: '1.7rem', sm: 0 }, width: { xs: '100%', sm: 'auto' }, mt: { xs: '-0.45rem', sm: 0 }, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{reading}</Box>}
-              </Box>
-            )
-          })}
+      {fit ? (
+        <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: row ? 'row' : 'column', gap: row ? (fit === 'tight' ? 1.25 : 2.5) : 1, px: 1.5, py: 1 }}>
+          <Box sx={{ display: 'flex', flexDirection: row ? 'column' : 'row', justifyContent: 'space-evenly', gap: 1, '& > *': { flex: row ? '0 0 auto' : 1 }, ...(row && { flex: '1 1 0', minWidth: fit === 'tight' ? '6.8rem' : 'min(12rem, 30%)', maxWidth: '17rem' }) }}>{people}</Box>
+          <Box sx={{ flex: row ? '0 1 auto' : 1, ...(row && { ml: 'auto' }), minWidth: 0, minHeight: 0, display: 'flex', gap: fit === 'tight' ? 1 : 2 }}>
+            <Box sx={{ height: '100%', aspectRatio: close ? '2.8 / 3.2' : '4.4 / 4.95', minWidth: 0, flexShrink: 1 }}>{zone(true)}</Box>
+            {/* Rows close up in a long at-bat rather than run out of the card. */}
+            <Box component="ol" aria-label="Pitches" sx={{
+              m: 0, p: 0, listStyle: 'none', flex: `${row ? 0 : 1} 0 ${types ? 16.3 : 11.6}rem`, minWidth: 0, height: '100%', alignContent: 'center', fontSize: TYPE_SCALE.body, lineHeight: 1.25,
+              display: 'grid', gridTemplateRows: `repeat(${Math.max(pitches.length, 1)}, minmax(0, 1.75rem))`, alignItems: 'center',
+            }}>{list}</Box>
+          </Box>
         </Box>
-      </Box>
+      ) : (
+        <>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 1.5, px: 1.5, pt: 1.25 }}>{people}</Box>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 8.5rem) minmax(0, 1fr)', sm: 'minmax(0, 13rem) minmax(0, 1fr)' }, gap: { xs: 1, sm: 2 }, px: 1.5, py: 1.25 }}>
+            {zone(false)}
+            <Box component="ol" aria-label="Pitches" sx={{ m: 0, p: 0, listStyle: 'none', minHeight: `${PITCH_ROWS * 1.6}rem`, fontSize: TYPE_SCALE.body, lineHeight: '1.6rem' }}>{list}</Box>
+          </Box>
+        </>
+      )}
     </>
   )
 }
 
-function Person({ label, team, name, line }: { label: string; team: string; name: string | null; line: string }) {
+function Person({ label, team, name, line, beside, bare }: {
+  label: string; team: string; name: string | null; line: string
+  /** The words all beside the portrait, which is a line shorter. `held` keeps room for a second line. */
+  beside?: 'free' | 'held'
+  bare?: boolean
+}) {
   const dark = useDark()
+  const over = (
+    <Typography sx={{ mb: beside ? 0 : 0.5, fontSize: TYPE_SCALE.micro, fontWeight: 800, letterSpacing: typePx(0.6), textTransform: 'uppercase', color: 'text.secondary' }}>
+      {label}{team && ` · ${WPBL_TEAMS[team]?.abbr ?? team}`}
+    </Typography>
+  )
+  const portrait = name && !bare && <PlayerPortrait name={name} teamId={team} size={beside ? 40 : 36} />
+  const who = name && <NameText name={name} sx={{ minWidth: 0, fontSize: { xs: TYPE_SCALE.body, sm: TYPE_SCALE.title }, fontWeight: 800, color: wpblAccent(team, dark) }} />
+  /* Two lines reserved: a long pitching line wraps on a phone, and the zone must not move. */
+  const under = (
+    <Typography sx={{ mt: beside ? 0 : 0.5, fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', lineHeight: beside ? 1.3 : 1.4, minHeight: beside === 'free' ? 0 : beside ? '2.6em' : '2.8em' }}>
+      {name && line}
+    </Typography>
+  )
+  if (beside) return <Box sx={{ minWidth: 0, display: 'flex', gap: 1, alignItems: 'center' }}>{portrait}<Box sx={{ flex: 1, minWidth: 0 }}>{over}{who}{under}</Box></Box>
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Typography sx={{ mb: 0.5, fontSize: TYPE_SCALE.micro, fontWeight: 800, letterSpacing: typePx(0.6), textTransform: 'uppercase', color: 'text.secondary' }}>
-        {label}{team && ` · ${WPBL_TEAMS[team]?.abbr ?? team}`}
-      </Typography>
-      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minHeight: 40 }}>
-        {name && <PlayerPortrait name={name} teamId={team} size={36} />}
-        {name && <NameText name={name} sx={{ minWidth: 0, fontSize: { xs: TYPE_SCALE.body, sm: TYPE_SCALE.title }, fontWeight: 800, color: wpblAccent(team, dark) }} />}
-      </Box>
-      {/* Two lines reserved: a long pitching line wraps on a phone, and the zone must not move. */}
-      <Typography sx={{ mt: 0.5, fontSize: TYPE_SCALE.meta, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', lineHeight: 1.4, minHeight: '2.8em' }}>
-        {name && line}
-      </Typography>
+      {over}
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', minHeight: 40 }}>{portrait}{who}</Box>
+      {under}
     </Box>
   )
 }

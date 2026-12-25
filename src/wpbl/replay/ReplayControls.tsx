@@ -8,6 +8,7 @@ import { FOCUS_RING } from '../../ui/interaction'
 import { TYPE_SCALE } from '../../ui/card'
 import type { ReplayFrame } from '../derive/gameReplay'
 import { halfStart, inningsOffered } from '../derive/replayPlayer'
+import { BAR } from './desktopStage'
 import type { Player } from './usePlayer'
 
 const SPEEDS = [0.5, 1, 2, 4]
@@ -116,7 +117,13 @@ export function Settings({ player, frames, stops, video, onVideo }: Playing & {
 }
 
 /** The player's bar on a desktop, pinned to the foot of the screen. */
-export function ReplayControls(props: Parameters<typeof Settings>[0]) {
+export function ReplayControls({ line, lead, odds, ...props }: Parameters<typeof Settings>[0] & {
+  /** One row of the bar's own height, under boxes that fill the window. */
+  line?: boolean
+  /** Who is ahead, and the line behind the slider that says how it got there. */
+  lead?: React.ReactNode
+  odds?: React.ReactNode
+}) {
   const { player, frames, stops } = props
   useKeys({ player, last: Math.max(0, frames.length - 1), next: stops?.find(s => s > player.frame) })
   return (
@@ -124,9 +131,16 @@ export function ReplayControls(props: Parameters<typeof Settings>[0]) {
       position: 'sticky', bottom: 0, zIndex: 5, bgcolor: 'background.paper',
       border: '1px solid', borderColor: 'outline', borderBottom: 0, borderRadius: '12px 12px 0 0',
       px: { xs: 1.5, md: 2 }, pt: 0.5, pb: 'calc(0.4rem + env(safe-area-inset-bottom, 0px))',
+      ...(line && { height: `${BAR}rem`, boxSizing: 'border-box', py: 0, pb: 0, display: 'flex', flexDirection: 'row-reverse', alignItems: 'center', gap: 2 }),
     }}>
-      <MomentSlider player={player} frames={frames} />
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, ...(line && { flex: 1, minWidth: 0 }) }}>
+        {lead}
+        <Box sx={{ position: 'relative', flex: 1, minWidth: 0, ...(line && { px: '6px' }) }}>
+          {odds}
+          <MomentSlider player={player} frames={frames} tall={odds != null} />
+        </Box>
+      </Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: line ? 'nowrap' : 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
         <StepButtons player={player} frames={frames} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Settings {...props} /></Box>
       </Box>

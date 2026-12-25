@@ -162,7 +162,7 @@ export function BallReading({ frame }: { frame: ReplayFrame | null }) {
 /** The ground outside the lines, for a box the field does not fill. */
 export const foulGround = (dark: boolean) => (dark ? INK.dark : INK.light).foul
 
-export function ReplayField({ frame, prev, settled, speed, players, batting, fielding, phone }: {
+export function ReplayField({ frame, prev, settled, speed, players, batting, fielding, phone, spill }: {
   /** Null while the game loads: the field with nobody on it. */
   frame: ReplayFrame | null
   prev: ReplayFrame | null
@@ -175,6 +175,8 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   /** On a phone names spread out from each other, the grass runs past the frame and the reading is the
    *  caller's to place. `small` is a field beside the video, with room for dots and no names. */
   phone?: 'whole' | 'small'
+  /** The grass runs past the frame, into a card of another shape. */
+  spill?: boolean
 }) {
   const dark = useDark()
   const { units } = useUnits()
@@ -224,7 +226,7 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
   const arcLabel = (ft: number) => (phone ? (ft === 200 ? 0 : -21) : -15) * Math.PI / 180
 
   return (
-    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: phone === 'whole' ? 'visible' : 'hidden' }}>
+    <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${VW} / ${VH}`, overflow: spill || phone === 'whole' ? 'visible' : 'hidden' }}>
       <Box component="svg" viewBox={`${-X} ${-TOP} ${VW} ${VH}`} aria-hidden
         sx={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', overflow: 'inherit' }}>
         {/* Drawn past its frame: a phone's box is rarely the field's own shape, and clips it instead. */}
@@ -313,7 +315,7 @@ export function ReplayField({ frame, prev, settled, speed, players, batting, fie
         </Box>
       )}
 
-      {!phone && reading.length > 0 && (
+      {(!phone || spill) && reading.length > 0 && (
         <Typography sx={{
           position: 'absolute', right: '0.6rem', bottom: '0.5rem', fontSize: TYPE_SCALE.meta, fontWeight: 800,
           color: 'text.primary', fontVariantNumeric: 'tabular-nums',

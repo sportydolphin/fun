@@ -272,7 +272,11 @@ is given away, and cutting them would be editing.
    2. **Full screen and a phone on its side. Built**: the same boxes in another arrangement, because the
       broadcast starts over if its frame moves. An iPhone gives full screen to videos alone, so there it
       covers the page. The screen stays on while it plays.
-   3. **The desktop**: the empty space under the at-bat card, and the player's bar always in view.
+   3. **The desktop on one screen. Built** (Dec 25, 2026, `desktopStage.ts`): every box is sized to the window,
+      with the player's bar at its foot in one row. The replay is wider than the page's column where the
+      window is. The win probability has a card where there is room, and is drawn behind the bar where there is
+      not. With the broadcast on, the video takes the height the at-bat leaves. Checked on every moment of
+      Aug 30 at nine sizes from 1024 to 2560 wide, and at Large text on two. A window too small for it scrolls, as before.
 5. **2027**: the same screen on a live game, replacing the Live tab.
 
 Out of scope: MLB (sunset), 3D.
