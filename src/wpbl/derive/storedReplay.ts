@@ -66,7 +66,7 @@ export function storeReplay({ gameId, plays, notes, winProb, playOf }: {
 }
 
 /** The stored odds back on the game's plays, or null when the plays are not the ones they were made from. */
-export function storedWinProb(row: StoredReplay, plays: WpblRunValuePlay[], game: GameForWinProb): GameWinProb | null {
+export function storedWinProb(row: Pick<StoredReplay, 'odds' | 'plays_key'>, plays: WpblRunValuePlay[], game: GameForWinProb): GameWinProb | null {
   if (row.plays_key !== playsKey(plays)) return null
   const before = new Map(row.odds)
   return gameWinProbFrom(p => before.get(p.sequence) ?? 0.5, plays, game)

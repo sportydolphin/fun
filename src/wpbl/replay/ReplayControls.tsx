@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, IconButton, Slider } from '@mui/material'
 import { FirstPage, LastPage, NavigateBefore, NavigateNext, Pause, PlayArrow } from '@mui/icons-material'
 import type { Half } from '../../league/liveField'
@@ -17,15 +17,23 @@ const HALVES: [Half, string][] = [['top', 'Top'], ['bottom', 'Bot']]
 
 interface Playing { player: Player; frames: readonly ReplayFrame[] }
 
-/** The game from end to end. The marks on it are where a top note lands: how many are left and when,
- *  never what they say. */
-export function MomentSlider({ player, frames, stops, tall }: Playing & {
-  stops: readonly number[]
+/** The height of the inning numbers under the bar, which the odds behind it stop above. */
+export const INNING_ROW = '0.9rem'
+
+/** The game from end to end, marked where each inning starts. An extra inning is marked only once the
+ *  replay is in it. The top notes were marked here before (Dec 24, 2026): a mark could not say what it was,
+ *  and a run of them late in a game said that something was coming. */
+export function MomentSlider({ player, frames, tall }: Playing & {
   /** Room above and below the line for the odds behind it. */
   tall?: boolean
 }) {
   const last = Math.max(0, frames.length - 1)
-  const marks = useMemo(() => stops.map(value => ({ value })), [stops])
+  const reached = frames[player.frame]?.inning ?? 1
+  const marks = useMemo(() => inningsOffered(reached).flatMap(n => {
+    const value = frames.findIndex(f => f.inning === n)
+    return value < 0 ? [] : [{ value, label: n }]
+  }), [frames, reached])
+  const half = (f: ReplayFrame, top: string, bottom: string) => `${f.half === 'top' ? top : bottom} ${ordinal(f.inning)}, ${f.outs} out`
   return (
     <Slider
       size="small" min={0} max={last || 1} step={1} value={player.frame} marks={marks} disabled={!frames[player.frame]}
@@ -33,17 +41,24 @@ export function MomentSlider({ player, frames, stops, tall }: Playing & {
       aria-label="Moment"
       getAriaValueText={v => {
         const m = frames[v]
-        return m ? `${m.half === 'top' ? 'Top' : 'Bottom'} ${ordinal(m.inning)}, ${m.outs} out, ${m.balls}-${m.strikes}` : ''
+        return m ? `${half(m, 'Top', 'Bottom')}, ${m.balls}-${m.strikes}` : ''
       }}
+      valueLabelDisplay="auto"
+      valueLabelFormat={v => (frames[v] ? half(frames[v], 'Top', 'Bot') : '')}
+      style={{ '--at': player.frame / (last || 1) } as React.CSSProperties}
       sx={{
         // The coarse-pointer padding MUI adds is matched, or the bar is taller on a phone than drawn here.
-        display: 'block', py: tall ? '20px' : '10px', color: 'var(--wpbl-accent-fg)',
-        ...(tall ? { '@media (pointer: coarse)': { py: '20px' } } : {}),
+        display: 'block', width: '100%', mb: INNING_ROW, py: tall ? '20px' : '10px', color: 'var(--wpbl-accent-fg)',
         // The line the odds cross is a quiet one, or it is read as part of them.
         ...(tall ? { '& .MuiSlider-track': { height: 2, border: 0, bgcolor: 'text.secondary' }, '& .MuiSlider-thumb': { width: 16, height: 16 } } : {}),
         '& .MuiSlider-rail': { bgcolor: 'text.secondary', opacity: 0.45 },
-        '& .MuiSlider-mark': { width: tall ? 3 : 4, height: tall ? 10 : 14, borderRadius: 1, bgcolor: 'var(--wpbl-accent-fg)', opacity: 1, transform: 'translate(-2px, -50%)' },
-        '& .MuiSlider-markActive': { bgcolor: 'var(--wpbl-accent-fg)' },
+        '& .MuiSlider-mark': { width: tall ? 3 : 4, height: tall ? 10 : 14, borderRadius: 1, bgcolor: 'text.secondary', opacity: 1, transform: 'translate(-50%, -50%)' },
+        '& .MuiSlider-markActive': { bgcolor: tall ? 'text.secondary' : 'var(--wpbl-accent-fg)' },
+        '& .MuiSlider-markLabel, & .MuiSlider-markLabelActive': { top: '100%', color: 'text.secondary', fontSize: TYPE_SCALE.micro, fontWeight: 700, lineHeight: INNING_ROW, fontVariantNumeric: 'tabular-nums' },
+        '@media (pointer: coarse)': { py: tall ? '20px' : '10px', '& .MuiSlider-markLabel': { top: '100%' } },
+        // It slides along its thumb, so neither end of the bar pushes it off the screen.
+        '& .MuiSlider-valueLabel': { left: '50%', bgcolor: 'text.primary', color: 'background.paper', fontSize: TYPE_SCALE.meta, fontWeight: 700, borderRadius: 1, py: 0.25, px: 0.75, whiteSpace: 'nowrap', transform: 'translate(calc(var(--at) * -100%), -100%) scale(0)', '&::before': { display: 'none' } },
+        '& .MuiSlider-valueLabelOpen': { transform: 'translate(calc(var(--at) * -100%), -100%) scale(1)' },
       }}
     />
   )
@@ -71,27 +86,28 @@ export function StepButtons({ player, frames }: Playing) {
 
 /** The inning, the next top note, the speed and the broadcast. */
 export function Settings({ player, frames, stops, video, onVideo }: Playing & {
-  stops: readonly number[]
+  /** Where the top notes land; null where the notes are not shown. */
+  stops: readonly number[] | null
   /** The league's broadcast is running the replay; null for a game with none timed. */
   video: boolean | null
   onVideo: (on: boolean) => void
 }) {
   const { frame, speed, setSpeed, jump } = player
   const f = frames[frame]
-  const next = stops.find(s => s > frame)
+  const next = stops?.find(s => s > frame)
   const half = f ? `${f.half} ${f.inning}` : 'top 1'
   return (
     <>
       <FilterSelect ariaLabel="Inning" value={half} active={false} disabled={!f}
         onChange={v => { const [h, n] = v.split(' '); player.pause(); jump(halfStart(frames, Number(n), h as Half)) }}
         options={inningsOffered(f?.inning ?? 1).flatMap(n => HALVES.map(([h, word]) => ({ value: `${h} ${n}`, label: `${word} ${ordinal(n)}` })))} />
-      <Box component="button" type="button" title="Next top note (N)" disabled={next == null}
+      {stops && <Box component="button" type="button" title="Next top note (N)" disabled={next == null}
         onClick={() => { if (next != null) { player.pause(); jump(next) } }}
         sx={{
           font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.6, whiteSpace: 'nowrap', px: 1.1, py: 0.35, borderRadius: 999,
           border: '1px solid', borderColor: 'outline', bgcolor: 'transparent', color: 'text.primary', cursor: 'pointer', ...FOCUS_RING,
           '&:disabled': { color: 'text.disabled', borderStyle: 'dotted', borderColor: 'text.disabled', cursor: 'default' },
-        }}>Next note</Box>
+        }}>Next note</Box>}
       <FilterSelect ariaLabel="Speed" value={String(speed)} active={speed !== 1} onChange={v => setSpeed(Number(v))}
         options={(video ? VIDEO_SPEEDS : SPEEDS).map(s => ({ value: String(s), label: `${s}x` }))} />
       {video != null && <FilterChip active={video} onClick={() => onVideo(!video)}>Broadcast</FilterChip>}
@@ -102,14 +118,14 @@ export function Settings({ player, frames, stops, video, onVideo }: Playing & {
 /** The player's bar on a desktop, pinned to the foot of the screen. */
 export function ReplayControls(props: Parameters<typeof Settings>[0]) {
   const { player, frames, stops } = props
-  useKeys({ player, last: Math.max(0, frames.length - 1), next: stops.find(s => s > player.frame) })
+  useKeys({ player, last: Math.max(0, frames.length - 1), next: stops?.find(s => s > player.frame) })
   return (
     <Box role="group" aria-label="Player" sx={{
       position: 'sticky', bottom: 0, zIndex: 5, bgcolor: 'background.paper',
       border: '1px solid', borderColor: 'outline', borderBottom: 0, borderRadius: '12px 12px 0 0',
       px: { xs: 1.5, md: 2 }, pt: 0.5, pb: 'calc(0.4rem + env(safe-area-inset-bottom, 0px))',
     }}>
-      <MomentSlider player={player} frames={frames} stops={stops} />
+      <MomentSlider player={player} frames={frames} />
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: 1.5, rowGap: 0.5 }}>
         <StepButtons player={player} frames={frames} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}><Settings {...props} /></Box>
@@ -122,10 +138,13 @@ export function ReplayControls(props: Parameters<typeof Settings>[0]) {
  *  and End to either end. Caught before the slider, whose own Shift+arrow moves ten. */
 export function useKeys(now: { player: Player; last: number; next: number | undefined }) {
   const latest = useRef(now)
+  const [path] = useState(() => window.location.pathname)
   useEffect(() => { latest.current = now })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      // A game open over the replay has its own address, and the keys are its own.
+      if (window.location.pathname !== path) return
       const el = e.target instanceof HTMLElement ? e.target : null
       const slider = el instanceof HTMLInputElement && el.type === 'range'
       if (!slider && el?.closest('input, select, textarea, [contenteditable="true"], [role="tablist"], [role="dialog"]')) return
@@ -147,5 +166,5 @@ export function useKeys(now: { player: Player; last: number; next: number | unde
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [path])
 }

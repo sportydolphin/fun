@@ -17,7 +17,7 @@ import { battingText, pitchingShort } from '../derive/replayPlayer'
 import { fmtWinPct } from '../derive/winProbability'
 import type { WpblTeam } from '../types'
 import { Zone, callOf } from './ReplayAtBat'
-import { MomentSlider, Settings, StepButtons, useKeys } from './ReplayControls'
+import { INNING_ROW, MomentSlider, Settings, StepButtons, useKeys } from './ReplayControls'
 import { BallReading, foulGround } from './ReplayField'
 import { ReplayScore } from './ReplayScore'
 import type { Player } from './usePlayer'
@@ -33,7 +33,7 @@ const TALL = 0.68
 /** Over the app's bars (1100) and under a sheet (1200) or a menu (1300). */
 const Z = 1150
 /** The controls on one line, on a phone on its side. */
-const SIDE_CONTROLS = '3.4rem'
+const SIDE_CONTROLS = '3.75rem'
 
 /**
  * The replay on a phone: everything about the pitch on one screen, and the same screen without the
@@ -48,7 +48,8 @@ export function ReplayPhone({
 }: {
   player: Player
   frames: readonly ReplayFrame[]
-  stops: readonly number[]
+  /** Where the top notes land; null where the notes are not shown. */
+  stops: readonly number[] | null
   frame: ReplayFrame | null
   /** The last frame that has finished moving, and its place. */
   shown: ReplayFrame | null
@@ -103,7 +104,7 @@ export function ReplayPhone({
   /** What the video leaves free for a sheet, or null with none on screen. */
   const [room, setRoom] = useState<{ side: 'right' | 'bottom'; px: number } | null>(null)
   useAwake(player.playing)
-  useKeys({ player, last: Math.max(0, frames.length - 1), next: stops.find(s => s > player.frame) })
+  useKeys({ player, last: Math.max(0, frames.length - 1), next: stops?.find(s => s > player.frame) })
 
   const on = video === true
   /** The room under the video fits a field at the screen's width: a tall phone in full screen. */
@@ -344,20 +345,22 @@ export function ReplayPhone({
 
       <Box role="group" aria-label="Player" sx={{
         gridArea: 'controls', bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'outline', px: 1, pb: full ? 'env(safe-area-inset-bottom, 0px)' : 0,
-        ...(full ? {} : { position: 'sticky', bottom: 0, zIndex: 5, borderRadius: '0 0 7px 7px' }),
+        ...(full ? {} : { position: 'sticky', bottom: 'var(--replay-foot, 0px)', zIndex: 5, borderRadius: '0 0 7px 7px' }),
         [SIDE]: { display: 'flex', flexDirection: 'row-reverse', alignItems: 'center', gap: 1 },
       }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, [SIDE]: { flex: 1, minWidth: 0 } }}>
           <Lead frame={shown} away={away} home={home} />
-          <Box sx={{ position: 'relative', flex: 1, minWidth: 0, px: '6px' }}>
+          <Box sx={{ position: 'relative', flex: 1, minWidth: 0, px: '6px',
+            // On its side the video is right above the bar, and nothing goes over it.
+            ...(on ? { [SIDE]: { '& .MuiSlider-valueLabel': { display: 'none' } } } : {}) }}>
             <OddsLine away={away.id} home={home.id} frames={frames} upTo={shown ? shownAt : -1} />
-            <MomentSlider player={player} frames={frames} stops={stops} tall />
+            <MomentSlider player={player} frames={frames} tall />
           </Box>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Box component="button" type="button" onClick={() => openSheet('notes')} sx={{
+          {stops ? <Box component="button" type="button" onClick={() => openSheet('notes')} sx={{
             minWidth: 48, height: 40, p: 0, border: 0, bgcolor: 'transparent', color: 'text.primary', font: 'inherit', fontSize: TYPE_SCALE.meta, fontWeight: 700, cursor: 'pointer', ...FOCUS_RING,
-          }}>Notes</Box>
+          }}>Notes</Box> : <Box sx={{ width: 48 }} />}
           <StepButtons player={player} frames={frames} />
           <IconButton aria-label="More" aria-haspopup="dialog" onClick={e => setMore(e.currentTarget)} sx={{ ...iconButton, width: 48 }}><MoreHoriz /></IconButton>
         </Box>
@@ -450,7 +453,7 @@ function OddsLine({ away, home, frames, upTo }: { away: string; home: string; fr
     return frames.slice(0, upTo + 1).flatMap((f, i) => (f.homeWin == null ? [] : [`${(i / last * 100).toFixed(2)} ${((1 - f.homeWin) * 100).toFixed(1)}`]))
   }, [frames, upTo])
   return (
-    <Box component="svg" aria-hidden data-odds viewBox="0 0 100 100" preserveAspectRatio="none" sx={{ position: 'absolute', top: '4px', bottom: '4px', left: '6px', width: 'calc(100% - 12px)', height: 'calc(100% - 8px)', overflow: 'visible', pointerEvents: 'none' }}>
+    <Box component="svg" aria-hidden data-odds viewBox="0 0 100 100" preserveAspectRatio="none" sx={{ position: 'absolute', top: '4px', left: '6px', width: 'calc(100% - 12px)', height: `calc(100% - 8px - ${INNING_ROW})`, overflow: 'visible', pointerEvents: 'none' }}>
       {/* Each side of 50% in the color of the team ahead there. */}
       {points.length > 0 && ([[home, 0], [away, 50]] as const).map(([team, y]) => (
         <g key={y} clipPath={`url(#${id}${y})`}>

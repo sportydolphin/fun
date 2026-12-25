@@ -32,6 +32,7 @@ import {
   wpblWatchVideoIdFromPath, wpblWatchVideoPath, WPBL_WATCH_PAGE,
   wpblAskSlugFromPath, WPBL_ASK_BASE, wpblAskPath,
   wpblPhotoIdFromPath, wpblPhotoPath, WPBL_PHOTOS_PAGE, isWpblPhotoTagPage, isWpblPhotoSubmitPage,
+  wpblReplayFromPath, wpblReplayTags, WPBL_REPLAY_BASE,
   wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
 import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, wpblAskFallbackHtml, jsonLdScript, type EdgeLink } from '../../src/wpbl/edgePage'
@@ -124,6 +125,16 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     const game = findWpblGameBySlug(gameSlug, schedule.games, schedule.teams)
     if (!game) return notFound(context)
     return withGameCard(context, game, schedule)
+  }
+
+  // ── Game replays ────────────────────────────────────────────────────────────
+  // A short list in routes.ts, so nothing is looked up; any other address has no rule and 404s by itself.
+  const replay = wpblReplayFromPath(url.pathname)
+  if (replay) {
+    const page = await next()
+    if (!(page.headers.get('content-type') || '').includes('text/html')) return page
+    const tags = wpblReplayTags(replay), canonical = `${SITE}${WPBL_REPLAY_BASE}/${replay.slug}`
+    return rewriteEdgeBody(rewriteOgTags(page, { ...tags, url: canonical, image: null, imageAlt: '', ogType: 'article' }), { canonical, noindex: true, h1: tags.ogTitle })
   }
 
   // ── Photo pages ─────────────────────────────────────────────────────────────
