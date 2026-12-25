@@ -6,6 +6,7 @@ import {
 } from '../offseason2027'
 import { rosterFact } from '../useRosterMoves'
 import { moveChoices } from '../rosterMoveChoices'
+import { teamNeeds } from '../draftNeeds'
 import type { WpblPlayer, WpblRosterMove } from '../types'
 
 const KELSIE = '4e6a118d-d3ab-485c-bedf-20c6446d7aa6'   // SF
@@ -229,6 +230,33 @@ describe('the draft, signings and releases', () => {
     expect(board('SF', [kept, out, back]).released).toEqual([])
   })
 
+  it('follows a player signed, released and signed again, by id or by name', () => {
+    for (const who of [{ player_id: DIANA }, { player_id: null, player_name: 'New Draftee' }]) {
+      const moves = [
+        drafted(who), signed({ ...who, team_id: 'SF', announced_on: on(16) }),
+        move({ ...who, kind: 'released', team_id: 'SF', announced_on: on(18) }),
+        signed({ ...who, team_id: 'NY', announced_on: on(20) }),
+        move({ ...who, kind: 'released', team_id: 'NY', announced_on: on(22) }),
+        signed({ ...who, team_id: 'SF', announced_on: on(24) }),
+      ]
+      const holder = (n: number) => [...heldPlayers(moves.slice(0, n).reverse()).values()]
+      expect([1, 2, 3, 4, 5, 6].map(holder)).toEqual([['BOS'], ['SF'], [], ['NY'], [], ['SF']])
+      expect(board('SF', moves).signed).toHaveLength(1)
+      expect(board('SF', moves).released).toEqual([])
+      expect(board('NY', moves).released).toEqual([])
+      expect(transactions(moves)).toHaveLength(6)
+    }
+    const again = [signed(), move({ kind: 'released', player_id: DIANA, team_id: 'BOS', announced_on: on(12) }), signed({ team_id: 'NY', announced_on: on(14) })]
+    expect(rosterFact(DIANA, again, AFTER)?.value).toBe('Signed with New York')
+  })
+
+  it('offers a released player for a second signing', () => {
+    const players = [{ id: NEW, name: 'Ana New' }] as WpblPlayer[]
+    const moves = [signed({ player_id: NEW }), move({ kind: 'released', player_id: NEW, team_id: 'BOS', announced_on: on(12) })]
+    expect(moveChoices('signed', 'BOS', moves, players).map(c => c.name)).toContain('Ana New')
+    expect(moveChoices('released', 'BOS', moves, players)).toEqual([])
+  })
+
   it('ignores a move of a player another team has under contract, and a release by a team without them', () => {
     const kept = move({})
     for (const kind of ['drafted', 'signed', 'released'] as const) {
@@ -308,6 +336,17 @@ describe("Home's roster line", () => {
     const bos = rosterBoards(moves).find(b => b.teamId === 'BOS')!
     expect(rosterCount(bos)).toBe(3)
     expect(rosterMakeup(bos, openPicks(moves, 'BOS').length)).toBe('1 kept · 1 drafted · 1 signed · 9 picks')
+  })
+
+  it('counts past 20, which New York reaches on its 10 kept and 11 picks', () => {
+    const kept = ROSTERS_2026.NY.slice(0, 10).map(player_id => move({ player_id, team_id: 'NY' }))
+    const picks = Array.from({ length: 11 }, (_, i) => move({
+      kind: 'drafted', player_id: null, player_name: `Pick ${i}`, team_id: 'NY',
+      draft_round: i + 1, draft_pick: 1, announced_on: '2027-03-01',
+    }))
+    const moves = [...kept, ...picks]
+    expect(rosterCount(rosterBoards(moves).find(b => b.teamId === 'NY')!)).toBe(21)
+    expect(teamNeeds(moves, []).find(t => t.teamId === 'NY')).toMatchObject({ roster: 21, open: 0 })
   })
 
   it('reads "7 kept · 10 picks" after the window, and names one pick in the singular', () => {

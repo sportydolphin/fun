@@ -103,10 +103,9 @@ What that asks of the site, in order, each done before its date:
      the picks lead the page;
   3. ✅ one push when the draft starts, for readers who ask for it (v1.418.0). Not one a pick: the whole
      draft takes an hour or two (owner, Dec 23).
-- **Before free agency**: a migration for `wpbl_roster_moves_one_per_player`, which allows one row of
-  a kind per player and so refuses a second signing or release in one offseason (trades have been
-  exempt since Nov 21). Also the roster
-  count toward 20, without a hard cap: New York's 10 kept and 11 picks already come to 21.
+- ✅ **Before free agency** (Dec 25): a second signing or release of a player in one offseason saves
+  (`wpbl_roster_moves_one_per_player_team_day`; only the same team and day twice is refused), and a roster counts
+  past 20, which New York's 10 kept and 11 picks already reach.
 
 ## Now: November, while the Figma file is finished
 
