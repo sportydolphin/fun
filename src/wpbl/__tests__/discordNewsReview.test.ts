@@ -29,7 +29,8 @@ describe('a tap on a review card', () => {
     expect(sentTo(f, 0)).toEqual({ p_post: POST, p_round: 3, p_discord_user: '222222222222222222', p_approve: true, p_note: null })
     expect(r.type).toBe(7)
     expect(r.data.content).toBe('✅ Approved by Sam')
-    expect(JSON.stringify(r.data.components)).not.toContain('news:')
+    const ids = r.data.components[0].components.map((c: Any) => c.custom_id).filter(Boolean)
+    expect(ids).toEqual([`news:down:${POST}:3`])
     expect(sentTo(f, 1).allowed_mentions.users).toEqual(['333333333333333333'])
   })
 
@@ -48,6 +49,21 @@ describe('a tap on a review card', () => {
     const r = await answerNewsReview(tap(form.data.custom_id, [{ type: 1, components: [{ custom_id: 'note', value: 'Wrong date' }] }]), env, undefined, f) as Any
     expect(sentTo(f, 0)).toMatchObject({ p_approve: false, p_note: 'Wrong date', p_round: 2 })
     expect(r.data.content).toBe('↩️ Sent back by Sam: Wrong date')
+  })
+
+  it('takes a live story down with a note, naming it, and pings the author', async () => {
+    const f = http({ ok: true, title: 'T', slug: 't', by: 'Sam', note: 'Wrong date', author_discord: '333333333333333333' })
+    const form = await answerNewsReview(tap(`news:down:${POST}:3`), env, undefined, f) as Any
+    expect(form.data.title).toBe('Take down')
+    expect(f).not.toHaveBeenCalled()
+    const after: Promise<unknown>[] = []
+    const r = await answerNewsReview(tap(form.data.custom_id, [{ type: 1, components: [{ custom_id: 'note', value: 'Wrong date' }] }]), env, p => after.push(p), f) as Any
+    await Promise.all(after)
+    expect(f.mock.calls[0][0]).toBe('https://db.test/rest/v1/rpc/news_discord_take_down')
+    expect(sentTo(f, 0)).toEqual({ p_post: POST, p_discord_user: '222222222222222222', p_note: 'Wrong date' })
+    expect(r.data.content).toBe('**T**\n🛑 Taken down by Sam: Wrong date')
+    expect(JSON.stringify(r.data.components)).not.toContain('news:down')
+    expect(sentTo(f, 1).content).toContain('was taken down by Sam')
   })
 
   it('takes the buttons off a card whose story was edited', async () => {
@@ -73,6 +89,7 @@ describe('the card', () => {
   it('stays inside Discord\'s limits at the longest story the database takes', () => {
     const c = buildReviewCard({
       ...post, title: 't'.repeat(140), dek: 'd'.repeat(280), body: 'b'.repeat(40000),
+      moves: Array.from({ length: 40 }, (_, id) => ({ id, kind: 'signed', name: 'n'.repeat(40), round: null, trade: null, day: '2026-11-14' })),
       sources: Array.from({ length: 10 }, () => ({ url: `https://x.test/${'u'.repeat(480)}`, label: 'l'.repeat(80) })),
     }, ['1', '2'])
     const e = c.embeds![0]
@@ -86,6 +103,16 @@ describe('the card', () => {
     const c = buildReviewCard({ ...post, kind: 'video', body: `@[Kelsie Whitmore](player:${POST}) homers`, cover_url: 'https://www.youtube.com/watch?v=abcdefghijk' }, ['9'])
     expect(c.embeds![0].description).toContain('Kelsie Whitmore homers')
     expect(c.content).toBe('<@9> Video to review\nhttps://www.youtube.com/watch?v=abcdefghijk')
+  })
+
+  it('names the transactions, a trade as one line', () => {
+    const c = buildReviewCard({ ...post, moves: [
+      { id: 2, kind: 'traded', name: 'Casey Rook', round: null, trade: 'x', day: '2026-11-21' },
+      { id: 3, kind: 'traded', name: null, round: 6, trade: 'x', day: '2026-11-21' },
+      { id: 1, kind: 're-signed', name: 'Denae Benites', round: null, trade: null, day: '2026-11-14' },
+    ] }, [])
+    expect(c.embeds![0].fields.find(f => f.name === 'Attached to')!.value)
+      .toBe('Casey Rook and Round 6 pick, Traded, Nov 21\nDenae Benites, Re-signed, Nov 14')
   })
 
   it('names how a round ended', () => {

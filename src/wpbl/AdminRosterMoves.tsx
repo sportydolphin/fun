@@ -3,6 +3,7 @@ import { Box, Typography, TextField, Button, MenuItem } from '@mui/material'
 import { ChipRow, FilterChip } from '../ui/FilterChip'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { fetchWpblTeams, fetchWpblAllPlayers, saveWpblRosterMove, saveWpblTrade, deleteWpblRosterMove, type NewRosterMove } from './api'
+import { confirmMoveDelete } from './news/confirmMoveDelete'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { joinMoves, moveSubject } from './rosterMoveNames'
 import { DRAFT_ORDER_2027, ROSTERS_2026, ROSTER_SEASON, MAX_RESIGNED, rosterBoards, isPickRow, openPicks, moveKey } from './offseason2027'
@@ -131,6 +132,7 @@ export default function AdminRosterMoves() {
   }
   const undo = async (id: number, playerId: string) => {
     setBusy(playerId); setError(null)
+    if (!await confirmMoveDelete(id, moves ?? [])) { setBusy(null); return }
     const ok = await deleteWpblRosterMove(id)
     setBusy(null)
     if (!ok) setError('Not removed. The console has the reason.')

@@ -36,6 +36,8 @@ export interface NewsStory {
   status: NewsStatus
   published_at: string | null
   updated_at: string
+  /** When the words last changed after it was published; null when they have not. */
+  edited_at?: string | null
   /** Why an approver sent it back, and who; null once it is sent again or published. */
   review_note?: string | null
   review_note_by?: string | null
@@ -57,7 +59,7 @@ type PostRow = Omit<NewsStory, 'tags' | 'author' | 'body' | 'sources'> & {
   news_authors: NewsAuthor | null
 }
 
-const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,sources'
+const BASE = 'id,slug,kind,title,dek,cover_url,author_id,status,published_at,updated_at,edited_at,sources'
 // What the desk and one story read on top: the text, and why an approver sent it back. The feed takes
 // neither, and it is the read other pages (the draft page) share.
 const FULL = `${BASE},body,review_note,review_note_by`
@@ -72,7 +74,7 @@ function tagOf(t: TagRow): NewsTagRef {
 const toStory = (r: PostRow): NewsStory => ({
   id: r.id, slug: r.slug, kind: r.kind, title: r.title, dek: r.dek, body: r.body ?? '',
   cover_url: r.cover_url, author_id: r.author_id, status: r.status, published_at: r.published_at,
-  updated_at: r.updated_at, review_note: r.review_note, review_note_by: r.review_note_by,
+  updated_at: r.updated_at, edited_at: r.edited_at, review_note: r.review_note, review_note_by: r.review_note_by,
   sources: (r.sources ?? []).filter(x => x && typeof x.url === 'string'),
   tags: (r.news_post_tags ?? []).map(tagOf).filter(t => t.id !== ''),
   author: r.news_authors,
@@ -154,6 +156,22 @@ export async function saveNewsPost(d: NewsDraft): Promise<NewsWriteResult> {
     p_sources: d.sources.map(x => ({ url: x.url.trim(), label: x.label?.trim() || null })).filter(x => x.url !== ''),
   })
   return error ? failed(error) : { ok: true, id: data as string }
+}
+
+/** Hangs a post on a transaction or takes it off. Unlike a save, a writer may do this to their own
+ *  published post: the words stay as approved (news_attach). */
+export async function attachNewsPost(id: string, t: { move: number | null; trade: string | null }, on: boolean): Promise<NewsWriteResult> {
+  const { error } = await supabase.rpc('news_attach', { p_id: id, p_move: t.move, p_trade: t.trade, p_on: on })
+  return error ? failed(error) : { ok: true }
+}
+
+/** Headlines of the posts hanging on a move or a trade, any status; null when the read failed. */
+export async function fetchPostsOnTransaction(t: { move: number; trade: string | null }): Promise<string[] | null> {
+  const { data, error } = await supabase.from('news_post_tags').select('post_id,news_posts(title)')
+    .or(t.trade ? `move_id.eq.${t.move},trade_id.eq.${t.trade}` : `move_id.eq.${t.move}`)
+  if (error) return null
+  const rows = data as unknown as { post_id: string; news_posts: { title: string } | null }[]
+  return [...new Map(rows.map(r => [r.post_id, r.news_posts?.title ?? 'Untitled'])).values()]
 }
 
 export async function setNewsStatus(id: string, status: NewsStatus): Promise<NewsWriteResult> {

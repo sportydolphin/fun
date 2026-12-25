@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Box, Typography, TextField, Button, MenuItem } from '@mui/material'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { saveWpblRosterMove, deleteWpblRosterMove } from './api'
+import { confirmMoveDelete } from './news/confirmMoveDelete'
 import { ROSTER_SEASON, openPicks, moveLabel } from './offseason2027'
 import { moveChoices, resolveTyped, type Kind } from './rosterMoveChoices'
 import { moveSubject } from './rosterMoveNames'
@@ -50,6 +51,7 @@ export default function AdminRosterMoveForm({ club, clubName, moves, players, so
   }
   const remove = async (id: number) => {
     setBusy(true); setError(null)
+    if (!await confirmMoveDelete(id, moves ?? [])) { setBusy(false); return }
     const ok = await deleteWpblRosterMove(id)
     setBusy(false)
     if (!ok) setError('Not removed. The console has the reason.')

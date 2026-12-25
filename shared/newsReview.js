@@ -31,6 +31,23 @@ function sourceLines(sources) {
   return out.join('\n')
 }
 
+const MOVE_LABEL = { 're-signed': 'Re-signed', traded: 'Traded', drafted: 'Drafted', signed: 'Signed', released: 'Released' }
+const dayOf = iso => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+/** The transactions a post hangs on, a line each ("Denae Benites, Re-signed, Nov 14"), a trade's
+ *  rows as one. `moves` are the wpbl_roster_moves rows; a row naming nobody is a traded pick. */
+export function attachedLines(moves) {
+  const groups = new Map()
+  for (const m of moves ?? []) {
+    const key = m.trade ?? `m:${m.id}`
+    groups.set(key, [...(groups.get(key) ?? []), m])
+  }
+  return [...groups.values()].map(rows => {
+    const names = rows.map(m => m.name || (m.round ? `Round ${m.round} pick` : 'Unnamed'))
+    return `${names.join(' and ')}, ${MOVE_LABEL[rows[0].kind] ?? rows[0].kind}, ${dayOf(rows[0].day)}`
+  })
+}
+
 const linkButton = (label, url) => ({ type: 2, style: 5, label, url })
 
 /** The card for one round: the story, the two buttons and a link to the full preview. */
@@ -39,6 +56,7 @@ export function buildReviewCard(post, approverIds) {
   const text = plainMentions(post.body ?? '').trim()
   const long = text.length > BODY_MAX
   const sources = sourceLines(post.sources ?? [])
+  const attached = attachedLines(post.moves)
   return {
     // The video link sits in the text because Discord draws a player only for a link there.
     content: [
@@ -53,6 +71,7 @@ export function buildReviewCard(post, approverIds) {
       ...(post.dek || text ? { description: [post.dek ? `**${post.dek}**` : null, text ? cut(text, BODY_MAX) : null].filter(Boolean).join('\n\n') } : {}),
       fields: [
         { name: 'Author', value: post.author || 'Unknown', inline: true },
+        ...(attached.length ? [{ name: 'Attached to', value: cut(attached.join('\n'), 500) }] : []),
         ...(long ? [{ name: 'Text', value: 'Shortened here. Full text in the preview.', inline: true }] : []),
         ...(sources ? [{ name: 'Sources', value: sources }] : []),
       ],
@@ -68,12 +87,16 @@ export function buildReviewCard(post, approverIds) {
   }
 }
 
-/** A decided card: the outcome in place of the buttons. The embed is left out, so Discord keeps it. */
-export function closedCard(text, slug) {
+/** A decided card: the outcome in place of the buttons. The embed is left out, so Discord keeps it.
+ *  `live` is the post when it is published, and draws Take down. */
+export function closedCard(text, slug, live = null) {
   return {
     content: cut(text, 1900),
     allowed_mentions: { parse: [] },
-    components: slug ? [{ type: 1, components: [linkButton('Open story', storyUrl(slug))] }] : [],
+    components: slug ? [{ type: 1, components: [
+      linkButton('Open story', storyUrl(slug)),
+      ...(live ? [{ type: 2, style: 4, label: 'Take down', custom_id: `news:down:${live.id}:${live.round}` }] : []),
+    ] }] : [],
   }
 }
 
@@ -82,6 +105,7 @@ export function outcomeText({ decision, by, note, status, exists }) {
   if (decision === 'approved') return `✅ Approved by ${by}`
   if (decision === 'override') return `Published without approval by ${by}`
   if (decision === 'sent_back') return `↩️ Sent back by ${by}: ${note}`
+  if (decision === 'taken_down') return `🛑 Taken down by ${by}: ${note}`
   if (!exists) return 'Deleted'
   if (status === 'review') return 'Edited since. Review the newer card.'
   if (status === 'published') return 'Published'

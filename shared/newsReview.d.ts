@@ -14,6 +14,12 @@ export interface ReviewPost {
   cover_url: string | null
   sources: { url: string; label: string | null }[] | null
   author: string | null
+  moves?: AttachedMove[] | null
+}
+
+/** A wpbl_roster_moves row as the card's query returns it. */
+export interface AttachedMove {
+  id: number; kind: string; name: string | null; round: number | null; trade: string | null; day: string
 }
 
 export interface DiscordMessage {
@@ -24,7 +30,8 @@ export interface DiscordMessage {
 }
 
 export function buildReviewCard(post: ReviewPost, approverIds: string[]): DiscordMessage
-export function closedCard(text: string, slug: string | null): DiscordMessage
+export function attachedLines(moves: AttachedMove[] | null | undefined): string[]
+export function closedCard(text: string, slug: string | null, live?: { id: string; round: number | string } | null): DiscordMessage
 export function outcomeText(o: {
   decision?: string | null; by?: string | null; note?: string | null; status?: string | null; exists: boolean
 }): string
