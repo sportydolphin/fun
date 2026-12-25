@@ -8,13 +8,15 @@ import type { WpblTeam } from '../types'
 
 /** The line score at a moment. An inning not reached is blank, and an eighth is not a column until the
  *  replay is in it. */
-export function ReplayScore({ frames, at, away, home, over }: {
+export function ReplayScore({ frames, at, away, home, over, short }: {
   frames: readonly ReplayFrame[]
   at: number
   away: WpblTeam
   home: WpblTeam
   /** The last play is on screen, so the game may be called final. */
   over: boolean
+  /** The teams' abbreviations at any width, as on a phone. */
+  short?: boolean
 }) {
   const f: ReplayFrame | undefined = frames[at]
   const line = lineScoreAt(frames, at)
@@ -29,8 +31,8 @@ export function ReplayScore({ frames, at, away, home, over }: {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <TeamBadge team={team} size={26} />
             <Typography component="span" sx={{ fontSize: TYPE_SCALE.title, fontWeight: 800, whiteSpace: 'nowrap' }}>
-              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>{wpblFullName(team)}</Box>
-              <Box component="span" sx={{ display: { md: 'none' } }}>{team.abbr}</Box>
+              <Box component="span" sx={{ display: { xs: 'none', md: short ? 'none' : 'inline' } }}>{wpblFullName(team)}</Box>
+              <Box component="span" sx={{ display: { md: short ? 'inline' : 'none' } }}>{team.abbr}</Box>
             </Typography>
           </Box>
         </Box>
@@ -47,7 +49,7 @@ export function ReplayScore({ frames, at, away, home, over }: {
     <Box component="table" aria-label="Line score" sx={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
       <thead>
         <tr>
-          <Box component="td" sx={{ ...head, textAlign: 'left', width: { xs: '5rem', md: '13.5rem' } }}>{over && 'Final'}</Box>
+          <Box component="td" sx={{ ...head, textAlign: 'left', width: { xs: '5rem', md: short ? '5rem' : '13.5rem' } }}>{over && 'Final'}</Box>
           {innings.map(n => (
             <Box component="th" scope="col" key={n} sx={{ ...head, ...(f?.inning === n && !over ? { color: 'text.primary', fontWeight: 800 } : {}) }}>{n}</Box>
           ))}

@@ -87,16 +87,22 @@ const CHART_H = { xs: chromePx(132), sm: chromePx(178) }
 const AXIS_H = '0.95rem'
 const AXIS_LABEL_H = '0.8rem'
 
+/** In a card whose height its parent sets, the chart takes what the rows around it leave. `brief` has no
+ *  room for the readout, so the header carries the moment being read. */
+export type ChartFit = 'whole' | 'brief'
+const fitCard = (fit?: ChartFit) => (fit ? { height: '100%', display: 'flex', flexDirection: 'column' } as const : {})
+const fitChart = (fit?: ChartFit) => (fit ? { flex: 1, minHeight: 0 } : { height: CHART_H })
+
 const CARD_SX = { border: '1px solid', borderColor: 'outline', borderRadius: 2, overflow: 'hidden' } as const
 
 /** The card before its data: the real header, and an empty chart of the real height. Same order
  *  and the same boxes as the real card, or whatever is under it moves when the data lands. */
-export function WinProbFrame({ away, home, info }: { away: string; home: string; info: React.ReactNode }) {
+export function WinProbFrame({ away, home, info, fit }: { away: string; home: string; info: React.ReactNode; fit?: ChartFit }) {
   return (
-    <Box sx={CARD_SX}>
+    <Box sx={{ ...CARD_SX, ...fitCard(fit) }}>
       <CardHeader info={info} />
-      <Box sx={{ height: CAPTION_H, mb: 1, borderBottom: '1px solid', borderColor: 'divider' }} />
-      <Box sx={{ position: 'relative', height: CHART_H }}>
+      {fit !== 'brief' && <Box sx={{ height: CAPTION_H, flexShrink: 0, mb: 1, borderBottom: '1px solid', borderColor: 'divider' }} />}
+      <Box sx={{ position: 'relative', ...fitChart(fit) }}>
         <Box aria-hidden sx={{
           position: 'absolute', left: 0, right: 0, top: '50%',
           borderTop: '1px dashed', borderColor: 'divider', opacity: 0.6,
@@ -136,7 +142,7 @@ function CardHeader({ info, now }: { info: React.ReactNode; now?: { text: string
   )
 }
 
-export function WinProbChart({ points, away, home, info, now, accent, marks = [], readout }: {
+export function WinProbChart({ points, away, home, info, now, accent, marks = [], readout, fit }: {
   points: readonly WinProbPlotPoint[]
   away: WinProbSide
   home: WinProbSide
@@ -148,6 +154,7 @@ export function WinProbChart({ points, away, home, info, now, accent, marks = []
   marks?: readonly WinProbMark[]
   /** What the readout says at a moment: `index` is the play under the finger, or null at rest. */
   readout: (index: number | null, canHover: boolean) => Readout | null
+  fit?: ChartFit
 }) {
   const canHover = useMediaQuery('(hover: hover)')
   const scrub = useChartScrub(points.length,
@@ -180,14 +187,14 @@ export function WinProbChart({ points, away, home, info, now, accent, marks = []
   const read = readout(scrub.index, canHover)
 
   return (
-    <Box sx={CARD_SX}>
-      <CardHeader info={info} now={now} />
+    <Box sx={{ ...CARD_SX, ...fitCard(fit) }}>
+      <CardHeader info={info} now={fit === 'brief' && at && read ? { text: `${read.label} · ${read.pct}`, color: accent } : now} />
 
       {/* The readout, ABOVE the plot: a tooltip would cover the chart it describes and sit under
           the hand doing the pointing, and in a sheet on a phone a readout below the plot lands
           under the fold along with the hint that the chart can be held at all. */}
-      <Box sx={{
-        px: 1.5, pt: 0.25, pb: 1, mb: 1, height: CAPTION_H, overflow: 'hidden',
+      {fit !== 'brief' && <Box sx={{
+        px: 1.5, pt: 0.25, pb: 1, mb: 1, height: CAPTION_H, flexShrink: 0, overflow: 'hidden',
         borderBottom: '1px solid', borderColor: 'divider',
         // The note is pushed to the floor, so it holds still whatever the play row does.
         display: 'flex', flexDirection: 'column',
@@ -213,14 +220,14 @@ export function WinProbChart({ points, away, home, info, now, accent, marks = []
           letterSpacing: typePx(0.7), color: 'text.secondary', whiteSpace: 'nowrap',
           fontVariantNumeric: 'tabular-nums',
         }}>{read?.note}</Typography>
-      </Box>
+      </Box>}
 
       <Box
         {...scrub.props}
         // Sideways belongs to the scrub, not to the tab pager underneath it.
         data-swipe-lock="true"
         sx={{
-          position: 'relative', height: CHART_H,
+          position: 'relative', ...fitChart(fit),
           // Vertical belongs to the page; sideways is claimed before the browser can pan with it.
           touchAction: 'pan-y', WebkitTapHighlightColor: 'transparent',
           userSelect: 'none', WebkitTouchCallout: 'none', cursor: 'crosshair', outline: 'none',
