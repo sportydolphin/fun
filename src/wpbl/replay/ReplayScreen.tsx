@@ -45,11 +45,13 @@ export const query = (key: string) => new URLSearchParams(window.location.search
 const CARD = { border: '1px solid', borderColor: 'outline', borderRadius: 2, overflow: 'hidden', bgcolor: 'background.paper' } as const
 
 /** One game's replay. With nothing built yet it is the same screen with nobody on it. */
-export function ReplayScreen({ gameId, game, built, league, moment, noNotes }: {
+export function ReplayScreen({ gameId, game, built, league, moment, noNotes, stopped = 0 }: {
   gameId: string; game: WpblGame | null; built: Built | null; league: League | null; moment: string | null
   /** The public page: the live notes are the owner's still, so nothing on it mentions them, and the
    *  address has no game in it, since the path says which. */
   noNotes?: boolean
+  /** Goes up each time something opens over the replay, which pauses it. */
+  stopped?: number
 }) {
   const dark = useDark()
   const still = useReducedMotion()
@@ -101,6 +103,7 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes }: {
   const over = settled && frames.length > 0 && at === frames.length - 1
   const homeWin = shown?.homeWin ?? null
   const leader = homeWin == null ? null : homeWin >= 0.5 ? home : away
+  useEffect(() => { if (stopped > 0) pause() }, [stopped, pause])
   const onOpen = useCallback(() => pause(), [pause])
 
   const column = { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 } as const

@@ -4,7 +4,7 @@ import { TYPE_SCALE } from '../../ui/card'
 import { FOCUS_RING } from '../../ui/interaction'
 import { BOTTOM_NAV_SPACE } from '../BottomNav'
 import { storedWinProb, type StoredReplay } from '../derive/storedReplay'
-import { linkTo } from '../../nav'
+import { isModified } from '../../nav'
 import { WPBL_GAMES_BASE, wpblReplayFromPath } from '../routes'
 import type { WpblRunValuePlay } from '../types'
 import WpblPage from '../WpblPage'
@@ -21,8 +21,11 @@ const ODDS = import.meta.glob<Pick<StoredReplay, 'odds' | 'plays_key'>>('./odds/
 const readOdds = async (gameId: string) => ODDS[`./odds/${gameId}.json`]?.().catch(() => null) ?? null
 
 /** The page. */
-export default function ReplayPage({ path }: { path: string }) {
+export default function ReplayPage({ path, onNavigate }: { path: string; onNavigate: (to: string) => void }) {
   const { slug, gameId, title, date } = wpblReplayFromPath(path)!
+  const boxScore = `${WPBL_GAMES_BASE}/${slug}`
+  // The game opens over this page, which stops behind it.
+  const [stopped, setStopped] = useState(0)
   const [moment] = useState(() => query('at'))
   const league = useReplayLeague()
   const rows = useReplayRows(gameId, readOdds)
@@ -37,14 +40,15 @@ export default function ReplayPage({ path }: { path: string }) {
     <WpblPage title={title} measure="none" lede={(
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 1.5, fontSize: TYPE_SCALE.body }}>
         <Box component="span" sx={{ color: 'text.secondary' }}>{date}</Box>
-        <Box component="a" {...linkTo(`${WPBL_GAMES_BASE}/${slug}`)} sx={{ color: 'var(--wpbl-accent-fg)', fontWeight: 700, ...FOCUS_RING }}>Box score</Box>
+        <Box component="a" href={boxScore}
+          onClick={(e: React.MouseEvent) => { if (!isModified(e)) { e.preventDefault(); setStopped(n => n + 1); onNavigate(boxScore) } }} sx={{ color: 'var(--wpbl-accent-fg)', fontWeight: 700, ...FOCUS_RING }}>Box score</Box>
       </Box>
     )}>
       {/* The player's bar sticks above the section's, which floats over the foot of a phone's screen. */}
       <Box sx={{ '@media (max-width:600px)': { '--replay-foot': `calc(${BOTTOM_NAV_SPACE} + env(safe-area-inset-bottom, 0px))` } }}>
       {(league && !game) || built?.replay.frames.length === 0
         ? <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No data</Typography>
-        : <ReplayScreen key={built ? gameId : 'loading'} gameId={gameId} game={game} built={built} league={league} moment={moment} noNotes />}
+        : <ReplayScreen key={built ? gameId : 'loading'} gameId={gameId} game={game} built={built} league={league} moment={moment} stopped={stopped} noNotes />}
       </Box>
     </WpblPage>
   )

@@ -326,7 +326,7 @@ describe('the public page', () => {
     // As the site reads them, which is what the odds on file were made against.
     db.spelled = true
     window.history.replaceState(null, '', PATH + search)
-    render(<UnitsProvider><ReplayPage path={PATH} /></UnitsProvider>)
+    render(<UnitsProvider><ReplayPage path={PATH} onNavigate={to => window.history.pushState(null, '', to)} /></UnitsProvider>)
     // The odds file is a real import, which the fake clock cannot hurry on a busy machine.
     for (let i = 0; i < 200 && last() < 2; i++) {
       await act(async () => { await new Promise(done => realTimeout(done, 10)); await vi.advanceTimersByTimeAsync(10) })
@@ -365,6 +365,18 @@ describe('the public page', () => {
     await openPage('?at=b7')
     expect(document.body.textContent).not.toMatch(/(SF|NY) \d+%/)
     expect(db.seasonReads).toBe(0)
+  })
+
+  it('stops behind the box score, which has the keys', async () => {
+    await openPage('?at=b7')
+    key(' ')
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Box score' }))
+    expect(window.location.pathname).toBe('/wpbl/games/2026-08-30-heights-at-firebells')
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy()
+    const at = moment()
+    key('ArrowRight')
+    expect(moment()).toBe(at)
   })
 
   it('keeps the moment in the address, and writes to no other page', async () => {

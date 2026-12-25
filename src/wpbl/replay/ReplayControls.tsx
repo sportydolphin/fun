@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Box, IconButton, Slider } from '@mui/material'
 import { FirstPage, LastPage, NavigateBefore, NavigateNext, Pause, PlayArrow } from '@mui/icons-material'
 import type { Half } from '../../league/liveField'
@@ -138,10 +138,13 @@ export function ReplayControls(props: Parameters<typeof Settings>[0]) {
  *  and End to either end. Caught before the slider, whose own Shift+arrow moves ten. */
 export function useKeys(now: { player: Player; last: number; next: number | undefined }) {
   const latest = useRef(now)
+  const [path] = useState(() => window.location.pathname)
   useEffect(() => { latest.current = now })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      // A game open over the replay has its own address, and the keys are its own.
+      if (window.location.pathname !== path) return
       const el = e.target instanceof HTMLElement ? e.target : null
       const slider = el instanceof HTMLInputElement && el.type === 'range'
       if (!slider && el?.closest('input, select, textarea, [contenteditable="true"], [role="tablist"], [role="dialog"]')) return
@@ -163,5 +166,5 @@ export function useKeys(now: { player: Player; last: number; next: number | unde
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [path])
 }

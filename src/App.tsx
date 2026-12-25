@@ -1743,7 +1743,7 @@ function AppInner() {
           )}
           {wpblReplayFromPath(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
-              <WpblReplayPage path={path} />
+              <WpblReplayPage path={path} onNavigate={navigateFromStandalone} />
             </Suspense>
           )}
           {isWpblSeriesPage(path) && (
