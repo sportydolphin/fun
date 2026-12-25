@@ -525,8 +525,12 @@ function WpblApp({ renderFooter }: { renderFooter?: () => ReactNode } = {}) {
     // Already on the tab's own page with nothing open over it: the tap means "to the top", and
     // nothing moves, so it pushes no history entry. Each one used to, so Back took one press per
     // tap before it left the page.
-    const overTab = !!detailGame || !!detailPlayer || awardsOpen || (v === 'teams' && !!selectedTeam)
+    // A team the address named counts before it has loaded: the tap was taken for one to the top and
+    // did nothing until then (Dec 25, 2026).
+    const overTab = !!detailGame || !!detailPlayer || awardsOpen || (v === 'teams' && (!!selectedTeam || pendingTeamSlug.current != null))
     if (backToRoot && !overTab) { scrollPageToTop(); return }
+    // The reader has moved on, so the team the address named must not open over them when it loads.
+    pendingTeamSlug.current = null
     push({ view: v, team: backToRoot ? null : selectedTeam, game: null, player: null })
     // Back to the tab's own page starts at its top even under the phone's pager, which otherwise
     // keeps each tab's depth: the depth it kept was the team page's.

@@ -73,6 +73,13 @@ export function ToolbarNav({ section, path, sx }: { section: NavSection; path: s
   // the moment the section publishes anything new.
   const [pending, setPending] = useState<string | null>(null)
   useEffect(() => { setPending(null) }, [active])
+  // Back before the switch has committed: the section never publishes, since the tab it is on never
+  // changed, and the tab that was clicked stayed lit over the page it had left (Dec 25, 2026).
+  useEffect(() => {
+    const clear = () => setPending(null)
+    window.addEventListener('popstate', clear)
+    return () => window.removeEventListener('popstate', clear)
+  }, [])
   const lit = pending ?? active
 
   const more: MoreRow[] = section === 'wpbl'
