@@ -2199,7 +2199,10 @@ const BOX_STATES = [
   { name: 'answered', q: 'whitmore', state: 'answered' },
   // A player's stat: the figure, its place of how many, the season as a line, and the link button.
   { name: 'stat answer', q: 'whitmore hr', state: 'answered' },
-  { name: 'carried', q: 'standings qq', state: 'carried' },
+  // `after` is answered before the rest is typed. The box drops an unfinished read when the next key
+  // lands (`deferred` in CommandPalette.tsx), so at this typing speed a busy CI machine never drew the
+  // answer to "standings", there was nothing to carry, and the state ended a miss (Dec 2026).
+  { name: 'carried', after: 'standings', q: 'standings qq', state: 'carried' },
   { name: 'closest', q: 'hr whip', state: 'closest' },
   { name: 'miss', q: 'zzqx', state: 'miss' },
   // The question as chips (src/searchChips.ts), and one chip's menu open over the box: a popover on a
@@ -2227,13 +2230,21 @@ async function runSearchStates(browser, width) {
     await page.addScriptTag({ content: AXE_SOURCE })
     for (const st of BOX_STATES) {
       const result = { route: `search box: ${st.name}`, width, text: 'default', issues: [], shifts: [] }
-      await box.fill('')
-      if (st.q) await box.pressSequentially(st.q, { delay: 20 })
-      // Final: nothing busy, and the state this text should reach, or a finding saying which it reached.
-      const reached = await page.waitForFunction(want => {
+      const reaches = state => page.waitForFunction(want => {
         const ul = document.getElementById('cmdk-list')
         return ul && ul.getAttribute('aria-busy') !== 'true' && (ul.dataset.state ?? 'idle') === want
-      }, st.state, { timeout: 12_000 }).then(() => true, () => false)
+      }, state, { timeout: 12_000 }).then(() => true, () => false)
+      await box.fill('')
+      if (st.after) {
+        // Set whole, from an idle box: typed a key at a time, "answered" could be the answer to "stand".
+        await reaches('idle')
+        await box.fill(st.after)
+        if (!(await reaches('answered'))) result.issues.push({ kind: 'state', px: 0, text: `"${st.after}" was not answered`, where: 'search box' })
+      }
+      const rest = st.q.slice(st.after?.length ?? 0)
+      if (rest) await box.pressSequentially(rest, { delay: 20 })
+      // Final: nothing busy, and the state this text should reach, or a finding saying which it reached.
+      const reached = await reaches(st.state)
       if (!reached) {
         const got = await page.evaluate(() => document.getElementById('cmdk-list')?.dataset.state ?? 'none')
         result.issues.push({ kind: 'state', px: 0, text: `"${st.q}" ended ${got}, not ${st.state}`, where: 'search box' })

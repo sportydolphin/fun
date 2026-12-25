@@ -206,7 +206,7 @@ stream new again and drop everything but its newest item without posting it.
 
 The Instagram watcher already reads the league's account and the four teams' every 15 minutes
 and stores every post in `wpbl_instagram_posts`, so it also posts each new one to the highlights
-channel (`isPostable`, `postMessage`): photos, carousels and reels. No extra API calls.
+channel (`isPostable`, `postMessage`): photos, carousels and reels.
 
 **Merch is skipped** (`MERCH`: "back in stock", "available now", jerseys), since the shop feed
 announces drops from the store itself. The message is the team's name in bold, the whole caption
@@ -219,6 +219,13 @@ webhook messages, which is every one of these (Dec 6, 2026). The proxy is a thir
 previews stop, check it first and swap `EMBED_HOST`. `discord_posted_at` stamps every post once, posted or skipped, and a post older than
 four days is stamped without posting. The migrations stamped everything held when this shipped,
 so there was no backfill.
+
+**A slideshow is posted with all of its slides**, uploaded to the message (`shareToHighlights`),
+because a link preview shows only one. The slides come from one more Meta request, made only when
+a slideshow is due (`readSlides`). Discord takes ten files a message, so a longer slideshow
+continues in a second one. A video slide over 10 MB is left out. If any photo cannot be read, or
+the upload fails, the post goes out with the `[Media]` preview instead. The workflow's `dry_run`
+input logs what each slideshow would post.
 
 ### The birthdays
 

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
 // wait what Discord asks, try again, and stop after a few tries. The webhook posters used to retry
 // with no limit, so a channel stuck on 429 held its cron job until GitHub killed it.
 
-type Init = { method?: string; body?: string; headers?: Record<string, string> }
+type Init = { method?: string; body?: string | FormData; headers?: Record<string, string> }
 type Lib = {
   discordFetch: (url: string, init?: Init, opts?: { attempts?: number; sleep?: (ms: number) => Promise<void> }) => Promise<Response>
   discordWebhook: (url: string, opts?: object) => {
@@ -38,6 +38,12 @@ describe('discordFetch', () => {
     expect(res.status).toBe(200)
     expect(calls).toHaveLength(2)
     expect(noSleep.sleep).toHaveBeenCalledWith(1750)
+  })
+
+  it('leaves the Content-Type of an upload to fetch, which writes the boundary', async () => {
+    serve()
+    await lib.discordFetch('https://x/hook', { method: 'POST', body: new FormData() })
+    expect(calls[0].init.headers).toEqual({})
   })
 
   it('falls back to the Retry-After header', async () => {

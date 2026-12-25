@@ -331,8 +331,8 @@ def card(player: dict, team: dict, face, out_path: Path) -> None:
 def logo_tile(team: dict, size: int) -> Image.Image:
     """The team mark on a rounded tile of the team's own color, ringed in its secondary.
 
-    The team color, not white, because two of the four marks (New York, San Francisco) are
-    white knockouts drawn for a dark ground and vanish on white; it is the ground the site puts
+    The team color, not white, because New York's mark and San Francisco's S and F are
+    white, drawn for a dark ground, and vanish on white; it is the ground the site puts
     them on too. The ring is what lifts the tile off a plate of the same color. Boston's mark is
     a finished lockup with its own background (`logoFill`), so it fills the tile.
     """
