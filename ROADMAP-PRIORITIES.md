@@ -25,9 +25,7 @@
    say something about a WPBL player. *ROADMAP-WOMENS-BASEBALL, "The rule".*
    **MLB will be sunset** (owner, Dec 7, 2026; no date yet): no new MLB features. MLB's sources
    (StatsAPI, Baseball Savant, Retrosheet, Umpire Scorecards) are a reference for what the WPBL could
-   have, which is where items 13b to 13d and the ballpark work in item 20 came from. The live field
-   (item 13) was to be built on MLB's spring training; if MLB goes first, it tests on the recorded
-   WPBL games instead, which its adapter already reads (all 40 finals).
+   have, which is where items 13b to 13d and the ballpark work in item 20 came from.
 3. **Winter work is durable or it is nothing.** No guessing at the 2027 feed; season-locked work is
    built in the spring against the real one.
 4. **Measure before building more.** Items below that wait on a read of `events` say so.
@@ -191,10 +189,10 @@ stashed, undecided.
     Sign in with Apple, the Capacitor build on a Mac, APNs, Live Activities. If it cannot ship
     before the season, it waits rather than land under it (rule 1). *ROADMAP-WPBL ops item 9;
     docs/ANDROID.md; docs/IOS.md.*
-13. **The live field**, in Game Center on both leagues, before MLB's Opening Day in late March: an
-    animated diamond with runners, the count and pitch location. It runs on its date, not in the
-    queue above: built on the redesigned Game Center, on MLB first, because spring training is live
-    from late February while the WPBL feed is quiet; WPBL wires to it against the 2027 feed.
+13. **The live field**, in the WPBL Game Center before the 2027 season: an animated diamond with
+    runners, the count and pitch location. WPBL only (Dec 24, 2026; it was to be built on MLB's spring
+    training first). It runs on its date, not in the queue above: tested on the recorded games, which
+    its adapter already reads (all 40 finals), then wired to the 2027 feed.
     The engine, apart from the drawing, started Nov 8 (docs/LIVE_FIELD.md).
     *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 13a. **Live notes** (decided Nov 10, 2026): every first, record, milestone and streak a game produces,

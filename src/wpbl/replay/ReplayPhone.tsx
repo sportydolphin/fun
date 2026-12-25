@@ -27,6 +27,9 @@ export const SHORT_TOUCH = '(max-height: 500px) and (pointer: coarse)'
 /** An upright phone too short for the video and everything under it. */
 const SQUAT = '@media (orientation: portrait) and (max-height: 600px)'
 const SIDE = '@media (orientation: landscape) and (max-height: 500px)'
+/** Height over width from which the field under the video is drawn whole. Beside the zone it is 0.4 of the
+ *  width tall, and on a tall phone the rest of the row was empty. */
+const TALL = 0.68
 /** Over the app's bars (1100) and under a sheet (1200) or a menu (1300). */
 const Z = 1150
 /** The controls on one line, on a phone on its side. */
@@ -103,6 +106,21 @@ export function ReplayPhone({
   useKeys({ player, last: Math.max(0, frames.length - 1), next: stops.find(s => s > player.frame) })
 
   const on = video === true
+  /** The room under the video fits a field at the screen's width: a tall phone in full screen. */
+  const fieldBox = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState(false)
+  useLayoutEffect(() => {
+    const el = fieldBox.current
+    if (!el || !on || !full || typeof ResizeObserver === 'undefined') { setTall(false); return }
+    // The row is what the fixed rows leave, so what is drawn in it cannot change its size and flip this back.
+    const measure = () => setTall(!window.matchMedia(SIDE.replace('@media ', '')).matches && el.clientHeight >= el.clientWidth * TALL)
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [on, full])
+  /** The small field with the zone beside it, rather than the zone in the corner of a whole one. */
+  const beside = on && !tall
   // NOTHING IS EVER DRAWN OVER THE VIDEO, a sheet included: it gets the room beside or under it.
   const openSheet = (which: 'notes' | 'play') => {
     player.pause()
@@ -213,26 +231,33 @@ export function ReplayPhone({
       <Box ref={videoBox} sx={{ gridArea: 'video', minHeight: 0, display: on ? 'block' : 'none', [SIDE]: { display: on ? 'flex' : 'none', alignItems: 'center', bgcolor: '#000' }, '& > *': { width: '100%' } }}>{picture}</Box>
 
       {/* The zone and the pitch go in the foul corners of a field that has the width, and beside a small one. */}
-      <Box sx={{
+      <Box ref={fieldBox} data-field={beside ? 'small' : 'whole'} sx={{
         gridArea: 'field', position: 'relative', minHeight: 0, minWidth: 0, bgcolor: foulGround(dark), containerType: full ? 'size' : 'inline-size', overflow: 'hidden',
         ...(full ? {} : { aspectRatio: on ? '375 / 172' : '480 / 424' }),
         [SIDE]: { containerType: 'size', aspectRatio: 'auto' },
       }}>
         <Box sx={{
-          position: 'absolute', top: '50%', left: on ? 0 : '50%', transform: on ? 'translateY(-50%)' : 'translate(-50%, -50%)',
-          width: on ? '45cqw' : '100cqw',
-          ...(full ? { width: on ? 'min(45cqw, 100cqh * 480 / 424)' : 'min(100cqw, 100cqh * 480 / 424)' } : {}),
+          // A long name at the plate reaches the pitches in the corner, and the bar underneath has it.
+          ...(on ? { '& [data-batter]': { display: 'none' } } : {}),
+          position: 'absolute', top: '50%', left: beside ? 0 : '50%', transform: beside ? 'translateY(-50%)' : 'translate(-50%, -50%)',
+          width: beside ? '45cqw' : '100cqw',
+          ...(full ? { width: beside ? 'min(45cqw, 100cqh * 480 / 424)' : 'min(100cqw, 100cqh * 480 / 424)' } : {}),
           [SIDE]: { width: 'min(100cqw, 100cqh * 480 / 424)', display: on ? 'none' : 'block' },
         }}>
-          {field(on ? 'small' : 'whole')}
+          {field(beside ? 'small' : 'whole')}
         </Box>
-        {!on && (
+        {!beside && (
           <>
-            <Box sx={{ position: 'absolute', left: '0.6rem', bottom: '0.6rem' }}><BallReading frame={shown} /></Box>
-            <Box sx={{ position: 'absolute', right: '0.25rem', bottom: '0.25rem', width: '26%' }}>{small}</Box>
+            <Box sx={{ position: 'absolute', left: '0.6rem', bottom: '0.6rem', // Under the third baseman's name: four pitches, and the rest scroll.
+              ...(on ? { maxHeight: '30cqh', display: 'flex', flexDirection: 'column', gap: 0.25 } : {}) }}>
+              {on && <Pitches pitches={pitches} speedOf={speedOf} dark={dark} down />}
+              <Box sx={{ flexShrink: 0 }}><BallReading frame={shown} /></Box>
+            </Box>
+            {/* Under the first baseman's name too, where the row is shorter than without the video. */}
+            <Box sx={{ position: 'absolute', right: '0.25rem', bottom: '0.25rem', width: on ? 'min(26%, max(25cqh, 4.9rem))' : '26%' }}>{small}</Box>
           </>
         )}
-        {on && (
+        {beside && (
           <Box sx={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: '55cqw', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.25, px: 1, [SIDE]: { width: '100%' } }}>
             <Box sx={{ flexShrink: 0, width: full ? 'min(52%, 86cqh)' : '46%', [SIDE]: { width: 'min(50%, 86cqh)' } }}>{small}</Box>
             <Box sx={{ minWidth: '4.6rem', maxHeight: '100%', display: 'flex', flexDirection: 'column', gap: 0.25 }}>
