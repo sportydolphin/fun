@@ -7,7 +7,7 @@
 // still carries sensible defaults for non-JS crawlers and social unfurlers.
 import { useEffect, useState } from 'react'
 import type { GlossaryRule } from './league/glossary'
-import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath, wpblAskSlugFromPath } from './wpbl/routes'
+import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath, wpblAskSlugFromPath, wpblReplayFromPath, wpblReplayTags } from './wpbl/routes'
 import { EDGE_JSONLD_ID } from './wpbl/edgePage'
 import { MLB_CLUBS, MLB_TEAMS_BASE, MLB_VIEW_PATHS, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, mlbGamePkFromPath, mlbSeriesFromPath, mlbPostseasonSeasonFromPath } from './mlb/routes'
 
@@ -565,6 +565,14 @@ function upsertLink(rel: string, href: string) {
   el.setAttribute('href', href)
 }
 
+// A game's replay: sent to people, not searched for yet, so noindex and out of the sitemap.
+function wpblReplaySeo(path: string): Seo | null {
+  const replay = wpblReplayFromPath(path)
+  if (!replay) return null
+  const { title, description } = wpblReplayTags(replay)
+  return { title, description, noindex: true }
+}
+
 /** Set document title + meta/canonical/OG tags for the current route path. */
 export function useSeo(path: string) {
   // Bumped when a section registers dynamic tags, so the effect below re-runs on a route
@@ -580,6 +588,7 @@ export function useSeo(path: string) {
     const base = path.split('?')[0].replace(/\/+$/, '') || '/'
     const recapSeason = mlbPostseasonSeasonFromPath(base)
     const seo = (dynamicSeo?.path === base ? dynamicSeo.seo : null) ?? ROUTES[base]
+      ?? wpblReplaySeo(base)
       ?? (wpblWatchVideoIdFromPath(base) ? WPBL_VIDEO_SEO : null)
       ?? (wpblPhotoIdFromPath(base) ? WPBL_PHOTO_SEO : null)
       ?? (wpblAskSlugFromPath(base) ? WPBL_ASK_SEO : null)

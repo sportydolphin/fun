@@ -115,6 +115,7 @@ flowchart LR
         wseason["/wpbl/season, /wpbl/season/2026<br/>SeasonPage.tsx (recap per year)"]
         wscori["/wpbl/scorigami<br/>Scorigami.tsx + derive/scorigami.ts"]
         wmatch["/wpbl/matchups<br/>MatchupsPage.tsx + derive/matchups.ts"]
+        wreplay["/wpbl/replay/&lt;game&gt;<br/>replay/ReplayPage.tsx, unlinked"]
         wpitch["/wpbl/pitches<br/>PitchExplorerPage.tsx + derive/pitchExplorer.ts"]
         wseries["/wpbl/series/&lt;a&gt;-vs-&lt;b&gt; (six)<br/>SeriesPage.tsx + derive/seasonSeries.ts"]
         wcmp["/wpbl/compare<br/>+ /wpbl/compare/&lt;a&gt;-vs-&lt;b&gt;"]

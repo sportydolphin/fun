@@ -235,6 +235,8 @@ const DEFAULT_ROUTES = [
   '/wpbl/reading', '/wpbl/watch', '/wpbl/glossary', '/wpbl/data', '/wpbl/rosters', '/wpbl/draft', '/wpbl/draft/2026', ...samplePages(),
   // A video page in both shapes: a game's reel and a Short, which is its own viewer on a phone.
   '/wpbl/watch/m4GsxVjMhEY', '/wpbl/watch/dmPLhFEquWQ',
+  // The one public replay (WPBL_REPLAYS in src/wpbl/routes.ts), without its broadcast.
+  '/wpbl/replay/2026-08-30-heights-at-firebells',
   // Naming who is in a photo, on the dev queue (src/wpbl/dev/devPhotoTagging.ts): the real queue is
   // unpublished photos, which a recorded snapshot must never hold, so the page is swept on the
   // published ones the gallery already shows.

@@ -4,25 +4,30 @@
  *
  *   npm run replays -- --dry-run # work out and print, write nothing
  *   npm run replays
+ *   npm run replays -- --odds-files # only the public games' odds, src/wpbl/replay/odds/; no database write
  *
  * RUN IT AGAIN after a game is added to BROADCASTS, after the league or RetroWPBL changes a play of any
  * final, or after the notes engine changes. A game's own changed plays make the site ignore its row; an
  * earlier game's do not, and would leave a "first" that is no longer one.
  *
  * It never publishes: a new row is the owner's alone, and an old one keeps the published_at it had.
+ * A public game (WPBL_REPLAYS) reads its odds from that file, so write the files again too, and commit them.
  * Reads what a reader's browser reads; the write needs SUPABASE_DB_URL.
  */
+import { writeFileSync } from 'node:fs'
 import pg from 'pg'
 import { fetchWpblAllLines, fetchWpblAllPlayers, fetchWpblGamePlays, fetchWpblPlayLog, fetchWpblSchedule, fetchWpblTeams } from '../src/wpbl/api'
 import { BROADCASTS } from '../src/wpbl/derive/broadcastSync'
 import { wpblLiveNotes } from '../src/wpbl/derive/liveNotes'
 import { placeKey, storeReplay, type StoredReplay } from '../src/wpbl/derive/storedReplay'
 import { gameWinProb, winProbModel } from '../src/wpbl/derive/winProbability'
+import { WPBL_REPLAYS } from '../src/wpbl/routes'
 import type { WpblRunValuePlay } from '../src/wpbl/types'
 
 const DRY_RUN = process.argv.includes('--dry-run')
+const ODDS_FILES = process.argv.includes('--odds-files')
 const DB_URL = process.env.SUPABASE_DB_URL ?? ''
-if (!DRY_RUN && !DB_URL) {
+if (!DRY_RUN && !ODDS_FILES && !DB_URL) {
   console.error('Set SUPABASE_DB_URL, or pass --dry-run.')
   process.exit(1)
 }
@@ -52,7 +57,14 @@ for (const gameId of Object.keys(BROADCASTS)) {
   rows.push(row)
 }
 
-if (DRY_RUN) {
+if (ODDS_FILES) {
+  for (const { gameId } of Object.values(WPBL_REPLAYS)) {
+    const row = rows.find(r => r.game_id === gameId)
+    if (!row) throw new Error(`${gameId} is public and has no broadcast.`)
+    writeFileSync(`src/wpbl/replay/odds/${gameId}.json`, `${JSON.stringify({ plays_key: row.plays_key, odds: row.odds.map(([n, p]) => [n, Number(p.toFixed(4))]) })}\n`)
+  }
+  console.log(`Wrote ${Object.keys(WPBL_REPLAYS).length} odds files.`)
+} else if (DRY_RUN) {
   console.log('--dry-run: nothing written.')
 } else {
   const client = new pg.Client({ connectionString: DB_URL, ssl: { rejectUnauthorized: false } })

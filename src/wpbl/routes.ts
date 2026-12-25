@@ -763,6 +763,34 @@ export const WPBL_SCORIGAMI_PAGE = `${WPBL_BASE}/scorigami`
 export const isWpblScorigamiPage = (pathname: string) =>
   pathname.replace(/\/+$/, '') === WPBL_SCORIGAMI_PAGE
 
+// ─── A game's replay ────────────────────────────────────────────────────────────
+//
+// /wpbl/replay/<the game's own slug>, for the games on this list and no other (docs/GAME_REPLAY_PLAN.md).
+// Linked from nowhere yet, noindex and out of the sitemap: it is sent to people. A LIST AND NOT A
+// WILDCARD, so public/_redirects names each address and any other game's is a real 404 with nothing to
+// look up. A game added here needs its two lines there.
+export const WPBL_REPLAY_BASE = `${WPBL_BASE}/replay`
+
+export const WPBL_REPLAYS: Record<string, { gameId: string; title: string; date: string }> = {
+  '2026-08-30-heights-at-firebells': {
+    gameId: '42a5249c-0307-46e4-8783-214a67988e14', title: 'New York Heights at San Francisco Firebells', date: 'August 30, 2026',
+  },
+}
+
+/** The replay a pathname names, or null. */
+export function wpblReplayFromPath(pathname: string) {
+  const p = pathname.replace(/\/+$/, '')
+  const slug = p.startsWith(`${WPBL_REPLAY_BASE}/`) ? p.slice(WPBL_REPLAY_BASE.length + 1) : ''
+  return Object.prototype.hasOwnProperty.call(WPBL_REPLAYS, slug) ? { slug, ...WPBL_REPLAYS[slug] } : null
+}
+
+/** What the page's tags say, here and at the edge. Never the score: the replay does not give it away. */
+export const wpblReplayTags = (r: { title: string; date: string }) => ({
+  title: `${r.title}, ${r.date}: game replay | sportydolphin.fun`,
+  ogTitle: `${r.title}: game replay`,
+  description: `The ${r.date} WPBL game, pitch by pitch.`,
+})
+
 // ─── The batter-vs-pitcher board ────────────────────────────────────────────────
 //
 // A sibling on the same footing as scorigami: a real path in the More menu and the footer, absent

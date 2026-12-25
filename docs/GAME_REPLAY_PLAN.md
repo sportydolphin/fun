@@ -1,12 +1,27 @@
 # Game replay
 
-**Scoped Dec 21, 2026. Steps 1 to 3 are built: the demo is ready, with the broadcast.** Owner only, in
-/admin, until the owner says otherwise. A finished game played back pitch by pitch, with the live notes
+**Scoped Dec 21, 2026. Steps 1 to 3 are built: the demo is ready, with the broadcast.** Every game is in
+/admin, for the owner only. One is public (below). A finished game played back pitch by pitch, with the live notes
 arriving as they would have. The same screen is the live
 Game Center in 2027.
 
 **To show it:** `/admin?tab=replay&at=b7`, then Space. It plays the bottom of the 7th in about 80 seconds.
 Add `&video=1` for the league's broadcast beside it, which plays the half in real time, about 12 minutes.
+
+## The public page (Dec 24, 2026)
+
+`/wpbl/replay/2026-08-30-heights-at-firebells`, with `?at=b7&video=1` for the bottom of the 7th on the
+broadcast. Linked from nowhere, noindex and out of the sitemap: the owner sends it to people.
+
+- **No notes**, the live ones or the scorers' (owner). The stored row holding the live ones stays closed,
+  so the odds are a small file, `src/wpbl/replay/odds/<game id>.json`.
+  `npm run replays -- --odds-files` writes it. If the league changes a play of the game, the page shows no
+  odds until it is written again.
+- **A game is public by being on `WPBL_REPLAYS`** (`src/wpbl/routes.ts`) with its two lines in
+  `public/_redirects` and its odds file. Any other address is a 404.
+- **The bar is marked by inning**, here and in /admin, where top notes used to be marked. A mark could not
+  say what it was, and a run of them late gave away that something was coming. An extra inning is marked
+  once the replay is in it.
 
 ## The demo game: Aug 30, SF 11, NY 9
 
@@ -64,8 +79,8 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
 
 - **Nothing shows early.** While a play is still moving, the score, count, notes, event line and odds
   stay on the frame before it. The picker has no scores, extra innings appear in the inning list only
-  once reached, and "Final" waits for the last play to finish. `note.public` is never read. The marks
-  on the bar do show where top notes are still to come, without saying what they are.
+  once reached, and "Final" waits for the last play to finish. `note.public` is never read. The bar
+  is marked by inning.
 - **Two leaks in step 1, closed with tests on all 40 finals:** a pitch in mid at-bat carried the
   finished play's words, and its win probability counted a steal that had not happened yet.
 - **The address** is `?tab=replay&game=<id>&at=b7`: `t` or `b`, the inning, then `.12` for the 12th

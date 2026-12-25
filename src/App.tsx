@@ -39,7 +39,7 @@ import { supabase } from './lib/supabase'
 import { useSeo } from './seo'
 // Import-free by design, so naming it here does not drag the lazy WPBL chunk into the
 // entry bundle. See the note at the top of that file.
-import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblDraftPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPitchesPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblNewsPage, isWpblNewsDeskPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, isWpblAskPage, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
+import { wpblPlayerSlugFromPath, wpblGameSlugFromPath, isWpblPlayersIndex, isWpblLeaguePage, isWpblGlossaryPage, isWpblSourcesPage, isWpblDataPage, isWpblRostersPage, isWpblDraftPage, isWpblSeasonPage, isWpblScorigamiPage, isWpblMatchupsPage, isWpblPitchesPage, isWpblPhotosPage, isWpblPhotoPage, isWpblPhotoTagPage, isWpblPhotoSubmitPage, isWpblReadingPage, isWpblNewsPage, isWpblNewsDeskPage, isWpblWatchPage, isWpblWatchVideoPage, isWpblComparePage, isWpblSeriesPage, isWpblAskPage, wpblReplayFromPath, wpblAppOwnsPath, wpblGamePath, WPBL_PATH_EVENT } from './wpbl/routes'
 import type { WpblGame, WpblTeam } from './wpbl/types'
 import { jerseyQuery } from './wpbl/playerSearch'
 import { defaultSectionPath } from './lib/defaultSection'
@@ -127,6 +127,7 @@ const WpblScorigami = lazy(() => import('./wpbl/Scorigami'))
 const WpblMatchupsPage = lazy(() => import('./wpbl/MatchupsPage'))
 const WpblPitchExplorerPage = lazy(() => import('./wpbl/PitchExplorerPage'))
 const WpblAskPage = lazy(() => import('./wpbl/AskPage'))
+const WpblReplayPage = lazy(() => import('./wpbl/replay/ReplayPage'))
 const WpblSeriesPage = lazy(() => import('./wpbl/SeriesPage'))
 const WpblPhotosGallery = lazy(() => import('./wpbl/PhotosGalleryPage'))
 const WpblPhotoTagPage = lazy(() => import('./wpbl/PhotoTagPage'))
@@ -371,7 +372,7 @@ const rendersWpblApp = wpblAppOwnsPath
 /** Anything that should read as "the reader is in the WPBL section". */
 const isWpblSection = (p: string) =>
   rendersWpblApp(p) || p === '/wpbl/api' || isWpblLeaguePage(p) || isWpblGlossaryPage(p)
-  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblDraftPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p)
+  || isWpblSourcesPage(p) || isWpblDataPage(p) || isWpblRostersPage(p) || isWpblDraftPage(p) || isWpblSeasonPage(p) || isWpblScorigamiPage(p) || isWpblMatchupsPage(p) || isWpblPitchesPage(p) || isWpblPhotosPage(p) || isWpblPhotoPage(p) || isWpblPhotoTagPage(p) || isWpblPhotoSubmitPage(p) || isWpblReadingPage(p) || isWpblNewsPage(p) || isWpblNewsDeskPage(p) || isWpblWatchPage(p) || isWpblWatchVideoPage(p) || isWpblPlayersIndex(p) || isWpblComparePage(p) || isWpblSeriesPage(p) || isWpblAskPage(p) || wpblReplayFromPath(p) != null
 /** Whether some page draws this path; anything else gets the in-app 404. */
 const isKnownPath = (p: string) =>
   isWpblSection(p) || isMlbSection(p) || p === '/' || p === '/admin' || p === '/scouting' || p === '/privacy' || p === '/terms' || p === '/delete-account'
@@ -1738,6 +1739,11 @@ function AppInner() {
           {isWpblAskPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
               <WpblAskPage path={path} onNavigate={navigateFromStandalone} />
+            </Suspense>
+          )}
+          {wpblReplayFromPath(path) && (
+            <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
+              <WpblReplayPage path={path} />
             </Suspense>
           )}
           {isWpblSeriesPage(path) && (

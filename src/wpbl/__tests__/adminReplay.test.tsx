@@ -7,6 +7,8 @@ import { applyPlayCorrections, type WpblPlayCorrection } from '../playCorrection
 import { placeKey, storeReplay, type StoredReplay } from '../derive/storedReplay'
 import { wpblLiveNotes } from '../derive/liveNotes'
 import { gameWinProb, winProbModel } from '../derive/winProbability'
+import { inRosterSpelling } from '../feedNames'
+import { WPBL_REPLAYS } from '../routes'
 import type { WpblGame, WpblGamePlay, WpblRunValuePlay } from '../types'
 
 // The replay's screen, on the frozen 2026 season. The model under it is pinned by gameReplay.test.ts;
@@ -26,27 +28,29 @@ const teams = read<unknown[]>('wpbl/wpbl_teams.json')
 const details = read<{ game_id: string; sequence: number; between_pitches: unknown; scorer_notes: { row?: number; text: string }[] | null }[]>('wpbl-2026/wpbl_play_details.json')
 
 /** What the stored table answers, and how many times the season was read. */
-const db = { stored: null as StoredReplay | null, seasonReads: 0 }
+const db = { stored: null as StoredReplay | null, seasonReads: 0, notesReads: 0, edited: false, spelled: false }
 
 vi.mock('../api', async importOriginal => ({
   ...await importOriginal<typeof import('../api')>(),
   fetchWpblSchedule: async () => games,
   fetchWpblPlayLog: async () => { db.seasonReads++; return plays },
-  fetchWpblGameReplay: async () => db.stored,
+  fetchWpblGameReplay: async () => { db.notesReads++; return db.stored },
   fetchWpblAllLines: async () => ({ batting, pitching }),
   fetchWpblAllPlayers: async () => players,
   fetchWpblTeams: async () => teams,
-  fetchWpblGamePlays: async (id: string) => plays.filter(p => p.game_id === id).sort((a, b) => a.sequence - b.sequence),
+  fetchWpblGamePlays: async (id: string) => (db.spelled ? inRosterSpelling(plays, players as { name: string }[]) : plays).filter(p => p.game_id === id).sort((a, b) => a.sequence - b.sequence)
+    .map((p, i) => (db.edited && i === 0 ? { ...p, narrative: `${p.narrative} (edited)` } : p)),
   fetchWpblGameLines: async (id: string) => ({ batting: batting.filter(l => l.game_id === id), pitching: pitching.filter(l => l.game_id === id) }),
   fetchWpblGameTracking: async () => [],
   fetchWpblGameBalls: async () => [],
   fetchWpblGameFielding: async () => [],
   fetchWpblGameBetween: async (id: string) => new Map(details.filter(d => d.game_id === id && d.between_pitches).map(d => [d.sequence, d.between_pitches])),
   fetchWpblCatcherThrows: async () => [],
-  fetchWpblGameScorerNotes: async (id: string) => details.flatMap(d => (d.game_id === id ? d.scorer_notes ?? [] : [])),
+  fetchWpblGameScorerNotes: async (id: string) => { db.notesReads++; return details.flatMap(d => (d.game_id === id ? d.scorer_notes ?? [] : [])) },
 }))
 
 const { default: AdminReplay } = await import('../replay/AdminReplay')
+const { default: ReplayPage } = await import('../replay/ReplayPage')
 
 const moment = () => Number(screen.getByRole('slider', { name: 'Moment' }).getAttribute('aria-valuenow') ?? (screen.getByRole('slider', { name: 'Moment' }) as HTMLInputElement).value)
 const last = () => Number((screen.getByRole('slider', { name: 'Moment' }) as HTMLInputElement).max)
@@ -74,7 +78,7 @@ class FakePlayer {
   destroy() {}
 }
 
-beforeEach(() => { vi.useFakeTimers(); db.stored = null; db.seasonReads = 0 })
+beforeEach(() => { vi.useFakeTimers(); db.stored = null; db.seasonReads = 0; db.notesReads = 0; db.edited = false; db.spelled = false })
 afterEach(() => { vi.useRealTimers() })
 
 describe('/admin, Replay', () => {
@@ -311,5 +315,82 @@ describe('on a phone', () => {
       spies.forEach(s => s.mockRestore())
       vi.unstubAllGlobals()
     }
+  })
+})
+
+describe('the public page', () => {
+  const realTimeout = globalThis.setTimeout
+  const oddsOnFile = (id: string): Pick<StoredReplay, 'odds' | 'plays_key'> => JSON.parse(readFileSync(join(__dirname, '..', 'replay', 'odds', `${id}.json`), 'utf8'))
+  const PATH = '/wpbl/replay/2026-08-30-heights-at-firebells'
+  const openPage = async (search = '') => {
+    // As the site reads them, which is what the odds on file were made against.
+    db.spelled = true
+    window.history.replaceState(null, '', PATH + search)
+    render(<UnitsProvider><ReplayPage path={PATH} /></UnitsProvider>)
+    // The odds file is a real import, which the fake clock cannot hurry on a busy machine.
+    for (let i = 0; i < 200 && last() < 2; i++) {
+      await act(async () => { await new Promise(done => realTimeout(done, 10)); await vi.advanceTimersByTimeAsync(10) })
+    }
+    expect(last()).toBeGreaterThan(200)
+  }
+
+  // Written from the live tables, which hold corrections made since the archive was frozen.
+  it('has odds on file for every play, close to what the frozen season gives', () => {
+    const season = plays as unknown as WpblRunValuePlay[], model = winProbModel(season, games)
+    for (const { gameId } of Object.values(WPBL_REPLAYS)) {
+      const { points } = gameWinProb(model, season.filter(p => p.game_id === gameId), games.find(g => g.id === gameId)!)
+      const { odds } = oddsOnFile(gameId)
+      expect(odds.map(o => o[0])).toEqual(points.map(p => p.play.sequence))
+      points.forEach((p, i) => expect(Math.abs(p.before - odds[i][1])).toBeLessThan(0.02))
+    }
+  })
+
+  it('plays the game to its end with no note on it, and never asks for one', async () => {
+    await openPage('?at=b7')
+    const start = moment()
+    expect(start).toBeGreaterThan(0)
+    key('n')
+    expect(moment()).toBe(start)
+    key('End')
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+    expect(score()).toMatch(/Final/)
+    expect(document.querySelector('[data-note], blockquote')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/First walk-off|Top notes|Next note|RetroWPBL/)
+    expect(document.body.textContent).toMatch(/SF 100%/)
+    expect(db.notesReads + db.seasonReads).toBe(0)
+  })
+
+  it('goes on without odds when the plays have changed, and still never reads the season', async () => {
+    db.edited = true
+    await openPage('?at=b7')
+    expect(document.body.textContent).not.toMatch(/(SF|NY) \d+%/)
+    expect(db.seasonReads).toBe(0)
+  })
+
+  it('keeps the moment in the address, and writes to no other page', async () => {
+    await openPage('?at=b7')
+    key('ArrowRight')
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(window.location.search).toBe('?at=b7.2')
+    key('ArrowRight')
+    window.history.pushState(null, '', '/wpbl/games/x')
+    await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+    expect(window.location.search).toBe('')
+  })
+})
+
+describe('the bar', () => {
+  const marked = () => [...document.querySelectorAll('.MuiSlider-markLabel')].map(m => m.textContent)
+  it('is marked where each inning starts', async () => {
+    await open('?tab=replay')
+    expect(marked()).toEqual(['1', '2', '3', '4', '5', '6', '7'])
+  })
+
+  it('marks an extra inning only once the replay is in it', async () => {
+    const extra = games.find(g => g.status === 'final' && plays.some(p => p.game_id === g.id && p.inning === 8))!
+    await open(`?tab=replay&game=${extra.id}`)
+    expect(marked()).toHaveLength(7)
+    key('End')
+    expect(marked().length).toBeGreaterThan(7)
   })
 })

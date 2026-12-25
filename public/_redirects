@@ -41,6 +41,7 @@
 /wpbl/season/    /wpbl/season     301
 /wpbl/season/2026/ /wpbl/season/2026 301
 /wpbl/scorigami/ /wpbl/scorigami  301
+/wpbl/replay/2026-08-30-heights-at-firebells/ /wpbl/replay/2026-08-30-heights-at-firebells  301
 /wpbl/matchups/  /wpbl/matchups   301
 /wpbl/pitches/   /wpbl/pitches    301
 /wpbl/photos/    /wpbl/photos     301
@@ -159,6 +160,8 @@
 /wpbl/season/2026  /  200
 # The scorigami grid. Not a tab: see WPBL_SCORIGAMI_PAGE in src/wpbl/routes.ts.
 /wpbl/scorigami  /  200
+# A game's replay, one line a game on purpose: see WPBL_REPLAYS in src/wpbl/routes.ts.
+/wpbl/replay/2026-08-30-heights-at-firebells  /  200
 # The batter-vs-pitcher board. Not a tab: see WPBL_MATCHUPS_PAGE in src/wpbl/routes.ts.
 /wpbl/matchups   /  200
 # The pitch explorer. Not a tab: see WPBL_PITCHES_PAGE in src/wpbl/routes.ts.

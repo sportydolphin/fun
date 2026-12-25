@@ -11,6 +11,8 @@
 // vite/client) rather than read with node:fs, so this stays a browser-target module and
 // tsconfig does not have to admit @types/node into src, which would let genuinely
 // browser-side code reference `process` and `__dirname` without a squeak from tsc.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 import indexHtml from '../../../index.html?raw'
 import redirects from '../../../public/_redirects?raw'
@@ -39,7 +41,7 @@ import wpblEdgeSource from '../../../functions/wpbl/index.ts?raw'
 import {
   WPBL_NAV, WPBL_VIEW_PATHS, wpblPathFor, wpblViewFromPath, wpblTabForPath, wpblAppOwnsPath, normalizeWpblView,
   wpblPlayerSlug, wpblPlayerPath, wpblPlayerSlugFromPath, findWpblPlayerBySlug,
-  wpblGameSlug, wpblGamePath, wpblGameSlugFromPath, findWpblGameBySlug, isWpblLeaguePage,
+  wpblGameSlug, wpblGamePath, wpblGameSlugFromPath, findWpblGameBySlug, WPBL_REPLAYS, wpblReplayFromPath, isWpblLeaguePage,
   isWpblGlossaryPage,
   isWpblSourcesPage,
   isWpblDataPage,
@@ -950,6 +952,31 @@ describe('/wpbl/matchups, the batter-vs-pitcher board', () => {
 
   it('is linked from the site footer', () => {
     expectInFooter('WPBL_MATCHUPS_PAGE')
+  })
+})
+
+// Sent to people, linked from nowhere. Its game's id and slug are typed by hand, so both are checked.
+describe('/wpbl/replay/<game>, a game played back', () => {
+  const archive = (f: string) => JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'archive', f), 'utf8'))
+  const slugs = Object.keys(WPBL_REPLAYS)
+
+  it('has a 200 rewrite and a trailing-slash 301 for each game, and no wildcard', () => {
+    for (const s of slugs) {
+      expect(redirects).toMatch(new RegExp(`^/wpbl/replay/${s}\\s+/\\s+200\\s*$`, 'm'))
+      expect(redirects).toMatch(new RegExp(`^/wpbl/replay/${s}/\\s+/wpbl/replay/${s}\\s+301\\s*$`, 'm'))
+    }
+    expect(redirects).not.toMatch(/^\/wpbl\/replay\/\*/m)
+  })
+
+  it('names the game its slug does', () => {
+    const games = archive('wpbl-2026/wpbl_games.json'), teams = archive('wpbl/wpbl_teams.json')
+    for (const s of slugs) expect(findWpblGameBySlug(s, games, teams)?.id).toBe(WPBL_REPLAYS[s].gameId)
+  })
+
+  it('is out of the sitemap, and any other game is no page', () => {
+    expect(sitemap).not.toContain('/wpbl/replay')
+    expect(wpblReplayFromPath(`/wpbl/replay/${slugs[0]}/`)?.slug).toBe(slugs[0])
+    for (const p of ['/wpbl/replay', '/wpbl/replay/', '/wpbl/replay/toString', '/wpbl/replay/2026-09-03-heights-at-queens', `/wpbl/replay/${slugs[0]}/x`]) expect(wpblReplayFromPath(p)).toBeNull()
   })
 })
 
