@@ -71,6 +71,11 @@ export function canChangePost(p: Pick<NewsStory, 'author_id' | 'status'>, userId
   return owner || (!!userId && p.author_id === userId && p.status !== 'published')
 }
 
+/** Whether the database will let this reader attach this post or take it off (news_attach): their own
+ *  in any status, since a live story's words stay as approved. */
+export const canAttachPost = (p: Pick<NewsStory, 'author_id'>, userId: string | null | undefined, owner: boolean): boolean =>
+  owner || (!!userId && p.author_id === userId)
+
 /** A saved post as the editor holds it: the tag bar keeps only what the body does not already say. */
 export function draftOf(s: NewsStory): NewsDraft {
   const mentioned = new Set(mentionsIn(s.body).map(m => `${m.kind}:${m.id}`))

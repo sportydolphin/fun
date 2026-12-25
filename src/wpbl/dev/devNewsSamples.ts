@@ -56,7 +56,7 @@ export function devNewsStories(): Promise<NewsStory[]> {
       kind: 'video', title: 'Sample: a video post on a trade', tags: moveTags(trade),
       cover_url: wide ? `https://www.youtube.com/watch?v=${wide.video_id}` : null,
     }))
-    out.push(story(2, { title: 'Sample: a story about no move', dek: 'No video, no transaction', body: BODY, tags: resign ? [{ kind: 'team', id: resign.team_id }] : [] }))
+    out.push(story(2, { title: 'Sample: a story about no move', dek: 'No video, no transaction', body: BODY, edited_at: daysAgo(1), tags: resign ? [{ kind: 'team', id: resign.team_id }] : [] }))
     if (other) out.push(story(3, {
       title: 'Sample: a story with a video on a move', body: BODY, tags: moveTags(other),
       cover_url: wide ? `https://www.youtube.com/watch?v=${wide.video_id}` : null,

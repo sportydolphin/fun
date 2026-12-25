@@ -265,7 +265,21 @@ one approver who is not its author approves it in a private Discord channel.
 - **The owner** can publish anyone else's story from the desk, which counts as the approval, and
   their own with "Publish without approval", which the channel is told about. An edit to a live story
   needs no approval and is noted there too.
-- Every decision is a row in `news_review_log`.
+- Every decision is a row in `news_review_log`, which outlives its story (it keeps the title).
+
+Added Dec 25, 2026 (`20261225210000_news_approval_followups.sql`):
+
+- **The transaction is part of what is approved.** The card says "Attached to: Denae Benites,
+  Re-signed, Nov 14", and changing it in review starts a new round. Other tags do not.
+- **A writer attaches their own live story**, or takes it off, through `news_attach`: the words were
+  approved and do not change. The channel is told. A writer still cannot edit a live story's words.
+- **Take down** is on every card and line about a live story, for any approver, its author included,
+  with a note. The story returns to draft and needs a new approval. The owner's Unpublish is said in
+  the channel too, even when the story is deleted next.
+- **"Updated Jan 5"** beside the byline is `news_posts.edited_at`: a change to the words more than ten
+  minutes after publishing.
+- **Deleting a transaction in `/admin`** names the stories on it first. Entered again, it has a new id;
+  its Edit panel offers those stories and videos to attach, which clears the dead tag.
 
 Setup, in this order (the job fails loudly if approvers exist and it cannot post):
 
@@ -274,6 +288,25 @@ Setup, in this order (the job fails loudly if approvers exist and it cannot post
    Both set Dec 24, 2026, for #approvals in the test server.
    `SUPABASE_SERVICE_ROLE_KEY` in Cloudflare Pages, which `/predict` already needs.
 3. A row per approver in `news_approvers`: `user_id`, `discord_user_id`, `name`.
+
+## Launch plan
+
+Approved Dec 25, 2026. Three pull requests, public by Jan 22.
+
+1. **Approval behavior**: the Dec 25 list above.
+2. **Public pages, still hidden**: `/wpbl/news/<slug>` with a real 404 and the old `?story=` links
+   redirected, share cards, `NewsArticle` JSON-LD, sitemap, RSS, News rows on player and team pages,
+   and a failed read that says so rather than "not found".
+3. **Launch**: the read policies and both reaction functions open to everyone, drafts still private;
+   preview labels off; each story announced once, ten minutes after it goes live, in the public
+   Discord (with a thread) and on Bluesky, both deleted by a takedown; push for stories only, as a
+   setting that starts off; changelog.
+
+Decided with it: only the owner edits a live story's words; any approver may take one down; no
+on-site comments, author pages, email digest or stories on draft pool additions at launch.
+
+Needed from the owner first: a look at what is already published (launch makes it public), a real
+name on the "Test" byline, signed contributor agreements, and the public Discord channel.
 
 ## Tester preview
 

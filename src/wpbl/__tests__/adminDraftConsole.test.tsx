@@ -16,6 +16,7 @@ vi.mock('../api', () => ({
   fetchWpblAllPlayers: () => Promise.resolve(PLAYERS), fetchDraftLive: () => Promise.resolve(false),
   saveDraftLive: setLive, saveWpblRosterMove: save, deleteWpblRosterMove: remove,
 }))
+vi.mock('../news/confirmMoveDelete', () => ({ confirmMoveDelete: () => Promise.resolve(true) }))
 vi.mock('../AdminDraftAlert', () => ({ default: () => null }))
 vi.mock('../useRosterMoves', () => ({ useWpblRosterMoves: () => state.moves }))
 

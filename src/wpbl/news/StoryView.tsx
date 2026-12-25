@@ -22,7 +22,7 @@ import { sourceLabel, storySources } from './sources'
 import { StoryPlayers } from './StoryPlayers'
 import { StoryRow } from './StoryRow'
 import { expectedSubjects, hasSubjects, moreStories, otherPlayers, storySubjects } from './subjects'
-import { NEWS_NAME, PreviewBanner, TestersOnlyChip, newsLongDay, pillSx, useMentionRenderer, useNewsRoster } from './ui'
+import { NEWS_NAME, PreviewBanner, TestersOnlyChip, newsDay, newsLongDay, pillSx, useMentionRenderer, useNewsRoster } from './ui'
 import { SHORT_WIDTH, VideoEmbed } from './VideoEmbed'
 import { parseYouTube } from './youtube'
 
@@ -144,6 +144,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
             <>
               {story.author && <Box component="span" sx={{ fontWeight: 800, color: 'text.primary' }}>{story.author.display_name}</Box>}
               {[story.author ? '' : null, story.published_at ? newsLongDay(story.published_at) : null,
+                story.status === 'published' && story.edited_at ? `Updated ${newsDay(story.edited_at)}` : null,
                 story.status !== 'published' ? STATUS_LABEL[story.status] : null].filter(x => x != null).join(' · ')}
             </>
           ) : <Skeleton width="9rem" />}

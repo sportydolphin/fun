@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Autocomplete, Box, Button, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
 import { fetchWpblAllPlayers, fetchDraftLive, saveDraftLive, saveWpblRosterMove, deleteWpblRosterMove } from './api'
+import { confirmMoveDelete } from './news/confirmMoveDelete'
 import AdminDraftAlert from './AdminDraftAlert'
 import { useWpblRosterMoves } from './useRosterMoves'
 import { draftBoard, type BoardCell } from './draftBoard'
@@ -79,6 +80,7 @@ export default function AdminDraftConsole() {
   const submit = (e: FormEvent) => { e.preventDefault(); if (chosen) void save() }
   const remove = async (id: number) => {
     setBusy(true); setError(null)
+    if (!await confirmMoveDelete(id, moves ?? [])) { setBusy(false); return }
     const ok = await deleteWpblRosterMove(id)
     setBusy(false)
     if (!ok) setError('Not removed. The console has the reason.')

@@ -11,16 +11,15 @@ import { track, EVENTS } from '../../lib/analytics'
 import { useAuth } from '../../AuthContext'
 import { wpblPlayerPath } from '../routes'
 import { useWpblRosterMoves } from '../useRosterMoves'
-import { moveLabel, pickLabel, CLUB_CITIES, ROSTER_SEASON, type Transaction } from '../offseason2027'
+import { moveLabel, pickLabel, transactions, CLUB_CITIES, ROSTER_SEASON, type Transaction } from '../offseason2027'
 import {
-  deleteNewsPost, fetchNewsDeskPosts, fetchNewsFeed, fetchNewsTopics, saveNewsPost, setNewsStatus,
+  attachNewsPost, deleteNewsPost, fetchNewsDeskPosts, fetchNewsFeed, fetchNewsTopics, saveNewsPost, setNewsStatus,
   type NewsStory, type NewsTopic,
 } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { useNewsAccess } from './access'
-import { STATUS_LABEL, attachedTo, canChangePost, draftOf, transactionNames, transactionTags, withTransaction, withoutTransaction } from './attach'
+import { STATUS_LABEL, attachedTo, canAttachPost, canChangePost, transactionNames, transactionTag, transactionTags } from './attach'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, type FeedFilter, type FeedItem } from './feed'
-import { tagsForSave } from './mentions'
 import { EMPTY_DRAFT } from './NewsDesk'
 import { NEWS_DESK_PAGE } from './paths'
 import { sourceSite, transactionSource } from './sources'
@@ -341,16 +340,21 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
   const video = parseYouTube(link)
   const attached = (posts ?? []).filter(p => attachedTo(p, t))
   const mayChange = (p: NewsStory) => canChangePost(p, userId, owner)
-  const candidates = (posts ?? []).filter(p => p.kind !== 'video' && !attachedTo(p, t) && mayChange(p))
+  const mayAttach = (p: NewsStory) => canAttachPost(p, userId, owner)
+  // A video belongs to one transaction, so it is offered only when that one is gone: deleted and
+  // entered again in /admin, it has a new id and the video hangs on nothing.
+  const moves = useWpblRosterMoves()
+  const all = useMemo(() => (moves ? transactions(moves) : null), [moves])
+  const adrift = (p: NewsStory) => !!all && !all.some(x => attachedTo(p, x))
+  const candidates = (posts ?? []).filter(p => (p.kind !== 'video' || adrift(p)) && !attachedTo(p, t) && mayAttach(p))
 
   const done = (text: string) => { setBusy(false); setMessage({ ok: true, text }); load(); onChanged() }
   const fail = (text?: string) => { setBusy(false); setMessage({ ok: false, text: text ?? 'Save failed' }) }
 
   const retag = async (p: NewsStory, attach: boolean) => {
     setBusy(true); setMessage(null)
-    const d = draftOf(p)
-    const tags = attach ? withTransaction(d.tags, t) : withoutTransaction(d.tags, t)
-    const r = await saveNewsPost({ ...d, tags: tagsForSave(d.body, tags) })
+    const tag = transactionTag(t)
+    const r = await attachNewsPost(p.id, tag.kind === 'trade' ? { move: null, trade: tag.id } : { move: Number(tag.id), trade: null }, attach)
     if (!r.ok) { fail(r.error); return }
     done(attach ? 'Attached' : 'Removed')
   }
@@ -384,7 +388,7 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
 
   const label = { fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'text.secondary', mb: 0.5 } as const
   return (
-    <Box sx={{ mt: 1, p: 1.5, border: '1px solid', borderColor: 'outline', borderRadius: 2, display: 'grid', gap: 2 }}>
+    <Box sx={{ mt: 1, p: 1.5, border: '1px solid', borderColor: 'outline', borderRadius: 2, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
       <Box>
         <Typography sx={label}>Attached</Typography>
         {posts == null
@@ -400,9 +404,9 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
                       {[p.kind === 'video' ? 'Video' : 'Story', STATUS_LABEL[p.status]].join(' · ')}
                     </Typography>
                   </Box>
-                  {mayChange(p) && (p.kind === 'video'
-                    ? <Button size="small" color="error" disabled={busy} onClick={() => removeVideo(p)}>Delete</Button>
-                    : <Button size="small" disabled={busy} onClick={() => retag(p, false)}>Remove</Button>)}
+                  {p.kind === 'video'
+                    ? mayChange(p) && <Button size="small" color="error" disabled={busy} onClick={() => removeVideo(p)}>Delete</Button>
+                    : mayAttach(p) && <Button size="small" disabled={busy} onClick={() => retag(p, false)}>Remove</Button>}
                 </Box>
               ))}
             </Box>}
@@ -426,12 +430,16 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
       </Box>
 
       <Box>
-        <Typography sx={label}>Add a story</Typography>
+        <Typography sx={label}>Attach a story or video</Typography>
         <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
           {candidates.length > 0 && (
             <>
-              <FilterSelect ariaLabel="Story to attach" value={storyId} active={!!storyId} onChange={setStoryId}
-                options={[{ value: '', label: 'Pick a story' }, ...candidates.map(p => ({ value: p.id, label: `${p.title} (${STATUS_LABEL[p.status]})` }))]} />
+              {/* A select is as wide as its longest option, and an option is a headline: held to the panel,
+                  or one long headline makes the whole page scroll sideways on a phone. */}
+              <Box sx={{ maxWidth: '100%', minWidth: 0, '& > *': { maxWidth: '100%', boxSizing: 'border-box' }, '& select': { maxWidth: '100%', textOverflow: 'ellipsis' } }}>
+                <FilterSelect ariaLabel="Story or video to attach" value={storyId} active={!!storyId} onChange={setStoryId}
+                  options={[{ value: '', label: 'Pick one' }, ...candidates.map(p => ({ value: p.id, label: `${p.title} (${STATUS_LABEL[p.status]})` }))]} />
+              </Box>
               <Button size="small" variant="outlined" disabled={busy || !storyId}
                 onClick={() => { const p = candidates.find(x => x.id === storyId); if (p) { setStoryId(''); void retag(p, true) } }}>
                 Attach

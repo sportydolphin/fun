@@ -221,7 +221,9 @@ describe('draft pool days in the feed', () => {
 
 describe('who may change a post', () => {
   it('matches the database: the owner any, a writer their own while unpublished', async () => {
-    const { canChangePost } = await import('../news/attach')
+    const { canAttachPost, canChangePost } = await import('../news/attach')
+    expect(canAttachPost({ author_id: 'u' }, 'u', false)).toBe(true)
+    expect(canAttachPost({ author_id: 'u' }, 'v', false)).toBe(false)
     expect(canChangePost({ author_id: 'u', status: 'published' }, 'x', true)).toBe(true)
     expect(canChangePost({ author_id: 'u', status: 'review' }, 'u', false)).toBe(true)
     expect(canChangePost({ author_id: 'u', status: 'published' }, 'u', false)).toBe(false)
