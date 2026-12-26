@@ -1415,8 +1415,9 @@ async function runNav(browser, { section, label, team, width, height, phone }) {
     await run('Back with More open', home, async (page, fail) => {
       if (!(await openSheet(page, fail))) return
       await page.goBack({ waitUntil: 'commit' }).catch(() => {})
-      await page.waitForTimeout(600)
-      if (await sheet(page).isVisible()) fail('the sheet stayed open')
+      // Waited for, not looked at after 600ms: the sheet takes 0.3s to close here, 0.75s at 4x CPU and
+      // 1.7s at 8x, so a slow runner failed it twice running on a change that never touched it (Dec 26, 2026).
+      if (!(await sheet(page).waitFor({ state: 'hidden', timeout: 5_000 }).then(() => true, () => false))) fail('the sheet stayed open')
       if (path(page) !== home) fail(`Back left the page for ${path(page)}`)
     })
     await run('a More row, then Back', home, async (page, fail) => {
