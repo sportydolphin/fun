@@ -272,7 +272,7 @@ async function japan(client: pg.Client): Promise<Load> {
   console.log(`  ${open.length} of ${questions.length} questions open on /scouting, Matches ` +
     `(${open.filter(q => q.candidates[0]?.same_day).length} with a same-birthday candidate, ` +
     `${open.reduce((a, q) => a + q.candidates.length, 0)} candidates). ${reports.length} Omyutech disagreements: ${reportPath}`)
-  return { sources: [JAPAN_SOURCE], people: rows.people, known: [], lines: rows.lines, bios: rows.bios, matches: { source: JAPAN_SOURCE, questions } }
+  return { sources: [JAPAN_SOURCE], people: rows.people, known: rows.known, lines: rows.lines, bios: rows.bios, matches: { source: JAPAN_SOURCE, questions } }
 }
 
 async function main(): Promise<void> {
