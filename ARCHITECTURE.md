@@ -875,6 +875,13 @@ change was made from, and refuse a stale one.
 Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
 ([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
 
+Comments (`20261226120000`, docs/NEWS_DESK.md "Comments"): `news_comments`, `news_comment_reports`,
+`news_comment_blocks` and `news_comment_log` have RLS on and no policies; the browser goes through
+`news_comments_for()` and the `news_comment_*` functions. `news_settings` holds the site-wide switch.
+`discord_due_at` marks a comment whose Discord message is behind it; the photo-submissions job posts and
+corrects them, woken by a trigger and by `news-comments-sweep` (pg_cron, every minute, idle when nothing
+is due). A tap in Discord is `news_discord_comment()` (service role only).
+
 **Reserved, unread column:** `user_preferences.wpbl_favorite_team_id` (text) exists in
 production but nothing reads it, because the favorite-team feature it belongs to is parked on the
 `wpbl-favorite-team` branch (see ROADMAP-WPBL.md, "Parked, with reasons"). It shipped

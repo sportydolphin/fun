@@ -5,6 +5,7 @@
 import { fetchWpblRosterMoves } from '../api/offseasonMoves'
 import { fetchWpblVideos } from '../api/media'
 import type { NewsAuthor, NewsStory } from '../api/news'
+import type { NewsThread } from '../api/newsComments'
 import type { NewsTagRef } from '../news/mentions'
 import type { WpblRosterMove } from '../types'
 
@@ -76,4 +77,25 @@ export function devNewsStories(): Promise<NewsStory[]> {
     return out
   })()
   return cache
+}
+
+/** Every state a comment can be in, as someone with the role sees them. Text only on the odd stories, so
+ *  an empty list can be looked at too. */
+export function devNewsThread(postId: string): NewsThread {
+  const at = (mins: number) => new Date(Date.now() - mins * 60_000).toISOString()
+  const c = (id: string, over: Partial<NewsThread['comments'][number]>) => ({
+    id, parent_id: null, created_at: at(90), status: 'visible' as const, body: 'A sample comment.', username: 'sample_reader',
+    mine: false, reported: false, author_blocked: false, ...over,
+  })
+  return {
+    open: true, site_on: true, staff: true, username: 'sample_owner', blocked: false,
+    comments: Number(postId.slice(-1)) % 2 === 0 ? [] : [
+      c('a', { body: 'A sample comment long enough to wrap onto a second line on a phone, and with a break in it.\n\nThis is the second paragraph.' }),
+      c('b', { parent_id: 'a', username: 'sample_owner', mine: true, body: 'A sample reply.', created_at: at(60) }),
+      c('c', { username: 'another-reader-name', status: 'held', created_at: at(50) }),
+      c('d', { status: 'removed', author_blocked: true, created_at: at(40) }),
+      c('e', { status: 'deleted', body: null, username: null, created_at: at(30) }),
+      c('f', { parent_id: 'e', created_at: at(20) }),
+    ],
+  }
 }
