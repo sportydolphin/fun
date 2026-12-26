@@ -8,7 +8,7 @@ import { TYPE_SCALE } from './ui/card'
 // to match how the site actually works (Supabase auth, a predictions game, feedback),
 // not boilerplate. Plain language, no legalese theater.
 
-const LAST_UPDATED = 'November 13, 2026'
+const LAST_UPDATED = 'December 26, 2026'
 const SITE = 'sportydolphin.fun'
 
 // Underlined, because these links sit inside sentences: the site blue measures 2.5:1 against the
@@ -81,6 +81,7 @@ export function PrivacyPolicy() {
         <><b>When you use your account.</b> If you set a username or display name, make picks in the predictions game, or follow players and teams, that information is stored and tied to your account so the site can show it back to you.</>,
         <><b>When you send feedback.</b> If you use the feedback form, the message you write is stored, along with your account email if you are signed in, so the operator can read and respond.</>,
         <><b>When you help name who is in a fan photo.</b> No account is needed. The site stores the names you pick for a photo, a random identifier kept in your browser, and a scrambled (salted and hashed) form of your connection's IP address, never the address itself. These are used only to review the suggestions and to stop spam and abuse, and are never shown to other visitors. If you are signed in, your account is noted beside your suggestions.</>,
+        <><b>When you comment on a story.</b> The site stores your comment, tied to your account, and shows it publicly with your username. A copy goes to a private Discord channel where the people who run the news section check comments. If you report a comment, the site stores that you did. If a comment of yours is removed, or your account is stopped from commenting, that is stored too. Deleting a comment erases its text from the site and from that channel.</>,
         <><b>When you submit photos.</b> You need an account. The site stores the photos you send (resized copies made on your device, without the location or camera details the original file carries), the name you ask to be credited as, any note and any names you pick for a photo, the date, and the wording of the permission you agreed to. Until a photo is approved it is kept privately and seen only by you and the operator. A photo that is not approved is deleted from storage within 30 days.</>,
         <><b>Basic technical data.</b> Like most websites, the hosting and database providers may process standard technical information (such as IP address and browser type) to run and secure the service.</>,
       ]} />
@@ -220,6 +221,7 @@ export function DeleteAccount() {
         <>Your prediction history and prediction stats, including any streak or leaderboard standing.</>,
         <>Your Streak Survivor picks and record, and your postseason pick'em answers.</>,
         <>Your push notification subscriptions, so the site stops sending to your devices.</>,
+        <>Your comments on stories. Where someone replied to one, a line marked Deleted stays in its place, with no name or words.</>,
         <>Photos you submitted: ones still waiting for review are deleted, and published ones are taken off the site.</>,
       ]} />
 
@@ -305,6 +307,17 @@ export function TermsOfService() {
         'Scrape or bulk-download the site in a way that harms its operation.',
         'Submit abusive, hateful, or unlawful content through the feedback form.',
       ]} />
+
+      <H>Comments</H>
+      <P>
+        Signed-in readers with a username can comment on stories. You must be at least 13 years old. A
+        comment is public and shows your username. You keep the rights to what you write and give{' '}
+        {SITE} permission to show it on this website. Do not post abuse, harassment, slurs, threats,
+        sexual remarks, private information about anyone, spam or links. Comments are filtered
+        automatically and not read before they appear. The operator may remove any comment, turn
+        comments off, or stop an account from commenting. You can report a comment to have it checked,
+        and delete your own at any time.
+      </P>
 
       <H>Submitting photos</H>
       <P>

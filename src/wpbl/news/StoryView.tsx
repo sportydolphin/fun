@@ -19,6 +19,7 @@ import { Editor, sentBackLine } from './NewsDesk'
 import { NEWS_PAGE } from './paths'
 import { Reactions } from './Reactions'
 import { ReviewActions } from './ReviewActions'
+import { Comments } from './Comments'
 import { sourceLabel, storySources } from './sources'
 import { StoryPlayers } from './StoryPlayers'
 import { StoryRow } from './StoryRow'
@@ -215,6 +216,8 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
           All news ›
         </Box>
       </Box>}
+      {/* Last, since how many there are is not known until they land. A draft has no readers. */}
+      {loaded?.status === 'published' && <Comments key={loaded.id} postId={loaded.id} />}
     </WpblPage>
   )
 }

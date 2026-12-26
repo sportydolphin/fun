@@ -372,9 +372,34 @@ launch, the changelog at launch): build it through the `feature` skill.
 
 ## Comments
 
-Decided Dec 26, 2026, not built: on-site comments before launch. The audience starts small, so an
-automatic filter does the first pass and nothing waits for approval. Every comment is posted to a
-private Discord channel, where anyone with [the role](#the-role) can remove it or block its author.
+Built Dec 26, 2026 (`20261226120000_news_comments.sql`). A comment on a published story or video
+appears at once. An automatic filter does the first pass, and every comment is posted to a private
+Discord channel, where anyone with [the role](#the-role) acts on it. Nothing waits for approval.
+
+- **Who.** Anyone who can read the story reads its comments (testers until launch). Signed-in readers
+  with a username write them: plain text, 1,000 characters, one level of replies, oldest first.
+- **The filter** is `news_comment_problem()`, the only copy: slurs, abuse and links are refused with
+  the reason shown under the box. It matches whole words, unlike the username filter. A word is added
+  by a migration.
+- **Limits.** One comment every 30 seconds and 20 a day (the role is exempt), and not the same words
+  twice on a story.
+- **In Discord.** The photo-submissions job posts each comment (`scripts/lib/newsCommentCards.mjs`),
+  usually within a minute or two, with Remove and Block. Remove becomes Restore; Block becomes Unblock.
+  Block stops the account commenting and removes its last 7 days of comments; Unblock restores none of
+  them. Nobody with the role can be blocked. The same actions are on the story's page.
+- **Reports.** Any reader who may comment can report one. The second report hides it until someone
+  taps Keep or Remove. Each report is said in the channel.
+- **Off switches.** "Turn off" beside a story's Comments heading, and "Turn off for all posts" on the
+  desk. The comments already there stay up.
+- **Deleting.** A reader deletes their own at any time, which clears the words here and in Discord. So
+  does deleting the account (a trigger, however the account goes). A line marked Deleted stays only
+  over a reply.
+- **The tables have no read policies.** `news_comments_for()` answers for them and never returns a
+  user id. The launch migration opens it with `news_can_read()`.
+- **Left out for now:** editing, likes, notices about replies.
+
+Setup: a private channel the bot can post in, its id in the repository variable
+`DISCORD_NEWS_COMMENTS_CHANNEL_ID`. Until that is set, comments go to the review channel.
 
 ## URL
 
@@ -409,11 +434,9 @@ Timed to the league's calendar.
    RSS, push, public Discord and Bluesky, News rows on player and team pages, changelog.
 3. **Before the combine (late Feb)**: move detectors that queue for confirmation, the live draft
    tracker (40 picks in a day), reactions, the video channel, author pages.
-4. **In season, if it is working**: on-site comments, a weekly email digest, more writers.
+4. **In season, if it is working**: a weekly email digest, more writers.
 
 ## Telling whether it is working
 
 From `events` and `/admin`: weekly readers of `/wpbl/news`, how many come back the next week, Home
-card taps against the old transactions card, push opt-ins for News, reactions per story. Set the bar
-for on-site comments before launch (say, a story a week drawing 20 or more Discord replies), so that
-call is made on numbers.
+card taps against the old transactions card, push opt-ins for News, reactions per story.

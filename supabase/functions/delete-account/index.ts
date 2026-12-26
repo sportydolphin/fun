@@ -83,6 +83,9 @@ Deno.serve(async (req) => {
     // with the account link cut, as feedback does below. Its browser key and ip hash were
     // never tied to the account.
     admin.from('wpbl_photo_tag_suggestions').update({ user_id: null }).eq('user_id', user.id),
+    // The words go: a trigger clears a comment that loses its author (20261226120000). The empty row
+    // stays where other people replied to it.
+    admin.from('news_comments').update({ user_id: null }).eq('user_id', user.id),
 
     // ANONYMIZED, NOT DELETED, and these two are the reason this list is not just the
     // cascade. `events.user_id` and `feedback.user_id` are plain uuid columns with NO foreign

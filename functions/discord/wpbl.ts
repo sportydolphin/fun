@@ -44,6 +44,7 @@ import {
 } from '../../src/wpbl/predictStore'
 import { gameBoard, matchupLabel, refreshCard, settleGame } from '../../src/wpbl/predictEngine'
 import { answerNewsReview, isNewsReview } from '../../src/wpbl/discordNewsReview'
+import { answerNewsComment, isNewsComment } from '../../src/wpbl/discordNewsComments'
 import type { WpblPlayer, WpblTeam, WpblGame, WpblBattingLine, WpblPitchingLine } from '../../src/wpbl/types'
 
 interface Env {
@@ -143,6 +144,13 @@ export async function onRequestPost(context: Ctx): Promise<Response> {
     return json(await answerNewsReview(interaction, {
       url: env.VITE_SUPABASE_URL || env.SUPABASE_URL, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
     }, waitUntil))
+  }
+
+  // A WPBL NOW comment.
+  if (interaction.type === MESSAGE_COMPONENT && isNewsComment(interaction.data?.custom_id)) {
+    return json(await answerNewsComment(interaction, {
+      url: env.VITE_SUPABASE_URL || env.SUPABASE_URL, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+    }))
   }
 
   // Someone answered a round.

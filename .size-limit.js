@@ -240,7 +240,9 @@ export default [
   // Raised to 1545 kB on Dec 25, 2026 for the draft rehearsal's fixes (v1.420.0), 645 B over on Windows with
   // main at the limit: the console's retry in /admin's lazy chunk and the draft page's order in its own.
   // First load within its limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1545 kB' },
+  // Raised to 1548 kB on Dec 26, 2026 for WPBL NOW comments, 1.4 kB over on Windows with main 0.6 kB under:
+  // the thread, its form and its actions, in the news page's lazy chunk. First load within its limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1548 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

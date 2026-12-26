@@ -22,11 +22,12 @@ Loaded when you read a migration. Schema changes go through `npm run migrate` (s
   for the `/predict` game alone: recording a pick is a write, the predictions tables are
   RLS-on with no policies, and the anon key ships in the client bundle so a pick recorded
   under it could be forged for any Discord user by anyone who opened dev tools. That is the
-  whole of the exception, but for two functions: `news_discord_decide()`, which approves a WPBL NOW
+  whole of the exception, but for three functions: `news_discord_comment()`, which removes a comment or
+  blocks its author (Dec 26, 2026); `news_discord_decide()`, which approves a WPBL NOW
   story or sends it back (Dec 23, 2026), and `news_discord_take_down()`, which returns a live one to
-  draft (Dec 25). Both match the Discord id to a site account (`news_approvers`) that holds the WPBL NOW role, and the first refuses the
+  draft (Dec 25). All match the Discord id to a site account (`news_approvers`) that holds the WPBL NOW role, and approving refuses the
   author, so the bot decides nothing. Do not add a fourth path, and do not let
-  the bot's key reach anything outside `wpbl_predict_*` and those two.
+  the bot's key reach anything outside `wpbl_predict_*` and those three.
 
 - **A new function in `public` is callable by anyone, and `security definer` makes that dangerous.**
   Supabase's default privileges grant EXECUTE to `anon` on every function created, so a definer function

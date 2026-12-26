@@ -25,6 +25,7 @@ import { TransactionPicker } from './TransactionPicker'
 import { parseYouTube, youTubeLink } from './youtube'
 import { VideoEmbed } from './VideoEmbed'
 import { clearStash, useDraftStash } from './draftStore'
+import { fetchCommentsOn, switchNewsComments } from '../api/newsComments'
 
 // /wpbl/news/desk: where WPBL NOW is written. Only for people with its role (docs/NEWS_DESK.md, "The
 // role"). A story goes live when someone other than its author approves it, on its page
@@ -129,6 +130,7 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
             <PostList posts={posts} userId={userId} onOpen={p => setDraft(draftOf(p))} />
             <SectionHeading>Byline</SectionHeading>
             <AuthorForm initial={author} onSaved={setAuthor} />
+            <CommentsSwitch />
           </>}
     </WpblPage>
   )
@@ -139,6 +141,33 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
 export function sentBackLine(p: NewsStory | null): string | null {
   if (p?.status !== 'draft' || !(p.review_note || p.review_note_by)) return null
   return `Sent back by ${p.review_note_by ?? 'an editor'}${p.review_note ? `: ${p.review_note}` : ''}`
+}
+
+/** Comments on every post at once; a single post's switch is on its own page. */
+function CommentsSwitch() {
+  const [on, setOn] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    fetchCommentsOn().then(v => { if (live) setOn(v) }).catch(() => { /* the button stays off */ })
+    return () => { live = false }
+  }, [])
+  const flip = async () => {
+    setBusy(true); setError(null)
+    const r = await switchNewsComments(!on)
+    setBusy(false)
+    if (r.ok) setOn(!on); else setError(r.error ?? 'Save failed')
+  }
+  return (
+    <>
+      <SectionHeading>Comments</SectionHeading>
+      <Button variant="outlined" color={on ? 'error' : 'primary'} disabled={busy || on == null} onClick={flip}>
+        {on === false ? 'Turn on for all posts' : 'Turn off for all posts'}
+      </Button>
+      {error && <Typography role="alert" sx={{ mt: 1, fontSize: TYPE_SCALE.body, fontWeight: 700, color: 'error.main' }}>{error}</Typography>}
+    </>
+  )
 }
 
 function AuthorForm({ initial, onSaved }: { initial: NewsAuthor | null; onSaved: (a: NewsAuthor) => void }) {
