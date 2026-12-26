@@ -106,8 +106,8 @@ describe('joins', () => {
     expect(new Set(rows.lines.map(l => l.person_id))).toEqual(new Set(people.map(p => p.id)))
   })
 
-  it('joins every spelling of a known player from abroad to their WPBL record', () => {
-    const joins = [{ names: ['annaohara', 'oharaanna'], birth_date: '1995-01-02', wpbl_player_id: 'x', name: "Anna O'Hara", country: 'AUS' }]
+  it('joins every spelling of a known player from abroad to the person the hub holds', () => {
+    const joins = [{ names: ['annaohara', 'oharaanna'], birth_date: '1995-01-02', hub_id: 'wpbl:x', name: "Anna O'Hara", country: 'AUS' }]
     const abroad = japanPeople([
       player(CUP, 1, 'Anna O Hara', '1995-01-02'),
       player(LEAGUE, 2, 'O＇Hara Anna', null),
@@ -119,6 +119,10 @@ describe('joins', () => {
     // Another birthday is another player, and their country is unknown rather than Japan.
     expect(rows.people).toEqual([expect.objectContaining({ name: 'O’Hara Anna', country: null })])
     expect(rows.bios).toHaveLength(1)
+    // A WBSC person takes the birthday; a WPBL player's bio is the league's own.
+    const wbsc = japanRows(abroad, [{ ...joins[0], hub_id: 'wbsc:x' }])
+    expect(wbsc.known).toEqual([expect.objectContaining({ id: 'wbsc:x', wpbl_player_id: null })])
+    expect(wbsc.bios).toContainEqual(expect.objectContaining({ id: 'wbsc:x', birth_date: '1995-01-02' }))
     expect(() => japanRows(japanPeople([player(CUP, 1, 'Anna O Hara', '1995-01-02'), player(CUP, 2, 'O＇Hara Anna', '1995-01-02')]), joins)).toThrow(/two players/)
   })
 

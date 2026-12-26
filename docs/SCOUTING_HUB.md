@@ -99,9 +99,9 @@ joins by the looser rule.
   people who are not one, so across Omyutech's cups a person is one kanji name with one birthday,
   and nobody is joined to a romanized hub person (World Cup, WBSC or WPBL) by the loader.
 - **Players from abroad** are in Latin letters, spelled a new way at each cup, with no country given:
-  theirs is left empty, and they are never a matcher's candidate. One known to be a WPBL player is
-  joined by the loader from `JAPAN_JOINS` (`omyutech.ts`): Claire O'Sullivan was three people here
-  and Elodie O'Sullivan one until Dec 25, 2026.
+  theirs is left empty, and they are never a matcher's candidate. One known to be in the hub
+  already is joined by the loader from `JAPAN_JOINS` (`omyutech.ts`): Claire O'Sullivan was three
+  people here, and five other players one each, until Dec 25, 2026.
 - **Every other join is a matcher's call**, on `/scouting` → Matches (below). The loader writes one
   question per hub player from Japan who could be in these cups into `scout_matches`: a WPBL
   player's candidates share their exact birthday, anyone else's share the birth year and agree on

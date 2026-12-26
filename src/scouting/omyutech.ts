@@ -197,15 +197,20 @@ export const kanjiKey = (name: string) => name.normalize('NFKC').replace(/\s+/g,
 const lettersOf = (name: string) => name.normalize('NFKC').toLowerCase().replace(/[^a-z]/g, '')
 const isLatin = (name: string) => /^[a-z]/.test(kanjiKey(name).toLowerCase())
 
-/** Omyutech players known to be a WPBL player, joined by the loader. The matcher cannot do it: its
- *  questions are for players from Japan, and one answer is one Omyutech person, where Claire
- *  O'Sullivan is three. `names` are letters only, in each order seen. A birthday that disagrees
- *  is someone else; one Omyutech leaves out (Elodie's) joins on the name, a call the owner made
- *  on Dec 25, 2026. */
-export interface JapanJoin { names: readonly string[]; birth_date: string; wpbl_player_id: string; name: string; country: string }
+/** Omyutech players from abroad known to be someone the hub holds, joined by the loader. The matcher
+ *  cannot do it: its questions are for players from Japan, and one answer is one Omyutech person,
+ *  where Claire O'Sullivan is three. `names` are letters only, in each order seen. A birthday that
+ *  disagrees is someone else; one Omyutech leaves out (Elodie's) joins on the name. The owner
+ *  approved all six on Dec 25, 2026: Claire on the birthday, the two Korean players on the birth
+ *  year, and Elodie, Abbey Kelly and Elise Berger on the name alone. */
+export interface JapanJoin { names: readonly string[]; birth_date: string; hub_id: string; name: string; country: string }
 export const JAPAN_JOINS: readonly JapanJoin[] = [
-  { names: ['claireosullivan', 'osullivanclaire'], birth_date: '1995-02-13', wpbl_player_id: 'ea0925c9-1c81-44e5-9c86-fe0f12650161', name: "Claire O'Sullivan", country: 'AUS' },
-  { names: ['elodieosullivan', 'osullivanelodie'], birth_date: '1993-07-29', wpbl_player_id: '8b89cdf1-9510-4518-8bee-83bf205711b3', name: "Elodie O'Sullivan", country: 'AUS' },
+  { names: ['claireosullivan', 'osullivanclaire'], birth_date: '1995-02-13', hub_id: 'wpbl:ea0925c9-1c81-44e5-9c86-fe0f12650161', name: "Claire O'Sullivan", country: 'AUS' },
+  { names: ['elodieosullivan', 'osullivanelodie'], birth_date: '1993-07-29', hub_id: 'wpbl:8b89cdf1-9510-4518-8bee-83bf205711b3', name: "Elodie O'Sullivan", country: 'AUS' },
+  { names: ['kellyabbey', 'abbeykelly'], birth_date: '1998-09-22', hub_id: 'wbsc:abbey-kelly', name: 'Abbey Kelly', country: 'AUS' },
+  { names: ['elisemarieberger', 'eliseberger', 'bergerelise'], birth_date: '2005-08-02', hub_id: 'wbsc:elise-berger', name: 'Elise Berger', country: 'USA' },
+  { names: ['leeyujin', 'yujinlee'], birth_date: '2006-03-18', hub_id: 'wbsc:yujin-lee', name: 'Yujin Lee', country: 'KOR' },
+  { names: ['jungdaeun', 'daeunjung'], birth_date: '2008-09-16', hub_id: 'wbsc:daeun-jung', name: 'Daeun Jung', country: 'KOR' },
 ]
 const joinOf = (p: JapanPerson, joins: readonly JapanJoin[]) =>
   joins.find(j => isLatin(p.name) && j.names.includes(lettersOf(p.name)) && (p.birth_date === null || p.birth_date === j.birth_date))
@@ -213,7 +218,7 @@ const joinOf = (p: JapanPerson, joins: readonly JapanJoin[]) =>
 interface JapanRowPerson { id: string; name: string; country: string | null; wpbl_player_id: string | null }
 export interface JapanRows {
   people: JapanRowPerson[]
-  /** WPBL players the joins hang lines on: another source's people, never renamed. */
+  /** The people the joins hang lines on: another source's people, never renamed. */
   known: JapanRowPerson[]
   lines: {
     person_id: string; source: string; event_key: string; season: number; event: string; team: string | null
@@ -261,26 +266,28 @@ export interface HubPerson {
 
 /** Every Omyutech person under their own id, matched or not: an answer is applied when the hub
  *  reads (scout_all_lines), so taking one back needs no reload. The exception is `joins`, whose
- *  lines go straight to the WPBL player. A Latin-letter name is a player from abroad whose country
+ *  lines go straight to the person the hub holds. A Latin-letter name is a player from abroad whose country
  *  Omyutech does not give, so it is left empty rather than called Japan. */
 export function japanRows(people: readonly JapanPerson[], joins: readonly JapanJoin[] = JAPAN_JOINS): JapanRows {
   const out: JapanRows = { people: [], known: [], lines: [], bios: [] }
   const joinedCups = new Set<string>()
   for (const p of people) {
     const join = joinOf(p, joins)
-    const id = join ? `wpbl:${join.wpbl_player_id}` : p.id
+    const id = join?.hub_id ?? p.id
+    const wpblId = id.startsWith('wpbl:') ? id.slice('wpbl:'.length) : null
     if (join) {
       for (const x of p.players) {
         const at = `${id} ${x.cup.cupId}`
         if (joinedCups.has(at)) throw new Error(`${join.name} has two players at cup ${x.cup.cupId}: split them by hand`)
         joinedCups.add(at)
       }
-      if (!out.known.some(k => k.id === id)) out.known.push({ id, name: join.name, country: join.country, wpbl_player_id: join.wpbl_player_id })
+      if (!out.known.some(k => k.id === id)) out.known.push({ id, name: join.name, country: join.country, wpbl_player_id: wpblId })
     } else {
       out.people.push({ id, name: p.name, country: isLatin(p.name) ? null : 'JPN', wpbl_player_id: null })
     }
     const first = <K extends keyof JapanBio>(f: K): JapanBio[K] => p.players.map(x => x.bio[f]).find(v => v !== null) ?? null
-    if (!join) out.bios.push({ id, position: first('position'), bats: first('bats'), throws: first('throws'), birth_date: p.birth_date })
+    // The WPBL's own bio wins; a WBSC person's gaps (a full birthday, hands) are worth filling.
+    if (!wpblId) out.bios.push({ id, position: first('position'), bats: first('bats'), throws: first('throws'), birth_date: p.birth_date })
     for (const x of p.players) {
       out.lines.push({
         person_id: id, source: JAPAN_SOURCE, event_key: `omyu-${x.cup.cupId}`, season: x.cup.season, event: x.cup.event,
