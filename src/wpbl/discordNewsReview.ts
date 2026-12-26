@@ -55,7 +55,8 @@ const noteForm = (action: 'note' | 'downnote', id: string, round: string) => ({
   data: {
     custom_id: `news:${action}:${id}:${round}`,
     title: action === 'note' ? 'Send back' : 'Take down',
-    components: [{ type: 1, components: [{ type: 4, custom_id: 'note', style: 2, label: 'What needs to change', required: true, max_length: 500 }] }],
+    // A take-down has to be quick, so its note is optional; a post sent back says why.
+    components: [{ type: 1, components: [{ type: 4, custom_id: 'note', style: 2, label: action === 'note' ? 'What needs to change' : 'Note (optional)', required: action === 'note', max_length: 500 }] }],
   },
 })
 
@@ -101,7 +102,7 @@ export async function answerNewsReview(
 
   if (!d.ok) {
     if (d.reason === 'own_story') return privately('This one is yours, so someone else has to approve it.')
-    if (d.reason === 'not_approver') return privately('You are not on the approver list.')
+    if (d.reason === 'not_approver') return privately('Your Discord account does not have the WPBL NOW role on the site.')
     if (d.reason === 'no_note') return privately('A note is needed.')
     // The round is over, so its buttons go.
     return redraw(outcomeText({ exists: d.reason !== 'gone', status: d.reason === 'stale' ? 'review' : d.status }))
@@ -114,7 +115,7 @@ export async function answerNewsReview(
     const who = d.author_discord ? `<@${d.author_discord}>` : d.author ?? ''
     const content = approved
       ? `${who} **${d.title}** is published. <${storyUrl(d.slug!)}>`
-      : `${who} **${d.title}** was ${down ? 'taken down' : 'sent back'} by ${d.by}: ${d.note}\n<${DESK_URL}>`
+      : `${who} **${d.title}** was ${down ? 'taken down' : 'sent back'} by ${d.by}${d.note ? `: ${d.note}` : ''}\n<${DESK_URL}>`
     waitUntil(http(`${DISCORD_API}/webhooks/${interaction.application_id}/${interaction.token}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

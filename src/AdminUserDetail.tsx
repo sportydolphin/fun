@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Dialog, DialogTitle, DialogContent, IconButton, Box, Typography, Divider,
+  Button, Dialog, DialogTitle, DialogContent, IconButton, Box, TextField, Typography, Divider,
   CircularProgress, useMediaQuery, useTheme,
 } from '@mui/material'
 import { Close } from '@mui/icons-material'
-import { fetchAdminUserDetail, userLeague } from './lib/adminUsers'
+import { ROLE_LABEL, fetchAdminUserDetail, fetchNewsDiscordId, saveNewsDiscordId, userLeague } from './lib/adminUsers'
 import type { AdminUser, AdminUserDetail } from './lib/adminUsers'
 import { prettyEvent, shortDate } from './lib/analyticsAdmin'
 import { WPBL_TEAMS } from './wpbl/constants'
@@ -195,6 +195,35 @@ async function loadDetail(user: AdminUser, days: number): Promise<AdminUserDetai
   return fetchAdminUserDetail(user.user_id, days)
 }
 
+/** Which Discord account this WPBL NOW person approves with. The role alone is enough on the site. */
+function NewsDiscord({ user }: { user: AdminUser }) {
+  const [id, setId] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let live = true
+    fetchNewsDiscordId(user.user_id).then(v => { if (live) { setId(v ?? ''); if (v == null) setMessage('Could not read it') } })
+      .catch(() => { if (live) { setId(''); setMessage('Could not read it') } })
+    return () => { live = false }
+  }, [user.user_id])
+  const clean = (id ?? '').trim()
+  const bad = clean !== '' && !/^\d{15,22}$/.test(clean)
+  const save = async () => {
+    setBusy(true)
+    const error = await saveNewsDiscordId(user.user_id, user.username.slice(0, 60), clean)
+    setBusy(false)
+    setMessage(error ?? 'Saved')
+  }
+  return (
+    <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <TextField label="Discord user ID" size="small" value={id ?? ''} disabled={id == null || busy} error={bad}
+        helperText={bad ? '15 to 22 digits' : message ?? 'For approving WPBL NOW posts in Discord'}
+        onChange={e => { setId(e.target.value); setMessage(null) }} slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 24 } }} />
+      <Button variant="outlined" disabled={id == null || busy || bad} onClick={save}>Save</Button>
+    </Box>
+  )
+}
+
 export function UserDetailDialog({ user, days, onClose }: {
   /** Null closes it. The roster row is passed whole, so the header needs no second fetch. */
   user: AdminUser | null
@@ -239,7 +268,7 @@ export function UserDetailDialog({ user, days, onClose }: {
             {user.roles.map(r => (
               <Box key={r.role} sx={{ px: 0.7, py: 0.15, borderRadius: 999, bgcolor: 'var(--wpbl-accent-solid, #2563eb)' }}>
                 <Typography sx={{ fontSize: '0.5rem', fontWeight: 900, color: '#fff', letterSpacing: typePx(0.4), textTransform: 'uppercase' }}>
-                  {r.role}
+                  {ROLE_LABEL[r.role]}
                 </Typography>
               </Box>
             ))}
@@ -261,6 +290,8 @@ export function UserDetailDialog({ user, days, onClose }: {
           <Box sx={{ textAlign: 'center', py: 8 }}><CircularProgress size={24} /></Box>
         ) : (
           <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+
+            {user.roles.some(r => r.role === 'writer') && <NewsDiscord key={user.user_id} user={user} />}
 
             {/* Tiles. The window is on the first two and nowhere else, because everything after
                 it is lifetime and mixing them silently is how a long-standing reader reads new. */}

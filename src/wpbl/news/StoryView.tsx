@@ -18,6 +18,7 @@ import { NewsBody } from './markdown'
 import { Editor, sentBackLine } from './NewsDesk'
 import { NEWS_PAGE } from './paths'
 import { Reactions } from './Reactions'
+import { ReviewActions } from './ReviewActions'
 import { sourceLabel, storySources } from './sources'
 import { StoryPlayers } from './StoryPlayers'
 import { StoryRow } from './StoryRow'
@@ -79,6 +80,9 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
   // page is keyed on the slug, so a new one starts it fresh, out of the editor.
   const stopEditing = () => {
     setEditing(false)
+    reread()
+  }
+  function reread() {
     if (!loaded) return
     fetchNewsStoryById(loaded.id).then(s => {
       if (s && s.slug === slug) { setStory(s); replaceSearch(`?story=${encodeURIComponent(slug)}`) }
@@ -115,7 +119,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
     return (
       <WpblPage measure={NEWS_MEASURE} title={loaded.kind === 'video' ? 'Edit video' : 'Edit story'}>
         <PreviewBanner />
-        <Editor initial={draftOf(loaded)} slug={null} status={loaded.status} owner={owner}
+        <Editor initial={draftOf(loaded)} slug={null} status={loaded.status} seen={loaded.updated_at} owner={owner}
           isMine={loaded.author_id === user?.id} sentBack={sentBackLine(loaded)} players={players} teams={teams} topics={topics} moves={moves}
           backLabel="‹ Story" onClose={stopEditing} onSaved={() => { /* read again on close */ }} />
       </WpblPage>
@@ -152,6 +156,7 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
         <TestersOnlyChip />
         {editable && <Box component="button" type="button" onClick={() => setEditing(true)} sx={pillSx()}>Edit</Box>}
       </Box>
+      {loaded && editable && <ReviewActions key={`${loaded.id}:${loaded.updated_at}`} story={loaded} isMine={loaded.author_id === user?.id} onDone={reread} />}
     </>
   )
 

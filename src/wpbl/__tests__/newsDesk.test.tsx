@@ -220,15 +220,16 @@ describe('draft pool days in the feed', () => {
 })
 
 describe('who may change a post', () => {
-  it('matches the database: the owner any, a writer their own while unpublished', async () => {
-    const { canAttachPost, canChangePost } = await import('../news/attach')
-    expect(canAttachPost({ author_id: 'u' }, 'u', false)).toBe(true)
-    expect(canAttachPost({ author_id: 'u' }, 'v', false)).toBe(false)
-    expect(canChangePost({ author_id: 'u', status: 'published' }, 'x', true)).toBe(true)
-    expect(canChangePost({ author_id: 'u', status: 'review' }, 'u', false)).toBe(true)
-    expect(canChangePost({ author_id: 'u', status: 'published' }, 'u', false)).toBe(false)
+  it('matches the database: any post but someone else\'s draft, and deleting only your own', async () => {
+    const { canChangePost, canDeletePost } = await import('../news/attach')
+    expect(canChangePost({ author_id: 'u', status: 'draft' }, 'x', true)).toBe(true)
+    expect(canChangePost({ author_id: 'u', status: 'draft' }, 'u', false)).toBe(true)
+    expect(canChangePost({ author_id: 'u', status: 'published' }, 'v', false)).toBe(true)
+    expect(canChangePost({ author_id: 'u', status: 'review' }, 'v', false)).toBe(true)
     expect(canChangePost({ author_id: 'u', status: 'draft' }, 'v', false)).toBe(false)
-    expect(canChangePost({ author_id: 'u', status: 'draft' }, null, false)).toBe(false)
+    expect(canChangePost({ author_id: 'u', status: 'published' }, null, false)).toBe(false)
+    expect(canDeletePost({ author_id: 'u' }, 'v', false)).toBe(false)
+    expect(canDeletePost({ author_id: 'u' }, 'u', false)).toBe(true)
   })
 })
 

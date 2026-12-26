@@ -18,7 +18,7 @@ import {
 } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { useNewsAccess } from './access'
-import { STATUS_LABEL, attachedTo, canAttachPost, canChangePost, transactionNames, transactionTag, transactionTags } from './attach'
+import { STATUS_LABEL, attachedTo, canChangePost, canDeletePost, transactionNames, transactionTag, transactionTags } from './attach'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, type FeedFilter, type FeedItem } from './feed'
 import { EMPTY_DRAFT } from './NewsDesk'
 import { NEWS_DESK_PAGE } from './paths'
@@ -76,7 +76,7 @@ export default function NewsPage() {
     : <FeedView filter={filterFromSearch(search)} canWrite={access.write} owner={access.owner} />
 }
 
-/** A writer's way in: their drafts, and a new story. */
+/** The way in for people with the role: the desk, and a new story. */
 function WriterActions() {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
@@ -84,7 +84,7 @@ function WriterActions() {
         ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)',
         ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
       }}>
-        Drafts
+        Desk
       </Box>
       <Box {...linkTo(`${NEWS_DESK_PAGE}?new`)} sx={pillSx(true)}>New</Box>
     </Box>
@@ -202,7 +202,6 @@ function FeedRow({ item, players, teams, canWrite, owner, userId, onChanged }: {
   const [editing, setEditing] = useState(false)
   if (item.type === 'pool') return <PoolRow day={item.at} added={item.players} source={item.source} players={players} />
   if (item.type === 'story') {
-    // The feed holds published stories, which only the owner may change.
     const editable = canWrite && canChangePost(item.story, userId, owner)
     return <StoryRow story={item.story} teams={teams} moves={item.moves} players={players}
       action={editable ? <EditControl href={`${storyPath(item.story.slug)}&edit`} inColumn /> : undefined} />
@@ -339,8 +338,8 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
 
   const video = parseYouTube(link)
   const attached = (posts ?? []).filter(p => attachedTo(p, t))
-  const mayChange = (p: NewsStory) => canChangePost(p, userId, owner)
-  const mayAttach = (p: NewsStory) => canAttachPost(p, userId, owner)
+  const mayDelete = (p: NewsStory) => canDeletePost(p, userId, owner)
+  const mayAttach = (p: NewsStory) => canChangePost(p, userId, owner)
   // A video belongs to one transaction, so it is offered only when that one is gone: deleted and
   // entered again in /admin, it has a new id and the video hangs on nothing.
   const moves = useWpblRosterMoves()
@@ -405,7 +404,7 @@ function AttachPanel({ t, players, owner, userId, onChanged }: {
                     </Typography>
                   </Box>
                   {p.kind === 'video'
-                    ? mayChange(p) && <Button size="small" color="error" disabled={busy} onClick={() => removeVideo(p)}>Delete</Button>
+                    ? mayDelete(p) && <Button size="small" color="error" disabled={busy} onClick={() => removeVideo(p)}>Delete</Button>
                     : mayAttach(p) && <Button size="small" disabled={busy} onClick={() => retag(p, false)}>Remove</Button>}
                 </Box>
               ))}
