@@ -32,7 +32,7 @@ import { useForegroundInterval } from '../lib/foregroundInterval'
 import { track, EVENTS } from '../lib/analytics'
 import WpblPage from './WpblPage'
 import {
-  fetchWpblTeams, fetchWpblAllPlayers, fetchWpblRosterMoves, refreshWpblRosterMoves, fetchWpblPlayerSeasons,
+  fetchWpblTeams, fetchWpblAllPlayers, readWpblRosterMoves, fetchWpblPlayerSeasons,
   getCachedWpblRosterMoves, fetchDraftLive,
 } from './api'
 import { fetchNewsFeed, type NewsStory } from './api/news'
@@ -75,7 +75,7 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([fetchWpblTeams(), fetchWpblAllPlayers(), fetchWpblRosterMoves(), fetchWpblPlayerSeasons(SEASON_2026),
+    Promise.all([fetchWpblTeams(), fetchWpblAllPlayers(), readWpblRosterMoves(), fetchWpblPlayerSeasons(SEASON_2026),
       fetchDraftPoolTracked(SEASON_2026, POOL_IDS), fetchDraftLive()])
       .then(([t, p, m, s, tr, on]) => {
         if (cancelled) return
@@ -100,10 +100,13 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
   // The picks come with the switch, not after it, so a page left open shows them on the same tick.
   // The tick that finds it off still reads them: the last pick may have landed since.
   const poll = async () => {
-    const [on, m] = await Promise.all([fetchDraftLive(), live ? refreshWpblRosterMoves() : null])
+    const [on, m] = await Promise.all([fetchDraftLive(), live || moves == null ? readWpblRosterMoves(true) : null])
     if (m) setMoves(m)
     if (on == null || on === live) return
-    if (on) setMoves(await refreshWpblRosterMoves())
+    if (on) {
+      const picks = await readWpblRosterMoves(true)
+      if (picks) setMoves(picks)
+    }
     setLive(on)
   }
   useForegroundInterval(() => { void poll() }, year != null || loading ? null : live ? LIVE_POLL_MS : IDLE_POLL_MS)
@@ -132,6 +135,9 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
 
   const open = (href: string) => (plain: boolean) => { if (plain) onNavigate(href) }
   const made = board.cells.filter(c => c.taken).length
+  /** The picks could not be read, which is not the same as none being made. */
+  const unread = !loading && moves == null
+  const picksLead = draftStarted(now) || live || made > 0
   const phone = usePhoneLayout()
   // A phone shows one round until asked: all 40 picks are a full screen and more, and before the
   // draft they are 40 empty slots standing between the reader and the pool, which is the news.
@@ -141,7 +147,7 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
     for (const p of added) if (p.position) out.set(p.id, p.position)
     return out
   }, [added])
-  const cellProps = { loading, teamById, playerById, posOf, players, open }
+  const cellProps = { loading: loading || unread, teamById, playerById, posOf, players, open }
 
   // EVERY DRAFT FROM ONE PAGE: the year chips are links, so each draft keeps its own address and a
   // shared link opens the year it was sent from.
@@ -170,10 +176,10 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
 
   const picksCard = (
     <SectionCard id={sectionAnchorId('picks')} title="Picks" action={<Typography sx={META}>{
-      board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`
+      unread ? `${'—'} of ${TOTAL_PICKS}` : board.next ? `${made} of ${TOTAL_PICKS} · Next #${board.next.overall} ${board.next.holder}` : `${made} of ${TOTAL_PICKS}`
     }</Typography>}>
       {phone
-        ? <PicksList board={board} {...cellProps} showAll={showAll} onToggle={() => setShowAll(v => !v)} />
+        ? <PicksList board={board} live={live} {...cellProps} showAll={showAll} onToggle={() => setShowAll(v => !v)} />
         : <PicksGrid board={board} {...cellProps} />}
     </SectionCard>
   )
@@ -181,9 +187,9 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
   return (
     <WpblPage title={`${ROSTER_SEASON} WPBL Draft`} aside={yearSwitch}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <OrderCard board={board} made={made} live={live} now={now} teamById={teamById} />
+        <OrderCard board={board} made={unread ? null : made} live={live} now={now} teamById={teamById} />
 
-        {draftStarted(now) && picksCard}
+        {picksLead && picksCard}
 
         <SectionCard title="Rosters" titleAdornment={<InfoDot label="About the roster counts" text={[...NEEDS_NOTE, POOL_NOTE]} />}
           action={<Typography sx={META}>{ROSTER_SIZE} roster spots a team</Typography>}>
@@ -199,7 +205,7 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
         <DraftPool id={sectionAnchorId('pool')} returning={pool} added={fresh} position={position} onPosition={setPosition} team={poolTeam} onTeam={setPoolTeam} playerById={playerById} loading={loading} players={players}
           pickOf={board.pickOf} storiesOf={storiesOf} open={open} />
 
-        {!draftStarted(now) && picksCard}
+        {!picksLead && picksCard}
       </Box>
     </WpblPage>
   )
@@ -212,7 +218,7 @@ const scrollToPart = (part: string) =>
  * Who picks when, first on the page: the board itself is under the whole pool, and before the draft
  * its 40 cells are empty. Every word here is known before any read, so it never loads.
  */
-function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; made: number; live: boolean; now: number; teamById: Map<string, WpblTeam> }) {
+function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; made: number | null; live: boolean; now: number; teamById: Map<string, WpblTeam> }) {
   return (
     <SectionCard title="Draft order" titleAdornment={<InfoDot label="About the draft order" text="The order is the same every round. Traded picks are marked under Picks." />}
       action={<Box component="button" type="button" onClick={() => scrollToPart('picks')} sx={JUMP}>All {TOTAL_PICKS} picks ›</Box>}>
@@ -231,13 +237,13 @@ function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; ma
       <Box component="ul" sx={{ ...LIST, ...META, display: 'flex', flexWrap: 'wrap', columnGap: 2.5, rowGap: 0.5, mt: 1.5 }}>
         {live && <Box component="li" sx={{ color: 'text.primary', fontWeight: 800 }}>Live</Box>}
         <li>{DRAFT_ROUNDS} rounds</li>
-        {live || made > 0
-          ? <li>{made} of {TOTAL_PICKS} picks made{board.next && ` · Next #${board.next.overall} ${board.next.holder}`}</li>
+        {live || (made ?? 0) > 0
+          ? <li>{made ?? '—'} of {TOTAL_PICKS} picks made{made != null && board.next && ` · Next #${board.next.overall} ${board.next.holder}`}</li>
           : milestonesAhead(now).map(m => (
             <li key={m.label}><Box component="a" href={m.href} target="_blank" rel="noopener noreferrer" sx={DATE_LINK}>{m.label}</Box></li>
           ))}
       </Box>
-      {!live && made === 0 && !draftStarted(now) && <DraftStartAlert />}
+      {!live && !made && !draftStarted(now) && <DraftStartAlert />}
     </SectionCard>
   )
 }
@@ -339,9 +345,13 @@ function GridCell({ cell, next, ...props }: CellProps & { cell: BoardCell; next:
  * columns leave a name about 70px. One round by default (the one with the next pick), the rest
  * behind a button.
  */
-function PicksList({ board, showAll, onToggle, ...props }: CellProps & { board: DraftBoard; showAll: boolean; onToggle: () => void }) {
-  const current = board.next?.round ?? 1
-  const rounds = showAll ? Array.from({ length: DRAFT_ROUNDS }, (_, r) => r + 1) : [current]
+function PicksList({ board, live, showAll, onToggle, ...props }: CellProps & { board: DraftBoard; live: boolean; showAll: boolean; onToggle: () => void }) {
+  const current = board.next?.round ?? (live ? DRAFT_ROUNDS : 1)
+  // The round just finished stays until the next has a pick, or a round's last pick leaves the list
+  // the moment it is made.
+  const opening = current > 1 && !board.cells.some(c => c.round === current && c.taken)
+  const few = opening ? [current - 1, current] : [current]
+  const rounds = showAll ? Array.from({ length: DRAFT_ROUNDS }, (_, r) => r + 1) : few
   return (
     <Box>
       {rounds.map(round => (
@@ -355,7 +365,7 @@ function PicksList({ board, showAll, onToggle, ...props }: CellProps & { board: 
         </Box>
       ))}
       <ShowMoreButton expanded={showAll} onClick={onToggle} accent="var(--wpbl-accent-fg)">
-        {showAll ? `Round ${current} only` : `All ${DRAFT_ROUNDS} rounds`}
+        {showAll ? `${few.length > 1 ? 'Rounds' : 'Round'} ${few.join(' and ')} only` : `All ${DRAFT_ROUNDS} rounds`}
       </ShowMoreButton>
     </Box>
   )

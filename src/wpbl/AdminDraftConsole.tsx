@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Autocomplete, Box, Button, FormControlLabel, MenuItem, Switch, TextField, Typography } from '@mui/material'
 import { CARD_BORDER, TYPE_SCALE } from './ui'
-import { fetchWpblAllPlayers, fetchDraftLive, saveDraftLive, saveWpblRosterMove, deleteWpblRosterMove } from './api'
+import { fetchWpblAllPlayers, fetchDraftLive, readWpblRosterMoves, saveDraftLive, saveWpblRosterMove, deleteWpblRosterMove, ROSTER_MOVES_CHANGED_EVENT } from './api'
 import { confirmMoveDelete } from './news/confirmMoveDelete'
 import AdminDraftAlert from './AdminDraftAlert'
-import { useWpblRosterMoves } from './useRosterMoves'
+import { useRecordedMoves } from './useRosterMoves'
+import { useForegroundInterval } from '../lib/foregroundInterval'
 import { draftBoard, type BoardCell } from './draftBoard'
 import { joinMoves, moveSubject } from './rosterMoveNames'
 import { moveChoices, resolveTyped, type Choice } from './rosterMoveChoices'
@@ -18,13 +19,16 @@ import type { WpblPlayer, WpblRosterMove } from './types'
 // pick is a few letters, Enter for the player and Enter to record. A NAME NOBODY HAS NEEDS THE
 // BUTTON: Enter would turn a typo into a new person on the public board.
 
+/** How soon a failed read is asked again: on draft night nobody should have to reload. */
+const RETRY_MS = 5_000
+
 const POOL_IDS = new Set(DRAFT_POOL_RETURNING.map(r => r.id))
 const todayEt = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
 const slotLabel = (c: BoardCell) =>
   `#${c.overall} ${CLUB_CITIES[c.holder] ?? c.holder}, round ${c.round}, pick ${c.pick}${c.holder === c.original ? '' : ` (from ${c.original})`}`
 
 export default function AdminDraftConsole() {
-  const recorded = useWpblRosterMoves()
+  const recorded = useRecordedMoves(RETRY_MS)
   const [players, setPlayers] = useState<WpblPlayer[]>([])
   const [live, setLive] = useState<boolean | null>(null)
   const [slot, setSlot] = useState<number | null>(null)
@@ -35,12 +39,13 @@ export default function AdminDraftConsole() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-    fetchWpblAllPlayers().then(p => { if (!cancelled) setPlayers(p) })
-    fetchDraftLive().then(v => { if (!cancelled) setLive(v) })
-    return () => { cancelled = true }
-  }, [])
+  const load = () => {
+    if (!players.length) void fetchWpblAllPlayers().then(p => { if (p.length) setPlayers(p) })
+    if (live == null) void fetchDraftLive().then(v => setLive(was => was ?? v))
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once on opening; the interval asks again
+  useEffect(load, [])
+  useForegroundInterval(load, !players.length || live == null ? RETRY_MS : null)
 
   const moves = useMemo(() => joinMoves(recorded ?? [], players), [recorded, players])
   const board = useMemo(() => draftBoard(moves, players), [moves, players])
@@ -74,8 +79,15 @@ export default function AdminDraftConsole() {
       ...moveSubject(chosen?.playerId ?? null, chosen?.name ?? typed, players),
       draft_round: cell.round, draft_pick: cell.pick, announced_on: day, source_url: source,
     })
+    if (ok) { setTyped(''); setOption(null); setSlot(null) } else {
+      // Another console may have filled the slot, or the save landed and its answer was lost: what is
+      // recorded now says which, and moves this one on to the pick still open.
+      const now = await readWpblRosterMoves(true)
+      const filled = now?.some(m => m.season === ROSTER_SEASON && m.kind === 'drafted' && m.draft_round === cell.round && m.draft_pick === cell.pick)
+      if (filled) window.dispatchEvent(new Event(ROSTER_MOVES_CHANGED_EVENT))
+      setError(filled ? `#${cell.overall} is already recorded` : 'Not saved. The console has the reason.')
+    }
     setBusy(false)
-    if (ok) { setTyped(''); setOption(null); setSlot(null) } else setError('Not saved. The console has the reason.')
   }
   const submit = (e: FormEvent) => { e.preventDefault(); if (chosen) void save() }
   const remove = async (id: number) => {
@@ -97,7 +109,7 @@ export default function AdminDraftConsole() {
     <Box sx={{ border: '1px solid', borderColor: CARD_BORDER, borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
         <Typography component="h2" sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>
-          {ROSTER_SEASON} draft: {board.cells.length - open.length} of {board.cells.length} picks
+          {ROSTER_SEASON} draft: {recorded == null ? '—' : board.cells.length - open.length} of {board.cells.length} picks
         </Typography>
         <FormControlLabel label="Live" sx={{ mr: 0 }}
           control={<Switch checked={live ?? false} disabled={live == null || busy} onChange={(_, on) => void toggle(on)} />} />

@@ -48,6 +48,7 @@
     "archive": "node scripts/run-ts.mjs --env scripts/export-wpbl-archive.ts",
     "freeze-mlb-lines": "node --env-file=.env scripts/freeze-mlb-lines.mjs",
     "rehearse": "node scripts/run-ts.mjs --env scripts/rehearse-wpbl-feed.ts",
+    "rehearse-draft": "node --env-file=.env scripts/rehearse-draft.mjs",
     "wbsc": "node scripts/run-ts.mjs --env scripts/import-wbsc.ts",
     "scouting-load": "node scripts/run-ts.mjs --env scripts/load-scouting.ts",
     "player-seasons": "node scripts/run-ts.mjs --env scripts/compute-wpbl-player-seasons.ts",
@@ -112,6 +113,7 @@
     "ws": "^8.22.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@emnapi/core": "^1.11.3",
     "@emnapi/runtime": "^1.11.3",
     "@eslint/js": "^10.0.1",

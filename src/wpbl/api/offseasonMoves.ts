@@ -34,21 +34,24 @@ export const ROSTER_MOVES_CHANGED_EVENT = 'wpbl:roster-moves-changed'
 const COLUMNS = 'id,season,kind,player_id,player_name,team_id,from_team_id,trade_id,pick_team_id,draft_round,draft_pick,announced_on,source_url'
 
 export function fetchWpblRosterMoves(): Promise<WpblRosterMove[]> {
-  if (isFreshSlow(movesCache)) return Promise.resolve(movesCache!.data)
-  return refreshWpblRosterMoves()
+  return readWpblRosterMoves().then(m => m ?? [])
 }
 
-/** The same read, whatever this browser already holds: the draft page's poll on draft night. */
-export function refreshWpblRosterMoves(): Promise<WpblRosterMove[]> {
+/**
+ * The same read, null when it failed with nothing held. A blip then never reads as a draft with no
+ * picks: the console offered pick 1 again until it was reloaded (the Dec 25, 2026 rehearsal).
+ * `again` asks whatever this browser already holds.
+ */
+export function readWpblRosterMoves(again = false): Promise<WpblRosterMove[] | null> {
+  if (!again && isFreshSlow(movesCache)) return Promise.resolve(movesCache!.data)
   return once('rosterMoves', async () => {
     const data = await safe<WpblRosterMove[] | null>('fetchWpblRosterMoves', () =>
       supabase.from('wpbl_roster_moves').select(COLUMNS)
         .order('announced_on', { ascending: false })
         .order('id', { ascending: false }),
       null)
-    // A FAILED READ KEEPS WHAT IS HELD and is not cached, so the next one asks again. Answering []
-    // would empty the draft board mid-draft and offer the first pick in /admin a second time.
-    if (!data) return movesCache?.data ?? []
+    // A FAILED READ KEEPS WHAT IS HELD and is not cached, so the next one asks again.
+    if (!data) return movesCache?.data ?? null
     movesCache = { data, at: Date.now() }
     storeMoves(data)
     return data

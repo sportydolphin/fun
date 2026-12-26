@@ -237,7 +237,10 @@ export default [
   // screen and the odds behind the slider, all in the /admin chunk. First load within its limit.
   // Raised to 1543 kB the same day for the replay's public page, 597 B over on Windows: the page, one game's
   // odds, and the replay's screen in a chunk of its own now that two pages load it. First load within its limit.
-  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1543 kB' },
+  // Raised to 1545 kB on Dec 25, 2026 for the draft rehearsal's fixes (v1.420.0), 645 B over on Windows with
+  // main at the limit: the console's retry in /admin's lazy chunk and the draft page's order in its own.
+  // First load within its limit.
+  { name: 'All JavaScript', path: ['dist/assets/*.js', '!dist/assets/vegaRuntime-*.js'], limit: '1545 kB' },
   // Vega and Vega-Lite, loaded by /admin's Visuals tab (src/wpbl/visuals/vegaRuntime.ts) and by
   // nothing else. Its own line so a reader-facing import of it shows up as the first load failing,
   // and an upgrade that doubles it shows up here. About 5% over the 227 kB measured on Dec 6, 2026.

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { fetchWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT } from './api'
+import { fetchWpblRosterMoves, readWpblRosterMoves, getCachedWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT } from './api'
 import { rosterStatus, ROSTER_SEASON, UNPLACED_LABELS, club2026, CLUB_CITIES, type RosterStatus } from './offseason2027'
 import type { WpblRosterMove } from './types'
+import { useForegroundInterval } from '../lib/foregroundInterval'
 
 /** Every recorded roster move, null until the first read lands; redraws after an owner write. */
 export function useWpblRosterMoves(enabled = true): WpblRosterMove[] | null {
@@ -14,6 +15,19 @@ export function useWpblRosterMoves(enabled = true): WpblRosterMove[] | null {
     window.addEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
     return () => { cancelled = true; window.removeEventListener(ROSTER_MOVES_CHANGED_EVENT, read) }
   }, [enabled])
+  return moves
+}
+
+/** The same for the draft console: null until a read SUCCEEDS, asking again until one does. */
+export function useRecordedMoves(retryMs: number): WpblRosterMove[] | null {
+  const [moves, setMoves] = useState<WpblRosterMove[] | null>(() => getCachedWpblRosterMoves())
+  const read = () => { void readWpblRosterMoves().then(m => { if (m) setMoves(m) }) }
+  useEffect(() => {
+    read()
+    window.addEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
+    return () => window.removeEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
+  }, [])
+  useForegroundInterval(read, moves == null ? retryMs : null)
   return moves
 }
 
