@@ -7,8 +7,12 @@ import { supabase } from './supabase'
  *  DEFINED HERE, not in adminUsers.ts, which re-exports it. This module runs for every visitor;
  *  that one imports the admin dashboard's whole event catalog (analyticsAdmin.ts), so reaching
  *  into it for one short list put the catalog in every first page load. */
-export const SITE_ROLES = ['collaborator', 'moderator', 'tester', 'writer'] as const
+export const SITE_ROLES = ['collaborator', 'tester', 'writer'] as const
 export type SiteRole = typeof SITE_ROLES[number]
+
+/** What the panel calls each. `writer` is the WPBL NOW role: writing, approving, editing and taking
+ *  down (docs/NEWS_DESK.md, "The role"). The stored value predates the rest of that. */
+export const ROLE_LABEL: Record<SiteRole, string> = { collaborator: 'Collaborator', tester: 'Tester', writer: 'WPBL NOW' }
 
 // The reader's own capability grants, for deciding what to draw.
 //

@@ -105,8 +105,8 @@ export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> 
   return rows[0] ? toStory(rows[0]) : null
 }
 
-/** The desk's list: a writer's own posts in every status (RLS) and what others have in review for an
- *  approver, or every post for the owner. */
+/** The desk's list (RLS): the reader's own posts in every status and everyone's in review or live. The
+ *  owner reads drafts too. */
 export async function fetchNewsDeskPosts(): Promise<NewsStory[]> {
   if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
   const rows = await fetchAllPaged<PostRow>('fetchNewsDeskPosts', (from, to) =>
@@ -148,10 +148,12 @@ export interface NewsDraft {
   tags: NewsTagRef[]
 }
 
-export async function saveNewsPost(d: NewsDraft): Promise<NewsWriteResult> {
+/** `seen` is the post's updated_at as this editor last read it. The database refuses a save made from
+ *  an older version, so two people on one post cannot overwrite each other. */
+export async function saveNewsPost(d: NewsDraft, seen: string | null = null): Promise<NewsWriteResult> {
   const { data, error } = await supabase.rpc('news_save_post', {
     p_id: d.id, p_kind: d.kind, p_title: d.title.trim(), p_dek: d.dek.trim(), p_body: d.body,
-    p_cover_url: d.cover_url.trim(), p_tags: d.tags,
+    p_cover_url: d.cover_url.trim(), p_tags: d.tags, p_seen: seen,
     // Blank rows are the editor's empty inputs, not sources.
     p_sources: d.sources.map(x => ({ url: x.url.trim(), label: x.label?.trim() || null })).filter(x => x.url !== ''),
   })
@@ -174,8 +176,15 @@ export async function fetchPostsOnTransaction(t: { move: number; trade: string |
   return [...new Map(rows.map(r => [r.post_id, r.news_posts?.title ?? 'Untitled'])).values()]
 }
 
-export async function setNewsStatus(id: string, status: NewsStatus): Promise<NewsWriteResult> {
-  const { error } = await supabase.rpc('news_set_status', { p_id: id, p_status: status })
+/** The post's version now, for the next save after one of ours. Null when it could not be read, which
+ *  the database takes as "do not check". */
+export async function fetchNewsVersion(id: string): Promise<string | null> {
+  const { data } = await supabase.from('news_posts').select('updated_at').eq('id', id).limit(1)
+  return (data?.[0] as { updated_at: string } | undefined)?.updated_at ?? null
+}
+
+export async function setNewsStatus(id: string, status: NewsStatus, note: string | null = null, seen: string | null = null): Promise<NewsWriteResult> {
+  const { error } = await supabase.rpc('news_set_status', { p_id: id, p_status: status, p_note: note, p_seen: seen })
   return error ? failed(error) : { ok: true }
 }
 

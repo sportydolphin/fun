@@ -133,9 +133,9 @@ describe('the job', () => {
     await expect(syncNewsReview({ db: fakeDb([[{ user_id: 'a', discord_user_id: '1' }]]), bot: null } as Any)).rejects.toThrow(/CHANNEL_ID/)
   })
 
-  it('pings every approver but the author and records the card', async () => {
+  it('pings everyone with the role but the author and records the card', async () => {
     const db = fakeDb([
-      [{ user_id: 'a', discord_user_id: '1' }, { user_id: 'b', discord_user_id: '2' }], [],
+      [{ user_id: 'a', discord_user_id: '1', active: true }, { user_id: 'b', discord_user_id: '2', active: true }, { user_id: 'c', discord_user_id: '3', active: false }], [],
       [{ ...post, author_id: 'a' }], [],
     ])
     const bot = vi.fn(async () => ({ id: 'm1' }))

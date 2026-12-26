@@ -16,11 +16,13 @@ const MOVES = `(select coalesce(json_agg(json_build_object('id', m.id, 'kind', m
 
 const LINE = {
   edited: 'Edited after publishing', override: 'Published without approval', approved: 'Approved on the site',
-  attached: 'Transaction changed', unpublished: 'Unpublished',
+  attached: 'Transaction changed', unpublished: 'Unpublished', sent_back: 'Sent back', taken_down: 'Taken down',
 }
 
 export async function syncNewsReview({ db, bot, channelId, dryRun = false }) {
-  const { rows: approvers } = await db.query('select user_id, discord_user_id from public.news_approvers')
+  const { rows: approvers } = await db.query(
+    `select a.user_id, a.discord_user_id, exists (select 1 from public.user_roles r where r.user_id = a.user_id and r.role = 'writer') as active
+       from public.news_approvers a`)
   if (approvers.length === 0) return 'cards: no approvers set'
   if (!dryRun && (!bot || !channelId)) {
     throw new Error('news_approvers has rows but DISCORD_BOT_TOKEN or DISCORD_NEWS_REVIEW_CHANNEL_ID is not set, so no story can be approved')
@@ -60,7 +62,7 @@ export async function syncNewsReview({ db, bot, channelId, dryRun = false }) {
   for (const p of waiting) {
     console.log(`📰 Card: ${p.title} (round ${p.round})`)
     if (dryRun) continue
-    const card = buildReviewCard(p, approvers.filter(a => a.user_id !== p.author_id).map(a => a.discord_user_id))
+    const card = buildReviewCard(p, approvers.filter(a => a.active && a.user_id !== p.author_id).map(a => a.discord_user_id))
     const sent = await bot(`/channels/${channelId}/messages`, { method: 'POST', body: JSON.stringify(card) })
     await db.query('insert into public.news_review_cards (message_id, channel_id, post_id, round) values ($1, $2, $3, $4)',
       [sent.id, channelId, p.id, p.round])
@@ -70,14 +72,16 @@ export async function syncNewsReview({ db, bot, channelId, dryRun = false }) {
   const { rows: owed } = await db.query(
     `select array_agg(l.id::text) as ids, l.decision, l.post_id, l.round, coalesce(p.title, max(l.title)) as title, p.slug, p.status,
             case when l.decision = 'attached' and p.id is not null then ${MOVES} end as moves,
-            coalesce(a.name, n.display_name, 'the owner') as by,
+            coalesce(a.name, n.display_name, 'the owner') as by, max(l.note) as note,
+            case when l.decision in ('sent_back', 'taken_down') and p.author_id is distinct from l.decided_by then w.discord_user_id end as tell,
             exists (select 1 from public.news_review_cards c where c.post_id = l.post_id and c.round = l.round) as carded
        from public.news_review_log l
        left join public.news_posts p on p.id = l.post_id
        left join public.news_approvers a on a.user_id = l.decided_by
        left join public.news_authors n on n.user_id = l.decided_by
+       left join public.news_approvers w on w.user_id = p.author_id
       where l.posted_at is null
-      group by l.post_id, l.round, l.decision, p.id, p.title, p.slug, p.status, a.name, n.display_name
+      group by l.post_id, l.round, l.decision, l.decided_by, p.id, p.title, p.slug, p.status, p.author_id, a.name, n.display_name, w.discord_user_id
       order by min(l.id)`)
   let said = 0
   for (const o of owed) {
@@ -91,8 +95,12 @@ export async function syncNewsReview({ db, bot, channelId, dryRun = false }) {
           method: 'POST',
           // A story published around the queue has no card, so its line carries Take down. No link
           // for one since deleted.
-          body: JSON.stringify(closedCard(`${what} by ${o.by}: **${o.title}**${attached}`, o.slug,
-            o.status === 'published' ? { id: o.post_id, round: o.round } : null)),
+          body: JSON.stringify({
+            ...closedCard(`${o.tell ? `<@${o.tell}> ` : ''}${what} by ${o.by}: **${o.title}**${o.note ? `\n${o.note}` : ''}${attached}`, o.slug,
+              o.status === 'published' ? { id: o.post_id, round: o.round } : null),
+            // A post sent back or taken down on the site is told to its author, as the bot tells them.
+            allowed_mentions: { parse: [], users: o.tell ? [o.tell] : [] },
+          }),
         })
       }
     }

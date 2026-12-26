@@ -16,8 +16,8 @@ import { localTz } from './analyticsAdmin'
 // must never become a view.
 
 // The roles the panel can grant live in roles.ts, which every visitor loads; see there for why.
-import { SITE_ROLES, type SiteRole } from './roles'
-export { SITE_ROLES, type SiteRole }
+import { SITE_ROLES, ROLE_LABEL, type SiteRole } from './roles'
+export { SITE_ROLES, ROLE_LABEL, type SiteRole }
 
 export interface RoleGrant { role: SiteRole; note: string | null }
 
@@ -138,6 +138,23 @@ export async function setUserRole(
     return false
   }
   return true
+}
+
+/** The Discord account a WPBL NOW person taps approvals with; '' when none is set, null when the read failed. */
+export async function fetchNewsDiscordId(userId: string): Promise<string | null> {
+  const { data, error } = await supabase.from('news_approvers').select('discord_user_id').eq('user_id', userId).limit(1)
+  if (error) return null
+  return (data?.[0] as { discord_user_id: string } | undefined)?.discord_user_id ?? ''
+}
+
+/** Sets or clears it. Owner-only through RLS on `news_approvers`. The name is what the channel calls them. */
+export async function saveNewsDiscordId(userId: string, name: string, discordId: string): Promise<string | null> {
+  const table = supabase.from('news_approvers')
+  const { data, error } = discordId
+    ? await table.upsert({ user_id: userId, discord_user_id: discordId, name }, { onConflict: 'user_id' }).select('user_id')
+    : await table.delete().eq('user_id', userId).select('user_id')
+  if (error) return error.code === '23505' ? 'Already set on another account' : error.message
+  return discordId && !data?.length ? 'Not saved' : null
 }
 
 // ─── One person, instead of one row ───────────────────────────────────────────

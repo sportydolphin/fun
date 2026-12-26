@@ -16,7 +16,7 @@
 import { describe, it, expect } from 'vitest'
 
 const CHECKED = new Set([
-  'game_predictions', 'prediction_stats', 'push_subscriptions', 'survivor_picks', 'user_preferences',
+  'game_predictions', 'news_approvers', 'prediction_stats', 'push_subscriptions', 'survivor_picks', 'user_preferences',
   'usernames', 'wpbl_draft_night', 'wpbl_league_award_winners', 'wpbl_photo_categories', 'wpbl_photo_figures', 'wpbl_video_tags',
 ])
 

@@ -23,10 +23,10 @@ tables are empty and readable only inside the preview.
 - **`/wpbl/news`**: the feed (stories and roster moves merged by date), filters for kind, team,
   topic and player kept in the address, and a story at `?story=<slug>`: byline, body,
   the transactions it is about, and its tags as links.
-- **`/wpbl/news/desk`**: byline setup, the writer's posts (the owner's review queue first), and the
+- **`/wpbl/news/desk`**: byline setup, the posts (the review queue first), and the
   editor: headline, dek, body with `@` mentions and a preview, the tag bar (topics, teams, players,
-  the transaction a story is the writeup of), save, send for review, publish (owner), unpublish
-  (owner), delete (unpublished only).
+  the transaction a story is the writeup of), save, send for review, delete (unpublished only).
+  Approve, Send back and Take down are on a post's own page.
 - **Home**: testers see a WPBL NOW card in the transactions card's place, same rows and height.
 - **Preview marks**: a "Testers only" chip on the card and a banner on every page; noindex, out of
   the sitemap and the More menu, no changelog entry.
@@ -105,14 +105,15 @@ the RSS feed, News rows on player and team pages, and stories at their own paths
 ### Onboarding a writer
 
 1. They sign in to the site once.
-2. On `/admin` → Users, give them `writer` and `tester`.
+2. On `/admin` → Users, give them **WPBL NOW**. Open their row to set a Discord user ID, if they will
+   approve in Discord.
 3. They open `/wpbl/news/desk`, save a byline, and write.
 
 ## Still open
 
 | Decision | Recommendation |
 |---|---|
-| Comments | Reactions on the site and a Discord thread per story at launch; on-site comments later, with a named moderator. See [Comments](#comments) |
+| Comments | On-site, before launch. See [Comments](#comments) |
 | Own domain later | No: keep it at `/wpbl/news` for good. See [URL](#url) |
 | Partner terms | A one-page contributor agreement before the first public post. See [Partners](#partners) |
 
@@ -145,7 +146,7 @@ Most of the feed half is built. The desk reads it rather than rebuilding it.
 | Push | `notify_wpbl_resigns` preference | Already pushes re-signings and trades |
 | YouTube sync | `scripts/sync-wpbl-youtube.mjs` | Takes a list of channels (`CHANNELS`); the video partner's channel is one line |
 | Discord webhooks | many | Posting a story to a channel is the same pattern |
-| Roles | `user_roles` (`collaborator`, `moderator`, `tester`), `user_has_role()`, `useIsTester()` | The tester gate exists; `writer` is new |
+| Roles | `user_roles` (`collaborator`, `tester`, `writer`), `user_has_role()`, `useIsTester()` | `writer` is the WPBL NOW role |
 | Reports and blocks | `wpbl_photo_reports`, `wpbl_photo_tag_blocks` | The pattern comments will copy |
 | Reading | `/wpbl/reading`, `wpbl_articles` | Outside writers, linked out, never hosted. Stays separate: Reading is their work, NOW is ours |
 
@@ -246,6 +247,22 @@ be shared. Newest first by default. Player, team and game pages each get a News 
 then a link to the filtered feed). Later: "most reactions this week", and search answering "news
 about <player>" from the same tags.
 
+## The role
+
+One role since Dec 26, 2026 (`20261226010000_news_one_role.sql`), shown as **WPBL NOW** in `/admin` and
+stored as `writer`. It can be split later. Taking it away ends everything below, in Discord too.
+
+- **Everyone with it**: reads the preview, writes, approves or sends back anyone else's post, edits any
+  post in review or live, attaches one to a transaction, and takes any live post down.
+- **Never**: approving your own post, or seeing someone else's draft before it is sent.
+- **The owner only**: giving the role, "Publish without approval", deleting other people's posts, topics,
+  and transactions in `/admin`.
+- **Two people on one post**: a save or an approval names the version it was made from (`p_seen`,
+  `updated_at`) and is refused if the post has changed since. A take-down is never refused for that.
+- **Taking down needs no note**, so it can be done at once. Sending back does.
+- `news_approvers` is only which Discord account is whose. Without a row, a person does everything on
+  the site.
+
 ## Approval
 
 Built Dec 23, 2026 (`20261223210000_news_review_in_discord.sql`). A story or video goes live when
@@ -271,10 +288,10 @@ Added Dec 25, 2026 (`20261225210000_news_approval_followups.sql`):
 
 - **The transaction is part of what is approved.** The card says "Attached to: Denae Benites,
   Re-signed, Nov 14", and changing it in review starts a new round. Other tags do not.
-- **A writer attaches their own live story**, or takes it off, through `news_attach`: the words were
-  approved and do not change. The channel is told. A writer still cannot edit a live story's words.
+- **Attaching a live story**, or taking it off, goes through `news_attach`: the words were approved and
+  do not change. The channel is told.
 - **Take down** is on every card and line about a live story, for any approver, its author included,
-  with a note. The story returns to draft and needs a new approval. The owner's Unpublish is said in
+  with a note if there is one. The story returns to draft and needs a new approval. The owner's Unpublish is said in
   the channel too, even when the story is deleted next.
 - **"Updated Jan 5"** beside the byline is `news_posts.edited_at`: a change to the words more than ten
   minutes after publishing.
@@ -302,8 +319,10 @@ Approved Dec 25, 2026. Three pull requests, public by Jan 22.
    Discord (with a thread) and on Bluesky, both deleted by a takedown; push for stories only, as a
    setting that starts off; changelog.
 
-Decided with it: only the owner edits a live story's words; any approver may take one down; no
-on-site comments, author pages, email digest or stories on draft pool additions at launch.
+Changed Dec 26: one role ([The role](#the-role)) before pull request 2, and on-site comments before
+launch rather than after.
+
+Decided with it: any approver may take a story down; no author pages, email digest or stories on draft pool additions at launch.
 
 Needed from the owner first: a look at what is already published (launch makes it public), a real
 name on the "Test" byline, signed contributor agreements, and the public Discord channel.
@@ -353,12 +372,9 @@ launch, the changelog at launch): build it through the `feature` skill.
 
 ## Comments
 
-Recommendation, still open. Someone has to read every comment, every day, and comment sections on
-women's sports draw harassment of the players. The Discord (about 600 members) already has
-moderators and rules. Launch with reactions (one tap, signed in, a count) and a Discord thread per
-story linked under it. Add on-site comments when stories regularly draw a crowd in Discord and a
-named person has agreed to moderate: signed-in only, the `moderator` role that already exists,
-report and block on the photo-report pattern, new accounts held for review.
+Decided Dec 26, 2026, not built: on-site comments before launch. The audience starts small, so an
+automatic filter does the first pass and nothing waits for approval. Every comment is posted to a
+private Discord channel, where anyone with [the role](#the-role) can remove it or block its author.
 
 ## URL
 

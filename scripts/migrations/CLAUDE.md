@@ -24,7 +24,7 @@ Loaded when you read a migration. Schema changes go through `npm run migrate` (s
   under it could be forged for any Discord user by anyone who opened dev tools. That is the
   whole of the exception, but for two functions: `news_discord_decide()`, which approves a WPBL NOW
   story or sends it back (Dec 23, 2026), and `news_discord_take_down()`, which returns a live one to
-  draft (Dec 25). Both check the Discord id against `news_approvers`, and the first refuses the
+  draft (Dec 25). Both match the Discord id to a site account (`news_approvers`) that holds the WPBL NOW role, and the first refuses the
   author, so the bot decides nothing. Do not add a fourth path, and do not let
   the bot's key reach anything outside `wpbl_predict_*` and those two.
 

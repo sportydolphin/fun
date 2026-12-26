@@ -64,16 +64,14 @@ export function transactionMatches(t: Transaction, query: string, byId: Map<stri
   return q.split(/\s+/).every(w => hay.includes(w))
 }
 
-/** Whether the database will take a save, a status change or a delete on this post from this reader:
- *  the owner any post, a writer only their own and only while it is unpublished (news_save_post,
- *  news_delete_post). The UI draws only what will work, rather than letting a tap find out. */
-export function canChangePost(p: Pick<NewsStory, 'author_id' | 'status'>, userId: string | null | undefined, owner: boolean): boolean {
-  return owner || (!!userId && p.author_id === userId && p.status !== 'published')
-}
+/** Whether the database will take a save or an attachment on this post from this reader, who holds the
+ *  WPBL NOW role: any post but someone else's draft (news_save_post, news_attach). The UI draws only
+ *  what will work, rather than letting a tap find out. */
+export const canChangePost = (p: Pick<NewsStory, 'author_id' | 'status'>, userId: string | null | undefined, owner: boolean): boolean =>
+  owner || (!!userId && (p.author_id === userId || p.status !== 'draft'))
 
-/** Whether the database will let this reader attach this post or take it off (news_attach): their own
- *  in any status, since a live story's words stay as approved. */
-export const canAttachPost = (p: Pick<NewsStory, 'author_id'>, userId: string | null | undefined, owner: boolean): boolean =>
+/** Deleting stays with the post's author and the owner (news_delete_post). */
+export const canDeletePost = (p: Pick<NewsStory, 'author_id'>, userId: string | null | undefined, owner: boolean): boolean =>
   owner || (!!userId && p.author_id === userId)
 
 /** A saved post as the editor holds it: the tag bar keeps only what the body does not already say. */

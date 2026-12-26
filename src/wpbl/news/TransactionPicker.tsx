@@ -12,13 +12,12 @@ import { newsDay } from './ui'
 
 const SHOWN = 8
 
-export function TransactionPicker({ all, isOn, onToggle, players, teams, disabled }: {
+export function TransactionPicker({ all, isOn, onToggle, players, teams }: {
   all: readonly Transaction[]
   isOn: (t: Transaction) => boolean
   onToggle: (t: Transaction) => void
   players: WpblPlayer[] | null
   teams: readonly WpblTeam[]
-  disabled: boolean
 }) {
   const [q, setQ] = useState('')
   const [more, setMore] = useState(false)
@@ -30,33 +29,29 @@ export function TransactionPicker({ all, isOn, onToggle, players, teams, disable
     <Box sx={{ mb: 1.5 }}>
       {on.length > 0 && (
         <Box component="ul" aria-label="Attached" sx={{ listStyle: 'none', p: 0, m: 0, mb: 1 }}>
-          {on.map(t => <PickRow key={t.key} t={t} on disabled={disabled} onToggle={onToggle} byId={byId} teams={teams} />)}
+          {on.map(t => <PickRow key={t.key} t={t} on onToggle={onToggle} byId={byId} teams={teams} />)}
         </Box>
       )}
-      {!disabled && (
-        <>
-          <TextField label="Find a move" placeholder="Player, team or kind" value={q} onChange={e => setQ(e.target.value)}
-            size="small" fullWidth sx={{ maxWidth: '28rem', mb: 0.5 }} />
-          <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
-            {shown.length === 0
-              ? <Typography component="li" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', py: 1 }}>No moves</Typography>
-              : shown.map(t => <PickRow key={t.key} t={t} on={false} disabled={disabled} onToggle={onToggle} byId={byId} teams={teams} />)}
-          </Box>
-          {!more && !q.trim() && rest.length > SHOWN && (
-            <Box component="button" type="button" onClick={() => setMore(true)} sx={{
-              all: 'unset', cursor: 'pointer', mt: 0.5, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING,
-            }}>
-              All {rest.length} moves
-            </Box>
-          )}
-        </>
+      <TextField label="Find a move" placeholder="Player, team or kind" value={q} onChange={e => setQ(e.target.value)}
+        size="small" fullWidth sx={{ maxWidth: '28rem', mb: 0.5 }} />
+      <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+        {shown.length === 0
+          ? <Typography component="li" sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', py: 1 }}>No moves</Typography>
+          : shown.map(t => <PickRow key={t.key} t={t} on={false} onToggle={onToggle} byId={byId} teams={teams} />)}
+      </Box>
+      {!more && !q.trim() && rest.length > SHOWN && (
+        <Box component="button" type="button" onClick={() => setMore(true)} sx={{
+          all: 'unset', cursor: 'pointer', mt: 0.5, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING,
+        }}>
+          All {rest.length} moves
+        </Box>
       )}
     </Box>
   )
 }
 
-function PickRow({ t, on, disabled, onToggle, byId, teams }: {
-  t: Transaction; on: boolean; disabled: boolean; onToggle: (t: Transaction) => void
+function PickRow({ t, on, onToggle, byId, teams }: {
+  t: Transaction; on: boolean; onToggle: (t: Transaction) => void
   byId: Map<string, WpblPlayer>; teams: readonly WpblTeam[]
 }) {
   const first = t.legs[0]
@@ -64,10 +59,10 @@ function PickRow({ t, on, disabled, onToggle, byId, teams }: {
   const sub = t.trade ? 'Trade' : moveLabel(first.move)
   return (
     <Box component="li" sx={{ borderTop: '1px solid', borderColor: 'divider', '&:first-of-type': { borderTop: 0 } }}>
-      <Box component="button" type="button" disabled={disabled} aria-pressed={on} onClick={() => onToggle(t)} sx={{
+      <Box component="button" type="button" aria-pressed={on} onClick={() => onToggle(t)} sx={{
         all: 'unset', boxSizing: 'border-box', width: '100%', display: 'flex', alignItems: 'center', gap: 1,
-        py: 0.75, px: 0.75, borderRadius: 1.5, cursor: disabled ? 'default' : 'pointer',
-        ...(disabled ? {} : hoverOnly({ bgcolor: 'action.hover' })), ...FOCUS_RING,
+        py: 0.75, px: 0.75, borderRadius: 1.5, cursor: 'pointer',
+        ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
       }}>
         <Box aria-hidden sx={{
           width: '1.25rem', height: '1.25rem', flexShrink: 0, borderRadius: 1, border: '2px solid',
