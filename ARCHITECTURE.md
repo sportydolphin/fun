@@ -847,8 +847,8 @@ exactly one target column set), `news_topics` (the owner's fixed topic list, pub
 owner-read). **Readable only by the owner, testers and writers** (`news_can_read()`) until launch,
 when the read policies become `status = 'published'`; none of it is on the edge-cache list. Writes
 go through definer functions that check the caller (`news_save_post`, `news_set_status`,
-`news_delete_post`, `news_save_my_author`): a writer (the `writer` role) edits only their own
-unpublished posts; publishing takes an approver or the owner. `wpbl_merge_players` repoints player tags.
+`news_delete_post`, `news_save_my_author`): anyone with the `writer` role changes any post but
+someone else's draft; publishing takes someone other than the author, or the owner. `wpbl_merge_players` repoints player tags.
 Since Dec 16, 2026 (`20261216054125`): a player tag may name a draft pool addition
 (`wpbl_draft_pool_additions.id`), so joining one to the feed's row must repoint its tags too;
 `news_posts.sources` holds the links a story rests on (optional); and sending a story to review
@@ -868,6 +868,10 @@ Since Dec 25, 2026 (`20261225210000`): a changed transaction in review is a new 
 lets a writer attach their own live story; `news_discord_take_down()` (service role only) returns a
 live story to draft; `news_posts.edited_at` is when a live story's words last changed; and
 `news_review_log` has no foreign key, so a deleted story keeps its lines.
+Since Dec 26, 2026 (`20261226010000`): the `writer` role is the one WPBL NOW role (docs/NEWS_DESK.md,
+"The role"). It approves, edits and takes down as well as writes; `news_approvers` only maps a Discord
+account to a site account; and `news_save_post` / `news_set_status` take `p_seen`, the version the
+change was made from, and refuse a stale one.
 Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
 ([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
 

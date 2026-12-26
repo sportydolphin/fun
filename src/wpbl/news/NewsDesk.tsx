@@ -10,7 +10,7 @@ import { searchPlayers } from '../playerSearch'
 import { useWpblRosterMoves } from '../useRosterMoves'
 import { transactions, type Transaction } from '../offseason2027'
 import {
-  deleteNewsPost, fetchMyNewsAuthor, fetchNewsDeskPosts, fetchNewsTopics, saveMyNewsAuthor, saveNewsPost,
+  deleteNewsPost, fetchMyNewsAuthor, fetchNewsDeskPosts, fetchNewsTopics, fetchNewsVersion, saveMyNewsAuthor, saveNewsPost,
   setNewsStatus, type NewsAuthor, type NewsDraft, type NewsSource, type NewsWriteResult, type NewsStatus, type NewsStory, type NewsTopic,
 } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
@@ -20,16 +20,16 @@ import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForS
 import { NEWS_PAGE } from './paths'
 import { sourceSite } from './sources'
 import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
-import { attachedTo, canChangePost, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
+import { attachedTo, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
 import { TransactionPicker } from './TransactionPicker'
 import { parseYouTube, youTubeLink } from './youtube'
 import { VideoEmbed } from './VideoEmbed'
 import { clearStash, useDraftStash } from './draftStore'
 
-// /wpbl/news/desk: where WPBL NOW's writers write (docs/NEWS_DESK.md, "Surfaces"). Writers and
-// the owner only. A story goes live when someone other than its author approves it in Discord, or on
-// the owner's Publish (docs/NEWS_DESK.md, "Approval"). Every write is a definer function that
-// checks the caller again (api/news.ts).
+// /wpbl/news/desk: where WPBL NOW is written. Only for people with its role (docs/NEWS_DESK.md, "The
+// role"). A story goes live when someone other than its author approves it, on its page
+// (ReviewActions.tsx) or in Discord. Every write is a definer function that checks the caller again
+// (api/news.ts).
 //
 // A writer drafts, sends a story for review and may pull it back. Typing
 // `@` in the body opens a picker of players and teams, and the pick goes in as a mention token
@@ -40,8 +40,7 @@ const STATUS_LABEL: Record<NewsStatus, string> = { draft: 'Draft', review: 'In r
 
 export const EMPTY_DRAFT: NewsDraft = { id: null, kind: 'story', title: '', dek: '', body: '', cover_url: '', sources: [], tags: [] }
 
-/** The page's title: the writer's list of their own stories, and the owner's review queue. */
-const DRAFTS_TITLE = `${NEWS_NAME} drafts`
+const DRAFTS_TITLE = `${NEWS_NAME} desk`
 
 /** What the address asks the page to open with: a new story (the feed's New button), or a new
  *  story already attached to a roster move (a move's Write a story). */
@@ -116,7 +115,7 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
       {author === undefined ? null : !author
         ? <AuthorForm initial={null} onSaved={setAuthor} />
         : draft
-          ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} owner={owner} sentBack={sentBackLine(current)}
+          ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} seen={current?.updated_at ?? null} owner={owner} sentBack={sentBackLine(current)}
             isMine={!current || current.author_id === userId}
             players={players} teams={teams} topics={topics} moves={moves}
             onClose={close}
@@ -127,7 +126,7 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
               <Button variant="contained" onClick={() => setDraft(EMPTY_DRAFT)}>New</Button>
             </Box>
-            <PostList posts={posts} owner={owner} userId={userId} onOpen={p => setDraft(draftOf(p))} />
+            <PostList posts={posts} userId={userId} onOpen={p => setDraft(draftOf(p))} />
             <SectionHeading>Byline</SectionHeading>
             <AuthorForm initial={author} onSaved={setAuthor} />
           </>}
@@ -135,9 +134,12 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
   )
 }
 
-/** "Sent back by Sam: the date is wrong", while the story is a draft again. */
-export const sentBackLine = (p: NewsStory | null): string | null =>
-  p?.status === 'draft' && p.review_note ? `Sent back by ${p.review_note_by ?? 'an approver'}: ${p.review_note}` : null
+/** "Sent back by Sam: the date is wrong", while the story is a draft again. A live one
+ *  taken down comes back the same way, and may carry no note. */
+export function sentBackLine(p: NewsStory | null): string | null {
+  if (p?.status !== 'draft' || !(p.review_note || p.review_note_by)) return null
+  return `Sent back by ${p.review_note_by ?? 'an editor'}${p.review_note ? `: ${p.review_note}` : ''}`
+}
 
 function AuthorForm({ initial, onSaved }: { initial: NewsAuthor | null; onSaved: (a: NewsAuthor) => void }) {
   const [name, setName] = useState(initial?.display_name ?? '')
@@ -163,18 +165,19 @@ function AuthorForm({ initial, onSaved }: { initial: NewsAuthor | null; onSaved:
   )
 }
 
-function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null; owner: boolean; userId: string; onOpen: (p: NewsStory) => void }) {
+function PostList({ posts, userId, onOpen }: { posts: NewsStory[] | null; userId: string; onOpen: (p: NewsStory) => void }) {
   if (posts == null) return null
   if (posts.length === 0) return <Typography sx={{ fontSize: TYPE_SCALE.body, color: 'text.secondary', mb: 2 }}>No stories yet</Typography>
-  // The owner's review queue first: those are waiting on a decision.
-  const order: Record<NewsStatus, number> = owner ? { review: 0, draft: 1, published: 2 } : { draft: 0, review: 1, published: 2 }
+  // The review queue first: those are waiting on someone.
+  const order: Record<NewsStatus, number> = { review: 0, draft: 1, published: 2 }
   const sorted = [...posts].sort((a, b) => order[a.status] - order[b.status] || b.updated_at.localeCompare(a.updated_at))
   return (
     <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mb: 2 }}>
       {sorted.map(p => (
         <Box component="li" key={p.id} sx={{ borderTop: '1px solid', borderColor: 'divider', '&:first-of-type': { borderTop: 0 } }}>
-          {/* Someone else's story opens to read: the database takes no change to it from a writer. */}
-          <Box {...(canChangePost(p, userId, owner) || p.author_id === userId
+          {/* Your own unfinished post opens in the editor. Anything else opens to read, where Approve,
+              Edit and Take down are. */}
+          <Box {...(p.author_id === userId && p.status !== 'published'
             ? { component: 'button' as const, type: 'button' as const, onClick: () => onOpen(p) }
             : { component: 'a' as const, ...linkTo(storyPath(p.slug)) })} sx={{
             all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer', display: 'block', py: 1, px: 0.75, mx: -0.75,
@@ -193,8 +196,8 @@ function PostList({ posts, owner, userId, onOpen }: { posts: NewsStory[] | null;
 }
 
 /** The story editor: on the drafts page, and in place on a story when a writer taps Edit. */
-export function Editor({ initial, slug, status, owner, isMine, players, teams, topics, moves, onClose, onSaved, sentBack = null, backLabel = '‹ Drafts' }: {
-  initial: NewsDraft; slug: string | null; status: NewsStatus; owner: boolean; isMine: boolean
+export function Editor({ initial, slug, status, seen, owner, isMine, players, teams, topics, moves, onClose, onSaved, sentBack = null, backLabel = '‹ Desk' }: {
+  initial: NewsDraft; slug: string | null; status: NewsStatus; seen: string | null; owner: boolean; isMine: boolean
   players: WpblPlayer[] | null; teams: WpblTeam[]; topics: NewsTopic[]; moves: ReturnType<typeof useWpblRosterMoves>
   onClose: () => void; onSaved: (id: string, saved: NewsDraft) => void; sentBack?: string | null; backLabel?: string
 }) {
@@ -205,15 +208,15 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
   const renderMention = useMentionRenderer(players, teams)
   const byId = useMemo(() => new Map((players ?? []).map(p => [p.id, p])), [players])
   const all = useMemo(() => (moves ? transactions(moves) : []), [moves])
-  // A writer cannot edit a published story; the owner can, and each save files a revision.
-  const locked = status === 'published' && !owner
+  // The version this editor was opened from, then the one each of its own saves made.
+  const version = useRef(seen)
   const video = parseYouTube(d.cover_url)
   // One form for every post: a video is optional, and the post's kind follows from what it holds.
   // A video with no text is a `video` post (the Type menu's Videos, a move's "Add a video" makes the
   // same); anything with text is a story. A note keeps its kind.
   const kindOf = (x: NewsDraft): NewsDraft['kind'] =>
     x.kind === 'note' ? 'note' : parseYouTube(x.cover_url) && !x.body.trim() ? 'video' : 'story'
-  const stash = useDraftStash(initial, d, !locked)
+  const stash = useDraftStash(initial, d, true)
 
   const has = (t: NewsTagRef) => d.tags.some(x => tagKey(x) === tagKey(t))
   const toggle = (t: NewsTagRef) => setD(x => ({ ...x, tags: has(t) ? x.tags.filter(y => tagKey(y) !== tagKey(t)) : [...x.tags, t] }))
@@ -229,15 +232,15 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
     // Only the id survives from a pasted link (youtube.ts). A story may carry one too, drawn at its
     // top and on the roster move it is attached to, so a writer need not post the video separately.
     const cover = video ? youTubeLink(video) : ''
-    const r: NewsWriteResult = locked ? { ok: true, id: d.id ?? undefined }
-      : await saveNewsPost({ ...d, kind: kindOf(d), cover_url: cover, tags: tagsForSave(d.body, d.tags) })
+    const r: NewsWriteResult = await saveNewsPost({ ...d, kind: kindOf(d), cover_url: cover, tags: tagsForSave(d.body, d.tags) }, version.current)
     if (!r.ok) { setBusy(false); setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
     const id = r.id ?? d.id
     const savedDraft = { ...d, id, kind: kindOf(d), cover_url: cover }
-    if (!locked) { setD(savedDraft); stash.markSaved(savedDraft) }
+    setD(savedDraft); stash.markSaved(savedDraft)
+    if (id) version.current = await fetchNewsVersion(id)
     if (id) onSaved(id, savedDraft)
     if (next && id) {
-      const s = await setNewsStatus(id, next)
+      const s = await setNewsStatus(id, next, null, version.current)
       setBusy(false)
       if (!s.ok) { setMessage({ ok: false, text: s.error ?? 'Save failed' }); return }
       onClose()
@@ -297,11 +300,11 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
         <Typography sx={{ mb: 2, px: 1.5, py: 1, border: '1px solid', borderColor: 'outline', borderRadius: 2, fontSize: TYPE_SCALE.body, fontWeight: 700, overflowWrap: 'anywhere' }}>{sentBack}</Typography>
       )}
       <Box sx={{ display: 'grid', gap: 1.5 }}>
-        <TextField label="Headline" value={d.title} disabled={locked} onChange={e => setD({ ...d, title: e.target.value })}
+        <TextField label="Headline" value={d.title} onChange={e => setD({ ...d, title: e.target.value })}
           slotProps={{ htmlInput: { maxLength: 140 } }} size="small" />
-        <TextField label="Subtitle" helperText="Optional. One line under the headline" value={d.dek} disabled={locked}
+        <TextField label="Subtitle" helperText="Optional. One line under the headline" value={d.dek}
           onChange={e => setD({ ...d, dek: e.target.value })} slotProps={{ htmlInput: { maxLength: 280 } }} size="small" />
-        <TextField label="Video" placeholder="https://youtube.com/shorts/…" value={d.cover_url} disabled={locked}
+        <TextField label="Video" placeholder="https://youtube.com/shorts/…" value={d.cover_url}
           error={d.cover_url.trim() !== '' && !video}
           helperText={d.cover_url.trim() !== '' && !video ? 'Not a YouTube video or Short' : 'Optional. A YouTube video or Short'}
           onChange={e => setD({ ...d, cover_url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} size="small" />
@@ -314,19 +317,19 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
           ? <Box sx={{ border: '1px solid', borderColor: 'outline', borderRadius: 2, p: 2, minHeight: '12rem' }}>
             <NewsBody body={d.body} renderMention={renderMention} />
           </Box>
-          : <BodyEditor value={d.body} disabled={locked} players={players} teams={teams} label="Story"
+          : <BodyEditor value={d.body} players={players} teams={teams} label="Story"
             minRows={12} onChange={body => setD(x => ({ ...x, body }))} />}
       </Box>
 
       <SectionHeading info="What the story rests on: the league's, a team's or a player's own post, or where a named person said it. A transaction attached below brings its announcement with it.">
         Sources
       </SectionHeading>
-      <SourceList sources={d.sources} disabled={locked} onChange={sources => setD(x => ({ ...x, sources }))} />
+      <SourceList sources={d.sources} onChange={sources => setD(x => ({ ...x, sources }))} />
 
       <SectionHeading>Tags</SectionHeading>
       <TagLabel>Topics</TagLabel>
       <ChipRow mb={1.5}>
-        {topics.map(t => <FilterChip key={t.slug} active={has({ kind: 'topic', id: t.slug })} disabled={locked}
+        {topics.map(t => <FilterChip key={t.slug} active={has({ kind: 'topic', id: t.slug })}
           onClick={() => toggle({ kind: 'topic', id: t.slug })}>{t.label}</FilterChip>)}
       </ChipRow>
       <TagLabel>Teams</TagLabel>
@@ -334,7 +337,7 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
         {teams.map(t => {
           // Named in the text: tagged already, and only taking the name out untags it.
           const named = mentionedKeys.has(`team:${t.id}`)
-          return <FilterChip key={t.id} active={named || has({ kind: 'team', id: t.id })} disabled={locked || named}
+          return <FilterChip key={t.id} active={named || has({ kind: 'team', id: t.id })} disabled={named}
             hint={named ? 'Named in the text' : undefined} onClick={() => toggle({ kind: 'team', id: t.id })}>{t.name}</FilterChip>
         })}
       </ChipRow>
@@ -344,20 +347,19 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
           <FilterChip key={m.id} active disabled hint="Named in the text" onClick={() => { /* named in the text */ }}>{byId.get(m.id)?.name ?? m.text}</FilterChip>
         ))}
         {extraPlayers.map(t => (
-          <FilterChip key={t.id} active disabled={locked} onClick={() => toggle(t)}>{byId.get(t.id)?.name ?? 'Player'} ×</FilterChip>
+          <FilterChip key={t.id} active onClick={() => toggle(t)}>{byId.get(t.id)?.name ?? 'Player'} ×</FilterChip>
         ))}
       </ChipRow>
-      {!locked && <PlayerTagSearch players={players} onPick={p => { if (!has({ kind: 'player', id: p.id })) toggle({ kind: 'player', id: p.id }) }} />}
+      <PlayerTagSearch players={players} onPick={p => { if (!has({ kind: 'player', id: p.id })) toggle({ kind: 'player', id: p.id }) }} />
       <TagLabel>Roster moves</TagLabel>
-      <TransactionPicker all={all} isOn={t => attachedTo(d, t)} onToggle={toggleTransaction} players={players} teams={teams} disabled={locked} />
+      <TransactionPicker all={all} isOn={t => attachedTo(d, t)} onToggle={toggleTransaction} players={players} teams={teams} />
 
       <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 3 }}>
-        {!locked && <Button variant="contained" disabled={busy} onClick={() => save()}>Save</Button>}
+        <Button variant="contained" disabled={busy} onClick={() => save()}>Save</Button>
         {isMine && status === 'draft' && <Button variant="outlined" disabled={busy} onClick={() => save('review')}>Send for review</Button>}
-        {status === 'review' && <Button variant="outlined" disabled={busy} onClick={() => save('draft')}>Back to draft</Button>}
-        {owner && status !== 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('published')}>{isMine ? 'Publish without approval' : 'Publish'}</Button>}
-        {owner && status === 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('draft')}>Unpublish</Button>}
-        {status !== 'published' && <Button color="error" disabled={busy} onClick={remove}>Delete</Button>}
+        {isMine && status === 'review' && <Button variant="outlined" disabled={busy} onClick={() => save('draft')}>Back to draft</Button>}
+        {owner && isMine && status !== 'published' && <Button variant="outlined" disabled={busy} onClick={() => save('published')}>Publish without approval</Button>}
+        {(isMine || owner) && status !== 'published' && <Button color="error" disabled={busy} onClick={remove}>Delete</Button>}
       </Box>
       {message && (
         <Typography role={message.ok ? 'status' : 'alert'} sx={{ mt: 1.5, fontSize: TYPE_SCALE.body, fontWeight: 700, color: message.ok ? 'text.secondary' : 'error.main' }}>
@@ -371,7 +373,7 @@ export function Editor({ initial, slug, status, owner, isMine, players, teams, t
 const SOURCE_LIMIT = 10
 
 /** The story's sources, one address and an optional label per row. */
-function SourceList({ sources, disabled, onChange }: { sources: NewsSource[]; disabled: boolean; onChange: (s: NewsSource[]) => void }) {
+function SourceList({ sources, onChange }: { sources: NewsSource[]; onChange: (s: NewsSource[]) => void }) {
   const set = (i: number, next: Partial<NewsSource>) => onChange(sources.map((s, j) => (j === i ? { ...s, ...next } : s)))
   return (
     <Box sx={{ display: 'grid', gap: 1 }}>
@@ -379,17 +381,17 @@ function SourceList({ sources, disabled, onChange }: { sources: NewsSource[]; di
         const bad = s.url.trim() !== '' && !/^https:\/\/\S+$/.test(s.url.trim())
         return (
           <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-            <TextField label="Address" value={s.url} disabled={disabled} size="small" sx={{ flex: '2 1 16rem' }}
+            <TextField label="Address" value={s.url} size="small" sx={{ flex: '2 1 16rem' }}
               error={bad} helperText={bad ? 'Starts with https://' : undefined}
               onChange={e => set(i, { url: e.target.value })} slotProps={{ htmlInput: { maxLength: 500, inputMode: 'url' } }} />
             <TextField label="Label" placeholder={s.url.trim() && !bad ? sourceSite(s.url.trim()) : 'Site name'} value={s.label ?? ''}
-              disabled={disabled} size="small" sx={{ flex: '1 1 10rem' }}
+              size="small" sx={{ flex: '1 1 10rem' }}
               onChange={e => set(i, { label: e.target.value })} slotProps={{ htmlInput: { maxLength: 80 } }} />
-            {!disabled && <Button onClick={() => onChange(sources.filter((_, j) => j !== i))} aria-label={`Remove source ${i + 1}`}>Remove</Button>}
+            <Button onClick={() => onChange(sources.filter((_, j) => j !== i))} aria-label={`Remove source ${i + 1}`}>Remove</Button>
           </Box>
         )
       })}
-      {!disabled && sources.length < SOURCE_LIMIT && (
+      {sources.length < SOURCE_LIMIT && (
         <Box><Button variant="outlined" onClick={() => onChange([...sources, { url: '', label: null }])}>Add source</Button></Box>
       )}
     </Box>
@@ -413,8 +415,8 @@ function suggest(query: string, players: WpblPlayer[] | null, teams: WpblTeam[])
 }
 
 /** The body, with the `@` picker under it. Enter or Tab takes the highlighted pick; Escape closes. */
-function BodyEditor({ value, disabled, players, teams, label, minRows, onChange }: {
-  value: string; disabled: boolean; players: WpblPlayer[] | null; teams: WpblTeam[]; label: string; minRows: number; onChange: (v: string) => void
+function BodyEditor({ value, players, teams, label, minRows, onChange }: {
+  value: string; players: WpblPlayer[] | null; teams: WpblTeam[]; label: string; minRows: number; onChange: (v: string) => void
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const [caret, setCaret] = useState(0)
@@ -440,7 +442,7 @@ function BodyEditor({ value, disabled, players, teams, label, minRows, onChange 
 
   return (
     <Box sx={{ position: 'relative' }}>
-      <TextField label={label} value={value} disabled={disabled} inputRef={ref} multiline minRows={minRows} fullWidth
+      <TextField label={label} value={value} inputRef={ref} multiline minRows={minRows} fullWidth
         helperText="Type @ to link a player or team. **bold**, *italic*, [link](https://...), ## heading, - list"
         onChange={e => { onChange(e.target.value); setCaret(e.target.selectionStart ?? 0); setClosed(false); setIndex(0) }}
         onSelect={sync} onClick={sync}

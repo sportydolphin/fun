@@ -8,7 +8,7 @@ import {
 } from '@mui/icons-material'
 import {
   fetchAdminUsers, setUserDeleted, setUserRole, userLeague, userIsReachable,
-  SITE_ROLES,
+  SITE_ROLES, ROLE_LABEL,
 } from './lib/adminUsers'
 import type { AdminUser, SiteRole, UserLeague } from './lib/adminUsers'
 import { WPBL_TEAMS } from './wpbl/constants'
@@ -208,11 +208,10 @@ function AlertCell({ u }: { u: AdminUser }) {
   )
 }
 
-const ROLE_STYLE: Record<SiteRole, { label: string; bg: string }> = {
-  collaborator: { label: 'Collaborator', bg: 'var(--wpbl-accent-solid, #2563eb)' },
-  moderator:    { label: 'Moderator',    bg: '#7c3aed' },
-  tester:       { label: 'Tester',       bg: '#0f766e' },
-  writer:       { label: 'Writer',       bg: '#b45309' },
+const ROLE_STYLE: Record<SiteRole, { bg: string }> = {
+  collaborator: { bg: 'var(--wpbl-accent-solid, #2563eb)' },
+  tester:       { bg: '#0f766e' },
+  writer:       { bg: '#b45309' },
 }
 
 function RolePills({ roles }: { roles: AdminUser['roles'] }) {
@@ -223,7 +222,7 @@ function RolePills({ roles }: { roles: AdminUser['roles'] }) {
         <Tooltip key={r.role} title={r.note ?? ''} disableHoverListener={!r.note}>
           <Box sx={{ px: 0.65, py: 0.1, borderRadius: 999, bgcolor: ROLE_STYLE[r.role].bg, flexShrink: 0 }}>
             <Typography sx={{ fontSize: '0.5rem', fontWeight: 900, color: '#fff', letterSpacing: typePx(0.4), textTransform: 'uppercase' }}>
-              {ROLE_STYLE[r.role].label}
+              {ROLE_LABEL[r.role]}
             </Typography>
           </Box>
         </Tooltip>
@@ -341,7 +340,7 @@ function RowMenu({ u, busy, onToggleDeleted, onToggleRole }: {
             <Box sx={{ width: 16, display: 'flex', justifyContent: 'center' }}>
               {has(role) && <Check sx={{ fontSize: '0.9rem' }} />}
             </Box>
-            {ROLE_STYLE[role].label}
+            {ROLE_LABEL[role]}
           </MenuItem>
         ))}
         <Divider />

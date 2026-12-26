@@ -105,7 +105,7 @@ export function outcomeText({ decision, by, note, status, exists }) {
   if (decision === 'approved') return `✅ Approved by ${by}`
   if (decision === 'override') return `Published without approval by ${by}`
   if (decision === 'sent_back') return `↩️ Sent back by ${by}: ${note}`
-  if (decision === 'taken_down') return `🛑 Taken down by ${by}: ${note}`
+  if (decision === 'taken_down') return `🛑 Taken down by ${by}${note ? `: ${note}` : ''}`
   if (!exists) return 'Deleted'
   if (status === 'review') return 'Edited since. Review the newer card.'
   if (status === 'published') return 'Published'

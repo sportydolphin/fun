@@ -282,7 +282,7 @@ const ROUTES: Record<string, Seo> = {
     noindex: true,
   },
   '/wpbl/news/desk': {
-    title: "WPBL NOW drafts | sportydolphin.fun",
+    title: "WPBL NOW desk | sportydolphin.fun",
     description: "Where WPBL NOW's writers write.",
     noindex: true,
   },

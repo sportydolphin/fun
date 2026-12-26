@@ -23,14 +23,14 @@ describe('the editor tag bar', () => {
       body: `${mentionToken('player', P1, 'Kelsie Whitmore')} re-signed.`,
       tags: [{ kind: 'player' as const, id: P1 }],
     }
-    render(<Editor initial={initial} slug={null} status="draft" owner isMine players={players} teams={teams}
+    render(<Editor initial={initial} slug={null} status="draft" seen={null} owner isMine players={players} teams={teams}
       topics={[]} moves={[]} backLabel="Back" onClose={() => {}} onSaved={() => {}} />)
     expect(within(playersRow()).getAllByText(/Kelsie Whitmore/)).toHaveLength(1)
   })
 
   it('shows a team named in the text as tagged', () => {
     const initial = { ...EMPTY_DRAFT, body: `${mentionToken('team', 'BOS', 'Boston')} won.` }
-    render(<Editor initial={initial} slug={null} status="draft" owner isMine players={players} teams={teams}
+    render(<Editor initial={initial} slug={null} status="draft" seen={null} owner isMine players={players} teams={teams}
       topics={[]} moves={[]} backLabel="Back" onClose={() => {}} onSaved={() => {}} />)
     const chip = screen.getAllByRole('button', { pressed: true }).find(b => b.textContent?.startsWith('Boston'))
     expect(chip).toBeDefined()
@@ -40,7 +40,7 @@ describe('the editor tag bar', () => {
 // Nothing goes live on its author's say but the owner's, and that button has to say what it is.
 describe('the editor\'s publish button', () => {
   const editor = (over: { owner: boolean; isMine: boolean; status: 'draft' | 'review' }) =>
-    render(<Editor initial={EMPTY_DRAFT} slug={null} players={players} teams={teams} topics={[]} moves={[]}
+    render(<Editor initial={EMPTY_DRAFT} slug={null} seen={null} players={players} teams={teams} topics={[]} moves={[]}
       sentBack="Sent back by Sam: Wrong date" onClose={() => {}} onSaved={() => {}} {...over} />)
 
   it('names the owner skipping approval on their own story', () => {
@@ -50,8 +50,10 @@ describe('the editor\'s publish button', () => {
     expect(screen.getByText('Sent back by Sam: Wrong date')).toBeDefined()
   })
 
-  it('is a plain Publish on someone else\'s, and absent for a writer', () => {
-    editor({ owner: true, isMine: false, status: 'review' }).unmount()
+  it('is absent on someone else\'s, whose page has Approve, and for anyone but the owner', () => {
+    const other = editor({ owner: true, isMine: false, status: 'review' })
+    expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull()
+    other.unmount()
     editor({ owner: false, isMine: true, status: 'draft' })
     expect(screen.queryByRole('button', { name: /Publish/ })).toBeNull()
   })

@@ -71,7 +71,7 @@ export function makeFakeUsers(n = 150, seed = 20260909): AdminUser[] {
     const push = r() < 0.35 ? 1 + Math.floor(r() * 2) : 0
     const roles: Array<{ role: SiteRole; note: string | null }> =
       i === 3 ? [{ role: 'collaborator', note: 'Suggested the fan awards' }]
-        : i === 17 ? [{ role: 'moderator', note: 'Discord' }] : []
+        : i === 17 ? [{ role: 'writer', note: 'WPBL NOW' }] : []
 
     const predicts = r() < 0.25 ? 10 + Math.floor(r() * 200) : 0
 
