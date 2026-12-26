@@ -112,9 +112,10 @@ export function fetchWpblAllPlayers(): Promise<WpblPlayer[]> {
     // No pool without the roster: an addition alone could take a name the roster holds.
     const data = roster.length > 0 ? [...roster, ...poolAsPlayers(pool, roster)] : roster
     // Don't clobber a good cache with an empty error/timeout fallback; a genuinely
-    // empty first load (pre-migration) still seeds so callers stop showing a spinner.
+    // empty first load (pre-migration) still seeds so callers stop showing a spinner. Seeded as out
+    // of date, so the next caller asks again rather than holding a failed read as the roster.
     if (data.length > 0) writeSeed('players', data)
-    if (data.length > 0 || allPlayersCache == null) allPlayersCache = { data, at: Date.now() }
+    if (data.length > 0 || allPlayersCache == null) allPlayersCache = { data, at: data.length > 0 ? Date.now() : 0 }
     return data
   })
 }

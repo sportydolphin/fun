@@ -122,8 +122,8 @@ export const MILESTONES_2027: readonly OffseasonMilestone[] = [
 
 /**
  * When the draft starts, once the league names the day: from then /wpbl/draft puts the picks above
- * the rosters and the pool. A date and not the live switch, which arrives with a read, so the page
- * would load in one order and jump to the other.
+ * the rosters and the pool. Set it even though the live switch does the same: the switch arrives with
+ * a read, so without a date the page loads in one order and jumps to the other.
  */
 export const DRAFT_STARTS_2027: number | null = null
 

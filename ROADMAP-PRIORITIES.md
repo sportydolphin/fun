@@ -95,7 +95,8 @@ What that asks of the site, in order, each done before its date:
 - **Newcomers** (January): ~~how a player with no feed id gets a page and a World Cup link~~ (Dec 15, v1.384.0: the league's
   draft pool additions, `wpbl_draft_pool_additions`), ~~how a move recorded by name joins that player,
   and how both later merge with the feed's player~~ (Dec 23, v1.412.1: `joinMoves`, by name on every read).
-- **Draft night** (by mid-February), in three parts, then a rehearsal of all 40 picks on a fake draft:
+- **Draft night** (by mid-February), in three parts, then a rehearsal of all 40 picks on a fake draft
+  (✅ Dec 25, v1.420.0: `npm run rehearse-draft`; run it again once `DRAFT_STARTS_2027` is set):
   1. ✅ picks record correctly (Dec 23, v1.412.1): a pool addition's pick is stored by name and joined to
      its page, then to the feed's row (`rosterMoveNames.ts`), and the table takes one player a pick;
   2. ✅ the owner's draft console and live switch (/admin → Draft) and a live `/wpbl/draft` (Dec 23,

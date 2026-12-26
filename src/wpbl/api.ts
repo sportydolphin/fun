@@ -69,7 +69,7 @@ export {
 } from './api/photoSubmissions'
 export {
   getCachedWpblRosterMoves, getStoredWpblRosterMoves, fetchWpblRosterMoves, ROSTER_MOVES_CHANGED_EVENT,
-  refreshWpblRosterMoves, saveWpblRosterMove, saveWpblTrade, deleteWpblRosterMove, type NewRosterMove
+  readWpblRosterMoves, saveWpblRosterMove, saveWpblTrade, deleteWpblRosterMove, type NewRosterMove
 } from './api/offseasonMoves'
 export { fetchDraftLive, saveDraftLive } from './api/draftNight'
 export { fetchDraftAlert, sendDraftAlert, type DraftAlert } from './api/draftAlert'

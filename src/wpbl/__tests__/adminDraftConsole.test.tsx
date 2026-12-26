@@ -6,7 +6,7 @@ import type { WpblPlayer, WpblRosterMove } from '../types'
 
 const { save, remove, setLive, state } = vi.hoisted(() => ({
   save: vi.fn((_: unknown) => Promise.resolve(true)), remove: vi.fn((_: number) => Promise.resolve(true)),
-  setLive: vi.fn((_: boolean) => Promise.resolve(true)), state: { moves: [] as WpblRosterMove[] | null },
+  setLive: vi.fn((_: boolean) => Promise.resolve(true)), state: { moves: [] as WpblRosterMove[] | null, after: null as WpblRosterMove[] | null },
 }))
 const RETURNING = DRAFT_POOL_RETURNING[0].id
 const PLAYERS = [
@@ -14,11 +14,11 @@ const PLAYERS = [
 ] as WpblPlayer[]
 vi.mock('../api', () => ({
   fetchWpblAllPlayers: () => Promise.resolve(PLAYERS), fetchDraftLive: () => Promise.resolve(false),
-  saveDraftLive: setLive, saveWpblRosterMove: save, deleteWpblRosterMove: remove,
+  saveDraftLive: setLive, readWpblRosterMoves: () => Promise.resolve(state.after), ROSTER_MOVES_CHANGED_EVENT: 'moves', saveWpblRosterMove: save, deleteWpblRosterMove: remove,
 }))
 vi.mock('../news/confirmMoveDelete', () => ({ confirmMoveDelete: () => Promise.resolve(true) }))
 vi.mock('../AdminDraftAlert', () => ({ default: () => null }))
-vi.mock('../useRosterMoves', () => ({ useWpblRosterMoves: () => state.moves }))
+vi.mock('../useRosterMoves', () => ({ useRecordedMoves: () => state.moves }))
 
 const drafted = (pick: number, o: Partial<WpblRosterMove>) => ({
   id: pick, season: 2027, kind: 'drafted', team_id: 'BOS', player_id: null, player_name: null, from_team_id: null, trade_id: null,
@@ -60,6 +60,17 @@ describe('the draft console', () => {
     await waitFor(() => expect(save.mock.calls[0][0]).toMatchObject({ player_id: null, player_name: 'Zoe Newcomr', draft_pick: 2 }))
   }, 30_000)
 
+  it('says when a refused pick was already recorded elsewhere', async () => {
+    save.mockResolvedValueOnce(false)
+    state.after = [...state.moves!, drafted(2, { player_name: 'Someone Else' })]
+    render(<AdminDraftConsole />)
+    await type('Zoe Newcomr')
+    const button = await screen.findByRole('button', { name: 'Record new name' })
+    await waitFor(() => expect(button).toBeEnabled())
+    fireEvent.click(button)
+    expect(await screen.findByRole('alert')).toHaveTextContent('#2 is already recorded')
+  }, 30_000)
+
   it('refuses a player already picked, and removes a pick', async () => {
     render(<AdminDraftConsole />)
     await screen.findByText(/Paloma Benach/)
@@ -73,6 +84,7 @@ describe('the draft console', () => {
   it('offers nothing to record before the moves are in, and turns the draft on', async () => {
     state.moves = null
     render(<AdminDraftConsole />)
+    expect(screen.getByText(/— of 40 picks/)).toBeInTheDocument()
     await type('Zoé Newcomer')
     expect(screen.getByRole('button', { name: 'Record pick' })).toBeDisabled()
     const live = screen.getByRole('switch', { name: 'Live' })

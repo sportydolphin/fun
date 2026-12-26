@@ -601,6 +601,14 @@ npm run shot -- /mlb/standings 1440 --theme dark --full
 The `layout extras` slice runs two of these against the placeholder database and keeps them as
 the `page-shots` artifact.
 
+## Rehearsing the draft
+
+`npm run rehearse-draft` enters all 40 picks in the real console and reads them on the real draft
+page, desktop and phone, with an undone pick, a failed save, a second console, an outage and a
+trade on the way. Local only, about two minutes, most of it the page's own polls. The picks go to a
+Postgres in memory and nothing is written to the live database; how, and what it leaves out, is at
+the top of `scripts/rehearse-draft.mjs`.
+
 ## When the layout job fails and your machine is clean
 
 This happens, because CI's runner is several times slower than a desktop and catches loading
