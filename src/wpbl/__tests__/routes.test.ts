@@ -1039,8 +1039,8 @@ describe('/wpbl/reading, the writing', () => {
 })
 
 // WPBL NOW, the news desk (docs/NEWS_DESK.md). A tester preview: real pages for the people sent to
-// them, invisible to search until launch. Stories are `?story=<slug>` on the feed for now, so there
-// is no wildcard to put a 404 function in front of.
+// them, invisible to search until launch. A published story is
+// `/wpbl/news/<slug>`, a wildcard with functions/wpbl/index.ts answering the 404s in front of it.
 describe('/wpbl/news and /wpbl/news/desk, WPBL NOW', () => {
   it('has a 200 rewrite and a trailing-slash 301 for both in public/_redirects', () => {
     expect(WPBL_NEWS_PAGE).toBe('/wpbl/news')
@@ -1049,7 +1049,9 @@ describe('/wpbl/news and /wpbl/news/desk, WPBL NOW', () => {
     expect(redirects).toMatch(/^\/wpbl\/news\/\s+\/wpbl\/news\s+301\s*$/m)
     expect(redirects).toMatch(/^\/wpbl\/news\/desk\s+\/\s+200\s*$/m)
     expect(redirects).toMatch(/^\/wpbl\/news\/desk\/\s+\/wpbl\/news\/desk\s+301\s*$/m)
-    expect(redirects).not.toMatch(/^\/wpbl\/news\/\*/m)
+    expect(redirects).toMatch(/^\/wpbl\/news\/\*\s+\/\s+200\s*$/m)
+    // First match wins in _redirects, so the desk's own line has to come before the wildcard.
+    expect(redirects.search(/^\/wpbl\/news\/desk\s/m)).toBeLessThan(redirects.search(/^\/wpbl\/news\/\*/m))
   })
 
   it('is noindexed and out of the sitemap while it is a preview', () => {
@@ -1061,6 +1063,8 @@ describe('/wpbl/news and /wpbl/news/desk, WPBL NOW', () => {
   it('is recognized as itself and not as a tab', () => {
     expect(isWpblNewsPage('/wpbl/news')).toBe(true)
     expect(isWpblNewsPage('/wpbl/news/')).toBe(true)
+    expect(isWpblNewsPage('/wpbl/news/a-story')).toBe(true)
+    expect(isWpblNewsPage('/wpbl/news/a/b')).toBe(false)
     expect(isWpblNewsPage('/wpbl/news/desk')).toBe(false)
     expect(isWpblNewsDeskPage('/wpbl/news/desk')).toBe(true)
     expect(isWpblNewsDeskPage('/wpbl/news')).toBe(false)

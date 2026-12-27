@@ -181,6 +181,9 @@
 # WPBL NOW, the news desk (docs/NEWS_DESK.md). A tester preview: noindex, out of the sitemap.
 /wpbl/news    /  200
 /wpbl/news/desk    /  200
+# One story. A wildcard because the slugs live in the database; functions/wpbl/index.ts answers a real
+# 404 for one naming nothing, before this rewrite is reached. After /desk, which wins.
+/wpbl/news/*    /  200
 # Every video of the league. Not a tab: see WPBL_WATCH_PAGE in src/wpbl/routes.ts.
 /wpbl/watch      /  200
 # One video. A wildcard because the ids live in the database; functions/wpbl/index.ts answers a real

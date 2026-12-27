@@ -4,7 +4,10 @@
 // (src/wpbl/discordNewsReview.ts, a Pages Function).
 
 export const SITE = 'https://sportydolphin.fun'
-export const storyUrl = slug => `${SITE}/wpbl/news?story=${encodeURIComponent(slug)}`
+// A published story has its own path. Until then the query, the only address the edge does not 404
+// for a story the public cannot read (src/wpbl/news/paths.ts).
+export const storyUrl = slug => `${SITE}/wpbl/news/${slug}`
+export const previewUrl = slug => `${SITE}/wpbl/news?story=${encodeURIComponent(slug)}`
 export const DESK_URL = `${SITE}/wpbl/news/desk`
 
 const COLOR = 0x1f8a70
@@ -66,7 +69,7 @@ export function buildReviewCard(post, approverIds) {
     allowed_mentions: { parse: [], users: approverIds },
     embeds: [{
       title: cut(post.title, 256),
-      url: storyUrl(post.slug),
+      url: previewUrl(post.slug),
       color: COLOR,
       ...(post.dek || text ? { description: [post.dek ? `**${post.dek}**` : null, text ? cut(text, BODY_MAX) : null].filter(Boolean).join('\n\n') } : {}),
       fields: [
@@ -81,7 +84,7 @@ export function buildReviewCard(post, approverIds) {
       components: [
         { type: 2, style: 3, label: 'Approve', custom_id: `news:approve:${post.id}:${post.round}` },
         { type: 2, style: 2, label: 'Send back', custom_id: `news:back:${post.id}:${post.round}` },
-        linkButton('Full preview', storyUrl(post.slug)),
+        linkButton('Full preview', previewUrl(post.slug)),
       ],
     }],
   }
@@ -94,7 +97,7 @@ export function closedCard(text, slug, live = null) {
     content: cut(text, 1900),
     allowed_mentions: { parse: [] },
     components: slug ? [{ type: 1, components: [
-      linkButton('Open story', storyUrl(slug)),
+      linkButton('Open story', live ? storyUrl(slug) : previewUrl(slug)),
       ...(live ? [{ type: 2, style: 4, label: 'Take down', custom_id: `news:down:${live.id}:${live.round}` }] : []),
     ] }] : [],
   }

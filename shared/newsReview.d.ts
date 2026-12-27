@@ -1,6 +1,7 @@
 export const SITE: string
 export const DESK_URL: string
 export function storyUrl(slug: string): string
+export function previewUrl(slug: string): string
 export function plainMentions(body: string): string
 
 export interface ReviewPost {

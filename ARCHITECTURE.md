@@ -872,7 +872,9 @@ Since Dec 26, 2026 (`20261226010000`): the `writer` role is the one WPBL NOW rol
 "The role"). It approves, edits and takes down as well as writes; `news_approvers` only maps a Discord
 account to a site account; and `news_save_post` / `news_set_status` take `p_seen`, the version the
 change was made from, and refuse a stale one.
-Surfaces: `/wpbl/news`, `/wpbl/news/desk` and Home's card for testers
+`news_settings.is_public` (`20261226200000`, off) opens all of it to everyone through `news_can_read()`;
+the Pages Function reads it for `/wpbl/news/<slug>`, `/wpbl/news/feed.xml` and `/wpbl/news/sitemap.xml`.
+Surfaces: `/wpbl/news`, `/wpbl/news/<slug>`, `/wpbl/news/desk`, player and team pages and Home's card for testers
 ([`src/wpbl/news/`](src/wpbl/news/)). See [`docs/NEWS_DESK.md`](docs/NEWS_DESK.md).
 
 Comments (`20261226120000`, docs/NEWS_DESK.md "Comments"): `news_comments`, `news_comment_reports`,

@@ -42,7 +42,10 @@ import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblC
 // The tag rewrite is shared with the MLB section's function (src/lib/ogTags.ts).
 import { rewriteOgTags, rewriteEdgeBody } from '../../src/lib/ogTags'
 import { readRosterEdge, readScheduleEdge, SITE, DATA_TIMEOUT_MS, type Env, type EdgePlayer } from '../../src/wpbl/shareEdge'
+import { slugifyName } from '../../src/wpbl/slug'
 import { countryName } from '../../src/intl/countries'
+import { NEWS_DESK_PAGE, NEWS_PAGE, NEWS_RSS_PATH, NEWS_SITEMAP_PATH, isNewsSlug, newsStoryPath, newsStorySlugFromPath } from '../../src/wpbl/news/paths'
+import { EDGE_NEWS_SELECT, RSS_ITEMS, newsCard, newsCardPlayer, newsFallbackHtml, newsJsonLd, newsPoster, newsRss, newsSitemap, type EdgeNewsRow } from '../../src/wpbl/newsEdge'
 
 interface Ctx {
   request: Request
@@ -136,6 +139,10 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     const tags = wpblReplayTags(replay), canonical = `${SITE}${WPBL_REPLAY_BASE}/${replay.slug}`
     return rewriteEdgeBody(rewriteOgTags(page, { ...tags, url: canonical, image: null, imageAlt: '', ogType: 'article' }), { canonical, noindex: true, h1: tags.ogTitle })
   }
+
+  // ── WPBL NOW ────────────────────────────────────────────────────────────────
+  const news = await newsResponse(context, url)
+  if (news) return news
 
   // ── Photo pages ─────────────────────────────────────────────────────────────
   //
@@ -513,6 +520,116 @@ async function withPoolCard(context: Ctx, player: WpblSluggable, pool: NonNullab
     title: wpblPlayerTitle(player.name, null), ogTitle: `${player.name} · 2027 Draft pool`, description,
     url: canonical, image: null, imageAlt: null, ogType: 'profile',
   }), { canonical, h1: player.name })
+}
+
+/** One read as the public, or a throw when the database cannot say. */
+async function readAnon<T>(env: Env, query: string): Promise<T[]> {
+  const base = env.VITE_SUPABASE_URL || env.SUPABASE_URL
+  const key = env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY
+  if (!base || !key) throw new Error('no supabase binding')
+  const res = await fetch(`${base.replace(/\/+$/, '')}/rest/v1/${query}`, {
+    headers: { apikey: key, authorization: `Bearer ${key}`, accept: 'application/json' },
+    signal: AbortSignal.timeout(DATA_TIMEOUT_MS),
+  })
+  if (!res.ok) throw new Error(`postgrest ${res.status}`)
+  return (await res.json()) as T[]
+}
+
+const newsIsPublic = async (env: Env) =>
+  (await readAnon<{ is_public: boolean }>(env, 'news_settings?select=is_public&limit=1'))[0]?.is_public === true
+
+const readNews = (env: Env, query: string, select = EDGE_NEWS_SELECT) =>
+  readAnon<EdgeNewsRow>(env, `news_posts?select=${select}&status=eq.published&${query}`)
+
+/**
+ * Everything under /wpbl/news, or null for a path that is not the news desk's.
+ *
+ * The anon key reads no story until launch, so a story it cannot read is one of two things, and
+ * `news_settings.is_public` says which: hidden (serve the page, noindexed, and let the reader's own
+ * sign-in decide) or not there (a real 404). An unreachable database serves the page, as everywhere
+ * in this file.
+ */
+async function newsResponse(context: Ctx, url: URL): Promise<Response | null> {
+  const { env, next } = context
+  const path = url.pathname.replace(/\/+$/, '')
+
+  if (path === NEWS_RSS_PATH || path === NEWS_SITEMAP_PATH) {
+    const rss = path === NEWS_RSS_PATH
+    let rows: EdgeNewsRow[]
+    try {
+      const [open, all] = await Promise.all([
+        newsIsPublic(env),
+        // PostgREST answers 1000 rows at most, far past what one season of stories reaches.
+        rss ? readNews(env, `order=published_at.desc,id&limit=${RSS_ITEMS}`)
+          : readNews(env, 'order=published_at.desc,id&limit=1000', 'slug,published_at,edited_at'),
+      ])
+      if (!open) return notFound(context)
+      rows = all
+    } catch {
+      // Not an empty feed, which a reader takes as every story withdrawn.
+      return new Response('Unavailable', { status: 503, headers: { 'content-type': 'text/plain', 'retry-after': '300' } })
+    }
+    return new Response(rss ? newsRss(rows, SITE) : newsSitemap(rows, SITE), {
+      headers: { 'content-type': rss ? 'application/rss+xml; charset=utf-8' : 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=600' },
+    })
+  }
+
+  // The preview's spelling, still in shared links. Only a story the public can read moves: a draft's
+  // address is this one for good.
+  const old = path === NEWS_PAGE ? url.searchParams.get('story') : null
+  if (old !== null && isNewsSlug(old)) {
+    try {
+      if ((await readNews(env, `slug=eq.${old}&limit=1`, 'slug')).length === 0) return next()
+    } catch {
+      return next()
+    }
+    const to = new URL(url)
+    to.pathname = newsStoryPath(old)
+    to.searchParams.delete('story')
+    // 302: a browser keeps a 301, and after a takedown it would send the story's writer to a 404.
+    return Response.redirect(to.toString(), 302)
+  }
+
+  if (path === NEWS_DESK_PAGE || !path.startsWith(`${NEWS_PAGE}/`)) return null
+  const slug = newsStorySlugFromPath(path)
+  if (slug === null) return notFound(context)
+
+  let row: EdgeNewsRow | undefined
+  let open: boolean
+  try {
+    const [rows, isPublic] = await Promise.all([readNews(env, `slug=eq.${slug}&limit=1`), newsIsPublic(env)])
+    row = rows[0]
+    open = isPublic
+  } catch {
+    return next()
+  }
+  if (open && !row) return notFound(context)
+  const page = await next()
+  if (!(page.headers.get('content-type') || '').includes('text/html')) return page
+  if (!open || !row) return rewriteEdgeBody(page, { noindex: true })
+
+  const canonical = `${SITE}${newsStoryPath(row.slug)}`
+  const { image, imageSize } = await newsImage(row, env, url)
+  return rewriteEdgeBody(rewriteOgTags(page, { ...newsCard(row), url: canonical, image, imageSize }), {
+    canonical, h1: row.title, afterH1: newsFallbackHtml(row), jsonLdScript: jsonLdScript(newsJsonLd(row, SITE, image), newsStoryPath(row.slug)),
+  })
+}
+
+/** A story's share image: its video's poster, else the share card of the one player it is about,
+ *  else null for the site's own cover. */
+async function newsImage(row: EdgeNewsRow, env: Env, url: URL): Promise<{ image: string | null; imageSize?: { width: number; height: number } }> {
+  try {
+    const poster = newsPoster(row)
+    // Asked first: YouTube has no large poster for some videos, and the size tags must tell the truth.
+    if (poster && (await fetch(poster, { method: 'HEAD', signal: AbortSignal.timeout(DATA_TIMEOUT_MS) })).ok) {
+      return { image: poster, imageSize: { width: 1280, height: 720 } }
+    }
+    const id = newsCardPlayer(row)
+    const player = id && (await readAnon<{ name: string }>(env, `wpbl_players?select=name&id=eq.${id}&limit=1`))[0]
+    return { image: player ? await cardUrl(`/cards/${slugifyName(player.name)}.webp`, env, url) : null }
+  } catch {
+    return { image: null }
+  }
 }
 
 /** The site's real 404 page, with a real 404 status. */

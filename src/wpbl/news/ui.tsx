@@ -8,7 +8,6 @@ import type { WpblPlayer, WpblTeam } from '../types'
 import type { RenderMention } from './markdown'
 import type { NewsStory } from '../api/news'
 import { moveLabel, pickLabel, type Transaction } from '../offseason2027'
-import { NEWS_PAGE } from './paths'
 import { chromePx } from '../../ui/scale'
 
 /** The feed, a story beside its card, and the editor: one column of posts, or a line of text plus a
@@ -74,8 +73,6 @@ export function useMentionRenderer(players: WpblPlayer[] | null, teams: WpblTeam
     return <Box key={key} {...linkTo(wpblTeamPath(t, teams))} sx={linkSx}>{m.text}</Box>
   }, [players, teams])
 }
-
-export const storyPath = (slug: string) => `${NEWS_PAGE}?story=${encodeURIComponent(slug)}`
 
 /** "Dec 5", from a timestamp or a day. */
 export function newsDay(iso: string): string {

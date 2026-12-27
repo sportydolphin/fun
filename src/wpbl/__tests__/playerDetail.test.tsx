@@ -7,6 +7,9 @@ import { cancelSectionScroll, requestSectionScroll } from '../../lib/sectionScro
 import { playerPartKey } from '../../lib/playerParts'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 
+// Asks who is signed in, which needs the app's AuthProvider; newsAbout.test.tsx covers it.
+vi.mock('../news/NewsAboutSlot', () => ({ NewsAboutSlot: () => null }))
+
 // The player page folded four stacked stat blocks into role tabs on Aug 25, 2026. What is
 // worth pinning at this level is the handful of decisions the restructure turns on, because
 // each one is invisible until you are holding the wrong player:

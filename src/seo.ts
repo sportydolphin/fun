@@ -7,6 +7,7 @@
 // still carries sensible defaults for non-JS crawlers and social unfurlers.
 import { useEffect, useState } from 'react'
 import type { GlossaryRule } from './league/glossary'
+import { newsStorySlugFromPath } from './wpbl/news/paths'
 import { wpblWatchVideoIdFromPath, wpblPhotoIdFromPath, wpblAskSlugFromPath, wpblReplayFromPath, wpblReplayTags } from './wpbl/routes'
 import { EDGE_JSONLD_ID } from './wpbl/edgePage'
 import { MLB_CLUBS, MLB_TEAMS_BASE, MLB_VIEW_PATHS, MLB_GLOSSARY_PAGE, MLB_COMPARE_BASE, mlbGamePkFromPath, mlbSeriesFromPath, mlbPostseasonSeasonFromPath } from './mlb/routes'
@@ -592,6 +593,8 @@ export function useSeo(path: string) {
       ?? (wpblWatchVideoIdFromPath(base) ? WPBL_VIDEO_SEO : null)
       ?? (wpblPhotoIdFromPath(base) ? WPBL_PHOTO_SEO : null)
       ?? (wpblAskSlugFromPath(base) ? WPBL_ASK_SEO : null)
+      // A story before it has loaded (StoryView registers its headline).
+      ?? (newsStorySlugFromPath(base) ? ROUTES['/wpbl/news'] : null)
       ?? (mlbGamePkFromPath(base) ? MLB_GAME_SEO : null) ?? (mlbSeriesFromPath(base) ? MLB_SERIES_SEO : null)
       ?? (recapSeason ? mlbPostseasonSeo(recapSeason) : null) ?? DEFAULT
     const url = `${SITE}${base === '/' ? '/wpbl' : base}`

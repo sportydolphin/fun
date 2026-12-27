@@ -80,28 +80,57 @@ const toStory = (r: PostRow): NewsStory => ({
   author: r.news_authors,
 })
 
-/** Every published story, newest first, without bodies. Empty for a reader outside the preview. */
+/** `safe`, but a failed read throws. A page has to tell "no such story" from "could not ask". */
+async function strict<T>(label: string, run: () => PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+  const data = await safe<unknown>(label, run, null)
+  if (data === null) throw new Error(`${label} failed`)
+  return data as T
+}
+
+const PAGE = 1000
+
+/** Every published story, newest first, without bodies. Empty for a reader outside the preview;
+ *  throws when the read failed. */
 export async function fetchNewsFeed(): Promise<NewsStory[]> {
   if (import.meta.env.DEV && devNewsOn()) return (await import('../dev/devNewsSamples')).devNewsStories()
-  const rows = await fetchAllPaged<PostRow>('fetchNewsFeed', (from, to) =>
-    supabase.from('news_posts').select(`${BASE},${EMBED}`).eq('status', 'published')
-      .order('published_at', { ascending: false }).order('id').range(from, to) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>)
+  const out: PostRow[] = []
+  for (let from = 0; ; from += PAGE) {
+    const rows = await strict<PostRow[]>('fetchNewsFeed', () =>
+      supabase.from('news_posts').select(`${BASE},${EMBED}`).eq('status', 'published')
+        .order('published_at', { ascending: false }).order('id').range(from, from + PAGE - 1))
+    out.push(...rows)
+    if (rows.length < PAGE) return out.map(toStory)
+  }
+}
+
+/** The newest published posts tagged with one player or team. */
+export async function fetchNewsAbout(kind: 'player' | 'team', id: string, limit: number): Promise<NewsStory[]> {
+  if (import.meta.env.DEV && devNewsOn()) {
+    const all = await (await import('../dev/devNewsSamples')).devNewsStories()
+    return all.filter(s => s.status === 'published' && s.tags.some(t => t.kind === kind && t.id === id)).slice(0, limit)
+  }
+  // Two embeds of one table: `about` picks the posts, and the plain one still brings every tag.
+  const rows = await safe<PostRow[]>('fetchNewsAbout', () =>
+    supabase.from('news_posts').select(`${BASE},${EMBED},about:news_post_tags!inner(kind)`).eq('status', 'published')
+      .eq(kind === 'player' ? 'about.player_id' : 'about.team_id', id)
+      .order('published_at', { ascending: false }).order('id').limit(limit) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
   return rows.map(toStory)
 }
 
-/** One story with its body, by slug: published for a tester, any status for its writer or the owner. */
+/** One story with its body, by slug: published for a tester, any status for its writer or the owner.
+ *  Null when there is none; throws when the read failed. */
 export async function fetchNewsStory(slug: string): Promise<NewsStory | null> {
   if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.slug === slug) ?? null
-  const rows = await safe<PostRow[]>('fetchNewsStory', () =>
-    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('slug', slug).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+  const rows = await strict<PostRow[]>('fetchNewsStory', () =>
+    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('slug', slug).limit(1))
   return rows[0] ? toStory(rows[0]) : null
 }
 
 /** One story by id, for the story page after an edit: a draft's slug follows its headline. */
 export async function fetchNewsStoryById(id: string): Promise<NewsStory | null> {
   if (import.meta.env.DEV && devNewsOn()) return (await (await import('../dev/devNewsSamples')).devNewsStories()).find(s => s.id === id) ?? null
-  const rows = await safe<PostRow[]>('fetchNewsStoryById', () =>
-    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('id', id).limit(1) as unknown as PromiseLike<{ data: PostRow[] | null; error: unknown }>, [])
+  const rows = await strict<PostRow[]>('fetchNewsStoryById', () =>
+    supabase.from('news_posts').select(`${FULL},${EMBED}`).eq('id', id).limit(1))
   return rows[0] ? toStory(rows[0]) : null
 }
 

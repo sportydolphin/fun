@@ -21,9 +21,10 @@ import { useNewsAccess } from './access'
 import { STATUS_LABEL, attachedTo, canChangePost, canDeletePost, transactionNames, transactionTag, transactionTags } from './attach'
 import { buildFeed, filterFeed, filterFromSearch, searchFromFilter, type FeedFilter, type FeedItem } from './feed'
 import { EMPTY_DRAFT } from './NewsDesk'
-import { NEWS_DESK_PAGE } from './paths'
+import { LoadFailed } from './LoadFailed'
+import { NEWS_DESK_PAGE, newsAddress, newsStorySlugFromPath } from './paths'
 import { sourceSite, transactionSource } from './sources'
-import { NEWS_NAME, PreviewBanner, newsDay, pillSx, storyPath, useNewsRoster } from './ui'
+import { NEWS_NAME, PreviewBanner, newsDay, pillSx, useNewsRoster } from './ui'
 import { StoryRow } from './StoryRow'
 import { StoryView, rememberStories } from './StoryView'
 import { replaceSearch } from './address'
@@ -33,7 +34,7 @@ import { parseYouTube, youTubeLink } from './youtube'
 
 // /wpbl/news: WPBL NOW (docs/NEWS_DESK.md). Stories, videos and roster moves in one feed, filtered by
 // type and team (and a player, from a link), the filter kept in the address so a filtered view can
-// be shared; and one story at `?story=<slug>` (paths.ts says why a query and not a path, for now).
+// be shared; and one story at /wpbl/news/<slug>, or `?story=<slug>` until it is published (paths.ts says why).
 //
 // Writers edit where they read: Edit on a story opens the editor in place, and Edit on a roster move
 // attaches a story or a YouTube video to it. Every write is the same definer function the drafts
@@ -59,11 +60,11 @@ function setFilter(f: FeedFilter) {
   replaceSearch(searchFromFilter(f))
 }
 
-export default function NewsPage() {
+export default function NewsPage({ path }: { path: string }) {
   const access = useNewsAccess()
   const search = useLocationSearch()
   const q = new URLSearchParams(search)
-  const story = q.get('story')
+  const story = newsStorySlugFromPath(path) ?? q.get('story')
   if (!access.read) {
     return (
       <WpblPage measure={NEWS_MEASURE} title={NEWS_NAME}>
@@ -105,8 +106,10 @@ function FeedView({ filter, canWrite, owner }: { filter: FeedFilter; canWrite: b
   const [topics, setTopics] = useState<NewsTopic[]>([])
   const moves = useWpblRosterMoves()
   const { players, teams } = useNewsRoster()
+  const [failed, setFailed] = useState(false)
   const loadStories = useCallback(() => {
-    fetchNewsFeed().then(f => { rememberStories(f); setStories(f) }).catch(() => setStories(s => s ?? []))
+    setFailed(false)
+    fetchNewsFeed().then(f => { rememberStories(f); setStories(f) }).catch(() => setFailed(true))
   }, [])
   useEffect(() => {
     loadStories()
@@ -159,7 +162,9 @@ function FeedView({ filter, canWrite, owner }: { filter: FeedFilter; canWrite: b
         )}
       </Box>
       <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, mt: 1.5 }}>
-        {shown == null
+        {failed && !stories
+          ? <Box component="li" sx={{ py: 2 }}><LoadFailed what="News" onRetry={loadStories} /></Box>
+          : shown == null
           ? Array.from({ length: SKELETON_ROWS }, (_, i) => <SkeletonRow key={i} />)
           : shown.length === 0
             ? <Box component="li" sx={{ py: 2, fontSize: TYPE_SCALE.body, color: 'text.secondary' }}>No news</Box>
@@ -204,7 +209,7 @@ function FeedRow({ item, players, teams, canWrite, owner, userId, onChanged }: {
   if (item.type === 'story') {
     const editable = canWrite && canChangePost(item.story, userId, owner)
     return <StoryRow story={item.story} teams={teams} moves={item.moves} players={players}
-      action={editable ? <EditControl href={`${storyPath(item.story.slug)}&edit`} inColumn /> : undefined} />
+      action={editable ? <EditControl href={newsAddress(item.story, true)} inColumn /> : undefined} />
   }
   // Reached only under Transactions, or when a filter left the story out: the move on its own day,
   // each story about it a link. A video plays on the story's page, never in the list.
@@ -215,7 +220,7 @@ function FeedRow({ item, players, teams, canWrite, owner, userId, onChanged }: {
         {canWrite && <EditControl label={editing ? 'Done' : 'Edit'} expanded={editing} onClick={() => setEditing(e => !e)} />}
       </Box>
       {item.writeups.map(s => (
-        <Box key={s.id} {...linkTo(storyPath(s.slug))} sx={{
+        <Box key={s.id} {...linkTo(newsAddress(s))} sx={{
           ...UNSTYLED_LINK, display: 'block', ml: '4.75rem', mt: 0.5, fontSize: TYPE_SCALE.body, fontWeight: 800,
           color: 'var(--wpbl-accent-fg)', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
         }}>
