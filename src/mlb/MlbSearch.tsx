@@ -14,7 +14,7 @@ import { fuzzyMatches } from '../lib/fuzzyName'
 import { gameRow, shortDay, type GameRowInput } from '../lib/gameRow'
 import { localeTime } from '../lib/dateFormat'
 import { useForegroundInterval } from '../lib/foregroundInterval'
-import { pickGames, todayIso } from '../league/finderParse'
+import { pickGames, todayIso } from '../league/gamePick'
 
 /** One array for good: the bridge compares by identity, so a fresh `[]` per keystroke would wake
  *  every subscriber to say nothing changed. */

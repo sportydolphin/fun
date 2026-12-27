@@ -162,6 +162,13 @@ comparison visits and the Nov 10 run of one-off video pages have that shape. `si
 the dev server: refused rather than flagged, like the test runs, so no RPC needs a filter. Counts
 before that date include them, so expect browsers to step down on it.
 
+**Nor do the ones that do not say so** (Dec 27, 2026). A crawler under an ordinary browser's name passed that
+check: 74 of 87 "browsers" of a video page in 30 days sent two events in two seconds and nothing after.
+A page's events now wait for a sign of a person (a tap, a pointer, a key, a scroll wheel, ten
+seconds in front) or for the page to be left the way a browser leaves one; see `waitForReader` in
+[`eventQueue.ts`](../src/lib/eventQueue.ts). So an event's `created_at` can be up to ten seconds after it
+happened, and browsers step down again on that date.
+
 **The Today range is a partial day, and the deltas know it.** `days_back = 1` means midnight-to-now
 in the reader's timezone, so the chip says "Today" rather than "24h": at 9am it covers nine
 hours. Its previous window is ALL of yesterday, which would read negative every morning and

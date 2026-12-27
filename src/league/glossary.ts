@@ -82,7 +82,7 @@ export function askedTerms(text: string, terms: GlossaryTerms): { keys: string[]
   const letters = t.replace(/\s+plus$/, '+').replace(/\s+minus$/, '-').replace(/\s+percent(?:age)?$/, '%').replace(/\s+per\s+/g, '/').replace(/\s+/g, '')
   const keys = Object.keys(terms).filter(k => {
     // An inner dash is said as a space ("k bb%"); a trailing one is a different stat (ERA-).
-    const byLetters = k.toLowerCase().replace(/\s|(?<=.)-(?=.)/g, '') === letters
+    const byLetters = k.toLowerCase().replace(/\s|(?!^)-(?!$)/g, '') === letters
     const byName = spoken(terms[k].full) === t
     if (!byLetters && !byName) return false
     return asked || byName || k.length >= 3 || /[^a-z]/i.test(k)

@@ -8,7 +8,7 @@ import type {
   WpblSprayPlay,
 } from '../types'
 import { safe, once, inflight, readOverlay, overlayGameId, asGame, isFresh, fetchAllPaged } from './core'
-import { lastGoodSchedule, fetchWpblSchedule } from './games'
+import { getCachedWpblSchedule, lastGoodSchedule, fetchWpblSchedule } from './games'
 import { fetchWpblAllPlayers } from './players'
 import { inRosterSpelling } from '../feedNames'
 import { withDirections } from '../derive/spray'
@@ -85,7 +85,7 @@ const scopeKey = (season: WpblPlayScope) => (season == null ? 'all' : String(sea
 function sliceOfAll(season: number, needFresh: boolean): WpblLogPlay[] | null {
   const all = playLogCache.get('all')
   if (!all || (needFresh && !isFresh(all)) || !lastGoodSchedule) return null
-  const data = inSeason(all.data, lastGoodSchedule, season)
+  const data = inSeason(all.data, getCachedWpblSchedule() ?? lastGoodSchedule, season)
   playLogCache.set(scopeKey(season), { data, at: all.at })
   return data
 }
@@ -176,7 +176,9 @@ export function fetchWpblPlayLog(season: WpblPlayScope = null): Promise<WpblLogP
       fetchPlayDetails(read),
     ])
     let corrected = withDetails(applyPlayCorrections(out, corrections), details)
-    if (season != null && read !== season) corrected = inSeason(corrected, lastGoodSchedule ?? await fetchWpblSchedule(), season)
+    // The schedule WITH the overlay's games: `lastGoodSchedule` is the plain one, which dropped every play
+    // of the made-up season, so each two-season sweep ran with none.
+    if (season != null && read !== season) corrected = inSeason(corrected, getCachedWpblSchedule() ?? await fetchWpblSchedule(), season)
     const players = await roster
     corrected = withDirections(inRosterSpelling(corrected, players), players)
     // A short read keeps the last good log, and leaves its clock alone so the next caller retries.

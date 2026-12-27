@@ -1002,7 +1002,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const desktopRoleBlock = (r: Role, first: boolean) => {
     const pane = paneFor(r)
     return (
-      <Box key={r}>
+      // The loading block is keyed apart: its role is a guess, and a pitcher who leads with hitting had
+      // the same block slid 2,600px down the page when the lines landed (0.43 of layout shift).
+      <Box key={deskSkeleton ? 'loading' : r}>
         <RoleHeading title={roleName(r)} caption={roleMeta(r)} first={first} part={first ? undefined : r === 'pitching' ? 'pitching' : 'batting'} />
         {pane.line(undefined, false)}
         {/* THE CAMEO AND THE QUALIFYING METER: without them a desktop reader of a below-the-bar

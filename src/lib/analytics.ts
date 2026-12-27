@@ -414,6 +414,12 @@ function postOnExit(rows: EventRow[]): void {
 
 let queue: ReturnType<typeof createEventQueue> | null = null
 
+const READER_INPUT = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'keydown'] as const
+const READER_AFTER_MS = 10_000
+
+/** Before the page reloads itself (staleBuild.ts): see `dropWaiting` in eventQueue.ts. */
+export function dropUnconfirmedEvents(): void { queue?.dropWaiting() }
+
 /** The page's one queue, created on first use with its exit listeners. */
 function events(): ReturnType<typeof createEventQueue> {
   if (queue) return queue
@@ -426,12 +432,28 @@ function events(): ReturnType<typeof createEventQueue> {
         .catch(() => {})
     },
     postOnExit,
+    1000,
+    true,
   )
   // `visibilitychange` to hidden is the last event a phone reliably delivers (a tab switched
   // away from may never see `pagehide`); `pagehide` covers a desktop closing the tab.
   try {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') q.flushOnExit() })
     window.addEventListener('pagehide', () => q.flushOnExit())
+    // What a person does and a crawler does not (eventQueue.ts). `scroll` is left out because the app
+    // scrolls itself; `isTrusted` is false for an event a script made.
+    const seen = (e?: Event) => {
+      if (e && !e.isTrusted) return
+      for (const n of READER_INPUT) window.removeEventListener(n, seen, true)
+      q.release()
+    }
+    for (const n of READER_INPUT) window.addEventListener(n, seen, { capture: true, passive: true })
+    // Someone reading without touching anything still counts, counted only while the page is in front.
+    let front = 0
+    const tick = setInterval(() => {
+      if (document.visibilityState === 'visible') front += 1000
+      if (front >= READER_AFTER_MS) { clearInterval(tick); seen() }
+    }, 1000)
   } catch { /* no DOM */ }
   queue = q
   return q

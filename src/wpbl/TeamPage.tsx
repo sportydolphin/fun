@@ -20,8 +20,8 @@ import {
 } from './stats'
 import { outsToIp } from './constants'
 import { useEraBasis } from './EraBasisContext'
-import { TeamSpecRadar, TeamSpecReadout, TeamSpecDetail, TeamSpecPlaceholder } from './TeamSpecRadar'
-import { teamSpecs, specLeagueGames, formatSpecStat, TEAM_SPEC_AXES, type TeamSpecKey } from './derive/teamSpec'
+import { TeamSpecRadar, TeamSpecReadout, TeamSpecDetail, TeamSpecPlaceholder, TeamSpecSkeleton } from './TeamSpecRadar'
+import { TEAM_SPEC_MIN_GAMES, teamSpecs, specLeagueGames, formatSpecStat, TEAM_SPEC_AXES, type TeamSpecKey } from './derive/teamSpec'
 import { useWpblPlayerLink, useWpblGameLink } from './LinkContext'
 import { headToHead as headToHeadGrid } from './derive/matchups'
 import { useWpblHeadingTag } from './PageHeading'
@@ -1055,9 +1055,13 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                  scaleK={v => scaleK(v) ?? v} />
              </Box>
            </>
+         // Only when there will be a chart: a season's first weeks have too few games for one, which the
+         // schedule already says, and the empty chart shut to the small box when the lines landed.
+         ) : specGames >= TEAM_SPEC_MIN_GAMES && (allLines == null || pitchPlays == null) ? (
+           <TeamSpecSkeleton narrow={narrow} kLabel={kLabel} />
          ) : (
            <Box sx={{ width: '100%', maxWidth: 340 }}>
-             <TeamSpecPlaceholder minGames={specGames} ready={allLines != null && pitchPlays != null} />
+             <TeamSpecPlaceholder minGames={specGames} />
            </Box>
          )}
        </Box>

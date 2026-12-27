@@ -290,7 +290,8 @@ export function ScoresTimeline({ followedTeamId, date, onDateChange, onGameClick
       </Box>
 
       {!ready ? (
-        <Box aria-hidden>
+        // A screen tall: October's four games let the footer into view, then the days pushed it off.
+        <Box aria-hidden sx={{ minHeight: '100dvh' }}>
           <DayHead day={null} />
           {skeletons(post ? 4 : 15)}
         </Box>

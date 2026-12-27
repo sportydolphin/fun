@@ -478,7 +478,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     let p = rankHeaderMatches(q, players, tieWeight)
     // "o sullivan" is O'Sullivan with the apostrophe typed as a space, which folding leaves as two
     // words (Dec 1, 2026, search scorecard): a lone letter is read joined to the word after it too.
-    const joined = q.replace(/(?<![a-z])([a-z]) (?=[a-z]{2})/g, '$1')
+    const joined = q.replace(/(^|[^a-z])([a-z]) (?=[a-z]{2})/g, '$1$2')
     if (!p.length && joined !== q) p = rankHeaderMatches(joined, players, tieWeight)
     // Every word on a word of the team's names, in any order: "la queens" is the city's letters and
     // the nickname, which no single substring of "los angeles queens la" holds (it missed until

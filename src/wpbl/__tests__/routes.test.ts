@@ -29,7 +29,8 @@ import sitemap from '../../../public/sitemap.xml?raw'
 import askPreviewsRaw from '../../../public/wpbl-ask.json?raw'
 import { askClubs, askIndexed, askIndexedPages, askSlugFor, readAskSlug, type AskPreviews } from '../ask'
 import playersIndexSource from '../PlayersIndex.tsx?raw'
-import seoSource from '../../seo.ts?raw'
+import routeSeoSource from '../../routeSeo.ts?raw'
+import seoTsSource from '../../seo.ts?raw'
 import fanVoteSource from '../FanVote.tsx?raw'
 // The ballot's pieces, split out of FanVote.tsx: a gate added in any of them hides it just the same.
 const fanVoteFiles = [fanVoteSource, ...Object.values(import.meta.glob<string>('../fanVote/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }))]
@@ -73,6 +74,9 @@ import routesJson from '../../../public/_routes.json'
 // rather than against four strings copied into this test. A fifth team fails every assertion
 // in the block until its line, its tags and its sitemap entry exist.
 import { WPBL_TEAMS } from '../constants'
+
+/** The fixed pages' tags, and the tags for pages whose name arrives with the data. */
+const seoSource = routeSeoSource + seoTsSource
 
 
 /** A page is linked from the footer when it is in WPBL_FOOTER_PAGES (morePages.ts) and the footer

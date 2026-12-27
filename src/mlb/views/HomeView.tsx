@@ -43,7 +43,7 @@ import { mlbPostseasonPath } from '../routes'
 import { AwardsCard } from './AwardsCard'
 import { useSeasonPhase, useHomeStage, isSeasonOver } from '../seasonPhase'
 import { useDevNoTeam } from '../dev/devSeasonPhase'
-import { fetchBracket, seededBracket, teamOctober, teamOctoberLine, stillPlaying, SERIES_ORDER, Bracket } from '../postseason'
+import { bracketLikely, fetchBracket, seededBracket, teamOctober, teamOctoberLine, stillPlaying, SERIES_ORDER, Bracket } from '../postseason'
 import { chromePx } from '../../ui/scale'
 import { cachedJson, FRESH_LIVE_MS } from '../lib/readCache'
 import { MLB_VIEW_PATHS } from '../routes'
@@ -197,7 +197,9 @@ function HomeViewInner({
   const winterSlot = (card: keyof typeof WINTER_ORDER) => (noGamesNow ? { order: WINTER_ORDER[card], minWidth: 0 } : {})
   // A week of October's standouts under the champion, then they live on the recap: an auto-advancing
   // card of games from October is not what a reader wants at the top of the news in January.
-  const showStandouts = seasonOver != null && stage !== 'winter' && !(stage == null && phase === 'offseason')
+  // Drawn before the phase is read too, on the calendar's guess: arriving late, it pushed Roster Moves
+  // 200px down the page.
+  const showStandouts = seasonOver == null ? !noGamesNow : stage !== 'winter' && !(stage == null && phase === 'offseason')
 
   // ── Data ─────────────────────────────────────────────────────────────────────
   const [standing,         setStanding]         = useState<StandingSummary | null>(null)
@@ -732,7 +734,7 @@ function HomeViewInner({
           {/* Standout performances: the postseason's once the regular season is over */}
           {showStandouts && (
             <TrackedCard card="standouts" sx={winterSlot('standouts')}>
-              <TopPerformers postseason={seasonOver} onPlayerClick={onPlayerClick} onTeamClick={onTeamClick} />
+              <TopPerformers postseason={seasonOver ?? bracketLikely()} onPlayerClick={onPlayerClick} onTeamClick={onTeamClick} />
             </TrackedCard>
           )}
 

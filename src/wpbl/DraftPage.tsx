@@ -243,7 +243,7 @@ function OrderCard({ board, made, live, now, teamById }: { board: DraftBoard; ma
             <li key={m.label}><Box component="a" href={m.href} target="_blank" rel="noopener noreferrer" sx={DATE_LINK}>{m.label}</Box></li>
           ))}
       </Box>
-      {!live && !made && !draftStarted(now) && <DraftStartAlert />}
+      {!live && !made && !draftStarted(now) && <Box sx={{ mt: 1.5 }}><DraftStartAlert /></Box>}
     </SectionCard>
   )
 }

@@ -7,7 +7,7 @@ import { LeadersBoardSkeleton, LeadersViewTabs } from '../LeadersBoard'
 import { defaultSide } from './axes'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES, boardTabOptions } from './boardTabs'
 import { axesFromQuery } from './address'
-import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, useShortStatsPage } from './layout'
+import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, statsFloor, touchControlRow, useShortStatsPage } from './layout'
 import { breakoutSx } from '../layoutWidths'
 import { readFullTable } from '../../ui/fullTable'
 import { ActiveFilterChip } from '../../ui/filterChipBase'
@@ -26,9 +26,12 @@ const LEAGUE_ROW = `(0.66rem + ${chromePx(4.5)})`
 // 2px underline. Measured at 41px on the desktop's 20px root.
 const VIEW_TABS = `(1.2rem + ${chromePx(12)} + 2px)`
 // The Teams board: one row per team, no "Show all" row, the same head and foot. Four teams until the
-// cache says otherwise.
-const teamsBoardSkeleton = (clubs: number) => `calc(${clubs} * (1.56rem + ${chromePx(8.06)} + 1px)`
-  + ` + 0.64rem + ${chromePx(28.36)} + 0.99rem + ${chromePx(16.8)} + 2px)`
+// cache says otherwise. Rows measured at 36px on the desktop's 20px root and 39.8px on 24px (Dec 27,
+// 2026): the old 42px left the footer 24px low until the board landed.
+const teamsBoardSkeleton = (clubs: number) => `calc(${clubs} * (0.95rem + ${chromePx(12.8)} + 1px)`
+  + ` + 0.64rem + ${chromePx(28.36)} + 0.99rem + ${chromePx(16.8)} + 3.5px)`
+// The same board as a phone's ranked list: 265px for four teams on the 16px root, 287px on 19.2px.
+const phoneTeamsSkeleton = (clubs: number) => `calc(${clubs} * (1.506rem + 22.5px) + 0.9rem + 64px)`
 
 // Placeholder while a sub-tab's chunk arrives. These views render in place under the group
 // bar, so a centered spinner in the content area is what the reader already sees while their
@@ -67,7 +70,7 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
   const phoneChips = source !== 'find' && (!!q.games || q.recent != null
     || (board === 'players' && (!!q.team || !!q.pos || !!q.roster || !!q.everyone)))
   return (
-    <Box sx={{ flexGrow: 1 }}>
+    <Box sx={{ flexGrow: 1, minHeight: statsFloor(board === 'teams') }}>
       <TabTitle sx={{ ...fullBleedSx, mb: 1 }}>WPBL Stats</TabTitle>
       {/* THE BOARD ROWS THEMSELVES, not a block the size of them: the words need no data, and a row
           that is the real component cannot come out a different height from the loaded one, which
@@ -80,7 +83,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
           the view, sort and filters) and the 8px foot, or one row on the boards with no side switch;
           above one, the switch's chrome-scaled height and the row's foot. The table's top border
           tucks under its last pixel. */}
-      <Skeleton variant="rounded" sx={{ ...fullBleedSx, height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` }, borderRadius: 2 }} />
+      <Skeleton variant="rounded" sx={{
+        ...fullBleedSx, borderRadius: 2,
+        height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` },
+        ...touchControlRow('height'),
+      }} />
       {phoneChips && (
         <Box aria-hidden inert sx={{ display: { xs: 'flex', sm: 'none' }, mb: 1, visibility: 'hidden' }}>
           <ActiveFilterChip label="Filter" onClear={() => {}} />
@@ -108,7 +115,7 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
             borderRadius: { xs: 0, sm: 2 },
           }),
           height: {
-            xs: '593px',
+            xs: board === 'teams' ? phoneTeamsSkeleton(getCachedWpblTeams()?.length || 4) : '593px',
             sm: `calc(${board === 'teams' ? teamsBoardSkeleton(getCachedWpblTeams()?.length || 4)
               : side === 'overall' ? `${DESKTOP_BOARD_SKELETON} - ${LEAGUE_ROW}` : DESKTOP_BOARD_SKELETON}`
               + `${(board === 'players' || board === 'teams') && side !== 'fielding' ? ` + ${VIEW_TABS}` : ''})`,

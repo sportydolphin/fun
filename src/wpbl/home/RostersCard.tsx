@@ -12,19 +12,34 @@
 //
 // It changes with the offseason (ROADMAP-PRIORITIES has the phases): the draft, free agency and
 // Opening Day each change a line here once the league publishes them, never before.
+import { lazy, Suspense } from 'react'
 import { Box, Skeleton, Typography } from '@mui/material'
 import type { WpblRosterMove, WpblTeam } from '../types'
-import { SectionCard, TeamBadge, TYPE_SCALE, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from '../ui'
+import { SectionCard, TeamBadge, TYPE_SCALE, ICON_SIZE, TAPPABLE, FOCUS_RING, hoverOnly, chromePx } from '../ui'
 import { wpblFullName } from '../constants'
 import { WPBL_ROSTERS_PAGE, WPBL_DRAFT_PAGE } from '../routes'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
+import { filterChipSx } from '../../ui/filterChipBase'
 import { useWpblRosterMoves } from '../useRosterMoves'
 import {
-  rosterBoards, openPicks, rosterCount, rosterMakeup, nextMilestone, ROSTER_SIZE, ROSTER_SEASON, CLUB_NAMES_2026,
+  rosterBoards, openPicks, rosterCount, rosterMakeup, nextMilestone, draftStarted, ROSTER_SIZE, ROSTER_SEASON, CLUB_NAMES_2026,
 } from '../offseason2027'
 
 const BADGE = 28
+const DRAFT_ALERT_LABEL = 'Notify me when the draft starts'
+
+/** Fetched after the card: the button brings push and preferences with it, a kilobyte every cold load
+ *  of Home would wait on. Its place is held by the same chip, not yet pressable. */
+const DraftStartAlert = lazy(() => import('../DraftStartAlert').then(m => ({ default: m.DraftStartAlert })))
+// A button like the one it holds for: a button does not inherit the line height, so a span here was 4px
+// taller and everything under it moved when the real one landed.
+const draftAlertHeld = (
+  <Box aria-hidden component="button" type="button" tabIndex={-1} disabled sx={{ ...filterChipSx(false), display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+    <Box component="span" sx={{ width: ICON_SIZE.sm, height: ICON_SIZE.sm }} />
+    {DRAFT_ALERT_LABEL}
+  </Box>
+)
 
 const FOOT_LINK = {
   ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.3,
@@ -85,6 +100,13 @@ export function RostersCardView({ teams, moves, now, half = false }: {
           )
         })}
       </Box>
+      {/* Here as well as on the draft page, which 6 readers a month opened while 142 opened the rosters:
+          nobody had turned it on (Dec 26, 2026). Drawn by the skeleton too, so the height holds. */}
+      {!draftStarted(now) && (
+        <Box sx={{ mb: 1.5 }}>
+          <Suspense fallback={draftAlertHeld}><DraftStartAlert source="home" label={DRAFT_ALERT_LABEL} /></Suspense>
+        </Box>
+      )}
       {/* The milestone and the draft board share the closing line, so the card keeps its height: the
           board is the one page these dates lead to, and until this link Home had no way to it.
           Pinned to the foot (mt auto, which only acts in a `half` card's column) so it ends level

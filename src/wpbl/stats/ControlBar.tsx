@@ -13,7 +13,7 @@ import { TYPE_SCALE } from '../../ui/card'
 import type { Side, Totals, Source, Mode, View, controlsOn } from './axes'
 import { viewOptions, SIDES, BOARD_CONTROLS, SLICE_LABEL, boardKey, sideHint } from './axes'
 import { boardTabOptions } from './boardTabs'
-import { PINNED_CHROME, fullBleedStickySx } from './layout'
+import { PINNED_CHROME, fullBleedStickySx, touchControlRow } from './layout'
 import type { RosterControl } from './shared'
 
 /** Which board, which side, and how to cut it: the board rows and the pinned control bar under them. */
@@ -226,6 +226,7 @@ export function ControlBar({ newBoards, activeBoard, selectBoard, isAnalysis, an
       {!isNarrow && (
       <Box ref={rowRef} data-one-row="960" sx={{
         display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, rowGap: 1, pb: 1.5,
+        ...touchControlRow('minHeight'),
       }}>
         {/* Not on Find, whose side switch is in its question card, nor drawn on Umpires, which has no
             side: a pitch an umpire calls is both at once. The box stays, so the row keeps its height. */}

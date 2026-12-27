@@ -1,6 +1,8 @@
 // DEV-ONLY: hold the page in its loading states long enough to look at them.
 //
 //   ?devSlow=3000       every fetch answers 3s late, so each skeleton stays up
+//   ?devSlowBig=800     and the big ones (stat lines, the play log, pitches) 0.8s after that, which
+//                       is the order a phone gets them in and where a half-loaded page shows
 //   ?devSlowMount=3000  React mounts 3s late, so index.html's static toolbar stays up
 //
 // Every loading state on the site is supposed to be the loaded page's layout drawn empty, so that
@@ -17,11 +19,14 @@
 const param = (name: string) =>
   import.meta.env.DEV ? Number(new URLSearchParams(window.location.search).get(name)) || 0 : 0
 const fetchDelay = param('devSlow')
+const bigDelay = param('devSlowBig')
+const BIG_READ = /_lines|_plays|pitches|tracking/
 // Gated again here rather than relying on param() folding to 0: Rolldown leaves the call in place.
 export const devMountDelay = import.meta.env.DEV ? param('devSlowMount') : 0
 
 if (import.meta.env.DEV && fetchDelay > 0) {
   const realFetch = window.fetch.bind(window)
   window.fetch = (...args: Parameters<typeof fetch>) =>
-    new Promise(resolve => setTimeout(resolve, fetchDelay)).then(() => realFetch(...args))
+    new Promise(resolve => setTimeout(resolve,
+      fetchDelay + (BIG_READ.test(String(args[0] instanceof Request ? args[0].url : args[0])) ? bigDelay : 0))).then(() => realFetch(...args))
 }

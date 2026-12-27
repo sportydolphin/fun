@@ -36,7 +36,7 @@ This is the list of those, in the order the work hits them.
 All of these, or it 404s in production (functions/CLAUDE.md):
 
 - two lines in `public/_redirects` (the `200` rewrite to `/` and the trailing-slash `301`);
-- a WPBL tab also needs `src/wpbl/routes.ts` and `src/seo.ts`; `routes.test.ts` pins all four;
+- a WPBL tab also needs `src/wpbl/routes.ts` and `src/routeSeo.ts`; `routes.test.ts` pins all four;
 - a new Pages Function also needs a `public/_routes.json` entry;
 - the sitemap is generated (`npm run sitemap`), never hand-edited.
 

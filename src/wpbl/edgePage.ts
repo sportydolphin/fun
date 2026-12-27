@@ -57,6 +57,65 @@ export function wpblPlayerFallbackHtml(p: EdgePlayerPage): string {
   return parts.join('')
 }
 
+/** A fixed page's first pass: what it holds, and the section's other pages. */
+export function routeFallbackHtml(description: string, links: readonly EdgeLink[]): string {
+  return `<p ${P}>${escapeHtml(description)}</p>`
+    + (links.length ? `<p ${SMALL}>${links.map(link).join(' · ')}</p>` : '')
+}
+
+export interface EdgeBatting {
+  player_id: string; team_id: string
+  ab: number | null; r: number | null; h: number | null; doubles: number | null; triples: number | null
+  hr: number | null; rbi: number | null; bb: number | null; so: number | null; sb: number | null
+}
+export interface EdgePitching {
+  player_id: string; team_id: string
+  outs: number | null; h: number | null; r: number | null; er: number | null; bb: number | null; so: number | null
+}
+export interface EdgeGamePage {
+  description: string
+  /** Away, then home. */
+  teams: readonly { id: string; name: string; path: string | null }[]
+  /** Null when the lines could not be read, or the game is not over: a live line is wrong by the time
+   *  a crawler's copy is read. */
+  box: { batting: readonly EdgeBatting[]; pitching: readonly EdgePitching[] } | null
+  player: (id: string) => EdgeLink | null
+  /** The two teams' other games, oldest first. */
+  meetings: readonly EdgeLink[]
+}
+
+const some = (n: number | null, label: string) => (n ? [n === 1 ? label : `${n} ${label}`] : [])
+const batted = (b: EdgeBatting) => [
+  `${b.h ?? 0}-for-${b.ab ?? 0}`,
+  ...some(b.doubles, '2B'), ...some(b.triples, '3B'), ...some(b.hr, 'HR'), ...some(b.r, 'R'),
+  ...some(b.rbi, 'RBI'), ...some(b.bb, 'BB'), ...some(b.so, 'K'), ...some(b.sb, 'SB'),
+].join(', ')
+const pitched = (p: EdgePitching) =>
+  `${Math.floor((p.outs ?? 0) / 3)}.${(p.outs ?? 0) % 3} IP, ${p.h ?? 0} H, ${p.r ?? 0} R, ${p.er ?? 0} ER, ${p.bb ?? 0} BB, ${p.so ?? 0} K`
+
+/** A game page's first pass: the result, both teams' lines with every player linked, and the pair's
+ *  other games. */
+export function wpblGameFallbackHtml(g: EdgeGamePage): string {
+  const parts = [
+    `<p ${P}>${escapeHtml(g.description)}</p>`,
+    `<p ${SMALL}>${g.teams.map(t => (t.path ? link({ name: t.name, path: t.path }) : escapeHtml(t.name))).join(' · ')}</p>`,
+  ]
+  const list = <T extends { player_id: string; team_id: string }>(title: string, rows: readonly T[], line: (r: T) => string) => {
+    const items = rows.flatMap(r => {
+      const p = g.player(r.player_id)
+      return p ? [`<li>${link(p)}: ${escapeHtml(line(r))}</li>`] : []
+    })
+    if (items.length) parts.push(`<h2>${escapeHtml(title)}</h2><ul ${SMALL}>${items.join('')}</ul>`)
+  }
+  for (const t of g.box ? g.teams : []) {
+    list(`${t.name} batting`, g.box!.batting.filter(b => b.team_id === t.id), batted)
+    list(`${t.name} pitching`, g.box!.pitching.filter(b => b.team_id === t.id), pitched)
+  }
+  if (g.meetings.length) parts.push(`<h2>Season series</h2><ul ${SMALL}>${g.meetings.map(m => `<li>${link(m)}</li>`).join('')}</ul>`)
+  parts.push(`<p ${SMALL}>${link({ name: 'WPBL scores and schedule', path: '/wpbl/schedule' })} · ${link({ name: 'WPBL standings', path: '/wpbl/standings' })}</p>`)
+  return parts.join('')
+}
+
 /** An answer page's first pass: its top three as a list, each linked to the player's page. */
 export function wpblAskFallbackHtml(column: string, top: readonly { place: string; name: string; value: string; path: string | null }[]): string {
   const items = top.map(r => `<li>${escapeHtml(r.place)}. ${r.path ? link({ name: r.name, path: r.path }) : escapeHtml(r.name)}, ${escapeHtml(r.value)} ${escapeHtml(column)}</li>`).join('')

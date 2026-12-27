@@ -9,6 +9,13 @@
 // request the browser lets outlive the page (a keepalive fetch, see analytics.ts). Kept free of
 // the supabase client so the timing can be tested: `track` itself returns early under Vitest.
 
+// AND NOTHING IS WRITTEN UNTIL THERE IS A SIGN OF A PERSON (`waitForReader`). Crawlers that render
+// the page under an ordinary browser's name pass every name check, and keep no storage, so each page
+// they open was a new reader: over the 30 days to Dec 26, 2026, 74 of the 87 "readers" of a video
+// page loaded it, sent two events within two seconds and never came back. The rows are held until the
+// caller says a person is there (`release`: a tap, a key, ten seconds open, see analytics.ts) or the
+// page is left the way a browser leaves one, which a crawler killing its page never does.
+
 export interface EventRow {
   event: string
   props: Record<string, unknown>
@@ -23,13 +30,20 @@ export interface EventQueue {
   flush(): void
   /** Write what is held now, plus `extra`, as a request that survives the page. */
   flushOnExit(extra?: EventRow): void
+  /** A person is here: write what was held for one, and hold nothing on that account again. */
+  release(): void
+  /** The page is about to reload itself. Rows still waiting for a person are dropped: the reloaded
+   *  page reports the visit again, so writing them would count it twice, and a crawler once. */
+  dropWaiting(): void
 }
 
 export function createEventQueue(
   send: (rows: EventRow[]) => void,
   sendOnExit: (rows: EventRow[]) => void,
   holdMs = 1000,
+  waitForReader = false,
 ): EventQueue {
+  let waiting = waitForReader
   let rows: EventRow[] = []
   let timer: ReturnType<typeof setTimeout> | null = null
   const take = (): EventRow[] => {
@@ -41,13 +55,20 @@ export function createEventQueue(
   return {
     push(row) {
       rows.push(row)
-      if (!timer) timer = setTimeout(() => { const r = take(); if (r.length) send(r) }, holdMs)
+      if (!timer && !waiting) timer = setTimeout(() => { const r = take(); if (r.length) send(r) }, holdMs)
     },
-    flush() { const r = take(); if (r.length) send(r) },
+    flush() { if (waiting) return; const r = take(); if (r.length) send(r) },
     flushOnExit(extra) {
       const r = take()
       if (extra) r.push(extra)
       if (r.length) sendOnExit(r)
     },
+    release() {
+      if (!waiting) return
+      waiting = false
+      const r = take()
+      if (r.length) send(r)
+    },
+    dropWaiting() { if (waiting) take() },
   }
 }

@@ -24,7 +24,7 @@ import { chromePx, typePx } from '../../ui/scale'
 import { PillGroup } from '../../ui/PillGroup'
 import { MlbPageH1 } from '../components/PageHeading'
 import { linkPress, pressable } from '../../ui/interaction'
-import { mlbUrlFor } from '../routes'
+import { mlbTargetFromPath, mlbUrlFor } from '../routes'
 
 // THE TEAM PAGE. It was the player page too until Oct 2026, when the player moved to its own
 // self-fetching card (MlbPlayerDetail); the view is still called 'search' because that is the name
@@ -89,6 +89,9 @@ export function SearchView({
   showFeaturedRight, featuredPlayers, featuredHitLeaders, featuredPitLeaders, divisionStandings,
   teamRoster, onOpenGrid,
 }: SearchViewProps) {
+  // The address names a team before the team list has answered, and until then this page asked a reader
+  // who had opened the Mariners to search for a team.
+  const waiting = loadingStats || (!team && mlbTargetFromPath(window.location.pathname)?.teamId != null)
   const cardRef = useRef<HTMLDivElement>(null)
   // THE TEAM AGAINST THE OTHER TWENTY-NINE, on the Stats tab's boards, beside the outside links that
   // used to be the only way to compare it: WPBL's team page links its Teams board the same way.
@@ -200,10 +203,11 @@ export function SearchView({
         </Box>
       )}
 
-      {loadingStats && <Box sx={{ textAlign: 'center', py: 6 }}><CircularProgress /></Box>}
+      {/* A screen tall, so the footer is not drawn in view and then pushed off by the team's page. */}
+      {waiting && <Box sx={{ textAlign: 'center', py: 6, minHeight: '100dvh' }}><CircularProgress /></Box>}
 
       {/* Nothing selected yet: prompt to search instead of auto-loading a player */}
-      {!hasStats && !loadingStats && (
+      {!hasStats && !waiting && !team && (
         <Box sx={{ textAlign: 'center', py: { xs: 6, sm: 10 }, px: 2, color: 'text.disabled' }}>
           <Search fontSize="large" sx={{ opacity: 0.5, mb: 1 }} />
           <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700, color: 'text.secondary' }}>

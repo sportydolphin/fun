@@ -160,7 +160,7 @@ export function DraftPool({ id, returning, added, position, onPosition, team, on
       {shown.map(g => (
         <Box key={g.kind}>
           <Typography component="h3" sx={GROUP}>
-            {g.title}{!(loading && g.kind === 'new') && <Box component="span" sx={{ color: 'text.secondary', fontWeight: 600, ml: 0.75 }}>{g.rows.length}</Box>}
+            {g.title}<Box component="span" sx={{ color: 'text.secondary', fontWeight: 600, ml: 0.75, ...(loading && g.kind === 'new' && { visibility: 'hidden' }) }}>{loading && g.kind === 'new' ? 0 : g.rows.length}</Box>
             {g.kind === 'new' && <Box component="span" sx={{ ...META, ml: 1 }}>National-team stats</Box>}
           </Typography>
           {list

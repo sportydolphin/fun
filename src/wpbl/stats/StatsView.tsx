@@ -54,7 +54,7 @@ import { recentGameIds, recentLines, recentParam, recentQualifiers, type RecentG
 import { ANALYSIS_TABS, ANALYSIS_SOURCES } from './boardTabs'
 import { bestsGrainParam, type BestsGrain } from '../derive/bestsTracked'
 import { STATS_PATH, boardParam, axesFromQuery } from './address'
-import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, useShortStatsPage } from './layout'
+import { fullBleedSx, NAME_W, NAME_INNER_MAX, TEAM_NAME_W, TEAM_NAME_INNER_MAX, statsFloor, useShortStatsPage } from './layout'
 import type { RankMark, Row } from './shared'
 import { BoardFooter, ViewTabs, type ExportKind } from './shared'
 import { copyText, downloadCsv, exportFilename, toCsv, toTsv, type ExportCol } from '../../ui/exportTable'
@@ -1446,7 +1446,7 @@ export default function WpblStatsView({
     //
     // Inert wherever the parent is not a flex container, which is every other caller.
     <GameYearContext.Provider value={everySeason}>
-    <Box sx={{ flexGrow: 1 }}>
+    <Box sx={{ flexGrow: 1, minHeight: statsFloor(source === 'season' && mode === 'teams') }}>
       {/* The page's one <h1>: /wpbl/stats, the section's most-searched term. It sits above the
           sticky control bar and scrolls away with the content, leaving the bar to pin; the
           bar's top offset is unaffected because this is not sticky itself.

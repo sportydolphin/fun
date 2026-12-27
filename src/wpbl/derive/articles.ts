@@ -416,7 +416,7 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
  *  without the boundaries, the roster's "Frank" would match "frankly". */
 function containsPhrase(haystack: string, phrase: string): boolean {
   if (!phrase) return false
-  return new RegExp(`(?<![\\w'])${escapeRe(phrase)}(?![\\w'])`, 'i').test(haystack)
+  return new RegExp(`(?:^|[^\\w'])${escapeRe(phrase)}(?![\\w'])`, 'i').test(haystack)
 }
 
 /**
@@ -463,7 +463,7 @@ export const TEAM_BODY_MENTIONS = 4
 /** How many times `phrase` appears in `haystack` as whole words. */
 function countPhrase(haystack: string, phrase: string): number {
   if (!phrase) return 0
-  return haystack.match(new RegExp(`(?<![\\w'])${escapeRe(phrase)}(?![\\w'])`, 'gi'))?.length ?? 0
+  return haystack.match(new RegExp(`(?:^|[^\\w'])${escapeRe(phrase)}(?![\\w'])`, 'gi'))?.length ?? 0
 }
 
 /**

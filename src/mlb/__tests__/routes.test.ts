@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import redirects from '../../../public/_redirects?raw'
 import sitemap from '../../../public/sitemap.xml?raw'
 import routesJson from '../../../public/_routes.json'
-import seoSource from '../../seo.ts?raw'
+import seoSource from '../../routeSeo.ts?raw'
 import { TEAM_ABBR } from '../constants'
 import {
   MLB_VIEW_PATHS, MLB_CLUBS, MLB_STATIC_PATHS, mlbTeamPath, mlbPlayerPath, mlbPlayerIdFromPath,

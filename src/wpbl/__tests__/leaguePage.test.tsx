@@ -25,6 +25,8 @@ vi.mock('../api', async (importOriginal) => {
     fetchWpblAllPlayers: () => Promise.resolve(ROSTER),
     fetchWpblTeams: () => Promise.resolve([]),
     fetchWpblSchedule: () => Promise.resolve([]),
+    // The page draws once everything is in, lines included.
+    fetchWpblAllLines: () => Promise.resolve({ batting: [], pitching: [] }),
   }
 })
 

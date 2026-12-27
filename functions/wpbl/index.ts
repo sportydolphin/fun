@@ -35,13 +35,14 @@ import {
   wpblReplayFromPath, wpblReplayTags, WPBL_REPLAY_BASE,
   wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
-import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, wpblAskFallbackHtml, jsonLdScript, type EdgeLink } from '../../src/wpbl/edgePage'
+import { wpblGameFallbackHtml, wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, wpblAskFallbackHtml, jsonLdScript, type EdgeBatting, type EdgeLink, type EdgePitching } from '../../src/wpbl/edgePage'
 import { playerLinkList, type WpblPlayerLinks } from '../../src/wpbl/playerLinks'
 import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCardPhoto, type WpblCompareSide } from '../../src/wpbl/ogCard'
 // The roster/schedule reads, SITE and Env live in shareEdge so this handler and the short-link
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
 // The tag rewrite is shared with the MLB section's function (src/lib/ogTags.ts).
 import { rewriteOgTags, rewriteEdgeBody } from '../../src/lib/ogTags'
+import { rewriteRoute } from '../../src/routeEdge'
 import { readRosterEdge, readScheduleEdge, SITE, DATA_TIMEOUT_MS, type Env, type EdgePlayer } from '../../src/wpbl/shareEdge'
 import { slugifyName } from '../../src/wpbl/slug'
 import { countryName } from '../../src/intl/countries'
@@ -303,8 +304,9 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
       links = roster.map(p => ({ name: p.name, path: `${WPBL_PLAYERS_INDEX}/${wpblPlayerSlug(p, roster)}` }))
     } catch { /* the page stands without the list */ }
     const page = await next()
-    if (!links || !(page.headers.get('content-type') || '').includes('text/html')) return page
-    return rewriteEdgeBody(page, { canonical: `${SITE}${WPBL_PLAYERS_INDEX}`, h1: 'WPBL players', afterH1: wpblPlayersIndexHtml(links) })
+    if (!links) return rewriteRoute(page, url, SITE)
+    // The list goes in second, so it lands under the heading and above the page's own text.
+    return rewriteEdgeBody(rewriteRoute(page, url, SITE), { afterH1: wpblPlayersIndexHtml(links) })
   }
 
   if (legacyPlayerId && UUID_RE.test(legacyPlayerId)) {
@@ -341,7 +343,7 @@ export async function onRequestGet(context: Ctx): Promise<Response> {
     } catch { /* fall through to the un-redirected page */ }
   }
 
-  return next()
+  return rewriteRoute(await next(), url, SITE)
 }
 
 /** One video's row, or null when no video has this id. Throws when the database cannot say. */
@@ -387,11 +389,14 @@ async function withGameCard(
   game: WpblCardGame,
   schedule: { games: WpblCardGame[]; teams: WpblCardTeam[] },
 ): Promise<Response> {
-  const page = await context.next()
+  // Read beside the page, not after it, and only for a game that is over.
+  const [page, box] = await Promise.all([context.next(), game.status === 'final' ? readBoxEdge(game.id, context.env) : null])
   if (!(page.headers.get('content-type') || '').includes('text/html')) return page
 
   const card = wpblGameCard(game, schedule.teams)
-  const canonical = `${SITE}/wpbl/games/${wpblGameSlug(game, schedule.teams, schedule.games)}`
+  const pathOf = (g: WpblCardGame) => `/wpbl/games/${wpblGameSlug(g, schedule.teams, schedule.games)}`
+  const pair = new Set([game.home_team_id, game.away_team_id])
+  const canonical = `${SITE}${pathOf(game)}`
   return rewriteEdgeBody(rewriteOgTags(page, {
     ...card,
     // Canonical, not the URL as requested: a trailing slash or an old ?game= spelling must
@@ -404,7 +409,40 @@ async function withGameCard(
     image: null,
     imageAlt: '',
     ogType: 'article',
-  }), { canonical, h1: card.ogTitle })
+  }), {
+    canonical,
+    h1: card.ogTitle,
+    afterH1: wpblGameFallbackHtml({
+      description: card.description,
+      teams: [game.away_team_id, game.home_team_id].map(id => {
+        const t = schedule.teams.find(x => x.id === id)
+        return { id, name: t ? `${t.city} ${t.name}` : id, path: t ? wpblTeamPath(t, schedule.teams) : null }
+      }),
+      box,
+      player: id => {
+        const p = box?.roster.find(x => x.id === id)
+        return p && box ? { name: p.name, path: `${WPBL_PLAYERS_INDEX}/${wpblPlayerSlug(p, box.roster)}` } : null
+      },
+      meetings: schedule.games
+        .filter(g => g.id !== game.id && pair.has(g.home_team_id) && pair.has(g.away_team_id) && g.game_date.slice(0, 4) === game.game_date.slice(0, 4))
+        .sort((a, b) => a.game_date.localeCompare(b.game_date))
+        .map(g => ({ name: wpblGameCard(g, schedule.teams).ogTitle, path: pathOf(g) })),
+    }),
+  })
+}
+
+/** A finished game's lines and the names on them, or null: the page stands without them. */
+async function readBoxEdge(gameId: string, env: Env): Promise<{ batting: EdgeBatting[]; pitching: EdgePitching[]; roster: WpblSluggable[] } | null> {
+  try {
+    const [batting, pitching, roster] = await Promise.all([
+      readAnon<EdgeBatting>(env, `wpbl_batting_lines?select=player_id,team_id,ab,r,h,doubles,triples,hr,rbi,bb,so,sb&game_id=eq.${gameId}&order=batting_order`),
+      readAnon<EdgePitching>(env, `wpbl_pitching_lines?select=player_id,team_id,outs,h,r,er,bb,so&game_id=eq.${gameId}&order=gs.desc,outs.desc`),
+      readRosterEdge(env),
+    ])
+    return { batting, pitching, roster }
+  } catch {
+    return null
+  }
 }
 
 /**

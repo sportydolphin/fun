@@ -20,7 +20,7 @@
 // Keep writing one entry per version regardless. The grouping is derived on render and the
 // file stays the record.
 
-export const APP_VERSION = '1.421.1'
+export const APP_VERSION = '1.422.0'
 
 export interface ChangelogChange {
   short: string

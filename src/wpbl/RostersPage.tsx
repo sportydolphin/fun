@@ -34,8 +34,9 @@ import { rosterLinePart } from './searchNewcomers'
 import {
   rosterBoards, unplacedStatus, UNPLACED_LABELS, MAX_RESIGNED,
   ROSTER_EXPLAINER_URL, ROSTER_SEASON, CLUB_NAMES_2026, CLUB_CITIES, resignPhase,
-  DRAFT_POOL_RETURNING,
+  DRAFT_POOL_RETURNING, draftStarted,
 } from './offseason2027'
+import { DraftStartAlert } from './DraftStartAlert'
 import type { WpblPlayer, WpblRosterMove, WpblTeam } from './types'
 import { joinMoves } from './rosterMoveNames'
 import type { BoardPlayer, ClubBoard } from './offseason2027'
@@ -281,6 +282,8 @@ export default function RostersPage({ onNavigate }: { onNavigate: (to: string) =
           </Box>
         </Box>
       </Box>
+      {!draft.cells.some(c => c.taken) && !draftStarted(Date.now()) &&
+        <Box sx={{ mt: 1.5 }}><DraftStartAlert source="rosters" label="Notify me when the draft starts" /></Box>}
     </SectionCard>
   )
 
