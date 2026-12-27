@@ -27,6 +27,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.421.0',
+    date:    '2026-12-26',
+    changes: [
+      {
+        short: 'WPBL player pages: links to social accounts',
+        full:  'WPBL player pages link to the player\'s Instagram, X, TikTok and YouTube accounts at the top, and to the league page, Baseball-Reference Bullpen page and Wikipedia article in Bio, where there is one.',
+      },
+      {
+        short: 'WPBL player pages: Bio section, shorter top on a phone',
+        full:  'Bio, under the stats, has the hometown, bats and throws, 2026 draft pick and listed position. On a phone, the top of the page has the number, position, height, age, hometown and 2027 status.',
+      },
+    ],
+  },
+  {
     version: '1.420.0',
     date:    '2026-12-25',
     changes: [

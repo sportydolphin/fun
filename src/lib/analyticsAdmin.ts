@@ -138,6 +138,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_player_opened:     A('Opened a player', 'Players & teams'),
   wpbl_team_opened:       A('Opened a team', 'Players & teams'),
   wpbl_player_role:       A('Switched hitting / pitching on a player', 'Players & teams'),
+  wpbl_player_link_open:  A('Opened a player\'s page elsewhere', 'Players & teams'),
   wpbl_compare_opened:    A('Opened Compare', 'Players & teams'),
   wpbl_world_cup_opened:  A('Opened a World Cup row', 'Players & teams'),
   wpbl_compare_viewed:    A('Viewed a comparison', 'Players & teams'),

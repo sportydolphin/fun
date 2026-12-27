@@ -95,7 +95,7 @@ interface Table { name: string; order: string; perSeason: boolean; omit?: string
 const TABLES: Table[] = [
   // The league itself.
   { name: 'wpbl_teams', order: 'id', perSeason: false },
-  { name: 'wpbl_players', order: 'id', perSeason: false },
+  { name: 'wpbl_players', order: 'id', perSeason: false, omit: ['links'] },
   { name: 'wpbl_games', order: 'id', perSeason: true },
   // The games. These four are the season: with them, every leaderboard, record, run-expectancy
   // table and win-probability graph on the site can be rebuilt from scratch in any year.

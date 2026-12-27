@@ -10,6 +10,7 @@
 
 import { supabase } from '../../lib/supabase'
 import type { WpblPlayer } from '../types'
+import type { WpblPlayerLinks } from '../playerLinks'
 import type { InternationalEvent } from '../../intl/wbsc/international'
 import { safe } from './core'
 import { poolOffRoster } from '../shareEdge'
@@ -28,6 +29,8 @@ export interface WpblPoolAdditionRow {
   source_url: string | null
   announced_on: string
   created_at: string
+  /** Approved pages elsewhere (wpbl_player_links). */
+  links?: WpblPlayerLinks | null
 }
 
 export function readWpblPoolAdditions(): Promise<WpblPoolAdditionRow[]> {
@@ -42,7 +45,7 @@ export function poolAsPlayers(rows: readonly WpblPoolAdditionRow[], roster: read
     id: r.id, team_id: null, name: r.name, position: r.position,
     bats: null, throws: null, jersey_number: null, age: null, hometown: null, status: null,
     draft_round: null, draft_pick: null, bio: null, birth_date: null, birth_date_source: null, zodiac_sign: null,
-    active: true, api_id: null, api_ids: [], team_as_of: null, created_at: r.created_at,
+    active: true, api_id: null, api_ids: [], team_as_of: null, created_at: r.created_at, links: r.links ?? null,
     pool: {
       country: r.country, source_url: r.source_url, announced_on: r.announced_on,
       world_cup: r.world_cup?.length ? r.world_cup : null,
