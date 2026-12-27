@@ -51,6 +51,29 @@ tighten or extend what is there.
   The same holds, for a day, for anything else in `public/` with a `max-age` in `_headers` (the
   logo): a new version under the old URL reaches readers only as their caches expire.
 
+## Requests per page
+
+**Google gives up on a page that makes about 250 requests.** Its live test and the Request Indexing
+button answer "Something went wrong", with no reason given. Measured with Google's own tool on
+Dec 26, 2026, by padding Standings with tiny requests: 246 was read, 253 was not, and neither the
+size of the answers nor the number of data calls mattered. Then with the fix on a preview, team,
+player, game, awards and `/mlb` pages were all read, and the live site's team page still failed.
+
+A WPBL page asked for about 212 scripts before any data, because the bundler makes a file for every
+distinct set of pages that share a module. [`scripts/chunk-groups.mjs`](../scripts/chunk-groups.mjs)
+joins the ones that always load together: 212 became 66, for about 2% more script on a WPBL page. On a
+throttled phone (150ms, 1.6 Mbps, 4x CPU) Home's content went from 5.9s to 4.8s and a team page's from
+6.0s to 5.0s.
+
+- **`npm run requests`** counts them on the live site, or on a preview with `-- --base <url>`. The
+  budget is 200. `requests-check.yml` runs it daily, and a failure reaches the owner.
+- **`npm run size`** fails when the first load is over 20 files.
+- **To check a page with Google**: the [Rich Results Test](https://search.google.com/test/rich-results)
+  takes any public address, previews included. "Something went wrong" is this limit. "URL is not
+  available to Google" is a pass on a preview, which tells Google not to index it.
+- **If a page goes over again**, look at which kind grew. Scripts: a new group. Pictures: load the ones
+  below the fold on scroll. Data: join reads that leave together.
+
 ## Checks and tools
 
 - **`npm run size`**: the brotli budgets in [`.size-limit.js`](../.size-limit.js), run in CI. The

@@ -54,6 +54,7 @@ on:
       - WPBL Mirror Drift Check
       - WPBL News Watch
       - R2 Storage Watch
+      - Requests per Page
       - Photo Submissions Notify
       - WPBL Play-by-Play Validation
       - WPBL Player Links

@@ -9,7 +9,7 @@
 // sitemap's 400 pages were indexed. docs/LOADING.md, "Requests per page"; `npm run requests` counts.
 //
 // WHY THESE GROUPS. A WPBL page always loads everything WpblApp statically imports, and an MLB page
-// everything MlbStats does, so joining those files costs no reader a byte. Joining by size instead
+// everything MlbStats does, so joining those files costs a reader almost nothing. Joining by size instead
 // (the bundler's `entriesAwareMergeThreshold`) got to fewer files by pulling code into the first
 // load that the page never runs: 165 KB more of it, compressed, at the smallest useful setting.
 //
