@@ -29,6 +29,8 @@ export interface EdgePlayerPage {
   /** Absolute share-card URL, or null when none is published. */
   image: string | null
   teammates: EdgeLink[]
+  /** The player's approved pages elsewhere. */
+  sameAs?: string[]
 }
 
 const LEAGUE = "Women's Pro Baseball League"
@@ -145,6 +147,7 @@ export function wpblPlayerJsonLd(p: EdgePlayerPage, site: string): Record<string
     memberOf: team,
   }
   if (p.image) person.image = p.image
+  if (p.sameAs?.length) person.sameAs = p.sameAs
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfilePage',

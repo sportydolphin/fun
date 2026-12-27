@@ -193,6 +193,7 @@ export const EVENTS = {
   WPBL_AWARD_SHOWN:    'wpbl_award_shown',    // ballot card drew, props {answered, categories}
   WPBL_AWARD_OPEN:     'wpbl_award_open',     // opened the voting sheet, props {answered, from}
   WPBL_AWARD_VOTE:     'wpbl_award_vote',     // cast a vote, props {category, choice}
+  WPBL_PLAYER_LINK_OPEN: 'wpbl_player_link_open', // opened a player's page elsewhere, props {playerId, network}
   WPBL_PLAYER_ROLE:    'wpbl_player_role',    // switched role on a player page, props {role, from, playerId}
   // The comparison pages (/wpbl/compare). Worth measuring because the pair is the whole
   // question: these pages are deliberately absent from the sitemap, so which comparisons

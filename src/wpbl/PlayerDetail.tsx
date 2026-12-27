@@ -62,6 +62,7 @@ import { QualityOfContact } from './QualityOfContact'
 import { estimatePitchTypes } from './pitchEstimate'
 import { contactFromGroups } from './tracking'
 import { SplitsTable } from './player/Splits'
+import { BioSection, SocialMarks } from './player/Bio'
 import { playerSplits } from './derive/splits'
 import { catcherIndex } from './derive/catching'
 import { plateAppearanceLines } from '../league/inningLines'
@@ -491,13 +492,12 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // and "listed RHP" read as a note about our data rather than a fact about the player. What that
   // phrase was protecting is kept: a two-way player whose filed position is the mound says so as a
   // second position ("Center field / Pitcher"), and anyone else the season has moved still names
-  // the listing, so a reader who knows them as the team's catcher does not wonder whether we lost them.
+  // the listing, so a reader who knows them as the team's catcher does not wonder whether we lost
+  // them. In Bio since Dec 26, 2026: on the band it ran the line onto a second row.
   const played = positionName(pos.label)
   const filed = pos.overridden ? positionName(pos.official) : null
-  const posText = !played ? null
-    : !filed || filed === played ? played
-      : twoWay ? `${played} / ${filed}`
-        : `${played} (listed ${filed.toLowerCase()})`
+  const moved = played && filed && filed !== played
+  const posText = moved && twoWay ? `${played} / ${filed}` : played
   const hands = [player.bats ? `Bats ${player.bats}` : null, player.throws ? `throws ${player.throws}` : null].filter(Boolean).join(', ')
   // Uniform number leads the meta line when the roster carries one (69 of 118 do). It is a
   // fact of identity a reader looks for first, so it goes ahead of position and handedness.
@@ -505,14 +505,15 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const height = formatHeight(player.height_in)
   const age = player.age != null ? String(player.age) : null
   // HEIGHT AND AGE MOVE WITH THE WIDTH. On a phone they end the meta line, where MLB's band puts
-  // them ("Bats R, throws R · 5' 6" · Age 24"), since a phone's facts are plain lines and "5' 6"" alone
+  // them ("Catcher · 5' 6" · Age 24"), since a phone's facts are plain lines and "5' 6"" alone
   // on one would say nothing. On a wide card they are labeled facts beside Hometown: there the
   // facts take the band's right side, the meta line has a narrow column, and with a height in it
   // "Age 24" dropped to a line of its own for most players and not for the rest.
   const subParts = [
     player.jersey_number ? `#${player.jersey_number}` : null,
     posText,
-    hands ? hands.charAt(0).toUpperCase() + hands.slice(1) : null,
+    // A phone's line holds number, position, height and age; the hands are in Bio.
+    wide && hands ? hands.charAt(0).toUpperCase() + hands.slice(1) : null,
     wide ? null : height,
     !wide && age ? `Age ${age}` : null,
   ].filter(Boolean)
@@ -530,9 +531,11 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   const facts: BandFact[] = [
     ...(wide && height ? [{ label: 'Height', value: height }] : []),
     ...(wide && age ? [{ label: 'Age', value: age }] : []),
-    ...(player.hometown ? [{ label: 'Hometown', value: player.hometown }] : []),
+    // "Las Vegas, Nevada": the state says the country. Bio has it whole.
+    ...(player.hometown ? [{ label: 'Hometown', value: player.hometown, inline: player.hometown.replace(/^(.+,.+), USA$/, '$1') }] : []),
     // A rostered player's slot is the 2026 draft's, which has its own page (WPBL_DRAFT_YEARS).
-    ...(draft ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}`, link: linkTo(wpblDraftPath(2026)) }] : []),
+    // On a phone only until there is a 2027 status to say instead.
+    ...(draft && (wide || !next) ? [{ label: 'Drafted', value: draft, inline: `Drafted ${draft.charAt(0).toLowerCase()}${draft.slice(1)}`, link: linkTo(wpblDraftPath(2026)) }] : []),
     ...(next ? [next] : []),
     // A draft pool addition has no 2026 to place them by, so the band says what they are.
     ...(player.pool?.country ? [{ label: 'Country', value: countryName(player.pool.country) }] : []),
@@ -1092,7 +1095,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       //
       // THE LEAGUE'S AWARDS GO FIRST, and say whose they are by carrying the season and no "Fan vote":
       // they are the official honor, and a fan award beside one is the reader's footnote to it.
-      chips={awards.length + leagueAwards.length > 0 ? (
+      chips={<>{awards.length + leagueAwards.length > 0 ? (
         // One row like MLB's band, the rest behind "+N" (see BandChips).
         <BandChips noun={leagueAwards.length > 0 ? ['award', 'awards'] : ['fan award', 'fan awards']}>
           {[...leagueAwards.map(a => (
@@ -1121,7 +1124,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
             </Box>
           ))]}
         </BandChips>
-      ) : undefined}
+      ) : null}
+      {/* On the player's own row, so they are here from the first paint. */}
+      <SocialMarks links={player.links} playerId={player.id} playerName={player.name} /></>}
     />
   )
   const band = bandBlock()
@@ -1144,6 +1149,14 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       <WorldCupSection events={worldCup} playerId={player.id} playerName={player.name} accent={color} first={first} />
       <NationalTeamSection events={nationalTeam} playerId={player.id} playerName={player.name} accent={color} first={first && !showsWorldCup} />
     </>
+  )
+  const bioSection = (first = false) => (
+    <BioSection first={first} links={player.links} playerId={player.id} playerName={player.name} facts={[
+      { label: 'Hometown', value: player.hometown },
+      { label: 'Bats / Throws', value: player.bats || player.throws ? `${player.bats ?? '—'} / ${player.throws ?? '—'}` : null },
+      { label: '2026 Draft', value: draft },
+      { label: 'Listed position', value: moved && !twoWay ? filed : null },
+    ]} />
   )
   // A phone page pins it too, in the sense that matters here: drawn once, over the role pills,
   // rather than once per pane. The window scrolls a page, so nothing about it stays on screen, and
@@ -1198,6 +1211,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {/* After the stats and before the World Cup, as on a desktop (see the desktop's note). */}
           <PlayerClips playerId={player.id} />
           {worldCupSection()}
+          {bioSection()}
           {/* Rendered even for a player with no line yet (see the no-stats branch below): someone
               who has been written about but has not logged a game is exactly the case where this
               is the most interesting thing on the page. Renders nothing when nobody has written
@@ -1292,6 +1306,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
               <Typography sx={{ fontSize: TYPE_SCALE.title, fontWeight: 700 }}>No stats</Typography>
             </Box>
           )}
+          {bioSection()}
           <FanPhotoPlayerStrip playerId={player.id} players={players} />
           <PlayerClips playerId={player.id} />
           <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} />
@@ -1367,6 +1382,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                 <SectionLevelContext.Provider value={2}><PlayerClips playerId={player.id} /></SectionLevelContext.Provider>
               )}
               {!deskSkeleton && worldCupSection()}
+              {!deskSkeleton && bioSection()}
               {/* NOT UNTIL THE LINES ARE IN. These fetch on their own and land first, and the season
                   blocks then pushed them down by up to 2,800px: most of a cold player page's layout
                   shift in October 2026. Drawn after, they arrive below everything already there. */}

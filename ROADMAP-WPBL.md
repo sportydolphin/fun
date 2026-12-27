@@ -2387,7 +2387,7 @@ seconds after the league has it. Decide this winter; build against the 2027 feed
 message's shape is only knowable once games are live, and keep the poll as the fallback and the
 writer of record (the ingest owns box scores).
 
-### Player external links (wanted)
+### ✅ Player external links (Dec 26, 2026, v1.421.0)
 
 Every player page links out: socials, the league's own player page, Baseball-Reference's Bullpen,
 Wikipedia, WBSC. Links only, never copied content, the rule Reading already follows.

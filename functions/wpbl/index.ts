@@ -36,6 +36,7 @@ import {
   wpblTeamPath, isWpblPlayersIndex, WPBL_PLAYERS_INDEX,
 } from '../../src/wpbl/routes'
 import { wpblGameFallbackHtml, wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, wpblAskFallbackHtml, jsonLdScript, type EdgeBatting, type EdgeLink, type EdgePitching } from '../../src/wpbl/edgePage'
+import { playerLinkList, type WpblPlayerLinks } from '../../src/wpbl/playerLinks'
 import { wpblGameCard, wpblCompareCard, wpblVideoCard, wpblPhotoCard, type WpblCardGame, type WpblCardTeam, type WpblCardVideo, type WpblCardPhoto, type WpblCompareSide } from '../../src/wpbl/ogCard'
 // The roster/schedule reads, SITE and Env live in shareEdge so this handler and the short-link
 // resolvers (functions/p, functions/g) cannot drift on how they read the same two tables.
@@ -539,6 +540,7 @@ async function withCard(context: Ctx, playerId: string, url: URL): Promise<Respo
   const profile = {
     name: card.name, subject: card.subject, description: card.description, url: card.url,
     teamName: card.teamName, teamPath: card.teamPath, image: card.image, teammates: card.teammates,
+    sameAs: card.sameAs,
   }
   return rewriteEdgeBody(rewriteOgTags(page, { ...card, ogType: 'profile' }), {
     canonical: card.url,
@@ -687,11 +689,11 @@ async function notFound(context: Ctx): Promise<Response> {
 // tables a player card needs (batting, pitching, and the season games for the season line),
 // which nothing else wants.
 
-interface PlayerRow { id: string; name: string; position: string | null; team_id: string | null }
+interface PlayerRow { id: string; name: string; position: string | null; team_id: string | null; links?: WpblPlayerLinks | null }
 interface TeamRow { id: string; city: string; name: string }
 interface Resolved extends WpblPlayerCard {
   url: string; image: string | null; imageAlt: string
-  name: string; teamName: string; teamPath: string | null; teammates: EdgeLink[]
+  name: string; teamName: string; teamPath: string | null; teammates: EdgeLink[]; sameAs: string[]
 }
 
 
@@ -770,7 +772,7 @@ async function resolvePlayer(playerId: string, env: Env, url: URL): Promise<Reso
       // The whole roster rather than this one player: og:url below needs to know whether
       // the name is unique before it can name the canonical slug, and 118 rows of four short
       // columns is not worth a second round trip to avoid.
-      read<PlayerRow>('wpbl_players?select=id,name,position,team_id'),
+      read<PlayerRow>('wpbl_players?select=id,name,position,team_id,links'),
       read<TeamRow>('wpbl_teams?select=id,city,name'),
       read<WpblCardBatting>(`wpbl_batting_lines?select=game_id,position,ab,r,h,doubles,triples,hr,rbi,bb,so,hbp,sb,cs,sf,sh&player_id=eq.${playerId}`),
       read<WpblCardPitching>(`wpbl_pitching_lines?select=game_id,outs,h,r,er,bb,so,hr,decision,bf,gs&player_id=eq.${playerId}`),
@@ -802,6 +804,7 @@ async function resolvePlayer(playerId: string, env: Env, url: URL): Promise<Reso
     name: player.name,
     teamName,
     teamPath: team ? wpblTeamPath(team, teams) : null,
+    sameAs: playerLinkList(player.links).map(l => l.url),
     // The current roster, which is what "teammates" means on a page read today.
     teammates: team
       ? roster.filter(p => p.team_id === team.id && p.id !== player.id)

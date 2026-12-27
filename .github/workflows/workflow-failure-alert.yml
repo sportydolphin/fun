@@ -56,6 +56,7 @@ on:
       - R2 Storage Watch
       - Photo Submissions Notify
       - WPBL Play-by-Play Validation
+      - WPBL Player Links
       - WPBL play gap fill
       - WPBL postseason marking check
       - WPBL Recap Links Sync

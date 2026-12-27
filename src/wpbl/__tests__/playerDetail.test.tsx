@@ -560,6 +560,24 @@ describe('PlayerDetail: the headline pair on the team band', () => {
     expect(text).not.toMatch(/Last \d+/)
   })
 
+  // On a phone (jsdom's width) the band keeps to what places the player; Bio has the rest whole.
+  it('keeps the hands, the country and the pages elsewhere in Bio, and the social marks on the band', async () => {
+    lines.batting = [bat({ game_id: 'g9', ab: 30, h: 12, tb: 18 })]
+    const { container } = show(player({ hometown: 'Tulsa, Oklahoma, USA', bats: 'L', throws: 'R',
+      links: { instagram: 'https://www.instagram.com/a/', league: 'https://www.womensprobaseballleague.com/players/a/' } }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Bio' })).toBeInTheDocument())
+
+    const top = band(container)
+    // The phone's own line; the wide card's labeled facts are in the DOM too, hidden by CSS.
+    expect(screen.getAllByText('Tulsa, Oklahoma').some(e => top.contains(e))).toBe(true)
+    expect(top.textContent).not.toContain('Bats')
+    expect(top.querySelector('a[href="https://www.instagram.com/a/"]')).not.toBeNull()
+    expect(top.querySelector('a[href*="womensprobaseballleague"]')).toBeNull()
+    expect(screen.getAllByText('Tulsa, Oklahoma, USA').some(e => !top.contains(e))).toBe(true)
+    expect(screen.getByText('L / R')).toBeInTheDocument()
+    expect(container.querySelector('a[href*="womensprobaseballleague"]')).not.toBeNull()
+  })
+
   // A defensive-only cameo has no batting line, so the pane's totals are all zeros. Putting a
   // .000 OPS on the card that names her would state an absence as a fact about her season.
   it('stays empty for a player with only a defensive record', async () => {

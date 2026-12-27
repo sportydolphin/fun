@@ -1,0 +1,41 @@
+name: WPBL Player Links
+
+on:
+  schedule:
+    # Daily. Handles change a few times a season, and each waits for the owner's approval anyway.
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Read the league website and print the links, without writing.'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+
+concurrency:
+  group: wpbl-player-links
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        uses: ./.github/actions/script-deps
+        with:
+          packages: 'pg esbuild'
+
+      - name: Propose player links
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Empty on a schedule, which writes.
+          DRY_RUN:         ${{ inputs.dry_run }}
+        run: npm run player-links
