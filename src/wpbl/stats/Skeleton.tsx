@@ -7,7 +7,7 @@ import { LeadersBoardSkeleton, LeadersViewTabs } from '../LeadersBoard'
 import { defaultSide } from './axes'
 import { ANALYSIS_TABS, ANALYSIS_SOURCES, boardTabOptions } from './boardTabs'
 import { axesFromQuery } from './address'
-import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, statsFloor, useShortStatsPage } from './layout'
+import { fullBleedSx, fullBleedStickySx, PHONE_BOARD_W, statsFloor, touchControlRow, useShortStatsPage } from './layout'
 import { breakoutSx } from '../layoutWidths'
 import { readFullTable } from '../../ui/fullTable'
 import { ActiveFilterChip } from '../../ui/filterChipBase'
@@ -83,7 +83,11 @@ export function StatsSkeleton({ newBoards }: { newBoards?: ReadonlySet<string> }
           the view, sort and filters) and the 8px foot, or one row on the boards with no side switch;
           above one, the switch's chrome-scaled height and the row's foot. The table's top border
           tucks under its last pixel. */}
-      <Skeleton variant="rounded" sx={{ ...fullBleedSx, height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` }, borderRadius: 2 }} />
+      <Skeleton variant="rounded" sx={{
+        ...fullBleedSx, borderRadius: 2,
+        height: { xs: phoneRows === 2 ? '88px' : '46px', sm: `calc(${chromePx(28)} + 6px + ${chromePx(12)})` },
+        ...touchControlRow('height'),
+      }} />
       {phoneChips && (
         <Box aria-hidden inert sx={{ display: { xs: 'flex', sm: 'none' }, mb: 1, visibility: 'hidden' }}>
           <ActiveFilterChip label="Filter" onClear={() => {}} />

@@ -1,3 +1,4 @@
+import { chromePx } from '../../ui/scale'
 import { useLayoutEffect } from 'react'
 import { STATS_FULL_BLEED_W, breakoutSx } from '../layoutWidths'
 
@@ -211,3 +212,12 @@ let shortHolders = 0
  * purpose and whose skeleton is its own height.
  */
 export const statsFloor = (teams: boolean) => (teams ? undefined : { xs: '100dvh', sm: 'auto' } as const)
+
+/** The control row on a tablet, its foot included. A filter chip is padded for a thumb there and stands
+ *  taller than the side switch, and a season has no slice chip until its playoffs, so without this the
+ *  row's height depended on the season and its skeleton could not know it. */
+export const touchControlRow = (prop: 'height' | 'minHeight') => ({
+  '@media (pointer: coarse) and (min-width:600px)': {
+    [prop]: `calc(max(${chromePx(28)} + 6px, 1.09rem + ${chromePx(19.4)}) + ${chromePx(12)})`,
+  },
+})

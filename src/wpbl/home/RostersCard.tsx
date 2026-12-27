@@ -32,8 +32,10 @@ const DRAFT_ALERT_LABEL = 'Notify me when the draft starts'
 /** Fetched after the card: the button brings push and preferences with it, a kilobyte every cold load
  *  of Home would wait on. Its place is held by the same chip, not yet pressable. */
 const DraftStartAlert = lazy(() => import('../DraftStartAlert').then(m => ({ default: m.DraftStartAlert })))
+// A button like the one it holds for: a button does not inherit the line height, so a span here was 4px
+// taller and everything under it moved when the real one landed.
 const draftAlertHeld = (
-  <Box aria-hidden component="span" sx={{ ...filterChipSx(false), display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+  <Box aria-hidden component="button" type="button" tabIndex={-1} disabled sx={{ ...filterChipSx(false), display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
     <Box component="span" sx={{ width: ICON_SIZE.sm, height: ICON_SIZE.sm }} />
     {DRAFT_ALERT_LABEL}
   </Box>

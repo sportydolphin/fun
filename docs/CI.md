@@ -307,7 +307,7 @@ Flags worth knowing:
 | Flag | Does |
 |---|---|
 | `--replay` | serve from the fixture, network shut (what CI does) |
-| `--shift` | also run the loading-shift check (default text size only): what moved between the skeleton and the loaded page, and any page whose layout shift score passes 0.1, which also catches what moves and comes back. One entry is known: `/wpbl/draft` at 1440, whose loading rows are sized for the names re-signed since Nov 21 and whose fixture is from Oct 14 |
+| `--shift` | also run the loading-shift check (default text size only): what moved between the skeleton and the loaded page, and any page whose layout shift score passes 0.1, which also catches what moves and comes back. The known entries are `/wpbl/draft` at 760, 960 and 1440, whose loading rows are sized for the names re-signed since Nov 21 and whose fixture is from Oct 14 |
 | `--record --merge` | add what the named routes fetch to the fixture, at its own clock |
 | `--baseline` | fail only on findings not in the baseline file |
 | `--routes a,b` | only these routes (leading slash optional, for Git Bash) |

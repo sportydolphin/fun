@@ -833,7 +833,9 @@ export default function GameDetailModal({ game: seed, initialTab, initialSide, t
         )}
 
         {loading ? (
-          <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CircularProgress /></Box>
+          // As tall as the dialog may be for a played game, whose box score fills it: sized to a spinner,
+          // a tablet's dialog opened half height in the middle of the screen and then jumped to the top.
+          <Box sx={{ flex: { xs: 1, sm: showScore ? '0 1 100dvh' : 1 }, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><CircularProgress /></Box>
         ) : hasLines ? (
           <>
             {/* Scroll region: fixed height, one per tab. */}
