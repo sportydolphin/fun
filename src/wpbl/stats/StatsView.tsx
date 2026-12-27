@@ -1497,7 +1497,7 @@ export default function WpblStatsView({
         || (rosterOn && !rosterMap) ? (
         // Only if the side is picked before its read (started on mount) has landed, or the box-score
         // lines a board needs and the stored seasons do not carry.
-        <SubViewFallback />
+        <SubViewFallback short={mode === 'teams'} />
       ) : rows.length === 0 ? (
         <>
           {/* The view tabs stay over an empty board: they live on the table, and a view with no rows

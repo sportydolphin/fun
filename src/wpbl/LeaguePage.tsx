@@ -156,8 +156,8 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
       standfirst={<>
         Since 2026 · 4 teams
         {loading && <> <TextGhost>· 118 players · 11 countries</TextGhost></>}
-        {players.length > 0 && ` · ${players.length} players`}
-        {countries.length > 1 && ` · ${countries.length} countries`}
+        {!loading && players.length > 0 && ` · ${players.length} players`}
+        {!loading && countries.length > 1 && ` · ${countries.length} countries`}
       </>}
     >
       <Box>
@@ -211,7 +211,10 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
           </>
         )}
 
-        {teams.length > 0 && (
+        {/* NOT UNTIL EVERYTHING IS IN. The teams land first, and drawn then they sat under their own
+            skeleton: two team tables for a moment, and the second one's rows jumping up when the first
+            went (0.49 of layout shift, Dec 26, 2026). The players the same. */}
+        {!loading && teams.length > 0 && (
           <>
             <SectionHeading seen="league">The teams</SectionHeading>
             {/* A RULED TABLE, NOT CARDS. Four bordered cards with a team-color stripe down each
@@ -241,7 +244,7 @@ export default function WpblLeaguePage({ onNavigate }: { onNavigate: (to: string
           </>
         )}
 
-        {countries.length > 0 && (
+        {!loading && countries.length > 0 && (
           <>
             <SectionHeading seen="league">Where the players are from</SectionHeading>
             {/* ONE COUNTRY AT A TIME, PICKED FROM CHIPS. The old page opened every country at once,

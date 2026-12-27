@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import seoSource from '../../seo.ts?raw'
+import seoSource from '../../routeSeo.ts?raw'
 import footerSource from '../../SiteFooter.tsx?raw'
 import { MLB_RULES, MLB_GLOSSARY_GROUPS, mlbGlossaryTerm } from '../statGlossary'
 import { MLB_QUALIFY_PA_PER_GAME, MLB_QUALIFY_IP_PER_GAME } from '../qualify'

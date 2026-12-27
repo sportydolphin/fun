@@ -1,6 +1,6 @@
 import { useDark } from '../ui/useDark'
 import { useId, useMemo, useState, useRef, useEffect } from 'react'
-import { Box, Typography } from '@mui/material'
+import { Box, Skeleton, Typography } from '@mui/material'
 import { useReducedMotion } from '../AccessibilityContext'
 import { wpblAccent } from './constants'
 import { CARD_BORDER, INNER_BORDER } from './ui'
@@ -359,6 +359,11 @@ export function TeamSpecRadar({
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th']
 
+const DETAIL_SHELL = {
+  px: 1.25, py: 0.9, borderRadius: 2, border: '1px solid', borderColor: INNER_BORDER,
+  display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 0.75, minHeight: 34,
+} as const
+
 /**
  * The one line under the chart on a phone, which is what the six-row readout becomes there.
  *
@@ -383,10 +388,7 @@ export function TeamSpecDetail({ specs, teamId, selected, kLabel, scaleK, onClea
   const row = specs.byTeam.get(teamId)
   if (!row) return null
   const accent = wpblAccent(teamId, isDark)
-  const shell = {
-    px: 1.25, py: 0.9, borderRadius: 2, border: '1px solid', borderColor: INNER_BORDER,
-    display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 0.75, minHeight: 34,
-  } as const
+  const shell = DETAIL_SHELL
 
   if (selected) {
     const ax = TEAM_SPEC_AXES.find(a => a.key === selected)!
@@ -425,6 +427,50 @@ export function TeamSpecDetail({ specs, teamId, selected, kLabel, scaleK, onClea
       ) : (
         <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.secondary' }}>Even</Typography>
       )}
+    </Box>
+  )
+}
+
+const NO_SPECS: TeamSpecs = {
+  rows: [], byTeam: new Map(), minGames: 0,
+  league: Object.fromEntries(TEAM_SPEC_AXES.map(a => [a.key, 0])) as Record<TeamSpecKey, number>,
+}
+/** Holds each number's line under its label without drawing one. */
+const NO_VALUES = Object.fromEntries(TEAM_SPEC_AXES.map(a => [a.key, '\u00a0'])) as Record<TeamSpecKey, string>
+
+/** The chart before its numbers: rings and labels, no shape, at the loaded size. The page drew a
+ *  90px dashed box here and then a chart three times that, which moved everything under it by
+ *  225px on a phone (Dec 26, 2026). */
+export function TeamSpecSkeleton({ narrow, kLabel }: { narrow: boolean; kLabel: string }) {
+  if (narrow) {
+    return (
+      <Box aria-busy sx={{ width: '100%' }}>
+        <Box aria-hidden>
+          <TeamSpecRadar specs={NO_SPECS} teams={[]} radius={104} values={NO_VALUES} />
+          <Box sx={{ mt: 0.75, ...DETAIL_SHELL }}>
+            <Skeleton variant="text" width="55%" sx={{ fontSize: TYPE_SCALE.meta }} />
+          </Box>
+        </Box>
+      </Box>
+    )
+  }
+  return (
+    <Box aria-busy sx={{ display: 'contents' }}>
+      <Box aria-hidden sx={{ width: 260, flexShrink: 0 }}>
+        <TeamSpecRadar specs={NO_SPECS} teams={[]} radius={88} />
+      </Box>
+      <Box aria-hidden sx={{ minWidth: 132 }}>
+        <Typography sx={{ fontSize: TYPE_SCALE.caption, mb: 0.5 }}>&nbsp;</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', columnGap: 1, rowGap: 0.35, alignItems: 'baseline' }}>
+          {TEAM_SPEC_AXES.map(a => (
+            <Box key={a.key} sx={{ display: 'contents' }}>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, fontWeight: 800, letterSpacing: typePx(0.2), color: 'text.secondary' }}>{a.label}</Typography>
+              <Typography sx={{ fontSize: TYPE_SCALE.meta, color: 'text.disabled' }}>{a.key === 'arms' ? kLabel : a.stat}</Typography>
+              <Skeleton variant="text" sx={{ width: '6.5em', fontSize: TYPE_SCALE.meta }} />
+            </Box>
+          ))}
+        </Box>
+      </Box>
     </Box>
   )
 }

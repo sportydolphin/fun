@@ -19,12 +19,14 @@ import { wpblFullName } from '../constants'
 import { WPBL_ROSTERS_PAGE, WPBL_DRAFT_PAGE } from '../routes'
 import { UNSTYLED_LINK, linkTo } from '../../nav'
 import { track, EVENTS } from '../../lib/analytics'
+import { DraftStartAlert } from '../DraftStartAlert'
 import { useWpblRosterMoves } from '../useRosterMoves'
 import {
-  rosterBoards, openPicks, rosterCount, rosterMakeup, nextMilestone, ROSTER_SIZE, ROSTER_SEASON, CLUB_NAMES_2026,
+  rosterBoards, openPicks, rosterCount, rosterMakeup, nextMilestone, draftStarted, ROSTER_SIZE, ROSTER_SEASON, CLUB_NAMES_2026,
 } from '../offseason2027'
 
 const BADGE = 28
+const DRAFT_ALERT_LABEL = 'Notify me when the draft starts'
 
 const FOOT_LINK = {
   ...UNSTYLED_LINK, display: 'block', fontSize: TYPE_SCALE.meta, fontWeight: 700, lineHeight: 1.3,
@@ -85,6 +87,9 @@ export function RostersCardView({ teams, moves, now, half = false }: {
           )
         })}
       </Box>
+      {/* Here as well as on the draft page, which 6 readers a month opened while 142 opened the rosters:
+          nobody had turned it on (Dec 26, 2026). Drawn by the skeleton too, so the height holds. */}
+      {!draftStarted(now) && <Box sx={{ mb: 1.5 }}><DraftStartAlert source="home" label={DRAFT_ALERT_LABEL} /></Box>}
       {/* The milestone and the draft board share the closing line, so the card keeps its height: the
           board is the one page these dates lead to, and until this link Home had no way to it.
           Pinned to the foot (mt auto, which only acts in a `half` card's column) so it ends level

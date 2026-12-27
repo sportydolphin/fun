@@ -57,6 +57,7 @@ import {
 import { SCORED_GAME_TYPES } from '../../src/mlb/gameStatus'
 import { mlbPlayerCard, mlbGameCard, type MlbCardPerson, type MlbCardGame, type MlbOgCard } from '../../src/mlb/ogCard'
 import { rewriteOgTags } from '../../src/lib/ogTags'
+import { rewriteRoute } from '../../src/routeEdge'
 
 const SITE = 'https://sportydolphin.fun'
 
@@ -338,7 +339,8 @@ async function shell(context: Ctx): Promise<Response> {
   if (!(res.headers.get('content-type') ?? '').includes('text/html')) return res
   const url = new URL(context.request.url)
   const landing = mlbLandingChunks(url.pathname, url.search)
-  return new HTMLRewriter()
+  // A tab or a team page takes its own title and description; anything else keeps the default.
+  return rewriteRoute(new HTMLRewriter()
     .on(WPBL_PRELOAD_SELECTOR, { element(el) { el.remove() } })
     .on(MLB_PRELOAD_SELECTOR, {
       element(el) {
@@ -346,7 +348,7 @@ async function shell(context: Ctx): Promise<Response> {
         else el.remove()
       },
     })
-    .transform(res)
+    .transform(res), url, SITE)
 }
 
 // The one Workers global this file touches; see the same declaration in functions/wpbl/index.ts.

@@ -33,9 +33,15 @@ const teamsBoardSkeleton = (clubs: number) => `calc(${clubs} * (1.56rem + ${chro
 // Placeholder while a sub-tab's chunk arrives. These views render in place under the group
 // bar, so a centered spinner in the content area is what the reader already sees while their
 // data loads, and the switch reads as slow rather than broken.
-export function SubViewFallback() {
+//
+// A SCREEN TALL, not a spinner tall. A phone's pane is one screen including the footer
+// (PaneWithFooter), so under a short spinner the footer jumped up into view and then back down past
+// the board that landed: 0.76 of layout shift on Bests and 0.60 on Tracked, on a real phone's timing
+// (Dec 26, 2026). The sweep cannot see it, since the footer ends where it began. `short` is the
+// Teams board, four rows on a page with no floor, where a tall wait would cause the same jump.
+export function SubViewFallback({ short = false }: { short?: boolean }) {
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+    <Box data-testid="board-wait" sx={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', py: 8, ...(!short && { minHeight: '100dvh' }) }}>
       <CircularProgress size={26} sx={{ color: 'var(--wpbl-accent-fg)' }} />
     </Box>
   )

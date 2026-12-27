@@ -122,7 +122,7 @@ const PHASE_WORDS: [Phase, string][] = [
 ]
 const PHASES = PHASE_WORDS.map(([phase, words]) => ({
   phase,
-  re: new RegExp(`(?:\\s+(?:in|of|during)\\s+(?:the\\s+)?(?:wpbl\\s+)?(?:${words})(?=\\s|\\?|$)|(?<![a-z])(?:${words})(?![a-z]))`, 'i'),
+  re: new RegExp(`(?:\\s+(?:in|of|during)\\s+(?:the\\s+)?(?:wpbl\\s+)?(?:${words})(?=\\s|\\?|$)|\\b(?:${words})(?![a-z]))`, 'i'),
 }))
 
 // The question around a first that names nobody: "who hit the", "the wpbl's", "when was the".
@@ -130,11 +130,11 @@ const PREAMBLE = /^\s*(?:(?:who|what|when|where)\s+(?:hit|had|got|threw|recorded
 const ORDINAL_WORDS: Record<string, number> = { second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 }
 // "first", "last", "most recent", "100th", "tenth": which one of them. The earliest such word in the
 // text, so "the hunters 100th hit" keeps "the hunters" for the owner.
-const ORDER_WORD = new RegExp(`^(.*?)(?<![a-z0-9])(?:very\\s+)?(first|last|latest|most\\s+recent|(\\d+)(?:st|nd|rd|th)|${Object.keys(ORDINAL_WORDS).join('|')})\\s+(?:ever\\s+)?`, 'i')
+const ORDER_WORD = new RegExp(`^(.*?)\\b(?:very\\s+)?(first|last|latest|most\\s+recent|(\\d+)(?:st|nd|rd|th)|${Object.keys(ORDINAL_WORDS).join('|')})\\s+(?:ever\\s+)?`, 'i')
 // Words that make the owner a grain or a count rather than a team or a name: "3rd inning home runs",
 // "last 10 home runs" and "first inning hr" are Find's to read, and a first that took them as a
 // player would hide its rows.
-const NOT_AN_OWNER = /\d|(?<![a-z])(?:innings?|frames?|bases?|games?|outs?|pitch(?:es)?|counts?|strikes?|balls?|bats?|half|starts?|times?|in|of|on|with|at|vs|against)(?![a-z])/i
+const NOT_AN_OWNER = /\d|\b(?:innings?|frames?|bases?|games?|outs?|pitch(?:es)?|counts?|strikes?|balls?|bats?|half|starts?|times?|in|of|on|with|at|vs|against)(?![a-z])/i
 const OWNER_TAIL = /\s+(?:by|for|from)\s+(?:the\s+)?(.+)$/
 const TAIL = /\s+(?:ever|in\s+(?:the\s+)?(?:wpbl|league)(?:\s+history)?|in\s+(?:club\s+|team\s+|franchise\s+)?history|of\s+all\s+time)\s*$/i
 const IN_HISTORY = /\s+in\s+(?:the\s+)?(?:(.+?)(?:['’]s?)?\s+)?history\s*$/i

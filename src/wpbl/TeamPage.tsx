@@ -20,7 +20,7 @@ import {
 } from './stats'
 import { outsToIp } from './constants'
 import { useEraBasis } from './EraBasisContext'
-import { TeamSpecRadar, TeamSpecReadout, TeamSpecDetail, TeamSpecPlaceholder } from './TeamSpecRadar'
+import { TeamSpecRadar, TeamSpecReadout, TeamSpecDetail, TeamSpecPlaceholder, TeamSpecSkeleton } from './TeamSpecRadar'
 import { teamSpecs, specLeagueGames, formatSpecStat, TEAM_SPEC_AXES, type TeamSpecKey } from './derive/teamSpec'
 import { useWpblPlayerLink, useWpblGameLink } from './LinkContext'
 import { headToHead as headToHeadGrid } from './derive/matchups'
@@ -1055,9 +1055,11 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
                  scaleK={v => scaleK(v) ?? v} />
              </Box>
            </>
+         ) : allLines == null || pitchPlays == null ? (
+           <TeamSpecSkeleton narrow={narrow} kLabel={kLabel} />
          ) : (
            <Box sx={{ width: '100%', maxWidth: 340 }}>
-             <TeamSpecPlaceholder minGames={specGames} ready={allLines != null && pitchPlays != null} />
+             <TeamSpecPlaceholder minGames={specGames} />
            </Box>
          )}
        </Box>

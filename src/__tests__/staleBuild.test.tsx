@@ -4,7 +4,7 @@ import { isChunkLoadError, reloadForNewBuild, entryScriptIn, loadFullyOnNextNavi
 import { AppErrorBoundary } from '../AppErrorBoundary'
 
 const track = vi.hoisted(() => vi.fn())
-vi.mock('../lib/analytics', () => ({ track, EVENTS: { APP_ERROR: 'app_error', APP_UPDATED: 'app_updated' } }))
+vi.mock('../lib/analytics', () => ({ track, dropUnconfirmedEvents: vi.fn(), EVENTS: { APP_ERROR: 'app_error', APP_UPDATED: 'app_updated' } }))
 
 // A page left open across a deploy asks for lazy chunks the new build no longer has. Before this,
 // the rejected import unmounted the whole app: a blank screen until the reader reloaded by hand.

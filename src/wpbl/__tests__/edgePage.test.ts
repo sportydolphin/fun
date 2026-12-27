@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, jsonLdScript, escapeHtml, EDGE_JSONLD_ID, type EdgePlayerPage } from '../edgePage'
+import { wpblGameFallbackHtml, wpblPlayerFallbackHtml, wpblPlayerJsonLd, wpblPlayersIndexHtml, jsonLdScript, escapeHtml, EDGE_JSONLD_ID, type EdgePlayerPage } from '../edgePage'
 
 const SITE = 'https://sportydolphin.fun'
 const page: EdgePlayerPage = {
@@ -67,5 +67,34 @@ describe('wpblPlayersIndexHtml', () => {
 describe('escapeHtml', () => {
   it('escapes attribute and text metacharacters', () => {
     expect(escapeHtml(`a&b<c>"d`)).toBe('a&amp;b&lt;c&gt;&quot;d')
+  })
+})
+
+describe('a game page before the app runs', () => {
+  const bat = (player_id: string, team_id: string, over = {}) =>
+    ({ player_id, team_id, ab: 4, r: 1, h: 2, doubles: 0, triples: 0, hr: 1, rbi: 2, bb: 0, so: 1, sb: 0, ...over })
+  const page = {
+    description: 'Boston Hunters beat the Los Angeles Queens 5–2.',
+    teams: [{ id: 'q', name: 'Los Angeles Queens', path: '/wpbl/teams/queens' }, { id: 'h', name: 'Boston Hunters', path: '/wpbl/teams/hunters' }],
+    player: (id: string) => (id === 'gone' ? null : { name: `Player ${id}`, path: `/wpbl/players/${id}` }),
+    meetings: [{ name: 'Hunters 3, Queens 1', path: '/wpbl/games/other' }],
+  }
+
+  it('lists each team’s lines under that team, with every player linked', () => {
+    const html = wpblGameFallbackHtml({ ...page, box: {
+      batting: [bat('a', 'h'), bat('b', 'q', { hr: 0, h: 0, r: 0, rbi: 0, so: 0 }), bat('gone', 'q')],
+      pitching: [{ player_id: 'c', team_id: 'h', outs: 20, h: 5, r: 2, er: 1, bb: 0, so: 7 }],
+    } })
+    expect(html).toContain('<a href="/wpbl/players/a">Player a</a>: 2-for-4, HR, R, 2 RBI, K')
+    expect(html).toContain('Player c</a>: 6.2 IP, 5 H, 2 R, 1 ER, 0 BB, 7 K')
+    expect(html.indexOf('Los Angeles Queens batting')).toBeLessThan(html.indexOf('Boston Hunters batting'))
+    expect(html).not.toContain('Los Angeles Queens pitching')
+    expect(html).toContain('<a href="/wpbl/games/other">Hunters 3, Queens 1</a>')
+  })
+
+  it('stands without the box score', () => {
+    const html = wpblGameFallbackHtml({ ...page, box: null })
+    expect(html).toContain('5–2')
+    expect(html).not.toContain('batting')
   })
 })

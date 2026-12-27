@@ -23,7 +23,11 @@
  *    lands, and reports what moved.
  *    The house rule is that a skeleton is the loaded page drawn empty, with the real titles in
  *    the real places, so a title that moves is a skeleton the wrong size. Compares rects rather
- *    than reading CLS, because a hidden or headless browser records no layout-shift entries.
+ *    than reading CLS alone, because the score does not say what moved or by how much.
+ *
+ *    And the score itself (Chrome only): over MAX_CLS fails. Two frames compared cannot see a thing
+ *    that moves and comes back. On Stats a short spinner stood where a board would land, so the footer
+ *    jumped up into view and down again: 0.76 on a real phone's load, and nothing here (Dec 26, 2026).
  *
  *    And, at every width, a scatter plot given names to draw that drew none (probeChartNames).
  *
@@ -1010,6 +1014,9 @@ function fontBrowser(px) {
   return fontBrowsers.get(px)
 }
 
+/** Google's line between a good layout shift score and one that needs work. */
+const MAX_CLS = 0.1
+
 async function runCase(browser, route, width, text, { warm = false } = {}) {
   const zoom = ZOOMS[text]
   const phone = width < 768 && !zoom
@@ -1062,13 +1069,30 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
     // running it at both sizes nearly doubled every CI slice to look again at the same skeletons.
     if (SHIFT && text === 'default') {
       const sep = route.includes('?') ? '&' : '?'
-      await page.goto(`${BASE}${route}${sep}devSlow=${SLOW_MS}`, { waitUntil: 'domcontentloaded' })
+      await page.addInitScript(() => {
+        window.__cls = []
+        try {
+          new PerformanceObserver(l => {
+            for (const e of l.getEntries()) {
+              if (e.hadRecentInput) continue
+              const big = [...e.sources].sort((a, b) => b.currentRect.height * b.currentRect.width - a.currentRect.height * a.currentRect.width)[0]
+              const el = big?.node?.nodeType === 1 ? big.node : big?.node?.parentElement
+              window.__cls.push({ v: e.value, what: (el?.innerText || el?.tagName || '').trim().slice(0, 40).replace(/\s+/g, ' ') })
+            }
+          }).observe({ type: 'layout-shift', buffered: true })
+        } catch { /* Firefox has no such entry */ }
+      })
+      await page.goto(`${BASE}${route}${sep}devSlow=${SLOW_MS}&devSlowBig=800`, { waitUntil: 'domcontentloaded' })
       await page.waitForTimeout(Math.min(1200, SLOW_MS / 2))
       await page.evaluate(settleAnimations)
       const before = await page.evaluate(probeAnchors)
       const beforeShot = SHOTS ? await page.screenshot() : null
       await page.waitForTimeout(SLOW_MS)
       await settle(page, 800)
+      // A page that reads in turns (the teams, then their stat lines) is still loading here, and the
+      // team page's chart landing after this line is what let its jump through.
+      await waitForContent(page)
+      await settle(page, 300)
       await recordImages(page)
       await page.evaluate(settleAnimations)
       const after = await page.evaluate(probeAnchors)
@@ -1083,6 +1107,9 @@ async function runCase(browser, route, width, text, { warm = false } = {}) {
         }
       }
       result.shifts.sort((p, q) => p.y - q.y)
+      const moves = await page.evaluate(() => window.__cls)
+      const cls = moves.reduce((n, m) => n + m.v, 0)
+      if (cls > MAX_CLS) result.cls = { score: cls, worst: moves.sort((a, b) => b.v - a.v)[0] }
       if (SHOTS && result.shifts.length) {
         const name = `${route.replace(/[^a-z0-9]+/gi, '_')}-${width}-${text}${EXPERIMENTS ? '-exp' : ''}`
         fs.mkdirSync(SHOTS, { recursive: true })
@@ -2710,6 +2737,7 @@ async function main() {
       const measure = i.kind === 'border' ? `${i.px.toFixed(2)}:1` : i.kind === 'a11y' || i.kind === 'loading' ? '' : `${String(i.px).padStart(4)}px`
       lines.push([`${caseKey}|${k}`, `  ${i.kind.padEnd(9)} ${measure}  "${i.text}"  (${i.where})`])
     }
+    if (r.cls) lines.push([`${caseKey}|cls`, `  shift     ${r.cls.score.toFixed(2)} of layout shift while loading; the most in one move, ${r.cls.worst.v.toFixed(2)}: "${r.cls.worst.what}"`])
     if (r.shifts.length) {
       // The topmost thing that moved is where to look; everything under it usually moved with it.
       const top = r.shifts[0]

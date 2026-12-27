@@ -1,4 +1,4 @@
-import { track, EVENTS } from './analytics'
+import { track, dropUnconfirmedEvents, EVENTS } from './analytics'
 
 // ─── Recovering from a deploy the open page does not know about ────────────────
 //
@@ -83,6 +83,7 @@ export function reloadForNewBuild(): boolean {
     return false
   }
   markUpdated('chunk_reload')
+  dropUnconfirmedEvents()
   window.location.reload()
   return true
 }
@@ -163,6 +164,9 @@ function watchForNewBuild(): void {
  *  "Loading the latest version" for any error in that window instead of reporting a crash. */
 export function installStaleBuildRecovery(): void {
   window.addEventListener('vite:preloadError', e => {
+    // A file this browser cannot read (a pattern older Safari has no support for) is the same file
+    // after a reload, so the page would only blink and fail again.
+    if ((e as Event & { payload?: unknown }).payload instanceof SyntaxError) return
     if (reloadForNewBuild()) e.preventDefault()
   })
   // Report a move onto a new build now that it has landed; see UPDATED_KEY.

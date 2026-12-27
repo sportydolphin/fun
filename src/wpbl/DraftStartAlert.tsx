@@ -13,7 +13,12 @@ import { track, EVENTS } from '../lib/analytics'
  * "Draft start". A button of its own because the Roster moves switch also brings every re-signing
  * and trade. Signed out it opens sign-in: a push subscription belongs to an account.
  */
-export function DraftStartAlert() {
+export function DraftStartAlert({ source = 'draft', label = 'Notify me when it starts' }: {
+  /** Which page it was pressed on, for the event. */
+  source?: 'draft' | 'home' | 'rosters'
+  /** Away from the draft page "it" has nothing to point at. */
+  label?: string
+}) {
   const { user, openAuthDialog } = useAuth()
   const [on, setOn] = useState(() => (user ? getCachedDraftPref() : false))
   const [busy, setBusy] = useState(false)
@@ -41,16 +46,16 @@ export function DraftStartAlert() {
     setBusy(false)
     if (failed) { setError(failed); return }
     setOn(next)
-    track(next ? EVENTS.WPBL_DRAFT_ALERT_ON : EVENTS.WPBL_DRAFT_ALERT_OFF, { source: 'draft' }, user.id)
+    track(next ? EVENTS.WPBL_DRAFT_ALERT_ON : EVENTS.WPBL_DRAFT_ALERT_OFF, { source }, user.id)
   }
 
   const Icon = on ? NotificationsActiveOutlined : NotificationsNoneOutlined
   return (
-    <Box sx={{ mt: 1.5 }}>
+    <Box>
       <Box component="button" type="button" aria-pressed={on} aria-disabled={busy} onClick={() => void press()}
         sx={{ ...filterChipSx(on), display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <Icon aria-hidden sx={{ fontSize: ICON_SIZE.sm }} />
-        Notify me when it starts
+        {label}
       </Box>
       {error && <Typography role="alert" sx={{ mt: 0.75, color: 'error.main', fontSize: TYPE_SCALE.meta }}>{error}</Typography>}
     </Box>

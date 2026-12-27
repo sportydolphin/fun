@@ -1,4 +1,5 @@
 import { FINDER_STRETCH_MAX, finderFields, finderStretchBar, finderLowerBetter, parseFinderValue, PA_CUT_KEYS, PA_SEASON_KEYS, PIT_OPP_KEYS, PIT_PA_SEASON_KEYS, pitchingEraCut, pitchingPaSeasonKey, SITUATION_KEYS } from './finder'
+import { isoDay, type GameWhen } from './gamePick'
 import type { FinderBoardSide, FinderCondition, FinderOp, FinderPer, FinderQuery, FinderSide, FinderVenue } from './finder'
 import { editDistance } from '../lib/fuzzyName'
 import type { PlayerPart } from '../lib/playerParts'
@@ -2877,8 +2878,7 @@ const TEAM_HEADLINES = ['most war', 'highest ops', 'lowest era']
 
 // ─── A game, or two teams' meetings ───────────────────────────────────────────
 
-/** When a game was asked for: a day, the latest one played, or the next one. */
-export type GameWhen = { date: string } | 'last' | 'next'
+export { pickGames, todayIso, type GameWhen } from './gamePick'
 
 export interface GameQuery {
   /** Each team named, as every team the name could mean ("Chicago" is two). One or two of them. */
@@ -2892,9 +2892,6 @@ const MONTH_RE = /(?<![a-z])(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|ma
 const SLASH_DATE = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?(?![\d/])/
 const ISO_DATE = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/
 const GAME_ASK_WORDS = /(?<![a-z])(box score|boxscore|game|score|final|recap|matchup|series|head to head|h2h)(?![a-z])/g
-
-const isoDay = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** A month and day with no year is the most recent one: "sep 9" typed in October is last month,
  *  typed in June it is last September, since nobody searches for a game months ahead by date. */
@@ -2966,23 +2963,6 @@ export function parseGameQuery(text: string, clubs: readonly FinderClubAlias[], 
   if (left.length) return null
   return { clubs: mentions, when }
 }
-
-/** The games a `GameWhen` asks for, out of one pairing's or one team's games: every game on a day
- *  (a doubleheader is two), the latest played, the next to come, or with no day said, one of each.
- *  Played means started, so a game under way answers "last" as well as "today". */
-export function pickGames<G>(games: readonly G[], when: GameWhen | null, today: string,
-  dateOf: (g: G) => string, played: (g: G) => boolean): G[] {
-  const sorted = [...games].sort((a, b) => dateOf(a).localeCompare(dateOf(b)))
-  if (when && typeof when === 'object') return sorted.filter(g => dateOf(g) === when.date)
-  const last = [...sorted].reverse().find(g => played(g) && dateOf(g) <= today)
-  const next = sorted.find(g => !played(g) && dateOf(g) >= today)
-  if (when === 'last') return last ? [last] : []
-  if (when === 'next') return next ? [next] : []
-  return [last, next].filter((g): g is G => g != null)
-}
-
-/** Today in the reader's own zone, as the schedules spell a day. */
-export const todayIso = (now: Date = new Date()): string => isoDay(now)
 
 // ─── A day's games, with no team named ───────────────────────────────────────
 
