@@ -137,10 +137,12 @@ measured, except the first load, which is held to about 4%:
 
 | Budget | Measured | Limit |
 |---|---|---|
-| First load on `/wpbl`: the entry plus every live modulepreload in `index.html` | 372 kB (Nov 18) | 387 kB |
-| `index.html`, which carries the inlined entry stylesheet, the static toolbar and titles, and the early reads' URLs | 10.8 kB (Nov 18) | 11.6 kB |
-| The entry chunk | 110 kB (Nov 7) | 119 kB |
+| First load on `/wpbl`: the entry plus every live modulepreload in `index.html` | 396 kB (Dec 27) | 398 kB |
+| `index.html`, which carries the inlined entry stylesheet, the static toolbar and titles, and the early reads' URLs | 9.5 kB (Dec 27) | 9.9 kB |
+| The shell's chunk | 77 kB (Dec 27) | 83 kB |
 | All JavaScript | 1.15 MB (Nov 18) | 1.18 MB |
+
+The config also throws when that first load is over 20 files (LOADING.md, "Requests per page").
 
 The first-load list is read out of `dist/index.html`, so it follows the preload plugin by itself;
 the MLB links inside `<template>` are cut out first because no WPBL reader fetches them. The first

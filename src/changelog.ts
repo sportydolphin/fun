@@ -49,6 +49,16 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    version: '1.421.1',
+    date:    '2026-12-27',
+    changes: [
+      {
+        short: 'Faster first load on a slow connection',
+        full:  'WPBL Home and team pages show about a second sooner on a slow phone connection. Pages load about a third as many files, which also lets Google read team, player and game pages.',
+      },
+    ],
+  },
+  {
     version: '1.421.0',
     date:    '2026-12-26',
     changes: [

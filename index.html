@@ -93,8 +93,8 @@
       })();
     </script>
     <script>
-      // THE ONE FAILURE lib/staleBuild.ts CANNOT CATCH: THE ENTRY SCRIPT NEVER RUNS. It takes dozens
-      // of chunks, and if any one fails the browser runs none of them, so nothing else in the app
+      // THE ONE FAILURE lib/staleBuild.ts CANNOT CATCH: THE ENTRY SCRIPT NEVER RUNS. It takes several
+      // chunks, and if any one fails the browser runs none of them, so nothing else in the app
       // exists to notice. A deploy is when this happens: every changed file has to come from the
       // network at once, on a phone whose connection may still be waking up, and a shell from before
       // the deploy names files that are gone. It left "Loading the app…" on screen for good, with no
