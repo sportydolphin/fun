@@ -51,6 +51,7 @@
     "rehearse-draft": "node --env-file=.env scripts/rehearse-draft.mjs",
     "wbsc": "node scripts/run-ts.mjs --env scripts/import-wbsc.ts",
     "scouting-load": "node scripts/run-ts.mjs --env scripts/load-scouting.ts",
+    "player-links": "node scripts/run-ts.mjs --env scripts/sync-wpbl-player-links.ts",
     "player-seasons": "node scripts/run-ts.mjs --env scripts/compute-wpbl-player-seasons.ts",
     "run-environment": "node scripts/run-ts.mjs --env scripts/compute-wpbl-run-environment.ts",
     "check-postseason": "node scripts/run-ts.mjs --env scripts/check-wpbl-postseason.ts",

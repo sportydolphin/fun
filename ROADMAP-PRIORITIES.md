@@ -204,9 +204,9 @@ stashed, undecided.
     tracking. Reading the box score there would replace the ingest's two-minute polling while a game
     is live, the way StatsAPI's live feed pushes changes. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB
     sources review".*
-13c. **Player external links** (wanted, owner, Dec 7, 2026): every player page links out to the
-    player's socials and other pages (league profile, Bullpen, Wikipedia, WBSC). Links only, never
-    copied content. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB sources review".*
+13c. ✅ **Player external links** (Dec 26, 2026, v1.421.0): socials, the league's page, Bullpen and Wikipedia on
+    each player page, proposed daily from the league website and shown once approved on /admin → Rosters. No WBSC
+    link: it has no page per player. *ROADMAP-WPBL, "From the Dec 7, 2026 MLB sources review".*
 13d. **Umpire scorecards** (scoped Dec 7, 2026): each plate umpire's zone from our own pitch log.
     Built Dec 7: the engine and the Stats board (v1.327.0), the game card, By team and search
     (v1.328.0). Version two waits for pitch locations.

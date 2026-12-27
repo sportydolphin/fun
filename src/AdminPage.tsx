@@ -8,6 +8,7 @@ import AdminPhotos from './wpbl/AdminPhotos'
 import AdminClips from './wpbl/AdminClips'
 import AdminRosterMoves from './wpbl/AdminRosterMoves'
 import AdminDraftPool from './wpbl/AdminDraftPool'
+import AdminPlayerLinks from './wpbl/AdminPlayerLinks'
 import AdminDraftConsole from './wpbl/AdminDraftConsole'
 import AdminLeagueAwards from './wpbl/AdminLeagueAwards'
 import AdminProjections from './wpbl/AdminProjections'
@@ -1479,7 +1480,7 @@ export default function AdminPage() {
 
       {group === 'awards' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminLeagueAwards /></Box>}
 
-      {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW, display: 'flex', flexDirection: 'column', gap: 2 }}><AdminRosterMoves /><AdminDraftPool /></Box>}
+      {group === 'rosters' && <Box sx={{ maxWidth: ADMIN_NARROW, display: 'flex', flexDirection: 'column', gap: 2 }}><AdminRosterMoves /><AdminDraftPool /><AdminPlayerLinks /></Box>}
 
       {group === 'draft' && <Box sx={{ maxWidth: ADMIN_NARROW }}><AdminDraftConsole /></Box>}
 

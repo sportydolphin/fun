@@ -1,6 +1,7 @@
 // Row shapes for the WPBL section: mirror scripts/create_wpbl.sql. Unlike the MLB
 // side (StatsAPI-shaped), these are our own Supabase tables, so the types are ours.
 
+import type { WpblPlayerLinks } from './playerLinks'
 import type { PlayDetails } from '../league/types'
 import type { InternationalEvent } from '../intl/wbsc/international'
 
@@ -20,6 +21,8 @@ export interface WpblTeam {
 }
 
 export interface WpblPlayer {
+  /** Approved pages elsewhere, copied here from wpbl_player_links by a trigger. */
+  links?: WpblPlayerLinks | null
   id: string
   team_id: string | null
   name: string

@@ -32,6 +32,12 @@ describe('wpblPlayerFallbackHtml', () => {
 })
 
 describe('wpblPlayerJsonLd', () => {
+  it('lists approved pages elsewhere as sameAs, and leaves the key out with none', () => {
+    const person = (sameAs?: string[]) => (wpblPlayerJsonLd({ ...page, sameAs }, SITE) as { mainEntity: Record<string, unknown> }).mainEntity
+    expect(person(['https://x.com/a']).sameAs).toEqual(['https://x.com/a'])
+    expect(person([])).not.toHaveProperty('sameAs')
+  })
+
   it('is a ProfilePage about a Person on a team in the league, with breadcrumbs', () => {
     const ld = wpblPlayerJsonLd(page, SITE) as Record<string, any>
     expect(ld['@type']).toBe('ProfilePage')
