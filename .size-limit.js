@@ -17,6 +17,11 @@ const html = existsSync('dist/index.html')
   : ''
 const firstLoad = [...new Set([...html.matchAll(/(?:href|src)="\/(assets\/[^"]+\.js)"/g)].map(m => `dist/${m[1]}`))]
 if (firstLoad.length === 0) throw new Error('size-limit: no dist/index.html scripts found; run `npm run build` first')
+// FILES, NOT ONLY BYTES. Google gives up on a page that makes about 250 requests, and until Dec 27,
+// 2026 the first load alone was 137 files of a WPBL page's 212 (scripts/chunk-groups.mjs, which made
+// it 8). Nothing else in CI sees that number: the pages work and the byte budgets hold.
+const MAX_FILES = 20
+if (firstLoad.length > MAX_FILES) throw new Error(`size-limit: the first load on /wpbl is ${firstLoad.length} files, over ${MAX_FILES}. See scripts/chunk-groups.mjs.`)
 
 export default [
   // Brotli, size-limit's default and what Cloudflare serves. Nov 7: 396 kB, 110 kB, 1.05 MB.
@@ -85,7 +90,9 @@ export default [
   // Raised to 394 kB on Dec 21, 2026 with no code added to it: main stood at 392.9 kB in CI, and a change
   // in /admin alone moved this 0.3 kB, because the file-name hashes inside these chunks compress a
   // little differently in every build. A budget closer than that fails at random.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '394 kB' },
+  // Raised to 398 kB on Dec 27, 2026, when the first load's 137 files became 8 (chunk-groups.mjs): the
+  // same modules, 396.36 kB on Windows against 394.71 before, while index.html lost 2.6 kB of preload links.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '398 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).
@@ -98,8 +105,11 @@ export default [
   // does, so a cold load does not change color or move as React takes over.
   // Raised to 12.2 kB on Dec 21, 2026 with nothing added to the page: main stood at 12.06 kB, and a
   // change in /admin alone moved it 54 B through the file-name hashes.
-  { name: 'index.html', path: 'dist/index.html', limit: '12.2 kB' },
-  { name: 'Entry chunk', path: 'dist/assets/index-*.js', limit: '119 kB' },
+  // Lowered to 9.9 kB on Dec 27, 2026: 9.54 kB once 8 files needed preload links rather than 137.
+  { name: 'index.html', path: 'dist/index.html', limit: '9.9 kB' },
+  // The shell's own code, every section's. It was the entry chunk until Dec 27, 2026, when
+  // chunk-groups.mjs left that file with nothing but the imports.
+  { name: 'Shell chunk', path: 'dist/assets/app-*.js', limit: '83 kB' },
   // Raised from 1130 kB on Nov 13, when /admin's live notes console took it 379 B over: a lazy
   // chunk only the owner downloads, so no reader's load moved. Main had grown to the old limit since
   // Nov 7 in ordinary work, which the 8% was for. Raised again to 1200 kB on Nov 20, when /admin's

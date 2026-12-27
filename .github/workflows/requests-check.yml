@@ -1,0 +1,36 @@
+name: Requests per Page
+
+# How many requests each kind of page on the live site makes, against what Google will read
+# (scripts/check-requests.mjs says why). ON THE LIVE SITE rather than on each pull request: it needs
+# the real data and pictures, and CI has neither. The part a pull request is most likely to break,
+# the number of script files, is held in CI by .size-limit.js.
+
+on:
+  schedule:
+    # Daily, after the night's jobs have written what the pages read.
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: requests-check
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        uses: ./.github/actions/script-deps
+        with:
+          packages: 'playwright-core'
+
+      # The runner image comes with Chrome, which is what the script opens.
+      - name: Count
+        run: node scripts/check-requests.mjs

@@ -162,6 +162,7 @@ first when you are working on what the line describes, even from somewhere else 
 - A new app route needs two `_redirects` lines (and a WPBL tab, `routes.ts` and `seo.ts`).
 - `manifest.webmanifest`'s `id` stays `/mlb`; `sw.js` never caches the shell.
 - `public/icon.svg` and `public/sitemap.xml` are generated.
+- Google stops reading a page at about 250 requests, in silence: `npm run requests`, `scripts/chunk-groups.mjs`, docs/LOADING.md.
 - SEO: meta, JSON-LD, the edge-rewritten share cards, and why `og:image` stays 1200x630.
 
 ## What it is
