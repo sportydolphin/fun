@@ -163,7 +163,6 @@ describe('the feed', () => {
   it('keeps the filter in the address', () => {
     const f = { kind: 'stories' as const, team: 'BOS', player: null, topic: 'draft' }
     expect(filterFromSearch(searchFromFilter(f))).toEqual(f)
-    expect(searchFromFilter(NO_FILTER, 'a-story')).toBe('?story=a-story')
     expect(filterFromSearch('?kind=nonsense')).toEqual(NO_FILTER)
   })
 })

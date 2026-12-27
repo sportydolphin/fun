@@ -23,6 +23,7 @@ import { WrittenAbout } from './Reading'
 import { aboutPlayerFirst } from './derive/articles'
 import { FanPhotoPlayerStrip } from './FanPhotoViews'
 import { PlayerClips, usePlayerHasClips } from './Watch'
+import { NewsAboutSlot } from './news/NewsAboutSlot'
 import { NationalTeamSection, WorldCupSection, hasNationalTeam, hasWorldCup, useNationalTeamEvents, useWorldCupEvents } from './player/WorldCup'
 import { PitchLocationCard } from './PitchLocation'
 import { explorerPathFor } from './pitchExplorerUrl'
@@ -1204,6 +1205,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           <Box sx={PAGE_SECTION_BREAK_SX}>
             <FanPhotoPlayerStrip playerId={player.id} players={players} />
             <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} wide />
+            <NewsAboutSlot kind="player" id={player.id} />
           </Box>
         </AfterShellEnters>
         </SectionLevelContext.Provider>
@@ -1293,6 +1295,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           <FanPhotoPlayerStrip playerId={player.id} players={players} />
           <PlayerClips playerId={player.id} />
           <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} accent={color} />
+          <NewsAboutSlot kind="player" id={player.id} />
         </Box>
       ) : (
         <>
@@ -1376,6 +1379,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
                     <FanPhotoPlayerStrip playerId={player.id} players={players} />
                     <WrittenAbout articles={writtenAbout} title={`Written about ${player.name}`} jumpLabel="Reading" accent={color} wide />
                   </DesktopPair>
+                  <NewsAboutSlot kind="player" id={player.id} />
                 </SectionLevelContext.Provider>
               )}
             </Box>

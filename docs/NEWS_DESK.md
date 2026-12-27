@@ -99,8 +99,22 @@ Dec 20, 2026, reactions (`20261220150000_news_reactions.sql`):
 - **Local preview.** The dev gear's "WPBL NOW sample feed" opens the pages signed out, with sample
   stories on real moves and videos (`src/wpbl/dev/devNews.ts`).
 
-Not in phase 1 yet: the private Discord channel for published stories, author pages,
-the RSS feed, News rows on player and team pages, and stories at their own paths.
+- **Public pages, hidden until launch** (Dec 26, 2026, `20261226200000_news_public_switch.sql`).
+  - **The switch** is `news_settings.is_public`, read by `news_can_read()`, so posts, reactions and
+    comments open and close together. Nothing in the app sets it. Turning it on is part of pull
+    request 3, which also opens the client gate (`news/access.ts`) and drops the noindex.
+  - **Addresses.** A published story is `/wpbl/news/<slug>`; a draft or one in review stays on
+    `?story=`, because the edge reads as the public and 404s what the public cannot read. The page
+    moves the address as the status changes, and the edge redirects an old `?story=` link to a public
+    story. While hidden, the edge cannot tell a real slug from a typo, so it serves every one noindexed.
+  - **At the edge** (`src/wpbl/newsEdge.ts`, `functions/wpbl/index.ts`): the share card, the text and
+    `NewsArticle` or `VideoObject` JSON-LD; `/wpbl/news/feed.xml` (30 newest, summaries, no moves) and
+    `/wpbl/news/sitemap.xml`, both 404 while hidden. The image is the video's poster, else the card of
+    the one player tagged, else the site's cover.
+  - **News on player and team pages** (`news/NewsAbout.tsx`): the three newest posts tagged with them.
+  - **A failed read** says so and offers Try again, on the feed and on a story.
+
+Not built yet: the private Discord channel for published stories, and author pages.
 
 ### Onboarding a writer
 
@@ -311,11 +325,11 @@ Setup, in this order (the job fails loudly if approvers exist and it cannot post
 Approved Dec 25, 2026. Three pull requests, public by Jan 22.
 
 1. **Approval behavior**: the Dec 25 list above.
-2. **Public pages, still hidden**: `/wpbl/news/<slug>` with a real 404 and the old `?story=` links
+2. **Public pages, still hidden** (built Dec 26): `/wpbl/news/<slug>` with a real 404 and the old `?story=` links
    redirected, share cards, `NewsArticle` JSON-LD, sitemap, RSS, News rows on player and team pages,
    and a failed read that says so rather than "not found".
-3. **Launch**: the read policies and both reaction functions open to everyone, drafts still private;
-   preview labels off; each story announced once, ten minutes after it goes live, in the public
+3. **Launch**: `news_settings.is_public` on, the client gate open, drafts still private; preview labels
+   and noindex off, the news sitemap in `robots.txt`, an RSS link in the page; each story announced once, ten minutes after it goes live, in the public
    Discord (with a thread) and on Bluesky, both deleted by a takedown; push for stories only, as a
    setting that starts off; changelog.
 
@@ -365,7 +379,7 @@ real gate is in the database.
 - **The desk** (`/wpbl/news/desk`, writers and the owner): drafts, the editor with live preview and
   `@` mentions, the tag bar, the queue of moves with no writeup, submit for review. Not inside
   `/admin`, which stays owner-only.
-- **RSS** at `/wpbl/news/feed.xml` (a Pages Function), at launch.
+- **RSS** at `/wpbl/news/feed.xml` (`functions/wpbl/index.ts`).
 
 Each route needs the full checklist (two `_redirects` lines, `routes.ts`, `seo.ts`, the sitemap at
 launch, the changelog at launch): build it through the `feature` skill.

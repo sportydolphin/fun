@@ -10,8 +10,8 @@ import { TransactionRow, ROWS } from '../home/TransactionsCard'
 import { fetchNewsFeed, type NewsStory } from '../api/news'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { buildFeed, filterFeed, NO_FILTER, type FeedItem } from './feed'
-import { NEWS_PAGE } from './paths'
-import { NEWS_NAME, TestersOnlyChip, storyPath, storyTeam, transactionSummary } from './ui'
+import { NEWS_PAGE, newsAddress } from './paths'
+import { NEWS_NAME, TestersOnlyChip, storyTeam, transactionSummary } from './ui'
 import { parseYouTube } from './youtube'
 
 // Home's WPBL NOW card, in the transactions card's place for testers while the desk is a preview
@@ -85,7 +85,7 @@ export function NewsHomeCard({ teams, players, onOpenPlayer }: {
             const s = row.story
             return <TransactionRow key={row.key} slot={row} team={storyTeam(s, teamList)} title={s.title}
               sub={homeSub(s, row.moves, players)}
-              link={linkTo(storyPath(s.slug), () => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'news', target: 'story' }))} />
+              link={linkTo(newsAddress(s), () => track(EVENTS.WPBL_HOME_CARD_LINK, { card: 'news', target: 'story' }))} />
           }
           const leg = row.item.transaction.legs[row.leg]
           if (leg.kind === 'pick') {

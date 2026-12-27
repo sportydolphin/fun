@@ -1773,7 +1773,7 @@ function AppInner() {
           )}
           {isWpblNewsPage(path) && (
             <Suspense fallback={<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>}>
-              <WpblNewsPage />
+              <WpblNewsPage path={path} />
             </Suspense>
           )}
           {isWpblNewsDeskPage(path) && (

@@ -13,10 +13,11 @@ import { useWpblRosterMoves } from '../useRosterMoves'
 import { transactions } from '../offseason2027'
 import { fetchNewsFeed, fetchNewsStory, fetchNewsStoryById, fetchNewsTopics, type NewsStory, type NewsTopic } from '../api/news'
 import { STATUS_LABEL, canChangePost, draftOf } from './attach'
-import { replaceSearch } from './address'
+import { replaceAddress } from './address'
 import { NewsBody } from './markdown'
 import { Editor, sentBackLine } from './NewsDesk'
-import { NEWS_PAGE } from './paths'
+import { LoadFailed } from './LoadFailed'
+import { NEWS_PAGE, newsAddress, newsStoryPath } from './paths'
 import { Reactions } from './Reactions'
 import { ReviewActions } from './ReviewActions'
 import { Comments } from './Comments'
@@ -28,7 +29,7 @@ import { NEWS_NAME, PreviewBanner, TestersOnlyChip, newsDay, newsLongDay, pillSx
 import { SHORT_WIDTH, VideoEmbed } from './VideoEmbed'
 import { parseYouTube } from './youtube'
 
-// One story, at /wpbl/news?story=<slug>. Two columns where there is room: the text, and beside it
+// One story, at /wpbl/news/<slug>. Two columns where there is room: the text, and beside it
 // what the story is about. An upright Short takes the side column when there is one, since it left
 // two thirds of the page empty above the text; otherwise the player card does. On a phone it is one
 // column: the video, the text, then the card.
@@ -49,6 +50,8 @@ const TEXT_ONLY = '42rem'
 
 export function StoryView({ slug, canWrite, owner, startEditing }: { slug: string; canWrite: boolean; owner: boolean; startEditing: boolean }) {
   const [loaded, setStory] = useState<NewsStory | null | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [topics, setTopics] = useState<NewsTopic[]>([])
   const [feed, setFeed] = useState<NewsStory[] | null>(null)
   const [editing, setEditing] = useState(startEditing)
@@ -59,22 +62,33 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
   useEffect(() => {
     let live = true
     setStory(undefined)
-    fetchNewsStory(slug).then(s => { if (live) setStory(s) }).catch(() => { if (live) setStory(null) })
+    setFailed(false)
+    fetchNewsStory(slug).then(s => {
+      if (!live) return
+      setStory(s)
+      // An old ?story= link moves to the story's own path, and a story taken down moves back.
+      if (s) {
+        const edit = new URLSearchParams(window.location.search).has('edit')
+        const address = newsAddress(s, edit)
+        if (`${window.location.pathname}${window.location.search}` !== address) replaceAddress(address)
+      }
+    }).catch(() => { if (live) setFailed(true) })
     fetchNewsTopics().then(t => { if (live) setTopics(t) }).catch(() => { /* plain topic ids */ })
     fetchNewsFeed().then(f => { rememberStories(f); if (live) setFeed(f) }).catch(() => { if (live) setFeed([]) })
     return () => { live = false }
-  }, [slug])
+  }, [slug, attempt])
 
   // The headline is the tab's name, so two stories open side by side can be told apart. Kept out of
   // search while the page is a preview, as the route itself is (seo.ts).
   const story = loaded === undefined ? seen.get(slug) : loaded
   const title = story?.title
   const dek = story?.dek
+  const path = story?.status === 'published' ? newsStoryPath(story.slug) : NEWS_PAGE
   useEffect(() => {
     if (!title) return
-    setDynamicSeo({ path: NEWS_PAGE, seo: { title: `${title} | ${NEWS_NAME}`, description: dek || title, noindex: true } })
+    setDynamicSeo({ path, seo: { title: `${title} | ${NEWS_NAME}`, description: dek || title, noindex: true } })
     return () => setDynamicSeo(null)
-  }, [title, dek])
+  }, [title, dek, path])
 
   // After an edit, read the story again by id: a draft's address follows its headline, so the slug in
   // the address may name nothing now. The address moves to the new slug without a new entry; the
@@ -86,9 +100,9 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
   function reread() {
     if (!loaded) return
     fetchNewsStoryById(loaded.id).then(s => {
-      if (s && s.slug === slug) { setStory(s); replaceSearch(`?story=${encodeURIComponent(slug)}`) }
-      else replaceSearch(s ? `?story=${encodeURIComponent(s.slug)}` : '')
-    }).catch(() => setStory(null))
+      if (s && s.slug === slug) setStory(s)
+      replaceAddress(s ? newsAddress(s) : NEWS_PAGE)
+    }).catch(() => setFailed(true))
   }
 
   // The moves this story is about, drawn from the data rather than typed into the text.
@@ -104,6 +118,15 @@ export function StoryView({ slug, canWrite, owner, startEditing }: { slug: strin
   }, [story, moves])
   const subjects = useMemo(() => (story && related && players ? storySubjects(story, related, players) : null), [story, related, players])
   const more = useMemo(() => (story && feed ? moreStories(feed, story, MORE) : null), [story, feed])
+
+  if (failed) {
+    return (
+      <WpblPage parent={PARENT} measure={TEXT_ONLY} title={NEWS_NAME}>
+        <PreviewBanner />
+        <LoadFailed what="Story" onRetry={() => setAttempt(n => n + 1)} />
+      </WpblPage>
+    )
+  }
 
   if (loaded === null) {
     return (

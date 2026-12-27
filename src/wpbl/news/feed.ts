@@ -146,9 +146,8 @@ export function filterFromSearch(search: string): FeedFilter {
   }
 }
 
-export function searchFromFilter(f: FeedFilter, story?: string | null): string {
+export function searchFromFilter(f: FeedFilter): string {
   const q = new URLSearchParams()
-  if (story) q.set('story', story)
   if (f.kind !== 'all') q.set('kind', f.kind)
   if (f.team) q.set('team', f.team)
   if (f.player) q.set('player', f.player)

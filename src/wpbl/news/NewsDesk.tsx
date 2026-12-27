@@ -17,9 +17,9 @@ import type { WpblPlayer, WpblTeam } from '../types'
 import { useNewsAccess } from './access'
 import { NewsBody } from './markdown'
 import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForSave, type NewsTagRef } from './mentions'
-import { NEWS_PAGE } from './paths'
+import { NEWS_PAGE, newsAddress } from './paths'
 import { sourceSite } from './sources'
-import { NEWS_NAME, PreviewBanner, newsDay, storyPath, useMentionRenderer, useNewsRoster } from './ui'
+import { NEWS_NAME, PreviewBanner, newsDay, useMentionRenderer, useNewsRoster } from './ui'
 import { attachedTo, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
 import { TransactionPicker } from './TransactionPicker'
 import { parseYouTube, youTubeLink } from './youtube'
@@ -208,7 +208,7 @@ function PostList({ posts, userId, onOpen }: { posts: NewsStory[] | null; userId
               Edit and Take down are. */}
           <Box {...(p.author_id === userId && p.status !== 'published'
             ? { component: 'button' as const, type: 'button' as const, onClick: () => onOpen(p) }
-            : { component: 'a' as const, ...linkTo(storyPath(p.slug)) })} sx={{
+            : { component: 'a' as const, ...linkTo(newsAddress(p)) })} sx={{
             all: 'unset', boxSizing: 'border-box', width: '100%', cursor: 'pointer', display: 'block', py: 1, px: 0.75, mx: -0.75,
             borderRadius: 1.5, ...hoverOnly({ bgcolor: 'action.hover' }), ...FOCUS_RING,
           }}>
@@ -310,7 +310,7 @@ export function Editor({ initial, slug, status, seen, owner, isMine, players, te
           {[STATUS_LABEL[status], stash.dirty ? 'Unsaved changes' : null].filter(Boolean).join(' · ')}
         </Typography>
         {slug && (
-          <Box {...linkTo(storyPath(slug))} sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>
+          <Box {...linkTo(newsAddress({ slug, status }))} sx={{ ...UNSTYLED_LINK, fontSize: TYPE_SCALE.meta, fontWeight: 800, color: 'var(--wpbl-accent-fg)', ...FOCUS_RING }}>
             {status === 'published' ? 'View story ›' : 'Preview story ›'}
           </Box>
         )}

@@ -8,7 +8,8 @@ import type { Transaction } from '../offseason2027'
 import type { WpblPlayer, WpblTeam } from '../types'
 import { VideoThumb } from './VideoEmbed'
 import { parseYouTube } from './youtube'
-import { newsDay, storyPath, storyTeam, transactionLine } from './ui'
+import { newsAddress } from './paths'
+import { newsDay, storyTeam, transactionLine } from './ui'
 
 // Its own module, apart from ui.tsx, because Home's WPBL NOW card imports ui.tsx and loads on a
 // cold /wpbl: the row's thumbnail and phone layout would otherwise ride along on every first load,
@@ -23,7 +24,7 @@ export function StoryRow({ story, teams, moves = [], players = null, onOpen, act
 }) {
   const team = storyTeam(story, teams)
   const video = parseYouTube(story.cover_url)
-  const href = storyPath(story.slug)
+  const href = newsAddress(story)
   // On a phone a wide video goes under the text, across the text's column: beside it, with the day,
   // the badge and Edit, it left a headline about 150px and wrapped every line. A Short stays at the
   // right, being narrow. Asked of usePhoneLayout, not the viewport, for the desktop side panel.
