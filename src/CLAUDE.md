@@ -192,3 +192,8 @@ Loaded when you read anything under `src/`. The section-specific traps are in `s
   which the footer links properly, were found. Use `linkTo()` in
   [`src/App.tsx`](App.tsx), which supplies the href and preventDefaults so the SPA still
   handles the navigation, and lets modified clicks through so open-in-new-tab works.
+
+- **No lookbehind (`(?<!`, `(?<=`) in anything a page loads outside search.** Safari before 16.4 cannot
+  read one and throws as the file loads, so every page importing it shows the error screen (one reader, 13
+  times, on Dec 11, 2026). `\b`, or `(?:^|[^a-z])` where the match is only tested, says the same. The question
+  parser is written in them and stays so; `oldSafari.test.ts` walks what each page loads.

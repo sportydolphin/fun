@@ -2344,8 +2344,12 @@ channel at all, made in the spring, not a build now.
 
 ### When the league announces a second season
 
-Each needs the real shape of 2027 (teams, cities, dates), so none starts on a guess. Reports say the
-four teams move to their home cities and two expansion teams join; none of it is confirmed.
+Each needs the real shape of 2027 (teams, venue, dates), so none starts on a guess. What has been
+reported, none of it final: the season between July 25 and Sept 16, probably at one newer stadium
+near a major airport ([The IX, Nov 23](https://www.theixsports.com/news/wpbl-re-signs-37-players-hints-at-new-home-for-2027-season/)),
+and six teams, possibly eight ([Marketplace, Aug 7](https://www.marketplace.org/story/2026/08/07/the-economics-of-relaunching-womens-pro-baseball)).
+One stadium again would put home and road splits off another year; that park's own factors would still
+need splitting from Springfield's.
 
 - **The home-park era (build)** 🔬. Every 2026 game was in Springfield, so park factors and home
   and road splits have never existed for this league. Park factors from our own run-expectancy
@@ -2664,6 +2668,55 @@ dropdown moved into a portal (the Question card's `overflow: hidden` cut it afte
 
 Checked before it is ready: tests, typecheck and `npm run sweep -- --shift --ellipsis` at phone
 width, in Firefox and by keyboard.
+
+## From the Dec 26, 2026 audit 🎯⚙️
+
+The whole site, for the months before the 2027 season. The order is in ROADMAP-PRIORITIES, "Before the
+2027 season". What each item rests on:
+
+**L1. Ready for any 2027 league** (January to March). Four teams are assumed in about 50 files, and the
+ingest skips an unknown team's games with an `unmapped team` error, so an expansion team's first game
+would be missing rather than plain. Game times are read as Central (`shared/gameTime.js`) and the bracket
+is fixed at four teams and 2026's dates. One list of teams, and the time zone, venue and playoff format as
+settings, rehearsed on a made-up six-team season through `?devSeasons` and `npm run rehearse`. Do the
+identifier rename in docs/TEAM_RENAME.md with it.
+
+**L2. Game day** (March to June). The replay screen (docs/GAME_REPLAY_PLAN.md) fed by a live game: the
+field, live notes, the score. Home shows one live game at a time (`WpblApp.tsx`), and one stadium means
+games back to back or together. Rehearsed by playing 2026 games as if live.
+
+**L3. Pages Google and link previews can read** (January). ✅ The fixed pages and games, v1.422.0: until then
+Home, Stats, Standings, the draft, Rosters, Watch and every team page reached Google and link previews
+under one shared title that put MLB first, and a game page's HTML had no box score. The table is
+`src/routeSeo.ts`, written in by `src/routeEdge.ts`. Left: Search Console (priorities, 13i), and
+Google's test failing on pages that read more than about 3.5 MB.
+
+**L4. A weekly email** (February). See "Consider before next season" above. Resend already sends from the
+domain. The case is stronger than in November: 28 browsers take push, and 18% of new readers from
+Dec 8 to 20 came back. It needs a list, a one-click unsubscribe, and the owner's yes on running it.
+
+**L5. The press kit** (April and May). Embeddable standings, box scores and leaderboards (ops item 8), then
+the press box's game notes. Writers use the site's numbers already, The IX by name.
+
+**L6. Retire MLB** (May). About 41,000 lines, 104 of the sitemap's 400 addresses, 1 to 57 browsers a
+week. A date, 301s for every address, then the code, its jobs and its fixtures.
+
+**Small items.**
+- ✅ **S1. Loading jumps.** 44% of phone visits to Stats scored "poor" on layout shift. Bests went from 0.76 to
+  0.01, a team page from 0.18 to 0, League from 0.49 to 0. `npm run sweep -- --shift` now fails a page over 0.1.
+- ✅ **S2. Older iPhones.** A pattern Safari before 16.4 cannot read stopped whole pages (one reader, 13 times in a day).
+  Only search and the Find board load those patterns now; `oldSafari.test.ts` keeps it so. Search itself
+  does not open there.
+- ✅ **S3. Crawlers counted as readers.** Events wait for a sign of a person (`eventQueue.ts`). Expect
+  browsers on /admin to step down from Dec 27, 2026.
+- ✅ **S4. The draft alert** where readers are: nobody had turned it on, on a page 6 opened in 30 days.
+- **S5. A schedule to subscribe to**, per team and for the league, once the 2027 schedule is out.
+- **S6. Into player pages sooner.** Of new readers from Dec 8 to 20, 29% of those who opened a player came back, and
+  11% of the rest.
+- ✅ **S7. The box score in a game page's HTML**, with L3.
+- **S8 to S10** are the owner's: AI training crawlers, the leaked-password check, a credit from writers.
+- **S11. Worktrees**: 37, some with unsaved work. Look inside each before removing it.
+- ✅ **S12. The 2027 notes**, corrected above.
 
 ## Women's baseball beyond the WPBL 🔬⚙️
 

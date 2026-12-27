@@ -305,7 +305,7 @@ Flags worth knowing:
 | Flag | Does |
 |---|---|
 | `--replay` | serve from the fixture, network shut (what CI does) |
-| `--shift` | also run the loading-shift check (default text size only) |
+| `--shift` | also run the loading-shift check (default text size only): what moved between the skeleton and the loaded page, and any page whose layout shift score passes 0.1, which also catches what moves and comes back |
 | `--record --merge` | add what the named routes fetch to the fixture, at its own clock |
 | `--baseline` | fail only on findings not in the baseline file |
 | `--routes a,b` | only these routes (leading slash optional, for Git Bash) |

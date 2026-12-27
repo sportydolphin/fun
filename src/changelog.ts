@@ -27,6 +27,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.422.0',
+    date:    '2026-12-27',
+    changes: [
+      {
+        short: 'Draft start alert on WPBL Home and Rosters',
+        full:  'The notification for the start of the 2027 WPBL Draft can be turned on from the Rosters card on Home and from the Rosters page, as well as the Draft page.',
+      },
+      {
+        short: 'Stats, team and league pages hold still while they load',
+        full:  'WPBL Stats boards on a phone, team pages and About the League no longer move the page as their numbers arrive.',
+      },
+      {
+        short: 'Pages open on iPhones older than iOS 16.4',
+        full:  'WPBL and MLB pages open on iPhones and iPads older than iOS 16.4, where some ended on an error screen. Search still needs a newer version.',
+      },
+      {
+        short: 'Link previews name the page',
+        full:  'A shared link to a WPBL or MLB tab or team page shows that page\'s own title and description.',
+      },
+    ],
+  },
+  {
     version: '1.421.0',
     date:    '2026-12-26',
     changes: [

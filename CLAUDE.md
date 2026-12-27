@@ -147,6 +147,7 @@ first when you are working on what the line describes, even from somewhere else 
 - No `passive: false` touch listener inside a sheet.
 - `staleBuild.ts` patches `history.pushState` after a deploy, on purpose; a canceled `vite:preloadError` resolves the import to `undefined`.
 - Internal links are real `<a href>` through `linkTo()`.
+- No regex lookbehind outside search: Safari before 16.4 cannot load the file (`oldSafari.test.ts`).
 
 [`scripts/migrations/CLAUDE.md`](scripts/migrations/CLAUDE.md), the database:
 - A browser `.upsert()` needs a SELECT policy; a table the browser must not read gets a writer function.
@@ -159,7 +160,7 @@ first when you are working on what the line describes, even from somewhere else 
 - `_redirects` allows only 200/301/302/303/307/308; anything else silently stops deploys.
 - `wrangler pages dev` is not production; watch the `main` build.
 - Each `_redirects` wildcard has a function answering a real 404 in front of it.
-- A new app route needs two `_redirects` lines (and a WPBL tab, `routes.ts` and `seo.ts`).
+- A new app route needs two `_redirects` lines (and a WPBL tab, `routes.ts` and `routeSeo.ts`).
 - `manifest.webmanifest`'s `id` stays `/mlb`; `sw.js` never caches the shell.
 - `public/icon.svg` and `public/sitemap.xml` are generated.
 - SEO: meta, JSON-LD, the edge-rewritten share cards, and why `og:image` stays 1200x630.

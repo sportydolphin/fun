@@ -108,6 +108,43 @@ What that asks of the site, in order, each done before its date:
   (`wpbl_roster_moves_one_per_player_team_day`; only the same team and day twice is refused), and a roster counts
   past 20, which New York's 10 kept and 11 picks already reach.
 
+## Before the 2027 season: the December audit
+
+Set Dec 26, 2026, from an audit of the whole site: what to do between now and the first pitch, none of
+it resting on TrackMan being back. It comes ahead of the two lists below; where an item is already on
+them, this says when. Detail and evidence: *ROADMAP-WPBL, "From the Dec 26, 2026 audit".*
+
+| When | What |
+|---|---|
+| January | ✅ S1 to S4, S7, S12, and L3's titles and text (v1.422.0) · WPBL NOW public by Jan 22 · start **L1** · S5, S6 · owner: S8, S9, S10 |
+| February and March | **L4**, the first email before the draft · the draft itself · finish **L1** · item 8's spring readiness |
+| March to June | **L2**, the live Game Center (items 13, 13a, 13b) · **L5**, the press kit (item 21) · **L6**, MLB retired in May · the apps (item 12) |
+| July | A full rehearsal of a game day · the season simulator public (item 23) once the schedule is out |
+
+**Large**
+- **L1. Ready for any 2027 league.** Six teams, a new stadium, another time zone and another playoff format
+  must each be a setting. Today four teams, Central time and the 2026 bracket are written into the code.
+- **L2. Game day.** The replay screen becomes the live Game Center: field, notes, scores, several games at once.
+- **L3. Pages Google and link previews can read.** Titles, text and WPBL first: done. Left: item 13i in Search
+  Console, and the pages too heavy for Google's test.
+- **L4. A weekly email** (settles item 16): results, leaders, the best plays; monthly until the season.
+- **L5. The press kit**: standings, box scores and leaderboards a site can embed, then item 21's game notes.
+- **L6. Retire MLB before the season**: a date, redirects, then the code and its jobs.
+
+**Small**
+- ✅ **S1.** The jumps while Stats, League and a team page load, and a check that catches the next one.
+- ✅ **S2.** The crash on iPhones older than iOS 16.4: at worst only search fails.
+- ✅ **S3.** Crawlers out of the reader counts.
+- ✅ **S4.** The draft alert on Home's Rosters card and the Rosters page.
+- **S5.** A team's or the league's schedule as a calendar to subscribe to; today only the next game can be added.
+- **S6.** More ways into player pages on Home's first screen: readers who open one come back more.
+- ✅ **S7.** The score, the box score and player links in a game page's text.
+- **S8.** Decide whether AI training crawlers stay blocked (owner). GPTBot and ClaudeBot get a 403; AI search passes.
+- **S9.** Turn on Supabase's leaked-password check (owner, one switch).
+- **S10.** Ask the writers already using our stats for a regular link or credit (owner).
+- **S11.** Clean up the 37 git worktrees, each checked for unsaved work first.
+- ✅ **S12.** This file's notes on where and when 2027 is played.
+
 ## Now: November, while the Figma file is finished
 
 Set Nov 6, 2026. The `redesign` branch (`../fun-redesign`) is paused on the owner's Figma pass, so
@@ -243,7 +280,7 @@ stashed, undecided.
 14. **The 2027 calendar into the code**: `POSTSEASON_SCHEDULE`, `PICKEM_SEASON` and the award
     constants, once the league publishes. *ROADMAP-WPBL, Priorities P0, "Left for spring".*
 15. **The Bluesky rethink**, before the posters wake with the season. *ROADMAP-WPBL, the clock.*
-16. **A weekly email digest: decide before the season.** Push drew 12 subscriptions; Discord
+16. **A weekly email digest: decide before the season.** Now L4 above, in time for the draft. Push drew 12 subscriptions; Discord
     converted 7.7%. Decide whether email is the third channel, not whether to build it now.
     *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 17. **The pick'em, decided for Opening Day** (parked until then). *ROADMAP-WPBL, Parked.*
@@ -255,8 +292,10 @@ stashed, undecided.
 ## When the league announces a second season
 
 Started by the announcement (teams, cities, dates), not by the calendar: each needs the real shape
-of 2027. Reports say the four teams move to their home cities and two expansion teams join; none of
-that is confirmed. Detail in *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
+of 2027. As of Nov 23 the season is planned between July 25 and Sept 16, probably at one newer
+stadium near a major airport ([The IX](https://www.theixsports.com/news/wpbl-re-signs-37-players-hints-at-new-home-for-2027-season/));
+six teams are likely and eight possible ([Marketplace](https://www.marketplace.org/story/2026/08/07/the-economics-of-relaunching-womens-pro-baseball)).
+Home cities come later, and nothing is final. Detail in *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 
 **Home's 2027 Rosters card** ([`home/RostersCard.tsx`](src/wpbl/home/RostersCard.tsx), shipped Nov 9,
 2026 for the re-signing window) grows one phase at a time, each only once the league publishes it.

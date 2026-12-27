@@ -202,6 +202,10 @@ describe('parseFinderText, game or season', () => {
 describe('mightBeFinderQuestion', () => {
   it('lets through every count word the parser reads, so the gate never hides a question', async () => {
     const { mightBeFinderQuestion } = await import('../../finderGate')
+    // Two words with a space between them: the pattern had lost its `\\s` and matched "grounds ball".
+    for (const t of ['Hunters ground balls', 'fly balls vs SF', 'line drives', 'opposite field', 'up the middle']) {
+      expect(mightBeFinderQuestion(t), t).toBe(true)
+    }
     const { NUMBER_WORDS } = await import('../finderParse')
     for (const w of [...Object.keys(NUMBER_WORDS), 'without']) {
       expect(mightBeFinderQuestion(`${w} walks`), w).toBe(true)

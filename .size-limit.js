@@ -85,7 +85,10 @@ export default [
   // Raised to 394 kB on Dec 21, 2026 with no code added to it: main stood at 392.9 kB in CI, and a change
   // in /admin alone moved this 0.3 kB, because the file-name hashes inside these chunks compress a
   // little differently in every build. A budget closer than that fails at random.
-  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '394 kB' },
+  // Raised to 395 kB on Dec 27, 2026 for the December audit's first batch (v1.422.0), 0.24 kB over on
+  // Windows: events held for a sign of a person, and the draft alert's place on Home's Rosters card.
+  // The button itself loads after the card, which took 0.65 kB off.
+  { name: 'First load on /wpbl (entry plus live preloads)', path: firstLoad, limit: '395 kB' },
   // The page itself, which since Nov 18, 2026 also carries the entry stylesheet (inlined, so the
   // first paint waits on nothing else) and the static toolbar and titles. Every byte of it arrives
   // before anything can draw, and the URLs of the reads it starts for Home (src/lib/earlyReads.ts).

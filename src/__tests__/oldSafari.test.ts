@@ -3,8 +3,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 
 // Safari before 16.4 cannot read a lookbehind (`(?<!`, `(?<=`), and a file holding one fails as it
-// loads, taking down every page that imports it: 13 readers' visits to /wpbl and /mlb ended on the
-// error screen that way (Dec 11, 2026), over patterns only the search box uses. The question parser
+// loads, taking down every page that imports it: one reader met the error screen 13 times on /wpbl and
+// /mlb that way (Dec 11, 2026), over patterns only the search box uses. The question parser
 // is written in them and stays so. What this holds is that ONLY search loads it: every file the app
 // fetches on its own is walked with everything it imports, and one that reaches a lookbehind must be
 // one of the search box's or the Find board's.

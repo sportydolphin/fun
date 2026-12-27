@@ -366,7 +366,11 @@ flowchart LR
   `/mlb?view=` / `?pid=` / `?tid=` / `?open=game` forms and 404s a player or game URL that names
   nothing.
   [`src/mlb/__tests__/routes.test.ts`](src/mlb/__tests__/routes.test.ts) pins the tabs and teams
-  to `_redirects`, the sitemap and `seo.ts`.
+  to `_redirects`, the sitemap and `routeSeo.ts`.
+- **A fixed page's title and description** are in [`src/routeSeo.ts`](src/routeSeo.ts), read by the app
+  (`seo.ts`) and by both sections' Pages Functions, which write them into the HTML with a line of
+  text and links ([`src/routeEdge.ts`](src/routeEdge.ts)). A finished game's page also gets its box score
+  (`wpblGameFallbackHtml`).
 - **The MLB shell** ([`src/MlbStats.tsx`](src/MlbStats.tsx)) borrows WPBL's frame from
   [`src/ui/`](src/ui): the floating `BottomNav` and a More sheet on a phone, pills and a More menu
   above that, and every overlay a `ModalShell` (`src/mlb/components/MlbSheet.tsx`) that is also a
