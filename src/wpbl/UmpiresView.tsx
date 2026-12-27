@@ -180,8 +180,9 @@ export default function UmpiresView({ games, teams, scope }: {
   // Only umpires past the bar, and no list of the rest: one game is one night, not a zone, and a
   // row for it reads as a finding however it is labeled (owner, Dec 7, 2026).
   const rows = ((lines ?? shells) as (UmpireLine | Shell)[]).filter(r => r.games >= UMPIRE_MIN_GAMES)
-  // Before the crews arrive there is nothing to size the table by; three rows hold its place.
-  const ghostRows = details == null ? 3 : 0
+  // Before the crews arrive there is nothing to size the table by, so it is drawn at 2026's eight
+  // umpires and the league's row: at three, By Team dropped 193px on a phone when they landed.
+  const ghostRows = details == null ? 9 : 0
   const cols = COLS.filter(c => !phone || c.phone)
   const loading = details == null || (lines == null && !callsFailed)
 

@@ -58,7 +58,7 @@ export function TeamNeeds({ needs, loading, teamById, players, names = false, on
       {needs.map(cells)}
       {pool && (
         <Box component="td" sx={{ ...TD, textAlign: 'center' }}>
-          {group && (loading ? <Box component="span" sx={COUNT}><TextGhost>0</TextGhost></Box> : (
+          {group && (loading ? <Box component="span" sx={{ ...COUNT, display: 'block' }}><TextGhost>0</TextGhost></Box> : (
             <Box component="button" type="button" onClick={() => onPool?.(group)} aria-label={`${pool[group]} ${label.toLowerCase()} in the draft pool`} sx={POOL_BUTTON}>{pool[group]}</Box>
           ))}
         </Box>

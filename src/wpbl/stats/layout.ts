@@ -201,3 +201,13 @@ export function useShortStatsPage(on: boolean): void {
   }, [on])
 }
 let shortHolders = 0
+
+/**
+ * A PHONE'S FLOOR, the other half: WpblApp floors the section above a phone only, and a phone's pane is
+ * one screen with the footer in it (PaneWithFooter). So whatever a board drew while it waited, a
+ * spinner or three ghost rows, let the footer up into view and then pushed it off again: 0.76 of layout
+ * shift on Bests, Run value and Pitches (Dec 27, 2026). A screen of height here keeps the footer under
+ * the fold from the first frame, for every board and every way one waits. Not Teams, which is short on
+ * purpose and whose skeleton is its own height.
+ */
+export const statsFloor = (teams: boolean) => (teams ? undefined : { xs: '100dvh', sm: 'auto' } as const)
