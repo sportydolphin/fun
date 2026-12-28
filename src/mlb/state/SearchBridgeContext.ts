@@ -177,6 +177,8 @@ export interface SearchResultRow {
   /** The row is the answer to every word typed, not a name found in them: a roster question's list
    *  ("Hunters outfield"). The palette marks any other name row with the narrowing words it skipped. */
   readsAll?: boolean
+  /** With `readsAll`: the rows go first in the box, under this heading ("2026 draft"). */
+  leadsAs?: string
 }
 
 /** The card beside the list on a desktop for the lit player or team row: who it is and the season

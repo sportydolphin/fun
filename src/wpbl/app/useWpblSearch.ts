@@ -34,6 +34,8 @@ import { navigate } from '../../nav'
 import { currentSeason, inSeason, seasonGames, seasonsOnRecord } from '../season'
 import { LEAGUE_ROW } from '../derive/playerSeasons'
 import { parsePlayerFact, parseRosterQuery, rosterNote, rosterOrder } from '../rosterQuery'
+import type { DraftAnswerRow } from '../draftQuestion'
+import { ROSTER_SEASON, rosterFilterOffered } from '../offseason2027'
 
 /** Words a question starts with, which are never a misspelled name. */
 const QUESTION_LEADS = new Set(['most', 'best', 'top', 'highest', 'lowest', 'fewest', 'least', 'worst', 'who', 'what',
@@ -93,6 +95,7 @@ const loadSearchAnalytics = loader(() => import('../searchAnalytics'))
 const loadSearchAnswers = loader(() => import('../searchAnswers'))
 /** A player's name as the words a reader types: accents folded, split at spaces and hyphens. */
 const nameWordsOf = (pl: { name: string }) => pl.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/[\s-]+/)
+const loadDraftQuestion = loader(() => import('../draftQuestion'))
 const loadSearchBigPlays = loader(() => import('../searchBigPlays'))
 const loadSearchBoardCards = loader(() => import('../searchBoardCards'))
 const loadSearchLineup = loader(() => import('../searchLineup'))
@@ -233,6 +236,16 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     window.addEventListener(ROSTER_MOVES_CHANGED_EVENT, read)
     return () => { cancelled = true; window.removeEventListener(ROSTER_MOVES_CHANGED_EVENT, read) }
   }, [searchUsed])
+  // The reader of roster and draft questions, held once loaded so its rows are drawn with the names
+  // rather than a beat after them.
+  const [draftReader, setDraftReader] = useState<typeof import('../draftQuestion') | null>(null)
+  useEffect(() => {
+    if (!searchUsed) return
+    let cancelled = false
+    void loadDraftQuestion().then(m => { if (!cancelled) setDraftReader(m) }, () => { /* the other readers still answer */ })
+    return () => { cancelled = true }
+  }, [searchUsed])
+  const rostersOffered = useMemo(() => rosterFilterOffered(ROSTER_SEASON - 1, currentSeason(games), Date.now()), [games])
   // WHERE EACH PLAYER IS IN A GAME UNDER WAY, for their row ("At bat · Bottom 6, 1-2"). The lines of
   // the live games only, read again each time a game moves (its feed stamp or last play), and only
   // once the reader has searched: a visitor who never opens the box never pays for it. With no game
@@ -411,6 +424,22 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       navigate(WPBL_ROSTERS_PAGE)
     },
   }), [])
+  /** A pick or signing with no page of their own: the page that names them. */
+  const buildUnlistedRow = useCallback((a: DraftAnswerRow): SearchResultRow => ({
+    key: `newcomer-${a.key}`,
+    title: a.name,
+    avatar: {
+      fallbackText: a.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() ?? '').join(''),
+      bg: wpblColor(a.teamId), ring: wpblSecondary(a.teamId), fit: 'cover', circle: true,
+    },
+    href: a.page,
+    onSelect: () => {
+      track(EVENTS.WPBL_SEARCH_PICKED, { type: 'newcomer', id: a.key, source: 'result' })
+      setSearchQuery('')
+      if (a.page === WPBL_ROSTERS_PAGE) requestSectionScroll(rosterLinePart(a.key))
+      navigate(a.page)
+    },
+  }), [])
   const matches = useMemo(() => {
     const raw = bridge.query.trim()
     // "Lefties", "switch hitters", "youngest player": the roster answers, a player row each (rosterQuery.ts).
@@ -424,6 +453,14 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     // The words as typed first: a roster question is no name, and the box may have finished one of its
     // words as a stat and sent the rest ("hunters outfield" went out as "hunters").
     const typed = bridge.queryTyped.trim()
+    // "Who did the Hunters keep", "round 1 picks", "is Whitmore re-signed" (draftQuestion.ts), ahead of
+    // the roster's own lists, which read a draft pick's team as the player's team now. Not before the
+    // moves are in: with none, every player would read as unsigned.
+    const question = draftReader?.parseDraftQuestion(typed || (year != null ? `${raw} ${year}` : raw), clubs)
+    if (question && moves.length) {
+      const draft = draftReader!.answerDraftQuestion(question, { moves, players, now: Date.now(), offered: rostersOffered })
+      if (draft) return { q: raw.toLowerCase(), players: [] as WpblPlayer[], teams: [] as WpblTeam[], forgiving: false, draft: { ...draft, rows: draft.rows.slice(0, draftReader!.DRAFT_ROWS) } }
+    }
     const asked = (typed && typed !== raw ? parseRosterQuery(typed, today, clubs) : null)
       ?? (year != null ? parseRosterQuery(`${raw} ${year}`, today, clubs) : null) ?? parseRosterQuery(raw, today, clubs)
     if (asked) {
@@ -497,11 +534,22 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       t = fuzzyMatches(teams, q, tm => [`${tm.city} ${tm.name}`, tm.name, tm.city])
     }
     return { q, players: p, teams: t, forgiving, newcomers: n }
-  }, [bridge.query, bridge.queryTyped, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers])
+  }, [bridge.query, bridge.queryTyped, bridge.querySeason, players, teams, tieWeight, positionIndex, newcomers, draftReader, moves, rostersOffered])
 
   useEffect(() => {
     if (!searchActive) return
     if (!matches) { updateSearchBridge({ resultRows: NO_ROWS }); return }
+    if ('draft' in matches && matches.draft) {
+      const { heading, rows: answers, leads } = matches.draft
+      const byId = new Map(players.map(p => [p.id, p]))
+      const drawn = answers.map((a): SearchResultRow => {
+        const p = a.playerId ? byId.get(a.playerId) : undefined
+        const row = p ? buildPlayerRow(p, 'result') : buildUnlistedRow(a)
+        return { ...row, readsAll: true, ...(leads ? { leadsAs: heading } : {}), subtitle: [a.note, p ? row.subtitle : null].filter(Boolean).join(' · ') }
+      })
+      updateSearchBridge({ resultRows: drawn, resultsForgiving: { players: false, teams: false } })
+      return
+    }
     const today = new Date().toISOString().slice(0, 10)
     const roster = matches && 'roster' in matches ? matches.roster : null
     // A roster question's rows lead with what was asked: the age, or the hand.
@@ -525,7 +573,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
     const teamNamed = (matches?.teams ?? []).some(t => [t.abbr, t.city, t.name, `${t.city} ${t.name}`].some(n => foldName(n) === q))
     const rows = teamNamed ? [...teamRows, ...playerRows, ...newcomerRows] : [...playerRows, ...newcomerRows, ...teamRows]
     updateSearchBridge({ resultRows: rows, resultsForgiving: { players: forgiving, teams: forgiving } })
-  }, [matches, buildPlayerRow, buildTeamRow, buildNewcomerRow, searchActive])
+  }, [matches, players, buildPlayerRow, buildTeamRow, buildNewcomerRow, buildUnlistedRow, searchActive])
 
   // "Whitmore avg", "Whitmore war" and "highest wrc+": the answer in the player row and the leader
   // in the ranking row, from the stats table's own columns (src/wpbl/searchAnswers.ts). Imported on
@@ -1036,15 +1084,23 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
   // with the section's own data, loaded on the first ask.
   const resolveMore = useCallback(async (text: string): Promise<AnswerGroup[]> => {
     const ctx = { games, players, teams }
+    // A draft or roster question's own count or page (draftQuestion.ts).
+    const draftLinks = loadDraftQuestion().then(async reader => {
+      const question = reader.parseDraftQuestion(text, teams.map(t => ({ id: t.id, names: [t.abbr, t.city, t.name, `${t.city} ${t.name}`] })))
+      const held = question ? await fetchWpblRosterMoves() : []
+      if (!question || !held.length) return { label: null, rows: [] }
+      return { label: question.kind === 'picks' ? 'Draft' : null, rows: reader.draftQuestionLinks(question, { moves: held, players, now: Date.now(), offered: rostersOffered }) }
+    }).catch(() => ({ label: null, rows: [] }))
     const [{ wpblMoreAnswers }, { wpblPitchRateAnswers, parsePitchRateText }, { wpblLineupAnswers }, { wpblBigPlayAnswers }, { wpblRosterAnswers }, { wpblTrackingAnswers }, league] = await Promise.all([
       loadSearchMoreAnswers(), loadSearchPitchRates(), loadSearchLineup(), loadSearchBigPlays(), loadSearchRoster(), loadSearchTracking(), leagueAnswers(text)])
-    const [more, pitch, lineup, big, rosters, tracking] = await Promise.all([wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
+    const [draft, more, pitch, lineup, big, rosters, tracking] = await Promise.all([draftLinks, wpblMoreAnswers(text, ctx), wpblPitchRateAnswers(text, ctx).catch(() => []),
       wpblLineupAnswers(text, ctx).catch(() => []), wpblBigPlayAnswers(text, ctx).then(withClips).catch(() => []),
       wpblRosterAnswers(text, ctx).catch(() => []), wpblTrackingAnswers(text, { ...ctx, units, eraBasis }).catch(() => [])])
     return [
       // TrackMan's records and averages (searchTracking.ts): whole questions, so first.
       ...tracking,
-      ...(rosters.length ? [{ label: '2027 rosters', icon: 'roster' as const, rows: rosters }] : []),
+      // The question's own count or page, then the Stats table cut to the same players.
+      ...(draft.rows.length || rosters.length ? [{ label: draft.label ?? `${ROSTER_SEASON} rosters`, icon: 'roster' as const, rows: [...draft.rows, ...rosters], whole: draft.rows.length > 0 }] : []),
       ...(big.length ? [{ label: 'Plays', icon: 'game' as const, rows: big }] : []),
       ...(lineup.length ? [{ label: 'Lineup', icon: 'lineup' as const, rows: lineup }] : []),
       // A rate read with no word left over ("first pitch strike") is the whole question.
@@ -1052,7 +1108,7 @@ function useWpblSearch({ searchActive, players: livePlayers, playersRead, teams:
       ...(league.length ? [{ label: 'League', icon: 'league' as const, rows: league }] : []),
       ...more,
     ]
-  }, [games, players, teams, units, eraBasis, leagueAnswers, withClips])
+  }, [games, players, teams, units, eraBasis, leagueAnswers, withClips, rostersOffered])
   // "Sato vs hunters", "Whitmore off Schroder", "Whitmore 2-hit games" (src/league/playerQuestion.ts):
   // the roster with who has hit and who has pitched, from every season's lines, which decides who is
   // the batter in a matchup and which side a player's question is asked on.

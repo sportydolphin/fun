@@ -204,6 +204,8 @@ stashed, undecided.
      ever (v1.308.0). Next: the CI speed plan (docs/CI_SPEED_PLAN.md); pace waits for 2027 games and
      MLB parity for MLB search to be used. *ROADMAP-WPBL, "Search: the
      best on any stats site".*
+   - ✅ search for the draft (Dec 27, v1.424.0): 2027 status, team moves and open spots, picks by round,
+     team and year, the pool by position. `npm run rehearse-draft` types them against 40 pretend picks.
    - ~~the feed rehearsal~~ ✅ built Nov 6 as `npm run rehearse`: the whole feed through the ingest's
      own transforms, diffed with `archive/` and no database writes. 2026 matches row for row; TrackMan's
      `/activity` now wants an API key. Run it again when the feed wakes;

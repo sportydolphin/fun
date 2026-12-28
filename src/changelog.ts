@@ -27,6 +27,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.424.0',
+    date:    '2026-12-27',
+    changes: [
+      {
+        short: 'Search: 2027 roster status and team moves',
+        full:  'WPBL search answers "is Whitmore re-signed", "where is Whitmore playing in 2027", "who did the Hunters keep", "who got traded" and "Hunters needs".',
+      },
+      {
+        short: 'Search: draft picks by round, team and year, and the pool by position',
+        full:  '"Round 1 picks", "Hunters 2026 draft picks", "2026 draft" and "draft pool catchers" list the players. A 2026 pick is listed under the team that made it. 2027 picks lead once the first is made.',
+      },
+    ],
+  },
+  {
     version: '1.423.0',
     date:    '2026-12-27',
     changes: [

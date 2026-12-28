@@ -16,7 +16,10 @@ describe('the search box group order', () => {
     expect(before(groupOrder({ plateAppearanceRecord: true }), 'records', 'more')).toBe(true)
     expect(before(groupOrder(), 'more', 'records')).toBe(true)
     expect(before(groupOrder({ nameFirst: true }), 'players', 'records')).toBe(true)
-    const all = groupOrder({ pagesFirst: true, definitionAsked: true, plateAppearanceRecord: true, nameFirst: true })
+    // "round 1 picks": the players picked, above the pickoffs Find reads in it, and under a page by name.
+    const led = groupOrder({ pagesFirst: true, playersLead: true })
+    expect(before(led, 'pages', 'players') && before(led, 'players', 'find') && before(led, 'players', 'more')).toBe(true)
+    const all = groupOrder({ pagesFirst: true, definitionAsked: true, plateAppearanceRecord: true, nameFirst: true, playersLead: true })
     expect(new Set(all).size).toBe(all.length)
     expect(new Set(all)).toEqual(new Set(groupOrder()))
   })

@@ -14,7 +14,7 @@ const SEARCH_ONLY = new Set([
   'src/CommandPalette.tsx', 'src/finderSearch.ts', 'src/searchReaders.ts', 'src/searchMissReads.ts',
   'src/league/finderParse.ts', 'src/wpbl/finderLink.ts', 'src/wpbl/searchAnalytics.ts',
   'src/wpbl/searchBigPlays.ts', 'src/wpbl/searchLineup.ts', 'src/wpbl/searchMoreAnswers.ts',
-  'src/wpbl/searchPitchRates.ts', 'src/wpbl/searchRoster.ts', 'src/wpbl/searchTracking.ts',
+  'src/wpbl/draftQuestion.ts', 'src/wpbl/searchPitchRates.ts', 'src/wpbl/searchRoster.ts', 'src/wpbl/searchTracking.ts',
   // Pages that are a question: each fails alone, on its own error screen.
   'src/wpbl/AskPage.tsx', 'src/wpbl/FindView.tsx', 'src/mlb/views/FindView.tsx',
 ])

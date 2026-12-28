@@ -579,7 +579,7 @@ const PAGE_WORDS: Record<string, string[]> = {
     // Its calendar holds the draft application and the combine (Dec 6, 2026 probe: all missed).
     'combine', 'tryouts', 'tryout', 'draft application', 'apply', 'how to join', 'how to play in the wpbl'],
   // The draft's own words go to the draft page since it has one (Dec 16, 2026), not to Rosters.
-  '2027 draft': ['draft', 'draft board', 'draft picks', 'draft order', 'draft pool', 'when is the draft', 'prospects', 'pool', 'picks'],
+  '2027 draft': ['draft', 'draft board', 'draft date', 'draft day', 'draft tracker', 'draft picks', 'draft order', 'draft pool', 'when is the draft', 'prospects', 'pool', 'picks'],
   'Open data': ['download', 'csv', 'json', 'export', 'dataset'],
   'Awards': ['fan awards', 'league awards', 'wpbl awards', 'vote', 'voting', 'ballot', 'poll'],
   'Charts': ['scatter', 'plot', 'graph', 'chart'],
@@ -613,7 +613,9 @@ const PAGE_YEAR = /^20\d\d\s+|\s+20\d\d$/g
 function pageScore(p: PageEntry, typed: string): number {
   const q = typed.replace(PAGE_FILLER, '').replace(PAGE_YEAR, '') || typed
   const label = p.label.toLowerCase()
-  if (label.startsWith(q)) return 3
+  // Without its own year too: "draft" and "2027 draft" tied with 2027 rosters, whose words start with
+  // "draft" as well, and opened that page instead of the 2027 draft.
+  if (label.startsWith(q) || label.replace(PAGE_YEAR, '').trim().startsWith(q)) return 3
   if (label.split(/\s+/).some(w => w.startsWith(q))) return 2
   // Three letters before a synonym answers, so "pi" on the way to a name does not offer Predictions.
   if (q.length >= 3 && PAGE_WORDS[p.label]?.some(w => w.startsWith(q) || q === w)) return 2
@@ -1288,9 +1290,12 @@ export default function CommandPalette({ open, onClose, section, results: result
   // The question goes in the key, since one row is asked "avg" and then "hr" as the reader types.
   const statKey = statAsk ? JSON.stringify(statAsk) : null
   const lineAsk = !!statAsk?.line
-  const answerKeys = useMemo(() => (statKey
+  // No season line on a list that answers the question ("who did the Hunters keep"): only the first
+  // rows would get one, so a list of ten had three rows taller than the rest.
+  const listAnswer = lineAsk && results.length > 1 && !!results[0].readsAll
+  const answerKeys = useMemo(() => (statKey && !listAnswer
     ? results.filter(r => r.key.startsWith('player-')).slice(0, ANSWERED_ROWS).map(r => `${statKey}${KEY_SEP}${r.key}`)
-    : []), [results, statKey])
+    : []), [results, statKey, listAnswer])
   const askPlayerStat = useMemo(() => (resolvePlayerStat ? (k: string) => {
     const [ask, rowKey] = k.split(KEY_SEP)
     return resolvePlayerStat(rowKey, JSON.parse(ask) as PlayerStatAsk)
@@ -1620,7 +1625,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       label: g.label,
       items: g.rows.map((r): Item => ({
         key: r.key, kind: 'first', title: r.title, answer: r.detail, href: r.href, onOpen: r.open, stale: more!.stale, play: r.play,
-        subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'tracked' ? 'Tracked' : g.icon === 'umpires' ? 'Umpires' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? 'Player' : 'Streak',
+        subtitle: g.icon === 'video' ? 'Video' : g.icon === 'game' ? 'Game Center' : g.icon === 'standings' ? 'Standings' : g.icon === 'league' ? 'League' : g.icon === 'pitches' ? 'Pitch by pitch' : g.icon === 'tracked' ? 'Tracked' : g.icon === 'umpires' ? 'Umpires' : g.icon === 'lineup' ? 'Lineup' : g.icon === 'roster' ? (r.href.startsWith('/wpbl/stats') ? 'Player' : 'Page') : 'Streak',
         icon: g.icon === 'video' ? <PlayCircleOutlined sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'game' ? <SportsBaseball sx={{ fontSize: ICON_SIZE.md }} />
           : g.icon === 'standings' || g.icon === 'league' || g.icon === 'pitches' || g.icon === 'tracked' || g.icon === 'lineup' || g.icon === 'umpires' ? <Leaderboard sx={{ fontSize: ICON_SIZE.md }} />
@@ -1750,7 +1755,10 @@ export default function CommandPalette({ open, onClose, section, results: result
       const left = skipped(r)
       return left.length ? { ...item, subtitle: [`Ignored: ${left.join(', ')}`, item.subtitle].filter(Boolean).join(' · ') } : item
     }
-    const playersGroup = { label: section === 'mlb' ? 'Players & teams' : 'Players & teams', items: results.slice(0, 8).map(r => markSkipped(r, (() => {
+    // A question the section answers with a list of players (WPBL's draftQuestion.ts) has its own heading
+    // and every row it was given: a team's kept players are 10, two more than a name search shows.
+    const leadsAs = results[0]?.leadsAs
+    const playersGroup = { label: leadsAs ?? 'Players & teams', items: results.slice(0, leadsAs ? 10 : 8).map(r => markSkipped(r, (() => {
       const k = statKey ? `${statKey}${KEY_SEP}${r.key}` : null
       const asked = k != null && !!resolvePlayerStat && answerKeys.includes(k)
       const answer = (k != null && answerByKey[k]) || undefined
@@ -1797,7 +1805,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       other_section: [{ label: section === 'mlb' ? 'In the WPBL' : 'In MLB', items: [...other, ...otherPages] }],
       actions: [{ label: 'Actions', items: acts }],
     }
-    let found = groupOrder({ pagesFirst, definitionAsked: defined.asked, plateAppearanceRecord: paRows.length > 0, nameFirst })
+    let found = groupOrder({ pagesFirst, definitionAsked: defined.asked, plateAppearanceRecord: paRows.length > 0, nameFirst, playersLead: leadsAs != null })
       .flatMap(slot => bySlot[slot]).filter(g => g.items.length)
     // A group whose reader took every word answers the question typed, so it keeps its place: "night
     // games" and "game times" went under a finish's records (Dec 6, 2026 probe).
