@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.425.0',
+    date:    '2026-12-27',
+    changes: [
+      {
+        short: 'Small team logos and player photos',
+        full:  'Thinner rings on small team logos and player photos, and a larger Boston Hunters logo at small sizes.',
+      },
+    ],
+  },
+  {
     version: '1.424.0',
     date:    '2026-12-27',
     changes: [

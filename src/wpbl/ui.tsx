@@ -22,6 +22,7 @@ import { nameStages, nameAtStage, useLineNameFit, overflows } from '../ui/names'
 // glossary became the first MLB page drawn with them. Re-exported so the section's imports held.
 import { TYPE_SCALE, CARD_BORDER, edge } from '../ui/card'
 import { ClubBadge } from '../ui/ClubBadge'
+import { badgeRing, lowResRing } from '../ui/badgeRing'
 export { TYPE_SCALE, MICRO_TEXT, CARD_BORDER, CARD_FILL, CARD_SX, CARD_INK, INNER_BORDER, SectionCard } from '../ui/card'
 export { hoverOnly, TAPPABLE, tappableIf, pressable, linkPress, FOCUS_RING, INSET_FOCUS_RING } from '../ui/interaction'
 export { ModalShell, usePhoneLayout, AfterShellEnters, ShellEnteredSignal } from '../ui/ModalShell'
@@ -304,6 +305,12 @@ export const CARD_LINK_SX = {
   textDecoration: 'none', ...hoverOnly({ textDecoration: 'underline' }), ...FOCUS_RING,
 } as const
 
+/** A finished lockup (Boston's) carries its own margin, so logoScale cannot size it, and its bird is
+ *  the smallest and darkest of the four marks: under 30px it was a smudge. Enlarged there only,
+ *  because the wing and bat tips meet the ring, which shows on a big badge and not on a small one.
+ *  The shift centers the bird, which sits right of and above the middle of its file. */
+const SMALL_LOCKUP = 'scale(1.2) translate(-2%, 4%)'
+
 // Team badge: the one logo/color chip used across the section (schedule, standings,
 // team grid, box scores). A team-color circle ringed in the team's secondary hue (so
 // near-black or page-matching primaries stay defined), with the bundled logo on top:
@@ -316,16 +323,17 @@ export function TeamBadge({ team, size = 34, ring }: {
    *  whole card on one team color and needs the badge ring to match it rather than compete. */
   ring?: string
 }) {
-  // logoScale is as large as it goes: the ring is thickest for its size at 24 to 30px, where the
-  // Firebells' S and F already reach 92% of the way to it. The files are cropped so the marks look
-  // the same size at this one scale (the Queens' and Heights' were small, Dec 24, 2026).
+  // logoScale is as large as it goes: at 0.8 the Firebells' S and F run into the ring. The files are
+  // cropped so the marks look the same size at this one scale (the Queens' and Heights' were small,
+  // Dec 24, 2026).
   return (
     <ClubBadge size={size} alt={team.abbr} src={wpblLogo(team.id) ?? undefined}
       bg={wpblColor(team.id)}
       // Through edge(): a team's secondary can sit close to the page (a team's near-black
       // primary on the dark page is under 1.5:1), and the ring is the badge's edge. CLAUDE.md, "Borders".
       ring={edge(ring ?? wpblSecondary(team.id))}
-      fit={wpblLogoFill(team.id) ? 'cover' : 'contain'} logoScale={0.75} />
+      fit={wpblLogoFill(team.id) ? 'cover' : 'contain'} logoScale={0.75}
+      logoTransform={wpblLogoFill(team.id) && size < 30 ? SMALL_LOCKUP : undefined} />
   )
 }
 
@@ -389,7 +397,9 @@ export function PlayerPortrait({ name, teamId, size = 40, square, src: given, ri
       // fallback behind a cut-out reads as a hole; the studio gray is the one ground it can have.
       bgcolor: art && (grayGround || !teamId) ? PORTRAIT_GROUND : wpblColor(teamId),
       ...(placeholder ? { backgroundImage: `url(${placeholder})`, backgroundSize: 'cover' } : {}),
-      border: '2px solid', borderColor: edge(ring ?? wpblSecondary(teamId)),
+      // The badge's rule, stopping at the 2px a photo has always had.
+      border: `${Math.min(2, badgeRing(size))}px solid`, borderColor: edge(ring ?? wpblSecondary(teamId)),
+      ...lowResRing(size, badgeRing(size)),
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
     }}>
       {art
