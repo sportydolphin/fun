@@ -26,7 +26,7 @@ import { DraftStartAlert } from './DraftStartAlert'
 import { DraftPool, rememberNewCount } from './DraftPool'
 import { returningRows, newRow, poolCounts, trackedShown } from './draftPoolTable'
 import { fetchDraftPoolTracked, type PoolTracked } from './api/draftTracked'
-import { sectionAnchorId } from '../lib/sectionScroll'
+import { sectionAnchorId, useSectionScroll } from '../lib/sectionScroll'
 import { scrollBehavior } from '../lib/motion'
 import { useForegroundInterval } from '../lib/foregroundInterval'
 import { track, EVENTS } from '../lib/analytics'
@@ -137,6 +137,8 @@ export default function DraftPage({ path, onNavigate }: { path: string; onNaviga
   const made = board.cells.filter(c => c.taken).length
   /** The picks could not be read, which is not the same as none being made. */
   const unread = !loading && moves == null
+  // "Draft pool catchers" in the search box opens the page at the pool.
+  useSectionScroll()
   const picksLead = draftStarted(now) || live || made > 0
   const phone = usePhoneLayout()
   // A phone shows one round until asked: all 40 picks are a full screen and more, and before the

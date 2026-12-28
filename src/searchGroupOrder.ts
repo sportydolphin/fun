@@ -23,14 +23,19 @@ export interface GroupOrderFlags {
   plateAppearanceRecord?: boolean
   /** One word being finished that a player's name matches as typed: names go before the guesses. */
   nameFirst?: boolean
+  /** The section's player rows answer every word typed ("who did the Hunters keep", "round 1 picks"):
+   *  they go ahead of the readers that took one word of it, such as pickoffs for "picks". */
+  playersLead?: boolean
 }
 
 /** The box's groups, top to bottom. An empty group is dropped by the caller, not here. */
 export function groupOrder(f: GroupOrderFlags = {}): GroupSlot[] {
+  const nameFirst = f.nameFirst && !f.playersLead
   return [
     'live',
     'slate',
     ...(f.pagesFirst ? ['pages' as const] : []),
+    ...(f.playersLead ? ['players' as const] : []),
     'rules',
     ...(f.definitionAsked ? ['glossary' as const] : []),
     'games',
@@ -40,7 +45,7 @@ export function groupOrder(f: GroupOrderFlags = {}): GroupSlot[] {
     'compare',
     'firsts',
     ...(f.plateAppearanceRecord ? [] : ['more' as const]),
-    ...(f.nameFirst ? ['players' as const] : []),
+    ...(nameFirst ? ['players' as const] : []),
     'records',
     ...(f.plateAppearanceRecord ? ['more' as const] : []),
     'team_stats',
@@ -48,7 +53,7 @@ export function groupOrder(f: GroupOrderFlags = {}): GroupSlot[] {
     'own_question',
     'find',
     ...(f.definitionAsked ? [] : ['glossary' as const]),
-    ...(f.nameFirst ? [] : ['players' as const]),
+    ...(nameFirst || f.playersLead ? [] : ['players' as const]),
     'other_section',
     ...(f.pagesFirst ? [] : ['pages' as const]),
     'actions',

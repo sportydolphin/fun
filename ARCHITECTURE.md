@@ -289,6 +289,8 @@ flowchart LR
   (hometown, age, settled birthdays, draft slot, number) as player rows (`src/wpbl/rosterQuery.ts`);
   (added Dec 1, 2026) a 2027 draft pick or signing with no `wpbl_players` row yet, by name from `wpbl_roster_moves`, as a row
   that opens `/wpbl/rosters` at their outlined line (`src/wpbl/searchNewcomers.ts`);
+  (added Dec 27, 2026) a player's 2027 status, a team's moves and open spots, picks by round, team and year and
+  the draft pool by position (`src/wpbl/draftQuestion.ts`, first in the box through `playersLead`);
   `resolveMore` also answers standings (`parseStandingsAsk` in `src/wpbl/searchMore.ts`), the league's
   own line (`parseLeagueText`, the board's `league` and `teamGames`), the Pitch by pitch rates
   (`src/wpbl/searchPitchRates.ts`, ranked by the board's `rankBy`), a lineup spot

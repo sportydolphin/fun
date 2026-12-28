@@ -312,6 +312,29 @@ async function rehearse(browser, { players, pool }) {
   }
   const rosters = await visit(await context(WIDE), `http://localhost:${SITE}/wpbl/rosters`, 'rosters')
   check('Rosters lists every pick', all(await until([rosters], t => picks.every(k => t.includes(k.name)), 20_000)))
+
+  // The search box, which answers with 2026's picks until the first 2027 pick is in (draftQuestion.ts).
+  await rosters.keyboard.press('/')
+  const box = rosters.locator('[role="dialog"] input').first()
+  await box.waitFor({ timeout: 20_000 })
+  const boston = picks.filter(k => k.city === CITY.BOS)
+  for (const [asked, want] of [
+    ['first overall pick', [picks[0].name]],
+    ['round 1 picks', picks.slice(0, 4).map(k => k.name)],
+    ['hunters draft picks', boston.slice(0, 10).map(k => k.name)],
+    [`who drafted ${picks[1].name.toLowerCase()}`, [picks[1].name, picks[1].city]],
+    ['hunters needs', ['Boston Hunters roster spots', '0 picks']],
+  ]) {
+    await box.fill(asked)
+    // The rows as listed: every name wanted among the first ones, and the first of them on top.
+    const list = rosters.locator('#cmdk-list')
+    let ok = false
+    for (const from = Date.now(); !ok && Date.now() - from < 15_000; await wait(300)) {
+      const rows = await list.locator('[role="option"]').allInnerTexts()
+      ok = !!rows[0]?.includes(want[0]) && want.every(w => rows.slice(0, want.length).join('\n').includes(w))
+    }
+    check(`search: ${asked}`, ok, ok ? '' : (await list.innerText()).slice(0, 160).replace(/\n/g, ' / '))
+  }
   check('no page errors', !errors.size, [...errors].join(' | '))
 }
 
