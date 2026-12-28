@@ -2674,12 +2674,6 @@ width, in Firefox and by keyboard.
 The whole site, for the months before the 2027 season. The order is in ROADMAP-PRIORITIES, "Before the
 2027 season". What each item rests on:
 
-**L1. The 2027 time zone, venue and playoff dates** (when the league announces them). Was "ready for any
-2027 league"; the six-team work was dropped on Dec 27, 2026 (owner), since the league's roster explainer
-names the same four teams. Game times are read as Central (`shared/gameTime.js`) and the bracket is
-fixed at 2026's dates. A team the ingest does not know still fails its run (`unmapped team`), so a
-surprise would be reported rather than missed.
-
 **L2. Game day** (March to June). The replay screen (docs/GAME_REPLAY_PLAN.md) fed by a live game: the
 field, live notes, the score. Home shows one live game at a time (`WpblApp.tsx`), and one stadium means
 games back to back or together. Rehearsed by playing 2026 games as if live.
@@ -2709,7 +2703,8 @@ week. A date, 301s for every address, then the code, its jobs and its fixtures.
 - ✅ **S3. Crawlers counted as readers.** Events wait for a sign of a person (`eventQueue.ts`). Expect
   browsers on /admin to step down from Dec 27, 2026.
 - ✅ **S4. The draft alert** where readers are: nobody had turned it on, on a page 6 opened in 30 days.
-- **S5. A schedule to subscribe to**, per team and for the league, once the 2027 schedule is out.
+- ✅ **S5. A schedule to subscribe to**, per team and for the league (v1.427.0): `/api/calendar/<team>.ics`. It holds
+  2026's games until the 2027 schedule reaches `wpbl_games`, and picks that up by itself.
 - ✅ **S6. Into player pages sooner** (v1.423.0). Of new readers from Dec 8 to 20, 29% of those who opened a player came
   back, and 11% of the rest. Player Spotlight names four more players a day and takes the awards card's place on Jan 1.
   Judge it about Jan 28, 2027 on the share of Home's browsers that open a player from it: 64 of 326 (20%) in the

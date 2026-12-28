@@ -40,6 +40,7 @@ import { ordinal } from '../lib/format'
 import { PickTarget } from '../ui/pickMorph'
 import { TeamVideos } from './Watch'
 import { NewsAboutSlot } from './news/NewsAboutSlot'
+import CalendarButton from './CalendarSheet'
 
 // A team's page: header + record, results, season batting/pitching totals, top hitters /
 // pitchers, and a roster with inline stats. Self-contained: fetches its own roster + box-score
@@ -1251,6 +1252,7 @@ export default function TeamPage({ team, teams, games: allGames, onBack, onAllTe
           eyebrow={`${wpblFullName(team)} · ${schedule.length} games`}
           onClose={() => setScheduleOpen(false)}
           maxWidth={560}
+          actions={<CalendarButton teams={teams} games={allGames} teamId={team.id} from="team" />}
         >
           <Box sx={{ px: 2, pb: 2 }}>
             {/* Three runs, not two: the postseason gets its own, or the final series reads as five

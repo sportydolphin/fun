@@ -41,6 +41,17 @@ export const GRID_STRIP_SX = {
 // the caption style, so the two kinds of label read apart.
 const DATE_SX = { fontSize: TYPE_SCALE.title, fontWeight: 800, color: 'text.primary', lineHeight: 1.3 } as const
 
+/** The page's title with the Calendar button on its line. The row has the button's height with or
+ *  without the button, so the loading state holds the same space. */
+export function ScoresTitle({ children }: { children?: ReactNode }) {
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, minHeight: chromePx(32), mb: 0.25 }}>
+      <TabTitle>WPBL Scores</TabTitle>
+      {children}
+    </Box>
+  )
+}
+
 /** A game day's heading in the list, above that day's cards. */
 export function DateLabel({ children }: { children: ReactNode }) {
   return <Typography sx={{ ...DATE_SX, mb: 0.75 }}>{children}</Typography>
@@ -117,7 +128,7 @@ export function ScoresSkeleton() {
   // the long one. In season the page opens on the last game day's finals and then games to come.
   return (
     <Box sx={[{ display: 'flex', flexDirection: 'column', gap: 1.25 }, grid ? SCORES_WIDE_SX : {}]}>
-      <TabTitle sx={{ mb: 0.25 }}>WPBL Scores</TabTitle>
+      <ScoresTitle />
       <Box aria-hidden sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
         {['All teams', 'All months', 'All games'].map(label => (
           <Box key={label} sx={{ ...filterChipSx(false), p: 0 }}>

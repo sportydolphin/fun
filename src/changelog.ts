@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.427.0',
+    date:    '2026-12-28',
+    changes: [
+      {
+        short: 'WPBL Scores: subscribe to a schedule in your calendar',
+        full:  'Calendar, on Scores and on a team\'s full schedule, adds the league\'s or one team\'s games to Apple Calendar, Google Calendar or Outlook, or copies the link. On a phone, Google Calendar and Outlook send the link to a computer, the only place they add it. New and moved games update by themselves, including the 2027 schedule once the league publishes it.',
+      },
+    ],
+  },
+  {
     version: '1.426.0',
     date:    '2026-12-28',
     changes: [

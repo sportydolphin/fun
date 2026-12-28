@@ -13,10 +13,10 @@ import { postseasonScheduleRows, postseasonSlots, type PostseasonScheduleRow, ty
 import { WpblMatchupPreview } from '../GamePreview'
 import { useWpblGameLink } from '../LinkContext'
 import { useGameNotes, ScoreCardFooter, ScoreCardFooterSkeleton } from '../ScoreCardNotes'
-import { TabTitle } from '../PageHeading'
+import CalendarButton from '../CalendarSheet'
 import { typePx } from '../../ui/scale'
 import { EmptyState } from './Placeholders'
-import { CardKicker, DateLabel, GRID_STRIP_SX, SCORES_GRID_SX, SCORES_WIDE_SX } from './ScoresSkeleton'
+import { CardKicker, DateLabel, GRID_STRIP_SX, SCORES_GRID_SX, SCORES_WIDE_SX, ScoresTitle } from './ScoresSkeleton'
 import { localeDate } from '../../lib/dateFormat'
 import { FilterSelect } from '../../ui/FilterChip'
 import { track, EVENTS } from '../../lib/analytics'
@@ -422,7 +422,7 @@ export function ScheduleView({ teams, games: allGames, siteGames = [], onOpenGam
     <Box sx={[{ display: 'flex', flexDirection: 'column', gap: 1.25 }, grid ? SCORES_WIDE_SX : {}]}>
       {/* The page's one <h1>: /wpbl/schedule, named for what someone would search. Demoted to
           a plain div while a game or player modal is the page; see PageHeading.tsx. */}
-      <TabTitle sx={{ mb: 0.25 }}>WPBL Scores</TabTitle>
+      <ScoresTitle><CalendarButton teams={teams} games={allGames} teamId={teamId} from="scores" /></ScoresTitle>
       <ScoresFilters filter={filter} teams={teams} months={months} onChange={(key, value) => {
         setFilter(f => ({ ...f, [key]: value }))
         track(EVENTS.WPBL_PAGE_CONTROL, { page: 'scores', control: key, value })
