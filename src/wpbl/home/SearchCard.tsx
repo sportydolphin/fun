@@ -12,14 +12,13 @@
 // 15-game season plenty of them lead with a 0 or a 100.0% (most triples, best SB%): true, and a
 // poor first thing to show. The day picks the three so a reload does not reshuffle them.
 //
-// THE SAME HEIGHT LOADED OR NOT: three rows of two lines whether the file has arrived, and the
+// THE SAME HEIGHT LOADED OR NOT: the same rows of two lines whether the file has arrived, and the
 // box and the examples need no data. The skeleton is this card with `previews` null.
 //
-// AND THE SAME HEIGHT AS ROSTERS beside it on a desktop: field, three rows and the chip line come
-// to Rosters' four rows and its link line (300.1px both at 1440, Dec 20, 2026; 0.8px apart at
-// Large text). The answers' 0.75 gap and the chips' 0.25rem padding are what make it come out
-// even, so a change to either, or to the rows, should be measured against Rosters again. Both
-// cards pin their last line to the foot, so what is left over never leaves one bottom ragged.
+// SIX ANSWERS FROM md UP, THREE ON A PHONE. On a desktop it sits beside Transactions, a third taller
+// than three answers (Dec 27, 2026: Player Spotlight took the half beside Rosters). Three more rows
+// come close to filling it and the rows share what is left, so it never collects in one hole above the
+// examples. On a phone the cards stack and nothing needs filling.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Box, Skeleton, Typography } from '@mui/material'
 import { Search } from '@mui/icons-material'
@@ -33,12 +32,16 @@ import { track, EVENTS } from '../../lib/analytics'
 import { requestSearchOpen } from '../../lib/searchOpen'
 
 /** The answer pages worth leading with, as slugs without the season, one group per row: a hitter,
- *  a pitcher, then the rest. In 2026 Benites led half of any one list of headline stats, so a
+ *  a pitcher, then the rest, then the three a desktop adds (a hitter, a pitcher and a fielder, in
+ *  lists the headline names do not lead). In 2026 Benites led half of any one list of headline stats, so a
  *  single list drew her three rows deep on many days. */
 export const SEARCH_CARD_POOL = [
   ['most-home-runs', 'highest-batting-average', 'highest-on-base-percentage', 'highest-iso', 'most-rbi', 'highest-ops', 'most-hits', 'highest-wrc-plus'],
   ['lowest-era', 'most-strikeouts', 'lowest-whip', 'most-wins', 'lowest-fip', 'most-innings-pitched', 'highest-k-pct', 'most-pitching-war'],
   ['most-war', 'most-stolen-bases', 'most-wpa', 'most-fielding-runs', 'most-baserunning-runs'],
+  ['highest-babip', 'highest-bb-pct', 'highest-pitches-per-pa', 'most-plate-appearances', 'highest-ld-pct'],
+  ['highest-k-bb', 'highest-strike-rate', 'lowest-pitches-per-inning', 'highest-csw-pct', 'highest-k9'],
+  ['most-outfield-arm-runs', 'most-double-play-runs', 'most-catcher-blocking-runs'],
 ] as const
 
 /** Questions with no answer page, one from each group a day: a play or record, a player, a split
@@ -51,6 +54,8 @@ export const SEARCH_CARD_EXAMPLES = [
 ] as const
 
 export const SEARCH_CARD_ROWS = SEARCH_CARD_POOL.length
+/** The rows a phone draws. */
+const PHONE_ROWS = 3
 
 export interface SearchCardRow { slug: string; title: string; name: string; value: string }
 
@@ -107,7 +112,7 @@ export function SearchCardView({ previews, now }: { previews: AskPreviews | 'fai
   const meta = { fontSize: TYPE_SCALE.meta, color: 'text.secondary', lineHeight: 1.3 } as const
   return (
     <SectionCard title="Search" fill action={
-      // The season once, here, rather than ", 2026" on all three rows.
+      // The season once, here, rather than ", 2026" on every row.
       loaded
         ? <Typography sx={{ ...meta, fontWeight: 700 }}>{loaded.season}</Typography>
         : previews === 'failed' ? null : <Skeleton variant="text" width="2.2rem" sx={{ ...meta }} />
@@ -127,9 +132,9 @@ export function SearchCardView({ previews, now }: { previews: AskPreviews | 'fai
         </Box>
       </Box>
 
-      {/* A failed read drops the rows: three empty ones would read as answers that are missing. */}
+      {/* A failed read drops the rows: empty ones would read as answers that are missing. */}
       {previews !== 'failed' && (
-        <Box sx={{ mt: 0.75 }}>
+        <Box sx={{ mt: 0.75, flex: { md: 1 }, display: { md: 'flex' }, flexDirection: 'column', justifyContent: 'space-between' }}>
           {Array.from({ length: SEARCH_CARD_ROWS }, (_, i) => {
             const row = rows?.[i]
             const body = (
@@ -147,7 +152,7 @@ export function SearchCardView({ previews, now }: { previews: AskPreviews | 'fai
                 </Typography>
               </>
             )
-            const rowSx = { display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, borderRadius: 1.5, px: 0.75, mx: -0.75, py: { xs: 0.75, md: 0.5 } } as const
+            const rowSx = { display: i < PHONE_ROWS ? 'flex' : { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, minWidth: 0, borderRadius: 1.5, px: 0.75, mx: -0.75, py: { xs: 0.75, md: 0.5 } } as const
             return row
               ? (
                 <Box key={row.slug} {...linkTo(wpblAskPath(row.slug), () => trackLink(row.slug))}
@@ -160,14 +165,14 @@ export function SearchCardView({ previews, now }: { previews: AskPreviews | 'fai
         </Box>
       )}
 
-      {/* Pinned to the foot, so beside Rosters on a desktop the two cards end on the same line. */}
+      {/* Pinned to the foot, so beside Transactions on a desktop the card ends on a full line. */}
       <ExampleLine examples={examples} />
     </SectionCard>
   )
 }
 
 /** The example chips on ONE line, so the card is the same height at every width and every text
- *  size, which is what keeps it level with Rosters beside it. A chip that would wrap is hidden
+ *  size. A chip that would wrap is hidden
  *  whole (never cut), and hidden from the tab order and screen readers with it. */
 function ExampleLine({ examples }: { examples: string[] }) {
   const line = useRef<HTMLDivElement>(null)

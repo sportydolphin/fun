@@ -15,7 +15,7 @@ describe('the Search card answers', () => {
     for (const base of SEARCH_CARD_POOL.flat()) expect(previews.pages[`${base}-${previews.season}`], base).toBeDefined()
   })
 
-  it('draws one row per group, three different leaders, every day', () => {
+  it('draws one row per group, a different leader in each, every day', () => {
     for (const now of days) {
       const rows = searchCardRows(previews, now)
       expect(rows).toHaveLength(SEARCH_CARD_ROWS)

@@ -27,8 +27,7 @@ import { track, trackImpression, EVENTS } from '../../lib/analytics'
 import { typePx } from '../../ui/scale'
 import { nameAtStage, useLineNameFit } from '../../ui/names'
 import { requestSectionScroll } from '../../lib/sectionScroll'
-import { birthDateSettled } from '../derive/discordBirthdays'
-import { awardManagerWinner, awardWinner, homeLeaderRows, localIsoDate, playerOfTheDay, signSeason, signGlyph, type SignBirthday } from '../derive/homePlayers'
+import { awardManagerWinner, awardWinner, homeLeaderRows, localIsoDate, moreOfTheDay, playerOfTheDay, signSeason, type SignBirthday } from '../derive/homePlayers'
 import { useWpblSeason } from '../SeasonContext'
 
 // The offseason Home's player cards. See derive/homePlayers.ts for why these and how each picks; this file only draws them. Every player in them is a real <a href> to the player page
@@ -47,6 +46,11 @@ const SIGN_COLUMNS = { xs: 2, sm: 3, md: 4 } as const
  *  name that does not fit as "F. Last" has no shorter form to fall back on. */
 const SIGN_FACE = 24
 const SIGN_GAP = 0.75
+/** Player Spotlight's other names, two across at every width, with the star sign grid's face and gaps. */
+const MORE_PLAYERS = 4
+/** On a desktop in the `tall` card, beside Transactions while the league awards hold the first row:
+ *  two more rows are the height that card has over this one. */
+const MORE_PLAYERS_TALL = 8
 
 type RowLink = { component: 'a'; href: string; onClick?: (e: React.MouseEvent) => void }
 
@@ -79,13 +83,6 @@ const LABEL_SX = {
   fontSize: TYPE_SCALE.micro, fontWeight: 800, letterSpacing: typePx(0.6),
   textTransform: 'uppercase', color: 'text.secondary', lineHeight: 1.3,
 } as const
-
-/** "Thu, Oct 16" for a 'YYYY-MM-DD'. Noon, so no zone can move it onto another day. */
-function shortDate(iso: string, withYear = false): string {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', withYear
-    ? { month: 'short', day: 'numeric', year: 'numeric' }
-    : { weekday: 'short', month: 'short', day: 'numeric' })
-}
 
 // ─── A player row ───────────────────────────────────────────────────────────────
 
@@ -234,17 +231,10 @@ function SeasonStrip({ player, lines, games }: { player: WpblPlayer; lines: Line
 const NAME_SX = { fontSize: TYPE_SCALE.display, fontWeight: 800, lineHeight: 1.2 } as const
 
 /** One fact under the header: a small label over a value. */
-function Fact({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
-  return (
-    <Box sx={{ minWidth: 0, gridColumn: wide ? '1 / -1' : undefined }}>
-      <Typography sx={{ ...LABEL_SX }}>{label}</Typography>
-      <Typography noWrap sx={{ fontSize: TYPE_SCALE.body, fontWeight: 600, lineHeight: 1.35 }}>{children}</Typography>
-    </Box>
-  )
-}
-
-export function PlayerSpotlightCard({ players, teams, games, onOpenPlayer }: {
+export function PlayerSpotlightCard({ players, teams, games, onOpenPlayer, tall = false }: {
   players: WpblPlayer[]; teams: Map<string, WpblTeam>; games: WpblGame[]; onOpenPlayer: OpenPlayer
+  /** Beside a card taller than Rosters: more of the day's other players, from md up. */
+  tall?: boolean
 }) {
   const today = localIsoDate()
   const pick = useMemo(() => playerOfTheDay(players, today), [players, today])
@@ -275,11 +265,6 @@ export function PlayerSpotlightCard({ players, teams, games, onOpenPlayer }: {
   // Nothing until the player's own lines land, never the roster's label first: the roster can
   // list a shortstop who has been playing second, and the line read the card as SS, then 2B.
   const position = player && own ? displayPosition(player.position, own.batting, games).label : null
-  const settled = player ? birthDateSettled(player) : false
-  const glyph = signGlyph(player?.zodiac_sign)
-  const draft = player?.draft_round != null
-    ? `Round ${player.draft_round}${player.draft_pick != null ? `, pick ${player.draft_pick}` : ''}`
-    : '—'
 
   return (
     <SectionCard title="Player Spotlight" fill action={
@@ -329,25 +314,43 @@ export function PlayerSpotlightCard({ players, teams, games, onOpenPlayer }: {
           </Box>
         </Box>
 
-        {/* Hometown takes a row of its own: "Town, State, Country" wraps in half a phone's width,
-            and a value that wraps only for some players would move everything under it.
-
-            Not on a phone, where this grid made the card a full screen before the season card. The
-            desktop keeps it because the season card beside it sets the row's height, and without
-            the bio this card would stretch around empty space. The profile carries it either way. */}
-        <Box sx={{ display: { xs: 'none', md: 'grid' }, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 2, rowGap: 1 }}>
-          <Fact label="Hometown" wide>{player ? (player.hometown ?? '—') : <Skeleton width="50%" />}</Fact>
-          <Fact label="Born">{player ? (settled ? shortDate(player.birth_date!, true) : '—') : <Skeleton width="60%" />}</Fact>
-          <Fact label="Star sign">{player ? (player.zodiac_sign ? `${glyph} ${player.zodiac_sign}` : '—') : <Skeleton width="50%" />}</Fact>
-          <Fact label="Age">{player ? (player.age ?? '—') : <Skeleton width="30%" />}</Fact>
-          <Fact label="Bats / Throws">{player ? `${player.bats ?? '—'} / ${player.throws ?? '—'}` : <Skeleton width="40%" />}</Fact>
-          <Fact label="Drafted">{player ? draft : <Skeleton width="60%" />}</Fact>
-          <Fact label="Number">{player ? (player.jersey_number ? `#${player.jersey_number}` : '—') : <Skeleton width="30%" />}</Fact>
-        </Box>
-
         {player ? <SeasonStrip player={player} lines={own} games={games} /> : <SeasonStrip player={{} as WpblPlayer} lines={null} games={games} />}
+
+        <MorePlayers players={players} teams={teams} games={games} today={today} onOpenPlayer={onOpenPlayer} count={tall ? MORE_PLAYERS_TALL : MORE_PLAYERS} />
       </Box>
     </SectionCard>
+  )
+}
+
+/** Four more names under the day's player. The league awards card held the only player links on a
+ *  phone's first screen, and it leaves Home on Jan 1, 2027; new readers who open a player page come
+ *  back more than twice as often as those who do not. */
+function MorePlayers({ players, teams, games, today, onOpenPlayer, count }: {
+  players: WpblPlayer[]; teams: Map<string, WpblTeam>; games: WpblGame[]; today: string; onOpenPlayer: OpenPlayer
+  count: number
+}) {
+  const positions = useStoredPositions(games)
+  const more = useMemo(() => moreOfTheDay(players, today, count), [players, today, count])
+  const link = useTrackedPlayerLink('more', onOpenPlayer)
+  return (
+    // Ruled off from the strip above, whose own label is the same size: without the line the two read
+    // as one block of the featured player's. The negative margin takes back the last row's tap padding,
+    // so the card's foot is as deep as its neighbors'.
+    <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mb: -0.5 }}>
+      <Typography sx={{ ...LABEL_SX, mb: 0.25 }}>More players</Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 1 }}>
+        {Array.from({ length: players.length === 0 ? count : more.length }, (_, i) => {
+          const p = more[i]
+          return (
+            <Box key={p?.id ?? i} sx={{ minWidth: 0, display: i < MORE_PLAYERS ? undefined : { xs: 'none', md: 'block' } }}>
+              {p
+                ? <PlayerRow player={p} link={link(p)} size={SIGN_FACE} gap={SIGN_GAP} meta={clubMeta(p, teams, positions)} />
+                : <RowSkeleton size={SIGN_FACE} gap={SIGN_GAP} />}
+            </Box>
+          )
+        })}
+      </Box>
+    </Box>
   )
 }
 

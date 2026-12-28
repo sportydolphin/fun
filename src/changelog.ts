@@ -27,6 +27,20 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.423.0',
+    date:    '2026-12-27',
+    changes: [
+      {
+        short: 'Four more players a day on WPBL Home',
+        full:  'Player Spotlight on WPBL Home names four more players under the player of the day, new each day (eight on a desktop until January 1), each linked to their page. On a desktop the card no longer lists hometown, birth date and draft pick, which are on the player page.',
+      },
+      {
+        short: 'WPBL Home order from January 1',
+        full:  'When the 2026 WPBL Awards card leaves Home on January 1, Player Spotlight moves up beside the 2027 Rosters, and Search follows with six answers on a desktop.',
+      },
+    ],
+  },
+  {
     version: '1.422.0',
     date:    '2026-12-27',
     changes: [
