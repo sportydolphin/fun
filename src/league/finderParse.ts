@@ -619,6 +619,14 @@ export function typedPostseason(text: string): boolean {
   return new RegExp(PLAYOFF_WORDS.source).test(` ${normalize(text)} `)
 }
 
+/** Whose question a hand makes it, where the words say: "vs LHP" faces an arm, so a hitter's; "vs
+ *  LHB" faces a bat, so a pitcher's. "Vs lefties" is either, so null. */
+export function handAskedBy(text: string): 'hitting' | 'pitching' | null {
+  const [, , who, word] = new RegExp(HAND_PHRASE.source).exec(` ${normalize(text)} `) ?? []
+  if (/^(?:batter|hitt)/.test(who ?? '') || /^[lr]hb/.test(word ?? '')) return 'pitching'
+  return who || /^(?:[lr]hp|south)/.test(word ?? '') ? 'hitting' : null
+}
+
 /** The cuts said in `rest`, and `rest` without them. `batters`: the hand was a batter's. */
 function takeCuts(rest: string): { rest: string; cuts: Cuts; batters: boolean } {
   const cuts: Cuts = {}
@@ -627,7 +635,7 @@ function takeCuts(rest: string): { rest: string; cuts: Cuts; batters: boolean } 
   rest = rest.replace(HAND_PHRASE, (m: string, side?: string, who?: string, word?: string) => {
     const left = side ? side === 'left' : /^(?:left|lh|south)/.test(word ?? '')
     cuts.hand = left ? 'L' : 'R'
-    if ((who && /^(?:batter|hitter)/.test(who)) || /^[lr]hb/.test(word ?? '')) batters = true
+    if ((who && /^(?:batter|hitt)/.test(who)) || /^[lr]hb/.test(word ?? '')) batters = true
     return blank(m)
   })
   for (const { re, cut } of SPAN_PHRASES) {
@@ -1102,6 +1110,9 @@ function normalizeText(text: string): string {
     .replace(/(?<![a-z])(?:strikes|striking)\s+out(?=\s+(?:the\s+)?most(?![a-z])|\s*$)/g, 'struck out')
     .replace(/(?<![a-z])(?<!runs\s)(?:scores|scored|scoring)(?=\s+(?:the\s+)?(?:most|fewest|least)\s*$)/g, 'runs scored')
     .replace(/(?<![a-z])(?:allows|allowing)(?![a-z])/g, 'allowed')
+    // "In any games played" is "in any game", one game of any season, and ranked the most games played
+    // (Dec 28, 2026). A number between ("in any 7 straight games") is a stretch, and stays.
+    .replace(/(?<![a-z])in\s+any\s+(?:(?:one|single)\s+)?games?(?:\s+played)?(?![a-z])/g, 'in any game')
     // A PLAYER'S HIGH. "Benites season high hits" answered her season's hits and "career high" her
     // career average (Dec 6, 2026 probe): a high is the most in one game.
     .replace(/(?<![a-z])(season|career)[\s-]+(?:highs?|bests?)\s+(?:in\s+|for\s+)?([a-z][a-z ]*?)\s*$/,

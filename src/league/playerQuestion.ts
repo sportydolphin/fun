@@ -1,5 +1,5 @@
 import { finderCutsOf, PA_SEASON_KEYS, PIT_PA_SEASON_KEYS, pitchingPaSeasonKey, SITUATION_KEYS, type FinderBoardSide, type FinderCondition, type FinderPer, type FinderVenue } from './finder'
-import { isQuestionWord, parseClubScope, parseFinderText, parseLeaderText, parseRecordQuestion, takeBareStat, type FinderClubAlias } from './finderParse'
+import { handAskedBy, isQuestionWord, parseClubScope, parseFinderText, parseLeaderText, parseRecordQuestion, takeBareStat, type FinderClubAlias } from './finderParse'
 import { editDistance, foldName } from '../lib/fuzzyName'
 
 /**
@@ -289,11 +289,16 @@ export function parsePlayerQuestion(
   const bare = parseClubScope(rest, clubs) ? null : takeBareStat(rest)
   const scope = parseClubScope(bare ? bare.rest : rest, clubs)
   if (!scope) return []
+  // THE HAND CAN SAY WHICH SIDE: only a hitter faces an LHP. "Jaida Lee stats vs LHP" led with the
+  // line against left-handed batters, since a two-way player who pitches more reads as a pitcher
+  // (Dec 28, 2026). A player with no lines on that side keeps their own.
+  const asks = handAskedBy(rest)
   for (const id of ids) {
     const p = byId.get(id)!
-    const own: FinderBoardSide[] = bare ? bare.sides.filter(s => plays(p, s))
+    const lines: FinderBoardSide[] = bare ? bare.sides.filter(s => plays(p, s))
       : p.pitches && !p.hits ? ['pitching'] : p.hits && !p.pitches ? ['hitting']
       : p.lean === 'pitching' ? ['pitching', 'hitting'] : ['hitting', 'pitching']
+    const own = asks && lines.includes(asks) ? [asks] : lines
     // A pitcher's season against one side is summed from the trips, which carry no decisions.
     const statFor = (side: FinderBoardSide): string | undefined => {
       const f = bare?.fields[side as 'hitting' | 'pitching']

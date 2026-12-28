@@ -34,6 +34,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         short: 'Search: answers hold their order',
         full:  'A search row answered "Never" no longer moves down the list and back up. A player record, such as "most hr in a game by Jaida Lee", stays first when its answer is "Never".',
       },
+      {
+        short: 'Search: vs LHP and vs LHB for two-way players',
+        full:  'A two-way player "vs LHP" answers with their batting line, and "vs LHB" with their pitching line. "Most hits in any games played" answers with the most hits in a game.',
+      },
     ],
   },
   {
