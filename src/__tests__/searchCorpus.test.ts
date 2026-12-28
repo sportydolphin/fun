@@ -367,6 +367,15 @@ const FIRST: [string, string][] = [
   ['fastest player', 'leader: Most baserunning runs'],
   ['jaida lee season high hits', 'find: Jaida Lee: most hits in a game (Hitting, single games)'],
   ['jaida lee stats vs lhp', 'find: Jaida Lee vs LHP (Hitting, season totals)'],
+  // The hand picks the side of a two-way player who pitches more (Dec 28, 2026).
+  ['whitmore stats vs lhp', 'find: Kelsie Whitmore vs LHP (Hitting, season totals)'],
+  ['whitmore vs left-handed pitching', 'find: Kelsie Whitmore vs LHP (Hitting, season totals)'],
+  ['whitmore vs lhb', 'find: Kelsie Whitmore vs left-handed batters (Pitching, season totals)'],
+  ['whitmore vs right-handed hitting', 'find: Kelsie Whitmore vs right-handed batters (Pitching, season totals)'],
+  ['whitmore vs lefties', 'find: Kelsie Whitmore vs left-handed batters (Pitching, season totals)'],
+  ['most hits in any games played', 'record: Most hits in a game ever'],
+  ['most hits in any game', 'record: Most hits in a game ever'],
+  ['most hits in any one game', 'record: Most hits in a game ever'],
   // A team's leaders for any lead word, and both sides of a game's record (Dec 8, 2026 owner notes).
   ['highest average firebells', 'leader: Highest batting average, San Francisco Firebells'],
   ['lowest era hunters', 'leader: Lowest ERA, Boston Hunters'],

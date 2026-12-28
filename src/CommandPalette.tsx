@@ -1885,6 +1885,8 @@ export default function CommandPalette({ open, onClose, section, results: result
   // the reader was already looking at (Nov 30, 2026 measurement). Demoted only when the answer lands
   // within NEVER_MOVE_MS of the row first showing; after that the row keeps its place and reads Never
   // in the quieter ink. Kept by link for the open, as the answers are.
+  // DECIDED ONCE, WHEN THE ANSWER LANDS. The age was read again on every later render, so a row moved
+  // down at 100ms counted as "seen" at 400ms and jumped back to the top (Dec 27, 2026).
   const pendingSince = useRef(new Map<string, number>())
   const stayPut = useRef(new Set<string>())
   useLayoutEffect(() => { if (open) { pendingSince.current.clear(); stayPut.current.clear() } }, [open])
@@ -1894,9 +1896,14 @@ export default function CommandPalette({ open, onClose, section, results: result
     for (const href of findHrefs) {
       if (!(href in byHref)) { if (!pendingSince.current.has(href)) pendingSince.current.set(href, now); continue }
       const since = pendingSince.current.get(href)
-      if (byHref[href]?.text === 'Never' && since != null && now - since > NEVER_MOVE_MS) stayPut.current.add(href)
+      if (since == null) continue
+      pendingSince.current.delete(href)
+      if (byHref[href]?.text === 'Never' && now - since > NEVER_MOVE_MS) stayPut.current.add(href)
     }
     const demoted = (i: Item) => i.answer === 'Never' && !stayPut.current.has(i.questionHref ?? i.href ?? '')
+    // A PLAYER'S RECORD KEEPS THE ORDER ASKED: "most hr in a game by Jaida Lee" is Never, and the home
+    // runs allowed under it are another question, not a better answer to this one.
+    const sinks = (i: Item) => demoted(i) && !(i.reading?.kind === 'find' && i.reading.p.record && i.reading.p.names)
     const decorated = rawGroups.map(g => ({
       ...g,
       items: g.items.map(i => {
@@ -1917,7 +1924,7 @@ export default function CommandPalette({ open, onClose, section, results: result
       })
         // A question that never happened is still an answer, but not the one to lead with: "Ayami
         // Sato vs Hunters · Never · Batting lines" sat above the pitching lines that had happened.
-        .sort((a, b) => Number(demoted(a)) - Number(demoted(b))),
+        .sort((a, b) => Number(sinks(a)) - Number(sinks(b))),
     }))
     // A whole group that never happened goes after the groups that did, ahead of the names and pages:
     // "Whitmore vs Ibarra" led with a batter-vs-pitcher row reading Never, over the comparison.

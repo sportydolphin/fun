@@ -6,7 +6,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CommandPalette from '../CommandPalette'
-import type { PlayerQuestionRow, SearchBridgeState } from '../mlb/state/SearchBridgeContext'
+import { playerQuestionRows } from '../finderSearch'
+import type { PlayerQuestionRow, SearchBridgeState, SearchResultRow } from '../mlb/state/SearchBridgeContext'
 
 vi.mock('../lib/analytics', async importOriginal => ({ ...await importOriginal<typeof import('../lib/analytics')>(), track: vi.fn() }))
 
@@ -149,6 +150,32 @@ describe('while the answers arrive', () => {
     render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolveFindAnswer={neverFirst(0)} />)
     await user.type(screen.getByRole('combobox'), '2 hits')
     await waitFor(() => expect(screen.getAllByRole('option')[1]).toHaveTextContent('Never'))
+  })
+
+  // The row's age was read again on every render, so one moved down at once jumped back up at 400ms.
+  it('keeps a moved row where it went when the box draws again later', async () => {
+    const user = userEvent.setup()
+    const resolveFindAnswer = neverFirst(0)
+    const box = (results: SearchResultRow[]) => <CommandPalette open onClose={() => {}} section="wpbl" results={results} idle={[]} searching={false} resolveFindAnswer={resolveFindAnswer} />
+    const { rerender } = render(box([]))
+    await user.type(screen.getByRole('combobox'), '2 hits')
+    await waitFor(() => expect(screen.getAllByRole('option')[1]).toHaveTextContent('Never'))
+    await act(() => sleep(500))
+    rerender(box([{ key: 'player-1', title: 'Jaida Lee', avatar: { fallbackText: 'J' }, onSelect: () => {} }]))
+    await screen.findByText('Jaida Lee')
+    expect(screen.getAllByRole('option')[1]).toHaveTextContent('Never')
+  })
+
+  it('keeps a player’s record that never happened over the other side’s', async () => {
+    const user = userEvent.setup()
+    const roster = [{ id: 'jl', name: 'Jaida Lee', hits: true, pitches: true, lean: 'hitting' as const }]
+    const ask = async (text: string) => playerQuestionRows('wpbl', text, roster, id => id)
+    render(<CommandPalette open onClose={() => {}} section="wpbl" results={[]} idle={[]} searching={false} resolvePlayerQuestion={ask}
+      resolveFindAnswer={async href => ({ text: !/by=jl/.test(href) ? '4 times · last Sep 3' : /side=pitching/.test(href) ? 'Record 1 · Jaida Lee, Aug 15' : 'Never', target: null })} />)
+    await user.type(screen.getByRole('combobox'), 'most hr in a game by jaida lee')
+    // As the answers land, not once the list has settled: the old order swapped back on its own.
+    await screen.findByText(/Record 1/)
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent(/^Jaida Lee: most home runs in a game.*Never/)
   })
 
   it('leaves a row in place when its Never lands after it has been seen', async () => {
