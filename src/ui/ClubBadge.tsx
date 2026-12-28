@@ -3,6 +3,7 @@ import { Box, Typography, type BoxProps } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import { TYPE_SCALE } from './card'
 import { chromePx } from './scale'
+import { badgeRing, lowResRing } from './badgeRing'
 
 /**
  * A team's logo in a ringed circle: the one badge both sections draw.
@@ -52,8 +53,7 @@ export function ClubBadge({
   const sizes = typeof size === 'number' ? { xs: size } : size
   const smallest = Math.min(...Object.values(sizes).filter((v): v is number => v != null))
   const box = Object.fromEntries(Object.entries(sizes).map(([k, v]) => [k, chromePx(v!)]))
-  // 1px at 12, 2.5px from 30 up, in quarter steps.
-  const width = ringWidth ?? Math.min(2.5, Math.max(1, Math.round((smallest / 12) * 4) / 4))
+  const width = ringWidth ?? badgeRing(smallest)
   // A share of the badge's OUTER size, not of what the ring leaves: the ring is thicker on a big
   // badge, and as a percentage of the inside the logo would shrink as the badge grew.
   const inset = fit === 'cover' ? '100%'
@@ -62,6 +62,7 @@ export function ClubBadge({
     <Box aria-hidden={decorative || undefined} {...rest} sx={[{
       width: box, height: box, borderRadius: '50%', flexShrink: 0,
       bgcolor: bg, border: `${width}px solid`, borderColor: ring,
+      ...(ringWidth == null ? lowResRing(smallest, width) : {}),
       display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden',
       ...(highlight ? { boxShadow: `0 0 0 2px ${highlight}` } : {}),
     }, ...(Array.isArray(sx) ? sx : [sx])]}>
