@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.426.0',
+    date:    '2026-12-28',
+    changes: [
+      {
+        short: 'Search: answers hold their order',
+        full:  'A search row answered "Never" no longer moves down the list and back up. A player record, such as "most hr in a game by Jaida Lee", stays first when its answer is "Never".',
+      },
+    ],
+  },
+  {
     version: '1.425.0',
     date:    '2026-12-27',
     changes: [
