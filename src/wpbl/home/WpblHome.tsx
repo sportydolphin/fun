@@ -47,7 +47,7 @@ import { useWpblSeason } from '../SeasonContext'
 import { offseasonByCalendar, nextOpeningDay, rememberNextOpeningDay } from '../offseasonCalendar'
 import { regularSeasonOver } from '../season'
 import { localIsoDate } from '../derive/homePlayers'
-import { HEADER_GAP, homeWideSx } from './shared'
+import { HEADER_GAP, homeWideSx, HOME_PAIR_SX } from './shared'
 import { type MatchupPreviewArg, Scoreboard } from './Scoreboard'
 import { NextGameCard } from './NextGameCard'
 import { gameYear, devChampionPick, ChampionBanner } from './ChampionCards'
@@ -419,6 +419,15 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
       : [compareCard, <Box key="mvp-empty" />])
     .filter(c => !seasonDone || (c !== compareCard && c.key !== 'mvp-empty'))
 
+  const spotlight = <PlayerSpotlightCard players={players} teams={teamMap} games={games} onOpenPlayer={onOpenPlayer} tall={leagueAwardsOnHome()} />
+  // The moves took the season card's place on Nov 21, 2026 (TransactionsCard says why); the champion is
+  // still on the recap page, and in season the card further down still draws. WPBL NOW takes the card's
+  // place for testers while it is a preview (docs/NEWS_DESK.md): the same rows and height, so the swap
+  // moves nothing. Everyone else sees the moves.
+  const moves = newsPreview
+    ? <NewsHomeCard teams={teamMap} players={players} onOpenPlayer={onOpenPlayer} />
+    : <TransactionsCard teams={teamMap} players={players} onOpenPlayer={onOpenPlayer} />
+
   return (
     <Box sx={homeWideSx}>
       {/* THE FAN AWARDS INVITATION, PHONES ONLY AND FIRST ON THE PAGE. See FanAwardsCta: the
@@ -519,8 +528,8 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
 
       {/* THE OFFSEASON HOME LEADS WITH A PLAYER. A player page is what readers open most, and until
           Oct 2026 this page had no link to one: the gallery, Reading and Watch each point at a hub,
-          the season card at the recap and its games. Player Spotlight sits beside the season card
-          so a player is above the fold at every width, the leaders and the fan award winners answer
+          the season card at the recap and its games. Player Spotlight sits in the
+          first two rows so a player is above the fold at every width, the leaders and the fan award winners answer
           who stood out, and the star sign card under the gallery (the players whose sign's season it
           is, with their birthdays) puts a dozen more names on the page, every one a real link. None
           of them costs a box-score read: they select from the roster the page already holds, the
@@ -531,31 +540,30 @@ export default function WpblHome({ teams, games, siteGames = [], liveGame, onOpe
               year (leagueAwardsOnHome); the skeleton reads the same predicate. Beside the 2027
               rosters on a desktop, two short lists of the same height. The rosters lead while they
               are being built: the one thing in the offseason that changes week to week, and the
-              only way from Home to /wpbl/rosters. Once the awards go, Search takes their half,
-              after the rosters (Dec 20, 2026): the rosters lead, and on a phone Search follows. */}
+              only way from Home to /wpbl/rosters.
+
+              ONCE THE AWARDS GO, PLAYER SPOTLIGHT TAKES THEIR HALF AND SEARCH THE SPOTLIGHT'S. The
+              awards were the only player links on a phone's first screen; with Search second, the
+              first one sat behind the tab bar. The skeleton has the same two shapes. */}
           {leagueAwardsOnHome()
             ? (
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-                <LeagueAwardsCard players={players} onOpenPlayer={onOpenPlayer} onOpenAwards={onOpenAwards} />
-                <RostersCard teams={teamMap} half />
-              </Box>
+              <>
+                <Box sx={HOME_PAIR_SX}>
+                  <LeagueAwardsCard players={players} onOpenPlayer={onOpenPlayer} onOpenAwards={onOpenAwards} />
+                  <RostersCard teams={teamMap} half />
+                </Box>
+                <Box sx={HOME_PAIR_SX}>{spotlight}{moves}</Box>
+              </>
             )
             : (
-              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-                <RostersCard teams={teamMap} half />
-                <SearchCard />
-              </Box>
+              <>
+                <Box sx={HOME_PAIR_SX}>
+                  <RostersCard teams={teamMap} half />
+                  {spotlight}
+                </Box>
+                <Box sx={HOME_PAIR_SX}><SearchCard />{moves}</Box>
+              </>
             )}
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-            <PlayerSpotlightCard players={players} teams={teamMap} games={games} onOpenPlayer={onOpenPlayer} />
-            {/* The moves took the season card's place on Nov 21, 2026 (TransactionsCard says why);
-                the champion is still on the recap page, and in season the card below still draws. */}
-            {/* WPBL NOW takes the card's place for testers while it is a preview (docs/NEWS_DESK.md):
-                the same rows and height, so the swap moves nothing. Everyone else sees the moves. */}
-            {newsPreview
-              ? <NewsHomeCard teams={teamMap} players={players} onOpenPlayer={onOpenPlayer} />
-              : <TransactionsCard teams={teamMap} players={players} onOpenPlayer={onOpenPlayer} />}
-          </Box>
           {/* The award results, for the days they stay up after the final (AWARDS_RESULTS_UNTIL). */}
           {seasonCards.length > 0 && <Box sx={{ mt: 1.5 }}>{seasonCards}</Box>}
 

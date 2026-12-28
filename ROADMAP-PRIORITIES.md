@@ -116,14 +116,15 @@ them, this says when. Detail and evidence: *ROADMAP-WPBL, "From the Dec 26, 2026
 
 | When | What |
 |---|---|
-| January | ✅ S1 to S4, S7, S12, and L3's titles and text (v1.422.0) · WPBL NOW public by Jan 22 · start **L1** · S5, S6 · owner: S8, S9, S10 |
-| February and March | **L4**, the first email before the draft · the draft itself · finish **L1** · item 8's spring readiness |
+| January | ✅ S1 to S4, S7, S12, and L3's titles and text (v1.422.0) · S6 (v1.423.0) · WPBL NOW public by Jan 22 · owner: S8, S9, S10 |
+| February and March | **L4**, the first email before the draft · the draft itself · item 8's spring readiness |
 | March to June | **L2**, the live Game Center (items 13, 13a, 13b) · **L5**, the press kit (item 21) · **L6**, MLB retired in May · the apps (item 12) |
+| Once the league announces them | **L1**, the time zone, venue and playoff dates · S5, once the schedule is out |
 | July | A full rehearsal of a game day · the season simulator public (item 23) once the schedule is out |
 
 **Large**
-- **L1. Ready for any 2027 league.** Six teams, a new stadium, another time zone and another playoff format
-  must each be a setting. Today four teams, Central time and the 2026 bracket are written into the code.
+- **L1. The 2027 time zone, venue and playoff dates**, done with item 14. Cut down Dec 27, 2026 (owner):
+  2027 is the same four teams, so there is no expansion work.
 - **L2. Game day.** The replay screen becomes the live Game Center: field, notes, scores, several games at once.
 - **L3. Pages Google and link previews can read.** Titles, text and WPBL first: done. Left: item 13i in Search
   Console, and the pages too heavy for Google's test.
@@ -137,7 +138,7 @@ them, this says when. Detail and evidence: *ROADMAP-WPBL, "From the Dec 26, 2026
 - ✅ **S3.** Crawlers out of the reader counts.
 - ✅ **S4.** The draft alert on Home's Rosters card and the Rosters page.
 - **S5.** A team's or the league's schedule as a calendar to subscribe to; today only the next game can be added.
-- **S6.** More ways into player pages on Home's first screen: readers who open one come back more.
+- ✅ **S6.** More ways into player pages on Home's first screen: readers who open one come back more.
 - ✅ **S7.** The score, the box score and player links in a game page's text.
 - **S8.** Decide whether AI training crawlers stay blocked (owner). GPTBot and ClaudeBot get a 403; AI search passes.
 - **S9.** Turn on Supabase's leaked-password check (owner, one switch).
@@ -294,7 +295,7 @@ stashed, undecided.
 Started by the announcement (teams, cities, dates), not by the calendar: each needs the real shape
 of 2027. As of Nov 23 the season is planned between July 25 and Sept 16, probably at one newer
 stadium near a major airport ([The IX](https://www.theixsports.com/news/wpbl-re-signs-37-players-hints-at-new-home-for-2027-season/));
-six teams are likely and eight possible ([Marketplace](https://www.marketplace.org/story/2026/08/07/the-economics-of-relaunching-womens-pro-baseball)).
+the league's Nov 8 roster explainer names the same four teams.
 Home cities come later, and nothing is final. Detail in *ROADMAP-WPBL, "From the Nov 1, 2026 brainstorm".*
 
 **Home's 2027 Rosters card** ([`home/RostersCard.tsx`](src/wpbl/home/RostersCard.tsx), shipped Nov 9,

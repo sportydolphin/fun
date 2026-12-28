@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { WpblPlayer } from '../types'
-import { awardManagerWinner, awardWinner, homeLeaderRows, playerOfTheDay, sunSign, signSeason } from '../derive/homePlayers'
+import { awardManagerWinner, awardWinner, homeLeaderRows, moreOfTheDay, playerOfTheDay, sunSign, signSeason } from '../derive/homePlayers'
 
 describe('awardWinner', () => {
   const roster = [playerAt('a'), playerAt('b')]
@@ -57,6 +57,29 @@ function player(id: string, over: Partial<WpblPlayer> = {}): WpblPlayer {
     api_id: `f-${id}`, api_ids: [`f-${id}`], team_as_of: null, created_at: '2026-01-01', ...over,
   }
 }
+
+describe('moreOfTheDay', () => {
+  const roster = Array.from({ length: 10 }, (_, i) => player(`p${i}`))
+  const days = Array.from({ length: 10 }, (_, i) => `2027-01-${String(i + 1).padStart(2, '0')}`)
+
+  it('names the asked-for number each day, never the featured player and never one twice', () => {
+    for (const day of days) {
+      const ids = moreOfTheDay(roster, day, 4).map(p => p.id)
+      expect(new Set(ids).size).toBe(4)
+      expect(ids).not.toContain(playerOfTheDay(roster, day)!.player.id)
+    }
+  })
+
+  it('reaches the whole pool, and only players with a box-score line', () => {
+    const seen = new Set(days.flatMap(day => moreOfTheDay([...roster, player('bench', { api_ids: [] })], day, 4).map(p => p.id)))
+    expect([...seen].sort()).toEqual(roster.map(p => p.id).sort())
+  })
+
+  it('gives what there is when the pool is short', () => {
+    expect(moreOfTheDay(roster.slice(0, 3), days[0], 4)).toHaveLength(2)
+    expect(moreOfTheDay([], days[0], 4)).toEqual([])
+  })
+})
 
 describe('playerOfTheDay', () => {
   const roster = Array.from({ length: 10 }, (_, i) => player(`p${i}`))

@@ -12,7 +12,7 @@ import { SearchCardView } from './SearchCard'
 import { TransactionsCardView } from './TransactionsCard'
 import type { WpblTeam } from '../types'
 import { offseasonByCalendar } from '../offseasonCalendar'
-import { SECTION_GAP, HEADER_GAP, homeWideSx } from './shared'
+import { SECTION_GAP, HEADER_GAP, HOME_PAIR_SX, homeWideSx } from './shared'
 
 // Skeletons shaped like the real rows, so a card reserves its final height while its
 // data loads and doesn't grow/jump when the data lands. Replaces the old centered
@@ -204,6 +204,10 @@ function OffseasonHomeSkeleton() {
   let discordDismissed = false
   try { discordDismissed = localStorage.getItem(DISCORD_DISMISS_KEY) === '1' } catch { /* storage off */ }
   const awards = awardsResultsShowOnHome()
+  // The player cards draw their own empty state (no players yet), so the placeholder is the real card
+  // rather than a guess at its height.
+  const spotlight = <PlayerSpotlightCard players={[]} teams={EMPTY_TEAMS} games={[]} onOpenPlayer={NO_OPEN} tall={leagueAwardsOnHome()} />
+  const moves = <TransactionsCardView teams={EMPTY_TEAMS} players={[]} moves={null} onOpenPlayer={NO_OPEN} />
   return (
     <Box role="status" aria-busy="true" aria-label="Loading the Women's Pro Baseball League home page" sx={homeWideSx}>
       <Box sx={{
@@ -226,24 +230,23 @@ function OffseasonHomeSkeleton() {
       {/* The real cards: with no roster the awards card draws each award's date, and a winner's row as a skeleton. */}
       {leagueAwardsOnHome()
         ? (
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-            <LeagueAwardsCard players={[]} onOpenPlayer={NO_OPEN} />
-            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
-          </Box>
+          <>
+            <Box sx={HOME_PAIR_SX}>
+              <LeagueAwardsCard players={[]} onOpenPlayer={NO_OPEN} />
+              <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
+            </Box>
+            <Box sx={HOME_PAIR_SX}>{spotlight}{moves}</Box>
+          </>
         )
         : (
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-            <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
-            <SearchCardView previews={null} now={Date.now()} />
-          </Box>
+          <>
+            <Box sx={HOME_PAIR_SX}>
+              <RostersCardView teams={EMPTY_TEAMS} moves={null} now={Date.now()} half />
+              {spotlight}
+            </Box>
+            <Box sx={HOME_PAIR_SX}><SearchCardView previews={null} now={Date.now()} />{moves}</Box>
+          </>
         )}
-
-      {/* The player cards draw their own empty state (no players yet), so the placeholder is the
-          real card rather than a guess at its height. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 }}>
-        <PlayerSpotlightCard players={[]} teams={EMPTY_TEAMS} games={[]} onOpenPlayer={NO_OPEN} />
-        <TransactionsCardView teams={EMPTY_TEAMS} players={[]} moves={null} onOpenPlayer={NO_OPEN} />
-      </Box>
       {awards && (
         <Box sx={{ mt: 1.5 }}>
           <CardSkeleton minHeight={{ xs: '16.7rem', md: '21.6rem' }} titleWidth="5.5rem" lines={4} />

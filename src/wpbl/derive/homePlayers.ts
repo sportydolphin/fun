@@ -76,6 +76,21 @@ export function playerOfTheDay(players: WpblPlayer[], today: string): PlayerOfTh
   return { player: order[day % order.length], reason: 'rotation' }
 }
 
+/**
+ * The other names on the Player Spotlight card: `count` a day from the same pool, never the player
+ * the card is about. Its own shuffle, walked `count` steps a day rather than one, so the set is new
+ * each day and the whole pool comes round in turn.
+ */
+export function moreOfTheDay(players: WpblPlayer[], today: string, count: number): WpblPlayer[] {
+  const featured = playerOfTheDay(players, today)?.player.id
+  const order = rotation(players.filter(p => p.active && p.api_ids.length > 0), p => `more:${p.id}`)
+  const start = dayNumber(today) * count
+  // One slot past the day's own, so stepping over the featured player still fills the row.
+  return Array.from({ length: Math.min(count + 1, order.length) }, (_, i) => order[(start + i) % order.length])
+    .filter(p => p.id !== featured)
+    .slice(0, count)
+}
+
 export interface StarSign { name: string; glyph: string; from: string; to: string }
 
 // Tropical sun-sign dates, the ones every horoscope column prints. `from` is 'MM-DD'.
@@ -99,11 +114,6 @@ export function sunSign(iso: string): StarSign {
   const md = monthDay(iso)
   // Capricorn is the one that wraps the year, so it is the fallback rather than a range test.
   return SIGNS.slice(1).find(s => md >= s.from && md <= s.to) ?? SIGNS[0]
-}
-
-/** A sign's glyph by name, for a player row. Empty for a name we do not recognize. */
-export function signGlyph(name: string | null | undefined): string {
-  return SIGNS.find(s => s.name === name)?.glyph ?? ''
 }
 
 export interface SignBirthday {

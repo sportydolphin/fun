@@ -55,7 +55,7 @@ export function RostersCard({ teams, half = false }: { teams: Map<string, WpblTe
 
 export function RostersCardView({ teams, moves, now, half = false }: {
   teams: Map<string, WpblTeam>; moves: readonly WpblRosterMove[] | null; now: number
-  /** Half of Home's width, beside the league awards or Search: one column of teams, stretched to the row. */
+  /** Half of Home's width, beside the league awards or Player Spotlight: one column of teams, stretched to the row. */
   half?: boolean
 }) {
   const boards = rosterBoards(moves ?? [])
@@ -71,8 +71,9 @@ export function RostersCardView({ teams, moves, now, half = false }: {
       </Box>
     }>
       {/* The wide gap between columns keeps a team's count with its own row: at 1.5 the count sat
-          nearer the next team's badge than its own name, and read as that team's. */}
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: half ? '1fr' : '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 }, mb: 1 }}>
+          nearer the next team's badge than its own name, and read as that team's. In a `half` card the
+          teams share any height the card beside it adds, rather than leaving it in one hole at the foot. */}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: half ? '1fr' : '1fr 1fr' }, columnGap: { xs: 1.5, md: 6 }, mb: 1, ...(half ? { flex: { md: 1 }, alignContent: 'space-between' } : null) }}>
         {boards.map(board => {
           const team = teams.get(board.teamId)
           const name = team ? wpblFullName(team) : CLUB_NAMES_2026[board.teamId] ?? board.teamId

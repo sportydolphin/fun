@@ -35,6 +35,9 @@ export const SECTION_GAP = 2.5
  */
 export const HEADER_GAP = 1.5
 
+/** Two cards side by side from md up, one above the other on a phone: the offseason Home's rows. */
+export const HOME_PAIR_SX = { display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 1.5, mt: 1.5 } as const
+
 // Home breaks out of the section's 720px page column on a wide screen: the two card columns and
 // the bracket's shape need more than 720px, and a desktop has the margin to spend. The viewport
 // term keeps it safe rather than a step change: below the cap the width tracks the screen less
