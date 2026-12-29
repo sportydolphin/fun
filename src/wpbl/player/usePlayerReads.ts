@@ -1,6 +1,7 @@
 import { startTransition, useEffect, useState } from 'react'
 import { fetchWpblPlayerLines, fetchWpblPitcherLocations, getSeedWpblPlayerLines, getCachedWpblPitcherLocations, fetchWpblArticles, getCachedWpblArticles, fetchWpblAllLines, getCachedWpblAllLines, fetchWpblPlayerMatchupPlays, getCachedWpblPlayerMatchupPlays, fetchWpblPlayLog, getCachedWpblPlayLog, type WpblPitchLoc,
-  fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingBoard, getCachedWpblTrackingBoard, type WpblContactBall } from '../api'
+  fetchWpblBatterContact, getCachedWpblBatterContact, fetchWpblTrackingBoard, getCachedWpblTrackingBoard,
+  fetchWpblExplorerPitches, getCachedWpblExplorerPitches, type WpblContactBall, type WpblExplorerPitchRow } from '../api'
 import { fetchWpblAwardResults, getCachedWpblAwardResults, fanAwardsWon } from '../awardVotes'
 import type { WpblAward } from '../awards'
 import type { WpblBoard, WpblBoardInput } from '../searchAnswers'
@@ -100,6 +101,27 @@ export function useBatterContact(player: WpblPlayer, season: number | null): {
     balls: balls?.key === feedKey ? balls.rows : undefined,
     league: league?.season === season ? league.rows : undefined,
   }
+}
+
+const NO_PITCHES: WpblExplorerPitchRow[] = []
+
+/** Every tracked pitch the player saw, under every feed id they have held; undefined until it lands.
+ *  Not read for a player with no plate appearance (`on`), who has no table to put it in. */
+export function useBatterPitches(player: WpblPlayer, on: boolean): WpblExplorerPitchRow[] | undefined {
+  const feedKey = on ? playerFeedKey(player) : ''
+  const [held, setHeld] = useState<{ key: string; rows: WpblExplorerPitchRow[] } | null>(null)
+  useEffect(() => {
+    if (!feedKey) return
+    let cancelled = false
+    fetchWpblExplorerPitches('batter', feedKey)
+      .then(rows => { if (!cancelled) lateUpdate(() => setHeld({ key: feedKey, rows })) })
+      // Nothing rather than a loading table that never fills.
+      .catch(() => { if (!cancelled) setHeld({ key: feedKey, rows: [] }) })
+    return () => { cancelled = true }
+  }, [feedKey])
+  // No plate appearance, or no feed id for the radar to have named them by: nothing to wait for.
+  if (!feedKey) return NO_PITCHES
+  return held?.key === feedKey ? held.rows : getCachedWpblExplorerPitches('batter', feedKey) ?? undefined
 }
 
 /**

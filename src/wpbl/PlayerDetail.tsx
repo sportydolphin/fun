@@ -56,8 +56,10 @@ import {
 } from './player/pieces'
 import { createBandStore, BandAwareEyebrow, useBandObserver } from './player/bandStore'
 import { rbiPairs } from './derive/rbiPairs'
+import { PitchByPitch } from './player/PitchByPitch'
+import { explorerPitches } from './derive/pitchExplorer'
 import { DroveInTable, rbiPairsOf } from './player/DroveIn'
-import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog, useBatterContact } from './player/usePlayerReads'
+import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog, useBatterContact, useBatterPitches } from './player/usePlayerReads'
 import { QualityOfContact } from './QualityOfContact'
 import { estimatePitchTypes } from './pitchEstimate'
 import { contactFromGroups } from './tracking'
@@ -303,6 +305,16 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // cached, each was a frame of 350 to 700ms in the middle of a pick's growth on a phone at 4x.
   const [shellEntered, setShellEntered] = useState(false)
   const markEntered = useCallback(() => setShellEntered(true), [])
+  // The tracked pitches the player saw, for Pitch by pitch, joined to the log for each one's call and
+  // result. Null while either read is out. A career has no season's log to join, so it has no table.
+  const batterRows = useBatterPitches(player, !career && allBatting.some(l => plateAppearances(l) > 0))
+  const pitchesSeen = useMemo(() => {
+    if (career || playLog === 'failed') return []
+    if (!batterRows || !playLog || !shellEntered) return null
+    const mine = scopedLines(thisSeason(batterRows), games, scope)
+    // A pitch the scorer gives another batter is theirs, whatever the radar called it.
+    return explorerPitches(mine, playLog, players, { estimate: false }).filter(p => p.batterId === player.id)
+  }, [batterRows, playLog, shellEntered, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const splits = useMemo(() => {
     if (!playLog || !shellEntered) return null
     if (playLog === 'failed') return 'failed' as const
@@ -751,6 +763,10 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
       <SprayChart plays={myBattedBalls} bats={player.bats} maxWidth={400} radar={seasonContact} />
     </Box>
   )
+  const ballsInPlay = Math.max(0, bt.ab - bt.so + bt.sf + bt.sh)
+  const pitchesBox = plateAppearances(bt) > 0 && (
+    <PitchByPitch pitches={pitchesSeen} expected={ballsInPlay} games={gameById} players={players} accent={color} onOpenGame={onOpenGame} />
+  )
   const zoneBox = zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>
   const rbiBox = splits !== 'failed' && (bt.r > 0 || bt.rbi > 0) && <DroveInTable pairs={rbiPairsMine} />
   const battingPane = {
@@ -805,7 +821,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // and the quality-of-contact and hit-location blocks fill the row it shared.
     chart: null,
     /** What follows the percentile panel. */
-    extras: <>{contactBox}{sprayBox}{zoneBox}</>,
+    extras: <>{contactBox}{sprayBox}{pitchesBox}{zoneBox}</>,
   }
   // The spray chart's place while its reads are out, for a hitter the box score says put a ball in play.
   const sprayPending = !career && bt.ab > bt.so && (contact.balls === undefined || matchupPlays == null)
@@ -1020,6 +1036,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {pane.percentiles}
           {trackedHalf(r)}
         </DesktopPair>
+        {r === 'batting' && (deskSkeleton
+          ? <PitchByPitch pitches={null} games={gameById} players={players} accent={color} />
+          : pitchesBox)}
         {pane.log}
         {deskSkeleton ? null : r === 'pitching' ? (
           <>

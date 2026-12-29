@@ -27,6 +27,16 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.428.0',
+    date:    '2026-12-29',
+    changes: [
+      {
+        short: 'WPBL player pages: the speed of every tracked pitch and ball in play',
+        full:  'A batter\'s page has a Pitch by pitch table under Hit locations: the date, pitcher, pitch speed, exit velocity, pitch type and result of each tracked pitch. It opens on balls in play, and All pitches adds takes, whiffs and fouls. The date and both speeds sort.',
+      },
+    ],
+  },
+  {
     version: '1.427.0',
     date:    '2026-12-28',
     changes: [
