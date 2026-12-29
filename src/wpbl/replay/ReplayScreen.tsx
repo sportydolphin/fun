@@ -69,6 +69,7 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
   const start = useMemo(() => frameAtMoment(frames, moment), [frames, moment])
   const timed = usePlayer(frames, waits, start, still)
   const broadcast = BROADCASTS[gameId] ?? null
+  const source = broadcast?.source
   const [video, setVideo] = useState(() => broadcast != null && query('video') === '1')
   const stage = useStage(video)
   const live = useBroadcast(frames, broadcast, video && built != null, start, still)
@@ -113,12 +114,12 @@ export function ReplayScreen({ gameId, game, built, league, moment, noNotes, sto
   const column = { display: { xs: 'contents', md: 'flex' }, flexDirection: 'column', gap: 1.5 } as const
   const screen = (
     <>
-      <Box ref={live.box} sx={{ position: 'absolute', inset: 0, '& iframe': { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 } }} />
-      {live.failed && broadcast && (
+      <Box ref={live.box} sx={{ position: 'absolute', inset: 0, '& iframe, & video': { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 } }} />
+      {live.failed && source && (
         <Box sx={{ position: 'absolute', inset: 0, bgcolor: '#000', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
           <Typography sx={{ color: '#fff', fontSize: TYPE_SCALE.body, fontWeight: 700 }}>Not playable here</Typography>
-          <Box component="a" href={`https://www.youtube.com/watch?v=${broadcast.videoId}`} target="_blank" rel="noopener noreferrer"
-            sx={{ color: '#fff', fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>Watch on YouTube ↗</Box>
+          <Box component="a" href={'file' in source ? source.file : `https://www.youtube.com/watch?v=${source.videoId}`} target="_blank" rel="noopener noreferrer"
+            sx={{ color: '#fff', fontSize: TYPE_SCALE.meta, fontWeight: 700 }}>{'file' in source ? 'Open the video' : 'Watch on YouTube'} ↗</Box>
         </Box>
       )}
     </>

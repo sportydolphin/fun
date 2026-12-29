@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { cueFor, frameAtSecond, frameClocks, motionRate } from '../derive/broadcastSync'
+import { BROADCASTS, cueFor, frameAtSecond, frameClocks, motionRate } from '../derive/broadcastSync'
 import type { ReplayFrame } from '../derive/gameReplay'
 import { motionMs } from '../derive/replayPlayer'
+import { WPBL_REPLAYS } from '../routes'
 
 const ZERO = '2026-08-30T23:00:00Z'
 const at = (s: number) => new Date(Date.parse(ZERO) + s * 1000).toISOString()
@@ -10,6 +11,11 @@ const other = () => ({ at: null, pitch: null, ball: null, hitTo: null, moves: []
 const inPlay = (s: number, hang: number) => pitch(s, { ball: { x: 0, y: 300, hang } as unknown as ReplayFrame['ball'] })
 
 describe('a replay on the broadcast', () => {
+  // The league has not said the site may show the games it blocks in the US.
+  it('runs no public replay off a video file', () => {
+    for (const { gameId } of Object.values(WPBL_REPLAYS)) expect(BROADCASTS[gameId].source).toHaveProperty('videoId')
+  })
+
   it('puts a pitch at its own second and its result after it', () => {
     const [ball, slam] = frameClocks([pitch(100), inPlay(120, 5)], { zero: ZERO })
     expect(ball).toEqual({ start: 100, settled: 101 })
@@ -19,6 +25,16 @@ describe('a replay on the broadcast', () => {
   it('puts a frame with no time just before the next pitch, never sooner', () => {
     const c = frameClocks([pitch(100), other(), other(), pitch(160)], { zero: ZERO })
     expect(c.map(x => x.start)).toEqual([100, 156, 158, 160])
+  })
+
+  it('gives a pitch stamped hours late no time of its own', () => {
+    const c = frameClocks([pitch(100), pitch(21600), pitch(43200), pitch(160), pitch(180)], { zero: ZERO })
+    expect(c.map(x => x.start)).toEqual([100, 156, 158, 160, 180])
+  })
+
+  it('keeps a pitch lost in a hole off the pitch before it', () => {
+    const c = frameClocks([pitch(100), pitch(120), pitch(140)], { zero: ZERO, drops: [{ after: at(100), seconds: 25 }], skip: [at(120)] })
+    expect(c.map(x => x.start)).toEqual([100, 113, 115])
   })
 
   it('squeezes them where the next pitch is close', () => {

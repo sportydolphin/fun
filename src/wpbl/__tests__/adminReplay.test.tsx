@@ -181,6 +181,52 @@ describe('/admin, Replay', () => {
     expect(window.location.search).toContain('video=1')
   })
 
+  // Aug 7 is blocked on YouTube in the US, so it runs off a file. jsdom's video plays nothing: the test is its clock.
+  it('follows a video file, and a drag of its own bar', async () => {
+    const el = HTMLMediaElement.prototype
+    const spies = [vi.spyOn(el, 'play'), vi.spyOn(el, 'pause'), vi.spyOn(el, 'load')] as const
+    spies[0].mockImplementation(async function (this: HTMLMediaElement) { this.dispatchEvent(new Event('playing')) })
+    spies[1].mockImplementation(function (this: HTMLMediaElement) { this.dispatchEvent(new Event('pause')) })
+    spies[2].mockImplementation(() => {})
+    try {
+      await open('?tab=replay&game=034d04aa-77de-4eda-9218-80be303b14a6&at=b3&video=1')
+      const video = document.querySelector('video')!
+      expect(decodeURIComponent(video.src)).toMatch(/2026\.08\.07.*\.mp4$/)
+      let time = 0
+      Object.defineProperty(video, 'currentTime', { configurable: true, get: () => time, set: (s: number) => { time = s; video.dispatchEvent(new Event('seeked')) } })
+      const from = moment()
+      expect(from).toBeGreaterThan(0)
+      // It opens on the play that was asked for, and the replay's own seek does not let go of it.
+      await act(async () => { fireEvent(video, new Event('loadedmetadata')); await vi.advanceTimersByTimeAsync(300) })
+      expect(time).toBeGreaterThan(0)
+      expect(moment()).toBe(from)
+      key(' ')
+      expect(screen.getByRole('button', { name: 'Pause' })).toBeTruthy()
+      const cue = time
+      time = cue + 20
+      // Still sent to the cue: a time far from it is not believed until the video has been there.
+      await act(async () => { await vi.advanceTimersByTimeAsync(150) })
+      expect(moment()).toBe(from)
+      time = cue + 1
+      await act(async () => { await vi.advanceTimersByTimeAsync(150) })
+      time = cue + 20
+      await act(async () => { await vi.advanceTimersByTimeAsync(150) })
+      const on = moment()
+      expect(on).toBeGreaterThan(from)
+      // Paused on another frame, then the video's own bar is dragged on: the reader's place wins.
+      key('ArrowLeft')
+      await act(async () => { await vi.advanceTimersByTimeAsync(300) })
+      expect(moment()).toBe(on - 1)
+      await act(async () => { video.currentTime = cue + 60 })
+      expect(moment()).toBeGreaterThan(on)
+      // A file that will not play hands over to the timer, with a way to it.
+      await act(async () => { fireEvent.error(video) })
+      expect(screen.getByRole('link', { name: /Open the video/ }).getAttribute('href')).toBe(video.src)
+      cleanup()
+      expect(video.hasAttribute('src')).toBe(false)
+    } finally { spies.forEach(s => s.mockRestore()) }
+  })
+
   // Aug 30: Benites goes on Lahners's third ball and steals third. The league's log has it before the first.
   it('has a runner going on the pitch, and the steal after it', async () => {
     await open('?tab=replay&at=t1.14')
@@ -258,7 +304,8 @@ describe('on a phone', () => {
       else played = document.querySelector('[data-play]')!.textContent
     }
     expect(seen).toBeGreaterThan(5)
-  })
+    // Forty pitches: about a second alone, over the usual five in a full run, and a timeout here fails every test after it.
+  }, 20000)
 
   it('opens the line score, the notes and the settings', async () => {
     await open('')

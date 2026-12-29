@@ -261,7 +261,8 @@ stashed, undecided.
     request. *ROADMAP-WPBL, "Owner notes, Dec 8, 2026".*
 13h. **Every play, on video**: Watch on a plate appearance, and a reel from any list of them. Step 1 built
     Dec 22, 2026, owner only, and all 11 broadcasts that play in the US were timed by Dec 23. Next: mark the
-    other 29 games by hand from the WPBL from Day 1 channel's condensed games, with its permission.
+    other 29 games by hand from the WPBL from Day 1 channel's condensed games, with its permission. (Those 29
+    are timed against archive.org's full broadcasts since Dec 28, for the admin replay alone.)
     *docs/PLAY_VIDEO_PLAN.md.*
 13i. **Google knows 15 of the sitemap's 400 pages** (to do, owner, Dec 23, 2026). Search Console's
     export: 8 indexed, 7 not, and no "Discovered" row, so the sitemap has probably not been read. The
