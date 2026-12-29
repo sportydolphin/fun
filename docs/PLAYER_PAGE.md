@@ -156,7 +156,8 @@ and 12, and the old Phase 3) is off the list.
 ## Desktop pairs (Dec 24, 2026)
 
 Each role on a desktop is bands: the season line; the percentiles beside the chart of what they rank
-(Hit locations for a hitter, Pitch types and Movement for a pitcher); the game log; then the narrow
+(Hit locations for a hitter, Pitch types and Movement for a pitcher); for a hitter, Pitch by pitch
+(every tracked pitch they saw, Dec 29, 2026) at full width; the game log; then the narrow
 tables beside a chart of their height (Vs pitchers, RBI and Quality of contact beside Strike zone; Vs
 batters beside K% vs BB%). Splits, By pitch type and the game log need the full width and keep it.
 Pairs are chosen by measured height, within about 100px, and stack in reading order below two

@@ -459,7 +459,8 @@ flowchart LR
   zone (`zoneGeometry.ts`). The read, `fetchWpblExplorerPitches`, filters
   `wpbl_pitch_tracking` on the chosen players' feed ids (`pitcher_id` / `batter_id`, both indexed)
   with each pitch's `wpbl_pitch_links` row embedded; the call, count and result come from that link
-  into the season's play log (`derive/pitchExplorer.ts`), and every choice rides the address
+  into the season's play log (`derive/pitchExplorer.ts`), which a batter's player page reads the same way
+  for its Pitch by pitch table (`player/PitchByPitch.tsx`), and every choice rides the address
   ([`pitchExplorerUrl.ts`](src/wpbl/pitchExplorerUrl.ts)). The league's figures (`?league=1`) and a
   team's view (`?team=`) read every pitch once, the same select with no player filter (about 11,000
   rows in 2026, cached). A pitcher's Pitch locations card links to it, for the owner.

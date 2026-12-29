@@ -9,21 +9,13 @@ import { CARD_BORDER } from '../../ui/card'
 import { wpblGamePath, wpblPlayerPath } from '../routes'
 import { breakText } from '../trackingReadings'
 import { inducedBreak } from '../pitchEstimate'
-import { ballOutcome } from '../ballOutcome'
+import { PITCH_CALL_LABEL as CALL, plateResult } from '../derive/batterPitches'
 import { labelOf } from '../pitchPalette'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
 import type { WpblGame, WpblPlayer, WpblTeam } from '../types'
 
 // One pitch, picked on the chart: who, when, the count and the call, what the radar read, and what
 // the plate appearance came to if it ended there. A link to the game, which holds the at-bat.
-
-const CALL: Record<string, string> = {
-  ball: 'Ball', called: 'Called strike', swinging: 'Swinging strike', foul: 'Foul', inplay: 'In play', hbp: 'Hit by pitch',
-}
-/** The events ballOutcome leaves alone, since a batted ball is all it names. */
-const NOT_BATTED: Record<string, string> = {
-  strikeout: 'Strikeout', walk: 'Walk', intentional_walk: 'Intentional walk', hit_by_pitch: 'Hit by pitch',
-}
 
 /** "18 glove" as a reader says it: "18 in glove side" (TrackingView's phrasing). */
 const breakPhrase = (t: string) => {
@@ -55,9 +47,7 @@ export function PitchDetail({ pitch: p, games, teams, players, role, onClose, on
   const pitcher = players.find(x => x.id === p.pitcherId)
   const batter = players.find(x => x.id === p.batterId)
   const gameHref = game && teams.length > 0 ? wpblGamePath(game, teams, games) : null
-  const result = p.final && p.event
-    ? ballOutcome({ event_type: p.event, narrative: p.narrative }) ?? NOT_BATTED[p.event] ?? null
-    : null
+  const result = plateResult(p)
   const ivb = inducedBreak(p.vbreak, p.speed, p.extension)
 
   const link = (href: string, text: string) => (
