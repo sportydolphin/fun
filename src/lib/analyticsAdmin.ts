@@ -128,6 +128,7 @@ export const EVENT_INFO: Record<string, EventInfo> = {
   wpbl_game_tab:          A('Game Center tab shown', 'Games'),
   wpbl_revisions_open:    A("Read a game's scoring changes", 'Games'),
   wpbl_game_calendar:     A('Added a game to a calendar', 'Games'),
+  wpbl_calendar_subscribe: A('Subscribed to a schedule', 'Games'),
   wpbl_game_reminder_on:  A('Turned a game reminder on', 'Games'),
   wpbl_game_reminder_off: A('Turned a game reminder off', 'Games'),
   wpbl_resign_alerts_on:  A('Turned roster move alerts on', 'Players & teams'),

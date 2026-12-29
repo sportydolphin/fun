@@ -116,15 +116,12 @@ them, this says when. Detail and evidence: *ROADMAP-WPBL, "From the Dec 26, 2026
 
 | When | What |
 |---|---|
-| January | ✅ S1 to S4, S7, S12, and L3's titles and text (v1.422.0) · S6 (v1.423.0) · WPBL NOW public by Jan 22 · owner: S8, S9, S10 |
+| January | ✅ S1 to S4, S7, S12, and L3's titles and text (v1.422.0) · S6 (v1.423.0) · S5 (v1.427.0) · WPBL NOW public by Jan 22 · owner: S8, S9, S10 |
 | February and March | **L4**, the first email before the draft · the draft itself · item 8's spring readiness |
 | March to June | **L2**, the live Game Center (items 13, 13a, 13b) · **L5**, the press kit (item 21) · **L6**, MLB retired in May · the apps (item 12) |
-| Once the league announces them | **L1**, the time zone, venue and playoff dates · S5, once the schedule is out |
 | July | A full rehearsal of a game day · the season simulator public (item 23) once the schedule is out |
 
 **Large**
-- **L1. The 2027 time zone, venue and playoff dates**, done with item 14. Cut down Dec 27, 2026 (owner):
-  2027 is the same four teams, so there is no expansion work.
 - **L2. Game day.** The replay screen becomes the live Game Center: field, notes, scores, several games at once.
 - **L3. Pages Google and link previews can read.** Titles, text and WPBL first: done. Left: item 13i in Search
   Console, and the pages too heavy for Google's test.
@@ -137,7 +134,7 @@ them, this says when. Detail and evidence: *ROADMAP-WPBL, "From the Dec 26, 2026
 - ✅ **S2.** The crash on iPhones older than iOS 16.4: at worst only search fails.
 - ✅ **S3.** Crawlers out of the reader counts.
 - ✅ **S4.** The draft alert on Home's Rosters card and the Rosters page.
-- **S5.** A team's or the league's schedule as a calendar to subscribe to; today only the next game can be added.
+- ✅ **S5.** A team's or the league's schedule as a calendar to subscribe to.
 - ✅ **S6.** More ways into player pages on Home's first screen: readers who open one come back more.
 - ✅ **S7.** The score, the box score and player links in a game page's text.
 - **S8.** Decide whether AI training crawlers stay blocked (owner). GPTBot and ClaudeBot get a 403; AI search passes.
@@ -281,7 +278,8 @@ stashed, undecided.
 ## Spring 2027
 
 14. **The 2027 calendar into the code**: `POSTSEASON_SCHEDULE`, `PICKEM_SEASON` and the award
-    constants, once the league publishes. *ROADMAP-WPBL, Priorities P0, "Left for spring".*
+    constants, and the time zone if 2027 is not played in Central time (`WPBL_TZ` in
+    `shared/gameTime.js`), once the league publishes. *ROADMAP-WPBL, Priorities P0, "Left for spring".*
 15. **The Bluesky rethink**, before the posters wake with the season. *ROADMAP-WPBL, the clock.*
 16. **A weekly email digest: decide before the season.** Now L4 above, in time for the draft. Push drew 12 subscriptions; Discord
     converted 7.7%. Decide whether email is the third channel, not whether to build it now.

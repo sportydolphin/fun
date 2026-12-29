@@ -11,6 +11,7 @@
 // it), so it needs no `.ts` on its own imports the way routes.ts does.
 import { settleGames } from './gameOver'
 import type { WpblCardGame, WpblCardTeam } from './ogCard'
+import type { CalendarGame, CalendarTeam } from './calendarFeed'
 import type { WpblSluggable } from './routes'
 
 export const SITE = 'https://sportydolphin.fun'
@@ -126,4 +127,20 @@ export async function readScheduleEdge(env: Env): Promise<{ games: WpblCardGame[
   } finally {
     clearTimeout(timer)
   }
+}
+
+/** A calendar app waits on this rather than a reader, and a slow answer beats an error it retries
+ *  hours later, so it gets longer than DATA_TIMEOUT_MS. */
+const CALENDAR_TIMEOUT_MS = 8000
+
+/** Every game with what a calendar entry says of it. Newest first, so the 1000 rows PostgREST stops
+ *  at in silence would one day cost the oldest season and never the coming one. */
+export async function readCalendarEdge(env: Env): Promise<{ games: CalendarGame[]; teams: CalendarTeam[] }> {
+  const { base, key } = creds(env)
+  const signal = AbortSignal.timeout(CALENDAR_TIMEOUT_MS)
+  const [games, teams] = await Promise.all([
+    get<CalendarGame>(base, key, 'wpbl_games?select=id,game_date,start_time,home_team_id,away_team_id,venue,status,status_detail,home_score,away_score,game_type,counts_in_standings,live_state,updated_at&order=game_date.desc,id', signal),
+    get<CalendarTeam>(base, key, 'wpbl_teams?select=id,city,name', signal),
+  ])
+  return { games, teams }
 }
