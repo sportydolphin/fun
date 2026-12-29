@@ -125,7 +125,29 @@ screen (steps, pacing, the address) are in `src/wpbl/derive/replayPlayer.ts`.
   substitution or a steal has no time of its own and goes just before the next pitch, late rather than
   early.
 - A step or a jump pauses on that moment, and Play starts the video just before it.
-- If YouTube will not play, the replay runs on its own timer as before.
+- If the video will not play, the replay runs on its own timer as before.
+
+### The 29 games blocked in the US (Dec 28, 2026)
+
+archive.org has all 40 full broadcasts (`WPBL-2026-season`, 720p, no region block). A game's `source` is a YouTube
+id or a `file` there, played in a plain video element (`filePlayer.ts`) behind the same methods as YouTube's.
+
+- **For the owner only.** The league blocks these games in the US and has not said the site may show them. A test
+  keeps a file off the public replays, and `npm run video-marks` skips one, so Watch does not offer it.
+- **39 of the 40 files are as long as YouTube's to the second**, and Aug 30's zero fits its file unchanged. Sep 14's
+  is 29 minutes longer, because YouTube's copy was cut.
+- **All 29 are timed** (Dec 28, 2026), so every 2026 game has its video in the admin replay. 19 sit on one zero
+  with nothing lost. Ten lost footage, from one loss to Aug 1's eight.
+- **They were timed by the picture.** A script matched the pitcher's delivery against every tracked pitch, so
+  each loss shows as a step and the zero is good to about a tenth of a second. The count on the screen,
+  where there was one, was then read against the log: about 13 pitches a game and on both sides of the losses.
+- **Four are rougher.** Aug 5's radar times wander, about a quarter of them by more than a second. Aug 8, BOS at
+  NY, and Sep 14 lost their picture at times (Sep 14 for about 50 pitches). On Sep 17 the radar missed 45
+  pitches, which the replay places just before the next one it has.
+- **A video can take up to about 50 seconds to open**: the browser reads the file's whole index first (8 to 24 MB,
+  Aug 1's the largest) at archive.org's speed.
+- **If they go public**, the files move to R2 (about 83 GB for the 29): archive.org serves them all off one
+  machine, at 3 to 7 Mbps for a video that needs up to 3.3, and the uploader can take them down.
 
 ## What changed in the notes (Dec 21, 2026)
 
