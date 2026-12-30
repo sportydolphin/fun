@@ -3,6 +3,7 @@ import { fmtSpeed } from '../../lib/units'
 import type { UnitSystem } from '../../UnitsContext'
 import { TRACKED_STATS, type TrackedStat } from '../derive/trackedSeasonRow'
 import type { Col } from '../statColumns'
+import { NOT_AVERAGED } from '../derive/trackedLeague'
 import { TRACKED_SORTS } from './axes'
 
 /** A count from a stored row: a dash where the player has none, never a claimed zero. */
@@ -87,7 +88,7 @@ export function trackedColumns<T extends object>(side: TrackedSide, units: UnitS
       if (c.kind === 'gap') return `${v >= 0 ? '+' : '−'}${fmtRate(Math.abs(v))}`
       return fmtRate(v)
     }
-    const col: Col<T> = { key: c.key, label: c.label, value, display, rate: true, lowerBetter: TRACKED_SORTS[side][c.key], league: false }
+    const col: Col<T> = { key: c.key, label: c.label, value, display, rate: true, lowerBetter: TRACKED_SORTS[side][c.key], ...(NOT_AVERAGED.has(c.stored) ? { league: false as const } : null) }
     // A figure that ranks nobody (the outfield's catch rates) qualifies by the side's own
     // bar, as any other column does: a bar of its own would claim a sample that measures the player.
     if (!rankedOn(side, c.stored)) return col

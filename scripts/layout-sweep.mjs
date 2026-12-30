@@ -759,6 +759,33 @@ const fixture = { recordedAt: 0, responses: {}, images: {}, misses: new Map(), l
  *  two branches re-recording the SAME read can conflict. The key is kept inside for reading. */
 const responseFile = key => `${crypto.createHash('sha1').update(key).digest('hex').slice(0, 16)}.json.gz`
 
+// ROWS A JOB STORES CARRY THE VERSION OF THE CODE THAT WROTE THEM, and a page shows only its own
+// version's: a stale one falls back or draws dashes, which is right on the site and wrong here. A
+// branch that bumps a version cannot record rows at it, since the job that writes them runs after the
+// merge, so from the bump until somebody recorded everything again the sweep passed boards of dashes:
+// the Tracked view and team WAR had both been checked empty for weeks (Dec 30, 2026 audit). A replay
+// therefore serves the recorded rows as the code's own version. A figure the old rows lack still
+// dashes, and a shape the new code cannot read fails the page, which is the time to record again.
+const STORED_VERSIONS = [
+  { table: 'wpbl_tracked_seasons', name: 'TRACKED_SEASONS_VERSION', file: '../src/wpbl/derive/trackedSeasonsVersion.ts' },
+  { table: 'wpbl_player_seasons', name: 'PLAYER_SEASONS_VERSION', file: '../src/wpbl/derive/playerSeasons.ts' },
+].map(v => {
+  const found = fs.readFileSync(new URL(v.file, import.meta.url), 'utf8').match(new RegExp(`export const ${v.name} = (\\d+)`))
+  if (!found) throw new Error(`${v.name} is not in ${v.file}`)
+  return { ...v, version: Number(found[1]) }
+})
+const restamped = new Map()
+
+/** A recorded response with its stored rows on the code's version, or as it was. */
+function onCodeVersion(key, res) {
+  const v = STORED_VERSIONS.find(x => key.includes(`/rest/v1/${x.table}?`))
+  if (!v || !res.text?.startsWith('[')) return res
+  const rows = JSON.parse(res.text)
+  if (!rows.some(r => 'version' in r && r.version !== v.version)) return res
+  restamped.set(v.table, Math.min(restamped.get(v.table) ?? Infinity, ...rows.map(r => r.version)))
+  return { ...res, text: JSON.stringify(rows.map(r => ({ ...r, version: v.version }))) }
+}
+
 function loadFixture() {
   try {
     const dir = fs.readdirSync(FIXTURE)
@@ -767,8 +794,11 @@ function loadFixture() {
       .map(([k, v]) => [imageKey(k), v]))
     for (const f of dir.filter(f => f.endsWith('.json.gz'))) {
       const { key, ...res } = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL(f, FIXTURE))).toString('utf8'))
-      fixture.responses[key] = res
+      fixture.responses[key] = onCodeVersion(key, res)
       fixture.loaded.add(key)
+    }
+    for (const { table, version } of STORED_VERSIONS) {
+      if (restamped.has(table)) console.log(`${table}: recorded at version ${restamped.get(table)}, served as ${version}.`)
     }
   } catch (err) {
     console.error(`No fixture to replay. Record one first: npm run sweep:record\n${err.message}`)

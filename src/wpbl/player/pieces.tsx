@@ -143,10 +143,10 @@ export function RankProgress({ reason, have, need, unit, fmt, noun, color }: {
  * log's small type, and it is LAST among the stats: the least reliable number on the card comes
  * after everything else.
  *
- * A TABLE, NOT A SENTENCE. It was "1.000 FPCT · 0 errors · 23 PO · 1 A · 4 SBA", a run-on line
+ * A TABLE, NOT A SENTENCE. It was "1.000 FPCT · 0 errors · 23 PO · 1 A · 4 SB", a run-on line
  * that was the one block on the card a reader had to parse rather than scan. A header over a row
  * is how every other figure here is set, and the columns explain themselves on hover. DP, PB and
- * SBA only once they have happened.
+ * SB only once they have happened.
  */
 export function FieldingLine({ ft, positions, bare = false }: {
   ft: ReturnType<typeof sumFielding>
@@ -169,7 +169,7 @@ export function FieldingLine({ ft, positions, bare = false }: {
     ['A', ft.a],
     ...(ft.dp ? [['DP', ft.dp] as [string, number]] : []),
     ...(ft.pb ? [['PB', ft.pb] as [string, number]] : []),
-    ...(ft.sba ? [['SBA', ft.sba] as [string, number]] : []),
+    ...(ft.sba ? [['SB', ft.sba] as [string, number]] : []),
   ]
   // The card's full width, as every other table on it: drawn at its own width it stopped three
   // quarters of the way across a phone, under a heading whose caption sat at the far edge, and read

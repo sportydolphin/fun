@@ -229,53 +229,65 @@ describe('edgeOf', () => {
 describe('matchupBoard', () => {
   const reg = { id: 'r1', game_type: 'regularSeason', counts_in_standings: true } as WpblGame
   const many = (b: [string, string], p: [string, string], events: string[]) => events.map(e => pa('r1', b, p, e))
-  const lines = batterPitcherMatchups([
+  const plays = [
     ...many(['b1', 'Amy'], ['p1', 'Pia'], ['groundout', 'flyout', 'strikeout', 'strikeout', 'popup', 'lineout']), // 0-for-6
     ...many(['b2', 'Bea'], ['p1', 'Pia'], ['groundout', 'flyout', 'strikeout']),                                 // 0-for-3
     ...many(['b3', 'Cat'], ['p2', 'Quin'], ['single', 'double', 'groundout']),                                     // 2-for-3
     ...many(['b4', 'Dot'], ['p2', 'Quin'], ['home_run', 'home_run', 'groundout', 'flyout', 'walk']),              // 2-for-4, 2 HR
     ...many(['b5', 'Eve'], ['p2', 'Quin'], ['single', 'groundout', 'flyout', 'walk', 'walk', 'strikeout', 'groundout']), // 1-for-5, 7 PA
-  ], [reg])
+  ]
+  const lines = batterPitcherMatchups(plays, [reg])
+  const avg = matchupLeagueAvg(plays, [reg])
 
   it("leads the pitcher's board with the bigger shutout", () => {
-    expect(matchupBoard(lines, 'pitcher').map(l => l.batterId)).toEqual(['b1', 'b2'])
+    expect(matchupBoard(lines, 'pitcher', avg).map(l => l.batterId)).toEqual(['b1', 'b2'])
   })
 
   it("leads the hitter's board by margin over a league-average line", () => {
-    expect(matchupBoard(lines, 'batter').map(l => l.batterId)).toEqual(['b3', 'b4'])
+    expect(matchupBoard(lines, 'batter', avg).map(l => l.batterId)).toEqual(['b3', 'b4'])
   })
 
   // Found building the board: by average, the smallest perfect lines led it. A 3-for-3 and a
   // 4-for-5 are both on it; the longer run of hits is the stronger claim.
   it('does not let the smallest sample lead just by being small', () => {
-    const board = matchupBoard(batterPitcherMatchups([
+    const mine = [
       ...many(['s1', 'Sam'], ['p9', 'Zed'], ['single', 'single', 'single']),                                  // 3-for-3
       ...many(['s2', 'Tia'], ['p9', 'Zed'], ['single', 'single', 'double', 'single', 'groundout']),           // 4-for-5
       ...many(['s3', 'Uma'], ['p8', 'Yan'], Array(20).fill('groundout')),                                      // league filler
-    ], [reg]), 'batter')
+    ]
+    const board = matchupBoard(batterPitcherMatchups(mine, [reg]), 'batter', matchupLeagueAvg(mine, [reg]))
     expect(board.map(l => l.batterId)).toEqual(['s2', 's1'])
   })
 
   it('orders the most-faced board by plate appearances and keeps every pair', () => {
-    expect(matchupBoard(lines, 'faced').map(l => l.batterId)).toEqual(['b5', 'b1', 'b4', 'b2', 'b3'])
+    expect(matchupBoard(lines, 'faced', avg).map(l => l.batterId)).toEqual(['b5', 'b1', 'b4', 'b2', 'b3'])
   })
 
   // Two identical 4-for-4s were numbered 2 and 3, a verdict the figures beside them did not make.
   it('gives rows the board calls equal one rank, as a stat table does', () => {
-    const tied = batterPitcherMatchups([
+    const mine = [
       ...many(['t1', 'Ann'], ['p7', 'Xia'], ['single', 'single', 'single', 'single', 'single']),
       ...many(['t2', 'Bo'], ['p7', 'Xia'], ['single', 'single', 'single', 'single', 'walk']),
       ...many(['t3', 'Cy'], ['p6', 'Wen'], ['single', 'single', 'single', 'single', 'walk']),
       ...many(['t4', 'Di'], ['p6', 'Wen'], ['single', 'single', 'single', 'groundout']),
       ...many(['t5', 'Ed'], ['p5', 'Vi'], Array(20).fill('groundout')),
-    ], [reg])
-    const board = matchupBoard(tied, 'batter')
+    ]
+    const tiedAvg = matchupLeagueAvg(mine, [reg])
+    const board = matchupBoard(batterPitcherMatchups(mine, [reg]), 'batter', tiedAvg)
     expect(board.map(l => l.batterId)).toEqual(['t1', 't2', 't3', 't4'])
-    expect(boardRanks(board, 'batter', matchupLeagueAvg(tied))).toEqual([1, 2, 2, 4])
+    expect(boardRanks(board, 'batter', tiedAvg)).toEqual([1, 2, 2, 4])
   })
 
-  it('measures +H against every hit over every at-bat in the lines', () => {
-    const avg = matchupLeagueAvg(lines)
+  // 2026 read .353 for a league that hit .342 while the average came from the lines, which hold only
+  // the pairs that met three times.
+  it('takes the league average from every at-bat, short pairs included', () => {
+    const more = [...plays, ...many(['b6', 'Fay'], ['p3', 'Rae'], ['groundout']), ...many(['b7', 'Gia'], ['p3', 'Rae'], ['single', 'flyout'])]
+    expect(batterPitcherMatchups(more, [reg])).toHaveLength(lines.length)
+    expect(matchupLeagueAvg(more, [reg])).toBeCloseTo(6 / 24)
+    expect(matchupLeagueAvg([], [reg])).toBe(0.25)
+  })
+
+  it('measures +H against every hit over every at-bat', () => {
     expect(avg).toBeCloseTo(5 / 21)
     expect(hitsAboveAvg({ h: 2, ab: 3 }, avg)).toBeCloseTo(2 - 3 * 5 / 21)
   })

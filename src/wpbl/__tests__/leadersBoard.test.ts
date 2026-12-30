@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { leaderCards, leadersFor, TRACKED_LEADER_CARDS, type LeaderCol, type LeaderSeason } from '../LeadersBoard'
+import { LEAGUE_CARDS, LEADER_CARDS, leaderCards, leadersFor, TRACKED_LEADER_CARDS, type LeaderCol, type LeaderSeason } from '../LeadersBoard'
 import type { WpblBattingTotals, WpblPitchingTotals } from '../stats'
+import { FLD_COLS, FLD_RANGE_COL } from '../stats/columns'
 import { trackedColumns } from '../stats/trackedColumns'
+import { hasLeagueFigure, HIT_COLS, OVR_COLS, PIT_COLS } from '../statColumns'
 import type { WpblPlayer } from '../types'
 
 const player = (id: string) => ({ id, name: `Player ${id}`, team_id: 'SF' } as WpblPlayer)
@@ -75,5 +77,27 @@ describe('the Tracked cards', () => {
     }
     expect(leaderCards('pitching', 'tracked').find(c => c.key === 'tempo')?.title).toBe('Tempo')
     expect(leaderCards('overall', 'tracked')).toEqual(leaderCards('overall'))
+  })
+})
+
+describe('the League avg line', () => {
+  // The ghost has no columns to ask, so it reads a list; a card the two disagree on moves every card
+  // under it when the figures land.
+  it('is reserved on exactly the cards whose column has a league figure', () => {
+    const cols = (side: keyof typeof LEADER_CARDS): { key: string; rate?: boolean; league?: false }[] =>
+      ({ overall: OVR_COLS, hitting: HIT_COLS, pitching: PIT_COLS, fielding: [...FLD_COLS, FLD_RANGE_COL] })[side]
+    // Built from the league at render, so not in the lists above (statColumns.ts).
+    const built = new Set(['k9', 'fip'])
+    for (const side of ['overall', 'hitting', 'pitching', 'fielding'] as const) {
+      for (const { key } of LEADER_CARDS[side]) {
+        const col = cols(side).find(c => c.key === key)
+        if (!col) expect(built.has(key), key).toBe(true)
+        expect(LEAGUE_CARDS.has(key), key).toBe(col ? hasLeagueFigure(col) : true)
+      }
+      if (side === 'overall') continue
+      for (const c of trackedColumns(side, 'imperial').filter(c => c.qualifies)) {
+        expect(LEAGUE_CARDS.has(c.key), c.key).toBe(hasLeagueFigure(c))
+      }
+    }
   })
 })

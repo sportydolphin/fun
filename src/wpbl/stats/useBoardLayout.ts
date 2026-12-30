@@ -109,7 +109,14 @@ export function useBoardLayout({ loading, pinActive, listView, source, mode, sid
       const bar = barRef.current
       if (!bar) return
       const t = table.getBoundingClientRect()
-      const shift = Math.max(0, Math.min(bar.getBoundingClientRect().bottom - t.top, t.height - head.offsetHeight))
+      const under = Math.max(0, Math.min(bar.getBoundingClientRect().bottom - t.top, t.height - head.offsetHeight))
+      // WHOLE DEVICE PIXELS, AND ONE OF THEM UNDER THE BAR. The table usually
+      // starts on half a pixel, and a cell moved by a fraction is painted half transparent along its
+      // edges: at one device pixel per CSS pixel, a line of the rows scrolling behind showed between the
+      // labels and the League avg row at every scroll offset (Dec 30, 2026 audit). The extra one is for
+      // a 2x screen, where the header's own top edge rounded a device pixel below the bar.
+      const dpr = window.devicePixelRatio || 1
+      const shift = Math.max(0, Math.floor(under * dpr) - 1) / dpr
       box.style.setProperty('--wpbl-head-shift', `${shift}px`)
     }
     update()

@@ -385,7 +385,7 @@ const FLD_FIELDS: Field<FieldingGameLine>[] = [
   { key: 'e', label: 'Errors', unit: 'E', value: l => l.e },
   { key: 'dp', label: 'Double plays turned', unit: 'DP', value: l => l.dp },
   { key: 'pb', label: 'Passed balls', unit: 'PB', value: l => l.pb },
-  { key: 'sba', label: 'Stolen bases allowed', unit: 'SBA', value: l => l.sba },
+  { key: 'sba', label: 'Stolen bases allowed', unit: 'SB', value: l => l.sba },
   { key: 'ci', label: 'Catcher’s interference', unit: 'CI', value: l => l.ci },
 ]
 
@@ -1341,7 +1341,7 @@ const fldDetail = (l: FieldingGameLine): string => [
   l.e > 0 && `${l.e} E`,
   l.dp > 0 && `${l.dp} DP`,
   l.pb > 0 && `${l.pb} PB`,
-  l.sba > 0 && `${l.sba} SBA`,
+  l.sba > 0 && `${l.sba} SB`,
   l.ci > 0 && `${l.ci} CI`,
 ].filter(Boolean).join(', ')
 
