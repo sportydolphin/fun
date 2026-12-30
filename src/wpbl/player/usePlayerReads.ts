@@ -105,23 +105,24 @@ export function useBatterContact(player: WpblPlayer, season: number | null): {
 
 const NO_PITCHES: WpblExplorerPitchRow[] = []
 
-/** Every tracked pitch the player saw, under every feed id they have held; undefined until it lands.
- *  Not read for a player with no plate appearance (`on`), who has no table to put it in. */
-export function useBatterPitches(player: WpblPlayer, on: boolean): WpblExplorerPitchRow[] | undefined {
+/** Every tracked pitch the player saw (`batter`) or threw (`pitcher`), under every feed id they have
+ *  held; undefined until it lands. Not read for a player with no line on that side (`on`), who has no
+ *  table to put it in. */
+export function usePlayerPitches(player: WpblPlayer, role: 'batter' | 'pitcher', on: boolean): WpblExplorerPitchRow[] | undefined {
   const feedKey = on ? playerFeedKey(player) : ''
   const [held, setHeld] = useState<{ key: string; rows: WpblExplorerPitchRow[] } | null>(null)
   useEffect(() => {
     if (!feedKey) return
     let cancelled = false
-    fetchWpblExplorerPitches('batter', feedKey)
+    fetchWpblExplorerPitches(role, feedKey)
       .then(rows => { if (!cancelled) lateUpdate(() => setHeld({ key: feedKey, rows })) })
       // Nothing rather than a loading table that never fills.
       .catch(() => { if (!cancelled) setHeld({ key: feedKey, rows: [] }) })
     return () => { cancelled = true }
-  }, [feedKey])
-  // No plate appearance, or no feed id for the radar to have named them by: nothing to wait for.
+  }, [role, feedKey])
+  // No line on that side, or no feed id for the radar to have named them by: nothing to wait for.
   if (!feedKey) return NO_PITCHES
-  return held?.key === feedKey ? held.rows : getCachedWpblExplorerPitches('batter', feedKey) ?? undefined
+  return held?.key === feedKey ? held.rows : getCachedWpblExplorerPitches(role, feedKey) ?? undefined
 }
 
 /**

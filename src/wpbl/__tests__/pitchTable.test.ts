@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { batterPitchRows, pitchResult } from '../derive/batterPitches'
+import { pitchResult, pitchTableRows, pitchTypesOf } from '../derive/pitchTable'
 import type { ExplorerPitch } from '../derive/pitchExplorer'
 
 const pitch = (id: string, over: Partial<ExplorerPitch> = {}): ExplorerPitch => ({
@@ -16,18 +16,28 @@ const PITCHES = [
   pitch('5', { call: null, speed: 71 }),
 ]
 
-describe('batterPitchRows', () => {
+describe('pitchTableRows', () => {
   it('takes balls in play from the call, not from an exit velocity', () => {
-    expect(ids(batterPitchRows(PITCHES, 'inplay', { key: 'date', asc: false }))).toBe('42')
+    expect(ids(pitchTableRows(PITCHES, 'inplay', { key: 'date', asc: false }))).toBe('42')
   })
   it('keeps every pitch under All pitches, an unplaced one too', () => {
-    expect(ids(batterPitchRows(PITCHES, 'all', { key: 'date', asc: false }))).toBe('54321')
-    expect(ids(batterPitchRows(PITCHES, 'all', { key: 'date', asc: true }))).toBe('12345')
+    expect(ids(pitchTableRows(PITCHES, 'all', { key: 'date', asc: false }))).toBe('54321')
+    expect(ids(pitchTableRows(PITCHES, 'all', { key: 'date', asc: true }))).toBe('12345')
   })
   it('puts a missing speed last in both directions', () => {
-    expect(ids(batterPitchRows(PITCHES, 'all', { key: 'speed', asc: false }))).toBe('25143')
-    expect(ids(batterPitchRows(PITCHES, 'all', { key: 'speed', asc: true }))).toBe('41523')
-    expect(ids(batterPitchRows(PITCHES, 'all', { key: 'exit', asc: false }))).toBe('23541')
+    expect(ids(pitchTableRows(PITCHES, 'all', { key: 'speed', asc: false }))).toBe('25143')
+    expect(ids(pitchTableRows(PITCHES, 'all', { key: 'speed', asc: true }))).toBe('41523')
+    expect(ids(pitchTableRows(PITCHES, 'all', { key: 'exit', asc: false }))).toBe('23541')
+  })
+  it('narrows to one pitch type, on top of the view, and sorts by spin', () => {
+    const thrown = [
+      pitch('1', { type: 'Curveball', spin: 2000 }), pitch('2', { type: 'Fastball', spin: 2100 }),
+      pitch('3', { type: 'Curveball', spin: null }), pitch('4', { type: 'Curveball', spin: 2200, call: 'inplay' }),
+    ]
+    expect(ids(pitchTableRows(thrown, 'all', { key: 'spin', asc: false }, 'Curveball'))).toBe('413')
+    expect(ids(pitchTableRows(thrown, 'all', { key: 'spin', asc: true }, 'Curveball'))).toBe('143')
+    expect(ids(pitchTableRows(thrown, 'inplay', { key: 'date', asc: false }, 'Curveball'))).toBe('4')
+    expect(pitchTypesOf(thrown)).toEqual(['Fastball', 'Curveball'])
   })
 })
 
