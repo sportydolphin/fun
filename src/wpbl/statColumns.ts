@@ -28,10 +28,13 @@ export interface Col<T> {
   qualifies?: (t: T) => boolean
   /** That bar in words for a row that carries it ("30 balls in play"), for the board's footer. */
   barOf?: (t: T) => string | null
-  /** False where the League avg row stays blank: a figure stored per player (the Tracked view's),
-   *  whose average over players is not the league's. */
+  /** False where a rate has no league average to print (the Tracked view's maxes and medians). */
   league?: false
 }
+
+/** Whether a column has a league average: a rate, since a league total of home runs is not an average
+ *  of anything a row holds, less the rates that say they have none. */
+export const hasLeagueFigure = (c: Pick<Col<never>, 'rate' | 'league'>): boolean => !!c.rate && c.league !== false
 
 // THE VALUE VIEW, on Hitting and Pitching (Dec 2026): FanGraphs' Win Probability tab, one side of
 // the game at a time. Every figure is the player's priced season (`WpblValueTotals`), joined on by

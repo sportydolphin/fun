@@ -6,7 +6,7 @@ import { WPBL_ACCENT } from '../constants'
 import {
   TeamBadge, ExpandRow,
   CARD_BORDER } from '../ui'
-import type { Col } from '../statColumns'
+import { hasLeagueFigure, type Col } from '../statColumns'
 import { BOTTOM_NAV_SPACE } from '../BottomNav'
 import { typePx } from '../../ui/scale'
 import { HEAD_LABEL_SX, HEAD_LEAGUE_SX, HEAD_LEAGUE_TINT } from '../../ui/statsTableHead'
@@ -62,7 +62,9 @@ export function SeasonTable({ listRef, pinActive, scrollRef, boardPinned, hideSi
   viewTabs?: React.ReactNode
   boardFooter: React.ReactNode
 }) {
-  const hasLeague = !!activeCol.rate || scrollCols.some(c => c.rate)
+  // Only where some column has a league figure to print: Tracked's counts and maxes alone would draw
+  // the label over a row of blanks.
+  const hasLeague = [activeCol, ...scrollCols].some(hasLeagueFigure)
   // NO text-transform. The column labels are already written in capitals, and the two that are
   // not (wOBA, wRC+) are spelled that way on purpose: the lowercase w is part of the name. Only
   // the Player/Team heading is set in capitals, on its own cell.

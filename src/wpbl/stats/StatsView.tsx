@@ -11,6 +11,7 @@ import {
   fetchWpblTrackedBoard, getCachedWpblTrackedBoard, type WpblTrackedBoardRead,
 } from '../api'
 import type { TrackedRowRole, TrackedStat } from '../derive/trackedSeasonRow'
+import { trackedLeague } from '../derive/trackedLeague'
 import { useUnits } from '../../UnitsContext'
 import { buildRunExpectancy, playRunValues } from '../derive/runExpectancy'
 import { catcherEra, playerValueSeasons, leagueValueTotals, EMPTY_VALUE_TOTALS } from '../derive/playerValue'
@@ -38,7 +39,7 @@ import { TabTitle } from '../PageHeading'
 import { useWpblSeason } from '../SeasonContext'
 import { GameYearContext } from '../../ui/gameLine'
 import { useEraBasis } from '../EraBasisContext'
-import { OVR_COLS, hittingColumns, leagueLine, pitchingColumns, type Col } from '../statColumns'
+import { OVR_COLS, hasLeagueFigure, hittingColumns, leagueLine, pitchingColumns, type Col } from '../statColumns'
 import { trackedColumns } from './trackedColumns'
 import { TABLE_CAP } from '../../ui/ExpandRow'
 import { printedRanks } from '../../ui/leaders'
@@ -1056,8 +1057,14 @@ export default function WpblStatsView({
   // until the header under OBP says the league is at .352, and it is the only honest explanation of
   // what 100 means for OPS+, wRC+ and ERA+. The same slice as the boards (`scope`), and the
   // whole league whatever the team filter says, the same baseline those three indexes use.
-  const leagueTotals = useMemo<Totals>(
-    () => side === 'hitting' ? league.batting
+  const leagueTotals = useMemo<Totals>(() => {
+    // The two views joined onto the box-score line: Win Prob's leverage and the Tracked figures.
+    const withLeagueSums = <T extends object>(t: T) => ({
+      ...t,
+      ...(valueSeasons ? { value: leagueValueTotals(valueSeasons.map(s => s.totals)) } : null),
+      ...(trackedBy ? { tracked: trackedLeague(trackedBy, side === 'hitting' ? 'hitting' : 'pitching') } : null),
+    })
+    return side === 'hitting' ? withLeagueSums(league.batting)
       : side === 'fielding' ? {
         ...sumFielding(fielding ?? [], games, scope),
         catching: {
@@ -1065,18 +1072,17 @@ export default function WpblStatsView({
           cs: armCs ? [...armCs.values()].reduce((a, b) => a + b, 0) : null,
           cera: valueSeasons ? catcherEra(leagueValueTotals(valueSeasons.map(s => s.totals))) : null,
         },
+        tracked: trackedBy && trackedLeague(trackedBy, 'fielding'),
       }
       // Every Overall run figure is against the average, so the league's is zero; only the rates
       // (pLI, gmLI, IR-S%) print, from every player's sums (`leagueValueTotals`).
       : side === 'overall' ? (valueSeasons ? leagueValueTotals(valueSeasons.map(s => s.totals)) : EMPTY_VALUE_TOTALS)
-      : league.pitching,
-    [side, league, fielding, lines.batting, armCs, games, scope, valueSeasons])
+      : withLeagueSums(league.pitching)
+  }, [side, league, fielding, lines.batting, armCs, games, scope, valueSeasons, trackedBy])
   // RATES ONLY. A league total of home runs is not an average of anything a row here holds,
   // and a per-player mean would be dragged down by every pitcher's empty batting line, so the
   // counting cells are left empty rather than holding a number that means something else.
-  // Blank under a Tracked column (`league: false`): the stored rows are players', and an average of
-  // their figures is not the league's, which counts every ball rather than every player.
-  const leagueCell = (c: Col<Totals>) => (c.rate && c.league !== false ? cellText(c, leagueTotals) : '')
+  const leagueCell = (c: Col<Totals>) => (hasLeagueFigure(c) ? cellText(c, leagueTotals) : '')
 
   const teamChips = [...teams].sort((a, b) => a.abbr.localeCompare(b.abbr))
 
@@ -1486,7 +1492,7 @@ export default function WpblStatsView({
       {source === 'leaders' ? (
         <LeadersPane side={side} view={leadersView} viewSwitch={leadersViewTabs} valueSeasons={valueSeasons} fielding={fielding} linesIn={linesIn}
           waiting={(recentN != null && !linesIn) || (leadersView === 'tracked' && trackedRead?.key !== trackedKey)}
-          leaderSeasons={leaderSeasons} hitCols={hitCols} pitCols={pitCols} fldCols={leaderFldCols} qual={qual}
+          leaderSeasons={leaderSeasons} league={leagueTotals} hitCols={hitCols} pitCols={pitCols} fldCols={leaderFldCols} qual={qual}
           onOpenPlayer={openPlayer} seeAll={seeAll} seeAllHref={seeAllHref} />
       ) : source !== 'season' ? (
         <BoardPane source={source} side={side} boardSide={boardSide} findSide={findSide} teams={teams}

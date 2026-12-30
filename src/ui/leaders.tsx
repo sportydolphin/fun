@@ -93,12 +93,28 @@ const splitSx = (when: string | undefined, half: number) => when ? {
  *  is already right and the skeleton can say the same thing in the same way. */
 const phoneHide = (phoneRows: number | undefined, i: number) =>
   phoneRows != null && i >= phoneRows ? { display: { xs: 'none', sm: 'flex' } } : {}
+/** The league's figure under the five, where a rate has one: the row's own columns, so it sits under the
+ *  names and the values it is read against, in the quiet type of a table's League avg row. */
+function LeagueLine({ value }: { value: React.ReactNode }) {
+  return (
+    <Box sx={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25, px: 0.5, pt: 0.85,
+      borderTop: '1px solid', borderColor: 'divider', color: 'text.secondary',
+      fontSize: TYPE_SCALE.meta, fontWeight: 600, lineHeight: 1.25, fontVariantNumeric: 'tabular-nums',
+    }}>
+      <span>League avg</span>
+      <span>{value}</span>
+    </Box>
+  )
+}
 /** The second column's first row heads its column, so it has no rule above it. */
 const splitRule = (when: string | undefined, i: number, half: number) =>
   when && i === half ? { [when]: { borderTop: 'none' } } : {}
 
-export function LeaderCard({ title, seeAll, items, empty = 'Nobody yet', hoverKey, onHover, splitWhen, phoneRows }: {
+export function LeaderCard({ title, seeAll, items, empty = 'Nobody yet', hoverKey, onHover, splitWhen, phoneRows, league }: {
   title: string
+  /** The league's figure for the stat, as printed. */
+  league?: string
   /** The rows a phone shows, the rest one tap away on "See all". Nine cards of five stacked were a
    *  3,200px scroll on WPBL's phone board (Nov 7, 2026 audit). */
   phoneRows?: number
@@ -162,6 +178,7 @@ export function LeaderCard({ title, seeAll, items, empty = 'Nobody yet', hoverKe
             )
           })}
         </Box></NameColumn>}
+      {league != null && items.length > 0 && <LeagueLine value={league} />}
     </SectionCard>
   )
 }
@@ -178,8 +195,10 @@ function LeaderName({ name }: { name: string }) {
 
 /** The card before its rows have landed: the real title, which needs no data, over ghost rows of
  *  the loaded row's box, so nothing moves when the names arrive. */
-export function LeaderCardSkeleton({ title, rows = LEADERS_SHOWN, seeAll = true, splitWhen, phoneRows }: {
+export function LeaderCardSkeleton({ title, rows = LEADERS_SHOWN, seeAll = true, splitWhen, phoneRows, league = false }: {
   title: string
+  /** Whether the loaded card has a League avg line. */
+  league?: boolean
   /** The loaded card's `phoneRows`. */
   phoneRows?: number
   /** The rows the loaded card will have. */
@@ -202,6 +221,7 @@ export function LeaderCardSkeleton({ title, rows = LEADERS_SHOWN, seeAll = true,
           </Box>
         ))}
       </Box>
+      {league && <LeagueLine value={<Skeleton width="2.5rem" />} />}
     </SectionCard>
   )
 }

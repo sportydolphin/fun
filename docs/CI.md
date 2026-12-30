@@ -292,6 +292,11 @@ npm run sweep:record
 
 and commit the new fixture in the same pull request.
 
+Rows a job stores (`wpbl_tracked_seasons`, `wpbl_player_seasons`) are served at the version the code
+expects, whatever they were recorded at (`onCodeVersion`), and the log says so: a branch that bumps a
+version cannot record rows at it before the job has run, and without this the boards that read them
+were swept empty.
+
 Adding one page, or one read on one page? Merge instead, which records only what is missing and
 keeps the fixture's clock, so the pull request does not also carry a day of unrelated data changes:
 

@@ -53,7 +53,7 @@ const GROUPS: { key: string; label: string; keys: string[] }[] = [
   },
   {
     key: 'fielding', label: 'Fielding',
-    keys: ['FPCT', 'DER', 'TC', 'PO', 'A', 'E', 'DP', 'PB', 'SBA', 'CS%', 'CERA', 'G', 'POS', 'OPP'],
+    keys: ['FPCT', 'DER', 'TC', 'PO', 'A', 'E', 'DP', 'PB', 'SB', 'CS%', 'CERA', 'G', 'POS', 'OPP'],
   },
 ]
 

@@ -6,6 +6,7 @@ import { PageTabs } from '../ui/PageTabs'
 import { LeaderCard, LeaderCardSkeleton, LEADER_GRID_SX, LEADERS_SHOWN, PORTRAIT_PX, printedRanks } from '../ui/leaders'
 import { plateAppearances, type WpblBattingTotals, type WpblPitchingTotals, type WpblFieldingTotals } from './stats'
 import { compareRows, overallSample } from './leaderOrder'
+import { hasLeagueFigure } from './statColumns'
 import { useEraBasis } from './EraBasisContext'
 import type { WpblPlayer } from './types'
 import type { WpblValueTotals } from './derive/playerValue'
@@ -34,6 +35,8 @@ export interface LeaderCol<T> {
   display?: (t: T) => string
   rate?: boolean
   lowerBetter?: boolean
+  /** False on a rate with no league average (statColumns.ts). */
+  league?: false
   /** A sample bar of the column's own (the Tracked view's), which a rate card ranks by in place of the
    *  side's playing-time bar, as the Players table does when sorted by it. */
   qualifies?: (t: T) => boolean
@@ -112,6 +115,16 @@ export const TRACKED_LEADER_CARDS: Record<Exclude<LeaderSide, 'overall'>, { key:
   fielding: [{ key: 'pop', title: 'Pop Time' }, { key: 'exchange', title: 'Exchange' }],
 }
 
+// THE CARDS WITH A LEAGUE AVERAGE UNDER THEIR FIVE (Dec 30, 2026), the figure the table's League avg
+// row prints: a .400 at the top of On-Base % says little until the card says the league is at .444. The
+// loaded card asks its column; this list is for the ghost, which has no columns yet and must draw the
+// same line or every card under it moves. leadersBoard.test.ts holds the two together.
+export const LEAGUE_CARDS: ReadonlySet<string> = new Set([
+  'avg', 'obp', 'ops', 'era', 'whip', 'k9', 'fip', 'kbb', 'fpct', 'csPct',
+  'xwoba', 'xba', 'xslg', 'wobaGap', 'ev', 'hardHitPct', 'chasePct', 'zContactPct',
+  'xWhiffPct', 'fbVelo', 'spin', 'zonePct', 'pop', 'exchange',
+])
+
 /** A side's cards in a view. */
 export const leaderCards = (side: LeaderSide, view: LeaderView = 'standard'): { key: string; title?: string }[] =>
   (view === 'tracked' && side !== 'overall' ? TRACKED_LEADER_CARDS[side] : LEADER_CARDS[side])
@@ -169,11 +182,13 @@ export function leadersFor<T extends LeaderTotals>(
   return pool.map((x, i) => ({ player: x.s.player, text: texts[i], ...ranks[i] }))
 }
 
-export function LeadersBoard<T extends LeaderTotals>({ side, view = 'standard', cols, seasons, qual, onOpenPlayer, onSeeAll, seeAllHref }: {
+export function LeadersBoard<T extends LeaderTotals>({ side, view = 'standard', cols, seasons, league = null, qual, onOpenPlayer, onSeeAll, seeAllHref }: {
   side: LeaderSide
   view?: LeaderView
   cols: LeaderCol<T>[]
   seasons: LeaderSeason<T>[]
+  /** The league's line. Overall has none: its cards are totals. */
+  league?: T | null
   qual: LeaderQual
   onOpenPlayer: (p: WpblPlayer) => void
   onSeeAll: (key: string) => void
@@ -192,6 +207,7 @@ export function LeadersBoard<T extends LeaderTotals>({ side, view = 'standard', 
         return (
           <LeaderCard key={card.key} title={titleFor(card, col)}
             seeAll={{ href: seeAllHref(card.key), onClick: () => onSeeAll(card.key) }}
+            league={league && hasLeagueFigure(col) ? (col.display ? col.display(league) : String(col.value(league))) : undefined}
             hoverKey={hover} onHover={setHover} phoneRows={PHONE_ROWS}
             items={leadersFor(seasons, col, side, qual).map(r => ({
               key: r.player.id, rank: r.rank, tied: r.tied, name: r.player.name, value: r.text,
@@ -217,7 +233,7 @@ export function LeadersBoardSkeleton({ side = 'hitting', view = 'standard' }: { 
   const { kLabel } = useEraBasis()
   return (
     <Box aria-hidden sx={LEADER_GRID_SX}>
-      {leaderCards(side, view).map(card => <LeaderCardSkeleton key={card.key} title={titleFor(card, { label: card.key === 'k9' ? kLabel : card.key })} phoneRows={PHONE_ROWS} />)}
+      {leaderCards(side, view).map(card => <LeaderCardSkeleton key={card.key} title={titleFor(card, { label: card.key === 'k9' ? kLabel : card.key })} phoneRows={PHONE_ROWS} league={LEAGUE_CARDS.has(card.key)} />)}
     </Box>
   )
 }

@@ -4,7 +4,7 @@ import type { PlayerValueSeason } from '../derive/playerValue'
 import {
   aggregateBatting, aggregatePitching, aggregateFielding,
   wpblQualifiers,
-  type WpblBattingTotals, type WpblPitchingTotals, type WpblBatSeason, type WpblPitSeason, type FipWeights,
+  type WpblBattingTotals, type WpblFieldingTotals, type WpblPitchingTotals, type WpblBatSeason, type WpblPitSeason, type FipWeights,
 } from '../stats'
 import type { WpblTeam, WpblPlayer, WpblGame, WpblBattingLine, WpblPitchingLine, WpblFieldingLine } from '../types'
 import type { SeasonScope } from '../season'
@@ -14,7 +14,7 @@ import {
 } from '../derive/finder'
 import { OVR_COLS, type Col } from '../statColumns'
 import { LeadersBoard, LeadersBoardSkeleton, type LeaderView } from '../LeadersBoard'
-import type { Side, BallSide, Source } from './axes'
+import type { Side, BallSide, Source, Totals } from './axes'
 import type { BestsGrain } from '../derive/bestsTracked'
 import { FLD_COLS, FLD_RANGE_COL } from './columns'
 import { fullBleedSx } from './layout'
@@ -51,7 +51,7 @@ export interface ChartFilters {
 const LEADER_FLD_COLS = [...FLD_COLS, FLD_RANGE_COL]
 
 /** The Leaders board on whichever side is showing, or that side's skeleton until its read lands. */
-export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons, fielding, linesIn, leaderSeasons, hitCols, pitCols, fldCols, qual,
+export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons, fielding, linesIn, leaderSeasons, league, hitCols, pitCols, fldCols, qual,
   onOpenPlayer, seeAll, seeAllHref, waiting = false }: {
   side: Side
   /** Standard or Tracked; a Tracked board waits (`waiting`) on its stored rows too. */
@@ -68,6 +68,8 @@ export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons,
     pitching: ReturnType<typeof aggregatePitching>
     fielding: ReturnType<typeof aggregateFielding>
   }
+  /** The league's line for the side, the Players table's League avg row. */
+  league: Totals
   hitCols: Col<WpblBattingTotals>[]
   pitCols: Col<WpblPitchingTotals>[]
   /** The fielding table's columns with the Tracked view's on, for the Tracked cards. */
@@ -89,16 +91,16 @@ export function LeadersPane({ side, view = 'standard', viewSwitch, valueSeasons,
           )
         ) : side === 'fielding' ? (
           fielding == null || !linesIn || waiting ? <LeadersBoardSkeleton side="fielding" view={view} /> : (
-            <LeadersBoard side="fielding" view={view} cols={view === 'tracked' ? fldCols : LEADER_FLD_COLS} seasons={leaderSeasons.fielding} qual={qual}
+            <LeadersBoard side="fielding" view={view} cols={view === 'tracked' ? fldCols : LEADER_FLD_COLS} seasons={leaderSeasons.fielding} league={league as WpblFieldingTotals} qual={qual}
               onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
           )
         ) : waiting ? (
           <LeadersBoardSkeleton side={side} view={view} />
         ) : side === 'hitting' ? (
-          <LeadersBoard side="hitting" view={view} cols={hitCols} seasons={leaderSeasons.batting} qual={qual}
+          <LeadersBoard side="hitting" view={view} cols={hitCols} seasons={leaderSeasons.batting} league={league as WpblBattingTotals} qual={qual}
             onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
         ) : (
-          <LeadersBoard side="pitching" view={view} cols={pitCols} seasons={leaderSeasons.pitching} qual={qual}
+          <LeadersBoard side="pitching" view={view} cols={pitCols} seasons={leaderSeasons.pitching} league={league as WpblPitchingTotals} qual={qual}
             onOpenPlayer={onOpenPlayer} onSeeAll={seeAll} seeAllHref={seeAllHref} />
         )}
       </Box>

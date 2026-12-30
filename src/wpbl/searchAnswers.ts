@@ -400,7 +400,7 @@ export function wpblPlayerLine(player: WpblPlayer, board: WpblBoard): string | n
 /** The fielding line's figures, in the card's Fielding table order, and a field's label there. */
 const FIELDING_LINE: (keyof WpblFieldingTotals)[] = ['fpct', 'e', 'po', 'a']
 const FIELDING_LABEL: Partial<Record<keyof WpblFieldingTotals, string>> = {
-  fpct: 'FPCT', e: 'E', po: 'PO', a: 'A', tc: 'TC', dp: 'DP', pb: 'PB', sba: 'SBA', g: 'G',
+  fpct: 'FPCT', e: 'E', po: 'PO', a: 'A', tc: 'TC', dp: 'DP', pb: 'PB', sba: 'SB', g: 'G',
 }
 
 /**

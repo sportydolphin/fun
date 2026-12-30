@@ -198,13 +198,13 @@ export default function WpblMatchupsPage({ onNavigate }: {
   const lines = useMemo(
     () => (plays ? batterPitcherMatchups(plays, games, { scope: effScope }) : []),
     [plays, games, effScope])
+  // The whole slice's average, whatever the team filter or the search says.
+  const leagueAvg = useMemo(() => matchupLeagueAvg(plays ?? [], games, effScope), [plays, games, effScope])
   const board = useMemo(() => {
-    const all = matchupBoard(lines, view)
+    const all = matchupBoard(lines, view, leagueAvg)
     return clubId == null ? all : all.filter(l => l.batterTeamIds.includes(clubId) || l.pitcherTeamIds.includes(clubId))
-  }, [lines, view, clubId])
+  }, [lines, view, clubId, leagueAvg])
   const mostMet = useMemo(() => lines.reduce((m, l) => Math.max(m, l.pa), 0), [lines])
-  // The same average `matchupBoard` sorted with: every line in the slice, not just the team's.
-  const leagueAvg = useMemo(() => matchupLeagueAvg(lines), [lines])
   // A search narrows the board without renumbering it: a row keeps the rank it holds on the board,
   // so "Saiki" shows where that matchup stands rather than a 1 it has not earned.
   const rows = useMemo(() => {
@@ -485,7 +485,7 @@ export default function WpblMatchupsPage({ onNavigate }: {
         }}>
           <dt>+H</dt>
           <dd>
-            Hits above a {skeleton ? <TextGhost>.353</TextGhost> : fmtRate(leagueAvg)} batter in the same at-bats.
+            Hits above a {skeleton ? <TextGhost>.342</TextGhost> : fmtRate(leagueAvg)} batter in the same at-bats.
             The edge boards&apos; order.
           </dd>
           <dt>Batter edge</dt>
