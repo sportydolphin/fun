@@ -27,6 +27,28 @@ export async function loadOlderChangelog(): Promise<ChangelogEntry[]> {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.430.0',
+    date:    '2026-12-30',
+    changes: [
+      {
+        short: 'WPBL Stats: league averages on Leaders, Tracked and Win Prob',
+        full:  'Leaders has a League avg line under each rate, and the Tracked and Win Prob tables have their league figures. A stat with no league average, such as Max EV or Tempo, is blank.',
+      },
+      {
+        short: 'WPBL Batter vs Pitcher: +H against the whole league\'s average',
+        full:  '+H was measured against .353, the average of only the matchups with three or more plate appearances. It is now .342, from every at-bat. The edge boards\' order changes with it.',
+      },
+      {
+        short: 'WPBL Fielding: SBA is now SB',
+        full:  'Steals allowed read SB on the Fielding table, player pages and Find.',
+      },
+      {
+        short: 'WPBL Stats: pinned table header',
+        full:  'Rows no longer show through the pinned header while scrolling.',
+      },
+    ],
+  },
+  {
     version: '1.428.0',
     date:    '2026-12-29',
     changes: [

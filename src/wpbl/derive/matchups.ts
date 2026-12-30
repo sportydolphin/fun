@@ -189,23 +189,36 @@ export type MatchupBoardView = 'pitcher' | 'batter' | 'faced'
  * THE EDGE BOARDS RANK BY MARGIN, NOT AVERAGE. Sorted by average, a 2-for-2 led the hitter's board
  * over a 4-for-5, because at these sample sizes the highest averages are simply the smallest
  * samples. The margin is hits against what a league-average hitter would have had in the same
- * at-bats, `h - avg * ab`, with the league average taken from the lines themselves, so a longer
+ * at-bats, `h - avg * ab`, with the league's average (`matchupLeagueAvg`) passed in, so a longer
  * run of success counts for more than a short one. `batter` sorts that margin high to low, then
  * home runs; `pitcher` low to high, then strikeouts. `faced` is every pair, most plate
  * appearances first, the duels the league kept staging rather than the loudest ones.
  */
-export function matchupBoard(lines: WpblMatchupLine[], view: MatchupBoardView): WpblMatchupLine[] {
+export function matchupBoard(lines: WpblMatchupLine[], view: MatchupBoardView, leagueAvg: number): WpblMatchupLine[] {
   const names = (a: WpblMatchupLine, b: WpblMatchupLine) =>
     a.batterName.localeCompare(b.batterName) || a.pitcherName.localeCompare(b.pitcherName)
-  const order = boardOrder(view, matchupLeagueAvg(lines))
+  const order = boardOrder(view, leagueAvg)
   const pool = view === 'faced' ? [...lines] : lines.filter(l => l.edge === view)
   return pool.sort((a, b) => order(a, b) || names(a, b))
 }
 
-/** The league average the edge boards measure against: every hit over every at-bat in the lines. */
-export function matchupLeagueAvg(lines: readonly WpblMatchupLine[]): number {
-  const ab = lines.reduce((n, l) => n + l.ab, 0)
-  return ab > 0 ? lines.reduce((n, l) => n + l.h, 0) / ab : 0.25
+/**
+ * The league average the edge boards measure against: every hit over every at-bat in the slice.
+ *
+ * FROM THE PLAYS, NEVER THE LINES. The lines leave out every pair under `minPa`, and a pair that met
+ * three times is one a manager let face each other three times: averaged over those alone, 2026 came
+ * out .353 in a league that hit .342 (Dec 30, 2026 audit), so every batter was measured against a
+ * better one than there was.
+ */
+export function matchupLeagueAvg(
+  plays: readonly WpblMatchupPlay[], games: WpblMatchupGame[], scope: SeasonScope = 'regular',
+): number {
+  let h = 0, ab = 0
+  for (const p of scopedLines([...plays], games, scope)) {
+    const o = classifyPa(p)
+    if (o) { h += o.h; ab += o.ab }
+  }
+  return ab > 0 ? h / ab : 0.25
 }
 
 /** Hits above what a batter hitting `leagueAvg` would have had in the same at-bats: the edge

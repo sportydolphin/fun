@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material'
 import {
   TeamBadge, PlayerPortrait, ExpandRow,
   CARD_BORDER, pressable, FOCUS_RING, tappableIf } from '../ui'
-import type { Col } from '../statColumns'
+import { hasLeagueFigure, type Col } from '../statColumns'
 import { typePx } from '../../ui/scale'
 import type { Totals, Mode } from './axes'
 import { cellText } from './columns'
@@ -59,9 +59,9 @@ export function StatList({ listRef, mode, activeCol, leagueCell, bestFirst, visi
         }}>{mode === 'teams' ? 'Team' : 'Player'}</Typography>
         {/* The league's figure for the stat being ranked, in the header line rather than a
             row of its own: it cost 33px of the first screen as a row, and here it costs
-            nothing. A rate only, for the reason the table's league headers leave their counting
-            cells empty. */}
-        {activeCol.rate && (
+            nothing. Only a stat with one (`hasLeagueFigure`), so Max EV is not headed by a bare
+            "League avg". */}
+        {hasLeagueFigure(activeCol) && (
           <Typography data-league-head="" sx={{
             flexShrink: 0, fontSize: TYPE_SCALE.caption, fontWeight: 600, color: 'text.secondary',
             fontVariantNumeric: 'tabular-nums',

@@ -10,13 +10,14 @@ import type { Side } from './axes'
 // HIT_COLS and PIT_COLS live in statColumns.ts, where the search's answers read them too.
 
 // Everything a fielding line carries except catcher's interference, which happened once all
-// season. Fewer is better for the three a fielder is charged with (E, PB and SBA), so "best first"
+// season. Fewer is better for the three a fielder is charged with (E, PB and SB), so "best first"
 // on them is the fewest, which is what the qualified filter is there to make meaningful: among
 // regulars, the fewest errors is a leaderboard, and among everyone it is a list of bench players.
-// SBA rather than MLB.com's SB because the player card already calls it SBA, and the same column
-// should not be two abbreviations a tap apart.
+// SB, as MLB.com and MLB's own board here head it, never SBA: on a stat table that reads as steals
+// attempted, and beside CS it made 3 SBA and 1 CS look like two thrown past the catcher. The key stays
+// `sba`, which links and stored rows carry.
 //
-// SBA, CS AND CS% ARE A CATCHER'S, and read as a dash on anyone else: the feed also charges each steal
+// SB, CS AND CS% ARE A CATCHER'S, and read as a dash on anyone else: the feed also charges each steal
 // to the pitcher (`catcherSteals`), and a center fielder's zero is not the fewest steals allowed. MLB's
 // board offers the same three on catchers only.
 const dash = (v: number | null | undefined) => (v == null ? '—' : String(v))
@@ -28,7 +29,7 @@ export const FLD_COLS: Col<WpblFieldingTotals>[] = [
   { key: 'e',   label: 'E',   value: t => t.e, lowerBetter: true },
   { key: 'dp',  label: 'DP',  value: t => t.dp },
   { key: 'pb',  label: 'PB',  value: t => t.pb, lowerBetter: true },
-  { key: 'sba', label: 'SBA', value: t => t.catching?.sba ?? null, display: t => dash(t.catching?.sba), lowerBetter: true },
+  { key: 'sba', label: 'SB',  value: t => t.catching?.sba ?? null, display: t => dash(t.catching?.sba), lowerBetter: true },
   { key: 'cs',  label: 'CS',  value: t => t.catching?.cs ?? null, display: t => dash(t.catching?.cs) },
   { key: 'csPct', label: 'CS%', value: t => caughtStealingPct(t.catching), display: t => fmtPct(caughtStealingPct(t.catching)), rate: true },
   // Catcher ERA, the earned runs of the innings they caught (derive/playerValue.ts). Stored on the

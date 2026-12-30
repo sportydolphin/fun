@@ -26,7 +26,7 @@ import {
   fetchWpblAllMatchupPlays, getCachedWpblAllMatchupPlays, computeStandings,
 } from './api'
 import { seasonSeries, seriesGames, seriesLeaders, seriesQualifiers, type SeriesMeeting } from './derive/seasonSeries'
-import { batterPitcherMatchups, matchupBoard, type WpblMatchupLine } from './derive/matchups'
+import { batterPitcherMatchups, matchupBoard, matchupLeagueAvg, type WpblMatchupLine } from './derive/matchups'
 import { buildBracket } from './derive/bracket'
 import type { SeasonScope } from './season'
 import { fmtRate } from './stats'
@@ -170,8 +170,10 @@ function SeriesBody({ A, B, clubs, teams, games: allGames, players, lines: allLi
     const ids = new Set(seriesGames(games, A.id, B.id).map(g => g.id))
     return batterPitcherMatchups(plays.filter(p => ids.has(p.game_id)), games, { scope: effScope })
   }, [plays, games, A.id, B.id, effScope])
-  const batterEdge = useMemo(() => (matchupLines ? matchupBoard(matchupLines, 'batter').slice(0, ROWS) : []), [matchupLines])
-  const pitcherEdge = useMemo(() => (matchupLines ? matchupBoard(matchupLines, 'pitcher').slice(0, ROWS) : []), [matchupLines])
+  // Against the league's average, not the series': two teams' games are a slice of one lineup's luck.
+  const leagueAvg = useMemo(() => matchupLeagueAvg(plays ?? [], games, effScope), [plays, games, effScope])
+  const batterEdge = useMemo(() => (matchupLines ? matchupBoard(matchupLines, 'batter', leagueAvg).slice(0, ROWS) : []), [matchupLines, leagueAvg])
+  const pitcherEdge = useMemo(() => (matchupLines ? matchupBoard(matchupLines, 'pitcher', leagueAvg).slice(0, ROWS) : []), [matchupLines, leagueAvg])
 
   const playerById = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const openPlayer = (p: WpblPlayer) => onNavigate(wpblPlayerPath(p, players))

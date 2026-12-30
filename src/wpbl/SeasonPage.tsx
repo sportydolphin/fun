@@ -43,7 +43,7 @@ import {
 import { countsInStandings, regularSeasonOver } from './season'
 import { fmtWinPct } from './derive/winProbability'
 import { wpblPlayerPath, wpblGamePath, wpblTeamPath, wpblComparePath, WPBL_MATCHUPS_PAGE } from './routes'
-import { batterPitcherMatchups, matchupBoard, type WpblMatchupLine } from './derive/matchups'
+import { batterPitcherMatchups, matchupBoard, matchupLeagueAvg, type WpblMatchupLine } from './derive/matchups'
 import { wpblColor } from './constants'
 import { CARD_SX, TAPPABLE, FOCUS_RING, CARD_BORDER, pressable, TextGhost } from './ui'
 import WpblPage, { SectionHeading } from './WpblPage'
@@ -232,8 +232,9 @@ export default function WpblSeasonPage({ path, onNavigate, onOpenGame }: {
   const topMatchups = useMemo(() => {
     if (plays.length === 0) return null
     const lines = batterPitcherMatchups(plays, games)
-    const batter = matchupBoard(lines, 'batter')[0] ?? null
-    const pitcher = matchupBoard(lines, 'pitcher')[0] ?? null
+    const avg = matchupLeagueAvg(plays, games)
+    const batter = matchupBoard(lines, 'batter', avg)[0] ?? null
+    const pitcher = matchupBoard(lines, 'pitcher', avg)[0] ?? null
     return batter || pitcher ? { batter, pitcher } : null
   }, [plays, games])
   const leaguePit = useMemo(() => sumPitching(pitching, games), [pitching, games])

@@ -186,10 +186,10 @@ describe('the Fielding side', () => {
     try {
       draw()
       await openFielding()
-      expect(cell(bodyRows().find(r => r.textContent?.includes('Keane'))!, 'SBA')).toBe('3')
-      expect(cell(bodyRows().find(r => r.textContent?.includes('Baker'))!, 'SBA')).toBe('—')
+      expect(cell(bodyRows().find(r => r.textContent?.includes('Keane'))!, 'SB')).toBe('3')
+      expect(cell(bodyRows().find(r => r.textContent?.includes('Baker'))!, 'SB')).toBe('—')
       fireEvent.click(screen.getByText('Teams'))
-      expect(cell(bodyRows().find(r => r.textContent?.includes('BOS'))!, 'SBA')).toBe('3')
+      expect(cell(bodyRows().find(r => r.textContent?.includes('BOS'))!, 'SB')).toBe('3')
       expect(headers().some(h => h.startsWith('CS'))).toBe(false)
     } finally {
       BATTING.length = 0; BATTING.push(...was.batting)
