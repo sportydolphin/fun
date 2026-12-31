@@ -562,6 +562,11 @@ line stopping an unauthenticated caller from reaching the guard.
   180 days, and a person's "first seen" and lifetime total on the Users panel stop at the line.
   Nothing on the page reads `events_daily` yet; it is the record for whoever wants a trend longer
   than the range chips allow.
+- **Player page opens are kept per player** in `player_opens_daily` (Dec 31, 2026; history from
+  Oct 2, 2026, since the 2026 season's rows were already gone). `events_rollup_day` fills it, so a
+  day is in both rollups or neither. It leaves the owner's browsers out, and `events_daily` does
+  not. Rank a season on summed `browsers`, which is browser-days and not distinct browsers; a page
+  load that starts on a player page is not an open. Nothing on the page reads it.
 - **Load-on-mount only**, with a manual refresh control. No polling, no realtime.
 - **Every window ends mid-day.** The current window is *n-1* complete days plus today so far;
   the previous window is *n* complete days. So every delta on the page is biased slightly
