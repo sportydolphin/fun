@@ -39,7 +39,10 @@ export function Comments({ postId }: { postId: string }) {
   if (state === 'ready' && !thread) return null
   const comments = thread?.comments ?? []
   const up = comments.filter(c => c.status === 'visible').length
-  const top = comments.filter(c => !c.parent_id)
+  // A deleted comment is sent only while a visible reply hangs on it, so a reported reply can arrive
+  // without its parent. It stands on its own then: whoever rules on it needs its buttons.
+  const ids = new Set(comments.map(c => c.id))
+  const top = comments.filter(c => !c.parent_id || !ids.has(c.parent_id))
 
   return (
     <Box component="section" aria-labelledby="comments" sx={{ mt: 4 }}>
@@ -64,7 +67,7 @@ export function Comments({ postId }: { postId: string }) {
             <Box component="ol" sx={{ listStyle: 'none', m: 0, mt: 2, p: 0, display: 'grid', gap: 2 }}>
               {top.map(c => {
                 const replies = comments.filter(r => r.parent_id === c.id)
-                const canReply = thread.open && !!thread.username && !thread.blocked && c.status === 'visible'
+                const canReply = thread.open && !!thread.username && !thread.blocked && c.status === 'visible' && !c.parent_id
                 return (
                   <Box component="li" key={c.id} sx={{ minWidth: 0 }}>
                     <Comment c={c} staff={thread.staff} onDone={load} onReply={canReply ? () => setReplyTo(replyTo === c.id ? null : c.id) : undefined} />

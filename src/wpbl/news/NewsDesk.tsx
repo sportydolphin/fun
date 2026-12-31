@@ -19,6 +19,7 @@ import { NewsBody } from './markdown'
 import { activeMention, mentionToken, mentionsIn, replaceRange, tagKey, tagsForSave, type NewsTagRef } from './mentions'
 import { NEWS_PAGE, newsAddress } from './paths'
 import { sourceSite } from './sources'
+import { LoadFailed } from './LoadFailed'
 import { NEWS_NAME, PreviewBanner, newsDay, useMentionRenderer, useNewsRoster } from './ui'
 import { attachedTo, draftOf, transactionTags, withTransaction, withoutTransaction } from './attach'
 import { TransactionPicker } from './TransactionPicker'
@@ -74,19 +75,29 @@ export default function NewsDesk() {
 
 function Desk({ userId, owner }: { userId: string; owner: boolean }) {
   const [author, setAuthor] = useState<NewsAuthor | null | undefined>(undefined)
+  // Apart from "no byline": drawn as the empty form, a failed read let a writer save over their bio.
+  const [authorFailed, setAuthorFailed] = useState(false)
   const [posts, setPosts] = useState<NewsStory[] | null>(null)
   const [topics, setTopics] = useState<NewsTopic[]>([])
   const [opening] = useState(openingRequest)
   const [draft, setDraft] = useState<NewsDraft | null>(() => (opening.fresh && !opening.attach ? EMPTY_DRAFT : null))
+  // Which opening of the editor this is. Its key, and never the post's id: a new story gets its id from
+  // its first save, and a remount there drops what was typed while the save was out and any answer
+  // still to come.
+  const [session, setSession] = useState(0)
+  const open = useCallback((next: NewsDraft) => { setDraft(next); setSession(n => n + 1) }, [])
   const { players, teams } = useNewsRoster()
   const moves = useWpblRosterMoves()
 
+  const loadAuthor = useCallback(() => {
+    fetchMyNewsAuthor(userId).then(a => { setAuthor(a); setAuthorFailed(false) }).catch(() => setAuthorFailed(true))
+  }, [userId])
   const loadPosts = useCallback(() => { fetchNewsDeskPosts().then(setPosts).catch(() => setPosts([])) }, [])
   useEffect(() => {
-    fetchMyNewsAuthor(userId).then(setAuthor).catch(() => setAuthor(null))
+    loadAuthor()
     fetchNewsTopics().then(setTopics).catch(() => { /* no topic chips */ })
     loadPosts()
-  }, [userId, loadPosts])
+  }, [loadAuthor, loadPosts])
 
   // A new story about a move waits for the moves, then opens with the move already attached.
   const attachDone = useRef(false)
@@ -94,8 +105,8 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
     if (attachDone.current || !opening.attach || !moves) return
     attachDone.current = true
     const t = transactions(moves).find(x => x.key === opening.attach)
-    setDraft({ ...EMPTY_DRAFT, tags: t ? transactionTags(t) : [] })
-  }, [opening.attach, moves])
+    open({ ...EMPTY_DRAFT, tags: t ? transactionTags(t) : [] })
+  }, [opening.attach, moves, open])
 
   // Leaving the editor drops the opening request from the address, so a reload shows the list.
   const close = () => {
@@ -113,21 +124,20 @@ function Desk({ userId, owner }: { userId: string; owner: boolean }) {
       </Box>
     }>
       <PreviewBanner />
-      {author === undefined ? null : !author
+      {author === undefined ? (authorFailed ? <LoadFailed what="Byline" onRetry={loadAuthor} /> : null) : !author
         ? <AuthorForm initial={null} onSaved={setAuthor} />
         : draft
-          ? <Editor key={draft.id ?? 'new'} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} seen={current?.updated_at ?? null} owner={owner} sentBack={sentBackLine(current)}
+          ? <Editor key={session} initial={draft} slug={current?.slug ?? null} status={current?.status ?? 'draft'} seen={current?.updated_at ?? null} owner={owner} sentBack={sentBackLine(current)}
             isMine={!current || current.author_id === userId}
             players={players} teams={teams} topics={topics} moves={moves}
             onClose={close}
-            // The saved draft, not the one that opened: the editor is keyed on the id, so a new
-            // story's first save remounts it from this, and from the opening draft it came back blank.
+            // For its id: the slug, status and byline above are the saved post's.
             onSaved={(_, saved) => { loadPosts(); setDraft(saved) }} />
           : <>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-              <Button variant="contained" onClick={() => setDraft(EMPTY_DRAFT)}>New</Button>
+              <Button variant="contained" onClick={() => open(EMPTY_DRAFT)}>New</Button>
             </Box>
-            <PostList posts={posts} userId={userId} onOpen={p => setDraft(draftOf(p))} />
+            <PostList posts={posts} userId={userId} onOpen={p => open(draftOf(p))} />
             <SectionHeading>Byline</SectionHeading>
             <AuthorForm initial={author} onSaved={setAuthor} />
             <CommentsSwitch />
@@ -232,6 +242,8 @@ export function Editor({ initial, slug, status, seen, owner, isMine, players, te
 }) {
   const [d, setD] = useState<NewsDraft>(initial)
   const [busy, setBusy] = useState(false)
+  // Sending for review closes the editor, so nothing may be typed after the tap: it would go unsent.
+  const [sending, setSending] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const [preview, setPreview] = useState(false)
   const renderMention = useMentionRenderer(players, teams)
@@ -257,20 +269,23 @@ export function Editor({ initial, slug, status, seen, owner, isMine, players, te
   const save = async (next?: NewsStatus) => {
     if (!d.title.trim()) { setMessage({ ok: false, text: 'Headline needed' }); return }
     if (!video && d.cover_url.trim() !== '') { setMessage({ ok: false, text: 'Not a YouTube video or Short' }); return }
-    setBusy(true); setMessage(null)
+    setBusy(true); setSending(!!next); setMessage(null)
     // Only the id survives from a pasted link (youtube.ts). A story may carry one too, drawn at its
     // top and on the roster move it is attached to, so a writer need not post the video separately.
     const cover = video ? youTubeLink(video) : ''
     const r: NewsWriteResult = await saveNewsPost({ ...d, kind: kindOf(d), cover_url: cover, tags: tagsForSave(d.body, d.tags) }, version.current)
-    if (!r.ok) { setBusy(false); setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
+    if (!r.ok) { setBusy(false); setSending(false); setMessage({ ok: false, text: r.error ?? 'Save failed' }); return }
     const id = r.id ?? d.id
     const savedDraft = { ...d, id, kind: kindOf(d), cover_url: cover }
-    setD(savedDraft); stash.markSaved(savedDraft)
+    // Only what the save decided. The fields stay open while it is out, so the text is whatever is
+    // there now, still unsaved if it moved on.
+    setD(x => ({ ...x, id, kind: savedDraft.kind, cover_url: x.cover_url === d.cover_url ? cover : x.cover_url }))
+    stash.markSaved(savedDraft)
     if (id) version.current = await fetchNewsVersion(id)
     if (id) onSaved(id, savedDraft)
     if (next && id) {
       const s = await setNewsStatus(id, next, null, version.current)
-      setBusy(false)
+      setBusy(false); setSending(false)
       if (!s.ok) { setMessage({ ok: false, text: s.error ?? 'Save failed' }); return }
       onClose()
       return
@@ -328,7 +343,7 @@ export function Editor({ initial, slug, status, seen, owner, isMine, players, te
       {sentBack && (
         <Typography sx={{ mb: 2, px: 1.5, py: 1, border: '1px solid', borderColor: 'outline', borderRadius: 2, fontSize: TYPE_SCALE.body, fontWeight: 700, overflowWrap: 'anywhere' }}>{sentBack}</Typography>
       )}
-      <Box sx={{ display: 'grid', gap: 1.5 }}>
+      <Box inert={sending} sx={{ display: 'grid', gap: 1.5 }}>
         <TextField label="Headline" value={d.title} onChange={e => setD({ ...d, title: e.target.value })}
           slotProps={{ htmlInput: { maxLength: 140 } }} size="small" />
         <TextField label="Subtitle" helperText="Optional. One line under the headline" value={d.dek}

@@ -45,6 +45,12 @@ describe('a story\'s comments', () => {
     expect(buttons(c)).toEqual(['Restore', 'Unblock'])
   })
 
+  it('shows a held reply whose deleted parent was not sent, with its buttons', async () => {
+    await show(thread({ staff: true, comments: [comment('b', { parent_id: 'gone', status: 'held' })] }))
+    expect(screen.queryByText('No comments')).toBeNull()
+    expect(buttons(screen.getByRole('listitem'))).toEqual(['Keep', 'Remove', 'Block'])
+  })
+
   it('keeps what was typed when the database refuses it, and says why', async () => {
     await show(thread())
     api.addNewsComment.mockResolvedValue({ ok: false, error: 'Links are not allowed in comments' })

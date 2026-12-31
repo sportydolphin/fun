@@ -71,6 +71,14 @@ describe('story Markdown', () => {
     expect(xs[1]).toEqual({ type: 'text', text: ' signs' })
   })
 
+  it('keeps a pair of parentheses in an address, and still ends at the link\'s own', () => {
+    const href = 'https://en.wikipedia.org/wiki/Ayami_Sato_(baseball)'
+    expect(parseInline(`[Ayami Sato](${href}) pitched`)).toEqual([
+      { type: 'link', href, children: [{ type: 'text', text: 'Ayami Sato' }] }, { type: 'text', text: ' pitched' },
+    ])
+    expect(parseInline('([site](https://example.com))').map(x => x.type)).toEqual(['text', 'link', 'text'])
+  })
+
   it('never makes an href from anything but http(s), and never renders HTML', () => {
     const { container } = render(
       <NewsBody body={'[bad](javascript:alert(1)) [good](https://example.com) <img src=x onerror=alert(1)>'}

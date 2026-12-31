@@ -36,6 +36,9 @@ export function useDraftStash(initial: NewsDraft, d: NewsDraft, enabled: boolean
     const s = readStash(initial.id)
     return s && !same(s, initial) ? s : null
   })
+  // The stash on offer is the one this opened with. A first save gives the post its id, and with it a
+  // stash of its own that discarding the offer must leave alone.
+  const [openedAs] = useState(initial.id)
   const dirty = enabled && !same(d, saved)
 
   useEffect(() => {
@@ -59,6 +62,6 @@ export function useDraftStash(initial: NewsDraft, d: NewsDraft, enabled: boolean
     clearStash(draft.id)
     clearStash(null)
   }
-  const dismissRestore = () => { clearStash(initial.id); setRestorable(null) }
+  const dismissRestore = () => { clearStash(openedAs); setRestorable(null) }
   return { dirty, restorable, markSaved, dismissRestore, takeRestore: () => setRestorable(null) }
 }

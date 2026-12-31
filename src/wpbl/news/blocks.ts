@@ -57,8 +57,9 @@ const SAFE_HREF = /^https?:\/\/[^\s]+$/i
 // One pass, leftmost match wins: a mention token first (so its `[name](player:id)` is never read as
 // a link), then bold before italic (so `**x**` is not two empty italics), then a link. Bold and
 // italic recurse, so a mention inside `**...**` is still one mention. Splitting out the mentions
-// before this pass cut `**@[name](...)**` into a stray `**` on each side.
-const INLINE = /(@\[[^\]\n]{1,80}\]\((?:player|team):[A-Za-z0-9-]{1,40}\))|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]\n]+)\]\(([^)\s]+)\)/g
+// before this pass cut `**@[name](...)**` into a stray `**` on each side. An address may hold a pair of
+// parentheses, which Wikipedia puts in half its players' pages.
+const INLINE = /(@\[[^\]\n]{1,80}\]\((?:player|team):[A-Za-z0-9-]{1,40}\))|\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]\n]+)\]\(((?:\([^()\s]*\)|[^)\s])+)\)/g
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
