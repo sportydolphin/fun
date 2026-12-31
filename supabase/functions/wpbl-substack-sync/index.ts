@@ -18,40 +18,15 @@
  * who posts about twice a week, and a post is no less good on the site an hour later.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { isServiceRole } from '../_shared/callerRole.ts'
 import { runSubstackSync, type SyncDb } from '../../../src/wpbl/substackSync.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 
-/** The `role` claim out of a bearer token, or null. Signature is not checked here: Supabase
- *  verifies it before the handler runs, and re-verifying without the project secret would be
- *  theater. Anything malformed returns null and is refused. */
-function jwtRole(authHeader: string): string | null {
-  const token = authHeader.replace(/^Bearer\s+/i, '').trim()
-  const payload = token.split('.')[1]
-  if (!payload) return null
-  try {
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'))
-    return (JSON.parse(json) as { role?: string }).role ?? null
-  } catch {
-    return null
-  }
-}
-
 Deno.serve(async (req: Request) => {
-  // Service-role only.
-  //
-  // Supabase has already verified the JWT's SIGNATURE before this handler runs, so what is
-  // left to check is which key it was. That matters because the anon key is also a perfectly
-  // valid project JWT, and it ships inside the browser bundle: platform verification alone
-  // (which is all wpbl-ingest relies on) would let any visitor trigger a sync. Reading the
-  // `role` claim is the actual authorization check.
-  //
-  // Deliberately NOT a string comparison against SUPABASE_SERVICE_ROLE_KEY. The cron job
-  // sends the key stashed in Vault, and a rotated or re-issued key leaves those two valid but
-  // no longer identical, which fails closed in the most confusing way possible: a 401 on a
-  // scheduled job whose credentials are correct. The claim survives rotation.
-  if (jwtRole(req.headers.get('Authorization') ?? '') !== 'service_role') {
+  // Our own cron only: the public anon key passes Supabase's own check (_shared/callerRole.ts).
+  if (!isServiceRole(req)) {
     return new Response(JSON.stringify({ error: 'service_role key required' }), {
       status: 401, headers: { 'Content-Type': 'application/json' },
     })

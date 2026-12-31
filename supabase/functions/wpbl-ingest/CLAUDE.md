@@ -2,6 +2,11 @@
 
 What the league feed does that it never says, and what the ingest does about it. Also binding on `scripts/check-wpbl-drift.mjs` and every other script that reads the feed. The player-id trap lives in [`src/wpbl/CLAUDE.md`](../../../src/wpbl/CLAUDE.md) because most of its consequences are on the page; it applies here too.
 
+- **A function only our jobs run checks the caller's role itself** (`isServiceRole`,
+  [`_shared/callerRole.ts`](../_shared/callerRole.ts)), first thing in the handler. Supabase's
+  `verify_jwt` checks a token's signature, not whose it is, so never deploy one with
+  `--no-verify-jwt`, and run it by hand with the service-role key.
+
 - **`wpbl_game_plays` is a mirror. Never fix a scoring error by editing it.** `wpbl-ingest`
   deletes and reinserts every play for a game on each pass, so an edit survives two minutes
   and then vanishes with no trace it existed. Corrections go in `wpbl_play_corrections` and
