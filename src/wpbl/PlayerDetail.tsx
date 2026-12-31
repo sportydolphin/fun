@@ -59,7 +59,7 @@ import { rbiPairs } from './derive/rbiPairs'
 import { PitchByPitch } from './player/PitchByPitch'
 import { explorerPitches } from './derive/pitchExplorer'
 import { DroveInTable, rbiPairsOf } from './player/DroveIn'
-import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog, useBatterContact, useBatterPitches } from './player/usePlayerReads'
+import { usePlayerAwards, usePlayerLines, usePlayerMatchupPlays, useLeagueReads, usePlayerBoard, useSeasonPlayLog, useBatterContact, usePlayerPitches } from './player/usePlayerReads'
 import { QualityOfContact } from './QualityOfContact'
 import { estimatePitchTypes } from './pitchEstimate'
 import { contactFromGroups } from './tracking'
@@ -305,16 +305,23 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   // cached, each was a frame of 350 to 700ms in the middle of a pick's growth on a phone at 4x.
   const [shellEntered, setShellEntered] = useState(false)
   const markEntered = useCallback(() => setShellEntered(true), [])
-  // The tracked pitches the player saw, for Pitch by pitch, joined to the log for each one's call and
+  // The tracked pitches the player saw and threw, for Pitch by pitch, joined to the log for each one's call and
   // result. Null while either read is out. A career has no season's log to join, so it has no table.
-  const batterRows = useBatterPitches(player, !career && allBatting.some(l => plateAppearances(l) > 0))
-  const pitchesSeen = useMemo(() => {
+  const seenRows = usePlayerPitches(player, 'batter', !career && allBatting.some(l => plateAppearances(l) > 0))
+  const thrownRows = usePlayerPitches(player, 'pitcher', !career && allPitching.length > 0)
+  const joinPitches = (rows: typeof seenRows, whose: 'batterId' | 'pitcherId') => {
     if (career || playLog === 'failed') return []
-    if (!batterRows || !playLog || !shellEntered) return null
-    const mine = scopedLines(thisSeason(batterRows), games, scope)
-    // A pitch the scorer gives another batter is theirs, whatever the radar called it.
-    return explorerPitches(mine, playLog, players, { estimate: false }).filter(p => p.batterId === player.id)
-  }, [batterRows, playLog, shellEntered, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!rows || !playLog || !shellEntered) return null
+    // Joined before the cut to the season and scope: a pitcher's untyped pitches take a type estimated
+    // over their whole record (pitchEstimate.ts), as the Pitch types card's do, or the two disagree on
+    // one page. A pitch the scorer gives another player is theirs, whatever the radar called it.
+    const all = explorerPitches(rows, playLog, players, { estimate: whose === 'pitcherId' })
+    return scopedLines(thisSeason(all), games, scope).filter(p => p[whose] === player.id)
+  }
+  const pitchesSeen = useMemo(() => joinPitches(seenRows, 'batterId'),
+    [seenRows, playLog, shellEntered, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pitchesThrown = useMemo(() => joinPitches(thrownRows, 'pitcherId'),
+    [thrownRows, playLog, shellEntered, games, season, career, scope, players, player.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const splits = useMemo(() => {
     if (!playLog || !shellEntered) return null
     if (playLog === 'failed') return 'failed' as const
@@ -765,7 +772,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
   )
   const ballsInPlay = Math.max(0, bt.ab - bt.so + bt.sf + bt.sh)
   const pitchesBox = plateAppearances(bt) > 0 && (
-    <PitchByPitch pitches={pitchesSeen} expected={ballsInPlay} games={gameById} players={players} accent={color} onOpenGame={onOpenGame} />
+    <PitchByPitch side="batting" pitches={pitchesSeen} expected={ballsInPlay} games={gameById} players={players} accent={color} onOpenGame={onOpenGame} />
   )
   const zoneBox = zoneBlock && <Box sx={{ mt: BLOCK_GAP }}>{zoneBlock}</Box>
   const rbiBox = splits !== 'failed' && (bt.r > 0 || bt.rbi > 0) && <DroveInTable pairs={rbiPairsMine} />
@@ -835,6 +842,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           explorerHref={explorerOpen && players.length > 0 ? explorerPathFor('pitcher', wpblPlayerSlug(player, players)) : undefined} />
       </Box>
     ) : null)
+  const thrownBox = pt.g > 0 && (
+    <PitchByPitch side="pitching" pitches={pitchesThrown} expected={pt.pitches} games={gameById} players={players} accent={color} onOpenGame={onOpenGame} />
+  )
   const pitchingPane = {
     hasLog: pitchingLog.length > 0 || seasonPitchLocs.length > 0,
     percentiles: percentileBlock('pitching'),
@@ -887,7 +897,7 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
     // of pitches from one outing (13 pitches, 1 of 9 games). Every 2026 game is tracked now; the
     // gate stays for a season the league publishes in batches.
     chart: leagueChart('pitching'),
-    extras: pitchCard('all'),
+    extras: <>{pitchCard('all')}{thrownBox}</>,
   }
 
   /**
@@ -1036,9 +1046,9 @@ export default function PlayerDetailModal({ player, openingSeason = null, teams,
           {pane.percentiles}
           {trackedHalf(r)}
         </DesktopPair>
-        {r === 'batting' && (deskSkeleton
-          ? <PitchByPitch pitches={null} games={gameById} players={players} accent={color} />
-          : pitchesBox)}
+        {deskSkeleton
+          ? <PitchByPitch side={r} pitches={null} games={gameById} players={players} accent={color} />
+          : r === 'pitching' ? thrownBox : pitchesBox}
         {pane.log}
         {deskSkeleton ? null : r === 'pitching' ? (
           <>
